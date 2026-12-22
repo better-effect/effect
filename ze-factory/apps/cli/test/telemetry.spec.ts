@@ -35,6 +35,7 @@ interface SessionSpec {
   readonly verdict?: string;
   readonly state?: string;
   readonly tokensIn?: number;
+  readonly tokensCached?: number;
   readonly tokensOut?: number;
   readonly cost?: number;
 }
@@ -46,12 +47,24 @@ function sessionData(spec: SessionSpec): unknown {
     lastEventAt: spec.lastEventAt,
     verdict: { kind: spec.verdict ?? 'ok' },
     state: { kind: spec.state ?? 'model', since: spec.lastEventAt },
-    counts: { tokensIn: spec.tokensIn ?? 0, tokensOut: spec.tokensOut ?? 0, cost: spec.cost ?? 0 },
+    counts: {
+      tokensIn: spec.tokensIn ?? 0,
+      tokensCached: spec.tokensCached ?? 0,
+      tokensOut: spec.tokensOut ?? 0,
+      cost: spec.cost ?? 0,
+      unpriced: [],
+    },
   };
 }
 
 function reportOf(specs: readonly SessionSpec[]): string {
-  return JSON.stringify({ now: RUN_START, window: 10, files: 1, sessions: specs.map(sessionData) });
+  return JSON.stringify({
+    now: RUN_START,
+    window: 10,
+    files: 1,
+    prices: { checked: '2026-12-21' },
+    sessions: specs.map(sessionData),
+  });
 }
 
 function inputOf(
@@ -151,7 +164,16 @@ describe('telemetry: unit tests generated from this BDD description: Given the J
     const usage: Usage = await valueOf(
       usageOf(inputOf({ stdout }), { agentId: AGENT, runId: RUN }),
     );
-    expect(usage).toStrictEqual({ tokens: 1550, cost: 0.5 });
+    expect(usage).toStrictEqual({
+      tokens: 1550,
+      tokensIn: 1300,
+      tokensCached: 0,
+      tokensOut: 250,
+      cost: 0.5,
+      price: '2026-12-21',
+      usage: 'reported',
+      unpriced: [],
+    });
   });
 
   it('[ADTE-08] a session of the slot that ended before the run start is not counted', () => {
@@ -179,10 +201,13 @@ describe('telemetry: unit tests generated from this BDD description: Given the J
           verdict: 'ok',
           state: 'idle',
           tokensIn: 0,
+          tokensCached: 0,
           tokensOut: 0,
           cost: 0,
+          unpriced: [],
           lastEventAt: 1,
           sessions: 1,
+          pricesChecked: undefined,
         },
       ],
     ]);
@@ -211,7 +236,13 @@ describe('telemetry: unit tests generated from this BDD description: Given the J
     expect(cellOf(cells, AGENT)).toBe('no-data');
     expect(await valueOf(usageOf(input, { agentId: AGENT, runId: RUN }))).toStrictEqual({
       tokens: 'unknown',
+      tokensIn: 'unknown',
+      tokensCached: 'unknown',
+      tokensOut: 'unknown',
       cost: 'unknown',
+      price: 'unknown',
+      usage: 'no-telemetry',
+      unpriced: [],
     });
   });
 

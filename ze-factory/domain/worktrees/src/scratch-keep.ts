@@ -87,10 +87,11 @@ export function stagedOnlyReason(
   return op('scratch-staged-only-reason')(async (ctx) => {
     const real = await ctx.use(entriesOf(git, staged.path, undefined));
     if (typeof real === 'string') return real;
+    const held = new Map(copy.map((each) => [each.path, each]));
     for (const entry of real) {
       if (entry.status === 'U') return `${staged.path} has an unmerged path ${entry.path}`;
       if (isDeletion(entry)) continue;
-      const same = copy.find((each) => each.path === entry.path);
+      const same = held.get(entry.path);
       if (same?.newSha !== entry.newSha || same.newMode !== entry.newMode) {
         return `${staged.path} has a staged version of ${entry.path} that the files do not hold`;
       }

@@ -14,7 +14,7 @@ function record(attributes: LogRecord['attributes']): LogRecord {
   return { service: 'claude-code', time: NOW, body: '', attributes };
 }
 
-describe('claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05)', () => {
+describe('claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07)', () => {
   it('[CLO-01] the entry names the harness, its vendor, its service and its session key, and has no quirks and no trace reader (valid)', () => {
     expect(claudeTelemetry.harness).toBe('claude');
     expect(claudeTelemetry.vendor).toBe('anthropic');
@@ -50,7 +50,8 @@ describe('claude otel: unit tests generated from this BDD description: Given the
       kind: 'model-end',
       model: 'claude-x',
       firstToken: 120,
-      tokensIn: 10,
+      tokensIn: 15,
+      tokensCached: 7,
       tokensOut: 3,
       cost: 0.25,
     });
@@ -62,6 +63,7 @@ describe('claude otel: unit tests generated from this BDD description: Given the
       time: NOW,
       model: 'claude-x',
       tokensIn: 15,
+      tokensCacheWrite: 5,
       tokensCached: 7,
       tokensOut: 3,
       cost: 0.25,
@@ -122,5 +124,64 @@ describe('claude otel: unit tests generated from this BDD description: Given the
     if (result.kind === 'failure')
       expect(result.error.message).toBe(`${SETTINGS}: the text is not JSON`);
     expect(broken.files.get(SETTINGS)).toBe('{ not json');
+  });
+
+  it('[CLO-06] an api_request with 100 input, 20 cache creation, 300 cache read and 50 output tokens gives a model-end event with 120 in, 300 cached and 50 out, and the entry reports tokens (valid)', () => {
+    const request = record({
+      'event.name': 'api_request',
+      model: 'claude-x',
+      input_tokens: 100,
+      cache_creation_tokens: 20,
+      cache_read_tokens: 300,
+      output_tokens: 50,
+    });
+    expect(claudeEvent(request, 'ses-1')).toMatchObject({
+      kind: 'model-end',
+      tokensIn: 120,
+      tokensCached: 300,
+      tokensOut: 50,
+    });
+    expect(claudeTelemetry.tokens).toBe('reported');
+  });
+
+  it('[CLO-07] an api_request with no cache attributes gives 0 cached tokens and an event of another kind has none (invalid)', () => {
+    const request = record({
+      'event.name': 'api_request',
+      model: 'claude-x',
+      input_tokens: 10,
+      output_tokens: 3,
+    });
+    expect(claudeEvent(request, 'ses-1')).toMatchObject({ tokensIn: 10, tokensCached: 0 });
+    expect(
+      claudeEvent(record({ 'event.name': 'user_prompt', prompt: 'go' }), 'ses-1'),
+    ).toMatchObject({ kind: 'prompt', tokensCached: 0 });
+  });
+
+  it('[CLO-08] keeps the cache creation count apart inside the model-end and the usage event while the input stays fresh input plus writes, and a request with no cache attribute has 0 writes (valid, invalid)', () => {
+    const request = record({
+      'event.name': 'api_request',
+      'session.id': 'ses-1',
+      model: 'claude-x',
+      input_tokens: 100,
+      cache_creation_tokens: 20,
+      cache_read_tokens: 300,
+      output_tokens: 50,
+    });
+    expect(claudeEvent(request, 'ses-1')).toMatchObject({ tokensIn: 120, tokensCacheWrite: 20 });
+    expect(claudeUsage(request)).toMatchObject({ tokensIn: 120, tokensCacheWrite: 20 });
+    const bare = record({
+      'event.name': 'api_request',
+      'session.id': 'ses-1',
+      model: 'claude-x',
+      input_tokens: 10,
+    });
+    expect(claudeEvent(bare, 'ses-1')).toMatchObject({ tokensIn: 10, tokensCacheWrite: 0 });
+    expect(claudeUsage(bare)).toMatchObject({ tokensIn: 10, tokensCacheWrite: 0 });
+    expect(
+      Object.hasOwn(
+        claudeEvent(record({ 'event.name': 'user_prompt' }), 'ses-1'),
+        'tokensCacheWrite',
+      ),
+    ).toBe(false);
   });
 });

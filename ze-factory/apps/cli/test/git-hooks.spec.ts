@@ -4,6 +4,8 @@ import { GitError } from '@better-effect/zf-model';
 import { scriptedExec } from '@better-effect/zf-testkit';
 
 const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null'];
+const NO_FSMONITOR = ['-c', 'core.fsmonitor=false'];
+const NO_CODE = [...NO_FSMONITOR, ...NO_HOOKS];
 const MAIN = '/main';
 
 function commandsOf(exec: ReturnType<typeof scriptedExec>): string[][] {
@@ -18,9 +20,9 @@ describe('git hooks: unit tests generated from this BDD description: Given a git
       expect((await git.merge('/wt', 'origin/issue-1', mode)({})).kind).toBe('ok');
     }
     expect(commandsOf(exec)).toStrictEqual([
-      [...NO_HOOKS, 'merge', '--ff-only', 'origin/issue-1'],
-      [...NO_HOOKS, 'merge', '--no-edit', 'origin/issue-1'],
-      [...NO_HOOKS, 'merge', '--no-commit', '--no-ff', 'origin/issue-1'],
+      [...NO_CODE, 'merge', '--ff-only', 'origin/issue-1'],
+      [...NO_CODE, 'merge', '--no-edit', 'origin/issue-1'],
+      [...NO_CODE, 'merge', '--no-commit', '--no-ff', 'origin/issue-1'],
     ]);
     expect(exec.calls.map((call) => call.cwd)).toStrictEqual(['/wt', '/wt', '/wt']);
   });
@@ -51,7 +53,7 @@ describe('git hooks: unit tests generated from this BDD description: Given a git
     ]);
   });
 
-  it('[AGH-04] the commands that run no hook keep their words: status, head, merge --abort, worktree remove and restore (valid)', async () => {
+  it('[AGH-04] the commands in the main clone keep their words (status, head) and the commands in a worktree get the words of no hook and no fsmonitor (merge --abort), and worktree remove runs from the main clone with the same words, because git checks the status of the worktree it removes (valid)', async () => {
     const exec = scriptedExec();
     const git = gitPort({ mainClone: MAIN, exec });
     await git.status(MAIN)({});
@@ -59,16 +61,16 @@ describe('git hooks: unit tests generated from this BDD description: Given a git
     await git.abortMerge('/wt')({});
     await git.removeWorktree('/wt', false)({});
     expect(commandsOf(exec)).toStrictEqual([
-      ['-c', 'core.fsmonitor=false', 'status', '--porcelain', '--untracked-files=normal'],
+      [...NO_FSMONITOR, 'status', '--porcelain', '--untracked-files=normal'],
       ['rev-parse', 'HEAD'],
-      ['merge', '--abort'],
-      ['worktree', 'remove', '/wt'],
+      [...NO_HOOKS, ...NO_FSMONITOR, 'merge', '--abort'],
+      [...NO_CODE, 'worktree', 'remove', '/wt'],
     ]);
   });
 
   it('[AGH-05] a merge that fails without a conflict is a GitError, and a merge that prints a conflict answers conflict (invalid, exceptional)', async () => {
     const failing = scriptedExec({
-      [['git', ...NO_HOOKS, 'merge', '--no-edit', 'origin/issue-1'].join(' ')]: [1],
+      [['git', ...NO_CODE, 'merge', '--no-edit', 'origin/issue-1'].join(' ')]: [1],
     });
     const result = await gitPort({ mainClone: MAIN, exec: failing }).merge(
       '/wt',
@@ -77,10 +79,10 @@ describe('git hooks: unit tests generated from this BDD description: Given a git
     )({});
     expect(result.kind === 'failure' ? result.error : undefined).toBeInstanceOf(GitError);
     const conflicted = scriptedExec(
-      { [['git', ...NO_HOOKS, 'merge', '--no-edit', 'origin/issue-1'].join(' ')]: [1] },
+      { [['git', ...NO_CODE, 'merge', '--no-edit', 'origin/issue-1'].join(' ')]: [1] },
       {
         stdout: {
-          [['git', ...NO_HOOKS, 'merge', '--no-edit', 'origin/issue-1'].join(' ')]:
+          [['git', ...NO_CODE, 'merge', '--no-edit', 'origin/issue-1'].join(' ')]:
             'CONFLICT (content): Merge conflict in a.txt',
         },
       },

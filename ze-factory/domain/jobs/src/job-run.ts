@@ -4,10 +4,10 @@ import type { StateError, JobName, SlotRecord } from '@better-effect/zf-model';
 import { beatLease } from './job-beat.ts';
 import { nextPickAfter, orderFileOf, recordOf } from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
-import { leaseSelfOf, slotOf } from './job-lease.ts';
+import { LEASE_STEP, leaseSelfOf, slotOf } from './job-lease.ts';
 import { jobLine, writeJobOrder } from './job-order.ts';
 import { failPass } from './job-pass.ts';
-import { runIDOf, tried } from '@better-effect/zf-model';
+import { freshTiming, isoOf, runIDOf, tried } from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 
 export function sendPass(
@@ -67,6 +67,7 @@ function begin(
                 nudges: 0,
                 outcome: null,
                 promptSentAt: null,
+                timing: freshTiming(LEASE_STEP, isoOf(input.now)),
               },
       })),
     );

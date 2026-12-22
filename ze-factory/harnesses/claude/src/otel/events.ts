@@ -1,5 +1,6 @@
 import { amount, blank, EVENT_NAME, text } from '@better-effect/zf-harness-contract/otel';
 import type { EventKind, LogRecord, SessionEvent } from '@better-effect/zf-harness-contract/otel';
+import { requestCounts } from './request-counts.ts';
 
 export const CLAUDE_SERVICE = 'claude-code';
 
@@ -22,9 +23,7 @@ export function claudeEvent(record: LogRecord, sessionID: string): SessionEvent 
       ...base,
       kind,
       firstToken: amount(attributes, 'ttft_ms'),
-      tokensIn: amount(attributes, 'input_tokens'),
-      tokensOut: amount(attributes, 'output_tokens'),
-      cost: amount(attributes, 'cost_usd'),
+      ...requestCounts(attributes),
     };
   }
   if (kind === 'model-error') return { ...base, kind, status: text(attributes, 'status_code') };

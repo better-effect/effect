@@ -1,12 +1,13 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { CAP_DRAIN_CAUSE } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { act } from './finish-act.ts';
 import { close } from './finish-close.ts';
-import { heldOf } from './finish-common.ts';
+import { closeRound, heldOf } from './finish-common.ts';
 import { madeOrderOf } from './finish-made.ts';
 import { intakeOf, orderOf } from './finish-intake.ts';
-import type { FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
+import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
 import { patchSlot } from '@better-effect/zf-state';
 
 export { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
@@ -22,6 +23,12 @@ export type {
   Stopping,
 } from './finish-types.ts';
 
+function capCutOf(d: FinishDeps, ending: Ending): Ending {
+  return ending.outcome === 'stopped' && d.capCut()
+    ? { ...ending, cause: CAP_DRAIN_CAUSE }
+    : ending;
+}
+
 function inner(d: FinishDeps, r: FinishRequest): Op<FinishResult, StateError> {
   return op<{ errors: StateError }>('finish-run-inner')(async (ctx) => {
     const held = heldOf(d, r.slot);
@@ -34,11 +41,14 @@ function inner(d: FinishDeps, r: FinishRequest): Op<FinishResult, StateError> {
     const intake = await ctx.use(intakeOf(d, r, held, order));
     if (intake.kind === 'out') return intake.value;
     if (intake.kind === 'ending')
-      return ctx.use(close({ d, r, slot: r.slot, ending: intake.ending }));
+      return ctx.use(close({ d, r, slot: r.slot, ending: capCutOf(d, intake.ending) }));
     if (order === undefined) return { kind: 'no-run' };
+    await ctx.use(closeRound(d, r.slot));
     const step = await ctx.use(act({ d, r, order, result: intake.result }));
     if (step.kind === 'out') return step.value;
-    if (step.kind === 'ending') return ctx.use(close({ d, r, slot: r.slot, ending: step.ending }));
+    if (step.kind === 'ending') {
+      return ctx.use(close({ d, r, slot: r.slot, ending: capCutOf(d, step.ending) }));
+    }
     return { kind: 'no-run' };
   });
 }

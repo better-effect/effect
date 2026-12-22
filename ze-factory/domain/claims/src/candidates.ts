@@ -12,7 +12,7 @@ import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-mo
 import { isoOf, runIDOf } from '@better-effect/zf-model';
 import { resolvePending } from './recover.ts';
 import { beginPass, countSkip, endPass } from './slot-pass.ts';
-import { rebuildStageViews } from './stage-rebuild.ts';
+import { rebuildStageViews, STAGE_BUSY_CAP, STAGE_BUSY_LIMIT_MS } from './stage-rebuild.ts';
 import type { SlotWalk } from './candidate-walk.ts';
 import type { Claimed, ClaimTick } from './claim-types.ts';
 
@@ -208,8 +208,12 @@ export function claimForFreeSlots(
       reserved: new Set(),
     };
     const tick = await ctx.use(serveSlots(ports, shared, free));
-    if (tick.fatal === undefined && tick.claimed.length === 0) {
-      await ctx.use(rebuildStageViews(ports, shared.board));
+    if (tick.fatal === undefined) {
+      await ctx.use(
+        tick.claimed.length === 0
+          ? rebuildStageViews(ports, shared.board)
+          : rebuildStageViews(ports, shared.board, STAGE_BUSY_LIMIT_MS, STAGE_BUSY_CAP),
+      );
     }
     return tick;
   });

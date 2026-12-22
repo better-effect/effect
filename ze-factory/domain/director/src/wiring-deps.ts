@@ -16,7 +16,8 @@ import { launchMemory, DEFAULT_SHELL, shellKindOf, endSession } from '@better-ef
 import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { homeOf } from '@better-effect/zf-model';
+import { homeOf, withWait } from '@better-effect/zf-model';
+import { timed } from './finish-common.ts';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
 import type { ProcessLayout } from '@better-effect/zf-process-rules';
@@ -234,6 +235,18 @@ function patchOf(c: WiringContext, slot: string): (patch: RunPatch) => Op<void, 
     );
 }
 
+function waitNoted(c: WiringContext, slot: string): (waitMs: number) => Op<void, StateError> {
+  return (waitMs) =>
+    map(
+      patchSlot(c.cell, slot, (record) =>
+        record.run === null
+          ? record
+          : { ...record, run: timed(record.run, withWait(record.run.timing, waitMs)) },
+      ),
+      () => undefined,
+    );
+}
+
 export function prepareContextOf(
   c: WiringContext,
   input: {
@@ -253,6 +266,7 @@ export function prepareContextOf(
         slot: input.claimed.slot,
         issue: input.claimed.issue,
         cancelled: () => false,
+        noteWait: waitNoted(c, input.claimed.slot),
       },
       c.deps.exec,
     ),
@@ -298,6 +312,7 @@ export function requestContextOf(
         slot,
         issue: recordOf(c, slot)?.run?.issue ?? 0,
         cancelled: () => false,
+        noteWait: waitNoted(c, slot),
       },
       c.deps.exec,
     ),

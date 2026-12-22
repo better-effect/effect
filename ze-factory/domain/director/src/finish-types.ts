@@ -16,6 +16,7 @@ import type {
   ReleaseReason,
   SerialLock,
   RunRecord,
+  HarnessID,
 } from '@better-effect/zf-model';
 import type { EffectDeps } from '@better-effect/zf-effects';
 import type { GateCommands, GatePassStore } from '@better-effect/zf-gates';
@@ -26,6 +27,13 @@ import type { EndOutcome } from '@better-effect/zf-sessions';
 import type { BeatHandle, Claimed } from '@better-effect/zf-claims';
 import type { RunSummary } from './steps.ts';
 
+export interface UsageInput {
+  readonly agentId: string;
+  readonly harness: HarnessID;
+  readonly model: string;
+  readonly run: RunRecord;
+  readonly endedAt: number;
+}
 export type Stopping = 'none' | 'drain' | 'now';
 export interface MadeResult {
   readonly outcome: 'completed' | 'handed-off' | 'blocked';
@@ -80,7 +88,11 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
     readonly files: readonly OrderInput[];
     readonly effectsDone: number;
   }) => Op<FollowUp, StateError>;
-  readonly usageOf: (run: RunRecord) => Op<Usage>;
+  readonly usageOf: (input: UsageInput) => Op<Usage>;
+  readonly later: (key: string, work: Op<void, StateError>) => void;
+  readonly usageUnknown: Set<string>;
+  readonly stopping: () => boolean;
+  readonly pricesChecked: string;
   readonly continuePaused: (slot: string) => Op<Claimed, StateError>;
   readonly endSession: (slot: string, transcript: string) => Op<EndOutcome, StateError>;
   readonly readText: (file: string) => Op<string | undefined, StateError>;
@@ -90,7 +102,9 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly mainClone: string;
   readonly worktreesFolder: string;
   readonly cooldownMs: number;
+  readonly failureWindowMs: number;
   readonly stopped: (slot: string) => boolean;
+  readonly capCut: () => boolean;
   readonly commands: GateCommands;
   readonly selfCheckCommand: Command;
   readonly processFolder: string;
@@ -105,6 +119,8 @@ export interface Ending {
   readonly noWrite: boolean;
   readonly kept: boolean;
   readonly moved: boolean;
+  readonly toPlan: boolean;
+  readonly modelCause: boolean;
   readonly retry: string | undefined;
   readonly stop: string | undefined;
   readonly reason: string | undefined;
@@ -117,4 +133,10 @@ export interface Work {
   readonly d: FinishDeps;
   readonly r: FinishRequest;
   readonly order: WorkOrder | undefined;
+}
+export interface CloseInput {
+  readonly d: FinishDeps;
+  readonly r: FinishRequest;
+  readonly slot: string;
+  readonly ending: Ending;
 }

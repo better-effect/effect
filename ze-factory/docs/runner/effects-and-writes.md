@@ -7,12 +7,17 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The finish of a run is a list of steps in a fixed order. Each step reads its receipt first and skips when the receipt exists. So a second finish of the same run, for example after a crash of the runner, does each step at most once.
 
 1. Read the newest `claim` or `released` marker of the item, and skip a stray `released` marker. When it is not the claim of the run and no `released` marker with the run id exists, the outcome is `ownership-lost`.
-2. Run `telemetry:self-check` in the worktree of the run first, as the line after this list says: the check comes before the release, never after it. Then release, when the outcome releases. Skip when a `released` marker with the run id is on the item.
+2. Run the `self-check` of `ze-factory/docs/runner/telemetry-and-usage.md` in the worktree of the run first, as the line after this list says: the check comes before the release, never after it. Then release, when the outcome releases. Skip when a `released` marker with the run id is on the item.
 3. Remove the worktree, when the outcome removes it. Skip when `vcs:list-worktrees` does not list its path. Skip when `vcs:read-worktree-run` prints another run id. When it prints nothing, the worktree is the run's only when the state of the runner records that the run made it at that path. Skip as `ze-factory/docs/runner/worktrees.md` says for a process or uncommitted edits.
 4. Post the trace note with the run id and the outcome. Skip when a `trace` marker with the run id is on the item. The trace note is the last receipt: it proves that steps 2 and 3 are done.
 5. Free the slot. The harness of the run ended by its exit keys before step 3, as `ze-factory/docs/runner/sessions.md` says. When it did not end, the worktree stays and the slot needs a person.
 
-- The self-check runs in the worktree of the run, before the release and before a removal. A scratch worktree is no worktree of the run: its throwaway edits are never `clean`. A run with no worktree, or with only a scratch worktree, skips the self-check, and the trace note says `self-check: no worktree`. Never run it in the main clone. The reasons `done` and `handoff` need `clean`: the session commits and the runner pushes first. For each other outcome, the trace note names the files that are not committed and the commits that are not pushed.
+- The self-check runs in the worktree of the run, before the release and before a removal. A scratch worktree is no worktree of the run: its throwaway edits are never `clean`. A run with no worktree, or with only a scratch worktree, skips the self-check, and the trace note says `self-check: no worktree`. Never run it in the main clone. The reasons `done` and `handoff` need `clean`: the session commits and the runner pushes first. A result with `done` or `handoff` and a worktree that is not clean is refused, and the model gets a follow-up to commit and push first. This holds for each hand-off forward, to a review stage or to merge, also when the result moves the stage label. For each other outcome, the trace note names the files that are not committed and the commits that are not pushed.
+- The clean check comes before the first effect, never after a label moved. Before the effects start, the runner runs the self-check for each result whose release needs `clean` and whose run has a worktree. This holds for each row, whether the row releases before the swap or after it. When the tree is not clean, the runner refuses the result with the follow-up, writes no effect, leaves the label as it is and holds the claim. The code is `cleanBefore` in `ze-factory/domain/director/src/finish-clean.ts`. The check at the release stays as a second guard.
+- A push effect that still waits pushes the local commits, so `commits not pushed` does not refuse the result before that push. Files that are not committed, and a git operation in progress, refuse it.
+- A review worktree is detached: it has no branch, so nothing can be pushed from it. For a run in `red-review` or `code-review`, the self-check runs with `--tracked-only`. Only changed tracked files and commits that are not pushed make the tree not clean. An untracked scratch note does not block a verdict. The follow-up for a detached worktree does not say commit and push. It says that nothing can be pushed from the review worktree, and it names the changed paths to remove.
+- One exception: a result that swaps the stage label back to `plan` and carries a comment with the marker `plan-gap` reports a plan gap, with a row such as `red-to-plan` or `green-plan-gap`. The unfinished files of such a run are real, so the runner releases the claim without the clean check. It then keeps the worktree: it removes the worktree only when the worktree is clean and its commits are pushed. The trace note names the worktree and the count of files that are not committed in the line `worktree kept: <path> (<n> files are not committed)`, or `commits are not pushed`. A move back to `plan` with no `plan-gap` marker, which the row `red-to-plan` allows, has no such exception: it needs a clean tree like any other `done` or `handoff` result. The code is `dirtyHandoff` in `ze-factory/domain/director/src/finish-clean.ts` and `releaseClaim` in `ze-factory/domain/director/src/finish-release.ts`.
+- The self-check prints its report on stderr when it fails. The runner reads stdout and stderr, and it takes only the lines of the report with these shapes: `worker-report: <note>` for a fault such as an unreadable worktree, `  git: <fault>`, `  commits not pushed: <n>`, `  files not committed: <n>` and, directly below that line, `    <path>`. A node warning, a stack line or any other text is no reason. The trace line `self-check: not clean:` holds these reasons. A failed check that prints no such line gives the line `the self-check exited <code> and printed nothing`, and that result blocks the release.
 - A crash between step 3 and step 4 leaves the worktree removed and no trace note. The second finish skips the release, skips the removal because the path is not listed or holds another run id, and posts the trace note once.
 
 ## Failed reads: a check whose read fails
@@ -45,7 +50,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 ## Failure classes: the end of a count
 
-- Your run posts a `released` marker for the item: run `host-state:clear-item-attempts`.
+- When the runner posts the `released` marker for the item, it clears the count of each operation of the item. It does this through the attempt ledger (`clearItem` in `ze-factory/domain/director/src/finish-release.ts`), not with a shell line. The line `host-state:clear-item-attempts` below is the form for a person.
 
 ## Failure classes: samples of a beat, a push and a count
 
@@ -62,11 +67,19 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The default postconditions of each row:
   - The event of the row is on the item once, after the claim marker of the run.
   - The issue holds exactly one stage label, the To state of the row. A row whose To is "closed" leaves no stage label, and the issue is closed.
-  - The run that held the claim posted a `released` marker with its run id and the reason of the row, and its claim ref is gone. A released ref that the run could not delete goes later, as the claim refs file says for a released ref. A row of the sweep or of the question desk holds no claim and releases nothing.
+  - The run that held the claim posted a `released` marker with its run id and the reason of the row, and its claim ref is gone. A released ref that the run could not delete goes later, as the section "Sort a claim ref" of `ze-factory/docs/runner/claims.md` says for a released ref. A row of the sweep or of the question desk holds no claim and releases nothing.
 
 ## Transition rows: a row done again
 
-- A run that does a row again reads each postcondition first and skips each one that holds, as the section "Finish once" of `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. When all hold, it reports the row complete and writes nothing.
+- A run that does a row again reads each postcondition first and skips each one that holds, as the section "Runs: finish once" above says. When all hold, it reports the row complete and writes nothing.
+
+## The thread effects and the draft conversion
+
+- The effects `reply-thread`, `resolve-thread`, `reopen-thread` and `convert-pr-to-draft` are in `ze-factory/domain/effects/src/effect-thread.ts` and `ze-factory/domain/effects/src/effect-write.ts`. The allowed states are in `allowedEffectsOf` of `ze-factory/domain/process-rules/src/transition-rows.ts`: `reply-thread` and `convert-pr-to-draft` in red and green, `resolve-thread` in red, green and code review, `reopen-thread` in code review.
+- A thread effect has the fields `pr` and `thread` (the node id), and `bodyFile` for a reply. The check before the first write refuses an effect whose `pr` is not the PR of the run, and a thread that is not in the list of the threads of that PR. It also refuses a reply with an empty body, and a reply whose first line is a marker word (the rule of a `comment` with the marker `none`). The runner reads the thread list once for each result, with the retry budget of the other reads. When that read fails on every try, it refuses the effect with the reason.
+- The write reads the threads again first. A thread that is already resolved (for `resolve-thread`) or already open (for `reopen-thread`) is `done` with no write. A `reply-thread` is always written when the effect has no intent line. Only the read-back after an intent line or a lost answer asks if the reply stands. The reply stands when the newest comment of the runner login on the thread has the same text (line ends `\r\n` count as `\n`, the ends are trimmed) and was posted after the claim comment of the run. A reply from before the claim never stands. When the claim comment cannot be read, no reply stands.
+- `convert-pr-to-draft` reads the PR first. A PR that is already a draft is `done` with no write. A PR that is not open is refused. The tracker call is the GraphQL mutation `convertPullRequestToDraft`. In green the effect is also refused, before any write, when the same result holds a `GREEN READY` comment (`implementation-ready`) or a swap to `code-review`, because code review needs a PR that is ready for review. A `mark-pr-ready` later in the result lifts that refusal. The check of the effects after a `convert-pr-to-draft` or a `mark-pr-ready` sees the draft flag as it will be after them. Code: `ze-factory/domain/effects/src/effect-draft.ts`.
+- The ledger lines of these effects have an empty receipt. A GitHub error follows the failure class of the call: the budget of the class, the retry line, then `blocked`, as for each other write.
 
 ## The push of a result
 
@@ -130,10 +143,11 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The runner logs `stage-copied` with the label and the labels that it added and removed. It logs `stage-copy-skipped` with the reason when the PR is closed or does not close the issue.
 - In a claim pass that reads the board, the runner rebuilds the stage label of open PRs. The code is `ze-factory/domain/claims/src/stage-rebuild.ts`. A PR whose board labels differ from its issue is read again and repaired. The rebuild reads the PR first and the issue last, so the issue label is the newest fact before the write.
 - The rebuild repairs at most 5 PRs in one pass.
-- The rebuild runs only in a pass that has a free slot, no hold and no new claim.
+- The rebuild runs in a pass that has a free slot and no hold. A pass that made a new claim repairs at most 1 PR, with a limit of 5 seconds (`STAGE_BUSY_CAP` and `STAGE_BUSY_LIMIT_MS`). A runner with enough work claims in nearly every pass. A rule that skipped each pass with a claim let a PR keep a wrong or missing stage label for days: a live run showed 21 of 43 open PRs with no stage label. A pass with no claim repairs up to 5. A pass with no free slot reads no board, so it repairs nothing.
 - The rebuild covers the PRs whose issue is open and on the board page.
 - A PR of any author whose first line is `Closes #<n>` gets the label, and it loses its stage labels when the issue has none.
 - The rebuild stops at its first failed write. A PR that failed twice waits until its `updated_at` changes. The whole pass has a limit of 30 seconds. On the limit, or on a thrown error, the runner logs `stage-rebuild-timeout` or `stage-rebuild-failed` and returns. The result of the claim pass never changes.
+- The limit can cut a write of the labels of one PR in the middle, so the PR holds both its old and its new stage label. The next pass repairs it. A cut marks no key as seen and counts no failure. The next pass reads the labels of the PR again, and it removes the old label that is left. `ze-factory/domain/claims/test/stage-rebuild-busy.spec.ts` proves this in the test ADSR-20.
 - The first ticks after a start set the label on each open PR that has none.
 - A route never reads the stage label of a PR. It reads the issue.
 
@@ -156,3 +170,49 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A refused effect, a failed gate or a wrong result file comes back to you as a follow-up, at most `limits:gate-rounds` times in one run.
 - A push by the session itself ends the run as `failed`.
 - The runner reads a plan as one with no RED files when the `red-files` block of the plan-ready comment names no path and either the plan or that comment states "RED files: none", or the plan names no test file. A `red-files` block that names a path always means RED files.
+
+## Tracker writes of the runner for an effect
+
+The runner writes each effect with these calls. A worker session never runs them: it adds the effect to its result file.
+
+- `rerun-failed-jobs`: `gh run rerun <run id> -R $R --failed`
+- `rerun-verdict`: `gh run rerun "$(gh run list -R $R --workflow ci.yml --commit <head sha> --limit 1 --json databaseId --jq '.[0].databaseId')" -R $R --failed` It re-runs the failed jobs of the newest CI run on the head, so `Verdict` reads the new `review/verdict` status and `CI` turns green.
+- `mark-pr-ready`: `gh pr ready <pr> -R $R` It turns a draft PR into a PR that is ready for review.
+- `set-verdict-status`: `gh api repos/$R/statuses/<head sha> -f state=<success|pending|failure> -f context=review/verdict -f description="<APPROVED|NOT READY|CHANGES REQUESTED> round <r> by <model id>"` A new status on the same commit and context replaces the earlier one.
+- `post-review`: `gh api repos/$R/pulls/<pr>/reviews --input <file>` The file is JSON: `{"commit_id":"<head sha>","event":"COMMENT","body":"<summary>","comments":[{"path":"<file>","line":<n>,"side":"RIGHT","body":"<finding>"}]}`. It submits one comment review with a comment on each line.
+- `enqueue-pr`: `gh pr merge <pr> -R $R --disable-auto && gh api graphql -f query='mutation{enqueuePullRequest(input:{pullRequestId:"<PR node id>",expectedHeadOid:"<head sha>"}){mergeQueueEntry{state}}}'` The PR node id is `gh pr view <pr> -R $R --json id -q .id`. It prints the state of the new queue entry.
+- `dismiss-review`: `gh api -X PUT repos/$R/pulls/<pr>/reviews/<review id>/dismissals -f event=DISMISS -f message="<the message of the effect>"` The runner sends the `message` field of the effect as it is. It refuses the effect unless an approving verdict comes earlier in the same effect list, and unless the review is a `CHANGES_REQUESTED` review of the login of the run on a commit that is not the head. A review that is already dismissed has another state, so it is refused too.
+- `queue-pr`: `gh pr merge <pr> -R $R --auto --match-head-commit <head sha>` The queue refuses `--squash`.
+- `edit-issue-body`: `gh issue edit <n> -R $R --body-file <file>`
+
+## Tracker reads: the forms for a person
+
+The runner reads the same facts through its ports and gives them to the worker as input files (`pr-reviews.json`, `body-history.json`, `queue-state.json`). These are the forms for a person.
+
+- `list-old-change-requests`: `gh api --paginate repos/$R/pulls/<pr>/reviews --jq '.[] | select(.state == "CHANGES_REQUESTED" and .commit_id != "<head sha>") | .id'`
+- `read-body-history`: `gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){userContentEdits(last:100){nodes{editedAt diff}}}}}' -f o=<owner> -f r=<repo> -F n=<n> --jq '.data.repository.issue.userContentEdits.nodes | sort_by(.editedAt) | .[] | "\(.editedAt)\n\(.diff)\n---"'` It prints each saved text of the body of issue <n>, the oldest first. The first entry is the body at creation; each later entry is the full body after one edit. An issue body with no edit prints nothing: its body is still the first text.
+- `queue-state`: `gh api graphql -f query='query{repository(owner:"<owner>",name:"<repo>"){pullRequest(number:<pr>){state headRefOid mergeQueueEntry{state} timelineItems(last:50,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason beforeCommit{oid}}}}}}}'`
+
+## Version control and host state actions of the runner for a push
+
+- `push-branch`: `git push origin issue-<n>` The runner pushes with the hook switched off, after its gates, and then reads the remote head.
+- `clear-item-attempts` (a form for a person; the runner clears through the ledger): `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && rm -f "$D/attempts/<n>."*` It clears the count of each operation of issue <n>.
+
+## The outcome of a run after a failure class
+
+`ai-sdlc/common-knowledge/failures/failure-classes.md` gives each class its retry budget and the recovery of a call. These lines are the part that sets the outcome of a run. A single-job pass holds no claim, so it skips the ownership and release parts.
+
+- `ownership-lost`: the outcome is `ownership-lost` at once, and for good. The runner pushes nothing and writes nothing more to the item. The run never takes the item back, also when a later read shows no other owner. The remote that refuses a claim create because the ref exists gives the same class.
+- `rate-limited`, used up: the runner keeps the claim and its worktree, writes the `retry` line in the trace note, and ends the run. The lease or the next run of the slot continues the item. A rate limit never makes the outcome `blocked`, never asks a person and never stops the slot.
+- `permission-denied`: no retry. The outcome is `blocked`. The runner releases as it does for a call that only a person makes: it posts the owner question with the denied action and its response, and adds the label `tracker.labels:waiting-on-a-person`. When the denied call is the release itself, the run ends with no write, as `outage` used up says.
+- `invalid-transition`: no retry. The runner verifies the ownership with a read. Ownership lost: as `ownership-lost`. Otherwise the outcome is `failed`: it releases with the reason `stopped` and writes a `stop` line that names the write and its response.
+- `stale`, used up: the outcome is `failed`, and the runner releases with the reason `stopped`.
+- `outage`: before a write, the runner verifies the ownership first. Used up: when the tracker takes writes and the ownership is verified, the outcome is `blocked`: it releases with the reason `blocked`, and names the scope and the class in the marker. Otherwise the outcome is `failed` with no write: it posts nothing on the item, keeps the worktree, and lets the lease end.
+- `ambiguous-write`: before a new attempt of a write that is not there, the runner verifies the ownership.
+- A write that waited for the outage breaker is never sent again by itself. Before it, the runner verifies the ownership of the item, as the section "Ownership before each write" says. A run that waited for the breaker and finds that its ownership is lost does not write. Its outcome is `ownership-lost`. Sample: a run that holds an unsent `GREEN READY` post reads its claim marker first, then checks the comments for its marker, and only then posts it.
+
+## The read-back of a queue request
+
+- After a lost response of `queue-pr` or `enqueue-pr`, the read-back (`ze-factory/domain/effects/src/effect-back.ts`) reads the queue state of the PR (`tracker.queueState`). An `entry` that is set means the write is there: the effect is done, and the runner does not request again. An `entry` of `null` means the write is not there, and the runner writes again within the budget.
+- The check before the first write (`checkQueue` in `ze-factory/domain/effects/src/effect-check.ts`) refuses `queue-pr` when the head of the PR is not the `sha` of the newest approving code verdict. The write passes the head that it reads right before the call (`--match-head-commit` for `queue-pr`, `expectedHeadOid` for `enqueue-pr`), so GitHub refuses a request when the head moves in between.
+- The runner posts no `queued` marker by itself. The marker is a `comment` effect of the result. A refused request comes back to the worker as a follow-up, and a new head starts the merge route again at its first line in the next order.

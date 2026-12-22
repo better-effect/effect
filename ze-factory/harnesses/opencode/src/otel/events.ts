@@ -10,7 +10,7 @@ const SESSIONS = 'select id from session_v2 where time_updated >= ';
 
 export function messagesQuery(since: number): string {
   const from = String(Math.floor(since));
-  return `select session_id as session, type, time_created as created, substr(json_extract(data,'$.text'),1,${String(TEXT_LIMIT)}) as text, json_extract(data,'$.time.completed') as completed, json_extract(data,'$.time.firstToken') as first_token, json_extract(data,'$.model.id') as model, json_extract(data,'$.tokens.input') as tokens_in, json_extract(data,'$.tokens.output') as tokens_out, json_extract(data,'$.cost') as cost from session_message where session_id in (${SESSIONS}${from}) and (type = 'user' or (type = 'assistant' and time_created >= ${from})) order by time_created`;
+  return `select session_id as session, type, time_created as created, substr(json_extract(data,'$.text'),1,${String(TEXT_LIMIT)}) as text, json_extract(data,'$.time.completed') as completed, json_extract(data,'$.time.firstToken') as first_token, json_extract(data,'$.model.id') as model, json_extract(data,'$.tokens.input') as tokens_in, json_extract(data,'$.tokens.cache.read') as tokens_cached, json_extract(data,'$.tokens.output') as tokens_out, json_extract(data,'$.cost') as cost from session_message where session_id in (${SESSIONS}${from}) and (type = 'user' or (type = 'assistant' and time_created >= ${from})) order by time_created`;
 }
 
 export function partsQuery(since: number): string {
@@ -48,6 +48,7 @@ function messageEvents(row: UnknownRecord): readonly SessionEvent[] {
       duration: Math.max(0, completed - created),
       firstToken: firstToken === 0 ? 0 : Math.max(0, firstToken - created),
       tokensIn: amount(row, 'tokens_in'),
+      tokensCached: amount(row, 'tokens_cached'),
       tokensOut: amount(row, 'tokens_out'),
       cost: amount(row, 'cost'),
     },

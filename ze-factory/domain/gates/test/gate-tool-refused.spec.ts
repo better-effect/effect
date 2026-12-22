@@ -1,0 +1,109 @@
+import { describe, expect, it } from '@rstest/core';
+import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
+import { CLEAN_ROOM, WORKTREE, gate } from './support/gate-bench.ts';
+import type { Setup } from './support/gate-bench.ts';
+
+const SCRIPT = `${SAMPLE_MAIN_CLONE}/packages/tools/clean-room/src/main.ts`;
+const MAIN_COMMANDS = {
+  redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
+  cleanRoom: [
+    'node',
+    '{mainClone}/packages/tools/clean-room/src/main.ts',
+    '--size',
+    '.jscpd.json',
+    'packages',
+  ],
+  cacheFolder: '.nx/cache',
+} as const;
+const REFUSAL_CAUSE =
+  'gate-output: clean-room refused the command line of the agent-director (unknown option: --size)';
+
+function cleanRoomSays(output: {
+  readonly code?: number;
+  readonly stdout?: string;
+  readonly stderr?: string;
+}): Setup {
+  return {
+    input: { commands: MAIN_COMMANDS },
+    rules: [{ match: ['node', SCRIPT], output }],
+  };
+}
+
+describe('the gate tools that the runner calls with its own options: unit tests generated from this BDD description: Given the clean-room gate and the red-scope gate, When the runner builds their command line, Then the tool code is the code of the main clone and the checked tree is the worktree (GTR-01), a usage error that the tool prints as its own stderr line ends the run with a cause of the agent-director and gives the model no round (GTR-02, GTR-03), and the same words in stdout, in the middle of a line, in another gate or with exit code 0 are no refusal (GTR-04, GTR-05)', () => {
+  it('[GTR-01] the clean room runs the script of the main clone in the folder of the worktree, so the old tool of a branch never reads the new command line (valid)', async () => {
+    const made = await gate(cleanRoomSays({ stdout: CLEAN_ROOM }));
+    expect(made.result.kind).toBe('pass');
+    const call = made.s.exec.calls.find((entry) => entry.args.includes(SCRIPT));
+    expect(call).toMatchObject({
+      command: 'node',
+      args: [SCRIPT, '--size', '.jscpd.json', 'packages'],
+      cwd: WORKTREE,
+    });
+  });
+
+  it('[GTR-02] a clean room that prints unknown option on its stderr ends the gates with a cause of the agent-director, not with a follow-up (valid)', async () => {
+    const { result } = await gate(
+      cleanRoomSays({ code: 2, stderr: 'unknown option: --size\nusage text' }),
+    );
+    expect(result).toStrictEqual({ kind: 'failed', cause: REFUSAL_CAUSE });
+  });
+
+  it('[GTR-03] the other usage lines of the clean room and the usage line of the red-scope tool end the gates in the same way (valid)', async () => {
+    const lines = [
+      'missing option: --upstream',
+      'missing value for --size',
+      'missing roots: name each folder to scan',
+    ];
+    for (const line of lines) {
+      const { result } = await gate(cleanRoomSays({ code: 2, stderr: line }));
+      expect(result).toStrictEqual({
+        kind: 'failed',
+        cause: `gate-output: clean-room refused the command line of the agent-director (${line})`,
+      });
+    }
+    const scope = await gate({
+      input: { state: 'red' },
+      rules: [
+        {
+          match: ['node', '--conditions=@better-effect/source'],
+          output: {
+            code: 1,
+            stderr:
+              'usage: node --conditions=@better-effect/source tools/scripts/check-red-scope.ts [<red-sha>]',
+          },
+        },
+      ],
+    });
+    expect(scope.result).toStrictEqual({
+      kind: 'failed',
+      cause:
+        'gate-output: red-scope refused the command line of the agent-director (usage: node --conditions=@better-effect/source tools/scripts/check-red-scope.ts [<red-sha>])',
+    });
+  });
+
+  it('[GTR-04] the same words in stdout, in the middle of a stderr line or in an indented line of nested output are no refusal, and the gate gives its follow-up (invalid)', async () => {
+    const outputs = [
+      { code: 2, stdout: 'unknown option: --size' },
+      { code: 2, stderr: 'error in task: unknown option: --size' },
+      { code: 2, stderr: '  unknown option: --size' },
+    ];
+    for (const output of outputs) {
+      const { result } = await gate(cleanRoomSays(output));
+      expect(result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
+    }
+  });
+
+  it('[GTR-05] a refusal line with exit code 0 and an unknown option in the output of another gate are no refusal (exceptional)', async () => {
+    const zero = await gate(cleanRoomSays({ code: 0, stderr: 'unknown option: --size' }));
+    expect(zero.result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
+    const other = await gate({
+      rules: [
+        {
+          match: ['pnpm', 'nx', 'run-many'],
+          output: { code: 1, stderr: 'unknown option: --size' },
+        },
+      ],
+    });
+    expect(other.result).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
+  });
+});

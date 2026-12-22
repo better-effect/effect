@@ -61,6 +61,8 @@ export interface ModelVendor {
   readonly vendor: string;
 }
 
+export type TokenReports = 'reported' | 'none';
+
 export interface HarnessTelemetry {
   readonly harness: HarnessID;
   readonly vendor: string;
@@ -70,6 +72,7 @@ export interface HarnessTelemetry {
   readonly processNames: readonly string[];
   readonly sessionDirectory: SessionDirectory;
   readonly quirks: HarnessQuirks;
+  readonly tokens: TokenReports;
   readonly logs: LogReader | undefined;
   readonly traces: TraceReader | undefined;
   readonly sources: (env: Env, files: UsageFiles) => readonly UsageSource[];

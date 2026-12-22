@@ -5,6 +5,7 @@ import { OtelReportError } from '@better-effect/zf-harness-contract/otel';
 import type { LogRecord, UsageFiles } from '@better-effect/zf-harness-contract/otel';
 import { grokLogEvent } from '../src/otel/events.ts';
 import { grokTarget, grokTelemetry } from '../src/otel/index.ts';
+import { grokEvents } from '../src/otel/session-events.ts';
 
 const NOW = Date.parse('2026-12-20T10:00:00Z');
 const CONFIG = `${MEMORY_HOME}/.grok/config.toml`;
@@ -24,7 +25,7 @@ function filesOf(found: 'none' | 'broken'): UsageFiles {
   };
 }
 
-describe('grok otel: unit tests generated from this BDD description: Given the Grok event mapper, the usage sources and the setup target, When a record, an env or a config file goes in, Then the event, the sources and the printed lines match what the adapter gave before the move, and a config with its own telemetry table or an unreadable store gives a failure line or no event (GKO-01, GKO-02, GKO-03, GKO-04, GKO-05)', () => {
+describe('grok otel: unit tests generated from this BDD description: Given the Grok event mapper, the usage sources and the setup target, When a record, an env or a config file goes in, Then the event, the sources and the printed lines match what the adapter gave before the move, and a config with its own telemetry table or an unreadable store gives a failure line or no event (GKO-01, GKO-02, GKO-03, GKO-04, GKO-05, GKO-06, GKO-07, GKO-08)', () => {
   it('[GKO-01] the entry names the harness, its vendor, its service and its session key, and has no trace reader (valid)', () => {
     expect(grokTelemetry.harness).toBe('grok');
     expect(grokTelemetry.vendor).toBe('xai');
@@ -92,5 +93,74 @@ describe('grok otel: unit tests generated from this BDD description: Given the G
     const empty = memorySetup({});
     await run(grokTarget.check(empty.setup));
     expect(empty.lines).toStrictEqual(['SKIP Grok is not installed']);
+  });
+
+  it('[GKO-06] a recorded turn_completed line gives a model-end event with 14650 in, 10112 cached and 61 out, and the entry reports tokens (valid)', () => {
+    const line = {
+      timestamp: 1_797_225_585,
+      timestamp_us: 1_797_225_585_815_329,
+      params: {
+        sessionId: 's-24',
+        update: {
+          sessionUpdate: 'turn_completed',
+          usage: {
+            inputTokens: 24_762,
+            outputTokens: 61,
+            totalTokens: 24_823,
+            cachedReadTokens: 10_112,
+            cacheCreationTokens: 0,
+          },
+        },
+      },
+    };
+    const ends = grokEvents([line], '').filter((event) => event.kind === 'model-end');
+    expect(ends).toHaveLength(1);
+    expect(ends[0]).toMatchObject({ tokensIn: 14_650, tokensCached: 10_112, tokensOut: 61 });
+    expect(grokTelemetry.tokens).toBe('reported');
+  });
+
+  it('[GKO-07] a usage with no cachedReadTokens gives 0 cached and all input as in, and cached over input gives 0 in (invalid, exceptional)', () => {
+    const turn = (usage: Readonly<Record<string, number>>): readonly unknown[] => [
+      {
+        timestamp_us: 1_797_225_585_815_329,
+        params: { sessionId: 's-1', update: { sessionUpdate: 'turn_completed', usage } },
+      },
+    ];
+    const end = (usage: Readonly<Record<string, number>>) =>
+      grokEvents(turn(usage), '').find((event) => event.kind === 'model-end');
+    expect(end({ inputTokens: 500, outputTokens: 5 })).toMatchObject({
+      tokensIn: 500,
+      tokensCached: 0,
+    });
+    expect(end({ inputTokens: 50, outputTokens: 5, cachedReadTokens: 80 })).toMatchObject({
+      tokensIn: 0,
+      tokensCached: 80,
+    });
+  });
+
+  it('[GKO-08] a usage record with modelCalls gives an event with that count of requests, and a missing, zero, negative or non-numeric count leaves it out (valid, invalid, exceptional)', () => {
+    const end = (usage: Readonly<Record<string, unknown>>) =>
+      grokEvents(
+        [
+          {
+            timestamp_us: 1_797_225_585_815_329,
+            params: {
+              sessionId: 's-1',
+              update: {
+                sessionUpdate: 'turn_completed',
+                usage: { inputTokens: 500, outputTokens: 5, ...usage },
+              },
+            },
+          },
+        ],
+        '',
+      ).find((event) => event.kind === 'model-end');
+    expect(end({ modelCalls: 40 })).toMatchObject({ requests: 40, tokensIn: 500 });
+    expect(end({ modelCalls: 1 })?.requests).toBe(1);
+    for (const modelCalls of [undefined, 0, -2, Number.NaN, '40', null]) {
+      const event = end({ modelCalls });
+      expect(event).toBeDefined();
+      expect(event).not.toHaveProperty('requests');
+    }
   });
 });

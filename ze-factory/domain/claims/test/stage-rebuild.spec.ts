@@ -1,10 +1,8 @@
 import { err, ok, op, panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { PickError } from '@better-effect/tools-pick';
-import { TrackerError } from '@better-effect/zf-model';
-import type { Board, BoardPull, IssueSnapshot, PullSnapshot } from '@better-effect/zf-model';
-import type { TrackerPort } from '@better-effect/zf-ports';
-import { SAMPLE_SHA, sampleIssue } from '@better-effect/zf-testkit';
+import type { TrackerError } from '@better-effect/zf-model';
+import { sampleIssue } from '@better-effect/zf-testkit';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import {
   STAGE_FAIL_LIMIT,
@@ -15,102 +13,19 @@ import {
   stageKeysOf,
 } from '../src/stage-rebuild.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
-import type { CandidateRig, CandidateSeed } from '../src/testkit/candidate-rig.ts';
-import type { CandidatePorts } from '../src/candidate-ports.ts';
+import {
+  OUTAGE,
+  boardOf,
+  boardPull,
+  methods,
+  portsWith,
+  pullSnapshot,
+  rebuild,
+  rebuildRig,
+  seven,
+} from './support/stage-rebuild-world.ts';
 
-function pullSnapshot(number: number, issue: number): PullSnapshot {
-  return {
-    number,
-    title: `pull ${String(number)}`,
-    url: `https://github.com/octo/repo/pull/${String(number)}`,
-    body: `Closes #${String(issue)}\nBody.`,
-    draft: false,
-    state: 'open',
-    mergeable: 'MERGEABLE',
-    mergeState: 'clean',
-    branch: `issue-${String(issue)}`,
-    headSha: SAMPLE_SHA,
-    checks: [],
-    reviews: [],
-    reviewComments: [],
-  };
-}
-
-function boardPull(number: number, issue: number, patch: Partial<BoardPull> = {}): BoardPull {
-  return {
-    number,
-    draft: false,
-    branch: `issue-${String(issue)}`,
-    headSha: SAMPLE_SHA,
-    body: `Closes #${String(issue)}\nBody.`,
-    labels: [],
-    updatedAt: 'p1',
-    ...patch,
-  };
-}
-
-function boardOf(issues: readonly IssueSnapshot[], pulls: readonly BoardPull[]): Board {
-  return {
-    issues: issues.map((issue) => ({
-      number: issue.number,
-      title: issue.title,
-      labels: issue.labels,
-      createdAt: issue.createdAt,
-      body: issue.body,
-      blockedBy: 0,
-      blocking: 0,
-      updatedAt: 'i1',
-    })),
-    pulls,
-    claimRefs: new Set(),
-    now: 0,
-  };
-}
-
-function rebuildRig(
-  issues: readonly IssueSnapshot[],
-  pulls: readonly PullSnapshot[],
-  pullLabels: Readonly<Record<number, readonly string[]>>,
-  seed: CandidateSeed = {},
-): CandidateRig {
-  return candidateRig({ issues, pulls, pullLabels, ...seed });
-}
-
-async function rebuild(r: CandidateRig, board: Board): Promise<void> {
-  const result = await rebuildStageViews(r.ports, board)({});
-  if (result.kind !== 'ok') panic(new Error(`rebuildStageViews did not return: ${result.kind}`));
-}
-
-function portsWith(r: CandidateRig, patch: Partial<TrackerPort>): CandidatePorts {
-  return { ...r.ports, tracker: { ...r.tracker, ...patch } };
-}
-
-const OUTAGE = new TrackerError({
-  message: 'down',
-  class: 'outage',
-  status: 502,
-  write: true,
-});
-
-function methods(r: CandidateRig): readonly string[] {
-  return r.tracker.calls.map((call) => call.method);
-}
-
-function seven(): {
-  readonly issues: readonly IssueSnapshot[];
-  readonly pulls: readonly PullSnapshot[];
-  readonly board: Board;
-} {
-  const issues = [11, 12, 13, 14, 15, 16, 17].map((n) => redIssue(n));
-  const pulls = issues.map((issue) => pullSnapshot(issue.number + 50, issue.number));
-  const board = boardOf(
-    issues,
-    pulls.map((pull) => boardPull(pull.number, pull.number - 50)),
-  );
-  return { issues, pulls, board };
-}
-
-describe('stage rebuild: unit tests generated from this BDD description: Given the board of open issues and open PRs, When the claim tick rebuilds the stage label of each open PR, Then each PR that starts with Closes #<n> and differs from the stage label of its issue is repaired from fresh reads, at most five in one tick, each change is checked once, a failed repair is tried again in the next tick, a PR that matches, has no Closes line or has no open issue costs no call, the PR is read before the issue, a tick that claims runs no rebuild, a pass stops at its first failed copy and at its time limit, a PR that failed twice is skipped until it changes, and a rebuild that throws never changes the result of the tick', () => {
+describe('stage rebuild: unit tests generated from this BDD description: Given the board of open issues and open PRs, When the claim tick rebuilds the stage label of each open PR, Then each PR that starts with Closes #<n> and differs from the stage label of its issue is repaired from fresh reads, at most five in one tick and at most one in a tick that claimed (so a busy runner never starves the rebuild), each change is checked once, a failed repair is tried again in the next tick, a PR that matches, has no Closes line or has no open issue costs no call, the PR is read before the issue, a pass stops at its first failed copy and at its time limit, a PR that failed twice is skipped until it changes, and a rebuild that throws never changes the result of the tick', () => {
   it('[ADSR-01] a PR with no label and an issue with stage:red gets stage:red, and its key is seen (valid)', async () => {
     const r = rebuildRig([redIssue(7)], [pullSnapshot(61, 7)], { 61: [] });
     await rebuild(r, boardOf([redIssue(7)], [boardPull(61, 7)]));
@@ -181,25 +96,6 @@ describe('stage rebuild: unit tests generated from this BDD description: Given t
     await rebuild(r, board);
     expect(r.tracker.pullLabelsOf(61)).toStrictEqual(['stage:red']);
     expect(r.memory.stageSeen.size).toBe(1);
-  });
-
-  it('[ADSR-07] claimForFreeSlots that claims an item makes no rebuild call and leaves the PR as it was (valid)', async () => {
-    const waiting = sampleIssue({ number: 9, labels: ['stage:approval'] });
-    const r = candidateRig({
-      issues: [redIssue(7), waiting],
-      pulls: [pullSnapshot(61, 9)],
-      pullLabels: { 61: ['stage:plan'] },
-      numbers: [7, 9],
-      boardPulls: [boardPull(61, 9, { labels: ['stage:plan'] })],
-    });
-    const result = await claimForFreeSlots(r.ports, { now: r.clock.now(), exclude: [] })({});
-    if (result.kind !== 'ok') panic(new Error(`tick did not return: ${result.kind}`));
-    expect(result.value.claimed).toHaveLength(1);
-    expect(methods(r)).toContain('postComment');
-    expect(
-      methods(r).filter((name) => name === 'pullLabels' || name === 'labelPull'),
-    ).toStrictEqual([]);
-    expect(r.tracker.pullLabelsOf(61)).toStrictEqual(['stage:plan']);
   });
 
   it('[ADSR-08] a board read that fails makes no rebuild call (exceptional)', async () => {

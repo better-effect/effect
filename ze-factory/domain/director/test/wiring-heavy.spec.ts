@@ -1,9 +1,24 @@
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_CLOCK, err, op, run } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, err, fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DROPPED_TEXT, heavyQueue, memoryLanes } from '@better-effect/zf-heavy-queue';
-import { ExecError, HOME_VARIABLE, StateError, serialLock, valueOp } from '@better-effect/zf-model';
-import type { ExecInput, ExecOutput, HeavyLanes, LaneHolder } from '@better-effect/zf-ports';
+import type { HeavyQueue, HeavyRequest, Queued } from '@better-effect/zf-heavy-queue';
+import { patchSlot } from '@better-effect/zf-state';
+import {
+  ExecError,
+  HOME_VARIABLE,
+  StateError,
+  freshTiming,
+  serialLock,
+  valueOp,
+} from '@better-effect/zf-model';
+import type {
+  ExecInput,
+  ExecOutput,
+  HeavyLanes,
+  LaneGroup,
+  LaneHolder,
+} from '@better-effect/zf-ports';
 import {
   SAMPLE_ISSUE,
   SAMPLE_SLOT,
@@ -25,12 +40,21 @@ import type { TestDeps } from './support/context.ts';
 const OTHER_SLOT = 'mbp-worker-2';
 const OTHER_ISSUE = 77;
 const HOLD_MS = 15;
+const ANY_NUMBER: unknown = expect.any(Number);
+const ISO = '2026-12-18T10:00:00Z';
 const BASE = { mainSha: 'abc', dirty: [], newerSelf: false };
 
 function heavyOf(base: TestDeps, lanes: HeavyLanes, width = 1) {
   return heavyQueue(
-    { clock: DEFAULT_CLOCK, log: base.log, lanes, pid: 1, home: '/h' },
-    { width, slowWaitMs: 600_000, pollMs: 1 },
+    {
+      clock: DEFAULT_CLOCK,
+      log: base.log,
+      lanes,
+      shortLanes: lanes,
+      pid: 1,
+      home: '/h',
+    },
+    { width, shortWidth: width, slowWaitMs: 600_000, pollMs: 1 },
   );
 }
 
@@ -110,7 +134,7 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
         'heavy-queued',
         { kind: 'prepare', label: 'prepare-1.log', issue: SAMPLE_ISSUE, ahead: 0 },
       ],
-      [SAMPLE_SLOT, 'heavy-started', { waitMs: 0, lane: 0 }],
+      [SAMPLE_SLOT, 'heavy-started', { waitMs: ANY_NUMBER, lane: 0 }],
       [SAMPLE_SLOT, 'heavy-ended', expect.objectContaining({ result: 'ok', kind: 'prepare' })],
     ]);
     expect(calls.calls.map((call) => call.command)).toStrictEqual(['pnpm', 'git']);
@@ -215,12 +239,64 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     expect(result.kind).toBe('ok');
   });
 
+  it('[ADWH-07] a heavy command of the prepare context and of the request context adds its queue wait to the timing of the slot (valid)', async () => {
+    const { c } = contextOf();
+    const waiting: HeavyQueue = {
+      waitingSince: () => undefined,
+      run: <A, E>(
+        _request: HeavyRequest,
+        _cancelled: () => boolean,
+        work: Op<A, E>,
+      ): Op<Queued<A>, E> =>
+        op<{ errors: E }>('waiting-queue')(async (ctx): Promise<Queued<A>> => {
+          const value = await ctx.use(work);
+          return { kind: 'ran', value, waitMs: 4200, runMs: 0 };
+        }),
+    };
+    const wired = { ...c, heavy: waiting };
+    await run(
+      patchSlot(wired.cell, SAMPLE_SLOT, (record) =>
+        record.run === null
+          ? record
+          : { ...record, run: { ...record.run, timing: freshTiming('claim-an-item', ISO) } },
+      ),
+    );
+    const input: ExecInput = { command: 'pnpm', args: ['install'], timeout: 1000 };
+    await run(prepareExec(wired, SAMPLE_SLOT, SAMPLE_ISSUE)(input));
+    await run(requestContextOf(wired, SAMPLE_SLOT, { aborted: false }).exec(input));
+    expect(wired.cell.get().slots[0]?.run?.timing?.heavyWaitMs).toBe(8400);
+  });
+
+  it('[ADWH-08] a wait of a slot whose run has no timing, or of a slot with no run, changes nothing and does not fail the command (exceptional)', async () => {
+    const { c } = contextOf();
+    const waiting: HeavyQueue = {
+      waitingSince: () => undefined,
+      run: <A, E>(
+        _request: HeavyRequest,
+        _cancelled: () => boolean,
+        work: Op<A, E>,
+      ): Op<Queued<A>, E> =>
+        op<{ errors: E }>('waiting-queue')(async (ctx): Promise<Queued<A>> => {
+          const value = await ctx.use(work);
+          return { kind: 'ran', value, waitMs: 4200, runMs: 0 };
+        }),
+    };
+    const wired = { ...c, heavy: waiting };
+    const input: ExecInput = { command: 'pnpm', args: ['install'], timeout: 1000 };
+    const before = wired.cell.get();
+    const result = await run(prepareExec(wired, SAMPLE_SLOT, SAMPLE_ISSUE)(input));
+    const nobody = await run(requestContextOf(wired, 'nobody', { aborted: false }).exec(input));
+    expect(result.kind).toBe('ok');
+    expect(nobody.kind).toBe('ok');
+    expect(wired.cell.get().slots).toStrictEqual(before.slots);
+  });
+
   it('[ADWH-06] the loop builds the queue from the heavy queue config, the lanes of the caller, the pid and the runner home of the host (valid)', async () => {
     const base = testDeps();
-    const widths: number[] = [];
+    const widths: (readonly [number, string])[] = [];
     const holders: LaneHolder[] = [];
-    const lanes = (width: number): HeavyLanes => {
-      widths.push(width);
+    const lanes = (width: number, group: LaneGroup): HeavyLanes => {
+      widths.push([width, group]);
       const inner = memoryLanes(width);
       return {
         take: (holder) => {
@@ -230,15 +306,96 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       };
     };
     const queue = heavyQueueOf(
-      { ...base.plan.config, heavyQueue: { width: 3, slowWaitMinutes: 4 } },
+      {
+        ...base.plan.config,
+        heavyQueue: { width: 3, shortWidth: 2, longGates: ['preflight'], slowWaitMinutes: 4 },
+      },
       { ...base.deps, lanes, env: { [HOME_VARIABLE]: '/runner-home' } },
     );
-    const request = { kind: 'gate', slot: 'one', issue: 5, label: 'x.log' } as const;
+    const request = {
+      kind: 'gate',
+      slot: 'one',
+      issue: 5,
+      label: 'x.log',
+      gate: 'preflight',
+    } as const;
     const queued = await run(queue.run(request, () => false, valueOp('ran')));
-    expect(widths).toStrictEqual([3]);
+    expect(widths).toStrictEqual([
+      [3, 'long'],
+      [2, 'short'],
+    ]);
     expect(queued.kind === 'ok' ? queued.value.kind : 'none').toBe('ran');
     expect(
       holders.map((holder) => [holder.pid, holder.home, holder.slot, holder.issue]),
     ).toStrictEqual([[base.deps.host.pid, '/runner-home', 'one', 5]]);
+  });
+  it('[ADWH-09] the queue of the loop gives the gates of the config list their own lane group: a prepare job and a short gate start beside a running preflight at once (valid)', async () => {
+    const base = testDeps();
+    const config = {
+      ...base.plan.config,
+      heavyQueue: { ...base.plan.config.heavyQueue, shortWidth: 2 },
+    };
+    const clock = fakeClock({ now: 1_000, sleep: 'virtual' });
+    const queue = heavyQueueOf(config, {
+      ...base.deps,
+      clock,
+      lanes: memoryLanes,
+      env: {},
+    });
+    const order: string[] = [];
+    const release = Promise.withResolvers<null>();
+    const started = Promise.withResolvers<null>();
+    const held = op('gate')(async () => {
+      order.push('gate-start');
+      started.resolve(null);
+      await release.promise;
+      order.push('gate-end');
+      return 'gate';
+    });
+    const quick = (name: string): Op<string> =>
+      op(name)(async () => {
+        order.push(`${name}-start`);
+        await Promise.resolve();
+        order.push(`${name}-end`);
+        return name;
+      });
+    const gate = run(
+      queue.run(
+        { kind: 'gate', slot: 'one', issue: 5, label: 'g', gate: 'preflight' },
+        () => false,
+        held,
+      ),
+    );
+    await started.promise;
+    const [prepare, short] = await Promise.all([
+      run(
+        queue.run(
+          { kind: 'prepare', slot: 'two', issue: 6, label: 'p1' },
+          () => false,
+          quick('p1'),
+        ),
+      ),
+      run(
+        queue.run(
+          { kind: 'gate', slot: 'three', issue: 7, label: 'v', gate: 'vocabulary' },
+          () => false,
+          quick('v'),
+        ),
+      ),
+    ]);
+    const waits = [prepare, short].map((done) =>
+      done.kind === 'ok' && done.value.kind === 'ran' ? done.value.waitMs : -1,
+    );
+    expect(waits).toStrictEqual([0, 0]);
+    expect(order.toSorted()).toStrictEqual([
+      'gate-start',
+      'p1-end',
+      'p1-start',
+      'v-end',
+      'v-start',
+    ]);
+    release.resolve(null);
+    expect((await gate).kind).toBe('ok');
+    expect(order.at(-1)).toBe('gate-end');
   });
 });

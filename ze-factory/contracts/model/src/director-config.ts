@@ -2,10 +2,14 @@ import type { Command, HarnessID, JobName } from './model.ts';
 
 export interface HeavyQueueConfig {
   readonly width: number;
+  readonly shortWidth: number;
+  readonly longGates: readonly string[];
   readonly slowWaitMinutes: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
+  shortWidth: 1,
+  longGates: Object.freeze(['preflight']),
   slowWaitMinutes: 10,
 });
 export const HEAVY_WIDTH_MAX = 8;

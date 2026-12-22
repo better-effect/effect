@@ -194,10 +194,11 @@ export function endLineInputOf(
   reason: EndReason,
   ledger: readonly RunSummary[],
   live: readonly LiveClaim[],
+  usageUnknown: number,
 ): EndLineInput {
   const outcomes = new Map<string, number>();
   for (const run of ledger) outcomes.set(run.outcome, (outcomes.get(run.outcome) ?? 0) + 1);
-  return { reason, outcomes, liveClaims: live.map((claim) => claim.issue) };
+  return { reason, outcomes, liveClaims: live.map((claim) => claim.issue), usageUnknown };
 }
 
 export function runTable(ledger: readonly RunSummary[]): readonly string[] {

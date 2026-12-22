@@ -1,7 +1,13 @@
 import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { FollowUp, Usage, WorkOrder, StateError, WorkState } from '@better-effect/zf-model';
-import type { FinishDeps, FinishRequest, FinishResult, GateRuntime } from '../finish-types.ts';
+import type {
+  FinishDeps,
+  FinishRequest,
+  FinishResult,
+  GateRuntime,
+  UsageInput,
+} from '../finish-types.ts';
 import { finishRun } from '../finish.ts';
 import { allowedEffectsOf } from '@better-effect/zf-effects';
 import { seedBench } from '@better-effect/zf-effects/testkit';
@@ -10,9 +16,11 @@ import {
   fakeExec,
   fakeLog,
   SAMPLE_MAIN_CLONE,
+  SAMPLE_PRICE_DATE,
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,
   sampleOrder,
+  sampleUsage,
 } from '@better-effect/zf-testkit';
 import type { ExecRule, FakeExec, FakeLog } from '@better-effect/zf-testkit';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
@@ -34,7 +42,9 @@ export const SELF_RULE: ExecRule = Object.freeze({
 export interface FinishSeed extends BenchSeed {
   readonly rules?: readonly ExecRule[];
   readonly usage?: Usage;
+  readonly usages?: readonly Usage[];
   readonly stoppedFlag?: boolean;
+  readonly capCutFlag?: boolean;
   readonly orderPatch?: Partial<WorkOrder>;
   readonly noOrder?: boolean;
   readonly resultText?: string;
@@ -62,7 +72,10 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
   readonly timeline: string[];
   readonly ended: { readonly slot: string; readonly transcript: string }[];
   readonly queued: HeavyRequest[];
-  readonly flags: { stopped: boolean };
+  readonly flags: { stopped: boolean; stopping: boolean; capCut: boolean };
+  readonly usageReads: UsageInput[];
+  readonly later: { readonly key: string; readonly work: Op<void, StateError> }[];
+  readonly usageUnknown: Set<string>;
   readonly running: Set<string>;
   readonly state: WorkState;
 }
@@ -95,6 +108,14 @@ export function recordingQueue(queued: HeavyRequest[]): HeavyQueue {
   };
 }
 
+function flagsOf(seed: FinishSeed): { stopped: boolean; stopping: boolean; capCut: boolean } {
+  return {
+    stopped: seed.stoppedFlag ?? false,
+    stopping: false,
+    capCut: seed.capCutFlag ?? false,
+  };
+}
+
 export function finishBench(seed: FinishSeed = {}): FinishBench {
   const state: WorkState = seed.state ?? 'plan';
   const b = seedBench({
@@ -122,15 +143,16 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       timeline.push(`removeWorktree ${path}`);
       return b.git.removeWorktree(path, force);
     },
-    writePatch: (cwd, file, index) =>
-      op<{ errors: GitError }>('bench-write-patch')(async (ctx) => {
-        await ctx.use(b.git.writePatch(cwd, file, index));
-        const at = file.lastIndexOf('/');
+    placePatch: (from, to) =>
+      op<{ errors: GitError }>('bench-place-patch')(async (ctx) => {
+        const token = await ctx.use(b.git.placePatch(from, to));
+        const at = to.lastIndexOf('/');
         await ctx.use(
           attempt(
-            b.files.runs.write(file.slice(0, at), file.slice(at + 1), seed.patchText ?? 'diff\n'),
+            b.files.runs.write(to.slice(0, at), to.slice(at + 1), seed.patchText ?? 'diff\n'),
           ),
         );
+        return token;
       }),
     markWorktree: (path, runID, instance) => {
       seed.crash?.();
@@ -147,7 +169,10 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
   }[] = [];
   const beatLog: string[] = [];
   const queued: HeavyRequest[] = [];
-  const flags = { stopped: seed.stoppedFlag ?? false };
+  const flags = flagsOf(seed);
+  const usageReads: UsageInput[] = [];
+  const later: { readonly key: string; readonly work: Op<void, StateError> }[] = [];
+  const usageUnknown = new Set<string>();
   const gating: GateRuntime = {
     queue: seed.queue ?? recordingQueue(queued),
     passes: seed.passes ?? memoryPasses(),
@@ -185,7 +210,18 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       };
       return async () => Promise.resolve(ok(value));
     },
-    usageOf: () => async () => Promise.resolve(ok(seed.usage ?? { tokens: 100, cost: 1 })),
+    usageOf: (input) => {
+      usageReads.push(input);
+      const script = seed.usages ?? [seed.usage ?? sampleUsage(100, 1)];
+      const value = script[Math.min(usageReads.length, script.length) - 1] ?? sampleUsage(100, 1);
+      return async () => Promise.resolve(ok(value));
+    },
+    later: (key, work) => {
+      later.push({ key, work });
+    },
+    usageUnknown,
+    stopping: () => flags.stopping,
+    pricesChecked: SAMPLE_PRICE_DATE,
     continuePaused: () => async () => Promise.resolve(ok(sampleClaimed())),
     endSession: (slot, transcript) => {
       timeline.push('endSession');
@@ -199,9 +235,11 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     mainClone: SAMPLE_MAIN_CLONE,
     worktreesFolder: '.worktrees',
     cooldownMs: 1_800_000,
+    failureWindowMs: 86_400_000,
     stopped: () => flags.stopped,
+    capCut: () => flags.capCut,
     commands: {
-      redScope: ['node', 'red-scope.ts'],
+      redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
       cleanRoom: ['node', 'clean-room', '{mainClone}'],
       cacheFolder: '.nx/cache',
     },
@@ -221,6 +259,9 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     ended,
     queued,
     flags,
+    usageReads,
+    later,
+    usageUnknown,
     running,
     state,
   };

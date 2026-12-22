@@ -191,6 +191,7 @@ export type ResultEffect =
   | {
       readonly kind:
         | 'mark-pr-ready'
+        | 'convert-pr-to-draft'
         | 'queue-pr'
         | 'enqueue-pr'
         | 'update-branch'
@@ -218,7 +219,18 @@ export type ResultEffect =
       readonly issue?: IssueTarget;
     }
   | { readonly kind: 'rerun-failed-jobs'; readonly run: number }
-  | { readonly kind: 'dismiss-review'; readonly review: number; readonly message: string };
+  | { readonly kind: 'dismiss-review'; readonly review: number; readonly message: string }
+  | {
+      readonly kind: 'reply-thread';
+      readonly pr: number;
+      readonly thread: string;
+      readonly bodyFile: string;
+    }
+  | {
+      readonly kind: 'resolve-thread' | 'reopen-thread';
+      readonly pr: number;
+      readonly thread: string;
+    };
 export type EffectKind = ResultEffect['kind'];
 export type ResultRequest =
   | { readonly kind: 'issue' | 'pr'; readonly number: number }
@@ -253,14 +265,28 @@ export interface JobResult {
   readonly summary: string;
   readonly note: string;
 }
+export interface UnpricedUse {
+  readonly model: string;
+  readonly tokens: number;
+}
 export interface TelemetryRow {
   readonly state: string;
   readonly verdict: string;
   readonly tokensIn: number;
+  readonly tokensCached: number;
   readonly tokensOut: number;
   readonly cost: number;
+  readonly unpriced: readonly UnpricedUse[];
 }
+export type UsageGap = 'no-session' | 'no-telemetry' | 'no-slot' | 'harness-reports-none';
+export type UsageWord = 'reported' | UsageGap;
 export interface Usage {
   readonly tokens: number | 'unknown';
-  readonly cost: number | 'unknown';
+  readonly tokensIn: number | 'unknown';
+  readonly tokensCached: number | 'unknown';
+  readonly tokensOut: number | 'unknown';
+  readonly cost: number | 'unknown' | 'unpriced';
+  readonly price: string;
+  readonly usage: UsageWord;
+  readonly unpriced: readonly UnpricedUse[];
 }

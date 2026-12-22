@@ -11,8 +11,9 @@ import {
   slowLine,
   start,
   told,
+  waitingSinceOf,
 } from '../src/queue-state.ts';
-import type { HeavyKind, QueueState } from '../src/queue-state.ts';
+import type { HeavyGroup, HeavyKind, QueueState } from '../src/queue-state.ts';
 
 const MINUTE = 60_000;
 
@@ -20,14 +21,15 @@ function added(
   state: QueueState,
   slot: string,
   label = `${slot}-cmd`,
-  kind: HeavyKind = 'gate',
+  group: HeavyGroup = 'long',
   now = 0,
+  kind: HeavyKind = 'gate',
 ): { readonly state: QueueState; readonly id: number } {
-  const entered = enqueue(state, { kind, slot, issue: 7, label }, now);
+  const entered = enqueue(state, { kind, slot, issue: 7, label }, now, group);
   return { state: entered.state, id: entered.job.id };
 }
 
-describe('queue state: unit tests generated from this BDD description: Given a pure queue of heavy jobs, When jobs are enqueued, started, ended, dropped and asked about, Then jobs start in first in first out order, a slot runs one job at a time, a slot that enqueues again goes behind the others, a wider queue starts more jobs at once, a waiting job can be dropped and the slow line is said once', () => {
+describe('queue state: unit tests generated from this BDD description: Given a pure queue of heavy jobs, When jobs are enqueued, started, ended, dropped and asked about, Then jobs start in first in first out order, a slot runs one job at a time, a slot that enqueues again goes behind the others, a wider queue starts more jobs at once, a waiting job can be dropped and the slow line is said once, and jobs of the long group and jobs of the short group never count each other for the turn, the jobs ahead, the wait of a slot or the running list of the slow line', () => {
   it('[HVQ-01] the first job in line starts first and the second waits until the first ends (valid)', () => {
     const a = added(emptyQueue(), 'one');
     const b = added(a.state, 'two');
@@ -93,12 +95,14 @@ describe('queue state: unit tests generated from this BDD description: Given a p
   });
 
   it('[HVQ-06] the slow line names the slot, the wait in whole minutes and the running jobs, only after the threshold and only once (valid, invalid)', () => {
-    const a = added(emptyQueue(), 'one', 'preflight');
-    const b = added(a.state, 'two', 'prepare-1.log', 'prepare', 0);
+    const a = added(emptyQueue(), 'one', 'prepare-0.log', 'short', 0, 'prepare');
+    const b = added(a.state, 'two', 'prepare-1.log', 'short', 0, 'prepare');
     const running = start(b.state, a.id);
     expect(slowLine(running, b.id, 9 * MINUTE, 10 * MINUTE)).toBeUndefined();
     const line = slowLine(running, b.id, 10 * MINUTE + 30_000, 10 * MINUTE);
-    expect(line).toBe('two: prepare-1.log waits 10 min for the heavy queue; running: preflight');
+    expect(line).toBe(
+      'two: prepare-1.log waits 10 min for the heavy queue; running: prepare-0.log',
+    );
     const said = told(running, b.id);
     expect(slowLine(said, b.id, 20 * MINUTE, 10 * MINUTE)).toBeUndefined();
     expect(slowLine(said, 999, 20 * MINUTE, 10 * MINUTE)).toBeUndefined();
@@ -109,8 +113,8 @@ describe('queue state: unit tests generated from this BDD description: Given a p
   });
 
   it('[HVQ-06B] the event details carry the kind, label, issue, jobs ahead and the times (valid)', () => {
-    const a = added(emptyQueue(), 'one', 'pnpm preflight');
-    const b = added(a.state, 'two', 'lint', 'prepare');
+    const a = added(emptyQueue(), 'one', 'pnpm install', 'short', 0, 'prepare');
+    const b = added(a.state, 'two', 'lint', 'short', 0, 'prepare');
     const job = b.state.waiting[1];
     expect(job === undefined ? undefined : queuedDetail(job, aheadOf(b.state, b.id))).toStrictEqual(
       {
@@ -126,5 +130,69 @@ describe('queue state: unit tests generated from this BDD description: Given a p
       result: 'failed',
       kind: 'prepare',
     });
+  });
+  it('[HVQ-30] a short job may start while a long job runs, and a long job may start while a short job runs (valid)', () => {
+    const gate = added(emptyQueue(), 'one', 'preflight', 'long');
+    const prepare = added(gate.state, 'two', 'install', 'short');
+    const running = start(prepare.state, gate.id);
+    expect(mayStart(running, prepare.id, 1)).toBe(true);
+    const both = start(running, prepare.id);
+    const next = added(both, 'three', 'lint', 'long');
+    expect(mayStart(next.state, next.id, 1)).toBe(false);
+    const other = added(emptyQueue(), 'one', 'install', 'short');
+    const busy = start(other.state, other.id);
+    const gated = added(busy, 'two', 'preflight', 'long');
+    expect(mayStart(gated.state, gated.id, 1)).toBe(true);
+  });
+
+  it('[HVQ-31] two short jobs obey the width of the group: one after the other at width 1 (valid, invalid)', () => {
+    const a = added(emptyQueue(), 'one', 'install-1', 'short');
+    const b = added(a.state, 'two', 'install-2', 'short');
+    expect(mayStart(b.state, a.id, 1)).toBe(true);
+    expect(mayStart(b.state, b.id, 1)).toBe(false);
+    const running = start(b.state, a.id);
+    expect(mayStart(running, b.id, 1)).toBe(false);
+    expect(mayStart(running, b.id, 2)).toBe(true);
+    expect(mayStart(end(running, a.id), b.id, 1)).toBe(true);
+  });
+
+  it('[HVQ-32] the jobs ahead count only the jobs of the same group (valid)', () => {
+    const gate = added(emptyQueue(), 'one', 'preflight', 'long');
+    const second = added(gate.state, 'two', 'lint', 'long');
+    const prepare = added(second.state, 'three', 'install', 'short');
+    const running = start(prepare.state, gate.id);
+    expect(aheadOf(running, prepare.id)).toBe(0);
+    expect(aheadOf(running, second.id)).toBe(1);
+    const third = added(running, 'four', 'install-2', 'short');
+    expect(aheadOf(third.state, third.id)).toBe(1);
+    const prepared = start(third.state, prepare.id);
+    expect(aheadOf(prepared, third.id)).toBe(1);
+    expect(aheadOf(prepared, second.id)).toBe(1);
+    expect(aheadOf(prepared, 999)).toBe(0);
+  });
+
+  it('[HVQ-33] the wait of a slot is the queue time of its own waiting job, and a running job of the other group is no wait (valid, invalid)', () => {
+    const gate = added(emptyQueue(), 'one', 'preflight', 'long', 10);
+    const prepare = added(gate.state, 'two', 'install', 'short', 20);
+    expect(waitingSinceOf(prepare.state, 'one')).toBe(10);
+    expect(waitingSinceOf(prepare.state, 'two')).toBe(20);
+    const running = start(prepare.state, gate.id);
+    expect(waitingSinceOf(running, 'one')).toBeUndefined();
+    expect(waitingSinceOf(running, 'two')).toBe(20);
+    expect(waitingSinceOf(running, 'three')).toBeUndefined();
+  });
+
+  it('[HVQ-34] the slow line names only the running jobs of the same group (valid, exceptional)', () => {
+    const gate = added(emptyQueue(), 'one', 'preflight', 'long');
+    const prepare = added(gate.state, 'two', 'install', 'short');
+    const waiting = added(prepare.state, 'three', 'install-2', 'short');
+    const running = start(start(waiting.state, gate.id), prepare.id);
+    expect(slowLine(running, waiting.id, 11 * MINUTE, 10 * MINUTE)).toBe(
+      'three: install-2 waits 11 min for the heavy queue; running: install',
+    );
+    const gated = added(start(prepare.state, prepare.id), 'four', 'lint', 'long');
+    expect(slowLine(gated.state, gated.id, 11 * MINUTE, 10 * MINUTE)).toBe(
+      'four: lint waits 11 min for the heavy queue; running: another runner',
+    );
   });
 });

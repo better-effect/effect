@@ -4,7 +4,7 @@ import { BEAT_INTERVAL_MS, beatInputOf, beatOnce, readOwnership, startBeat } fro
 import type { BeatInput } from '../src/beat.ts';
 import { markersOf } from '../src/claim-io.ts';
 import { claimLine } from '@better-effect/zf-process-rules';
-import { isoOf } from '@better-effect/zf-model';
+import { freshTiming, isoOf } from '@better-effect/zf-model';
 import type { DirectorState } from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 import type { BeatEnd } from '../src/claim-types.ts';
@@ -433,5 +433,46 @@ describe('beat: unit tests generated from this BDD description: Given a run that
       refs: [REF],
     });
     expect(await once(inputOf(r, []))).toBe('lost');
+  });
+
+  it('[ADBT-21] a beat that sees a new step records it in the timing at the clock (valid)', async () => {
+    const r = seeded();
+    const timing = freshTiming('claim-an-item', isoOf(SAMPLE_TIME));
+    await patchSlot(r.cell, SAMPLE_SLOT, (slot) =>
+      slot.run === null ? slot : { ...slot, run: { ...slot.run, step: 'write-the-code', timing } },
+    )({});
+    await r.clock.advance(MIN);
+    expect(await once(inputOf(r, []))).toBe('beaten');
+    expect(r.cell.get().slots[0]?.run?.timing?.steps).toStrictEqual([
+      { step: 'claim-an-item', at: isoOf(SAMPLE_TIME) },
+      { step: 'write-the-code', at: isoOf(r.clock.now()) },
+    ]);
+  });
+
+  it('[ADBT-22] a beat on a step that is already the last one adds nothing, and a run with no timing gets none (valid, regression)', async () => {
+    const r = seeded();
+    const timing = freshTiming('claim-an-item', isoOf(SAMPLE_TIME));
+    await patchSlot(r.cell, SAMPLE_SLOT, (slot) =>
+      slot.run === null ? slot : { ...slot, run: { ...slot.run, timing } },
+    )({});
+    await r.clock.advance(MIN);
+    expect(await once(inputOf(r, []))).toBe('beaten');
+    expect(r.cell.get().slots[0]?.run?.timing).toStrictEqual(timing);
+    const bare = seeded();
+    await bare.clock.advance(MIN);
+    expect(await once(inputOf(bare, []))).toBe('beaten');
+    expect(bare.cell.get().slots[0]?.run).not.toHaveProperty('timing');
+  });
+
+  it('[ADBT-23] a beat whose lease edit fails records no step (exceptional)', async () => {
+    const r = seeded();
+    const timing = freshTiming('claim-an-item', isoOf(SAMPLE_TIME));
+    await patchSlot(r.cell, SAMPLE_SLOT, (slot) =>
+      slot.run === null ? slot : { ...slot, run: { ...slot.run, step: 'write-the-code', timing } },
+    )({});
+    await r.clock.advance(MIN);
+    r.tracker.failNext('editComment', 'ambiguous-write', { applied: false });
+    expect(await once(inputOf(r, []))).toBe('unknown');
+    expect(r.cell.get().slots[0]?.run?.timing).toStrictEqual(timing);
   });
 });

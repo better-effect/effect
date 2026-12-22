@@ -26,6 +26,7 @@ import type {
   Exec,
   GitPort,
   HeavyLanes,
+  LaneGroup,
   Log,
   SignalPort,
   TrackerPort,
@@ -92,7 +93,7 @@ export interface LoopDeps {
   readonly cell?: StateCell;
   readonly board: (repository: string) => BoardSource;
   readonly attempts: AttemptLedgerOf;
-  readonly lanes: (width: number) => HeavyLanes;
+  readonly lanes: (width: number, group: LaneGroup) => HeavyLanes;
   readonly telemetry: TelemetryReaderOf;
   readonly token: () => Op<string, TrackerError>;
   readonly ghCalls?: () => number;
@@ -128,6 +129,7 @@ export interface LoopMemory {
   ended: Map<string, BeatEnd>;
   watch: Map<string, WatchMemory>;
   finishing: Set<string>;
+  usageUnknown: Set<string>;
   endTranscript: Map<string, string>;
   defects: Map<string, number>;
   defected: Map<string, string>;
@@ -136,6 +138,7 @@ export interface LoopMemory {
   ledger: RunSummary[];
   tick: number;
   signal: StopSignal;
+  capDrainSince: number | undefined;
   fatal: string | undefined;
   fault: string | undefined;
   lastTry: Map<string, number>;
@@ -188,6 +191,7 @@ export function newMemory(): LoopMemory {
     ended: new Map(),
     watch: new Map(),
     finishing: new Set(),
+    usageUnknown: new Set(),
     endTranscript: new Map(),
     defects: new Map(),
     defected: new Map(),
@@ -202,6 +206,7 @@ export function newMemory(): LoopMemory {
     ledger: [],
     tick: 0,
     signal: NO_STOP,
+    capDrainSince: undefined,
     fatal: undefined,
     fault: undefined,
     lastTry: new Map(),

@@ -5,6 +5,7 @@ import type { SerialLock, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { isBuildDaemon } from './daemon.ts';
 import { workIgnored } from './ignored.ts';
+import { hiddenReason } from './scratch-keep.ts';
 import { MAIN_REF, scratchRootOf } from './worktree-plan.ts';
 
 export const ROOM_FOLDER = 'room';
@@ -124,6 +125,8 @@ export function changesOfRoom(git: GitPort, path: string): Op<Verdict> {
     if (dirty.value.length > 0) {
       return refused(`the room ${path} holds ${String(dirty.value.length)} changed paths`);
     }
+    const hidden = await ctx.use(hiddenReason(git, path));
+    if (hidden !== undefined) return refused(hidden);
     const ignored = await ctx.use(attemptGit(git.ignored(path)));
     if (!ignored.ok) {
       return refused(`the ignored files of the room ${path} cannot be read: ${ignored.detail}`);

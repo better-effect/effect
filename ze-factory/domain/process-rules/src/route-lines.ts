@@ -168,7 +168,7 @@ function buildLines(): Readonly<Record<LineName, RouteLine>> {
     ),
     queued: routeLine(
       'in-merge',
-      'When the PR is merged, or it is in the merge queue (mergeQueueEntry set) for the approved head',
+      'When the PR is merged, or it is in the merge queue (entry set) for the approved head',
       'mechanical',
     ),
     queue: routeLine('in-merge', 'Otherwise', 'mechanical', `${P}/merge/queue-a-merge.md`),

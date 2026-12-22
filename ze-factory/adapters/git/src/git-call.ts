@@ -1,9 +1,11 @@
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import path from 'node:path';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { REPOSITORY_LOCAL_VARIABLES } from '@better-effect/tools-io';
+import { REPOSITORY_LOCAL_VARIABLES, realPath } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
 import type { Command, Environment } from '@better-effect/zf-model';
+import { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from '@better-effect/zf-ports';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 
 export const GIT_LIMIT_MS = 60_000;
@@ -50,6 +52,32 @@ export function rawOf(exec: Exec, command: Command): GitRaw {
       if (result.kind !== 'failure') return panic(causeOf(result));
       return ctx.fail(gitFailure(call.args, '', errorMessage(result.error)));
     });
+}
+
+const PIN_WORD = Object.freeze(/^--(git-dir|work-tree)=/u);
+
+function realOr(target: string): string {
+  const real = realPath(target);
+  return real.kind === 'ok' ? real.value : path.resolve(target);
+}
+
+export function withoutModelCode(args: readonly string[]): readonly string[] {
+  const pinned = args.findIndex((word) => !PIN_WORD.test(word));
+  const at = pinned === -1 ? args.length : pinned;
+  const missing = [GIT_NO_HOOKS, GIT_NO_FSMONITOR].flatMap((words) =>
+    args.includes(words.at(-1) ?? '') ? [] : words,
+  );
+  return [...args.slice(0, at), ...missing, ...args.slice(at)];
+}
+
+export function guardedRaw(raw: GitRaw, mainClone: string): GitRaw {
+  const main = realOr(mainClone);
+  return (call) =>
+    raw(
+      call.cwd === undefined || realOr(call.cwd) === main
+        ? call
+        : { ...call, args: withoutModelCode(call.args) },
+    );
 }
 
 export function checkedOf(raw: GitRaw): GitOut {

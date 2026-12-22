@@ -1,7 +1,9 @@
 import path from 'node:path';
 import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
 import { HARNESS_ID_PATTERN, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
+import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
 import type { DirectorConfig } from './director-config.ts';
+import type { RunTiming } from './run-timing.ts';
 
 export {
   HARNESS_ID_PATTERN,
@@ -76,7 +78,6 @@ export type Outcome = ResultOutcome | 'ownership-lost' | 'stopped';
 export type RunOutcome = Exclude<Outcome, 'needs-input'>;
 export type ReleaseReason = 'done' | 'handoff' | 'waiting' | 'blocked' | 'stopped';
 export type MarkerReleaseReason = ReleaseReason | 'lease-expired';
-export type HoldBy = 'sigint' | 'stop-flag' | 'stop-file' | 'sweep-log' | 'cap' | 'breaker';
 export type EndReason =
   | 'drain'
   | 'now'
@@ -183,26 +184,6 @@ export interface Counters {
   readonly prsOpened: number;
   readonly failedAt: readonly string[];
 }
-export interface DirectorFailures {
-  readonly count: number;
-  readonly cause: string;
-}
-export interface Cooldown {
-  readonly issue: number;
-  readonly until: string;
-  readonly why: string;
-  readonly failures: number;
-  readonly director?: DirectorFailures;
-}
-export interface Hold {
-  readonly at: string;
-  readonly by: HoldBy;
-}
-export interface SweepLogRecord {
-  readonly issue: number;
-  readonly startCommentId: number | null;
-  readonly endCommentId: number | null;
-}
 export interface TerminalPlace {
   readonly name: string;
   readonly address: string;
@@ -258,6 +239,7 @@ export interface RunRecord {
   readonly screenHash: string | null;
   readonly lastWorkingAt: string | null;
   readonly unknownSince: string | null;
+  readonly timing?: RunTiming;
 }
 export interface SlotRecord {
   readonly slot: string;
@@ -323,6 +305,7 @@ export interface Flags {
   readonly dryRun: boolean;
   readonly once: boolean;
   readonly anyReviewer: boolean;
+  readonly allowUnpriced: boolean;
   readonly status: boolean;
   readonly stop: 'drain' | 'now' | undefined;
   readonly checkCore: boolean;
@@ -362,6 +345,7 @@ export interface StartPlan {
   readonly vendorPolicy: VendorPolicy;
   readonly coreDouble: boolean;
   readonly placement: string | undefined;
+  readonly pricesChecked: string;
 }
 export interface HostInfo {
   readonly pid: number;
@@ -382,6 +366,8 @@ export interface Limits {
   readonly heal: number;
   readonly polish: number;
   readonly itemCooldown: number;
+  readonly itemFailureWindow: number;
+  readonly capDrain: number;
   readonly pickWait: number;
   readonly wipPlan: number | undefined;
   readonly wipCode: number | undefined;

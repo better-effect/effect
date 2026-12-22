@@ -52,6 +52,15 @@ const EFFECTS: Readonly<Record<EffectKind, ResultEffect>> = Object.freeze({
   'close-issue': { kind: 'close-issue', reason: 'not planned', comment: 'no' },
   'rerun-failed-jobs': { kind: 'rerun-failed-jobs', run: 99 },
   'dismiss-review': { kind: 'dismiss-review', review: 5, message: 'stale' },
+  'convert-pr-to-draft': { kind: 'convert-pr-to-draft' },
+  'reply-thread': {
+    kind: 'reply-thread',
+    pr: 12,
+    thread: 'PRRT_kwDOabc',
+    bodyFile: 'bodies/reply-1.md',
+  },
+  'resolve-thread': { kind: 'resolve-thread', pr: 12, thread: 'PRRT_kwDOabc' },
+  'reopen-thread': { kind: 'reopen-thread', pr: 12, thread: 'PRRT_kwDOabc' },
 });
 
 const REQUESTS: Readonly<Record<ResultRequest['kind'], ResultRequest>> = Object.freeze({
@@ -191,5 +200,52 @@ describe('schemas: unit tests generated from this BDD description: Given a state
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain('#/slots/0/harness');
     }
+  });
+
+  it('[ADS-16] a run that holds timing passes the state check (valid)', () => {
+    const timed = sampleRun({
+      timing: {
+        stageSince: '2026-12-21T17:58:40Z',
+        round: 2,
+        roundSentAt: null,
+        agentMs: 1_210_000,
+        gatesMs: 244_000,
+        heavyWaitMs: 95_000,
+        refusedGate: 'clean-room',
+        steps: [
+          { step: 'claim-an-item', at: '2026-12-21T18:15:02.000Z' },
+          { step: 'write-the-code', at: '2026-12-21T18:15:11.000Z' },
+        ],
+      },
+    });
+    expect(
+      stateProblems(sampleState({ slots: [sampleSlot({ phase: 'running', run: timed })] })),
+    ).toStrictEqual([]);
+  });
+
+  it('[ADS-17] a run with no timing passes, and a sum that is no whole number or a key that the timing does not know fails (invalid)', () => {
+    expect(
+      stateProblems(sampleState({ slots: [sampleSlot({ phase: 'running', run: sampleRun() })] })),
+    ).toStrictEqual([]);
+    const timing = {
+      stageSince: null,
+      round: null,
+      roundSentAt: null,
+      agentMs: 0,
+      gatesMs: 0,
+      heavyWaitMs: 0,
+      refusedGate: null,
+      steps: [],
+    };
+    const wrong = { ...timing, agentMs: 1.5 };
+    const negative = sampleRun({ timing: wrong });
+    expect(
+      stateProblems(sampleState({ slots: [sampleSlot({ phase: 'running', run: negative })] })),
+    ).not.toStrictEqual([]);
+    const unknown = { ...timing, extra: 1 };
+    const extra = sampleRun({ timing: unknown });
+    expect(
+      stateProblems(sampleState({ slots: [sampleSlot({ phase: 'running', run: extra })] })),
+    ).not.toStrictEqual([]);
   });
 });

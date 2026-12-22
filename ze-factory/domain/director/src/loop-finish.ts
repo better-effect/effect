@@ -1,6 +1,8 @@
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError, SlotRecord, FollowUp } from '@better-effect/zf-model';
+import { withOrder } from '@better-effect/zf-model';
+import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect/zf-model';
+import { timed } from './finish-common.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { madeOf, noteBase, standHealed } from './loop-base.ts';
 import { dropBeat, noteFinished, startBeatFor } from './loop-memory.ts';
@@ -243,6 +245,10 @@ export function routeFinish(
   });
 }
 
+function ordering(run: RunRecord, stageSince: string | null, round: number | null): RunRecord {
+  return timed(run, withOrder(run.timing, stageSince, round));
+}
+
 function ordered(
   context: LoopContext,
   memory: LoopMemory,
@@ -257,7 +263,11 @@ function ordered(
         run:
           record.run === null
             ? null
-            : { ...record.run, entry: result.order.entry.path, step: result.step },
+            : {
+                ...ordering(record.run, result.stageSince, result.order.round),
+                entry: result.order.entry.path,
+                step: result.step,
+              },
       })),
     );
     const beat = memory.beats.get(claimed.slot);
@@ -279,6 +289,13 @@ function afterPrepare(
         await task.use(ordered(context, memory, claimed, outcome));
         return;
       case 'no-model': {
+        await task.use(
+          patchSlot(context.cell, slot, (record) =>
+            record.run === null
+              ? record
+              : { ...record, run: ordering(record.run, outcome.stageSince, null) },
+          ),
+        );
         const made = madeOf(outcome.result);
         await task.use(
           finishSlot(

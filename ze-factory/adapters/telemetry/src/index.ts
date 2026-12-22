@@ -123,3 +123,5 @@ export {
   windowOf,
 } from './director-reader.ts';
 export type { TelemetryInput } from './director-reader.ts';
+export { pathsOf } from './setup-context.ts';
+export type { Setup } from './setup-context.ts';

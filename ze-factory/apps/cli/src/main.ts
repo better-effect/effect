@@ -19,6 +19,7 @@ import {
 import { HEAVY_LANES_FOLDER, HOME_FILES, homeOf } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
+import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
 import { makeLog } from '@better-effect/zf-state';
 import {
   ghAuthToken,
@@ -108,6 +109,7 @@ function entryOf(): Op<number, ContributeExit> {
       sessionHost: DEFAULT_SESSION_HOST,
       core,
       tracker,
+      prices: { file: DEFAULT_PRICES, read: () => readPrices(DEFAULT_PRICES) },
       slotsOf,
     };
     try {
@@ -147,10 +149,11 @@ function entryOf(): Op<number, ContributeExit> {
               steps: stepsOf,
               tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
               attempts: attemptLedger,
-              lanes: (width) =>
+              lanes: (width, group) =>
                 fileLanes({
                   folder: path.join(homedir(), HEAVY_LANES_FOLDER),
                   width,
+                  group,
                   pid: process.pid,
                   isAlive,
                   clock: DEFAULT_CLOCK,

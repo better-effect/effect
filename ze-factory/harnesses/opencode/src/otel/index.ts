@@ -28,6 +28,9 @@ export const opencodeTelemetry: HarnessTelemetry = Object.freeze({
     marks: OPENCODE_TRACE_MARKS,
     usage: opencodeLineUsage,
   }),
+  tokens: 'none',
   sources: opencodeSources,
 });
 export { opencodeTarget } from './telemetry.ts';
+export { messagesQuery, opencodeEvents, partsQuery } from './events.ts';
+export { opencodeSource } from './usage.ts';

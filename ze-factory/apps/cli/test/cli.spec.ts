@@ -5,7 +5,8 @@ import type { Op } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { contribute, parseFlags, USAGE } from '../src/cli.ts';
 import { herdrHost } from '@better-effect/zf-session-host-herdr';
-import type { ContributeDeps, ContributeEnd } from '../src/cli.ts';
+import { TEST_PRICES } from './support/prices.ts';
+import type { ContributeDeps, ContributeEnd, PriceSource } from '../src/cli.ts';
 import { HARNESSES } from '../src/harnesses.ts';
 import { decodeConfig } from '../src/cli-config.ts';
 import {
@@ -93,6 +94,7 @@ async function started(
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly settings?: string;
     readonly git?: (base: World['git']) => GitPort;
+    readonly prices?: PriceSource;
   } = {},
 ): Promise<Started> {
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';
@@ -126,6 +128,7 @@ async function started(
       repositories.push(repository);
       return w.tracker;
     },
+    prices: over.prices ?? TEST_PRICES,
     slotsOf: (answer) =>
       ok(
         answer.lines.flatMap((line, at) =>
@@ -379,6 +382,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         sessionHost: herdrHost,
         core: () => w.core,
         tracker: () => w.tracker,
+        prices: TEST_PRICES,
         slotsOf: () => ok([]),
       }),
       {},
@@ -543,30 +547,48 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(text).not.toContain('claude');
   });
 
-  it('[AD-CLI-28] decodeConfig keeps the heavy queue section of the file, and gives width 1 and 10 minutes when a key or the section is missing (valid)', () => {
+  it('[AD-CLI-28] decodeConfig keeps the heavy queue section of the file, and gives width 1, short width 1, the long gates preflight and 10 minutes when a key or the section is missing (valid)', () => {
     const without = Object.fromEntries(
       Object.entries(sampleConfig()).filter(([key]) => key !== 'heavyQueue'),
     );
     const none = decodeConfig(JSON.stringify(without));
     expect(none.kind === 'ok' ? none.value.heavyQueue : undefined).toStrictEqual({
       width: 1,
+      shortWidth: 1,
+      longGates: ['preflight'],
       slowWaitMinutes: 10,
     });
     const wide = decodeConfig(
-      JSON.stringify({ ...sampleConfig(), heavyQueue: { width: 8, slowWaitMinutes: 3 } }),
+      JSON.stringify({
+        ...sampleConfig(),
+        heavyQueue: {
+          width: 8,
+          shortWidth: 4,
+          longGates: ['preflight', 'clean-room'],
+          slowWaitMinutes: 3,
+        },
+      }),
     );
     expect(wide.kind === 'ok' ? wide.value.heavyQueue : undefined).toStrictEqual({
       width: 8,
+      shortWidth: 4,
+      longGates: ['preflight', 'clean-room'],
       slowWaitMinutes: 3,
     });
     const half = decodeConfig(JSON.stringify({ ...sampleConfig(), heavyQueue: { width: 2 } }));
     expect(half.kind === 'ok' ? half.value.heavyQueue : undefined).toStrictEqual({
       width: 2,
+      shortWidth: 1,
+      longGates: ['preflight'],
       slowWaitMinutes: 10,
     });
+    const none2 = decodeConfig(
+      JSON.stringify({ ...sampleConfig(), heavyQueue: { longGates: [] } }),
+    );
+    expect(none2.kind === 'ok' ? none2.value.heavyQueue.longGates : undefined).toStrictEqual([]);
   });
 
-  it('[AD-CLI-29] decodeConfig refuses a heavy queue width that is no whole number from 1 to 8, a slow wait that is no positive whole number, and a section that is no object (invalid)', () => {
+  it('[AD-CLI-29] decodeConfig refuses a heavy queue width and short width that is no whole number from 1 to 8, a long gates list that is no list of non-empty names, a slow wait that is no positive whole number, and a section that is no object (invalid)', () => {
     const message = (heavyQueue: unknown): string => {
       const found = decodeConfig(JSON.stringify({ ...sampleConfig(), heavyQueue }));
       return found.kind === 'failure' ? found.error.message : 'ok';
@@ -574,6 +596,17 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     for (const bad of [0, 9, 1.5, -1, '2', null, true]) {
       expect(message({ width: bad })).toBe('the config file has no valid heavyQueue.width');
     }
+    for (const bad of [0, 9, 1.5, -1, '2', null, true]) {
+      expect(message({ shortWidth: bad })).toBe(
+        'the config file has no valid heavyQueue.shortWidth',
+      );
+    }
+    for (const bad of [[''], [1], 'preflight', null, {}, ['preflight', null]]) {
+      expect(message({ longGates: bad })).toBe('the config file has no valid heavyQueue.longGates');
+    }
+    expect(message({ width: 0, shortWidth: 0, longGates: 'x' })).toBe(
+      'the config file has no valid heavyQueue.width, heavyQueue.shortWidth, heavyQueue.longGates',
+    );
     for (const bad of [0, 2.5, '10', null]) {
       expect(message({ slowWaitMinutes: bad })).toBe(
         'the config file has no valid heavyQueue.slowWaitMinutes',
@@ -652,6 +685,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         sessionHost: herdrHost,
         core: () => w.core,
         tracker: () => w.tracker,
+        prices: TEST_PRICES,
         slotsOf: () => ok([]),
       }),
       {},
@@ -810,6 +844,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         sessionHost: herdrHost,
         core: () => w.core,
         tracker: () => w.tracker,
+        prices: TEST_PRICES,
         slotsOf: () => ok([]),
       }),
       {},
@@ -909,5 +944,31 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(text).toContain('orders: 0');
     expect(text).toContain('(3 h)');
     expect(text).toContain('unreadable: 0');
+  });
+
+  it('[AD-CLI-38] --allow-unpriced parses to allowUnpriced, a start with an unpriced slot ends with the refusal before any move, and the flag lets the start reach go with the plan date (valid, invalid)', async () => {
+    expect(flagsOf(['--allow-unpriced'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ allowUnpriced: true }),
+    });
+    const bare: PriceSource = {
+      file: '/p/prices.json',
+      read: () => ok({ checked: '2026-12-21', models: {} }),
+    };
+    const behind = { head: 'c'.repeat(40) };
+    const refused = await started(STUB_RUN, [...REPLIES, 'go'], { world: behind, prices: bare });
+    expect(errorOf(refused)).toMatchObject({
+      check: 'prices',
+      message: 'prices: no API list price for claude-opus-5-5, gpt-6-luna in /p/prices.json',
+    });
+    expect(refused.w.git.calls.map((call) => call.method)).not.toContain('standOn');
+    expect(refused.prompter.said.some((line) => line.startsWith('FAIL prices:'))).toBe(true);
+    const allowed = await started([...STUB_RUN, '--allow-unpriced'], [...REPLIES, 'go'], {
+      prices: bare,
+    });
+    const end = endOf(allowed);
+    expect(end.kind === 'go' ? end.plan.pricesChecked : '').toBe('2026-12-21');
+    expect(end.kind === 'go' ? end.plan.flags.allowUnpriced : false).toBe(true);
+    expect(allowed.prompter.said.some((line) => line.startsWith('WARN prices:'))).toBe(true);
   });
 });

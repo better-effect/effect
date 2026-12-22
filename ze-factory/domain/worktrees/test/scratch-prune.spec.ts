@@ -66,6 +66,7 @@ function inputOf(result: string | null = '/runs/saved.patch', keep: string[] = [
           return Promise.resolve(ok(result ?? undefined));
         },
         seal: () => async () => Promise.resolve(ok(true)),
+        discard: () => async () => Promise.resolve(ok(undefined)),
       }),
     },
   };
@@ -220,6 +221,7 @@ describe('scratch prune at start: unit tests generated from this BDD description
       'diffCachedRaw',
       'writePatch',
       'checkPatchApplied',
+      'placePatch',
     ] as const) {
       const git = world(dirty);
       git.failNext(method, 'broken');
@@ -227,7 +229,7 @@ describe('scratch prune at start: unit tests generated from this BDD description
       expect((await pruned(git, saves)).map((end) => end.kind)).toStrictEqual(['kept']);
       expect(removes(git)).toStrictEqual([]);
       expect(saves.asked.length > 0).toBe(
-        method === 'writePatch' || method === 'checkPatchApplied',
+        method === 'writePatch' || method === 'checkPatchApplied' || method === 'placePatch',
       );
     }
   });
@@ -310,5 +312,15 @@ describe('scratch prune at start: unit tests generated from this BDD description
       },
     ]);
     expect(removes(git)).toStrictEqual([]);
+  });
+
+  it('[ADSP-13] a clean scratch whose only content is a nested .git path stays, with no removal at all, and a failed search keeps it too (invalid, exceptional)', async () => {
+    const nested = world({ nested: { [SCRATCH]: ['inner/.GIT'] } });
+    expect(await pruned(nested, inputOf())).toStrictEqual([]);
+    expect(removes(nested)).toStrictEqual([]);
+    const failing = world();
+    failing.failNext('nestedGitPaths', 'broken');
+    expect(await pruned(failing, inputOf())).toStrictEqual([]);
+    expect(removes(failing)).toStrictEqual([]);
   });
 });

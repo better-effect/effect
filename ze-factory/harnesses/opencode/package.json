@@ -13,6 +13,12 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./otel": {
+      "@better-effect/source": "./src/otel/index.ts",
+      "types": "./src/otel/index.ts",
+      "import": "./src/otel/index.ts",
+      "default": "./src/otel/index.ts"
+    },
     "./package.json": "./package.json"
   },
   "dependencies": {

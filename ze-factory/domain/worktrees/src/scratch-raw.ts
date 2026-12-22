@@ -46,7 +46,7 @@ export function holdsGitlink(entries: readonly RawEntry[]): boolean {
 }
 
 export function isRegularChange(entry: RawEntry): boolean {
-  return (entry.status === 'A' || entry.status === 'M') && REGULAR_MODES.includes(entry.newMode);
+  return REGULAR_MODES.includes(entry.newMode);
 }
 
 export function listsGitlink(entries: string): boolean {

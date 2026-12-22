@@ -17,6 +17,26 @@ import {
   gate,
   setup,
 } from './support/gate-bench.ts';
+import {
+  AFFECTED_FILE,
+  ROOT,
+  assertion,
+  failedTasksFooter,
+  reportOf,
+  slowLog,
+  taskLog,
+} from './support/gate-logs.ts';
+
+const AFFECTED_FAIL = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
+
+function affectedLog(folder: string, specs: readonly string[]): string {
+  const task = `${folder.split('/').pop() ?? folder}:test`;
+  const report = reportOf(
+    specs.map((spec) => assertion(spec)),
+    { cwd: `${ROOT}/${folder}` },
+  );
+  return taskLog(task, report) + failedTasksFooter([task]);
+}
 
 function failedRepository(): string {
   return [
@@ -38,7 +58,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       present: [`${WORKTREE}/tools`],
       input: {
         commands: {
-          redScope: ['node', 'red-scope.ts'],
+          redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
           cleanRoom: ['node', 'clean-room', '{mainClone}', '{present}tools', '{present}ze-factory'],
           cacheFolder: '.nx/cache',
         },
@@ -125,20 +145,19 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result.kind === 'failed' ? result.cause : '').toContain('gate-output');
   });
 
-  it('[GAT-10] counts a timed-out group as passed when its specs pass alone', async () => {
-    const stdout = [
-      'build-lint  1.0s  ok',
-      'affected  2.0s  FAIL',
-      'repository  3.0s  ok',
-      'no-stubs  4.0s  ok',
-      '--- affected (.nx/preflight-logs/affected.log) ---',
-      'Worker did not start within 30s test/slow.spec.ts',
-    ].join('\n');
+  it('[GAT-10] counts a timed-out group as passed when its specs pass alone, and reruns them in the folder of their package with the path of their report', async () => {
+    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { result, s } = await gate({
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      files: { [AFFECTED_FILE]: slowLog() },
     });
     expect(result.kind).toBe('pass');
-    expect(s.exec.calls.some((call) => call.args.includes('test/slow.spec.ts'))).toBe(true);
+    const rerun = s.exec.calls.find((call) => call.args.includes('test/slow.spec.ts'));
+    expect(rerun).toMatchObject({
+      command: 'node',
+      args: ['/work/effect/node_modules/@rstest/core/bin/rstest.js', 'run', 'test/slow.spec.ts'],
+      cwd: `${WORKTREE}/tools`,
+    });
   });
 
   it('[GAT-10B] a failed repository, build-lint or no-stubs group is never counted as passed by a rerun: a changed-lint finding line that holds the word ETIMEDOUT names a spec that passes alone, and the preflight still fails and runs no rerun (invalid, exceptional)', async () => {
@@ -169,14 +188,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
   });
 
   it('[GAT-11] keeps the failure when the timed-out spec fails again', async () => {
-    const stdout = [
-      'build-lint  1.0s  ok',
-      'affected  2.0s  FAIL',
-      'repository  3.0s  ok',
-      'no-stubs  4.0s  ok',
-      '--- affected (.nx/preflight-logs/affected.log) ---',
-      'ETIMEDOUT test/slow.spec.ts',
-    ].join('\n');
+    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { result } = await gate({
       rules: [
         {
@@ -185,41 +197,39 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
         },
         { match: ['pnpm', 'preflight'], output: { stdout } },
       ],
+      files: { [AFFECTED_FILE]: slowLog() },
     });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
   });
 
   it('[GAT-12] accepts a failing affected group in a red run that expects red failures', async () => {
-    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { result } = await gate({
       input: { state: 'red', expectedRedFailures: true },
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } }],
+      files: { [AFFECTED_FILE]: affectedLog('tools', ['test/x.spec.ts']) },
+      git: { diff: 'tools/test/x.spec.ts\n' },
     });
     expect(result.kind).toBe('pass');
   });
 
   it('[GAT-12b] m5: a failing affected group in a spec that the RED commits changed is accepted', async () => {
-    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { result } = await gate({
       input: { state: 'red', expectedRedFailures: true },
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
-      files: {
-        [`${WORKTREE}/.nx/preflight-logs/affected.log`]:
-          'FAIL packages/x/test/x.spec.ts > [X-01] fails on the stub',
-      },
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } }],
+      files: { [AFFECTED_FILE]: affectedLog('packages/x', ['test/x.spec.ts']) },
       git: { diff: 'packages/x/test/x.spec.ts\npackages/x/src/x.ts\n' },
     });
     expect(result.kind).toBe('pass');
   });
 
   it('[GAT-12c] m5: a failing affected group in a spec that no RED commit changed is a follow-up that names the spec', async () => {
-    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { result } = await gate({
       input: { state: 'red', expectedRedFailures: true },
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } }],
       files: {
-        [`${WORKTREE}/.nx/preflight-logs/affected.log`]:
-          'FAIL packages/old/test/old.spec.ts > [OLD-01] was green\nFAIL packages/x/test/x.spec.ts > [X-01]',
+        [AFFECTED_FILE]:
+          affectedLog('packages/old', ['test/old.spec.ts']) +
+          affectedLog('packages/x', ['test/x.spec.ts']),
       },
       git: { diff: 'packages/x/test/x.spec.ts\n' },
     });
@@ -232,30 +242,28 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     );
   });
 
-  it('[GAT-12e] a failing spec that the log names relative to its project matches the changed file by its full path and not by a longer name (exceptional)', async () => {
-    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
+  it('[GAT-12e] a failing spec with the same short path in another package is not the changed spec: the report folder gives the exact path (exceptional)', async () => {
     const own = await gate({
       input: { state: 'red', expectedRedFailures: true },
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
-      files: { [`${WORKTREE}/.nx/preflight-logs/affected.log`]: 'FAIL test/x.spec.ts > [X-01]' },
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } }],
+      files: { [AFFECTED_FILE]: affectedLog('packages/x', ['test/x.spec.ts']) },
       git: { diff: 'packages/x/test/x.spec.ts\n' },
     });
     expect(own.result.kind).toBe('pass');
     const other = await gate({
       input: { state: 'red', expectedRedFailures: true },
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
-      files: { [`${WORKTREE}/.nx/preflight-logs/affected.log`]: 'FAIL st/x.spec.ts > [X-01]' },
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } }],
+      files: { [AFFECTED_FILE]: affectedLog('packages/other', ['test/x.spec.ts']) },
       git: { diff: 'packages/x/test/x.spec.ts\n' },
     });
-    expect(other.result.kind).toBe('follow-up');
+    expect(other.result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
   });
 
   it('[GAT-12d] m5: a failing spec with an empty diff of the RED commits is unverified and refused', async () => {
-    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { result } = await gate({
       input: { state: 'red', expectedRedFailures: true },
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
-      files: { [`${WORKTREE}/.nx/preflight-logs/affected.log`]: 'FAIL a/b.spec.ts' },
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } }],
+      files: { [AFFECTED_FILE]: affectedLog('tools', ['test/b.spec.ts']) },
     });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
   });
@@ -420,7 +428,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
   });
 
-  it('[GAT-18] runs the red scope with the head, the token and the condition flag', async () => {
+  it('[GAT-18] runs the red-scope command of the config with the head last, the token and the repository environment (valid)', async () => {
     const { result, s } = await gate({
       input: {
         state: 'red',
@@ -429,8 +437,11 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     });
     expect(result.kind).toBe('pass');
     const call = s.exec.calls.find((entry) => entry.args.includes('red-scope.ts'));
-    expect(call?.args[0]).toBe('--conditions=@better-effect/source');
-    expect(call?.args.at(-1)).toBe(FAKE_SHA);
+    expect(call?.args).toStrictEqual([
+      '--conditions=@better-effect/source',
+      'red-scope.ts',
+      FAKE_SHA,
+    ]);
     expect(call?.cwd).toBe(SAMPLE_MAIN_CLONE);
     expect(call?.env).toMatchObject({
       GITHUB_TOKEN: 'tok',
@@ -438,6 +449,27 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       GITHUB_HEAD_REF: 'issue-3570',
       PR_BODY: 'Closes #3570',
     });
+  });
+
+  it('[GAT-18A] a red-scope command that the config names with pnpm runs as pnpm with the head last and no inserted flag (valid)', async () => {
+    const { result, s } = await gate({
+      rules: [{ match: ['pnpm', '--silent', 'red-scope'] }],
+      input: {
+        state: 'red',
+        pull: { number: 7, branch: 'issue-3570', body: 'Closes #3570' },
+        commands: {
+          redScope: ['pnpm', '--silent', 'red-scope'],
+          cleanRoom: ['node', 'clean-room', '{mainClone}'],
+          cacheFolder: '.nx/cache',
+        },
+      },
+    });
+    expect(result.kind).toBe('pass');
+    const call = s.exec.calls.find(
+      (entry) => entry.command === 'pnpm' && entry.args.includes('red-scope'),
+    );
+    expect(call?.args).toStrictEqual(['--silent', 'red-scope', FAKE_SHA]);
+    expect(call?.cwd).toBe(SAMPLE_MAIN_CLONE);
   });
 
   it('[GAT-19] fails with gate-token when the token cannot be read', async () => {

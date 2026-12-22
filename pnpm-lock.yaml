@@ -703,6 +703,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../../lint
+      '@better-effect/tools-check-boundaries':
+        specifier: workspace:*
+        version: link:../check-boundaries
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:../hooks
@@ -837,6 +840,9 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../../contracts/ports
+      '@better-effect/zf-pricing':
+        specifier: workspace:*
+        version: link:../../support/pricing
     devDependencies:
       '@better-effect/zf-testkit':
         specifier: workspace:*
@@ -932,6 +938,9 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../../contracts/ports
+      '@better-effect/zf-pricing':
+        specifier: workspace:*
+        version: link:../../support/pricing
       '@better-effect/zf-process-rules':
         specifier: workspace:*
         version: link:../../domain/process-rules
@@ -963,6 +972,9 @@ importers:
         specifier: workspace:*
         version: link:../../domain/worktrees
     devDependencies:
+      '@better-effect/tools-process-docs':
+        specifier: workspace:*
+        version: link:../../support/process-docs
       '@better-effect/zf-heavy-queue':
         specifier: workspace:*
         version: link:../../domain/heavy-queue
@@ -1040,6 +1052,9 @@ importers:
       '@better-effect/zf-harness-contract':
         specifier: workspace:*
         version: link:../../contracts/harness
+      '@better-effect/zf-pricing':
+        specifier: workspace:*
+        version: link:../../support/pricing
       '@better-effect/zf-registry':
         specifier: workspace:*
         version: link:../registry
@@ -1565,6 +1580,12 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../../../packages/tools/io
+
+  ze-factory/support/pricing:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
 
   ze-factory/support/process-docs:
     dependencies:

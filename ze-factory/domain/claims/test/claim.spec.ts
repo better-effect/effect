@@ -15,7 +15,7 @@ import { markersOf } from '../src/claim-io.ts';
 import type { PullSnapshot } from '@better-effect/zf-model';
 import { claimLine, newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
-import { runIDOf } from '@better-effect/zf-model';
+import { isoOf, runIDOf } from '@better-effect/zf-model';
 import {
   EXPIRED_LEASE,
   LIVE_LEASE,
@@ -678,5 +678,39 @@ describe('claim: unit tests generated from this BDD description: Given a free it
       code: 'claim-ref',
       why: 'claim ref exists',
     });
+  });
+
+  it('[ADCL-35] the intent run holds a fresh timing: the step claim-an-item at the clock, no round, no wait (valid)', async () => {
+    const r = rig();
+    const result = await claim(r);
+    expect(result.kind).toBe('claimed');
+    expect(r.cell.get().slots[0]?.run?.timing).toStrictEqual({
+      stageSince: null,
+      round: null,
+      roundSentAt: null,
+      agentMs: 0,
+      gatesMs: 0,
+      heavyWaitMs: 0,
+      refusedGate: null,
+      steps: [{ step: 'claim-an-item', at: isoOf(r.clock.now()) }],
+    });
+  });
+
+  it('[ADCL-36] a claim that is rejected leaves no run and so no timing (invalid)', async () => {
+    const r = rig({ refs: [REF] });
+    const result = await claim(r);
+    expect(result.kind).not.toBe('claimed');
+    expect(r.cell.get().slots[0]?.run).toBeNull();
+  });
+
+  it('[ADCL-37] a claim whose run id carries the start of the tick stamps the run record and the first step at the clock of the claim (valid)', async () => {
+    const tick = SAMPLE_TIME - 47_000;
+    const r = rig();
+    const result = await claim(r, { runId: runIDOf(SAMPLE_AGENT, tick) });
+    expect(result.kind).toBe('claimed');
+    const run = r.cell.get().slots[0]?.run;
+    expect(run?.runId).toBe(runIDOf(SAMPLE_AGENT, tick));
+    expect(run?.phaseAt).toBe(isoOf(SAMPLE_TIME));
+    expect(run?.timing?.steps).toStrictEqual([{ step: 'claim-an-item', at: isoOf(SAMPLE_TIME) }]);
   });
 });

@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError, EndReason } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
+import { capDrainBound } from './loop-cap-drain.ts';
 import { abortTasks, controlsOf, countOf, finishAll } from './loop-run.ts';
 import type { StopSignal } from './steps.ts';
 import { onceDone } from './stop-policy.ts';
@@ -92,6 +93,7 @@ export function controlStep(
       await task.use(steps.applyStop({ signal }));
     }
     memory.signal = signal.kind === 'none' ? memory.signal : signal;
+    await task.use(capDrainBound(context, memory, now));
     const broken = await task.use(steps.checkBreakers({ now }));
     for (const line of broken) deps.log.warn(line);
     return task.use(stopStep(context, memory));

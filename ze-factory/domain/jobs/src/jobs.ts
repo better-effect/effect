@@ -12,7 +12,7 @@ import {
   isJobSlot,
   recordOf,
 } from './job-kit.ts';
-import type { JobIntervals, JobMemory, JobPorts } from './job-kit.ts';
+import type { JobIntervals, JobMemory, JobPorts, JobTraceState } from './job-kit.ts';
 import {
   LEASE_BEAT_MS,
   STANDBY_CHECK_MS,
@@ -53,7 +53,11 @@ interface StageInput {
 }
 
 export function jobMemory(): JobMemory {
-  return { lease: leaseMemory(), running: new Set<string>() };
+  return {
+    lease: leaseMemory(),
+    running: new Set<string>(),
+    traces: new Map<string, JobTraceState>(),
+  };
 }
 
 export function jobIntervalOf(limitsText: string, job: JobName): number | undefined {

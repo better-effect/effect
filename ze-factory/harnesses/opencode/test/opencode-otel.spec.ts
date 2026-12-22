@@ -3,7 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { MEMORY_BIN, MEMORY_HOME, memorySetup } from '@better-effect/zf-harness-contract/testkit';
 import { OtelReportError } from '@better-effect/zf-harness-contract/otel';
 import type { UsageFiles } from '@better-effect/zf-harness-contract/otel';
-import { opencodeEvents } from '../src/otel/events.ts';
+import { messagesQuery, opencodeEvents } from '../src/otel/events.ts';
 import { opencodeTarget, opencodeTelemetry } from '../src/otel/index.ts';
 
 const CONFIG = `${MEMORY_HOME}/.config/opencode/opencode.json`;
@@ -32,7 +32,7 @@ function filesOf(rows: 'empty' | 'broken'): UsageFiles {
   };
 }
 
-describe('opencode otel: unit tests generated from this BDD description: Given the OpenCode trace reader, the usage sources and the setup target, When a trace line, an env or a config file goes in, Then the usage, the sources and the printed lines match what the adapter gave before the move, and a line of another service, an empty span or an unreadable database gives nothing (OCO-01, OCO-02, OCO-03, OCO-04, OCO-05)', () => {
+describe('opencode otel: unit tests generated from this BDD description: Given the OpenCode trace reader, the usage sources and the setup target, When a trace line, an env or a config file goes in, Then the usage, the sources and the printed lines match what the adapter gave before the move, and a line of another service, an empty span or an unreadable database gives nothing (OCO-01, OCO-02, OCO-03, OCO-04, OCO-05, OCO-06, OCO-07)', () => {
   it('[OCO-01] the entry names the harness, its vendor and its trace service, and has no log reader (valid)', () => {
     expect(opencodeTelemetry.harness).toBe('opencode');
     expect(opencodeTelemetry.vendor).toBe('opencode');
@@ -119,5 +119,31 @@ describe('opencode otel: unit tests generated from this BDD description: Given t
     await run(opencodeTarget.enable(empty.setup));
     expect(empty.lines).toStrictEqual(['SKIP OpenCode is not installed']);
     expect([...empty.files.keys()]).toStrictEqual([]);
+  });
+
+  it('[OCO-06] a store row with tokens_cached gives a model-end event with the three counts, and the query asks for the cached column (valid)', () => {
+    const row = {
+      session: 'ses-o',
+      type: 'assistant',
+      created: 1000,
+      completed: 3000,
+      first_token: 1500,
+      model: 'model-x',
+      tokens_in: 70,
+      tokens_cached: 30,
+      tokens_out: 5,
+      cost: 0,
+    };
+    const ends = opencodeEvents([row], []).filter((event) => event.kind === 'model-end');
+    expect(ends).toHaveLength(1);
+    expect(ends[0]).toMatchObject({ tokensIn: 70, tokensCached: 30, tokensOut: 5 });
+    expect(opencodeEvents([{ ...row, tokens_cached: undefined }], [])[0]).toMatchObject({
+      tokensCached: 0,
+    });
+    expect(messagesQuery(0)).toContain("json_extract(data,'$.tokens.cache.read') as tokens_cached");
+  });
+
+  it('[OCO-07] the entry declares that it reports no tokens, because the recorded rows hold no assistant row with token counts (valid)', () => {
+    expect(opencodeTelemetry.tokens).toBe('none');
   });
 });

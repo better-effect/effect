@@ -1,4 +1,4 @@
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
@@ -48,6 +48,8 @@ export interface GitSeed {
   readonly tags?: string;
   readonly hashes?: Readonly<Record<string, string>>;
   readonly nested?: Readonly<Record<string, readonly string[]>>;
+  readonly attributes?: Readonly<Record<string, string>>;
+  readonly config?: Readonly<Record<string, string>>;
   readonly admins?: Readonly<Record<string, string | null>>;
   readonly gitFiles?: Readonly<Record<string, string>>;
 }
@@ -179,7 +181,15 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         ok(files.map((file) => seed.hashes?.[file] ?? RAW_NEW_SHA)),
       ),
     nestedGitPaths: (cwd) => inv('nestedGitPaths', [cwd], () => ok(seed.nested?.[cwd] ?? [])),
-    writePatch: (cwd, file, index) => inv('writePatch', [cwd, file, index], () => done),
+    checkAttributes: (cwd, paths, source) =>
+      inv('checkAttributes', [cwd, paths, source ?? null], () =>
+        ok(seed.attributes?.[`${cwd}|${source ?? 'tree'}`] ?? seed.attributes?.[cwd] ?? ''),
+      ),
+    configValue: (cwd, key) => inv('configValue', [cwd, key], () => ok(seed.config?.[key])),
+    writePatch: (cwd, index) =>
+      inv('writePatch', [cwd, index], () => ok(`${dirname(index)}/patch`)),
+    placePatch: (from, to) => inv('placePatch', [from, to], () => ok(`token:${to}`)),
+    dropPatch: (file, token) => inv('dropPatch', [file, token], () => done),
     checkPatchApplied: (cwd, file, index) =>
       inv('checkPatchApplied', [cwd, file, index], () => done),
     readGitFile: (cwd, name) =>

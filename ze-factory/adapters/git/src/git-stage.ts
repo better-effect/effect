@@ -1,30 +1,42 @@
 import path from 'node:path';
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
-import { entryKind, listEntries, movePath } from '@better-effect/tools-io';
-import type { DirectoryEntry } from '@better-effect/tools-io';
+import { readText } from '@better-effect/tools-io';
 import type { GitError } from '@better-effect/zf-model';
 import { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from '@better-effect/zf-ports';
 import type { GitPort } from '@better-effect/zf-ports';
-import type { CreatedFile } from './airlocks/stage-files.ts';
 import {
   CHECK_INDEX,
+  STAGE_FOLDER,
   STAGE_INDEX,
   STAGE_PREFIX,
+  STAGE_PATCH,
   copyIndexFile,
-  createExclusive,
-  isSameRegularFile,
+  dropPlaced,
+  findNested,
   makeStageFolder,
+  placeFile,
   removeFile,
   removeStageFolder,
+  removeStaleStages,
 } from './airlocks/stage-files.ts';
 import { gitFailure, trimmed } from './git-call.ts';
-import type { GitOut } from './git-call.ts';
+import type { GitOut, GitRaw } from './git-call.ts';
 import { linesOf } from './git-parse.ts';
 import type { AdminTools } from './git-admin.ts';
 
-export const NESTED_LIMIT = 5;
+export const NESTED_LIMIT_MS = 20_000;
+export const NO_ATTRIBUTES_ENV = Object.freeze({ GIT_ATTR_NOSYSTEM: '1' });
 const INDEX_FILE = 'index';
+const INFO_ATTRIBUTES = 'info/attributes';
+const CONVERSION_ATTRIBUTES = Object.freeze([
+  'filter',
+  'ident',
+  'working-tree-encoding',
+  'eol',
+  'text',
+]);
+export const STALE_STAGE_MS = 3_600_000;
 
 export type StageMethods = Pick<
   GitPort,
@@ -35,69 +47,58 @@ export type StageMethods = Pick<
   | 'indexTags'
   | 'hashFiles'
   | 'nestedGitPaths'
+  | 'checkAttributes'
+  | 'configValue'
   | 'writePatch'
   | 'checkPatchApplied'
+  | 'placePatch'
+  | 'dropPatch'
 >;
 
 export interface StageInput {
   readonly out: GitOut;
+  readonly raw: GitRaw;
   readonly tools: AdminTools;
   readonly diffWords: readonly string[];
+}
+
+interface Opened {
+  readonly cwd: string;
+  readonly words: readonly string[];
 }
 
 function settled<A>(result: SyncResult<A, GitError>): Op<A, GitError> {
   return async () => Promise.resolve(result);
 }
 
-function withIndex(index: string | undefined): { readonly GIT_INDEX_FILE: string } | undefined {
-  return index === undefined ? undefined : { GIT_INDEX_FILE: index };
+function attributeWords(emptyTree: string): readonly string[] {
+  return [
+    `--attr-source=${emptyTree}`,
+    '-c',
+    'core.attributesFile=/dev/null',
+    '-c',
+    'core.autocrlf=false',
+    '-c',
+    'core.eol=lf',
+    '-c',
+    'core.safecrlf=false',
+  ];
 }
 
-function scanned(
-  here: string,
-  entries: readonly DirectoryEntry[],
-  into: { readonly found: string[]; readonly pending: string[] },
-): void {
-  for (const entry of entries) {
-    const at = path.join(here, entry.name);
-    if (entry.name === '.git') {
-      if (here !== '') into.found.push(at);
-    } else if (entry.kind === 'directory') {
-      into.pending.push(at);
-    }
-  }
-}
-
-function nestedOf(root: string): SyncResult<readonly string[], GitError> {
-  const found: string[] = [];
-  const into = { found, pending: [''] };
-  for (let next = into.pending.pop(); next !== undefined; next = into.pending.pop()) {
-    const listed = listEntries(path.join(root, next));
-    if (listed.kind !== 'ok') return listed.kind === 'failure' ? failed(listed.error) : listed;
-    scanned(next, listed.value, into);
-    if (into.found.length >= NESTED_LIMIT) break;
-  }
-  return { kind: 'ok', value: into.found };
-}
-
-function placedPatch(created: CreatedFile, file: string): boolean {
-  const same = isSameRegularFile(created);
-  const free = entryKind(file);
+function isStageFolder(folder: string): boolean {
   return (
-    same.kind === 'ok' &&
-    same.value &&
-    free.kind === 'ok' &&
-    free.value === 'missing' &&
-    movePath(created.file, file).kind === 'ok'
+    path.basename(path.dirname(folder)) === STAGE_FOLDER &&
+    path.basename(folder).startsWith(STAGE_PREFIX)
   );
 }
 
-function failed(error: { readonly message: string }): SyncResult<never, GitError> {
-  return { kind: 'failure', error: gitFailure(['nested-git-paths'], '', error.message) };
+function holdsRules(text: string): boolean {
+  return text.split('\n').some((line) => line.trim() !== '' && !line.trim().startsWith('#'));
 }
 
 export function stageMethods(input: StageInput): StageMethods {
-  const { out, tools, diffWords } = input;
+  const { out, raw, tools, diffWords } = input;
+  const opened = new Map<string, Opened>();
   const call = (
     cwd: string,
     args: readonly string[],
@@ -105,35 +106,77 @@ export function stageMethods(input: StageInput): StageMethods {
   ): Op<string, GitError> =>
     op<{ errors: GitError }>('git-staged-call')(async (ctx) => {
       const pin = await ctx.use(tools.pinOf(cwd));
-      const env = withIndex(extra.index);
+      const words = extra.index === undefined ? [] : (opened.get(extra.index)?.words ?? []);
       return ctx.use(
         out({
-          args: [...pin, ...args],
+          args: [...pin, ...words, ...args],
           cwd,
-          ...(env === undefined ? {} : { env }),
+          ...(extra.index === undefined
+            ? {}
+            : { env: { GIT_INDEX_FILE: extra.index, ...NO_ATTRIBUTES_ENV } }),
           ...(extra.stdin === undefined ? {} : { stdin: extra.stdin }),
         }),
       );
     });
-  const stageCopy: GitPort['stageCopy'] = (cwd) =>
-    op<{ errors: GitError }>('git-stage-copy')(async (ctx) => {
-      const admin = await ctx.use(tools.adminFor(cwd));
-      const folder = await ctx.use(settled(makeStageFolder()));
+  const attributesOff = (cwd: string): Op<readonly string[], GitError> =>
+    op<{ errors: GitError }>('git-attributes-off')(async (ctx) => {
+      const common = await ctx.use(tools.commonOf());
+      const info = readText(path.join(common, INFO_ATTRIBUTES));
+      if (info.kind === 'ok' && holdsRules(info.value)) {
+        return ctx.fail(
+          gitFailure(
+            ['stage-copy', cwd],
+            '',
+            `${INFO_ATTRIBUTES} holds rules that cannot be turned off`,
+          ),
+        );
+      }
+      const tree = await ctx.use(
+        call(cwd, ['hash-object', '-t', 'tree', '--stdin'], { stdin: '' }),
+      );
+      return attributeWords(trimmed(tree));
+    });
+  const copied = (cwd: string, admin: string, common: string): Op<string, GitError> =>
+    op<{ errors: GitError }>('git-stage-copied')(async (ctx) => {
+      const words = await ctx.use(attributesOff(cwd));
+      const folder = await ctx.use(settled(makeStageFolder(common)));
       const index = path.join(folder, STAGE_INDEX);
-      await ctx.use(settled(copyIndexFile(path.join(admin, INDEX_FILE), index)));
+      opened.set(index, { cwd, words });
       const added = await ctx.use(
-        asResult(call(cwd, [...GIT_NO_HOOKS, ...GIT_NO_FSMONITOR, 'add', '-A'], { index })),
+        asResult(
+          op<{ errors: GitError }>('git-stage-add')(async (inner) => {
+            await inner.use(settled(copyIndexFile(path.join(admin, INDEX_FILE), index)));
+            await inner.use(
+              call(cwd, [...GIT_NO_HOOKS, ...GIT_NO_FSMONITOR, 'add', '-A'], { index }),
+            );
+          }),
+        ),
       );
       if (added.kind === 'ok') return index;
       removeStageFolder(folder);
+      opened.delete(index);
       return added.kind === 'failure' ? ctx.fail(added.error) : panic(causeOf(added));
+    });
+  const stageCopy: GitPort['stageCopy'] = (cwd) =>
+    op<{ errors: GitError }>('git-stage-copy')(async (ctx) => {
+      const admin = await ctx.use(tools.adminFor(cwd));
+      const common = await ctx.use(tools.commonOf());
+      removeStaleStages(common, STALE_STAGE_MS);
+      tools.remember(cwd, admin);
+      const made = await ctx.use(asResult(copied(cwd, admin, common)));
+      if (made.kind === 'ok') return made.value;
+      tools.forget(cwd);
+      return made.kind === 'failure' ? ctx.fail(made.error) : panic(causeOf(made));
     });
   const dropStage: GitPort['dropStage'] = (index) =>
     op<{ errors: GitError }>('git-drop-stage')(async (ctx) => {
       const folder = path.dirname(index);
-      if (!path.basename(folder).startsWith(STAGE_PREFIX)) {
+      if (!isStageFolder(folder)) {
         return ctx.fail(gitFailure(['drop-stage', index], '', `${folder} is not a stage folder`));
       }
+      const own = opened.get(index);
+      if (own !== undefined) tools.forget(own.cwd);
+      opened.delete(index);
       await ctx.use(settled(removeStageFolder(folder)));
     });
   const diffCachedRaw: GitPort['diffCachedRaw'] = (cwd, index) =>
@@ -171,36 +214,65 @@ export function stageMethods(input: StageInput): StageMethods {
             gitFailure(['hash-object'], '', 'the count of hashes is not the count of files'),
           );
     });
-  const nestedGitPaths: GitPort['nestedGitPaths'] = (cwd) => settled(nestedOf(cwd));
-  const writePatch: GitPort['writePatch'] = (cwd, file, index) =>
+  const checkAttributes: GitPort['checkAttributes'] = (cwd, paths, source) =>
+    call(
+      cwd,
+      [
+        'check-attr',
+        '-z',
+        '--stdin',
+        ...(source === undefined ? [] : [`--source=${source}`]),
+        ...CONVERSION_ATTRIBUTES,
+      ],
+      { stdin: paths.map((each) => `${each}\0`).join('') },
+    );
+  const configValue: GitPort['configValue'] = (cwd, key) =>
+    op<{ errors: GitError }>('git-config-value')(async (ctx) => {
+      const pin = await ctx.use(tools.pinOf(cwd));
+      const output = await ctx.use(raw({ args: [...pin, 'config', '--get', key], cwd }));
+      if (output.code === 0) return trimmed(output.stdout);
+      return output.code === 1
+        ? undefined
+        : ctx.fail(
+            gitFailure(['config', '--get', key], output.stderr, `exit ${String(output.code)}`),
+          );
+    });
+  const nestedGitPaths: GitPort['nestedGitPaths'] = (cwd) =>
+    op<{ errors: GitError }>('git-nested-git-paths')(async (ctx) => {
+      const nested = await ctx.use(settled(findNested(cwd, NESTED_LIMIT_MS)));
+      return nested.complete || nested.found.length > 0
+        ? nested.found
+        : ctx.fail(gitFailure(['nested-git-paths', cwd], '', 'the search ran out of time'));
+    });
+  const writePatch: GitPort['writePatch'] = (cwd, index) =>
     op<{ errors: GitError }>('git-write-patch')(async (ctx) => {
-      const taken = entryKind(file);
-      if (taken.kind !== 'ok' || taken.value !== 'missing') {
-        return ctx.fail(
-          gitFailure(['write-patch', file], '', `${file} exists or cannot be checked`),
-        );
-      }
-      const created = await ctx.use(settled(createExclusive(file)));
-      const written = await ctx.use(
-        asResult(call(cwd, [...diffWords, 'HEAD', `--output=${created.file}`], { index })),
-      );
-      if (written.kind === 'ok' && placedPatch(created, file)) return;
-      removeFile(created.file);
-      if (written.kind === 'failure') return ctx.fail(written.error);
-      if (written.kind !== 'ok') return panic(causeOf(written));
-      return ctx.fail(gitFailure(['write-patch', file], '', 'the patch file was changed or taken'));
+      const file = path.join(path.dirname(index), STAGE_PATCH);
+      await ctx.use(settled(removeFile(file)));
+      await ctx.use(call(cwd, [...diffWords, 'HEAD', `--output=${file}`], { index }));
+      return file;
     });
   const checkPatchApplied: GitPort['checkPatchApplied'] = (cwd, file, index) =>
     op<{ errors: GitError }>('git-check-patch-applied')(async (ctx) => {
       const check = path.join(path.dirname(index), CHECK_INDEX);
       await ctx.use(settled(copyIndexFile(index, check)));
+      const own = opened.get(index);
+      if (own !== undefined) opened.set(check, own);
       const tree = await ctx.use(
         asResult(
           op<{ errors: GitError }>('git-reverse-tree')(async (inner) => {
             await inner.use(
-              call(cwd, [...GIT_NO_FSMONITOR, 'apply', '--reverse', '--cached', file], {
-                index: check,
-              }),
+              call(
+                cwd,
+                [
+                  ...GIT_NO_FSMONITOR,
+                  'apply',
+                  '--whitespace=nowarn',
+                  '--reverse',
+                  '--cached',
+                  file,
+                ],
+                { index: check },
+              ),
             );
             return trimmed(
               await inner.use(call(cwd, [...GIT_NO_FSMONITOR, 'write-tree'], { index: check })),
@@ -209,6 +281,7 @@ export function stageMethods(input: StageInput): StageMethods {
         ),
       );
       removeFile(check);
+      opened.delete(check);
       if (tree.kind === 'failure') return ctx.fail(tree.error);
       if (tree.kind !== 'ok') return panic(causeOf(tree));
       const head = trimmed(await ctx.use(call(cwd, ['rev-parse', 'HEAD^{tree}'])));
@@ -222,6 +295,14 @@ export function stageMethods(input: StageInput): StageMethods {
             ),
           );
     });
+  const placePatch: GitPort['placePatch'] = (from, to) =>
+    op<{ errors: GitError }>('git-place-patch')(async (ctx) =>
+      ctx.use(settled(placeFile(from, to))),
+    );
+  const dropPatch: GitPort['dropPatch'] = (file, token) =>
+    op<{ errors: GitError }>('git-drop-patch')(async (ctx) => {
+      await ctx.use(settled(dropPlaced(file, token)));
+    });
   return {
     stageCopy,
     dropStage,
@@ -230,7 +311,11 @@ export function stageMethods(input: StageInput): StageMethods {
     indexTags,
     hashFiles,
     nestedGitPaths,
+    checkAttributes,
+    configValue,
     writePatch,
     checkPatchApplied,
+    placePatch,
+    dropPatch,
   };
 }

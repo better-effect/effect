@@ -14,8 +14,9 @@ export type IssueB = EffectOf<
   'close-issue' | 'file-issue' | 'add-dependency' | 'remove-dependency'
 >;
 export type PullA = EffectOf<
-  'open-pr' | 'mark-pr-ready' | 'edit-pr-body' | 'review' | 'verdict-status'
+  'open-pr' | 'mark-pr-ready' | 'convert-pr-to-draft' | 'edit-pr-body' | 'review' | 'verdict-status'
 >;
+export type ThreadEffect = EffectOf<'reply-thread' | 'resolve-thread' | 'reopen-thread'>;
 export type PullB = EffectOf<
   | 'rerun-verdict'
   | 'rerun-failed-jobs'
@@ -41,6 +42,7 @@ const ISSUE_B: readonly EffectKind[] = Object.freeze([
 const PULL_A: readonly EffectKind[] = Object.freeze([
   'open-pr',
   'mark-pr-ready',
+  'convert-pr-to-draft',
   'edit-pr-body',
   'review',
   'verdict-status',
@@ -53,11 +55,17 @@ const PULL_B: readonly EffectKind[] = Object.freeze([
   'queue-pr',
   'enqueue-pr',
 ]);
+const THREAD: readonly EffectKind[] = Object.freeze([
+  'reply-thread',
+  'resolve-thread',
+  'reopen-thread',
+]);
 export const STAGE = 'stage:';
 export const WRITE_KINDS: readonly EffectKind[] = Object.freeze([
   ...ISSUE_A,
   ...ISSUE_B,
   ...PULL_A,
+  ...THREAD,
   'push',
   'rerun-verdict',
   'rerun-failed-jobs',
@@ -75,6 +83,9 @@ export function isIssueB(e: ResultEffect): e is IssueB {
 }
 export function isPullA(e: ResultEffect): e is PullA {
   return PULL_A.includes(e.kind);
+}
+export function isThread(e: ResultEffect): e is ThreadEffect {
+  return THREAD.includes(e.kind);
 }
 export function isPullB(e: ResultEffect): e is PullB {
   return PULL_B.includes(e.kind);

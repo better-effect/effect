@@ -1,6 +1,8 @@
 import type { JSONValue } from '@better-effect/zf-model';
+import type { LaneGroup } from '@better-effect/zf-ports';
 
 export type HeavyKind = 'gate' | 'prepare';
+export type HeavyGroup = LaneGroup;
 export type HeavyResult = 'ok' | 'failed';
 
 export interface HeavyRequest {
@@ -8,9 +10,11 @@ export interface HeavyRequest {
   readonly slot: string;
   readonly issue: number;
   readonly label: string;
+  readonly gate?: string;
 }
 export interface HeavyJob extends HeavyRequest {
   readonly id: number;
+  readonly group: HeavyGroup;
   readonly queuedAt: number;
   readonly told: boolean;
 }
@@ -30,16 +34,31 @@ export function emptyQueue(): QueueState {
   return { waiting: [], running: [], nextID: 1 };
 }
 
-export function enqueue(state: QueueState, request: HeavyRequest, now: number): Enqueued {
-  const job: HeavyJob = { ...request, id: state.nextID, queuedAt: now, told: false };
+export function enqueue(
+  state: QueueState,
+  request: HeavyRequest,
+  now: number,
+  group: HeavyGroup = 'short',
+): Enqueued {
+  const job: HeavyJob = { ...request, id: state.nextID, group, queuedAt: now, told: false };
   return { state: { ...state, waiting: [...state.waiting, job], nextID: state.nextID + 1 }, job };
 }
 
-function startable(state: QueueState): readonly HeavyJob[] {
-  const slots = new Set(state.running.map((job) => job.slot));
+function sameGroup(job: HeavyJob, group: HeavyGroup): boolean {
+  return job.group === group;
+}
+
+function runningIn(state: QueueState, group: HeavyGroup): number {
+  return state.running.filter((job) => sameGroup(job, group)).length;
+}
+
+function startable(state: QueueState, group: HeavyGroup): readonly HeavyJob[] {
+  const slots = new Set(
+    state.running.filter((job) => sameGroup(job, group)).map((job) => job.slot),
+  );
   const chosen: HeavyJob[] = [];
   for (const job of state.waiting) {
-    if (slots.has(job.slot)) continue;
+    if (!sameGroup(job, group) || slots.has(job.slot)) continue;
     slots.add(job.slot);
     chosen.push(job);
   }
@@ -47,8 +66,10 @@ function startable(state: QueueState): readonly HeavyJob[] {
 }
 
 export function mayStart(state: QueueState, id: number, width: number): boolean {
-  const rank = startable(state).findIndex((job) => job.id === id);
-  return rank >= 0 && rank < width - state.running.length;
+  const job = state.waiting.find((candidate) => candidate.id === id);
+  if (job === undefined) return false;
+  const rank = startable(state, job.group).findIndex((candidate) => candidate.id === id);
+  return rank >= 0 && rank < width - runningIn(state, job.group);
 }
 
 export function start(state: QueueState, id: number): QueueState {
@@ -74,8 +95,12 @@ export function waitingSinceOf(state: QueueState, slot: string): number | undefi
 }
 
 export function aheadOf(state: QueueState, id: number): number {
-  const at = state.waiting.findIndex((job) => job.id === id);
-  return state.running.length + (at < 0 ? 0 : at);
+  const job = state.waiting.find((candidate) => candidate.id === id);
+  if (job === undefined) return 0;
+  const before = state.waiting
+    .slice(0, state.waiting.indexOf(job))
+    .filter((candidate) => sameGroup(candidate, job.group));
+  return runningIn(state, job.group) + before.length;
 }
 
 export function told(state: QueueState, id: number): QueueState {
@@ -94,10 +119,9 @@ export function slowLine(
   const job = state.waiting.find((candidate) => candidate.id === id);
   if (job === undefined || job.told || now - job.queuedAt < thresholdMs) return undefined;
   const minutes = Math.floor((now - job.queuedAt) / MS_PER_MINUTE);
+  const sameKind = state.running.filter((other) => sameGroup(other, job.group));
   const running =
-    state.running.length === 0
-      ? 'another runner'
-      : state.running.map((other) => other.label).join(', ');
+    sameKind.length === 0 ? 'another runner' : sameKind.map((other) => other.label).join(', ');
   return `${job.slot}: ${job.label} waits ${String(minutes)} min for the heavy queue; running: ${running}`;
 }
 

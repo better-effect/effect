@@ -2,11 +2,11 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CLAIM_WAIT_MS, eligibilityView } from '@better-effect/zf-claims';
-import type { WorkOrder, RunRecord } from '@better-effect/zf-model';
+import type { WorkOrder, Usage } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
-import { StateError, RUN_FILES } from '@better-effect/zf-model';
+import { gapUsage, noSessionUsage, StateError, RUN_FILES } from '@better-effect/zf-model';
 import type { AttemptLedger } from '@better-effect/zf-ports';
-import type { FinishDeps } from './finish-types.ts';
+import type { FinishDeps, UsageInput } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { WiringContext } from './loop-context.ts';
 import { tableOf } from '@better-effect/zf-effects';
@@ -87,7 +87,13 @@ export function finishDepsOf(
     core: c.core,
     beatOf: (slot) => c.memory.beats.get(slot),
     followUp: gateFollowUp(c),
-    usageOf: (run) => usageFor(c, run),
+    usageOf: (request) => usageOfRun(c, request),
+    later: (key, work) => {
+      c.memory.start(key, work);
+    },
+    usageUnknown: c.memory.usageUnknown,
+    stopping: () => c.memory.signal.kind !== 'none',
+    pricesChecked: c.plan.pricesChecked,
     continuePaused: continueOf(c),
     endSession: (slot, transcript) =>
       endSession(input.session, {
@@ -104,7 +110,9 @@ export function finishDepsOf(
     mainClone: c.plan.mainClone,
     worktreesFolder: c.plan.config.worktreesFolder,
     cooldownMs: limits.itemCooldown,
+    failureWindowMs: limits.itemFailureWindow,
     stopped: () => c.memory.signal.kind === 'now',
+    capCut: () => c.memory.signal.kind === 'now' && c.memory.signal.reason === 'cap',
     commands: {
       redScope: c.plan.config.redScope,
       cleanRoom: c.plan.config.cleanRoom,
@@ -116,11 +124,24 @@ export function finishDepsOf(
   };
 }
 
-function usageFor(c: WiringContext, run: RunRecord): ReturnType<FinishDeps['usageOf']> {
-  const agent = c.cell.get().slots.find((record) => record.run?.runId === run.runId)?.agentId;
-  return agent === undefined
-    ? op('wiring-usage-none')(async () =>
-        Promise.resolve({ tokens: 'unknown' as const, cost: 'unknown' as const }),
-      )
-    : telemetryOf(c).usage({ agentId: agent, runId: run.runId });
+export function usageOfRun(c: WiringContext, input: UsageInput): Op<Usage> {
+  return op('wiring-usage-of-run')(async (ctx) => {
+    const price = c.plan.pricesChecked;
+    if (input.run.promptSentAt === null) return noSessionUsage(price);
+    if (input.agentId === '') return gapUsage('no-slot', price);
+    const found = await ctx.use(
+      telemetryOf(c).usage({
+        agentId: input.agentId,
+        runId: input.run.runId,
+        endedAt: input.endedAt,
+        model: input.model,
+      }),
+    );
+    if (found.usage !== 'no-telemetry') return found;
+    const plugin = c.deps.harnesses.find((each) => each.id === input.harness);
+    return gapUsage(
+      plugin?.usage.tokens === 'none' ? 'harness-reports-none' : 'no-telemetry',
+      price,
+    );
+  });
 }

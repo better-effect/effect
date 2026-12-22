@@ -13,19 +13,23 @@ import type {
   RunRecord,
   SlotRecord,
   StartPlan,
+  Usage,
   VendorPolicy,
 } from '@better-effect/zf-model';
 import {
   BEAT_EVERY_MS,
+  CAP_DRAIN_MS,
   DEFAULT_BASE_REF,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,
   ITEM_COOLDOWN_MS,
+  ITEM_FAILURE_WINDOW_MS,
   LEASE_MS,
   PICK_WAIT_MS,
   HEAL_EVERY_MS,
   POLISH_EVERY_MS,
+  reportedUsage,
 } from '@better-effect/zf-model';
 
 const KNOWN_IDS: readonly string[] = Object.freeze(['claude', 'codex', 'opencode', 'grok']);
@@ -44,6 +48,7 @@ export const SAMPLE_RUN_DIR = `${SAMPLE_MAIN_CLONE}/.git/scratch/${SAMPLE_RUN}`;
 export const SAMPLE_ISSUE = 3562;
 export const SAMPLE_MODEL = 'claude-sonnet-5-5';
 export const SAMPLE_SWEEP_LOG = 900;
+export const SAMPLE_PRICE_DATE = '2026-12-21';
 
 export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfig {
   return {
@@ -67,7 +72,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
     roundNumberFile: 'process/round.md',
     otelReport: ['node', 'otel.ts'],
     workerReport: ['node', 'worker.ts'],
-    redScope: ['node', 'red-scope.ts'],
+    redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
     cleanRoom: ['node', 'clean-room.ts'],
     attemptsFolder: 'attempts',
     questionQueue: 730,
@@ -85,6 +90,14 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
   };
 }
 
+export function sampleUsage(tokens: number, cost: number): Usage {
+  return reportedUsage(
+    { tokensIn: tokens, tokensCached: 0, tokensOut: 0 },
+    cost,
+    SAMPLE_PRICE_DATE,
+  );
+}
+
 export function sampleFlags(patch: Partial<Flags> = {}): Flags {
   return {
     help: false,
@@ -92,6 +105,7 @@ export function sampleFlags(patch: Partial<Flags> = {}): Flags {
     dryRun: false,
     once: false,
     anyReviewer: false,
+    allowUnpriced: false,
     status: false,
     stop: undefined,
     checkCore: false,
@@ -147,6 +161,7 @@ export function samplePlan(patch: Partial<StartPlan> = {}): StartPlan {
     vendorPolicy: sampleVendorPolicy(),
     coreDouble: false,
     placement: undefined,
+    pricesChecked: SAMPLE_PRICE_DATE,
     ...patch,
   };
 }
@@ -179,6 +194,8 @@ export function sampleLimits(patch: Partial<Limits> = {}): Limits {
     heal: HEAL_EVERY_MS,
     polish: POLISH_EVERY_MS,
     itemCooldown: ITEM_COOLDOWN_MS,
+    itemFailureWindow: ITEM_FAILURE_WINDOW_MS,
+    capDrain: CAP_DRAIN_MS,
     pickWait: PICK_WAIT_MS,
     wipPlan: 15,
     wipCode: 10,

@@ -110,6 +110,7 @@ function capLines(flags: Flags): readonly string[] {
     ...(flags.maxPrs === undefined ? [] : [`--max-prs ${String(flags.maxPrs)}`]),
     ...(flags.once ? ['--once'] : []),
     ...(flags.anyReviewer ? ['--any-reviewer'] : []),
+    ...(flags.allowUnpriced ? ['--allow-unpriced'] : []),
   ];
   return caps.length === 0 ? [NO_CAP] : caps.map((cap) => `Cap: ${cap}`);
 }

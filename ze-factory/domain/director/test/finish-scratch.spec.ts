@@ -200,7 +200,10 @@ describe('finish scratch worktrees: unit tests generated from this BDD descripti
     const bench = await finished(dirtySeed({}, { patchText: '  ' }));
     expect(forced(bench)).toStrictEqual([]);
     expect(eventsOf(bench, 'scratch-kept')).toStrictEqual([
-      { path: SCRATCH, reason: `the patch of ${SCRATCH} was not saved or not read back` },
+      {
+        path: SCRATCH,
+        reason: `the patch ${SAMPLE_RUN_DIR}/${PATCH_FILE} of ${SCRATCH} was not saved or not read back`,
+      },
     ]);
   });
 
@@ -252,6 +255,29 @@ describe('finish scratch worktrees: unit tests generated from this BDD descripti
         operation,
       ).toBe(false);
     }
+  });
+
+  it('[FIN-84] a clean scratch whose only content is a nested .git path in any letter case is not removed, not even with the plain remove, and a clean one with no such path is (invalid, valid)', async () => {
+    const nested = await finished(
+      dirtySeed({ statuses: {}, nested: { [SCRATCH]: ['deep/.GIT'] } }),
+    );
+    expect(removals(nested).some((args) => args[0] === SCRATCH)).toBe(false);
+    const searched = nested.git.calls
+      .filter((call) => call.method === 'nestedGitPaths')
+      .map((call) => call.args[0]);
+    expect(searched).toContain(SCRATCH);
+    const plain = await finished(dirtySeed({ statuses: {} }));
+    expect(removals(plain)).toContainEqual([SCRATCH, false]);
+  });
+
+  it('[FIN-85] a nested path search that fails keeps a clean scratch (exceptional)', async () => {
+    const seed = dirtySeed({ statuses: {} });
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    bench.git.failNext('nestedGitPaths', 'the search ran out of time');
+    bench.git.failNext('nestedGitPaths', 'the search ran out of time');
+    await runFinish(bench);
+    expect(removals(bench).some((args) => args[0] === SCRATCH)).toBe(false);
   });
 
   it('[FIN-83] the unpushed check of a scratch compares its head with the remote branch of the order, which is the branch of the worktree record when the pull has another name than issue-<n> (valid, invalid)', async () => {

@@ -1,9 +1,11 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
+import type { UnknownRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import type { Usage, Limits } from '@better-effect/zf-model';
-import { startedAtOf } from '@better-effect/zf-model';
+import type { UnpricedUse, Usage, Limits } from '@better-effect/zf-model';
+import { gapUsage, reportedUsage, startedAtOf } from '@better-effect/zf-model';
+import { plainModelOf } from '@better-effect/zf-pricing';
 import type {
   Exec,
   TelemetryCell,
@@ -26,14 +28,24 @@ export interface TelemetryInput {
   readonly limits: Limits;
   readonly now: number;
 }
-interface SessionRow {
+interface Counts {
+  readonly tokensIn: number;
+  readonly tokensCached: number;
+  readonly tokensOut: number;
+  readonly cost: number;
+  readonly unpriced: readonly UnpricedUse[];
+}
+interface SessionRow extends Counts {
   readonly slot: string;
+  readonly firstEventAt: number;
   readonly lastEventAt: number;
   readonly verdict: string;
   readonly state: string;
-  readonly tokensIn: number;
-  readonly tokensOut: number;
-  readonly cost: number;
+}
+interface TimedRun {
+  readonly agentId: string;
+  readonly startedAt: number;
+  readonly endedAt?: number;
 }
 
 export function otelEntry(resolve: (specifier: string) => string): string {
@@ -73,28 +85,51 @@ function kindOf(value: unknown): string | undefined {
   return isRecord(value) && isString(value['kind']) ? value['kind'] : undefined;
 }
 
-function countsOf(
-  value: unknown,
-): { readonly tokensIn: number; readonly tokensOut: number; readonly cost: number } | undefined {
+function countsOf(value: unknown): Counts | undefined {
   if (!isRecord(value)) return undefined;
-  const { tokensIn, tokensOut, cost } = value;
-  return isNumber(tokensIn) && isNumber(tokensOut) && isNumber(cost)
-    ? { tokensIn, tokensOut, cost }
-    : undefined;
+  const { tokensIn, tokensCached, tokensOut, cost, unpriced } = value;
+  if (!isNumber(tokensIn) || !isNumber(tokensCached) || !isNumber(tokensOut)) return undefined;
+  if (!isNumber(cost) || !isArray(unpriced)) return undefined;
+  const uses = unpriced.flatMap((use): readonly UnpricedUse[] =>
+    isRecord(use) && isString(use['model']) && isNumber(use['tokens'])
+      ? [{ model: use['model'], tokens: use['tokens'] }]
+      : [],
+  );
+  return { tokensIn, tokensCached, tokensOut, cost, unpriced: uses };
+}
+
+function mergedUnpriced(rows: readonly SessionRow[]): readonly UnpricedUse[] {
+  const sums = new Map<string, number>();
+  for (const use of rows.flatMap((row) => row.unpriced)) {
+    sums.set(use.model, (sums.get(use.model) ?? 0) + use.tokens);
+  }
+  return [...sums]
+    .map(([model, tokens]) => ({ model, tokens }))
+    .toSorted((a, b) => a.model.localeCompare(b.model));
 }
 
 function sessionRowOf(value: unknown): SessionRow | undefined {
   if (!isRecord(value)) return undefined;
-  const { slot, lastEventAt } = value;
+  const { slot, firstEventAt, lastEventAt } = value;
   const verdict = kindOf(value['verdict']);
   const state = kindOf(value['state']);
   const counts = countsOf(value['counts']);
-  if (!isString(slot) || !isNumber(lastEventAt)) return undefined;
+  if (!isString(slot) || !isNumber(firstEventAt) || !isNumber(lastEventAt)) return undefined;
   if (verdict === undefined || state === undefined || counts === undefined) return undefined;
-  return { slot, lastEventAt, verdict, state, ...counts };
+  return { slot, firstEventAt, lastEventAt, verdict, state, ...counts };
 }
 
-function readingOf(rows: readonly SessionRow[]): TelemetryReading | undefined {
+function sumOf(
+  rows: readonly SessionRow[],
+  key: 'tokensIn' | 'tokensCached' | 'tokensOut' | 'cost',
+): number {
+  return rows.reduce((sum, row) => sum + row[key], 0);
+}
+
+function readingOf(
+  rows: readonly SessionRow[],
+  pricesChecked: string | undefined,
+): TelemetryReading | undefined {
   const newest = rows.toSorted((a, b) => b.lastEventAt - a.lastEventAt)[0];
   if (newest === undefined) return undefined;
   return {
@@ -102,15 +137,31 @@ function readingOf(rows: readonly SessionRow[]): TelemetryReading | undefined {
     verdict: newest.verdict,
     lastEventAt: newest.lastEventAt,
     sessions: rows.length,
-    tokensIn: rows.reduce((sum, row) => sum + row.tokensIn, 0),
-    tokensOut: rows.reduce((sum, row) => sum + row.tokensOut, 0),
-    cost: rows.reduce((sum, row) => sum + row.cost, 0),
+    tokensIn: sumOf(rows, 'tokensIn'),
+    tokensCached: sumOf(rows, 'tokensCached'),
+    tokensOut: sumOf(rows, 'tokensOut'),
+    cost: sumOf(rows, 'cost'),
+    unpriced: mergedUnpriced(rows),
+    pricesChecked,
   };
+}
+
+function checkedOf(value: UnknownRecord): string | undefined {
+  const prices = value['prices'];
+  return isRecord(prices) && isString(prices['checked']) ? prices['checked'] : undefined;
+}
+
+function isWithin(row: SessionRow, run: TimedRun): boolean {
+  return (
+    row.slot === run.agentId &&
+    row.lastEventAt >= run.startedAt &&
+    (run.endedAt === undefined || row.firstEventAt <= run.endedAt)
+  );
 }
 
 export function rowsOf(
   stdout: string,
-  runs: readonly { readonly agentId: string; readonly startedAt: number }[],
+  runs: readonly TimedRun[],
 ): ReadonlyMap<string, TelemetryReading> | undefined {
   const parsed = parseJson(stdout);
   if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
@@ -118,11 +169,12 @@ export function rowsOf(
   if (!isArray(list)) return undefined;
   const sessions = list.map(sessionRowOf).filter((row) => row !== undefined);
   const rows = new Map<string, TelemetryReading>();
+  const checked = checkedOf(parsed.value);
   for (const run of runs) {
-    const mine = sessions.filter(
-      (row) => row.slot === run.agentId && row.lastEventAt >= run.startedAt,
+    const reading = readingOf(
+      sessions.filter((row) => isWithin(row, run)),
+      checked,
     );
-    const reading = readingOf(mine);
     if (reading !== undefined) rows.set(run.agentId, reading);
   }
   return rows;
@@ -139,7 +191,12 @@ export function readTelemetry(
   return op('read-telemetry')(async (ctx) => {
     const timed = runs.flatMap((run) => {
       const startedAt = startedAtOf(run.runId);
-      return startedAt === undefined ? [] : [{ agentId: run.agentId, startedAt }];
+      if (startedAt === undefined) return [];
+      return [
+        run.endedAt === undefined
+          ? { agentId: run.agentId, startedAt }
+          : { agentId: run.agentId, startedAt, endedAt: run.endedAt },
+      ];
     });
     const cells = everyNoData(runs);
     if (timed.length === 0) return cells;
@@ -165,13 +222,30 @@ export function readTelemetry(
   });
 }
 
+function ownUnpriced(cell: TelemetryReading, model: string | undefined): boolean {
+  if (model === undefined) return false;
+  const own = plainModelOf(model);
+  return cell.unpriced.some((use) => plainModelOf(use.model) === own);
+}
+
+function usageOfCell(cell: TelemetryCell | undefined, run: TelemetryRun): Usage {
+  if (cell === undefined || cell === 'no-data') return gapUsage('no-telemetry', 'unknown');
+  const price = cell.pricesChecked ?? 'unknown';
+  if (cell.tokensIn + cell.tokensCached + cell.tokensOut === 0) {
+    return gapUsage('no-telemetry', price);
+  }
+  return reportedUsage(
+    cell,
+    ownUnpriced(cell, run.model) ? 'unpriced' : cell.cost,
+    price,
+    cell.unpriced,
+  );
+}
+
 export function usageOf(input: TelemetryInput, run: TelemetryRun): Op<Usage> {
   return op('usage-of')(async (ctx) => {
     const cells = await ctx.use(readTelemetry(input, [run]));
-    const cell = cells.get(run.agentId);
-    return cell === undefined || cell === 'no-data'
-      ? { tokens: 'unknown', cost: 'unknown' }
-      : { tokens: cell.tokensIn + cell.tokensOut, cost: cell.cost };
+    return usageOfCell(cells.get(run.agentId), run);
   });
 }
 

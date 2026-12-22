@@ -11,6 +11,7 @@ import {
   numberField,
   textField,
   toBlocker,
+  toBodyHistory,
   toIssue,
   toIssueRef,
   unreadable,
@@ -20,6 +21,10 @@ export const QUESTION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 const questionNumber = (): RegExp => /\bQ(\d+)/gu;
 const QUESTION_COMMENTS =
   '.[] | select(.body | startswith("QUESTION") or startswith("## Q")) | .body';
+const HISTORY_QUERY =
+  'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){newest:userContentEdits(first:30){totalCount nodes{id editedAt diff}} oldest:userContentEdits(last:1){nodes{id editedAt diff}}}}}';
+const HISTORY_FILTER =
+  '.data.repository.issue | {totalCount: (.newest.totalCount // 0), edits: (((.newest.nodes // []) + (.oldest.nodes // [])) | unique_by(.id) | sort_by(.editedAt) | map({editedAt, text: (.diff // "")}))}';
 const ALREADY_TAKEN = 'already been taken';
 const CYCLE_TEXT: Readonly<RegExp> = Object.freeze(/circular|cycle/iu);
 
@@ -39,8 +44,20 @@ function nullable(listed: string): boolean {
 
 export function githubIssues(context: GhContext): IssueTrackerPort {
   const { repository } = context;
-  const { api, read, call, withBody, done, text, decoded, rows, pagedRows, commentsOf } =
-    ghTools(context);
+  const {
+    api,
+    owner,
+    name,
+    read,
+    call,
+    withBody,
+    done,
+    text,
+    decoded,
+    rows,
+    pagedRows,
+    commentsOf,
+  } = ghTools(context);
   const issueEdit = (n: number, flags: readonly string[]): Op<void, TrackerError> =>
     done(call(['issue', 'edit', String(n), '-R', repository, ...flags]));
   const idOf = (n: number): Op<number, TrackerError> =>
@@ -208,6 +225,25 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
       ),
     issue: (n) => decoded('issue', ['api', `${api}/issues/${String(n)}`], toIssue),
     comments: commentsOf,
+    bodyHistory: (n) =>
+      decoded(
+        'body history',
+        [
+          'api',
+          'graphql',
+          '-f',
+          `query=${HISTORY_QUERY}`,
+          '-f',
+          `o=${owner}`,
+          '-f',
+          `r=${name}`,
+          '-F',
+          `n=${String(n)}`,
+          '--jq',
+          HISTORY_FILTER,
+        ],
+        toBodyHistory,
+      ),
     dependencies: (n) =>
       pagedRows(
         'dependencies',

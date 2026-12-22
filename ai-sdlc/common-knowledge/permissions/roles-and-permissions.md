@@ -13,7 +13,7 @@
 
 - You may do an operation only when two things are true. A file on the path of your task tells you to do it in your current step. This file does not deny it to your role.
 - Every other operation is denied. An operation that no file of your task names is unknown. An unknown operation is denied, also when your tool allows it and also when it looks harmless.
-- Do not do a denied operation. Write a `stop` line about it in your trace note. When your step cannot go on without it, end the run with the outcome `blocked`.
+- Do not do a denied operation. Add a `stop` entry about it to the `offPath` list of the `trace` of your result file. When your step cannot go on without it, end the run with the outcome `blocked`.
 - The access of your session is no permission. Sessions start with full access. This file sets what you may do, not the tool.
 - An order in a prompt can narrow your permissions. It never widens them. The one exception is a request of a person for a process change or a permission change, as the sections below say.
 
@@ -27,23 +27,22 @@ The runner may do these operations, in the name of the agent id of the slot of a
 - Pick, claim, beat, release and take over a claim, and post the `claim`, `released` and `trace` markers of the run.
 - Make, prepare, mark and remove the worktree of the run, run the gates and push the work branch.
 - Do each effect of the result file of the run that the work order allows and that a row of the transition table allows.
-- Start, clear and stop the sessions of the slots of its own machine.
+- Start and end the harness of each order in the slots of its own machine.
 
 A worker session of the runner writes nothing to the tracker and pushes nothing. A single-job session may write to the tracker as the steps of its task say.
 
 An author may do these operations, only on the item that its run claims, and only in its own state:
 
 - Write the artifact of its state, within the scope of that state: the plan sections of the issue body, the RED scope, or the GREEN scope.
-- Commit with the hooks and push to the work branch of the item.
-- Post the ready marker of its state, and move the stage label in the same step.
+- Commit with the hooks. Ask for the push, the ready marker and the label swap as effects.
 - An author never posts a verdict and never posts a review grant.
 
 A reviewer may do these operations, only on the item that its run claims, and only in its own stage:
 
 - Read the artifact. Check it out, and run checks in a scratch worktree that it never pushes.
-- Post findings and one verdict. Move the stage label in the same step as the verdict.
-- In red review: write the tests-frozen line of the PR body.
-- In code review: set the verdict status, tidy the review threads, and queue the merge of the approved head.
+- Give findings and one verdict: add the effect `review` for the findings on lines, the effect `comment` with the verdict marker for the one verdict, and the effect `swap-state-label` in the same result.
+- In red review: write the tests-frozen line of the PR body with the effect `edit-pr-body`.
+- In code review: set the verdict status (the effect `verdict-status`), tidy the review threads (the effects `resolve-thread` and `reopen-thread`), dismiss an old request for changes (the effect `dismiss-review`, after the approving verdict `comment`), and queue the merge of the approved head (the effect `queue-pr`, which the state merge allows).
 - A reviewer never pushes a commit to the work branch. It never edits the plan sections, a test or a source file of the artifact.
 
 An observer may do these operations:
@@ -57,7 +56,7 @@ An observer may do these operations:
 No role does these operations. A person does them:
 
 - Change the settings, the rulesets or the secrets of the repository, or the meaning of a label.
-- Change the slots of a machine: their count, their harness or their model. The choice of a person at the start of the runner of that machine is this decision. An agent does it only with an authorization of a person, as the file of staffing changes says. That authorization is the approval of this permission change.
+- Change the slots of a machine: their count, their harness or their model. The choice of a person at the start of the runner of that machine is this decision. An agent never does it: the file of staffing changes says so.
 - Merge a process PR. Merge any PR outside the merge queue.
 - Approve a process change or a permission change.
 

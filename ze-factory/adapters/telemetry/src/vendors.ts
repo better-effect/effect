@@ -9,6 +9,7 @@ export interface VendorRow {
   readonly errors: number;
   readonly modelCalls: number;
   readonly tokensIn: number;
+  readonly tokensCached: number;
   readonly tokensOut: number;
   readonly cost: number;
 }
@@ -33,7 +34,16 @@ export function vendorOf(entries: readonly HarnessTelemetry[], session: SessionT
 }
 
 function emptyRow(vendor: string): VendorRow {
-  return { vendor, sessions: 0, errors: 0, modelCalls: 0, tokensIn: 0, tokensOut: 0, cost: 0 };
+  return {
+    vendor,
+    sessions: 0,
+    errors: 0,
+    modelCalls: 0,
+    tokensIn: 0,
+    tokensCached: 0,
+    tokensOut: 0,
+    cost: 0,
+  };
 }
 
 function added(row: VendorRow, session: SessionTelemetry): VendorRow {
@@ -44,6 +54,7 @@ function added(row: VendorRow, session: SessionTelemetry): VendorRow {
     errors: row.errors + counts.apiErrors,
     modelCalls: row.modelCalls + counts.modelCalls,
     tokensIn: row.tokensIn + counts.tokensIn,
+    tokensCached: row.tokensCached + counts.tokensCached,
     tokensOut: row.tokensOut + counts.tokensOut,
     cost: row.cost + counts.cost,
   };
@@ -62,7 +73,7 @@ export function vendorRows(
 }
 
 function header(): readonly string[] {
-  return ['vendor', 'sessions', 'errors', 'model', 'tokens in/out', 'cost'];
+  return ['vendor', 'sessions', 'errors', 'model', 'tokens in/cached/out', 'cost'];
 }
 
 function cells(row: VendorRow): readonly string[] {
@@ -71,7 +82,7 @@ function cells(row: VendorRow): readonly string[] {
     String(row.sessions),
     String(row.errors),
     String(row.modelCalls),
-    `${String(row.tokensIn)}/${String(row.tokensOut)}`,
+    `${String(row.tokensIn)}/${String(row.tokensCached)}/${String(row.tokensOut)}`,
     row.cost > 0 ? row.cost.toFixed(COST_DIGITS) : '-',
   ];
 }

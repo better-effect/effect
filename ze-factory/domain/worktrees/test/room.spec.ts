@@ -28,7 +28,7 @@ function methods(git: ReturnType<typeof fakeGit>): readonly string[] {
   return git.calls.map((call) => call.method);
 }
 
-describe('room of an order: unit tests generated from this BDD description: Given an order with no worktree, a fake git and the path of its room under the scratch folder of its run, When the runner makes the room and later removes it, Then a missing room is added detached at origin/main under the lock and marked with the run and the runner instance, a room that carries both marks is reused, a room whose mark is missing, unreadable or foreign is never reused, a failed add or mark is reported, and the removal is a plain remove that happens only when the mark names this run and this runner, the status is clean and no ignored work and no commit of its own is there, while any check that cannot be made keeps the room and names the reason (ADRM-30)', () => {
+describe('room of an order: unit tests generated from this BDD description: Given an order with no worktree, a fake git and the path of its room under the scratch folder of its run, When the runner makes the room and later removes it, Then a missing room is added detached at origin/main under the lock and marked with the run and the runner instance, a room that carries both marks is reused, a room whose mark is missing, unreadable or foreign is never reused, a failed add or mark is reported, and the removal is a plain remove that happens only when the mark names this run and this runner, the status is clean and no ignored work and no commit of its own is there, while any check that cannot be made keeps the room and names the reason (ADRM-30), and a clean-looking room that hides an edit behind an assume-unchanged or skip-worktree flag is kept and names the hidden path (ADRM-33)', () => {
   it('[ADRM-01] the room path is the room folder of the scratch root of the run, with a slash of the run id turned into a dash (valid)', () => {
     expect(roomPathOf('/main', '.worktrees', 'octo/mbp/w-1@20261221T100000Z')).toBe(
       '/main/.worktrees/scratch/octo-mbp-w-1@20261221T100000Z/room',
@@ -82,6 +82,22 @@ describe('room of an order: unit tests generated from this BDD description: Give
     expect(git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([
       { method: 'removeWorktree', args: [PATH, false] },
     ]);
+  });
+
+  it('[ADRM-33] a room that looks clean but hides an edit behind an index flag is kept and names the hidden path, and the index flags that cannot be read keep it too (invalid, exceptional)', async () => {
+    const hiding = roomGit({ tags: 'S src/model.ts\0' });
+    expect(valueOf(await run(removeRoom(hiding, serialLock(), PATH, OWNER)))).toStrictEqual({
+      kind: 'kept',
+      reason: `${PATH} has an edit that git does not see in src/model.ts, which is marked assume-unchanged or skip-worktree`,
+    });
+    expect(methods(hiding)).not.toContain('removeWorktree');
+    const unreadable = roomGit();
+    unreadable.failNext('indexTags', 'fatal: index file corrupt');
+    expect(valueOf(await run(removeRoom(unreadable, serialLock(), PATH, OWNER)))).toStrictEqual({
+      kind: 'kept',
+      reason: `the index flags of ${PATH} cannot be read: fatal: index file corrupt`,
+    });
+    expect(methods(unreadable)).not.toContain('removeWorktree');
   });
 
   it('[ADRM-07] a room with a changed path is kept and the reason counts the paths (invalid)', async () => {

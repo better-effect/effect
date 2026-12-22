@@ -51,7 +51,15 @@ function statusInput(at: number, status: AgentStatus, patch: Partial<WatchInput>
 }
 
 function telemetryOf(verdict: string): WatchInput['telemetry'] {
-  return { state: 'model', verdict, tokensIn: 0, tokensOut: 0, cost: 0 };
+  return {
+    state: 'model',
+    verdict,
+    tokensIn: 0,
+    tokensCached: 0,
+    tokensOut: 0,
+    cost: 0,
+    unpriced: [],
+  };
 }
 
 function lastOf(

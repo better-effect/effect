@@ -1,6 +1,7 @@
 import { HARNESS_ID_PATTERN, JOB_NAMES, STATE_VERSION, WORK_STATE_NAMES } from './constants.ts';
 import { checkSchema } from './json-schema.ts';
-import type { Answer, DirectorState, HoldBy, Outcome, ReleaseReason } from './model.ts';
+import type { HoldBy } from './cooldown.ts';
+import type { Answer, DirectorState, Outcome, ReleaseReason } from './model.ts';
 import type { SessionState, SlotPhase } from './model.ts';
 import {
   choice,
@@ -78,39 +79,59 @@ const FINISH = Object.freeze(
   }),
 );
 
-const RUN = Object.freeze(
-  orNullRecord({
-    runId: text(),
-    issue: whole(),
-    state: choice([...WORK_STATE_NAMES, 'job']),
-    pull: orNull('integer'),
-    claimRef: text(),
-    claimCommentId: orNull('integer'),
-    leaseUntil: text(),
-    step: text(),
-    head: text(),
-    worktree: WORKTREE,
-    runDir: text(),
-    entry: orNull('string'),
-    promptSentAt: orNull('string'),
-    promptAttempts: whole(),
-    rounds: whole(),
-    nudges: whole(),
-    gateRounds: whole(),
-    pausedRounds: whole(),
-    dialogAnswers: whole(),
-    lastActivityAt: orNull('string'),
-    outcome: choice([...OUTCOMES, null]),
-    effectsDone: whole(),
-    finish: FINISH,
-    cause: orNull('string'),
-    releaseReason: choice([...RELEASE_REASONS, null]),
-    phaseAt: text(),
-    blockedSince: orNull('string'),
-    screenHash: orNull('string'),
-    lastWorkingAt: orNull('string'),
-    unknownSince: orNull('string'),
+const STEP_MARK = Object.freeze(record({ step: text(), at: text() }));
+
+const TIMING = Object.freeze(
+  record({
+    stageSince: orNull('string'),
+    round: orNull('integer'),
+    roundSentAt: orNull('string'),
+    agentMs: whole(),
+    gatesMs: whole(),
+    heavyWaitMs: whole(),
+    refusedGate: orNull('string'),
+    steps: listOf(STEP_MARK),
   }),
+);
+
+const RUN = Object.freeze(
+  record(
+    {
+      runId: text(),
+      issue: whole(),
+      state: choice([...WORK_STATE_NAMES, 'job']),
+      pull: orNull('integer'),
+      claimRef: text(),
+      claimCommentId: orNull('integer'),
+      leaseUntil: text(),
+      step: text(),
+      head: text(),
+      worktree: WORKTREE,
+      runDir: text(),
+      entry: orNull('string'),
+      promptSentAt: orNull('string'),
+      promptAttempts: whole(),
+      rounds: whole(),
+      nudges: whole(),
+      gateRounds: whole(),
+      pausedRounds: whole(),
+      dialogAnswers: whole(),
+      lastActivityAt: orNull('string'),
+      outcome: choice([...OUTCOMES, null]),
+      effectsDone: whole(),
+      finish: FINISH,
+      cause: orNull('string'),
+      releaseReason: choice([...RELEASE_REASONS, null]),
+      phaseAt: text(),
+      blockedSince: orNull('string'),
+      screenHash: orNull('string'),
+      lastWorkingAt: orNull('string'),
+      unknownSince: orNull('string'),
+      timing: TIMING,
+    },
+    ['timing'],
+    true,
+  ),
 );
 
 const SESSION = Object.freeze(
@@ -158,9 +179,11 @@ const COOLDOWN = Object.freeze(
       until: text(),
       why: text(),
       failures: whole(),
+      failedAt: text(),
+      stage: text(),
       director: record({ count: whole(), cause: text() }),
     },
-    ['director'],
+    ['failedAt', 'stage', 'director'],
   ),
 );
 

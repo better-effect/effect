@@ -11,7 +11,15 @@ const POLL = 500;
 const NEVER = (): boolean => false;
 
 function request(slot: string, label = `${slot}-cmd`): HeavyRequest {
-  return { kind: 'gate', slot, issue: 7, label };
+  return { kind: 'gate', slot, issue: 7, label, gate: 'preflight' };
+}
+
+function shortGateRequest(slot: string, gate = 'vocabulary'): HeavyRequest {
+  return { kind: 'gate', slot, issue: 7, label: `${slot}-${gate}`, gate };
+}
+
+function prepareRequest(slot: string, label = `${slot}-install`): HeavyRequest {
+  return { kind: 'prepare', slot, issue: 7, label };
 }
 
 interface FakeLanes extends HeavyLanes {
@@ -58,12 +66,22 @@ function rigOf(
   slowWaitMs = 60_000,
   pollMs = POLL,
   beatMs = 100_000,
+  shortWidth = 1,
+  shortLanes: FakeLanes = fakeLanes(shortWidth),
+  longGates?: readonly string[],
 ) {
   const clock = fakeClock();
   const log = fakeLog();
   const queue = heavyQueue(
-    { clock, log, lanes, pid: 10, home: '/h' },
-    { width, slowWaitMs, pollMs, beatMs },
+    { clock, log, lanes, shortLanes, pid: 10, home: '/h' },
+    {
+      width,
+      shortWidth,
+      slowWaitMs,
+      pollMs,
+      beatMs,
+      ...(longGates === undefined ? {} : { longGates }),
+    },
   );
   const sleeping = (ms: number, value: string): Op<string> =>
     op('sleeping')(async () => {
@@ -72,7 +90,7 @@ function rigOf(
     });
   const events = (slot: string): readonly string[] =>
     log.events.filter((event) => event.slot === slot).map((event) => event.event);
-  return { clock, log, queue, lanes, sleeping, events };
+  return { clock, log, queue, lanes, shortLanes, sleeping, events };
 }
 
 describe('heavy queue: unit tests generated from this BDD description: Given a heavy queue with a fake clock and fake lanes, When jobs run, wait, fail, are cancelled or meet a held lane, Then each job logs its queued, started and ended events with wait and run time, a cancelled waiter is dropped and leaves the line, every path frees the lane, a lane that another runner holds blocks the start, a runner waits one poll after it frees a lane, and a wider queue starts several jobs at once', () => {
@@ -276,7 +294,7 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
         ),
     };
     const queue = heavyQueue(
-      { clock, log, lanes: broken, pid: 10, home: '/h' },
+      { clock, log, lanes: broken, shortLanes: fakeLanes(1), pid: 10, home: '/h' },
       { width: 1, slowWaitMs: 60_000, pollMs: POLL },
     );
     const done = await run(queue.run(request('one', 'pnpm preflight'), NEVER, valueOp('v')));
@@ -337,7 +355,7 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
         ),
     };
     const queue = heavyQueue(
-      { clock: DEFAULT_CLOCK, log, lanes: broken, pid: 10, home: '/h' },
+      { clock: DEFAULT_CLOCK, log, lanes: broken, shortLanes: fakeLanes(1), pid: 10, home: '/h' },
       { width: 1, slowWaitMs: 60_000, pollMs: 1 },
     );
     for (const label of ['one', 'two', 'three']) {
@@ -368,5 +386,274 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     expect(rig.queue.waitingSince('two')).toBeUndefined();
     await rig.clock.advance(1000);
     expect((await first).kind).toBe('ok');
+  });
+  it('[HVQ-35] a prepare job queued behind a running preflight starts at once on the lane of the short group (valid)', async () => {
+    const rig = rigOf(1);
+    const gate = run(rig.queue.run(request('one', 'preflight'), NEVER, rig.sleeping(1200, 'g')));
+    await rig.clock.advance(0);
+    const prepare = run(rig.queue.run(prepareRequest('two'), NEVER, rig.sleeping(3, 'p')));
+    await rig.clock.advance(0);
+    expect(rig.events('two')).toStrictEqual(['heavy-queued', 'heavy-started']);
+    expect(rig.lanes.held.size).toBe(1);
+    expect(rig.shortLanes.holders.map((holder) => holder.kind)).toStrictEqual(['prepare']);
+    await rig.clock.advance(3);
+    expect(await prepare).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'ran', value: 'p', waitMs: 0, runMs: 3 },
+    });
+    expect(rig.log.events.filter((event) => event.slot === 'two')).toStrictEqual([
+      {
+        slot: 'two',
+        event: 'heavy-queued',
+        detail: { kind: 'prepare', label: 'two-install', issue: 7, ahead: 0 },
+      },
+      { slot: 'two', event: 'heavy-started', detail: { waitMs: 0, lane: 0 } },
+      {
+        slot: 'two',
+        event: 'heavy-ended',
+        detail: { waitMs: 0, runMs: 3, result: 'ok', kind: 'prepare' },
+      },
+    ]);
+    await rig.clock.advance(1200);
+    expect((await gate).kind).toBe('ok');
+    expect(rig.lanes.held.size).toBe(0);
+    expect(rig.shortLanes.held.size).toBe(0);
+  });
+
+  it('[HVQ-36] two prepare jobs at shortWidth 1 run one after the other (valid, invalid)', async () => {
+    const rig = rigOf(1);
+    const first = run(rig.queue.run(prepareRequest('one'), NEVER, rig.sleeping(1000, 'a')));
+    await rig.clock.advance(0);
+    const second = run(rig.queue.run(prepareRequest('two'), NEVER, rig.sleeping(1, 'b')));
+    await rig.clock.advance(0);
+    expect(rig.events('two')).toStrictEqual(['heavy-queued']);
+    await rig.clock.advance(1000);
+    await rig.clock.advance(POLL);
+    expect(rig.events('two')).toStrictEqual(['heavy-queued', 'heavy-started']);
+    await rig.clock.advance(1);
+    expect((await first).kind).toBe('ok');
+    expect(await second).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'ran', value: 'b', waitMs: 1500, runMs: 1 },
+    });
+    expect(rig.shortLanes.held.size).toBe(0);
+    expect(rig.lanes.holders).toStrictEqual([]);
+  });
+
+  it('[HVQ-37] a preflight queued behind a running prepare job starts at once on the lane of the long group (valid)', async () => {
+    const rig = rigOf(1);
+    const prepare = run(rig.queue.run(prepareRequest('one'), NEVER, rig.sleeping(1000, 'p')));
+    await rig.clock.advance(0);
+    const gate = run(rig.queue.run(request('two', 'preflight'), NEVER, rig.sleeping(5, 'g')));
+    await rig.clock.advance(0);
+    expect(rig.events('two')).toStrictEqual(['heavy-queued', 'heavy-started']);
+    expect(rig.lanes.holders.map((holder) => holder.label)).toStrictEqual(['preflight']);
+    await rig.clock.advance(5);
+    expect((await gate).kind).toBe('ok');
+    await rig.clock.advance(1000);
+    expect((await prepare).kind).toBe('ok');
+  });
+
+  it('[HVQ-38] a shortWidth of 2 starts two short jobs at once and holds the third (valid)', async () => {
+    const rig = rigOf(1, undefined, 60_000, POLL, 100_000, 2);
+    const jobs = [
+      run(rig.queue.run(prepareRequest('one'), NEVER, rig.sleeping(1000, 'one'))),
+      run(rig.queue.run(prepareRequest('two'), NEVER, rig.sleeping(1000, 'two'))),
+      run(rig.queue.run(prepareRequest('three'), NEVER, rig.sleeping(1000, 'three'))),
+    ];
+    await rig.clock.advance(0);
+    expect(
+      rig.log.events
+        .filter((event) => event.event === 'heavy-started')
+        .map((event) => [event.slot, event.detail?.['lane']]),
+    ).toStrictEqual([
+      ['one', 0],
+      ['two', 1],
+    ]);
+    await rig.clock.advance(1000);
+    await rig.clock.advance(POLL);
+    expect(rig.events('three')).toStrictEqual(['heavy-queued', 'heavy-started']);
+    await rig.clock.advance(1000);
+    expect((await Promise.all(jobs)).map((done) => done.kind)).toStrictEqual(['ok', 'ok', 'ok']);
+  });
+
+  it('[HVQ-39] the ahead count of heavy-queued counts only the jobs of the same group, the preflights on one side and every other job on the other (valid)', async () => {
+    const rig = rigOf(1);
+    const jobs = [
+      run(rig.queue.run(request('one'), NEVER, rig.sleeping(1000, 'a'))),
+      run(rig.queue.run(request('two'), NEVER, rig.sleeping(1, 'b'))),
+      run(rig.queue.run(prepareRequest('three'), NEVER, rig.sleeping(1000, 'c'))),
+      run(rig.queue.run(shortGateRequest('four'), NEVER, rig.sleeping(1, 'd'))),
+      run(rig.queue.run(request('five'), NEVER, rig.sleeping(1, 'e'))),
+    ];
+    await rig.clock.advance(0);
+    const aheadOfSlot = (slot: string): unknown =>
+      rig.log.events.find((event) => event.slot === slot && event.event === 'heavy-queued')
+        ?.detail?.['ahead'];
+    expect(['one', 'two', 'three', 'four', 'five'].map(aheadOfSlot)).toStrictEqual([0, 1, 0, 1, 2]);
+    await rig.clock.advance(1000);
+    await rig.clock.advance(POLL);
+    await rig.clock.advance(1);
+    await rig.clock.advance(POLL);
+    await rig.clock.advance(1);
+    await rig.clock.advance(POLL);
+    await rig.clock.advance(1);
+    expect((await Promise.all(jobs)).map((done) => done.kind)).toStrictEqual([
+      'ok',
+      'ok',
+      'ok',
+      'ok',
+      'ok',
+    ]);
+  });
+
+  it('[HVQ-40] waitingSince is kept per job: a prepare that runs beside a preflight waits for nothing, and a second prepare waits from its own queue time (valid, invalid)', async () => {
+    const rig = rigOf(1);
+    const gate = run(rig.queue.run(request('one'), NEVER, rig.sleeping(2000, 'g')));
+    await rig.clock.advance(0);
+    const first = run(rig.queue.run(prepareRequest('two'), NEVER, rig.sleeping(2000, 'p')));
+    await rig.clock.advance(0);
+    await rig.clock.advance(100);
+    const second = run(rig.queue.run(prepareRequest('three'), NEVER, rig.sleeping(1, 'q')));
+    await rig.clock.advance(0);
+    expect(rig.queue.waitingSince('one')).toBeUndefined();
+    expect(rig.queue.waitingSince('two')).toBeUndefined();
+    expect(rig.queue.waitingSince('three')).toBe(100);
+    await rig.clock.advance(1900);
+    expect((await gate).kind).toBe('ok');
+    expect((await first).kind).toBe('ok');
+    await rig.clock.advance(POLL);
+    await rig.clock.advance(POLL);
+    await rig.clock.advance(1);
+    expect((await second).kind).toBe('ok');
+    expect(rig.queue.waitingSince('three')).toBeUndefined();
+  });
+
+  it('[HVQ-41] short lanes that cannot be used are warned about once, the prepare job runs without a lane and the long group still takes its own lane (exceptional)', async () => {
+    const clock = fakeClock();
+    const log = fakeLog();
+    const broken: HeavyLanes = {
+      take: () => async () =>
+        Promise.resolve(
+          err(new StateError({ message: '/h/lanes: EACCES', file: '/h/lanes', problems: [] })),
+        ),
+    };
+    const gateLanes = fakeLanes(1);
+    const queue = heavyQueue(
+      { clock, log, lanes: gateLanes, shortLanes: broken, pid: 10, home: '/h' },
+      { width: 1, slowWaitMs: 60_000, pollMs: POLL },
+    );
+    const sleeping = (ms: number): Op<string> =>
+      op('sleeping')(async () => {
+        await clock.sleep(ms);
+        return 'v';
+      });
+    const prepare = run(queue.run(prepareRequest('one', 'install'), NEVER, sleeping(1)));
+    const gate = run(queue.run(request('two', 'preflight'), NEVER, sleeping(1)));
+    await clock.advance(0);
+    await clock.advance(1);
+    expect((await prepare).kind).toBe('ok');
+    expect((await gate).kind).toBe('ok');
+    expect(log.warnings).toStrictEqual([
+      'heavy-queue: lanes are not usable (/h/lanes: EACCES); install runs without a lane',
+    ]);
+    expect(gateLanes.holders.map((holder) => holder.label)).toStrictEqual(['preflight']);
+    const laneOf = (slot: string): unknown =>
+      log.events.find((event) => event.slot === slot && event.event === 'heavy-started')?.detail?.[
+        'lane'
+      ];
+    expect([laneOf('one'), laneOf('two')]).toStrictEqual([-1, 0]);
+  });
+  it('[HVQ-43] a short gate queued behind a running preflight of another slot starts at once, and a preflight queued behind a running preflight waits for it (valid)', async () => {
+    const rig = rigOf(1);
+    const first = run(rig.queue.run(request('one', 'preflight'), NEVER, rig.sleeping(1200, 'a')));
+    await rig.clock.advance(0);
+    const second = run(rig.queue.run(request('two', 'preflight'), NEVER, rig.sleeping(1, 'b')));
+    const short = run(
+      rig.queue.run(shortGateRequest('three', 'clean-room'), NEVER, rig.sleeping(2, 'c')),
+    );
+    await rig.clock.advance(0);
+    expect(rig.events('three')).toStrictEqual(['heavy-queued', 'heavy-started']);
+    expect(rig.events('two')).toStrictEqual(['heavy-queued']);
+    await rig.clock.advance(2);
+    expect((await short).kind).toBe('ok');
+    expect(rig.events('two')).toStrictEqual(['heavy-queued']);
+    await rig.clock.advance(1198);
+    await rig.clock.advance(800);
+    await rig.clock.advance(1);
+    expect((await first).kind).toBe('ok');
+    expect(await second).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'ran', value: 'b', waitMs: 2000, runMs: 1 },
+    });
+  });
+
+  it('[HVQ-44] a gate name that the list does not name is short, a job with no gate name is short, and a list of another name makes that gate long and the preflight short (valid, invalid)', async () => {
+    const rig = rigOf(1, undefined, 60_000, POLL, 100_000, 6);
+    const first = run(rig.queue.run(request('one'), NEVER, rig.sleeping(1000, 'a')));
+    await rig.clock.advance(0);
+    const names = ['vocabulary', 'clean-room', 'red-lint-types', 'rerun-affected', 'Preflight'];
+    const others = [];
+    for (const [at, gate] of names.entries()) {
+      others.push(
+        run(rig.queue.run(shortGateRequest(`s${String(at)}`, gate), NEVER, rig.sleeping(1, gate))),
+      );
+    }
+    const plain = run(
+      rig.queue.run(
+        { kind: 'gate', slot: 'plain', issue: 7, label: 'x' },
+        NEVER,
+        rig.sleeping(1, 'p'),
+      ),
+    );
+    await rig.clock.advance(0);
+    expect(
+      [...names.map((_, at) => `s${String(at)}`), 'plain'].map((slot) => rig.events(slot)),
+    ).toStrictEqual(Array(6).fill(['heavy-queued', 'heavy-started']));
+    await rig.clock.advance(1);
+    expect((await Promise.all([...others, plain])).map((done) => done.kind)).toStrictEqual(
+      Array(6).fill('ok'),
+    );
+    await rig.clock.advance(1000);
+    expect((await first).kind).toBe('ok');
+    const custom = rigOf(1, undefined, 60_000, POLL, 100_000, 1, undefined, ['clean-room']);
+    const hold = run(
+      custom.queue.run(shortGateRequest('one', 'clean-room'), NEVER, custom.sleeping(1000, 'a')),
+    );
+    await custom.clock.advance(0);
+    const pre = run(custom.queue.run(request('two'), NEVER, custom.sleeping(1, 'b')));
+    await custom.clock.advance(0);
+    expect(custom.events('two')).toStrictEqual(['heavy-queued', 'heavy-started']);
+    const more = run(
+      custom.queue.run(shortGateRequest('three', 'clean-room'), NEVER, custom.sleeping(1, 'c')),
+    );
+    await custom.clock.advance(1);
+    expect(custom.events('three')).toStrictEqual(['heavy-queued']);
+    await custom.clock.advance(1000);
+    await custom.clock.advance(POLL);
+    await custom.clock.advance(1);
+    expect([(await hold).kind, (await pre).kind, (await more).kind]).toStrictEqual([
+      'ok',
+      'ok',
+      'ok',
+    ]);
+  });
+
+  it('[HVQ-45] the long group keeps the width of the config while the short group uses shortWidth: a width of 2 starts two preflights at once beside one short job (valid)', async () => {
+    const rig = rigOf(2);
+    const jobs = [
+      run(rig.queue.run(request('one'), NEVER, rig.sleeping(1000, 'a'))),
+      run(rig.queue.run(request('two'), NEVER, rig.sleeping(1000, 'b'))),
+      run(rig.queue.run(request('three'), NEVER, rig.sleeping(1, 'c'))),
+      run(rig.queue.run(shortGateRequest('four'), NEVER, rig.sleeping(1000, 'd'))),
+    ];
+    await rig.clock.advance(0);
+    expect(['one', 'two', 'three', 'four'].map((slot) => rig.events(slot).length)).toStrictEqual([
+      2, 2, 1, 2,
+    ]);
+    await rig.clock.advance(1000);
+    await rig.clock.advance(POLL);
+    await rig.clock.advance(1);
+    expect((await Promise.all(jobs)).map((done) => done.kind)).toStrictEqual(Array(4).fill('ok'));
   });
 });

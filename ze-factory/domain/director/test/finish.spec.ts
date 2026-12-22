@@ -1,7 +1,22 @@
 import { panic } from '@better-effect/kernel';
+import { SAMPLE_RECORD } from '@better-effect/zf-process-rules/testkit';
 import { describe, expect, it } from '@rstest/core';
-import { skipWhyOf } from '@better-effect/zf-model';
-import type { DirectorState, ResultEffect, ResultOutcome, Outcome } from '@better-effect/zf-model';
+import {
+  CAP_DRAIN_CAUSE,
+  ITEM_FAILURE_WINDOW_MS,
+  STOP_CAUSE,
+  gapUsage,
+  isoOf,
+  skipWhyOf,
+} from '@better-effect/zf-model';
+import type {
+  Cooldown,
+  DirectorState,
+  ResultEffect,
+  ResultOutcome,
+  Outcome,
+} from '@better-effect/zf-model';
+import type { AfterEnd } from '../src/finish-state.ts';
 import { afterRun, RELEASE_OF, traceBody, WORKTREE_OF } from '../src/finish.ts';
 import { claimComment } from '@better-effect/zf-effects/testkit';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
@@ -11,9 +26,12 @@ import {
   SAMPLE_ISSUE,
   SAMPLE_MAIN_CLONE,
   SAMPLE_MODEL,
+  SAMPLE_PRICE_DATE,
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,
+  SAMPLE_TIME,
   sampleRun,
+  sampleUsage,
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
@@ -88,12 +106,36 @@ async function seedCooldowns(
 }
 
 const SLOT = 'mbp-worker-1';
+const WINDOW = Object.freeze({ now: 2, ms: ITEM_FAILURE_WINDOW_MS });
+const PICKABLE = isoOf(1 + ITEM_FAILURE_WINDOW_MS);
+const MODEL_TWICE = `failed 2 runs in 24 hours, pickable again at ${PICKABLE}`;
 
 function withRun(state: DirectorState): DirectorState {
   return {
     ...state,
     slots: state.slots.map((slot) => ({ ...slot, run: sampleRun({ issue: ISSUE }) })),
   };
+}
+
+const HOUR = 3_600_000;
+
+function onlyCooldown(state: DirectorState): Cooldown {
+  const found = state.cooldowns[0];
+  return found ?? panic(new Error('the state has no cooldown'));
+}
+
+function runAt(state: DirectorState, patch: Partial<AfterEnd>, now: number): DirectorState {
+  const end: AfterEnd = {
+    outcome: 'failed',
+    released: 'stopped',
+    made: false,
+    cause: 'gate-failed: preflight',
+    kept: false,
+    moved: false,
+    stage: 'red',
+    ...patch,
+  };
+  return afterRun(withRun(state), SLOT, end, now, 1_800_000, 1, ITEM_FAILURE_WINDOW_MS);
 }
 
 function ranState(): DirectorState {
@@ -105,10 +147,19 @@ function failedWith(state: DirectorState, cause: string): DirectorState {
     afterRun(
       state,
       SLOT,
-      { outcome: 'failed', released: 'stopped', made: false, cause, kept: false, moved: false },
+      {
+        outcome: 'failed',
+        released: 'stopped',
+        made: false,
+        cause,
+        kept: false,
+        moved: false,
+        stage: 'red',
+      },
       1,
       1,
       1,
+      ITEM_FAILURE_WINDOW_MS,
     ),
   );
 }
@@ -189,8 +240,20 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     const bench = await started(seed);
     await runFinish(bench);
     expect(bench.queued).toStrictEqual([
-      { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-clean-room.log' },
-      { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-vocabulary.log' },
+      {
+        kind: 'gate',
+        slot: bench.input.slot,
+        issue: ISSUE,
+        label: 'gate-1-clean-room.log',
+        gate: 'clean-room',
+      },
+      {
+        kind: 'gate',
+        slot: bench.input.slot,
+        issue: ISSUE,
+        label: 'gate-1-vocabulary.log',
+        gate: 'vocabulary',
+      },
     ]);
   });
 
@@ -238,7 +301,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     const seed: FinishSeed = {
       state: 'decide',
       labels: ['stage:decide'],
-      usage: { tokens: 55, cost: 9 },
+      usage: sampleUsage(55, 9),
     };
     const bench = await started(seed);
     const end = await runFinish(bench, {
@@ -253,7 +316,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     });
     expect(end).toMatchObject({ kind: 'finished' });
     const trace = bodies(bench).at(-1) ?? '';
-    expect(trace).toContain('tokens=0 cost=0');
+    expect(trace).toContain('tokens=0 tokens-in=0 tokens-cached=0 tokens-out=0 cost=0.0000');
     expect(trace).toContain('route: blocked by a dependency');
     expect(trace).toContain('read: routes/x.md');
     expect(bench.tracker.labelsOf(ISSUE)).toContain('wait:owner');
@@ -461,6 +524,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
         until: '2026-12-21T10:00:00.000Z',
         why: 'prepare-failed: pnpm nx run website:sync',
         failures: 1,
+        failedAt: isoOf(SAMPLE_TIME - 60_000),
       },
     ]);
     await runFinish(mixed, { from: 'release', outcome: 'failed', cause: 'result-invalid' });
@@ -470,7 +534,13 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
   it('[FIN-10g] a stopped run, then a director failure, leave the model failures of the item alone (exceptional)', async () => {
     const run = await started(completedSeed());
     await seedCooldowns(run, [
-      { issue: ISSUE, until: '2026-12-21T10:00:00.000Z', why: 'boom', failures: 1 },
+      {
+        issue: ISSUE,
+        until: '2026-12-21T10:00:00.000Z',
+        why: 'boom',
+        failures: 1,
+        failedAt: isoOf(SAMPLE_TIME - 60_000),
+      },
     ]);
     await runFinish(run, { from: 'release', outcome: 'failed', cause: 'start-exited' });
     expect(run.cell.get().cooldowns[0]).toMatchObject({
@@ -487,7 +557,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
   });
 
   it('[FIN-11] the summary names the slot, issue, state, outcome and tokens', async () => {
-    const bench = await started(completedSeed({ usage: { tokens: 321, cost: 2 } }));
+    const bench = await started(completedSeed({ usage: sampleUsage(321, 2) }));
     const end = await runFinish(bench);
     expect(end).toMatchObject({
       kind: 'finished',
@@ -534,7 +604,7 @@ describe('finish: invalid input and refusals', () => {
     expect(count(bench, 'RELEASED')).toBe(0);
   });
 
-  it('[FIN-13b] a result that moved the item releases although the worktree holds unpushed work, and keeps the worktree (exceptional)', async () => {
+  it('[FIN-13b] a hand-off forward with a worktree that is not clean is refused with a follow-up, as the move of the stage does not excuse it (invalid)', async () => {
     const rules = [
       {
         match: ['node', '--conditions=@better-effect/source'],
@@ -546,8 +616,8 @@ describe('finish: invalid input and refusals', () => {
     ];
     const bench = await started(handoffSeed({ rules }), { [BODY]: PLAN_READY });
     const end = await runFinish(bench);
-    expect(end).toMatchObject({ kind: 'finished' });
-    expect(count(bench, 'RELEASED')).toBe(1);
+    expect(end).toMatchObject({ kind: 'follow-up' });
+    expect(count(bench, 'RELEASED')).toBe(0);
   });
 
   it('[FIN-13c] a self-check that cannot run ends the run as self-check-failed with no follow-up for the model, a director failure, and the claim released as stopped (exceptional)', async () => {
@@ -921,9 +991,13 @@ describe('finish: invalid input and refusals', () => {
   });
 
   it('[FIN-23] no telemetry gives unknown tokens and cost', async () => {
-    const bench = await started(completedSeed({ usage: { tokens: 'unknown', cost: 'unknown' } }));
+    const bench = await started(
+      completedSeed({ usage: gapUsage('no-telemetry', SAMPLE_PRICE_DATE) }),
+    );
     const end = await runFinish(bench);
-    expect(bodies(bench).at(-1)).toContain('tokens=unknown cost=unknown');
+    expect(bodies(bench).at(-1)).toContain(
+      'tokens=unknown tokens-in=unknown tokens-cached=unknown tokens-out=unknown cost=unknown',
+    );
     expect(end).toMatchObject({ kind: 'finished', summary: { tokens: undefined } });
   });
 
@@ -1012,10 +1086,12 @@ describe('finish: pure parts', () => {
           cause: 'x',
           kept: false,
           moved: false,
+          stage: 'red',
         },
         0,
         1,
         1,
+        ITEM_FAILURE_WINDOW_MS,
       ),
     ).toBe(state);
   });
@@ -1027,7 +1103,7 @@ describe('finish: pure parts', () => {
       for (const cause of list) {
         state = failedWith(state, cause);
         const cooldown = state.cooldowns[0];
-        skips.push(cooldown === undefined ? undefined : skipWhyOf(cooldown));
+        skips.push(cooldown === undefined ? undefined : skipWhyOf(cooldown, WINDOW));
       }
       return skips;
     };
@@ -1043,7 +1119,7 @@ describe('finish: pure parts', () => {
     expect(causes(['result-invalid', 'start-exited', 'result-invalid'])).toStrictEqual([
       undefined,
       undefined,
-      'failed 2 times',
+      MODEL_TWICE,
     ]);
     expect(causes(['result-invalid', 'start-exited', 'start-exited'])).toStrictEqual([
       undefined,
@@ -1058,12 +1134,12 @@ describe('finish: pure parts', () => {
     const skippedBeforeThird = orders.map((order) => {
       const state = failedAll(order.slice(0, 2));
       const cooldown = state.cooldowns[0];
-      return cooldown === undefined ? false : skipWhyOf(cooldown) !== undefined;
+      return cooldown === undefined ? false : skipWhyOf(cooldown, WINDOW) !== undefined;
     });
     expect(skippedBeforeThird).toStrictEqual([true, true, false, false, false, false, true, true]);
     const afterThree = orders.map((order) => {
       const cooldown = failedAll(order).cooldowns[0];
-      return cooldown === undefined ? false : skipWhyOf(cooldown) !== undefined;
+      return cooldown === undefined ? false : skipWhyOf(cooldown, WINDOW) !== undefined;
     });
     expect(afterThree.every(Boolean)).toBe(true);
   });
@@ -1080,16 +1156,232 @@ describe('finish: pure parts', () => {
         cause: 'outage',
         kept: false,
         moved: true,
+        stage: 'red',
       },
       1,
       1,
       1,
+      ITEM_FAILURE_WINDOW_MS,
     );
     const last = failedWith(withRun(between), 'result-invalid').cooldowns[0];
     expect(last).toMatchObject({ failures: 2 });
-    expect(last === undefined ? undefined : skipWhyOf(last)).toBe('failed 2 times');
+    expect(last === undefined ? undefined : skipWhyOf(last, WINDOW)).toBe(MODEL_TWICE);
     const mixed = failedAll(['result-invalid', 'start-exited', 'result-invalid']).cooldowns[0];
-    expect(mixed === undefined ? undefined : skipWhyOf(mixed)).toBe('failed 2 times');
+    expect(mixed === undefined ? undefined : skipWhyOf(mixed, WINDOW)).toBe(MODEL_TWICE);
+  });
+
+  it('[FIN-31E] a failed run with a model cause sets failedAt to the time of that run and adds one, and a director-side cause adds no failedAt and no model failure (valid, invalid)', () => {
+    const once = failedWith(ranState(), 'result-invalid').cooldowns[0];
+    expect(once).toStrictEqual({
+      issue: ISSUE,
+      until: isoOf(2),
+      why: 'result-invalid',
+      failures: 1,
+      failedAt: isoOf(1),
+      stage: 'red',
+    });
+    const director = failedWith(ranState(), 'start-exited').cooldowns[0];
+    expect(director).toStrictEqual({
+      issue: ISSUE,
+      until: isoOf(2),
+      why: 'start-exited',
+      failures: 0,
+      director: { count: 1, cause: 'start-exited' },
+    });
+    const mixed = failedWith(failedWith(ranState(), 'result-invalid'), 'start-exited').cooldowns[0];
+    expect(mixed).toMatchObject({ failures: 1, failedAt: isoOf(1) });
+  });
+
+  it('[FIN-31F] the next model failure moves failedAt to its own time, so the window runs from the newest failure (valid)', () => {
+    const first = failedWith(ranState(), 'result-invalid');
+    const second = afterRun(
+      withRun(first),
+      SLOT,
+      {
+        outcome: 'failed',
+        released: 'stopped',
+        made: false,
+        cause: 'result-invalid',
+        kept: false,
+        moved: false,
+        stage: 'red',
+      },
+      5_000,
+      1,
+      1,
+      ITEM_FAILURE_WINDOW_MS,
+    );
+    expect(second.cooldowns[0]).toMatchObject({ failures: 2, failedAt: isoOf(5_000) });
+  });
+
+  it('[FIN-31G] a run that moves the stage label resets the model count and drops failedAt, and the next failure counts as the first (valid)', () => {
+    const state = failedWith(failedWith(ranState(), 'result-invalid'), 'result-invalid');
+    expect(state.cooldowns[0]).toMatchObject({ failures: 2 });
+    const moved = afterRun(
+      withRun(state),
+      SLOT,
+      {
+        outcome: 'completed',
+        released: 'done',
+        made: true,
+        cause: undefined,
+        kept: false,
+        moved: true,
+        stage: 'red',
+      },
+      9_000,
+      1,
+      1,
+      ITEM_FAILURE_WINDOW_MS,
+    );
+    expect(moved.cooldowns[0]?.failures).toBe(0);
+    expect(moved.cooldowns[0]).not.toHaveProperty('failedAt');
+    const again = failedWith(withRun(moved), 'result-invalid').cooldowns[0];
+    expect(again).toMatchObject({ failures: 1, failedAt: isoOf(1) });
+  });
+
+  it('[FIN-31H] a run that moves the stage label with no model work still resets a cooldown that only holds failures, and a run that does not move keeps them (valid, invalid)', () => {
+    const state = failedWith(failedWith(ranState(), 'result-invalid'), 'result-invalid');
+    const end = (moved: boolean) =>
+      afterRun(
+        withRun(state),
+        SLOT,
+        {
+          outcome: 'handed-off',
+          released: 'handoff',
+          made: false,
+          cause: undefined,
+          kept: false,
+          moved,
+          stage: 'red',
+        },
+        9_000,
+        1,
+        1,
+        ITEM_FAILURE_WINDOW_MS,
+      );
+    expect(end(true).cooldowns[0]).toMatchObject({ failures: 0 });
+    expect(end(true).cooldowns[0]).not.toHaveProperty('failedAt');
+    expect(end(false).cooldowns[0]).toMatchObject({ failures: 2, failedAt: isoOf(1) });
+  });
+
+  it('[FIN-31I] a moved run keeps the director count of the cooldown (exceptional)', () => {
+    const state = failedWith(failedWith(ranState(), 'result-invalid'), 'start-exited');
+    const moved = afterRun(
+      withRun(state),
+      SLOT,
+      {
+        outcome: 'completed',
+        released: 'done',
+        made: true,
+        cause: undefined,
+        kept: false,
+        moved: true,
+        stage: 'red',
+      },
+      9_000,
+      1,
+      1,
+      ITEM_FAILURE_WINDOW_MS,
+    );
+    expect(moved.cooldowns[0]).toMatchObject({
+      failures: 0,
+      director: { count: 1, cause: 'start-exited' },
+    });
+  });
+
+  it('[FIN-31J] two failures 30 hours apart in one start count as one each time: the count ages inside the start (valid)', () => {
+    const first = failedWith(ranState(), 'gate-failed: preflight');
+    const t2 = 30 * HOUR;
+    const second = runAt(first, {}, t2);
+    expect(second.cooldowns[0]).toMatchObject({ failures: 1, failedAt: isoOf(t2) });
+    expect(
+      skipWhyOf(onlyCooldown(second), { now: t2 + HOUR, ms: ITEM_FAILURE_WINDOW_MS }),
+    ).toBeUndefined();
+    const third = runAt(second, {}, t2 + HOUR);
+    expect(third.cooldowns[0]).toMatchObject({ failures: 2, failedAt: isoOf(t2 + HOUR) });
+  });
+
+  it('[FIN-31K] a record with a count of 2 and a failedAt older than the window starts from 0 at the next failure, so the item is not skipped (valid)', () => {
+    const old: Cooldown = {
+      issue: ISSUE,
+      until: isoOf(0),
+      why: 'gate',
+      failures: 2,
+      failedAt: isoOf(0),
+      stage: 'red',
+    };
+    const t3 = 25 * HOUR;
+    const after = runAt({ ...ranState(), cooldowns: [old] }, {}, t3);
+    expect(after.cooldowns[0]).toMatchObject({ failures: 1, failedAt: isoOf(t3) });
+    expect(
+      skipWhyOf(onlyCooldown(after), { now: t3 + HOUR, ms: ITEM_FAILURE_WINDOW_MS }),
+    ).toBeUndefined();
+  });
+
+  it('[FIN-31L] a failed run that moved the label does not reset the count, so five failures in a row are skipped from the second on (invalid)', () => {
+    let state = ranState();
+    const skips: (string | undefined)[] = [];
+    for (let at = 1; at <= 5; at += 1) {
+      state = runAt(state, { cause: 'effect-refused', moved: true }, at * HOUR);
+      skips.push(
+        skipWhyOf(onlyCooldown(state), {
+          now: at * HOUR + 1,
+          ms: ITEM_FAILURE_WINDOW_MS,
+        }),
+      );
+    }
+    expect(state.cooldowns[0]).toMatchObject({ failures: 5 });
+    expect(skips.map((skip) => skip !== undefined)).toStrictEqual([false, true, true, true, true]);
+  });
+
+  it('[FIN-31M] a failure at another stage than the record starts the count again, and one at the same stage adds to it (valid)', () => {
+    const red = runAt(ranState(), { stage: 'red' }, HOUR);
+    const again = runAt(red, { stage: 'red' }, 2 * HOUR);
+    expect(again.cooldowns[0]).toMatchObject({ failures: 2, stage: 'red' });
+    const green = runAt(again, { stage: 'green' }, 3 * HOUR);
+    expect(green.cooldowns[0]).toMatchObject({
+      failures: 1,
+      stage: 'green',
+      failedAt: isoOf(3 * HOUR),
+    });
+  });
+
+  it('[FIN-31N] a run that the cap bound cut sets the cooldown and counts one try with failedAt and stage, and adds to neither breaker (valid)', () => {
+    const base = ranState();
+    const cut = { outcome: 'stopped', released: 'stopped', cause: CAP_DRAIN_CAUSE } as const;
+    const first = runAt(base, cut, HOUR);
+    expect(first.cooldowns).toStrictEqual([
+      {
+        issue: ISSUE,
+        until: isoOf(HOUR + 1_800_000),
+        why: CAP_DRAIN_CAUSE,
+        failures: 1,
+        failedAt: isoOf(HOUR),
+        stage: 'red',
+      },
+    ]);
+    expect(first.slots[0]?.failedInRow).toBe(0);
+    expect(first.counters.failedAt).toStrictEqual([]);
+    const second = runAt(first, cut, 3 * HOUR);
+    expect(second.cooldowns[0]).toMatchObject({ failures: 2 });
+    expect(skipWhyOf(onlyCooldown(second), { now: 4 * HOUR, ms: ITEM_FAILURE_WINDOW_MS })).toBe(
+      `failed 2 runs in 24 hours, pickable again at ${isoOf(3 * HOUR + ITEM_FAILURE_WINDOW_MS)}`,
+    );
+  });
+
+  it('[FIN-31O] a stop by a person sets no cooldown and counts no failure, and does not erase an older count (invalid)', () => {
+    const counted = failedWith(ranState(), 'result-invalid');
+    const stopped = runAt(
+      counted,
+      { outcome: 'stopped', released: 'stopped', cause: STOP_CAUSE },
+      2 * HOUR,
+    );
+    expect(stopped.cooldowns).toStrictEqual(counted.cooldowns);
+    expect(
+      runAt(ranState(), { outcome: 'stopped', released: 'stopped', cause: STOP_CAUSE }, 1)
+        .cooldowns,
+    ).toStrictEqual([]);
   });
 
   it('[FIN-32] traceBody lists off-path lines, the cause and the kept worktree', () => {
@@ -1099,7 +1391,9 @@ describe('finish: pure parts', () => {
       runId: SAMPLE_RUN,
       outcome: 'failed',
       offPath: [{ kind: 'guess', file: 'a.md', missing: 'the rule' }],
-      usage: { tokens: 'unknown', cost: 3 },
+      usage: { ...gapUsage('no-telemetry', SAMPLE_PRICE_DATE), cost: 3 },
+      record: SAMPLE_RECORD,
+      steps: [],
       read: ['ai-sdlc/a.md', 'other/b.md'],
       selfCheck: 'clean',
       cause: 'boom',
@@ -1109,7 +1403,9 @@ describe('finish: pure parts', () => {
       stop: undefined,
       processFolder: 'ai-sdlc',
     });
-    expect(text).toContain('off-path=1 tokens=unknown cost=3');
+    expect(text).toContain(
+      'off-path=1 tokens=unknown tokens-in=unknown tokens-cached=unknown tokens-out=unknown cost=3.0000',
+    );
     expect(text).toContain('read: a.md other/b.md');
     expect(text).toContain('guess in a.md: the rule');
     expect(text).toContain('cause: boom');

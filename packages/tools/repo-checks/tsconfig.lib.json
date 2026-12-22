@@ -45,6 +45,9 @@
       "path": "../hooks/tsconfig.lib.json"
     },
     {
+      "path": "../check-boundaries/tsconfig.lib.json"
+    },
+    {
       "path": "../../lint/tsconfig.lib.json"
     }
   ]

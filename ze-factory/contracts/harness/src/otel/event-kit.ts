@@ -27,6 +27,7 @@ export function baseEvent(harness: HarnessID, sessionID: string, time: number): 
     duration: 0,
     firstToken: 0,
     tokensIn: 0,
+    tokensCached: 0,
     tokensOut: 0,
     cost: 0,
   };

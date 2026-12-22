@@ -75,4 +75,25 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
       ),
     ).toStrictEqual(ok(''));
   });
+
+  it('[ADWK-04] the finish deps give the window of the limits and report a cut by the cap bound only for a now signal with the reason cap (valid, invalid)', () => {
+    const c = contextOf(() => async () => Promise.resolve(ok('tok')));
+    const deps = finishDepsOf(c, {
+      commonDir: COMMON_DIR,
+      session: sessionDepsOf(c, new Set<string>()),
+    });
+    expect(deps.failureWindowMs).toBe(c.knowledge.limits.itemFailureWindow);
+    expect(deps.capCut()).toBe(false);
+    c.memory.signal = { kind: 'drain', by: 'cap', reason: 'cap', why: 'max items' };
+    expect(deps.capCut()).toBe(false);
+    c.memory.signal = { kind: 'now', by: 'sigint', reason: 'now', why: 'a second signal' };
+    expect(deps.capCut()).toBe(false);
+    c.memory.signal = {
+      kind: 'now',
+      by: 'cap',
+      reason: 'cap',
+      why: 'the drain after the cap took longer than 60 minutes',
+    };
+    expect(deps.capCut()).toBe(true);
+  });
 });

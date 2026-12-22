@@ -1,5 +1,10 @@
-import { countOrNone, fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model';
-import type { MarkerReleaseReason, RunOutcome } from '@better-effect/zf-model';
+import { fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model';
+import type { MarkerReleaseReason } from '@better-effect/zf-model';
+import { traceOf } from './trace-marker.ts';
+import type { TraceMarker } from './trace-marker.ts';
+
+export { traceText } from './trace-marker.ts';
+export type { TraceFields, TraceMarker } from './trace-marker.ts';
 
 export {
   endLine,
@@ -41,19 +46,6 @@ export interface ReleasedMarker {
   readonly createdAt: string;
 }
 
-export interface TraceMarker {
-  readonly kind: 'trace';
-  readonly worker: string;
-  readonly model: string;
-  readonly run: string;
-  readonly outcome: RunOutcome;
-  readonly offPath: number;
-  readonly tokens: number | 'unknown';
-  readonly cost: number | 'unknown';
-  readonly id: number;
-  readonly createdAt: string;
-}
-
 export type ParsedMarker = ClaimMarker | ReleasedMarker | TraceMarker;
 export type RefSort = 'owned' | 'expired' | 'released' | 'ambiguous';
 
@@ -73,18 +65,6 @@ export interface ReleasedFields {
   readonly leaseUntil: string;
   readonly reason: MarkerReleaseReason;
   readonly run: string | undefined;
-}
-
-export interface TraceFields {
-  readonly worker: string;
-  readonly model: string;
-  readonly run: string;
-  readonly outcome: RunOutcome;
-  readonly offPath: number;
-  readonly tokens: number | 'unknown';
-  readonly cost: number | 'unknown';
-  readonly read: readonly string[];
-  readonly extra: readonly string[];
 }
 
 export interface MarkerComment {
@@ -107,23 +87,10 @@ const REASONS: readonly string[] = Object.freeze([
   'stopped',
   'lease-expired',
 ]);
-const OUTCOMES: readonly string[] = Object.freeze([
-  'completed',
-  'handed-off',
-  'blocked',
-  'paused',
-  'failed',
-  'ownership-lost',
-  'stopped',
-]);
 const NONE = 'none';
 
 function isReason(text: string): text is MarkerReleaseReason {
   return REASONS.includes(text);
-}
-
-function isOutcome(text: string): text is RunOutcome {
-  return OUTCOMES.includes(text);
 }
 
 function optionalOf(text: string | undefined): string | undefined {
@@ -175,42 +142,6 @@ function releasedOf(
     ...(run === undefined ? {} : { run }),
     ...meta,
   };
-}
-
-function tokensOf(text: string | undefined): number | 'unknown' | undefined {
-  if (text === 'unknown') return 'unknown';
-  return countOrNone(text);
-}
-
-function costOf(text: string | undefined): number | 'unknown' | undefined {
-  if (text === 'unknown') return 'unknown';
-  const value = Number(text);
-  return text !== undefined && text !== '' && Number.isFinite(value) ? value : undefined;
-}
-
-function traceOf(
-  fields: ReadonlyMap<string, string>,
-  meta: { readonly id: number; readonly createdAt: string },
-): TraceMarker | undefined {
-  const worker = fields.get('worker');
-  const model = fields.get('model');
-  const run = fields.get('run');
-  const outcome = fields.get('outcome') ?? '';
-  const offPath = countOrNone(fields.get('off-path'));
-  const tokens = tokensOf(fields.get('tokens'));
-  const cost = costOf(fields.get('cost'));
-  if (
-    worker === undefined ||
-    model === undefined ||
-    run === undefined ||
-    !isOutcome(outcome) ||
-    offPath === undefined ||
-    tokens === undefined ||
-    cost === undefined
-  ) {
-    return undefined;
-  }
-  return { kind: 'trace', worker, model, run, outcome, offPath, tokens, cost, ...meta };
 }
 
 export function parseMarker(comment: MarkerComment): ParsedMarker | undefined {
@@ -296,11 +227,6 @@ export function claimLine(fields: ClaimFields): string {
 
 export function releasedLine(fields: ReleasedFields): string {
   return `RELEASED stage=${fields.stage} worker=${fields.worker} lease-until=${fields.leaseUntil} reason=${fields.reason} run=${fields.run ?? NONE}`;
-}
-
-export function traceText(fields: TraceFields): string {
-  const head = `TRACE worker=${fields.worker} model=${fields.model} run=${fields.run} outcome=${fields.outcome} off-path=${String(fields.offPath)} tokens=${String(fields.tokens)} cost=${String(fields.cost)}`;
-  return [head, `read: ${fields.read.join(' ')}`, ...fields.extra].join('\n');
 }
 
 export function stopOrderIn(body: string, prefix: string): string | undefined {

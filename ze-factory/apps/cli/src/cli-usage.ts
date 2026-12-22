@@ -6,6 +6,7 @@ export const USAGE: string = Object.freeze(
     '  --dry-run                    run the checks and the pick; write nothing and start no session',
     '  --once                       stop after one run for each slot',
     '  --any-reviewer               a worker may review the plan or the code of any vendor (never its own work)',
+    '  --allow-unpriced             start with a model that has no API list price: its traces hold cost=unpriced',
     '  --status                     print the state of the running agent-director',
     '  --stop [now]                 ask the running agent-director to drain, or to stop now',
     '  --check-core                 check the herdr-core contract and print each method or field that is missing',

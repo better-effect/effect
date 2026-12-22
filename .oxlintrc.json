@@ -265,6 +265,7 @@
         "ze-factory/harnesses/grok/src/**/*.ts",
         "ze-factory/harnesses/opencode/src/**/*.ts",
         "ze-factory/support/pick/src/**/*.ts",
+        "ze-factory/support/pricing/src/**/*.ts",
         "ze-factory/support/process-docs/src/**/*.ts",
         "ze-factory/support/testkit/src/**/*.ts"
       ],

@@ -50,6 +50,7 @@ describe('ze-factory tags: unit tests generated from this BDD description: Given
       'apps/registry': 'zf:app',
       'support/testkit': 'zf:testkit',
       'support/pick': 'zf:support',
+      'support/pricing': 'zf:support',
       'support/process-docs': 'zf:support',
     };
     for (const [folder, tag] of Object.entries(folders)) {

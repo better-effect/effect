@@ -1,11 +1,12 @@
-import { STATE_VERSION, isoOf, startIDOf } from '@better-effect/zf-model';
-import type { Caps, DirectorState, Flags, StartPlan } from '@better-effect/zf-model';
+import { STATE_VERSION, failureExpired, isoOf, startIDOf } from '@better-effect/zf-model';
+import type { Caps, Cooldown, DirectorState, Flags, StartPlan } from '@better-effect/zf-model';
 
 export interface StartInput {
   readonly plan: StartPlan;
   readonly previous: DirectorState | undefined;
   readonly now: number;
   readonly startSha: string;
+  readonly failureWindowMs: number;
   readonly machine: string;
   readonly prefix: string;
 }
@@ -29,6 +30,25 @@ function sameStart(
     : undefined;
 }
 
+function keptCooldown(
+  cooldown: Cooldown,
+  window: { readonly now: number; readonly ms: number },
+): Cooldown {
+  const { issue, until, why, failedAt, stage } = cooldown;
+  if (failedAt === undefined || failureExpired(cooldown, window)) {
+    return { issue, until, why, failures: 0 };
+  }
+  const stamped = Date.parse(failedAt) > window.now ? isoOf(window.now) : failedAt;
+  return {
+    issue,
+    until,
+    why,
+    failures: cooldown.failures,
+    failedAt: stamped,
+    ...(stage === undefined ? {} : { stage }),
+  };
+}
+
 export function startStateOf(input: StartInput): DirectorState {
   const { plan, now, startSha, machine, prefix } = input;
   const kept = sameStart(plan, input.previous);
@@ -46,12 +66,9 @@ export function startStateOf(input: StartInput): DirectorState {
     coreId: null,
     caps: capsOf(plan.flags),
     counters: { runs: 0, prsOpened: 0, failedAt: [] },
-    cooldowns: (kept?.cooldowns ?? []).map(({ issue, until, why }) => ({
-      issue,
-      until,
-      why,
-      failures: 0,
-    })),
+    cooldowns: (kept?.cooldowns ?? []).map((cooldown) =>
+      keptCooldown(cooldown, { now, ms: input.failureWindowMs }),
+    ),
     hold: kept?.hold ?? null,
     sweepLog: kept?.sweepLog ?? { issue: 0, startCommentId: null, endCommentId: null },
     slots: (kept?.slots ?? []).map((slot) => ({ ...slot, failedInRow: 0, stuckInRow: 0 })),

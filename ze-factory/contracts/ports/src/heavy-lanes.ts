@@ -1,6 +1,8 @@
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
 
+export type LaneGroup = 'long' | 'short';
+
 export interface LaneHolder {
   readonly pid: number;
   readonly home: string;

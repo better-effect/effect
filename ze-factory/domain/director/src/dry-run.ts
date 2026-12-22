@@ -24,7 +24,8 @@ function workerOfPlan(slot: SlotPlan, plan: StartPlan): Worker {
 }
 
 function wanted(plan: StartPlan, line: Pick): boolean {
-  return plan.flags.only === undefined || plan.flags.only.includes(line.number);
+  const listed = plan.flags.only?.includes(line.number) ?? true;
+  return listed && (plan.flags.states?.some((state) => state === line.state) ?? true);
 }
 
 function lineOf(slot: SlotPlan, line: Pick): readonly string[] {

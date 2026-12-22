@@ -28,7 +28,6 @@ export const PREFLIGHT_GROUPS: readonly string[] = Object.freeze([
 export const PREFLIGHT_LOG_DIR = '.nx/preflight-logs';
 export const SKIPPED_CLEAN_ROOM = 'clean-room check skipped';
 export const RED_SCOPE_UNREAD = 'the approved red-files list was not read';
-const TIMED_OUT: readonly string[] = Object.freeze(['Worker did not start within', 'ETIMEDOUT']);
 
 export function gatesOf(state: 'red' | 'green'): readonly GateName[] {
   return state === 'red'
@@ -100,22 +99,6 @@ export function groupLogFileOf(stdout: string, group: string): string | undefine
   return header?.slice(`--- ${group} (`.length, -') ---'.length);
 }
 
-export function failedSpecs(log: string): readonly string[] {
-  const files = log
-    .split(/\r?\n/u)
-    .filter((line) => /\bFAIL\b|\bfailed\b|[✗×]/u.test(line))
-    .flatMap((line) => [...line.matchAll(/[\w./@-]+\.spec\.ts/gu)].map((match) => match[0]));
-  return [...new Set(files)];
-}
-
-export function timedOutSpecs(log: string): readonly string[] {
-  const files = log
-    .split(/\r?\n/u)
-    .filter((line) => TIMED_OUT.some((text) => line.includes(text)))
-    .flatMap((line) => [...line.matchAll(/[\w./-]+\.spec\.ts/gu)].map((match) => match[0]));
-  return [...new Set(files)];
-}
-
 export function cleanRoomPassed(stdout: string): boolean {
   return stdout.includes('clean-room: 0 shared lines') && !stdout.includes(SKIPPED_CLEAN_ROOM);
 }
@@ -146,10 +129,6 @@ export const GATE_COMMANDS: Readonly<Partial<Record<GateName, readonly string[]>
 });
 
 export const GATE_LIMIT_MS = 7_200_000;
-
-export function sameSpec(spec: string, changed: string): boolean {
-  return spec === changed || changed.endsWith(`/${spec}`) || spec.endsWith(`/${changed}`);
-}
 
 const NOTHING_TO_LINT: Readonly<RegExp> = Object.freeze(/^changed-lint: 0 files$/mu);
 
@@ -197,6 +176,7 @@ export function sessionPushed(input: {
 }
 
 const ESCAPE_CODE = 27;
+const BELL_CODE = 7;
 const CHANGED_LINT_TASK = 'tools:changed-lint';
 const FAILED_MARK: Readonly<RegExp> = Object.freeze(/^\s*✖\s+nx run (\S+)\s*$/u);
 const FULL_LOG: Readonly<RegExp> = Object.freeze(/^\s*full log:\s*(\S.*?)\s*$/u);
@@ -212,7 +192,9 @@ export interface FailedTask {
 
 export function uncolored(text: string): string {
   const escape = String.fromCodePoint(ESCAPE_CODE);
-  return text.replaceAll(new RegExp(`${escape}\\[[0-9;?]*[A-Za-z]`, 'gu'), '');
+  const bell = String.fromCodePoint(BELL_CODE);
+  const link = new RegExp(`${escape}\\][^${bell}${escape}]*(?:${bell}|${escape}\\\\)`, 'gu');
+  return text.replaceAll(link, '').replaceAll(new RegExp(`${escape}\\[[0-9;?]*[A-Za-z]`, 'gu'), '');
 }
 
 function markedTasksOf(lines: readonly string[]): Map<string, string | undefined> {

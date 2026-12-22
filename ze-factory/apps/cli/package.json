@@ -37,6 +37,7 @@
     "@better-effect/zf-jobs": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-ports": "workspace:*",
+    "@better-effect/zf-pricing": "workspace:*",
     "@better-effect/zf-process-rules": "workspace:*",
     "@better-effect/zf-registry": "workspace:*",
     "@better-effect/zf-run-report": "workspace:*",
@@ -49,6 +50,7 @@
     "@better-effect/zf-worktrees": "workspace:*"
   },
   "devDependencies": {
+    "@better-effect/tools-process-docs": "workspace:*",
     "@better-effect/zf-heavy-queue": "workspace:*",
     "@better-effect/zf-testkit": "workspace:*"
   },

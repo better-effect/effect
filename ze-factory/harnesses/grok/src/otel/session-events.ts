@@ -38,14 +38,22 @@ function inputText(update: UnknownRecord): string {
   return isRecord(input) ? JSON.stringify(input) : '';
 }
 
+function requestsOf(usage: UnknownRecord): { readonly requests?: number } {
+  const calls = amount(usage['modelCalls']);
+  return calls > 0 ? { requests: calls } : {};
+}
+
 function turnEnd(base: SessionEvent, usage: UnknownRecord): readonly SessionEvent[] {
+  const cached = amount(usage['cachedReadTokens']);
   return [
     {
       ...base,
       kind: 'model-end',
       duration: amount(usage['apiDurationMs']),
-      tokensIn: amount(usage['inputTokens']),
+      tokensIn: Math.max(0, amount(usage['inputTokens']) - cached),
+      tokensCached: cached,
       tokensOut: amount(usage['outputTokens']),
+      ...requestsOf(usage),
     },
     { ...base, kind: 'response' },
   ];

@@ -2,7 +2,10 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { fakeClock, ok, panic, run, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
+import { gapUsage, noSessionUsage } from '@better-effect/zf-model';
 import type { Usage } from '@better-effect/zf-model';
+import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
+import { usageOfRun } from '../src/wiring-finish.ts';
 import { launchDepsOf, sessionDepsOf } from '../src/wiring-deps.ts';
 import type { WiringContext } from '../src/loop-context.ts';
 import { newMemory } from '../src/loop-context.ts';
@@ -19,15 +22,20 @@ import { fakeTelemetry } from '../src/testkit/fake-telemetry.ts';
 import type { FakeTelemetry } from '../src/testkit/fake-telemetry.ts';
 import {
   SAMPLE_AGENT,
+  SAMPLE_ISO,
+  SAMPLE_MODEL,
+  SAMPLE_PRICE_DATE,
   SAMPLE_SLOT,
   sampleKnowledge,
   sampleRun,
   sampleSlot,
   sampleState,
+  sampleUsage,
 } from '@better-effect/zf-testkit';
 
 const COMMON_DIR = '/clone/.git';
-const FOUND: Usage = Object.freeze({ tokens: 120, cost: 3 });
+const FOUND: Usage = Object.freeze(sampleUsage(120, 3));
+const SENT = sampleRun({ promptSentAt: SAMPLE_ISO });
 
 function contextOf(
   reader: FakeTelemetry,
@@ -84,7 +92,7 @@ describe('wiring-telemetry: unit tests generated from this BDD description: Give
     ]);
   });
 
-  it('[ADWT-02] the job usage of a slot asks the reader for the agent and the run of that slot, and a slot without a record for itself and no run (valid, exceptional)', async () => {
+  it('[ADWT-02] the job usage of a slot asks the reader for the agent, the run, the end time and the model of that slot, a slot without a record has no-slot usage without a read, and a run with no prompt has no-session usage (valid, exceptional)', async () => {
     const reader = fakeTelemetry({ usage: () => doneOf(FOUND) });
     const { c } = contextOf(reader);
     const steps = stepsOf(c);
@@ -94,27 +102,39 @@ describe('wiring-telemetry: unit tests generated from this BDD description: Give
       watch: steps.watchSlot,
       stand: steps.standOnBase,
     });
-    expect(await valueOf(ports.usageOf(SAMPLE_SLOT, 0))).toBe(FOUND);
-    expect(await valueOf(ports.usageOf('stranger', 0))).toBe(FOUND);
+    expect(await valueOf(ports.usageOf({ slot: SAMPLE_SLOT, run: SENT, endedAt: 7 }))).toBe(FOUND);
+    expect(await valueOf(ports.usageOf({ slot: 'stranger', run: SENT, endedAt: 7 }))).toStrictEqual(
+      gapUsage('no-slot', c.plan.pricesChecked),
+    );
+    expect(
+      await valueOf(ports.usageOf({ slot: SAMPLE_SLOT, run: sampleRun(), endedAt: 7 })),
+    ).toStrictEqual(noSessionUsage(c.plan.pricesChecked));
     expect(reader.usages).toStrictEqual([
-      { agentId: SAMPLE_AGENT, runId: sampleRun().runId },
-      { agentId: 'stranger', runId: '' },
+      { agentId: SAMPLE_AGENT, runId: SENT.runId, endedAt: 7, model: SAMPLE_MODEL },
     ]);
   });
 
-  it('[ADWT-03] the finish usage of a held run asks the reader, and a run that no slot holds has unknown usage without a read (valid, invalid)', async () => {
+  it('[ADWT-03] the finish usage of a held run asks the reader with its end time, and a run with no agent has no-slot usage without a read (valid, invalid)', async () => {
     const reader = fakeTelemetry({ usage: () => doneOf(FOUND) });
     const { c } = contextOf(reader);
     const finish = finishDepsOf(c, {
       commonDir: COMMON_DIR,
       session: sessionDepsOf(c, new Set<string>()),
     });
-    expect(await valueOf(finish.usageOf(sampleRun()))).toBe(FOUND);
-    expect(reader.usages).toStrictEqual([{ agentId: SAMPLE_AGENT, runId: sampleRun().runId }]);
-    expect(await valueOf(finish.usageOf(sampleRun({ runId: 'unheld' })))).toStrictEqual({
-      tokens: 'unknown',
-      cost: 'unknown',
-    });
+    const input = {
+      agentId: SAMPLE_AGENT,
+      harness: 'claude',
+      model: SAMPLE_MODEL,
+      run: SENT,
+      endedAt: 5,
+    };
+    expect(await valueOf(finish.usageOf(input))).toBe(FOUND);
+    expect(reader.usages).toStrictEqual([
+      { agentId: SAMPLE_AGENT, runId: SENT.runId, endedAt: 5, model: SAMPLE_MODEL },
+    ]);
+    expect(await valueOf(finish.usageOf({ ...input, agentId: '' }))).toStrictEqual(
+      gapUsage('no-slot', SAMPLE_PRICE_DATE),
+    );
     expect(reader.usages).toHaveLength(1);
   });
 
@@ -170,5 +190,75 @@ describe('wiring-telemetry: unit tests generated from this BDD description: Give
     await valueOf(steps.readTelemetry({ runs: [] }));
     expect(reader.scopes).toHaveLength(2);
     expect(reader.scopes[1]).toStrictEqual(reader.scopes[0]);
+  });
+
+  it('[ADWT-07] usageOfRun gives no-session for a run with no prompt, the reported usage when the reader has it, harness-reports-none for a plugin without tokens and no-telemetry for the rest (valid, invalid)', async () => {
+    const reader = fakeTelemetry();
+    const { c } = contextOf(reader);
+    const input = {
+      agentId: SAMPLE_AGENT,
+      harness: 'claude',
+      model: SAMPLE_MODEL,
+      run: SENT,
+      endedAt: 5,
+    } as const;
+    const none: WiringContext = {
+      ...c,
+      deps: {
+        ...c.deps,
+        harnesses: fakeHarnesses({}).map((plugin) =>
+          plugin.id === 'opencode'
+            ? { ...plugin, usage: { ...plugin.usage, tokens: 'none' } }
+            : plugin,
+        ),
+      },
+    };
+    expect(await valueOf(usageOfRun(c, { ...input, run: sampleRun() }))).toStrictEqual(
+      noSessionUsage(SAMPLE_PRICE_DATE),
+    );
+    expect(reader.usages).toHaveLength(0);
+    expect(await valueOf(usageOfRun(c, input))).toStrictEqual(
+      gapUsage('no-telemetry', SAMPLE_PRICE_DATE),
+    );
+    expect(await valueOf(usageOfRun(none, { ...input, harness: 'opencode' }))).toStrictEqual(
+      gapUsage('harness-reports-none', SAMPLE_PRICE_DATE),
+    );
+    expect(await valueOf(usageOfRun(none, input))).toStrictEqual(
+      gapUsage('no-telemetry', SAMPLE_PRICE_DATE),
+    );
+    const found = fakeTelemetry({ usage: () => doneOf(FOUND) });
+    expect(await valueOf(usageOfRun(contextOf(found).c, input))).toBe(FOUND);
+  });
+
+  it('[ADWT-08] the job port tracePosted counts a trace with no usage as unknown and starts one late task, and counts a reported trace as known and starts none (valid, invalid)', async () => {
+    const started: string[] = [];
+    const reader = fakeTelemetry();
+    const { c } = contextOf(reader);
+    const wired: WiringContext = {
+      ...c,
+      memory: { ...c.memory, start: (key) => started.push(key) },
+    };
+    const steps = stepsOf(wired);
+    const ports = jobPortsOf(wired, {
+      session: sessionDepsOf(wired, new Set<string>()),
+      launch: launchDepsOf(wired, sessionDepsOf(wired, new Set<string>())),
+      watch: steps.watchSlot,
+      stand: steps.standOnBase,
+    });
+    const trace = (runID: string, usage: Usage) => ({
+      slot: SAMPLE_SLOT,
+      runId: runID,
+      commentId: 7,
+      endedAt: 5,
+      usage,
+      read: () => doneOf(usage),
+      rebuild: () => 'TRACE',
+    });
+    await valueOf(
+      ports.tracePosted(trace('r-unknown', gapUsage('no-telemetry', SAMPLE_PRICE_DATE))),
+    );
+    await valueOf(ports.tracePosted(trace('r-known', FOUND)));
+    expect([...wired.memory.usageUnknown]).toStrictEqual(['r-unknown']);
+    expect(started).toStrictEqual(['usage:r-unknown']);
   });
 });

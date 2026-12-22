@@ -11,6 +11,7 @@ export interface ExecInput {
   readonly logFile?: string;
   readonly abort?: { readonly aborted: boolean };
   readonly heavy?: boolean;
+  readonly gate?: string;
 }
 export interface ExecOutput {
   readonly code: number;

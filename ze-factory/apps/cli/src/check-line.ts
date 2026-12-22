@@ -21,6 +21,8 @@ export type CheckID =
   | '9'
   | '10'
   | '11'
+  | '12'
+  | '12b'
   | '13';
 export type CheckLevel = 'OK' | 'WARN' | 'FAIL';
 export interface CheckLine {

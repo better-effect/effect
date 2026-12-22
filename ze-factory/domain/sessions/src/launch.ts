@@ -1,7 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CORE_CODES, tried } from '@better-effect/zf-model';
-import type { StateError, FollowUp } from '@better-effect/zf-model';
+import { roundOpened } from '@better-effect/zf-model';
+import type { StateError, FollowUp, RunRecord } from '@better-effect/zf-model';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
 import { answerDialog } from './launch-dialog.ts';
 import { gate } from './launch-gate.ts';
@@ -56,6 +57,19 @@ function intent(deps: LaunchDeps, target: Target): Op<void, StateError> {
   });
 }
 
+function sentRun(
+  run: RunRecord,
+  sent: { readonly at: string; readonly newRound: boolean },
+): RunRecord {
+  const timing = sent.newRound ? roundOpened(run.timing, sent.at) : run.timing;
+  return {
+    ...run,
+    promptSentAt: sent.at,
+    nudges: sent.newRound ? 0 : run.nudges,
+    ...(timing === undefined ? {} : { timing }),
+  };
+}
+
 function delivered(deps: LaunchDeps, target: Target): Op<void, StateError> {
   return op<{ errors: StateError }>('launch-delivered')(async (ctx) => {
     const record = recordOf(deps, target.slot);
@@ -64,10 +78,7 @@ function delivered(deps: LaunchDeps, target: Target): Op<void, StateError> {
     await ctx.use(
       patchRecord(deps, target.slot, (held) => ({
         ...held,
-        run:
-          held.run === null
-            ? null
-            : { ...held.run, promptSentAt: at, nudges: newRound ? 0 : held.run.nudges },
+        run: held.run === null ? null : sentRun(held.run, { at, newRound }),
       })),
     );
     await ctx.use(patchSession(deps, target.slot, { state: 'used' }));

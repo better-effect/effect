@@ -96,6 +96,7 @@ export const RESULT_SCHEMA = Object.freeze(
             required: ['draft', 'bodyFile'],
           },
           { properties: { kind: { const: 'mark-pr-ready' } } },
+          { properties: { kind: { const: 'convert-pr-to-draft' } } },
           {
             properties: { kind: { const: 'edit-pr-body' }, bodyFile: { type: 'string' } },
             required: ['bodyFile'],
@@ -155,6 +156,23 @@ export const RESULT_SCHEMA = Object.freeze(
               message: { type: 'string' },
             },
             required: ['review', 'message'],
+          },
+          {
+            properties: {
+              kind: { const: 'reply-thread' },
+              pr: { type: 'integer' },
+              thread: { type: 'string' },
+              bodyFile: { type: 'string' },
+            },
+            required: ['pr', 'thread', 'bodyFile'],
+          },
+          {
+            properties: {
+              kind: { enum: ['resolve-thread', 'reopen-thread'] },
+              pr: { type: 'integer' },
+              thread: { type: 'string' },
+            },
+            required: ['pr', 'thread'],
           },
         ],
       },

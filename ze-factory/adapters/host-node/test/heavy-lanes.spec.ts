@@ -260,4 +260,28 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     if (taken !== undefined) valueOf(await runOp(taken.refresh()));
     expect(existsSync(laneFile(0))).toBe(false);
   });
+  it('[HLN-13] the lanes of the long group and of the short group use files with different names, so two takers of one width never collide, and an old runner that knows only lane-N files is not touched (valid, exceptional)', async () => {
+    const make = (group: 'long' | 'short' | undefined, pid = OWN_PID) =>
+      fileLanes({
+        folder: lanesFolder,
+        width: 1,
+        ...(group === undefined ? {} : { group }),
+        pid,
+        isAlive: (candidate) => alive.includes(candidate),
+        clock: fakeClock({ now: NOW }),
+        staleMs: STALE_MS,
+      });
+    const long = valueOf(await runOp(make('long').take(holder())));
+    const short = valueOf(await runOp(make('short').take({ ...holder('two'), kind: 'prepare' })));
+    expect(long?.lane).toBe(0);
+    expect(short?.lane).toBe(0);
+    expect(readdirSync(lanesFolder).toSorted()).toStrictEqual(['lane-0.json', 'short-lane-0.json']);
+    expect(valueOf(await runOp(make('short', OTHER_PID).take(holder())))).toBeUndefined();
+    expect(valueOf(await runOp(make(undefined, OTHER_PID).take(holder())))).toBeUndefined();
+    if (short !== undefined) valueOf(await runOp(short.release()));
+    expect(readdirSync(lanesFolder)).toStrictEqual(['lane-0.json']);
+    expect(laneRecord(0)['slot']).toBe('one');
+    if (long !== undefined) valueOf(await runOp(long.release()));
+    expect(readdirSync(lanesFolder)).toStrictEqual([]);
+  });
 });
