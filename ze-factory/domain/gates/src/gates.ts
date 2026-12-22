@@ -16,7 +16,7 @@ import {
 } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
 import { preflight } from './gate-preflight.ts';
-import { failed, followUp, runOf } from './gate-run.ts';
+import { failed, followUp, refusedStep, runOf } from './gate-run.ts';
 import type { Gate } from './gate-run.ts';
 import type { GateDeps, GateInput, GateResult, Step } from './gate-types.ts';
 
@@ -90,9 +90,11 @@ function cleanRoom(g: Gate): Op<Step> {
   return op('gate-clean-room')(async (ctx) => {
     const command = await ctx.use(cleanRoomCommandOf(g.i, g.d.exists));
     const ran = await ctx.use(runOf(g, 'clean-room', command, { heavy: true }));
-    return ran.code === 0 && cleanRoomPassed(ran.stdout)
-      ? { kind: 'ok' }
-      : followUp('clean-room', 'the clean room check did not print 0 shared lines', [ran.log]);
+    if (ran.code === 0 && cleanRoomPassed(ran.stdout)) return { kind: 'ok' };
+    return (
+      refusedStep('clean-room', ran) ??
+      followUp('clean-room', 'the clean room check did not print 0 shared lines', [ran.log])
+    );
   });
 }
 
@@ -124,11 +126,11 @@ function redScope(g: Gate, head: string): Op<Step> {
     );
     const output = `${ran.stdout}\n${ran.stderr}`;
     const unread = output.includes(RED_SCOPE_UNREAD);
-    return ran.code === 0 && !unread
-      ? { kind: 'ok' }
-      : followUp('red-scope', unread ? unreadReason(output) : 'the red scope check failed', [
-          ran.log,
-        ]);
+    if (ran.code === 0 && !unread) return { kind: 'ok' };
+    return (
+      refusedStep('red-scope', ran) ??
+      followUp('red-scope', unread ? unreadReason(output) : 'the red scope check failed', [ran.log])
+    );
   });
 }
 
