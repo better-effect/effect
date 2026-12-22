@@ -9,9 +9,9 @@
 
 <do>
 
-- When a decision keeps the merge of the PR for a person, do not queue it. The decision names each such PR. Add the effect `comment` with the marker <fact>tracker.markers:ready-for-owner-merge</fact> on the issue, and the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>, with the row `merge-owner`. The outcome is `handed-off` with the release reason `waiting`. The person queues the PR. Skip the rest of this list.
+- When a decision keeps the merge of the PR for a person, do not queue it. The decision names each such PR. Add the effect `comment` with the marker <fact>tracker.markers:ready-for-owner-merge</fact> on the issue, and the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>. This is the row `merge-owner`. The outcome is `handed-off` with the release reason `waiting`. The person queues the PR. Skip the rest of this list.
 - Add the PR to the merge queue for the approved head commit: add the effect `queue-pr`.
-- Add the effect `comment` with the marker <fact>tracker.markers:queued</fact> on the issue, as each marker of the route, with the row `merge-queue`.
+- Add the effect `comment` with the marker <fact>tracker.markers:queued</fact> on the issue, as each marker of the route. This is the row `merge-queue`.
 - The outcome is `handed-off` with the release reason `waiting`: the queue does the merge, and `QUEUED` is no ready marker or verdict.
 
 </do>
