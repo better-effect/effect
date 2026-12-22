@@ -81,6 +81,7 @@ export function controlStep(
     const now = deps.clock.now();
     const teamStop = await task.use(steps.readTeamStop({ now }));
     const stopFile = await task.use(deps.files.stop.read());
+    if (stopFile !== undefined) await task.use(deps.files.stop.remove());
     const read = steps.stopKind({
       signals: deps.signals.counts(),
       stopFile,

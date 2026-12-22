@@ -361,6 +361,30 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     if (error instanceof DirectorRunning) expect(error.pid).toBe(FAKE_PID);
   });
 
+  it('[AD-CLI-39] the lock removes a stop file of an earlier runner, so the new start works and is not stopped at once (exceptional)', async () => {
+    const files = fakeFiles({
+      stop: 'now flag\n',
+      texts: {
+        [CONFIG_FILE]: JSON.stringify(sampleConfig()),
+        [`${SAMPLE_MAIN_CLONE}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
+      },
+    });
+    const first = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    expect(endOf(first).kind).toBe('go');
+    expect(await run(files.stop.read())).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
+  it('[AD-CLI-39B] a start that finds a live runner leaves the stop file alone, because that file is for the live runner (invalid)', async () => {
+    const files = fakeFiles({
+      lockPid: 777,
+      stop: 'drain flag\n',
+      texts: { [CONFIG_FILE]: JSON.stringify(sampleConfig()) },
+    });
+    const found = await started(WITH_CONFIG, [], { files });
+    expect(errorOf(found)).toBeInstanceOf(DirectorRunning);
+    expect(await run(files.stop.read())).toStrictEqual({ kind: 'ok', value: 'drain flag\n' });
+  });
+
   it('[AD-CLI-10] hc missing: CheckFailed with the install fix, and the fake herdr-core and tracker recorded no write (invalid)', async () => {
     const w = world();
     w.core.failNext('version', 'not-installed');
