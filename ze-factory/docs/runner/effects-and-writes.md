@@ -139,6 +139,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The rebuild covers the PRs whose issue is open and on the board page.
 - A PR of any author whose first line is `Closes #<n>` gets the label, and it loses its stage labels when the issue has none.
 - The rebuild stops at its first failed write. A PR that failed twice waits until its `updated_at` changes. The whole pass has a limit of 30 seconds. On the limit, or on a thrown error, the runner logs `stage-rebuild-timeout` or `stage-rebuild-failed` and returns. The result of the claim pass never changes.
+- The limit can cut a write of the labels of one PR in the middle, so the PR holds both its old and its new stage label. The next pass repairs it. A cut marks no key as seen and counts no failure. The next pass reads the labels of the PR again, and it removes the old label that is left. `ze-factory/domain/claims/test/stage-rebuild-busy.spec.ts` proves this in the test ADSR-20.
 - The first ticks after a start set the label on each open PR that has none.
 - A route never reads the stage label of a PR. It reads the issue.
 
