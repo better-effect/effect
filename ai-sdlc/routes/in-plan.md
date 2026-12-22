@@ -2,6 +2,8 @@
 
 Route by the newest marker that is not a claim, released or trace marker: `ai-sdlc/common-knowledge/tracker/markers.md`.
 
+Before your order the runner made a scratch worktree at `origin/main`, and ran the plan-base check and the changed-lint check in it. `inputs/measurements.md` names the worktree and the status of each check. Ask for a scratch worktree with the request `scratch-worktree` only when that file says that none was made.
+
 <switch>
 
 - When the issue is closed: go back to your task.

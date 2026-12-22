@@ -233,6 +233,15 @@ function rowFiles(): readonly { text: string; states: readonly string[] }[] {
   return [...shared, ...own, ...rest];
 }
 
+const SCRATCH_ROUTES: readonly string[] = ['in-plan', 'in-plan-review'];
+
+function scratchLineProblems(file: string, text: string): readonly string[] {
+  const missing = ['scratch worktree', '`inputs/measurements.md`', '`scratch-worktree`'].filter(
+    (word) => !text.includes(word),
+  );
+  return missing.map((word) => `${file}: the route does not say ${word}`);
+}
+
 function leaseStepProblems(file: string, text: string): readonly string[] {
   const step = text.split('\n').find((line) => line.startsWith('1. '));
   if (step === undefined) return [`${file}: the task has no step 1`];
@@ -536,6 +545,20 @@ describe('agent-director docs: unit tests generated from this BDD description: G
       ]),
     ).toStrictEqual([]);
     expect(unnamedRows([], rows, files)).toStrictEqual([]);
+  });
+
+  it('[ADDOC-15] the routes of plan and plan review say that the runner made the scratch worktree and names inputs/measurements.md and the request that is asked for only when none was made: the real routes pass, a route with no such line is named, and a route that lacks only the file name is named once (valid, invalid, exceptional)', () => {
+    const found = SCRATCH_ROUTES.flatMap((name) =>
+      scratchLineProblems(name, read(`${ROUTES}/${name}.md`)),
+    );
+    expect(found).toStrictEqual([]);
+    expect(scratchLineProblems('x.md', 'Route by the marker.')).toHaveLength(3);
+    expect(
+      scratchLineProblems(
+        'x.md',
+        'The runner made a scratch worktree. Ask with the request `scratch-worktree`.',
+      ),
+    ).toStrictEqual(['x.md: the route does not say `inputs/measurements.md`']);
   });
 
   it('[ADDOC-13] step 1 of each job task stops a pass whose order holds no lease of its job: the four real tasks pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
