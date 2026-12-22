@@ -16,7 +16,7 @@ function redRun(rule: NonNullable<Setup['rules']>, more: Partial<Setup> = {}): S
   };
 }
 
-describe('the RED proof: unit tests generated from this BDD description: Given a RED hand-off that expects failures and whose preflight shows none, When the gate runs the changed specs in their packages, Then one RED failure passes it (GRP-01), specs that pass on the stubs fail it (GRP-02), no changed spec fails it (GRP-03), a run with no report is a fault of the runner (GRP-04), a spec that no config runs fails it (GRP-05) and only old cases that fail give no RED failure (GRP-06)', () => {
+describe('the RED proof: unit tests generated from this BDD description: Given a RED hand-off that expects failures and whose preflight shows none, When the gate runs the changed specs in their packages, Then one RED failure passes it (GRP-01), specs that pass on the stubs fail it (GRP-02), no changed spec fails it (GRP-03), a run with no report is a fault of the runner (GRP-04), a spec that no config runs fails it, also next to a spec that fails (GRP-05, GRP-08) and only old cases that fail give no RED failure (GRP-06)', () => {
   it('[GRP-01] changed specs are run in their package and one stub failure passes the gate (valid)', async () => {
     const made = await gate(redRun([rerunRule([INSIDE], 'fail')]));
     expect(made.result.kind).toBe('pass');
@@ -58,6 +58,21 @@ describe('the RED proof: unit tests generated from this BDD description: Given a
     expect(whyOf(result)).toBe(
       `No test config of the package runs ${SPEC}. Move the spec where the test target of its package finds it.`,
     );
+  });
+
+  it('[GRP-08] a spec that no config lists cannot pass the gate unrun: another spec with a RED failure does not carry it (invalid)', async () => {
+    const other = 'tools/test/b.spec.ts';
+    const { result, s } = await gate(
+      redRun([rerunRule([INSIDE], 'fail')], {
+        git: { diff: `${SPEC}\n${other}\ntools/src/a.ts\n` },
+      }),
+    );
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+    expect(whyOf(result)).toBe(
+      `No test config of the package runs ${other}. Move the spec where the test target of its package finds it.`,
+    );
+    const call = s.exec.calls.find((entry) => entry.args[0] === RSTEST_BIN);
+    expect(call?.args).toContain('test/b.spec.ts');
   });
 
   it('[GRP-06] changed specs whose only failures are old cases are a follow-up: no RED failure (invalid)', async () => {
