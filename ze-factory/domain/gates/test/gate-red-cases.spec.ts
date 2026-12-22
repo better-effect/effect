@@ -48,7 +48,7 @@ function problemOf(result: Awaited<ReturnType<typeof gate>>['result']): string {
   return result.kind === 'follow-up' ? result.findings.map((found) => found.what).join('; ') : '';
 }
 
-describe('the RED cases of the group affected: unit tests generated from this BDD description: Given a RED run whose group affected failed in a spec that the RED commits changed, When the gate classifies each failing case, Then a titled case that the change adds is a RED failure whatever its error type (GRK-01, GRK-04, GRK-05, GRK-06), a spec that does not load is a finding (GRK-02), an old case that fails is no RED failure and no finding, and the notes name it (GRK-03), an unreadable spec on origin/main is a fault of the runner (GRK-07), and a failing spec that the change did not touch passes only with a stub error from a file of the change (GRK-08)', () => {
+describe('the RED cases of the group affected: unit tests generated from this BDD description: Given a RED run whose group affected failed in a spec that the RED commits changed, When the gate classifies each failing case, Then a titled case that the change adds is a RED failure whatever its error type (GRK-01, GRK-04, GRK-05, GRK-06), a spec that does not load is a finding (GRK-02), an old case that fails with an assertion is a finding (GRK-03, GRK-12) and one that fails on a stub is an expected failure that the notes name (GRK-11), an unreadable spec on origin/main is a fault of the runner (GRK-07), and a failing spec that the change did not touch passes only with a stub error from a file of the change (GRK-08)', () => {
   it('[GRK-01] a stub error and an assertion in a new case are RED failures (valid)', async () => {
     const { result } = await gate(
       redRun([stubError(RED_SPEC, '[BB-01] passes', 'x.ts'), assertion(RED_SPEC, '[BB-02] adds')]),
@@ -64,18 +64,38 @@ describe('the RED cases of the group affected: unit tests generated from this BD
     );
   });
 
-  it('[GRK-03] an old case of a touched spec that fails is no RED failure and no finding, and the notes name it (valid)', async () => {
+  it('[GRK-03] an old case of a touched spec that fails with an assertion is a finding: only a stub failure is expected outside the added cases (invalid)', async () => {
     const main = "it('[BB-09] an old case', () => {});";
     const { result } = await gate(
       redRun([assertion(RED_SPEC, '[BB-09] an old case'), stub(RED_SPEC, '[BB-10] a new case')], {
         main,
       }),
     );
+    expect(problemOf(result)).toBe(
+      `The existing case [BB-09] of ${RED_REPO} fails, and not because of a stub. A case that passed before may fail at RED only on a stub of the plan: fix the change that breaks it.`,
+    );
+  });
+
+  it('[GRK-11] an old case of a touched spec that fails on a stub is expected: it passes the gate and counts as the failing case of a RED that changes only existing cases (valid)', async () => {
+    const main = "it('[BB-09] an old case', () => {});";
+    const { result } = await gate(
+      redRun([stubError(RED_SPEC, '[BB-09] an old case', 'tools/src/bench-core.ts')], { main }),
+    );
     expect(result).toStrictEqual({
       kind: 'pass',
       head: result.kind === 'pass' ? result.head : '',
-      notes: ['old cases that fail at RED: [BB-09]'],
+      notes: ['existing cases that fail on a stub at RED: [BB-09]'],
     });
+  });
+
+  it('[GRK-12] an old case of a touched spec that fails with another error type than NotImplemented is a finding (invalid)', async () => {
+    const main = "it('[BB-09] an old case', () => {});";
+    const { result } = await gate(
+      redRun([stubError(RED_SPEC, '[BB-09] an old case', 'tools/src/bench-core.ts', 'TypeError')], {
+        main,
+      }),
+    );
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
   });
 
   it('[GRK-04] a TypeError in a new case is a RED failure: the error type is free (valid)', async () => {

@@ -21,7 +21,6 @@ export interface ReportRead {
   readonly failures: readonly ReportFailure[];
   readonly complete: boolean;
   readonly counts: ReportCounts | undefined;
-  readonly passedPaths: readonly string[];
 }
 
 interface Entry {
@@ -40,7 +39,6 @@ const LIST_ENTRY: Readonly<RegExp> = Object.freeze(
 const DETAIL_ENTRY: Readonly<RegExp> = Object.freeze(
   new RegExp(String.raw`^### \[F(\d+)\] ${SPEC_ENTRY}$`, 'u'),
 );
-const PASSED_ENTRY: Readonly<RegExp> = Object.freeze(/^- (\S[^\n]*?) :: /u);
 const LIST_TYPE: Readonly<RegExp> = Object.freeze(/^ {2}- type: (\S.*)$/u);
 const DETAIL_TYPE: Readonly<RegExp> = Object.freeze(/^\s*"type":\s*"([^"]{1,200})"/u);
 const DETAIL_FILE: Readonly<RegExp> = Object.freeze(/^\s*"(?:file|path)":\s*"([^"]{1,500})"/u);
@@ -83,18 +81,6 @@ function countsOf(lines: readonly string[]): ReportCounts | undefined {
     testFiles: number(counts['testFiles']),
     failedFiles: number(counts['failedFiles']),
   };
-}
-
-function passedPathsOf(lines: readonly string[]): readonly string[] {
-  const start = lines.findIndex((line) => line.trim() === '### Passed');
-  if (start < 0) return [];
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => line.startsWith('#'));
-  const found = (end < 0 ? rest : rest.slice(0, end)).flatMap((line) => {
-    const path = PASSED_ENTRY.exec(line)?.[1];
-    return path === undefined ? [] : [path];
-  });
-  return [...new Set(found)];
 }
 
 interface Head {
@@ -168,17 +154,14 @@ export function readReport(lines: readonly string[]): ReportRead {
     failures,
     complete: counts !== undefined && !unhandled && !noFiles && entries.size >= expected,
     counts,
-    passedPaths: passedPathsOf(lines),
   };
 }
 
 export type RerunVerdict = 'passed' | 'failed' | 'unread';
 
-export function rerunVerdict(lines: readonly string[], paths: readonly string[]): RerunVerdict {
-  const read = readReport(lines);
+export function rerunVerdict(read: ReportRead, paths: readonly string[]): RerunVerdict {
   const { counts } = read;
   if (counts === undefined) return 'unread';
   if (read.failures.length > 0 || counts.failedTests > 0 || counts.failedFiles > 0) return 'failed';
-  const ran = counts.tests > 0 && paths.every((path) => read.passedPaths.includes(path));
-  return ran ? 'passed' : 'unread';
+  return counts.tests > 0 && counts.testFiles >= paths.length ? 'passed' : 'unread';
 }

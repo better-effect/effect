@@ -37,7 +37,10 @@ import {
   reportOf,
   slowLog,
   taskLog,
+  timeout,
 } from './support/gate-logs.ts';
+import { rstestFixture } from './support/rstest-fixtures.ts';
+import type { ExecRule } from '@better-effect/zf-testkit';
 
 const AFFECTED_FAIL = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
 
@@ -212,9 +215,52 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     const rerun = s.exec.calls.find((call) => call.args.includes('test/slow.spec.ts'));
     expect(rerun).toMatchObject({
       command: 'node',
-      args: [RSTEST_BIN, 'run', '--passWithNoTests=false', 'test/slow.spec.ts'],
+      args: [RSTEST_BIN, 'run', '--reporter=md', '--passWithNoTests=false', 'test/slow.spec.ts'],
       cwd: `${WORKTREE}/tools`,
     });
+  });
+
+  it('[GAT-10C] two timed-out specs of one package are rerun one per command, and the real report of one passing file passes each, whatever the Passed list holds (valid)', async () => {
+    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
+    const log =
+      taskLog(
+        'tools:test',
+        reportOf([timeout('test/slow.spec.ts'), timeout('test/slow2.spec.ts')]),
+      ) + failedTasksFooter(['tools:test']);
+    const lone = (path: string): ExecRule => ({
+      match: ['node', RSTEST_BIN, 'run', '--reporter=md', '--passWithNoTests=false', path],
+      output: { code: 0, stdout: rstestFixture('one-file-pass.md') },
+    });
+    const { result, s } = await gate({
+      rules: [
+        lone('test/slow.spec.ts'),
+        lone('test/slow2.spec.ts'),
+        { match: ['pnpm', 'preflight'], output: { stdout } },
+      ],
+      files: { [AFFECTED_FILE]: log },
+    });
+    expect(result.kind).toBe('pass');
+    const reruns = s.exec.calls.filter((call) => call.args[0] === RSTEST_BIN);
+    expect(reruns.map((call) => call.args.slice(4))).toStrictEqual([
+      ['test/slow.spec.ts'],
+      ['test/slow2.spec.ts'],
+    ]);
+  });
+
+  it('[GAT-10D] a rerun that prints the plain reporter is a fault of the runner and not a pass (exceptional)', async () => {
+    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
+    const { result } = await gate({
+      rules: [
+        {
+          match: ['node', RSTEST_BIN],
+          output: { code: 0, stdout: rstestFixture('plain-reporter-pass') },
+        },
+        { match: ['pnpm', 'preflight'], output: { stdout } },
+      ],
+      files: { [AFFECTED_FILE]: slowLog() },
+    });
+    expect(result.kind).toBe('failed');
+    expect(result.kind === 'failed' ? result.cause : '').toContain('gate-tool-fault: preflight:');
   });
 
   it('[GAT-10B] a failed repository, build-lint or no-stubs group is never counted as passed by a rerun: a changed-lint finding line that holds the word ETIMEDOUT names a spec that passes alone, and the preflight still fails and runs no rerun (invalid, exceptional)', async () => {

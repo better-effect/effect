@@ -11,6 +11,7 @@ export interface RedRead {
   readonly red: readonly SpecFailure[];
   readonly loadErrors: readonly string[];
   readonly oldCases: readonly string[];
+  readonly oldFaults: readonly string[];
   readonly fault: string | undefined;
 }
 
@@ -45,12 +46,12 @@ function touchedFile(file: string, spec: SpecFailure, place: Place): boolean {
   );
 }
 
-interface Place {
+export interface Place {
   readonly root: string;
   readonly touched: ReadonlySet<string>;
 }
 
-function stubCase(failed: FailedCase, spec: SpecFailure, place: Place): boolean {
+export function stubCase(failed: FailedCase, spec: SpecFailure, place: Place): boolean {
   if (failed.types.length === 0 || !failed.types.every((type) => type === STUB_ERROR)) return false;
   const frames = failed.files.filter(
     (file) => file !== spec.path && path.basename(file) !== STUB_HELPER,
@@ -70,9 +71,14 @@ export function mainTextOf(g: Gate, spec: SpecFailure): Op<string | undefined> {
   });
 }
 
-function judged(spec: SpecFailure, main: string): RedRead {
+export function oldCaseFault(key: string, repoPath: string): string {
+  return `The existing case ${key} of ${repoPath} fails, and not because of a stub. A case that passed before may fail at RED only on a stub of the plan: fix the change that breaks it.`;
+}
+
+function judged(spec: SpecFailure, main: string, place: Place): RedRead {
   const loadErrors: string[] = [];
   const oldCases: string[] = [];
+  const oldFaults: string[] = [];
   let red = spec.cases.length === 0;
   for (const failed of spec.cases) {
     const kind = redCaseOf(failed, main);
@@ -82,27 +88,37 @@ function judged(spec: SpecFailure, main: string): RedRead {
         `The RED spec ${spec.repoPath ?? spec.path} does not load: ${firstLine(failed)}. A compile error or a broken import is no RED failure.`,
       );
     }
-    if (kind === 'old-case' && failed.title !== undefined) oldCases.push(caseKeyOf(failed.title));
+    if (kind === 'old-case' && failed.title !== undefined) {
+      const key = caseKeyOf(failed.title);
+      if (stubCase(failed, spec, place)) {
+        oldCases.push(key);
+        red = true;
+      } else {
+        oldFaults.push(oldCaseFault(key, spec.repoPath ?? spec.path));
+      }
+    }
   }
-  return { red: red ? [spec] : [], loadErrors, oldCases, fault: undefined };
+  return { red: red ? [spec] : [], loadErrors, oldCases, oldFaults, fault: undefined };
 }
 
-export function redRead(g: Gate, specs: readonly SpecFailure[]): Op<RedRead> {
+export function redRead(g: Gate, specs: readonly SpecFailure[], place: Place): Op<RedRead> {
   return op('gate-red-read')(async (ctx) => {
     const red: SpecFailure[] = [];
     const loadErrors: string[] = [];
     const oldCases: string[] = [];
+    const oldFaults: string[] = [];
     for (const spec of specs) {
       const main = await ctx.use(mainTextOf(g, spec));
       if (main === undefined) {
         const why = `the spec ${spec.repoPath ?? spec.path} cannot be read on origin/main`;
-        return { red, loadErrors, oldCases, fault: why };
+        return { red, loadErrors, oldCases, oldFaults, fault: why };
       }
-      const one = judged(spec, main);
+      const one = judged(spec, main, place);
       red.push(...one.red);
       loadErrors.push(...one.loadErrors);
       oldCases.push(...one.oldCases);
+      oldFaults.push(...one.oldFaults);
     }
-    return { red, loadErrors, oldCases, fault: undefined };
+    return { red, loadErrors, oldCases, oldFaults, fault: undefined };
   });
 }

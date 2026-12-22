@@ -5,10 +5,11 @@ import type { GateFinding } from '@better-effect/zf-model';
 import { changedFilesOf, projectRootsOf } from './gate-affected.ts';
 import { toolFault } from './gate-fault.ts';
 import { findingOf, findingsFollowUp } from './gate-findings.ts';
-import { mainTextOf, redCaseOf } from './gate-red-cases.ts';
-import { readReport } from './gate-rstest-report.ts';
-import type { ReportFailure } from './gate-rstest-report.ts';
-import { runOf } from './gate-run.ts';
+import { caseKeyOf, mainTextOf, oldCaseFault, redCaseOf, stubCase } from './gate-red-cases.ts';
+import type { Place as CasePlace } from './gate-red-cases.ts';
+import type { ReportFailure, ReportRead } from './gate-rstest-report.ts';
+import { E2E_CONFIG, rstestRun } from './gate-rstest-run.ts';
+import type { RstestRead } from './gate-rstest-run.ts';
 import type { Gate } from './gate-run.ts';
 import type { SpecFailure } from './gate-spec-parse.ts';
 import type { Step } from './gate-types.ts';
@@ -67,32 +68,45 @@ interface Ran {
   readonly fault: string | undefined;
 }
 
-function runGroup(
-  g: Gate,
-  input: { readonly rstest: string; readonly index: number },
-  group: Group,
-): Op<Ran> {
+interface Place {
+  readonly rstest: string;
+  readonly group: Group;
+  readonly cwd: string;
+  readonly name: string;
+}
+
+function loneRun(g: Gate, place: Place, spec: string): Op<RstestRead> {
+  return op('gate-red-proof-lone')(async (ctx) => {
+    const { rstest, cwd, name } = place;
+    const first = await ctx.use(rstestRun(g, { name, rstest, cwd, paths: [spec] }));
+    if (first.kind === 'fault' || first.read.counts?.testFiles !== 0) return first;
+    const config = path.join(cwd, E2E_CONFIG);
+    if (!(await ctx.use(g.d.exists(config)))) return first;
+    return ctx.use(rstestRun(g, { name, rstest, cwd, paths: [spec], config: E2E_CONFIG }));
+  });
+}
+
+function runGroup(g: Gate, place: Place): Op<Ran> {
   return op('gate-red-proof-group')(async (ctx) => {
-    const command = ['node', input.rstest, 'run', '--passWithNoTests=false', ...group.paths];
-    const ran = await ctx.use(
-      runOf(g, `red-proof-${String(input.index)}`, command, {
-        heavy: true,
-        gate: 'preflight',
-        cwd: path.join(g.i.worktree, group.root),
-      }),
-    );
-    if (ran.fault !== undefined) return { failures: [], unlisted: [], fault: ran.fault.message };
-    const read = readReport(ran.stdout.split(/\r?\n/u));
-    if (read.counts === undefined || !read.complete) {
-      const why = `printed no complete report for ${group.paths.join(', ')}`;
-      return { failures: [], unlisted: [], fault: why };
+    const { group, rstest, cwd, name } = place;
+    const all = await ctx.use(rstestRun(g, { name, rstest, cwd, paths: group.paths }));
+    if (all.kind === 'fault') return { failures: [], unlisted: [], fault: all.why };
+    const failed = (read: ReportRead): Failed[] =>
+      read.failures.map((one): Failed => [one, `${group.root}/${one.path}`]);
+    const failures = failed(all.read);
+    if (all.read.counts?.testFiles === group.paths.length) {
+      return { failures, unlisted: [], fault: undefined };
     }
-    const listed = new Set([...read.failures.map((one) => one.path), ...read.passedPaths]);
-    return {
-      failures: read.failures.map((one): Failed => [one, `${group.root}/${one.path}`]),
-      unlisted: group.paths.filter((one) => !listed.has(one)).map((one) => `${group.root}/${one}`),
-      fault: undefined,
-    };
+    const named = new Set(all.read.failures.map((one) => one.path));
+    const unlisted: string[] = [];
+    const rest = group.paths.filter((one) => !named.has(one));
+    for (const [at, spec] of rest.entries()) {
+      const lone = await ctx.use(loneRun(g, { ...place, name: `${name}-${String(at + 1)}` }, spec));
+      if (lone.kind === 'fault') return { failures, unlisted, fault: lone.why };
+      failures.push(...failed(lone.read));
+      if (lone.read.counts?.testFiles === 0) unlisted.push(`${group.root}/${spec}`);
+    }
+    return { failures, unlisted, fault: undefined };
   });
 }
 
@@ -109,7 +123,7 @@ function loadFinding(failure: ReportFailure, repoPath: string): GateFinding {
   );
 }
 
-function judge(g: Gate, failures: readonly Failed[]): Op<Judged> {
+function judge(g: Gate, failures: readonly Failed[], place: CasePlace): Op<Judged> {
   return op('gate-red-proof-judge')(async (ctx) => {
     let red = 0;
     const findings: GateFinding[] = [];
@@ -124,6 +138,10 @@ function judge(g: Gate, failures: readonly Failed[]): Op<Judged> {
       const kind = first === undefined ? 'old-case' : redCaseOf(first, main);
       if (kind === 'red') red += 1;
       if (kind === 'load-error') findings.push(loadFinding(failure, repoPath));
+      if (kind === 'old-case' && first !== undefined) {
+        if (stubCase(first, spec, place)) red += 1;
+        else findings.push(findingOf(oldCaseFault(caseKeyOf(first.title ?? ''), repoPath)));
+      }
     }
     return { red, findings, fault: undefined };
   });
@@ -150,7 +168,14 @@ function runGroups(g: Gate, rstest: string, groups: readonly Group[]): Op<Runs> 
     let index = 0;
     for (const group of groups) {
       index += 1;
-      const ran = await ctx.use(runGroup(g, { rstest, index }, group));
+      const ran = await ctx.use(
+        runGroup(g, {
+          rstest,
+          group,
+          cwd: path.join(g.i.worktree, group.root),
+          name: `red-proof-${String(index)}`,
+        }),
+      );
       if (ran.fault !== undefined) return { failures, unlisted, fault: ran.fault };
       failures.push(...ran.failures);
       unlisted.push(...ran.unlisted);
@@ -193,6 +218,9 @@ export function redProof(g: Gate): Op<Step> {
       const what = `No test config of the package runs ${runs.unlisted.join(', ')}. Move the spec where the test target of its package finds it.`;
       return findingsFollowUp('preflight', [findingOf(what)]);
     }
-    return verdictOf(await ctx.use(judge(g, runs.failures)), specs);
+    return verdictOf(
+      await ctx.use(judge(g, runs.failures, { root: g.i.worktree, touched: changed })),
+      specs,
+    );
   });
 }

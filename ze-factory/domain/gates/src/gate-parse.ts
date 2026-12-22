@@ -168,6 +168,7 @@ export function gateEnv(
 ): Environment {
   return {
     ...guardedEnv(base, `${mainClone}/${cacheFolder}/${GH_EMPTY_FOLDER}`, denied),
+    AI_AGENT: 'agent-director',
     NX_CACHE_DIRECTORY: `${mainClone}/${cacheFolder}`,
     NX_DAEMON: 'false',
     NX_NO_CLOUD: 'true',

@@ -3,10 +3,10 @@ import { op, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { attempt } from '@better-effect/zf-model';
-import { runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
 import { PREFLIGHT_LOG_DIR, failedTasksOf, groupLogOf } from './gate-parse.ts';
 import { rerunVerdict } from './gate-rstest-report.ts';
+import { E2E_CONFIG, rstestRun } from './gate-rstest-run.ts';
 import { failureReportOf, targetOf } from './gate-spec-parse.ts';
 import { redRead, stubFromTouched } from './gate-red-cases.ts';
 import type { FailureReport, SpecFailure } from './gate-spec-parse.ts';
@@ -16,7 +16,6 @@ export const UNREAD_WHY = 'the group affected failed and its log names no failin
 const GROUP = 'affected';
 const GRAPH_FILE = '.nx/workspace-data/project-graph.json';
 const OWNED_TARGETS: readonly string[] = Object.freeze(['lint', 'typecheck', 'build']);
-const E2E_CONFIG = 'rstest.e2e.config.ts';
 
 function textOf(g: Gate, file: string): Op<string | undefined> {
   return op('gate-affected-read')(async (ctx) => {
@@ -93,27 +92,25 @@ function rerunGroup(
 ): Op<GroupRerun> {
   return op('gate-rerun-group')(async (ctx) => {
     const [folder = '', config = ''] = input.key.split('|');
-    const paths = group.map((spec) => spec.path);
-    const command = [
-      'node',
-      input.rstest,
-      'run',
-      '--passWithNoTests=false',
-      ...(config === '' ? [] : ['--config', config]),
-      ...paths,
-    ];
-    const ran = await ctx.use(
-      runOf(g, `rerun-${GROUP}-${String(input.index)}`, command, {
-        heavy: true,
-        gate: 'preflight',
-        cwd: folder,
-      }),
-    );
-    if (ran.fault !== undefined) return { fault: ran.fault.message };
-    const verdict = rerunVerdict(ran.stdout.split(/\r?\n/u), paths);
-    return verdict === 'unread'
-      ? { fault: `the rerun of ${paths.join(', ')} printed no report that names them` }
-      : verdict;
+    let verdict: GroupRerun = 'passed';
+    for (const [at, spec] of group.entries()) {
+      const ran = await ctx.use(
+        rstestRun(g, {
+          name: `rerun-${GROUP}-${String(input.index)}-${String(at + 1)}`,
+          rstest: input.rstest,
+          cwd: folder,
+          paths: [spec.path],
+          config: config === '' ? undefined : config,
+        }),
+      );
+      if (ran.kind === 'fault') return { fault: ran.why };
+      const one = rerunVerdict(ran.read, [spec.path]);
+      if (one === 'unread') {
+        return { fault: `the rerun of ${spec.path} printed no report that names it` };
+      }
+      if (one === 'failed') verdict = 'failed';
+    }
+    return verdict;
   });
 }
 
@@ -208,11 +205,16 @@ function judgementOf(g: Gate, report: FailureReport, expectedRed: boolean): Op<J
     const away = report.specs.filter((spec) => !isChanged(spec));
     const place = { root: g.i.worktree, touched: changed ?? new Set<string>() };
     const accepted = away.filter((spec) => !spec.onlyTimeouts && stubFromTouched(spec, place));
-    const read = await ctx.use(redRead(g, inside));
+    const plain = inside.filter((spec) => !spec.onlyTimeouts && spec.cases.length === 0);
+    if (plain.length > 0) {
+      const fault = `the log of the group affected holds no rstest md report for ${names(plain)}; the gate environment must print it`;
+      return { outside: [], loads: [], red: [], notes: [], fault };
+    }
+    const read = await ctx.use(redRead(g, inside, place));
     const notes = [
       ...(read.oldCases.length === 0
         ? []
-        : [`old cases that fail at RED: ${read.oldCases.join(', ')}`]),
+        : [`existing cases that fail on a stub at RED: ${read.oldCases.join(', ')}`]),
       ...(accepted.length === 0
         ? []
         : [
@@ -221,7 +223,7 @@ function judgementOf(g: Gate, report: FailureReport, expectedRed: boolean): Op<J
     ];
     return {
       outside: away.filter((spec) => !accepted.includes(spec)),
-      loads: read.loadErrors,
+      loads: [...read.loadErrors, ...read.oldFaults],
       red: [...read.red, ...accepted],
       notes,
       fault: read.fault,
