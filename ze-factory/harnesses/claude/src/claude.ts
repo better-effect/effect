@@ -6,7 +6,7 @@ import { parseJson } from '@better-effect/tools-io';
 import type { StateError, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import { tried } from '@better-effect/zf-model';
-import type { Dialog, HarnessFactory, HarnessHost } from '@better-effect/zf-harness-contract';
+import type { Dialog, HarnessFactory } from '@better-effect/zf-harness-contract';
 import {
   anyLineProof,
   EXIT_TWICE,
@@ -17,6 +17,7 @@ import {
 } from '@better-effect/zf-harness-contract';
 import { claudeTarget, claudeTelemetry } from './otel/index.ts';
 import { CLAUDE_BINARY } from './binary.ts';
+import { claudeSettingsPath } from './settings-path.ts';
 
 export const CLAUDE_DOCS = 'https://code.claude.com/docs/en/setup';
 export const CLAUDE_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -91,11 +92,6 @@ function login(exec: Exec, settings: Op<string | undefined, StateError>): Op<Log
     if (found === 'unreadable') return 'unknown';
     return found === 'key' ? 'api-key' : kind;
   });
-}
-
-export function claudeSettingsPath(host: Pick<HarnessHost, 'env' | 'userHome'>): string {
-  const named = (host.env['CLAUDE_CONFIG_DIR'] ?? '').trim();
-  return path.join(named === '' ? path.join(host.userHome, '.claude') : named, 'settings.json');
 }
 
 export const claudeHarness: HarnessFactory = (host) =>

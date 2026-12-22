@@ -14,7 +14,7 @@ function record(attributes: LogRecord['attributes']): LogRecord {
   return { service: 'claude-code', time: NOW, body: '', attributes };
 }
 
-describe('claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07)', () => {
+describe('claude otel: unit tests generated from this BDD description: Given the Claude event mapper, the usage reader and the setup target, When a record, an env or a settings file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing session, an unknown event or a broken settings file gives nothing or a named failure (CLO-01, CLO-02, CLO-03, CLO-04, CLO-05, CLO-06, CLO-07, CLO-08, CLO-09)', () => {
   it('[CLO-01] the entry names the harness, its vendor, its service and its session key, and has no quirks and no trace reader (valid)', () => {
     expect(claudeTelemetry.harness).toBe('claude');
     expect(claudeTelemetry.vendor).toBe('anthropic');
@@ -107,6 +107,34 @@ describe('claude otel: unit tests generated from this BDD description: Given the
     expect(bed.files.get(SETTINGS)).toBe(enabled);
     await run(claudeTarget.disable(bed.setup));
     expect(bed.files.get(SETTINGS)).toBe(SEED);
+  });
+
+  it('[CLO-08] with CLAUDE_CONFIG_DIR the setup writes the settings file of that folder and not the one of the home (valid)', async () => {
+    const named = `${MEMORY_HOME}/cfg/settings.json`;
+    const bed = memorySetup(
+      { [named]: SEED, [SETTINGS]: SEED },
+      {
+        executable: (target) => target === `${MEMORY_BIN}/claude`,
+        env: { CLAUDE_CONFIG_DIR: `${MEMORY_HOME}/cfg` },
+      },
+    );
+    expect((await run(claudeTarget.enable(bed.setup))).kind).toBe('ok');
+    expect(bed.files.get(named)).not.toBe(SEED);
+    expect(bed.files.get(SETTINGS)).toBe(SEED);
+    bed.lines.length = 0;
+    await run(claudeTarget.check(bed.setup));
+    expect(bed.lines).toStrictEqual([`OK   Claude Code (${named} env)`]);
+  });
+
+  it('[CLO-09] a blank CLAUDE_CONFIG_DIR and an unset one both use the settings file of the home (invalid, exceptional)', async () => {
+    for (const env of [{ CLAUDE_CONFIG_DIR: '  ' }, {}]) {
+      const bed = memorySetup(
+        { [SETTINGS]: SEED },
+        { executable: (target) => target === `${MEMORY_BIN}/claude`, env },
+      );
+      await run(claudeTarget.enable(bed.setup));
+      expect(bed.files.get(SETTINGS)).not.toBe(SEED);
+    }
   });
 
   it('[CLO-05] a home without Claude prints the SKIP line and writes nothing, and a settings file that is not JSON gives a failure that names the file (invalid, exceptional)', async () => {

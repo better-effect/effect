@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
@@ -22,12 +21,17 @@ import type {
 } from '@better-effect/zf-harness-contract/otel';
 import { CLAUDE_ENV } from './setup-claude.ts';
 import { CLAUDE_BINARY } from '../binary.ts';
+import { claudeConfigDir, claudeSettingsPath } from '../settings-path.ts';
 
 const NAME = 'Claude Code';
 const LEGACY_SECTION = 'claude';
 
+function claudeHost(setup: OtelSetup): { env: OtelSetup['env']; userHome: string } {
+  return { env: setup.env, userHome: setup.paths.home };
+}
+
 function settingsFile(setup: OtelSetup): string {
-  return path.join(setup.paths.home, '.claude', 'settings.json');
+  return claudeSettingsPath(claudeHost(setup));
 }
 
 function homeOf(setup: OtelSetup): PriorHome {
@@ -47,7 +51,7 @@ function unsetClaude(setup: OtelSetup): (doc: Doc, prior: Prior) => void {
 }
 
 function detect(setup: OtelSetup): Op<boolean> {
-  return hasTool(setup, CLAUDE_BINARY, path.join(setup.paths.home, '.claude'));
+  return hasTool(setup, CLAUDE_BINARY, claudeConfigDir(claudeHost(setup)));
 }
 
 function check(setup: OtelSetup): Op<void, SetupError> {
