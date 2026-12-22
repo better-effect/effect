@@ -4,6 +4,8 @@ import { AUTHOR_STATES, OWN_HINT, REVIEW_STATES, choose } from '@better-effect/t
 import type { Pick } from '@better-effect/tools-pick';
 import { eligibilityView, snapshotBoard, snapshotDetails } from './candidate-snapshot.ts';
 import { markersOf, refIsIn, repairDependencyGap } from './claim-io.ts';
+import { DEFAULT_LIMITS, conflictCheck, escalationCheck } from './escalation.ts';
+import type { EscalateCheck, EscalationLimits } from './escalation.ts';
 import type { ClaimPorts } from './claim-io.ts';
 import type {
   ItemSnapshot,
@@ -14,7 +16,13 @@ import type {
 } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
 import type { SlotWorker } from '@better-effect/zf-eligibility';
-import { holderOf, liveUntilOf, newestOf, sortRef } from '@better-effect/zf-process-rules';
+import {
+  holderOf,
+  itemMarkersOf,
+  liveUntilOf,
+  newestOf,
+  sortRef,
+} from '@better-effect/zf-process-rules';
 import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 
@@ -43,7 +51,8 @@ export type LineCheck =
   | { readonly kind: 'defer'; readonly deferral: Deferral }
   | { readonly kind: 'unknown'; readonly why: string; readonly scope?: 'worker' }
   | { readonly kind: 'own-live'; readonly other: ClaimMarker }
-  | { readonly kind: 'continue-paused'; readonly old: ClaimMarker };
+  | { readonly kind: 'continue-paused'; readonly old: ClaimMarker }
+  | EscalateCheck;
 
 export interface CheckInput {
   readonly line: Pick;
@@ -55,6 +64,7 @@ export interface CheckInput {
   readonly blocking: number;
   readonly now: number;
   readonly leaseMs: number;
+  readonly escalation?: EscalationLimits;
 }
 
 type Early = LineCheck | undefined;
@@ -63,7 +73,8 @@ function stageCheck(input: CheckInput): Early {
   const { issue } = input.snapshot;
   const stages = issue.labels.filter((label) => label.startsWith(STAGE_PREFIX));
   const wanted = `${STAGE_PREFIX}${input.line.state}`;
-  return issue.state === 'open' && stages.length === 1 && stages[0] === wanted
+  if (issue.state === 'open' && stages.length > 1) return conflictCheck(stages);
+  return issue.state === 'open' && stages[0] === wanted
     ? undefined
     : { kind: 'skip', code: 'stage-moved', why: 'stage moved' };
 }
@@ -227,17 +238,29 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
   });
 }
 
+function earlyOf(input: CheckInput, markers: readonly ParsedMarker[], state: WorkState): Early {
+  return (
+    kindCheck(input) ??
+    stageCheck(input) ??
+    holderCheck(input, markers) ??
+    raceCheck(input, markers) ??
+    blockerCheck(input, markers) ??
+    escalationCheck({
+      markers,
+      items: itemMarkersOf(input.snapshot),
+      state,
+      now: input.now,
+      limits: input.escalation ?? DEFAULT_LIMITS,
+    })
+  );
+}
+
 export function checkLine(ports: ClaimPorts, input: CheckInput): Op<LineCheck> {
   return op('candidate-check-line')(async (ctx) => {
     const markers = markersOf(input.snapshot.issueComments);
     const state = workStateOf(input.line.state);
     if (state === undefined) return { kind: 'skip', code: 'unknown', why: 'unknown state' };
-    const early =
-      stageCheck(input) ??
-      kindCheck(input) ??
-      holderCheck(input, markers) ??
-      raceCheck(input, markers) ??
-      blockerCheck(input, markers);
+    const early = earlyOf(input, markers, state);
     if (early !== undefined) return early;
     const repaired = await ctx.use(
       repairDependencyGap(

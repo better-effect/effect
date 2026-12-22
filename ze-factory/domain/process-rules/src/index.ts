@@ -60,7 +60,13 @@ export {
   stopOrderOf,
   traceText,
 } from './markers.ts';
-export type { ClaimMarker, MarkerComment, ParsedMarker } from './markers.ts';
+export type {
+  ClaimMarker,
+  MarkerComment,
+  ParsedMarker,
+  ReleasedMarker,
+  TraceMarker,
+} from './markers.ts';
 export { STAGE_MARKER_KEYS, stageSinceOf } from './stage-since.ts';
 export { runRecordLines } from './run-record.ts';
 export type { RunRecordFacts, RunRecordLines } from './run-record.ts';

@@ -11,6 +11,8 @@ import { readSnapshot } from './candidate-snapshot.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
 import type { ClaimInput, ClaimResult } from './claim.ts';
 import { skipOf } from '@better-effect/zf-model';
+import { escalationLimitsOf, escalationSkip } from './escalation.ts';
+import type { EscalationLimits } from './escalation.ts';
 import type {
   Independence,
   Skip,
@@ -249,6 +251,12 @@ function decided(
         }
         return { kind: 'stop' };
       }
+      case 'escalate': {
+        const skip = await ctx.use(
+          escalationSkip(ports, { slot: slot.slot, issue: line.number, check }),
+        );
+        return skipped(ports, slot, line, skip);
+      }
       case 'continue-paused':
         return ctx.use(pausedWalk(ports, { ...input, old: check.old }));
       case 'pass':
@@ -257,6 +265,16 @@ function decided(
         return check satisfies never;
     }
   });
+}
+
+function limitsOf(ports: CandidatePorts, slot: SlotRecord): EscalationLimits {
+  const limits = escalationLimitsOf(ports.limitsText);
+  for (const key of limits.invalid) {
+    noteOnce(ports, `limit-invalid-${key}`, () => {
+      ports.log.event({ slot: slot.slot, event: 'limit-invalid', detail: { key } });
+    });
+  }
+  return limits;
 }
 
 function forgetAfterCheck(
@@ -303,6 +321,7 @@ function tryLine(
         blocking,
         now: shared.now,
         leaseMs: ports.leaseMs,
+        escalation: limitsOf(ports, slot),
       }),
     );
     forgetAfterCheck(ports, shared, { line, deferral, check });
