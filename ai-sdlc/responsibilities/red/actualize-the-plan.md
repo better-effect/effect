@@ -26,7 +26,7 @@
 <then>
 
 - Next: `ai-sdlc/routes/in-red-by-kind-of-plan.md`.
-- After a plan gap: `ai-sdlc/responsibilities/green/report-a-plan-gap.md`.
+- After a plan gap: `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md`.
 
 </then>
 

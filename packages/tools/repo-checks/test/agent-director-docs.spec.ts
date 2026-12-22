@@ -62,6 +62,65 @@ function effectsNamedIn(state: string): readonly string[] {
 
 const PROCESS_FOLDER = 'ai-sdlc';
 
+const ROW_MENTION = /\bthe rows? ((?:`[a-z0-9-]+`(?:,? or|,)? ?)+)/gu;
+const ROUTE_STATES: readonly string[] = [...WORK_STATE_NAMES].toSorted(
+  (a, b) => b.length - a.length,
+);
+
+function rowKeysIn(text: string): readonly string[] {
+  return [...text.matchAll(ROW_MENTION)].flatMap((mention) =>
+    [...(mention[1] ?? '').matchAll(/`([a-z0-9-]+)`/gu)].map((key) => key[1] ?? ''),
+  );
+}
+
+function rowStateProblems(
+  file: string,
+  state: string,
+  text: string,
+  rows: ReadonlyMap<string, readonly string[]>,
+): readonly string[] {
+  return rowKeysIn(text).flatMap((key) => {
+    const from = rows.get(key);
+    if (from === undefined) return [`${file}: the row ${key} is in no table`];
+    return from.includes(state) ? [] : [`${file}: the row ${key} does not start in ${state}`];
+  });
+}
+
+function stateOfRoute(file: string): string | undefined {
+  const name = path.basename(file, '.md');
+  return ROUTE_STATES.find((state) => name === `in-${state}` || name.startsWith(`in-${state}-`));
+}
+
+function strangerLinks(file: string, state: string, text: string): readonly string[] {
+  const others = ['red', 'green'].filter((other) => other !== state);
+  return state !== 'red' && state !== 'green'
+    ? []
+    : others.flatMap((other) =>
+        text.includes(`${RESPONSIBILITIES}/${other}/`)
+          ? [`${file}: a ${state} file links a file of ${other}`]
+          : [],
+      );
+}
+
+function realRows(): ReadonlyMap<string, readonly string[]> {
+  const parsed = parseTransitions(TABLES.map((file) => ({ file, text: read(file) }))).rows;
+  return new Map(parsed.map((row) => [row.key, row.from]));
+}
+
+function filesOfStates(): readonly { file: string; state: string }[] {
+  const folders = WORK_STATE_NAMES.flatMap((state) =>
+    readdirSync(path.join(REPO_ROOT, RESPONSIBILITIES, state)).map((name) => ({
+      file: `${RESPONSIBILITIES}/${state}/${name}`,
+      state,
+    })),
+  );
+  const routes = readdirSync(path.join(REPO_ROOT, ROUTES)).flatMap((name) => {
+    const state = stateOfRoute(name);
+    return state === undefined ? [] : [{ file: `${ROUTES}/${name}`, state }];
+  });
+  return [...folders, ...routes];
+}
+
 function problemsOf(
   routeFile: (typeof ROUTE_FILES)[number],
   text: string,
@@ -184,5 +243,32 @@ describe('agent-director docs: unit tests generated from this BDD description: G
         }),
       );
     expect(missing).toStrictEqual([]);
+  });
+
+  it('[ADDOC-12] a row that a file of a state folder or a route of a state names starts in that state, and a file of red links no file of green and the other way round: the real files pass, a row of another state is named, and a row that no table holds is named', () => {
+    const rows = realRows();
+    const found = filesOfStates().flatMap((entry) =>
+      rowStateProblems(entry.file, entry.state, read(entry.file), rows),
+    );
+    expect(found).toStrictEqual([]);
+    const strangers = filesOfStates().flatMap((entry) =>
+      strangerLinks(entry.file, entry.state, read(entry.file)),
+    );
+    expect(strangers).toStrictEqual([]);
+    expect(
+      strangerLinks('red/x.md', 'red', 'Read `ai-sdlc/responsibilities/green/y.md`.'),
+    ).toStrictEqual(['red/x.md: a red file links a file of green']);
+    expect(
+      rowStateProblems('red/x.md', 'red', 'Add it with the row `green-plan-gap`.', rows),
+    ).toStrictEqual(['red/x.md: the row green-plan-gap does not start in red']);
+    expect(
+      rowStateProblems(
+        'red/x.md',
+        'red',
+        'Add it with the rows `red-to-plan` or `no-such-row`.',
+        rows,
+      ),
+    ).toStrictEqual(['red/x.md: the row no-such-row is in no table']);
+    expect(rowStateProblems('red/x.md', 'red', 'No row here.', rows)).toStrictEqual([]);
   });
 });

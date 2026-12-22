@@ -288,7 +288,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - To: green.
 - `red-to-plan`: red to plan.
   - From: red.
-  - Entry: `in-red` "SETTLED and the step that it names changes the approved plan" and "plan gap". The plan gap of the RED steps that actualize the plan or accept a dispute.
+  - Entry: `in-red` "SETTLED and the step that it names changes the approved plan" and "plan gap". The plan gap of the RED steps that actualize the plan or accept a dispute. The plan gap file of red and green: `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md`.
   - Event: <fact>tracker.markers:plan-gap</fact> for a new gap. None on the `in-red` lines: their marker is on the item already.
   - To: plan.
   - After: the PR is a draft. The branch and the PR stay.

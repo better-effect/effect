@@ -2,7 +2,7 @@
 
 <when>
 
-- The plan is approved.
+- The item is in green, and the plan is approved.
 - The changed-lint check reports findings in a touched file that the plan does not list.
 
 </when>
@@ -11,6 +11,8 @@
 
 - Add the effect `comment` with the marker <fact>tracker.markers:lint-plan-gap</fact> and the files.
 - Keep the branch and the PR. Add the effect `convert-pr-to-draft`.
+- Add the effect `swap-state-label` from `green` to `plan`, with the row `lint-plan-gap`. It is the last effect.
+- Add no effect `push`.
 - The outcome is `handed-off` with the release reason `handoff`.
 
 </do>
