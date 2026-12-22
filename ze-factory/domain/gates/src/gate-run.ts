@@ -2,7 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import type { Command, Environment } from '@better-effect/zf-model';
+import type { Command, Environment, ExecError } from '@better-effect/zf-model';
 import { toolFault } from './gate-fault.ts';
 import { GATE_LIMIT_MS } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
@@ -13,11 +13,16 @@ export interface Gate {
   readonly i: GateInput;
   readonly env: Environment;
 }
+export interface ExecFault {
+  readonly reason: ExecError['reason'];
+  readonly message: string;
+}
 export interface Ran {
   readonly code: number;
   readonly stdout: string;
   readonly stderr: string;
   readonly log: string;
+  readonly fault: ExecFault | undefined;
 }
 
 export function logOf(g: Gate, name: string): string {
@@ -63,6 +68,11 @@ export function runOf(g: Gate, name: string, command: Command, how: RunHow): Op<
     const { heavy, gate = name, env = {}, cwd = g.i.worktree } = how;
     const [program = '', ...args] = command;
     const log = logOf(g, name);
+    const cleared = await ctx.use(attempt(g.d.clearLog(log)));
+    if (cleared.kind === 'failed') {
+      const message = `the gate log cannot be cleared: ${cleared.error.message}`;
+      return { code: -1, stdout: '', stderr: '', log, fault: { reason: 'failed', message } };
+    }
     const result = await ctx.use(
       attempt(
         g.d.exec({
@@ -77,12 +87,16 @@ export function runOf(g: Gate, name: string, command: Command, how: RunHow): Op<
         }),
       ),
     );
-    if (result.kind !== 'ok') return { code: -1, stdout: '', stderr: result.error.message, log };
+    if (result.kind !== 'ok') {
+      const { reason, message } = result.error;
+      return { code: -1, stdout: '', stderr: '', log, fault: { reason, message } };
+    }
     const read = await ctx.use(attempt(g.d.readText(log)));
+    const logged = read.kind === 'ok' ? (read.value ?? '') : '';
     const stdout =
-      read.kind === 'ok' && read.value !== undefined
-        ? read.value
-        : [result.value.stdout, result.value.stderr].filter((part) => part !== '').join('\n');
-    return { ...result.value, stdout, log };
+      logged === ''
+        ? [result.value.stdout, result.value.stderr].filter((part) => part !== '').join('\n')
+        : logged;
+    return { ...result.value, stdout, log, fault: undefined };
   });
 }

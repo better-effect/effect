@@ -22,6 +22,7 @@ export interface GateDeps {
   readonly git: GitPort;
   readonly readText: (file: string) => Op<string | undefined, StateError>;
   readonly exists: (file: string) => Op<boolean>;
+  readonly clearLog: (file: string) => Op<void, StateError>;
   readonly env: Environment;
   readonly denied: DeniedVariables;
   readonly passes: GatePassStore;

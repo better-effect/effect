@@ -116,6 +116,10 @@ export function setup(s: Setup = {}): Made {
     git: s.tweak === undefined ? git : s.tweak(git),
     readText: (file) => text(files.get(file))(),
     exists: (file) => async () => Promise.resolve(ok((s.present ?? []).includes(file))),
+    clearLog: (file) => async () => {
+      files.set(file, '');
+      return Promise.resolve(ok(undefined));
+    },
     env: { PATH: '/bin', GH_TOKEN: 'secret', GITHUB_TOKEN: 'secret2', ...s.env },
     denied: DENIED,
     passes,

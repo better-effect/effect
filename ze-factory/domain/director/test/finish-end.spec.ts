@@ -84,7 +84,12 @@ describe('finish end of the harness: unit tests generated from this BDD descript
       state: 'green',
       effects: [{ kind: 'push' }],
       result: { outcome: 'handed-off', releaseReason: 'handoff' },
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }, { match: ['git', 'rev-list'] }],
+      rules: [
+        { match: ['pnpm', 'preflight'], output: { stdout } },
+        { match: ['git', 'rev-list'] },
+        { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
+        { match: ['pnpm', 'nx'] },
+      ],
     });
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'follow-up' });

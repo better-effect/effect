@@ -2,7 +2,8 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import { failed, followUp, runOf } from './gate-run.ts';
+import { faultOf, toolFault } from './gate-fault.ts';
+import { followUp, runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
 import {
   PREFLIGHT_COMMAND,
@@ -10,6 +11,7 @@ import {
   changedLintFailedIn,
   changedLintRanIn,
   changedLintTaskOf,
+  doubledGroups,
   failedTasksOf,
   groupLogFileOf,
   parsePreflight,
@@ -100,8 +102,14 @@ function withAffectedOk(groups: readonly GroupLine[]): readonly GroupLine[] {
 export function preflight(g: Gate): Op<Step> {
   return op('gate-preflight')(async (ctx) => {
     const ran = await ctx.use(runOf(g, 'preflight', PREFLIGHT_COMMAND, { heavy: true }));
+    const fault = faultOf('preflight', ran);
+    if (fault !== undefined) return fault;
     const parsed = parsePreflight(ran.stdout);
-    if (parsed.length === 0) return failed('gate-output: preflight printed no group line');
+    const [doubled] = doubledGroups(parsed);
+    if (doubled !== undefined) {
+      return toolFault('preflight', `the preflight log holds two lines of the group ${doubled}`);
+    }
+    if (parsed.length === 0) return toolFault('preflight', 'printed no group line');
     const refused = await ctx.use(affectedStep(g, ran, parsed));
     if (refused !== undefined) return refused;
     const groups = withAffectedOk(parsed);

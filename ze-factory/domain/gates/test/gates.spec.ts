@@ -139,11 +139,14 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     );
   });
 
-  it('[GAT-09] fails with gate-output when preflight prints no group line', async () => {
+  it('[GAT-09] a preflight that prints no group line ends the gates with gate-tool-fault (exceptional)', async () => {
     const { result } = await gate({
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout: 'nothing useful' } }],
     });
-    expect(result.kind === 'failed' ? result.cause : '').toContain('gate-output');
+    expect(result).toStrictEqual({
+      kind: 'failed',
+      cause: 'gate-tool-fault: preflight: printed no group line',
+    });
   });
 
   it('[GAT-10] counts a timed-out group as passed when its specs pass alone, and reruns them in the folder of their package with the path of their report', async () => {
@@ -636,11 +639,14 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(others.every((call) => call.cwd === WORKTREE)).toBe(true);
   });
 
-  it('[GAT-22] turns a command that cannot start into a follow-up instead of a defect', async () => {
+  it('[GAT-22] a gate command that cannot start ends the gates with gate-tool-fault, not with a follow-up (exceptional)', async () => {
     const { result } = await gate({
       rules: [{ match: ['node', 'clean-room'], error: 'not-installed' }],
     });
-    expect(result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
+    expect(result).toStrictEqual({
+      kind: 'failed',
+      cause: 'gate-tool-fault: clean-room: the tool is missing: fake exec not-installed: node',
+    });
   });
 
   it('[GAT-23] fails with stopped-by-a-person when the stop flag is set', async () => {

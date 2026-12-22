@@ -99,8 +99,24 @@ export function groupLogFileOf(stdout: string, group: string): string | undefine
   return header?.slice(`--- ${group} (`.length, -') ---'.length);
 }
 
+export function cleanRoomCount(text: string): number | undefined {
+  const counts = [...text.matchAll(/^clean-room: (\d+) shared lines$/gmu)];
+  const last = counts.at(-1)?.[1];
+  return last === undefined ? undefined : Number(last);
+}
+
 export function cleanRoomPassed(stdout: string): boolean {
-  return stdout.includes('clean-room: 0 shared lines') && !stdout.includes(SKIPPED_CLEAN_ROOM);
+  return cleanRoomCount(stdout) === 0 && !stdout.includes(SKIPPED_CLEAN_ROOM);
+}
+
+export function doubledGroups(lines: readonly GroupLine[]): readonly string[] {
+  const seen = new Set<string>();
+  const doubled = new Set<string>();
+  for (const line of lines) {
+    if (seen.has(line.name)) doubled.add(line.name);
+    seen.add(line.name);
+  }
+  return [...doubled];
 }
 
 export const PREFLIGHT_COMMAND: readonly string[] = Object.freeze(['pnpm', 'preflight']);

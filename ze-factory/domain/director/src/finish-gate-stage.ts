@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { STOP_CAUSE, withGates, withWait } from '@better-effect/zf-model';
@@ -70,6 +71,7 @@ function gateDepsOf(
     git: d.git,
     readText: d.readText,
     exists: d.exists,
+    clearLog: (file) => d.files.write(path.dirname(file), path.basename(file), ''),
     env: d.env,
     denied: d.denied,
     passes: d.gating.passes,

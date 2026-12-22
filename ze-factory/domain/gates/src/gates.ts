@@ -5,6 +5,7 @@ import type { Command, Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
 import { cleanRoomCommandOf } from './clean-room-command.ts';
+import { faultOf } from './gate-fault.ts';
 import {
   RED_LINT_TYPES_COMMAND,
   RED_SCOPE_UNREAD,
@@ -80,6 +81,8 @@ function remoteMoved(g: Gate): Op<Step> {
 function plain(g: Gate, name: GateName, command: Command): Op<Step> {
   return op('gate-plain')(async (ctx) => {
     const ran = await ctx.use(runOf(g, name, command, { heavy: true }));
+    const fault = faultOf(name, ran);
+    if (fault !== undefined) return fault;
     return ran.code === 0
       ? { kind: 'ok' }
       : followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log]);
@@ -90,6 +93,8 @@ function cleanRoom(g: Gate): Op<Step> {
   return op('gate-clean-room')(async (ctx) => {
     const command = await ctx.use(cleanRoomCommandOf(g.i, g.d.exists));
     const ran = await ctx.use(runOf(g, 'clean-room', command, { heavy: true }));
+    const fault = faultOf('clean-room', ran);
+    if (fault !== undefined) return fault;
     if (ran.code === 0 && cleanRoomPassed(ran.stdout)) return { kind: 'ok' };
     return (
       refusedStep('clean-room', ran) ??
@@ -123,6 +128,8 @@ function redScope(g: Gate, head: string): Op<Step> {
     const ran = await ctx.use(
       runOf(g, 'red-scope', command, { heavy: false, env: extra, cwd: g.i.mainClone }),
     );
+    const fault = faultOf('red-scope', ran);
+    if (fault !== undefined) return fault;
     const output = `${ran.stdout}\n${ran.stderr}`;
     const unread = output.includes(RED_SCOPE_UNREAD);
     if (ran.code === 0 && !unread) return { kind: 'ok' };
