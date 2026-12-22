@@ -5,7 +5,13 @@ import { CLAIM_STEP, giveBackRef, markersOf, refIsIn, tried } from './claim-io.t
 import type { ClaimPorts } from './claim-io.ts';
 import type { StateError, TrackerError, WorkState } from '@better-effect/zf-model';
 import { withReadBack, leaseUntilOf, skipOf, RUN_FILES } from '@better-effect/zf-model';
-import { claimLine, holderOf, newestOf, releasedLine } from '@better-effect/zf-process-rules';
+import {
+  claimLine,
+  holderOf,
+  newestOf,
+  pausedRoundsOf,
+  releasedLine,
+} from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import type { StateCell } from '@better-effect/zf-state';
 import { patchSlot } from '@better-effect/zf-state';
@@ -274,12 +280,14 @@ export function continuePaused(
   input: ClaimInput & { readonly old: ClaimMarker },
 ): Op<ClaimResult, StateError> {
   return op<{ errors: StateError }>('claim-continue-paused')(async (ctx) => {
-    const paused = ports.state.get().slots.find((slot) => slot.slot === input.slot)
+    const kept = ports.state.get().slots.find((slot) => slot.slot === input.slot)
       ?.run?.pausedRounds;
+    const paused =
+      kept ?? pausedRoundsOf(markersOf(input.snapshot.issueComments), input.worker.agentId);
     const started = await ctx.use(begin(ports, input));
     await ctx.use(
       patchSlot(ports.state, input.slot, (slot) =>
-        slot.run === null ? slot : { ...slot, run: { ...slot.run, pausedRounds: paused ?? 0 } },
+        slot.run === null ? slot : { ...slot, run: { ...slot.run, pausedRounds: paused } },
       ),
     );
     const { old } = input;

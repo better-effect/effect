@@ -54,6 +54,7 @@ export {
   markerTextsOf,
   newestOf,
   parseMarker,
+  pausedRoundsOf,
   releasedLine,
   sortRef,
   stopOrderIn,

@@ -17,6 +17,7 @@ import {
   parseEndLine,
   parseJobLease,
   parseMarker,
+  pausedRoundsOf,
   parseStartLine,
   releasedLine,
   sortRef,
@@ -714,5 +715,32 @@ describe('start comment: unit tests generated from this BDD description: Given a
     for (const code of SKIP_CODES) expect(text).toContain(`\`${code}\``);
     expect(text).toContain(`state=<${SLOT_STATES.join('|')}>`);
     expect(text).toContain('beat=<UTC ISO time>');
+  });
+});
+
+describe('pausedRoundsOf: unit tests generated from this BDD description: Given the markers of an item with paused TRACE markers of an agent, When the paused runs in a row are counted from the newest marker, Then the count stops at another outcome, another worker or a RELEASED marker, and passes the own claims', () => {
+  const trace = (
+    id: number,
+    outcome: string,
+    worker = AGENT,
+  ): readonly [number, string, string] => [
+    id,
+    AT,
+    `TRACE worker=${worker} model=m run=${worker}@${String(id)} outcome=${outcome} off-path=0 tokens=1 cost=0`,
+  ];
+
+  it('[ADMK-65] pausedRoundsOf counts the newest paused traces of the agent in a row and stops at another outcome, another worker or a RELEASED marker (valid, invalid)', () => {
+    const own = [1, AT, claim('red', RUN_A, LIVE)] as const;
+    expect(pausedRoundsOf(parsed([trace(1, 'paused'), own, trace(2, 'paused')]), AGENT)).toBe(2);
+    expect(
+      pausedRoundsOf(parsed([trace(1, 'paused'), trace(2, 'failed'), trace(3, 'paused')]), AGENT),
+    ).toBe(1);
+    expect(pausedRoundsOf(parsed([trace(1, 'paused'), trace(2, 'paused', 'other')]), AGENT)).toBe(
+      0,
+    );
+    expect(
+      pausedRoundsOf(parsed([trace(1, 'paused'), [2, AT, released('red', RUN_A)]]), AGENT),
+    ).toBe(0);
+    expect(pausedRoundsOf([], AGENT)).toBe(0);
   });
 });

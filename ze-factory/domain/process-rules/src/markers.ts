@@ -251,6 +251,23 @@ export function sortRef(
   return holder === undefined && !isLive(claim, now, leaseMs) ? 'expired' : 'ambiguous';
 }
 
+function pausedStep(marker: ParsedMarker, agentID: string): 'count' | 'skip' | 'stop' {
+  if (marker.kind === 'released') return 'stop';
+  if (marker.kind === 'claim') return marker.worker === agentID ? 'skip' : 'stop';
+  if (marker.worker !== agentID) return 'stop';
+  return marker.outcome === 'paused' ? 'count' : 'stop';
+}
+
+export function pausedRoundsOf(markers: readonly ParsedMarker[], agentID: string): number {
+  let rounds = 0;
+  for (const marker of markers.toReversed()) {
+    const step = pausedStep(marker, agentID);
+    if (step === 'stop') break;
+    if (step === 'count') rounds += 1;
+  }
+  return rounds;
+}
+
 export function claimLine(fields: ClaimFields): string {
   return `CLAIM stage=${fields.stage} worker=${fields.worker} model=${fields.model} lease-until=${fields.leaseUntil} step=${fields.step} head=${fields.head ?? NONE} run=${fields.run}`;
 }

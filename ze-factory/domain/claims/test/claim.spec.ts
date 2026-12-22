@@ -12,7 +12,7 @@ import {
 } from '../src/claim.ts';
 import type { ClaimInput, ClaimResult } from '../src/claim.ts';
 import { markersOf } from '../src/claim-io.ts';
-import type { PullSnapshot, TrackerError } from '@better-effect/zf-model';
+import type { PullSnapshot, TrackerComment, TrackerError } from '@better-effect/zf-model';
 import { claimLine, newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import { isoOf, runIDOf } from '@better-effect/zf-model';
@@ -307,6 +307,38 @@ describe('claim: unit tests generated from this BDD description: Given a free it
       step: 'write-tests',
       head: 'e'.repeat(40),
     });
+  });
+
+  it('[ADCL-54] a continuation after a restart starts at the paused count of the markers, and with no paused trace of the agent at 0 (valid, exceptional)', async () => {
+    const old = comment(
+      500,
+      EXPIRED_AT,
+      claimBody({
+        stage: 'red',
+        worker: SAMPLE_AGENT,
+        run: `${SAMPLE_AGENT}@20261218T083000Z`,
+        leaseUntil: LIVE_LEASE,
+        step: 'write-tests',
+        head: 'e'.repeat(40),
+      }),
+    );
+    const traceOf = (id: number, outcome: string, worker = SAMPLE_AGENT) =>
+      comment(
+        id,
+        EXPIRED_AT,
+        `TRACE worker=${worker} model=m run=${SAMPLE_AGENT}@${String(id)} outcome=${outcome} off-path=0 tokens=1 cost=0\nread: x`,
+      );
+    const marker = markersOf([old])[0];
+    if (marker?.kind !== 'claim') return panic(new Error('no claim'));
+    const roundsOf = async (comments: readonly TrackerComment[]): Promise<number | undefined> => {
+      const r = rig({ comments: { [ISSUE]: [old] }, refs: [REF] });
+      const snapshot = sampleSnapshot({ issueComments: comments });
+      await continuePaused(r.ports, { ...input({ snapshot }), old: marker })({});
+      return r.cell.get().slots.find((slot) => slot.slot === SAMPLE_SLOT)?.run?.pausedRounds;
+    };
+    expect(await roundsOf([old, traceOf(501, 'paused'), traceOf(502, 'paused')])).toBe(2);
+    expect(await roundsOf([old, traceOf(501, 'paused'), traceOf(502, 'failed')])).toBe(0);
+    expect(await roundsOf([old])).toBe(0);
   });
 
   it('[ADCL-10] a refused create (422) is a rejected line: no delete, no marker, the slot has no run', async () => {
