@@ -64,7 +64,7 @@ function rerunsOf(
   return made.s.exec.calls.filter((call) => call.command === 'node' && call.args[0] === RSTEST);
 }
 
-describe('the red check of the group affected: unit tests generated from this BDD description: Given a RED run whose group affected failed, When the gate reads the log of the group, Then a failing spec that the RED commits did not change fails the gate, also after the first 50 failures of the report and also with the same short path in another package (GRC-01, GRC-02, GRC-07, GRC-08, GRC-09), a failure that the gate cannot read fails it (GRC-05, GRC-06, GRC-10), a task that is no test fails it unless the lint, typecheck or build gate owns it (GRC-11), only an outside spec that timed out is rerun, alone, in the folder of its package (GRC-03, GRC-04, GRC-12), and a log with no md report is a fault of the runner (GRC-16)', () => {
+describe('the red check of the group affected: unit tests generated from this BDD description: Given a RED run whose group affected failed, When the gate reads the log of the group, Then a failing spec that the RED commits did not change fails the gate, also after the first 50 failures of the report and also with the same short path in another package (GRC-01, GRC-02, GRC-07, GRC-08, GRC-09), a failure that the gate cannot read fails it (GRC-05, GRC-06, GRC-10), a task that is no test fails it unless the lint, typecheck or build gate owns it (GRC-11), only an outside spec that timed out is rerun, alone, in the folder of its package (GRC-03, GRC-04, GRC-12), and a log with no md report is a fault of the runner (GRC-18)', () => {
   it('[GRC-01] a failure of the rstest report in a spec that no RED commit changed fails the gate and names that spec, not the RED spec (valid)', async () => {
     const log = taskOf('tools:test', [stub(RED_SPEC), assertion(OUTSIDE_SPEC)]);
     const { result } = await gate(redRun(log));
@@ -252,7 +252,7 @@ describe('the red check of the group affected: unit tests generated from this BD
     });
   });
 
-  it('[GRC-16] a changed spec in an affected log that holds the plain reporter and no md report is a fault of the runner, never a RED failure (exceptional)', async () => {
+  it('[GRC-18] a changed spec in an affected log that holds the plain reporter and no md report is a fault of the runner, never a RED failure (exceptional)', async () => {
     const log =
       taskLog('tools:test', rstestFixture('plain-reporter-fail')) +
       failedTasksFooter(['tools:test']);

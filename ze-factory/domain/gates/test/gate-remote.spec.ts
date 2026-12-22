@@ -4,7 +4,7 @@ import { WORKTREE, gate, movedBy, whyOf } from './support/gate-bench.ts';
 
 const CONFIG_REFUSED = 'git config refuses the merge driver merge.custom.driver';
 
-describe('the remote-moved gate: unit tests generated from this BDD description: Given a branch whose remote head differs from the worktree head, When the gate checks it, Then the counts and the merge check run in the main clone with the head sha (GRM-01), a GREEN head is checked for a merge with main and a RED head is not (GMM-01 to GMM-04), an adopted PR is compared with its own branch (GRM-02), an error of the merge check ends the gates with gate-tool-fault and gives the model no round (GRM-03, GRM-04), and the runner never merges, commits or aborts in the worktree', () => {
+describe('the remote-moved gate: unit tests generated from this BDD description: Given a branch whose remote head differs from the worktree head, When the gate checks it, Then the counts and the merge check run in the main clone with the head sha (GRM-01), a GREEN head is checked for a merge with main and a RED head is not (GMM-01 to GMM-04), an adopted PR is compared with its own branch, and the recorded branch comes before the branch of the PR (GRM-02, GRM-05), a tracking ref that is not the live remote head after the fetch is a runner fault (GRM-06), an error of the merge check ends the gates with gate-tool-fault and gives the model no round (GRM-03, GRM-04), and the runner never merges, commits or aborts in the worktree', () => {
   it('[GRM-01] the counts and the merge check run in the main clone with the head sha (valid)', async () => {
     const { s } = await gate({ git: movedBy(1) });
     const calls = s.git.calls.filter((call) =>

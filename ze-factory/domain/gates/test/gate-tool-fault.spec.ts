@@ -20,7 +20,7 @@ const COMMANDS = {
   frozenPaths: [],
 };
 
-describe('a failure of the gate tool is a fault of the runner: unit tests generated from this BDD description: Given a gate whose tool crashes, is missing, prints no verdict line or ends by its limit, When the gate runs, Then the run ends with gate-tool-fault and the model gets no follow-up, and a failure that the tool names in its own verdict line stays a follow-up', () => {
+describe('a failure of the gate tool is a fault of the runner: unit tests generated from this BDD description: Given a gate whose tool crashes, is missing, prints no verdict line or ends by its limit, When the gate runs, Then the run ends with gate-tool-fault and the model gets no follow-up, a failure that the tool names in its own verdict line stays a follow-up, and an Nx error with no failed task that names a file of the branch is a follow-up (GTF-12)', () => {
   it('[GTF-01] a missing main-clone tool word ends the gates before the command runs (invalid)', async () => {
     const { result, s } = await gate({
       input: { commands: COMMANDS },

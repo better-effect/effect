@@ -60,7 +60,7 @@ function failedRepository(): string {
   ].join('\n');
 }
 
-describe('gates: unit tests generated from this BDD description: Given a worktree on an issue branch When the gates run Then each gate gives its result', () => {
+describe('gates: unit tests generated from this BDD description: Given a worktree on an issue branch When the gates run Then each gate gives its result, the branch of a gate is the recorded one (GAT-18B, GAT-26B), the red scope gives the model only a plan fact and ends any other unread reason as a fault of the runner (GAT-20, GAT-20D to GAT-20F), and a rerun of a timed-out spec reads one md report for each spec (GAT-10, GAT-10C, GAT-10D)', () => {
   it('[GAT-01] passes with the head sha when every green gate is clean', async () => {
     const { result, s } = await gate();
     expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
