@@ -6,6 +6,7 @@ import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 import { renderFollowUp } from '../src/follow-up-text.ts';
 import {
   GATES_RULE,
+  READ_TEST_RULE,
   mainCloneRuleOf,
   orderRulesOf,
   READ_ONLY_FIRST_RULE,
@@ -64,10 +65,11 @@ describe('work-order-text: unit tests generated from this BDD description: Given
   it('[ADWX-12] the rules tell a worker to run no gate and to read the process files from the main clone, because the copy of the worktree can be older (valid)', () => {
     const text = orderWith();
     expect(GATES_RULE).toBe(
-      'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. The agent-director runs the gates after your result and sends a failed gate back to you.',
+      'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. After your result the agent-director runs the gates of this state and sends a failed gate back to you.',
     );
     expect(text).toContain(`${String(ORDER_RULES.indexOf(GATES_RULE) + 1)}. ${GATES_RULE}`);
-    expect(orderWith({ state: 'plan-review' })).toContain(GATES_RULE);
+    expect(orderWith({ state: 'plan-review', worktree: null })).toContain(READ_TEST_RULE);
+    expect(orderWith({ state: 'plan-review', worktree: null })).not.toContain(GATES_RULE);
     expect(text).toContain(
       '3. Read each process file from the main clone, not from the worktree. The copy in the worktree can be older: it can name a step that the agent-director does now.',
     );
@@ -371,8 +373,10 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
     expect(orderRulesOf(null, [HOST_RULE])).toStrictEqual(READ_ONLY_RULES);
     expect(orderRulesOf(WORKTREE, [HOST_RULE])).toStrictEqual(ORDER_RULES);
-    expect(READ_ONLY_RULES.slice(1)).toStrictEqual(
-      ORDER_RULES.slice(1).filter((rule) => rule !== mainCloneRuleOf(WORKTREE)),
+    expect(READ_ONLY_RULES.slice(1, -2)).toStrictEqual(
+      ORDER_RULES.slice(1, -2).filter(
+        (rule) => rule !== mainCloneRuleOf(WORKTREE) && !rule.startsWith('Commit in the worktree'),
+      ),
     );
     const readOnly = orderWith({ worktree: null }).split('\n');
     expect(readOnly).toContain(`1. ${READ_ONLY_FIRST_RULE}`);
@@ -392,7 +396,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
   });
 
   it('[ADWX-25] an order with no worktree has no main clone rule, and a worktree path with a space stays in the rule whole (invalid, exceptional)', () => {
-    expect(READ_ONLY_RULES).toHaveLength(11);
+    expect(READ_ONLY_RULES).toHaveLength(10);
     expect(READ_ONLY_RULES.join('\n')).not.toContain('git -C');
     expect(orderWith({ worktree: null })).not.toContain('The main clone is read only for you.');
     const spaced = '/work/my clone/.worktrees/red-1';

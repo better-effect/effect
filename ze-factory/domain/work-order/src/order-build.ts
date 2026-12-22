@@ -34,7 +34,7 @@ import type { RunFiles } from '@better-effect/zf-state';
 import { checksOfState } from './snapshot.ts';
 import type { StopSignal, BaseStand, StandingOf } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
-import { orderRulesOf } from './order-rules.ts';
+import { orderKindOf, orderRulesOf } from './order-rules.ts';
 import type { Op } from '@better-effect/kernel';
 
 export interface PrepareContext {
@@ -160,6 +160,10 @@ export function orderOf(parts: OrderParts): WorkOrder {
     inputs: parts.inputs,
     allowedEffects: allowedEffectsOf(claimed.state),
     limits: { inputRounds: 5, gateRounds: 3 },
-    rules: orderRulesOf(worktree?.record.path ?? null, context.hostRules),
+    rules: orderRulesOf(
+      worktree?.record.path ?? null,
+      context.hostRules,
+      orderKindOf({ worktree: worktree ?? null, allowedEffects: allowedEffectsOf(claimed.state) }),
+    ),
   };
 }
