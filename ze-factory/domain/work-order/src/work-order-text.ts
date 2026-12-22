@@ -86,6 +86,17 @@ function pullLines(order: WorkOrder): readonly string[] {
   ];
 }
 
+function behindLines(order: WorkOrder): readonly string[] {
+  const behind = order.worktree?.behindMain ?? 0;
+  if (behind <= 0) return [];
+  const commits = `${String(behind)} commits behind origin/main`;
+  return order.allowedEffects.includes('push')
+    ? [
+        `Your worktree is ${commits}: the agent-director could not merge main into it (conflict). Merge origin/main and resolve, as your state allows.`,
+      ]
+    : [`The worktree is ${commits}.`];
+}
+
 function whereLines(order: WorkOrder): readonly string[] {
   const { worktree, pull } = order;
   const lines: string[] = ['## Where you work', ''];
@@ -107,6 +118,7 @@ function whereLines(order: WorkOrder): readonly string[] {
     const where = worktree.branch === null ? detached : `on the branch \`${worktree.branch}\``;
     lines.push(
       `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. It is installed and built, and its hooks are installed.`,
+      ...behindLines(order),
       ...resumedLines(order),
     );
   }

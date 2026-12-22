@@ -28,6 +28,8 @@ import {
   RESUMED_WHAT,
   worktreePlan,
 } from '@better-effect/zf-worktrees';
+import { logLeftovers, madeTreeOf } from './tree-facts.ts';
+import type { MadeTree } from './tree-facts.ts';
 import { routeInputOf, routeOf } from './route.ts';
 import type { NoModelRoute, RouteResult } from './route.ts';
 import { markersOf, stageSinceOf } from '@better-effect/zf-process-rules';
@@ -118,7 +120,7 @@ function unwritable<A>(source: Op<A, StateError>): Op<Written<A>> {
 type Tree =
   | {
       readonly kind: 'ready';
-      readonly worktree: { readonly record: WorktreeRecord; readonly baseSha: string } | undefined;
+      readonly worktree: MadeTree | undefined;
       readonly note: string | undefined;
       readonly resumed: string | undefined;
     }
@@ -168,14 +170,7 @@ function factsOf(
         },
       ),
     );
-    for (const pruned of facts.ok ? (facts.value.pruned ?? []) : []) {
-      context.log?.event({
-        slot: claimed.slot,
-        runId: claimed.runId,
-        event: 'leftover-worktree-removed',
-        detail: { path: pruned.path, name: pruned.name, why: pruned.why },
-      });
-    }
+    if (facts.ok) logLeftovers(context, claimed, facts.value);
     return facts;
   });
 }
@@ -204,13 +199,13 @@ function treeOf(
     if (made.kind === 'failed') {
       return { kind: 'end', end: failed(made.cause, made.detail, made.record) };
     }
-    const worktree =
-      made.kind === 'made' ? { record: made.record, baseSha: made.baseSha } : undefined;
+    const worktree = made.kind === 'made' ? madeTreeOf(context, claimed, made) : undefined;
     const { note, resumed } = made.kind === 'made' ? made : { note: undefined, resumed: undefined };
     if (aborted()) return { kind: 'end', end: { kind: 'stopped', worktree: worktree?.record } };
     if (worktree === undefined) return { kind: 'ready', worktree, note, resumed };
     const prepared = await ctx.use(
       prepareWorktree(context.exec, context.files, {
+        git: context.git,
         worktree: worktree.record.path,
         mainClone: context.mainClone,
         nxCacheFolder: context.nxCacheFolder,

@@ -200,6 +200,7 @@ export function scratchOf(
         ? undefined
         : await ctx.use(
             prepareWorktree(context.exec, context.files, {
+              git: context.git,
               worktree: path,
               mainClone: context.mainClone,
               nxCacheFolder: context.nxCacheFolder,

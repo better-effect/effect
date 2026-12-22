@@ -171,6 +171,7 @@ export interface OrderWorktree {
   readonly branch: string | null;
   readonly detached: boolean;
   readonly baseSha: string;
+  readonly behindMain?: number;
 }
 export interface OrderEntry {
   readonly kind: EntryKind;

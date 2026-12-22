@@ -27,7 +27,7 @@
 - `blocked`, with the reason `blocked`: a cause outside the item stops its next step. Name the cause in `cause`, and record it with the effects of the next part.
 - `paused`, with no reason: the next step is still yours, and the turn ends before it is done. Commit your work in the worktree first. Write no effect. The runner keeps the claim and continues the item in a new run of your slot, at most <fact>limits:paused-rounds</fact> times.
 - When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked`, not `failed`. Name the contradiction in `cause`.
-- `failed`, with the reason `stopped`: you cannot do the step and the cause is in the run, or you may not work the item, or a step needs a command that your session forbids. Name the cause in `cause`. Write no effect. A refusal by a hook or a gate is never `failed`.
+- `failed`, with the reason `stopped`: you cannot do the step and the cause is in the run, or you may not work the item, or a step needs a command that your session forbids. Name the cause in `cause`. Write no effect. A push that a hook or a branch protection refuses is not your `failed`: the runner ends that effect as `blocked` with the cause `permission-denied`. A gate that fails comes back to you as a follow-up.
 - `needs-input`, with no reason: a step needs a read that no input file holds. Name each read in `requests`.
 - The runner sets `ownership-lost` and `idle` itself. A result never names them.
 

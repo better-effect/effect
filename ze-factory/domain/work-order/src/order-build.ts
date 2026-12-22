@@ -34,6 +34,7 @@ import type { RunFiles } from '@better-effect/zf-state';
 import { checksOfState } from './snapshot.ts';
 import type { StopSignal, BaseStand, StandingOf } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
+import type { MadeTree } from './tree-facts.ts';
 import { orderKindOf, orderRulesOf } from './order-rules.ts';
 import type { Op } from '@better-effect/kernel';
 
@@ -70,7 +71,7 @@ export interface OrderParts {
   readonly queue: QueueState | undefined;
   readonly markers: readonly Marker[];
   readonly entry: OrderEntry;
-  readonly worktree: { readonly record: WorktreeRecord; readonly baseSha: string } | undefined;
+  readonly worktree: MadeTree | undefined;
   readonly inputs: readonly OrderInput[];
 }
 
@@ -152,6 +153,7 @@ export function orderOf(parts: OrderParts): WorkOrder {
             branch: worktree.record.branch,
             detached: worktree.record.detached,
             baseSha: worktree.baseSha,
+            ...((worktree.behindMain ?? 0) > 0 ? { behindMain: worktree.behindMain } : {}),
           },
     runDir: claimed.runDir,
     resultFile: `${claimed.runDir}/${RUN_FILES.result}`,

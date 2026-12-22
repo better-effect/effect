@@ -54,12 +54,17 @@ export const WORK_ORDER_SCHEMA = Object.freeze(
       state: choice(WORK_STATE_NAMES),
       round: orNull('integer'),
       pull: orNullRecord({ number: whole(), branch: text(), headSha: text(), draft: flag() }),
-      worktree: orNullRecord({
-        path: text(),
-        branch: orNull('string'),
-        detached: flag(),
-        baseSha: text(),
-      }),
+      worktree: record(
+        {
+          path: text(),
+          branch: orNull('string'),
+          detached: flag(),
+          baseSha: text(),
+          behindMain: whole(),
+        },
+        ['behindMain'],
+        true,
+      ),
       runDir: text(),
       resultFile: text(),
       resultSchema: text(),

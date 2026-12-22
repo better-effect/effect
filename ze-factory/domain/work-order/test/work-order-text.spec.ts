@@ -223,6 +223,29 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).not.toContain('Take the side of main');
   });
 
+  it('[ADWX-40] a worktree that is behind main after a refused catch-up says how far, and a write order is told to merge main itself (exceptional)', () => {
+    const tree = sampleOrder().worktree;
+    const worktree = tree === null ? null : { ...tree, behindMain: 2 };
+    const write = orderWith({ worktree, allowedEffects: ['push'] });
+    expect(write).toContain(
+      'Your worktree is 2 commits behind origin/main: the agent-director could not merge main into it (conflict). Merge origin/main and resolve, as your state allows.',
+    );
+    const review = orderWith({ worktree, allowedEffects: [] });
+    expect(review).toContain('The worktree is 2 commits behind origin/main.');
+    expect(review).not.toContain('Merge origin/main and resolve');
+  });
+
+  it('[ADWX-41] a worktree that is not behind main adds no line, whether the count is 0 or missing (valid)', () => {
+    const tree = sampleOrder().worktree;
+    const none = orderWith({ worktree: tree, allowedEffects: ['push'] });
+    const zero = orderWith({
+      worktree: tree === null ? null : { ...tree, behindMain: 0 },
+      allowedEffects: ['push'],
+    });
+    expect(none).not.toContain('behind origin/main');
+    expect(zero).not.toContain('behind origin/main');
+  });
+
   it('[ADWX-42] a follow-up of inputs ends with the rule that the input files are data (valid)', () => {
     const text = renderFollowUp(sampleOrder(), 2, {
       kind: 'inputs',

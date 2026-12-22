@@ -864,3 +864,54 @@ describe('the target branch of an order: unit tests generated from this BDD desc
     expect(targetOf(out)).toBe('issue-12');
   });
 });
+
+describe('work-order tree facts: unit tests generated from this BDD description: Given a worktree that the runner makes, When the catch-up to origin/main is refused, Then the log names the path, the base and the commits behind, and the order carries the count; When a leftover worktree is kept, Then the log names it with the reason; When the prepare step runs, Then it gets the git port', () => {
+  it('[ADWO-86] the prepare step gets the git port of the context, so that it reads the tracked status of the worktree before and after (valid)', async () => {
+    const { b } = await prepare({ state: 'red' });
+    const reads = b.git.calls.filter(
+      (call) => call.method === 'status' && call.args[0] === RED_WORKTREE,
+    );
+    expect(reads.length).toBeGreaterThan(0);
+  });
+
+  it('[ADWO-97] a refused catch-up to main is logged with the path, the base and the commits behind, and the order carries the count (exceptional)', async () => {
+    const { b, out } = await prepare({
+      state: 'red',
+      remote: true,
+      git: { merge: 'conflict', ranges: { [`${RED_WORKTREE} HEAD..origin/main`]: 2 } },
+    });
+    expect(b.log.events).toContainEqual({
+      slot: b.claimed.slot,
+      runId: b.claimed.runId,
+      event: 'catch-up-refused',
+      detail: { path: RED_WORKTREE, base: 'origin/main', behind: 2 },
+    });
+    expect(out.kind === 'ordered' ? out.order.worktree?.behindMain : undefined).toBe(2);
+  });
+
+  it('[ADWO-98] a worktree that caught up to main logs no refusal and carries no count (valid)', async () => {
+    const { b, out } = await prepare({ state: 'red', remote: true });
+    expect(b.log.events.map((event) => event.event)).not.toContain('catch-up-refused');
+    expect(out.kind === 'ordered' ? out.order.worktree?.behindMain : 'x').toBeUndefined();
+  });
+
+  it('[ADWO-99] a leftover worktree that the runner keeps is logged with its path, name and reason (exceptional)', async () => {
+    const { b } = await prepare({
+      state: 'red',
+      git: {
+        ...leftoverGit({ mark: LEFTOVER_RUN, commits: 0 }),
+        operations: { [LEFTOVER]: 'merge' },
+      },
+    });
+    expect(b.log.events).toContainEqual({
+      slot: b.claimed.slot,
+      runId: b.claimed.runId,
+      event: 'leftover-kept',
+      detail: {
+        path: LEFTOVER,
+        name: 'red-12',
+        why: `a git operation is in progress: ${LEFTOVER_RUN}`,
+      },
+    });
+  });
+});
