@@ -88,10 +88,11 @@ function groupFailure(g: Gate, ran: Ran, group: string): Op<Step> {
 function affectedStep(g: Gate, ran: Ran, groups: readonly GroupLine[]): Op<Step | undefined> {
   return op('gate-affected-step')(async (ctx) => {
     if (groups.every((line) => line.ok || line.name !== AFFECTED_GROUP)) return undefined;
-    const why = await ctx.use(affectedProblem(g, ran));
-    if (why === undefined) return undefined;
+    const found = await ctx.use(affectedProblem(g, ran));
+    if (found.kind === 'none') return undefined;
+    if (found.kind === 'fault') return toolFault('preflight', found.why);
     const file = groupLogFileOf(ran.stdout, AFFECTED_GROUP);
-    return followUp('preflight', why, [ran.log, ...(file === undefined ? [] : [file])]);
+    return followUp('preflight', found.why, [ran.log, ...(file === undefined ? [] : [file])]);
   });
 }
 

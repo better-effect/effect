@@ -6,9 +6,18 @@ export interface ReportFailure {
   readonly timeout: boolean;
 }
 
+export interface ReportCounts {
+  readonly tests: number;
+  readonly failedTests: number;
+  readonly testFiles: number;
+  readonly failedFiles: number;
+}
+
 export interface ReportRead {
   readonly failures: readonly ReportFailure[];
   readonly complete: boolean;
+  readonly counts: ReportCounts | undefined;
+  readonly passedPaths: readonly string[];
 }
 
 interface Entry {
@@ -24,6 +33,7 @@ const LIST_ENTRY: Readonly<RegExp> = Object.freeze(
 const DETAIL_ENTRY: Readonly<RegExp> = Object.freeze(
   new RegExp(String.raw`^### \[F(\d+)\] ${SPEC_ENTRY}$`, 'u'),
 );
+const PASSED_ENTRY: Readonly<RegExp> = Object.freeze(/^- (\S[^\n]*?) :: /u);
 const LIST_MESSAGE: Readonly<RegExp> = Object.freeze(/^ {2}- message: (.*)$/u);
 const DETAIL_MESSAGE: Readonly<RegExp> = Object.freeze(
   /^\s*\{?\s*"message":\s*"(.*)"\s*\}?\s*,?$/u,
@@ -47,9 +57,7 @@ export function isTimeoutMessage(message: string): boolean {
   return TIMEOUT_START.some((start) => text.startsWith(start)) || /\bETIMEDOUT$/u.test(text);
 }
 
-function countsOf(
-  lines: readonly string[],
-): { readonly failed: number; readonly files: number } | undefined {
+function countsOf(lines: readonly string[]): ReportCounts | undefined {
   const start = lines.findIndex((line) => line.trim() === '## Summary');
   const open = start < 0 ? -1 : lines.findIndex((line, at) => at > start && line.startsWith(FENCE));
   const close = open < 0 ? -1 : lines.findIndex((line, at) => at > open && line.startsWith(FENCE));
@@ -58,11 +66,25 @@ function countsOf(
   if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
   const { counts } = parsed.value;
   if (!isRecord(counts)) return undefined;
-  const { failedTests, failedFiles } = counts;
+  const number = (value: unknown): number => (typeof value === 'number' ? value : 0);
   return {
-    failed: typeof failedTests === 'number' ? failedTests : 0,
-    files: typeof failedFiles === 'number' ? failedFiles : 0,
+    tests: number(counts['tests']),
+    failedTests: number(counts['failedTests']),
+    testFiles: number(counts['testFiles']),
+    failedFiles: number(counts['failedFiles']),
   };
+}
+
+function passedPathsOf(lines: readonly string[]): readonly string[] {
+  const start = lines.findIndex((line) => line.trim() === '### Passed');
+  if (start < 0) return [];
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => line.startsWith('#'));
+  const found = (end < 0 ? rest : rest.slice(0, end)).flatMap((line) => {
+    const path = PASSED_ENTRY.exec(line)?.[1];
+    return path === undefined ? [] : [path];
+  });
+  return [...new Set(found)];
 }
 
 function headOf(line: string): readonly [string, string] | undefined {
@@ -103,11 +125,24 @@ export function readReport(lines: readonly string[]): ReportRead {
     path: entry.path,
     timeout: entry.messages.length > 0 && entry.messages.every(isTimeoutMessage),
   }));
-  const expected = Math.max(totalOf(lines), counts?.failed ?? 0);
+  const expected = Math.max(totalOf(lines), counts?.failedTests ?? 0);
   const unhandled = lines.some((line) => UNHANDLED.test(line));
-  const noFiles = counts !== undefined && counts.files > 0 && entries.size === 0;
+  const noFiles = counts !== undefined && counts.failedFiles > 0 && entries.size === 0;
   return {
     failures,
     complete: counts !== undefined && !unhandled && !noFiles && entries.size >= expected,
+    counts,
+    passedPaths: passedPathsOf(lines),
   };
+}
+
+export type RerunVerdict = 'passed' | 'failed' | 'unread';
+
+export function rerunVerdict(lines: readonly string[], paths: readonly string[]): RerunVerdict {
+  const read = readReport(lines);
+  const { counts } = read;
+  if (counts === undefined) return 'unread';
+  if (read.failures.length > 0 || counts.failedTests > 0 || counts.failedFiles > 0) return 'failed';
+  const ran = counts.tests > 0 && paths.every((path) => read.passedPaths.includes(path));
+  return ran ? 'passed' : 'unread';
 }

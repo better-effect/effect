@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { gatesOf } from '../src/gate-parse.ts';
 import { GOOD_PREFLIGHT, gate, gateNamesOf } from './support/gate-bench.ts';
-import { AFFECTED_FILE, slowLog } from './support/gate-logs.ts';
+import { AFFECTED_FILE, rerunRule, slowLog } from './support/gate-logs.ts';
 
 const RED = {
   state: 'red',
@@ -121,7 +121,7 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { s } = await gate({
       rules: [
-        { match: ['node', '/work/effect/node_modules/@rstest/core/bin/rstest.js'] },
+        rerunRule(['test/slow.spec.ts']),
         { match: ['pnpm', 'preflight'], output: { stdout } },
       ],
       files: { [AFFECTED_FILE]: slowLog() },
@@ -148,7 +148,7 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { s } = await gate({
       rules: [
-        { match: ['node', '/work/effect/node_modules/@rstest/core/bin/rstest.js'] },
+        rerunRule(['test/slow.spec.ts']),
         { match: ['pnpm', 'preflight'], output: { stdout } },
       ],
       files: { [AFFECTED_FILE]: slowLog() },

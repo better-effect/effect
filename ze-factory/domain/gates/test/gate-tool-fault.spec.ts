@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import { GATE_HANG_MS } from '../src/gate-run.ts';
 import { CLEAN_ROOM, GOOD_PREFLIGHT, gate } from './support/gate-bench.ts';
-import { AFFECTED_FILE, slowLog } from './support/gate-logs.ts';
+import { AFFECTED_FILE, rerunRule, slowLog } from './support/gate-logs.ts';
 
 const RED = {
   state: 'red',
@@ -132,7 +132,10 @@ describe('a failure of the gate tool is a fault of the runner: unit tests genera
     const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { s } = await gate({
       input: RED,
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      rules: [
+        rerunRule(['test/slow.spec.ts']),
+        { match: ['pnpm', 'preflight'], output: { stdout } },
+      ],
       files: { [AFFECTED_FILE]: slowLog() },
     });
     expect(s.exec.calls.length).toBeGreaterThan(5);

@@ -14,6 +14,7 @@ import {
   assertion,
   failedTasksFooter,
   reportOf,
+  rerunRule,
   stub,
   taskLog,
   timeout,
@@ -28,11 +29,11 @@ const UNREAD_TASK =
   'the group affected failed in tasks whose log names no failing spec: tools:test';
 const OUTSIDE_WHY = `the group affected failed in specs that the RED commits did not change: ${OUTSIDE_REPO}`;
 
-function redRun(log: string | undefined, rerunCode = 0): Setup {
+function redRun(log: string | undefined, rerunCode = 0, rerunSpec = OUTSIDE_SPEC): Setup {
   return {
     input: { state: 'red', expectedRedFailures: true },
     rules: [
-      { match: ['node', RSTEST], output: { code: rerunCode } },
+      rerunRule([rerunSpec], rerunCode === 0 ? 'pass' : 'fail'),
       { match: ['pnpm', 'preflight'], output: { stdout: FAILED_AFFECTED } },
     ],
     files: {
@@ -43,8 +44,8 @@ function redRun(log: string | undefined, rerunCode = 0): Setup {
   };
 }
 
-function greenRun(log: string, rerunCode = 0): Setup {
-  return { ...redRun(log, rerunCode), input: { state: 'green' } };
+function greenRun(log: string, rerunCode = 0, rerunSpec = OUTSIDE_SPEC): Setup {
+  return { ...redRun(log, rerunCode, rerunSpec), input: { state: 'green' } };
 }
 
 function taskOf(
@@ -86,7 +87,10 @@ describe('the red check of the group affected: unit tests generated from this BD
     expect(passed.result.kind).toBe('pass');
     const calls = rerunsOf(passed);
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ args: [RSTEST, 'run', OUTSIDE_SPEC], cwd: `${ROOT}/tools` });
+    expect(calls[0]).toMatchObject({
+      args: [RSTEST, 'run', '--passWithNoTests=false', OUTSIDE_SPEC],
+      cwd: `${ROOT}/tools`,
+    });
     expect(passed.s.exec.calls.some((call) => call.args.includes(RED_SPEC))).toBe(false);
     const kept = await gate(redRun(log, 1));
     expect(whyOf(kept.result)).toBe(OUTSIDE_WHY);
@@ -94,10 +98,17 @@ describe('the red check of the group affected: unit tests generated from this BD
 
   it('[GRC-04] a timed-out spec of an e2e task is rerun in its package with the e2e config (valid)', async () => {
     const log = taskOf('cli:e2e', [timeout(E2E_SPEC)], { cwd: `${ROOT}/packages/cli` });
-    const made = await gate(greenRun(log));
+    const made = await gate(greenRun(log, 0, E2E_SPEC));
     expect(made.result.kind).toBe('pass');
     expect(rerunsOf(made)[0]).toMatchObject({
-      args: [RSTEST, 'run', '--config', 'rstest.e2e.config.ts', E2E_SPEC],
+      args: [
+        RSTEST,
+        'run',
+        '--passWithNoTests=false',
+        '--config',
+        'rstest.e2e.config.ts',
+        E2E_SPEC,
+      ],
       cwd: `${ROOT}/packages/cli`,
     });
   });
@@ -214,5 +225,64 @@ describe('the red check of the group affected: unit tests generated from this BD
       files: { ...setup.files, '/full/tools-test.log': full },
     });
     expect(whyOf(result)).toBe(OUTSIDE_WHY);
+  });
+
+  it('[GRC-14] a rerun that exits 0 with no test file, with no tests or with a report that does not list the path keeps the gate failed as a runner fault (invalid)', async () => {
+    const log = taskOf('tools:test', [timeout(OUTSIDE_SPEC)]);
+    const expected = {
+      kind: 'failed',
+      cause: `gate-tool-fault: preflight: the rerun of ${OUTSIDE_SPEC} printed no report that names them`,
+    };
+    const empty = await gate({
+      ...greenRun(log),
+      rules: [
+        rerunRule([OUTSIDE_SPEC], 'empty'),
+        { match: ['pnpm', 'preflight'], output: { stdout: FAILED_AFFECTED } },
+      ],
+    });
+    expect(empty.result).toStrictEqual(expected);
+    const other = await gate({
+      ...greenRun(log),
+      rules: [
+        rerunRule(['test/other.spec.ts']),
+        { match: ['pnpm', 'preflight'], output: { stdout: FAILED_AFFECTED } },
+      ],
+    });
+    expect(other.result).toStrictEqual(expected);
+    const bare = await gate({
+      ...greenRun(log),
+      rules: [
+        { match: ['node', RSTEST] },
+        { match: ['pnpm', 'preflight'], output: { stdout: FAILED_AFFECTED } },
+      ],
+    });
+    expect(bare.result).toStrictEqual(expected);
+  });
+
+  it('[GRC-15] a rerun with a missing rstest binary of the main clone is a runner fault and no follow-up (exceptional)', async () => {
+    const log = taskOf('tools:test', [timeout(OUTSIDE_SPEC)]);
+    const { result, s } = await gate({ ...greenRun(log), absent: [RSTEST] });
+    expect(result).toStrictEqual({
+      kind: 'failed',
+      cause: `gate-tool-fault: preflight: the main clone has no ${RSTEST}; install the main clone`,
+    });
+    expect(rerunsOf({ result, s })).toStrictEqual([]);
+  });
+
+  it('[GRC-16] a rerun whose report lists a failure keeps the spec failed and is a follow-up (invalid)', async () => {
+    const log = taskOf('tools:test', [timeout(OUTSIDE_SPEC)]);
+    const { result } = await gate(greenRun(log, 1));
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+  });
+
+  it('[GRC-17] a spec with no folder while the project graph cannot be read is a runner fault (exceptional)', async () => {
+    const log =
+      taskLog('tools:test', reportOf([timeout(OUTSIDE_SPEC)], { cwd: '/elsewhere' })) +
+      failedTasksFooter(['tools:test']);
+    const noGraph = await gate({ ...greenRun(log), missing: [GRAPH_FILE] });
+    expect(noGraph.result).toStrictEqual({
+      kind: 'failed',
+      cause: 'gate-tool-fault: preflight: the project graph of the worktree cannot be read',
+    });
   });
 });

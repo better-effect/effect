@@ -20,7 +20,9 @@ import {
 import {
   AFFECTED_FILE,
   ROOT,
+  RSTEST_BIN,
   assertion,
+  rerunRule,
   failedTasksFooter,
   reportOf,
   slowLog,
@@ -152,14 +154,17 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
   it('[GAT-10] counts a timed-out group as passed when its specs pass alone, and reruns them in the folder of their package with the path of their report', async () => {
     const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { result, s } = await gate({
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      rules: [
+        rerunRule(['test/slow.spec.ts']),
+        { match: ['pnpm', 'preflight'], output: { stdout } },
+      ],
       files: { [AFFECTED_FILE]: slowLog() },
     });
     expect(result.kind).toBe('pass');
     const rerun = s.exec.calls.find((call) => call.args.includes('test/slow.spec.ts'));
     expect(rerun).toMatchObject({
       command: 'node',
-      args: ['/work/effect/node_modules/@rstest/core/bin/rstest.js', 'run', 'test/slow.spec.ts'],
+      args: [RSTEST_BIN, 'run', '--passWithNoTests=false', 'test/slow.spec.ts'],
       cwd: `${WORKTREE}/tools`,
     });
   });
@@ -178,7 +183,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       ].join('\n');
       const { result, s } = await gate({
         rules: [
-          { match: ['node', '/work/effect/node_modules/@rstest/core/bin/rstest.js'] },
+          rerunRule(['test/slow.spec.ts']),
           { match: ['pnpm', 'preflight'], output: { stdout } },
         ],
         files: { [LINT_FILE]: `${line}\n✖ nx run tools:changed-lint\n  full log: /full.txt` },
@@ -195,10 +200,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { result } = await gate({
       rules: [
-        {
-          match: ['node', '/work/effect/node_modules/@rstest/core/bin/rstest.js'],
-          output: { code: 1 },
-        },
+        rerunRule(['test/slow.spec.ts'], 'fail'),
         { match: ['pnpm', 'preflight'], output: { stdout } },
       ],
       files: { [AFFECTED_FILE]: slowLog() },

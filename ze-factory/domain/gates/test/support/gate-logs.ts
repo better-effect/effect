@@ -215,3 +215,64 @@ export const AFFECTED_FILE = `${ROOT}/.nx/preflight-logs/affected.log`;
 export function slowLog(spec = 'test/slow.spec.ts'): string {
   return taskLog('tools:test', reportOf([timeout(spec)])) + failedTasksFooter(['tools:test']);
 }
+
+export const RSTEST_BIN = '/work/effect/node_modules/@rstest/core/bin/rstest.js';
+
+export function passReportOf(paths: readonly string[], tests = paths.length): string {
+  return [
+    '---',
+    'tool: "@rstest/core@0.12.6"',
+    `runtime: {"node":"v26.4.0","platform":"darwin","cwd":"${ROOT}/tools"}`,
+    '---',
+    '',
+    '# Rstest Test Execution Report',
+    '',
+    '## Summary',
+    '',
+    `${FENCE}json`,
+    JSON.stringify(
+      {
+        status: 'pass',
+        counts: {
+          testFiles: paths.length,
+          failedFiles: 0,
+          tests,
+          failedTests: 0,
+          passedTests: tests,
+        },
+      },
+      null,
+      2,
+    ),
+    FENCE,
+    '',
+    '## Tests',
+    '',
+    '### Passed',
+    '',
+    ...paths.map((path) => `- ${path} :: describe > [X-01] a case (valid)`),
+    '',
+    '### Skipped',
+    '',
+    'None.',
+    '',
+    '## Failures',
+    '',
+    'No test failures reported.',
+  ].join('\n');
+}
+
+export function rerunRule(
+  paths: readonly string[],
+  how: 'pass' | 'fail' | 'empty' = 'pass',
+): {
+  readonly match: readonly string[];
+  readonly output: { readonly code: number; readonly stdout: string };
+} {
+  const outputs = {
+    pass: { code: 0, stdout: passReportOf(paths) },
+    fail: { code: 1, stdout: reportOf(paths.map((path) => assertion(path))) },
+    empty: { code: 0, stdout: passReportOf([], 0) },
+  };
+  return { match: ['node', RSTEST_BIN], output: outputs[how] };
+}

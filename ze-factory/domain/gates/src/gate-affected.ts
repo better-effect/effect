@@ -6,6 +6,7 @@ import { attempt } from '@better-effect/zf-model';
 import { runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
 import { PREFLIGHT_LOG_DIR, failedTasksOf, groupLogOf } from './gate-parse.ts';
+import { rerunVerdict } from './gate-rstest-report.ts';
 import { failureReportOf, targetOf } from './gate-spec-parse.ts';
 import type { FailureReport, SpecFailure } from './gate-spec-parse.ts';
 
@@ -77,35 +78,64 @@ function rerunGroups(specs: readonly SpecFailure[]): ReadonlyMap<string, readonl
   return groups;
 }
 
-function rerunStill(g: Gate, specs: readonly SpecFailure[]): Op<readonly SpecFailure[]> {
+interface Rerun {
+  readonly still: readonly SpecFailure[];
+  readonly fault: string | undefined;
+}
+
+type GroupRerun = 'passed' | 'failed' | { readonly fault: string };
+
+function rerunGroup(
+  g: Gate,
+  input: { readonly rstest: string; readonly index: number; readonly key: string },
+  group: readonly SpecFailure[],
+): Op<GroupRerun> {
+  return op('gate-rerun-group')(async (ctx) => {
+    const [folder = '', config = ''] = input.key.split('|');
+    const paths = group.map((spec) => spec.path);
+    const command = [
+      'node',
+      input.rstest,
+      'run',
+      '--passWithNoTests=false',
+      ...(config === '' ? [] : ['--config', config]),
+      ...paths,
+    ];
+    const ran = await ctx.use(
+      runOf(g, `rerun-${GROUP}-${String(input.index)}`, command, {
+        heavy: true,
+        gate: 'preflight',
+        cwd: folder,
+      }),
+    );
+    if (ran.fault !== undefined) return { fault: ran.fault.message };
+    const verdict = rerunVerdict(ran.stdout.split(/\r?\n/u), paths);
+    return verdict === 'unread'
+      ? { fault: `the rerun of ${paths.join(', ')} printed no report that names them` }
+      : verdict;
+  });
+}
+
+function rerunStill(g: Gate, specs: readonly SpecFailure[], graphRead: boolean): Op<Rerun> {
   return op('gate-rerun-timed-out')(async (ctx) => {
     const still: SpecFailure[] = [];
+    const rstest = `${g.i.mainClone}/node_modules/@rstest/core/bin/rstest.js`;
+    if (!(await ctx.use(g.d.exists(rstest)))) {
+      return { still, fault: `the main clone has no ${rstest}; install the main clone` };
+    }
     let index = 0;
     for (const [key, group] of rerunGroups(specs)) {
-      const [folder = '', config = ''] = key.split('|');
       index += 1;
-      if (folder === '') {
+      if (key.startsWith('|')) {
+        if (!graphRead) return { still, fault: 'the project graph of the worktree cannot be read' };
         still.push(...group);
         continue;
       }
-      const rstest = `${g.i.mainClone}/node_modules/@rstest/core/bin/rstest.js`;
-      const command = [
-        'node',
-        rstest,
-        'run',
-        ...(config === '' ? [] : ['--config', config]),
-        ...group.map((spec) => spec.path),
-      ];
-      const ran = await ctx.use(
-        runOf(g, `rerun-${GROUP}-${String(index)}`, command, {
-          heavy: true,
-          gate: 'preflight',
-          cwd: folder,
-        }),
-      );
-      if (ran.code !== 0) still.push(...group);
+      const result = await ctx.use(rerunGroup(g, { rstest, index, key }, group));
+      if (typeof result === 'object') return { still, fault: result.fault };
+      if (result === 'failed') still.push(...group);
     }
-    return still;
+    return { still, fault: undefined };
   });
 }
 
@@ -141,7 +171,18 @@ function whyOf(parts: {
   return lines.length === 0 ? undefined : lines.join('; ');
 }
 
-export function affectedProblem(g: Gate, ran: Ran): Op<string | undefined> {
+export type AffectedProblem =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'problem'; readonly why: string }
+  | { readonly kind: 'fault'; readonly why: string };
+
+const NONE: AffectedProblem = Object.freeze({ kind: 'none' });
+
+function problemOf(why: string | undefined): AffectedProblem {
+  return why === undefined ? NONE : { kind: 'problem', why };
+}
+
+export function affectedProblem(g: Gate, ran: Ran): Op<AffectedProblem> {
   return op('gate-affected-problem')(async (ctx) => {
     const log = await ctx.use(affectedLogOf(g, ran));
     const place = {
@@ -158,10 +199,14 @@ export function affectedProblem(g: Gate, ran: Ran): Op<string | undefined> {
     );
     const real = outside.filter((spec) => !spec.onlyTimeouts);
     const settled = whyOf({ report, others, outside: real, expectedRed });
-    if (settled !== undefined) return settled;
-    if (report.specs.length === 0 && others.length === 0) return UNREAD_WHY;
+    if (settled !== undefined) return problemOf(settled);
+    if (report.specs.length === 0 && others.length === 0) return problemOf(UNREAD_WHY);
     const timeouts = outside.filter((spec) => spec.onlyTimeouts);
-    const still = timeouts.length === 0 ? [] : await ctx.use(rerunStill(g, timeouts));
-    return whyOf({ report: { ...report, unread: [] }, others: [], outside: still, expectedRed });
+    if (timeouts.length === 0) return NONE;
+    const rerun = await ctx.use(rerunStill(g, timeouts, place.projectRoots.size > 0));
+    if (rerun.fault !== undefined) return { kind: 'fault', why: rerun.fault };
+    return problemOf(
+      whyOf({ report: { ...report, unread: [] }, others: [], outside: rerun.still, expectedRed }),
+    );
   });
 }
