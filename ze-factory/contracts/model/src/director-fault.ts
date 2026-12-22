@@ -1,4 +1,5 @@
 import type { Cooldown, DirectorFailures } from './cooldown.ts';
+import { isoOf } from './model.ts';
 
 export const FAILURES_BEFORE_SKIP = 2;
 export const FAILURES_IN_TOTAL = 3;
@@ -86,19 +87,35 @@ export interface FailureCounts {
   readonly directorCause: string | undefined;
 }
 
-export function countsOf(cooldown: Cooldown): FailureCounts {
+export function countsOf(cooldown: Cooldown, window: FailureWindow): FailureCounts {
+  const director = directorExpired(cooldown, window) ? undefined : cooldown.director;
   return {
     model: cooldown.failures,
-    director: cooldown.director?.count ?? 0,
-    directorCause: cooldown.director?.cause,
+    director: director?.count ?? 0,
+    directorCause: director?.cause,
   };
+}
+
+export interface DirectorMoment {
+  readonly now: number;
+  readonly ms: number;
+  readonly stage: string;
 }
 
 export function directorFailuresAfter(
   old: DirectorFailures | undefined,
   cause: string,
+  moment: DirectorMoment,
 ): DirectorFailures {
-  return { count: (old?.count ?? 0) + 1, cause };
+  const kept = old !== undefined && directorKept(old, moment) ? old.count : 0;
+  return { count: kept + 1, cause, at: isoOf(moment.now), stage: moment.stage };
+}
+
+function directorKept(old: DirectorFailures, moment: DirectorMoment): boolean {
+  if (old.at === undefined) return false;
+  const at = Date.parse(old.at);
+  if (Number.isNaN(at) || moment.now - Math.min(at, moment.now) >= moment.ms) return false;
+  return old.stage === undefined || old.stage === moment.stage;
 }
 
 export interface FailureWindow {
@@ -120,6 +137,13 @@ export function failureExpired(cooldown: Cooldown, window: FailureWindow): boole
   return at === undefined || window.now - at >= window.ms;
 }
 
+export function directorExpired(cooldown: Cooldown, window: FailureWindow): boolean {
+  const { director } = cooldown;
+  if (director?.at === undefined) return true;
+  const at = Date.parse(director.at);
+  return Number.isNaN(at) || window.now - Math.min(at, window.now) >= window.ms;
+}
+
 function windowText(ms: number): string {
   return ms % HOUR_MS === 0
     ? `${String(ms / HOUR_MS)} hours`
@@ -133,7 +157,7 @@ function modelSkipWhy(cooldown: Cooldown, window: FailureWindow): string {
 
 export function skipWhyOf(cooldown: Cooldown, window: FailureWindow): string | undefined {
   const expired = failureExpired(cooldown, window);
-  const counts = countsOf(expired ? { ...cooldown, failures: 0 } : cooldown);
+  const counts = countsOf(expired ? { ...cooldown, failures: 0 } : cooldown, window);
   if (counts.model >= FAILURES_BEFORE_SKIP) return modelSkipWhy(cooldown, window);
   if (counts.director >= FAILURES_BEFORE_SKIP) {
     return `the agent-director failed ${String(counts.director)} times: ${counts.directorCause ?? cooldown.why}`;
