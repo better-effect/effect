@@ -173,10 +173,10 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     expect(valueOf(result).stdout).toBe('done');
   });
 
-  const sh = (script: string, timeout: number) => ({
+  const sh = (script: string, limit: number) => ({
     command: '/bin/sh',
     args: ['-c', script],
-    timeout,
+    timeout: limit,
   });
 
   const pidOf = (file: string): number => Number(readFileSync(file, 'utf8').trim());

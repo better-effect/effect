@@ -44,7 +44,7 @@ export function listenSignals(
       const wake = waiting;
       waiting = [];
       for (const resolve of wake) resolve();
-      if (hooks.force !== undefined && seen.sigint + seen.sigterm === hooks.force.after) {
+      if (hooks.force?.after === seen.sigint + seen.sigterm) {
         hooks.force.run();
       }
     };

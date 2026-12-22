@@ -187,7 +187,8 @@ const BEAT_PHASES: readonly string[] = Object.freeze(['claimed', 'ordered', 'lau
 function ensureBeat(context: LoopContext, memory: LoopMemory, current: SlotRecord): Step {
   return op<{ errors: StateError }>('slot-ensure-beat')(async (task) => {
     const run = current.run;
-    if (run === null || run.claimCommentId === null || !BEAT_PHASES.includes(current.phase)) return;
+    if (run === null) return;
+    if (run.claimCommentId === null || !BEAT_PHASES.includes(current.phase)) return;
     if (memory.beats.has(current.slot)) return;
     startBeatOf(context, memory, recoveredClaimed(current, run));
     const beat = memory.beats.get(current.slot);

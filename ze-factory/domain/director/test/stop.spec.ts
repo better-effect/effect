@@ -59,8 +59,8 @@ function kind(patch: Partial<Parameters<typeof stopKind>[0]> = {}): StopSignal {
   });
 }
 
-async function value<A, E>(op: Op<A, E>): Promise<A> {
-  const result = await op({});
+async function value<A, E>(operation: Op<A, E>): Promise<A> {
+  const result = await operation({});
   if (result.kind !== 'ok') return panic(new Error(`the op did not return: ${result.kind}`));
   return result.value;
 }
@@ -323,8 +323,11 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(drainingLine('--max-minutes 60 reached')).toBe(
       'contribute: the runner already drains (--max-minutes 60 reached). Press Ctrl+C again to stop the runs now.',
     );
-    const run: RunRecord = sampleRun({ issue: 7, runId: 'octo/mbp/mbp-worker-1@20261218T094500Z' });
-    const state = sampleState({ slots: [sampleSlot({ run })] });
+    const held: RunRecord = sampleRun({
+      issue: 7,
+      runId: 'octo/mbp/mbp-worker-1@20261218T094500Z',
+    });
+    const state = sampleState({ slots: [sampleSlot({ run: held })] });
     expect(drainStatusLine(state, Date.parse('2026-12-18T10:00:00Z'))).toBe(
       'contribute: still working: mbp-worker-1 #7 15 min',
     );
