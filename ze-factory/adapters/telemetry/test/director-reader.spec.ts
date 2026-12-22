@@ -27,6 +27,7 @@ const LIMITS: Limits = {
   itemFailureWindow: 24 * 60 * MINUTE,
   capDrain: 60 * MINUTE,
   pickWait: MINUTE,
+  providerWait: 7_200_000,
   wipPlan: 15,
   wipCode: 10,
   retry: {

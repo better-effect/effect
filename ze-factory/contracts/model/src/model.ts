@@ -369,6 +369,7 @@ export interface Limits {
   readonly itemFailureWindow: number;
   readonly capDrain: number;
   readonly pickWait: number;
+  readonly providerWait: number;
   readonly wipPlan: number | undefined;
   readonly wipCode: number | undefined;
   readonly retry: RetryBudget;

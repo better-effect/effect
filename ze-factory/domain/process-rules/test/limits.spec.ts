@@ -7,7 +7,16 @@ import {
   PICK_WAIT_MS,
   POLISH_EVERY_MS,
 } from '@better-effect/zf-model';
-import { DEFAULT_RETRY, limitOf, limitsOf, retryBudgets, TIME_KEYS } from '../src/limits.ts';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+  DEFAULT_RETRY,
+  limitCountOf,
+  limitOf,
+  limitsOf,
+  retryBudgets,
+  TIME_KEYS,
+} from '../src/limits.ts';
 
 const LEASE_LINE = '- `lease`: A claim lease is 30 minutes. It starts again at each beat.';
 const BEAT_LINE = '- `beat`: Beat at least every 5 minutes.';
@@ -100,5 +109,50 @@ describe('limits: unit tests generated from this BDD description: Given the text
     expect(limits.retry).toStrictEqual(DEFAULT_RETRY);
     expect(limits.wipPlan).toBeUndefined();
     expect(limitOf('', 'lease')).toStrictEqual({ kind: 'invalid', line: undefined });
+  });
+});
+
+const REAL_FILE = readFileSync(
+  path.join(import.meta.dirname, '../../../../ai-sdlc/common-knowledge/limits.md'),
+  'utf8',
+);
+
+describe('limits of the fix program: unit tests generated from this BDD description: Given the real limits file and a text that lacks a line, When the parser reads provider-wait, merged-open-grace, review-rounds, paused-rounds and item-escalation, Then each key gives the number that its owner reads, a missing key takes its default and is named, and a bad line is invalid', () => {
+  it('[ADLI-20] the real limits file gives provider-wait 120 minutes as 7200000 ms and reports it as not missing (valid)', () => {
+    const { limits, missing } = limitsOf(REAL_FILE);
+    expect(limits.providerWait).toBe(7_200_000);
+    expect(missing).not.toContain('provider-wait');
+    expect(missing).toStrictEqual([]);
+  });
+
+  it('[ADLI-21] a limits text with no provider-wait line uses 120 minutes and names the key as missing (invalid)', () => {
+    const { limits, missing } = limitsOf(REAL_TEXT);
+    expect(limits.providerWait).toBe(7_200_000);
+    expect(missing).toContain('provider-wait');
+  });
+
+  it('[ADLI-22] limitCountOf reads review-rounds 6 and paused-rounds 3 from the real file and merged-open-grace with limitOf as 600000 ms (valid)', () => {
+    expect(limitCountOf(REAL_FILE, 'review-rounds')).toStrictEqual({ kind: 'valid', value: 6 });
+    expect(limitCountOf(REAL_FILE, 'paused-rounds')).toStrictEqual({ kind: 'valid', value: 3 });
+    expect(limitOf(REAL_FILE, 'merged-open-grace')).toStrictEqual({
+      kind: 'valid',
+      value: 600_000,
+    });
+  });
+
+  it('[ADLI-23] limitCountOf gives invalid for a missing key and for a line that starts with words (invalid)', () => {
+    expect(limitCountOf(REAL_TEXT, 'review-rounds')).toStrictEqual({
+      kind: 'invalid',
+      line: undefined,
+    });
+    const line = '- `review-rounds`: Six. Too many.';
+    expect(limitCountOf(line, 'review-rounds')).toStrictEqual({ kind: 'invalid', line });
+  });
+
+  it('[ADLI-24] the real item-escalation line holds 3 failed and 7 days, the numbers that the escalation rule reads (exceptional)', () => {
+    const line =
+      REAL_FILE.split('\n').find((each) => each.startsWith('- `item-escalation`:')) ?? '';
+    expect(/(\d+) failed/u.exec(line)?.[1]).toBe('3');
+    expect(/(\d+) days/u.exec(line)?.[1]).toBe('7');
   });
 });

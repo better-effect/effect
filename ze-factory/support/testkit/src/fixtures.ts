@@ -197,6 +197,7 @@ export function sampleLimits(patch: Partial<Limits> = {}): Limits {
     itemFailureWindow: ITEM_FAILURE_WINDOW_MS,
     capDrain: CAP_DRAIN_MS,
     pickWait: PICK_WAIT_MS,
+    providerWait: 7_200_000,
     wipPlan: 15,
     wipCode: 10,
     retry: budgetOf(3),
