@@ -149,6 +149,7 @@ function priceEvent(fold: Fold, event: SessionEvent, prices: PriceTable | undefi
     tokensCacheWrite: event.tokensCacheWrite,
     tokensCached: event.tokensCached,
     tokensOut: event.tokensOut,
+    requests: event.requests,
   };
   const cost = prices === undefined ? undefined : usageCost(prices, counts);
   if (cost !== undefined) {

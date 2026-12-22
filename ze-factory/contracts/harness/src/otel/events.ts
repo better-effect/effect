@@ -30,6 +30,7 @@ export interface SessionEvent {
   readonly tokensCacheWrite?: number | undefined;
   readonly tokensCached: number;
   readonly tokensOut: number;
+  readonly requests?: number | undefined;
   readonly cost: number;
 }
 
@@ -42,5 +43,6 @@ export interface UsageEvent {
   readonly tokensCacheWrite?: number | undefined;
   readonly tokensCached: number;
   readonly tokensOut: number;
+  readonly requests?: number | undefined;
   readonly cost: number;
 }

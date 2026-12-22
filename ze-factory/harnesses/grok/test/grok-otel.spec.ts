@@ -25,7 +25,7 @@ function filesOf(found: 'none' | 'broken'): UsageFiles {
   };
 }
 
-describe('grok otel: unit tests generated from this BDD description: Given the Grok event mapper, the usage sources and the setup target, When a record, an env or a config file goes in, Then the event, the sources and the printed lines match what the adapter gave before the move, and a config with its own telemetry table or an unreadable store gives a failure line or no event (GKO-01, GKO-02, GKO-03, GKO-04, GKO-05, GKO-06, GKO-07)', () => {
+describe('grok otel: unit tests generated from this BDD description: Given the Grok event mapper, the usage sources and the setup target, When a record, an env or a config file goes in, Then the event, the sources and the printed lines match what the adapter gave before the move, and a config with its own telemetry table or an unreadable store gives a failure line or no event (GKO-01, GKO-02, GKO-03, GKO-04, GKO-05, GKO-06, GKO-07, GKO-08)', () => {
   it('[GKO-01] the entry names the harness, its vendor, its service and its session key, and has no trace reader (valid)', () => {
     expect(grokTelemetry.harness).toBe('grok');
     expect(grokTelemetry.vendor).toBe('xai');
@@ -136,5 +136,31 @@ describe('grok otel: unit tests generated from this BDD description: Given the G
       tokensIn: 0,
       tokensCached: 80,
     });
+  });
+
+  it('[GKO-08] a usage record with modelCalls gives an event with that count of requests, and a missing, zero, negative or non-numeric count leaves it out (valid, invalid, exceptional)', () => {
+    const end = (usage: Readonly<Record<string, unknown>>) =>
+      grokEvents(
+        [
+          {
+            timestamp_us: 1_797_225_585_815_329,
+            params: {
+              sessionId: 's-1',
+              update: {
+                sessionUpdate: 'turn_completed',
+                usage: { inputTokens: 500, outputTokens: 5, ...usage },
+              },
+            },
+          },
+        ],
+        '',
+      ).find((event) => event.kind === 'model-end');
+    expect(end({ modelCalls: 40 })).toMatchObject({ requests: 40, tokensIn: 500 });
+    expect(end({ modelCalls: 1 })?.requests).toBe(1);
+    for (const modelCalls of [undefined, 0, -2, Number.NaN, '40', null]) {
+      const event = end({ modelCalls });
+      expect(event).toBeDefined();
+      expect(event).not.toHaveProperty('requests');
+    }
   });
 });

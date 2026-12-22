@@ -31,16 +31,32 @@ function writtenOf(value: unknown): { readonly tokensCacheWrite?: number } {
   return isNumber(value) ? { tokensCacheWrite: value } : {};
 }
 
+function requestsOf(value: unknown): { readonly requests?: number } {
+  return isNumber(value) ? { requests: value } : {};
+}
+
 function usageOf(value: unknown): UsageEvent | undefined {
   if (!isRecord(value)) return undefined;
   const harness = harnessOf(value['harness']);
-  const { sessionID, time, model, tokensIn, tokensCacheWrite, tokensCached, tokensOut, cost } =
-    value;
+  const { sessionID, time, model, tokensIn, tokensCacheWrite, tokensCached, tokensOut } = value;
+  const { requests, cost } = value;
   if (harness === undefined || !isString(sessionID) || !isString(model)) return undefined;
   if (!isNumber(time) || !isNumber(tokensIn) || !isNumber(tokensCached)) return undefined;
   if (!isNumber(tokensOut) || !isNumber(cost)) return undefined;
   const written = writtenOf(tokensCacheWrite);
-  return { harness, sessionID, time, model, tokensIn, ...written, tokensCached, tokensOut, cost };
+  const sums = requestsOf(requests);
+  return {
+    harness,
+    sessionID,
+    time,
+    model,
+    tokensIn,
+    ...written,
+    tokensCached,
+    tokensOut,
+    ...sums,
+    cost,
+  };
 }
 
 function listOf<A>(

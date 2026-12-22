@@ -53,6 +53,17 @@ const PRICES: PriceTable = parsePrices({
     },
   },
 }) ?? { checked: '', models: {} };
+const LONG_GROK: PriceTable = parsePrices({
+  checked: '2026-12-21',
+  models: {
+    'grok-4.7': {
+      input: 2,
+      cachedInput: 0.5,
+      output: 6,
+      longContext: { above: 199_999, input: 4, cachedInput: 1, output: 12 },
+    },
+  },
+}) ?? { checked: '', models: {} };
 const BRIEF = 'First run: git fetch. Then: you are worker worker-13, model m. Work unattended.';
 
 type Value = string | number | boolean;
@@ -604,5 +615,54 @@ describe('otel-report', () => {
       unpriced: [],
     });
     expect(found?.counts.cost).toBeCloseTo(1.2 + 0.2 + 0.6, 9);
+  });
+
+  it('[OTR-24] a Grok turn that sums 40 requests is priced at the base rates by its average prompt, and the same turn with no count at the long rates (valid, exceptional)', async () => {
+    const turn = (modelCalls: number | undefined): ReturnType<typeof grokEvents> =>
+      grokEvents(
+        [
+          {
+            timestamp_us: (NOW - 12 * MINUTE) * 1000,
+            params: {
+              sessionId: 'g1',
+              update: {
+                sessionUpdate: 'user_message_chunk',
+                _meta: { modelId: 'grok-4.7' },
+                content: { text: BRIEF },
+              },
+            },
+          },
+          {
+            timestamp_us: (NOW - 10 * MINUTE) * 1000,
+            params: {
+              sessionId: 'g1',
+              update: {
+                sessionUpdate: 'turn_completed',
+                usage: {
+                  inputTokens: 3_348_217,
+                  outputTokens: 43_007,
+                  cachedReadTokens: 3_201_408,
+                  ...(modelCalls === undefined ? {} : { modelCalls }),
+                },
+              },
+            },
+          },
+        ],
+        '',
+      );
+    write([line(CLAUDE, [claude('s0', 40, 'user_prompt', { prompt: 'x' })])]);
+    const costOf = async (modelCalls: number | undefined): Promise<number | undefined> => {
+      const events = turn(modelCalls);
+      const result = await reportOf(options({ prices: LONG_GROK }), NOW, [
+        () => op('grok')(async () => Promise.resolve(events)),
+      ]);
+      expect(result.kind).toBe('ok');
+      return result.kind === 'ok'
+        ? result.value.sessions.find((session) => session.key.harness === 'grok')?.counts.cost
+        : undefined;
+    };
+    expect(await costOf(40)).toBeCloseTo(2.152364, 9);
+    expect(await costOf(undefined)).toBeCloseTo(4.304728, 9);
+    expect(await costOf(0)).toBeCloseTo(4.304728, 9);
   });
 });

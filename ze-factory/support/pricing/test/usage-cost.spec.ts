@@ -14,6 +14,12 @@ function tableOf(): PriceTable {
         output: 10,
         longContext: { above: 100_000, input: 4, cachedInput: 0.2, output: 20 },
       },
+      'grok-4.7': {
+        input: 2,
+        cachedInput: 0.5,
+        output: 6,
+        longContext: { above: 199_999, input: 4, cachedInput: 1, output: 12 },
+      },
       'gpt-6-luna': {
         input: 0.1,
         cachedInput: 0.01,
@@ -25,7 +31,7 @@ function tableOf(): PriceTable {
   return table ?? { checked: '', models: {} };
 }
 
-describe('usage cost: unit tests generated from this BDD description: Given token counts and a table, When the cost is computed, Then it is the list price of the three counts, long-context rates apply over the threshold, a cost of the harness is never used, and a model with no row has no price', () => {
+describe('usage cost: unit tests generated from this BDD description: Given token counts and a table, When the cost is computed, Then it is the list price of the three counts, long-context rates apply over the threshold for the average prompt of the requests that an event sums, a cost of the harness is never used, and a model with no row has no price', () => {
   it('[PRC-05] prices input, cached input and output at their rates, and 0 tokens at 0 (valid)', () => {
     expect(
       usageCost(tableOf(), {
@@ -108,5 +114,53 @@ describe('usage cost: unit tests generated from this BDD description: Given toke
     const counts = { model: 'claude-writer', tokensIn: 1000, tokensCached: 0, tokensOut: 0 };
     expect(usageCost(tableOf(), { ...counts, tokensCacheWrite: 5000 })).toBeCloseTo(0.0025, 12);
     expect(usageCost(tableOf(), { ...counts, tokensCacheWrite: -5 })).toBeCloseTo(0.002, 12);
+  });
+
+  it('[PRC-18] tests the long-context threshold on the average prompt of the requests that the counts sum, and the rates apply to all counts (valid)', () => {
+    const turn = {
+      model: 'grok-4.7',
+      tokensIn: 146_809,
+      tokensCached: 3_201_408,
+      tokensOut: 43_007,
+    };
+    expect(usageCost(tableOf(), { ...turn, requests: 40 })).toBeCloseTo(2.152364, 9);
+    expect(usageCost(tableOf(), { ...turn, requests: 10 })).toBeCloseTo(4.304728, 9);
+    expect(usageCost(tableOf(), { ...turn, requests: 2 })).toBeCloseTo(4.304728, 9);
+    expect(usageCost(tableOf(), { ...turn, requests: 16 })).toBeCloseTo(4.304728, 9);
+    expect(usageCost(tableOf(), { ...turn, requests: 17 })).toBeCloseTo(2.152364, 9);
+  });
+
+  it('[PRC-19] keeps the rule of one request when the count of requests is absent or 1 (valid)', () => {
+    const turn = {
+      model: 'grok-4.7',
+      tokensIn: 146_809,
+      tokensCached: 3_201_408,
+      tokensOut: 43_007,
+    };
+    expect(usageCost(tableOf(), turn)).toBeCloseTo(4.304728, 9);
+    expect(usageCost(tableOf(), { ...turn, requests: undefined })).toBeCloseTo(4.304728, 9);
+    expect(usageCost(tableOf(), { ...turn, requests: 1 })).toBeCloseTo(4.304728, 9);
+    expect(
+      usageCost(tableOf(), {
+        model: 'grok-4.7',
+        tokensIn: 14_650,
+        tokensCached: 10_112,
+        tokensOut: 61,
+        requests: 1,
+      }),
+    ).toBeCloseTo(0.034722, 9);
+  });
+
+  it('[PRC-20] treats a count of requests of 0, a negative one, NaN or infinity as absent (invalid, exceptional)', () => {
+    const turn = {
+      model: 'grok-4.7',
+      tokensIn: 146_809,
+      tokensCached: 3_201_408,
+      tokensOut: 43_007,
+    };
+    const absent = [0, -3, 0.5, Number.NaN, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
+    for (const requests of absent) {
+      expect(usageCost(tableOf(), { ...turn, requests })).toBeCloseTo(4.304728, 9);
+    }
   });
 });
