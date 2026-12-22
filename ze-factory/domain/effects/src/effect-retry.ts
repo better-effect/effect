@@ -6,12 +6,14 @@ import type { WriteFailure, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 import { ownershipGate } from './effect-own.ts';
 import { writeEffect } from './effect-write.ts';
+import { defectOf, GIT_CLASS } from './git-words.ts';
 
 import type { StateError, FailureClass, WorkState } from '@better-effect/zf-model';
 
 export type Written =
   | { readonly kind: 'ok'; readonly receipt: Receipt }
   | { readonly kind: 'lost'; readonly holderState: WorkState | undefined }
+  | { readonly kind: 'defect'; readonly cause: string }
   | { readonly kind: 'used-up'; readonly cls: FailureClass; readonly attempts: number };
 
 export function retryLine(
@@ -23,16 +25,13 @@ export function retryLine(
   return `retry in handle-a-refused-write: ${cls} ${action} attempt ${String(attemptNumber)} of ${String(budget)}`;
 }
 
-const GIT_CLASS: Readonly<Record<string, FailureClass>> = Object.freeze({
-  'remote-moved': 'stale',
-  'remote-refused': 'permission-denied',
-  'push-auth': 'permission-denied',
-  'push-timeout': 'ambiguous-write',
-});
-
 export function classOf(error: WriteFailure): FailureClass {
   if (error instanceof TrackerError) return error.class;
   return GIT_CLASS[error.message] ?? 'outage';
+}
+
+function defectOfFailure(error: WriteFailure): string | undefined {
+  return error instanceof TrackerError ? undefined : defectOf(error.message);
 }
 
 function trackerOf(error: WriteFailure): TrackerError {
@@ -48,6 +47,8 @@ export function writeRetrying(job: WriteJob, action: string): Op<Written, StateE
       const count = await ctx.use(job.d.attempts.count(issue, action));
       const tried = await ctx.use(attempt(writeEffect(job)));
       if (tried.kind === 'ok') return { kind: 'ok', receipt: tried.value };
+      const defect = defectOfFailure(tried.error);
+      if (defect !== undefined) return { kind: 'defect', cause: defect };
       const cls = classOf(tried.error);
       if (cls === 'ambiguous-write') {
         const back = await ctx.use(attempt(readBack(job)));

@@ -4,6 +4,7 @@ import { attempt, GitError } from '@better-effect/zf-model';
 import type { Out } from './effect-kinds.ts';
 import type { Receipt } from '@better-effect/zf-state';
 import type { WriteJob } from './effect-types.ts';
+import { defectOf, isGitWord } from './git-words.ts';
 
 const MOVED = Object.freeze(/^! \[rejected\].*\((non-fast-forward|fetch first)\)/mu);
 const REFUSED = Object.freeze(/^! \[remote rejected\]/mu);
@@ -47,6 +48,7 @@ function firstPush(job: WriteJob): Op<Pushed> {
 }
 
 function namedFailure(error: GitError): GitError | undefined {
+  if (isGitWord(error.message) || defectOf(error.message) !== undefined) return error;
   if (MOVED.test(error.stderr)) {
     return new GitError({ message: 'remote-moved', args: error.args, stderr: error.stderr });
   }
