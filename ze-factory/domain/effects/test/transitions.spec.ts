@@ -171,7 +171,7 @@ describe('transitions: unit tests generated from this BDD description: Given the
       'red-review',
       'plan-review',
     ] as const) {
-      expect(allowedEffectsOf(state)).not.toContain('remove-label');
+      expect(allowedEffectsOf(state)).toContain('remove-label');
     }
   });
 

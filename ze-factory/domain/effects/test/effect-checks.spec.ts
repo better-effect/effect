@@ -4,7 +4,6 @@ import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, TrackerComment } from '@better-effect/zf-model';
 import {
   checkCloseComment,
-  checkLabel,
   checkMarkerBody,
   checkNewIssue,
   checkPrBody,
@@ -19,6 +18,7 @@ import {
   uncoveredKeys,
 } from '../src/effect-checks.ts';
 import { resolvePlaceholders } from '../src/effect-placeholders.ts';
+import { checkLabel } from '../src/effect-labels.ts';
 import type { CheckFacts, MarkerKey } from '../src/effect-checks.ts';
 import { markerTextsOf } from '@better-effect/zf-process-rules';
 import {
@@ -275,11 +275,13 @@ describe('effect-checks: unit tests generated from this BDD description: Given a
     expect(checkMarkerBody('none', 'The stop is in the plan.', factsOf())).toBeUndefined();
   });
 
-  it('[ECK-16] stage labels, foreign picked-by labels and any remove-label are refused', () => {
+  it('[ECK-16] stage labels, foreign picked-by labels and a remove-label of wait:owner without a settled comment are refused', () => {
     const facts = factsOf({ state: 'decide' });
     expect(checkLabel('add-label', 'stage:green', facts)).toContain('swap-state-label');
     expect(checkLabel('add-label', 'picked-by:codex', facts)).toContain('not a label');
-    expect(checkLabel('remove-label', 'wait:owner', facts)).toContain('no label is removed');
+    expect(
+      checkLabel('remove-label', 'wait:owner', { ...facts, labels: ['wait:owner'] }),
+    ).toContain('follows a settled comment');
     expect(checkLabel('add-label', 'wait:owner', facts)).toBeUndefined();
     expect(checkLabel('add-label', 'picked-by:claude', facts)).toBeUndefined();
   });

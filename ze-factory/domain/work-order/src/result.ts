@@ -226,6 +226,12 @@ function stageNameProblems(
   );
 }
 
+function notAllowedText(kind: EffectKind, state: WorkState): string {
+  return kind === 'remove-dependency'
+    ? 'remove-dependency is a job action: name the blocker in the summary'
+    : `${kind} is not allowed in ${state}`;
+}
+
 function effectListProblems(result: ResultFile, ctx: ResultContext): readonly ResultProblem[] {
   const problems: ResultProblem[] = [...requestProblems(result)];
   const first = isFirstDecide(result, ctx);
@@ -237,7 +243,7 @@ function effectListProblems(result: ResultFile, ctx: ResultContext): readonly Re
     if (!ctx.allowed.includes(effect.kind) && !(first && index < 2)) {
       problems.push({
         path: `/effects/${String(index)}/kind`,
-        message: `${effect.kind} is not allowed in ${ctx.state}`,
+        message: notAllowedText(effect.kind, ctx.state),
       });
     }
   }

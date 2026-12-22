@@ -194,7 +194,13 @@ export function tableOf(rules: readonly RowRule[] = rowRules()): TransitionTable
 }
 
 export function allowedEffectsOf(state: WorkState): readonly EffectKind[] {
-  const base: readonly EffectKind[] = ['comment', 'add-label', 'file-issue', 'add-dependency'];
+  const base: readonly EffectKind[] = [
+    'comment',
+    'add-label',
+    'remove-label',
+    'file-issue',
+    'add-dependency',
+  ];
   switch (state) {
     case 'plan':
       return [...base, 'swap-state-label', 'edit-issue-body'];
@@ -250,7 +256,14 @@ export function allowedEffectsOf(state: WorkState): readonly EffectKind[] {
         'rerun-failed-jobs',
       ];
     case 'decide':
-      return ['comment', 'add-label', 'swap-state-label', 'file-issue', 'add-dependency'];
+      return [
+        'comment',
+        'add-label',
+        'remove-label',
+        'swap-state-label',
+        'file-issue',
+        'add-dependency',
+      ];
     default:
       return state satisfies never;
   }

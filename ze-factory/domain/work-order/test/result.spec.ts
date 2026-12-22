@@ -405,6 +405,17 @@ describe('result: unit tests generated from this BDD description: Given the resu
     expect(plain).toStrictEqual([]);
   });
 
+  it('[RES-27] remove-dependency is refused with the text of the job route in every state (invalid)', () => {
+    const effect: ResultEffect = { kind: 'remove-dependency', blocker: 12 };
+    const problems = checkResult(resultOf({ effects: [effect] }), contextOf());
+    expect(problems).toStrictEqual([
+      {
+        path: '/effects/0/kind',
+        message: 'remove-dependency is a job action: name the blocker in the summary',
+      },
+    ]);
+  });
+
   it('[RES-26] the problem text names each pointer and the round', () => {
     expect(
       problemsText(
