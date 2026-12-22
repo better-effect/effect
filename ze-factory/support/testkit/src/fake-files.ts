@@ -14,6 +14,7 @@ export interface FilesSeed {
   readonly pid?: number;
   readonly strayFiles?: Readonly<Record<string, string>>;
   readonly special?: Readonly<Record<string, 'link' | 'fifo'>>;
+  readonly freeBytes?: number | undefined;
 }
 
 export interface FakeFiles extends DirectorFiles {
@@ -50,6 +51,12 @@ function safeReadOf(
     : { kind: 'text', text: found.text, size };
 }
 
+export const FAKE_FREE_BYTES = 500 * 1024 * 1024 * 1024;
+
+function freeOf(seed: FilesSeed): number | undefined {
+  return Object.hasOwn(seed, 'freeBytes') ? seed.freeBytes : FAKE_FREE_BYTES;
+}
+
 export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
   const pid = seed.pid ?? FAKE_PID;
   const written: DirectorState[] = [];
@@ -82,6 +89,7 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
     readText: (file) => wrap(() => ok(seed.texts?.[file])),
     exists: (file) => async () =>
       Promise.resolve(ok(seed.texts?.[file] !== undefined || runs.has(file))),
+    freeBytes: () => async () => Promise.resolve(ok(freeOf(seed))),
     answers: {
       read: () => wrap(() => ok(answer)),
       write: (next) =>

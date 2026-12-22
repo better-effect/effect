@@ -98,6 +98,14 @@ export interface LoopDeps {
   readonly token: () => Op<string, TrackerError>;
   readonly programFound?: (program: string) => Op<boolean>;
   readonly ghCalls?: () => number;
+  readonly dailyChecks?: () => Op<DailyReport>;
+}
+
+export interface DailyReport {
+  readonly priceAgeDays: number | undefined;
+  readonly harnessVersions: Readonly<Record<string, string>>;
+  readonly telemetry: 'ok' | 'down' | 'unknown';
+  readonly login: string | undefined;
 }
 
 export interface DirectorEnd {
@@ -166,6 +174,18 @@ export interface LoopMemory {
   silentSaid: boolean;
   releaseSaid: Set<string>;
   startCheckFailedAt: number | undefined;
+  holdTask: Task<void, never> | undefined;
+  housekeepingTask: Task<void, never> | undefined;
+  housekeepingAt: number | undefined;
+  dailyAt: number | undefined;
+  ledgerCounts: Map<string, number>;
+  clockAt: { readonly wall: number; readonly mono: number } | undefined;
+  selfUpdateSaid: boolean;
+  baseCheckAt: number | undefined;
+  laggingSince: number | undefined;
+  startLinePending: boolean;
+  newerSaidAt: number | undefined;
+  healFailedAt: number | undefined;
 }
 
 export interface LoopContext {
@@ -238,6 +258,18 @@ export function newMemory(): LoopMemory {
     silentSaid: false,
     releaseSaid: new Set(),
     startCheckFailedAt: undefined,
+    holdTask: undefined,
+    housekeepingTask: undefined,
+    housekeepingAt: undefined,
+    dailyAt: undefined,
+    ledgerCounts: new Map(),
+    clockAt: undefined,
+    selfUpdateSaid: false,
+    baseCheckAt: undefined,
+    laggingSince: undefined,
+    startLinePending: false,
+    newerSaidAt: undefined,
+    healFailedAt: undefined,
   };
 }
 

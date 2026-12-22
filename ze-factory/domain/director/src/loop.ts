@@ -22,7 +22,9 @@ import type {
   WiringContext,
 } from './loop-context.ts';
 import { refreshCore } from './loop-core.ts';
+import { keepCurrent } from './loop-current.ts';
 import { cleanAtStartOf } from './loop-heal.ts';
+import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
 import { sameStart, startStateOf } from './loop-start.ts';
 import { abortTasks, controlsOf, countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
@@ -194,6 +196,7 @@ function noteGhCalls(context: LoopContext, memory: LoopMemory): void {
 
 function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-tick')(async (task) => {
+    keepCurrent(context, memory);
     await task.use(refreshCore(context, memory));
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;
@@ -201,6 +204,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     launchClaim(context, memory);
     noteGhCalls(context, memory);
     launchJobs(context, memory);
+    launchHousekeeping(context, memory);
     launchTelemetry(context, memory);
     launchStartBeat(context, memory);
     if (await task.use(healthStep(context, memory))) {

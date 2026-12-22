@@ -42,6 +42,7 @@ export interface StrayFilesPort {
 export interface DirectorFiles {
   readText: (path: string) => Op<string | undefined, StateError>;
   exists: (path: string) => Op<boolean>;
+  freeBytes: (path: string) => Op<number | undefined>;
   readonly answers: AnswerFile;
   readonly stop: StopFilePort;
   readonly state: StateStore;

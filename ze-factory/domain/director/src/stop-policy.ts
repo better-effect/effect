@@ -166,7 +166,8 @@ export function slotTripped(slot: SlotRecord): boolean {
   return slot.role === 'worker' && slot.failedInRow >= SLOT_FAILED_LIMIT;
 }
 
-export function exitCodeOf(reason: EndReason): 0 | 4 {
+export function exitCodeOf(reason: EndReason): 0 | 4 | 75 {
+  if (reason === 'self-update') return 75;
   return reason === 'breaker' || reason === 'error' || reason === 'crash' ? 4 : 0;
 }
 

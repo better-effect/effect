@@ -894,4 +894,10 @@ describe('stop: unit tests generated from this BDD description: Given the signal
       }),
     ).toBeUndefined();
   });
+
+  it('[ADST-51] exitCodeOf gives 75 for self-update, and the other reasons keep their codes (valid, invalid)', () => {
+    expect(exitCodeOf('self-update')).toBe(75);
+    expect(exitCodeOf('drain')).toBe(0);
+    expect(exitCodeOf('error')).toBe(4);
+  });
 });
