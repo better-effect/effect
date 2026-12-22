@@ -1,6 +1,6 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
-import { beatStartLine, postStartLine } from '@better-effect/zf-jobs';
+import { beatStartLine, followSweepLog, postStartLine } from '@better-effect/zf-jobs';
 import type { SweepDeps } from '@better-effect/zf-jobs';
 import type { WiringContext } from './loop-context.ts';
 import { slotLinesOf } from './start-beat.ts';
@@ -25,8 +25,16 @@ function factsOf(c: WiringContext, now: number): SlotFacts {
 export function startBeatStepsOf(
   c: WiringContext,
   sweep: SweepDeps,
-): Pick<Steps, 'postStartLine' | 'beatStartLine'> {
+): Pick<Steps, 'postStartLine' | 'beatStartLine' | 'followSweepLog'> {
+  const linesOf = (now: number): ReturnType<typeof slotLinesOf> =>
+    slotLinesOf(c.cell.get(), factsOf(c, now));
   return {
+    followSweepLog: (input) =>
+      followSweepLog(sweep, {
+        fields: c.memory.startBeat.fields,
+        lines: linesOf(input.now),
+        now: input.now,
+      }),
     postStartLine: (input) =>
       map(postStartLine(sweep, input), (posted) => {
         c.memory.startBeat.fields = posted.fields;
@@ -37,7 +45,7 @@ export function startBeatStepsOf(
       }),
     beatStartLine: (input) =>
       op('wiring-start-beat')(async (ctx) => {
-        const lines = slotLinesOf(c.cell.get(), factsOf(c, input.now));
+        const lines = linesOf(input.now);
         c.memory.startBeat.lines = new Map(
           lines.map((line) => [line.slot, { state: line.state, since: line.since }]),
         );

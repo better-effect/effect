@@ -47,6 +47,7 @@ export function quietSteps(): Steps {
     postStartLine: () => done(1),
     postEndLine: () => done({ kind: 'posted', id: 1 }),
     beatStartLine: () => done({ kind: 'skipped', why: 'no-start-comment' }),
+    followSweepLog: () => done({ kind: 'same' }),
     sendOrder: () => done({ kind: 'started', beat: true }),
     sendFollowUp: () => done({ kind: 'started', beat: true }),
     answerDialog: () => done({ kind: 'released' }),

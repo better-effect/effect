@@ -36,7 +36,12 @@ import type {
   StartResult,
 } from '@better-effect/zf-sessions';
 import type { Signals, TelemetryCell } from '@better-effect/zf-ports';
-import type { EndLineInput, EndLineResult, StartBeatResult } from '@better-effect/zf-jobs';
+import type {
+  EndLineInput,
+  EndLineResult,
+  FollowResult,
+  StartBeatResult,
+} from '@better-effect/zf-jobs';
 import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 
@@ -128,6 +133,7 @@ export interface Steps {
   }) => Op<number, TrackerError | StateError>;
   postEndLine: (input: EndLineInput) => Op<EndLineResult, StateError>;
   beatStartLine: (input: { readonly now: number }) => Op<StartBeatResult>;
+  followSweepLog: (input: { readonly now: number }) => Op<FollowResult, StateError>;
   sendOrder: (input: SendInput) => Op<SendOutcome, StateError>;
   sendFollowUp: (input: SendInput & { readonly followUp: FollowUp }) => Op<SendOutcome, StateError>;
   answerDialog: (input: { readonly slot: string }) => Op<DialogOutcome, StateError>;
