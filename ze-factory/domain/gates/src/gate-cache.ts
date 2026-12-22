@@ -19,7 +19,7 @@ export interface Cached {
   readonly note: string | undefined;
 }
 
-function baseOf(g: Gate): Op<string | undefined> {
+export function baseOf(g: Gate): Op<string | undefined> {
   return op('gate-cache-base')(async (ctx) => {
     const base = await ctx.use(attempt(g.d.git.revParse('origin/main', g.i.worktree)));
     const status = await ctx.use(attempt(g.d.git.status(g.i.worktree)));

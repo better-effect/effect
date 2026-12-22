@@ -65,10 +65,11 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
   });
 
   it('[GPS-12] only the three cached gates have a config: the others have none, and the state and the red expectation count for the preflight only (valid, invalid)', () => {
-    const input = { state: 'green', expectedRedFailures: false } as const;
-    const other = { state: 'red', expectedRedFailures: true } as const;
+    const commands = { preflight: ['pnpm', 'preflight'] };
+    const input = { state: 'green', expectedRedFailures: false, commands } as const;
+    const other = { state: 'red', expectedRedFailures: true, commands } as const;
     for (const name of CACHED_GATES) {
-      expect(GATE_COMMANDS[name]).toBeDefined();
+      expect(name === 'preflight' || GATE_COMMANDS[name] !== undefined).toBe(true);
       expect(passConfigOf(name, input) !== undefined).toBe(true);
       expect(passConfigOf(name, input) === passConfigOf(name, other)).toBe(name !== 'preflight');
     }
@@ -81,7 +82,21 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     ] as const) {
       expect(passConfigOf(name, input)).toBeUndefined();
     }
-    expect(Object.keys(GATE_COMMANDS).toSorted()).toStrictEqual([...CACHED_GATES].toSorted());
+    expect(Object.keys(GATE_COMMANDS).toSorted()).toStrictEqual(['red-lint-types', 'vocabulary']);
+  });
+
+  it('[GPS-11B] the preflight config hash follows the configured command (valid, invalid)', () => {
+    const base = { state: 'green', expectedRedFailures: false } as const;
+    const pinned = passConfigOf('preflight', {
+      ...base,
+      commands: { preflight: ['node', 'main.ts'] },
+    });
+    expect(pinned).toBe(
+      passConfigOf('preflight', { ...base, commands: { preflight: ['node', 'main.ts'] } }),
+    );
+    expect(pinned).not.toBe(
+      passConfigOf('preflight', { ...base, commands: { preflight: ['pnpm', 'preflight'] } }),
+    );
   });
 
   it('[GPS-13] a pass is found by the gate, the config, the head, the base, the installed state and the runner together, and by nothing less (valid, invalid)', () => {

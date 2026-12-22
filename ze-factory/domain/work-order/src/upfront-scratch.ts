@@ -6,7 +6,7 @@ import { input } from './request-kinds.ts';
 import { scratchOf } from './scratch-request.ts';
 import type { ScratchContext, ScratchTarget } from './scratch-request.ts';
 import type { Measured } from './plan-measures.ts';
-import { SCRATCH_END_TEXT } from './work-order-text.ts';
+import { SCRATCH_END_TEXT } from './follow-up-text.ts';
 
 export const UPFRONT_STATES: readonly WorkState[] = Object.freeze(['red-review']);
 export const UPFRONT_BASE = 'issue-branch';

@@ -3,6 +3,8 @@ import type { Op } from '@better-effect/kernel';
 import type { ItemSnapshot } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import { STAGE_PREFIX } from './route.ts';
+import { cutText } from './input-bounds.ts';
+import { LINKED_TEXT_MAX } from './input-cut.ts';
 import { commentMarkersOf, SKIPPED_KEYS } from '@better-effect/zf-process-rules';
 import type { MarkerText } from '@better-effect/zf-process-rules';
 import { errorText, readOf } from '@better-effect/zf-model';
@@ -44,9 +46,10 @@ function numbersIn(text: string): readonly number[] {
 const VERDICT_PREFIX = 'verdict-';
 
 function lastVerdictBody(texts: readonly MarkerText[], snapshot: ItemSnapshot): string {
-  const verdict = commentMarkersOf(texts, snapshot.issueComments).findLast((marker) =>
-    marker.key.startsWith(VERDICT_PREFIX),
-  );
+  const verdict = commentMarkersOf(
+    texts,
+    snapshot.issueComments.filter((comment) => comment.trusted),
+  ).findLast((marker) => marker.key.startsWith(VERDICT_PREFIX));
   return verdict === undefined ? '' : verdict.body;
 }
 
@@ -87,20 +90,26 @@ function readOne(
     if (!issue.ok) return { number: ref.number, source: ref.source, error: errorText(issue.error) };
     const comments = await ctx.use(readOf(tracker.comments(ref.number)));
     const last = comments.ok
-      ? commentMarkersOf(texts, comments.value).findLast(
-          (marker) => !SKIPPED_KEYS.includes(marker.key),
-        )
+      ? commentMarkersOf(
+          texts,
+          comments.value.filter((comment) => comment.trusted),
+        ).findLast((marker) => !SKIPPED_KEYS.includes(marker.key))
       : undefined;
     return {
       number: ref.number,
       source: ref.source,
-      title: issue.value.title,
+      title: cutText(issue.value.title, LINKED_TEXT_MAX),
       state: issue.value.state,
       stateLabel: issue.value.labels.find((label) => label.startsWith(STAGE_PREFIX)) ?? null,
       lastMarker:
         last === undefined
           ? null
-          : { key: last.key, firstLine: last.firstLine, createdAt: last.createdAt, url: last.url },
+          : {
+              key: last.key,
+              firstLine: cutText(last.firstLine, LINKED_TEXT_MAX),
+              createdAt: last.createdAt,
+              url: last.url,
+            },
       lastMarkerError: comments.ok ? null : errorText(comments.error),
     };
   });

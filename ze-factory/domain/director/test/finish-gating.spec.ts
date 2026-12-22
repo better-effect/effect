@@ -128,13 +128,20 @@ interface Tracked {
 
 function tracking(bench: FinishBench, seen: Tracked): FinishDeps {
   const inner = bench.deps.exec;
+  const innerGit = bench.deps.git;
   return {
     ...bench.deps,
+    git: {
+      ...innerGit,
+      head: (cwd) => {
+        if (seen.preflights > 0) seen.gitDuringPreflight += 1;
+        return innerGit.head(cwd);
+      },
+    },
     exec: (input) =>
       op<{ errors: ExecError }>('tracked-exec')(async (ctx) => {
         const room = input.args[0] === 'clean-room';
         const preflight = input.args[0] === 'preflight';
-        if (input.command === 'git' && seen.preflights > 0) seen.gitDuringPreflight += 1;
         if (room) {
           seen.rooms += 1;
           seen.roomsPeak = Math.max(seen.roomsPeak, seen.rooms);
@@ -348,7 +355,7 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     expect(eventsOf(log, 'heavy-started')).toBeGreaterThanOrEqual(6);
   });
 
-  it('[FIN-67] a git command of slot B runs while the preflight of slot A runs, because only the heavy commands wait (valid)', async () => {
+  it('[FIN-67] a git call of slot B runs while the preflight of slot A runs, because only the heavy commands wait (valid)', async () => {
     const log = fakeLog();
     const queue = queueOf(log);
     const seen: Tracked = { rooms: 0, roomsPeak: 0, preflights: 0, gitDuringPreflight: 0 };

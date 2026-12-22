@@ -5,16 +5,24 @@ import type { TrackerError } from '@better-effect/zf-model';
 import type { MergeQueuePort } from '@better-effect/zf-ports';
 import { ghTools } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
-import { textField, toQueueState, unreadable } from './tracker-decode.ts';
+import { decodeAll, textField, toGroupRun, toQueueState, unreadable } from './tracker-decode.ts';
 
 const QUEUE_QUERY =
   'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){state headRefOid mergeQueueEntry{state} timelineItems(last:50,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason beforeCommit{oid}}}}}}}';
+const GROUP_RUN_LIMIT = 50;
+const TIME_TEXT: Readonly<RegExp> = Object.freeze(/^[0-9TZ:.+-]+$/u);
 const ENQUEUE_MUTATION =
   'mutation($id:ID!,$sha:GitObjectID!){enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}){mergeQueueEntry{state}}}';
 
+function groupJq(pr: number, removedAt: string): string {
+  const pick = `select((.head_branch // "") | test("^gh-readonly-queue/.+/pr-${String(pr)}-")) | select(.created_at <= "${removedAt}")`;
+  const shape = '{name: (.name // ""), conclusion: (.conclusion // "pending"), runId: .id}';
+  return `[.workflow_runs[] | ${pick}] | (max_by(.created_at) | .head_branch) as $newest | limit(${String(GROUP_RUN_LIMIT)}; .[] | select(.head_branch == $newest) | ${shape})`;
+}
+
 export function githubMergeQueue(context: GhContext): MergeQueuePort {
   const { repository } = context;
-  const { owner, name, read, call, decoded, headOf } = ghTools(context);
+  const { api, owner, name, read, call, decoded, rows, headOf } = ghTools(context);
   return {
     queueState: (pr) =>
       decoded(
@@ -35,6 +43,23 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
         ],
         toQueueState,
       ),
+    groupRuns: (pr, removedAt) =>
+      op<{ errors: TrackerError }>('group-runs')(async (ctx) => {
+        if (!TIME_TEXT.test(removedAt))
+          return ctx.fail(unreadable('the time of the removal', false));
+        return await ctx.use(
+          rows(
+            'merge group runs',
+            [
+              'api',
+              `${api}/actions/runs?event=merge_group&per_page=100`,
+              '--jq',
+              groupJq(pr, removedAt),
+            ],
+            (lines) => decodeAll(lines, toGroupRun),
+          ),
+        );
+      }),
     queuePull: (pr) =>
       op<{ errors: TrackerError }>('queue-pull')(async (ctx) => {
         const sha = await ctx.use(headOf(pr));

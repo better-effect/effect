@@ -3,10 +3,12 @@ import { op, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { attempt } from '@better-effect/zf-model';
-import { runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
 import { PREFLIGHT_LOG_DIR, failedTasksOf, groupLogOf } from './gate-parse.ts';
+import { rerunVerdict } from './gate-rstest-report.ts';
+import { E2E_CONFIG, rstestRun } from './gate-rstest-run.ts';
 import { failureReportOf, targetOf } from './gate-spec-parse.ts';
+import { redRead, stubFromTouched } from './gate-red-cases.ts';
 import type { FailureReport, SpecFailure } from './gate-spec-parse.ts';
 
 export const UNREAD_WHY = 'the group affected failed and its log names no failing spec';
@@ -14,7 +16,6 @@ export const UNREAD_WHY = 'the group affected failed and its log names no failin
 const GROUP = 'affected';
 const GRAPH_FILE = '.nx/workspace-data/project-graph.json';
 const OWNED_TARGETS: readonly string[] = Object.freeze(['lint', 'typecheck', 'build']);
-const E2E_CONFIG = 'rstest.e2e.config.ts';
 
 function textOf(g: Gate, file: string): Op<string | undefined> {
   return op('gate-affected-read')(async (ctx) => {
@@ -30,7 +31,7 @@ function affectedLogOf(g: Gate, ran: Ran): Op<string> {
   });
 }
 
-function projectRootsOf(g: Gate): Op<ReadonlyMap<string, string>> {
+export function projectRootsOf(g: Gate): Op<ReadonlyMap<string, string>> {
   return op('gate-project-roots')(async (ctx) => {
     const text = await ctx.use(textOf(g, path.join(g.i.worktree, GRAPH_FILE)));
     const parsed = settleSync((): unknown => JSON.parse(text ?? ''));
@@ -58,7 +59,7 @@ function fullLogsOf(g: Gate, log: string): Op<ReadonlyMap<string, string>> {
   });
 }
 
-function changedFilesOf(g: Gate): Op<ReadonlySet<string> | undefined> {
+export function changedFilesOf(g: Gate): Op<ReadonlySet<string> | undefined> {
   return op('gate-changed-files')(async (ctx) => {
     const changed = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
     return changed.kind === 'failed'
@@ -77,35 +78,62 @@ function rerunGroups(specs: readonly SpecFailure[]): ReadonlyMap<string, readonl
   return groups;
 }
 
-function rerunStill(g: Gate, specs: readonly SpecFailure[]): Op<readonly SpecFailure[]> {
+interface Rerun {
+  readonly still: readonly SpecFailure[];
+  readonly fault: string | undefined;
+}
+
+type GroupRerun = 'passed' | 'failed' | { readonly fault: string };
+
+function rerunGroup(
+  g: Gate,
+  input: { readonly rstest: string; readonly index: number; readonly key: string },
+  group: readonly SpecFailure[],
+): Op<GroupRerun> {
+  return op('gate-rerun-group')(async (ctx) => {
+    const [folder = '', config = ''] = input.key.split('|');
+    let verdict: GroupRerun = 'passed';
+    for (const [at, spec] of group.entries()) {
+      const ran = await ctx.use(
+        rstestRun(g, {
+          name: `rerun-${GROUP}-${String(input.index)}-${String(at + 1)}`,
+          rstest: input.rstest,
+          cwd: folder,
+          paths: [spec.path],
+          config: config === '' ? undefined : config,
+        }),
+      );
+      if (ran.kind === 'fault') return { fault: ran.why };
+      const one = rerunVerdict(ran.read, [spec.path]);
+      if (one === 'unread') {
+        return { fault: `the rerun of ${spec.path} printed no report that names it` };
+      }
+      if (one === 'failed') verdict = 'failed';
+    }
+    return verdict;
+  });
+}
+
+function rerunStill(g: Gate, specs: readonly SpecFailure[], graphRead: boolean): Op<Rerun> {
   return op('gate-rerun-timed-out')(async (ctx) => {
     const still: SpecFailure[] = [];
+    const rstest = `${g.i.mainClone}/node_modules/@rstest/core/bin/rstest.js`;
+    if (!(await ctx.use(g.d.exists(rstest)))) {
+      return { still, fault: `the main clone has no ${rstest}; install the main clone` };
+    }
     let index = 0;
     for (const [key, group] of rerunGroups(specs)) {
-      const [folder = '', config = ''] = key.split('|');
       index += 1;
-      if (folder === '') {
+      if (key.startsWith('|')) {
+        if (!graphRead) return { still, fault: 'the project graph of the worktree cannot be read' };
         still.push(...group);
         continue;
       }
-      const rstest = `${g.i.mainClone}/node_modules/@rstest/core/bin/rstest.js`;
-      const command = [
-        'node',
-        rstest,
-        'run',
-        ...(config === '' ? [] : ['--config', config]),
-        ...group.map((spec) => spec.path),
-      ];
-      const ran = await ctx.use(
-        runOf(g, `rerun-${GROUP}-${String(index)}`, command, {
-          heavy: true,
-          gate: 'preflight',
-          cwd: folder,
-        }),
-      );
-      if (ran.code !== 0) still.push(...group);
+      const result = await ctx.use(rerunGroup(g, { rstest, index, key }, group));
+      if (typeof result === 'object') return { still, fault: result.fault };
+      if (result === 'failed') still.push(...group);
     }
-    return still;
+    return { still, fault: undefined };
   });
 }
 
@@ -121,13 +149,15 @@ function whyOf(parts: {
   readonly report: FailureReport;
   readonly others: readonly string[];
   readonly outside: readonly SpecFailure[];
+  readonly loads: readonly string[];
   readonly expectedRed: boolean;
 }): string | undefined {
-  const { report, others, outside, expectedRed } = parts;
+  const { report, others, outside, loads, expectedRed } = parts;
   const specsWhy = expectedRed
     ? 'the group affected failed in specs that the RED commits did not change'
     : 'the group affected failed in specs';
   const lines = [
+    ...loads,
     ...(outside.length === 0 ? [] : [`${specsWhy}: ${names(outside)}`]),
     ...(report.unread.length === 0
       ? []
@@ -141,7 +171,67 @@ function whyOf(parts: {
   return lines.length === 0 ? undefined : lines.join('; ');
 }
 
-export function affectedProblem(g: Gate, ran: Ran): Op<string | undefined> {
+export type AffectedProblem =
+  | {
+      readonly kind: 'none';
+      readonly red: readonly SpecFailure[];
+      readonly notes: readonly string[];
+    }
+  | { readonly kind: 'problem'; readonly why: string }
+  | { readonly kind: 'fault'; readonly why: string };
+
+function noneOf(red: readonly SpecFailure[], notes: readonly string[]): AffectedProblem {
+  return { kind: 'none', red, notes };
+}
+
+function problemOf(why: string | undefined, then: AffectedProblem): AffectedProblem {
+  return why === undefined ? then : { kind: 'problem', why };
+}
+
+interface Judgement {
+  readonly outside: readonly SpecFailure[];
+  readonly loads: readonly string[];
+  readonly red: readonly SpecFailure[];
+  readonly notes: readonly string[];
+  readonly fault: string | undefined;
+}
+
+function judgementOf(g: Gate, report: FailureReport, expectedRed: boolean): Op<Judgement> {
+  return op('gate-red-judgement')(async (ctx) => {
+    const changed = expectedRed ? await ctx.use(changedFilesOf(g)) : undefined;
+    const isChanged = (spec: SpecFailure): boolean =>
+      spec.repoPath !== undefined && changed?.has(spec.repoPath) === true;
+    const inside = report.specs.filter(isChanged);
+    const away = report.specs.filter((spec) => !isChanged(spec));
+    const place = { root: g.i.worktree, touched: changed ?? new Set<string>() };
+    const accepted = away.filter((spec) => !spec.onlyTimeouts && stubFromTouched(spec, place));
+    const plain = inside.filter((spec) => !spec.onlyTimeouts && spec.cases.length === 0);
+    if (plain.length > 0) {
+      const fault = `the log of the group affected holds no rstest md report for ${names(plain)}; the gate environment must print it`;
+      return { outside: [], loads: [], red: [], notes: [], fault };
+    }
+    const read = await ctx.use(redRead(g, inside, place));
+    const notes = [
+      ...(read.oldCases.length === 0
+        ? []
+        : [`existing cases that fail on a stub at RED: ${read.oldCases.join(', ')}`]),
+      ...(accepted.length === 0
+        ? []
+        : [
+            `failing specs accepted at RED, their stub error comes from a file of the change: ${names(accepted)}`,
+          ]),
+    ];
+    return {
+      outside: away.filter((spec) => !accepted.includes(spec)),
+      loads: [...read.loadErrors, ...read.oldFaults],
+      red: [...read.red, ...accepted],
+      notes,
+      fault: read.fault,
+    };
+  });
+}
+
+export function affectedProblem(g: Gate, ran: Ran): Op<AffectedProblem> {
   return op('gate-affected-problem')(async (ctx) => {
     const log = await ctx.use(affectedLogOf(g, ran));
     const place = {
@@ -152,16 +242,27 @@ export function affectedProblem(g: Gate, ran: Ran): Op<string | undefined> {
     const report = failureReportOf(log, place);
     const expectedRed = g.i.state === 'red' && g.i.expectedRedFailures;
     const others = report.otherTasks.filter((task) => !owned(task, expectedRed));
-    const changed = expectedRed ? await ctx.use(changedFilesOf(g)) : undefined;
-    const outside = report.specs.filter(
-      (spec) => !(spec.repoPath !== undefined && changed?.has(spec.repoPath) === true),
-    );
+    const judged = await ctx.use(judgementOf(g, report, expectedRed));
+    if (judged.fault !== undefined) return { kind: 'fault', why: judged.fault };
+    const { outside, loads, red, notes } = judged;
+    const done = noneOf(red, notes);
     const real = outside.filter((spec) => !spec.onlyTimeouts);
-    const settled = whyOf({ report, others, outside: real, expectedRed });
-    if (settled !== undefined) return settled;
-    if (report.specs.length === 0 && others.length === 0) return UNREAD_WHY;
+    const settled = whyOf({ report, others, outside: real, loads, expectedRed });
+    if (settled !== undefined) return problemOf(settled, done);
+    if (report.specs.length === 0 && others.length === 0) {
+      return report.otherTasks.length > 0 ? done : problemOf(UNREAD_WHY, done);
+    }
     const timeouts = outside.filter((spec) => spec.onlyTimeouts);
-    const still = timeouts.length === 0 ? [] : await ctx.use(rerunStill(g, timeouts));
-    return whyOf({ report: { ...report, unread: [] }, others: [], outside: still, expectedRed });
+    if (timeouts.length === 0) return done;
+    const rerun = await ctx.use(rerunStill(g, timeouts, place.projectRoots.size > 0));
+    if (rerun.fault !== undefined) return { kind: 'fault', why: rerun.fault };
+    const still = whyOf({
+      report: { ...report, unread: [] },
+      others: [],
+      outside: rerun.still,
+      loads: [],
+      expectedRed,
+    });
+    return problemOf(still, done);
   });
 }

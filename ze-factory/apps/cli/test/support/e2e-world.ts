@@ -52,6 +52,10 @@ export const WORK_MS = 20_000;
 const FLUSHES = 6;
 const TICKS = 120;
 const CONFIG = sampleConfig();
+const PLAN_BASE_WORDS: readonly string[] = Object.freeze(
+  CONFIG.planBase.map((word) => word.replaceAll('{mainClone}', SAMPLE_MAIN_CLONE)),
+);
+const PLAN_BASE_PASS = 'plan-base-check: no listed file changed on main since the plan base 1.';
 const WIP_TEXT = '- `wip-plan`: 15. The WIP limit.\n- `wip-code`: 10. The WIP limit.\n';
 
 export interface WorldOptions {
@@ -258,6 +262,8 @@ function filesOf(options: WorldOptions): FakeFiles {
       ...(options.state === undefined ? {} : { state: options.state }),
       pid: FAKE_PID,
       texts: {
+        [PLAN_BASE_WORDS[2] ?? '']: '',
+        [PLAN_BASE_WORDS[4] ?? '']: '',
         [`${SAMPLE_MAIN_CLONE}/${CONFIG.limitsFile}`]: WIP_TEXT,
         [`${SAMPLE_MAIN_CLONE}/${CONFIG.markersFile}`]: '- `claim`: `CLAIM stage=<state>`.',
         [`${SAMPLE_MAIN_CLONE}/${CONFIG.transitionFiles[0] ?? ''}`]: tables[0] ?? '',
@@ -299,7 +305,16 @@ export function e2eWorld(options: WorldOptions): World {
   const core = doubleCore({ options, clock, files, inner, turns, pending });
   const signals = fakeSignals();
   const log = fakeLog();
-  const exec = fakeExec([]);
+  const exec = fakeExec([
+    {
+      match: Object.freeze([
+        'node',
+        '--conditions=@better-effect/source',
+        PLAN_BASE_WORDS[2] ?? '',
+      ]),
+      output: Object.freeze({ code: 0, stdout: PLAN_BASE_PASS }),
+    },
+  ]);
   const reads = { count: 0 };
   const ledger = attempts();
   const source = sourceOf(

@@ -8,11 +8,13 @@ const DEFAULT_FROZEN: readonly string[] = [
   '(^|/)(fixtures|fixture|__snapshots__)/',
   '(^|/)test/',
   '\\.spec\\.ts$',
+  '\\.feature\\.md$',
 ];
 const REPOSITORY_FROZEN: readonly string[] = [
   '(^|/)(fixtures|fixture|__snapshots__)/',
   '(^|/)(?<!^packages/)test/',
   '\\.spec\\.ts$',
+  '\\.feature\\.md$',
   '^tools/lint-fixtures/',
 ];
 const KEYS = ['trustedLogins', 'preflight', 'frozenPaths'];
@@ -29,7 +31,7 @@ function messageOf(patch: Readonly<Record<string, unknown>>): string {
 }
 
 describe('config keys trustedLogins, preflight and frozenPaths: unit tests generated from this BDD description: Given the text of the config file with or without the keys trustedLogins, preflight and frozenPaths, When the start decodes the config, Then an absent key gets its default, the file of the repository holds today values, a key with a wrong value is refused and named, and all wrong keys are named in one line', () => {
-  it('[AD-CLI-90] a config with no trustedLogins, preflight or frozenPaths gets the empty list, pnpm preflight and the three generic frozen patterns (valid)', () => {
+  it('[AD-CLI-90] a config with no trustedLogins, preflight or frozenPaths gets the empty list, pnpm preflight and the four generic frozen patterns (valid)', () => {
     const found = decodeConfig(withoutKeys(KEYS));
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
@@ -44,13 +46,19 @@ describe('config keys trustedLogins, preflight and frozenPaths: unit tests gener
     });
   });
 
-  it('[AD-CLI-91] the repository config gives trustedLogins [], preflight pnpm preflight and the four frozen patterns (valid)', () => {
+  it('[AD-CLI-91] the repository config gives trustedLogins [], the preflight tool and config of the main clone and the four frozen patterns (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
     expect(found.value.trustedLogins).toStrictEqual([]);
-    expect(found.value.preflight).toStrictEqual(['pnpm', 'preflight']);
+    expect(found.value.preflight).toStrictEqual([
+      'node',
+      '--conditions=@better-effect/source',
+      '{mainClone}/packages/tools/preflight/src/main.ts',
+      '--config',
+      '{mainClone}/tools/config/preflight/preflight.json',
+    ]);
     expect(found.value.frozenPaths).toStrictEqual(REPOSITORY_FROZEN);
     const own = decodeConfig(
       JSON.stringify({

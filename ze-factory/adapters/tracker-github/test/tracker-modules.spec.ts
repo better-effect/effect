@@ -370,4 +370,47 @@ describe('github tracker modules: unit tests generated from this BDD description
     const failed = await githubPullRequests(context(bad.run)).endedPullOf('issue-7')({});
     expect(failed.kind).toBe('failure');
   });
+
+  it('[ADTG-08B] groupRuns reads the merge-group runs of the PR with one bounded api call, keeps the runs of the newest queue branch before the removal, and decodes each row (valid)', async () => {
+    const rows = [
+      JSON.stringify({ name: 'CI', conclusion: 'failure', runId: 501 }),
+      JSON.stringify({ name: 'lint', conclusion: 'pending', runId: 502 }),
+    ].join('\n');
+    const { run, seen } = scripted([['actions/runs', rows]]);
+    const removed = '2026-12-18T10:00:00Z';
+    expect(await settled(githubMergeQueue(context(run)).groupRuns(9, removed))).toBe(
+      'ok:[{"name":"CI","conclusion":"failure","runId":501},{"name":"lint","conclusion":"pending","runId":502}]',
+    );
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.write).toBe(false);
+    expect(seen[0]?.args.slice(0, 2)).toStrictEqual([
+      'api',
+      `${API}/actions/runs?event=merge_group&per_page=100`,
+    ]);
+    const jq = seen[0]?.args[3] ?? '';
+    expect(jq).toContain('limit(50;');
+    expect(jq).toContain('pr-9-');
+    expect(jq).toContain('(max_by(.created_at) | .head_branch) as $newest');
+    expect(jq).toContain('select(.head_branch == $newest)');
+    expect(jq).toContain(`.created_at <= "${removed}"`);
+  });
+
+  it('[ADTG-09] groupRuns refuses a time that is not a time without a gh call, fails with the class of a failed call, and refuses an unreadable row (invalid)', async () => {
+    const { run, seen } = scripted([]);
+    expect(await settled(githubMergeQueue(context(run)).groupRuns(9, '" or true; "'))).toBe(
+      'failure:unrecognized',
+    );
+    expect(seen).toStrictEqual([]);
+    expect(
+      await settled(githubMergeQueue(context(broken())).groupRuns(9, '2026-12-18T10:00:00Z')),
+    ).toBe('failure:outage');
+    const bad = scripted([['actions/runs', 'not json']]);
+    expect(
+      await settled(githubMergeQueue(context(bad.run)).groupRuns(9, '2026-12-18T10:00:00Z')),
+    ).toBe('failure:unrecognized');
+    const none = scripted([]);
+    expect(
+      await settled(githubMergeQueue(context(none.run)).groupRuns(9, '2026-12-18T10:00:00Z')),
+    ).toBe('ok:[]');
+  });
 });

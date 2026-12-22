@@ -2,6 +2,7 @@ import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   DEFAULT_FROZEN_PATHS,
+  DEFAULT_PLAN_BASE,
   DEFAULT_PREFLIGHT,
   MAX_PAUSED_ROUNDS,
 } from '@better-effect/zf-model';
@@ -28,6 +29,7 @@ import type { Bench, BenchSeed } from '@better-effect/zf-effects/testkit';
 import {
   fakeExec,
   fakeLog,
+  SAMPLE_ISSUE,
   SAMPLE_MAIN_CLONE,
   SAMPLE_PRICE_DATE,
   SAMPLE_RUN,
@@ -50,6 +52,17 @@ import type { GitPort } from '@better-effect/zf-ports';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 
 export const WORKTREE = '/work/wt';
+const PLAN_BASE_WORDS: readonly string[] = Object.freeze(
+  DEFAULT_PLAN_BASE.map((word) => word.replaceAll('{mainClone}', SAMPLE_MAIN_CLONE)),
+);
+export const PLAN_BASE_TOOL = PLAN_BASE_WORDS[2] ?? '';
+export const PLAN_BASE_GUIDE = PLAN_BASE_WORDS[4] ?? '';
+export const PLAN_BASE_PASS =
+  'plan-base-check: no listed file changed on main since the plan base 1.';
+export const PLAN_BASE_RULE: ExecRule = Object.freeze({
+  match: Object.freeze(['node', '--conditions=@better-effect/source', PLAN_BASE_TOOL]),
+  output: Object.freeze({ code: 0, stdout: PLAN_BASE_PASS }),
+});
 export const SELF_RULE: ExecRule = Object.freeze({
   match: Object.freeze(['node', '--conditions=@better-effect/source']),
   output: Object.freeze({ code: 0, stdout: 'worker-report: clean' }),
@@ -138,19 +151,39 @@ function flagsOf(seed: FinishSeed): { stopped: boolean; stopping: boolean; capCu
   };
 }
 
+function remoteOf(seed: FinishSeed): Readonly<Record<string, string>> {
+  const remote = seed.git?.remote ?? {
+    [`issue-${String(SAMPLE_ISSUE)}`]: SAMPLE_SHA,
+    main: SAMPLE_SHA,
+  };
+  const tracked = Object.entries(remote).map(([branch, sha]): [string, string] => [
+    `origin/${branch}`,
+    sha,
+  ]);
+  return { ...Object.fromEntries(tracked), ...remote };
+}
+
+function gitSeedOf(seed: FinishSeed): NonNullable<BenchSeed['git']> {
+  return {
+    worktrees:
+      seed.listed === false ? [] : [{ path: WORKTREE, head: 'a'.repeat(40), branch: 'issue-3562' }],
+    ...seed.git,
+    remote: remoteOf(seed),
+    ranges: {
+      [`${SAMPLE_MAIN_CLONE} ${SAMPLE_SHA}..origin/issue-${String(SAMPLE_ISSUE)}`]: 0,
+      ...seed.git?.ranges,
+    },
+    marks: seed.git?.marks ?? { [WORKTREE]: SAMPLE_RUN },
+  };
+}
+
 export function finishBench(seed: FinishSeed = {}): FinishBench {
   const state: WorkState = seed.state ?? 'plan';
   const b = seedBench({
     ...seed,
     state,
-    git: {
-      worktrees:
-        seed.listed === false
-          ? []
-          : [{ path: WORKTREE, head: 'a'.repeat(40), branch: 'issue-3562' }],
-      ...seed.git,
-      marks: seed.git?.marks ?? { [WORKTREE]: SAMPLE_RUN },
-    },
+    run: { targetBranch: `issue-${String(SAMPLE_ISSUE)}`, ...seed.run },
+    git: gitSeedOf(seed),
   });
   const timeline: string[] = [];
   const ended: { readonly slot: string; readonly transcript: string }[] = [];
@@ -181,7 +214,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       return b.git.markWorktree(path, runID, instance);
     },
   };
-  const exec = fakeExec([...(seed.rules ?? []), SELF_RULE, { match: ['kill'] }]);
+  const exec = fakeExec([...(seed.rules ?? []), PLAN_BASE_RULE, SELF_RULE, { match: ['kill'] }]);
   const core = fakeSessionHost();
   const log = fakeLog();
   const followUps: {
@@ -254,7 +287,8 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       return async () => Promise.resolve(ok(seed.endOutcome ?? 'ended'));
     },
     readText: (file) => async () => Promise.resolve(ok(seed.texts?.[file] ?? benchText(file))),
-    exists: () => async () => Promise.resolve(ok(false)),
+    exists: (file) => async () =>
+      Promise.resolve(ok(file === PLAN_BASE_TOOL || file === PLAN_BASE_GUIDE)),
     gating,
     running,
     mainClone: SAMPLE_MAIN_CLONE,
@@ -269,6 +303,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       cleanRoom: ['node', 'clean-room', '{mainClone}'],
       cacheFolder: '.nx/cache',
       preflight: DEFAULT_PREFLIGHT,
+      planBase: DEFAULT_PLAN_BASE,
       frozenPaths: DEFAULT_FROZEN_PATHS,
     },
     selfCheckCommand: ['node', 'worker-report.ts'],
@@ -341,6 +376,7 @@ export async function prepareFiles(
       seed.resultText ?? JSON.stringify(bench.input.result),
     ),
   );
+  await run(bench.files.runs.write(`${SAMPLE_RUN_DIR}/inputs`, 'issue.md', '# the issue\n'));
   for (const [name, text] of Object.entries(bodies))
     await run(bench.files.runs.write(SAMPLE_RUN_DIR, name, text));
   const inRun = `${SAMPLE_RUN_DIR}/`;

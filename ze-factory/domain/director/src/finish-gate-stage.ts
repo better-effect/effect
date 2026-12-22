@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { STOP_CAUSE, withGates, withWait } from '@better-effect/zf-model';
@@ -5,9 +6,11 @@ import type { OrderInput, StateError } from '@better-effect/zf-model';
 import { endingOf, patchRun, roundOrFail, timed } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { gateInputOf, gateStateOf, pullOf } from './finish-gate-input.ts';
+import { dirtyHandoff } from './finish-clean.ts';
+import { planBaseStep, planGateWanted } from './finish-gate-plan.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
-import { runGates } from '@better-effect/zf-gates';
+import { GATE_TOOL_FAULT, runGates } from '@better-effect/zf-gates';
 import type { GateDeps, GateResult } from '@better-effect/zf-gates';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 
@@ -16,15 +19,18 @@ function gateFollow(
   held: Held,
   gate: Extract<GateResult, { readonly kind: 'follow-up' }>,
 ): Op<Step, StateError> {
-  const files: readonly OrderInput[] = gate.logs.map((path, at) => ({
+  const logs = [...new Set(gate.findings.flatMap((found) => found.logs))];
+  const files: readonly OrderInput[] = logs.map((file, at) => ({
     name: `log-${String(at)}`,
-    path,
+    path: file,
     what: `the log of the gate ${gate.gate}`,
   }));
+  const whats = gate.findings.map((found) => found.what).join('; ');
   return roundOrFail(a.d, held.slot.slot, held.run, {
     cause: `gate-failed: ${gate.gate}`,
-    lines: [`The gate ${gate.gate} failed: ${gate.why}`],
+    lines: [`The gate ${gate.gate} failed: ${whats}`],
     files,
+    gate: { name: gate.gate, findings: gate.findings },
   });
 }
 
@@ -58,6 +64,7 @@ function gateDepsOf(
     git: d.git,
     readText: d.readText,
     exists: d.exists,
+    clearLog: (file) => d.files.write(path.dirname(file), path.basename(file), ''),
     env: d.env,
     denied: d.denied,
     passes: d.gating.passes,
@@ -77,11 +84,59 @@ function gatesTimed(
   return patchRun(a.d, held.slot.slot, (run) => timed(run, withGates(run.timing, ms, refused)));
 }
 
-export const gates: Stage = (a, held) =>
+function failedEnding(cause: string): Step {
+  const stopped = cause === STOP_CAUSE;
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome: stopped ? 'stopped' : 'failed',
+      releaseReason: 'stopped',
+      cause: stopped || cause.startsWith(GATE_TOOL_FAULT) ? cause : `gate-failed: ${cause}`,
+      keepWorktree: true,
+    }),
+  };
+}
+
+const PLAN_GAP_AT_GATES = 'defect: a plan-gap hand-off reached the gates';
+
+function planGapEnding(): Step {
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome: 'failed',
+      releaseReason: 'stopped',
+      cause: PLAN_GAP_AT_GATES,
+      keepWorktree: true,
+    }),
+  };
+}
+
+const NO_BRANCH = 'defect: the run records no branch for a push';
+
+function noBranchEnding(): Step {
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome: 'failed',
+      releaseReason: 'stopped',
+      cause: NO_BRANCH,
+      keepWorktree: true,
+    }),
+  };
+}
+
+function defectOf(a: ActInput, held: Held): Step | undefined {
+  if ((held.run.targetBranch ?? '') === '') return noBranchEnding();
+  return dirtyHandoff(a.result.effects) ? planGapEnding() : undefined;
+}
+
+const codeGates: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-gates')(async (ctx) => {
     const state = gateStateOf(a.order.state);
     const at = a.result.effects.findIndex((effect) => effect.kind === 'push');
     if (a.r.from === 'made' || state === undefined || at < held.run.effectsDone) return GO;
+    const refused = defectOf(a, held);
+    if (refused !== undefined) return refused;
     const pull = await ctx.use(pullOf(a.d, held));
     const runner = await ctx.use(a.d.gating.runner());
     const tally: Tally = { waitedMs: 0 };
@@ -89,7 +144,7 @@ export const gates: Stage = (a, held) =>
     const outcome = await ctx.use(
       runGates(
         gateDepsOf(a, held, { runner, tally }),
-        gateInputOf(a.d, a.result, held, state, pull),
+        gateInputOf(a.d, a.result, held, state, pull, a.order.facts.frozenSha),
       ),
     );
     await ctx.use(gatesTimed(a, held, { startedAt, tally, outcome }));
@@ -99,14 +154,19 @@ export const gates: Stage = (a, held) =>
     if (outcome.kind === 'nothing-to-push')
       return { kind: 'go', push: { kind: 'nothing-to-push' } };
     if (outcome.kind === 'follow-up') return ctx.use(gateFollow(a, held, outcome));
-    const stopped = outcome.cause === STOP_CAUSE;
-    return {
-      kind: 'ending',
-      ending: endingOf({
-        outcome: stopped ? 'stopped' : 'failed',
-        releaseReason: 'stopped',
-        cause: stopped ? outcome.cause : `gate-failed: ${outcome.cause}`,
-        keepWorktree: true,
-      }),
-    };
+    return failedEnding(outcome.cause);
   });
+
+const planGates: Stage = (a, held) =>
+  op<{ errors: StateError }>('finish-plan-gates')(async (ctx) => {
+    const wanted = planGateWanted(a.order, a.result, held.run.effectsDone);
+    if (wanted === undefined || a.r.from === 'made') return GO;
+    const runner = await ctx.use(a.d.gating.runner());
+    const deps = gateDepsOf(a, held, { runner, tally: { waitedMs: 0 } });
+    const step = await ctx.use(planBaseStep(a, held, deps, wanted));
+    if (step.kind === 'follow-up') return ctx.use(gateFollow(a, held, step));
+    return step.kind === 'failed' ? failedEnding(step.cause) : GO;
+  });
+
+export const gates: Stage = (a, held) =>
+  a.order.state === 'plan' ? planGates(a, held) : codeGates(a, held);

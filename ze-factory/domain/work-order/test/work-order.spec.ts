@@ -16,7 +16,7 @@ import type { Claimed } from '@better-effect/zf-claims';
 import { prepareOrder } from '../src/work-order.ts';
 import { nextFollowUpIndex, writeFollowUp } from '../src/order-write.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
-import { orderRulesOf, WRITE_FIRST_RULE, READ_ONLY_FIRST_RULE } from '../src/work-order-text.ts';
+import { orderRulesOf, WRITE_FIRST_RULE, READ_ONLY_FIRST_RULE } from '../src/order-rules.ts';
 import { parseWorkOrder } from '../src/work-order-schema.ts';
 import {
   realTables,
@@ -44,7 +44,7 @@ import {
   comment,
   HEAD,
   MARKER_TEXTS,
-  pullOf,
+  pullOf as processPullOf,
   stampOf,
   valueOf,
 } from '@better-effect/zf-process-rules/testkit';
@@ -102,6 +102,10 @@ const REVIEW_COMMENTS: Readonly<Record<string, readonly TrackerComment[]>> = {
   merge: [READY('GREEN READY round=1 worker=a sha=cccc')],
   decide: [],
 };
+
+function pullOf(patch: Parameters<typeof processPullOf>[0]): ReturnType<typeof processPullOf> {
+  return { ...processPullOf(patch), headRepository: SAMPLE_REPOSITORY, ...patch };
+}
 
 const NO_PULL_STATES: readonly WorkState[] = Object.freeze([
   'plan',
@@ -381,7 +385,13 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     b.files.texts.set(`${SAMPLE_RUN_DIR}/result.json`, '{"runId":"r"}');
     const written = valueOf(
       await run(
-        writeFollowUp(b.files, out.order, { kind: 'gate', gate: 'lint', log: 'l', round: 1 }),
+        writeFollowUp(b.files, out.order, {
+          kind: 'gate',
+          gate: 'lint',
+          round: 1,
+          findings: [],
+          effectsDone: 0,
+        }),
       ),
     );
     expect(written).toStrictEqual({ k: 3, path: `${SAMPLE_RUN_DIR}/work-order-3.md` });
@@ -743,5 +753,114 @@ describe('work-order stage time: unit tests generated from this BDD description:
     const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
     expect(out.kind).toBe('failed');
     expect(out).not.toHaveProperty('stageSince');
+  });
+});
+
+describe('work-order PR in a fork: unit tests generated from this BDD description: Given a PR whose head is in another repository, When prepareOrder runs, Then a write order ends before the worktree with pull-head-in-fork (ADWO-90), a head repository that differs only in case is not a fork (ADWO-90B), and a read order does not take the branch of the fork as its branch (ADWO-91)', () => {
+  it('[ADWO-90] a green order on a fork PR ends as pull-head-in-fork with no worktree made (invalid)', async () => {
+    for (const state of ['green'] as const) {
+      const { b, out } = await prepare({
+        state,
+        pull: pullOf({ number: PULL, branch: 'fork-branch', headRepository: 'other/repo' }),
+      });
+      expect(out.kind === 'failed' ? out.cause : out.kind).toBe('pull-head-in-fork');
+      expect(METHODS(b)).not.toContain('addWorktree');
+      expect(b.log.events).toStrictEqual([
+        {
+          slot: b.claimed.slot,
+          runId: b.claimed.runId,
+          event: 'pull-head-in-fork',
+          detail: { head: 'other/repo', repository: SAMPLE_REPOSITORY },
+        },
+      ]);
+    }
+  });
+
+  it('[ADWO-90B] a head repository that differs from the configured one only in case is not a fork (exceptional)', async () => {
+    const { b, out } = await prepare({
+      state: 'green',
+      pull: pullOf({
+        number: PULL,
+        branch: 'pr-branch',
+        headRepository: SAMPLE_REPOSITORY.toUpperCase(),
+      }),
+    });
+    expect(out.kind).toBe('ordered');
+    expect(b.log.events).toStrictEqual([]);
+  });
+
+  it('[ADWO-91] a code review order on a fork PR is ordered and its branch is issue-<n>, not the branch of the fork (valid)', async () => {
+    const { out } = await prepare({
+      state: 'code-review',
+      pull: pullOf({ number: PULL, branch: 'fork-branch', headRepository: 'other/repo' }),
+    });
+    expect(out.kind).toBe('ordered');
+    expect(JSON.stringify(out.kind === 'ordered' ? out.order.worktree : null)).not.toContain(
+      'fork-branch',
+    );
+  });
+});
+
+function targetOf(out: Prepared): string | undefined {
+  return out.kind === 'ordered' ? out.targetBranch : undefined;
+}
+
+describe('the target branch of an order: unit tests generated from this BDD description: Given an item whose local branch holds commits, is checked out elsewhere, or whose PR has an own branch, When prepareOrder makes a detached or a branch worktree, Then the order records the branch that the runner pushes to, and a detached worktree does not change it (ADWO-92 to ADWO-96)', () => {
+  it('[ADWO-92] green: local branch with own commits and a remote branch gives a detached worktree and the target issue-12 (valid)', async () => {
+    const { out } = await prepare({
+      state: 'green',
+      remote: true,
+      pull: pullOf({ number: PULL, branch: 'issue-12' }),
+      git: {
+        branches: { 'issue-12': { sha: SAMPLE_SHA, ownCommits: 2, checkedOutAt: undefined } },
+      },
+    });
+    expect(out.kind === 'ordered' ? out.order.worktree?.branch : 'x').toBeNull();
+    expect(out.kind === 'ordered' ? out.order.worktree?.detached : false).toBe(true);
+    expect(targetOf(out)).toBe('issue-12');
+  });
+
+  it('[ADWO-93] green: local branch checked out in another worktree gives a detached worktree and the target issue-12 (valid)', async () => {
+    const { out } = await prepare({
+      state: 'green',
+      remote: true,
+      pull: pullOf({ number: PULL, branch: 'issue-12' }),
+      git: {
+        branches: {
+          'issue-12': { sha: SAMPLE_SHA, ownCommits: 0, checkedOutAt: '/main/.worktrees/old' },
+        },
+      },
+    });
+    expect(out.kind === 'ordered' ? out.order.worktree?.branch : 'x').toBeNull();
+    expect(targetOf(out)).toBe('issue-12');
+  });
+
+  it('[ADWO-94] green: local commits and no remote branch give a detached worktree and the target issue-12 (valid)', async () => {
+    const { out } = await prepare({
+      state: 'green',
+      pull: pullOf({ number: PULL, branch: 'issue-12' }),
+      git: {
+        branches: { 'issue-12': { sha: SAMPLE_SHA, ownCommits: 2, checkedOutAt: undefined } },
+      },
+    });
+    expect(out.kind === 'ordered' ? out.order.worktree?.branch : 'x').toBeNull();
+    expect(targetOf(out)).toBe('issue-12');
+  });
+
+  it('[ADWO-95] green with an own PR on another branch records that head branch as the target (valid)', async () => {
+    const { out } = await prepare({
+      state: 'green',
+      remote: true,
+      pull: pullOf({ number: PULL, branch: 'feature-x' }),
+    });
+    expect(targetOf(out)).toBe('feature-x');
+  });
+
+  it('[ADWO-96] a review order on a fork PR records issue-12 and never the branch of the fork (valid)', async () => {
+    const { out } = await prepare({
+      state: 'code-review',
+      pull: pullOf({ number: PULL, branch: 'fork-branch', headRepository: 'other/repo' }),
+    });
+    expect(targetOf(out)).toBe('issue-12');
   });
 });

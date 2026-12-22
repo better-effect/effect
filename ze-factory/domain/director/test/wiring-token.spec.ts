@@ -97,10 +97,11 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
     expect(deps.capCut()).toBe(true);
   });
 
-  it('[ADWK-10] the finish deps carry the preflight command and the frozen patterns of the config (valid)', () => {
+  it('[ADWK-10] the finish deps carry the preflight and plan-base commands and the frozen patterns of the config (valid)', () => {
     const base = testDeps({ state: sampleState() });
     const config = sampleConfig({
       preflight: ['pnpm', 'run', 'preflight'],
+      planBase: ['node', 'plan-base.ts', '--file'],
       frozenPaths: ['\\.snap$', '^spec/'],
     });
     const c: WiringContext = {
@@ -112,6 +113,7 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
       session: sessionDepsOf(c, new Set<string>()),
     });
     expect(deps.commands.preflight).toStrictEqual(['pnpm', 'run', 'preflight']);
+    expect(deps.commands.planBase).toStrictEqual(['node', 'plan-base.ts', '--file']);
     expect(deps.commands.frozenPaths).toStrictEqual(['\\.snap$', '^spec/']);
     expect(deps.commands.redScope).toStrictEqual(config.redScope);
     expect(deps.commands.cleanRoom).toStrictEqual(config.cleanRoom);

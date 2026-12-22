@@ -73,6 +73,7 @@ export function quietSteps(): Steps {
     prepareOrder: () =>
       done({
         kind: 'ordered',
+        targetBranch: 'issue-12',
         order: sampleOrder(),
         step: 'read',
         note: undefined,

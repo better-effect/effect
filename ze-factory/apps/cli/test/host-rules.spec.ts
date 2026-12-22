@@ -17,7 +17,7 @@ const GH_RULE =
 const WORKTREE = '/main/.worktrees/red-12';
 const MAIN_CLONE_RULE = `The main clone is read only for you. Run every git command and every file edit inside your worktree \`${WORKTREE}\`: write \`git -C ${WORKTREE} ...\`. Never stage, check out, restore or apply anything in the main clone.`;
 const GATES_RULE =
-  'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. The agent-director runs the gates after your result and sends a failed gate back to you.';
+  'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. After your result the agent-director runs the gates of this state and sends a failed gate back to you.';
 
 function rulesOfHost(): readonly string[] {
   const scripted = scriptedCore(() => ({ kind: 'exec-error', reason: 'not-installed' }));
@@ -58,12 +58,25 @@ describe('worker rules of the session host: unit tests generated from this BDD d
     expect(rules[7]).toBe('Give a token to no command. A worker session has no token.');
   });
 
-  it('[ADHR-02] a read-only order differs from the write order only in rule 1 and in the main clone rule (valid)', () => {
+  it('[ADHR-02] a read-only order differs from the write order only in rule 1, the main clone rule, the commit rule, the test rule and the two sentences about a push (valid)', () => {
     const write = orderRulesOf(WORKTREE, rulesOfHost());
     const readOnly = orderRulesOf(null, rulesOfHost());
-    expect(readOnly).toHaveLength(11);
-    expect(readOnly.slice(1)).toStrictEqual(
-      write.slice(1).filter((rule) => rule !== MAIN_CLONE_RULE),
+    expect(readOnly).toHaveLength(10);
+    const pushFree = (rule: string): boolean =>
+      !rule.startsWith('Do not call `gh`') && !rule.startsWith('A step that tells you');
+    expect(readOnly.slice(1, -2).filter(pushFree)).toStrictEqual(
+      write
+        .slice(1, -2)
+        .filter(
+          (rule) =>
+            pushFree(rule) &&
+            rule !== MAIN_CLONE_RULE &&
+            !rule.startsWith('Commit in the worktree'),
+        ),
+    );
+    expect(readOnly.join('\n')).toContain('Push is not an effect of this state.');
+    expect(readOnly.at(-2)).toBe(
+      'Run a test, a build or a measurement only in a scratch worktree.',
     );
     expect(readOnly[0]).not.toBe(write[0]);
   });

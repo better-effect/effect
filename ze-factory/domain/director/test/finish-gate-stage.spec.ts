@@ -1,0 +1,115 @@
+import { describe, expect, it } from '@rstest/core';
+import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
+import type { ResultEffect } from '@better-effect/zf-model';
+import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
+import type { FinishSeed } from '../src/testkit/finish-bench.ts';
+
+const backToPlan: ResultEffect = {
+  kind: 'swap-state-label',
+  from: 'red',
+  to: 'plan',
+  row: 'red-to-plan',
+};
+const planGap: ResultEffect = {
+  kind: 'comment',
+  on: 'issue',
+  marker: 'plan-gap',
+  bodyFile: 'bodies/0.md',
+};
+
+describe('the gate stage: unit tests generated from this BDD description: Given a result with a push and a plan-gap hand-off, or a write run whose record holds no target branch, When the finish reaches the gate stage, Then the run ends as a defect, no gate runs and nothing is pushed (GST-01, GST-02), a write run with a branch goes through the gates (GST-03, GST-04), and a gate-tool-fault keeps the worktree and the commits, pushes nothing and gives the model no round (GST-05)', () => {
+  it('[GST-01] a plan-gap hand-off that reaches the gates ends the run as a defect with no gate run (invalid)', async () => {
+    const seed: FinishSeed = {
+      state: 'red',
+      effects: [{ kind: 'push' }, planGap, backToPlan],
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed, { 'bodies/0.md': 'The plan has a gap.' });
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '').toContain(
+      'cause: defect: a plan-gap hand-off reached the gates',
+    );
+    expect(bench.exec.calls.some((call) => call.args[0] === 'preflight')).toBe(false);
+  });
+
+  it('[GST-02] a write run whose record holds no target branch ends as a defect before any gate and any push (invalid)', async () => {
+    const seed: FinishSeed = {
+      state: 'red',
+      run: { targetBranch: '' },
+      effects: [{ kind: 'push' }],
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '').toContain(
+      'cause: defect: the run records no branch for a push',
+    );
+    expect(bench.exec.calls.some((call) => call.args[0] === 'preflight')).toBe(false);
+    expect(bench.git.calls.map((call) => call.method)).not.toContain('pushSha');
+  });
+
+  it('[GST-04] a detached write worktree with a recorded target branch reaches the gates and the gates use the target branch (valid)', async () => {
+    const seed: FinishSeed = {
+      state: 'green',
+      run: {
+        worktree: {
+          path: WORKTREE,
+          name: 'wt',
+          branch: null,
+          detached: true,
+          scratch: false,
+          madeByThisRun: true,
+        },
+      },
+      effects: [{ kind: 'push' }],
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    await runFinish(bench);
+    expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '').not.toContain(
+      'the run records no branch',
+    );
+    const calls = bench.git.calls.filter((call) => call.method === 'remoteHead');
+    expect(calls.map((call) => call.args[0])).toContain('issue-3562');
+  });
+
+  it('[GST-03] a write run with a recorded branch reaches the gates and is not a defect (valid)', async () => {
+    const seed: FinishSeed = {
+      state: 'red',
+      effects: [{ kind: 'push' }],
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    await runFinish(bench);
+    expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '').not.toContain(
+      'the run records no branch',
+    );
+    expect(bench.exec.calls.length).toBeGreaterThan(0);
+  });
+
+  it('[GST-05] a gate-tool-fault keeps the worktree, keeps the commits, pushes nothing and ends the run as failed with the fault as its cause (exceptional)', async () => {
+    const seed: FinishSeed = {
+      state: 'green',
+      effects: [{ kind: 'push' }],
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    const body = bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
+    expect(body).toContain('cause: gate-tool-fault: clean-room: the tool is missing');
+    expect(body).toContain(`worktree kept: ${WORKTREE} (commits are not pushed)`);
+    const methods = bench.git.calls.map((call) => call.method);
+    expect(methods).not.toContain('removeWorktree');
+    expect(methods).not.toContain('pushSha');
+    expect(methods).not.toContain('push');
+    expect(bench.followUps).toStrictEqual([]);
+  });
+});

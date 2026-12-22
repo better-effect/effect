@@ -3,6 +3,7 @@ import {
   DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_HEAVY_QUEUE,
+  DEFAULT_PLAN_BASE,
   DEFAULT_PREFLIGHT,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_TRUSTED_LOGINS,
@@ -46,6 +47,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
     sandboxWorkOrders: DEFAULT_SANDBOX_WORK_ORDERS,
     trustedLogins: DEFAULT_TRUSTED_LOGINS,
     preflight: DEFAULT_PREFLIGHT,
+    planBase: DEFAULT_PLAN_BASE,
     frozenPaths: DEFAULT_FROZEN_PATHS,
     ...patch,
   };

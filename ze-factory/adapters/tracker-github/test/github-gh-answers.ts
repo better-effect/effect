@@ -206,6 +206,11 @@ const ROUTES: readonly Route[] = [
     handle: () => ok(''),
   },
   {
+    method: 'GET',
+    pattern: /^repos\/octo\/repo\/actions\/runs\?/u,
+    handle: () => ok(''),
+  },
+  {
     method: 'POST',
     pattern: /^repos\/octo\/repo\/git\/refs$/u,
     handle: (world, args) => {

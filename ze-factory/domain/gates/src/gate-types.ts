@@ -3,6 +3,7 @@ import type {
   Command,
   DeniedVariables,
   Environment,
+  GateFinding,
   StateError,
   TrackerError,
 } from '@better-effect/zf-model';
@@ -15,6 +16,7 @@ export interface GateCommands {
   readonly cleanRoom: Command;
   readonly cacheFolder: string;
   readonly preflight: Command;
+  readonly planBase: Command;
   readonly frozenPaths: readonly string[];
 }
 export interface GateDeps {
@@ -22,6 +24,7 @@ export interface GateDeps {
   readonly git: GitPort;
   readonly readText: (file: string) => Op<string | undefined, StateError>;
   readonly exists: (file: string) => Op<boolean>;
+  readonly clearLog: (file: string) => Op<void, StateError>;
   readonly env: Environment;
   readonly denied: DeniedVariables;
   readonly passes: GatePassStore;
@@ -33,6 +36,8 @@ export interface GateInput {
   readonly state: 'red' | 'green';
   readonly slot: string;
   readonly issue: number;
+  readonly frozenSha: string | undefined;
+  readonly branch: string | undefined;
   readonly runID: string;
   readonly worktree: string;
   readonly mainClone: string;
@@ -53,8 +58,9 @@ export type GateResult =
   | {
       readonly kind: 'follow-up';
       readonly gate: GateName;
-      readonly why: string;
-      readonly logs: readonly string[];
+      readonly findings: readonly GateFinding[];
     }
   | { readonly kind: 'failed'; readonly cause: string };
-export type Step = Exclude<GateResult, { readonly kind: 'pass' }> | { readonly kind: 'ok' };
+export type Step =
+  | Exclude<GateResult, { readonly kind: 'pass' }>
+  | { readonly kind: 'ok'; readonly notes?: readonly string[] };

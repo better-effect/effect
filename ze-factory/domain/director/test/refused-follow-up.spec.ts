@@ -130,7 +130,8 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
     const texts = Object.values(files.runFiles()).join('\n---\n');
     expect(texts).toContain('Your result was refused: effect 1 (comment) was refused: no body.');
     expect(texts).toContain('The first 1 effects are done');
-    expect(texts).toContain('The gate `The gate lint failed: x` failed');
+    expect(texts).toContain('The gate `gate` failed after your result (round 1 of');
+    expect(texts).toContain('- The gate lint failed: x. Logs: `/l.log`.');
   });
   it('[ADRF-06] the run-ended event of a run that ends on its last refused effect carries the message of the refusal (invalid)', async () => {
     const bench = await started(seedOf({ run: { gateRounds: 3 } }), {
@@ -256,7 +257,7 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
     expect(plain.followUps[0]?.gate).toBeUndefined();
   });
 
-  it('[ADRF-21] the written follow-up text with gate findings equals the text without them, until the renderer reads them (invalid: pins no behaviour change)', async () => {
+  it('[ADRF-21] the written follow-up text names the gate and the findings that the stage passes, and falls back to the lines with no findings (valid)', async () => {
     const input = {
       kind: 'gate' as const,
       lines: ['The gate lint failed: x'],
@@ -277,6 +278,9 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
       expect(result.kind).toBe('ok');
       return Object.values(files.runFiles()).join('\n---\n');
     };
-    expect(await written(true)).toBe(await written(false));
+    const withFindings = await written(true);
+    expect(withFindings).toContain('The gate `lint` failed after your result');
+    expect(withFindings).toContain('- w. Logs: `/l`.\n  1');
+    expect(await written(false)).toContain('- The gate lint failed: x. Logs: `/l.log`.');
   });
 });

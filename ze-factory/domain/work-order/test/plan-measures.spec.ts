@@ -41,8 +41,11 @@ const BASE_KEY = `pnpm nx run tools-plan-base-check:run --output-style=static --
 const LINT_KEY = 'pnpm nx run tools:changed-lint --output-style=static';
 const APPEND_KEY =
   'sh -c for f in "$@"; do printf "\\n" >> "$f"; done sh packages/a/src/x.ts packages/a/test/x.spec.ts';
-const RESTORE_KEY =
-  'git -c core.hooksPath=/dev/null -c core.fsmonitor=false checkout -- packages/a/src/x.ts packages/a/test/x.spec.ts';
+const RESTORED = ['packages/a/src/x.ts', 'packages/a/test/x.spec.ts'];
+
+function restores(b: Bed): readonly (readonly unknown[])[] {
+  return b.git.calls.filter((call) => call.method === 'restorePaths').map((call) => call.args);
+}
 const PREPARE = [
   'pnpm install --frozen-lockfile --prefer-offline',
   'pnpm nx run-many -t build -p lint',
@@ -58,6 +61,7 @@ interface Seed {
   readonly stdout?: Readonly<Record<string, string>>;
   readonly errors?: Readonly<Record<string, readonly ExecError['reason'][]>>;
   readonly present?: readonly string[];
+  readonly restoreFails?: string;
   readonly abortAt?: string;
 }
 
@@ -95,6 +99,7 @@ function bed(seed: Seed = {}): Bed {
     },
   });
   const git = fakeGit({ head: HEAD, remote: { 'origin/main': HEAD } });
+  if (seed.restoreFails !== undefined) git.failNext('restorePaths', seed.restoreFails);
   const tracker = fakeTracker(
     {
       repository: SAMPLE_REPOSITORY,
@@ -147,7 +152,8 @@ const added = (b: Bed): number => b.git.calls.filter((c) => c.method === 'addWor
 describe('plan-measures: unit tests generated from this BDD description: Given a claimed plan or plan-review item with a saved issue body, a fake git, exec and run folder, When the order is prepared, Then the runner makes the scratch worktree at origin/main, runs the plan-base check on the saved body and changed-lint on the existing files of the How section, writes each output with its command line and exit code, lists the files and the worktree in the inputs of the order, records a failed or impossible measurement without stopping the order, restores the files, and stops on an abort', () => {
   it('[ADPM-01] plan: five prepare commands, the base check, the append, changed-lint and the restore, all in the scratch worktree', async () => {
     const { b } = await prepare();
-    expect(keys(b)).toStrictEqual([...PREPARE, BASE_KEY, APPEND_KEY, LINT_KEY, RESTORE_KEY]);
+    expect(keys(b)).toStrictEqual([...PREPARE, BASE_KEY, APPEND_KEY, LINT_KEY]);
+    expect(restores(b).map((args) => args[1])).toStrictEqual([RESTORED]);
     expect(b.exec.calls.slice(5).every((call) => call.cwd === SCRATCH)).toBe(true);
     expect(added(b)).toBe(1);
   });
@@ -199,7 +205,7 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
 
   it('[ADPM-07] plan-review runs the same measurements', async () => {
     const { b } = await prepare({ state: 'plan-review' });
-    expect(keys(b).slice(5)).toStrictEqual([BASE_KEY, APPEND_KEY, LINT_KEY, RESTORE_KEY]);
+    expect(keys(b).slice(5)).toStrictEqual([BASE_KEY, APPEND_KEY, LINT_KEY]);
   });
 
   it('[ADPM-08] a state that is neither plan nor plan-review makes no scratch worktree and writes no measurement', async () => {
@@ -245,19 +251,20 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
 
   it('[ADPM-12] changed-lint fails and the restore fails: both are written, the files stay named', async () => {
     const { b } = await prepare({
-      codes: { [LINT_KEY]: [1], [RESTORE_KEY]: [128] },
+      codes: { [LINT_KEY]: [1] },
+      restoreFails: 'fatal: cannot restore',
       stdout: { [LINT_KEY]: 'changed-lint: 2 files, 3 findings' },
     });
     const file = text(b, 'changed-lint.txt');
     expect(file).toContain('exit code: 1\nOne empty line was added to each of these 2 files');
-    expect(file).toContain('The empty lines were not removed: ran, exit code 128.');
+    expect(file).toContain('The empty lines were not removed: fatal: cannot restore.');
     expect(file).toContain('changed-lint: 2 files, 3 findings');
   });
 
   it('[ADPM-13] the empty lines cannot be added: changed-lint does not run, the restore does, the file says why', async () => {
     const { b } = await prepare({ codes: { [APPEND_KEY]: [1] } });
     expect(keys(b)).not.toContain(LINT_KEY);
-    expect(keys(b).at(-1)).toBe(RESTORE_KEY);
+    expect(restores(b)).toHaveLength(1);
     expect(
       text(b, 'changed-lint.txt').startsWith(
         `$ NX_DAEMON=false pnpm nx run tools:changed-lint --output-style=static\nexit code: none\nnot run: the empty lines were not added: ran, exit code 1\n`,
@@ -300,7 +307,7 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
   it('[ADPM-17] an abort during changed-lint stops the order after the restore ran', async () => {
     const { b, out } = await prepare({ abortAt: LINT_KEY });
     expect(out.kind).toBe('stopped');
-    expect(keys(b).at(-1)).toBe(RESTORE_KEY);
+    expect(restores(b)).toHaveLength(1);
   });
 
   it('[ADPM-18] a later request for the scratch worktree on origin/main reuses the measured one', async () => {

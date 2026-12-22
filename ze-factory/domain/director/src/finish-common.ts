@@ -110,7 +110,7 @@ export function roundOrFail(
         kind: input.effectsDone === undefined ? 'gate' : 'refused',
         lines: input.lines,
         files: input.files,
-        effectsDone: input.effectsDone ?? 0,
+        effectsDone: input.effectsDone ?? run.effectsDone,
         ...(input.gate === undefined ? {} : { gate: input.gate }),
       }),
     );

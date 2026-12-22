@@ -2,6 +2,7 @@ import { err, ok } from '@better-effect/kernel';
 import type { Clock, OpResult } from '@better-effect/kernel';
 import type { Blocker } from '@better-effect/tools-pick';
 import type {
+  GroupRun,
   IssueSnapshot,
   PullSnapshot,
   QueueState,
@@ -150,6 +151,10 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
           (pull): QueueState =>
             seed.queues?.[pr] ?? { state: 'none', headSha: pull.headSha, entry: null, events: [] },
         ),
+      ),
+    groupRuns: (pr, removedAt) =>
+      inv('groupRuns', [pr, removedAt], () =>
+        withPull(pr, false, (): readonly GroupRun[] => seed.groupRuns?.[pr] ?? []),
       ),
     dependencies: (n) => inv('dependencies', [n], () => ok(blockers.get(n) ?? [])),
     claimRefs: () => inv('claimRefs', [], () => ok([...refs].filter((r) => r.includes('claim/')))),

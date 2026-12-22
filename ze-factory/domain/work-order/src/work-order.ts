@@ -32,20 +32,22 @@ import { routeInputOf, routeOf } from './route.ts';
 import type { NoModelRoute, RouteResult } from './route.ts';
 import { markersOf, stageSinceOf } from '@better-effect/zf-process-rules';
 import type { Marker } from '@better-effect/zf-process-rules';
-import { readSnapshot, unknownCheckWords } from './snapshot.ts';
-import type { SnapshotUnreadable } from './snapshot.ts';
+import { unknownCheckWords } from './snapshot.ts';
 import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
+import { snapshotOf } from './order-snapshot.ts';
 import { writeOrder } from './order-write.ts';
 import type { PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
 
 export { orderOf } from './order-build.ts';
+export { followUpOf, nextFollowUpIndex, writeFollowUp, writeOrder } from './order-write.ts';
 export type { OrderParts, PrepareContext } from './order-build.ts';
 
 export type Prepared =
   | {
       readonly kind: 'ordered';
       readonly order: WorkOrder;
+      readonly targetBranch: string;
       readonly step: string;
       readonly note: string | undefined;
       readonly stageSince: string | null;
@@ -62,34 +64,40 @@ export type Prepared =
       readonly worktree: WorktreeRecord | undefined;
     }
   | { readonly kind: 'stopped'; readonly worktree: WorktreeRecord | undefined };
+const WRITE_STATES: readonly string[] = Object.freeze(['red', 'green']);
 
-type Snapshotted =
-  | {
-      readonly kind: 'read';
-      readonly snapshot: ItemSnapshot;
-      readonly queue: QueueState | undefined;
-    }
-  | { readonly kind: 'unreadable'; readonly detail: string };
-
-function snapshotOf(context: PrepareContext, claimed: Claimed): Op<Snapshotted> {
-  return recover(
-    map(
-      readSnapshot(context.tracker, {
-        issue: claimed.issue,
-        pull: claimed.pull,
-        state: claimed.state,
-        claimRefs: claimed.snapshot.claimRefs,
-        now: context.now(),
-      }),
-      (view): Snapshotted => ({ kind: 'read', snapshot: view.snapshot, queue: view.queue }),
-    ),
-    {
-      SnapshotUnreadable: (error: SnapshotUnreadable): Snapshotted => ({
-        kind: 'unreadable',
-        detail: `${error.read}: ${error.failure}`,
-      }),
-    },
+function inForkOf(context: PrepareContext, snapshot: ItemSnapshot): boolean {
+  return (
+    snapshot.pull !== undefined &&
+    snapshot.pull.headRepository.toLowerCase() !== context.repository.toLowerCase()
   );
+}
+
+function forkEnd(
+  context: PrepareContext,
+  claimed: Claimed,
+  snapshot: ItemSnapshot,
+): Prepared | undefined {
+  const { pull } = snapshot;
+  if (pull === undefined || !inForkOf(context, snapshot) || !WRITE_STATES.includes(claimed.state)) {
+    return undefined;
+  }
+  context.log?.event({
+    slot: claimed.slot,
+    runId: claimed.runId,
+    event: 'pull-head-in-fork',
+    detail: { head: pull.headRepository, repository: context.repository },
+  });
+  return failed(
+    'pull-head-in-fork',
+    `the head of PR #${String(pull.number)} is in ${pull.headRepository}, not in ${context.repository}: a write order cannot push to it`,
+    undefined,
+  );
+}
+
+function branchOf(context: PrepareContext, claimed: Claimed, snapshot: ItemSnapshot): string {
+  const own = inForkOf(context, snapshot) ? undefined : snapshot.pull?.branch;
+  return own === undefined || own === '' ? `issue-${String(claimed.issue)}` : own;
 }
 
 function failed(cause: string, detail: string, worktree: WorktreeRecord | undefined): Prepared {
@@ -338,6 +346,7 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     return {
       kind: 'ordered',
       order,
+      targetBranch: input.branch,
       step: route.step,
       note: noteOf(tree.note, snapshot),
       stageSince: stageSinceOf(markers) ?? null,
@@ -366,7 +375,9 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
       };
     }
     if (aborted()) return { kind: 'stopped', worktree: undefined };
-    const branch = snapshot.pull?.branch ?? `issue-${String(claimed.issue)}`;
+    const forked = forkEnd(context, claimed, snapshot);
+    if (forked !== undefined) return forked;
+    const branch = branchOf(context, claimed, snapshot);
     const tree = await ctx.use(treeOf(context, claimed, snapshot, branch));
     if (tree.kind === 'end') return tree.end;
     return ctx.use(

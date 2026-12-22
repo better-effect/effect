@@ -240,13 +240,15 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(names(b)).toContain('issue.md');
   });
 
-  it('[ADIR-09] the own issue in decide before the pick is posted: result-invalid', async () => {
+  it('[ADIR-09] the own issue in decide before the pick is posted: a failed-request file and a follow-up, not a failed run (invalid)', async () => {
     const b = bed({ state: 'decide', pickPosted: false });
-    const out = await answer(b, [{ kind: 'issue', number: ISSUE }]);
-    expect(out).toStrictEqual({
-      kind: 'failed',
-      cause: 'result-invalid',
-      detail: 'decide: the comments before the pick',
+    const out = followUp(await answer(b, [{ kind: 'issue', number: ISSUE }]));
+    expect(b.files.texts.get(`${INPUTS}/issue-12-r1.md`)).toBe(
+      'request failed: refused: the comments of the decision come after your pick; post your pick first, as "How you answer" says\n',
+    );
+    expect(out.cause).toMatchObject({
+      kind: 'inputs',
+      failed: [{ asked: 'issue 12', file: `${SAMPLE_RUN_DIR}/inputs/issue-12-r1.md` }],
     });
   });
 

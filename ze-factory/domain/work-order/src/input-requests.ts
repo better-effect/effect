@@ -2,15 +2,9 @@ import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError, Read } from '@better-effect/zf-model';
-import {
-  collectInputs,
-  decideCommentFiles,
-  FAILED_LOG_LINES,
-  issueText,
-  lastLines,
-  writeInputs,
-} from './inputs.ts';
+import { collectInputs, decideCommentFiles, issueText, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
+import { cutJSONList, LIST_NOTE, logTail, shortened } from './input-cut.ts';
 import { MAX_INPUT_ROUNDS, readOf } from '@better-effect/zf-model';
 import {
   askedOf,
@@ -33,8 +27,8 @@ import { scratchGathered, scratchOf, scratchTargetOf } from './scratch-request.t
 import type { ScratchRequest } from './scratch-request.ts';
 import { checkStateOf, readSnapshot } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
-import { writeFollowUp } from './order-write.ts';
-import type { FollowUpCause } from './work-order-text.ts';
+import { writeFollowUp } from './work-order.ts';
+import type { FollowUpCause } from './follow-up-text.ts';
 
 export { askedOf, MAX_INPUT_ROUNDS, requestFilesOf, SCRATCH_NOTE, SEARCH_LIMIT };
 export type { Answered, InputRequest, RequestContext, RequestRun };
@@ -84,7 +78,14 @@ function gatherIssue(
       return { files: [head, ...gathered.files], failed: gathered.failed };
     }
     return {
-      files: [head, input(second, `Every comment of ${label}.`, json(comments.value))],
+      files: [
+        head,
+        input(
+          second,
+          `Every comment of ${label}. ${LIST_NOTE}`,
+          json(cutJSONList('comments', comments.value, shortened).value),
+        ),
+      ],
       failed: [],
     };
   });
@@ -106,7 +107,11 @@ function gatherPull(
     return {
       files: [
         input(first, `${label}: number, title, body, state and head.`, json(view)),
-        input(second, `Every comment of ${label}.`, json(comments.value)),
+        input(
+          second,
+          `Every comment of ${label}. ${LIST_NOTE}`,
+          json(cutJSONList('comments', comments.value, shortened).value),
+        ),
         input(third, `Every review of ${label}.`, json(reviews)),
         input(fourth, `Every inline review comment of ${label}.`, json(reviewComments)),
         input(
@@ -146,11 +151,7 @@ function gatherOther(
     return text.ok
       ? {
           files: [
-            input(
-              first,
-              `The failed steps of CI run ${String(request.run)}.`,
-              lastLines(text.value, FAILED_LOG_LINES),
-            ),
+            input(first, `The failed steps of CI run ${String(request.run)}.`, logTail(text.value)),
           ],
           failed: [],
         }
@@ -158,20 +159,20 @@ function gatherOther(
   });
 }
 
-type Own = Gathered | { readonly refused: string };
+const DECIDE_BEFORE_PICK =
+  'refused: the comments of the decision come after your pick; post your pick first, as "How you answer" says';
 
-function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<Own> {
+function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<Gathered> {
   const { order, claimed } = run;
   const name = `issue-${String(order.issue.number)}-r${String(round)}.md`;
   const failedTo = (text: string): Gathered => ({
     files: [input(name, 'The error of a request that failed.', `request failed: ${text}\n`)],
     failed: [{ asked: `issue ${String(order.issue.number)}`, file: name }],
   });
-  const raw: Op<Own, SnapshotUnreadable | StateError> = op<{
+  const raw: Op<Gathered, SnapshotUnreadable | StateError> = op<{
     errors: SnapshotUnreadable | StateError;
-  }>('gather-own')(async (ctx): Promise<Own> => {
-    if (order.state === 'decide' && !run.pickPosted)
-      return { refused: 'decide: the comments before the pick' };
+  }>('gather-own')(async (ctx): Promise<Gathered> => {
+    if (order.state === 'decide' && !run.pickPosted) return failedTo(DECIDE_BEFORE_PICK);
     const view = await ctx.use(
       readSnapshot(context.tracker, {
         issue: order.issue.number,
@@ -201,9 +202,9 @@ function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<
     return { files, failed: [] };
   });
   return recover(raw, {
-    SnapshotUnreadable: (error: SnapshotUnreadable): Own =>
+    SnapshotUnreadable: (error: SnapshotUnreadable): Gathered =>
       failedTo(`${error.failure}: ${error.message}`),
-    StateError: (error: StateError): Own => failedTo(`state: ${error.message}`),
+    StateError: (error: StateError): Gathered => failedTo(`state: ${error.message}`),
   });
 }
 
@@ -217,7 +218,7 @@ function gatherFor(
   request: Exclude<InputRequest, ScratchRequest>,
   names: readonly string[],
   round: number,
-): Op<Own> {
+): Op<Gathered> {
   switch (request.kind) {
     case 'issue':
       return request.number === run.order.issue.number
@@ -266,8 +267,6 @@ export function answerRequests(
       searches += request.kind === 'search' ? 1 : 0;
       const names = requestFilesOf(request, round, searches);
       const gathered = await ctx.use(gatherFor(context, run, request, names, round));
-      if ('refused' in gathered)
-        return { kind: 'failed', cause: 'result-invalid', detail: gathered.refused };
       list.push(...gathered.files);
       failed.push(...gathered.failed);
     }

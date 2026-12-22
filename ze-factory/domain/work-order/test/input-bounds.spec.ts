@@ -90,9 +90,9 @@ describe('input bounds: unit tests generated from this BDD description: Given th
     expect(bound.edits[0]).toStrictEqual(edits[0]);
     expect(bound.edits.at(-1)).toStrictEqual(edits[19]);
     expect(bound.edits.length).toBeLessThan(20);
-    expect(sizeOf({ totalCount: 20, edits: bound.edits })).toBeLessThanOrEqual(
-      INPUT_FILE_LIMIT + 100,
-    );
+    expect(
+      sizeOf({ totalCount: bound.totalCount, truncated: bound.truncated, edits: bound.edits }),
+    ).toBeLessThanOrEqual(INPUT_FILE_LIMIT);
     expect(bound.edits.map((each) => each.editedAt)).toStrictEqual(
       bound.edits.map((each) => each.editedAt).toSorted(),
     );

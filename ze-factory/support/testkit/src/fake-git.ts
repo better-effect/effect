@@ -30,6 +30,7 @@ export interface GitSeed {
   readonly files?: Readonly<Record<string, string>>;
   readonly commonDir?: string;
   readonly changed?: readonly string[];
+  readonly changedBy?: Readonly<Record<string, readonly string[]>>;
   readonly processes?: Readonly<Record<string, readonly ProcessEntry[]>>;
   readonly merge?: 'merged' | 'conflict';
   readonly commits?: number;
@@ -230,7 +231,9 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('revParse', cwd === undefined ? [ref] : [ref, cwd], () => ok(shaOf(ref))),
     showFile: (ref, path) => inv('showFile', [ref, path], () => ok(seed.files?.[`${ref}:${path}`])),
     changedFiles: (from, to, paths) =>
-      inv('changedFiles', [from, to, paths], () => ok(seed.changed ?? [])),
+      inv('changedFiles', [from, to, paths], () =>
+        ok(seed.changedBy?.[`${from}..${to}`] ?? seed.changed ?? []),
+      ),
     diff: (cwd, range, namesOnly) =>
       inv('diff', [cwd, range, namesOnly], () => ok(seed.diff ?? '')),
     remoteHead: (branch) => inv('remoteHead', [branch], () => ok(remote.get(branch))),

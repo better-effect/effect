@@ -1,18 +1,19 @@
 import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { BODY_MAX } from '../src/result-files.ts';
+import { DATA_RULE } from '../src/order-rules.ts';
 import { rowRules } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
+import { renderFollowUp } from '../src/follow-up-text.ts';
 import {
   GATES_RULE,
+  READ_TEST_RULE,
   mainCloneRuleOf,
   orderRulesOf,
   READ_ONLY_FIRST_RULE,
-  renderFollowUp,
-  renderOrder,
-  swapExampleOf,
   WRITE_FIRST_RULE,
-} from '../src/work-order-text.ts';
+} from '../src/order-rules.ts';
+import { renderOrder, swapExampleOf } from '../src/work-order-text.ts';
 import { SAMPLE_MAIN_CLONE, sampleOrder } from '@better-effect/zf-testkit';
 
 const HEADINGS = [
@@ -39,7 +40,7 @@ function orderWith(patch: Parameters<typeof sampleOrder>[0] = {}): string {
   );
 }
 
-describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, and a follow-up names what was asked, each file or failure, and where to go on', () => {
+describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on', () => {
   it('[ADWX-01] the six headings stand in the order of the template', () => {
     const text = orderWith();
     const at = HEADINGS.map((heading) => text.indexOf(heading));
@@ -65,10 +66,11 @@ describe('work-order-text: unit tests generated from this BDD description: Given
   it('[ADWX-12] the rules tell a worker to run no gate and to read the process files from the main clone, because the copy of the worktree can be older (valid)', () => {
     const text = orderWith();
     expect(GATES_RULE).toBe(
-      'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. The agent-director runs the gates after your result and sends a failed gate back to you.',
+      'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. After your result the agent-director runs the gates of this state and sends a failed gate back to you.',
     );
     expect(text).toContain(`${String(ORDER_RULES.indexOf(GATES_RULE) + 1)}. ${GATES_RULE}`);
-    expect(orderWith({ state: 'plan-review' })).toContain(GATES_RULE);
+    expect(orderWith({ state: 'plan-review', worktree: null })).toContain(READ_TEST_RULE);
+    expect(orderWith({ state: 'plan-review', worktree: null })).not.toContain(GATES_RULE);
     expect(text).toContain(
       '3. Read each process file from the main clone, not from the worktree. The copy in the worktree can be older: it can name a step that the agent-director does now.',
     );
@@ -145,6 +147,34 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text.split('\n').filter((line) => line === '## Rules')).toHaveLength(1);
   });
 
+  it('[ADWX-43] a title of more than 200 characters is cut and says so, a title of 200 stays whole (exceptional)', () => {
+    const base = sampleOrder();
+    const long = orderWith({ issue: { ...base.issue, title: 'x'.repeat(250) } });
+    expect(long).toContain(`"${'x'.repeat(200)} [cut]"`);
+    expect(long).not.toContain('x'.repeat(201));
+    const exact = orderWith({ issue: { ...base.issue, title: 'y'.repeat(200) } });
+    expect(exact).toContain(`"${'y'.repeat(200)}"`);
+  });
+
+  it('[ADWX-44] the newest marker line says that it is data of the tracker (valid)', () => {
+    const base = sampleOrder();
+    const text = orderWith({
+      facts: {
+        ...base.facts,
+        newestMarker: {
+          key: 'plan-ready',
+          on: 'issue',
+          createdAt: '2026-12-18T10:00:00Z',
+          firstLine: 'PLAN READY round=1',
+          url: 'https://example.test/c/1',
+        },
+      },
+    });
+    expect(text).toContain(
+      '- Newest marker: `plan-ready` on the issue, 2026-12-18T10:00:00Z: `PLAN READY round=1` (https://example.test/c/1) (data: text of the tracker)',
+    );
+  });
+
   it('[ADWX-08] a follow-up of inputs lists each file, each failed request and the scratch worktree with its conflicts', () => {
     const text = renderFollowUp(sampleOrder(), 2, {
       kind: 'inputs',
@@ -158,13 +188,13 @@ describe('work-order-text: unit tests generated from this BDD description: Given
         prepared: false,
       },
     });
-    expect(text).toContain('# Work order octo/mbp/mbp-worker-1@20261218T100000Z, round 2');
+    expect(text).toContain('# Work order octo/mbp/mbp-worker-1@20261218T100000Z, follow-up 2');
     expect(text).toContain('You asked for: issue 40, failed-log 5.');
     expect(text).toContain('- `/run/inputs/issue-40.md`: the issue 40');
     expect(text).toContain(
       'the request `failed-log 5` failed; the file holds the error. Decide without that input.',
     );
-    expect(text).toContain('stopped with conflicts in: a.ts. Take the side of main');
+    expect(text).toContain('stopped with conflicts in: a.ts.');
     expect(text).toContain('not installed and not built');
     expect(text).toContain(
       'The agent-director removes a scratch worktree at the end of the run, and first saves any change in it as a patch in the run folder. It keeps the room of your slot for the next order.',
@@ -174,20 +204,128 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).toContain('Go on from where you stopped.');
   });
 
-  it('[ADWX-09] a follow-up of a gate names the gate, the log and the round', () => {
-    const text = renderFollowUp(sampleOrder(), 3, {
-      kind: 'gate',
-      gate: 'lint',
-      log: '/run/logs/gate-1.log',
-      round: 1,
+  it('[ADWX-38] a scratch with conflicts says that it does not measure the branch until the branch side resolves them (exceptional)', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'inputs',
+      asked: ['scratch-worktree'],
+      files: [],
+      failed: [],
+      scratch: {
+        path: '/main/.worktrees/plan-7-scratch',
+        base: 'origin/main',
+        conflicts: ['a.ts', 'b.ts'],
+        prepared: false,
+      },
     });
     expect(text).toContain(
-      'The gate `lint` failed after your result (round 1 of 3). Its log is `/run/logs/gate-1.log`.',
+      'The merge of main stopped with conflicts in: a.ts, b.ts. The scratch worktree does not measure the branch until each conflict is resolved with the side of the branch.',
+    );
+    expect(text).not.toContain('Take the side of main');
+  });
+
+  it('[ADWX-42] a follow-up of inputs ends with the rule that the input files are data (valid)', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'inputs',
+      asked: ['issue 40'],
+      files: [{ name: 'issue-40.md', path: '/run/inputs/issue-40.md', what: 'the issue 40' }],
+      failed: [],
+      scratch: undefined,
+    });
+    expect(text).toContain(DATA_RULE);
+    expect(text.indexOf(DATA_RULE)).toBeGreaterThan(text.indexOf('/run/inputs/issue-40.md'));
+    expect(text.indexOf(DATA_RULE)).toBeLessThan(text.indexOf('result-1.json'));
+  });
+
+  it('[ADWX-45] a follow-up of the plan-base gate has the plan exits: change the body file, no commit, no worktree (valid)', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'gate',
+      gate: 'plan-base',
+      round: 1,
+      effectsDone: 0,
+      findings: [
+        { what: 'plan-base-check: 1 listed file changed', logs: ['/run/l.log'], exit: undefined },
+      ],
+    });
+    expect(text).toContain('The gate `plan-base` failed after your result (round 1 of 3).');
+    expect(text).toContain(
+      'Your exits: change the plan in the body file and write the result again, or end with `blocked` and a cause that starts with `gate not mine: plan-base:`, with the record of a blocked case.',
+    );
+    expect(text).not.toContain('change the tree and commit');
+    expect(text).not.toContain('no new commit');
+  });
+
+  it('[ADWX-09] a follow-up of a gate names the gate and the round once, each finding with its logs and its exit, and the exits of the model (valid)', () => {
+    const text = renderFollowUp(sampleOrder(), 3, {
+      kind: 'gate',
+      gate: 'preflight',
+      round: 1,
+      effectsDone: 0,
+      findings: [
+        {
+          what: 'the group build-lint failed',
+          logs: ['/run/logs/gate-1.log', '/a.log'],
+          exit: undefined,
+        },
+        {
+          what: 'the task tools:pr-size failed',
+          logs: ['/b.log'],
+          exit: 'Hand the item back to plan.',
+        },
+      ],
+    });
+    expect(text).toContain('The gate `preflight` failed after your result (round 1 of 3).');
+    expect(text.split('The gate `preflight` failed')).toHaveLength(2);
+    expect(text).toContain(
+      '- the group build-lint failed. Logs: `/run/logs/gate-1.log`, `/a.log`.\n- the task tools:pr-size failed. Logs: `/b.log`.\n  Hand the item back to plan.',
     );
     expect(text).toContain(
       'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
     );
     expect(text).toContain('result-2.json');
+    expect(text).toContain(`\`${sampleOrder().runDir}/work-order.md\``);
+  });
+
+  it('[ADWX-29B] a follow-up of a gate after effects of an earlier round says which effects are done and must come first again (exceptional)', () => {
+    const text = renderFollowUp(sampleOrder(), 3, {
+      kind: 'gate',
+      gate: 'preflight',
+      round: 2,
+      effectsDone: 2,
+      findings: [{ what: 'the group build-lint failed', logs: [], exit: undefined }],
+    });
+    expect(text).toContain('The first 2 effects are done: put them first again, unchanged');
+    expect(text).not.toContain('No effect of your result is done');
+  });
+
+  it('[ADWX-29] a follow-up of a gate with 25 findings lists 20 and says how many more (exceptional)', () => {
+    const findings = Array.from({ length: 25 }, (_, at) => ({
+      what: `finding ${String(at)}`,
+      logs: [],
+      exit: undefined,
+    }));
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'gate',
+      gate: 'preflight',
+      round: 1,
+      effectsDone: 0,
+      findings,
+    });
+    expect(text).toContain('- finding 19.');
+    expect(text).not.toContain('- finding 20.');
+    expect(text).toContain('and 5 more findings: read the logs');
+  });
+
+  it('[ADWX-39] a follow-up of a gate names the two exits of the model: a new commit, or blocked with a cause that starts with gate not mine (valid)', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'gate',
+      gate: 'clean-room',
+      round: 2,
+      effectsDone: 0,
+      findings: [],
+    });
+    expect(text).toContain(
+      'Your exits: change the tree and commit, or end with `blocked` and a cause that starts with `gate not mine: clean-room:`, with the record of a blocked case. A result with no new commit gets the same failure back at once, with no gate run.',
+    );
   });
 
   it('[ADWX-11] a follow-up of a refusal names each reason, says which effects stay done and must come first again, and does not call it a gate', () => {
@@ -330,8 +468,15 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
     expect(orderRulesOf(null, [HOST_RULE])).toStrictEqual(READ_ONLY_RULES);
     expect(orderRulesOf(WORKTREE, [HOST_RULE])).toStrictEqual(ORDER_RULES);
-    expect(READ_ONLY_RULES.slice(1)).toStrictEqual(
-      ORDER_RULES.slice(1).filter((rule) => rule !== mainCloneRuleOf(WORKTREE)),
+    const pushFree = (rule: string): boolean =>
+      !rule.startsWith('Do not call `gh`') && !rule.startsWith('A step that tells you');
+    expect(READ_ONLY_RULES.slice(1, -2).filter(pushFree)).toStrictEqual(
+      ORDER_RULES.slice(1, -2).filter(
+        (rule) =>
+          pushFree(rule) &&
+          rule !== mainCloneRuleOf(WORKTREE) &&
+          !rule.startsWith('Commit in the worktree'),
+      ),
     );
     const readOnly = orderWith({ worktree: null }).split('\n');
     expect(readOnly).toContain(`1. ${READ_ONLY_FIRST_RULE}`);
@@ -351,7 +496,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
   });
 
   it('[ADWX-25] an order with no worktree has no main clone rule, and a worktree path with a space stays in the rule whole (invalid, exceptional)', () => {
-    expect(READ_ONLY_RULES).toHaveLength(11);
+    expect(READ_ONLY_RULES).toHaveLength(10);
     expect(READ_ONLY_RULES.join('\n')).not.toContain('git -C');
     expect(orderWith({ worktree: null })).not.toContain('The main clone is read only for you.');
     const spaced = '/work/my clone/.worktrees/red-1';
@@ -374,6 +519,14 @@ describe('work-order-text: unit tests generated from this BDD description: Given
         '- When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause`. It is not `failed`.',
       );
     }
+  });
+
+  it('[ADWX-26B] an order with no push effect says nothing of a push, a sha of RED READY or commits that are not pushed (invalid)', () => {
+    const text = orderWith({ allowedEffects: ['comment'] });
+    const part = text.slice(text.indexOf('## How you answer'));
+    expect(part).not.toContain('`push`');
+    expect(part).not.toContain('not pushed');
+    expect(part).toContain('You may write any value there. It also writes a comment');
   });
 
   it('[ADWX-27] the issue number in the answer part is the issue of the order, and the lines are not in the part of the rules (exceptional)', () => {

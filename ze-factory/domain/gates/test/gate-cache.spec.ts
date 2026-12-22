@@ -8,7 +8,6 @@ import { CACHED_GATES } from '../src/gate-pass.ts';
 import { memoryPassStore } from '../src/gate-pass-memory.ts';
 import {
   GOOD_PREFLIGHT,
-  LINT_LOG,
   MAIN_SHA,
   NOW,
   RUNNER,
@@ -88,7 +87,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     }
   });
 
-  it('[GPS-03] a failed gate stores no pass, and the next run runs it again (invalid)', async () => {
+  it('[GPS-03] a failed gate stores no pass, and the same head gets the failure back at once with no gate run (invalid)', async () => {
     const made = setup({
       runner: RUNNER,
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout: PREFLIGHT_FAIL } }],
@@ -97,7 +96,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     expect(await storedGatesOf(made)).toStrictEqual(['vocabulary']);
     const heavy = heavyCalls(made).length;
     expect((await again(made)).kind).toBe('follow-up');
-    expect(heavyCalls(made).slice(heavy)).toStrictEqual(['preflight']);
+    expect(heavyCalls(made).slice(heavy)).toStrictEqual([]);
   });
 
   it('[GPS-04] a worktree that is dirty after a gate stores no pass, and a worktree that is dirty before the gate neither reads nor stores one (invalid)', async () => {
@@ -109,7 +108,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     }
   });
 
-  it('[GPS-05] a head that moved during the gate stores no pass for that gate (exceptional)', async () => {
+  it('[GPS-05] a head that moved during the gate stores no pass for that gate and is a follow-up of that gate (exceptional)', async () => {
     const made = setup({
       runner: RUNNER,
       tweak: (git): GitPort => ({
@@ -124,7 +123,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
           ),
       }),
     });
-    expect((await again(made)).kind).toBe('pass');
+    expect(await again(made)).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
     expect(await storedGatesOf(made)).not.toContain('vocabulary');
   });
 
@@ -159,6 +158,8 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     const names = await storedGatesOf(made);
     expect(names.every((name) => CACHED_GATES.includes(name))).toBe(true);
     expect(CACHED_GATES).toStrictEqual(['vocabulary', 'preflight', 'red-lint-types']);
+    expect(CACHED_GATES).not.toContain('main-merge');
+    expect(CACHED_GATES).not.toContain('frozen-paths');
   });
 
   it('[GPS-09] a pass that slot A saved is reused by slot B in the same process, and a store of another process starts empty (valid)', async () => {
@@ -196,11 +197,15 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
       ...made,
       deps: {
         ...made.deps,
-        readText: (file: string) => async () => {
-          await Promise.resolve();
-          if (file.endsWith('repository.log')) return ok(LINT_LOG);
-          return err(new StateError({ message: 'unreadable', file, problems: ['unreadable'] }));
-        },
+        readText: (file: string) =>
+          file.endsWith('.modules.yaml')
+            ? async () => {
+                await Promise.resolve();
+                return err(
+                  new StateError({ message: 'unreadable', file, problems: ['unreadable'] }),
+                );
+              }
+            : made.deps.readText(file),
       },
     };
     expect((await again(broken)).kind).toBe('pass');

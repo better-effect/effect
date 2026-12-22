@@ -260,6 +260,7 @@ function loopRig(
       bases.push(input.base);
       return done({
         kind: 'ordered',
+        targetBranch: 'issue-12',
         order: sampleOrder(),
         step: 'read',
         note: undefined,

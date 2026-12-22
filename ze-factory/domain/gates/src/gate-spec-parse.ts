@@ -3,6 +3,14 @@ import { settleSync } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { failedTasksOf, uncolored } from './gate-parse.ts';
 import { isReportHeader, readReport } from './gate-rstest-report.ts';
+import type { ReportFailure } from './gate-rstest-report.ts';
+
+export interface FailedCase {
+  readonly title: string | undefined;
+  readonly types: readonly string[];
+  readonly messages: readonly string[];
+  readonly files: readonly string[];
+}
 
 export interface SpecFailure {
   readonly path: string;
@@ -10,6 +18,7 @@ export interface SpecFailure {
   readonly folder: string | undefined;
   readonly task: string | undefined;
   readonly onlyTimeouts: boolean;
+  readonly cases: readonly FailedCase[];
 }
 
 export interface FailureReport {
@@ -28,6 +37,7 @@ interface Found {
   readonly path: string;
   readonly folder: string | undefined;
   readonly timeout: boolean;
+  readonly cases: readonly FailedCase[];
 }
 
 interface Analysis {
@@ -90,12 +100,12 @@ function looseFound(lines: readonly string[]): readonly Found[] {
   for (const line of lines) {
     const shaped = shapedSpec(line);
     if (shaped !== undefined) {
-      found.push({ path: shaped, folder: undefined, timeout: false });
+      found.push({ path: shaped, folder: undefined, timeout: false, cases: [] });
       continue;
     }
     if (!TIMEOUT_WORDS.some((word) => line.includes(word))) continue;
     for (const spec of specsOnLine(line))
-      found.push({ path: spec, folder: undefined, timeout: true });
+      found.push({ path: spec, folder: undefined, timeout: true, cases: [] });
   }
   return found;
 }
@@ -104,7 +114,7 @@ function candidatesIn(lines: readonly string[]): readonly Found[] {
   return lines.flatMap((line) => {
     const named = CANDIDATE.exec(line)?.[1];
     const spec = named === undefined ? undefined : specOfToken(named);
-    return spec === undefined ? [] : [{ path: spec, folder: undefined, timeout: false }];
+    return spec === undefined ? [] : [{ path: spec, folder: undefined, timeout: false, cases: [] }];
   });
 }
 
@@ -143,6 +153,11 @@ function regionsOf(lines: readonly string[]): {
   return { loose, regions };
 }
 
+function caseOf(failure: ReportFailure): FailedCase {
+  const { title, types, messages, files } = failure;
+  return { title, types, messages, files };
+}
+
 function analysisOf(lines: readonly string[]): Analysis {
   const { loose, regions } = regionsOf(lines);
   const reads = regions.map((region) => ({
@@ -150,7 +165,12 @@ function analysisOf(lines: readonly string[]): Analysis {
     read: readReport(region.lines),
   }));
   const found = reads.flatMap(({ folder, read }) =>
-    read.failures.map((failure) => ({ path: failure.path, folder, timeout: failure.timeout })),
+    read.failures.map((failure) => ({
+      path: failure.path,
+      folder,
+      timeout: failure.timeout,
+      cases: [caseOf(failure)],
+    })),
   );
   const named = [...found, ...looseFound(loose)];
   const cut = candidatesIn(loose);
@@ -227,7 +247,14 @@ function specOf(found: Found, task: string | undefined, place: LogPlace): SpecFa
   const repoPath = absolute === undefined ? undefined : insideRoot(place.root, absolute);
   const folder =
     base !== undefined && insideRoot(place.root, base) !== undefined ? base : undefined;
-  return { path: found.path, repoPath, folder, task, onlyTimeouts: found.timeout };
+  return {
+    path: found.path,
+    repoPath,
+    folder,
+    task,
+    onlyTimeouts: found.timeout,
+    cases: found.cases,
+  };
 }
 
 function merged(specs: readonly SpecFailure[]): readonly SpecFailure[] {
@@ -237,7 +264,13 @@ function merged(specs: readonly SpecFailure[]): readonly SpecFailure[] {
     const old = byKey.get(key);
     byKey.set(
       key,
-      old === undefined ? spec : { ...old, onlyTimeouts: old.onlyTimeouts && spec.onlyTimeouts },
+      old === undefined
+        ? spec
+        : {
+            ...old,
+            onlyTimeouts: old.onlyTimeouts && spec.onlyTimeouts,
+            cases: [...old.cases, ...spec.cases],
+          },
     );
   }
   return [...byKey.values()];

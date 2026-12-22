@@ -13,12 +13,21 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import { LINKED_FILE, LINKED_WHAT, linkedIssuesText } from './linked-issues.ts';
-import type { GitPort, IssueTrackerPort, PullRequestPort } from '@better-effect/zf-ports';
+import type {
+  GitPort,
+  IssueTrackerPort,
+  MergeQueuePort,
+  PullRequestPort,
+} from '@better-effect/zf-ports';
+import { groupFacts, removedAtOf } from './queue-group.ts';
+import type { GroupFacts } from './queue-group.ts';
 import { FAILED_EXCLUDED } from './route.ts';
 import type { Marker, MarkerText } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { attemptGit } from '@better-effect/zf-model';
 import { checkStateOf } from './snapshot.ts';
+import { cutJSONList, cutNote, cutTail, LIST_NOTE, logTail, shortened } from './input-cut.ts';
+import { INPUT_FILE_LIMIT } from './input-bounds.ts';
 import {
   HISTORY_FILE,
   HISTORY_WHAT,
@@ -51,6 +60,7 @@ export interface InputFacts {
   readonly rows: readonly TransitionRowView[];
   readonly failedLogs: ReadonlyMap<number, string>;
   readonly diff: DiffRead | undefined;
+  readonly group?: GroupFacts | undefined;
   readonly linked?: string | undefined;
   readonly nextQuestion?: string | undefined;
   readonly threads?: string | undefined;
@@ -68,9 +78,9 @@ export interface CollectInput {
   readonly questionQueue: number;
 }
 
-export const FAILED_LOG_LINES = 400;
 export const INPUTS_FOLDER = 'inputs';
 const JSON_INDENT = 2;
+const ISSUE_COMMENTS_WHAT = `Every comment of the issue, oldest first, with the trust of its author. ${LIST_NOTE}`;
 const CLAIM_KEYS: readonly string[] = Object.freeze(['claim', 'released']);
 
 function json(value: unknown): string {
@@ -111,6 +121,15 @@ function issueFile(snapshot: ItemSnapshot): InputFile {
   );
 }
 
+function trustedSource(snapshot: ItemSnapshot, marker: Marker): boolean {
+  if (marker.on === 'issue') {
+    return snapshot.issueComments.some((c) => c.id === marker.id && c.trusted);
+  }
+  return marker.kind === 'review'
+    ? (snapshot.pull?.reviews ?? []).some((r) => r.id === marker.id && r.trusted)
+    : snapshot.pullComments.some((c) => c.id === marker.id && c.trusted);
+}
+
 export function decideCommentFiles(
   snapshot: ItemSnapshot,
   markers: readonly Marker[],
@@ -122,19 +141,25 @@ export function decideCommentFiles(
     created: c.createdAt,
     updated: c.updatedAt,
     body: c.body,
+    trusted: c.trusted,
   }));
-  const lines = markers.map((m) => `${m.createdAt} ${m.key} ${m.on} ${m.url} ${m.firstLine}`);
-  const claims = markers
+  const trusted = markers.filter((marker) => trustedSource(snapshot, marker));
+  const lines = trusted.map((m) => `${m.createdAt} ${m.key} ${m.on} ${m.url} ${m.firstLine}`);
+  const claims = trusted
     .filter((m) => CLAIM_KEYS.includes(m.key))
     .map((m) => {
       const updated = snapshot.issueComments.find((c) => c.id === m.id)?.updatedAt ?? m.createdAt;
       return `${m.createdAt} ${String(m.id)} ${m.url} ${updated} ${m.firstLine}`;
     });
   return [
-    file('issue-comments.json', 'Every comment of the issue, oldest first.', json(comments)),
+    file(
+      'issue-comments.json',
+      ISSUE_COMMENTS_WHAT,
+      json(cutJSONList('comments', comments, shortened).value),
+    ),
     file(
       'markers.txt',
-      'One line per marker of the issue and the PR, oldest first.',
+      'One line per marker of the issue and the PR, oldest first. Only the markers of trusted authors are listed.',
       `${lines.join('\n')}\n`,
     ),
     file(
@@ -166,14 +191,26 @@ function pullFiles(snapshot: ItemSnapshot): readonly InputFile[] {
       'The PR: number, title, body, draft, merge state, head branch and commit.',
       json(view),
     ),
-    file('pr-comments.json', 'Every comment of the PR.', json(snapshot.pullComments)),
-    file('pr-reviews.json', 'Every review of the PR.', json(pull.reviews)),
+    file(
+      'pr-comments.json',
+      `Every comment of the PR. ${LIST_NOTE}`,
+      json(cutJSONList('comments', snapshot.pullComments, shortened).value),
+    ),
+    file(
+      'pr-reviews.json',
+      `Every review of the PR. ${LIST_NOTE}`,
+      json(cutJSONList('reviews', pull.reviews, shortened).value),
+    ),
     file(
       'pr-review-comments.json',
-      'Every inline review comment of the PR.',
-      json(pull.reviewComments),
+      `Every inline review comment of the PR. ${LIST_NOTE}`,
+      json(cutJSONList('comments', pull.reviewComments, shortened).value),
     ),
-    file('pr-checks.json', 'Each check of the head.', json(checks)),
+    file(
+      'pr-checks.json',
+      `Each check of the head. ${LIST_NOTE}`,
+      json(cutJSONList('checks', checks, (item) => item).value),
+    ),
   ];
 }
 
@@ -231,7 +268,17 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
     ...diffFiles(facts.diff),
     ...(facts.queue === undefined
       ? []
-      : [file('queue-state.json', 'The PR in the merge queue.', json(facts.queue))]),
+      : [
+          file(
+            'queue-state.json',
+            'The PR in the merge queue. After a removal it holds `groupChecks`: the runs of the merge group, or `error`. A failed run has its log in `failed-logs/`, at most 10 logs; `logOmitted` marks the others.',
+            json(
+              facts.group === undefined
+                ? facts.queue
+                : { ...facts.queue, groupChecks: facts.group.checks },
+            ),
+          ),
+        ]),
     ...question,
     transitions,
   ];
@@ -239,7 +286,7 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
 
 function readLog(tracker: PullRequestPort, run: number): Op<string> {
   return recover(
-    map(tracker.failedLog(run), (text) => lastLines(text, FAILED_LOG_LINES)),
+    map(tracker.failedLog(run), (text) => logTail(text)),
     {
       TrackerError: (error: TrackerError): string =>
         `request failed: ${error.class}: ${error.message}\n`,
@@ -250,7 +297,8 @@ function readLog(tracker: PullRequestPort, run: number): Op<string> {
 function readDiff(git: GitPort, input: CollectInput): Op<DiffRead | undefined> {
   return op('read-diff')(async (ctx) => {
     const remote = await ctx.use(attemptGit(git.remoteHead(input.branch)));
-    if (!remote.ok || remote.value === undefined) return undefined;
+    if (!remote.ok) return { kind: 'unreadable', text: remote.detail };
+    if (remote.value === undefined) return undefined;
     const range = `origin/main...origin/${input.branch}`;
     const patch = await ctx.use(attemptGit(git.diff(input.mainClone, range, false)));
     const names = await ctx.use(attemptGit(git.diff(input.mainClone, range, true)));
@@ -264,18 +312,60 @@ function readDiff(git: GitPort, input: CollectInput): Op<DiffRead | undefined> {
   });
 }
 
-export function collectInputs(
+interface LogFacts {
+  readonly failedLogs: Map<number, string>;
+  readonly group: GroupFacts | undefined;
+}
+
+function checkLogs(
   tracker: IssueTrackerPort & PullRequestPort,
+  input: CollectInput,
+): Op<Map<number, string>> {
+  return op('check-logs')(async (ctx) => {
+    const logs = new Map<number, string>();
+    if (input.state === 'decide') return logs;
+    for (const run of failedRuns(input.snapshot.pull?.checks ?? [])) {
+      logs.set(run, await ctx.use(readLog(tracker, run)));
+    }
+    return logs;
+  });
+}
+
+function groupOf(
+  tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
+  input: CollectInput,
+): Op<GroupFacts | undefined> {
+  return op('group-of')(async (ctx) => {
+    const removedAt = input.queue === undefined ? undefined : removedAtOf(input.queue);
+    const pullNumber = input.snapshot.pull?.number;
+    if (removedAt === undefined || pullNumber === undefined) return undefined;
+    return await ctx.use(
+      groupFacts(tracker, pullNumber, removedAt, (run) => readLog(tracker, run)),
+    );
+  });
+}
+
+function readLogs(
+  tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
+  input: CollectInput,
+): Op<LogFacts> {
+  return op('read-logs')(async (ctx) => {
+    const failedLogs = await ctx.use(checkLogs(tracker, input));
+    const group = await ctx.use(groupOf(tracker, input));
+    for (const [run, text] of group?.logs ?? []) {
+      if (!failedLogs.has(run)) failedLogs.set(run, text);
+    }
+    return { failedLogs, group };
+  });
+}
+
+export function collectInputs(
+  tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
   git: GitPort,
   input: CollectInput,
 ): Op<readonly InputFile[]> {
   return op('collect-inputs')(async (ctx) => {
-    const failedLogs = new Map<number, string>();
-    if (input.state !== 'decide') {
-      for (const run of failedRuns(input.snapshot.pull?.checks ?? [])) {
-        failedLogs.set(run, await ctx.use(readLog(tracker, run)));
-      }
-    }
+    const { failedLogs, group } = await ctx.use(readLogs(tracker, input));
     const diff = input.state === 'decide' ? undefined : await ctx.use(readDiff(git, input));
     const linked = await ctx.use(linkedIssuesText(tracker, input.markerTexts, input.snapshot));
     const nextQuestion = await ctx.use(nextQuestionText(tracker, input.questionQueue));
@@ -286,8 +376,25 @@ export function collectInputs(
     const history = wantsHistory(input.state)
       ? await ctx.use(historyText(tracker, input.snapshot.issue.number))
       : undefined;
-    return inputFilesOf({ ...input, failedLogs, diff, linked, nextQuestion, threads, history });
+    return inputFilesOf({
+      ...input,
+      failedLogs,
+      diff,
+      group,
+      linked,
+      nextQuestion,
+      threads,
+      history,
+    });
   });
+}
+
+function whereOf(name: string): string {
+  if (name === 'diff.patch' || name === 'files-changed.txt') {
+    return 'read the rest in a scratch worktree with git diff';
+  }
+  if (name.startsWith('failed-logs/')) return 'open the link of the check in pr-checks.json';
+  return 'ask for a narrower input with a request';
 }
 
 export function writeInputs(
@@ -299,8 +406,15 @@ export function writeInputs(
     const refs: OrderInput[] = [];
     for (const item of list) {
       const path = `${runDir}/${item.path}`;
-      await ctx.use(files.writeText(path, item.text));
-      refs.push({ name: item.name, path, what: item.what });
+      const cut = item.name.endsWith('.json')
+        ? { text: item.text, truncated: false, left: 0 }
+        : cutTail(item.text, INPUT_FILE_LIMIT, whereOf(item.name));
+      await ctx.use(files.writeText(path, cut.text));
+      refs.push({
+        name: item.name,
+        path,
+        what: cut.truncated ? `${item.what}${cutNote(cut.left)}` : item.what,
+      });
     }
     return refs;
   });

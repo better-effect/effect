@@ -147,6 +147,16 @@ export function queueContract(): readonly ContractCase<MergeQueuePort>[] {
       },
     },
     {
+      id: 'ADTK-46',
+      title: 'groupRuns of a known pull answers a list of runs',
+      kind: 'valid',
+      run: async ({ port, known }) =>
+        same(
+          Array.isArray(await valueOfOp(port.groupRuns(known.pull, '2026-12-18T10:00:00Z'))),
+          true,
+        ),
+    },
+    {
       id: 'ADTK-42',
       title: 'queuePull of a known pull completes',
       kind: 'valid',

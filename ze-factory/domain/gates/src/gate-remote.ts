@@ -1,0 +1,130 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { attempt } from '@better-effect/zf-model';
+import { toolFault } from './gate-fault.ts';
+import { failed, followUp } from './gate-run.ts';
+import type { Gate } from './gate-run.ts';
+import type { Step } from './gate-types.ts';
+
+const SHORT = 7;
+const NAMES_LIMIT = 30;
+
+export function branchOf(g: Gate): string {
+  return g.i.branch ?? g.i.pull?.branch ?? `issue-${String(g.i.issue)}`;
+}
+
+export function namesOf(names: readonly string[]): string {
+  return names.length <= NAMES_LIMIT
+    ? names.join(', ')
+    : `${names.slice(0, NAMES_LIMIT).join(', ')} and ${String(names.length - NAMES_LIMIT)} more`;
+}
+
+function short(sha: string): string {
+  return sha.slice(0, SHORT);
+}
+
+export function hasCommits(g: Gate): Op<Step> {
+  return op('gate-has-commits')(async (ctx) => {
+    const { git } = g.d;
+    const head = await ctx.use(attempt(git.head(g.i.worktree)));
+    const remote = await ctx.use(attempt(git.remoteHead(branchOf(g))));
+    if (head.kind === 'failed' || remote.kind === 'failed') {
+      return failed('git: the commits of the branch cannot be read');
+    }
+    const count = await ctx.use(
+      attempt(git.countCommits(g.i.mainClone, `origin/main..${head.value}`)),
+    );
+    if (count.kind === 'failed') return failed('git: the commits of the branch cannot be read');
+    const behind = remote.value !== undefined && remote.value !== head.value;
+    return count.value > 0 || behind ? { kind: 'ok' } : { kind: 'nothing-to-push' };
+  });
+}
+
+function movedText(input: {
+  readonly branch: string;
+  readonly ahead: number;
+  readonly head: string;
+  readonly foreign: readonly string[];
+}): string {
+  const { branch, ahead, head, foreign } = input;
+  const own = `The branch ${branch} moved on the remote by ${String(ahead)} ${ahead === 1 ? 'commit' : 'commits'} since your head ${short(head)}.`;
+  return foreign.length === 0
+    ? own
+    : `${own} ${String(foreign.length)} of them are commits of other people: ${namesOf(foreign.map(short))}. Keep their work.`;
+}
+
+function trackingFault(g: Gate, branch: string, remote: string): Op<Step | undefined> {
+  return op('gate-remote-tracking')(async (ctx) => {
+    const theirs = `origin/${branch}`;
+    const tracked = await ctx.use(attempt(g.d.git.revParse(theirs)));
+    if (tracked.kind === 'failed') return toolFault('remote-moved', tracked.error.message);
+    if (tracked.value === remote) return undefined;
+    const seen = tracked.value === undefined ? 'missing' : short(tracked.value);
+    const why = `the tracking ref ${theirs} is ${seen} after the fetch, the remote head is ${short(remote)}; the fetch refspec of the main clone may be narrow`;
+    return toolFault('remote-moved', why);
+  });
+}
+
+function movedFollowUp(g: Gate, branch: string, head: string, ahead: number): Op<Step> {
+  return op('gate-remote-moved-follow-up')(async (ctx) => {
+    const theirs = `origin/${branch}`;
+    const foreign = await ctx.use(
+      attempt(
+        g.d.git.listCommits(g.i.mainClone, {
+          include: theirs,
+          exclude: [head, 'origin/main'],
+          noMerges: true,
+        }),
+      ),
+    );
+    const merge = await ctx.use(attempt(g.d.git.mergeCheck(head, theirs)));
+    if (foreign.kind === 'failed') return toolFault('remote-moved', foreign.error.message);
+    if (merge.kind === 'failed') return toolFault('remote-moved', merge.error.message);
+    const moved = movedText({ branch, ahead, head, foreign: foreign.value });
+    const how =
+      merge.value.kind === 'clean'
+        ? `Run git -C ${g.i.worktree} merge --no-edit ${theirs}, then write the result again.`
+        : `The merge conflicts in: ${namesOf(merge.value.files)}. Merge it in your worktree and resolve each file.`;
+    return followUp('remote-moved', `${moved} ${how}`);
+  });
+}
+
+export function remoteMoved(g: Gate): Op<Step> {
+  return op('gate-remote-moved')(async (ctx) => {
+    const { git } = g.d;
+    const branch = branchOf(g);
+    const remote = await ctx.use(attempt(git.remoteHead(branch)));
+    if (remote.kind === 'failed') return failed(`git: ${remote.error.message}`);
+    if (remote.value === undefined) return { kind: 'ok' };
+    const fetched = await ctx.use(attempt(git.fetch()));
+    if (fetched.kind === 'failed') return failed(`git fetch: ${fetched.error.message}`);
+    const fault = await ctx.use(trackingFault(g, branch, remote.value));
+    if (fault !== undefined) return fault;
+    const head = await ctx.use(attempt(git.head(g.i.worktree)));
+    if (head.kind === 'failed') return failed(`git: ${head.error.message}`);
+    const ahead = await ctx.use(
+      attempt(git.countCommits(g.i.mainClone, `${head.value}..origin/${branch}`)),
+    );
+    if (ahead.kind === 'failed') return toolFault('remote-moved', ahead.error.message);
+    if (ahead.value === 0) return { kind: 'ok' };
+    return ctx.use(movedFollowUp(g, branch, head.value, ahead.value));
+  });
+}
+
+export function mainMerge(g: Gate): Op<Step> {
+  return op('gate-main-merge')(async (ctx) => {
+    const fetched = await ctx.use(attempt(g.d.git.fetch()));
+    if (fetched.kind === 'failed') {
+      return toolFault('main-merge', `git fetch: ${fetched.error.message}`);
+    }
+    const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
+    if (head.kind === 'failed') return failed(`git: ${head.error.message}`);
+    const merge = await ctx.use(attempt(g.d.git.mergeCheck(head.value, 'origin/main')));
+    if (merge.kind === 'failed') return toolFault('main-merge', merge.error.message);
+    if (merge.value.kind === 'clean') return { kind: 'ok' };
+    return followUp(
+      'main-merge',
+      `Your branch conflicts with main in: ${namesOf(merge.value.files)}. Merge origin/main into your worktree (git -C ${g.i.worktree} merge --no-edit origin/main), resolve each file, run the tests of the files, then write the result again.`,
+    );
+  });
+}

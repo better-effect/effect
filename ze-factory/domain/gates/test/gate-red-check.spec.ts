@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { GOOD_PREFLIGHT, gate } from './support/gate-bench.ts';
+import { GOOD_PREFLIGHT, gate, whyOf } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
 import {
   AFFECTED_FILE,
@@ -14,11 +14,13 @@ import {
   assertion,
   failedTasksFooter,
   reportOf,
+  rerunRule,
   stub,
   taskLog,
   timeout,
 } from './support/gate-logs.ts';
 import type { Failure, ReportOptions } from './support/gate-logs.ts';
+import { rstestFixture } from './support/rstest-fixtures.ts';
 
 const FAILED_AFFECTED = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
 const RSTEST = '/work/effect/node_modules/@rstest/core/bin/rstest.js';
@@ -28,11 +30,11 @@ const UNREAD_TASK =
   'the group affected failed in tasks whose log names no failing spec: tools:test';
 const OUTSIDE_WHY = `the group affected failed in specs that the RED commits did not change: ${OUTSIDE_REPO}`;
 
-function redRun(log: string | undefined, rerunCode = 0): Setup {
+function redRun(log: string | undefined, rerunCode = 0, rerunSpec = OUTSIDE_SPEC): Setup {
   return {
     input: { state: 'red', expectedRedFailures: true },
     rules: [
-      { match: ['node', RSTEST], output: { code: rerunCode } },
+      rerunRule([rerunSpec], rerunCode === 0 ? 'pass' : 'fail'),
       { match: ['pnpm', 'preflight'], output: { stdout: FAILED_AFFECTED } },
     ],
     files: {
@@ -43,8 +45,8 @@ function redRun(log: string | undefined, rerunCode = 0): Setup {
   };
 }
 
-function greenRun(log: string, rerunCode = 0): Setup {
-  return { ...redRun(log, rerunCode), input: { state: 'green' } };
+function greenRun(log: string, rerunCode = 0, rerunSpec = OUTSIDE_SPEC): Setup {
+  return { ...redRun(log, rerunCode, rerunSpec), input: { state: 'green' } };
 }
 
 function taskOf(
@@ -56,17 +58,13 @@ function taskOf(
   return taskLog(task, reportOf(failures, options)) + failedTasksFooter([task], notRun);
 }
 
-function whyOf(result: Awaited<ReturnType<typeof gate>>['result']): string {
-  return result.kind === 'follow-up' ? result.why : '';
-}
-
 function rerunsOf(
   made: Awaited<ReturnType<typeof gate>>,
 ): readonly { args: readonly string[]; cwd?: string }[] {
   return made.s.exec.calls.filter((call) => call.command === 'node' && call.args[0] === RSTEST);
 }
 
-describe('the red check of the group affected: unit tests generated from this BDD description: Given a RED run whose group affected failed, When the gate reads the log of the group, Then a failing spec that the RED commits did not change fails the gate, also after the first 50 failures of the report and also with the same short path in another package (GRC-01, GRC-02, GRC-07, GRC-08, GRC-09), a failure that the gate cannot read fails it (GRC-05, GRC-06, GRC-10), a task that is no test fails it unless the lint, typecheck or build gate owns it (GRC-11), and only an outside spec that timed out is rerun, alone, in the folder of its package (GRC-03, GRC-04, GRC-12)', () => {
+describe('the red check of the group affected: unit tests generated from this BDD description: Given a RED run whose group affected failed, When the gate reads the log of the group, Then a failing spec that the RED commits did not change fails the gate, also after the first 50 failures of the report and also with the same short path in another package (GRC-01, GRC-02, GRC-07, GRC-08, GRC-09), a failure that the gate cannot read fails it (GRC-05, GRC-06, GRC-10), a task that is no test fails it unless the lint, typecheck or build gate owns it (GRC-11), only an outside spec that timed out is rerun, alone, in the folder of its package (GRC-03, GRC-04, GRC-12), and a log with no md report is a fault of the runner (GRC-18)', () => {
   it('[GRC-01] a failure of the rstest report in a spec that no RED commit changed fails the gate and names that spec, not the RED spec (valid)', async () => {
     const log = taskOf('tools:test', [stub(RED_SPEC), assertion(OUTSIDE_SPEC)]);
     const { result } = await gate(redRun(log));
@@ -86,7 +84,10 @@ describe('the red check of the group affected: unit tests generated from this BD
     expect(passed.result.kind).toBe('pass');
     const calls = rerunsOf(passed);
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ args: [RSTEST, 'run', OUTSIDE_SPEC], cwd: `${ROOT}/tools` });
+    expect(calls[0]).toMatchObject({
+      args: [RSTEST, 'run', '--reporter=md', '--passWithNoTests=false', OUTSIDE_SPEC],
+      cwd: `${ROOT}/tools`,
+    });
     expect(passed.s.exec.calls.some((call) => call.args.includes(RED_SPEC))).toBe(false);
     const kept = await gate(redRun(log, 1));
     expect(whyOf(kept.result)).toBe(OUTSIDE_WHY);
@@ -94,10 +95,18 @@ describe('the red check of the group affected: unit tests generated from this BD
 
   it('[GRC-04] a timed-out spec of an e2e task is rerun in its package with the e2e config (valid)', async () => {
     const log = taskOf('cli:e2e', [timeout(E2E_SPEC)], { cwd: `${ROOT}/packages/cli` });
-    const made = await gate(greenRun(log));
+    const made = await gate(greenRun(log, 0, E2E_SPEC));
     expect(made.result.kind).toBe('pass');
     expect(rerunsOf(made)[0]).toMatchObject({
-      args: [RSTEST, 'run', '--config', 'rstest.e2e.config.ts', E2E_SPEC],
+      args: [
+        RSTEST,
+        'run',
+        '--reporter=md',
+        '--passWithNoTests=false',
+        '--config',
+        'rstest.e2e.config.ts',
+        E2E_SPEC,
+      ],
       cwd: `${ROOT}/packages/cli`,
     });
   });
@@ -214,5 +223,70 @@ describe('the red check of the group affected: unit tests generated from this BD
       files: { ...setup.files, '/full/tools-test.log': full },
     });
     expect(whyOf(result)).toBe(OUTSIDE_WHY);
+  });
+
+  it('[GRC-14] a rerun that exits 0 with no test file, or with no tests keeps the gate failed as a runner fault (invalid)', async () => {
+    const log = taskOf('tools:test', [timeout(OUTSIDE_SPEC)]);
+    const expected = {
+      kind: 'failed',
+      cause: `gate-tool-fault: preflight: the rerun of ${OUTSIDE_SPEC} printed no report that names it`,
+    };
+    const empty = await gate({
+      ...greenRun(log),
+      rules: [
+        rerunRule([OUTSIDE_SPEC], 'empty'),
+        { match: ['pnpm', 'preflight'], output: { stdout: FAILED_AFFECTED } },
+      ],
+    });
+    expect(empty.result).toStrictEqual(expected);
+    const bare = await gate({
+      ...greenRun(log),
+      rules: [
+        { match: ['node', RSTEST] },
+        { match: ['pnpm', 'preflight'], output: { stdout: FAILED_AFFECTED } },
+      ],
+    });
+    expect(bare.result).toStrictEqual({
+      kind: 'failed',
+      cause: `gate-tool-fault: preflight: printed no complete report for ${OUTSIDE_SPEC}`,
+    });
+  });
+
+  it('[GRC-18] a changed spec in an affected log that holds the plain reporter and no md report is a fault of the runner, never a RED failure (exceptional)', async () => {
+    const log =
+      taskLog('tools:test', rstestFixture('plain-reporter-fail')) +
+      failedTasksFooter(['tools:test']);
+    const { result } = await gate({ ...redRun(log), git: { diff: 'tools/test/c.spec.ts\n' } });
+    expect(result.kind).toBe('failed');
+    expect(result.kind === 'failed' ? result.cause : '').toBe(
+      'gate-tool-fault: preflight: the log of the group affected holds no rstest md report for tools/test/c.spec.ts; the gate environment must print it',
+    );
+  });
+
+  it('[GRC-15] a rerun with a missing rstest binary of the main clone is a runner fault and no follow-up (exceptional)', async () => {
+    const log = taskOf('tools:test', [timeout(OUTSIDE_SPEC)]);
+    const { result, s } = await gate({ ...greenRun(log), absent: [RSTEST] });
+    expect(result).toStrictEqual({
+      kind: 'failed',
+      cause: `gate-tool-fault: preflight: the main clone has no ${RSTEST}; install the main clone`,
+    });
+    expect(rerunsOf({ result, s })).toStrictEqual([]);
+  });
+
+  it('[GRC-16] a rerun whose report lists a failure keeps the spec failed and is a follow-up (invalid)', async () => {
+    const log = taskOf('tools:test', [timeout(OUTSIDE_SPEC)]);
+    const { result } = await gate(greenRun(log, 1));
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+  });
+
+  it('[GRC-17] a spec with no folder while the project graph cannot be read is a runner fault (exceptional)', async () => {
+    const log =
+      taskLog('tools:test', reportOf([timeout(OUTSIDE_SPEC)], { cwd: '/elsewhere' })) +
+      failedTasksFooter(['tools:test']);
+    const noGraph = await gate({ ...greenRun(log), missing: [GRAPH_FILE] });
+    expect(noGraph.result).toStrictEqual({
+      kind: 'failed',
+      cause: 'gate-tool-fault: preflight: the project graph of the worktree cannot be read',
+    });
   });
 });

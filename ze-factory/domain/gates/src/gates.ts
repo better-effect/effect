@@ -4,20 +4,34 @@ import { attempt } from '@better-effect/zf-model';
 import type { Command, Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
-import { cleanRoomCommandOf } from './clean-room-command.ts';
+import {
+  faultOf,
+  missingToolFault,
+  nxFailedIn,
+  nxHeadlineOf,
+  toolFault,
+  verdictLess,
+} from './gate-fault.ts';
+import { frozenPaths } from './gate-frozen.ts';
+import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
+import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
   RED_LINT_TYPES_COMMAND,
   RED_SCOPE_UNREAD,
+  RED_SCOPE_VERDICT,
+  SKIPPED_CLEAN_ROOM,
   VOCABULARY_COMMAND,
-  cleanRoomPassed,
+  cleanRoomCount,
   gateEnv,
   gatesOf,
   sessionPushed,
 } from './gate-parse.ts';
-import type { GateName } from './gate-parse.ts';
+import type { GateName, RunGateName } from './gate-parse.ts';
+import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
-import { failed, followUp, refusedStep, runOf } from './gate-run.ts';
-import type { Gate } from './gate-run.ts';
+import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
+import { failed, followUp, runOf } from './gate-run.ts';
+import type { Gate, Ran } from './gate-run.ts';
 import type { GateDeps, GateInput, GateResult, Step } from './gate-types.ts';
 
 export type { GateCommands, GateDeps, GateInput, GateResult } from './gate-types.ts';
@@ -32,69 +46,57 @@ function cleanTree(g: Gate): Op<Step> {
   });
 }
 
-function hasCommits(g: Gate): Op<Step> {
-  return op('gate-has-commits')(async (ctx) => {
-    const { git } = g.d;
-    const count = await ctx.use(attempt(git.countCommits(g.i.worktree, 'origin/main..HEAD')));
-    const remote = await ctx.use(attempt(git.remoteHead(`issue-${String(g.i.issue)}`)));
-    const head = await ctx.use(attempt(git.head(g.i.worktree)));
-    if (count.kind === 'failed' || remote.kind === 'failed' || head.kind === 'failed') {
-      return failed('git: the commits of the branch cannot be read');
-    }
-    const behind = remote.value !== undefined && remote.value !== head.value;
-    return count.value > 0 || behind ? { kind: 'ok' } : { kind: 'nothing-to-push' };
-  });
-}
-
-function remoteMoved(g: Gate): Op<Step> {
-  return op('gate-remote-moved')(async (ctx) => {
-    const { git } = g.d;
-    const branch = `issue-${String(g.i.issue)}`;
-    const remote = await ctx.use(attempt(git.remoteHead(branch)));
-    if (remote.kind === 'failed') return failed(`git: ${remote.error.message}`);
-    if (remote.value === undefined) return { kind: 'ok' };
-    const fetched = await ctx.use(attempt(git.fetch()));
-    if (fetched.kind === 'failed') return failed(`git fetch: ${fetched.error.message}`);
-    const ran = await ctx.use(
-      runOf(
-        g,
-        'remote-moved',
-        ['git', 'rev-list', '--no-merges', `HEAD..origin/${branch}`, '--not', 'origin/main'],
-        { heavy: false },
-      ),
-    );
-    const foreign = ran.stdout.split(/\r?\n/u).filter((line) => line.trim() !== '');
-    if (ran.code === 0 && foreign.length > 0)
-      return failed(`foreign-commits: ${foreign.join(' ')}`);
-    const moved = await ctx.use(attempt(git.countCommits(g.i.worktree, `HEAD..origin/${branch}`)));
-    if (moved.kind === 'failed' || moved.value === 0) return { kind: 'ok' };
-    const merged = await ctx.use(attempt(git.merge(g.i.worktree, `origin/${branch}`, 'no-edit')));
-    if (merged.kind === 'ok' && merged.value === 'merged') return { kind: 'ok' };
-    await ctx.use(attempt(git.abortMerge(g.i.worktree)));
-    return followUp('remote-moved', `the remote branch moved: merge origin/${branch} and resolve`, [
-      ran.log,
-    ]);
-  });
-}
-
 function plain(g: Gate, name: GateName, command: Command): Op<Step> {
   return op('gate-plain')(async (ctx) => {
     const ran = await ctx.use(runOf(g, name, command, { heavy: true }));
-    return ran.code === 0
-      ? { kind: 'ok' }
-      : followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log]);
+    const fault = faultOf(name, ran);
+    if (fault !== undefined) return fault;
+    if (ran.code === 0) return { kind: 'ok' };
+    if (nxFailedIn(ran.stdout)) {
+      return followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log]);
+    }
+    const own = await ctx.use(nxBranchError(g, ran.stdout));
+    return own === undefined
+      ? verdictLess(name, ran)
+      : followUp(name, `${name} exited with ${String(ran.code)}; Nx says: ${own}`, [ran.log]);
+  });
+}
+
+function nxBranchError(g: Gate, stdout: string): Op<string | undefined> {
+  return op('gate-nx-branch-error')(async (ctx) => {
+    const headline = nxHeadlineOf(stdout);
+    if (headline === undefined) return undefined;
+    const diff = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
+    if (diff.kind === 'failed') return undefined;
+    const files = diff.value.split(/\r?\n/u).filter((line) => line.trim() !== '');
+    const lines = headline.filter((line) => files.some((file) => line.includes(file)));
+    return lines.length === 0 ? undefined : headline.join('; ');
   });
 }
 
 function cleanRoom(g: Gate): Op<Step> {
   return op('gate-clean-room')(async (ctx) => {
-    const command = await ctx.use(cleanRoomCommandOf(g.i, g.d.exists));
-    const ran = await ctx.use(runOf(g, 'clean-room', command, { heavy: true }));
-    if (ran.code === 0 && cleanRoomPassed(ran.stdout)) return { kind: 'ok' };
-    return (
-      refusedStep('clean-room', ran) ??
-      followUp('clean-room', 'the clean room check did not print 0 shared lines', [ran.log])
-    );
+    const made = await ctx.use(mainCloneCommandOf(g.i.commands.cleanRoom, g.i, g.d.exists));
+    if (made.kind === 'missing') return missingToolFault('clean-room', made.path);
+    const ran = await ctx.use(runOf(g, 'clean-room', made.command, { heavy: true }));
+    const fault = faultOf('clean-room', ran);
+    if (fault !== undefined) return fault;
+    if (ran.stdout.includes(SKIPPED_CLEAN_ROOM)) {
+      return toolFault(
+        'clean-room',
+        'the check was skipped: the upstream folder of the main clone is missing',
+      );
+    }
+    const count = cleanRoomCount(ran.stdout);
+    if (count === undefined) return verdictLess('clean-room', ran);
+    if (count > 0) {
+      return followUp('clean-room', `the clean room check found ${String(count)} shared lines`, [
+        ran.log,
+      ]);
+    }
+    return ran.code === 0
+      ? { kind: 'ok' }
+      : toolFault('clean-room', `exited with ${String(ran.code)} after it printed 0 shared lines`);
   });
 }
 
@@ -105,73 +107,131 @@ function unreadReason(output: string): string {
   return line.trimEnd();
 }
 
-function redScopeEnv(i: GateInput, token: string): Environment {
+const PLAN_FACT: Readonly<RegExp> = Object.freeze(
+  /no VERDICT: APPROVED|no PLAN READY comment|newest plan-review verdict is CHANGES_REQUESTED|was edited at .+ after the approving verdict|has no "Closes #<n>" line|closes more than one issue|does not match "Closes #|pages of comments/u,
+);
+
+function redScopeEnv(i: GateInput, branch: string, token: string): Environment {
   return {
     GITHUB_TOKEN: token,
     GITHUB_REPOSITORY: i.repository,
-    GITHUB_HEAD_REF: i.pull?.branch ?? `issue-${String(i.issue)}`,
+    GITHUB_HEAD_REF: branch,
     PR_BODY: i.pull?.body ?? `Closes #${String(i.issue)}`,
   };
+}
+
+function redScopeStep(ran: Ran): Step {
+  const output = `${ran.stdout}\n${ran.stderr}`;
+  const unread = output.includes(RED_SCOPE_UNREAD);
+  if (ran.code === 0 && !unread) return { kind: 'ok' };
+  if (!unread && !RED_SCOPE_VERDICT.test(ran.stdout)) return verdictLess('red-scope', ran);
+  const reason = unread ? unreadReason(output) : 'the red scope check failed';
+  if (unread && !PLAN_FACT.test(reason)) return toolFault('red-scope', reason);
+  return followUp('red-scope', reason, [ran.log], unread ? RED_SCOPE_UNREAD_EXIT : undefined);
 }
 
 function redScope(g: Gate, head: string): Op<Step> {
   return op('gate-red-scope')(async (ctx) => {
     const token = await ctx.use(attempt(g.i.token()));
     if (token.kind === 'failed') return failed(`gate-token: ${token.error.message}`);
-    const extra = redScopeEnv(g.i, token.value);
+    const extra = redScopeEnv(g.i, branchOf(g), token.value);
     const command = [...g.i.commands.redScope, head];
     const ran = await ctx.use(
       runOf(g, 'red-scope', command, { heavy: false, env: extra, cwd: g.i.mainClone }),
     );
-    const output = `${ran.stdout}\n${ran.stderr}`;
-    const unread = output.includes(RED_SCOPE_UNREAD);
-    if (ran.code === 0 && !unread) return { kind: 'ok' };
-    return (
-      refusedStep('red-scope', ran) ??
-      followUp('red-scope', unread ? unreadReason(output) : 'the red scope check failed', [ran.log])
-    );
+    const fault = faultOf('red-scope', ran);
+    if (fault !== undefined) return fault;
+    return redScopeStep(ran);
   });
 }
 
-function gateStep(g: Gate, name: GateName, head: string): Op<Step> {
-  switch (name) {
-    case 'clean-tree':
-      return cleanTree(g);
-    case 'has-commits':
-      return hasCommits(g);
-    case 'remote-moved':
-      return remoteMoved(g);
-    case 'preflight':
-      return preflight(g);
-    case 'red-lint-types':
-      return plain(g, name, RED_LINT_TYPES_COMMAND);
-    case 'clean-room':
-      return cleanRoom(g);
-    case 'red-scope':
-      return redScope(g, head);
-    case 'vocabulary':
-      return plain(g, name, VOCABULARY_COMMAND);
-    default:
-      return name satisfies never;
-  }
+const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> = Object.freeze({
+  'clean-tree': (g) => cleanTree(g),
+  'has-commits': (g) => hasCommits(g),
+  'remote-moved': (g) => remoteMoved(g),
+  'main-merge': (g) => mainMerge(g),
+  'frozen-paths': (g) => frozenPaths(g),
+  preflight: (g) => preflight(g),
+  'red-lint-types': (g) => plain(g, 'red-lint-types', RED_LINT_TYPES_COMMAND),
+  'clean-room': (g) => cleanRoom(g),
+  'red-scope': (g, head) => redScope(g, head),
+  vocabulary: (g) => plain(g, 'vocabulary', VOCABULARY_COMMAND),
+});
+
+function gateStep(g: Gate, name: RunGateName, head: string): Op<Step> {
+  return STEPS[name](g, head);
+}
+
+interface Round {
+  readonly g: Gate;
+  readonly name: RunGateName;
+  readonly head: string;
+  readonly first: boolean;
+}
+
+function roundOf(r: Round): Op<{ readonly step: Step; readonly note: string | undefined }> {
+  return op('gate-round')(async (ctx) => {
+    if (r.name !== 'clean-tree' && r.first) {
+      const repeated = await ctx.use(repeatedFailure(r.g, r.head));
+      if (repeated !== undefined) return { step: repeated, note: undefined };
+    }
+    const found = await ctx.use(cachedStep(r.g, r.name, r.head, gateStep(r.g, r.name, r.head)));
+    if (found.step.kind === 'follow-up' && r.name !== 'clean-tree') {
+      await ctx.use(rememberFailure(r.g, r.head, found.step));
+    }
+    return found;
+  });
+}
+
+function movedFollowUp(gate: GateName, from: string, to: string): GateResult {
+  const what = `The worktree head moved while the gate ran: ${from.slice(0, 7)} to ${to.slice(0, 7)}. Stop every process that still commits, commit your work, then write the result again.`;
+  return { kind: 'follow-up', gate, findings: [findingOf(what)] };
+}
+
+interface Progress {
+  started: string | undefined;
+  last: GateName | undefined;
+  first: boolean;
+}
+
+function movedAt(progress: Progress, head: string): GateResult | undefined {
+  const { started, last } = progress;
+  return started !== undefined && last !== undefined && head !== started
+    ? movedFollowUp(last, started, head)
+    : undefined;
+}
+
+function settled(
+  found: { readonly step: Step; readonly note: string | undefined },
+  notes: string[],
+): GateResult | undefined {
+  if (found.step.kind !== 'ok') return found.step;
+  if (found.note !== undefined) notes.push(found.note);
+  if (found.step.notes !== undefined) notes.push(...found.step.notes);
+  return undefined;
 }
 
 export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
   return op<{ errors: StateError }>('run-gates')(async (ctx) => {
     const g: Gate = { d, i, env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied) };
     const notes: string[] = [];
+    const progress: Progress = { started: undefined, last: undefined, first: true };
     for (const name of gatesOf(i.state)) {
       const head = await ctx.use(attempt(d.git.head(i.worktree)));
       if (head.kind === 'failed') return { kind: 'failed', cause: `git: ${head.error.message}` };
-      const found = await ctx.use(cachedStep(g, name, head.value, gateStep(g, name, head.value)));
+      const moved = movedAt(progress, head.value);
+      if (moved !== undefined) return moved;
+      progress.started ??= head.value;
+      const found = await ctx.use(roundOf({ g, name, head: head.value, first: progress.first }));
+      progress.first &&= name === 'clean-tree';
+      progress.last = name;
       if (i.stopped()) return { kind: 'failed', cause: 'stopped-by-a-person' };
-      if (found.step.kind !== 'ok') return found.step;
-      if (found.note !== undefined) notes.push(found.note);
+      const ended = settled(found, notes);
+      if (ended !== undefined) return ended;
     }
     const head = await ctx.use(attempt(d.git.head(i.worktree)));
-    return head.kind === 'ok'
-      ? { kind: 'pass', head: head.value, notes }
-      : { kind: 'failed', cause: `git: ${head.error.message}` };
+    if (head.kind === 'failed') return { kind: 'failed', cause: `git: ${head.error.message}` };
+    return movedAt(progress, head.value) ?? { kind: 'pass', head: head.value, notes };
   });
 }
 
@@ -179,13 +239,14 @@ export function sessionPushCheck(
   git: GitPort,
   i: {
     readonly issue: number;
+    readonly branch?: string | undefined;
     readonly worktree: string;
     readonly baseSha: string;
     readonly directorHead: string;
   },
 ): Op<string | undefined, StateError> {
   return op<{ errors: StateError }>('session-push-check')(async (ctx) => {
-    const remote = await ctx.use(attempt(git.remoteHead(`issue-${String(i.issue)}`)));
+    const remote = await ctx.use(attempt(git.remoteHead(i.branch ?? `issue-${String(i.issue)}`)));
     const own = await ctx.use(attempt(git.ownCommits(i.worktree, i.baseSha)));
     if (remote.kind === 'failed' || own.kind === 'failed') return undefined;
     return sessionPushed({

@@ -145,7 +145,7 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
     expect(outside).toStrictEqual([]);
   });
 
-  it('[ADEM-08] the config names the report tools and, as self paths, the whole runner under ze-factory, which holds its config file too, and no command names the old folders', () => {
+  it('[ADEM-08] the config names the report tools and, as self paths, the whole runner under ze-factory, which holds its config file too, and the preflight tool and its config, and no command names the old folders', () => {
     const config: unknown = JSON.parse(readFileSync(CONFIG, 'utf8'));
     const record: Readonly<Record<string, unknown>> =
       typeof config === 'object' && config !== null ? { ...config } : {};
@@ -154,7 +154,11 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
     expect(command('workerReport')).toContain('ze-factory/apps/worker-report/src/main.ts');
     expect(command('cleanRoom')).toContain('{present}ze-factory');
     const selfPaths = record['selfPaths'];
-    expect(Array.isArray(selfPaths) ? selfPaths : []).toEqual(['ze-factory']);
+    expect(Array.isArray(selfPaths) ? selfPaths : []).toEqual([
+      'ze-factory',
+      'packages/tools/preflight',
+      'tools/config/preflight',
+    ]);
     const text = JSON.stringify(record);
     expect(text).not.toContain('packages/ai-sdlc');
     expect(text).not.toContain('packages/tools/otel-report');

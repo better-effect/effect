@@ -1,13 +1,15 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError, WorkOrder } from '@better-effect/zf-model';
 import { RUN_FILES } from '@better-effect/zf-model';
+import type { StateError, WorkOrder } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
+import { renderFollowUp } from './follow-up-text.ts';
+import type { FollowUpCause } from './follow-up-text.ts';
 import { RESULT_SCHEMA } from './result-schema.ts';
-import { renderFollowUp, renderOrder } from './work-order-text.ts';
-import type { FollowUpCause } from './work-order-text.ts';
+import { renderOrder } from './work-order-text.ts';
 
 const JSON_INDENT = 2;
+
 export function writeOrder(files: RunFiles, order: WorkOrder): Op<void, StateError> {
   const dir = order.runDir;
   return op<{ errors: StateError }>('write-order')(async (ctx) => {

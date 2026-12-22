@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { gatesOf } from '../src/gate-parse.ts';
-import { GOOD_PREFLIGHT, gate, gateNamesOf } from './support/gate-bench.ts';
-import { AFFECTED_FILE, slowLog } from './support/gate-logs.ts';
+import { GOOD_PREFLIGHT, gate, gateNamesOf, movedBy } from './support/gate-bench.ts';
+import { AFFECTED_FILE, rerunRule, slowLog } from './support/gate-logs.ts';
 
 const RED = {
   state: 'red',
@@ -13,7 +13,15 @@ describe('gate order: unit tests generated from this BDD description: Given the 
   it('[GAT-30] a cheap gate that fails stops the run before any preflight command starts: the red scope in a red run, the clean room and the vocabulary in a green run (valid)', async () => {
     const red = await gate({
       input: RED,
-      rules: [{ match: ['node', '--conditions=@better-effect/source'], output: { code: 1 } }],
+      rules: [
+        {
+          match: ['node', '--conditions=@better-effect/source'],
+          output: {
+            code: 1,
+            stdout: 'RED scope (Q42, Q43): files outside RED scope since abcdef1:\na.ts',
+          },
+        },
+      ],
     });
     expect(red.result).toMatchObject({ kind: 'follow-up', gate: 'red-scope' });
     expect(red.s.exec.calls.map((call) => call.command)).not.toContain('pnpm');
@@ -23,7 +31,15 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     expect(room.result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
     expect(room.s.exec.calls.map((call) => call.command)).not.toContain('pnpm');
     const vocabulary = await gate({
-      rules: [{ match: ['pnpm', 'nx', 'run-many', '-t', 'vocabulary'], output: { code: 1 } }],
+      rules: [
+        {
+          match: ['pnpm', 'nx', 'run-many', '-t', 'vocabulary'],
+          output: {
+            code: 1,
+            stdout: ' NX   Running target vocabulary failed\nFailed tasks:\n- tools:vocabulary',
+          },
+        },
+      ],
     });
     expect(vocabulary.result).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
     for (const failed of [vocabulary]) {
@@ -61,6 +77,8 @@ describe('gate order: unit tests generated from this BDD description: Given the 
       'clean-tree',
       'has-commits',
       'remote-moved',
+      'main-merge',
+      'frozen-paths',
       'clean-room',
       'vocabulary',
       'preflight',
@@ -75,24 +93,25 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     expect(result).toStrictEqual({
       kind: 'follow-up',
       gate: 'preflight',
-      why: 'the group no-stubs failed',
-      logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`],
+      findings: [
+        {
+          what: 'the group no-stubs failed',
+          logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`],
+          exit: undefined,
+        },
+      ],
     });
   });
 
-  it('[GAT-35] each command of a gate says by a flag whether it is heavy: the clean room, the vocabulary, the preflight and the lint of the types are heavy, and the git rev-list and the red scope are not (valid)', async () => {
-    const red = await gate({
-      input: RED,
-      git: { remote: { 'issue-3570': 'c'.repeat(40) } },
-      rules: [{ match: ['git', 'rev-list'], output: { stdout: '' } }],
-    });
+  it('[GAT-35] each command of a gate says by a flag whether it is heavy: the clean room, the vocabulary, the preflight and the lint of the types are heavy, the red scope is not, and no gate runs git rev-list through the exec (valid)', async () => {
+    const red = await gate({ input: RED, git: movedBy(0) });
     expect(red.result.kind).toBe('pass');
     const flags = red.s.exec.calls.map((call) => [
       /gate-\d+-(.+)\.log$/u.exec(call.logFile ?? '')?.[1],
       call.heavy,
     ]);
+    expect(red.s.exec.calls.some((call) => call.command === 'git')).toBe(false);
     expect(flags).toStrictEqual([
-      ['remote-moved', false],
       ['red-scope', false],
       ['clean-room', true],
       ['vocabulary', true],
@@ -105,7 +124,7 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { s } = await gate({
       rules: [
-        { match: ['node', '/work/effect/node_modules/@rstest/core/bin/rstest.js'] },
+        rerunRule(['test/slow.spec.ts']),
         { match: ['pnpm', 'preflight'], output: { stdout } },
       ],
       files: { [AFFECTED_FILE]: slowLog() },
@@ -115,11 +134,7 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     expect(s.exec.calls.filter((call) => call.heavy === undefined)).toStrictEqual([]);
   });
   it('[GAT-37] each command of a gate carries the name of its gate, and the rerun of the specs that timed out carries the name preflight (valid)', async () => {
-    const red = await gate({
-      input: RED,
-      git: { remote: { 'issue-3570': 'c'.repeat(40) } },
-      rules: [{ match: ['git', 'rev-list'], output: { stdout: '' } }],
-    });
+    const red = await gate({ input: RED, git: movedBy(0) });
     const names = red.s.exec.calls
       .filter((call) => call.heavy === true)
       .map((call) => [/gate-\d+-(.+)\.log$/u.exec(call.logFile ?? '')?.[1], call.gate]);
@@ -132,7 +147,7 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { s } = await gate({
       rules: [
-        { match: ['node', '/work/effect/node_modules/@rstest/core/bin/rstest.js'] },
+        rerunRule(['test/slow.spec.ts']),
         { match: ['pnpm', 'preflight'], output: { stdout } },
       ],
       files: { [AFFECTED_FILE]: slowLog() },

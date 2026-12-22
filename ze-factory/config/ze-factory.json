@@ -61,16 +61,33 @@
     "polish": "ai-sdlc/tasks/polish-the-process.md",
     "heal": "ai-sdlc/tasks/heal-the-process.md"
   },
-  "selfPaths": ["ze-factory"],
+  "selfPaths": ["ze-factory", "packages/tools/preflight", "tools/config/preflight"],
   "heavyQueue": { "width": 1, "shortWidth": 1, "longGates": ["preflight"], "slowWaitMinutes": 10 },
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "trustedLogins": [],
-  "preflight": ["pnpm", "preflight"],
+  "preflight": [
+    "node",
+    "--conditions=@better-effect/source",
+    "{mainClone}/packages/tools/preflight/src/main.ts",
+    "--config",
+    "{mainClone}/tools/config/preflight/preflight.json"
+  ],
+  "planBase": [
+    "node",
+    "--conditions=@better-effect/source",
+    "{mainClone}/packages/tools/plan-base-check/src/main.ts",
+    "--guide",
+    "{mainClone}/ai-sdlc/common-knowledge/planning/plan-sections.md",
+    "--cwd",
+    "{mainClone}",
+    "--file"
+  ],
   "frozenPaths": [
     "(^|/)(fixtures|fixture|__snapshots__)/",
     "(^|/)(?<!^packages/)test/",
     "\\.spec\\.ts$",
+    "\\.feature\\.md$",
     "^tools/lint-fixtures/"
   ]
 }

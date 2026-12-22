@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { cleanRoomCommandOf, PRESENT_MARK } from '../src/clean-room-command.ts';
+import { mainCloneCommandOf, PRESENT_MARK } from '../src/main-clone-command.ts';
 
 const WORKTREE = '/work/wt';
 const MAIN = '/work/main';
@@ -11,12 +11,13 @@ function holds(paths: readonly string[]): (file: string) => Op<boolean> {
 }
 
 async function built(words: readonly string[], present: readonly string[]): Promise<unknown> {
-  const place = { mainClone: MAIN, worktree: WORKTREE, commands: { cleanRoom: words } };
-  const outcome = await run(cleanRoomCommandOf(place, holds(present)));
-  return outcome.kind === 'ok' ? outcome.value : outcome.kind;
+  const place = { mainClone: MAIN, worktree: WORKTREE };
+  const outcome = await run(mainCloneCommandOf(words, place, holds([...present, `${MAIN}/up`])));
+  if (outcome.kind !== 'ok') return outcome.kind;
+  return outcome.value.kind === 'command' ? outcome.value.command : outcome.value;
 }
 
-describe('clean-room command: unit tests generated from this BDD description: Given the configured words When the runner builds the command Then a word with the present mark stays, without the mark, only when the worktree holds that path, and the main clone mark becomes the path of the main clone', () => {
+describe('main clone command: unit tests generated from this BDD description: Given the configured words When the runner builds the command Then a word under the main clone that the main clone lacks is named and builds no command (CRC-06, CRC-07), a word with the present mark stays, without the mark, only when the worktree holds that path, and the main clone mark becomes the path of the main clone', () => {
   it('[CRC-01] keeps a marked path that the worktree holds, without the mark (valid)', async () => {
     expect(await built(['node', `${PRESENT_MARK}ze-factory`], [`${WORKTREE}/ze-factory`])).toEqual([
       'node',
@@ -52,14 +53,30 @@ describe('clean-room command: unit tests generated from this BDD description: Gi
   });
 
   it('[CRC-05] gives no command when the existence check throws (exceptional)', async () => {
-    const place = {
-      mainClone: MAIN,
-      worktree: WORKTREE,
-      commands: { cleanRoom: [`${PRESENT_MARK}a`] },
-    };
+    const place = { mainClone: MAIN, worktree: WORKTREE };
     const outcome = await run(
-      cleanRoomCommandOf(place, () => async () => Promise.reject(new Error('disk'))),
+      mainCloneCommandOf(
+        [`${PRESENT_MARK}a`],
+        place,
+        () => async () => Promise.reject(new Error('disk')),
+      ),
     );
     expect(outcome.kind).not.toBe('ok');
+  });
+
+  it('[CRC-06] names the first word under the main clone that the main clone does not hold, and builds no command (invalid)', async () => {
+    expect(await built(['node', '{mainClone}/tools/gone.ts', '{mainClone}/up'], [])).toStrictEqual({
+      kind: 'missing',
+      path: `${MAIN}/tools/gone.ts`,
+    });
+  });
+
+  it('[CRC-07] does not check the bare main clone path or a word outside the main clone (valid)', async () => {
+    expect(await built(['node', '{mainClone}', '/usr/bin/other', 'packages'], [])).toStrictEqual([
+      'node',
+      MAIN,
+      '/usr/bin/other',
+      'packages',
+    ]);
   });
 });
