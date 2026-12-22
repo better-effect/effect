@@ -70,6 +70,13 @@ const backToPlan: ResultEffect = {
   to: 'plan',
   row: 'red-to-plan',
 };
+const lintGap: readonly ResultEffect[] = [
+  { kind: 'comment', on: 'issue', marker: 'lint-plan-gap', bodyFile: 'bodies/gap.md' },
+  { kind: 'swap-state-label', from: 'green', to: 'plan', row: 'lint-plan-gap' },
+];
+const GAP_BODIES = {
+  'bodies/gap.md': 'PLAN GAP (lint): the change needs a file that the plan does not list.',
+};
 const approveTests: ResultEffect = {
   kind: 'swap-state-label',
   from: 'red-review',
@@ -121,6 +128,27 @@ function authorSeed(patch: FinishSeed = {}): FinishSeed {
   };
 }
 
+function handoffSeed(): FinishSeed {
+  return {
+    state: 'red',
+    effects: [
+      { kind: 'swap-state-label', from: 'red', to: 'red-review', row: 'red-handoff-swap-repair' },
+    ],
+    result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    rules: [DIRTY_RULE],
+    comments: VERDICTS,
+  };
+}
+
+function lintSeed(rule: ExecRule, effects: readonly ResultEffect[] = lintGap): FinishSeed {
+  return {
+    state: 'green',
+    effects,
+    result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    rules: [rule],
+  };
+}
+
 function reviewerSeed(patch: FinishSeed = {}): FinishSeed {
   return {
     state: 'red-review',
@@ -133,9 +161,12 @@ function reviewerSeed(patch: FinishSeed = {}): FinishSeed {
   };
 }
 
-async function finished(seed: FinishSeed) {
+async function finished(
+  seed: FinishSeed,
+  bodies: Readonly<Record<string, string>> = GREEN_READY_BODIES,
+) {
   const bench = finishBench(seed);
-  await prepareFiles(bench, seed, GREEN_READY_BODIES);
+  await prepareFiles(bench, seed, bodies);
   const end = await runFinish(bench);
   return { bench, end };
 }
@@ -150,9 +181,9 @@ function selfCalls(bench: FinishBench): readonly (readonly string[])[] {
     .map((call) => call.args);
 }
 
-describe('finish clean before the first effect: unit tests generated from this BDD description. Given a result whose release needs a clean worktree and a run with a worktree that is not clean, When the finish starts the effects, Then it refuses before the first effect with a follow-up, nothing is written to the tracker and the label stays, for a row that releases after the swap (FCB-01) and for a reviewer verdict row (FCB-02). Given a detached review worktree, Then the follow-up says that nothing can be pushed and names the files to remove (FCB-03), the self-check counts tracked changes only, and a clean tree goes on (FCB-04, FCB-05). Given a result with a push effect that still waits, Then local commits that are not pushed do not refuse it, but files that are not committed do (FCB-06, FCB-07). Given a move back to plan, Then a tree that is not clean is released only when the result carries the plan-gap marker (FCB-08, FCB-09)', () => {
+describe('finish clean before the first effect: unit tests generated from this BDD description. Given a result whose release needs a clean worktree and a run with a worktree that is not clean, When the finish starts the effects, Then it refuses before the first effect with a follow-up, nothing is written to the tracker and the label stays, for a row that releases after the swap (FCB-01) and for a reviewer verdict row (FCB-02). Given a detached review worktree, Then the follow-up says that nothing can be pushed and names the files to remove (FCB-03), the self-check counts tracked changes only, and a clean tree goes on (FCB-04, FCB-05). Given a result with a push effect that still waits, Then local commits that are not pushed do not refuse it, but files that are not committed do (FCB-06, FCB-07). Given a move back to plan by a plan-gap row (red-to-plan, green-plan-gap, lint-plan-gap), Then a tree that is not clean, with files not committed or commits not pushed, is released with the marker comment of this result or without it, the worktree stays, and a push in that result is refused (FCB-08, FCB-11, FCB-12, FCB-13), while a clean tree moves back to plan as well (FCB-09)', () => {
   it('[FCB-01] an author row that releases after the swap is refused before any effect when the tree is not clean: the follow-up asks to commit and push, and nothing is written (invalid)', async () => {
-    const { bench, end } = await finished(authorSeed());
+    const { bench, end } = await finished(handoffSeed());
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(bench.followUps).toStrictEqual([
       {
@@ -209,10 +240,14 @@ describe('finish clean before the first effect: unit tests generated from this B
     expect(bench.git.shaPushes).toHaveLength(0);
   });
 
-  it('[FCB-08] a move back to plan with no plan-gap marker needs a clean tree and is refused before any effect (invalid)', async () => {
-    const { bench, end } = await finished(authorSeed());
-    expect(end).toMatchObject({ kind: 'follow-up' });
-    expect(writesOf(bench)).toStrictEqual([]);
+  it('[FCB-08] a red item moved back to plan by the row red-to-plan with no plan-gap comment in this result is released with a tree that is not clean, and its worktree stays (valid)', async () => {
+    const { bench, end } = await finished(
+      authorSeed({ git: { statuses: { [WORKTREE]: ['?? a.ts'] } } }),
+    );
+    expect(end).toMatchObject({ kind: 'finished' });
+    expect(bench.followUps).toStrictEqual([]);
+    expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
+    expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
   });
 
   it('[FCB-09] a clean tree moves back to plan with no plan-gap marker and the claim is released (valid)', async () => {
@@ -248,5 +283,47 @@ describe('finish clean before the first effect: unit tests generated from this B
         expect(args[at + 1]).toBe(SAMPLE_MAIN_CLONE);
       }
     }
+  });
+
+  it('[FCB-11] a lint plan gap with commits that are not pushed is released, keeps its worktree and pushes nothing (valid)', async () => {
+    const seed = {
+      ...lintSeed({ match: SELF, output: { code: 1, stdout: UNPUSHED } }),
+      git: {
+        ranges: { [`${WORKTREE} origin/main..HEAD`]: 2 },
+        remote: { 'issue-3562': 'c'.repeat(40) },
+      },
+    };
+    const { bench, end } = await finished(seed, GAP_BODIES);
+    expect(end).toMatchObject({ kind: 'finished' });
+    expect(bench.followUps).toStrictEqual([]);
+    expect(bench.git.shaPushes).toHaveLength(0);
+    expect(bench.tracker.labelsOf(ISSUE)).toContain('stage:plan');
+    expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+  });
+
+  it('[FCB-12] a lint plan gap with files that are not committed is released as well, and the files stay in the kept worktree (valid)', async () => {
+    const seed = {
+      ...lintSeed(DIRTY_RULE),
+      git: { statuses: { [WORKTREE]: ['?? a.ts', '?? b.ts'] } },
+    };
+    const { bench, end } = await finished(seed, GAP_BODIES);
+    expect(end).toMatchObject({ kind: 'finished' });
+    expect(bench.followUps).toStrictEqual([]);
+    expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+  });
+
+  it('[FCB-13] a plan-gap row with a push in the list is refused at the intake with the message that names the push, and nothing is written (invalid)', async () => {
+    const seed = lintSeed(DIRTY_RULE, [{ kind: 'push' }, ...lintGap]);
+    const { bench, end } = await finished(seed, GAP_BODIES);
+    expect(end).toMatchObject({ kind: 'follow-up' });
+    expect(bench.followUps[0]?.lines.join('\n')).toContain('add no push');
+    expect(bench.git.shaPushes).toHaveLength(0);
+    expect(writesOf(bench)).toStrictEqual([]);
+  });
+
+  it('[FCB-14] a hand-off that is no plan gap keeps the rule: a green hand-off forward with files not committed is refused (exceptional)', async () => {
+    const { bench, end } = await finished(pushSeed(DIRTY_RULE), GREEN_READY_BODIES);
+    expect(end).toMatchObject({ kind: 'follow-up' });
+    expect(writesOf(bench)).toStrictEqual([]);
   });
 });

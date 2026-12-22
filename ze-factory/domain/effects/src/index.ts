@@ -3,3 +3,4 @@ export type { EffectDeps, EffectEnd, PushPlan, ReleaseOutcome } from './effect-t
 export { readLedger } from './ledger-safe.ts';
 export { runEffects } from './effects.ts';
 export { allowedEffectsOf, checkSequence, releasePlan, tableOf } from './transitions.ts';
+export { planGapHandoff } from './plan-gap-handoff.ts';

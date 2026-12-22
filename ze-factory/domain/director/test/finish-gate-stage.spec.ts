@@ -11,6 +11,12 @@ import {
 } from '../src/testkit/finish-bench.ts';
 import type { FinishSeed } from '../src/testkit/finish-bench.ts';
 
+const toReview: ResultEffect = {
+  kind: 'swap-state-label',
+  from: 'red',
+  to: 'red-review',
+  row: 'red-handoff-swap-repair',
+};
 const backToPlan: ResultEffect = {
   kind: 'swap-state-label',
   from: 'red',
@@ -46,7 +52,7 @@ describe('the gate stage: unit tests generated from this BDD description: Given 
     const seed: FinishSeed = {
       state: 'red',
       run: { targetBranch: '' },
-      effects: [{ kind: 'push' }, backToPlan],
+      effects: [{ kind: 'push' }, toReview],
       result: { outcome: 'handed-off', releaseReason: 'handoff' },
     };
     const bench = finishBench(seed);
@@ -89,7 +95,7 @@ describe('the gate stage: unit tests generated from this BDD description: Given 
   it('[GST-03] a write run with a recorded branch reaches the gates and is not a defect (valid)', async () => {
     const seed: FinishSeed = {
       state: 'red',
-      effects: [{ kind: 'push' }, backToPlan],
+      effects: [{ kind: 'push' }, toReview],
       result: { outcome: 'handed-off', releaseReason: 'handoff' },
     };
     const bench = finishBench(seed);

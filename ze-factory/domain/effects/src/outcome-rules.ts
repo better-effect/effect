@@ -2,6 +2,7 @@ import type { ReleaseReason, ResultEffect, ResultFile, WorkState } from '@better
 import { ALWAYS_MARKERS } from '@better-effect/zf-process-rules';
 import type { RowRule, TransitionTable } from '@better-effect/zf-process-rules';
 import type { ResultProblem } from '@better-effect/zf-work-order';
+import { planGapHandoff } from './plan-gap-handoff.ts';
 
 type Outcome = Pick<ResultFile, 'outcome' | 'releaseReason'>;
 type CommentEffect = Extract<ResultEffect, { kind: 'comment' }>;
@@ -70,12 +71,8 @@ function kindProblems(effects: readonly ResultEffect[], r: Outcome): readonly Re
 }
 
 function gapProblems(effects: readonly ResultEffect[]): readonly ResultProblem[] {
-  const toPlan = effects.some(
-    (effect) => effect.kind === 'swap-state-label' && effect.to === 'plan',
-  );
-  const gap = effects.some((effect) => effect.kind === 'comment' && effect.marker === 'plan-gap');
   const push = effects.findIndex((effect) => effect.kind === 'push');
-  return toPlan && gap && push >= 0
+  return planGapHandoff(effects) && push >= 0
     ? [problem(`/effects/${String(push)}`, 'a plan gap hands unfinished work back: add no push')]
     : [];
 }

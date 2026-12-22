@@ -31,11 +31,11 @@ const note: ResultEffect = {
   marker: 'none',
   bodyFile: 'bodies/0.md',
 };
-const backToPlan: ResultEffect = {
+const toReview: ResultEffect = {
   kind: 'swap-state-label',
   from: 'red',
-  to: 'plan',
-  row: 'red-to-plan',
+  to: 'red-review',
+  row: 'red-handoff-swap-repair',
 };
 
 function seedOf(patch: FinishSeed): FinishSeed {
@@ -63,7 +63,18 @@ describe('finish push plan: unit tests generated from this BDD description: Give
     const { bench, end } = await finished(
       seedOf({
         state: 'red',
-        effects: [{ kind: 'push' }, backToPlan],
+        effects: [{ kind: 'push' }, toReview],
+        comments: [
+          {
+            id: 11,
+            url: 'u11',
+            author: 'octo',
+            createdAt: '2026-12-18T10:01:00Z',
+            updatedAt: '2026-12-18T10:01:00Z',
+            body: `RED READY round=1 worker=octo/mbp/author-1 model=m1 sha=${'a'.repeat(40)}`,
+            trusted: true,
+          },
+        ],
         result: { outcome: 'handed-off', releaseReason: 'handoff' },
         git: {
           remote: { 'origin/main': MAIN },
@@ -73,7 +84,7 @@ describe('finish push plan: unit tests generated from this BDD description: Give
     );
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
     expect(bench.git.shaPushes).toStrictEqual([]);
-    expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain('stage:plan');
+    expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain('stage:red-review');
   });
 
   it('[FPP-02] gates that pass on a sha: the push sends that sha (valid)', async () => {
