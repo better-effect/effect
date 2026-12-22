@@ -4,10 +4,15 @@ import path from 'node:path';
 import { settleSync } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { BANNED_WORDS, main, scan } from '../../../packages/tools/banned-words/src/index.ts';
-import { parseJson } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
-import { field, useBannedWorkspaces } from './support/banned-words-workspace.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import {
+  BANNED_ARGS,
+  BANNED_LOCATIONS,
+  field,
+  useBannedWorkspaces,
+} from './support/banned-words-workspace.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 
 interface Output {
   readonly code: number;
@@ -18,20 +23,22 @@ const FIX = 'say airlock (inbound or outbound) or recipe';
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGE_MAIN = path.join(REPO_ROOT, 'packages/tools/banned-words/src/main.ts');
 const PACKAGE_PROJECT = path.join(REPO_ROOT, 'packages/tools/banned-words/project.json');
-const PACKAGE_RUN_COMMAND = 'node packages/tools/banned-words/src/main.ts';
+const PACKAGE_RUN_COMMAND = ['node packages/tools/banned-words/src/main.ts', ...BANNED_ARGS].join(
+  ' ',
+);
 const TOOLS_TARGET_COMMAND = 'nx run tools-banned-words:run';
 const capture = useConsoleCapture();
 const workspace = useBannedWorkspaces();
 
 function run(root: string, args: readonly string[] = []): Output {
   capture.lines.splice(0);
-  const code = main(args, root);
+  const code = main([...BANNED_ARGS, ...args], root);
   return { code, text: capture.lines.join('\n') };
 }
 
 function thrownCode(root: string): unknown {
   capture.lines.splice(0);
-  const outcome = settleSync(() => main([], root));
+  const outcome = settleSync(() => main(BANNED_ARGS, root));
   return outcome.kind === 'defect' ? Reflect.get(Object(outcome.defect), 'code') : outcome.kind;
 }
 
@@ -39,6 +46,7 @@ describe('banned-words', () => {
   it('[BW-spec-folder] the recipe specs folder is scanned and neighboring spec folders are skipped', () => {
     const found = valueOf(
       scan({
+        ...BANNED_LOCATIONS,
         root: workspace({
           'docs/specs/api-sources/recipe-x.d.ts': 'export type Adapter = number;\n',
         }),
@@ -49,12 +57,14 @@ describe('banned-words', () => {
     ]);
     const other = valueOf(
       scan({
+        ...BANNED_LOCATIONS,
         root: workspace({ 'docs/specs/other/recipe-x.d.ts': 'export type Adapter = number;\n' }),
       }),
     );
     expect(other).toStrictEqual([]);
     const clean = valueOf(
       scan({
+        ...BANNED_LOCATIONS,
         root: workspace({
           'docs/specs/api-sources/recipe-x.d.ts': 'export type Recipe = number;\n',
         }),
@@ -135,7 +145,7 @@ describe('banned-words', () => {
     const root = workspace({
       'docs/migration/case.md': 'one ADAPTER\ntwo Adapter\nthree adapter\n',
     });
-    const findings = valueOf(scan({ root }));
+    const findings = valueOf(scan({ ...BANNED_LOCATIONS, root }));
     expect(findings.map((finding) => finding.line)).toStrictEqual([1, 2, 3]);
     expect(findings.every((finding) => finding.word === 'adapter')).toBe(true);
   });
@@ -146,7 +156,7 @@ describe('banned-words', () => {
     });
     const result = run(root);
     expect(result.code).toBe(0);
-    expect(valueOf(scan({ root }))).toStrictEqual([]);
+    expect(valueOf(scan({ ...BANNED_LOCATIONS, root }))).toStrictEqual([]);
   });
 
   it('[BW-08] a third-party package name is allowed (exception)', () => {
@@ -158,7 +168,7 @@ describe('banned-words', () => {
         '',
       ].join('\n'),
     });
-    const findings = valueOf(scan({ root }));
+    const findings = valueOf(scan({ ...BANNED_LOCATIONS, root }));
     expect(findings.map((finding) => finding.line)).toStrictEqual([3]);
   });
 
@@ -253,7 +263,10 @@ describe('banned-words', () => {
 
   it('[BW-23] the packaged entry exits 1 with an empty stdout on a read failure (exceptional)', () => {
     const root = workspace({ 'packages/demo/README.md/keep.txt': 'x\n' });
-    const result = spawnSync(process.execPath, [PACKAGE_MAIN], { cwd: root, encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [PACKAGE_MAIN, ...BANNED_ARGS], {
+      cwd: root,
+      encoding: 'utf8',
+    });
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('EISDIR');

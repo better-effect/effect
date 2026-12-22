@@ -50,7 +50,7 @@ import {
   batchSubject,
 } from './support/fix-agent-fixtures.ts';
 import type { Process } from './support/fix-agent-fixtures.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -113,7 +113,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
         interceptingPorts(async (call) => {
           if (!call.args.includes('--format=json')) return undefined;
           children.push(call);
-          const result = await promiseOfOp(
+          const result = await valueOfOp(
             check(
               await projectInfo(call.cwd),
               { strict: call.args.includes('--strict'), json: true },

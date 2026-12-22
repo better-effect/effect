@@ -9,14 +9,14 @@ The inputs that each state needs:
 - Plan review: a <fact>tracker.markers:plan-ready</fact> marker, or a <fact>tracker.markers:verified</fact> marker on a verify-only or delivered issue.
 - Red: a plan verdict that approves.
 - Red review: a <fact>tracker.markers:tests-ready</fact> marker.
-- Green, code review and merge, when the history holds a <fact>tracker.markers:tests-ready</fact> marker: a frozen commit. Its authority is the `sha=` field of the newest <fact>tracker.markers:tests-ready</fact> marker that an approving test verdict reviewed. The <fact>tracker.markers:tests-frozen-a-line-in-the-pr-body</fact> line must name that commit. An item with no RED files has no frozen commit, and it needs none.
+- Green, code review and merge, when the history holds a <fact>tracker.markers:tests-ready</fact> marker: a frozen commit. Its authority is the `sha=` field of the newest <fact>tracker.markers:tests-ready</fact> marker that an approving test verdict reviewed. The <fact>tracker.markers:tests-frozen-a-line-in-the-pr-body</fact> line must name that commit. An item with no RED files has no frozen commit, and it needs none: the approved plan counts as the approval of the unchanged tests, so GREEN starts with no RED READY marker and no test verdict, and the frozen-commit check does not apply.
 - Code review: a <fact>tracker.markers:implementation-ready</fact> marker.
 - Every state: exactly one stage label. The label decides the route. A move that a route makes, for example a plan gap or a merge withdrawal, is no missing input. The heal pass compares the label with the stage record, not this check.
 
 The hand-off of a stopped item. Take the first line that is true:
 
 - The issue holds two or more stage labels: ask a person, as rule 4 of `ai-sdlc/common-knowledge/tracker/precedence-on-conflict.md` says. Release with the reason `blocked`.
-- The frozen commit has an authority, and the frozen-tests line is missing or names another commit: post the <fact>tracker.markers:frozen-line-missing</fact> marker with that commit and the approving test verdict, and move the issue to red review. The test review writes the line again with that commit, and moves the issue back to the state it was in before the marker. Release with the reason `handoff`.
+- The frozen commit has an authority, and the tests-frozen line is missing or names another commit: post the <fact>tracker.markers:frozen-line-missing</fact> marker with that commit and the approving test verdict, and move the issue to red review. The test review writes the line again with that commit, and moves the issue back to the state it was in before the marker. Release with the reason `handoff`.
 - The frozen commit has no authority: no approving test verdict reviewed the newest <fact>tracker.markers:tests-ready</fact> marker. Move the issue to red review. Release with the reason `handoff`.
 - Any other missing input: do not stop here. The route of the state handles it, for example a new head in merge. Go on to that route. An input that a `<contract>` names in its `inputs` field is not "any other": release with the reason `blocked`.
 

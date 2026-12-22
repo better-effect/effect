@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 121 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 123 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -14,14 +14,15 @@ oxlint --max-warnings 0 .
 rslint --max-warnings 0 .
 ```
 
-## Rules that are off at the repository root
+## Rules that warn at the repository root
 
-| Rule               | Reason                                              |
-| ------------------ | --------------------------------------------------- |
-| `kernel-boundary`  | 8 findings in 7 files on main; turns on in #3126    |
-| `no-comments`      | 111 findings in 20 files on main; turns on in #3127 |
-| `no-io-outside-op` | 37 findings in 9 files on main; turns on in #3130   |
-| `suggest-extract`  | 35 findings in 22 files on main; turns on in #3128  |
+| Rule                | Reason                                                                           |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `kernel-boundary`   | warn for the repository; enforced on touched files                               |
+| `naming-convention` | warn for the repository; enforced on touched files; in `ts`                      |
+| `no-comments`       | warn for the repository; enforced on touched files                               |
+| `no-io-outside-op`  | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |
+| `suggest-extract`   | warn for the repository; enforced on touched files                               |
 
 ## airlock-at-edges
 
@@ -99,6 +100,17 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: State `scope(fn, { onExit: 'abort' })`
 - This scope waits for the children still running when its body returns
   - Fix: State `scope(fn, { onExit: 'join' })`
+
+## fallible-returns-result
+
+Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- The exported function `{{fn}}` can fail ({{reason}}), but its return type is not a `Result` or an op, so a caller cannot see the failure in the signature
+  - Fix: declare `Result<T, E>` as the return type of `{{fn}}`, return `ok(...)` for a value and `err(...)` for a failure, and keep `panic` for a defect
+- The function `{{fn}}` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw
+  - Fix: declare `Result<T, E>` as the return type of `{{fn}}`
+- The function `{{fn}}` only passes its parameters on to `{{callee}}`, so it adds a name and no behaviour
+  - Fix: call `{{callee}}` directly and delete `{{fn}}`
 
 ## forward-signal
 
@@ -944,6 +956,15 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 - `{{from}}` is the old name of `{{to}}`
   - Fix: Write `{{to}}`
+
+## no-repo-paths
+
+Severity: error. Autofix: none. Presets: none.
+
+- `{{path}}` names `{{folder}}`, a top-level folder of the repository, as a path segment, so the package depends on the layout of the repository
+  - Fix: move `{{path}}` to the repository config and pass it in as an option
+- `{{path}}` names `{{file}}`, a file at the root of the repository, so the package depends on the layout of the repository
+  - Fix: pass the location of `{{file}}` in as an argument from the repository config
 
 ## no-result-in-factory
 

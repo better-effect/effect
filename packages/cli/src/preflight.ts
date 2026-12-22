@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
-import { runtimeVersions } from './airlocks/process.ts';
+import { runtimeVersions } from './process-info.ts';
 import type { Ports } from './ports.ts';
 import type { ProjectInfo } from './types.ts';
 import { isString, propertyOf } from '@better-effect/kernel/guards';

@@ -5,6 +5,7 @@ import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { runModuleStateReport } from '../module-state-report.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const RULE = 'local/no-module-state';
@@ -29,10 +30,6 @@ interface Directive {
   readonly file: string;
   readonly text: string;
   readonly next: string;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 async function rootConfigList(): Promise<readonly unknown[]> {

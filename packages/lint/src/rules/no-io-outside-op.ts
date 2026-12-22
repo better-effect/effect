@@ -34,10 +34,6 @@ const NODE_PREFIX = 'node:';
 
 const ANONYMOUS_FUNCTION = 'the function';
 
-const KERNEL_FOLDER = 'packages/kernel/';
-
-const SOURCE_SCOPE = Object.freeze(/^packages\/(?:tools\/)?[^/]+\/src\//);
-
 const OWN_SPECIFIER = Object.freeze(/^(?:\.{1,2}(?:\/|$)|[#~]|@better-effect\/)/);
 
 const MEMBER_HOLDERS: ReadonlySet<string> = new Set(['MethodDefinition', 'Property']);
@@ -54,12 +50,7 @@ interface Reading {
 
 function isOutOfScope(context: Context): boolean {
   const path = projectRelativePath(context.filename, context.cwd);
-  return (
-    !SOURCE_SCOPE.test(path) ||
-    path.startsWith(KERNEL_FOLDER) ||
-    isTestFile(path) ||
-    isEdgeFile(context.filename, context.cwd, DEFAULT_EDGE_DIRS)
-  );
+  return isTestFile(path) || isEdgeFile(context.filename, context.cwd, DEFAULT_EDGE_DIRS);
 }
 
 function readFile(context: Context, program: Node): Reading {
@@ -120,10 +111,47 @@ function isDoorCall(reading: Reading, callee: NodeRecord): boolean {
   );
 }
 
+const KIND_FIELD = 'kind';
+
+const UNWRAP_NAME = 'unwrap';
+
+function readsKind(node: NodeRecord, name: string): boolean {
+  return (
+    node['type'] === 'MemberExpression' &&
+    node['computed'] !== true &&
+    identifierName(node['object']) === name &&
+    identifierName(node['property']) === KIND_FIELD
+  );
+}
+
+function unwrapsName(node: NodeRecord, name: string): boolean {
+  if (node['type'] !== 'CallExpression' || identifierName(node['callee']) !== UNWRAP_NAME) {
+    return false;
+  }
+  const argument = firstOf(node['arguments']);
+  return isRecord(argument) && identifierName(argument) === name;
+}
+
+function isBranchedOnKind(call: NodeRecord): boolean {
+  const holder = parentOf(call);
+  if (holder === undefined) return false;
+  if (holder['type'] === 'MemberExpression' && holder['object'] === call) {
+    return identifierName(holder['property']) === KIND_FIELD && holder['computed'] !== true;
+  }
+  if (holder['type'] !== 'VariableDeclarator' || holder['init'] !== call) return false;
+  const name = identifierName(holder['id']);
+  const scope = enclosingFunction(call);
+  if (name === undefined || scope === undefined) return false;
+  const inside = descendantNodes(scope);
+  return (
+    inside.some((node) => readsKind(node, name)) && !inside.some((node) => unwrapsName(node, name))
+  );
+}
+
 function isReportedCall(reading: Reading, call: NodeRecord, callee: NodeRecord): boolean {
   if (isDoorCall(reading, callee)) return true;
   if (reading.isSync(callee)) return callsIo(reading, call);
-  return isEdgeCall(reading, callee);
+  return isEdgeCall(reading, callee) && !isBranchedOnKind(call);
 }
 
 function callWithFirstArgument(fn: NodeRecord): NodeRecord | undefined {

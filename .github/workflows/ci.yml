@@ -4,7 +4,7 @@ name: CI
 # the same jobs with the same commands, so a pull request with a green CI check passes the queue too.
 # The jobs run in parallel, each on its own runner. The job `ci` at the end is the one check that
 # branch protection requires; it passes only when every other job passed. The gate list has one home,
-# scripts.check in package.json; tools/scripts/test/ci-workflow.spec.ts fails when this file drifts
+# scripts.check in package.json; packages/tools/repo-checks/test/ci-workflow.spec.ts fails when this file drifts
 # from it. The setup every job repeats lives in .github/actions/setup/action.yml.
 # In a merge group, `nx affected` compares the group commit with origin/main, so it runs every project
 # that the queued pull requests change. The job `verdict` fails a pull request, or a merge group,
@@ -75,9 +75,9 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      # `cli` and `tools` have their own jobs below.
-      - name: Affected unit tests (pnpm nx affected -t test --exclude=cli,tools --base=origin/main)
-        run: pnpm nx affected -t test --exclude=cli,tools --base=origin/main --output-style=static
+      # `cli` and `tools` have their own jobs below; the gates job runs `tools-repo-checks`.
+      - name: Affected unit tests (pnpm nx affected -t test --exclude=cli,tools,tools-repo-checks --base=origin/main)
+        run: pnpm nx affected -t test --exclude=cli,tools,tools-repo-checks --base=origin/main --output-style=static
 
   cli-test:
     name: CLI tests
@@ -128,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       # Each shard runs some of the `test-*` targets that `tools:test` aggregates, under 4 minutes
-      # each when cold. tools/scripts/test/tools-test-shards.spec.ts fails unless every target is in
+      # each when cold. packages/tools/repo-checks/test/tools-test-shards.spec.ts fails unless every target is in
       # exactly one shard.
       matrix:
         include:
@@ -180,11 +180,21 @@ jobs:
           PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}
           PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}
 
+      # Every time: the repository checks read the whole tree, so no project input covers them.
+      - name: Repository checks (pnpm nx run tools-repo-checks:test)
+        run: pnpm nx run tools-repo-checks:test --output-style=static
+
       - name: No notImplemented() stub remains (pnpm nx run-many -t no-stubs -p tools)
         run: pnpm nx run-many -t no-stubs -p tools --output-style=static
 
       - name: Vocabulary check (pnpm nx run-many -t vocabulary -p tools)
         run: pnpm nx run-many -t vocabulary -p tools --output-style=static
+
+      - name: Public API lint (pnpm nx run-many -t lint-api -p tools)
+        run: pnpm nx run-many -t lint-api -p tools --output-style=static
+
+      - name: Docs samples (pnpm nx run-many -t docs-samples -p tools)
+        run: pnpm nx run-many -t docs-samples -p tools --output-style=static
 
       - name: Doc samples (pnpm nx run-many -t doc-samples -p tools)
         run: pnpm nx run-many -t doc-samples -p tools --output-style=static

@@ -5,6 +5,7 @@ import { transientFlagRule } from './transient-flag.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
+import { fallibleReturnsResultRule } from './fallible-returns-result.ts';
 import { forwardSignalRule } from './forward-signal.ts';
 import { kernelBoundaryRule } from './kernel-boundary.ts';
 import { checkSignalInLoopsRule } from './check-signal-in-loops.ts';
@@ -65,6 +66,7 @@ import { noPromiseAllInOpRule } from './no-promise-all-in-op.ts';
 import { noRawLibraryCallRule } from './no-raw-library-call.ts';
 import { noRawThrowRule } from './no-raw-throw.ts';
 import { noRenamedApiRule } from './no-renamed-api.ts';
+import { noRepoPathsRule } from './no-repo-paths.ts';
 import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noRetryIfRule } from './no-retry-if.ts';
 import { noRuntimeSniffingRule } from './no-runtime-sniffing.ts';
@@ -104,6 +106,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'core-mcwa-only': coreMcwaOnlyRule,
   'explicit-return-type': explicitReturnTypeRule,
   'explicit-scope-exit': explicitScopeExitRule,
+  'fallible-returns-result': fallibleReturnsResultRule,
   'forward-signal': forwardSignalRule,
   'kernel-boundary': kernelBoundaryRule,
   'check-signal-in-loops': checkSignalInLoopsRule,
@@ -164,6 +167,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-raw-library-call': noRawLibraryCallRule,
   'no-raw-throw': noRawThrowRule,
   'no-renamed-api': noRenamedApiRule,
+  'no-repo-paths': noRepoPathsRule,
   'no-result-in-factory': noResultInFactoryRule,
   'no-retry-if': noRetryIfRule,
   'no-runtime-sniffing': noRuntimeSniffingRule,

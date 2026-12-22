@@ -30,8 +30,6 @@ export const TYPE_CHECKED_TIERS: readonly string[] = [
 
 export const HOSTS: readonly string[] = ['eslint', 'oxlint'];
 
-export const GATES: readonly string[] = ['root', 'changed'];
-
 export const IMPERATIVE_VERBS: readonly string[] = [
   'add',
   'avoid',
@@ -196,6 +194,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-mixed-breakers': 'lint-and-tooling-plan §3.2d #62',
   'no-mixed-rate-limiters': 'lint-and-tooling-plan §3.2d #63',
   'no-hand-rolled-cache': 'D1 DL-34',
+  'fallible-returns-result': 'D1 DL-557 and #3528',
   'no-io-outside-op': 'D1 DL-484 and #3123',
 };
 

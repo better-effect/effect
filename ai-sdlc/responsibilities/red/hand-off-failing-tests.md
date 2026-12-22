@@ -39,7 +39,7 @@
 
 <do-not>
 
-- Do not write or change the `RED-SHA` line of the PR body. Only the test review writes it. Until then the frozen check fails on the old `RED-SHA`: that failure is expected, and it is not yours to fix.
+- Do not write or change the `RED-SHA` line of the PR body. Only the test review writes it.
 - Do not write the implementation of an issue for which you wrote the tests.
 
 </do-not>

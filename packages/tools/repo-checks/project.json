@@ -1,0 +1,25 @@
+{
+  "name": "tools-repo-checks",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/tools/repo-checks/src",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
+        "parallel": false
+      }
+    }
+  }
+}

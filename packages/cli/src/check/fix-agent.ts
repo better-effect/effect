@@ -10,7 +10,12 @@ import type { CheckFixHooks } from './fix.ts';
 import { commitFiles, gitRun } from './fix-agent-git.ts';
 import { runAgentStep, scopedCheck } from './fix-agent-loop.ts';
 import type { AgentRun, AgentTools } from './fix-agent-loop.ts';
-import { COMPANION_RULES, companionsOf } from './fix-agent-companions.ts';
+import {
+  COMPANION_RULES,
+  companionPaths,
+  companionRules,
+  companionsOf,
+} from './fix-agent-companions.ts';
 import { NO_REALPATH_LINE, isInScope, resolveScope } from './fix-agent-scope.ts';
 import { CHECK_REPORT_FILE } from './output.ts';
 
@@ -226,6 +231,7 @@ const agentSteps = (
       scope,
       allowed: [],
       companions: [],
+      companionRules: COMPANION_RULES,
       blockedRules: new Set(),
       runCheck,
       tools,
@@ -243,14 +249,12 @@ const agentSteps = (
       };
     }
     const first = await ctx.use(scopedCheck(run, project));
-    const companionRules = [...new Set(first.findings.map((finding) => finding.rule))]
-      .map((rule) => COMPANION_RULES[rule])
-      .filter((paths) => paths !== undefined);
-    const companions = [
-      ...new Set(companionRules.flatMap((paths) => [...paths.project, ...paths.repository])),
-    ].toSorted();
+    const rules = await companionRules(project, ports);
+    const companions = companionPaths(first.findings, rules);
     const allowed = await companionsOf(first.findings, project, ports);
-    const lines = await ctx.use(runAgentStep({ ...run, allowed, companions }, first));
+    const lines = await ctx.use(
+      runAgentStep({ ...run, allowed, companions, companionRules: rules }, first),
+    );
     return {
       lines: [...one.lines, ...lines],
       agent: true,

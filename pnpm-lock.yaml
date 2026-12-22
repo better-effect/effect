@@ -274,6 +274,21 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:packages/lint
+      '@better-effect/tools-hooks':
+        specifier: workspace:*
+        version: link:packages/tools/hooks
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:packages/tools/io
+      '@better-effect/tools-lint-config':
+        specifier: workspace:*
+        version: link:packages/tools/lint-config
+      '@better-effect/tools-queue-verdict':
+        specifier: workspace:*
+        version: link:packages/tools/queue-verdict
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:packages/tools/test-support
       '@changesets/cli':
         specifier: 'catalog:'
         version: 3.1.0
@@ -379,6 +394,33 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+
+  packages/ai-sdlc/tools/pick:
+    dependencies:
+      '@better-effect/cache':
+        specifier: workspace:*
+        version: link:../../../cache
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../kernel
+      '@better-effect/schedule':
+        specifier: workspace:*
+        version: link:../../../schedule
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../tools/io
+
+  packages/ai-sdlc/tools/process-docs:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../tools/io
 
   packages/cache:
     devDependencies:
@@ -581,7 +623,7 @@ importers:
         version: link:../io
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../pick
+        version: link:../../ai-sdlc/tools/pick
 
   packages/tools/global-changes:
     dependencies:
@@ -589,11 +631,49 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
+  packages/tools/hooks:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
   packages/tools/io:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
+  packages/tools/lint-config:
     dependencies:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/lint':
+        specifier: workspace:*
+        version: link:../../lint
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
 
   packages/tools/lint-parity:
     dependencies:
@@ -608,31 +688,13 @@ importers:
         version: link:../../kernel
       '@better-effect/tools-process-docs':
         specifier: workspace:*
-        version: link:../process-docs
+        version: link:../../ai-sdlc/tools/process-docs
 
   packages/tools/package-check:
     dependencies:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
-      '@better-effect/tools-io':
-        specifier: workspace:*
-        version: link:../io
-
-  packages/tools/pick:
-    dependencies:
-      '@better-effect/cache':
-        specifier: workspace:*
-        version: link:../../cache
-      '@better-effect/core':
-        specifier: workspace:*
-        version: link:../../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../kernel
-      '@better-effect/schedule':
-        specifier: workspace:*
-        version: link:../../schedule
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -647,9 +709,9 @@ importers:
         version: link:../io
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../pick
+        version: link:../../ai-sdlc/tools/pick
 
-  packages/tools/process-docs:
+  packages/tools/preflight:
     dependencies:
       '@better-effect/kernel':
         specifier: workspace:*
@@ -657,6 +719,22 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
+
+  packages/tools/queue-verdict:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+    devDependencies:
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/tools/release-version:
     dependencies:
@@ -667,8 +745,49 @@ importers:
         specifier: workspace:*
         version: link:../io
 
+  packages/tools/repo-checks:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@better-effect/lint':
+        specifier: workspace:*
+        version: link:../../lint
+      '@better-effect/tools-hooks':
+        specifier: workspace:*
+        version: link:../hooks
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      '@better-effect/tools-lint-config':
+        specifier: workspace:*
+        version: link:../lint-config
+      '@better-effect/tools-preflight':
+        specifier: workspace:*
+        version: link:../preflight
+      '@better-effect/tools-process-docs':
+        specifier: workspace:*
+        version: link:../../ai-sdlc/tools/process-docs
+      '@better-effect/tools-test-support':
+        specifier: workspace:*
+        version: link:../test-support
+
+  packages/tools/test-support:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@rstest/core':
+        specifier: 'catalog:'
+        version: 0.12.6
+
   packages/tools/worker-report:
     dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
@@ -677,7 +796,7 @@ importers:
         version: link:../otel-report
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../pick
+        version: link:../../ai-sdlc/tools/pick
 
   packages/wire:
     devDependencies:

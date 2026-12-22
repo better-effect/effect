@@ -1,12 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
 import { portableOf } from '../src/upgrade/portable.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PROJECT = '/work/app';
 
 async function scrubbed(value: unknown): Promise<string> {
-  const portable = await promiseOfOp(portableOf(PROJECT, fakeWorld().ports));
+  const portable = await valueOfOp(portableOf(PROJECT, fakeWorld().ports));
   return portable.scrubJson(JSON.stringify(value));
 }
 
@@ -46,7 +46,7 @@ describe('portable scrubJson', () => {
 
   it('[PS-07] makes a Windows path in escaped JSON relative and keeps the text valid', async () => {
     const windows = 'C:\\Users\\jane\\proj';
-    const portable = await promiseOfOp(portableOf(windows, fakeWorld().ports));
+    const portable = await valueOfOp(portableOf(windows, fakeWorld().ports));
     const text = portable.scrubJson(
       JSON.stringify({ file: `${windows}\\src\\a.ts`, [`${windows}\\x`]: 1 }),
     );
@@ -55,7 +55,7 @@ describe('portable scrubJson', () => {
   });
 
   it('[PS-08] turns the before-worktree directory into <before> and keeps the project path relative', async () => {
-    const portable = await promiseOfOp(
+    const portable = await valueOfOp(
       portableOf(PROJECT, fakeWorld().ports, {
         root: '/tmp/be-before-1',
         path: '/tmp/be-before-1/lambda',

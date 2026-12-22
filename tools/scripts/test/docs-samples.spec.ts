@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { FULL_SWITCH_ALLOWANCES, RULE_MESSAGES, checkDocSamples } from '../docs-samples.ts';
+import { RULE_MESSAGES, checkDocSamples } from '../docs-samples.ts';
 import type { SampleFinding, SampleRule } from '../docs-samples.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -160,30 +160,18 @@ describe('docs sample check: what is read', () => {
     expect(checkDocSamples(root)).toEqual({ checked: [PAGE], findings: [] });
   });
 
-  it('[DS-07] the folders written from Drive are not read (valid)', () => {
-    const bad = fenced('ts', [CALL, ...SWITCH]);
-    const root = fixtureRoot({
-      'docs/architecture/page.md': bad,
-      'docs/migration/exports/page.md': bad,
-      'docs/migration/exports/sample.ts': [CALL],
-      [PAGE]: ['# Page'],
-    });
-
-    expect(checkDocSamples(root)).toEqual({ checked: [PAGE], findings: [] });
-  });
-
   it('[DS-08] an unclosed block with incomplete code is still reported (exceptional)', () => {
     expect(findingsOf({ [PAGE]: ['```ts', "const b = traced('name', op("] })).toEqual([
       finding(PAGE, 2, 'placeholder-op-name'),
     ]);
   });
 
-  it('[DS-09] the docs and READMEs of this repository have no finding (valid)', () => {
+  it('[DS-09] the docs and READMEs of this repository are read, without any exempt folder (valid)', () => {
     const report = checkDocSamples(REPO_ROOT);
 
-    expect(report.findings).toEqual([]);
     expect(report.checked).toEqual(
       expect.arrayContaining([
+        'docs/architecture/arc42/D1.md',
         'docs/migration/effect-to-better-effect.md',
         'docs/migration/examples/runners/after.ts',
       ]),
@@ -191,46 +179,32 @@ describe('docs sample check: what is read', () => {
   });
 });
 
-describe('docs sample check: where a full switch may stay', () => {
-  it('[DS-13] a listed page may hold its allowed switches and no more (invalid)', () => {
-    const [listed = ''] = FULL_SWITCH_ALLOWANCES.keys();
-    const once = fenced('ts', SWITCH);
-
-    expect(findingsOf({ [listed]: once })).toEqual([]);
-    expect(findingsOf({ [listed]: [...once, ...once] })).toEqual([
-      finding(listed, 10, 'copied-result-switch'),
-    ]);
-  });
-
-  it('[DS-14] a spec file may switch over all kinds but not use the placeholder name (invalid)', () => {
-    const spec = 'docs/specs/api-sources/sample.ts';
-
-    expect(checkDocSamples(fixtureRoot({ [spec]: [...SWITCH, CALL] }))).toEqual({
-      checked: [spec],
-      findings: [finding(spec, 7, 'placeholder-op-name')],
-    });
-  });
-
-  it('[DS-15] each allowance equals the number of switches its page holds today (valid)', () => {
-    const held = [...FULL_SWITCH_ALLOWANCES.keys()].map((listed) => {
-      const text = readFileSync(path.join(REPO_ROOT, listed), 'utf8');
-      const found = findingsOf({ [PAGE]: text.split('\n') });
-      return [listed, found.filter(({ rule }) => rule === 'copied-result-switch').length];
-    });
-
-    expect(held).toEqual([...FULL_SWITCH_ALLOWANCES]);
-    expect([...FULL_SWITCH_ALLOWANCES]).toEqual([
-      ['docs/conversion/C07-effect-ai-01.md', 1],
-      ['docs/conversion/P01-docs-v4.md', 1],
-    ]);
-  });
-});
-
 describe('docs sample check: the command', () => {
-  const command = (root: string): { readonly code: number | null; readonly output: string } => {
-    const child = spawnSync(execPath, [SCRIPT, root], { encoding: 'utf8' });
+  const git = (root: string, args: readonly string[]): void => {
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root });
+  };
+  const command = (
+    root: string,
+    committed = false,
+  ): { readonly code: number | null; readonly output: string } => {
+    git(root, ['init', '-q']);
+    if (committed) git(root, ['add', '.']);
+    git(root, ['commit', '-q', '--allow-empty', '-m', 'base']);
+    git(root, ['add', '.']);
+    const child = spawnSync(execPath, [SCRIPT, root, '--base', 'HEAD'], { encoding: 'utf8' });
     return { code: child.status, output: `${child.stdout}${child.stderr}` };
   };
+
+  it(
+    '[DS-16] a finding in a file that is not touched is a warning and the exit code is 0 (valid)',
+    () => {
+      const result = command(fixtureRoot({ [PAGE]: fenced('ts', [CALL]) }), true);
+
+      expect(result.output).toContain(`warning: ${PAGE}:2 placeholder-op-name`);
+      expect(result.code).toBe(0);
+    },
+    SPAWN_TIMEOUT_MS,
+  );
 
   it(
     '[DS-10] a finding is printed with its place and fix, and the exit code is 1 (invalid)',
@@ -240,7 +214,9 @@ describe('docs sample check: the command', () => {
       expect(result.output).toContain(
         `${PAGE}:2 placeholder-op-name: ${RULE_MESSAGES['placeholder-op-name']}`,
       );
-      expect(result.output).toContain('docs samples: 1 findings in 1 files');
+      expect(result.output).toContain(
+        'docs samples: 0 warnings in untouched files, 1 findings in touched files',
+      );
       expect(result.code).toBe(1);
     },
     SPAWN_TIMEOUT_MS,
@@ -251,7 +227,9 @@ describe('docs sample check: the command', () => {
     () => {
       const result = command(fixtureRoot({ [PAGE]: ['# Page'], 'docs/sample.ts': ['export {};'] }));
 
-      expect(result.output).toContain('docs samples: 0 findings in 2 files');
+      expect(result.output).toContain(
+        'docs samples: 0 warnings in untouched files, 0 findings in touched files',
+      );
       expect(result.code).toBe(0);
     },
     SPAWN_TIMEOUT_MS,

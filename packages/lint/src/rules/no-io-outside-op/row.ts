@@ -1,5 +1,4 @@
 import type { CatalogueRow } from '../../catalogue.ts';
-import { rootOffForRepo } from '../../catalogue/internal-settings.ts';
 import { defineRow } from '../../internal/define-row.ts';
 
 export const row: CatalogueRow = Object.freeze(
@@ -12,10 +11,6 @@ export const row: CatalogueRow = Object.freeze(
     engine: 'L1',
     presets: [],
     host: ['oxlint'],
-    internal: [
-      { gate: 'changed', level: 'error' },
-      rootOffForRepo('37 findings in 9 files on main; turns on in #3130'),
-    ],
     status: 'built',
     goal: 'A function that does I/O is an op, started by `run` (DL-484)',
     messages: {

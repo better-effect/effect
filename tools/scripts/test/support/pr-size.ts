@@ -4,9 +4,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { expect } from '@rstest/core';
-import type { SizeException } from '../../size-exceptions.ts';
-import { commitAll, fixtureGit, isolatedGitEnvironment, writeTree } from './isolated-git.ts';
-import type { GitEnvironment } from './isolated-git.ts';
+import {
+  commitAll,
+  fixtureGit,
+  isolatedGitEnvironment,
+  writeTree,
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 
@@ -43,15 +47,6 @@ export const SHORT_SHA = 7;
 const FORMATTER_CONFIG = '{ "singleQuote": true }\n';
 
 export const QUEUE_PR = 7;
-
-export const SAMPLE_EXCEPTION: SizeException = {
-  repository: 'owner/repo',
-  pr: QUEUE_PR,
-  issue: 4321,
-  limit: 3000,
-  decision: 'DL-999',
-  reason: 'sample',
-};
 
 export type Files = Readonly<Record<string, string>>;
 

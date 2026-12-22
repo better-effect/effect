@@ -6,12 +6,13 @@ import process from 'node:process';
 import { run as runOp } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { main } from '../../../packages/tools/global-changes/src/index.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import type { FixturePackage } from './support/lint-api-root.ts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
 const GATE_SCRIPT = path.join(REPOSITORY, 'packages/tools/global-changes/src/main.ts');
+const PACKAGES_ARGS: readonly string[] = ['--packages', 'packages'];
 const SOURCE = '@better-effect/source';
 const CLOSING = 'built-globals: importing a built entry must change no global (G8 PC-056)';
 const CLEAN = 'export const clean = 1;\n';
@@ -118,12 +119,12 @@ afterEach(() => {
 });
 
 async function gate(root: string, args: readonly string[] = []): Promise<Run> {
-  const code = valueOf(await runOp(main(args, root)));
+  const code = valueOf(await runOp(main([...PACKAGES_ARGS, ...args], root)));
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
 function publishing(map: ExportMap, files: Readonly<Record<string, string>>): FixturePackage {
-  return { files, packageJson: { type: 'module', publishConfig: { exports: map } } };
+  return { files, manifest: { type: 'module', publishConfig: { exports: map } } };
 }
 
 function built(output: string, source = CLEAN): FixturePackage {
@@ -141,7 +142,7 @@ function record(value: unknown): Readonly<Record<string, unknown>> {
 }
 
 const readText = (file: string): string => readFileSync(path.join(REPOSITORY, file), 'utf8');
-const readJson = (file: string): Readonly<Record<string, unknown>> =>
+const readJSON = (file: string): Readonly<Record<string, unknown>> =>
   record(JSON.parse(readText(file)));
 
 function targetList(command: string): readonly string[] {
@@ -198,7 +199,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     const root = createFixtureRoot({
       alpha: {
         files: { 'src/index.ts': CLEAN, 'dist/index.js': LEAK },
-        packageJson: {
+        manifest: {
           private: true,
           type: 'module',
           exports: { '.': { [SOURCE]: './src/index.ts', import: './dist/index.js' } },
@@ -216,7 +217,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     const root = createFixtureRoot({
       alpha: {
         files: { 'dist/index.js': "import '#variant';\n", 'source.js': CLEAN, 'built.js': LEAK },
-        packageJson: {
+        manifest: {
           type: 'module',
           imports: { '#variant': { [SOURCE]: './source.js', default: './built.js' } },
           publishConfig: { exports: { '.': './dist/index.js' } },
@@ -228,7 +229,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
       code: 1,
       err: [finding('dist/index.js'), CLOSING].join('\n'),
     });
-    const child = spawnSync(process.execPath, [GATE_SCRIPT], {
+    const child = spawnSync(process.execPath, [GATE_SCRIPT, ...PACKAGES_ARGS], {
       cwd: root,
       env: { ...process.env, NODE_OPTIONS: `--conditions=${SOURCE}` },
       encoding: 'utf8',
@@ -316,17 +317,21 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     expect(second.err).toContain('packages');
   });
 
-  it('[BG-11] the gate takes no arguments (invalid)', async () => {
+  it('[BG-11] the gate takes only the packages folder (invalid)', async () => {
     const result = await gate(createFixtureRoot({ alpha: built(LEAK) }), ['--all']);
 
     expect(result).toMatchObject({ code: 2, out: '' });
-    expect(result.err).toContain('usage: check-built-globals.ts (no arguments)');
+    expect(result.err).toContain(
+      'usage: check-built-globals.ts --packages <folder of the packages>',
+    );
     expect(result.err).not.toContain('leakedByBuild');
+    const bare = valueOf(await runOp(main([], createFixtureRoot({ alpha: built(LEAK) }))));
+    expect(bare).toBe(2);
   });
 
   it('[BG-12] the repository runs the gate (valid)', () => {
-    const target = record(record(readJson('tools/project.json')['targets'])['built-globals']);
-    const check = String(record(readJson('package.json')['scripts'])['check']);
+    const target = record(record(readJSON('tools/project.json')['targets'])['built-globals']);
+    const check = String(record(readJSON('package.json')['scripts'])['check']);
     const gates = readText('.github/workflows/ci.yml')
       .split('\n')
       .find((line) => line.trim().startsWith('run: pnpm nx run-many -t format-check'));
@@ -376,7 +381,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
       .map((entry) => entry.name);
     let entries = 0;
     const packages = folders.map((folder): [string, FixturePackage] => {
-      const manifest = readJson(`packages/${folder}/package.json`);
+      const manifest = readJSON(`packages/${folder}/package.json`);
       const published = record(manifest['publishConfig'] ?? {})['exports'];
       const map = record(published ?? manifest['exports']);
       const files: Record<string, string> = {};

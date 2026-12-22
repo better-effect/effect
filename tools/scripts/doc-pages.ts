@@ -302,12 +302,17 @@ export function planPages(root: string, packageDirs: readonly string[]): readonl
   return packageDirs.map((folder) => planPackage(root, folder));
 }
 
-function applyPlans(plans: readonly PackagePlan[]): void {
-  for (const write of plans.flatMap((plan) => plan.writes)) {
-    makeFolder(path.dirname(write.file));
-    writeText(write.file, write.text);
-  }
-  for (const file of plans.flatMap((plan) => plan.deletes)) removeFile(file);
+function applyPlans(plans: readonly PackagePlan[]): readonly PageProblem[] {
+  const applied = [
+    ...plans
+      .flatMap((plan) => plan.writes)
+      .flatMap((write) => [
+        makeFolder(path.dirname(write.file)),
+        writeText(write.file, write.text),
+      ]),
+    ...plans.flatMap((plan) => plan.deletes).map((file) => removeFile(file)),
+  ];
+  return applied.flatMap((result) => (result.kind === 'failure' ? [result.error] : []));
 }
 
 export function generatePages(
@@ -316,8 +321,8 @@ export function generatePages(
 ): readonly PageProblem[] {
   const plans = planPages(root, packageDirs);
   const problems = plans.flatMap((plan) => plan.problems);
-  if (!problems.some((problem) => problem.failing)) applyPlans(plans);
-  return problems;
+  if (problems.some((problem) => problem.failing)) return problems;
+  return [...problems, ...applyPlans(plans)];
 }
 
 function folderNames(root: string): readonly string[] {

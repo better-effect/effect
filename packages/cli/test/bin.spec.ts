@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { main, USAGE } from '../src/main.ts';
-import { nodeIo } from '../src/airlocks/node.ts';
+import { nodeIo } from '../src/node-host.ts';
 import { cleanupProjects, PACKAGES_DIR } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -75,20 +75,20 @@ describe('bin better-effect', () => {
 
   it('[DL-49] help names better-effect', async () => {
     const c = capture();
-    expect(await promiseOfOp(main(['--help'], c.io))).toBe(0);
+    expect(await valueOfOp(main(['--help'], c.io))).toBe(0);
     expect(c.out.join('')).toBe(USAGE);
     expect(USAGE.startsWith('Usage: better-effect <command> [options]')).toBe(true);
   });
 
   it('[DL-49] an unknown option of check shows the check usage with the full name', async () => {
     const c = capture();
-    expect(await promiseOfOp(main(['check', '--frobnicate'], c.io))).toBe(2);
+    expect(await valueOfOp(main(['check', '--frobnicate'], c.io))).toBe(2);
     expect(c.err.join('')).toContain('Usage: better-effect check');
   });
 
   it('[DL-49] an unknown option of upgrade shows the upgrade usage with the full name', async () => {
     const c = capture();
-    expect(await promiseOfOp(main(['upgrade', '--frobnicate'], c.io))).toBe(2);
+    expect(await valueOfOp(main(['upgrade', '--frobnicate'], c.io))).toBe(2);
     expect(c.err.join('')).toContain(
       'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]',
     );

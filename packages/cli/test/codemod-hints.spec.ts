@@ -9,7 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -203,7 +203,7 @@ describe('codemod with cross-file hints', () => {
     async () => {
       const dir = await makeProject({ 'src/store.ts': REAL_STORE, 'src/app.ts': REAL_APP });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/store.ts', 'src/app.ts'], plugin }, realPorts),
       );
       const store = await readFileText(dir, 'src/store.ts');
@@ -219,7 +219,7 @@ describe('codemod with cross-file hints', () => {
     async () => {
       const dir = await makeProject({ 'src/store.ts': REAL_STORE, 'src/app.ts': REAL_APP });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod(
           { cwd: dir, files: ['src/store.ts', 'src/app.ts'], only: 'src/store.ts', plugin },
           realPorts,
@@ -237,7 +237,7 @@ describe('codemod with cross-file hints', () => {
     async () => {
       const dir = await makeProject({ 'src/store.ts': REAL_STORE });
       const plugin = await loadRealPlugin();
-      await promiseOfOp(runCodemod({ cwd: dir, files: ['src/store.ts'], plugin }, realPorts));
+      await valueOfOp(runCodemod({ cwd: dir, files: ['src/store.ts'], plugin }, realPorts));
       expect(await readFileText(dir, 'src/store.ts')).toContain('{ store: () => Store }');
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -248,7 +248,7 @@ describe('codemod with cross-file hints', () => {
     async () => {
       const dir = await makeProject({ 'src/store.ts': REAL_STORE, 'src/app.ts': REAL_APP });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod(
           { cwd: dir, files: ['src/store.ts', 'src/app.ts', 'src/gone.ts'], plugin },
           realPorts,

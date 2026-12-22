@@ -1,4 +1,3 @@
-import { repoConfigs } from '@better-effect/lint/internal';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import { importX } from 'eslint-plugin-import-x';
 import jest from 'eslint-plugin-jest';
@@ -7,6 +6,8 @@ import promise from 'eslint-plugin-promise';
 import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 import { localEslintPlugin } from './tools/lint-local/eslint-plugin.ts';
+import { repoLint } from '@better-effect/tools-lint-config';
+import { LINT_CONFIG } from './tools/config/lint/index.ts';
 import { sideTableDisables } from './tools/lint-local/side-table-disables.ts';
 
 const COMMONJS_GLOBALS = {
@@ -16,6 +17,8 @@ const COMMONJS_GLOBALS = {
   module: 'writable',
   require: 'readonly',
 } as const;
+
+const { repoConfigs } = repoLint(import.meta.dirname, LINT_CONFIG);
 
 export default defineConfig([
   globalIgnores([

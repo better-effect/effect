@@ -19,14 +19,15 @@
 15. `ai-sdlc/responsibilities/any-stage/close-a-finished-epic.md`
 16. `ai-sdlc/responsibilities/backlog/close-a-verified-issue.md`
 17. `ai-sdlc/responsibilities/backlog/close-a-not-needed-issue.md`
-18. `ai-sdlc/responsibilities/any-stage/file-a-promised-follow-up.md`
-19. `ai-sdlc/responsibilities/any-stage/catch-a-missed-escalation.md`
-20. `ai-sdlc/responsibilities/waiting-on-a-person/re-route-a-waiting-question.md`
-21. `ai-sdlc/responsibilities/work/handle-a-refused-write.md`
-22. `ai-sdlc/responsibilities/waiting-on-a-person/rebuild-the-question-queue.md`
-23. `ai-sdlc/responsibilities/any-stage/read-facts-back-before-you-report.md`
-24. `ai-sdlc/responsibilities/decide/check-the-quorum-of-a-decision.md`
-25. `ai-sdlc/responsibilities/sessions/write-the-sweep-note.md`
-26. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
+18. `ai-sdlc/responsibilities/backlog/close-a-happened-event.md`
+19. `ai-sdlc/responsibilities/any-stage/file-a-promised-follow-up.md`
+20. `ai-sdlc/responsibilities/any-stage/catch-a-missed-escalation.md`
+21. `ai-sdlc/responsibilities/waiting-on-a-person/re-route-a-waiting-question.md`
+22. `ai-sdlc/responsibilities/work/handle-a-refused-write.md`
+23. `ai-sdlc/responsibilities/waiting-on-a-person/rebuild-the-question-queue.md`
+24. `ai-sdlc/responsibilities/any-stage/read-facts-back-before-you-report.md`
+25. `ai-sdlc/responsibilities/decide/check-the-quorum-of-a-decision.md`
+26. `ai-sdlc/responsibilities/sessions/write-the-sweep-note.md`
+27. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
 
 </steps>

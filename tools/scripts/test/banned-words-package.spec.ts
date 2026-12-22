@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { parseJson } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { field } from './support/banned-words-workspace.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -52,8 +52,8 @@ describe('banned-words package', () => {
     expect(field(data, 'tags')).toStrictEqual(['scope:tooling']);
     const target = field(field(data, 'targets'), 'run');
     expect(field(target, 'dependsOn')).toStrictEqual(['^build']);
-    expect(field(field(target, 'options'), 'command')).toBe(
-      'node packages/tools/banned-words/src/main.ts',
+    expect(field(field(target, 'options'), 'command')).toMatch(
+      /^node packages\/tools\/banned-words\/src\/main\.ts --packages /u,
     );
   });
 

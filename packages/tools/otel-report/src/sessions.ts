@@ -8,6 +8,7 @@ import type {
   SlowTool,
   Verdict,
 } from './model.ts';
+import type { ProcessLayout } from '@better-effect/tools-process-docs';
 import { readsOf } from './reads.ts';
 
 export const DEFAULT_LIMITS: Limits = Object.freeze({
@@ -42,6 +43,7 @@ interface Fold {
   waitingSince: number | undefined;
   errorsInRow: number;
   lastErrorStatus: string;
+  lastErrorAt: number;
   modelCalls: number;
   toolCalls: number;
   apiErrors: number;
@@ -83,6 +85,7 @@ function newFold(event: SessionEvent): Fold {
     waitingSince: undefined,
     errorsInRow: 0,
     lastErrorStatus: '',
+    lastErrorAt: Number.NEGATIVE_INFINITY,
     modelCalls: 0,
     toolCalls: 0,
     apiErrors: 0,
@@ -100,9 +103,10 @@ function newFold(event: SessionEvent): Fold {
   };
 }
 
-function addReads(fold: Fold, event: SessionEvent): void {
+function addReads(fold: Fold, event: SessionEvent, layout: ProcessLayout | undefined): void {
+  if (layout === undefined) return;
   if (event.id !== '' && fold.readIDs.has(event.id)) return;
-  const found = readsOf(event.time, event.name, event.text);
+  const found = readsOf(event.time, event.name, event.text, layout);
   if (found.length === 0) return;
   if (event.id !== '') fold.readIDs.add(event.id);
   fold.reads.push(...found);
@@ -138,7 +142,7 @@ function addModelEnd(fold: Fold, event: SessionEvent): void {
   fold.waitingSince = undefined;
 }
 
-function addToolEnd(fold: Fold, event: SessionEvent): void {
+function addToolEnd(fold: Fold, event: SessionEvent, layout: ProcessLayout | undefined): void {
   const started = fold.open.get(event.id);
   fold.open.delete(event.id);
   fold.toolCalls += 1;
@@ -150,11 +154,11 @@ function addToolEnd(fold: Fold, event: SessionEvent): void {
   ]
     .toSorted((first, second) => second.duration - first.duration)
     .slice(0, SLOWEST_TOOLS);
-  addReads(fold, event);
+  addReads(fold, event, layout);
   if (fold.open.size === 0) fold.waitingSince = event.time;
 }
 
-function addEvent(fold: Fold, event: SessionEvent): void {
+function addEvent(fold: Fold, event: SessionEvent, layout: ProcessLayout | undefined): void {
   fold.lastEventAt = Math.max(fold.lastEventAt, event.time);
   fold.firstEventAt = Math.min(fold.firstEventAt, event.time);
   if (event.model !== '') fold.model = event.model;
@@ -169,6 +173,7 @@ function addEvent(fold: Fold, event: SessionEvent): void {
       fold.apiErrors += 1;
       fold.errorsInRow += 1;
       fold.lastErrorStatus = event.status;
+      fold.lastErrorAt = event.time;
       break;
     case 'first-token':
       addFirstToken(fold, event.firstToken);
@@ -180,10 +185,10 @@ function addEvent(fold: Fold, event: SessionEvent): void {
         detail: cut(event.text, DETAIL_LENGTH),
       });
       fold.waitingSince = undefined;
-      addReads(fold, event);
+      addReads(fold, event, layout);
       break;
     case 'tool-end':
-      addToolEnd(fold, event);
+      addToolEnd(fold, event, layout);
       break;
     case 'response':
       fold.waitingSince = undefined;
@@ -209,6 +214,7 @@ export function verdictOf(
   lastEventAt: number,
   now: number,
   limits: Limits,
+  endedOnError = false,
 ): Verdict {
   if (state.kind === 'tool' && now - state.since > limits.hungTool) {
     return { kind: 'hung-tool', tool: state.name, age: now - state.since };
@@ -217,7 +223,9 @@ export function verdictOf(
     return { kind: 'provider-errors', status: lastErrorStatus, count: errorsInRow };
   }
   if (state.kind === 'model' && now - lastEventAt > limits.hungModel) {
-    return { kind: 'hung-model', age: now - lastEventAt };
+    return endedOnError
+      ? { kind: 'provider-stopped', status: lastErrorStatus, age: now - lastEventAt }
+      : { kind: 'hung-model', age: now - lastEventAt };
   }
   return { kind: 'ok' };
 }
@@ -247,6 +255,7 @@ function telemetryOf(fold: Fold, now: number, limits: Limits): SessionTelemetry 
       fold.lastEventAt,
       now,
       limits,
+      fold.lastErrorAt >= fold.lastEventAt,
     ),
     counts: {
       modelCalls: fold.modelCalls,
@@ -271,14 +280,14 @@ export interface SessionFolder {
   readonly sessions: (now: number, limits?: Limits) => readonly SessionTelemetry[];
 }
 
-export function sessionFolder(): SessionFolder {
+export function sessionFolder(layout?: ProcessLayout): SessionFolder {
   const folds = new Map<string, Fold>();
   return {
     add: (event) => {
       const id = `${event.key.harness}:${event.key.sessionID}`;
       const fold = folds.get(id) ?? newFold(event);
       folds.set(id, fold);
-      addEvent(fold, event);
+      addEvent(fold, event, layout);
     },
     sessions: (now, limits = DEFAULT_LIMITS) =>
       [...folds.values()]

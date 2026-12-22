@@ -24,8 +24,7 @@
 
 <then>
 
-- The child converts a source file: `ai-sdlc/repository/responsibilities/green/list-a-converted-source-file.md`.
-- Otherwise: go back to your task.
+- Go back to your task.
 
 </then>
 

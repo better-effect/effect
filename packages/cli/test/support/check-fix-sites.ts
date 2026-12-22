@@ -11,7 +11,7 @@ import {
   readFileText,
   realPorts,
 } from './project.ts';
-import { promiseOfOp } from '../../src/airlocks/op-promise.ts';
+import { valueOfOp } from './op-value.ts';
 
 export { cleanupProjects };
 
@@ -22,6 +22,11 @@ export function usePipelineTimeout(): void {
 export const PACKAGE_JSON = JSON.stringify({
   name: 'fixture',
   dependencies: { '@better-effect/core': '1.0.0' },
+  'better-effect': {
+    companions: {
+      '@better-effect/airlock-at-edges': ['packages/kernel/test/support/classifying-airlock.ts'],
+    },
+  },
 });
 
 export const SPEC_TSCONFIG = JSON.stringify({
@@ -76,7 +81,7 @@ export async function rewrite(
   file: string,
   extra: readonly string[] = [],
 ): Promise<Rewritten> {
-  const outcome = await promiseOfOp(
+  const outcome = await valueOfOp(
     runCheckCommand(['--fix', '--yes', ...extra], await projectInfo(dir), realPorts),
   );
   return { text: await readFileText(dir, file), lines: outcome.lines, exitCode: outcome.exitCode };

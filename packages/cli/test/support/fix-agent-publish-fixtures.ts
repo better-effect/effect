@@ -8,7 +8,7 @@ import type { CheckAgentHooks } from '../../src/check/fix-agent.ts';
 import type { PolishHarness, PolishRequest } from '../../src/polish.ts';
 import type { ExecResult, Ports } from '../../src/ports.ts';
 import { makeProject, projectInfo, readFileText, realPorts, writeTree } from './project.ts';
-import { promiseOfOp } from '../../src/airlocks/op-promise.ts';
+import { valueOfOp } from './op-value.ts';
 
 const FIXTURE_GIT_CONFIG =
   '[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n';
@@ -151,7 +151,7 @@ export async function drive(fixture: PublicationFixture): Promise<Driven> {
   };
   const env = { PATH: await makeProject({ claude: '' }) };
   const ports = fixture.ports?.(dir) ?? interceptingPorts(async () => Promise.resolve(undefined));
-  const outcome = await promiseOfOp(
+  const outcome = await valueOfOp(
     runCheckCommand(['--fix', '--yes', '--agent=claude'], await projectInfo(dir), ports, {
       harness,
       env,

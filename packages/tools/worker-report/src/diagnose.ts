@@ -32,6 +32,8 @@ export const NEXT_STEPS: Readonly<Record<string, string>> = Object.freeze({
   'hung-model': 'restart the slot; the next run takes the claim over',
   died: 'restart the slot; the next run takes the claim over',
   'provider-errors': 'no restart; name the vendor and the status in the watch note',
+  'provider-stopped':
+    'no restart; the provider stopped the session, the slot runs again after the limit resets',
   unpushed: 'push the commits to the issue branch',
   uncommitted: 'name the worktree and the files on the issue; the next worker continues there',
   'git-broken': 'repair the worktree before the next run',
