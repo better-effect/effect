@@ -5,6 +5,7 @@ import { exitCodeOf, failLine, HOME_FILES } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment, HarnessID } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec } from '@better-effect/zf-ports';
+import type { GitInput } from '@better-effect/zf-git';
 import type { BoardInput, TrackerInput } from '@better-effect/zf-tracker-github';
 import { deniedOfFactories } from './cli-harnesses.ts';
 import type { ContributeError } from './cli.ts';
@@ -86,4 +87,16 @@ export function boardInputOf(
   trustedLogins: readonly string[],
 ): BoardInput {
   return { repository, env, trustedLogins };
+}
+
+export function gitInputOf(
+  parts: { readonly mainClone: string; readonly exec: Exec; readonly env: Environment },
+  repository: string,
+): GitInput {
+  return {
+    mainClone: parts.mainClone,
+    exec: parts.exec,
+    env: parts.env,
+    network: { kind: 'repository', repository },
+  };
 }

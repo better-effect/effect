@@ -88,7 +88,7 @@ export interface LoopDeps {
   readonly steps: (context: WiringContext) => Steps;
   readonly core: (command: Command) => SessionHost;
   readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
-  readonly git: (mainClone: string) => GitPort;
+  readonly git: (mainClone: string, repository: string) => GitPort;
   readonly tools: ToolEntries;
   readonly cell?: StateCell;
   readonly board: (repository: string, trustedLogins: readonly string[]) => BoardSource;

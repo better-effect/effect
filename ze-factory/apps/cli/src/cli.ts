@@ -61,7 +61,7 @@ export interface ContributeDeps {
   readonly mainCloneOf: (cwd: string) => Op<string, GitError>;
   readonly userHome: string;
   readonly harnesses: readonly HarnessFactory[];
-  readonly git: (mainClone: string) => GitPort;
+  readonly git: (mainClone: string, repository: string) => GitPort;
   readonly sessionHost: SessionHostProfile;
   readonly core: (command: Command) => SessionHost;
   readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
@@ -282,7 +282,7 @@ function startPlan(
           core,
           host: deps.sessionHost,
           tracker,
-          git: deps.git(mainClone),
+          git: deps.git(mainClone, repository),
           exec: deps.exec,
           harnesses: (listedIDs) => pluginsOf(sourceOf(deps), listedIDs, start.factories),
         },
@@ -337,7 +337,7 @@ function startPlan(
       confirmAndMove({
         dryRun: flags.dryRun,
         prompter: deps.prompter,
-        git: deps.git(mainClone),
+        git: deps.git(mainClone, repository),
         mainClone,
         baseRef: flags.baseRef,
       }),

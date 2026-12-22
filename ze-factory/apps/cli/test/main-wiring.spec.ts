@@ -15,6 +15,7 @@ import { pluginsOf, selectFactories } from '../src/cli-harnesses.ts';
 import {
   boardInputOf,
   ContributeExit,
+  gitInputOf,
   lineOf,
   NO_SCRATCH,
   phaseOne,
@@ -205,5 +206,17 @@ describe('main wiring of the trusted logins: unit tests generated from this BDD 
       trustedLogins: ['octo-bot'],
     });
     expect(boardInputOf({}, 'octo/repo', []).trustedLogins).toStrictEqual([]);
+  });
+
+  it('[ZFC-12] the git input of a start names the repository network and the base environment (valid)', () => {
+    const base = { PATH: '/bin', GH_TOKEN: undefined };
+    expect(
+      gitInputOf({ mainClone: '/work/effect', exec: REAL_EXEC, env: base }, 'octo/repo'),
+    ).toStrictEqual({
+      mainClone: '/work/effect',
+      exec: REAL_EXEC,
+      env: base,
+      network: { kind: 'repository', repository: 'octo/repo' },
+    });
   });
 });

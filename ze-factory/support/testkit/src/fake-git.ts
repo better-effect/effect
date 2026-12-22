@@ -4,10 +4,14 @@ import type { OpResult } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import type {
+  CommitRange,
+  ConfigFinding,
   GitPort,
   LocalBranch,
+  MergeCheck,
   MergeMode,
   ProcessEntry,
+  ShaPush,
   WorktreeAdd,
   WorktreeEntry,
 } from '@better-effect/zf-ports';
@@ -15,6 +19,7 @@ import { bench } from './fake-bench.ts';
 import type { Call } from './fake-bench.ts';
 
 export const FAKE_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+export const FAKE_TREE = 'cccccccccccccccccccccccccccccccccccccccc';
 
 export interface GitSeed {
   readonly head?: string;
@@ -52,6 +57,9 @@ export interface GitSeed {
   readonly config?: Readonly<Record<string, string>>;
   readonly admins?: Readonly<Record<string, string | null>>;
   readonly gitFiles?: Readonly<Record<string, string>>;
+  readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
+  readonly commitLists?: Readonly<Record<string, readonly string[]>>;
+  readonly configFindings?: Readonly<Record<string, readonly ConfigFinding[]>>;
 }
 
 export const RAW_OLD_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -84,12 +92,19 @@ export interface PushRecord {
 export interface FakeGit extends GitPort {
   readonly calls: readonly Call<keyof GitPort>[];
   readonly pushes: readonly PushRecord[];
-  failNext: (method: keyof GitPort, stderr: string) => void;
+  readonly shaPushes: readonly ShaPush[];
+  failNext: (method: keyof GitPort, stderr: string, message?: string) => void;
+}
+
+function listKey(cwd: string, range: CommitRange): string {
+  return `${cwd}|${range.include}|${range.exclude.join(',')}|${String(range.noMerges)}`;
 }
 
 export function fakeGit(seed: GitSeed = {}): FakeGit {
   const b = bench<keyof GitPort, GitError>();
   const pushes: PushRecord[] = [];
+  const shaPushes: ShaPush[] = [];
+  const remote = new Map<string, string>(Object.entries(seed.remote ?? {}));
   const marks = new Map<string, string>(Object.entries(seed.marks ?? {}));
   const instances = new Map<string, string>(Object.entries(seed.instances ?? {}));
   let head = seed.head ?? FAKE_SHA;
@@ -109,7 +124,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   const done = ok(undefined);
   const gitFiles = new Map<string, string>(Object.entries(seed.gitFiles ?? {}));
   const shaOf = (ref: string): string | undefined =>
-    seed.remote?.[ref] ?? seed.branches?.[ref]?.sha ?? (ref === 'HEAD' ? head : undefined);
+    remote.get(ref) ?? seed.branches?.[ref]?.sha ?? (ref === 'HEAD' ? head : undefined);
   const treeFor = (input: WorktreeAdd): WorktreeEntry => {
     switch (input.kind) {
       case 'new-branch':
@@ -136,8 +151,12 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   return {
     calls: b.calls,
     pushes,
-    failNext: (method, stderr) => {
-      b.failNext(method, new GitError({ message: `fake ${method} failed`, args: [], stderr }));
+    shaPushes,
+    failNext: (method, stderr, message) => {
+      b.failNext(
+        method,
+        new GitError({ message: message ?? `fake ${method} failed`, args: [], stderr }),
+      );
     },
     commonDir: (cwd) => inv('commonDir', [cwd], () => ok(seed.commonDir ?? '/fake/main/.git')),
     fetch: (refspec) => inv('fetch', refspec === undefined ? [] : [refspec], () => done),
@@ -214,7 +233,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('changedFiles', [from, to, paths], () => ok(seed.changed ?? [])),
     diff: (cwd, range, namesOnly) =>
       inv('diff', [cwd, range, namesOnly], () => ok(seed.diff ?? '')),
-    remoteHead: (branch) => inv('remoteHead', [branch], () => ok(seed.remote?.[branch])),
+    remoteHead: (branch) => inv('remoteHead', [branch], () => ok(remote.get(branch))),
     localBranch: (branch) => inv('localBranch', [branch], () => ok(seed.branches?.[branch])),
     worktrees: () => inv('worktrees', [], () => ok(trees)),
     addWorktree: (input) =>
@@ -262,5 +281,21 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         pushes.push({ cwd, refspec, env });
         return ok(head);
       }),
+    configFindings: (cwd) =>
+      inv('configFindings', [cwd], () => ok(seed.configFindings?.[cwd] ?? [])),
+    pushSha: (push) =>
+      inv('pushSha', [{ ...push }], () => {
+        shaPushes.push({ sha: push.sha, branch: push.branch });
+        remote.set(push.branch, push.sha);
+        return done;
+      }),
+    mergeCheck: (ours, theirs) =>
+      inv('mergeCheck', [ours, theirs], () =>
+        ok(seed.mergeChecks?.[`${ours}|${theirs}`] ?? { kind: 'clean', tree: FAKE_TREE }),
+      ),
+    listCommits: (cwd, range) =>
+      inv('listCommits', [cwd, { ...range }], () =>
+        ok(seed.commitLists?.[listKey(cwd, range)] ?? []),
+      ),
   };
 }

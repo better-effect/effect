@@ -9,6 +9,7 @@ import type { CoreError } from '@better-effect/zf-model';
 import { TrackerError } from '@better-effect/zf-model';
 import {
   FAKE_SHA,
+  FAKE_TREE,
   fakeFiles,
   fakeGit,
   fakePrompter,
@@ -238,6 +239,56 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect(await arrived).toStrictEqual({ sigint: 1, sigterm: 0 });
     signals.send('SIGTERM');
     expect(signals.counts()).toStrictEqual({ sigint: 1, sigterm: 1 });
+  });
+
+  it('[ADFK-43] the fake git records a sha push and moves the remote head of the branch (valid)', async () => {
+    const git = fakeGit({ remote: { 'issue-7': 'c'.repeat(40) } });
+    const sha = 'd'.repeat(40);
+    await value(git.pushSha({ sha, branch: 'issue-7' }));
+    expect(git.shaPushes).toStrictEqual([{ sha, branch: 'issue-7' }]);
+    expect(await value(git.remoteHead('issue-7'))).toBe(sha);
+    expect(await value(git.revParse('issue-7'))).toBe(sha);
+    expect(await value(git.remoteHead('issue-8'))).toBeUndefined();
+  });
+
+  it('[ADFK-44] the fake git answers a seeded merge check, a seeded commit list and seeded config findings, and the defaults clean, [] and [] (valid)', async () => {
+    const conflict = { kind: 'conflict', tree: 'e'.repeat(40), files: ['a.ts'] } as const;
+    const git = fakeGit({
+      mergeChecks: { 'HEAD|origin/issue-7': conflict },
+      commitLists: { '/main|origin/issue-7|HEAD,origin/main|true': ['f'.repeat(40)] },
+      configFindings: { '/w/a': [{ scope: 'local', key: 'core.fsmonitor' }] },
+    });
+    expect(await value(git.mergeCheck('HEAD', 'origin/issue-7'))).toStrictEqual(conflict);
+    expect(await value(git.mergeCheck('HEAD', 'origin/other'))).toStrictEqual({
+      kind: 'clean',
+      tree: FAKE_TREE,
+    });
+    const range = { include: 'origin/issue-7', exclude: ['HEAD', 'origin/main'], noMerges: true };
+    expect(await value(git.listCommits('/main', range))).toStrictEqual(['f'.repeat(40)]);
+    expect(await value(git.listCommits('/main', { ...range, noMerges: false }))).toStrictEqual([]);
+    expect(await value(git.configFindings('/w/a'))).toStrictEqual([
+      { scope: 'local', key: 'core.fsmonitor' },
+    ]);
+    expect(await value(git.configFindings('/w/b'))).toStrictEqual([]);
+  });
+
+  it('[ADFK-45] failNext of pushSha with a message gives that message and the stderr (invalid)', async () => {
+    const git = fakeGit();
+    git.failNext('pushSha', 'remote: denied', 'push refused');
+    const result = await go(git.pushSha({ sha: 'a'.repeat(40), branch: 'issue-7' }));
+    expect(result.kind === 'failure' ? result.error.message : result.kind).toBe('push refused');
+    expect(result.kind === 'failure' ? result.error.stderr : '').toBe('remote: denied');
+    expect(git.shaPushes).toStrictEqual([]);
+  });
+
+  it('[ADFK-46] failNext with no message keeps the text fake <method> failed (exceptional)', async () => {
+    const git = fakeGit();
+    git.failNext('fetch', 'cannot lock ref');
+    const result = await go(git.fetch());
+    expect(result.kind === 'failure' ? result.error.message : result.kind).toBe(
+      'fake fetch failed',
+    );
+    expect(result.kind === 'failure' ? result.error.stderr : '').toBe('cannot lock ref');
   });
 });
 

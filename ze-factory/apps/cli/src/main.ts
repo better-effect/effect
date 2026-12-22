@@ -35,6 +35,7 @@ import { reportLines } from './report-run.ts';
 import {
   boardInputOf,
   ContributeExit,
+  gitInputOf,
   NO_SCRATCH,
   phaseOne,
   toExit,
@@ -91,7 +92,8 @@ function entryOf(): Op<number, ContributeExit> {
         exec,
         harnessOf: programLookup(plugins),
       });
-    const git: ContributeDeps['git'] = (clone) => gitPort({ mainClone: clone, exec });
+    const git: ContributeDeps['git'] = (clone, repository) =>
+      gitPort(gitInputOf({ mainClone: clone, exec, env: base }, repository));
     const tracker: ContributeDeps['tracker'] = (repository, trustedLogins) =>
       trackerPort(
         trackerInputOf({ home, mainClone, exec: counter.wrap(exec) }, repository, trustedLogins),

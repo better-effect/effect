@@ -6,6 +6,7 @@ import { pathExists, readText, writeFile } from '@better-effect/tools-io';
 import type { GitError } from '@better-effect/zf-model';
 import { adminTools } from './git-admin.ts';
 import { checkedOf, gitFailure, guardedRaw, optionalOf, rawOf, trimmed } from './git-call.ts';
+import { plannedMembers } from './git-planned.ts';
 import { stageMethods } from './git-stage.ts';
 import {
   firstColumn,
@@ -16,7 +17,7 @@ import {
   sourceOf,
   worktreesOf,
 } from './git-parse.ts';
-import type { Command } from '@better-effect/zf-model';
+import type { Command, Environment } from '@better-effect/zf-model';
 import { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from '@better-effect/zf-ports';
 import type {
   Exec,
@@ -91,9 +92,15 @@ function diffArgsOf(staged: boolean, paths: readonly string[]): readonly string[
   ];
 }
 
+export type GitNetwork =
+  | { readonly kind: 'repository'; readonly repository: string }
+  | { readonly kind: 'url'; readonly url: string };
+
 export interface GitInput {
   readonly mainClone: string;
   readonly exec: Exec;
+  readonly network?: GitNetwork;
+  readonly env?: Environment;
   readonly command?: Command;
   readonly lsof?: Command;
   readonly ps?: Command;
@@ -311,6 +318,7 @@ export function gitPort(input: GitInput): GitPort {
     operationIn,
     adminDir: tools.adminOf,
     ...stageMethods({ out, raw, tools, diffWords: diffArgsOf(true, []) }),
+    ...plannedMembers(),
     readGitFile,
     writeGitFile,
     restorePaths: (cwd, paths) =>
