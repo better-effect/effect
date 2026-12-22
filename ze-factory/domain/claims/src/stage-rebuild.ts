@@ -12,6 +12,7 @@ export const STAGE_FAIL_LIMIT = 2;
 export const STAGE_REBUILD_LIMIT_MS = 30_000;
 export const STAGE_BUSY_CAP = 1;
 export const STAGE_BUSY_LIMIT_MS = 5000;
+export const STAGE_REBUILD_EVERY_MS = 600_000;
 
 type RebuildPorts = Pick<CandidatePorts, 'tracker' | 'log' | 'memory'>;
 

@@ -1,5 +1,5 @@
 import { timeout } from '@better-effect/core';
-import { op, settle } from '@better-effect/kernel';
+import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GhRateLimitError, choose } from '@better-effect/tools-pick';
 import type { Pick } from '@better-effect/tools-pick';
@@ -18,7 +18,12 @@ import {
 } from '@better-effect/zf-model';
 import { resolvePending } from './recover.ts';
 import { beginPass, countSkip, endPass } from './slot-pass.ts';
-import { rebuildStageViews, STAGE_BUSY_CAP, STAGE_BUSY_LIMIT_MS } from './stage-rebuild.ts';
+import {
+  rebuildStageViews,
+  STAGE_BUSY_CAP,
+  STAGE_BUSY_LIMIT_MS,
+  STAGE_REBUILD_EVERY_MS,
+} from './stage-rebuild.ts';
 import type { SlotWalk } from './candidate-walk.ts';
 import type { Claimed, ClaimTick } from './claim-types.ts';
 
@@ -93,6 +98,31 @@ function clampTick(ports: CandidatePorts, now: number): Op<void, StateError> {
     const after = clampCooldowns(before, now, times);
     if (JSON.stringify(after) === JSON.stringify(before)) return;
     await ctx.use(ports.state.update((state) => ({ ...state, cooldowns: after })));
+  });
+}
+
+function timedRebuild(ports: CandidatePorts, now: number): Op<void, StateError> {
+  return op<{ errors: StateError }>('candidate-timed-rebuild')(async (ctx) => {
+    const { rebuild } = ports.memory;
+    if (rebuild.at === 0) rebuild.at = now;
+    if (now - rebuild.at < STAGE_REBUILD_EVERY_MS) return;
+    rebuild.at = now;
+    const read = await ctx.use(settle(timeout(ports.source.board(now), BOARD_LIMIT_MS)));
+    switch (read.kind) {
+      case 'ok':
+        await ctx.use(
+          rebuildStageViews(ports, read.value.board, STAGE_BUSY_LIMIT_MS, STAGE_BUSY_CAP),
+        );
+        return;
+      case 'failure':
+      case 'defect':
+        ports.log.event({ event: 'stage-rebuild-board-failed', detail: { reason: read.kind } });
+        return;
+      case 'aborted':
+        return panic(causeOf(read));
+      default:
+        return read satisfies never;
+    }
   });
 }
 
@@ -219,7 +249,10 @@ export function claimForFreeSlots(
     await ctx.use(clampTick(ports, input.now));
     if (ports.state.get().hold !== null) return EMPTY;
     const free = await ctx.use(freeSlots(ports, input));
-    if (free.length === 0) return EMPTY;
+    if (free.length === 0) {
+      await ctx.use(timedRebuild(ports, input.now));
+      return EMPTY;
+    }
     const outcome = await ctx.use(readBoard(ports, free, input.now));
     if (outcome.kind === 'failed') return outcome.tick;
     const shared: Shared = {
@@ -231,6 +264,7 @@ export function claimForFreeSlots(
     };
     const tick = await ctx.use(serveSlots(ports, shared, free));
     if (tick.fatal === undefined) {
+      ports.memory.rebuild.at = input.now;
       await ctx.use(
         tick.claimed.length === 0
           ? rebuildStageViews(ports, shared.board)
