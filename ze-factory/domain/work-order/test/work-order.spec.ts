@@ -910,7 +910,7 @@ describe('work-order tree facts: unit tests generated from this BDD description:
       detail: {
         path: LEFTOVER,
         name: 'red-12',
-        why: `a git operation is in progress: ${LEFTOVER_RUN}`,
+        why: 'an operation is in progress in it (merge)',
       },
     });
   });

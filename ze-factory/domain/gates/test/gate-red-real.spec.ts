@@ -5,6 +5,7 @@ import {
   AFFECTED_FILE,
   GRAPH,
   GRAPH_FILE,
+  RED_REPO,
   RSTEST_BIN,
   assertion,
   failedTasksFooter,
@@ -13,7 +14,7 @@ import {
 import { rstestFixture } from './support/rstest-fixtures.ts';
 
 const FAILED_AFFECTED = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
-const SCRIPTS = 'tools/scripts/test';
+const SCRIPTS = RED_REPO.slice(0, RED_REPO.lastIndexOf('/'));
 const NEW_SPECS = [
   `${SCRIPTS}/lint-api-boolean-is-prefix.spec.ts`,
   `${SCRIPTS}/lint-api-bytes-are-uint8array.spec.ts`,
