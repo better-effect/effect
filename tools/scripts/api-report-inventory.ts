@@ -26,10 +26,14 @@ const PROJECT_FILE = 'project.json';
 
 type Checked<A> = Promise<Result<A, ApiReportUsageError>>;
 
-function hasRootEntry(manifest: unknown): boolean {
+function isReportable(folder: string, manifest: unknown): boolean {
   const exports = field(manifest, 'exports');
   const publishedExports = field(field(manifest, 'publishConfig'), 'exports');
-  return field(exports, '.') !== undefined || field(publishedExports, '.') !== undefined;
+  const hasRootEntry =
+    field(exports, '.') !== undefined || field(publishedExports, '.') !== undefined;
+  if (hasRootEntry) return true;
+  if (field(manifest, 'private') === true) return false;
+  return field(manifest, 'name') !== '@better-effect/cli' && folder !== 'cli';
 }
 
 async function manifestOf(root: string, folder: string): Checked<unknown> {
@@ -51,7 +55,7 @@ export async function reportedPackages(root: string): Checked<readonly string[]>
   for (const folder of candidates) {
     const manifest = await manifestOf(root, folder);
     if (manifest.kind !== 'ok') return manifest;
-    if (hasRootEntry(manifest.value)) {
+    if (isReportable(folder, manifest.value)) {
       reportable.push(folder);
     }
   }
