@@ -15,7 +15,9 @@ import {
   waiting,
 } from './launch-kit.ts';
 import type { LaunchDeps, Target } from './launch-kit.ts';
-import { nowIso, recordOf } from './session-kit.ts';
+import { matchDialog, showsDialog } from './dialogs.ts';
+import { answerDialog } from './launch-dialog.ts';
+import { dialogsOf, nowIso, recordOf } from './session-kit.ts';
 import { patchSlot } from '@better-effect/zf-state';
 import type { SendOutcome } from './launch-types.ts';
 
@@ -107,8 +109,18 @@ function undelivered(deps: LaunchDeps, target: Target, again: boolean): Op<Prove
   );
 }
 
-function entered(deps: LaunchDeps, target: Target): Op<SendOutcome, StateError> {
+function dialogOnScreen(deps: LaunchDeps, slot: string, screen: string): boolean {
+  if (showsDialog(screen)) return true;
+  const record = recordOf(deps, slot);
+  if (record === undefined) return false;
+  return matchDialog(screen, deps.dialogs ?? dialogsOf(deps, record.harness), 'run') !== undefined;
+}
+
+function entered(deps: LaunchDeps, target: Target, screen: string): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('launch-enter')(async (ctx): Promise<SendOutcome> => {
+    if (dialogOnScreen(deps, target.slot, screen)) {
+      return { kind: 'blocked', dialog: await ctx.use(answerDialog(deps, { slot: target.slot })) };
+    }
     await ctx.use(tried(deps.core.keys(target.slot, ['enter'])));
     const turn = await ctx.use(waitTurn(deps, target.slot, ENTER_WINDOW_MS));
     if (turn === 'lost') return failed('session-lost');
@@ -138,7 +150,7 @@ function afterText(
       });
     case 'text':
       return recentText.text.includes(target.proof)
-        ? entered(deps, target)
+        ? entered(deps, target, recentText.text)
         : undelivered(deps, target, again);
     default:
       return recentText satisfies never;

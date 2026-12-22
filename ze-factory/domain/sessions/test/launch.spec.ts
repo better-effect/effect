@@ -374,6 +374,28 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(needsYou(held.rig.core)).toHaveLength(1);
   });
 
+  it('[ADLA-56] a line that arrived but was not submitted with an approval screen below it gets no enter and the person is told (invalid)', async () => {
+    const screen = `> Work order ${SAMPLE_RUN}: read the file\n${APPROVAL}`;
+    const held = bed({ wrap: layers(idleAfterPrompt(screen), enterStarts) });
+    const result = await order(held);
+    expect(valueOf(result)).toMatchObject({ kind: 'blocked', dialog: { kind: 'waiting-person' } });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(needsYou(held.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-57] a line that arrived but was not submitted on a plain screen gets one enter, as before (valid)', async () => {
+    const held = bed({
+      wrap: layers(
+        idleAfterPrompt(`> Work order ${SAMPLE_RUN}: read the file\nready`),
+        enterStarts,
+      ),
+    });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
+  });
+
   it('[ADLA-06] an agent that is gone is started in the place of the run and the same call sends the line (valid)', async () => {
     const held = bed({ agent: null });
     const first = await order(held);
