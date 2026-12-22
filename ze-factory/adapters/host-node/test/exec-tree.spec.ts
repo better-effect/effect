@@ -122,8 +122,8 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
         { killGrace: GRACE },
       )({
         command: '/bin/sh',
-        args: ['-c', `sleep 4 & echo $! > ${helper}; echo hi`],
-        timeout: 200,
+        args: ['-c', `sleep 4 & echo $! > ${helper}; sleep 0.4; echo hi`],
+        timeout: 700,
       }),
     );
     expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });

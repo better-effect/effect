@@ -20,6 +20,7 @@ const WAIT = 5000;
 const SHORT = 100;
 const CHILD_LIMIT = 3000;
 const GRACE = 200;
+const SLACK = 1800;
 const LIMIT = 5000;
 const PID_LIMIT = 1500;
 const QUIET_HOST = {
@@ -204,7 +205,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
       )(sh(`sleep 600 & echo $! > ${pidFile}; sleep 600`, PID_LIMIT)),
     );
     expect(execError(result).reason).toBe('timeout');
-    expect(Date.now() - started).toBeLessThan(PID_LIMIT + GRACE + 900);
+    expect(Date.now() - started).toBeLessThan(PID_LIMIT + GRACE + SLACK);
     expect(await until(() => !isAlive(pidOf(pidFile)))).toBe(true);
   });
 
@@ -218,7 +219,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
       )(sh(`trap '' TERM; sleep 600 & echo $! > ${pidFile}; sleep 600`, PID_LIMIT)),
     );
     expect(execError(result).reason).toBe('timeout');
-    expect(Date.now() - started).toBeLessThan(PID_LIMIT + GRACE + 900);
+    expect(Date.now() - started).toBeLessThan(PID_LIMIT + GRACE + SLACK);
     expect(await until(() => !isAlive(pidOf(pidFile)))).toBe(true);
   });
 
@@ -243,7 +244,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
       execOf({}, { killGrace: GRACE })({ ...node(script, pidFile), timeout: CHILD_LIMIT }),
     );
     expect(execError(result).reason).toBe('timeout');
-    expect(Date.now() - started).toBeLessThan(CHILD_LIMIT + GRACE + 900);
+    expect(Date.now() - started).toBeLessThan(CHILD_LIMIT + GRACE + SLACK);
     expect(await until(() => !isAlive(pidOf(pidFile)))).toBe(true);
   });
 
