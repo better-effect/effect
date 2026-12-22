@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { airlock, panic, settleSync } from '@better-effect/kernel';
 import { errorCode } from '@better-effect/kernel/guards';
@@ -9,6 +9,8 @@ import type { ExecHost } from '../exec-run.ts';
 import { NO_DENIED } from '@better-effect/zf-model';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 
+const PS_LIMIT_MS = 10_000;
+
 const HOST: ExecHost = Object.freeze({
   spawn: (input: ExecInput, env: NodeJS.ProcessEnv) =>
     spawn(input.command, [...input.args], {
@@ -17,6 +19,15 @@ const HOST: ExecHost = Object.freeze({
       stdio: ['pipe', 'pipe', 'pipe'],
       detached: true,
     }),
+  processesOf: () => {
+    const listed = settleSync(() =>
+      execFileSync('ps', ['-A', '-o', 'pid=,pgid=,time='], {
+        encoding: 'utf8',
+        timeout: PS_LIMIT_MS,
+      }),
+    );
+    return listed.kind === 'ok' ? listed.value : undefined;
+  },
   signalGroup: (pid: number, signal: NodeJS.Signals | 0) => {
     const sent = settleSync(() => process.kill(-pid, signal));
     if (sent.kind === 'ok') return 'sent';

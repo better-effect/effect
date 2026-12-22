@@ -18,6 +18,7 @@ export interface ExecHost {
   readonly spawn: (input: ExecInput, env: NodeJS.ProcessEnv) => ChildProcess;
   readonly append: (file: string, text: string) => void;
   readonly signalGroup: (pid: number, signal: NodeJS.Signals | 0) => 'sent' | 'gone';
+  readonly processesOf: () => string | undefined;
 }
 
 interface Running {
@@ -76,6 +77,14 @@ function limitFailure(input: ExecInput): ExecError {
     message: `${input.command}: output is larger than ${String(EXEC_OUTPUT_LIMIT)} bytes`,
     command: commandOf(input),
     reason: 'failed',
+  });
+}
+
+function hangFailure(input: ExecInput, checkMs: number): ExecError {
+  return new ExecError({
+    message: `${input.command}: hung: no process of its group changed in ${String(checkMs)} ms`,
+    command: commandOf(input),
+    reason: 'timeout',
   });
 }
 
@@ -194,6 +203,43 @@ async function pollStop(running: Running, flag: { readonly aborted: boolean }): 
   }
 }
 
+export function groupSnapshot(text: string | undefined, pgid: number): string | undefined {
+  if (text === undefined) return undefined;
+  const members = text
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/))
+    .filter((fields) => fields[1] === String(pgid))
+    .map((fields) => `${fields[0] ?? ''} ${fields[2] ?? ''}`)
+    .toSorted();
+  return members.length === 0 ? undefined : members.join('\n');
+}
+
+function readGroup(running: Running): string | undefined {
+  const pid = running.child.pid;
+  return pid === undefined ? undefined : groupSnapshot(running.host.processesOf(), pid);
+}
+
+function isDone(running: Running): boolean {
+  return running.closed || running.exited;
+}
+
+async function pollHang(running: Running, checkMs: number): Promise<void> {
+  const polls = Math.max(1, Math.ceil(checkMs / STOP_POLL_MS));
+  let seen = readGroup(running);
+  while (!isDone(running)) {
+    for (let poll = 0; poll < polls && !isDone(running); poll += 1) {
+      await DEFAULT_CLOCK.sleep(STOP_POLL_MS);
+    }
+    if (isDone(running)) return;
+    const now = readGroup(running);
+    if (now !== undefined && now === seen) {
+      stop(running, hangFailure(running.input, checkMs));
+      return;
+    }
+    seen = now;
+  }
+}
+
 export async function runChild(
   host: ExecHost,
   input: ExecInput,
@@ -207,6 +253,7 @@ export async function runChild(
   };
   signal.addEventListener('abort', onAbort, { once: true });
   const polling = input.abort === undefined ? undefined : pollStop(running, input.abort);
+  const hanging = input.hang === undefined ? undefined : pollHang(running, input.hang.checkMs);
   try {
     const code = await ending(running);
     await running.killer;
@@ -216,5 +263,6 @@ export async function runChild(
     running.closed = true;
     signal.removeEventListener('abort', onAbort);
     await polling;
+    await hanging;
   }
 }

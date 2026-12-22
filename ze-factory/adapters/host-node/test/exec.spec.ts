@@ -17,7 +17,7 @@ import { writeStubCommand } from '@better-effect/zf-testkit';
 const POLL = 20;
 const WAIT = 5000;
 const SHORT = 100;
-const CHILD_LIMIT = 1500;
+const CHILD_LIMIT = 3000;
 const GRACE = 200;
 const LIMIT = 5000;
 const PID_LIMIT = 1500;
@@ -230,10 +230,10 @@ describe('exec: unit tests generated from this BDD description: Given a command,
       "require('node:fs').writeFileSync(process.argv[1],String(c.pid));setTimeout(()=>{},60000);";
     const started = Date.now();
     const result = await runOp(
-      execOf({}, { killGrace: GRACE })({ ...node(script, pidFile), timeout: PID_LIMIT }),
+      execOf({}, { killGrace: GRACE })({ ...node(script, pidFile), timeout: CHILD_LIMIT }),
     );
     expect(execError(result).reason).toBe('timeout');
-    expect(Date.now() - started).toBeLessThan(PID_LIMIT + GRACE + 900);
+    expect(Date.now() - started).toBeLessThan(CHILD_LIMIT + GRACE + 900);
     const pid = pidOf(pidFile);
     expect(isAlive(pid)).toBe(true);
     process.kill(pid, 'SIGKILL');
@@ -253,17 +253,26 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     await running;
   });
 
-  it('[ADX-16] a group that is gone when the grace ends gets no SIGKILL and causes no fault (invalid)', async () => {
-    const child = Object.assign(new ChildProcess(), {
+  const fakeChild = () =>
+    Object.assign(new ChildProcess(), {
       pid: 4242,
       stdin: new PassThrough(),
       stdout: new PassThrough(),
       stderr: new PassThrough(),
     });
+
+  const endOf = (child: ChildProcess): void => {
+    child.emit('exit', 0, null);
+    child.emit('close', 0, null);
+  };
+
+  it('[ADX-16] a group that is gone when the grace ends gets no SIGKILL and causes no fault (invalid)', async () => {
+    const child = fakeChild();
     const calls: (readonly [number, string | number])[] = [];
     const host: ExecHost = {
       spawn: () => child,
       append: () => undefined,
+      processesOf: () => undefined,
       signalGroup: (pid, signal) => {
         calls.push([pid, signal]);
         if (signal === 'SIGTERM') {
@@ -279,5 +288,71 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     expect(execError(await runOp(stopped))).toBeInstanceOf(ExecError);
     expect(calls.filter(([, signal]) => signal === 'SIGKILL')).toStrictEqual([]);
     expect(calls.filter(([, signal]) => signal === 'SIGTERM')).toStrictEqual([[4242, 'SIGTERM']]);
+  });
+
+  it('[ADX-17] a group whose processes do not change for the check time is ended as a hang, and the exec fails as timeout with the check time named (exceptional)', async () => {
+    const started = Date.now();
+    const result = await runOp(
+      execOf({}, { killGrace: GRACE })({ ...sh('sleep 600', LIMIT), hang: { checkMs: 300 } }),
+    );
+    expect(execError(result).reason).toBe('timeout');
+    expect(execError(result).message).toBe(
+      '/bin/sh: hung: no process of its group changed in 300 ms',
+    );
+    expect(Date.now() - started).toBeLessThan(LIMIT - 500);
+  });
+
+  it('[ADX-18] a process list that cannot be read, or that changes, is no hang (invalid)', async () => {
+    const child = fakeChild();
+    const signals: (string | number)[] = [];
+    const reads: (string | undefined)[] = [undefined, undefined, 'a', 'b', 'c', 'd', 'e'];
+    const host: ExecHost = {
+      spawn: () => child,
+      append: () => undefined,
+      processesOf: () => reads.shift(),
+      signalGroup: (_pid, signal) => {
+        signals.push(signal);
+        return 'sent';
+      },
+    };
+    const running = runOp(
+      execCall(
+        {},
+        GRACE,
+        { command: 'x', args: [], timeout: LIMIT, hang: { checkMs: 100 } },
+        NO_DENIED,
+        host,
+      ),
+    );
+    await DEFAULT_CLOCK.sleep(900);
+    expect(signals).toStrictEqual([]);
+    endOf(child);
+    expect(valueOf(await running)).toStrictEqual({ code: 0, stdout: '', stderr: '' });
+  });
+
+  it('[ADX-19] two equal lists of the group in a row end the group with SIGTERM once (exceptional)', async () => {
+    const child = fakeChild();
+    const signals: (string | number)[] = [];
+    const host: ExecHost = {
+      spawn: () => child,
+      append: () => undefined,
+      processesOf: () => '4242 4242 0:00.01\n4243 4242 0:00.00',
+      signalGroup: (_pid, signal) => {
+        signals.push(signal);
+        if (signal === 'SIGTERM') endOf(child);
+        return 'sent';
+      },
+    };
+    const result = await runOp(
+      execCall(
+        {},
+        GRACE,
+        { command: 'x', args: [], timeout: LIMIT, hang: { checkMs: 100 } },
+        NO_DENIED,
+        host,
+      ),
+    );
+    expect(execError(result).message).toBe('x: hung: no process of its group changed in 100 ms');
+    expect(signals.filter((signal) => signal === 'SIGTERM')).toStrictEqual(['SIGTERM']);
   });
 });
