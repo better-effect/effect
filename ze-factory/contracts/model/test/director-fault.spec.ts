@@ -1,6 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 import {
+  CAP_DRAIN_CAUSE,
   DIRECTOR_SIDE_CAUSES,
+  ITEM_FAILURE_WINDOW_MS,
+  STOP_CAUSE,
+  failureExpired,
   FAILURE_CLASSES,
   countsOf,
   directorFailuresAfter,
@@ -9,6 +13,12 @@ import {
   skipWhyOf,
 } from '../src/index.ts';
 import type { Cooldown } from '../src/index.ts';
+
+const NOW = Date.parse('2026-12-21T12:00:00Z');
+const WINDOW = Object.freeze({ now: NOW, ms: ITEM_FAILURE_WINDOW_MS });
+const HOUR = 3_600_000;
+const FRESH = new Date(NOW - HOUR).toISOString();
+const FRESH_PICKABLE = new Date(NOW - HOUR + ITEM_FAILURE_WINDOW_MS).toISOString();
 
 function cooldown(patch: Partial<Cooldown> = {}): Cooldown {
   return {
@@ -116,27 +126,41 @@ describe('director-fault: unit tests generated from this BDD description: Given 
   });
 
   it('[ADDF-07] the skip line says failed N times for the model and names the agent-director with its last cause (valid)', () => {
-    expect(skipWhyOf(cooldown({ failures: 2 }))).toBe('failed 2 times');
+    expect(skipWhyOf(cooldown({ failures: 2, failedAt: FRESH }), WINDOW)).toBe(
+      `failed 2 runs in 24 hours, pickable again at ${FRESH_PICKABLE}`,
+    );
     const director = cooldown({
       why: 'start-exited',
       director: { count: 2, cause: 'start-exited' },
     });
-    expect(skipWhyOf(director)).toBe('the agent-director failed 2 times: start-exited');
+    expect(skipWhyOf(director, WINDOW)).toBe('the agent-director failed 2 times: start-exited');
   });
 
   it('[ADDF-08] either count at 2 skips and the model count is named first when both are at 2 (exceptional)', () => {
-    const both = cooldown({ failures: 2, director: { count: 2, cause: 'start-exited' } });
-    expect(skipWhyOf(both)).toBe('failed 2 times');
+    const both = cooldown({
+      failures: 2,
+      failedAt: FRESH,
+      director: { count: 2, cause: 'start-exited' },
+    });
+    expect(skipWhyOf(both, WINDOW)).toBe(
+      `failed 2 runs in 24 hours, pickable again at ${FRESH_PICKABLE}`,
+    );
   });
 
   it('[ADDF-09] one model failure and one director failure give no skip, the third run is never free (invalid)', () => {
-    expect(skipWhyOf(cooldown({ failures: 1 }))).toBeUndefined();
+    expect(skipWhyOf(cooldown({ failures: 1 }), WINDOW)).toBeUndefined();
     const mixed = cooldown({ failures: 1, director: { count: 1, cause: 'start-exited' } });
-    expect(skipWhyOf(mixed)).toBeUndefined();
-    const three = cooldown({ failures: 3, director: { count: 0, cause: 'start-exited' } });
-    expect(skipWhyOf(three)).toBe('failed 3 times');
+    expect(skipWhyOf(mixed, WINDOW)).toBeUndefined();
+    const three = cooldown({
+      failures: 3,
+      failedAt: FRESH,
+      director: { count: 0, cause: 'start-exited' },
+    });
+    expect(skipWhyOf(three, WINDOW)).toBe(
+      `failed 3 runs in 24 hours, pickable again at ${FRESH_PICKABLE}`,
+    );
     const total = cooldown({ failures: 1, director: { count: 2, cause: 'x' } });
-    expect(skipWhyOf(total)).toBe('the agent-director failed 2 times: x');
+    expect(skipWhyOf(total, WINDOW)).toBe('the agent-director failed 2 times: x');
   });
 
   it('[ADDF-10] the state schema accepts a cooldown with and with no director record, and refuses a bad one and an older version (invalid)', () => {
@@ -166,6 +190,126 @@ describe('director-fault: unit tests generated from this BDD description: Given 
     const bad = { ...base, cooldowns: [{ ...cooldown(), director: { count: 'one' } }] };
     const older = { ...plain, version: 2 };
     expect([plain, stored, bad, older].map((state) => isDirectorState(state))).toStrictEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('[ADDF-11] a model count of 2 inside the window skips the item and names the count, the window and the time it becomes pickable (valid)', () => {
+    const failedAt = new Date(NOW - 2 * HOUR).toISOString();
+    const pickable = new Date(NOW - 2 * HOUR + ITEM_FAILURE_WINDOW_MS).toISOString();
+    expect(skipWhyOf(cooldown({ failures: 2, failedAt }), WINDOW)).toBe(
+      `failed 2 runs in 24 hours, pickable again at ${pickable}`,
+    );
+    expect(skipWhyOf(cooldown({ failures: 3, failedAt }), WINDOW)).toBe(
+      `failed 3 runs in 24 hours, pickable again at ${pickable}`,
+    );
+  });
+
+  it('[ADDF-12] a newest failure that is as old as the window or older ends the skip, and a window in minutes is named in minutes (valid)', () => {
+    const edge = new Date(NOW - ITEM_FAILURE_WINDOW_MS).toISOString();
+    const old = new Date(NOW - 30 * HOUR).toISOString();
+    expect(skipWhyOf(cooldown({ failures: 2, failedAt: edge }), WINDOW)).toBeUndefined();
+    expect(skipWhyOf(cooldown({ failures: 5, failedAt: old }), WINDOW)).toBeUndefined();
+    const short = { now: NOW, ms: 90 * 60_000 };
+    const fresh = new Date(NOW - 60_000).toISOString();
+    expect(skipWhyOf(cooldown({ failures: 2, failedAt: fresh }), short)).toBe(
+      `failed 2 runs in 90 minutes, pickable again at ${new Date(NOW - 60_000 + 90 * 60_000).toISOString()}`,
+    );
+  });
+
+  it('[ADDF-13] an old model failure does not hide a director count at 2, and a failedAt that is no date counts as old (exceptional)', () => {
+    const old = new Date(NOW - 30 * HOUR).toISOString();
+    const both = cooldown({
+      failures: 2,
+      failedAt: old,
+      director: { count: 2, cause: 'start-exited' },
+    });
+    expect(skipWhyOf(both, WINDOW)).toBe('the agent-director failed 2 times: start-exited');
+    const total = cooldown({
+      failures: 1,
+      failedAt: old,
+      director: { count: 1, cause: 'start-exited' },
+    });
+    expect(skipWhyOf(total, WINDOW)).toBeUndefined();
+    expect(skipWhyOf(cooldown({ failures: 4, failedAt: 'yesterday' }), WINDOW)).toBeUndefined();
+  });
+
+  it('[ADDF-15] a failedAt later than now counts as now, so the lock never grows past the window, and a count with no failedAt is expired (exceptional)', () => {
+    const future = new Date(NOW + 10 * 24 * HOUR).toISOString();
+    expect(skipWhyOf(cooldown({ failures: 2, failedAt: future }), WINDOW)).toBe(
+      `failed 2 runs in 24 hours, pickable again at ${new Date(NOW + ITEM_FAILURE_WINDOW_MS).toISOString()}`,
+    );
+    const edge = { now: NOW + ITEM_FAILURE_WINDOW_MS, ms: ITEM_FAILURE_WINDOW_MS };
+    const written = new Date(NOW).toISOString();
+    expect(skipWhyOf(cooldown({ failures: 2, failedAt: written }), edge)).toBeUndefined();
+    expect(skipWhyOf(cooldown({ failures: 3 }), WINDOW)).toBeUndefined();
+    expect(failureExpired(cooldown({ failures: 3 }), WINDOW)).toBe(true);
+    expect(failureExpired(cooldown({ failures: 3, failedAt: FRESH }), WINDOW)).toBe(false);
+  });
+
+  it('[ADDF-16] the cause of a run that the cap bound cut is its own cause, no cause of a person and no cause of the agent-director (invalid)', () => {
+    expect(CAP_DRAIN_CAUSE).toBe('cap-drain-timeout');
+    expect(CAP_DRAIN_CAUSE).not.toBe(STOP_CAUSE);
+    expect(isDirectorSideCause(CAP_DRAIN_CAUSE)).toBe(false);
+  });
+
+  it('[ADDF-17] the state schema accepts a cooldown with a stage and refuses a stage that is not a string (invalid)', () => {
+    const base = {
+      version: 3,
+      repository: 'o/r',
+      mainClone: '/m',
+      baseRef: 'main',
+      login: 'l',
+      machine: 'mac',
+      prefix: 'p',
+      startId: 's',
+      startedAt: '2026-12-21T10:00:00Z',
+      startSha: 'a',
+      coreId: null,
+      caps: { only: null, maxItems: null, maxItemsPerSlot: null, maxMinutes: null, maxPrs: null },
+      counters: { runs: 0, prsOpened: 0, failedAt: [] },
+      hold: null,
+      sweepLog: { issue: 0, startCommentId: null, endCommentId: null },
+      slots: [],
+    };
+    const staged = {
+      ...base,
+      cooldowns: [cooldown({ failures: 2, failedAt: FRESH, stage: 'red' })],
+    };
+    const number = { ...base, cooldowns: [{ ...cooldown({ failures: 2 }), stage: 4 }] };
+    expect([staged, number].map((state) => isDirectorState(state))).toStrictEqual([true, false]);
+  });
+
+  it('[ADDF-14] the state schema accepts a cooldown with and with no failedAt and refuses a failedAt that is not a string (invalid)', () => {
+    const base = {
+      version: 3,
+      repository: 'o/r',
+      mainClone: '/m',
+      baseRef: 'main',
+      login: 'l',
+      machine: 'mac',
+      prefix: 'p',
+      startId: 's',
+      startedAt: '2026-12-21T10:00:00Z',
+      startSha: 'a',
+      coreId: null,
+      caps: { only: null, maxItems: null, maxItemsPerSlot: null, maxMinutes: null, maxPrs: null },
+      counters: { runs: 0, prsOpened: 0, failedAt: [] },
+      hold: null,
+      sweepLog: { issue: 0, startCommentId: null, endCommentId: null },
+      slots: [],
+    };
+    const old = { ...base, cooldowns: [cooldown({ failures: 2 })] };
+    const stamped = {
+      ...base,
+      cooldowns: [cooldown({ failures: 2, failedAt: '2026-12-21T09:00:00.000Z' })],
+    };
+    const number = { ...base, cooldowns: [{ ...cooldown({ failures: 2 }), failedAt: 12 }] };
+    const nothing = { ...base, cooldowns: [{ ...cooldown({ failures: 2 }), failedAt: null }] };
+    expect([old, stamped, number, nothing].map((state) => isDirectorState(state))).toStrictEqual([
       true,
       true,
       false,

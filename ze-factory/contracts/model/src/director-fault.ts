@@ -1,8 +1,9 @@
-import type { Cooldown, DirectorFailures } from './model.ts';
+import type { Cooldown, DirectorFailures } from './cooldown.ts';
 
 export const FAILURES_BEFORE_SKIP = 2;
 export const FAILURES_IN_TOTAL = 3;
 export const STOP_CAUSE = 'stopped-by-a-person';
+export const CAP_DRAIN_CAUSE = 'cap-drain-timeout';
 export const SELF_CHECK_CAUSE = 'self-check-failed';
 export const BLOCKED_DIALOG_RUNNING = 'blocked-dialog-running';
 
@@ -75,9 +76,40 @@ export function directorFailuresAfter(
   return { count: (old?.count ?? 0) + 1, cause };
 }
 
-export function skipWhyOf(cooldown: Cooldown): string | undefined {
-  const counts = countsOf(cooldown);
-  if (counts.model >= FAILURES_BEFORE_SKIP) return `failed ${String(counts.model)} times`;
+export interface FailureWindow {
+  readonly now: number;
+  readonly ms: number;
+}
+
+const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+
+function failedAtOf(cooldown: Cooldown, now: number): number | undefined {
+  if (cooldown.failedAt === undefined) return undefined;
+  const at = Date.parse(cooldown.failedAt);
+  return Number.isNaN(at) ? undefined : Math.min(at, now);
+}
+
+export function failureExpired(cooldown: Cooldown, window: FailureWindow): boolean {
+  const at = failedAtOf(cooldown, window.now);
+  return at === undefined || window.now - at >= window.ms;
+}
+
+function windowText(ms: number): string {
+  return ms % HOUR_MS === 0
+    ? `${String(ms / HOUR_MS)} hours`
+    : `${String(Math.round(ms / MINUTE_MS))} minutes`;
+}
+
+function modelSkipWhy(cooldown: Cooldown, window: FailureWindow): string {
+  const at = failedAtOf(cooldown, window.now) ?? window.now;
+  return `failed ${String(cooldown.failures)} runs in ${windowText(window.ms)}, pickable again at ${new Date(at + window.ms).toISOString()}`;
+}
+
+export function skipWhyOf(cooldown: Cooldown, window: FailureWindow): string | undefined {
+  const expired = failureExpired(cooldown, window);
+  const counts = countsOf(expired ? { ...cooldown, failures: 0 } : cooldown);
+  if (counts.model >= FAILURES_BEFORE_SKIP) return modelSkipWhy(cooldown, window);
   if (counts.director >= FAILURES_BEFORE_SKIP) {
     return `the agent-director failed ${String(counts.director)} times: ${counts.directorCause ?? cooldown.why}`;
   }

@@ -24,6 +24,8 @@ const LIMITS: Limits = {
   heal: 60 * MINUTE,
   polish: 60 * MINUTE,
   itemCooldown: 10 * MINUTE,
+  itemFailureWindow: 24 * 60 * MINUTE,
+  capDrain: 60 * MINUTE,
   pickWait: MINUTE,
   wipPlan: 15,
   wipCode: 10,

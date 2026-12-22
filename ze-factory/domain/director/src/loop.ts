@@ -69,6 +69,7 @@ function begin(
       previous,
       now: deps.clock.now(),
       startSha: head.kind === 'ok' ? head.value : '',
+      failureWindowMs: knowledge.limits.itemFailureWindow,
       machine: plan.answer.machine,
       prefix: plan.answer.prefix,
     });
