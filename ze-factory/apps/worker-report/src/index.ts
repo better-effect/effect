@@ -1,4 +1,5 @@
 export { gitDirectoryOf } from './airlocks/git.ts';
+export { sessionDirectory } from './airlocks/session-files.ts';
 export { readDirectorFiles } from './airlocks/director-state.ts';
 export type { DirectorFiles } from './airlocks/director-state.ts';
 export {

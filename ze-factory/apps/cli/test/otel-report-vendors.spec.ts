@@ -10,12 +10,12 @@ import {
   vendorOfModel,
   vendorRows,
   vendorTable,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import type { Report, SessionTelemetry } from '../../../ze-factory/adapters/telemetry/src/index.ts';
+} from '@better-effect/tools-otel-report';
+import type { Report, SessionTelemetry } from '@better-effect/tools-otel-report';
 import { RECORDED, recordedLines, recordedText } from './support/otel-recorded.ts';
-import { grokEvents } from '../../../ze-factory/harnesses/grok/src/otel/session-events.ts';
-import { opencodeEvents } from '../../../ze-factory/harnesses/opencode/src/otel/events.ts';
-import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
+import { grokEvents } from '@better-effect/zf-harness-grok/otel';
+import { opencodeEvents } from '@better-effect/zf-harness-opencode/otel';
+import { OTEL_ENTRIES as ENTRIES } from '@better-effect/zf-registry';
 
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const LAYOUT_ARGS: readonly string[] = [

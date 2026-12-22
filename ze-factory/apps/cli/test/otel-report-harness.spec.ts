@@ -4,30 +4,22 @@ import path from 'node:path';
 import { ok, op, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import {
-  DEFAULT_LIMITS,
-  harnessSources,
-  USAGE_FILES,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { DEFAULT_LIMITS, harnessSources, USAGE_FILES } from '@better-effect/tools-otel-report';
 import type {
   EventSource,
   Options,
   SessionEvent,
   SessionTelemetry,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import {
-  grokEvents,
-  timeOfUpdate,
-} from '../../../ze-factory/harnesses/grok/src/otel/session-events.ts';
-import { grokSource } from '../../../ze-factory/harnesses/grok/src/otel/usage.ts';
+} from '@better-effect/tools-otel-report';
+import { grokEvents, grokSource, timeOfUpdate } from '@better-effect/zf-harness-grok/otel';
 import {
   messagesQuery,
   opencodeEvents,
+  opencodeSource,
   partsQuery,
-} from '../../../ze-factory/harnesses/opencode/src/otel/events.ts';
-import { opencodeSource } from '../../../ze-factory/harnesses/opencode/src/otel/usage.ts';
-import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
-import { sessionDirectory } from '../../../ze-factory/apps/worker-report/src/airlocks/session-files.ts';
+} from '@better-effect/zf-harness-opencode/otel';
+import { OTEL_ENTRIES as ENTRIES } from '@better-effect/zf-registry';
+import { sessionDirectory } from '@better-effect/tools-worker-report';
 import { reportOf } from './support/otel-report-ops.ts';
 
 const LAYOUT = Object.freeze({ folder: 'ai-sdlc', entry: 'AGENTS.md' });

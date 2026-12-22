@@ -12,14 +12,10 @@ import {
   t3Text,
   textOf,
   toolSpansIn,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import type {
-  Options,
-  Report,
-  SlowSpan,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+} from '@better-effect/tools-otel-report';
+import type { Options, Report, SlowSpan } from '@better-effect/tools-otel-report';
 import { RECORDED, recordedLines } from './support/otel-recorded.ts';
-import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
+import { OTEL_ENTRIES as ENTRIES } from '@better-effect/zf-registry';
 
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const MINUTE = 60_000;

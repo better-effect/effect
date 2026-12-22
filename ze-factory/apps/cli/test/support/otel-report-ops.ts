@@ -1,9 +1,9 @@
 import { run } from '@better-effect/core';
-import { main, report } from '../../../../ze-factory/adapters/telemetry/src/index.ts';
-import type { Report } from '../../../../ze-factory/adapters/telemetry/src/index.ts';
-import { OTEL_ENTRIES } from '../../../../ze-factory/apps/registry/src/index.ts';
+import { main, report } from '@better-effect/tools-otel-report';
+import type { Report } from '@better-effect/tools-otel-report';
+import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import type { Result } from '@better-effect/core';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from './results.ts';
 
 type Tail<T extends readonly unknown[]> = T extends readonly [unknown, ...infer Rest]
   ? Rest

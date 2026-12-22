@@ -10,9 +10,9 @@ import {
   USAGE_FILES,
   usageMarks,
   usageOfRecord,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import type { LogRecord } from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
+} from '@better-effect/tools-otel-report';
+import type { LogRecord } from '@better-effect/tools-otel-report';
+import { OTEL_ENTRIES as ENTRIES } from '@better-effect/zf-registry';
 
 const NOW = Date.parse('2026-12-20T10:00:00Z');
 

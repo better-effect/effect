@@ -50,6 +50,7 @@
     "@better-effect/zf-worktrees": "workspace:*"
   },
   "devDependencies": {
+    "@better-effect/tools-process-docs": "workspace:*",
     "@better-effect/zf-heavy-queue": "workspace:*",
     "@better-effect/zf-testkit": "workspace:*"
   },

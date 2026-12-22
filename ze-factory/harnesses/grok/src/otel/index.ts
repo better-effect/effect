@@ -27,3 +27,5 @@ export const grokTelemetry: HarnessTelemetry = Object.freeze({
   sources: grokSources,
 });
 export { grokTarget } from './telemetry.ts';
+export { grokEvents, timeOfUpdate } from './session-events.ts';
+export { grokSource } from './usage.ts';

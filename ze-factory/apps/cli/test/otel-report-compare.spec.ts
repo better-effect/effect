@@ -17,16 +17,16 @@ import {
   parseOptions,
   stepFiles,
   textOf,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+} from '@better-effect/tools-otel-report';
 import type {
   Options,
   PathNode,
   ProcessFileRead,
   SessionTelemetry,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import { placesOf, readProcessDocs } from '../../../ze-factory/support/process-docs/src/index.ts';
+} from '@better-effect/tools-otel-report';
+import { placesOf, readProcessDocs } from '@better-effect/tools-process-docs';
 import { reportOf } from './support/otel-report-ops.ts';
-import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
+import { OTEL_ENTRIES as ENTRIES } from '@better-effect/zf-registry';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;

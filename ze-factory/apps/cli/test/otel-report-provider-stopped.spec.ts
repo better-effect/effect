@@ -3,18 +3,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { run } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import {
-  DEFAULT_LIMITS,
-  limitNameOf,
-  report,
-  verdictText,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import type {
-  Options,
-  SessionTelemetry,
-  Verdict,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
+import { DEFAULT_LIMITS, limitNameOf, report, verdictText } from '@better-effect/tools-otel-report';
+import type { Options, SessionTelemetry, Verdict } from '@better-effect/tools-otel-report';
+import { OTEL_ENTRIES as ENTRIES } from '@better-effect/zf-registry';
 
 const NOW = Date.parse('2026-12-16T15:00:00Z');
 const MINUTE = 60_000;

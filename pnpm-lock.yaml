@@ -969,6 +969,9 @@ importers:
         specifier: workspace:*
         version: link:../../domain/worktrees
     devDependencies:
+      '@better-effect/tools-process-docs':
+        specifier: workspace:*
+        version: link:../../support/process-docs
       '@better-effect/zf-heavy-queue':
         specifier: workspace:*
         version: link:../../domain/heavy-queue

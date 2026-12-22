@@ -11,20 +11,20 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { run } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { claudeTarget } from '../../../ze-factory/harnesses/claude/src/otel/index.ts';
-import { codexTarget } from '../../../ze-factory/harnesses/codex/src/otel/index.ts';
-import { grokTarget } from '../../../ze-factory/harnesses/grok/src/otel/index.ts';
-import { opencodeTarget } from '../../../ze-factory/harnesses/opencode/src/otel/index.ts';
+import { claudeTarget } from '@better-effect/zf-harness-claude/otel';
+import { codexTarget } from '@better-effect/zf-harness-codex/otel';
+import { grokTarget } from '@better-effect/zf-harness-grok/otel';
+import { opencodeTarget } from '@better-effect/zf-harness-opencode/otel';
 import {
   OTEL_ENTRIES,
   OTEL_TARGETS,
   orderedTargets,
   SETUP_CHECK_ORDER,
   SETUP_INSTALL_ORDER,
-} from '../../../ze-factory/apps/registry/src/index.ts';
-import { SETUP_SYSTEM, t3TargetFor } from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import { pathsOf, Report } from '../../../ze-factory/adapters/telemetry/src/setup-context.ts';
-import type { Setup } from '../../../ze-factory/adapters/telemetry/src/setup-context.ts';
+} from '@better-effect/zf-registry';
+import { SETUP_SYSTEM, pathsOf, t3TargetFor } from '@better-effect/tools-otel-report';
+import { SetupReport as Report } from '@better-effect/zf-harness-contract/otel';
+import type { Setup } from '@better-effect/tools-otel-report';
 
 const t3Target = t3TargetFor(OTEL_ENTRIES);
 const TARGETS: readonly OtelTarget[] = orderedTargets(SETUP_CHECK_ORDER, [
