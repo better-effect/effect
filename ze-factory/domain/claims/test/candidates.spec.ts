@@ -490,16 +490,12 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       },
     };
     const state = sampleState({ cooldowns: [cooldown], slots: [sampleSlot()] });
-    const line = (stage: string) => ({
-      number: 7,
-      state: stage,
-      priority: 'priority:P2',
-      pull: undefined,
-      title: 'item',
-      hint: '',
-    });
-    expect(cheapSkip(line('red'), sampleSlot(), state, new Set(), WINDOW)?.code).toBe('cooldown');
-    expect(cheapSkip(line('plan'), sampleSlot(), state, new Set(), WINDOW)).toBeUndefined();
+    expect(cheapSkip(line({ state: 'red' }), sampleSlot(), state, new Set(), WINDOW)?.code).toBe(
+      'cooldown',
+    );
+    expect(
+      cheapSkip(line({ state: 'plan' }), sampleSlot(), state, new Set(), WINDOW),
+    ).toBeUndefined();
   });
 
   it('[ADCA-15C] one model failure and one director failure are no skip, so the item is claimed, and an item with no failure record is claimed (invalid)', async () => {
