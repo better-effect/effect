@@ -23,10 +23,12 @@ import type { Bench, BenchSeed } from '@better-effect/zf-effects/testkit';
 import {
   fakeExec,
   fakeLog,
+  SAMPLE_ISSUE,
   SAMPLE_MAIN_CLONE,
   SAMPLE_PRICE_DATE,
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,
+  SAMPLE_SHA,
   sampleOrder,
   sampleUsage,
 } from '@better-effect/zf-testkit';
@@ -140,6 +142,10 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
           ? []
           : [{ path: WORKTREE, head: 'a'.repeat(40), branch: 'issue-3562' }],
       ...seed.git,
+      ranges: {
+        [`${SAMPLE_MAIN_CLONE} ${SAMPLE_SHA}..origin/issue-${String(SAMPLE_ISSUE)}`]: 0,
+        ...seed.git?.ranges,
+      },
       marks: seed.git?.marks ?? { [WORKTREE]: SAMPLE_RUN },
     },
   });
