@@ -11,6 +11,7 @@ import {
   linkWorkspace,
   makeProject,
   projectInfo,
+  realPorts,
 } from './support/project.ts';
 
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
@@ -42,33 +43,7 @@ async function bridgeFixture(major: 3 | 4, importStyle: 'packages' | 'kit' = 'pa
             return 'head';
           },
         },
-        fs: {
-          readText: async () => {
-            await Promise.resolve();
-            return '';
-          },
-          writeText: async () => {
-            await Promise.resolve();
-          },
-          exists: async () => {
-            await Promise.resolve();
-            return false;
-          },
-          list: async () => {
-            await Promise.resolve();
-            return [];
-          },
-          rename: async () => {
-            await Promise.resolve();
-          },
-          remove: async () => {
-            await Promise.resolve();
-          },
-          realpath: async (path) => {
-            await Promise.resolve();
-            return path;
-          },
-        },
+        fs: realPorts.fs,
       },
     ),
   );
@@ -94,13 +69,16 @@ function runProbe(dir: string, source: string): string {
 }
 
 const VALUE_PROBE = `
-import { op, run } from '@better-effect/core';
+import assert from 'node:assert/strict';
+import { op } from '@better-effect/core';
 import { Effect } from 'effect';
-import { effectFromOp, opFromEffect } from './${DEFAULT_BRIDGE_FILE}';
-const value = await run(op('value')(async () => ({ value: 42 })));
-const effect = effectFromOp(op('effect')(async () => ({ value: 42 })));
-const fromEffect = await run(opFromEffect(Effect.succeed(42), { errors: [] }));
-process.stdout.write(JSON.stringify({ value, effect: (await Effect.runPromiseExit(effect))._tag, fromEffect }));
+import { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';
+const value = { value: 42 };
+const effect = effectFromOp(op('effect')(async () => value));
+const exit = await Effect.runPromiseExit(effect);
+assert.equal(exit._tag, 'Success');
+assert.equal(exit.value, value);
+process.stdout.write('ok');
 `;
 
 describe('cli/effect-bridge-semantics', () => {
@@ -108,7 +86,20 @@ describe('cli/effect-bridge-semantics', () => {
     '[EBR-14] effectFromOp carries an ok value for major %s',
     async (major) => {
       const dir = await bridgeFixture(major);
-      expect(runProbe(dir, VALUE_PROBE)).toContain('42');
+      expect(runProbe(dir, VALUE_PROBE)).toBe('ok');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-14] effectFromOp preserves typed failures and defects for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import assert from 'node:assert/strict';\nimport { op } from '@better-effect/core';\nimport { Cause, Effect } from 'effect';\nimport { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';\nconst failure = new Error('typed');\nconst failureExit = await Effect.runPromiseExit(effectFromOp(op('failure')(async () => ({ kind: 'failure', error: failure })), {}));\nassert.equal(failureExit._tag, 'Failure');\nconst typed = ${major === 3 ? 'Cause.failures(failureExit.cause)[0]' : 'failureExit.cause.reasons.find((reason) => Cause.isFailReason(reason))?.error'};\nassert.equal(typed, failure);\nconst defect = new Error('defect');\nconst defectExit = await Effect.runPromiseExit(effectFromOp(op('defect')(async () => ({ kind: 'defect', defect })), {}));\nassert.equal(defectExit._tag, 'Failure');\nconst died = ${major === 3 ? 'Cause.defects(defectExit.cause)[0]' : 'defectExit.cause.reasons.find((reason) => Cause.isDieReason(reason))?.defect'};\nassert.equal(died, defect);\nprocess.stdout.write('ok');`,
+        ),
+      ).toBe('ok');
     },
   );
 
@@ -170,9 +161,9 @@ describe('cli/effect-bridge-semantics', () => {
       expect(
         runProbe(
           dir,
-          `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst result = await opFromEffect(Effect.succeed(42), { errors: [] })({}, undefined);\nprocess.stdout.write(JSON.stringify(result));`,
+          `import assert from 'node:assert/strict';\nimport { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst result = await opFromEffect(Effect.succeed(42), { errors: [] })({}, undefined);\nassert.deepStrictEqual(result, { kind: 'ok', value: 42 });\nprocess.stdout.write('ok');`,
         ),
-      ).toContain('42');
+      ).toBe('ok');
     },
   );
 
@@ -183,9 +174,9 @@ describe('cli/effect-bridge-semantics', () => {
       expect(
         runProbe(
           dir,
-          `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst error = new TypeError('listed');\nconst result = await opFromEffect(Effect.fail(error), { errors: [TypeError] })({}, undefined);\nprocess.stdout.write(JSON.stringify(result));`,
+          `import assert from 'node:assert/strict';\nimport { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst error = new TypeError('listed');\nconst result = await opFromEffect(Effect.fail(error), { errors: [TypeError] })({}, undefined);\nassert.equal(result.kind, 'failure');\nassert.equal(result.error, error);\nprocess.stdout.write('ok');`,
         ),
-      ).toContain('listed');
+      ).toBe('ok');
     },
   );
 
@@ -196,9 +187,9 @@ describe('cli/effect-bridge-semantics', () => {
       expect(
         runProbe(
           dir,
-          `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst error = new Error('unlisted');\nconst result = await opFromEffect(Effect.fail(error), { errors: [] })({}, undefined);\nprocess.stdout.write(JSON.stringify(result));`,
+          `import assert from 'node:assert/strict';\nimport { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst error = new Error('unlisted');\nconst result = await opFromEffect(Effect.fail(error), { errors: [] })({}, undefined);\nassert.equal(result.kind, 'defect');\nassert.equal(result.defect, error);\nprocess.stdout.write('ok');`,
         ),
-      ).toContain('unlisted');
+      ).toBe('ok');
     },
   );
 
@@ -247,13 +238,17 @@ describe('cli/effect-bridge-semantics', () => {
     '[EBR-25] the generated bridge typechecks for major $major and $style imports',
     async ({ major, style }) => {
       const dir = await bridgeFixture(major, style);
-      const result = spawnSync(process.execPath, [tscPath, '--noEmit', '--pretty', 'false'], {
-        cwd: dir,
-        encoding: 'utf8',
-        input: undefined,
-        env: { ...process.env },
-        timeout: 120_000,
-      });
+      const result = spawnSync(
+        process.execPath,
+        [tscPath, '--noEmit', '-p', 'tsconfig.json', '--pretty', 'false'],
+        {
+          cwd: dir,
+          encoding: 'utf8',
+          input: undefined,
+          env: { ...process.env },
+          timeout: 120_000,
+        },
+      );
       expect(result.status).toBe(0);
       expect(FIXTURE_TSCONFIG).toContain('strict');
     },

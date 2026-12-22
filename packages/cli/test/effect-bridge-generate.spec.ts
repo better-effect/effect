@@ -1,5 +1,5 @@
 import { lstat, mkdir, readFile, readdir, symlink } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { causeOf, panic, run } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import {
@@ -22,6 +22,19 @@ import {
 import { STAND_IN_NAMES } from './support/old-effect-stand-in.ts';
 
 const root = resolve(PACKAGES_DIR, '..');
+type BridgeNameRole = keyof (typeof STAND_IN_NAMES)[3];
+const bridgeNameRoles: readonly BridgeNameRole[] = [
+  'callback',
+  'succeed',
+  'fail',
+  'die',
+  'interrupt',
+  'runPromiseExit',
+  'exitReader',
+  'failReader',
+  'dieReader',
+  'interruptReader',
+];
 
 afterAll(cleanupProjects);
 
@@ -84,9 +97,16 @@ describe('cli/effect-bridge-generate', () => {
       dieReader: 'isDieReason',
       interruptReader: 'isInterruptReason',
     });
-    expectNameTable(textThree, namesThree);
-    expectNameTable(textFour, namesFour);
-    expect(normalizeNameTable(textThree, namesThree)).toBe(normalizeNameTable(textFour, namesFour));
+    for (const role of bridgeNameRoles) {
+      const threeName = namesThree[role];
+      const fourName = namesFour[role];
+      const namespace = namespaceFor(role);
+      expect(textThree.match(new RegExp(`\\b${namespace}\\.${threeName}\\b`, 'g'))).toHaveLength(1);
+      expect(textFour.match(new RegExp(`\\b${namespace}\\.${fourName}\\b`, 'g'))).toHaveLength(1);
+    }
+    expect(normalizePublicNames(textThree, namesThree)).toBe(
+      normalizePublicNames(textFour, namesFour),
+    );
   });
 
   it('[EBR-04] unsupported majors fail before any file is written', async () => {
@@ -101,7 +121,7 @@ describe('cli/effect-bridge-generate', () => {
         expect(result.defect).toBeInstanceOf(BridgeMajorError);
         if (result.defect instanceof BridgeMajorError) {
           expect(result.defect.message).toBe(
-            'Unsupported bridge major. Supported majors are 3 and 4.',
+            `supported majors are 3 and 4; received ${String(major)}`,
           );
         }
       }
@@ -143,14 +163,27 @@ describe('cli/effect-bridge-generate', () => {
   });
 
   it('[EBR-08] invalid or escaping file names fail without writing', async () => {
-    for (const file of ['/tmp/bridge.ts', '../bridge.ts', '../../outside.ts', 3, null] as const) {
+    for (const file of [
+      (dir: string) => join(dir, '..', `${basename(dir)}-absolute.ts`),
+      (dir: string) => `../${basename(dir)}-parent.ts`,
+      (dir: string) => `../../${basename(dir)}-ancestor.ts`,
+      () => 3,
+      () => null,
+    ] as const) {
       const dir = await makeProject({});
       const request: BridgeRequest = { major: 3 };
-      Object.defineProperty(request, 'file', { value: file });
+      const requestedFile = file(dir);
+      Object.defineProperty(request, 'file', { value: requestedFile });
       const result = await run(generateBridge(await projectInfo(dir), request, realPorts));
       expect(result.kind).toBe('defect');
       if (result.kind === 'defect') expect(result.defect).toBeInstanceOf(BridgeFileError);
       await expect(lstat(join(dir, DEFAULT_BRIDGE_FILE))).rejects.toThrow();
+      if (typeof requestedFile === 'string') {
+        const rejectedPath = requestedFile.startsWith('/')
+          ? requestedFile
+          : resolve(dir, requestedFile);
+        await expect(lstat(rejectedPath)).rejects.toThrow();
+      }
     }
   });
 
@@ -192,11 +225,14 @@ describe('cli/effect-bridge-generate', () => {
     for (const style of ['packages', 'kit'] as const) {
       const { dir } = await generate(3, undefined, style);
       const text = await readFileText(dir, DEFAULT_BRIDGE_FILE);
-      expect(text).toContain("from 'effect'");
-      expect(text).toContain(
-        style === 'packages' ? "from '@better-effect/core'" : "from '@better-effect/kit'",
+      const imports = [...text.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)]
+        .map((match) => match[1])
+        .filter((specifier): specifier is string => specifier !== undefined);
+      expect(imports.toSorted((left, right) => left.localeCompare(right))).toStrictEqual(
+        ['effect', style === 'packages' ? '@better-effect/core' : '@better-effect/kit'].toSorted(
+          (left, right) => left.localeCompare(right),
+        ),
       );
-      expect(text).not.toMatch(/from ['"]\.{1,2}\//);
     }
   });
 
@@ -238,7 +274,7 @@ describe('cli/effect-bridge-generate', () => {
     expect(Object.keys(TEMPLATES).some((name) => name.includes('bridge'))).toBe(false);
   });
 
-  it('[EBR-13] the package entry and API report do not expose the bridge', async () => {
+  it('[EBR-13] [regression] the package entry and API report do not expose the bridge', async () => {
     const index = await readFile(join(PACKAGES_DIR, 'cli', 'src', 'index.ts'), 'utf8');
     const report = await readFile(join(PACKAGES_DIR, 'cli', 'etc', 'cli.api.md'), 'utf8');
     expect(index).not.toMatch(/Bridge|effectFromOp/);
@@ -261,36 +297,30 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function normalizeNameTable(text: string, names: (typeof STAND_IN_NAMES)[3 | 4]): string {
-  const lines = text.split('\n');
-  const roles: readonly (keyof typeof names)[] = [
-    'callback',
-    'succeed',
-    'fail',
-    'die',
-    'interrupt',
-    'runPromiseExit',
-    'exitReader',
-    'failReader',
-    'dieReader',
-    'interruptReader',
-  ];
-  for (const role of roles) {
-    const name = names[role];
-    const matcher = new RegExp(`^\\s*${role}:\\s*(['"])${name}\\1,?\\s*$`);
-    const indexes = lines.flatMap((line, index) => (matcher.test(line) ? [index] : []));
-    expect(indexes).toHaveLength(1);
-    const index = indexes[0];
-    if (index !== undefined) lines[index] = `<${role}>`;
+function normalizePublicNames(text: string, names: (typeof STAND_IN_NAMES)[3 | 4]): string {
+  const namespaces: Readonly<Record<keyof typeof names, string>> = {
+    callback: 'Effect',
+    succeed: 'Effect',
+    fail: 'Effect',
+    die: 'Effect',
+    interrupt: 'Effect',
+    runPromiseExit: 'Effect',
+    exitReader: 'Exit',
+    failReader: 'Cause',
+    dieReader: 'Cause',
+    interruptReader: 'Cause',
+  };
+  let normalized = text;
+  for (const role of bridgeNameRoles) {
+    const qualified = `${namespaces[role]}.${names[role]}`;
+    const escaped = qualified.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    normalized = normalized.replace(new RegExp(`\\b${escaped}\\b`, 'g'), `<${role}>`);
   }
-  return lines.join('\n');
+  return normalized;
 }
 
-function expectNameTable(text: string, names: (typeof STAND_IN_NAMES)[3 | 4]): void {
-  for (const [role, expected] of Object.entries(names)) {
-    const matcher = new RegExp(`^\\s*${role}:\\s*(['"])([^'"]+)\\1,?\\s*$`, 'gm');
-    const matches = [...text.matchAll(matcher)];
-    expect(matches).toHaveLength(1);
-    expect(matches[0]?.[2]).toBe(expected);
-  }
+function namespaceFor(role: BridgeNameRole): string {
+  if (role === 'exitReader') return 'Exit';
+  if (role.endsWith('Reader')) return 'Cause';
+  return 'Effect';
 }
