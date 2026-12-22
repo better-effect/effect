@@ -236,6 +236,23 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text.indexOf(DATA_RULE)).toBeLessThan(text.indexOf('result-1.json'));
   });
 
+  it('[ADWX-45] a follow-up of the plan-base gate has the plan exits: change the body file, no commit, no worktree (valid)', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'gate',
+      gate: 'plan-base',
+      round: 1,
+      findings: [
+        { what: 'plan-base-check: 1 listed file changed', logs: ['/run/l.log'], exit: undefined },
+      ],
+    });
+    expect(text).toContain('The gate `plan-base` failed after your result (round 1 of 3).');
+    expect(text).toContain(
+      'Your exits: change the plan in the body file and write the result again, or end with `blocked` and a cause that starts with `gate not mine: plan-base:`, with the record of a blocked case.',
+    );
+    expect(text).not.toContain('change the tree and commit');
+    expect(text).not.toContain('no new commit');
+  });
+
   it('[ADWX-09] a follow-up of a gate names the gate and the round once, each finding with its logs and its exit, and the exits of the model (valid)', () => {
     const text = renderFollowUp(sampleOrder(), 3, {
       kind: 'gate',

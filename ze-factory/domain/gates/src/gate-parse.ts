@@ -1,7 +1,7 @@
 import { GH_EMPTY_FOLDER, guardedEnv, NO_DENIED } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment } from '@better-effect/zf-model';
 
-export type GateName =
+export type RunGateName =
   | 'clean-tree'
   | 'has-commits'
   | 'remote-moved'
@@ -12,6 +12,7 @@ export type GateName =
   | 'clean-room'
   | 'red-scope'
   | 'vocabulary';
+export type GateName = RunGateName | 'plan-base';
 export interface GroupLine {
   readonly name: string;
   readonly seconds: number;
@@ -33,7 +34,7 @@ export const CLEAN_ROOM_VERDICT: Readonly<RegExp> = Object.freeze(
   /^clean-room: \d+ shared lines$/mu,
 );
 
-export function gatesOf(state: 'red' | 'green'): readonly GateName[] {
+export function gatesOf(state: 'red' | 'green'): readonly RunGateName[] {
   return state === 'red'
     ? [
         'clean-tree',

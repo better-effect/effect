@@ -18,7 +18,7 @@ import {
   gatesOf,
   sessionPushed,
 } from './gate-parse.ts';
-import type { GateName } from './gate-parse.ts';
+import type { GateName, RunGateName } from './gate-parse.ts';
 import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
 import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
@@ -116,7 +116,7 @@ function redScope(g: Gate, head: string): Op<Step> {
   });
 }
 
-const STEPS: Readonly<Record<GateName, (g: Gate, head: string) => Op<Step>>> = Object.freeze({
+const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> = Object.freeze({
   'clean-tree': (g) => cleanTree(g),
   'has-commits': (g) => hasCommits(g),
   'remote-moved': (g) => remoteMoved(g),
@@ -129,13 +129,13 @@ const STEPS: Readonly<Record<GateName, (g: Gate, head: string) => Op<Step>>> = O
   vocabulary: (g) => plain(g, 'vocabulary', VOCABULARY_COMMAND),
 });
 
-function gateStep(g: Gate, name: GateName, head: string): Op<Step> {
+function gateStep(g: Gate, name: RunGateName, head: string): Op<Step> {
   return STEPS[name](g, head);
 }
 
 interface Round {
   readonly g: Gate;
-  readonly name: GateName;
+  readonly name: RunGateName;
   readonly head: string;
   readonly first: boolean;
 }

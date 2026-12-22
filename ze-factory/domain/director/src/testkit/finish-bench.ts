@@ -49,6 +49,17 @@ import type { GitPort } from '@better-effect/zf-ports';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 
 export const WORKTREE = '/work/wt';
+const PLAN_BASE_WORDS: readonly string[] = Object.freeze(
+  DEFAULT_PLAN_BASE.map((word) => word.replaceAll('{mainClone}', SAMPLE_MAIN_CLONE)),
+);
+export const PLAN_BASE_TOOL = PLAN_BASE_WORDS[2] ?? '';
+export const PLAN_BASE_GUIDE = PLAN_BASE_WORDS[4] ?? '';
+export const PLAN_BASE_PASS =
+  'plan-base-check: no listed file changed on main since the plan base 1.';
+export const PLAN_BASE_RULE: ExecRule = Object.freeze({
+  match: Object.freeze(['node', '--conditions=@better-effect/source', PLAN_BASE_TOOL]),
+  output: Object.freeze({ code: 0, stdout: PLAN_BASE_PASS }),
+});
 export const SELF_RULE: ExecRule = Object.freeze({
   match: Object.freeze(['node', '--conditions=@better-effect/source']),
   output: Object.freeze({ code: 0, stdout: 'worker-report: clean' }),
@@ -182,7 +193,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       return b.git.markWorktree(path, runID, instance);
     },
   };
-  const exec = fakeExec([...(seed.rules ?? []), SELF_RULE, { match: ['kill'] }]);
+  const exec = fakeExec([...(seed.rules ?? []), PLAN_BASE_RULE, SELF_RULE, { match: ['kill'] }]);
   const core = fakeSessionHost();
   const log = fakeLog();
   const followUps: {
@@ -254,7 +265,8 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       return async () => Promise.resolve(ok(seed.endOutcome ?? 'ended'));
     },
     readText: (file) => async () => Promise.resolve(ok(seed.texts?.[file] ?? benchText(file))),
-    exists: () => async () => Promise.resolve(ok(false)),
+    exists: (file) => async () =>
+      Promise.resolve(ok(file === PLAN_BASE_TOOL || file === PLAN_BASE_GUIDE)),
     gating,
     running,
     mainClone: SAMPLE_MAIN_CLONE,
@@ -321,6 +333,7 @@ export async function prepareFiles(
       seed.resultText ?? JSON.stringify(bench.input.result),
     ),
   );
+  await run(bench.files.runs.write(`${SAMPLE_RUN_DIR}/inputs`, 'issue.md', '# the issue\n'));
   for (const [name, text] of Object.entries(bodies))
     await run(bench.files.runs.write(SAMPLE_RUN_DIR, name, text));
 }

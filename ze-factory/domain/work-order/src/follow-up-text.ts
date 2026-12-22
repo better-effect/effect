@@ -63,6 +63,9 @@ function refusedPart(cause: Extract<FollowUpCause, { kind: 'refused' }>): readon
 }
 
 export const MAX_FINDINGS = 20;
+const PLAN_BASE_GATE = 'plan-base';
+const PLAN_BASE_EXITS =
+  'Your exits: change the plan in the body file and write the result again, or end with `blocked` and a cause that starts with `gate not mine: plan-base:`, with the record of a blocked case.';
 
 function findingPart(found: GateFinding): readonly string[] {
   const logs =
@@ -73,6 +76,7 @@ function findingPart(found: GateFinding): readonly string[] {
 }
 
 export function gateExitsText(gate: string): string {
+  if (gate === PLAN_BASE_GATE) return PLAN_BASE_EXITS;
   return `Your exits: change the tree and commit, or end with \`blocked\` and a cause that starts with \`gate not mine: ${gate}:\`, with the record of a blocked case. A result with no new commit gets the same failure back at once, with no gate run.`;
 }
 

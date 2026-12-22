@@ -7,6 +7,7 @@ import { endingOf, patchRun, roundOrFail, timed } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { gateInputOf, gateStateOf, pullOf } from './finish-gate-input.ts';
 import { dirtyHandoff } from './finish-clean.ts';
+import { planBaseStep, planGateWanted } from './finish-gate-plan.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { GATE_TOOL_FAULT, runGates } from '@better-effect/zf-gates';
@@ -141,7 +142,7 @@ function defectOf(a: ActInput, held: Held): Step | undefined {
   return dirtyHandoff(a.result.effects) ? planGapEnding() : undefined;
 }
 
-export const gates: Stage = (a, held) =>
+const codeGates: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-gates')(async (ctx) => {
     const state = gateStateOf(a.order.state);
     const at = a.result.effects.findIndex((effect) => effect.kind === 'push');
@@ -164,3 +165,17 @@ export const gates: Stage = (a, held) =>
     if (outcome.kind === 'follow-up') return ctx.use(gateFollow(a, held, outcome));
     return failedEnding(outcome.cause);
   });
+
+const planGates: Stage = (a, held) =>
+  op<{ errors: StateError }>('finish-plan-gates')(async (ctx) => {
+    const wanted = planGateWanted(a.order, a.result, held.run.effectsDone);
+    if (wanted === undefined || a.r.from === 'made') return GO;
+    const runner = await ctx.use(a.d.gating.runner());
+    const deps = gateDepsOf(a, held, { runner, tally: { waitedMs: 0 } });
+    const step = await ctx.use(planBaseStep(a, held, deps, wanted));
+    if (step.kind === 'follow-up') return ctx.use(gateFollow(a, held, step));
+    return step.kind === 'failed' ? failedEnding(step.cause) : GO;
+  });
+
+export const gates: Stage = (a, held) =>
+  a.order.state === 'plan' ? planGates(a, held) : codeGates(a, held);

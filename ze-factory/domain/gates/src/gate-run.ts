@@ -7,10 +7,13 @@ import { GATE_LIMIT_MS } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
 import type { GateDeps, GateInput, Step } from './gate-types.ts';
 
-export interface Gate {
+export interface RunSite {
   readonly d: GateDeps;
-  readonly i: GateInput;
+  readonly i: Pick<GateInput, 'runDir' | 'round' | 'worktree'>;
   readonly env: Environment;
+}
+export interface Gate extends RunSite {
+  readonly i: GateInput;
 }
 export const GATE_HANG_MS = 300_000;
 
@@ -26,7 +29,7 @@ export interface Ran {
   readonly fault: ExecFault | undefined;
 }
 
-export function logOf(g: Gate, name: string): string {
+export function logOf(g: RunSite, name: string): string {
   return path.join(g.i.runDir, 'logs', `gate-${String(g.i.round)}-${name}.log`);
 }
 
@@ -50,7 +53,7 @@ export interface RunHow {
   readonly cwd?: string;
 }
 
-export function runOf(g: Gate, name: string, command: Command, how: RunHow): Op<Ran> {
+export function runOf(g: RunSite, name: string, command: Command, how: RunHow): Op<Ran> {
   return op('gate-command')(async (ctx) => {
     const { heavy, gate = name, env = {}, cwd = g.i.worktree } = how;
     const [program = '', ...args] = command;

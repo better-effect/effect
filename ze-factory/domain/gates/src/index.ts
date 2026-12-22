@@ -5,5 +5,8 @@ export { MAX_FAILED_RUNS, memoryPassStore } from './gate-pass-memory.ts';
 export type { GateFailure, GatePassStore } from './gate-pass-memory.ts';
 export { GATE_TOOL_FAULT } from './gate-fault.ts';
 export { GATE_HANG_MS } from './gate-run.ts';
+export { planBaseGate } from './gate-plan-base.ts';
+export type { PlanBaseInput } from './gate-plan-base.ts';
 export { runGates, sessionPushCheck } from './gates.ts';
 export type { GateCommands, GateDeps, GateInput, GateResult } from './gates.ts';
+export type { Step as GateStep } from './gate-types.ts';
