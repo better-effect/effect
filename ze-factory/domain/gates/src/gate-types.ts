@@ -53,7 +53,6 @@ export type GateResult =
       readonly gate: GateName;
       readonly why: string;
       readonly logs: readonly string[];
-      readonly toolRefused?: true;
     }
   | { readonly kind: 'failed'; readonly cause: string };
 export type Step = Exclude<GateResult, { readonly kind: 'pass' }> | { readonly kind: 'ok' };

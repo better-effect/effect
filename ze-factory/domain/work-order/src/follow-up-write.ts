@@ -15,7 +15,6 @@ export interface RoundFollowUp {
   readonly lines: readonly string[];
   readonly files: readonly OrderInput[];
   readonly effectsDone: number;
-  readonly free?: boolean;
 }
 
 export function writeRoundFollowUp(
@@ -32,7 +31,6 @@ export function writeRoundFollowUp(
           gate: input.lines[0] ?? 'gate',
           log: input.files[0]?.path ?? '',
           round: run.gateRounds,
-          free: input.free === true,
         } as const);
   return map(writeFollowUp(files, order, cause), (made): FollowUp => ({
     kind: 'gate',

@@ -113,7 +113,6 @@ const RUN = Object.freeze(
       rounds: whole(),
       nudges: whole(),
       gateRounds: whole(),
-      freeGates: listOf(text()),
       pausedRounds: whole(),
       dialogAnswers: whole(),
       lastActivityAt: orNull('string'),
@@ -129,7 +128,7 @@ const RUN = Object.freeze(
       unknownSince: orNull('string'),
       timing: TIMING,
     },
-    ['timing', 'freeGates'],
+    ['timing'],
     true,
   ),
 );

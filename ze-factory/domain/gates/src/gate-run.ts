@@ -27,31 +27,6 @@ export function followUp(gate: GateName, why: string, logs: readonly string[] = 
   return { kind: 'follow-up', gate, why, logs };
 }
 
-export function refusedFollowUp(gate: GateName, refusal: string, ran: Ran): Step {
-  return {
-    kind: 'follow-up',
-    gate,
-    why: `the tool of the gate ${gate} refused the command line of the agent-director (${refusal}): the tool of your branch is older than the tool of main, so merge origin/main into your branch`,
-    logs: [ran.log],
-    toolRefused: true,
-  };
-}
-
-export function refusalOf(ran: Ran): string | undefined {
-  if (ran.code === 0) return undefined;
-  const found = /^(?:[A-Za-z]+:?[ \t]+)?(unknown (?:option|argument)s?:? *[^\s,]*)/imu.exec(
-    `${ran.stdout}\n${ran.stderr}`,
-  );
-  return found?.[1];
-}
-
-export function failedRun(gate: GateName, ran: Ran, otherwise: string): Step {
-  const refusal = refusalOf(ran);
-  return refusal === undefined
-    ? followUp(gate, otherwise, [ran.log])
-    : refusedFollowUp(gate, refusal, ran);
-}
-
 export function failed(cause: string): Step {
   return { kind: 'failed', cause };
 }

@@ -86,19 +86,6 @@ describe('schemas: unit tests generated from this BDD description: Given a state
     expect(isDirectorState({ ...sampleState(), extra: 1 })).toBe(false);
   });
 
-  it('[ADS-03F] a run with freeGates passes, a run without it passes (an older state file), and a freeGates that is no list of text is named by its pointer (valid, invalid, exceptional)', () => {
-    const slot = (run: ReturnType<typeof sampleRun>) =>
-      sampleState({ slots: [sampleSlot({ phase: 'running', run })] });
-    expect(stateProblems(slot(sampleRun()))).toStrictEqual([]);
-    expect(stateProblems(slot(sampleRun({ freeGates: ['clean-room'] })))).toStrictEqual([]);
-    const wrong = stateProblems({
-      ...sampleState(),
-      slots: [{ ...sampleSlot({ phase: 'running' }), run: { ...sampleRun(), freeGates: [3] } }],
-    });
-    expect(wrong).toHaveLength(1);
-    expect(wrong[0]).toContain('#/slots/0/run/freeGates/0');
-  });
-
   it('[ADS-04] the sample answer passes', () => {
     expect(answerProblems(sampleAnswer())).toStrictEqual([]);
     expect(isAnswer(sampleAnswer())).toBe(true);

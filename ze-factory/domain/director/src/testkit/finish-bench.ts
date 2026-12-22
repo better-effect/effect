@@ -66,7 +66,6 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
     readonly lines: readonly string[];
     readonly kind: string;
     readonly effectsDone: number;
-    readonly free?: boolean;
   }[];
   readonly beatLog: string[];
   readonly timeline: string[];
@@ -158,7 +157,6 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     readonly lines: readonly string[];
     readonly kind: string;
     readonly effectsDone: number;
-    readonly free?: boolean;
   }[] = [];
   const beatLog: string[] = [];
   const queued: HeavyRequest[] = [];
@@ -194,7 +192,6 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
         lines: input.lines,
         kind: input.kind,
         effectsDone: input.effectsDone,
-        free: input.free === true,
       });
       const value: FollowUp = {
         kind: 'gate',

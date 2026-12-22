@@ -398,39 +398,3 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
   });
 });
-
-describe('the follow-up of a free gate round: unit tests generated from this BDD description: Given a gate whose tool refused the command line of the agent-director, When the follow-up is written for a free round, Then it names no round count, says that the round is free and gives the merge of main as the remedy, and the follow-up of a counted round is as before', () => {
-  it('[WOF-01] a free round says that it does not count and names the merge of origin/main as the remedy (valid)', () => {
-    const text = renderFollowUp(sampleOrder(), 2, {
-      kind: 'gate',
-      gate: 'The gate clean-room failed: the tool refused the command line (unknown option: --size)',
-      log: '/run/logs/gate-1-clean-room.log',
-      round: 0,
-      free: true,
-    });
-    expect(text).toContain('This round does not count against the 3 rounds of your order');
-    expect(text).toContain(`git -C ${WORKTREE} fetch origin main`);
-    expect(text).toContain(`git -C ${WORKTREE} merge origin/main`);
-    expect(text).toContain('a branch behind main is no blocker');
-    expect(text).not.toContain('(round 0 of 3)');
-  });
-
-  it('[WOF-02] a counted round keeps the old text, with or without the free flag set to false (invalid)', () => {
-    const base = { kind: 'gate', gate: 'lint', log: '/run/logs/gate-1.log', round: 1 } as const;
-    const plain = renderFollowUp(sampleOrder(), 3, base);
-    expect(renderFollowUp(sampleOrder(), 3, { ...base, free: false })).toBe(plain);
-    expect(plain).toContain('(round 1 of 3)');
-    expect(plain).not.toContain('does not count');
-  });
-
-  it('[WOF-03] a free round with an empty log path and an unknown worktree still names the merge and does not throw (exceptional)', () => {
-    const text = renderFollowUp({ ...sampleOrder(), worktree: null }, 2, {
-      kind: 'gate',
-      gate: 'clean-room',
-      log: '',
-      round: 0,
-      free: true,
-    });
-    expect(text).toContain('Merge `origin/main` into your branch');
-  });
-});
