@@ -294,7 +294,6 @@ export function prepareContextOf(
     nxCacheFolder: c.plan.config.nxCacheFolder,
     builtFiles: c.plan.config.builtFiles,
     questionQueue: c.plan.config.questionQueue,
-    measureMs: tuningOf(c).measureMs,
     hostRules: c.core.workerRules,
     base: input.base,
     markerTexts: markerPrefixesOf(c.knowledge.markerTexts),
@@ -311,6 +310,7 @@ export function prepareContextOf(
     signal: input.signal,
     now: () => c.deps.clock.now(),
     ...graceOf(c),
+    measureMs: tuningOf(c).measureMs,
     record: patchOf(c, input.claimed.slot),
   };
 }
@@ -342,12 +342,12 @@ export function requestContextOf(
     nxCacheFolder: c.plan.config.nxCacheFolder,
     builtFiles: c.plan.config.builtFiles,
     questionQueue: c.plan.config.questionQueue,
-    measureMs: tuningOf(c).measureMs,
     markerTexts: markerPrefixesOf(c.knowledge.markerTexts),
     rows: c.knowledge.transitions,
     signal,
     now: () => c.deps.clock.now(),
     record: patchOf(c, slot),
+    measureMs: tuningOf(c).measureMs,
   };
 }
 
