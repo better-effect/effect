@@ -42,7 +42,7 @@ A reviewer may do these operations, only on the item that its run claims, and on
 - Read the artifact. Check it out, and run checks in a scratch worktree that it never pushes.
 - Give findings and one verdict: add the effect `review` for the findings on lines, the effect `comment` with the verdict marker for the one verdict, and the effect `swap-state-label` in the same result.
 - In red review: write the tests-frozen line of the PR body with the effect `edit-pr-body`.
-- In code review: set the verdict status (the effect `verdict-status`), tidy the review threads (the effects `resolve-thread`, `reopen-thread` and `dismiss-review`), and queue the merge of the approved head (the effect `queue-pr`, which the state merge allows).
+- In code review: set the verdict status (the effect `verdict-status`), tidy the review threads (the effects `resolve-thread` and `reopen-thread`), dismiss an old request for changes (the effect `dismiss-review`, after the approving verdict `comment`), and queue the merge of the approved head (the effect `queue-pr`, which the state merge allows).
 - A reviewer never pushes a commit to the work branch. It never edits the plan sections, a test or a source file of the artifact.
 
 An observer may do these operations:
