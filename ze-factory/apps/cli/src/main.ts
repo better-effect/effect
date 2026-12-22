@@ -4,13 +4,15 @@ import path from 'node:path';
 import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
 import { mapError, orElse } from '@better-effect/core';
 import { causeOf, DEFAULT_CLOCK, op, panic, runMain, settleSync } from '@better-effect/kernel';
-import type { Op, Result } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { otelEntry, telemetryReader } from '@better-effect/tools-otel-report';
 import { stepsOf } from '@better-effect/zf-director';
 import { gitPort, mainCloneOf } from '@better-effect/zf-git';
 import {
   attemptLedger,
+  endLiveExecGroups,
   execOf,
+  FORCE_END_MS,
   directorFiles,
   guardedConsole,
   FORCE_AFTER,
@@ -42,6 +44,7 @@ import {
   hostInputOf,
   NO_SCRATCH,
   phaseOne,
+  reportOf,
   toExit,
   trackerInputOf,
 } from './main-wiring.ts';
@@ -57,6 +60,7 @@ function isAlive(pid: number): boolean {
 }
 
 function forceEnd(): void {
+  settleSync(() => endLiveExecGroups(FORCE_END_MS));
   settleSync(() =>
     writeSync(
       2,
@@ -67,14 +71,6 @@ function forceEnd(): void {
 }
 
 const CONSOLE = Object.freeze(guardedConsole({ stdout, stderr }));
-
-function report(result: Result<number, ContributeExit>): void {
-  if (result.kind === 'failure' && result.error.line !== '') {
-    CONSOLE.err(result.error.line);
-  } else if (result.kind === 'defect') {
-    CONSOLE.err(`contribute: fault: ${String(result.defect)}`);
-  }
-}
 
 function entryOf(): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('contribute-entry')(async (ctx) => {
@@ -215,4 +211,24 @@ function entryOf(): Op<number, ContributeExit> {
   });
 }
 
-runMain(entryOf(), { exitCode: (failure) => failure.code, report, signals: [] });
+const REPORT_LOG = Object.freeze(
+  makeLog({
+    append: directorFiles({
+      home: homeOf(env, homedir()),
+      commonDir: path.join(cwd(), '.git'),
+      scratchFolder: NO_SCRATCH,
+      pid: process.pid,
+      isAlive,
+    }).appendEvent,
+    clock: DEFAULT_CLOCK,
+    out: CONSOLE.out,
+    err: CONSOLE.err,
+    quiet: CONSOLE.isQuiet,
+  }),
+);
+
+runMain(entryOf(), {
+  exitCode: (failure) => failure.code,
+  report: reportOf(REPORT_LOG.warn),
+  signals: [],
+});
