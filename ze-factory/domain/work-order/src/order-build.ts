@@ -51,6 +51,7 @@ export interface PrepareContext {
   readonly nxCacheFolder: string;
   readonly builtFiles: readonly string[];
   readonly questionQueue: number;
+  readonly measureMs?: number;
   readonly hostRules: readonly string[];
   readonly base: BaseStand;
   readonly markerTexts: readonly MarkerText[];

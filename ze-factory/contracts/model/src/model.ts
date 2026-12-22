@@ -3,6 +3,7 @@ import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.t
 import { HARNESS_ID_PATTERN, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
 import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
 import type { DirectorConfig } from './director-config.ts';
+import type { HoldRecord } from './hold-record.ts';
 import type { RunTiming } from './run-timing.ts';
 
 export {
@@ -86,14 +87,15 @@ export type EndReason =
   | 'breaker'
   | 'error'
   | 'crash'
-  | 'no-slot';
+  | 'no-slot'
+  | 'self-update';
 export type StopKind = 'none' | 'drain' | 'now';
 export type LoginKind = 'subscription' | 'api-key' | 'none' | 'unknown';
 export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'unknown';
 export type { Independence } from './independence.ts';
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export type RetryBudget = Readonly<Record<FailureClass, number>>;
-export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 130;
+export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 130;
 
 const MILLISECONDS: Readonly<RegExp> = Object.freeze(/\.\d{3}Z$/u);
 
@@ -184,6 +186,8 @@ export interface Counters {
   readonly prsOpened: number;
   readonly failedAt: readonly string[];
   readonly gateFaultsInRow?: number;
+  readonly environmentEnds?: readonly { readonly at: string; readonly cause: string }[];
+  readonly gateFaultIssue?: number;
 }
 export interface TerminalPlace {
   readonly name: string;
@@ -285,6 +289,7 @@ export interface DirectorState {
   readonly hold: Hold | null;
   readonly sweepLog: SweepLogRecord;
   readonly slots: readonly SlotRecord[];
+  readonly holds?: readonly HoldRecord[];
 }
 export interface AnswerLine {
   readonly harness: HarnessID;
@@ -384,6 +389,16 @@ export interface Limits {
   readonly wipPlan: number | undefined;
   readonly wipCode: number | undefined;
   readonly retry: RetryBudget;
+  readonly failedRuns: {
+    readonly slotInRow: number;
+    readonly runnerCount: number;
+    readonly runnerWindowMs: number;
+  };
+  readonly failedPasses: number;
+  readonly inputRounds: number;
+  readonly gateRounds: number;
+  readonly prepareStepMs: Readonly<Record<string, number>>;
+  readonly prepareAttempts: number;
 }
 export interface TransitionRow {
   readonly key: string;
@@ -397,4 +412,5 @@ export interface Knowledge {
   readonly limitsText: string;
   readonly transitions: readonly TransitionRow[];
   readonly markerTexts: ReadonlyMap<string, string>;
+  readonly missing: readonly string[];
 }

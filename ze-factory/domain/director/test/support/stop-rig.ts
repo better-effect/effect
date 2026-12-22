@@ -1,5 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { DEFAULT_TUNING } from '@better-effect/zf-model';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import { createStopMemory } from '../../src/stop.ts';
 import type { StopMemory, StopPorts } from '../../src/stop.ts';
@@ -121,6 +122,8 @@ export function stopRig(seed: StopSeed = {}): StopRig {
         return Promise.resolve(behaviour.endLine);
       }),
     memory,
+    breakers: DEFAULT_TUNING.breakers,
+    slotInRow: 3,
   };
   const runs: RunControls = {
     abortOf: (slot): Abortable => ({

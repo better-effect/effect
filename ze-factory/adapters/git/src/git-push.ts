@@ -28,6 +28,7 @@ export interface PushInput {
   readonly guard: (cwd: string) => Op<void, GitError>;
   readonly remote: () => Op<Remote, GitError>;
   readonly defaultBranch?: string;
+  readonly pushMs?: number;
 }
 
 function pushFailure(message: string, detail: string): GitError {
@@ -87,7 +88,14 @@ export function pushShaOf(input: PushInput): GitPort['pushSha'] {
         `${sha}:refs/heads/${branch}`,
       ];
       const pushed = await ctx.use(
-        asResult(raw({ args, cwd: mainClone, timeout: GIT_PUSH_LIMIT_MS, network: target.words })),
+        asResult(
+          raw({
+            args,
+            cwd: mainClone,
+            timeout: input.pushMs ?? GIT_PUSH_LIMIT_MS,
+            network: target.words,
+          }),
+        ),
       );
       if (pushed.kind === 'failure') {
         const timed = pushed.error.message.includes('no end after');

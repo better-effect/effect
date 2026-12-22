@@ -33,6 +33,7 @@ export interface RequestContext {
   readonly nxCacheFolder: string;
   readonly builtFiles: readonly string[];
   readonly questionQueue: number;
+  readonly measureMs?: number;
   readonly markerTexts: readonly MarkerText[];
   readonly rows: readonly TransitionRowView[];
   readonly signal: StopSignal;

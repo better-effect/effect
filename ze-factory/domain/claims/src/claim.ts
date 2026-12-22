@@ -339,7 +339,7 @@ function postReleasedOnce(
         () =>
           withReadBack(() => ports.tracker.postComment(issue, line), landed, {
             budgets: ports.retry,
-            wait: () => ports.waitMs,
+            wait: ports.waitOf,
           }),
         false,
       ),

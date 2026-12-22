@@ -331,4 +331,20 @@ describe('session end: unit tests generated from this BDD description: Given a s
       other.log.events.find((event) => event.event === 'transcript-saved')?.runId,
     ).toBeUndefined();
   });
+
+  it('[ADEN-36] a harness that does not exit gets as many rounds of exit keys as the deps say: 3 rounds read the agent more often than 2 rounds (valid, exceptional)', async () => {
+    const stuck: Partial<RigOptions> = {
+      wrap: (base) => ({ ...base, keys: () => async () => Promise.resolve(ok(undefined)) }),
+    };
+    const two = rigOf(usedSlot(), agentOf(), stuck);
+    expect(valueOf(await end(two))).toBe('needs-person');
+    const three = rigOf(usedSlot(), agentOf(), stuck);
+    const deps = { ...three.deps, times: { ...three.deps.times, endRounds: 3 } };
+    const result = await drive(endSession(deps, input())({}), three.clock);
+    expect(valueOf(result)).toBe('needs-person');
+    expect(two.cell.get().slots[0]?.session.state).toBe('needs-person');
+    const counted = (rig: Rig): number => callsOf(rig.core, 'agent').length;
+    expect(counted(two)).toBeGreaterThan(0);
+    expect(counted(three)).toBeGreaterThan(counted(two));
+  });
 });

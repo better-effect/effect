@@ -84,7 +84,7 @@ function exited(deps: SessionDeps, slot: string, harness: string): Op<boolean> {
   return op('end-exit-rounds')(async (ctx) => {
     const id = deps.harnesses.find((each) => each.id === harness)?.id;
     if (id === undefined) return false;
-    for (let round = 0; round < END_ROUNDS; round += 1) {
+    for (let round = 0; round < deps.times.endRounds; round += 1) {
       if (await ctx.use(endHarness(deps, { target: slot, harness: id }))) return true;
     }
     return false;

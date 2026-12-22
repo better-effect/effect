@@ -17,6 +17,7 @@ import {
   DEFAULT_PREFLIGHT,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_TRUSTED_LOGINS,
+  DEFAULT_TUNING,
   HEAVY_WIDTH_MAX,
   UsageError,
   isHarnessID,
@@ -142,6 +143,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
   };
   const jobs = root['jobTasks'];
   const config: DirectorConfig = {
+    ...DEFAULT_TUNING,
     modelsFile: text1(root, 'modelsFile', 'modelsFile'),
     repositoryFile: text1(root, 'repositoryFile', 'repositoryFile'),
     workOrderTask: text1(root, 'workOrderTask', 'workOrderTask'),

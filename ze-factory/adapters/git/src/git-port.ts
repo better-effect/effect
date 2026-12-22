@@ -4,6 +4,7 @@ import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { pathExists, readText, writeFile } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
+import type { GitTimes } from '@better-effect/zf-model';
 import { adminTools } from './git-admin.ts';
 import {
   CONFIG_LIST_ARGS,
@@ -50,6 +51,7 @@ export interface GitInput {
   readonly command?: Command;
   readonly lsof?: Command;
   readonly ps?: Command;
+  readonly times?: GitTimes;
 }
 
 function lsofFound(output: ExecOutput): boolean {
@@ -71,7 +73,8 @@ export function mainCloneOf(input: {
 
 export function gitPort(input: GitInput): GitPort {
   const { mainClone } = input;
-  const bare = hardenedRaw(rawOf(input.exec, input.command ?? ['git']), input.env ?? {});
+  const callMs = input.times === undefined ? undefined : input.times.callSeconds * 1000;
+  const bare = hardenedRaw(rawOf(input.exec, input.command ?? ['git'], callMs), input.env ?? {});
   const bareOut = checkedOf(bare);
   const tools = adminTools({ mainClone, raw: bare, out: bareOut });
   const raw: GitRaw = (call) =>
@@ -159,6 +162,7 @@ export function gitPort(input: GitInput): GitPort {
     out,
     guard,
     remote: network.remote,
+    ...(input.times === undefined ? {} : { fetchMs: input.times.fetchSeconds * 1000 }),
   });
   const localBranch: GitPort['localBranch'] = (branch) =>
     op<{ errors: GitError }>('git-local-branch')(async (ctx) => {
@@ -310,6 +314,7 @@ export function gitPort(input: GitInput): GitPort {
       out,
       guard,
       remote: network.remote,
+      ...(input.times === undefined ? {} : { pushMs: input.times.pushMinutes * 60_000 }),
       ...(input.defaultBranch === undefined ? {} : { defaultBranch: input.defaultBranch }),
     }),
     mergeCheck: mergeCheckOf({ mainClone, raw, guard }),

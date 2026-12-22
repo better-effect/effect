@@ -6,6 +6,8 @@ import {
   ITEM_COOLDOWN_MS,
   ITEM_FAILURE_WINDOW_MS,
   LEASE_MS,
+  MAX_GATE_ROUNDS,
+  MAX_INPUT_ROUNDS,
   PICK_WAIT_MS,
   POLISH_EVERY_MS,
 } from '@better-effect/zf-model';
@@ -55,6 +57,21 @@ export const DEFAULT_RETRY: RetryBudget = Object.freeze({
   'permission-denied': 1,
   'invalid-transition': 1,
   unrecognized: 2,
+});
+
+export const DEFAULT_FAILED_RUNS: Limits['failedRuns'] = Object.freeze({
+  slotInRow: 3,
+  runnerCount: 6,
+  runnerWindowMs: 30 * MINUTE_MS,
+});
+export const DEFAULT_FAILED_PASSES = 3;
+export const DEFAULT_PREPARE_ATTEMPTS = 2;
+export const DEFAULT_PREPARE_STEP_MS: Readonly<Record<string, number>> = Object.freeze({
+  install: 20 * MINUTE_MS,
+  'build-lint': 30 * MINUTE_MS,
+  'build-core': 30 * MINUTE_MS,
+  'sync-website': 10 * MINUTE_MS,
+  hooks: 5 * MINUTE_MS,
 });
 
 export const DEFAULT_TIMES: Readonly<Record<TimeField, number>> = Object.freeze({
@@ -180,6 +197,12 @@ export function limitsOf(text: string): {
     wipPlan: countFrom(text, WIP_PLAN_KEY),
     wipCode: countFrom(text, WIP_CODE_KEY),
     retry: retryBudgets(text),
+    failedRuns: { ...DEFAULT_FAILED_RUNS },
+    failedPasses: DEFAULT_FAILED_PASSES,
+    inputRounds: MAX_INPUT_ROUNDS,
+    gateRounds: MAX_GATE_ROUNDS,
+    prepareStepMs: { ...DEFAULT_PREPARE_STEP_MS },
+    prepareAttempts: DEFAULT_PREPARE_ATTEMPTS,
   };
   return { limits, missing };
 }

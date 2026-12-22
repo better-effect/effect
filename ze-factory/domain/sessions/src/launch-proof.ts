@@ -7,7 +7,7 @@ import {
   failed,
   MAX_FOLLOW_SENDS,
   MAX_ORDER_SENDS,
-  NOT_READY_MS,
+  notReadyMsOf,
   PROOF_POLL_MS,
   PROOF_WINDOW_MS,
   READ_LINES,
@@ -81,7 +81,7 @@ function stale(deps: LaunchDeps, target: Target): boolean {
   const from = Number.isNaN(sentAt)
     ? (deps.memory.firstTry.get(target.key) ?? deps.clock.now())
     : sentAt;
-  return deps.clock.now() - from >= NOT_READY_MS;
+  return deps.clock.now() - from >= notReadyMsOf(deps);
 }
 
 function resent(deps: LaunchDeps, target: Target): Op<Proved, StateError> {

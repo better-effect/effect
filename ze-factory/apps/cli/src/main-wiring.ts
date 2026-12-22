@@ -2,7 +2,13 @@ import path from 'node:path';
 import { err, NamedError, ok } from '@better-effect/kernel';
 import type { Op, Result, SyncResult } from '@better-effect/kernel';
 import { exitCodeOf, failLine, HOME_FILES, instanceIDOf } from '@better-effect/zf-model';
-import type { DeniedVariables, Environment, GitError, HarnessID } from '@better-effect/zf-model';
+import type {
+  DeniedVariables,
+  Environment,
+  GitError,
+  GitTimes,
+  HarnessID,
+} from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec } from '@better-effect/zf-ports';
 import { instanceHomeOf } from '@better-effect/zf-director';
@@ -97,6 +103,7 @@ export function trackerInputOf(
   },
   repository: string,
   trustedLogins: readonly string[],
+  timeoutMs?: number,
 ): TrackerInput {
   return {
     repository,
@@ -105,6 +112,7 @@ export function trackerInputOf(
     remoteRefs: parts.remoteRefs,
     bodyFolder: path.join(parts.home, HOME_FILES.bodies),
     exec: parts.exec,
+    ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
   };
 }
 
@@ -119,12 +127,14 @@ export function boardInputOf(
 export function gitInputOf(
   parts: { readonly mainClone: string; readonly exec: Exec; readonly env: Environment },
   repository: string,
+  times?: GitTimes,
 ): GitInput {
   return {
     mainClone: parts.mainClone,
     exec: parts.exec,
     env: parts.env,
     network: { kind: 'repository', repository },
+    ...(times === undefined ? {} : { times }),
   };
 }
 

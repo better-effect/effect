@@ -443,6 +443,19 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     expect(rig.memory.running.size).toBe(0);
     expect(jobMemory().running.size).toBe(0);
   });
+
+  it('[JOB-37] the failed passes that trip a slot are the number of the ports: 2 failed passes trip it after two sends and the default of 3 does not (valid, exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    const strict = { ...rig, ports: { ...rig.ports, failedPasses: 2 } };
+    rig.sim.result = 'failed';
+    await runFor(world, [strict], 20 * MINUTE);
+    expect(rig.sim.sends).toHaveLength(2);
+    expect(slotOf(node).session.state).toBe('needs-person');
+    const calm = one('sweep', { passMs: MINUTE });
+    calm.rig.sim.result = 'failed';
+    await runFor(calm.world, [calm.rig], 20 * MINUTE);
+    expect(calm.rig.sim.sends).toHaveLength(3);
+  });
 });
 
 function sentKeys(rig: SimRig): readonly (readonly string[])[] {

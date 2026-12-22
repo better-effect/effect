@@ -84,7 +84,7 @@ export interface StopNowReport {
   readonly live: readonly LiveClaim[];
 }
 export interface EndReport {
-  readonly exit: 0 | 4 | 130;
+  readonly exit: 0 | 4 | 75 | 130;
   readonly endPosted: boolean;
   readonly lines: readonly string[];
 }
@@ -185,4 +185,5 @@ export interface Steps {
   }) => Op<ReadonlyMap<string, TelemetryCell>>;
   finishRun: (input: FinishRequest) => Op<FinishResult, StateError>;
   tickJobs: (input: { readonly retiring: readonly string[] }) => Op<void, StateError>;
+  selfUpdateDue: (input: { readonly now: number }) => Op<StopSignal | undefined>;
 }

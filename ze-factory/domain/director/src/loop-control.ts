@@ -100,7 +100,8 @@ export function controlStep(
       previous: memory.signal,
     });
     const capped = steps.capsReached({ state: context.cell.get(), now, fatal: memory.fatal });
-    const signal = strongest(read, capped);
+    const update = await task.use(steps.selfUpdateDue({ now }));
+    const signal = strongest(strongest(read, capped), update);
     noteDrain(context, memory, signal);
     if (isNewStop(signal, memory.signal)) {
       memory.signal = signal;

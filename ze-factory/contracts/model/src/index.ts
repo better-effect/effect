@@ -40,7 +40,55 @@ export {
 } from './director-fault.ts';
 export type { ClampTimes, DirectorMoment, FailureCounts, FailureWindow } from './director-fault.ts';
 export type { Cooldown, DirectorFailures, Hold, HoldBy } from './cooldown.ts';
-export type { DirectorConfig, HeavyQueueConfig } from './director-config.ts';
+export type {
+  BaseFollowConfig,
+  BreakerConfig,
+  DirectorConfig,
+  DiskConfig,
+  GateTimes,
+  GitTimes,
+  HeavyQueueConfig,
+  RetentionConfig,
+  RunnerTuning,
+  SessionTimes,
+  TrackerTimes,
+} from './director-config.ts';
+export {
+  EVIDENCE_MAX,
+  HALF_OPEN_CAUSES,
+  RUNNER_HOLD_CAUSES,
+  SLOT_PARK_CAUSES,
+  VENDOR_HOLD_CAUSES,
+  boundedEvidence,
+  dueHolds,
+  escalationDue,
+  holdLifted,
+  holdWaitMs,
+  probeFailed,
+  probeStarted,
+  runnerHeld,
+  sameHold,
+  slotParked,
+  startedHold,
+  vendorHeld,
+} from './hold-record.ts';
+export type {
+  HoldCause,
+  HoldKey,
+  HoldPolicy,
+  HoldRecord,
+  HoldScope,
+  RunnerHoldCause,
+  SlotParkCause,
+  VendorHoldCause,
+} from './hold-record.ts';
+export {
+  environmentHoldCauseOf,
+  isUncountedCause,
+  runEndClassOf,
+  uncountedClassesOf,
+} from './run-class.ts';
+export type { RunEndClass } from './run-class.ts';
 export {
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_SANDBOX_WORK_ORDERS,
@@ -49,7 +97,12 @@ export {
   DEFAULT_PLAN_BASE,
   DEFAULT_PREFLIGHT,
   DEFAULT_TRUSTED_LOGINS,
+  DEFAULT_GATE_TIMES,
+  DEFAULT_TUNING,
   HEAVY_WIDTH_MAX,
+  MAX_WORKERS_CEILING,
+  gateTimesOf,
+  holdPolicyOf,
 } from './director-config.ts';
 export {
   BEAT_EVERY_MS,
@@ -234,7 +287,13 @@ export type {
   WorkState,
   WorktreeRecord,
 } from './model.ts';
-export { DEFAULT_WAIT, withBudget, withReadBack } from './retry-budget.ts';
+export {
+  DEFAULT_WAIT,
+  TRACKER_WAIT_MS,
+  trackerWaitMs,
+  withBudget,
+  withReadBack,
+} from './retry-budget.ts';
 export {
   choice,
   flag,

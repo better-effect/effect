@@ -1,5 +1,6 @@
 export { appendLedger, entryFor, LEDGER_FILE, ledgerOf, readLedger } from './effect-ledger.ts';
 export type { LedgerEntry, Receipt } from './effect-ledger.ts';
+export { holdsOf, parkSlot, unparkSlot, updateHolds } from './holds-cell.ts';
 export { makeLog } from './log.ts';
 export { runFilesOf } from './run-files.ts';
 export type { RunFiles } from './run-files.ts';

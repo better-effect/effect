@@ -5,7 +5,9 @@ import type {
   StateError,
   DirectorState,
   HarnessID,
+  HoldPolicy,
   SessionRecord,
+  SessionTimes,
   SlotRecord,
 } from '@better-effect/zf-model';
 import { CORE_LABELS, isoOf, tried } from '@better-effect/zf-model';
@@ -39,6 +41,8 @@ export interface SessionDeps {
   readonly placeOf: (slot: string) => Op<HarnessPlace | undefined, StateError>;
   readonly writeText: (path: string, text: string) => Op<void, StateError>;
   readonly readText: (path: string) => Op<string | undefined, StateError>;
+  readonly times: SessionTimes;
+  readonly parkPolicy: HoldPolicy;
   readonly checkNames: (input: {
     readonly plans: readonly SlotPlan[];
     readonly self: SlotOwner;

@@ -34,6 +34,7 @@ export type ScratchContext = Pick<
   | 'nxCacheFolder'
   | 'builtFiles'
   | 'signal'
+  | 'measureMs'
 > & { readonly log?: Log };
 export interface ScratchTarget {
   readonly slot?: string;

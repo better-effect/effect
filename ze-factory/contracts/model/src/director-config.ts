@@ -1,3 +1,4 @@
+import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { Command, HarnessID, JobName } from './model.ts';
 
 export interface HeavyQueueConfig {
@@ -33,7 +34,126 @@ export const DEFAULT_FROZEN_PATHS: readonly string[] = Object.freeze([
   '\\.spec\\.ts$',
   '\\.feature\\.md$',
 ]);
-export interface DirectorConfig {
+export interface BreakerConfig {
+  readonly environmentFailures: { readonly count: number; readonly windowMinutes: number };
+  readonly gateFaultsInRow: number;
+  readonly coreDownSeconds: number;
+  readonly holdBaseSeconds: number;
+  readonly holdMaxMinutes: number;
+  readonly vendorBaseMinutes: number;
+  readonly vendorMaxMinutes: number;
+  readonly slotParkBaseMinutes: number;
+  readonly slotParkMaxHours: number;
+  readonly jobParkBaseMinutes: number;
+  readonly holdEscalateHours: number;
+  readonly probeQuietMinutes: number;
+}
+export interface RetentionConfig {
+  readonly runFolderDays: number;
+  readonly failedRunFolderDays: number;
+  readonly scratchKeepDays: number;
+  readonly eventsRotateMb: number;
+  readonly eventsKeep: number;
+}
+export interface DiskConfig {
+  readonly minFreeGb: number;
+}
+export interface GitTimes {
+  readonly callSeconds: number;
+  readonly fetchSeconds: number;
+  readonly pushMinutes: number;
+}
+export interface GateTimes {
+  readonly limitMinutes: number;
+  readonly hangMinutes: number;
+}
+export interface SessionTimes {
+  readonly notReadySeconds: number;
+  readonly startSeconds: number;
+  readonly startTries: number;
+  readonly endRounds: number;
+}
+export interface TrackerTimes {
+  readonly callSeconds: number;
+}
+export interface BaseFollowConfig {
+  readonly follow: boolean;
+  readonly maxLagHours: number;
+  readonly installOnMove: boolean;
+}
+export interface RunnerTuning {
+  readonly maxWorkers: number;
+  readonly breakers: BreakerConfig;
+  readonly retention: RetentionConfig;
+  readonly disk: DiskConfig;
+  readonly git: GitTimes;
+  readonly gates: Readonly<Record<string, GateTimes>>;
+  readonly sessions: SessionTimes;
+  readonly tracker: TrackerTimes;
+  readonly measureMinutes: number;
+  readonly base: BaseFollowConfig;
+}
+export const MAX_WORKERS_CEILING = 16;
+export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
+export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
+  maxWorkers: 10,
+  breakers: Object.freeze({
+    environmentFailures: Object.freeze({ count: 6, windowMinutes: 30 }),
+    gateFaultsInRow: 2,
+    coreDownSeconds: 120,
+    holdBaseSeconds: 60,
+    holdMaxMinutes: 30,
+    vendorBaseMinutes: 15,
+    vendorMaxMinutes: 120,
+    slotParkBaseMinutes: 15,
+    slotParkMaxHours: 4,
+    jobParkBaseMinutes: 60,
+    holdEscalateHours: 4,
+    probeQuietMinutes: 30,
+  }),
+  retention: Object.freeze({
+    runFolderDays: 14,
+    failedRunFolderDays: 30,
+    scratchKeepDays: 7,
+    eventsRotateMb: 50,
+    eventsKeep: 5,
+  }),
+  disk: Object.freeze({ minFreeGb: 20 }),
+  git: Object.freeze({ callSeconds: 60, fetchSeconds: 120, pushMinutes: 30 }),
+  gates: Object.freeze({}),
+  sessions: Object.freeze({ notReadySeconds: 300, startSeconds: 120, startTries: 2, endRounds: 2 }),
+  tracker: Object.freeze({ callSeconds: 60 }),
+  measureMinutes: 10,
+  base: Object.freeze({ follow: true, maxLagHours: 12, installOnMove: true }),
+});
+const MINUTE_MS = 60_000;
+const HOUR_MS = 3_600_000;
+
+export function gateTimesOf(tuning: RunnerTuning, gate: string): GateTimes {
+  return Object.hasOwn(tuning.gates, gate)
+    ? (tuning.gates[gate] ?? DEFAULT_GATE_TIMES)
+    : DEFAULT_GATE_TIMES;
+}
+
+export function holdPolicyOf(
+  breakers: BreakerConfig,
+  scope: HoldScope,
+  cause: HoldCause,
+): HoldPolicy {
+  if (scope === 'runner') {
+    return { baseMs: breakers.holdBaseSeconds * 1000, maxMs: breakers.holdMaxMinutes * MINUTE_MS };
+  }
+  if (scope.startsWith('vendor:')) {
+    return {
+      baseMs: breakers.vendorBaseMinutes * MINUTE_MS,
+      maxMs: breakers.vendorMaxMinutes * MINUTE_MS,
+    };
+  }
+  const base = cause === 'job-passes' ? breakers.jobParkBaseMinutes : breakers.slotParkBaseMinutes;
+  return { baseMs: base * MINUTE_MS, maxMs: breakers.slotParkMaxHours * HOUR_MS };
+}
+
+export interface DirectorConfig extends RunnerTuning {
   readonly modelsFile: string;
   readonly repositoryFile: string;
   readonly workOrderTask: string;

@@ -102,5 +102,6 @@ export function quietSteps(): Steps {
     readTelemetry: () => done(new Map()),
     finishRun: () => done({ kind: 'no-run' }),
     tickJobs: () => done(undefined),
+    selfUpdateDue: () => done(undefined),
   };
 }

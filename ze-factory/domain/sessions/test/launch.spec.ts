@@ -1246,4 +1246,40 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(slotOf(held)?.phase).toBe('ordered');
     expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
   });
+
+  it('[ADLA-61] a deps value of 3 start tries starts a missing agent three times and the not-ready time of 60 seconds ends the order after one minute (valid)', async () => {
+    const base = bed({ agent: null });
+    const held = {
+      ...base,
+      deps: { ...base.deps, times: { ...base.deps.times, startTries: 3, notReadySeconds: 60 } },
+    };
+    for (let at = 0; at < 3; at += 1) held.rig.core.failNext('send', 'timeout');
+    for (let at = 1; at <= 3; at += 1) {
+      const result = await order(held);
+      expect(valueOf(result)).toMatchObject({ kind: 'waiting' });
+      expect(callsOf(held.rig.core, 'send')).toHaveLength(at);
+    }
+    const fourth = await order(held);
+    expect(valueOf(fourth)).toStrictEqual({ kind: 'waiting', why: 'session start tries used' });
+    await held.rig.clock.advance(60_000);
+    const late = await order(held);
+    expect(valueOf(late)).toStrictEqual({ kind: 'failed', cause: 'session-not-ready' });
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(3);
+  });
+
+  it('[ADLA-62] a missing work order is still waiting before the not-ready time of the deps and failed at it (exceptional)', async () => {
+    const base = bed({ files: [] });
+    const held = {
+      ...base,
+      deps: { ...base.deps, times: { ...base.deps.times, notReadySeconds: 60 } },
+    };
+    expect(valueOf(await order(held))).toStrictEqual({ kind: 'waiting', why: 'no work order' });
+    await held.rig.clock.advance(55_000);
+    expect(valueOf(await order(held))).toStrictEqual({ kind: 'waiting', why: 'no work order' });
+    await held.rig.clock.advance(6000);
+    expect(valueOf(await order(held))).toStrictEqual({
+      kind: 'failed',
+      cause: 'session-not-ready',
+    });
+  });
 });

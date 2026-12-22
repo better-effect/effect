@@ -13,7 +13,6 @@ import {
   POLL_MS,
   dialogsOf,
   setSummary,
-  START_MS,
   unregisteredWhy,
   WHY_MAX,
 } from './session-kit.ts';
@@ -199,7 +198,7 @@ export function booted(deps: SessionDeps, input: BootInput): Op<Mid> {
     if (!sent.go) return sent;
     const from = deps.clock.now();
     const watch: Watch = { unknownSince: undefined };
-    while (deps.clock.now() - from < START_MS) {
+    while (deps.clock.now() - from < deps.times.startSeconds * 1000) {
       const decided = await ctx.use(checkAgent(deps, input, from, watch));
       if (decided !== undefined) return decided;
       await deps.clock.sleep(POLL_MS, { signal: ctx.signal });

@@ -180,4 +180,26 @@ describe('session boot: unit tests generated from this BDD description: Given a 
     });
     expect(callsOf(never.core, 'keys')).toStrictEqual([]);
   });
+
+  it('[ADSN-01] a harness that stays working ends the start after the start time of the deps: 30 seconds gives an end after 30 seconds, and the default gives 120 seconds (valid)', async () => {
+    const wrapped = afterHarnessLine((base, name) => {
+      base.setStatus(name, 'working');
+      base.setScreen(name, UNKNOWN);
+    });
+    const short = shellRig({ wrap: wrapped });
+    const from = short.clock.now();
+    await drive(
+      booted({ ...short.deps, times: { ...short.deps.times, startSeconds: 30 } }, INPUT)({}),
+      short.clock,
+    );
+    const shortMs = short.clock.now() - from;
+    expect(shortMs).toBeGreaterThanOrEqual(30_000);
+    expect(shortMs).toBeLessThan(60_000);
+    const normal = shellRig({ wrap: wrapped });
+    const begin = normal.clock.now();
+    await drive(booted(normal.deps, INPUT)({}), normal.clock);
+    const normalMs = normal.clock.now() - begin;
+    expect(normalMs).toBeGreaterThanOrEqual(120_000);
+    expect(normalMs).toBeLessThan(150_000);
+  });
 });

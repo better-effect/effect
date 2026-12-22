@@ -1,6 +1,12 @@
 import { err, fakeClock, ok } from '@better-effect/kernel';
 import type { FakeClock, Op, OpResult, Result } from '@better-effect/kernel';
-import { CORE_CODES, CoreError, StateError } from '@better-effect/zf-model';
+import {
+  CORE_CODES,
+  CoreError,
+  DEFAULT_TUNING,
+  StateError,
+  holdPolicyOf,
+} from '@better-effect/zf-model';
 import type { DirectorState, HarnessID } from '@better-effect/zf-model';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { SessionDeps } from '../session-kit.ts';
@@ -117,6 +123,8 @@ export function sessionRig(options: RigOptions = {}): Rig {
       Promise.resolve(ok(options.place === null ? undefined : (options.place ?? RIG_PLACE))),
     writeText: (path, text) => writer(written, options.failWrite === true, path, text),
     readText: (path) => async () => Promise.resolve(ok(written.get(path))),
+    times: DEFAULT_TUNING.sessions,
+    parkPolicy: holdPolicyOf(DEFAULT_TUNING.breakers, 'slot:rig', 'start-screen'),
     checkNames: options.checkNames ?? allowedNames,
   };
   return { deps, clock, core, tracker, files, log, cell, written };

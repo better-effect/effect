@@ -3,7 +3,6 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { Command, Environment, ExecError } from '@better-effect/zf-model';
-import { GATE_LIMIT_MS } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
 import type { GateDeps, GateInput, Step } from './gate-types.ts';
 
@@ -16,6 +15,7 @@ export interface Gate extends RunSite {
   readonly i: GateInput;
 }
 export const GATE_HANG_MS = 300_000;
+const MINUTE_MS = 60_000;
 
 export interface ExecFault {
   readonly reason: ExecError['reason'];
@@ -58,6 +58,7 @@ export function runOf(g: RunSite, name: string, command: Command, how: RunHow): 
     const { heavy, gate = name, env = {}, cwd = g.i.worktree } = how;
     const [program = '', ...args] = command;
     const log = logOf(g, name);
+    const times = g.d.times(gate);
     const cleared = await ctx.use(attempt(g.d.clearLog(log)));
     if (cleared.kind === 'failed') {
       const message = `the gate log cannot be cleared: ${cleared.error.message}`;
@@ -70,11 +71,11 @@ export function runOf(g: RunSite, name: string, command: Command, how: RunHow): 
           args,
           cwd,
           env: { ...g.env, ...env },
-          timeout: GATE_LIMIT_MS,
+          timeout: times.limitMinutes * MINUTE_MS,
           logFile: log,
           heavy,
           gate,
-          hang: { checkMs: GATE_HANG_MS },
+          hang: { checkMs: times.hangMinutes * MINUTE_MS },
         }),
       ),
     );

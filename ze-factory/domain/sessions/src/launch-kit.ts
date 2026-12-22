@@ -20,6 +20,10 @@ export const PROOF_POLL_MS = 3_000;
 export const PROOF_WINDOW_MS = 30_000;
 export const ENTER_WINDOW_MS = 15_000;
 export const NOT_READY_MS = 300_000;
+
+export function notReadyMsOf(deps: SessionDeps): number {
+  return deps.times.notReadySeconds * 1000;
+}
 export const MAX_ORDER_SENDS = 2;
 export const MAX_FOLLOW_SENDS = 2;
 export const READ_LINES = 60;
@@ -123,5 +127,7 @@ export function soft(
 ): SendOutcome {
   const first = memory.firstTry.get(key) ?? deps.clock.now();
   memory.firstTry.set(key, first);
-  return deps.clock.now() - first >= NOT_READY_MS ? failed('session-not-ready') : waiting(why);
+  return deps.clock.now() - first >= notReadyMsOf(deps)
+    ? failed('session-not-ready')
+    : waiting(why);
 }

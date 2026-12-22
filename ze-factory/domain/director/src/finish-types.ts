@@ -1,6 +1,8 @@
 import type { Op } from '@better-effect/kernel';
 import type {
+  BreakerConfig,
   FollowUp,
+  GateTimes,
   OffPath,
   OrderInput,
   RoundGate,
@@ -115,6 +117,12 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly selfCheckCommand: Command;
   readonly processFolder: string;
   readonly token: () => Op<string, TrackerError>;
+  readonly times: (gate: string) => GateTimes;
+  readonly breakers: BreakerConfig;
+  readonly windows: {
+    readonly runnerWindowMs: number;
+    readonly environmentWindowMs: number;
+  };
 }
 export interface Ending {
   readonly outcome: Outcome;

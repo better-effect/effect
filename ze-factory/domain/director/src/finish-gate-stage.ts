@@ -77,6 +77,7 @@ function gateDepsOf(
     now: () => d.clock.now(),
     log: d.log,
     ...(d.gating.remoteWaitsMs === undefined ? {} : { remoteWaitsMs: d.gating.remoteWaitsMs }),
+    times: d.times,
   };
 }
 

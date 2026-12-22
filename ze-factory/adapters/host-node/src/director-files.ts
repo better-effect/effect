@@ -20,6 +20,7 @@ import {
   writeAtomicFile,
   writeStrayFile,
 } from './airlocks/files-io.ts';
+import { freeBytesOf } from './airlocks/disk.ts';
 import { readSafeFile } from './airlocks/safe-read.ts';
 import { EVENTS_ROTATE_BYTES, tidyHome } from './home-tidy.ts';
 import { pidOf } from './pid-text.ts';
@@ -248,6 +249,10 @@ export function directorFiles(input: DirectorFilesInput): DirectorFiles {
     exists: (file) => {
       const there = through('exists', pathIsThere, file);
       return recover(there, { StateError: () => false });
+    },
+    freeBytes: (target) => {
+      const free = through('free-bytes', freeBytesOf, target);
+      return recover(free, { StateError: () => undefined });
     },
     answers: answerFile(input),
     stop: stopFile(input),

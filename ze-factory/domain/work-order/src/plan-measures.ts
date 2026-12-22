@@ -53,7 +53,7 @@ function ranIn(
       args,
       cwd,
       env: prepareEnv(context.mainClone, context.nxCacheFolder),
-      timeout: MEASURE_LIMIT_MS,
+      timeout: context.measureMs ?? MEASURE_LIMIT_MS,
       abort: context.signal,
     }),
   );

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CLAIM_WAIT_MS, eligibilityView } from '@better-effect/zf-claims';
+import { eligibilityView } from '@better-effect/zf-claims';
 import type { WorkOrder, Usage } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
 import {
@@ -21,6 +21,7 @@ import { writeRoundFollowUp, parseWorkOrder, RUNNER_FILE_MAX } from '@better-eff
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
 import { recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
+import { tuningOf } from './wiring-tuning.ts';
 import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
 
@@ -88,7 +89,7 @@ export function finishDepsOf(
     denied: deniedOf(c.deps.harnesses.map((harness) => harness.auth.deniedVariables)),
     login: c.plan.login,
     breakerMs: limits.breaker,
-    wait: () => CLAIM_WAIT_MS,
+    wait: tuningOf(c).waitOf,
     eligibility: (snapshot, order) => {
       const found = mayWork(
         eligibilityView(snapshot),
@@ -142,6 +143,12 @@ export function finishDepsOf(
     selfCheckCommand: ['node', c.deps.tools.worker],
     processFolder: c.plan.config.processFolder,
     token: c.deps.token,
+    times: tuningOf(c).gate,
+    breakers: c.plan.config.breakers,
+    windows: {
+      runnerWindowMs: limits.failedRuns.runnerWindowMs,
+      environmentWindowMs: c.plan.config.breakers.environmentFailures.windowMinutes * 60_000,
+    },
   };
 }
 

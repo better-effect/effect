@@ -163,6 +163,18 @@ export function sampleLimits(patch: Partial<Limits> = {}): Limits {
     wipPlan: 15,
     wipCode: 10,
     retry: budgetOf(3),
+    failedRuns: { slotInRow: 3, runnerCount: 6, runnerWindowMs: 1_800_000 },
+    failedPasses: 3,
+    inputRounds: 5,
+    gateRounds: 3,
+    prepareStepMs: {
+      install: 1_200_000,
+      'build-lint': 1_800_000,
+      'build-core': 1_800_000,
+      'sync-website': 600_000,
+      hooks: 300_000,
+    },
+    prepareAttempts: 2,
     ...patch,
   };
 }
@@ -173,6 +185,7 @@ export function sampleKnowledge(patch: Partial<Knowledge> = {}): Knowledge {
     limitsText: '',
     transitions: [],
     markerTexts: new Map<string, string>(),
+    missing: [],
     ...patch,
   };
 }

@@ -8,7 +8,7 @@ import type {
   Claimed,
   RecoverPorts,
 } from '@better-effect/zf-claims';
-import { CLAIM_WAIT_MS, startBeat, beatInputOf } from '@better-effect/zf-claims';
+import { startBeat, beatInputOf } from '@better-effect/zf-claims';
 import type { StateError, HarnessID, SlotRecord, WorktreeRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
 import type { PrepareContext, RequestContext } from '@better-effect/zf-work-order';
@@ -35,6 +35,7 @@ import { instanceOf, standingOf } from './wiring-leftovers.ts';
 import { placeFor } from './wiring-place.ts';
 import { stopFinishOf } from './loop-memory.ts';
 import { startBeatFor } from './loop-memory.ts';
+import { tuningOf } from './wiring-tuning.ts';
 
 export const DOUBLE_MODEL_PROOF: Readonly<RegExp> = Object.freeze(
   /^core-double model (?<model>\S+)$/mu,
@@ -94,6 +95,8 @@ export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDe
     placeOf: placeFor(c),
     writeText: runFilesFor(c).writeText,
     readText: runFilesFor(c).readText,
+    times: tuningOf(c).sessions,
+    parkPolicy: tuningOf(c).slotPark,
     checkNames: (input) =>
       checkSlotNames(
         { tracker: c.tracker, book: c.cell, clock: c.deps.clock, log: c.deps.log },
@@ -113,7 +116,7 @@ export function claimPortsOf(c: WiringContext): ClaimPorts {
     state: c.cell,
     retry: c.knowledge.limits.retry,
     leaseMs: c.knowledge.limits.lease,
-    waitMs: CLAIM_WAIT_MS,
+    waitOf: tuningOf(c).waitOf,
   };
 }
 
@@ -177,6 +180,12 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     once: c.plan.flags.once,
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
     memory: candidates,
+    startFinding: {
+      at: () => c.memory.startCheckFailedAt,
+      set: (at) => {
+        c.memory.startCheckFailedAt = at;
+      },
+    },
     ...(startRefusal === undefined ? {} : { startRefusal }),
   };
 }
@@ -197,6 +206,8 @@ export function stopPortsOf(
     endLine: (end) =>
       postEndLine({ tracker: c.tracker, book: c.cell, clock: c.deps.clock, log: c.deps.log }, end),
     memory: stopMemory,
+    breakers: c.plan.config.breakers,
+    slotInRow: c.knowledge.limits.failedRuns.slotInRow,
   };
 }
 
@@ -299,6 +310,7 @@ export function prepareContextOf(
     signal: input.signal,
     now: () => c.deps.clock.now(),
     ...graceOf(c),
+    measureMs: tuningOf(c).measureMs,
     record: patchOf(c, input.claimed.slot),
   };
 }
@@ -335,6 +347,7 @@ export function requestContextOf(
     signal,
     now: () => c.deps.clock.now(),
     record: patchOf(c, slot),
+    measureMs: tuningOf(c).measureMs,
   };
 }
 

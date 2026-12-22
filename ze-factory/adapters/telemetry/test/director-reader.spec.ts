@@ -30,6 +30,12 @@ const LIMITS: Limits = {
   providerWait: 7_200_000,
   wipPlan: 15,
   wipCode: 10,
+  failedRuns: { slotInRow: 3, runnerCount: 6, runnerWindowMs: 30 * MINUTE },
+  failedPasses: 3,
+  inputRounds: 5,
+  gateRounds: 3,
+  prepareStepMs: { install: 20 * MINUTE },
+  prepareAttempts: 2,
   retry: {
     outage: EACH,
     'rate-limited': EACH,

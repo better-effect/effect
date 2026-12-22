@@ -7,6 +7,7 @@ import {
   DEFAULT_PREFLIGHT,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_TRUSTED_LOGINS,
+  DEFAULT_TUNING,
 } from '@better-effect/zf-model';
 
 export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfig {
@@ -49,6 +50,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
     preflight: DEFAULT_PREFLIGHT,
     planBase: DEFAULT_PLAN_BASE,
     frozenPaths: DEFAULT_FROZEN_PATHS,
+    ...DEFAULT_TUNING,
     ...patch,
   };
 }

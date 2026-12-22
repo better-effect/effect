@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import { endAll, stopNow, applyStop, checkBreakers, drain, readTeamStop } from './stop.ts';
 import { capsReached, mayLiftHold, stopKind } from './stop-policy.ts';
 import { claimForFreeSlots, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
-import { StateError, RUN_FILES, homeOf } from '@better-effect/zf-model';
+import { StateError, RUN_FILES, homeOf, valueOp } from '@better-effect/zf-model';
 import { finishRun } from './finish.ts';
 import {
   answerDialog,
@@ -173,5 +173,6 @@ export function stepsOf(c: WiringContext): Steps {
     readTelemetry: (input) => telemetryOf(c).read(input.runs),
     finishRun: (input) => finishRun(finish, input),
     tickJobs: tickJobsOf(jobPorts),
+    selfUpdateDue: () => valueOp(undefined),
   };
 }

@@ -12,6 +12,12 @@ export interface BudgetInput {
   readonly wait: (failure: TrackerError, attempt: number) => number;
 }
 
+export const TRACKER_WAIT_MS = 2000;
+
+export function trackerWaitMs(_failure: TrackerError, _attempt: number, ceilingMs: number): number {
+  return Math.min(TRACKER_WAIT_MS, ceilingMs);
+}
+
 export const DEFAULT_WAIT = Object.freeze(
   (_failure: TrackerError, attempt: number): number => WAIT_BASE_MS * 2 ** (attempt - 1),
 );

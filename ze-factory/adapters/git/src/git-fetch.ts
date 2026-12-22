@@ -20,19 +20,21 @@ export interface FetchInput {
   readonly out: GitOut;
   readonly guard: (cwd: string) => Op<void, GitError>;
   readonly remote: () => Op<Remote, GitError>;
+  readonly fetchMs?: number;
 }
 
 export function fetchMethods(
   input: FetchInput,
 ): Pick<GitPort, 'fetch' | 'remoteHead' | 'remoteRefs'> {
   const { mainClone, raw, out } = input;
+  const fetchMs = input.fetchMs ?? GIT_FETCH_LIMIT_MS;
   const fetch: GitPort['fetch'] = (refspec) =>
     op<{ errors: GitError }>('git-fetch')(async (ctx) => {
       await ctx.use(input.guard(mainClone));
       const target = await ctx.use(input.remote());
       const args = ['fetch', '--prune', '--no-recurse-submodules', target.url, refspecOf(refspec)];
       for (let attempt = 0; ; attempt += 1) {
-        const call = { args, cwd: mainClone, timeout: GIT_FETCH_LIMIT_MS, network: target.words };
+        const call = { args, cwd: mainClone, timeout: fetchMs, network: target.words };
         const output = await ctx.use(raw(call));
         if (output.code === 0) return;
         const locked = output.stderr.includes(LOCK_TEXT);
@@ -48,7 +50,7 @@ export function fetchMethods(
       const target = await ctx.use(input.remote());
       const args = ['ls-remote', target.url, `refs/heads/${branch}`];
       const output = await ctx.use(
-        out({ args, cwd: mainClone, timeout: GIT_FETCH_LIMIT_MS, network: target.words }),
+        out({ args, cwd: mainClone, timeout: fetchMs, network: target.words }),
       );
       return firstColumn(output);
     });
