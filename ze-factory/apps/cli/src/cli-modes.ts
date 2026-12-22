@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { tried, UsageError } from '@better-effect/zf-model';
+import { homeOf, tried, UsageError } from '@better-effect/zf-model';
 import type { DirectorConfig, Flags, StateError } from '@better-effect/zf-model';
 import { decodeConfig } from './cli-config.ts';
 import { DONE } from './cli-types.ts';
@@ -10,7 +10,9 @@ import { reportLines, sinceOf } from './report-run.ts';
 import { statusLines } from './summary.ts';
 
 export const CONFIG_MISSING = '--config is missing: run pnpm contribute';
-export const NO_DIRECTOR = 'contribute: no agent-director runs on this machine. Nothing to stop.';
+export function noDirectorLine(home: string): string {
+  return `contribute: no agent-director runs with the home ${home}. Nothing to stop.`;
+}
 
 export function readConfig(
   flags: Flags,
@@ -33,7 +35,7 @@ function stopRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd, StateErr
     const word = flags.stop === 'now' ? 'now' : 'drain';
     const pid = await ctx.use(deps.files.state.holder());
     if (pid === undefined) {
-      deps.prompter.say(NO_DIRECTOR);
+      deps.prompter.say(noDirectorLine(homeOf(deps.env, deps.userHome)));
       return DONE;
     }
     await ctx.use(deps.files.stop.write(`${word} flag\n`));

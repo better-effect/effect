@@ -84,7 +84,25 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(failure).toBeInstanceOf(StateError);
     expect(failure.problems.join(' ')).toContain('slot');
     writeFileSync(path.join(home, HOME_FILES.state), 'not json');
-    expect(errorOf(await runOp(files.state.read())).problems).toStrictEqual(['not JSON']);
+    const stateFile = path.join(home, HOME_FILES.state);
+    expect(errorOf(await runOp(files.state.read())).problems).toStrictEqual([
+      'not JSON',
+      `remove ${stateFile} once no runner runs`,
+    ]);
+  });
+
+  it('[ADF-18] a state file that is empty or has an unknown field names its fix as the last problem, and the message holds the file (invalid)', async () => {
+    const files = filesOf();
+    mkdirSync(home, { recursive: true });
+    const stateFile = path.join(home, HOME_FILES.state);
+    const fix = `remove ${stateFile} once no runner runs`;
+    writeFileSync(stateFile, '');
+    expect(errorOf(await runOp(files.state.read())).problems.at(-1)).toBe(fix);
+    writeFileSync(stateFile, JSON.stringify({ ...sampleState(), extra: true }));
+    const failure = errorOf(await runOp(files.state.read()));
+    expect(failure.problems.at(-1)).toBe(fix);
+    expect(failure.problems.length).toBeGreaterThan(1);
+    expect(failure.message).toContain(fix);
   });
 
   it('[AD-HRC-90] a state of version 3 reads back with the terminal and the core id, and a state of version 1 is refused with a message that names the older runner (valid, invalid)', async () => {

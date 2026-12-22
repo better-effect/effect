@@ -76,6 +76,10 @@ function invalid(file: string, problems: readonly string[]): StateError {
   return new StateError({ message: `${file}: ${problems.join('; ')}`, file, problems });
 }
 
+function removeFix(file: string): string {
+  return `remove ${file} once no runner runs`;
+}
+
 const OLDEST_READABLE_VERSION = 2;
 
 function olderRunner(version: number): string {
@@ -115,12 +119,13 @@ function stateStore(input: DirectorFilesInput): StateStore {
         const text = await ctx.use(readTextFile(stateFile));
         if (text === undefined) return undefined;
         const parsed = parseJson(text);
-        if (parsed.kind !== 'ok') return ctx.fail(invalid(stateFile, ['not JSON']));
+        if (parsed.kind !== 'ok')
+          return ctx.fail(invalid(stateFile, ['not JSON', removeFix(stateFile)]));
         const { problem, value } = versionedOf(parsed.value);
         if (problem !== undefined) return ctx.fail(invalid(stateFile, [problem]));
         const problems = stateProblems(value);
         if (problems.length > 0 || !isDirectorState(value)) {
-          return ctx.fail(invalid(stateFile, problems));
+          return ctx.fail(invalid(stateFile, [...problems, removeFix(stateFile)]));
         }
         return value;
       }),

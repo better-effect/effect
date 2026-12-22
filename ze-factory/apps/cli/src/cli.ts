@@ -13,7 +13,7 @@ import type { ContributeDeps, ContributeEnd, ContributeError } from './cli-types
 import type { DirectorFiles } from '@better-effect/zf-ports';
 import { readJobs } from './cli-jobs.ts';
 import { USAGE } from './cli-usage.ts';
-import { CheckFailed, DirectorRunning } from '@better-effect/zf-model';
+import { CheckFailed, DirectorRunning, homeOf } from '@better-effect/zf-model';
 import type {
   Declined,
   StateError,
@@ -25,7 +25,7 @@ import type {
   Flags,
 } from '@better-effect/zf-model';
 import { parseFlags } from './flags.ts';
-import { savedStateOf } from './start-state.ts';
+import { runningLine, savedStateOf } from './start-state.ts';
 import { confirmAndMove } from './go-move.ts';
 import { noticesOf, pluginsOf, selectFactories } from './cli-harnesses.ts';
 import type { HarnessSource } from './cli-harnesses.ts';
@@ -38,7 +38,7 @@ import type { HarnessNotice, JobSummaryInput } from './summary.ts';
 
 export { parseFlags, USAGE };
 
-export { CONFIG_MISSING, NO_DIRECTOR } from './cli-modes.ts';
+export { CONFIG_MISSING, noDirectorLine } from './cli-modes.ts';
 export type {
   ContributeDeps,
   ContributeEnd,
@@ -310,7 +310,7 @@ export function contribute(
     if (lock !== 'locked') {
       return ctx.fail(
         new DirectorRunning({
-          message: `an agent-director already runs on this machine (pid ${String(lock.pid)})`,
+          message: runningLine(homeOf(deps.env, deps.userHome), lock.pid),
           pid: lock.pid,
         }),
       );

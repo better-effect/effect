@@ -39,3 +39,7 @@ export function savedStateOf(
     return foreign === undefined ? saved : ctx.fail(foreign);
   });
 }
+
+export function runningLine(home: string, pid: number): string {
+  return `an agent-director already runs with the home ${home} (pid ${String(pid)}). When no runner runs, remove ${path.join(home, HOME_FILES.lock)}.`;
+}

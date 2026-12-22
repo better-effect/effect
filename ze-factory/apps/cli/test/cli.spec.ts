@@ -330,7 +330,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const none = await started(['--stop'], []);
     expect(endOf(none)).toStrictEqual({ kind: 'done', code: 0 });
     expect(none.prompter.said).toStrictEqual([
-      'contribute: no agent-director runs on this machine. Nothing to stop.',
+      `contribute: no agent-director runs with the home ${USER_HOME}/.better-effect/agent-director. Nothing to stop.`,
     ]);
     expect(await run(none.files.stop.read())).toStrictEqual({ kind: 'ok', value: undefined });
     const running = fakeFiles({ lockPid: 777 });
@@ -354,6 +354,26 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     if (error instanceof DirectorRunning) expect(error.pid).toBe(777);
     expect(found.w.core.calls).toStrictEqual([]);
     expect(found.w.tracker.calls).toStrictEqual([]);
+  });
+
+  it('[AD-CLI-42] --stop with no runner names the home folder, also a home that AGENT_DIRECTOR_HOME sets (invalid)', async () => {
+    const other = await started(['--stop'], [], { env: { AGENT_DIRECTOR_HOME: '/srv/ad-home' } });
+    expect(other.prompter.said).toStrictEqual([
+      'contribute: no agent-director runs with the home /srv/ad-home. Nothing to stop.',
+    ]);
+  });
+
+  it('[AD-CLI-43] a second runner is refused with the home folder, its pid and the lock file to remove when no runner runs (exceptional)', async () => {
+    const found = await started(WITH_CONFIG, [], {
+      files: fakeFiles({
+        lockPid: 777,
+        texts: { [CONFIG_FILE]: JSON.stringify(sampleConfig()) },
+      }),
+    });
+    expect(errorOf(found)).toMatchObject({
+      message: `an agent-director already runs with the home ${USER_HOME}/.better-effect/agent-director (pid 777). When no runner runs, remove ${USER_HOME}/.better-effect/agent-director/director.lock.`,
+      pid: 777,
+    });
   });
 
   it('[AD-CLI-09] two starts against one fake store: the first locks, the second fails with DirectorRunning (exceptional)', async () => {
