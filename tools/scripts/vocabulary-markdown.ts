@@ -241,6 +241,10 @@ function staysIn(block: OpenBlock | undefined, line: string): block is OpenBlock
   return block !== undefined && (line.trim() === '' || leadingColumns(line) >= block.container);
 }
 
+function startsEmptyItem(line: string, paragraph: boolean, container: number): boolean {
+  return EMPTY_ITEM.test(line.trimStart()) && (!paragraph || leadingColumns(line) < container);
+}
+
 export function scanLines(lines: readonly string[], comments: boolean): readonly Step[] {
   let lists: readonly number[] = [];
   let open: OpenBlock | undefined;
@@ -249,8 +253,7 @@ export function scanLines(lines: readonly string[], comments: boolean): readonly
   return lines.map((line, at) => {
     if (line.trim() === '' && emptyItem) lists = lists.slice(0, -1);
     const container = lists.at(-1) ?? 0;
-    const openedEmptyItem =
-      EMPTY_ITEM.test(line.trimStart()) && (!paragraph || leadingColumns(line) < container);
+    const openedEmptyItem = !staysIn(open, line) && startsEmptyItem(line, paragraph, container);
     if (!staysIn(open, line)) lists = openLists(lists, line, paragraph);
     const step = staysIn(open, line)
       ? insideBlock(open, line)
