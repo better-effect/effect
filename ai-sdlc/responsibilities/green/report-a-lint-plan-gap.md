@@ -11,8 +11,8 @@
 
 - Add the effect `comment` with the marker <fact>tracker.markers:lint-plan-gap</fact> and the files.
 - Keep the branch and the PR. Add the effect `convert-pr-to-draft`.
-- Add the effect `swap-state-label` from `green` to `plan`, with the row `lint-plan-gap`. It is the last effect.
 - Add no effect `push`.
+- Add the effect `swap-state-label` from `green` to `plan`, with the row `lint-plan-gap`. It is the last effect.
 - The outcome is `handed-off` with the release reason `handoff`.
 
 </do>

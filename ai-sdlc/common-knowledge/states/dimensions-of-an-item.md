@@ -20,7 +20,7 @@
 Sample:
 
 - Issue A is in green. A green run holds a live claim on it. A decision issue blocks it and is still open. So the stage is green, the ownership is that run, and the decision is pending. All three facts hold at the same time.
-- The run ends with the outcome `blocked`, `paused` or `failed`. It posts no stage marker. The stage stays green. The ownership changes: free after a release, or still held after a pause. The decision stays pending until a person settles it.
+- The run ends with the outcome `blocked`, `paused` or `failed`. A `blocked` run leaves its record: the effect `add-dependency`, or a question with the effect `add-label`. It posts no stage marker. The stage stays green. The ownership changes: free after a release, or still held after a pause. The decision stays pending until a person settles it.
 - Only a <fact>tracker.markers:implementation-ready</fact> marker with the swap to code review moves the stage.
 
 ## Pickability comes from the dimensions

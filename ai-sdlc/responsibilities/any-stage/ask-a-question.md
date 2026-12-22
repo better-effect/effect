@@ -11,9 +11,8 @@
 
 - For a gate that fails only in files that equal the main branch: first do the merge steps for that case.
 - Otherwise add the effect `comment` with the marker <fact>tracker.markers:question</fact>, in the question format, with ranked options.
-- Add the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>.
 - Commit your work in progress in the worktree. Add no effect `push`: the runner keeps a worktree that is not clean after a blocked run.
-- The outcome is `blocked` with the release reason `blocked`.
+- Add the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>. The outcome is `blocked` with the release reason `blocked`.
 
 </do>
 

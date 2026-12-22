@@ -103,12 +103,26 @@ function strangerLinks(file: string, state: string, text: string): readonly stri
 }
 
 const SWAP_LINE = /add the effect `swap-state-label`/iu;
+const CLOSE_LINE = /add the effect `close-issue`/iu;
 const BLOCKED_LINE = /\boutcome (?:is )?`blocked`/u;
 const BLOCKED_RECORD =
   /`add-dependency`|`add-label`|markers:question|ask-a-question\.md|Blocked by|file-issue/u;
+const ITEM_START = /^(?:- |\d+\. )/u;
 
-function processFiles(): readonly string[] {
-  return ['responsibilities', 'routes', 'tasks'].flatMap((folder) =>
+function itemsOf(text: string): readonly string[] {
+  const items: string[] = [];
+  for (const line of text.split('\n')) {
+    const last = items.length - 1;
+    if (ITEM_START.test(line) || last < 0 || line.trim() === '') items.push(line);
+    else items[last] = `${items[last] ?? ''}\n${line}`;
+  }
+  return items.filter((item) => item.trim() !== '');
+}
+
+function processFiles(
+  folders: readonly string[] = ['responsibilities', 'routes', 'tasks'],
+): readonly string[] {
+  return folders.flatMap((folder) =>
     readdirSync(path.join(REPO_ROOT, 'ai-sdlc', folder), { recursive: true })
       .map(String)
       .filter((name) => name.endsWith('.md'))
@@ -122,27 +136,49 @@ function doSectionOf(text: string): string {
   return start < 0 || end < start ? text : text.slice(start, end);
 }
 
+function isEnd(item: string): boolean {
+  return SWAP_LINE.test(item) || CLOSE_LINE.test(item);
+}
+
+function outcomeAfter(items: readonly string[], index: number): boolean {
+  const rest = items.slice(index + 1);
+  const stop = rest.findIndex((item) => !isEnd(item));
+  const reach = stop < 0 ? rest : rest.slice(0, stop + 1);
+  return reach.some((item) => item.includes('outcome'));
+}
+
+function outcomeProblems(file: string, items: readonly string[]): readonly string[] {
+  return items.flatMap((item, index) =>
+    isEnd(item) &&
+    !item.includes('outcome') &&
+    !(items[index - 1] ?? '').includes('outcome') &&
+    !outcomeAfter(items, index)
+      ? [`${file}: a swap or a close and no outcome: ${item.slice(0, 60)}`]
+      : [],
+  );
+}
+
 function swapProblems(
   file: string,
   text: string,
   rows: ReadonlyMap<string, readonly string[]>,
 ): readonly string[] {
-  const lines = text.split('\n').filter((line) => SWAP_LINE.test(line));
-  const line = lines.flatMap((entry) => {
-    const keys = rowKeysIn(entry);
-    if (keys.length === 0) return [`${file}: a swap line names no row: ${entry.slice(0, 60)}`];
-    return keys
-      .filter((key) => !rows.has(key))
-      .map((key) => `${file}: the row ${key} is in no table`);
-  });
-  const outcome =
-    lines.length > 0 && !text.includes('outcome') ? [`${file}: a swap and no outcome`] : [];
-  return [...line, ...outcome];
+  const items = itemsOf(withoutDoNot(text));
+  const line = items
+    .filter((entry) => SWAP_LINE.test(entry))
+    .flatMap((entry) => {
+      const keys = rowKeysIn(entry);
+      if (keys.length === 0) return [`${file}: a swap line names no row: ${entry.slice(0, 60)}`];
+      return keys
+        .filter((key) => !rows.has(key))
+        .map((key) => `${file}: the row ${key} is in no table`);
+    });
+  return [...line, ...outcomeProblems(file, items)];
 }
 
 function blockedProblems(file: string, text: string): readonly string[] {
-  const units = text.includes('<do>') ? [doSectionOf(text)] : text.split('\n');
-  return units.flatMap((unit) => {
+  const scanned = text.includes('<do>') ? doSectionOf(text) : withoutDoNot(text);
+  return itemsOf(scanned).flatMap((unit) => {
     const line = unit.split('\n').find((entry) => BLOCKED_LINE.test(entry));
     return line === undefined || BLOCKED_RECORD.test(unit)
       ? []
@@ -166,8 +202,35 @@ function stepsFiles(): readonly string[] {
   );
 }
 
-function unnamedRows(keys: readonly string[], texts: readonly string[]): readonly string[] {
-  return keys.filter((key) => !texts.some((text) => text.includes(`\`${key}\``)));
+function withoutDoNot(text: string): string {
+  return text.replaceAll(/<do-not>[\s\S]*?<\/do-not>/gu, '');
+}
+
+function unnamedRows(
+  keys: readonly string[],
+  homes: ReadonlyMap<string, readonly string[]>,
+  files: readonly { text: string; states: readonly string[] }[],
+): readonly string[] {
+  return keys.filter((key) => {
+    const from = (homes.get(key) ?? []).filter((state) => ROUTE_STATES.includes(state));
+    return !files.some(
+      (file) =>
+        (from.length === 0 || file.states.some((state) => from.includes(state))) &&
+        withoutDoNot(file.text).includes(`\`${key}\``),
+    );
+  });
+}
+
+function rowFiles(): readonly { text: string; states: readonly string[] }[] {
+  const shared = ['any-stage', 'waiting-on-a-person'].flatMap((folder) =>
+    readdirSync(path.join(REPO_ROOT, RESPONSIBILITIES, folder)).map((name) => ({
+      text: read(`${RESPONSIBILITIES}/${folder}/${name}`),
+      states: ROUTE_STATES,
+    })),
+  );
+  const own = filesOfStates().map((entry) => ({ text: read(entry.file), states: [entry.state] }));
+  const rest = stepsFiles().map((file) => ({ text: read(file), states: [] }));
+  return [...shared, ...own, ...rest];
 }
 
 function leaseStepProblems(file: string, text: string): readonly string[] {
@@ -348,7 +411,7 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     expect(rowStateProblems('red/x.md', 'red', 'No row here.', rows)).toStrictEqual([]);
   });
 
-  it('[ADDOC-11] each line of a responsibility, a route or a task that adds the effect swap-state-label names a row of the tables, and its file names an outcome: the real files pass, a line with no row is named, a row that no table holds is named, and a swap with no outcome is named', () => {
+  it('[ADDOC-11] each line of a responsibility, a route or a task that adds the effect swap-state-label names a row of the tables, and each swap or close has an outcome in its own item, in the item before, or in a later item that no step separates from it, where only swaps and closes may lie between: the real files pass, a line with no row is named, a row that no table holds is named, and a swap or a close with no outcome is named', () => {
     const rows = realRows();
     const found = processFiles().flatMap((file) => swapProblems(file, read(file), rows));
     expect(found).toStrictEqual([]);
@@ -370,12 +433,53 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     ).toStrictEqual(['x.md: the row no-such-row is in no table']);
     expect(
       swapProblems('x.md', '- Add the effect `swap-state-label` with the row `red-to-plan`.', rows),
-    ).toStrictEqual(['x.md: a swap and no outcome']);
+    ).toStrictEqual([
+      'x.md: a swap or a close and no outcome: - Add the effect `swap-state-label` with the row `red-to-pla',
+    ]);
+    expect(
+      swapProblems(
+        'x.md',
+        '- Check the file.\n\n- Add the effect `close-issue` with the reason `completed`.\n\n- Check the file.\n\n- The outcome is `completed`.',
+        rows,
+      ),
+    ).toStrictEqual([
+      'x.md: a swap or a close and no outcome: - Add the effect `close-issue` with the reason `completed`.',
+    ]);
+    expect(
+      swapProblems(
+        'x.md',
+        '- Add the effect `close-issue` with the reason `completed`.\n\n- The outcome is `completed`.',
+        rows,
+      ),
+    ).toStrictEqual([]);
+    expect(
+      swapProblems(
+        'x.md',
+        '- The outcome is `handed-off`.\n\n- Add the effect `swap-state-label` with the row `red-to-plan`.',
+        rows,
+      ),
+    ).toStrictEqual([]);
+    expect(
+      swapProblems(
+        'x.md',
+        '- Add the effect `swap-state-label` with the row `red-to-plan`.\n\n- Add the effect `swap-state-label` with the row `plan-changes`.\n\n- The outcome is `handed-off`.',
+        rows,
+      ),
+    ).toStrictEqual([]);
+    expect(
+      swapProblems(
+        'x.md',
+        '- Work.\n\n- The outcome is `done`.\n\n<do-not>\n\n- Add the effect `swap-state-label`.\n\n</do-not>',
+        rows,
+      ),
+    ).toStrictEqual([]);
     expect(swapProblems('x.md', 'No swap here.', rows)).toStrictEqual([]);
   });
 
   it('[ADDOC-14] each line of a responsibility, a route or a task that ends with the outcome blocked names its record: a dependency, a wait label, a question, the ask-a-question file or a blocked case of the work order: the real files pass, a line with no record is named, and a blocked word outside the steps is skipped', () => {
-    const found = processFiles().flatMap((file) => blockedProblems(file, read(file)));
+    const found = processFiles(['responsibilities', 'routes', 'tasks', 'common-knowledge']).flatMap(
+      (file) => blockedProblems(file, read(file)),
+    );
     expect(found).toStrictEqual([]);
     expect(
       blockedProblems('x.md', '<do>\n\n- Stop. The outcome is `blocked` with a cause.\n\n</do>'),
@@ -394,15 +498,44 @@ describe('agent-director docs: unit tests generated from this BDD description: G
         '<do>\n\n- Work.\n\n</do>\n\n<do-not>\n\n- The outcome is `blocked`.\n\n</do-not>',
       ),
     ).toStrictEqual([]);
+    expect(
+      blockedProblems(
+        'x.md',
+        '<do>\n\n- Add the effect `add-dependency`. Go on.\n\n- Stop. The outcome is `blocked` with a cause.\n\n</do>',
+      ),
+    ).toStrictEqual([
+      'x.md: a blocked end names no record: - Stop. The outcome is `blocked` with a cause.',
+    ]);
+    expect(
+      blockedProblems('x.md', '- Say the cause.\n\n- The outcome is `blocked`.'),
+    ).toStrictEqual(['x.md: a blocked end names no record: - The outcome is `blocked`.']);
   });
 
-  it('[ADDOC-10] every row of the real tables is named in backticks by a file under responsibilities, routes, tasks or repository: the real tables pass, a row that no file names is named, and an empty table gives no problem', () => {
-    const texts = stepsFiles().map((file) => read(file));
-    const keys = [...realRows().keys()];
+  it('[ADDOC-10] every row of the real tables is named in backticks by a file of a state in its from, a route of that state, or a file of any-stage or waiting-on-a-person, outside a do-not section, and a row with no work state in its from by any file: the real tables pass, a row that no such file names is named, a row named only in a file of another state is named, a row named only in a do-not section is named, a row with no work state in its from may be named anywhere, and an empty table gives no problem', () => {
+    const files = rowFiles();
+    const rows = realRows();
+    const keys = [...rows.keys()];
     expect(keys.length).toBeGreaterThan(40);
-    expect(unnamedRows(keys, texts)).toStrictEqual([]);
-    expect(unnamedRows([...keys, 'x-row'], texts)).toStrictEqual(['x-row']);
-    expect(unnamedRows([], texts)).toStrictEqual([]);
+    expect(unnamedRows(keys, rows, files)).toStrictEqual([]);
+    expect(unnamedRows([...keys, 'x-row'], rows, files)).toStrictEqual(['x-row']);
+    const homes = new Map([['x-row', ['red']]]);
+    expect(
+      unnamedRows(['x-row'], homes, [{ text: 'Use the row `x-row`.', states: ['green'] }]),
+    ).toStrictEqual(['x-row']);
+    expect(
+      unnamedRows(['x-row'], homes, [
+        { text: '<do-not>\n\n- Use the row `x-row`.\n\n</do-not>', states: ['red'] },
+      ]),
+    ).toStrictEqual(['x-row']);
+    expect(
+      unnamedRows(['x-row'], homes, [{ text: 'Use the row `x-row`.', states: ['red'] }]),
+    ).toStrictEqual([]);
+    expect(
+      unnamedRows(['x-row'], new Map([['x-row', []]]), [
+        { text: 'Use the row `x-row`.', states: [] },
+      ]),
+    ).toStrictEqual([]);
+    expect(unnamedRows([], rows, files)).toStrictEqual([]);
   });
 
   it('[ADDOC-13] step 1 of each job task stops a pass whose order holds no lease of its job: the four real tasks pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
