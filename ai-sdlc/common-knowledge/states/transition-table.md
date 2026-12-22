@@ -135,7 +135,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Guards: after its own post, two counted picks of two vendors name the same option, and its own pick is the newer of the two (the decision quorum file). A void pick does not count. The class of the decision is reversible.
   - Event: <fact>tracker.markers:pick</fact>, then <fact>tracker.markers:decided-by-models</fact>.
   - To: approval.
-  - After: on each item that waited for it, the "decided by" line replaces the dependency. The decision issue stays open.
+  - After: each item that waits for it reads the decision as decided at once. The dependency stays until a person closes the decision issue. The decision issue stays open.
 - `picks-differ`: decide to decide, waiting on a person.
   - From: decide.
   - Entry: `by-state` "the issue is in decide".

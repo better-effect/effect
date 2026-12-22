@@ -7,7 +7,7 @@
 - Two agents pick. Each one runs on another vendor than the asker, and the two run on different vendors. Who may pick, which pick counts, what a picker may read, and when no quorum can come: `ai-sdlc/common-knowledge/decisions/decision-quorum.md`.
 - A pick is one <fact>tracker.markers:pick</fact> marker. The agent adds it as a `comment` effect before it reads the comments of the issue, and it adds the label of its vendor with an `add-label` effect.
 - Two equal counted picks are an agreed decision. The agent of the newer counted pick adds a `comment` effect with the <fact>tracker.markers:decided-by-models</fact> marker and a `swap-state-label` effect that moves the issue to the state "approval".
-- On each waiting item, the dependency on the decision issue is replaced by the line `Decided-by: #<decision issue>` in its body. The effects of a decide run cannot do it: the list of allowed effects of decide has no `remove-dependency` and no `edit-issue-body`, and no effect changes another issue. The agent names each waiting item in its summary.
+- An agreed decision is decided for each waiting item at once. The pick reads a blocker with the label of the kind decision, the state approval and the label of a decision by models as no blocker. The dependency stays until a person closes the decision issue.
 - Two different counted picks go to a person. So does a question that models never decide.
 - An agreed decision holds at once. The work goes on before a person approves it.
 - A person approves or rejects each agreed decision at the question desk. The issue stays open until then.

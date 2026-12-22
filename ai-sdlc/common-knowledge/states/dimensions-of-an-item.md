@@ -8,7 +8,7 @@
 - Availability: available, waiting on a person, or blocked by an open dependency. A person wait is the label <fact>tracker.labels:waiting-on-a-person</fact>. An open dependency is an open issue that blocks the item in the tracker, <action>tracker:list-dependencies</action> in a single-job session, `inputs/dependencies.json` in a worker run, and that does not have the label <fact>tracker.labels:kind-decision</fact>.
 - Execution: the check runs of the tracker on the head sha of the PR: none, running, failed or passed. A draft PR counts as not ready. In a worker run, read both in `inputs/pr.json` and `inputs/pr-checks.json`. In a single-job session, read both with <action>tracker:read-pr</action>.
 - Artifact validity: each approval binds to the artifact that its verdict names. An approval is valid when its `sha=` field is the current head, or, for a plan, when no newer <fact>tracker.markers:plan-ready</fact> marker follows it. Otherwise it is void. The frozen commit is valid when the tests-frozen line names it.
-- Decision: none, pending or decided. A decision is pending while an open issue with the label <fact>tracker.labels:kind-decision</fact> blocks the item in the tracker. It is decided when that issue is closed.
+- Decision: none, pending or decided. A decision is pending while an open issue with the label <fact>tracker.labels:kind-decision</fact> blocks the item in the tracker. It is decided when that issue is closed, or when it holds the state approval and the label of a decision by models.
 
 ## Each dimension changes alone
 
