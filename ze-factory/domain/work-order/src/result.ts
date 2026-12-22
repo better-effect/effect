@@ -14,6 +14,7 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import type { RunFolderPort } from '@better-effect/zf-ports';
+import { blockedProblems } from './result-blocked.ts';
 import { isResultFile, resultProblems, withDefaultEffects } from './result-schema.ts';
 
 export interface ResultProblem {
@@ -326,6 +327,7 @@ export function checkResult(result: ResultFile, ctx: ResultContext): readonly Re
     ...headProblems(result, ctx),
     ...filesProblems(result, ctx),
     ...effectListProblems(result, ctx),
+    ...blockedProblems(result),
     ...referenceProblems(result, ctx),
     ...prefixProblems(result, ctx),
   ];

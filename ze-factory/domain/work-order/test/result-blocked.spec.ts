@@ -1,0 +1,56 @@
+import { describe, expect, it } from '@rstest/core';
+import type { ResultEffect, ResultFile } from '@better-effect/zf-model';
+import { blockedProblems } from '../src/result-blocked.ts';
+import { SAMPLE_RUN, sampleResult } from '@better-effect/zf-testkit';
+
+const NEEDS_RECORD =
+  'blocked needs its record: add-dependency with the blocking issue, add-label wait:owner, or a question comment';
+
+function blocked(effects: readonly ResultEffect[], outcome: ResultFile['outcome'] = 'blocked') {
+  return sampleResult({
+    runId: SAMPLE_RUN,
+    outcome,
+    releaseReason: outcome === 'blocked' ? 'blocked' : 'handoff',
+    cause: 'waits',
+    effects,
+  });
+}
+
+describe('blocked result: unit tests generated from this BDD description. Given a result with the outcome blocked, When it holds no add-dependency, no add-label of wait:owner and no question comment, Then the runner refuses it and names the three ways to record the blocker; each of the three records passes; another outcome is not checked.', () => {
+  it('[BLK-01] blocked with no effect is refused (invalid)', () => {
+    expect(blockedProblems(blocked([]))).toStrictEqual([
+      { path: '/effects', message: NEEDS_RECORD },
+    ]);
+  });
+
+  it('[BLK-02] blocked with an add-dependency passes (valid)', () => {
+    expect(blockedProblems(blocked([{ kind: 'add-dependency', blocker: 12 }]))).toStrictEqual([]);
+  });
+
+  it('[BLK-03] blocked with add-label wait:owner passes, and another label does not (valid, invalid)', () => {
+    expect(blockedProblems(blocked([{ kind: 'add-label', label: 'wait:owner' }]))).toStrictEqual(
+      [],
+    );
+    expect(blockedProblems(blocked([{ kind: 'add-label', label: 'wait:model' }]))).toStrictEqual([
+      { path: '/effects', message: NEEDS_RECORD },
+    ]);
+  });
+
+  it('[BLK-04] blocked with a question comment passes, and another comment does not (valid, invalid)', () => {
+    const question: ResultEffect = {
+      kind: 'comment',
+      on: 'issue',
+      marker: 'question',
+      bodyFile: 'bodies/0.md',
+    };
+    expect(blockedProblems(blocked([question]))).toStrictEqual([]);
+    expect(blockedProblems(blocked([{ ...question, marker: 'none' }]))).toStrictEqual([
+      { path: '/effects', message: NEEDS_RECORD },
+    ]);
+  });
+
+  it('[BLK-05] a result with another outcome is not checked (exceptional)', () => {
+    expect(blockedProblems(blocked([], 'handed-off'))).toStrictEqual([]);
+    expect(blockedProblems(blocked([], 'failed'))).toStrictEqual([]);
+  });
+});
