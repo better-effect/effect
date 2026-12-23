@@ -1,5 +1,6 @@
 import { isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
-import { markerText } from './markers.ts';
+import { byText, isClaim, makerOf, markerText } from './markers.ts';
+import type { Maker } from './markers.ts';
 
 export interface RepoEvent {
   readonly id: number;
@@ -164,20 +165,55 @@ function statusLine(
 
 export type Notes = Readonly<Record<number, string>>;
 
-function noteOf(comment: unknown): readonly [number, string] | undefined {
-  const place = propertyOf(comment, 'issue_url', isString) ?? '';
-  const number = Number(place.slice(place.lastIndexOf('/') + 1));
-  const told = markerText((propertyOf(comment, 'body', isString) ?? '').split('\n')[0] ?? '');
-  if (!Number.isInteger(number) || number < 1 || told === undefined) return undefined;
-  const line = plain(told);
-  return [number, line.length > NOTE_MAX ? `${line.slice(0, NOTE_MAX)}…` : line];
+interface Said {
+  readonly number: number;
+  readonly login: string;
+  readonly first: string;
 }
 
-export function notesOf(comments: readonly unknown[]): Notes {
+function saidOf(comment: unknown): readonly Said[] {
+  const place = propertyOf(comment, 'issue_url', isString) ?? '';
+  const number = Number(place.slice(place.lastIndexOf('/') + 1));
+  if (!Number.isInteger(number) || number < 1) return [];
+  const login = propertyOf(propertyOf(comment, 'user', isRecord), 'login', isString) ?? '';
+  const first = (propertyOf(comment, 'body', isString) ?? '').split('\n')[0] ?? '';
+  return [{ number, login, first: first.trim() }];
+}
+
+function siblingsOf(events: readonly RepoEvent[], number: number): readonly number[] {
+  const title = events.find((event) => event.number === number)?.title ?? '';
+  if (title === '') return [number];
+  return [number, ...events.filter((event) => event.title === title).map((event) => event.number)];
+}
+
+function makerFor(said: readonly Said[], index: number, events: readonly RepoEvent[]): Maker {
+  const marker = said[index];
+  const own = makerOf(marker?.first ?? '');
+  if (marker === undefined || (own.worker !== undefined && own.model !== undefined)) return own;
+  const near = siblingsOf(events, marker.number);
+  const claim = said
+    .slice(index + 1)
+    .find(
+      (older) =>
+        isClaim(older.first) && older.login === marker.login && near.includes(older.number),
+    );
+  const claimed = makerOf(claim?.first ?? '');
+  return { worker: own.worker ?? claimed.worker, model: own.model ?? claimed.model };
+}
+
+function cut(text: string): string {
+  const line = plain(text);
+  return line.length > NOTE_MAX ? `${line.slice(0, NOTE_MAX)}…` : line;
+}
+
+export function notesOf(comments: readonly unknown[], events: readonly RepoEvent[] = []): Notes {
+  const said = comments.flatMap((comment) => saidOf(comment));
   const notes: Record<number, string> = {};
-  for (const comment of comments) {
-    const note = noteOf(comment);
-    if (note !== undefined) notes[note[0]] ??= note[1];
+  for (const [index, entry] of said.entries()) {
+    const told = markerText(entry.first);
+    if (told === undefined || notes[entry.number] !== undefined) continue;
+    const by = plain(byText(makerFor(said, index, events), entry.login));
+    notes[entry.number] = by === '' ? cut(told) : `${cut(told)} — ${by}`;
   }
   return notes;
 }

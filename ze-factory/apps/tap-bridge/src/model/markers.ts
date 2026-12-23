@@ -7,22 +7,22 @@ const ROWS: readonly MarkerRow[] = Object.freeze(
   [
     {
       start: 'PLAN READY',
-      text: 'The plan is ready[ (round {round})][, written by {planner}][ with {model}].',
+      text: 'The plan is ready[ (round {round})].',
     },
     {
       start: 'RED READY',
-      text: 'The failing tests are ready[ (round {round})][, written by {worker}][ with {model}].',
+      text: 'The failing tests are ready[ (round {round})].',
     },
     {
       start: 'GREEN READY',
-      text: 'The code is ready[ (round {round})][, written by {worker}][ with {model}].',
+      text: 'The code is ready[ (round {round})].',
     },
     { start: 'RED CARRIED', text: 'The approved tests were carried over.' },
     { start: 'VERDICT: APPROVED', text: 'The reviewer approved it.' },
     { start: 'VERDICT: CHANGES', text: 'The reviewer asked for changes.' },
     {
       start: 'REVIEW GRANT',
-      text: 'A reviewer of a lower level was allowed[: {reviewer}][ with {model}].',
+      text: 'A reviewer of a lower level was allowed.',
     },
     { start: 'PLAN GAP', text: 'The plan misses files[: {rest}].' },
     { start: 'PLAN FILES ADDED', text: 'Files were added to the plan[: {rest}].' },
@@ -79,12 +79,12 @@ const FIELD_SOURCE = '([a-z][a-z-]*)=("[^"]*"|\\S+)';
 const SEGMENT_SOURCE = '\\[([^\\]]*)\\]';
 const PLACE_SOURCE = '\\{([a-z-]+)\\}';
 
-function fieldsOf(line: string): Readonly<Record<string, string>> {
+export function fieldsOf(line: string): Readonly<Record<string, string>> {
   const found = [...line.matchAll(new RegExp(FIELD_SOURCE, 'gu'))];
   return Object.fromEntries(
     found.map((match) => {
       const value = (match[2] ?? '').replaceAll('"', '').replace(/[:,.;]+$/u, '');
-      return [match[1] ?? '', value.split('/').at(-1) ?? value];
+      return [match[1] ?? '', value];
     }),
   );
 }
@@ -122,4 +122,32 @@ export function markerText(first: string): string | undefined {
   if (!MARKER_START.test(line) || HIDDEN.some((word) => line.startsWith(word))) return undefined;
   const row = ROWS.find((known) => line.startsWith(known.start));
   return row === undefined ? line : sentenceOf(row, line);
+}
+
+export interface Maker {
+  readonly worker: string | undefined;
+  readonly model: string | undefined;
+}
+
+const MAKER_KEYS: readonly string[] = Object.freeze(['worker', 'planner', 'reviewer']);
+const CLAIM_START = 'CLAIM ';
+
+export function makerOf(first: string): Maker {
+  const fields = fieldsOf(first);
+  const key = MAKER_KEYS.find((name) => (fields[name] ?? '') !== '');
+  return { worker: key === undefined ? undefined : fields[key], model: fields['model'] };
+}
+
+export function isClaim(first: string): boolean {
+  return first.startsWith(CLAIM_START);
+}
+
+export function byText(maker: Maker, login: string): string {
+  const parts = (maker.worker ?? '').split('/').filter((part) => part !== '');
+  const slot = parts.at(-1);
+  if (slot === undefined) return login === '' ? '' : `by a runner of ${login}`;
+  const model = (maker.model ?? '') === '' ? '' : ` (${maker.model ?? ''})`;
+  const machine = parts.length >= 3 ? ` on ${parts.at(-2) ?? ''}` : '';
+  const owner = login === '' ? '' : `, a runner of ${login}`;
+  return `by ${slot}${model}${machine}${owner}`;
 }

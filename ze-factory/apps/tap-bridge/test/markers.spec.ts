@@ -1,17 +1,28 @@
 import { describe, expect, it } from '@rstest/core';
-import { markerText } from '../src/model/markers.ts';
+import { byText, isClaim, makerOf, markerText } from '../src/model/markers.ts';
 
 describe('marker sentences: unit tests generated from this BDD description: Given the first line of a comment of the tracker, When the bridge reads it as a marker, Then a known marker becomes one plain sentence with the fields that the line has, a line of the runner and a line that is no marker give nothing, and an unknown marker stays as written', () => {
-  it('[MK-01] an author marker names the round, the worker and the model (valid)', () => {
-    expect(
-      markerText('PLAN READY round=1 planner=valorkin/mac/hd-worker-9 model=claude-opus-5-5'),
-    ).toBe('The plan is ready (round 1), written by hd-worker-9 with claude-opus-5-5.');
+  it('[MK-01] an author marker names the round, and its maker is the worker and the model of the line (valid)', () => {
+    const plan = 'PLAN READY round=1 planner=valorkin/mac/hd-worker-9 model=claude-opus-5-5';
+    expect(markerText(plan)).toBe('The plan is ready (round 1).');
+    expect(makerOf(plan)).toEqual({ worker: 'valorkin/mac/hd-worker-9', model: 'claude-opus-5-5' });
     expect(markerText('RED READY round=2 worker=vl-luna-4 model=gpt-6-luna sha=abc')).toBe(
-      'The failing tests are ready (round 2), written by vl-luna-4 with gpt-6-luna.',
+      'The failing tests are ready (round 2).',
     );
     expect(markerText('GREEN READY round=3 worker=w1 model=m1 sha=abc')).toBe(
-      'The code is ready (round 3), written by w1 with m1.',
+      'The code is ready (round 3).',
     );
+  });
+
+  it('[MK-08] the maker reads as worker, model, computer and account, and each absent part is left out (valid, invalid, exceptional)', () => {
+    const full = { worker: 'me/mac/w9', model: 'm9' };
+    expect(byText(full, 'me')).toBe('by w9 (m9) on mac, a runner of me');
+    expect(byText({ worker: 'vl-2', model: undefined }, 'vika')).toBe('by vl-2, a runner of vika');
+    expect(byText({ worker: undefined, model: 'm1' }, 'vika')).toBe('by a runner of vika');
+    expect(byText({ worker: undefined, model: undefined }, '')).toBe('');
+    expect(makerOf('VERDICT: APPROVED')).toEqual({ worker: undefined, model: undefined });
+    expect(isClaim('CLAIM stage=plan worker=w')).toBe(true);
+    expect(isClaim('RECLAIM x')).toBe(false);
   });
 
   it('[MK-02] a marker with no field keeps the sentence and drops the part of the absent field (valid, invalid)', () => {

@@ -70,7 +70,7 @@ export function feedOf(input: FeedInput): (state: BridgeState) => Promise<Pass> 
     if (plainText === '') return plainText;
     const comments = await input.comments();
     if (comments.kind !== 'ok') return plainText;
-    return statusText(events, after, input.repository, notesOf(comments.value)).text;
+    return statusText(events, after, input.repository, notesOf(comments.value, events)).text;
   };
 
   const status = async (state: BridgeState): Promise<Pass> => {

@@ -291,12 +291,12 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
       { body: 'VERDICT: no issue' },
       'x',
     ]);
-    expect(notes[105]).toBe('The plan is ready (round 4), written by w2.');
+    expect(notes[105]).toBe('The plan is ready (round 4). — by w2');
     expect(notes[106]).toBeUndefined();
     expect(notes[108]).toBe('A question waits for the owner: Q485: Which cases?');
     expect(notes[107]).toHaveLength(201);
     const told = statusText(eventsOf([event(5, 'labeled', 'stage:red')]), 1, REPOSITORY, notes);
-    expect(told.text.split('\n')[1]).toBe('  - The plan is ready (round 4), written by w2.');
+    expect(told.text.split('\n')[1]).toBe('  - The plan is ready (round 4). — by w2');
   });
 
   it('[FD-14] the feed adds the note of the last marker under a status line, and a failed read of the comments keeps the line (valid, exceptional)', async () => {
@@ -318,4 +318,46 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     expect(run.posts.at(-1)?.text).toContain('now in **green**');
     expect(run.posts.at(-1)?.text).not.toContain('\n  - ');
   });
+
+  it('[FD-15] a note names the worker, the model, the computer and the account, from the marker or from the claim before it (valid)', () => {
+    const said = (number: number, login: string, body: string): unknown => ({
+      issue_url: `https://api.github.com/repos/owner/name/issues/${String(number)}`,
+      user: { login },
+      body,
+    });
+    const events = eventsOf([event(1, 'closed'), { ...sameTitle(9, 'title 1') }]);
+    const notes = notesOf(
+      [
+        said(109, 'vika', 'VERDICT: APPROVED'),
+        said(50, 'vika', 'CLAIM stage=code-review worker=other model=m0'),
+        said(101, 'me', 'CLAIM stage=code-review worker=me/mac/w9 model=m9'),
+        said(101, 'vika', 'CLAIM stage=code-review worker=vl-2 model=m2'),
+        said(7, 'me', 'RED READY round=1 worker=me/mac/w3 model=m3 sha=abc'),
+      ],
+      events,
+    );
+    expect(notes[109]).toBe('The reviewer approved it. — by vl-2 (m2), a runner of vika');
+    expect(notes[7]).toBe(
+      'The failing tests are ready (round 1). — by w3 (m3) on mac, a runner of me',
+    );
+  });
+
+  it('[FD-16] a note with no claim of the same account names only the account, and a note with no account names nobody (invalid, exceptional)', () => {
+    const said = (login: string | undefined, body: string, number: number): unknown => ({
+      issue_url: `https://api.github.com/repos/owner/name/issues/${String(number)}`,
+      ...(login === undefined ? {} : { user: { login } }),
+      body,
+    });
+    const notes = notesOf([
+      said('vika', 'VERDICT: APPROVED', 5),
+      said('me', 'CLAIM stage=code-review worker=me/mac/w9 model=m9', 5),
+      said(undefined, 'MERGE CONFLICT', 6),
+    ]);
+    expect(notes[5]).toBe('The reviewer approved it. — by a runner of vika');
+    expect(notes[6]).toBe('The branch has a merge conflict.');
+  });
 });
+
+function sameTitle(id: number, title: string): object {
+  return { id, event: 'merged', issue: { number: id + 100, title, pull_request: {} } };
+}
