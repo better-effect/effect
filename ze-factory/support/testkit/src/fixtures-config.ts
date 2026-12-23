@@ -12,6 +12,7 @@ import {
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_TRUSTED_LOGINS,
   DEFAULT_TUNING,
+  DEFAULT_WARM_START,
 } from '@better-effect/zf-model';
 
 export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfig {
@@ -53,6 +54,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
     healMainClone: DEFAULT_HEAL_MAIN_CLONE,
     sandboxWorkOrders: DEFAULT_SANDBOX_WORK_ORDERS,
     permissionPrompts: DEFAULT_PERMISSION_PROMPTS,
+    warmStart: DEFAULT_WARM_START,
     decide: DEFAULT_DECIDE,
     intake: DEFAULT_INTAKE,
     trustedLogins: DEFAULT_TRUSTED_LOGINS,

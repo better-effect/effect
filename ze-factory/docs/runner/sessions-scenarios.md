@@ -22,6 +22,19 @@ Each table lists a situation of a session, the rule that the runner follows and 
 | H3: the idle status shows on an approval screen                            | Sends no prompt and no key.                                     | `ADLA-11`            |
 | H4: a dialog that the runner does not know                                 | Sends no key, tells the person once and fails after 15 minutes. | `ADLA-10`, `ADLA-18` |
 
+## Warm start (W)
+
+| Scenario                                                              | The runner does                                                                               | Test                                |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------- |
+| W1: the key of the warm harness equals the key of the real place      | Sends the order into the warm harness. No exit key and no second start.                       | `ADLW-01`, `ADWW-01`                |
+| W2: the key differs                                                   | Ends the harness with its exit keys once, starts it in the real place and sends the order.    | `ADLW-02`                           |
+| W3: the warm start ends on a trust or unknown screen                  | Sends no key. The first send fails with `start-needs-person` and the slot waits for a person. | `ADWM-05`, `ADLW-04`, `ADWW-05`     |
+| W4: an agent is already in the terminal                               | Skips the warm start. It never ends another program.                                          | `ADWM-02`                           |
+| W5: the planned place of a read only stage                            | Makes no git call and no room. It equals the later place of the same run.                     | `ADWP-01`, `ADWP-02`                |
+| W6: the harness is blocked on an approval screen at the send          | Goes to the dialog path. Sends no exit key, whatever the launch key says.                     | `ADLW-05`                           |
+| W7: the director restarted and the memory of keys is empty            | Acts as with no warm start.                                                                   | `ADLW-03`                           |
+| W8: red, green, a job, a harness that is not listed or the key is off | Starts nothing early.                                                                         | `ADWP-03`, `ADWP-04`, `ADWW-02..04` |
+
 ## Usable harnesses (U)
 
 | Scenario                                                          | The runner does                                       | Test                                                         |

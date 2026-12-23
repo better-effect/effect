@@ -361,6 +361,19 @@ function clearEarly(
   });
 }
 
+function clearThenWarm(
+  context: LoopContext,
+  memory: LoopMemory,
+  slot: string,
+): Op<'warmed' | 'skipped', StateError> {
+  return op<{ errors: StateError }>('slot-clear-then-warm')(async (task) => {
+    await task.use(clearEarly(context, memory, slot));
+    if (memory.signal.kind !== 'none') return 'skipped';
+    const warmed = await task.use(context.steps.warmStart({ slot, coreId: memory.coreID }));
+    return warmed === 'started' ? 'warmed' : 'skipped';
+  });
+}
+
 export function prepareClaimed(context: LoopContext, memory: LoopMemory, claimed: Claimed): Step {
   return op<{ errors: StateError }>('slot-prepare')(async (task) => {
     const slot = claimed.slot;
@@ -381,7 +394,7 @@ export function prepareClaimed(context: LoopContext, memory: LoopMemory, claimed
       all(
         {
           prepared: context.steps.prepareOrder({ claimed, base: base.value, signal: task.signal }),
-          cleared: settle(clearEarly(context, memory, slot)),
+          warmed: settle(clearThenWarm(context, memory, slot)),
         },
         { concurrency: PREPARE_PARALLEL },
       ),

@@ -10,10 +10,12 @@ export {
 export { denialFor } from './deny-prompts.ts';
 export type { Denial } from './deny-prompts.ts';
 export { answerDialog } from './launch-dialog.ts';
+export { launchKeyOf } from './launch-key.ts';
+export type { LaunchKeyInput } from './launch-key.ts';
 export { launchMemory } from './launch-kit.ts';
 export type { LaunchDeps } from './launch-kit.ts';
 export { CODE_REQUEST, TEST_REQUEST, unsafeOf } from './launch-lines.ts';
-export { editableTreeOf } from './editable-tree.ts';
+export { editableTreeOf, editsCode } from './editable-tree.ts';
 export type { Line } from './launch-lines.ts';
 export type {
   DialogOutcome,
@@ -43,6 +45,8 @@ export {
 } from './session-env.ts';
 export type { SessionDeps } from './session-kit.ts';
 export { retryStart } from './session-start.ts';
+export { warmStart } from './session-warm.ts';
+export type { WarmInput, WarmResult } from './session-warm.ts';
 export { TRANSCRIPT_LINES } from './session-transcript.ts';
 export {
   TRANSCRIPT_CAP,

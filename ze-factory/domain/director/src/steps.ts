@@ -206,4 +206,8 @@ export interface Steps {
     readonly next: EndInput['next'];
     readonly coreId: string | undefined;
   }) => Op<'cleared' | 'kept', StateError>;
+  warmStart: (input: {
+    readonly slot: string;
+    readonly coreId: string | undefined;
+  }) => Op<'started' | 'skipped' | 'failed', StateError>;
 }

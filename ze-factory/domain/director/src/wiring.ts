@@ -11,6 +11,7 @@ import {
   ensureSlots,
   endSession,
   retryStart,
+  warmStart,
 } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
 import type { SweepDeps } from '@better-effect/zf-jobs';
@@ -49,6 +50,7 @@ import { housekeepingOf } from './wiring-housekeeping.ts';
 import { finishDepsOf } from './wiring-finish.ts';
 import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
 import { endAllRetiringRooms } from './wiring-leftovers.ts';
+import { plannedPlaceFor } from './wiring-planned.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
 
@@ -74,6 +76,22 @@ function clearIfUsed(
       }),
     );
     return ended === 'ended' ? 'cleared' : 'kept';
+  });
+}
+
+function warmStartOf(
+  c: WiringContext,
+  launch: ReturnType<typeof launchDepsOf>,
+  input: Parameters<Steps['warmStart']>[0],
+): ReturnType<Steps['warmStart']> {
+  return op<{ errors: StateError }>('wiring-warm-start')(async (ctx) => {
+    const config = c.plan.config.warmStart;
+    const record = c.cell.get().slots.find((each) => each.slot === input.slot);
+    if (!config.enabled || record === undefined) return 'skipped';
+    if (!config.harnesses.includes(record.harness)) return 'skipped';
+    const place = await ctx.use(plannedPlaceFor(c)(input.slot));
+    if (place === undefined) return 'skipped';
+    return ctx.use(warmStart(launch, { slot: input.slot, coreId: input.coreId, place }));
   });
 }
 
@@ -202,5 +220,6 @@ export function stepsOf(c: WiringContext): Steps {
     postHoldEscalation: postHoldEscalationOf(c),
     housekeeping: housekeepingOf(c, files),
     clearIfUsed: (input) => clearIfUsed(c, session, input),
+    warmStart: (input) => warmStartOf(c, launch, input),
   };
 }

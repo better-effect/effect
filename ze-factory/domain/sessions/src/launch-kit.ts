@@ -37,6 +37,8 @@ export interface LaunchMemory {
   readonly starts: Map<string, number>;
   readonly denials: Map<string, DenialMemory>;
   readonly turnAtSend: Map<string, number>;
+  readonly launchKeys: Map<string, string>;
+  readonly warmOutcomes: Map<string, SendOutcome>;
 }
 export interface DenialMemory {
   readonly seenAt: number;
@@ -61,6 +63,8 @@ export function launchMemory(): LaunchMemory {
     starts: new Map<string, number>(),
     turnAtSend: new Map<string, number>(),
     denials: new Map<string, DenialMemory>(),
+    launchKeys: new Map<string, string>(),
+    warmOutcomes: new Map<string, SendOutcome>(),
   };
 }
 
