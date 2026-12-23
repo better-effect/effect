@@ -18,10 +18,17 @@ interface Ended {
   readonly stderr: string;
 }
 
-function cli(main: string, args: readonly string[]): Ended {
+const COLOR_VARIABLES: ReadonlySet<string> = new Set(['FORCE_COLOR', 'NO_COLOR']);
+
+function withoutColorVariables(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !COLOR_VARIABLES.has(name)));
+}
+
+function cli(main: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): Ended {
   const ended = spawnSync(execPath, [SOURCE_CONDITION, main, ...args], {
     cwd: PROJECT,
     encoding: 'utf8',
+    env: withoutColorVariables(env),
   });
   return { status: ended.status, stdout: ended.stdout, stderr: ended.stderr };
 }
@@ -51,12 +58,7 @@ describe('[m2] the legacy commands after the move', () => {
 
   it('[M2-04] pick with an unknown flag prints only the usage line when both color variables are set', () => {
     const env: NodeJS.ProcessEnv = { ...process.env, FORCE_COLOR: '1', NO_COLOR: '1' };
-    const ended = spawnSync(execPath, [SOURCE_CONDITION, PICK_MAIN, '--worker', 'w1', '--bogus'], {
-      cwd: PROJECT,
-      encoding: 'utf8',
-      env,
-    });
-    expect({ status: ended.status, stdout: ended.stdout, stderr: ended.stderr }).toStrictEqual({
+    expect(cli(PICK_MAIN, ['--worker', 'w1', '--bogus'], env)).toStrictEqual({
       status: EXIT_USAGE,
       stdout: '',
       stderr: `${PICK_USAGE}\n`,
