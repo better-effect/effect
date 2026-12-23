@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import type { GhFailure } from './gh-support.ts';
 import { choose } from './choose.ts';
 import { DEFAULT_LIMIT, vendorOf, WORK_STATES } from './model.ts';
+import { validStage } from './categories.ts';
 import type { Board, Details, Pick, Worker } from './model.ts';
 import { DEFAULT_REPOSITORY, trackerSources } from './tracker.ts';
 
@@ -12,7 +13,7 @@ export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 export const LINE_PREFIX = 'pick:';
 export const USAGE =
-  'usage: pick --worker <agent id> --model <model id> [--states <state,state>] [--limit <n>] [--repo <owner/name>] [--no-cache]';
+  'usage: pick --worker <agent id> --model <model id> [--states <state|state:category,…>] [--limit <n>] [--repo <owner/name>] [--no-cache]';
 export const NOTHING = 'pick: no item is free for you now. End the run.';
 export const TITLE_LENGTH = 70;
 
@@ -74,7 +75,10 @@ function flagsOf(args: readonly string[]): Flags | undefined {
 }
 
 function validStates(states: readonly string[]): boolean {
-  return states.every((state) => WORK_STATES.includes(state) || state === 'decide');
+  return states.every(
+    (state) =>
+      state === 'decide' || (state.includes(':') ? validStage(state) : WORK_STATES.includes(state)),
+  );
 }
 
 function limitOf(values: Flags): number | undefined {

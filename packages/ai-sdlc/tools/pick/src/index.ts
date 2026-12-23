@@ -9,12 +9,10 @@ export {
   AUTHOR_STATES,
   byPickOrder,
   candidates,
-  claimRef,
   CODE_QUEUE_LIMIT,
   DEFAULT_LIMIT,
   DEFAULT_PRIORITY,
   issueOfPull,
-  LATE_ROUND,
   OWN_HINT,
   STALE_HINT,
   PLAN_REVIEW_LIMIT,
@@ -37,6 +35,8 @@ export type {
   PullRequest,
   Worker,
 } from './model.ts';
+export { claimRef, LATE_ROUND } from './markers.ts';
+export { REVIEW_CATEGORIES, stageOf, validStage, openCategories } from './categories.ts';
 export { choose } from './choose.ts';
 export {
   EXIT_FAILURE,
