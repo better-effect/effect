@@ -110,7 +110,7 @@ describe('loop alive seams: unit tests generated from this BDD description: Give
     expect(driven.end()?.reason).toBe('error');
   });
 
-  it('[ADAL-04] the wired selfUpdateDue gives undefined until a track replaces it (alive-stub) (exceptional)', async () => {
+  it('[ADAL-04] the wired selfUpdateDue gives undefined while no self-update record lives (valid)', async () => {
     const steps = stepsOf(wiringOf());
     const answer = await run(steps.selfUpdateDue({ now: 1_000 }), {}, {});
     expect(answer.kind).toBe('ok');

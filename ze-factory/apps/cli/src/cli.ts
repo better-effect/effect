@@ -29,7 +29,7 @@ import type {
 } from '@better-effect/zf-model';
 import { parseFlags } from './flags.ts';
 import { runningLine, savedStateOf } from './start-state.ts';
-import { moveAndInstall } from './main-install.ts';
+import { moveAndInstall, moveInputOf, NEWER_CODE_LINE } from './main-install.ts';
 import { readForRestart } from './restart-answer.ts';
 import { maxMinutesWarning, silentPrompter } from './restart-kit.ts';
 import { noticesOf, pluginsOf, selectFactories } from './cli-harnesses.ts';
@@ -314,18 +314,11 @@ function startPlan(
     })) {
       deps.prompter.say(line);
     }
-    await ctx.use(
-      moveAndInstall({
-        dryRun: flags.dryRun,
-        prompter: deps.prompter,
-        git: deps.git(mainClone, repository),
-        exec: deps.exec,
-        mainClone,
-        baseRef: flags.baseRef,
-        restart: deps.restart > 0,
-        installOnMove: config.base.installOnMove,
-      }),
-    );
+    const moved = await ctx.use(moveAndInstall(moveInputOf(deps, start, repository)));
+    if (moved.newCode) {
+      deps.prompter.say(NEWER_CODE_LINE);
+      return { kind: 'done', code: 75 };
+    }
     return {
       kind: 'go',
       plan: {

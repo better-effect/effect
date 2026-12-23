@@ -1,5 +1,6 @@
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
 import type { WiringContext } from './loop-context.ts';
+import { followsBase } from './self-update.ts';
 
 const READING_PHASES: readonly string[] = Object.freeze(['ordered', 'launched', 'running']);
 
@@ -21,6 +22,6 @@ export interface FollowInput {
 }
 
 export function followOf(c: WiringContext, watched: readonly string[]): FollowInput {
-  const follow = c.plan.config.base.follow && c.plan.flags.pinnedBase !== true;
+  const follow = followsBase(c.plan);
   return { follow, mayMove: readersOf(c.cell.get()) === 0, watched };
 }

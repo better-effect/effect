@@ -10,6 +10,7 @@ export const FIRST_BACKOFF_MS = 5000;
 export const MAX_BACKOFF_MS = 600_000;
 export const UPDATE_WAIT_MS = 2000;
 export const STABLE_MS = 1_800_000;
+export const QUICK_MS = 60_000;
 
 const DIRECT_FLAGS: readonly string[] = Object.freeze([
   '--help',
@@ -43,14 +44,22 @@ export type Step =
   | { readonly kind: 'end'; readonly code: number }
   | { readonly kind: 'restart'; readonly waitMs: number; readonly backoffMs: number };
 
-export function nextStep(end: ChildEnd, input: StepInput): Step {
-  if (input.personStopped) return { kind: 'end', code: end.code ?? EXIT.interrupted };
+function quickAgain(end: ChildEnd, input: StepInput): boolean {
+  return input.restart > 0 && end.livedMs < QUICK_MS;
+}
+
+function endsHere(end: ChildEnd, input: StepInput): number | undefined {
   const { code } = end;
-  if (code !== null && FINAL_CODES.includes(code)) return { kind: 'end', code };
-  if (code !== null && input.restart === 0 && FIRST_FINAL_CODES.includes(code)) {
-    return { kind: 'end', code };
-  }
-  if (code === EXIT.selfUpdate) {
+  if (input.personStopped) return code ?? EXIT.interrupted;
+  if (code === null) return undefined;
+  if (FINAL_CODES.includes(code)) return code;
+  return input.restart === 0 && FIRST_FINAL_CODES.includes(code) ? code : undefined;
+}
+
+export function nextStep(end: ChildEnd, input: StepInput): Step {
+  const final = endsHere(end, input);
+  if (final !== undefined) return { kind: 'end', code: final };
+  if (end.code === EXIT.selfUpdate && !quickAgain(end, input)) {
     return { kind: 'restart', waitMs: UPDATE_WAIT_MS, backoffMs: FIRST_BACKOFF_MS };
   }
   const waitMs = end.livedMs >= STABLE_MS ? FIRST_BACKOFF_MS : input.backoffMs;

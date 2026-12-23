@@ -338,4 +338,25 @@ describe('supervisor entry: unit tests generated from this BDD description: Give
     expect(result.kind).toBe('ok');
     expect(names).toStrictEqual(['supervisor-start', 'supervisor-restart', 'supervisor-end']);
   });
+
+  it('[AD-SUP-17] a restarted child that ends with 75 within a minute waits like a crash, and a long-lived child or the first child restarts after 2 s (exceptional)', () => {
+    const quick = nextStep(endOf(75, SECOND), {
+      restart: 2,
+      personStopped: false,
+      backoffMs: 10_000,
+    });
+    expect(quick).toStrictEqual({ kind: 'restart', waitMs: 10_000, backoffMs: 20_000 });
+    const longLived = nextStep(endOf(75, HOUR), {
+      restart: 2,
+      personStopped: false,
+      backoffMs: 10_000,
+    });
+    expect(longLived).toStrictEqual({ kind: 'restart', waitMs: 2000, backoffMs: 5000 });
+    const first = nextStep(endOf(75, SECOND), {
+      restart: 0,
+      personStopped: false,
+      backoffMs: 10_000,
+    });
+    expect(first).toStrictEqual({ kind: 'restart', waitMs: 2000, backoffMs: 5000 });
+  });
 });

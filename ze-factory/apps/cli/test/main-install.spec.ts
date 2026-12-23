@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
 import { fakeExec, fakeGit, fakePrompter } from '@better-effect/zf-testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
-import { moveAndInstall } from '../src/main-install.ts';
+import { moveAfterDrain, moveAndInstall } from '../src/main-install.ts';
 import type { MoveInput } from '../src/main-install.ts';
 
 const OLD = 'a'.repeat(40);
@@ -42,6 +42,7 @@ describe('main install: unit tests generated from this BDD description: Given a 
     expect(result.kind === 'ok' ? result.value : undefined).toStrictEqual({
       before: OLD,
       after: NEW,
+      newCode: false,
     });
     expect(exec.calls).toHaveLength(1);
     expect(exec.calls[0]?.cwd).toBe('/main');
@@ -85,5 +86,15 @@ describe('main install: unit tests generated from this BDD description: Given a 
     });
     await run(moveAndInstall({ ...input, git: dirty }));
     expect(exec.calls).toHaveLength(0);
+  });
+
+  it('[AD-RST-16] a move that changed a watched path says newCode, and the drain move installs and moves with the same rules (valid)', async () => {
+    const { input } = rig([{ match: INSTALL }], ['ze-factory/a.ts', 'pnpm-lock.yaml']);
+    const result = await run(moveAndInstall({ ...input, selfWatch: ['ze-factory'] }));
+    expect(result.kind === 'ok' ? result.value.newCode : undefined).toBe(true);
+    const drained = rig([{ match: INSTALL }], ['pnpm-lock.yaml']);
+    await run(moveAfterDrain({ ...drained.input, say: drained.prompter.say }));
+    expect(drained.exec.calls).toHaveLength(1);
+    expect(drained.git.calls.filter((call) => call.method === 'standOn')).toHaveLength(1);
   });
 });

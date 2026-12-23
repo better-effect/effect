@@ -7,15 +7,12 @@ import type { BaseStand } from '@better-effect/zf-worktrees';
 import { readersOf } from './base-follow.ts';
 import { standOnce } from './loop-base.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
+import { followsBase, noteSelfUpdate } from './self-update.ts';
 
 export const BASE_CHECK_MS = 600_000;
 const HOUR_MS = 3_600_000;
 const BASE_KEY = 'base-follow';
 const BASE_HOLD = Object.freeze({ scope: 'runner', cause: 'base-move' } as const);
-
-function following(context: LoopContext): boolean {
-  return context.plan.config.base.follow && context.plan.flags.pinnedBase !== true;
-}
 
 function baseHeld(context: LoopContext): boolean {
   return holdsOf(context.cell.get()).some(
@@ -88,6 +85,7 @@ function followStep(context: LoopContext, memory: LoopMemory, now: number): Op<v
       });
       return;
     }
+    noteSelfUpdate(context, memory, read.value);
     await task.use(lagStep(context, memory, read.value, now));
   });
 }
@@ -98,7 +96,7 @@ function launch(context: LoopContext, memory: LoopMemory, now: number): void {
 }
 
 export function baseStep(context: LoopContext, memory: LoopMemory): void {
-  if (!following(context) || memory.tasks.has(BASE_KEY)) return;
+  if (!followsBase(context.plan) || memory.tasks.has(BASE_KEY)) return;
   const now = context.deps.clock.now();
   if (checkDue(context, memory, now)) launch(context, memory, now);
 }

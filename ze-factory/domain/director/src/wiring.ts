@@ -24,6 +24,7 @@ import {
   RUNNER_FILE_MAX,
 } from '@better-effect/zf-work-order';
 import { followOf } from './base-follow.ts';
+import { selfUpdateSignal } from './self-update.ts';
 import { watchedPaths } from './watched-paths.ts';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
@@ -176,6 +177,6 @@ export function stepsOf(c: WiringContext): Steps {
     readTelemetry: (input) => telemetryOf(c).read(input.runs),
     finishRun: (input) => finishRun(finish, input),
     tickJobs: tickJobsOf(jobPorts),
-    selfUpdateDue: () => valueOp(undefined),
+    selfUpdateDue: () => valueOp(selfUpdateSignal(c.plan, c.cell.get())),
   };
 }

@@ -48,7 +48,7 @@ export interface ContributeDeps {
   ) => Result<readonly SlotName[], CheckFailed>;
 }
 export type ContributeEnd =
-  | { readonly kind: 'done'; readonly code: 0 | 1 }
+  | { readonly kind: 'done'; readonly code: 0 | 1 | 75 }
   | {
       readonly kind: 'go';
       readonly plan: StartPlan;
