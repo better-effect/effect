@@ -27,7 +27,7 @@
 - `planning-bottleneck`: More than 15 pickable plan reviews, or more pickable plans than planners.
 - `watch-minimum`: The watch keeps at least 10 pickable P0 or P1 issues.
 - `retry`: The total attempts of one operation on one item, across all runs, the first attempt included: outage 4, rate-limited 4, ambiguous-write 3, stale 3, credentials-lost 2, unrecognized 2, ownership-lost 1, permission-denied 1, invalid-transition 1. A count of 1 is no retry. setup-named: the budget of the class that the response gets when the setup line is left out.
-- `input-rounds`: 5. At most this many rounds of `needs-input` in one run.
+- `input-rounds`: 12. At most this many rounds of `needs-input` in one run. A model runs no command: each test run, target run or log that it needs is one round, so a code stage needs more rounds than a read of the tracker did.
 - `gate-rounds`: 3. At most this many follow-ups for a failed gate, a refused effect or a wrong result file in one run.
 - `paused-rounds`: 3. A slot continues one item in at most this many paused runs in a row.
 - `pick-wait`: A free slot that found no line picks again every 2 minutes.
