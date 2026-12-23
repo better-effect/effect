@@ -94,6 +94,10 @@ describe('machine checks and guide: unit tests generated from this BDD descripti
     }
     expect(stepOf('ready')[1]).toBe('ALL SET. The bridge runs now.');
     expect(stepOf('nothing')).toEqual(['']);
+    expect(stepOf('window')[1]).toBe(
+      'NOTE: the desk terminal will not show as a tab in the herdr app.',
+    );
+    expect(stepOf('window').some((line) => line.includes('hc attach tap-desk'))).toBe(true);
     expect(Object.isFrozen(STEPS)).toBe(true);
   });
 });

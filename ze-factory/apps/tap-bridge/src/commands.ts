@@ -160,6 +160,34 @@ async function acceptTrust(host: SessionHost, input: CommandInput): Promise<void
   }
 }
 
+function wordOf(value: string | undefined): string | undefined {
+  const word = (value ?? '').trim();
+  return word === '' ? undefined : word;
+}
+
+async function spaceOf(host: SessionHost, input: CommandInput): Promise<string | undefined> {
+  const { variables } = DEFAULT_SESSION_HOST;
+  const named = wordOf(input.env[variables.placement]);
+  const terminal = wordOf(input.env[variables.terminal]);
+  if (named !== undefined || terminal === undefined) return named;
+  const read = await host.placementOf(terminal)({});
+  return read.kind === 'ok' ? wordOf(read.value) : undefined;
+}
+
+async function shown(
+  host: SessionHost,
+  input: CommandInput,
+  exists: boolean,
+): Promise<string | undefined> {
+  const space = await spaceOf(host, input);
+  if (space === undefined) {
+    for (const line of stepOf('window').slice(1)) input.print(line);
+    return undefined;
+  }
+  if (exists) await host.place(TERMINAL_NAME, space)({});
+  return space;
+}
+
 async function ensureSession(
   host: SessionHost,
   input: CommandInput,
@@ -169,7 +197,9 @@ async function ensureSession(
   if (terminals.kind !== 'ok') return terminals;
   const shell = input.env['SHELL'] ?? DEFAULT_SHELL;
   const desk = path.join(input.home, FILES.desk);
-  if (terminals.value.some((terminal) => terminal.name === TERMINAL_NAME)) {
+  const exists = terminals.value.some((terminal) => terminal.name === TERMINAL_NAME);
+  const placement = await shown(host, input, exists);
+  if (exists) {
     const foreground = await host.foreground(TERMINAL_NAME)({});
     const script = path.join(input.home, FILES.start);
     if (foreground.kind === 'ok' && isSession(foreground.value, CLAUDE_BINARY, script)) {
@@ -179,9 +209,13 @@ async function ensureSession(
     input.print('The desk terminal has no Claude session. The bridge starts it again.');
     await host.keys(TERMINAL_NAME, ['ctrl+c'])({});
   } else {
-    const opened = await host.open({ name: TERMINAL_NAME, cwd: desk, shell, where: WHERE_LABEL })(
-      {},
-    );
+    const opened = await host.open({
+      name: TERMINAL_NAME,
+      cwd: desk,
+      shell,
+      where: WHERE_LABEL,
+      placement,
+    })({});
     if (opened.kind !== 'ok') return opened;
   }
   const line = launchLine(command, desk, shellKindOf(shell) ?? 'posix');
