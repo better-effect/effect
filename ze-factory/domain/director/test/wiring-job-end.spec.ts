@@ -90,6 +90,7 @@ describe('wiring jobs: unit tests generated from this BDD description: Given a j
     await valueOf(base.core.send(SAMPLE_SLOT, "'claude'"));
     base.core.failNext('keys', 'unreachable');
     base.core.failNext('keys', 'unreachable');
+    base.core.failNext('keys', 'unreachable');
     const ended = await valueOf(ports.clear(SAMPLE_SLOT, 'Job order'));
     expect(ended).toBe('needs-person');
     expect(removals(base)).toStrictEqual([]);
