@@ -91,6 +91,15 @@ export function writeText(file: string, content: string, mode?: number): Answer<
   });
 }
 
+export function rotateLog(file: string, limit: number): Answer<boolean> {
+  return attempt(() => {
+    const found = statSync(file, { throwIfNoEntry: false });
+    if (found?.isFile() !== true || found.size <= limit) return false;
+    renameSync(file, `${file}.1`);
+    return true;
+  });
+}
+
 export function copyFile(from: string, to: string, mode?: number): Answer<void> {
   return attempt(() => {
     mkdirSync(path.dirname(to), { recursive: true });
