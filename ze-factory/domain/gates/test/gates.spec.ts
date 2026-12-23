@@ -689,7 +689,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       gate: 'red-scope',
       findings: [
         {
-          what: 'the red scope check failed',
+          what: 'the red scope check failed: RED scope (Q42, Q43): files outside RED scope since abcdef1: | tools/config/x.json',
           logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-red-scope.log`],
           exit: undefined,
         },

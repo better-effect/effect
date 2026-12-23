@@ -122,12 +122,28 @@ function redScopeEnv(i: GateInput, branch: string, token: string): Environment {
   };
 }
 
+const RED_SCOPE_LINE = 'red-scope: ';
+const OUTSIDE_LINE = 'files outside RED scope';
+const RED_SCOPE_SHOWN = 8;
+const RED_SCOPE_WIDTH = 200;
+
+export function redScopeWhy(stdout: string): string {
+  const all = stdout.split(/\r?\n/u).map((line) => line.trim());
+  const outside = all.findIndex((line) => line.includes(OUTSIDE_LINE));
+  const paths = outside < 0 ? [] : all.slice(outside, all.indexOf('', outside) >>> 0);
+  const lines = [...paths, ...all.filter((line) => line.startsWith(RED_SCOPE_LINE))];
+  if (lines.length === 0) return 'the red scope check failed';
+  const shown = lines.slice(0, RED_SCOPE_SHOWN).map((line) => line.slice(0, RED_SCOPE_WIDTH));
+  const more = lines.length - shown.length;
+  return `the red scope check failed: ${shown.join(' | ')}${more > 0 ? ` | and ${String(more)} more in the log` : ''}`;
+}
+
 function redScopeStep(ran: Ran): Step {
   const output = `${ran.stdout}\n${ran.stderr}`;
   const unread = output.includes(RED_SCOPE_UNREAD);
   if (ran.code === 0 && !unread) return { kind: 'ok' };
   if (!unread && !RED_SCOPE_VERDICT.test(ran.stdout)) return verdictLess('red-scope', ran);
-  const reason = unread ? unreadReason(output) : 'the red scope check failed';
+  const reason = unread ? unreadReason(output) : redScopeWhy(ran.stdout);
   if (unread && !PLAN_FACT.test(reason)) return toolFault('red-scope', reason);
   return followUp('red-scope', reason, [ran.log], unread ? RED_SCOPE_UNREAD_EXIT : undefined);
 }
