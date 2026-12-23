@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_WORKERS } from './constants.ts';
+import { DEFAULT_MAX_WORKERS, TEAM_STOP_READ_EVERY_MS } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { Command, HarnessID, JobName } from './model.ts';
 
@@ -141,6 +141,9 @@ export function holdPolicyOf(
   scope: HoldScope,
   cause: HoldCause,
 ): HoldPolicy {
+  if (scope === 'runner' && cause === 'team-stop') {
+    return { baseMs: TEAM_STOP_READ_EVERY_MS, maxMs: TEAM_STOP_READ_EVERY_MS };
+  }
   if (scope === 'runner') {
     return { baseMs: breakers.holdBaseSeconds * 1000, maxMs: breakers.holdMaxMinutes * MINUTE_MS };
   }

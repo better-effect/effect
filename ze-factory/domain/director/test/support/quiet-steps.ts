@@ -103,5 +103,7 @@ export function quietSteps(): Steps {
     finishRun: () => done({ kind: 'no-run' }),
     tickJobs: () => done(undefined),
     selfUpdateDue: () => done(undefined),
+    probeHold: () => done({ kind: 'passed' }),
+    postHoldEscalation: () => done(true),
   };
 }

@@ -4,16 +4,18 @@ import type {
   DirectorState,
   Outcome,
   ReleaseReason,
+  RunEndClass,
+  SlotRecord,
 } from '@better-effect/zf-model';
 import {
   CAP_DRAIN_CAUSE,
-  STOP_CAUSE,
+  boundedEvidence,
   directorFailuresAfter,
   failureExpired,
   isDirectorSideCause,
   isGateFaultCause,
-  isTransientCause,
   isoOf,
+  runEndClassOf,
 } from '@better-effect/zf-model';
 
 export const RELEASE_OF: Readonly<Record<Outcome, 'by-result' | 'none'>> = Object.freeze({
@@ -69,6 +71,20 @@ interface Times {
   readonly failureWindowMs: number;
 }
 
+export interface EndWindows {
+  readonly runnerWindowMs: number;
+  readonly environmentWindowMs: number;
+}
+
+const ENVIRONMENT_COOLDOWN_BASE_MS = 300_000;
+const ENVIRONMENT_COOLDOWN_MAX_MS = 14_400_000;
+const ENVIRONMENT_ENDS_MAX = 500;
+const DOUBLINGS_MAX = 16;
+
+function endClassOf(end: AfterEnd): RunEndClass {
+  return runEndClassOf(end.outcome, end.cause);
+}
+
 function counted(parts: {
   readonly failures: number;
   readonly failedAt: string | undefined;
@@ -89,9 +105,7 @@ function isCapCut(end: AfterEnd): boolean {
 }
 
 function countsAsModelFailure(end: AfterEnd): boolean {
-  if (isCapCut(end)) return true;
-  if (end.outcome !== 'failed') return false;
-  return end.cause === undefined || !isDirectorSideCause(end.cause);
+  return isCapCut(end) || endClassOf(end) === 'model';
 }
 
 function staleCount(old: Cooldown | undefined, end: AfterEnd, times: Times): boolean {
@@ -105,11 +119,9 @@ function directorAfter(
   end: AfterEnd,
   times: Times,
 ): Cooldown['director'] {
-  if (end.outcome !== 'failed') return undefined;
-  const { cause } = end;
-  if (cause === undefined || isTransientCause(cause)) return director;
+  if (endClassOf(end) !== 'environment') return undefined;
   const moment = { now: times.now, ms: times.failureWindowMs, stage: end.stage };
-  return directorFailuresAfter(director, cause, moment);
+  return directorFailuresAfter(director, end.cause ?? end.outcome, moment);
 }
 
 function failuresOf(old: Cooldown | undefined, end: AfterEnd, times: Times): Counted {
@@ -146,12 +158,27 @@ function resetCount(
 }
 
 function movesLabel(end: AfterEnd): boolean {
-  return end.moved && end.outcome !== 'failed' && !isDirectorSideCause(end.cause);
+  const environment = endClassOf(end) === 'environment';
+  return end.moved && end.outcome !== 'failed' && !environment && !isDirectorSideCause(end.cause);
 }
 
 function setsCooldown(end: AfterEnd): boolean {
   const unmoved = !end.moved && STAYED.includes(end.outcome);
-  return end.outcome === 'failed' || end.made || unmoved || end.released === 'stopped';
+  const environment = endClassOf(end) === 'environment';
+  return (
+    end.outcome === 'failed' || end.made || unmoved || end.released === 'stopped' || environment
+  );
+}
+
+export function environmentCooldownMs(count: number): number {
+  const doublings = Math.min(Math.max(count - 1, 0), DOUBLINGS_MAX);
+  return Math.min(ENVIRONMENT_COOLDOWN_BASE_MS * 2 ** doublings, ENVIRONMENT_COOLDOWN_MAX_MS);
+}
+
+function cooldownLengthOf(end: AfterEnd, tally: Counted, times: Times): number {
+  return endClassOf(end) === 'environment'
+    ? environmentCooldownMs(tally.director?.count ?? 1)
+    : times.cooldownMs;
 }
 
 function cooldownsOf(
@@ -164,30 +191,89 @@ function cooldownsOf(
   const kept = movesLabel(end) ? resetCount(state.cooldowns, issue) : state.cooldowns;
   if (!setsCooldown(end)) return kept;
   const old = kept.find((cooldown) => cooldown.issue === issue);
+  const counts = failuresOf(old, end, times);
   const next: Cooldown = {
     issue,
-    until: isoOf(times.now + times.cooldownMs),
+    until: isoOf(times.now + cooldownLengthOf(end, counts, times)),
     why: end.cause ?? end.outcome,
-    ...failuresOf(old, end, times),
+    ...counts,
   };
   return [...kept.filter((cooldown) => cooldown.issue !== issue), next];
 }
 
 function slotFailureOf(end: AfterEnd, before: number): number {
-  if (end.outcome === 'stopped') return before;
-  if (end.outcome !== 'failed') return 0;
-  return end.cause === STOP_CAUSE || isTransientCause(end.cause) ? before : before + 1;
+  const kind = endClassOf(end);
+  if (kind === 'model') return before + 1;
+  return kind === 'none' ? 0 : before;
 }
 
-function countersAfter(counters: Counters, end: AfterEnd, now: number): Counters {
-  const failed =
-    end.outcome === 'failed'
-      ? { ...counters, failedAt: [...counters.failedAt, isoOf(now)] }
-      : counters;
+export function withinWindow(at: string, now: number, windowMs: number): boolean {
+  const stamp = Date.parse(at);
+  return !Number.isNaN(stamp) && now - Math.min(stamp, now) < windowMs;
+}
+
+function failedAtAfter(counters: Counters, kind: RunEndClass, now: number, ms: number) {
+  const added = kind === 'model' ? [...counters.failedAt, isoOf(now)] : counters.failedAt;
+  return added.filter((at) => withinWindow(at, now, ms));
+}
+
+function environmentEndsAfter(
+  counters: Counters,
+  end: AfterEnd,
+  now: number,
+  ms: number,
+): Counters['environmentEnds'] {
+  const kept = counters.environmentEnds ?? [];
+  const isEnvironment = endClassOf(end) === 'environment';
+  if (!isEnvironment && counters.environmentEnds === undefined) return undefined;
+  const entry = { at: isoOf(now), cause: boundedEvidence(end.cause ?? 'unrecognized') };
+  const added = isEnvironment ? [...kept, entry] : kept;
+  return added.filter((each) => withinWindow(each.at, now, ms)).slice(-ENVIRONMENT_ENDS_MAX);
+}
+
+function gateFaultsAfter(counters: Counters, end: AfterEnd, issue: number): Counters {
   if (isGateFaultCause(end.cause)) {
-    return { ...failed, gateFaultsInRow: (counters.gateFaultsInRow ?? 0) + 1 };
+    if (counters.gateFaultIssue === issue) return counters;
+    return {
+      ...counters,
+      gateFaultsInRow: (counters.gateFaultsInRow ?? 0) + 1,
+      gateFaultIssue: issue,
+    };
   }
-  return counters.gateFaultsInRow === undefined ? failed : { ...failed, gateFaultsInRow: 0 };
+  if (endClassOf(end) !== 'none') return counters;
+  const { gateFaultIssue: dropped, ...rest } = counters;
+  if (dropped === undefined && counters.gateFaultsInRow === undefined) return counters;
+  return counters.gateFaultsInRow === undefined ? rest : { ...rest, gateFaultsInRow: 0 };
+}
+
+function countersAfter(
+  counters: Counters,
+  end: AfterEnd,
+  now: number,
+  windows: EndWindows,
+  issue: number,
+): Counters {
+  const environmentEnds = environmentEndsAfter(counters, end, now, windows.environmentWindowMs);
+  const failedAt = failedAtAfter(counters, endClassOf(end), now, windows.runnerWindowMs);
+  const base = {
+    ...counters,
+    failedAt,
+    ...(environmentEnds === undefined ? {} : { environmentEnds }),
+  };
+  return gateFaultsAfter(base, end, issue);
+}
+
+const WAKING: readonly string[] = Object.freeze(['completed', 'handed-off']);
+
+function wakesOthers(end: AfterEnd): boolean {
+  return end.moved && WAKING.includes(end.outcome);
+}
+
+function woken(item: SlotRecord, now: number, wake: boolean): SlotRecord {
+  if (!wake) return item;
+  const idle = item.role === 'worker' && item.phase === 'free' && item.run === null;
+  const later = item.nextPickAt === null || Date.parse(item.nextPickAt) > now;
+  return idle && later ? { ...item, nextPickAt: isoOf(now) } : item;
 }
 
 export function afterRun(
@@ -198,13 +284,14 @@ export function afterRun(
   cooldownMs: number,
   breakerMs: number,
   failureWindowMs: number,
+  windows: EndWindows,
 ): DirectorState {
   const record = state.slots.find((item) => item.slot === slot);
   const issue = record?.run?.issue;
   if (record === undefined || issue === undefined) return state;
   return {
     ...state,
-    counters: countersAfter(state.counters, end, now),
+    counters: countersAfter(state.counters, end, now, windows, issue),
     cooldowns: cooldownsOf(state, issue, end, { now, cooldownMs, failureWindowMs }),
     slots: state.slots.map((item) =>
       item.slot === slot
@@ -215,7 +302,7 @@ export function afterRun(
             failedInRow: slotFailureOf(end, item.failedInRow),
             nextPickAt: end.kept ? isoOf(now + breakerMs) : item.nextPickAt,
           }
-        : item,
+        : woken(item, now, wakesOthers(end)),
     ),
   };
 }

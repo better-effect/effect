@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { isoOf, leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
+import { DEFAULT_TUNING, isoOf, leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
 import type { RunRecord, SlotRecord, StateError } from '@better-effect/zf-model';
 import {
   FATAL_CLASSES,
@@ -31,6 +31,7 @@ import {
   teamStopLine,
 } from '../src/stop.ts';
 import { HURRY_STEP_MS } from '../src/stop-policy.ts';
+import { breakerHolds } from '../src/breakers.ts';
 import { leaseRecord } from '@better-effect/zf-jobs';
 import type { EndLineResult } from '@better-effect/zf-jobs';
 import type { EndReport, StopSignal } from '../src/steps.ts';
@@ -41,6 +42,7 @@ import {
   SAMPLE_SWEEP_LOG,
   SAMPLE_TIME,
   sampleIssue,
+  sampleLimits,
   sampleRun,
   sampleSlot,
   sampleState,
@@ -169,8 +171,8 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(kind({ previous, stopFile: 'drain' })).toBe(previous);
   });
 
-  it('[ADST-06] a team stop line drains with the cause sweep-log, and a done --once drains with the reason once and no hold cause', () => {
-    expect(kind({ teamStop: 'STOP CONTRIBUTE' })).toMatchObject({ kind: 'drain', by: 'sweep-log' });
+  it('[ADST-06] a team stop line drains nothing, it is a hold of the claims, and a done --once drains with the reason once and no hold cause', () => {
+    expect(kind({ teamStop: 'STOP CONTRIBUTE' })).toMatchObject({ kind: 'none' });
     expect(kind({ onceDone: true })).toMatchObject({
       kind: 'drain',
       by: undefined,
@@ -191,9 +193,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
   });
 
   it('[ADST-08] capsReached with every cap null gives nothing', () => {
-    expect(
-      capsReached({ state: sampleState(), now: SAMPLE_TIME, fatal: undefined }),
-    ).toBeUndefined();
+    expect(capsReached({ state: sampleState(), now: SAMPLE_TIME })).toBeUndefined();
   });
 
   it('[ADST-09] --max-items stops at the count, not before', () => {
@@ -202,7 +202,6 @@ describe('stop: unit tests generated from this BDD description: Given the signal
       capsReached({
         state: sampleState({ caps, counters: { runs, prsOpened: 0, failedAt: [] } }),
         now: SAMPLE_TIME,
-        fatal: undefined,
       });
     expect(at(1)).toBeUndefined();
     expect(at(3)).toMatchObject({
@@ -224,7 +223,6 @@ describe('stop: unit tests generated from this BDD description: Given the signal
           ),
         }),
         now: SAMPLE_TIME,
-        fatal: undefined,
       });
     expect(at([1, 0])).toBeUndefined();
     expect(at([1, 3])).toMatchObject({
@@ -243,44 +241,40 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     };
     const state = sampleState({ caps });
     const started = Date.parse(state.startedAt);
-    expect(capsReached({ state, now: started + 29 * 60_000, fatal: undefined })).toBeUndefined();
-    expect(capsReached({ state, now: started + 30 * 60_000, fatal: undefined })).toMatchObject({
+    expect(capsReached({ state, now: started + 29 * 60_000 })).toBeUndefined();
+    expect(capsReached({ state, now: started + 30 * 60_000 })).toMatchObject({
       cap: { flag: 'max-minutes', current: 30, configured: 30 },
       reason: 'cap',
     });
   });
 
-  it('[ADST-12] six failed runs in 30 minutes trip the breaker; five, or six over 31 minutes, do not', () => {
-    const at = (offsets: readonly number[]) =>
-      capsReached({
-        state: sampleState({
-          counters: {
-            runs: 0,
-            prsOpened: 0,
-            failedAt: offsets.map((offset) => isoOf(SAMPLE_TIME - offset * 60_000)),
-          },
-        }),
-        now: SAMPLE_TIME,
-        fatal: undefined,
+  it('[ADST-12] six failed runs in 30 minutes give no stop signal, and start the failed-runs hold; five, or six over 31 minutes, start nothing (valid, invalid)', () => {
+    const at = (offsets: readonly number[]) => {
+      const state = sampleState({
+        counters: {
+          runs: 0,
+          prsOpened: 0,
+          failedAt: offsets.map((offset) => isoOf(SAMPLE_TIME - offset * 60_000)),
+        },
       });
-    expect(at([1, 2, 3, 4, 5, 6])).toMatchObject({
-      kind: 'drain',
-      by: 'breaker',
-      reason: 'breaker',
-    });
-    expect(at([1, 2, 3, 4, 5])).toBeUndefined();
-    expect(at([31, 32, 33, 34, 35, 36])).toBeUndefined();
+      return {
+        signal: capsReached({ state, now: SAMPLE_TIME }),
+        holds: breakerHolds({
+          state,
+          now: SAMPLE_TIME,
+          limits: sampleLimits(),
+          breakers: DEFAULT_TUNING.breakers,
+        }).map((start) => start.cause),
+      };
+    };
+    expect(at([1, 2, 3, 4, 5, 6])).toStrictEqual({ signal: undefined, holds: ['failed-runs'] });
+    expect(at([1, 2, 3, 4, 5])).toStrictEqual({ signal: undefined, holds: [] });
+    expect(at([31, 32, 33, 34, 35, 36])).toStrictEqual({ signal: undefined, holds: [] });
   });
 
-  it('[ADST-13] a fatal class trips the breaker; another class does not', () => {
-    for (const fatal of FATAL_CLASSES) {
-      expect(capsReached({ state: sampleState(), now: SAMPLE_TIME, fatal })).toMatchObject({
-        reason: 'breaker',
-      });
-    }
-    expect(
-      capsReached({ state: sampleState(), now: SAMPLE_TIME, fatal: 'outage' }),
-    ).toBeUndefined();
+  it('[ADST-13] a fatal class gives no stop signal from capsReached, the control step confirms it with a probe (valid)', () => {
+    expect(FATAL_CLASSES).toStrictEqual(['credentials-lost', 'permission-denied', 'runner-fault']);
+    expect(capsReached({ state: sampleState(), now: SAMPLE_TIME })).toBeUndefined();
   });
 
   it('[ADST-14] teamStopLine matches the bare line and the line for the prefix, and nothing else', () => {
@@ -319,10 +313,11 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     for (const reason of ['breaker', 'error', 'crash'] as const) expect(exitCodeOf(reason)).toBe(4);
   });
 
-  it('[ADST-18] slotTripped needs three failed runs in a row of a worker', () => {
-    expect(slotTripped(sampleSlot({ failedInRow: 2 }))).toBe(false);
-    expect(slotTripped(sampleSlot({ failedInRow: 3 }))).toBe(true);
-    expect(slotTripped(sampleSlot({ failedInRow: 3, role: 'sweep' }))).toBe(false);
+  it('[ADST-18] slotTripped needs the limit of model failures in a row of a worker', () => {
+    expect(slotTripped(sampleSlot({ failedInRow: 2 }), 3)).toBe(false);
+    expect(slotTripped(sampleSlot({ failedInRow: 3 }), 3)).toBe(true);
+    expect(slotTripped(sampleSlot({ failedInRow: 3 }), 4)).toBe(false);
+    expect(slotTripped(sampleSlot({ failedInRow: 3, role: 'sweep' }), 3)).toBe(false);
   });
 
   it('[ADST-19] the lines: stopping, status, table, live claim, the stamp of a run and the end line input', () => {
@@ -465,16 +460,21 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.cell.get().hold).toBeNull();
   });
 
-  it('[ADST-25] checkBreakers parks a slot with three failed runs once, with one notification', async () => {
+  it('[ADST-25] checkBreakers parks a slot with three model failures once, with one notification and a record of the park', async () => {
     const r = stopRig({ slots: [sampleSlot({ failedInRow: 3 })] });
     const first = await value(checkBreakers(r.ports, { now: SAMPLE_TIME }));
-    expect(first).toStrictEqual(['mbp-worker-1: 3 failed runs in a row. A person looks at it.']);
+    expect(first).toHaveLength(1);
+    expect(first[0]).toContain('mbp-worker-1: 3 model failures in a row. The slot rests until ');
     expect(slotOf(r, 'mbp-worker-1')?.session.state).toBe('needs-person');
+    expect(r.cell.get().holds).toMatchObject([
+      { scope: 'slot:mbp-worker-1', cause: 'model-failures', attempt: 1, probing: false },
+    ]);
     const second = await value(checkBreakers(r.ports, { now: SAMPLE_TIME }));
     expect(second).toStrictEqual([]);
     expect(
       r.core.calls.filter(
-        (call) => call.method === 'label' && JSON.stringify(call.args).includes('needs you'),
+        (call) =>
+          call.method === 'label' && JSON.stringify(call.args).includes('parked: model-failures'),
       ),
     ).toHaveLength(1);
   });
@@ -879,34 +879,58 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.log.events.some((entry) => entry.event === 'lease-left-live')).toBe(true);
   });
 
-  it('[ADST-50] two runs in a row that ended as gate-tool-fault trip the breaker with a clear reason, and one does not (invalid, valid)', () => {
+  it('[ADST-50] two gate-tool-faults of different items give no stop signal and one gate-tools hold, and one fault starts nothing (valid, invalid)', () => {
     const counters = (gateFaultsInRow: number) => ({
       ...sampleState().counters,
       gateFaultsInRow,
     });
-    const tripped = capsReached({
-      state: { ...sampleState(), counters: counters(2) },
-      now: SAMPLE_TIME,
-      fatal: undefined,
-    });
-    expect(tripped).toMatchObject({
-      kind: 'drain',
-      by: 'breaker',
-      reason: 'breaker',
-      why: '2 runs in a row ended as gate-tool-fault',
-    });
-    expect(
-      capsReached({
-        state: { ...sampleState(), counters: counters(1) },
+    const starts = (count: number) =>
+      breakerHolds({
+        state: { ...sampleState(), counters: counters(count) },
         now: SAMPLE_TIME,
-        fatal: undefined,
-      }),
+        limits: sampleLimits(),
+        breakers: DEFAULT_TUNING.breakers,
+      });
+    expect(
+      capsReached({ state: { ...sampleState(), counters: counters(2) }, now: SAMPLE_TIME }),
     ).toBeUndefined();
+    expect(starts(2).map((start) => [start.scope, start.cause])).toStrictEqual([
+      ['runner', 'gate-tools'],
+    ]);
+    expect(starts(1)).toStrictEqual([]);
   });
 
   it('[ADST-51] exitCodeOf gives 75 for self-update, and the other reasons keep their codes (valid, invalid)', () => {
     expect(exitCodeOf('self-update')).toBe(75);
     expect(exitCodeOf('drain')).toBe(0);
     expect(exitCodeOf('error')).toBe(4);
+  });
+
+  it('[ADST-52] runTable prints the last 50 summaries only, and prints a short ledger whole (valid, exceptional)', () => {
+    const ledger = Array.from({ length: 70 }, (_, at) => ({
+      slot: 'a',
+      issue: at,
+      state: 'red',
+      outcome: 'completed',
+      minutes: 1,
+      tokens: 5,
+    }));
+    const lines = runTable(ledger);
+    expect(lines).toHaveLength(50);
+    expect(lines[0]).toBe('a  #20  red  completed  1 min  5 tokens');
+    expect(lines.at(-1)).toBe('a  #69  red  completed  1 min  5 tokens');
+    expect(runTable(ledger.slice(0, 3))).toHaveLength(3);
+    expect(runTable([])).toStrictEqual([]);
+  });
+
+  it('[ADST-53] endLineInputOf takes the counts it is given in place of the counts of the ledger (valid, invalid)', () => {
+    const ledger = [
+      { slot: 'a', issue: 7, state: 'red', outcome: 'completed', minutes: 12, tokens: undefined },
+    ];
+    const counts = new Map([['failed', 9]]);
+    expect(endLineInputOf('drain', ledger, [], 0, counts).outcomes).toStrictEqual(counts);
+    expect(endLineInputOf('drain', ledger, [], 0).outcomes).toStrictEqual(
+      new Map([['completed', 1]]),
+    );
   });
 });

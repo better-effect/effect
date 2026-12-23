@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUNNER_FAULT_CLASS } from '@better-effect/zf-model';
+import { RUNNER_FAULT_CLASS, TICK_MS } from '@better-effect/zf-model';
 import type { SlotRecord } from '@better-effect/zf-model';
 import type { Pick } from '@better-effect/tools-pick';
 import type { CandidatePorts } from './candidate-ports.ts';
@@ -9,10 +9,9 @@ import { noteOnce } from './candidate-skip.ts';
 const GATED_STATES: readonly string[] = Object.freeze(['red', 'green', 'plan']);
 const EVENT_KEY = 'gate-start-refused';
 
-export interface StartRefused {
-  readonly kind: 'fatal';
-  readonly fatal: typeof RUNNER_FAULT_CLASS;
-}
+export type StartRefused =
+  | { readonly kind: 'fatal'; readonly fatal: typeof RUNNER_FAULT_CLASS }
+  | { readonly kind: 'next' };
 
 export function startRefusedOf(
   ports: CandidatePorts,
@@ -22,7 +21,13 @@ export function startRefusedOf(
     const { slot, line, state } = input;
     if (ports.startRefusal === undefined || !GATED_STATES.includes(state)) return undefined;
     const why = await ctx.use(ports.startRefusal(state));
-    if (why === undefined) return undefined;
+    if (why === undefined) {
+      ports.startFinding.set(undefined);
+      return undefined;
+    }
+    const now = ports.clock.now();
+    const first = ports.startFinding.at();
+    if (first === undefined) ports.startFinding.set(now);
     noteOnce(ports, EVENT_KEY, () => {
       ports.log.event({
         slot: slot.slot,
@@ -31,6 +36,7 @@ export function startRefusedOf(
       });
       ports.log.warn(`contribute: no claim, a gate cannot start in the main clone: ${why}`);
     });
-    return { kind: 'fatal', fatal: RUNNER_FAULT_CLASS };
+    const stayed = first !== undefined && now - first >= TICK_MS;
+    return stayed ? { kind: 'fatal', fatal: RUNNER_FAULT_CLASS } : { kind: 'next' };
   });
 }

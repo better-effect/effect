@@ -157,7 +157,7 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     expect(world.failure()).toBeUndefined();
   });
 
-  it('[ADE-12] a session whose model cannot be proven never gets the work order: the run is claimed, the harness is ended, the run fails once with start-needs-person and the claim is released (invalid)', async () => {
+  it('[ADE-12] a session whose model cannot be proven never gets the work order: the run is claimed, the slot is parked and only the exit keys of the harness go to its screen, the run fails once with start-needs-person and the claim is released (invalid)', async () => {
     const world = e2eWorld({ issues: [issue(7)], proof: false });
     world.start();
     expect(await world.until(() => released(world, 7))).toBe(true);
@@ -169,6 +169,11 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     expect(typed.some((text) => text.startsWith('/bin/sh -c '))).toBe(true);
     expect(world.comments(7).some((body) => body.includes('start-needs-person'))).toBe(true);
     expect(world.tracker.refs()).toStrictEqual([]);
+    expect(world.files.written.at(-1)?.holds).toMatchObject([{ cause: 'start-screen' }]);
+    const keys = world.inner.calls
+      .filter((call) => call.method === 'keys')
+      .map((call) => JSON.stringify(call.args[1]));
+    expect(keys.every((text) => text === '["ctrl+c","ctrl+c"]')).toBe(true);
   });
 
   it('[ADE-13] an item with the live claim of another worker is left alone and the next item is taken', async () => {

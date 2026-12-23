@@ -28,7 +28,7 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 | An item has a decision issue as its blocker                  | valid       | `MODEL_DECISION_LABELS`                 | the line stays in the list                                               | PK-95, ADCA-84            |
 | The WIP doc differs from the code                            | invalid     | the section "WIP limits" of `claims.md` | the doc names the steps of `walkLines`                                   | doc                       |
 | `--first` names an item that is not pickable                 | valid       | `serveSlot`                             | one note, no claim                                                       | ADCA-05                   |
-| An item has 3 failed or expired runs in a stage in 7 days    | exceptional | `escalationCheck`                       | `wait:owner` and one `NEEDS-HUMAN escalation` comment                    | ADES-01, ADES-02          |
+| An item has 3 failed runs in a stage in 7 days               | exceptional | `escalationCheck`                       | `wait:owner` and one `NEEDS-HUMAN escalation` comment                    | ADES-01, ADES-02          |
 | An item has 6 verdicts with findings, or 6 `DISPUTE` markers | exceptional | `escalationCheck`                       | the same escalation                                                      | ADES-10, ADES-11          |
 | The pick tool does not know the vendor of a model            | invalid     | `vendorRulesOf` from the models file    | the vendor is read from the line of `models.md`                          | PK-98, PK-99              |
 

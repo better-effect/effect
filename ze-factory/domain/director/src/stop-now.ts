@@ -17,7 +17,14 @@ import { leaseLeftLine, pressEscape, releaseJobLeases } from './stop-jobs.ts';
 import type { LeaseLeft } from './stop-jobs.ts';
 import type { StopPorts } from './stop-ports.ts';
 import { isReleased, releaseWithin } from './stop-release.ts';
-import type { EndReport, LiveClaim, RunControls, RunSummary, StopNowReport } from './steps.ts';
+import type {
+  EndAllInput,
+  EndReport,
+  LiveClaim,
+  RunControls,
+  RunSummary,
+  StopNowReport,
+} from './steps.ts';
 
 function stoppedLine(hostName: string): string {
   return `contribute: stopped. The sessions stay in ${hostName}. Start again with pnpm contribute.`;
@@ -131,10 +138,17 @@ function postEnd(
     readonly live: readonly LiveClaim[];
     readonly usageUnknown: number;
     readonly cap?: CapReading;
+    readonly counts?: ReadonlyMap<string, number>;
   },
 ): Op<boolean> {
   return op('stop-post-end')(async (ctx) => {
-    const line = endLineInputOf(input.reason, input.ledger, input.live, input.usageUnknown);
+    const line = endLineInputOf(
+      input.reason,
+      input.ledger,
+      input.live,
+      input.usageUnknown,
+      input.counts,
+    );
     const posted = await ctx.use(
       settle(ports.endLine(input.cap ? { ...line, cap: input.cap } : line)),
     );
@@ -228,18 +242,7 @@ function liveOf(
   });
 }
 
-export function endAll(
-  ports: StopPorts,
-  input: {
-    readonly reason: EndReason;
-    readonly ledger: readonly RunSummary[];
-    readonly live: readonly LiveClaim[];
-    readonly runs: RunControls;
-    readonly usageUnknown: number;
-    readonly hurry?: boolean;
-    readonly cap?: CapReading;
-  },
-): Op<EndReport> {
+export function endAll(ports: StopPorts, input: EndAllInput): Op<EndReport> {
   return op('stop-end-all')(async (ctx) => {
     const hurry = input.hurry === true;
     const live = await ctx.use(liveOf(ports, input, hurry));

@@ -147,7 +147,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
     });
   });
 
-  it('[ADDF-07] the skip line says failed N times for the model and names the agent-director with its last cause (valid)', () => {
+  it('[ADDF-07] the skip line says failed N times for the model, and a director count of 2 skips nothing (valid)', () => {
     expect(skipWhyOf(cooldown({ failures: 2, failedAt: FRESH }), WINDOW)).toBe(
       `failed 2 runs in 24 hours, pickable again at ${FRESH_PICKABLE}`,
     );
@@ -155,10 +155,10 @@ describe('director-fault: unit tests generated from this BDD description: Given 
       why: 'start-exited',
       director: { count: 2, cause: 'start-exited', at: FRESH },
     });
-    expect(skipWhyOf(director, WINDOW)).toBe('the agent-director failed 2 times: start-exited');
+    expect(skipWhyOf(director, WINDOW)).toBeUndefined();
   });
 
-  it('[ADDF-08] either count at 2 skips and the model count is named first when both are at 2 (exceptional)', () => {
+  it('[ADDF-08] the model count at 2 skips and is named, whatever the director count is (exceptional)', () => {
     const both = cooldown({
       failures: 2,
       failedAt: FRESH,
@@ -169,7 +169,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
     );
   });
 
-  it('[ADDF-09] one model failure and one director failure give no skip, the third run is never free (invalid)', () => {
+  it('[ADDF-09] one model failure and any director count give no skip, and the third model failure skips (invalid)', () => {
     expect(skipWhyOf(cooldown({ failures: 1 }), WINDOW)).toBeUndefined();
     const mixed = cooldown({
       failures: 1,
@@ -185,7 +185,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
       `failed 3 runs in 24 hours, pickable again at ${FRESH_PICKABLE}`,
     );
     const total = cooldown({ failures: 1, director: { count: 2, cause: 'x', at: FRESH } });
-    expect(skipWhyOf(total, WINDOW)).toBe('the agent-director failed 2 times: x');
+    expect(skipWhyOf(total, WINDOW)).toBeUndefined();
   });
 
   it('[ADDF-10] the state schema accepts a cooldown with and with no director record, and refuses a bad one and an older version (invalid)', () => {
@@ -245,14 +245,14 @@ describe('director-fault: unit tests generated from this BDD description: Given 
     );
   });
 
-  it('[ADDF-13] an old model failure does not hide a director count at 2, and a failedAt that is no date counts as old (exceptional)', () => {
+  it('[ADDF-13] an old model failure with a director count at 2 skips nothing, and a failedAt that is no date counts as old (exceptional)', () => {
     const old = new Date(NOW - 30 * HOUR).toISOString();
     const both = cooldown({
       failures: 2,
       failedAt: old,
       director: { count: 2, cause: 'start-exited', at: FRESH },
     });
-    expect(skipWhyOf(both, WINDOW)).toBe('the agent-director failed 2 times: start-exited');
+    expect(skipWhyOf(both, WINDOW)).toBeUndefined();
     const total = cooldown({
       failures: 1,
       failedAt: old,
@@ -520,5 +520,35 @@ describe('clamp of the cooldowns: unit tests generated from this BDD description
       true,
       false,
     ]);
+  });
+
+  it('[ADDF-44] skipWhyOf ignores the director count however high it is and skips on the model count only (valid)', () => {
+    const high = cooldown({ director: { count: 9, cause: 'outage', at: FRESH } });
+    expect(skipWhyOf(high, WINDOW)).toBeUndefined();
+    const both = cooldown({
+      failures: 2,
+      failedAt: FRESH,
+      director: { count: 9, cause: 'outage', at: FRESH },
+    });
+    expect(skipWhyOf(both, WINDOW)).toBe(
+      `failed 2 runs in 24 hours, pickable again at ${FRESH_PICKABLE}`,
+    );
+  });
+
+  it('[ADDF-45] one model failure and four director failures do not add up to a skip (invalid)', () => {
+    const mixed = cooldown({
+      failures: 1,
+      failedAt: FRESH,
+      director: { count: 4, cause: 'x', at: FRESH },
+    });
+    expect(skipWhyOf(mixed, WINDOW)).toBeUndefined();
+  });
+
+  it('[ADDF-46] an expired director count and a count with no time skip nothing (exceptional)', () => {
+    const old = new Date(NOW - 30 * HOUR).toISOString();
+    expect(
+      skipWhyOf(cooldown({ director: { count: 5, cause: 'x', at: old } }), WINDOW),
+    ).toBeUndefined();
+    expect(skipWhyOf(cooldown({ director: { count: 5, cause: 'x' } }), WINDOW)).toBeUndefined();
   });
 });

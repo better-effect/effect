@@ -11,7 +11,7 @@ import {
   dialogsOf,
   holdKey,
   liveCore,
-  patchSession,
+  parkOf,
   recordOf,
   setSummary,
   startedHere,
@@ -105,7 +105,7 @@ function kept(
     const saved = await ctx.use(saveScreen(deps, facts, started.screen ?? ''));
     const file = runFile(facts.run, RUN_FILES.startScreen);
     deps.notices.add(holdKey(slot));
-    await ctx.use(patchSession(deps, slot, { state: 'needs-person' }));
+    await ctx.use(parkOf(deps, slot, 'start-screen', started.why));
     await ctx.use(setSummary(deps, slot, 'needs you'));
     deps.log.warn(
       `agent-director: ${slot} waits for you: ${started.why}. The screen is in ${file}`,

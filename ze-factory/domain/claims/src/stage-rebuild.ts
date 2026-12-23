@@ -8,13 +8,14 @@ import { copyStageLogged, stageRepairOf } from '@better-effect/zf-process-rules'
 import type { CandidatePorts } from './candidate-ports.ts';
 
 export const STAGE_REBUILD_CAP = 5;
-export const STAGE_FAIL_LIMIT = 2;
+export const STAGE_RETRY_BASE_MS = 600_000;
+export const STAGE_RETRY_MAX_MS = 21_600_000;
 export const STAGE_REBUILD_LIMIT_MS = 30_000;
 export const STAGE_BUSY_CAP = 1;
 export const STAGE_BUSY_LIMIT_MS = 5000;
 export const STAGE_REBUILD_EVERY_MS = 600_000;
 
-type RebuildPorts = Pick<CandidatePorts, 'tracker' | 'log' | 'memory'>;
+type RebuildPorts = Pick<CandidatePorts, 'tracker' | 'log' | 'memory' | 'clock'>;
 
 export interface StageDrift {
   readonly issue: number;
@@ -43,6 +44,18 @@ export function stageDriftOf(board: Board, seen: ReadonlySet<string>): readonly 
   return stageKeysOf(board).filter((drift) => !seen.has(drift.key));
 }
 
+export function stageRetryMs(count: number): number {
+  return Math.min(STAGE_RETRY_BASE_MS * 2 ** Math.max(0, count - 1), STAGE_RETRY_MAX_MS);
+}
+
+function failedAgain(ports: RebuildPorts, key: string): void {
+  const count = (ports.memory.stageFailed.get(key)?.count ?? 0) + 1;
+  ports.memory.stageFailed.set(key, {
+    count,
+    nextTryAt: ports.clock.now() + stageRetryMs(count),
+  });
+}
+
 function rebuildPass(ports: RebuildPorts, board: Board, cap: number): Op<void> {
   return op('rebuild-stage-pass')(async (ctx) => {
     const { memory } = ports;
@@ -53,8 +66,9 @@ function rebuildPass(ports: RebuildPorts, board: Board, cap: number): Op<void> {
     for (const key of memory.stageFailed.keys()) {
       if (!held.has(key)) memory.stageFailed.delete(key);
     }
+    const now = ports.clock.now();
     const open = stageDriftOf(board, memory.stageSeen).filter(
-      (drift) => (memory.stageFailed.get(drift.key) ?? 0) < STAGE_FAIL_LIMIT,
+      (drift) => (memory.stageFailed.get(drift.key)?.nextTryAt ?? 0) <= now,
     );
     for (const drift of open.slice(0, cap)) {
       const end = await ctx.use(
@@ -64,7 +78,7 @@ function rebuildPass(ports: RebuildPorts, board: Board, cap: number): Op<void> {
         ),
       );
       if (end === undefined) {
-        memory.stageFailed.set(drift.key, (memory.stageFailed.get(drift.key) ?? 0) + 1);
+        failedAgain(ports, drift.key);
         return;
       }
       memory.stageSeen.add(drift.key);

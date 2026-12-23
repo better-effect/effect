@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { bottomOf, lastLine, showsDialog } from './dialogs.ts';
 import type { StateError } from '@better-effect/zf-model';
 import type { LaunchDeps } from './launch-kit.ts';
-import { patchSession, recordOf, setSummary } from './session-kit.ts';
+import { parkOf, recordOf, setSummary } from './session-kit.ts';
 import type { DialogOutcome } from './launch-types.ts';
 import { tried } from '@better-effect/zf-model';
 
@@ -34,7 +34,7 @@ function tellPerson(deps: LaunchDeps, slot: string, screen: string): Op<void> {
 
 function giveUp(deps: LaunchDeps, slot: string): Op<DialogOutcome, StateError> {
   return op<{ errors: StateError }>('dialog-give-up')(async (ctx): Promise<DialogOutcome> => {
-    await ctx.use(patchSession(deps, slot, { state: 'needs-person' }));
+    await ctx.use(parkOf(deps, slot, 'blocked-dialog', 'a dialog that nobody answered'));
     return { kind: 'failed', cause: 'blocked-dialog' };
   });
 }

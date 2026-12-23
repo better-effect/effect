@@ -24,6 +24,7 @@ import {
   holdKey,
   liveCore,
   nowIso,
+  parkOf,
   patchSession,
   PROOF_MS,
   POLL_MS,
@@ -223,6 +224,7 @@ function placeKeyStop(
           event: 'start-place-key',
           detail: { file, kind },
         });
+        await ctx.use(parkOf(deps, input.slot, 'start-screen', 'settings file'));
         return { start: 'needs-person', why, screen: why };
       }
       return undefined;

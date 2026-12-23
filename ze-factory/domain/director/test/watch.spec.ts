@@ -315,7 +315,7 @@ describe('watch: unit tests generated from this BDD description: Given the facts
   });
 
   it('[ADWA-19] coreHealthOf: 5 misses are silent first, 6 are silent, a server down for 120 s is core-down', () => {
-    const base = { coreRuns: undefined, coreDownSince: undefined, now: START };
+    const base = { coreRuns: undefined, coreDownSince: undefined, coreDownMs: 120_000, now: START };
     expect(coreHealthOf({ ...base, missedTicks: 4 })).toStrictEqual({ kind: 'ok' });
     expect(coreHealthOf({ ...base, missedTicks: 5 })).toStrictEqual({
       kind: 'silent',
@@ -330,6 +330,7 @@ describe('watch: unit tests generated from this BDD description: Given the facts
         missedTicks: 5,
         coreRuns: false,
         coreDownSince: START - 120_000,
+        coreDownMs: 120_000,
         now: START,
       }),
     ).toStrictEqual({ kind: 'core-down' });
@@ -338,6 +339,7 @@ describe('watch: unit tests generated from this BDD description: Given the facts
         missedTicks: 5,
         coreRuns: false,
         coreDownSince: START - 119_000,
+        coreDownMs: 120_000,
         now: START,
       }).kind,
     ).toBe('silent');

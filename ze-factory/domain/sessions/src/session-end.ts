@@ -1,14 +1,15 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_CODES, CORE_LABELS, tried } from '@better-effect/zf-model';
+import { CORE_CODES, CORE_LABELS, slotParked, tried } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
-import { patchSlot } from '@better-effect/zf-state';
+import { holdsOf, patchSlot } from '@better-effect/zf-state';
 import { shellUp } from './session-occupant.ts';
 import {
   endHarness,
   holdKey,
   nowIso,
+  parkOf,
   patchSession,
   recordOf,
   setSummary,
@@ -94,7 +95,7 @@ function exited(deps: SessionDeps, slot: string, harness: string): Op<boolean> {
 function failedEnd(deps: SessionDeps, slot: string, why: string): Op<EndOutcome, StateError> {
   return op<{ errors: StateError }>('end-failed')(async (ctx): Promise<EndOutcome> => {
     say(deps, slot, 'session-end-failed', { reason: why });
-    await ctx.use(patchSession(deps, slot, { state: 'needs-person' }));
+    await ctx.use(parkOf(deps, slot, 'harness-no-exit', why));
     await ctx.use(tellPerson(deps, slot, why));
     return 'needs-person';
   });
@@ -112,7 +113,7 @@ function freed(deps: SessionDeps, input: EndInput, how: string): Op<EndOutcome, 
   return op<{ errors: StateError }>('end-freed')(async (ctx): Promise<EndOutcome> => {
     await ctx.use(applyNext(deps, input));
     deps.notices.delete(noticeKey(input.slot));
-    if (deps.notices.has(holdKey(input.slot))) {
+    if (deps.notices.has(holdKey(input.slot)) || slotParked(holdsOf(deps.book.get()), input.slot)) {
       say(deps, input.slot, 'session-ended', { how, held: 'needs-person' });
       return 'ended';
     }

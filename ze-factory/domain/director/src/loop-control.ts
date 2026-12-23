@@ -1,10 +1,12 @@
-import { op } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { messageOf } from '@better-effect/zf-model';
 import type { StateError, EndReason } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
 import { capDrainBound } from './loop-cap-drain.ts';
 import { abortTasks, controlsOf, countOf, finishAll } from './loop-run.ts';
 import type { StopSignal } from './steps.ts';
+import { breakerStep, fatalStep, harnessScreenStep, teamStopStep } from './holds.ts';
 import { drainingLine, onceDone } from './stop-policy.ts';
 
 const RANK: Readonly<Record<StopSignal['kind'], number>> = Object.freeze({
@@ -82,6 +84,24 @@ function stopStep(
   });
 }
 
+function contained<A, E>(
+  context: LoopContext,
+  name: string,
+  make: () => Op<A, E>,
+): Op<A | undefined> {
+  return op('loop-contained')(async (task) => {
+    const done = await task.use(
+      settle(op<{ errors: E }>('loop-contained-hook')(async (inner) => inner.use(make()))),
+    );
+    if (done.kind === 'ok') return done.value;
+    context.deps.log.event({
+      event: 'tick-step-failed',
+      detail: { step: `${name}: ${messageOf(done)}`.slice(0, 300), inRow: 0 },
+    });
+    return undefined;
+  });
+}
+
 export function controlStep(
   context: LoopContext,
   memory: LoopMemory,
@@ -99,8 +119,14 @@ export function controlStep(
       onceDone: onceDone(context.cell.get(), context.plan.flags.once, memory.candidates.idleSeen),
       previous: memory.signal,
     });
-    const capped = steps.capsReached({ state: context.cell.get(), now, fatal: memory.fatal });
-    const update = await task.use(steps.selfUpdateDue({ now }));
+    const capped = steps.capsReached({ state: context.cell.get(), now });
+    await task.use(contained(context, 'team-stop', () => teamStopStep(context, teamStop, now)));
+    await task.use(contained(context, 'harness-screen', () => harnessScreenStep(context, now)));
+    await task.use(contained(context, 'breakers', () => breakerStep(context, now)));
+    await task.use(contained(context, 'fatal', () => fatalStep(context, memory, now)));
+    const update = await task.use(
+      contained(context, 'self-update', () => steps.selfUpdateDue({ now })),
+    );
     const signal = strongest(strongest(read, capped), update);
     noteDrain(context, memory, signal);
     if (isNewStop(signal, memory.signal)) {
@@ -110,8 +136,10 @@ export function controlStep(
     }
     memory.signal = signal.kind === 'none' ? memory.signal : signal;
     await task.use(capDrainBound(context, memory, now));
-    const broken = await task.use(steps.checkBreakers({ now }));
-    for (const line of broken) deps.log.warn(line);
+    const broken = await task.use(
+      contained(context, 'check-breakers', () => steps.checkBreakers({ now })),
+    );
+    for (const line of broken ?? []) deps.log.warn(line);
     return task.use(stopStep(context, memory));
   });
 }

@@ -21,7 +21,7 @@ This file says what the runner keeps on disk between ticks and between starts. P
 
 ## The state file
 
-- `state.json` holds the repository, the main clone, the base ref, the login, the machine and the prefix, the start id, the start sha, the caps and the counters, the cooldowns, the hold, the sweep log issue and its comment ids, and one record for each slot with its run.
+- `state.json` holds the repository, the main clone, the base ref, the login, the machine and the prefix, the start id, the start sha, the caps and the counters, the cooldowns, the hold, the holds, the sweep log issue and its comment ids, and one record for each slot with its run.
 - The file has a version. The runner reads versions 2 and 3 and writes version 3. A file of an older version or of a newer one is refused with a message and a fix line.
 - A file that is not JSON, that holds a field the runner does not know or that misses a field is invalid. The runner never repairs a state file.
 - The runner writes the file whole. It writes a temp file, syncs it to the disk (fsync), renames the old `state.json` to `state.json.bak` when it exists, and renames the temp file to `state.json`. A crash in the middle of a write leaves a temp file and a whole old state, or no `state.json` and a whole `state.json.bak`. A write that fails (the sync, the backup or the rename) leaves the old file in place.
@@ -33,17 +33,27 @@ What a new start keeps, for the same repository and the same main clone:
 
 - the cooldowns (a failure count older than the failure window is reset),
 - the hold,
+- the holds (the runner holds are due at once, and the holds `self-update` and `base-move` are dropped),
 - the sweep log issue,
 - each slot record with its run, its session and its claim, so the start can recover it.
 
 What a new start resets:
 
-- the counters (`runs`, `prsOpened`, `failedAt`),
+- the counters `runs` and `prsOpened`. The windows `failedAt`, `environmentEnds` and the gate fault count stay, and their windows trim them,
 - the caps (they come from the flags of this start),
 - the start id, the start time and the start sha,
 - `failedInRow` and `stuckInRow` of each slot,
 - `runsDone` of each slot: 1 for a slot that keeps a run, 0 for a slot with no run,
 - the two comment ids of the sweep log, so a crash before the START line of this start closes no start that did not post.
+
+## Holds
+
+- `holds` is an optional list in `state.json`. A state with no `holds` field is valid and means no hold.
+- A record has a scope (`runner`, `vendor:<vendor>` or `slot:<slot>`), a cause, `since`, `attempt`, `nextProbeAt`, `probing`, `evidence` and `escalatedAt`. One record exists for each scope and cause.
+- The causes and the rules are in `docs/runner/start-and-stop.md`, the section "Caps, breakers and holds".
+- A hold survives a restart. A start with the same repository and main clone keeps it, clears `probing`, and sets `nextProbeAt` to now for a runner hold.
+- A start that finds a recovered run with no `targetBranch` takes the branch of its worktree as the target branch.
+- When the state file cannot be written, the runner keeps the new state in memory and starts the hold `state-unwritable` until a write works.
 
 ## Another main clone
 
