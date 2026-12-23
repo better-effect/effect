@@ -6,6 +6,12 @@ import type { Ran, Exec, GitPort } from '@better-effect/zf-ports';
 import { GH_EMPTY_FOLDER, attemptGit, guardVariables } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
+import {
+  LOCKFILE,
+  LOCKFILE_ONLY_ARGS,
+  LOCKFILE_STEP_MS,
+  lockfileMismatch,
+} from './lockfile-repair.ts';
 
 export interface PrepareStep {
   readonly key: string;
@@ -35,6 +41,8 @@ export interface PrepareTimes {
 }
 
 const MINUTE_MS = 60_000;
+const INSTALL_KEY = 'install';
+const REPAIR_KEY = 'lockfile-only';
 const UNTRACKED_MARK = '??';
 const PATHS_NAMED = 5;
 const TIMEOUT_TEXT: Readonly<RegExp> = Object.freeze(/: no end after \d+ ms$/u);
@@ -42,7 +50,7 @@ const TIMEOUT_TEXT: Readonly<RegExp> = Object.freeze(/: no end after \d+ ms$/u);
 function prepareSteps(): readonly PrepareStep[] {
   return [
     {
-      key: 'install',
+      key: INSTALL_KEY,
       args: ['install', '--frozen-lockfile', '--prefer-offline'],
       limitMs: 20 * MINUTE_MS,
     },
@@ -75,6 +83,7 @@ export const NX_GRAPH_ERRORS: readonly string[] = Object.freeze([
 export const NX_LINE_ERRORS: readonly string[] = Object.freeze(["Cannot find project '"]);
 const NX_LINE_MARK = 'NX ';
 const GRAPH_NOTE = ' (nx graph)';
+const REPAIR_NOTE = ' (lockfile repair)';
 export const HOOK_FILE = '.husky/_/pre-push';
 export const PREPARE_COMMAND = 'pnpm';
 
@@ -173,7 +182,29 @@ function attemptOf(work: StepRun, attempt: number, note: string): Op<Ran | undef
   });
 }
 
-type StepEnd = 'passed' | 'failed' | 'stopped' | 'timed-out';
+type StepEnd = 'passed' | 'failed' | 'stopped' | 'timed-out' | 'repaired';
+
+function repairStep(times: PrepareTimes | undefined): PrepareStep {
+  return {
+    key: REPAIR_KEY,
+    args: LOCKFILE_ONLY_ARGS,
+    limitMs: times?.stepMs[REPAIR_KEY] ?? LOCKFILE_STEP_MS,
+  };
+}
+
+function repairedInstall(work: StepRun): Op<StepEnd> {
+  return op('prepare-lockfile-repair')(async (ctx) => {
+    const fixed = await ctx.use(
+      attemptOf({ ...work, step: repairStep(work.input.times) }, 1, REPAIR_NOTE),
+    );
+    if (fixed === undefined) return 'stopped';
+    if (!passedRan(fixed)) return 'failed';
+    const again = await ctx.use(attemptOf(work, 2, REPAIR_NOTE));
+    if (again === undefined) return 'stopped';
+    if (passedRan(again)) return 'repaired';
+    return timedOut(again) ? 'timed-out' : 'failed';
+  });
+}
 
 function graphAttempt(work: StepRun): Op<StepEnd> {
   return op('prepare-graph-attempt')(async (ctx) => {
@@ -196,6 +227,9 @@ function stepOutcome(work: StepRun): Op<StepEnd> {
       if (last === undefined) return 'stopped';
       if (passedRan(last)) return 'passed';
       if (timedOut(last)) return 'timed-out';
+      if (work.step.key === INSTALL_KEY && lockfileMismatch(last)) {
+        return ctx.use(repairedInstall(work));
+      }
     }
     if (last === undefined || !graphFailed(last)) return 'failed';
     return ctx.use(graphAttempt(work));
@@ -220,24 +254,31 @@ function trackedOf(git: Pick<GitPort, 'status'>, worktree: string): Op<Tracked> 
 function dirtyCause(
   before: readonly string[],
   after: Tracked,
+  repaired: boolean,
 ): `prepare-failed: ${string}` | undefined {
   if (!after.ok) return `prepare-failed: the status after prepare cannot be read: ${after.detail}`;
-  const changed = after.paths.filter((path) => !before.includes(path));
+  const changed = after.paths.filter(
+    (path) => !before.includes(path) && !(repaired && path === LOCKFILE),
+  );
   if (changed.length === 0) return undefined;
   return `prepare-failed: prepare changed tracked files (${changed.slice(0, PATHS_NAMED).join(', ')})`;
 }
 
-type StepsEnd = PrepareOutcome | { readonly kind: 'done'; readonly logs: readonly string[] };
+type StepsEnd =
+  | PrepareOutcome
+  | { readonly kind: 'done'; readonly logs: readonly string[]; readonly repaired: boolean };
 
 function runSteps(exec: Exec, files: RunFiles, input: PrepareInput): Op<StepsEnd> {
   return op('prepare-steps')(async (ctx) => {
     const logs: string[] = [];
+    let repaired = false;
     const attempts = input.times?.attempts ?? PREPARE_ATTEMPTS;
     for (const [at, step] of stepsOf(input.times).entries()) {
       const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
       logs.push(log);
       const end = await ctx.use(stepOutcome({ exec, files, input, step, log, attempts }));
       if (end === 'stopped') return { kind: 'stopped' };
+      if (end === 'repaired') repaired = true;
       if (end === 'failed' || end === 'timed-out') {
         const limit =
           end === 'timed-out' ? ` (time limit ${String(step.limitMs / MINUTE_MS)} min)` : '';
@@ -248,16 +289,20 @@ function runSteps(exec: Exec, files: RunFiles, input: PrepareInput): Op<StepsEnd
         };
       }
     }
-    return { kind: 'done', logs };
+    return { kind: 'done', logs, repaired };
   });
 }
 
 function afterSteps(
   files: RunFiles,
   input: PrepareInput,
-  done: { readonly before: Tracked | undefined; readonly logs: readonly string[] },
+  done: {
+    readonly before: Tracked | undefined;
+    readonly logs: readonly string[];
+    readonly repaired: boolean;
+  },
 ): Op<PrepareOutcome> {
-  const { before, logs } = done;
+  const { before, logs, repaired } = done;
   return op('prepare-after-steps')(async (ctx) => {
     const last = logs.at(-1) ?? '';
     const hook = await ctx.use(hookThere(files, `${input.worktree}/${HOOK_FILE}`));
@@ -269,7 +314,11 @@ function afterSteps(
       };
     }
     if (input.git === undefined || before?.ok !== true) return { kind: 'ready', logs };
-    const cause = dirtyCause(before.paths, await ctx.use(trackedOf(input.git, input.worktree)));
+    const cause = dirtyCause(
+      before.paths,
+      await ctx.use(trackedOf(input.git, input.worktree)),
+      repaired,
+    );
     return cause === undefined ? { kind: 'ready', logs } : { kind: 'failed', cause, log: last };
   });
 }
@@ -291,6 +340,8 @@ export function prepareWorktree(
     }
     const steps = await ctx.use(runSteps(exec, files, input));
     if (steps.kind !== 'done') return steps;
-    return ctx.use(afterSteps(files, input, { before, logs: steps.logs }));
+    return ctx.use(
+      afterSteps(files, input, { before, logs: steps.logs, repaired: steps.repaired }),
+    );
   });
 }

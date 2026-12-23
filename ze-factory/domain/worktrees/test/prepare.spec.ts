@@ -258,7 +258,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     ] as const) {
       const exec = scriptedExec(
         { [key]: [1, 1, 0] },
-        { stdout: { [key]: 'ERR_PNPM_OUTDATED_LOCKFILE' } },
+        { stdout: { [key]: 'ERR_PNPM_NO_MATCHING_VERSION' } },
       );
       const out = valueOf(
         await run(

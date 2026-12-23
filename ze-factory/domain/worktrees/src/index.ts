@@ -2,6 +2,14 @@ export { standOnBase } from './base-stand.ts';
 export type { BaseStand } from './base-stand.ts';
 export { HOOK_FILE, prepareEnv, prepareWorktree } from './prepare.ts';
 export type { PrepareTimes, StopSignal } from './prepare.ts';
+export {
+  LINK_ARGS,
+  LOCKFILE,
+  LOCKFILE_ONLY_ARGS,
+  LOCKFILE_STEP_MS,
+  lockfileMismatch,
+  lockfileOnly,
+} from './lockfile-repair.ts';
 export { SCRATCH_SUBFOLDER, scratchPlan, scratchRootOf, worktreePlan } from './worktree-plan.ts';
 export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
 export { shaBaseOf, shaOfBase } from './scratch-base.ts';

@@ -41,7 +41,7 @@ function orderWith(patch: Parameters<typeof sampleOrder>[0] = {}): string {
   );
 }
 
-describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on, and an order of a code stage tells the model to edit the files of the worktree and to send change with base and message with no patch (ADWX-70, ADWX-71), and its gate follow-up names the edit exit (ADWX-72)', () => {
+describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on, and an order of a code stage tells the model to edit the files of the worktree and to send change with base and message with no patch (ADWX-70, ADWX-71), and its gate follow-up names the edit exit (ADWX-72), and the change line says that a new package needs no lockfile edit and no sync from the model and that a new external dependency is refused (ADWX-73)', () => {
   it('[ADWX-01] the six headings stand in the order of the template', () => {
     const text = orderWith();
     const at = HEADINGS.map((heading) => text.indexOf(heading));
@@ -700,6 +700,18 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       expect(text).not.toContain('change.patch');
       expect(text).not.toContain(WRITE_FIRST_RULE);
     }
+  });
+
+  it('[ADWX-73] the change line of a red or green order says that the director does the lockfile and the sync of a new package and refuses a new external dependency, and an order of a plan stage or with no workflow does not say it (valid, invalid, exceptional)', () => {
+    const sentence =
+      'A new package needs no lockfile edit and no `nx sync` from you: the director does both before it commits, and it refuses a new external dependency.';
+    for (const state of ['red', 'green'] as const) {
+      expect(renderOrder(codeOrder(state))).toContain(sentence);
+    }
+    expect(renderOrder(codeOrder('plan'))).not.toContain(sentence);
+    const { workflow, ...unflowed } = codeOrder('green');
+    expect(workflow).toBeDefined();
+    expect(renderOrder(unflowed)).not.toContain(sentence);
   });
 
   it('[ADWX-71] an order of a plan stage, an order with no workflow and an order with no worktree have no change lines (invalid, exceptional)', () => {
