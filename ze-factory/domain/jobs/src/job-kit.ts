@@ -9,6 +9,7 @@ import type {
   SlotRecord,
 } from '@better-effect/zf-model';
 import type { LeaseMemory, LeasePorts } from './job-lease.ts';
+import type { IntakePorts } from './job-intake.ts';
 import type { JobOrderPorts } from './job-order.ts';
 import type { Line, LaunchCause, SendOutcome, EndOutcome } from '@better-effect/zf-sessions';
 import { leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
@@ -44,6 +45,7 @@ export interface JobIntervals {
 }
 export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
   readonly core: SessionHost;
+  readonly intake: IntakePorts;
   readonly intervals: JobIntervals;
   readonly parkPolicy: HoldPolicy;
   readonly failedPasses: number;

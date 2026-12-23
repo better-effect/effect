@@ -17,6 +17,8 @@ import { patchSlot } from '@better-effect/zf-state';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { fakeExec } from '@better-effect/zf-testkit';
+import { boardKit, kitPorts } from './job-board.ts';
+import type { BoardKit } from './job-board.ts';
 import type { JobNode } from './job-rig.ts';
 
 export const JOB_CONFIG: JobConfig = Object.freeze({
@@ -45,6 +47,7 @@ export interface Sim {
     readonly runHeld: boolean;
   }[];
   readonly core: FakeSessionHost;
+  readonly board: BoardKit;
   passMs: number;
   result: 'completed' | 'failed' | 'missing' | 'bad';
   view: PassView | undefined;
@@ -87,6 +90,7 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
     nudges: [],
     clears: [],
     core,
+    board: boardKit(),
     passMs: over.passMs ?? 120_000,
     result: 'completed',
     view: undefined,
@@ -156,6 +160,7 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
     files: node.files,
     config: JOB_CONFIG,
     core,
+    intake: kitPorts(sim.board),
     intervals: { minutes: { sweep: 5, watch: 15, polish: 360, heal: 60, triage: 10 }, missing: [] },
     parkPolicy: holdPolicyOf(DEFAULT_TUNING.breakers, 'slot:sim', 'job-passes'),
     failedPasses: 3,

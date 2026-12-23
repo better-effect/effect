@@ -9,5 +9,7 @@ export {
   value,
 } from './job-rig.ts';
 export type { JobNode, JobWorld } from './job-rig.ts';
+export { INTAKE_LIMITS, boardIssue, boardKit, kitBoard, kitPorts } from './job-board.ts';
+export type { BoardKit } from './job-board.ts';
 export { JOB_CONFIG, resultText, simRig } from './job-sim.ts';
 export type { Sim, SimRig } from './job-sim.ts';

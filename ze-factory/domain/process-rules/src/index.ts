@@ -15,8 +15,8 @@ export type {
   StageRepair,
 } from './stage-copy.ts';
 export { knowledgeOfPlan } from './knowledge.ts';
-export { DEFAULT_RETRY, limitCountOf, limitOf, limitsOf } from './limits.ts';
-export type { LimitRead } from './limits.ts';
+export { DEFAULT_RETRY, intakeOf, limitCountOf, limitOf, limitsOf } from './limits.ts';
+export type { IntakeLimits, LimitRead } from './limits.ts';
 export {
   ALWAYS_MARKERS,
   MARKER_LINES,

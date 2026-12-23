@@ -17,6 +17,7 @@ export {
   stageKeysOf,
 } from './stage-rebuild.ts';
 export type { StageDrift } from './stage-rebuild.ts';
+export { UNSTAGED_EXCLUDED_LABELS } from './restore-stage.ts';
 export { CLAIM_WAIT_MS, refIsIn, repairDependencyGap } from './claim-io.ts';
 export type { ClaimPorts } from './claim-io.ts';
 export { blankRun } from './claim-start.ts';

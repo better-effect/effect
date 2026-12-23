@@ -8,6 +8,7 @@ import type { JobMemory, JobPorts, JobUsageInput, PassView } from '@better-effec
 import { homeOf } from '@better-effect/zf-model';
 import type { WiringContext } from './loop-context.ts';
 import { endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
+import { intakeOf } from '@better-effect/zf-process-rules';
 import { removeRoom, roomPathOf } from '@better-effect/zf-worktrees';
 import { instanceOf } from './wiring-leftovers.ts';
 import type { EndOutcome, LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
@@ -118,6 +119,10 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
       hostRules: c.core.workerRules,
     },
     core: c.core,
+    intake: {
+      board: c.deps.board(c.plan.repository, c.plan.config.trustedLogins).board,
+      limits: intakeOf(c.knowledge.limitsText),
+    },
     intervals,
     parkPolicy: tuningOf(c).jobPark,
     failedPasses: tuningOf(c).failedPasses,

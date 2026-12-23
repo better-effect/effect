@@ -31,6 +31,8 @@ import {
 } from '@better-effect/zf-testkit';
 import { fakeHarness, fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
+import { boardIssue, boardKit, kitPorts } from '../src/testkit/index.ts';
+import type { IntakePorts } from '../src/job-intake.ts';
 
 const RUN = 'octo/mbp/mbp-sweep@20261218T100000Z';
 const RUN_DIR = '/work/effect/.git/scratch/octo/mbp/mbp-sweep@20261218T100000Z';
@@ -108,6 +110,7 @@ function world(
     rules?: readonly ExecRule[];
     comments?: ReturnType<typeof comment>[];
     events?: string;
+    intake?: IntakePorts;
   } = {},
 ): World {
   const clock = fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' });
@@ -140,6 +143,7 @@ function world(
     config: CONFIG,
     clock,
     log,
+    ...(over.intake === undefined ? {} : { intake: over.intake }),
   };
   return { ports, files, log, tracker };
 }
@@ -217,6 +221,84 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     expect(text).not.toContain('sweep.md');
     expect(JOB_PHRASE.triage).toBe('triage the backlog');
     expect(JOB_PHRASE.triage).not.toBe(JOB_PHRASE.sweep);
+  });
+
+  it('[JOR-41] the order of the triage names the intake input in one line and the sweep order names none, and a missing input says to take nothing (valid, invalid)', () => {
+    const triage = { ...INPUT, job: 'triage' as const };
+    const named = jobOrderText(triage, [], 'file');
+    expect(named).toContain(`- ${RUN_DIR}/inputs/intake.json: the intake input of this pass.`);
+    expect(named.split('\n').filter((line) => line.includes('intake.json'))).toHaveLength(1);
+    const missing = jobOrderText(triage, [], 'missing');
+    expect(missing).toContain('- The intake input is missing in this pass');
+    expect(missing).toContain('Take no issue into plan in this pass.');
+    expect(missing).not.toContain('intake.json');
+    for (const text of [jobOrderText(INPUT, []), jobOrderText(INPUT, [], 'none')]) {
+      expect(text).not.toContain('intake');
+    }
+  });
+
+  it('[JOR-42] a triage order writes inputs/intake.json beside the team state and names it, a sweep order writes none and reads no board (valid, invalid)', async () => {
+    const kit = boardKit([
+      boardIssue(1, ['stage:plan']),
+      boardIssue(2, ['priority:P1']),
+      boardIssue(3, []),
+    ]);
+    const w = world({ intake: kitPorts(kit) });
+    const triage = { ...INPUT, job: 'triage' as const, logIssue: SAMPLE_SWEEP_LOG };
+    await value(writeJobOrder(w.ports, triage));
+    const written = w.files.runFiles();
+    const parsed = parseJson(written[`${RUN_DIR}/inputs/intake.json`] ?? '');
+    expect(parsed.kind).toBe('ok');
+    expect(parsed.kind === 'ok' ? parsed.value : undefined).toMatchObject({
+      version: 1,
+      stage: 'plan',
+      pickableInPlan: 1,
+      room: 5,
+      candidates: [{ number: 2 }, { number: 3 }],
+      unprioritized: [1, 3],
+    });
+    expect(written[`${RUN_DIR}/inputs/team-state.json`]).toBeDefined();
+    expect(written[`${RUN_DIR}/job-order.md`]).toContain('inputs/intake.json');
+    expect(kit.reads).toBe(1);
+    const sweep = world({ intake: kitPorts(boardKit()) });
+    await value(writeJobOrder(sweep.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }));
+    expect(sweep.files.runFiles()[`${RUN_DIR}/inputs/intake.json`]).toBeUndefined();
+    expect(sweep.files.runFiles()[`${RUN_DIR}/job-order.md`]).not.toContain('intake');
+  });
+
+  it('[JOR-43] a failed board read writes no intake file, puts the missing line in the order, logs one event with the first line of the error and does not fail the pass (invalid, exceptional)', async () => {
+    const kit = boardKit();
+    kit.failure = 'gh: HTTP 502\nGateway\nmore';
+    const w = world({ intake: kitPorts(kit) });
+    const done = await value(
+      writeJobOrder(w.ports, { ...INPUT, job: 'triage', logIssue: SAMPLE_SWEEP_LOG }),
+    );
+    expect(done.orderFile).toBe(`${RUN_DIR}/job-order.md`);
+    const files = w.files.runFiles();
+    expect(files[`${RUN_DIR}/inputs/intake.json`]).toBeUndefined();
+    expect(files[`${RUN_DIR}/inputs/team-state.json`]).toBeDefined();
+    expect(files[`${RUN_DIR}/job-order.md`]).toContain('The intake input is missing in this pass');
+    const events = w.log.events.filter((event) => event.event === 'intake-input-missing');
+    expect(events).toHaveLength(1);
+    expect(events[0]?.detail).toStrictEqual({ why: 'gh: HTTP 502' });
+  });
+
+  it('[JOR-44] a triage order with no board source or with an intake line that is not valid says the input is missing and logs why (invalid, exceptional)', async () => {
+    const none = world();
+    await value(writeJobOrder(none.ports, { ...INPUT, job: 'triage', logIssue: SAMPLE_SWEEP_LOG }));
+    expect(
+      none.log.events.find((event) => event.event === 'intake-input-missing')?.detail,
+    ).toStrictEqual({
+      why: 'no board source',
+    });
+    expect(none.files.runFiles()[`${RUN_DIR}/job-order.md`]).toContain('intake input is missing');
+    const bad = world({ intake: { ...kitPorts(boardKit()), limits: undefined } });
+    await value(writeJobOrder(bad.ports, { ...INPUT, job: 'triage', logIssue: SAMPLE_SWEEP_LOG }));
+    expect(
+      bad.log.events.find((event) => event.event === 'intake-input-missing')?.detail,
+    ).toStrictEqual({
+      why: 'the intake line of the limits file is not valid',
+    });
   });
 
   it('[JOR-02] jobLine for each job holds the phrase, the request and the proof (valid)', () => {

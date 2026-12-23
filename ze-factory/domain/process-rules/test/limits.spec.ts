@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   DEFAULT_RETRY,
+  intakeOf,
   limitCountOf,
   limitOf,
   limitsOf,
@@ -391,5 +392,37 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(line).toContain('At most 20 pickable issues in plan.');
     expect(line).toContain('At least 2 for each active planner.');
     expect(line).toContain('At most 5 new ones in one pass of the sweep or of the triage.');
+  });
+
+  it('[ADLI-43] the intake line of the real limits file gives 20, 2 and 5 (valid)', () => {
+    expect(intakeOf(REAL_FILE)).toStrictEqual({ limit: 20, perPlanner: 2, perPass: 5 });
+  });
+
+  it('[ADLI-44] an intake line with a missing part, a word in place of a number or no line gives undefined, and a limit of 0 is valid (invalid, exceptional)', () => {
+    const line = (body: string): string => `- \`intake\`: ${body}`;
+    const all =
+      'At most 20 pickable issues in plan. At least 2 for each active planner. At most 5 new ones in one sweep.';
+    expect(intakeOf(line(all))).toStrictEqual({ limit: 20, perPlanner: 2, perPass: 5 });
+    expect(intakeOf('')).toBeUndefined();
+    expect(intakeOf(line('At most 20 pickable issues in plan.'))).toBeUndefined();
+    expect(intakeOf(line(all.replace('20 pickable', 'many pickable')))).toBeUndefined();
+    expect(intakeOf(line(all.replace('At most 5 new', 'At most 0 new')))).toBeUndefined();
+    expect(intakeOf(line(all.replace('At least 2', 'At least -2')))).toBeUndefined();
+    expect(intakeOf(line(all.replace('At most 20', 'At most 0')))).toStrictEqual({
+      limit: 0,
+      perPlanner: 2,
+      perPass: 5,
+    });
+  });
+
+  it('[ADLI-45] the intake line is read by its key only: a line of another key that holds the same words and a second intake line after the first change nothing (exceptional)', () => {
+    const other =
+      '- `other`: At most 99 pickable issues in plan. At least 9 for each active planner. At most 9 new ones in one pass.';
+    expect(intakeOf(other)).toBeUndefined();
+    expect(intakeOf(`${other}\n${REAL_FILE}`)).toStrictEqual({
+      limit: 20,
+      perPlanner: 2,
+      perPass: 5,
+    });
   });
 });

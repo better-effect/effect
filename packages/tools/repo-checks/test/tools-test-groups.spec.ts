@@ -24,6 +24,7 @@ const PICK_SUITES: readonly string[] = [
   'pick-ownership',
   'pick-vendors',
   'pick-verdicts',
+  'pickable-in',
   'workflows',
 ];
 const PROCESS_DOCS_SUITES: readonly string[] = ['m2', 'process-doc', 'process-trace'];

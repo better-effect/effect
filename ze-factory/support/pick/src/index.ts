@@ -90,6 +90,7 @@ export type {
   Worker,
 } from './model.ts';
 export { choose } from './choose.ts';
+export { pickableIn } from './pickable.ts';
 export {
   EXIT_FAILURE,
   EXIT_PASS,

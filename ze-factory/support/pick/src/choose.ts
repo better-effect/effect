@@ -163,7 +163,7 @@ function conflictFirst(
   });
 }
 
-function blockedFor(candidate: Candidate, details: Details): Op<string | undefined> {
+export function blockedFor(candidate: Candidate, details: Details): Op<string | undefined> {
   return op('blocked-for')(async (ctx) => {
     if (candidate.issue.blockedBy === 0) return undefined;
     const found = await ctx.use(details.blockers(candidate.issue.number));

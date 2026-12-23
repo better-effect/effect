@@ -7,6 +7,7 @@ import { dueJobs, jobIntervals, jobMemory, passLimitMs, tickJobs } from '../src/
 import { isoOf } from '@better-effect/zf-model';
 import type { DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import { sampleSlot, sampleState, SAMPLE_SHA, SAMPLE_TIME } from '@better-effect/zf-testkit';
+import { boardIssue } from '../src/testkit/job-board.ts';
 import { inMinutes, jobNode, jobSlot, jobWorld, seedLease, value } from '../src/testkit/job-rig.ts';
 import type { JobNode, JobWorld } from '../src/testkit/job-rig.ts';
 import { resultText, simRig } from '../src/testkit/job-sim.ts';
@@ -533,6 +534,29 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     expect(slotOf(bad.node).session.state).toBe('needs-person');
     expect(bad.node.cell.get().holds?.[0]?.cause).toBe('job-passes');
     expect(bad.world.tracker.refs()).toStrictEqual([]);
+  });
+
+  it('[JOB-43] a triage pass writes the intake input into its run folder and sends the order, and a board that fails still sends the order with the missing line and no file (valid, exceptional)', async () => {
+    const good = one('triage');
+    good.rig.sim.board.issues = [boardIssue(1, ['stage:plan']), boardIssue(2, [])];
+    await tick(good.rig);
+    const run = slotOf(good.node).run;
+    const files = good.node.files.runFiles();
+    expect(files[`${run?.runDir ?? ''}/inputs/intake.json`]).toContain('"pickableInPlan": 1');
+    expect(files[`${run?.runDir ?? ''}/job-order.md`]).toContain('inputs/intake.json');
+    expect(good.rig.sim.sends).toHaveLength(1);
+    const bad = one('triage');
+    bad.rig.sim.board.failure = 'gh: HTTP 502';
+    await tick(bad.rig);
+    const badRun = slotOf(bad.node).run;
+    const badFiles = bad.node.files.runFiles();
+    expect(badFiles[`${badRun?.runDir ?? ''}/inputs/intake.json`]).toBeUndefined();
+    expect(badFiles[`${badRun?.runDir ?? ''}/job-order.md`]).toContain('intake input is missing');
+    expect(bad.rig.sim.sends).toHaveLength(1);
+    expect(eventsOf(bad.node, 'intake-input-missing')).toHaveLength(1);
+    const sweep = one('sweep');
+    await tick(sweep.rig);
+    expect(sweep.rig.sim.board.reads).toBe(0);
   });
 
   it('[JOB-25] a slow tick never runs twice for one slot (valid)', async () => {

@@ -656,4 +656,29 @@ describe('agent-director docs: unit tests generated from this BDD description: G
       '- `intake`: At most 20 pickable issues in plan. At least 2 for each active planner. At most 5 new ones in one pass of the sweep or of the triage.',
     );
   });
+
+  it('[ADDOC-19] the intake responsibilities use the intake input of the order, the runner doc names the file, the fields and the failure rule, and the sweep path keeps its own count (valid, invalid)', () => {
+    const take = read('ai-sdlc/responsibilities/backlog/take-an-issue-into-planning.md');
+    expect(take).toContain('`inputs/intake.json`');
+    for (const word of ['`pickableInPlan`', '`room`', '`candidates`', 'is missing']) {
+      expect(take).toContain(word);
+    }
+    expect(take).toContain('read the labels of that candidate again');
+    expect(take).toContain('count the pickable issues in plan right before you take the first one');
+    const priority = read('ai-sdlc/responsibilities/backlog/give-an-issue-a-priority.md');
+    expect(priority).toContain('`unprioritized`');
+    const doc = read('ze-factory/docs/runner/jobs.md');
+    for (const word of [
+      '`inputs/intake.json`',
+      '`pickableInPlan`',
+      '`room`',
+      '`candidates`',
+      '`unprioritized`',
+      '`intake-input-missing`',
+    ]) {
+      expect(doc).toContain(word);
+    }
+    expect(doc).not.toContain('no prepared list');
+    expect(read('ai-sdlc/tasks/triage-the-backlog.md')).not.toContain('intake.json');
+  });
 });

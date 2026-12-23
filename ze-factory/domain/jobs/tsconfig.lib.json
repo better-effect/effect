@@ -36,6 +36,9 @@
       "path": "../claims/tsconfig.lib.json"
     },
     {
+      "path": "../../support/pick/tsconfig.lib.json"
+    },
+    {
       "path": "../../../packages/tools/io/tsconfig.lib.json"
     },
     {

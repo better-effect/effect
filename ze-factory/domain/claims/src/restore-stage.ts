@@ -11,7 +11,7 @@ import type { CandidatePorts } from './candidate-ports.ts';
 import { historyStage } from './stage-history.ts';
 
 const RESTORE_TIMEOUT_MS = 30000;
-const excluded = Object.freeze([
+export const UNSTAGED_EXCLUDED_LABELS: readonly string[] = Object.freeze([
   ...SKIPPED_KINDS,
   'kind:decision',
   'kind:question-queue',
@@ -22,7 +22,7 @@ const excluded = Object.freeze([
   'blocked',
 ]);
 function missing(labels: readonly string[]): boolean {
-  return !labels.some((l) => l.startsWith('stage:') || excluded.includes(l));
+  return !labels.some((l) => l.startsWith('stage:') || UNSTAGED_EXCLUDED_LABELS.includes(l));
 }
 function closesIssue(pull: PullSnapshot, repository: string): number | undefined {
   return issueOfPull({

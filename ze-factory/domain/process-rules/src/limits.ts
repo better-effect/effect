@@ -205,6 +205,11 @@ function positiveIn(text: string, pattern: Readonly<RegExp>): number | undefined
   return Number.isInteger(found) && found > 0 ? found : undefined;
 }
 
+function wholeIn(text: string, pattern: Readonly<RegExp>): number | undefined {
+  const found = Number(pattern.exec(text)?.[1]);
+  return Number.isInteger(found) && found >= 0 ? found : undefined;
+}
+
 function bodyOfKey(text: string, key: string): string {
   const line = lineOfKey(text, key);
   return line === undefined ? '' : bodyOf(line);
@@ -243,6 +248,21 @@ function prepareOf(text: string):
     stepMs: Object.fromEntries(found.map(([name, minutes]) => [name, (minutes ?? 0) * MINUTE_MS])),
     attempts,
   };
+}
+
+export interface IntakeLimits {
+  readonly limit: number;
+  readonly perPlanner: number;
+  readonly perPass: number;
+}
+
+export function intakeOf(text: string): IntakeLimits | undefined {
+  const body = bodyOfKey(text, 'intake');
+  const limit = wholeIn(body, /At most (\d+) pickable issues in plan/u);
+  const perPlanner = positiveIn(body, /At least (\d+) for each active planner/u);
+  const perPass = positiveIn(body, /At most (\d+) new ones in one /u);
+  if (limit === undefined || perPlanner === undefined || perPass === undefined) return undefined;
+  return { limit, perPlanner, perPass };
 }
 
 export function limitsOf(text: string): {
