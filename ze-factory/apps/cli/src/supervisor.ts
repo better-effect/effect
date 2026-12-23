@@ -22,8 +22,13 @@ const DIRECT_FLAGS: readonly string[] = Object.freeze([
   '--dry-run',
 ]);
 
-const FINAL_CODES: readonly number[] = Object.freeze([EXIT.ok, EXIT.locked, EXIT.interrupted]);
-const FIRST_FINAL_CODES: readonly number[] = Object.freeze([EXIT.check, EXIT.usage, EXIT.declined]);
+const FINAL_CODES: readonly number[] = Object.freeze([EXIT.ok, EXIT.interrupted]);
+const FIRST_FINAL_CODES: readonly number[] = Object.freeze([
+  EXIT.check,
+  EXIT.usage,
+  EXIT.declined,
+  EXIT.locked,
+]);
 
 export function roleOf(env: Environment, argv: readonly string[]): Role {
   if (argv.some((word) => DIRECT_FLAGS.includes(word))) return 'direct';
