@@ -10,6 +10,8 @@ import { gather } from './effect-gather.ts';
 import type { ThreadRead } from './effect-thread.ts';
 import { extrasOf } from './effect-extras.ts';
 import type { Gathered } from './effect-gather.ts';
+import { isUnreadable, unreadableEnd } from './effect-unreadable.ts';
+import type { Unreadable } from './effect-unreadable.ts';
 import { entryFor, patchSlot } from '@better-effect/zf-state';
 import { appendLedger, dropIntent } from './ledger-safe.ts';
 import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
@@ -90,12 +92,12 @@ export function refusalEnd(index: number, r: Refusal): EffectEnd {
     : { kind: 'failed', index, cause: r.fail, retry: undefined, stop: undefined };
 }
 
-export function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | undefined> {
+export function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | Unreadable> {
   return op('effect-gathered')(async (ctx) => {
     const got = await ctx.use(
       attempt(withBudget(() => gather(d, i), { budgets: d.budgets, wait: d.wait })),
     );
-    return got.kind === 'ok' ? got.value : undefined;
+    return got.kind === 'ok' ? got.value : { unreadable: got.error.class };
   });
 }
 
@@ -226,9 +228,18 @@ function usedUp(
       return ctx.use(invalidEnd(s.d, s.run, s.index, `${s.effect.kind} was refused`, detail));
     if (cls === 'stale') return { ...failedEnd(s.index, cls, retry), ...more };
     const gate = await ctx.use(ownershipGate(s.d, s.run));
-    return gate.kind === 'verified'
-      ? { kind: 'blocked', index: s.index, cause: cls, retry, stop: undefined, ...more }
-      : { kind: 'failed-no-write', index: s.index, cause: cls, retry, stop: undefined, ...more };
+    if (gate.kind !== 'verified') {
+      return {
+        kind: 'failed-no-write',
+        index: s.index,
+        cause: cls,
+        retry,
+        stop: undefined,
+        ...more,
+      };
+    }
+    const kind = cls === 'outage' ? 'kept' : 'blocked';
+    return { kind, index: s.index, cause: cls, retry, stop: undefined, ...more };
   });
 }
 
@@ -367,7 +378,7 @@ export function precheck(s: Step): Op<Prechecked, StateError> {
     const body = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
     if (typeof body !== 'string') return { end: unresolvedEnd(s.index, body), g: undefined };
     const g = s.known ?? (await ctx.use(gathered(s.d, s.i)));
-    if (g === undefined) return { end: failedEnd(s.index, 'snapshot-unreadable'), g };
+    if (isUnreadable(g)) return { end: unreadableEnd(s.d, s.index, g, true), g: undefined };
     const ready = prepare(
       s.effect,
       s.i.result.effects.slice(0, s.index),
@@ -398,7 +409,7 @@ export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateE
     const raw = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
     if (typeof raw !== 'string') return { end: unresolvedEnd(s.index, raw) };
     const g = s.known ?? (await ctx.use(gathered(s.d, s.i)));
-    if (g === undefined) return { end: failedEnd(s.index, 'snapshot-unreadable') };
+    if (isUnreadable(g)) return { end: unreadableEnd(s.d, s.index, g, true) };
     const guarded = guardStep(s, g, first);
     if (guarded !== undefined) return { end: guarded };
     const before = s.i.result.effects.slice(0, s.index);

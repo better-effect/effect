@@ -12,7 +12,8 @@ import { resolveEffects } from './effect-resolve.ts';
 import type { Resolved } from './effect-resolve.ts';
 import { threadsOnce } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
-import { snapshotUnreadable, upfront } from './effect-upfront.ts';
+import { upfront } from './effect-upfront.ts';
+import { isUnreadable, unreadableEnd } from './effect-unreadable.ts';
 import { headReceipt } from './effect-push-plan.ts';
 import { currentRun, gathered, landedEntry, oneEffect, precheck } from './effect-step.ts';
 import type { Step } from './effect-step.ts';
@@ -146,7 +147,7 @@ function begin(d: EffectDeps, given: EffectInput, backed: Backed): Op<Begun, Sta
     const lost = await ctx.use(gateBefore(d, currentRun(d, given), start, backed));
     if (lost !== undefined) return stop(lost);
     const g = await ctx.use(gathered(d, given));
-    if (g === undefined) return stop(snapshotUnreadable(start));
+    if (isUnreadable(g)) return stop(unreadableEnd(d, start, g, false));
     const resolved = await ctx.use(resolveEffects(d, given, start, g));
     logResolved(d, given.slot, resolved);
     const i: EffectInput = { ...given, plan: resolved.plan };
