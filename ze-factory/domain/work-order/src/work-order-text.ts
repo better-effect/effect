@@ -245,6 +245,17 @@ function checkLines(order: WorkOrder): readonly string[] {
   ];
 }
 
+function changeLines(order: WorkOrder): readonly string[] {
+  const base = order.worktree?.baseSha;
+  if (order.workflow === undefined || STAGES[order.state]?.code !== true || base === undefined) {
+    return [];
+  }
+  return [
+    '- `change`, only with `needs-input`, no effects and no requests: `base` is the head that this order names, `message` is one commit subject on one line, at most 200 characters. Send no `patch`: the director stages every changed file of the worktree, commits it and runs the gates. A follow-up names the new head: use it as `base` of your next `change`.',
+    `- Example of a change: \`{"outcome":"needs-input","effects":[],"change":{"base":"${base}","message":"Add the parser for the plan file"}}\`. The file has the other fields too.`,
+  ];
+}
+
 function answerLines(order: WorkOrder): readonly string[] {
   const lines = [
     '## How you answer',
@@ -261,6 +272,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     ...threadLines(order),
     ...directorLines(order),
     ...bodyLines(),
+    ...changeLines(order),
     `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`. At most ${String(order.limits.inputRounds)} rounds in this run.`,
     '- `trace.read`: each process file that you read, in order, as a path relative to the main clone, for example `ai-sdlc/routes/in-red.md`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with `..` is refused. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
   ];
@@ -300,7 +312,7 @@ export function renderOrder(order: WorkOrder): string {
             'For a handoff, push, close or merge include verification, a short description of the evidence you checked. Never invent passing tests.',
             ...(STAGES[order.state]?.code === true
               ? [
-                  'For code changes return outcome needs-input with effects [] and a change object instead of requests. Set change.base to the current 40-character commit, change.message to the commit subject and change.patch to a git unified diff as a JSON string (diff --git a/path b/path, ordinary text files, final newline, maximum 256 KiB). Wait for the director to apply, commit and check it. Only then return the normal push and review effects using the confirmed commit.',
+                  'For code changes edit the files of the worktree with your file tools. Then return the outcome `needs-input` with effects [] and a `change` object instead of requests. Set `change.base` to the head that this order names and `change.message` to one commit subject. Send no patch. The director stages every changed file of the worktree, commits it and runs the gates. It reports the gates in a follow-up. Only then return the normal push and review effects using the confirmed commit.',
                 ]
               : []),
           ]

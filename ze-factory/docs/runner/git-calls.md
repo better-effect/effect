@@ -81,6 +81,14 @@ Attributes stay on. An attribute alone runs no code: a filter, a diff driver or 
 
 `worker-report --self --main-clone <path>` (`ze-factory/apps/worker-report/src/self-hardened.ts`) does not trust the `.git` file of the worktree. It reads the common folder of the main clone, finds the worktree with the same pointer rule as the port (`listedAdminOf`), runs the config check and then runs `status` and `rev-list` with the pin, the words and the minimal environment. A worktree that the main clone does not list gives "the main clone lists no git folder for <path>". A refused key gives "the git config of <path> holds <scope> <key>, a key that can run code". Both end with exit 1 and name no value (WRH-01 to WRH-05). Without `--main-clone` the old discovery stays, with the same words and environment, and the same config check: a refused key gives the same text and exit 1, and nothing of the worktree is read (WRH-07). The status of the self-check and of the report carries `--ignore-submodules=dirty`, so a nested repository runs no filter with or without the flag (WRH-06). In report mode the list of remote branches is read only when the config of the main clone is clean and `remote.origin.url` is one of the three accepted forms of the repository. The `ls-remote` runs on the URL with `GIT_ALLOW_PROTOCOL` set to its protocol, with the pinned ssh command (the variable `GIT_SSH_COMMAND`, else a global or system key, else `ssh`), and with no token variable, so a local `core.sshCommand` is not run and no token reaches the ssh program (WRH-08, WRH-09). Each git call of `worker-report` stops at 60 seconds, with SIGKILL, and a stopped call reads as failed (WRH-10).
 
+## The commit of a model edit
+
+- `changedPaths(cwd)` runs `git status --porcelain=v2 -z --untracked-files=all --no-renames --ignore-submodules=none` through the checked call: the config check and the pinned git folder come first. It lists each changed path, sorted, with a flag `regular`. A rename is a delete and an add. The flag is false for a link, a submodule, an unmerged file, a mode change, a new executable file and a nested repository. The code is `ze-factory/adapters/git/src/git-edit.ts`.
+- `stagePaths(cwd, paths)` runs `git --literal-pathspecs add --all -- <paths>` through the checked call. Each path is one argument. A path that starts with `-` or holds a star is a plain name. A call with no path does nothing.
+- `commitStaged(cwd, message)` runs `git commit --no-gpg-sign -m <message>` with `core.hooksPath=/dev/null`. No hook of the repository runs, also when the local config names a hooks path.
+- `applyPatch(cwd, patch)` runs `git apply --index --whitespace=error -` with the diff on stdin. A diff that does not match, a path outside the worktree and a trailing space change nothing.
+- The proofs are ZGD-01 to ZGD-10 and ZGQ-01 to ZGQ-09.
+
 ## What the calls do not close
 
 - The race. A key that a running model writes between the config check and the call is not caught. The window is one process start. Only the confined place closes it: with `"sandboxWorkOrders": true` in `ze-factory/config/ze-factory.json` a work order cannot write the common config. The key is off by default (`ze-factory/docs/runner/sessions.md`), so on a default setup the check lowers the risk and does not remove it.
@@ -119,4 +127,6 @@ The test files are in `ze-factory/adapters/git/test`. They create their own repo
 | `worktree remove` config check                | ZGH-18, ZGH-19         |
 | main clone config at the start                | AD-CHK-44, AD-CHK-45   |
 | the merge check                               | ZGM-01 to ZGM-05       |
+| changed paths and stage by path               | ZGD-01 to ZGD-10       |
+| apply a diff, commit, no hook                 | ZGQ-01 to ZGQ-09       |
 | the self-check and the report mode            | WRH-01 to WRH-10       |
