@@ -56,6 +56,13 @@
   ],
   "attemptsFolder": "ai-sdlc-failures/attempts",
   "questionQueue": 730,
+  "prepareAhead": {
+    "count": 2,
+    "states": ["red", "green"],
+    "everySeconds": 120,
+    "maxAgeMinutes": 180,
+    "minFreeGb": 40
+  },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",

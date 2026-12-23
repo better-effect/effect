@@ -4,6 +4,7 @@ import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
+import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 
 export interface HeavyQueueConfig {
   readonly width: number;
@@ -217,6 +218,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly warmStart: WarmStartConfig;
   readonly decide: DecideConfig;
   readonly intake?: IntakeConfig;
+  readonly prepareAhead?: PrepareAheadConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;

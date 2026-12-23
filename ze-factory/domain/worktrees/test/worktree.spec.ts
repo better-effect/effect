@@ -4,7 +4,7 @@ import { describe, expect, it } from '@rstest/core';
 import { StateError, serialLock } from '@better-effect/zf-model';
 import type { GitError, WorktreeRecord } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
-import { makeWorktree, readWorktreeFacts, standOnBase } from '../src/worktree.ts';
+import { catchUpOf, makeWorktree, readWorktreeFacts, standOnBase } from '../src/worktree.ts';
 import {
   DETACHED_STATES,
   nameOf,
@@ -743,6 +743,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       'worktreePlan',
     ]);
     expect(done).toStrictEqual([
+      'catchUpOf',
       'makeWorktree',
       'readWorktreeFacts',
       'standOnBase',
@@ -816,5 +817,28 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     expect(made.kind === 'made' ? [made.behindMain, made.catchUpRefused] : made.kind).toStrictEqual(
       [undefined, 'origin/main'],
     );
+  });
+  it('[ADWT-116] a fast-forward to origin/main that works gives behind main 0 and no refusal, and no base gives the same (valid)', async () => {
+    const git = fakeGit();
+    const caught = valueOf(await run(catchUpOf(git, '/main/.worktrees/red-12', 'origin/main')));
+    expect(caught).toStrictEqual({ behindMain: 0, catchUpRefused: undefined });
+    expect(git.calls.map((call) => call.method)).toStrictEqual(['merge']);
+    const plain = valueOf(await run(catchUpOf(git, '/main/.worktrees/red-12', undefined)));
+    expect(plain).toStrictEqual({ behindMain: 0, catchUpRefused: undefined });
+    expect(git.calls).toHaveLength(1);
+  });
+
+  it('[ADWT-117] a refused fast-forward gives the refusal and the count of commits behind (invalid)', async () => {
+    const git = fakeGit({ merge: 'conflict', commits: 4 });
+    const caught = valueOf(await run(catchUpOf(git, '/main/.worktrees/red-12', 'origin/main')));
+    expect(caught).toStrictEqual({ behindMain: 4, catchUpRefused: 'origin/main' });
+  });
+
+  it('[ADWT-118] a merge that fails and a count that fails give behind main undefined with the refusal (exceptional)', async () => {
+    const git = fakeGit();
+    git.failNext('merge', 'cannot merge');
+    git.failNext('countCommits', 'cannot count');
+    const caught = valueOf(await run(catchUpOf(git, '/main/.worktrees/red-12', 'origin/main')));
+    expect(caught).toStrictEqual({ behindMain: undefined, catchUpRefused: 'origin/main' });
   });
 });

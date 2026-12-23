@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_CLOCK, err, fakeClock, ok, op, run, scope } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, err, fakeClock, ok, op, panic, run, scope } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ExecError, StateError, valueOp } from '@better-effect/zf-model';
 import type { HeavyLanes, LaneHolder, LaneTaken } from '@better-effect/zf-ports';
@@ -91,6 +91,28 @@ function rigOf(
   const events = (slot: string): readonly string[] =>
     log.events.filter((event) => event.slot === slot).map((event) => event.event);
   return { clock, log, queue, lanes, shortLanes, sleeping, events };
+}
+
+function spareRig(loadLimit: number, load: () => number, shortWidth = 1) {
+  const clock = fakeClock();
+  const queue = heavyQueue(
+    {
+      clock,
+      log: fakeLog(),
+      lanes: fakeLanes(1),
+      shortLanes: fakeLanes(shortWidth),
+      pid: 10,
+      home: '/h',
+      load,
+    },
+    { width: 1, shortWidth, slowWaitMs: 60_000, pollMs: POLL, beatMs: 100_000, loadLimit },
+  );
+  const sleeping = (ms: number): Op<string> =>
+    op('sleeping')(async () => {
+      await clock.sleep(ms);
+      return 'v';
+    });
+  return { clock, queue, sleeping };
 }
 
 describe('heavy queue: unit tests generated from this BDD description: Given a heavy queue with a fake clock and fake lanes, When jobs run, wait, fail, are cancelled or meet a held lane, Then each job logs its queued, started and ended events with wait and run time, a cancelled waiter is dropped and leaves the line, every path frees the lane, a lane that another runner holds blocks the start, a runner waits one poll after it frees a lane, and a wider queue starts several jobs at once', () => {
@@ -693,5 +715,47 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     await rig.clock.advance(POLL);
     await rig.clock.advance(1);
     expect((await waiting).kind).toBe('ok');
+  });
+  it('[HVQ-69] an empty queue is spare for the short group and for the long group (valid)', () => {
+    const rig = spareRig(0, () => 0);
+    expect(rig.queue.spare?.('short')).toBe(true);
+    expect(rig.queue.spare?.('long')).toBe(true);
+  });
+
+  it('[HVQ-70] the short group is not spare while a short job runs at the full width or while a short job waits (invalid)', async () => {
+    const rig = spareRig(0, () => 0);
+    const first = run(rig.queue.run(prepareRequest('one'), NEVER, rig.sleeping(1000)));
+    await rig.clock.advance(0);
+    expect(rig.queue.spare?.('short')).toBe(false);
+    const second = run(rig.queue.run(prepareRequest('two'), NEVER, rig.sleeping(1)));
+    await rig.clock.advance(0);
+    expect(rig.queue.spare?.('short')).toBe(false);
+    expect(rig.queue.spare?.('long')).toBe(true);
+    await rig.clock.advance(1000);
+    await rig.clock.advance(POLL);
+    await rig.clock.advance(1);
+    expect((await first).kind).toBe('ok');
+    expect((await second).kind).toBe('ok');
+    expect(rig.queue.spare?.('short')).toBe(true);
+  });
+
+  it('[HVQ-71] the queue is not spare when the load is at or over the limit, and a limit of 0 ignores the load, and a wider short group stays spare beside a running job (valid, invalid)', async () => {
+    const busy = spareRig(0.75, () => 0.75);
+    expect(busy.queue.spare?.('short')).toBe(false);
+    const calm = spareRig(0.75, () => 0.5);
+    expect(calm.queue.spare?.('short')).toBe(true);
+    const off = spareRig(0, () => 99);
+    expect(off.queue.spare?.('short')).toBe(true);
+    const wide = spareRig(0, () => 0, 2);
+    const job = run(wide.queue.run(prepareRequest('one'), NEVER, wide.sleeping(10)));
+    await wide.clock.advance(0);
+    expect(wide.queue.spare?.('short')).toBe(true);
+    await wide.clock.advance(10);
+    expect((await job).kind).toBe('ok');
+  });
+
+  it('[HVQ-72] a load reader that throws gives not spare and does not throw out of the check (exceptional)', () => {
+    const rig = spareRig(0.75, () => panic(new Error('no load')));
+    expect(rig.queue.spare?.('short')).toBe(false);
   });
 });

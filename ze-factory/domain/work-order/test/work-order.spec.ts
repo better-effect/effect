@@ -2,10 +2,10 @@ import { unreachable } from '@better-effect/core';
 import { fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { WORK_STATE_NAMES, serialLock } from '@better-effect/zf-model';
+import { WORK_STATE_NAMES, serialLock, valueOp } from '@better-effect/zf-model';
 import type { PullCheck, QueueState, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { HOOK_FILE } from '@better-effect/zf-worktrees';
-import type { RunStanding } from '@better-effect/zf-worktrees';
+import type { AdoptAsk, AheadTaken, RunStanding } from '@better-effect/zf-worktrees';
 import { RESULT_SCHEMA } from '../src/result-schema.ts';
 import type { Marker } from '@better-effect/zf-process-rules';
 import {
@@ -976,5 +976,141 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     const out = valueOf(await run(prepareOrder(context, b.claimed)));
     expect(out.kind).toBe('failed');
     expect(exec.calls).toHaveLength(1);
+  });
+  it('[ADWO-103] a fresh adopted tree skips the facts read, the add and the prepare commands, and the order holds the adopted path (valid)', async () => {
+    const asks: AdoptAsk[] = [];
+    const b = bed({ state: 'red' });
+    const taken: AheadTaken = {
+      kind: 'made',
+      fresh: true,
+      made: {
+        kind: 'made',
+        record: {
+          path: RED_WORKTREE,
+          name: 'red-12',
+          branch: 'issue-12',
+          detached: false,
+          scratch: false,
+          madeByThisRun: true,
+        },
+        baseSha: HEAD,
+        note: 'prepared ahead for red-12',
+        behindMain: 0,
+        catchUpRefused: undefined,
+      },
+    };
+    const context: PrepareContext = {
+      ...b.context,
+      adopt: (ask) => {
+        asks.push(ask);
+        return valueOp(taken);
+      },
+    };
+    const out = valueOf(await run(prepareOrder(context, b.claimed)));
+    expect(out.kind).toBe('ordered');
+    expect(asks.map((ask) => [ask.state, ask.issue, ask.branch, ask.runId])).toStrictEqual([
+      ['red', ISSUE, 'issue-12', b.claimed.runId],
+    ]);
+    expect(METHODS(b)).not.toContain('addWorktree');
+    expect(METHODS(b)).not.toContain('localBranch');
+    expect(b.exec.calls).toHaveLength(0);
+    expect(out.kind === 'ordered' ? out.order.worktree?.path : undefined).toBe(RED_WORKTREE);
+  });
+
+  it('[ADWO-104] an adopted tree that is not fresh runs the prepare commands once on the adopted path and adds no tree (valid)', async () => {
+    const b = bed({ state: 'red' });
+    const context: PrepareContext = {
+      ...b.context,
+      adopt: () =>
+        valueOp<AheadTaken>({
+          kind: 'made',
+          fresh: false,
+          made: {
+            kind: 'made',
+            record: {
+              path: RED_WORKTREE,
+              name: 'red-12',
+              branch: 'issue-12',
+              detached: false,
+              scratch: false,
+              madeByThisRun: true,
+            },
+            baseSha: HEAD,
+            note: undefined,
+            behindMain: 0,
+            catchUpRefused: undefined,
+          },
+        }),
+    };
+    const out = valueOf(await run(prepareOrder(context, b.claimed)));
+    expect(out.kind).toBe('ordered');
+    expect(b.exec.calls).toHaveLength(5);
+    expect(b.exec.calls.every((call) => call.cwd === RED_WORKTREE)).toBe(true);
+    expect(METHODS(b)).not.toContain('addWorktree');
+  });
+
+  it('[ADWO-105] an adopt port that gives none leaves the calls as they are today (valid, regression)', async () => {
+    const plain = await prepare({ state: 'red' });
+    const b = bed({ state: 'red' });
+    const context: PrepareContext = {
+      ...b.context,
+      adopt: () => valueOp<AheadTaken>({ kind: 'none', why: 'no ahead tree' }),
+    };
+    const out = valueOf(await run(prepareOrder(context, b.claimed)));
+    expect(out.kind).toBe('ordered');
+    expect(METHODS(b)).toStrictEqual(METHODS(plain.b));
+    expect(b.exec.calls).toHaveLength(5);
+  });
+
+  it('[ADWO-106] an adopt port that fails after the mark ends the order as worktree-add-failed with its record and adds no second tree (exceptional)', async () => {
+    const b = bed({ state: 'red' });
+    const record = {
+      path: RED_WORKTREE,
+      name: 'red-12',
+      branch: 'issue-12',
+      detached: false,
+      scratch: false,
+      madeByThisRun: true,
+    };
+    const context: PrepareContext = {
+      ...b.context,
+      adopt: () => valueOp<AheadTaken>({ kind: 'failed', detail: 'fast-forward refused', record }),
+    };
+    const out = valueOf(await run(prepareOrder(context, b.claimed)));
+    expect(out).toStrictEqual({
+      kind: 'failed',
+      cause: 'worktree-add-failed',
+      detail: 'fast-forward refused',
+      worktree: record,
+    });
+    expect(METHODS(b)).not.toContain('addWorktree');
+    expect(b.exec.calls).toHaveLength(0);
+  });
+
+  it('[ADWO-107] a continuation never asks the adopt port (invalid)', async () => {
+    let asked = 0;
+    const b = bed({
+      state: 'red',
+      claimed: {
+        continues: { runId: 'octo/mbp/mbp-worker-1@20261218T090000Z', step: 'in-red', head: HEAD },
+      },
+    });
+    const claimed = b.claimed;
+    const context: PrepareContext = {
+      ...b.context,
+      adopt: () => {
+        asked += 1;
+        return valueOp<AheadTaken>({ kind: 'none', why: 'x' });
+      },
+    };
+    await run(prepareOrder(context, claimed));
+    expect(asked).toBe(0);
+  });
+
+  it('[ADWO-108] a context with no adopt port is unchanged (valid, regression)', async () => {
+    const { b, out } = await prepare({ state: 'red' });
+    expect(out.kind).toBe('ordered');
+    expect('adopt' in b.context).toBe(false);
+    expect(b.exec.calls).toHaveLength(5);
   });
 });

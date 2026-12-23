@@ -43,6 +43,7 @@ import { placeFor } from './wiring-place.ts';
 import { stopFinishOf } from './loop-memory.ts';
 import { startBeatFor } from './loop-memory.ts';
 import { tuningOf } from './wiring-tuning.ts';
+import { adoptOf } from './wiring-ahead.ts';
 
 export const DOUBLE_MODEL_PROOF: Readonly<RegExp> = Object.freeze(
   /^core-double model (?<model>\S+)$/mu,
@@ -284,6 +285,7 @@ export function prepareContextOf(
   },
 ): PrepareContext {
   const record = recordOf(c, input.claimed.slot);
+  const adopt = adoptOf(c);
   return {
     tracker: c.tracker,
     git: c.git,
@@ -328,6 +330,7 @@ export function prepareContextOf(
     roomPrepareStages: c.plan.config.roomPrepareStages,
     planBase: c.plan.config.planBase,
     record: patchOf(c, input.claimed.slot),
+    ...(adopt === undefined ? {} : { adopt }),
   };
 }
 

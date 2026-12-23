@@ -6,6 +6,8 @@ import type { Exec, ExecInput } from '@better-effect/zf-ports';
 import { fakeExec, fakeLog } from '@better-effect/zf-testkit';
 import { memoryLanes } from '../src/memory-lanes.ts';
 import { heavyQueue } from '../src/queue.ts';
+import type { HeavyQueue, Queued } from '../src/queue.ts';
+import type { HeavyRequest } from '../src/queue-state.ts';
 import { DROPPED_TEXT, heavyOf, labelOf, queuedExec } from '../src/queued-exec.ts';
 import type { QueuedOwner } from '../src/queued-exec.ts';
 
@@ -397,5 +399,40 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     expect((await plain).kind).toBe('ok');
     expect((await rerun).kind).toBe('ok');
     expect(started).toStrictEqual(['first', 'rerun', 'plain']);
+  });
+  it('[HVQ-73] an owner whose background flag is true queues the command as a background job, and a false or absent flag queues a plain one (valid, invalid)', async () => {
+    const queued: boolean[] = [];
+    const spied = rig();
+    const queue: HeavyQueue = {
+      waitingSince: () => undefined,
+      run: <A, E>(request: HeavyRequest, _cancelled: () => boolean, work: Op<A, E>) => {
+        queued.push(request.background === true);
+        return op<{ errors: E }>('fake-run')(async (ctx): Promise<Queued<A>> => ({
+          kind: 'ran',
+          value: await ctx.use(work),
+          waitMs: 0,
+          runMs: 0,
+        }));
+      },
+    };
+    const flagged = queuedExec(queue, spied.owner({ background: () => true }), spied.exec);
+    const unflagged = queuedExec(queue, spied.owner({ background: () => false }), spied.exec);
+    const absent = queuedExec(queue, spied.owner(), spied.exec);
+    await run(flagged(input('pnpm', ['install'])));
+    await run(unflagged(input('pnpm', ['install'])));
+    await run(absent(input('pnpm', ['install'])));
+    expect(queued).toStrictEqual([true, false, false]);
+  });
+
+  it('[HVQ-74] a cancelled background job ends as dropped with the heavy queue error (exceptional)', async () => {
+    const { queue, exec, owner } = rig();
+    const wrapped = queuedExec(
+      queue,
+      owner({ background: () => true, cancelled: () => true }),
+      exec,
+    );
+    const done = await run(wrapped(input('pnpm', ['install'])));
+    expect(done.kind).toBe('failure');
+    if (done.kind === 'failure') expect(done.error.message).toBe(DROPPED_TEXT);
   });
 });

@@ -150,6 +150,18 @@ When a person deletes the folder of a worktree by hand, git still lists it. The 
 
 - The first claim of the tests is the ref `claim/red-<n>` too. Make the branch `issue-<n>` after that claim. The branch is not a claim.
 
+## Prepare ahead
+
+- A slot that claims a red or green item waits for its worktree: the add, the install and the builds. Under load this takes minutes, and the model of the slot is idle. The ahead pass makes this worktree before the claim.
+- The pass runs in the director loop every `prepareAhead.everySeconds`. It uses the same pick as the claim and keeps only red and green lines that no slot runs and no claim ref holds. It reads the board only. It writes no claim ref, no label, no comment and no run to the state.
+- The pass starts only when the short group of the heavy queue has a spare lane, the load is under `heavyQueue.loadLimit`, the disk has `prepareAhead.minFreeGb` free and no other ahead tree is made. All its heavy steps use the queue slot `ahead` and come after the jobs of every claimed slot. So the pass uses one lane at most.
+- A tree is made only for a clean branch add: no local branch and no remote branch, or a local branch with no commit of its own. A branch with a remote copy is made only when its pull request is trusted and in this repository, and when it changes none of `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `.pnpmfile.cjs` and `package.json` against `origin/main`. This keeps install and builds from running code that a model added.
+- The tree has its final name, for example `red-123`. Its mark is the run id `<login>/<machine>/ahead@<time>` and the instance id of the runner. After the prepare ends, the file `ahead-prepared` in the admin folder of the tree holds the head sha, the state, the issue, the branch and the time.
+- When a slot claims the item, the work order asks the pass for the tree before it reads the worktree facts. The pass checks the mark, the instance, the processes, the status and the branch, then writes the run id of the claim into the mark. It fast-forwards the tree to `origin/<branch>` and to `origin/main`. When the head is still the prepared sha, the prepare steps are skipped. When the head moved, they run again on the tree that has its modules.
+- The pass removes its own tree with `git worktree remove` and never with force, under the git lock, when it is older than `prepareAhead.maxAgeMinutes`, a slot runs the item without adopting it, the item left the list or its prepare failed. A removal that a check refuses keeps the tree, and the next cleanup lists it for a person. The pass never deletes a branch, resets, cleans, stashes or prunes.
+- The registry lives in memory. After a restart, the first pass reads the trees of this runner instance that carry an ahead mark again. A tree with the note is ready, and a tree with no note is removed.
+- The events are `ahead-made`, `ahead-adopted` (with `fresh`), `ahead-dropped`, `ahead-kept`, `ahead-skipped`, `ahead-held` (`lane` or `disk`), `ahead-board-failed` and `ahead-failed`. Count `ahead-adopted` against `ahead-dropped` and `ahead-skipped` to see the gain.
+
 ## Version control actions of the runner for a worktree
 
 - The worktree actions take the path `.worktrees/<name>` relative to the current folder. Run them from the root of the main clone. Run from inside a linked worktree, they make a worktree nested in it.

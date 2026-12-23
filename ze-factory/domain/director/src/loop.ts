@@ -30,6 +30,7 @@ import type {
 import { refreshCore } from './loop-core.ts';
 import { keepCurrent } from './loop-current.ts';
 import { cleanAtStartOf } from './loop-heal.ts';
+import { launchAhead } from './loop-ahead.ts';
 import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
 import { sameStart, startStateOf } from './loop-start.ts';
@@ -210,6 +211,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     if (stopped !== undefined) return stopped;
     launchWork(context, memory);
     launchClaim(context, memory);
+    launchAhead(context, memory);
     launchHoldProbes(context, memory);
     noteGhCalls(context, memory);
     launchJobs(context, memory);

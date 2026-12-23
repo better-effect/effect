@@ -12,6 +12,7 @@ export interface HeavyRequest {
   readonly label: string;
   readonly gate?: string;
   readonly follows?: boolean;
+  readonly background?: boolean;
 }
 export interface HeavyJob extends HeavyRequest {
   readonly id: number;
@@ -34,7 +35,11 @@ const MS_PER_MINUTE = 60_000;
 function inOrder(state: QueueState): readonly HeavyJob[] {
   const going = state.waiting.filter((job) => job.follows === true);
   const fresh = state.waiting.filter((job) => job.follows !== true);
-  return [...going, ...fresh];
+  return [
+    ...going,
+    ...fresh.filter((job) => job.background !== true),
+    ...fresh.filter((job) => job.background === true),
+  ];
 }
 
 export function emptyQueue(): QueueState {

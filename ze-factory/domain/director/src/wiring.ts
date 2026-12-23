@@ -51,6 +51,7 @@ import { finishDepsOf } from './wiring-finish.ts';
 import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
 import { endAllRetiringRooms } from './wiring-leftovers.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
+import { prepareAheadStepOf } from './wiring-ahead.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
 
@@ -158,6 +159,7 @@ export function stepsOf(c: WiringContext): Steps {
       }),
     );
   reportMissingKeys(c);
+  const prepareAhead = prepareAheadStepOf(c, candidates);
   const watch = watchStepOf(c);
   const jobPorts = jobPortsOf(c, { session, launch, watch, stand });
   if (c.plan.flags.jobs.length > 0) reportMissingLimits(c, jobPorts);
@@ -221,5 +223,6 @@ export function stepsOf(c: WiringContext): Steps {
     housekeeping: housekeepingOf(c, files),
     clearIfUsed: (input) => clearIfUsed(c, session, input),
     warmStart: (input) => warmStartOf(c, launch, input),
+    ...(prepareAhead === undefined ? {} : { prepareAhead }),
   };
 }
