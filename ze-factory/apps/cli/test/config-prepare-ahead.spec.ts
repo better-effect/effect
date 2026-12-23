@@ -17,7 +17,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
 
 const FULL = { count: 3, states: ['green'], everySeconds: 60, maxAgeMinutes: 30, minFreeGb: 5 };
 
-describe('config key prepareAhead: unit tests generated from this BDD description: Given the text of a config file with or without the key prepareAhead, When the start decodes the config, Then a missing key gives no prepareAhead field so that the director keeps the code default of count 0, a full block is kept, a part block gets the defaults for the keys it lacks, a count outside 0 to 20, a number that is no whole number, a time or a disk size outside its range, and a states list that is empty, holds another state or repeats one each name prepareAhead and the key, all problems come in one line, a block that is no object names prepareAhead, and the file of the repository turns it on with a count of 2 for red and green', () => {
+describe('config key prepareAhead: unit tests generated from this BDD description: Given the text of a config file with or without the key prepareAhead, When the start decodes the config, Then a missing key gives no prepareAhead field so that the director keeps the code default of count 0, a full block is kept, a part block gets the defaults for the keys it lacks, no key has an upper bound, a count below 0, a number that is no whole number, a time or a disk size below its lower bound, and a states list that is empty, holds another state or repeats one each name prepareAhead and the key, all problems come in one line, a block that is no object names prepareAhead, and the file of the repository turns it on with a count of 2 for red and green', () => {
   it('[AD-CAH-01] a config with no prepareAhead key gives no prepareAhead field, and the code default is off (valid)', () => {
     const text = JSON.stringify(
       Object.fromEntries(Object.entries(sampleConfig()).filter(([key]) => key !== 'prepareAhead')),
@@ -35,6 +35,10 @@ describe('config key prepareAhead: unit tests generated from this BDD descriptio
     });
     expect(aheadOf({ prepareAhead: {} })).toStrictEqual(DEFAULT_PREPARE_AHEAD);
     expect(aheadOf({ prepareAhead: { count: 0 } })).toStrictEqual(DEFAULT_PREPARE_AHEAD);
+    expect(aheadOf({ prepareAhead: { count: 500, everySeconds: 90_000 } })).toMatchObject({
+      count: 500,
+      everySeconds: 90_000,
+    });
     expect(aheadOf({ prepareAhead: { states: ['green', 'red'] } })).toMatchObject({
       states: ['red', 'green'],
     });
@@ -43,11 +47,9 @@ describe('config key prepareAhead: unit tests generated from this BDD descriptio
   it('[AD-CAH-03] each bad value names prepareAhead and its key, and all of them come in one line (invalid)', () => {
     const bad: readonly [Record<string, unknown>, string][] = [
       [{ count: -1 }, 'prepareAhead.count'],
-      [{ count: 21 }, 'prepareAhead.count'],
       [{ count: 1.5 }, 'prepareAhead.count'],
       [{ count: '2' }, 'prepareAhead.count'],
       [{ everySeconds: 0 }, 'prepareAhead.everySeconds'],
-      [{ everySeconds: 3601 }, 'prepareAhead.everySeconds'],
       [{ maxAgeMinutes: 9 }, 'prepareAhead.maxAgeMinutes'],
       [{ minFreeGb: 0 }, 'prepareAhead.minFreeGb'],
       [{ states: [] }, 'prepareAhead.states'],
@@ -58,7 +60,7 @@ describe('config key prepareAhead: unit tests generated from this BDD descriptio
     for (const [block, name] of bad) {
       expect(messageOf({ prepareAhead: block })).toBe(`the config file has no valid ${name}`);
     }
-    expect(messageOf({ prepareAhead: { count: 99, everySeconds: 1, states: [] } })).toBe(
+    expect(messageOf({ prepareAhead: { count: -2, everySeconds: 1, states: [] } })).toBe(
       'the config file has no valid prepareAhead.states, prepareAhead.count, prepareAhead.everySeconds',
     );
   });

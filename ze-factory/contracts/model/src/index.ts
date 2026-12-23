@@ -49,10 +49,9 @@ export type { Cooldown, DirectorFailures, Hold, HoldBy } from './cooldown.ts';
 export { DEFAULT_INTAKE } from './intake-config.ts';
 export type { IntakeConfig } from './intake-config.ts';
 export {
-  AHEAD_AGE_RANGE,
-  AHEAD_COUNT_MAX,
-  AHEAD_DISK_RANGE,
-  AHEAD_EVERY_RANGE,
+  AHEAD_AGE_MIN,
+  AHEAD_DISK_MIN,
+  AHEAD_EVERY_MIN,
   AHEAD_STATE_NAMES,
   DEFAULT_PREPARE_AHEAD,
 } from './prepare-ahead-config.ts';
