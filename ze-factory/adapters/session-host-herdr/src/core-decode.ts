@@ -128,22 +128,30 @@ function kindOf(
   return harnessOf(program) ?? labelsOf(terminal)[CORE_LABELS.harness] ?? '';
 }
 
+function agentOf(
+  terminal: unknown,
+  place: { readonly name: string; readonly address: string },
+  kind: string,
+  status: AgentStatus,
+): Agent {
+  return { ...place, kind, status, turn: propertyOf(terminal, 'turn', isNumber) ?? 0 };
+}
+
 export function toAgent(terminal: unknown, harnessOf: ProgramLookup): Agent | undefined {
   const name = propertyOf(terminal, 'name', isString);
   const address = propertyOf(terminal, 'address', isString);
   if (name === undefined || address === undefined) return undefined;
   if (propertyOf(terminal, 'state', isString) !== LIVE) return undefined;
+  const place = { name, address };
   const foreground = foregroundOf(terminal);
-  if (foreground === undefined) return undefined;
+  if (foreground === undefined) {
+    const labeled = labelsOf(terminal)[CORE_LABELS.harness] ?? '';
+    return labeled === '' ? undefined : agentOf(terminal, place, labeled, 'unknown');
+  }
   const program = propertyOf(foreground, 'name', isString);
   if (program === undefined || isShellName(program)) return undefined;
-  return {
-    name,
-    address,
-    kind: kindOf(terminal, foreground, harnessOf),
-    status: statusOf(isRecord(terminal) ? terminal['status'] : undefined),
-    turn: propertyOf(terminal, 'turn', isNumber) ?? 0,
-  };
+  const status = statusOf(isRecord(terminal) ? terminal['status'] : undefined);
+  return agentOf(terminal, place, kindOf(terminal, foreground, harnessOf), status);
 }
 
 export function endedOf(terminal: unknown): string | undefined {

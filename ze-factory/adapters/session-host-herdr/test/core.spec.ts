@@ -166,7 +166,7 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
     ]);
   });
 
-  it('[AD-HRC-08] send, keys and label to an own terminal act on the address from terminal.get, not on the name (valid; safety)', async () => {
+  it('[AD-HRC-08] send, keys and label to an own terminal act on the address from the first terminal.get, not on the name, and the later writes reuse that address (valid; safety)', async () => {
     const { port, sent } = rigged((line) =>
       line.method === 'terminal.get' ? result(OURS) : result({ turn: 1 }),
     );
@@ -180,7 +180,7 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
     ]);
     expect(
       sent.filter((line) => line.method === 'terminal.get').map((line) => line.params),
-    ).toStrictEqual([{ terminal: 's1' }, { terminal: 's1' }, { terminal: 's1' }]);
+    ).toStrictEqual([{ terminal: 's1' }]);
   });
 
   it('[AD-HRC-16] send, keys, label and place to a terminal of another runner instance fail with not_ours and write nothing (invalid; safety)', async () => {
@@ -234,7 +234,6 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
     expect(limits).toStrictEqual([
       ['terminal.get', 20_000],
       ['terminal.send', 90_000],
-      ['terminal.get', 20_000],
       ['terminal.keys', 30_000],
       ['terminal.run', 30_000],
       ['terminal.read', 20_000],
@@ -350,5 +349,184 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
     expect(used).not.toContain('terminal.keep');
     expect(used).not.toContain('server.stop');
     expect(used).not.toContain('server.restart');
+  });
+
+  it('[AD-HRC-18] a write to a terminal that the guard accepted once goes to its address with no second terminal.get, and a not_found or finished answer drops the address and passes the guard again once (valid, exceptional; safety)', async () => {
+    let live: Readonly<Record<string, unknown>> = OURS;
+    let dead = '';
+    const { port, sent } = rigged((line) => {
+      if (line.method === 'terminal.get') return result(live);
+      return line.params['terminal'] === dead ? rpcError('finished') : result({ turn: 1 });
+    });
+    valueOf(await runOp(port.send('s1', 'one')));
+    valueOf(await runOp(port.send('s1', 'two')));
+    expect(sent.map((line) => line.method)).toStrictEqual([
+      'terminal.get',
+      'terminal.send',
+      'terminal.send',
+    ]);
+    dead = 't1';
+    live = { ...OURS, address: 't2' };
+    valueOf(await runOp(port.send('s1', 'three')));
+    expect(
+      sent.slice(3).map((line) => [line.method, line.params['terminal'], line.params['text']]),
+    ).toStrictEqual([
+      ['terminal.send', 't1', 'three'],
+      ['terminal.get', 's1', undefined],
+      ['terminal.send', 't2', 'three'],
+    ]);
+    dead = 't2';
+    live = { ...FOREIGN, name: 's1', address: 't3' };
+    const refused = await failureOf(port.send('s1', 'four'));
+    expect(refused.code).toBe('not_ours');
+    expect(writes(sent.slice(7))).toStrictEqual([]);
+  });
+
+  it('[AD-HRC-19] an error other than not_found on a write to a known address is returned as it is, with no second guard and no second write (invalid, exceptional)', async () => {
+    let fail = false;
+    const { port, sent } = rigged((line) => {
+      if (line.method === 'terminal.get') return result(OURS);
+      return fail ? { kind: 'exec-error', reason: 'timeout' } : result({ turn: 1 });
+    });
+    valueOf(await runOp(port.keys('s1', ['esc'])));
+    fail = true;
+    const late = await failureOf(port.keys('s1', ['esc']));
+    expect(late.code).toBe('no-answer');
+    expect(late.unwritten).toBeUndefined();
+    expect(sent.map((line) => line.method)).toStrictEqual([
+      'terminal.get',
+      'terminal.keys',
+      'terminal.keys',
+    ]);
+  });
+
+  it('[AD-HRC-35] open remembers the address with its labels, so the first send needs no terminal.get, and a terminal list that shows another address or an ended row drops it (valid, exceptional)', async () => {
+    let listed: readonly unknown[] = [];
+    const { port, sent } = rigged((line) => {
+      if (line.method === 'terminal.run') return result({ name: 's1', address: 't7' });
+      if (line.method === 'terminal.list') return result({ terminals: listed });
+      if (line.method === 'terminal.get') return result({ ...OURS, address: 't8' });
+      return result({ turn: 1 });
+    });
+    valueOf(await runOp(port.open({ name: 's1', cwd: '/r', shell: 'sh', where: 'w' })));
+    valueOf(await runOp(port.send('s1', 'a')));
+    expect(sent.map((line) => [line.method, line.params['terminal']])).toStrictEqual([
+      ['terminal.run', undefined],
+      ['terminal.send', 't7'],
+    ]);
+    listed = [{ ...OURS, address: 't7' }];
+    valueOf(await runOp(port.terminals()));
+    valueOf(await runOp(port.send('s1', 'b')));
+    expect(sent.at(-1)?.params['terminal']).toBe('t7');
+    listed = [{ ...OURS, address: 't7', state: 'finished', foreground: null }];
+    valueOf(await runOp(port.terminals()));
+    valueOf(await runOp(port.send('s1', 'c')));
+    expect(sent.slice(-2).map((line) => [line.method, line.params['terminal']])).toStrictEqual([
+      ['terminal.get', 's1'],
+      ['terminal.send', 't8'],
+    ]);
+    listed = [{ ...OURS, address: 't9' }];
+    valueOf(await runOp(port.terminals()));
+    valueOf(await runOp(port.send('s1', 'd')));
+    expect(sent.slice(-2).map((line) => [line.method, line.params['terminal']])).toStrictEqual([
+      ['terminal.get', 's1'],
+      ['terminal.send', 't8'],
+    ]);
+  });
+
+  it('[AD-HRC-36] label and place write only the pairs that the terminal does not hold yet, and a changed value is written once and then remembered (valid, invalid)', async () => {
+    const { port, sent } = rigged((line) =>
+      line.method === 'terminal.get'
+        ? result({
+            ...OURS,
+            labels: { ...OURS.labels, 'ad-summary': 'free', 'herdr.space': 'sp1' },
+          })
+        : result({ turn: 1 }),
+    );
+    valueOf(await runOp(port.label('s1', { 'ad-summary': 'free' })));
+    expect(writes(sent)).toStrictEqual([]);
+    valueOf(await runOp(port.label('s1', { 'ad-summary': 'busy' })));
+    valueOf(await runOp(port.label('s1', { 'ad-summary': 'busy' })));
+    valueOf(await runOp(port.label('s1', { 'ad-summary': 'busy', extra: 'x' })));
+    valueOf(await runOp(port.label('s1', {})));
+    expect(
+      sent.filter((line) => line.method === 'terminal.label').map((line) => line.params['labels']),
+    ).toStrictEqual([{ 'ad-summary': 'busy' }, { 'ad-summary': 'busy', extra: 'x' }]);
+    expect(sent.filter((line) => line.method === 'terminal.get')).toHaveLength(1);
+    const placed = rigged((line) =>
+      line.method === 'terminal.get' ? result(OURS) : result({ turn: 1 }),
+    );
+    valueOf(await runOp(placed.port.place('s1', 'sp2')));
+    valueOf(await runOp(placed.port.place('s1', 'sp2')));
+    valueOf(await runOp(placed.port.place('s1', 'sp3')));
+    expect(
+      placed.sent
+        .filter((line) => line.method === 'terminal.label')
+        .map((line) => line.params['labels']),
+    ).toStrictEqual([{ 'herdr.space': 'sp2' }, { 'herdr.space': 'sp3' }]);
+  });
+
+  it('[AD-HRC-37] when the guard has to add the instance label and that write fails, the error is marked unwritten and nothing is sent to the terminal (invalid, exceptional)', async () => {
+    const old = { ...OURS, labels: { ad: 'agent-director', 'ad-slot': 's1' } };
+    for (const broken of [
+      rpcError('failed', 'no label'),
+      { kind: 'exec-error', reason: 'timeout' } satisfies Scripted,
+    ]) {
+      const { port, sent } = rigged((line) =>
+        line.method === 'terminal.get' ? result(old) : broken,
+      );
+      const failure = await failureOf(port.send('s1', 'hello'));
+      expect(failure.unwritten).toBe(true);
+      expect(['failed', 'no-answer']).toContain(failure.code);
+      expect(sent.map((line) => line.method)).toStrictEqual(['terminal.get', 'terminal.label']);
+      const again = await failureOf(port.keys('s1', ['esc']));
+      expect(again.unwritten).toBe(true);
+      expect(writes(sent).filter((method) => method !== 'terminal.label')).toStrictEqual([]);
+    }
+  });
+
+  it('[AD-HRC-38] agent forgets the address of a terminal that is not found, so the next write passes the guard again (exceptional)', async () => {
+    let gone = false;
+    const { port, sent } = rigged((line) => {
+      if (line.method === 'terminal.get') return gone ? rpcError('not_found') : result(OURS);
+      return result({ turn: 1 });
+    });
+    valueOf(await runOp(port.send('s1', 'a')));
+    gone = true;
+    expect(valueOf(await runOp(port.agent('s1')))).toBeUndefined();
+    gone = false;
+    valueOf(await runOp(port.send('s1', 'b')));
+    expect(sent.map((line) => line.method)).toStrictEqual([
+      'terminal.get',
+      'terminal.send',
+      'terminal.get',
+      'terminal.get',
+      'terminal.send',
+    ]);
+  });
+
+  it('[AD-HRC-39] agent gives an agent of unknown status for a live terminal with no foreground record and a harness label, and none without the label (valid, invalid, exceptional)', async () => {
+    const labeled = rigged(() =>
+      result({
+        ...OURS,
+        foreground: null,
+        status: null,
+        labels: { ...OURS.labels, 'ad-harness': 'claude' },
+        turn: 3,
+      }),
+    );
+    expect(valueOf(await runOp(labeled.port.agent('s1')))).toStrictEqual({
+      name: 's1',
+      address: 't1',
+      kind: 'claude',
+      status: 'unknown',
+      turn: 3,
+    });
+    const bare = rigged(() => result({ ...OURS, foreground: null }));
+    expect(valueOf(await runOp(bare.port.agent('s1')))).toBeUndefined();
+    const ended = rigged(() =>
+      result({ ...OURS, state: 'finished', foreground: null, labels: { 'ad-harness': 'claude' } }),
+    );
+    expect(valueOf(await runOp(ended.port.agent('s1')))).toBeUndefined();
   });
 });

@@ -117,6 +117,29 @@ describe('herdr-core decoding: unit tests generated from this BDD description: G
     expect(toTerminalRow(live({ state: undefined }), KNOWN_PROGRAMS)).not.toHaveProperty('ended');
   });
 
+  it('[AD-HRC-29] a live terminal with no foreground record and an ad-harness label is an agent of unknown status that carries the label as its kind, and one with no label, a finished state or a blank label is none (valid, invalid, exceptional)', () => {
+    const missing = live({ foreground: null, status: { state: 'working' }, turn: 5 });
+    const labeled = { ...missing, labels: { 'ad-harness': 'codex' } };
+    expect(toAgent(labeled, KNOWN_PROGRAMS)).toStrictEqual({
+      name: 's1',
+      address: 't1',
+      kind: 'codex',
+      status: 'unknown',
+      turn: 5,
+    });
+    expect(
+      toAgent({ ...labeled, foreground: undefined, turn: undefined }, KNOWN_PROGRAMS),
+    ).toMatchObject({
+      status: 'unknown',
+      turn: 0,
+    });
+    expect(toAgent(missing, KNOWN_PROGRAMS)).toBeUndefined();
+    expect(toAgent({ ...labeled, state: 'finished' }, KNOWN_PROGRAMS)).toBeUndefined();
+    expect(toAgent({ ...labeled, labels: { 'ad-harness': '' } }, KNOWN_PROGRAMS)).toBeUndefined();
+    expect(toAgent({ ...labeled, name: undefined }, KNOWN_PROGRAMS)).toBeUndefined();
+    expect(toTerminalRow(labeled, KNOWN_PROGRAMS)?.agent?.status).toBe('unknown');
+  });
+
   it('[AD-HRC-24] decodeReply keeps data.kind, falls back to failed, and rejects a line with a wrong jsonrpc shape (valid, invalid)', () => {
     const body = (extra: string): string => `{"jsonrpc":"2.0","id":1,${extra}}`;
     expect(decodeReply(body('"result":{"a":1}'))).toStrictEqual({ ok: { a: 1 } });
