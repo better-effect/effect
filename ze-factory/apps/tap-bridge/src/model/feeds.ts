@@ -15,11 +15,17 @@ export interface StatusText {
   readonly after: number | undefined;
 }
 
-export type Roster = Readonly<Record<string, string>>;
+export interface Runner {
+  readonly model: string;
+  readonly task: string;
+}
+
+export type Roster = Readonly<Record<string, Runner>>;
 
 export interface RosterRow {
   readonly name: string;
-  readonly kind: string | undefined;
+  readonly where: string | undefined;
+  readonly summary: string | undefined;
   readonly ended: boolean;
 }
 
@@ -198,46 +204,102 @@ export function statusText(
   return { text: lines.join('\n'), after: newest };
 }
 
+const FREE = 'free';
+const TASK: Readonly<RegExp> = Object.freeze(/^#(\d+) (\S+)/u);
+const TASK_WORDS: Readonly<Record<string, string>> = Object.freeze({
+  plan: 'writes the plan of',
+  'plan-review': 'reviews the plan of',
+  red: 'writes the failing tests of',
+  'red-review': 'reviews the tests of',
+  green: 'writes the code of',
+  'code-review': 'reviews the code of',
+  merge: 'merges',
+  job: 'runs a team job on',
+});
+
+function taskOf(summary: string | undefined): string {
+  const text = (summary ?? '').trim();
+  const found = TASK.exec(text);
+  if (found === null || text.endsWith(` ${FREE}`)) return FREE;
+  return `#${found[1] ?? ''} ${found[2] ?? ''}`;
+}
+
+function modelOf(row: RosterRow): string {
+  const where = (row.where ?? '').replace(/\s*\([^)]*\)\s*$/u, '').trim();
+  const model = where.startsWith(`${row.name} `) ? where.slice(row.name.length + 1) : '';
+  return plain(model);
+}
+
 export function rosterOf(rows: readonly RosterRow[]): Roster {
   return Object.fromEntries(
-    rows.filter((row) => !row.ended).map((row) => [row.name, row.kind ?? '']),
+    rows
+      .filter((row) => !row.ended)
+      .map((row) => [row.name, { model: modelOf(row), task: taskOf(row.summary) }]),
   );
 }
 
 export function sameRoster(left: Roster, right: Roster): boolean {
   const names = Object.keys(left);
   return (
-    names.length === Object.keys(right).length && names.every((name) => left[name] === right[name])
+    names.length === Object.keys(right).length &&
+    names.every(
+      (name) => left[name]?.model === right[name]?.model && left[name]?.task === right[name]?.task,
+    )
   );
 }
 
-function snapshot(now: Roster): string {
+function whoOf(name: string, runner: Runner): string {
+  return `**${plain(name)}**${runner.model === '' ? '' : ` (${runner.model})`}`;
+}
+
+function doingOf(runner: Runner, repository: string): string {
+  const found = TASK.exec(runner.task);
+  if (found === null) return 'is free';
+  const [, number = '', stage = ''] = found;
+  const link = `[#${number}](${WEB_HOST}/${repository}/issues/${number})`;
+  const words = TASK_WORDS[stage];
+  return words === undefined ? `works on ${link} (${plain(stage)})` : `${words} ${link}`;
+}
+
+function snapshot(now: Roster, owner: string, repository: string): string {
   const names = Object.keys(now).toSorted();
-  const busy = names.filter((name) => now[name] !== '');
+  const busy = names.filter((name) => now[name]?.task !== FREE);
+  const counts = `${String(busy.length)} at work, ${String(names.length - busy.length)} free`;
   return [
-    `**Terminals on this computer: ${String(names.length)}. With a model: ${String(busy.length)}.**`,
+    `**Workers of ${plain(owner)} on this computer: ${String(names.length)} — ${counts}**`,
     '',
-    ...busy.map((name) => `- \`${name}\` runs ${now[name] ?? ''}`),
+    ...names.flatMap((name) => {
+      const runner = now[name];
+      return runner === undefined
+        ? []
+        : [`- ${whoOf(name, runner)} ${doingOf(runner, repository)}`];
+    }),
   ]
     .join('\n')
     .trim();
 }
 
-function changeLine(name: string, before: string | undefined, now: string | undefined): string {
-  const shown = `- \`${name}\``;
-  if (before === undefined) {
-    return now === '' ? `${shown} **connected**` : `${shown} **connected** with ${now ?? ''}`;
-  }
-  if (now === undefined) return `${shown} **disconnected**`;
-  if (before === '') return `${shown} ${now} **started**`;
-  return now === '' ? `${shown} ${before} **stopped**` : `${shown} ${before} → **${now}**`;
+function changeLine(
+  name: string,
+  before: Runner | undefined,
+  now: Runner | undefined,
+  repository: string,
+): readonly string[] {
+  if (now === undefined) return [`- **${plain(name)}** disconnected`];
+  const who = whoOf(name, now);
+  if (before === undefined) return [`- ${who} connected and ${doingOf(now, repository)}`];
+  if (before.task !== now.task) return [`- ${who} ${doingOf(now, repository)}`];
+  if (before.model === now.model) return [];
+  return [`- ${who} changed its model from ${before.model === '' ? 'none' : before.model}`];
 }
 
-export function runnerText(before: Roster | undefined, now: Roster): string {
-  if (before === undefined) return snapshot(now);
+export function runnerText(
+  before: Roster | undefined,
+  now: Roster,
+  owner: string,
+  repository: string,
+): string {
+  if (before === undefined) return snapshot(now, owner, repository);
   const names = [...new Set([...Object.keys(before), ...Object.keys(now)])].toSorted();
-  return names
-    .filter((name) => before[name] !== now[name])
-    .map((name) => changeLine(name, before[name], now[name]))
-    .join('\n');
+  return names.flatMap((name) => changeLine(name, before[name], now[name], repository)).join('\n');
 }

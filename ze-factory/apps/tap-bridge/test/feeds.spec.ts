@@ -29,8 +29,8 @@ function event(id: number, name: string, label?: string, pull = false): unknown 
   };
 }
 
-function row(name: string, kind?: string, ended = false): RosterRow {
-  return { name, kind, ended };
+function row(name: string, summary = 'free', model = 'm1', ended = false): RosterRow {
+  return { name, where: `${name} ${model}`, summary, ended };
 }
 
 interface World {
@@ -52,6 +52,7 @@ function world(): World {
   const fail = { post: false };
   const input: FeedInput = {
     repository: REPOSITORY,
+    owner: 'owner',
     events: async () => Promise.resolve(feeds.events),
     comments: async () => Promise.resolve(feeds.comments),
     rows: async () => Promise.resolve(feeds.rows),
@@ -124,42 +125,61 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     expect(statusText(eventsOf([marked]), 1, REPOSITORY).text.endsWith('— a b (c) d e')).toBe(true);
   });
 
-  it('[FD-05] the first roster is a summary, and a later one names each change (valid)', () => {
-    const before = rosterOf([row('w1'), row('w2', 'codex'), row('w3', 'claude'), row('w4')]);
-    expect(runnerText(undefined, before)).toBe(
-      '**Terminals on this computer: 4. With a model: 2.**\n\n- `w2` runs codex\n- `w3` runs claude',
-    );
-    const now = rosterOf([
-      row('w1', 'grok'),
-      row('w2'),
-      row('w3', 'codex'),
-      row('w5'),
-      row('w6', 'x'),
+  it('[FD-05] the first roster names the owner, the counts and what each worker does, and a later one names each change (valid)', () => {
+    const before = rosterOf([
+      row('w1'),
+      row('w2', '#12 plan working 11m', 'codex-1'),
+      row('w3', '#13 red-review running'),
+      row('w4', '#3050 job free'),
     ]);
-    expect(runnerText(before, now).split('\n')).toEqual([
-      '- `w1` grok **started**',
-      '- `w2` codex **stopped**',
-      '- `w3` claude → **codex**',
-      '- `w4` **disconnected**',
-      '- `w5` **connected**',
-      '- `w6` **connected** with x',
+    expect(runnerText(undefined, before, 'owner', REPOSITORY).split('\n')).toEqual([
+      '**Workers of owner on this computer: 4 — 2 at work, 2 free**',
+      '',
+      '- **w1** (m1) is free',
+      '- **w2** (codex-1) writes the plan of [#12](https://github.com/owner/name/issues/12)',
+      '- **w3** (m1) reviews the tests of [#13](https://github.com/owner/name/issues/13)',
+      '- **w4** (m1) is free',
+    ]);
+    const now = rosterOf([
+      row('w1', '#14 green working 1m'),
+      row('w2', 'free', 'codex-1'),
+      row('w3', '#13 red-review running 9m', 'm2'),
+      row('w5'),
+    ]);
+    expect(runnerText(before, now, 'owner', REPOSITORY).split('\n')).toEqual([
+      '- **w1** (m1) writes the code of [#14](https://github.com/owner/name/issues/14)',
+      '- **w2** (codex-1) is free',
+      '- **w3** (m2) changed its model from m1',
+      '- **w4** disconnected',
+      '- **w5** (m1) connected and is free',
     ]);
   });
 
-  it('[FD-06] an ended terminal is not in the roster, an empty roster has no model, and equal rosters give no line (invalid, exceptional)', () => {
-    const roster = rosterOf([row('w1', 'codex', true), row('w2')]);
-    expect(roster).toEqual({ w2: '' });
-    expect(runnerText(undefined, {})).toBe('**Terminals on this computer: 0. With a model: 0.**');
-    expect(runnerText(roster, { w2: '' })).toBe('');
-    expect(sameRoster(roster, { w2: '' })).toBe(true);
-    expect(sameRoster(roster, { w2: 'x' })).toBe(false);
-    expect(sameRoster(roster, { w2: '', w3: '' })).toBe(false);
+  it('[FD-06] an ended terminal is not in the roster, a worker with no labels is free with no model, an unknown stage is named, and equal rosters give no line (invalid, exceptional)', () => {
+    const bare = { name: 'w2', where: undefined, summary: undefined, ended: false };
+    const roster = rosterOf([row('w1', 'free', 'm1', true), bare, row('w3', '#5 new-stage x')]);
+    expect(roster).toEqual({
+      w2: { model: '', task: 'free' },
+      w3: { model: 'm1', task: '#5 new-stage' },
+    });
+    expect(runnerText(undefined, {}, 'owner', REPOSITORY)).toBe(
+      '**Workers of owner on this computer: 0 — 0 at work, 0 free**',
+    );
+    const told = runnerText(undefined, roster, 'owner', REPOSITORY);
+    expect(told).toContain('- **w2** is free');
+    expect(told).toContain('works on [#5](https://github.com/owner/name/issues/5) (new-stage)');
+    expect(runnerText(roster, roster, 'owner', REPOSITORY)).toBe('');
+    expect(sameRoster(roster, { ...roster })).toBe(true);
+    expect(sameRoster(roster, { w2: { model: '', task: 'free' } })).toBe(false);
+    expect(
+      sameRoster({ w2: { model: 'a', task: 'free' } }, { w2: { model: 'b', task: 'free' } }),
+    ).toBe(false);
   });
 
   it('[FD-07] the first pass posts where each feed starts and keeps the newest event (valid)', async () => {
     const run = world();
     run.feeds.events = done([event(5, 'closed')]);
-    run.feeds.rows = done([row('w1', 'codex')]);
+    run.feeds.rows = done([row('w1')]);
     const pass = await feedOf(run.input)({ after: 1, own: [] });
     expect(pass).toEqual({ state: { after: 1, own: [], events: 5 }, failure: undefined });
     expect(run.posts).toEqual([
@@ -170,7 +190,7 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
       },
       {
         role: 'runners',
-        text: '**Terminals on this computer: 1. With a model: 1.**\n\n- `w1` runs codex',
+        text: '**Workers of owner on this computer: 1 — 0 at work, 1 free**\n\n- **w1** (m1) is free',
         key: 'runners-c1-1#0',
       },
     ]);
@@ -183,7 +203,7 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     const first = await feed({ after: 1, own: [] });
     run.posts.length = 0;
     run.feeds.events = done([event(6, 'labeled', 'stage:red'), event(5, 'closed')]);
-    run.feeds.rows = done([row('w1', 'codex')]);
+    run.feeds.rows = done([row('w1')]);
     expect((await feed(first.state)).state).toBe(first.state);
     expect(run.posts).toEqual([]);
     run.clock.now += Math.max(STATUS_MS, RUNNERS_MS);
@@ -194,7 +214,7 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     await feed(second.state);
     expect(run.posts.at(-1)).toMatchObject({
       role: 'runners',
-      text: '- `w1` **connected** with codex',
+      text: '- **w1** (m1) connected and is free',
     });
   });
 

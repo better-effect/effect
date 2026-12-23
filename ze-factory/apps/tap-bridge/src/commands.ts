@@ -6,7 +6,7 @@ import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effec
 import { CLAUDE_BINARY, claudeRemoteCommand } from '@better-effect/zf-harness-claude';
 import { makeDirectory, parseJson } from '@better-effect/tools-io';
 import { execOf, readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
-import { instanceIDOf } from '@better-effect/zf-model';
+import { CORE_LABELS, instanceIDOf } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST } from '@better-effect/zf-registry';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
@@ -15,6 +15,7 @@ import { runBridge } from './bridge.ts';
 import type { BridgeDeps } from './bridge.ts';
 import { chatClient } from './chat-client.ts';
 import { feedOf, roomsOf } from './feeds.ts';
+import type { RosterRow } from './model/feeds.ts';
 import {
   DECISION_LABELS,
   FILES,
@@ -455,6 +456,23 @@ async function listOfRepository(
   return isArray(parsed.value) ? done(parsed.value) : failed('gh gave no list');
 }
 
+async function rowsOf(host: SessionHost): Promise<Outcome<readonly RosterRow[]>> {
+  const listed = await host.terminals()({});
+  if (listed.kind !== 'ok') return listed;
+  const rows: RosterRow[] = [];
+  for (const row of listed.value.filter((found) => found.name !== TERMINAL_NAME)) {
+    const read = row.ended === undefined ? await host.terminalLabels(row.address)({}) : undefined;
+    const labels = read?.kind === 'ok' ? read.value : {};
+    rows.push({
+      name: row.name,
+      where: labels[CORE_LABELS.where],
+      summary: labels[CORE_LABELS.summary],
+      ended: row.ended !== undefined,
+    });
+  }
+  return done(rows);
+}
+
 async function feedFor(
   input: CommandInput,
   host: SessionHost,
@@ -485,17 +503,8 @@ async function feedFor(
         input,
         `repos/${config.repository}/issues/comments?sort=created&direction=desc&per_page=100`,
       ),
-    rows: async () => {
-      const listed = await host.terminals()({});
-      if (listed.kind !== 'ok') return listed;
-      return done(
-        listed.value.map((row) => ({
-          name: row.name,
-          kind: row.agent?.kind,
-          ended: row.ended !== undefined,
-        })),
-      );
-    },
+    owner: config.ownerLogin,
+    rows: async () => rowsOf(host),
     post: async (role, text, key) => {
       const sent = await ports[role]?.post(text, key);
       return sent === undefined || sent.kind === 'ok' ? done(undefined) : sent;

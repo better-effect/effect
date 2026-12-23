@@ -14,6 +14,7 @@ export interface FeedRooms {
 
 export interface FeedInput {
   readonly repository: string;
+  readonly owner: string;
   readonly events: () => Promise<Outcome<readonly unknown[]>>;
   readonly comments: () => Promise<Outcome<readonly unknown[]>>;
   readonly rows: () => Promise<Outcome<readonly RosterRow[]>>;
@@ -98,7 +99,7 @@ export function feedOf(input: FeedInput): (state: BridgeState) => Promise<Pass> 
     const steady = told === undefined || (last !== undefined && sameRoster(last, now));
     last = now;
     if (!steady) return undefined;
-    const text = runnerText(told, now);
+    const text = runnerText(told, now, input.owner, input.repository);
     count += 1;
     const failure = await posted(input, 'runners', text, `${input.code}-${String(count)}`);
     if (failure === undefined) told = now;
