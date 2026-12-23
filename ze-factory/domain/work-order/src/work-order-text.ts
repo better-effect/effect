@@ -241,7 +241,7 @@ function checkLines(order: WorkOrder): readonly string[] {
     ];
   }
   return [
-    `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good. It does not check marker fields, targets, the push or the gates: the agent-director does.`,
+    `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good. It does not check marker fields, targets, the push or the gates: the agent-director does. When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check: the agent-director checks the result at the intake and sends each problem back. This is no reason to end as blocked.`,
   ];
 }
 

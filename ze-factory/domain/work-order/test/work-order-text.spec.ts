@@ -609,6 +609,10 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(part).toContain(
       'It does not check marker fields, targets, the push or the gates: the agent-director does.',
     );
+    expect(part).toContain(
+      'When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check',
+    );
+    expect(part).toContain('This is no reason to end as blocked.');
     expect(part.indexOf('check-result')).toBeLessThan(part.indexOf('- `version` 1'));
   });
 

@@ -45,6 +45,8 @@ describe('the rules of a work order by kind: unit tests generated from this BDD 
     const write = orderRulesOf(WORKTREE, [], 'write').at(-1) ?? '';
     expect(write).toContain('`pnpm check-result <path of result.json.tmp>`');
     expect(write.indexOf('check-result')).toBeLessThan(write.indexOf('rename it to `result.json`'));
+    expect(write).toContain('skip the check');
+    expect(write).toContain('This is no reason to end as blocked.');
     expect(write).toContain('no network');
     for (const kind of ['review', 'read'] as const) {
       const last = orderRulesOf(kind === 'read' ? null : WORKTREE, [], kind).at(-1) ?? '';

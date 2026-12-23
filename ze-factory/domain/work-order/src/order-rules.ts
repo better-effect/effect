@@ -47,7 +47,7 @@ const RULES_BEFORE_HOST: readonly string[] = Object.freeze([
 ]);
 
 const RESULT_RULE =
-  'Write `result.json.tmp`. Run `pnpm check-result <path of result.json.tmp>`: it runs the schema and effect rules of the intake with no network and writes nothing. Fix each problem it names. Then rename it to `result.json`. Then end the turn.';
+  'Write `result.json.tmp`. Run `pnpm check-result <path of result.json.tmp>`: it runs the schema and effect rules of the intake with no network and writes nothing. Fix each problem it names. When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check: the agent-director checks the result at the intake and sends each problem back. This is no reason to end as blocked. Then rename it to `result.json`. Then end the turn.';
 const RESULT_RULE_CHECKED =
   'Write `result.json.tmp`, rename it to `result.json`, then end the turn. The agent-director checks the result at the intake and sends each problem back.';
 
