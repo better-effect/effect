@@ -2,10 +2,11 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { showsDialog } from '@better-effect/zf-sessions';
 import { ESC_WAIT_MS } from './stop-policy.ts';
-import type { StateError, JobName, SlotRecord } from '@better-effect/zf-model';
+import { holdPolicyOf } from '@better-effect/zf-model';
+import type { HoldScope, StateError, JobName, SlotRecord } from '@better-effect/zf-model';
 import { releaseLease, leaseMemory, leaseSelfOf, abandonPass } from '@better-effect/zf-jobs';
 import type { StopPorts } from './stop-ports.ts';
-import { patchSlot } from '@better-effect/zf-state';
+import { parkSlot } from '@better-effect/zf-state';
 
 const ESC_TRIES = 2;
 
@@ -21,12 +22,16 @@ export function leaseLeftLine(left: LeaseLeft): string {
 function needsPerson(ports: StopPorts, slot: SlotRecord, why: string): Op<void> {
   return op('stop-esc-withheld')(async (ctx) => {
     ports.log.event({ slot: slot.slot, event: 'esc-withheld', detail: { why } });
+    const scope: HoldScope = `slot:${slot.slot}`;
     await ctx.use(
       settle(
-        patchSlot(ports.state, slot.slot, (held) => ({
-          ...held,
-          session: { ...held.session, state: 'needs-person' },
-        })),
+        parkSlot(ports.state, {
+          slot: slot.slot,
+          cause: 'esc-withheld',
+          evidence: why,
+          now: ports.clock.now(),
+          policy: holdPolicyOf(ports.breakers, scope, 'esc-withheld'),
+        }),
       ),
     );
   });

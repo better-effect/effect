@@ -174,7 +174,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The reason of the result is the reason of the row of the swap, when the row names one. When the row releases before the swap, the swap is the last effect of the list. A marker that carries a commit (`tests-ready`, `implementation-ready`, `dispute-accepted`) comes after the `push` effect.
 - Before a verdict or a ready marker goes out, the runner reads the item again. A new head, a new author marker or a new contributor ends the run as `failed`, with no verdict.
 - A refused effect, a failed gate or a wrong result file comes back to you as a follow-up, at most `limits:gate-rounds` times in one run.
-- A push by the session itself ends the run as `failed` with the cause `session-pushed`. The slot is `needs-person` and the item gets the label "needs you". The commits stay on the branch. A person removes them or keeps them. The next run sees them as foreign commits, as the section "The push of a result" says.
+- A push by the session itself ends the run as `failed` with the cause `session-pushed`. The slot is parked with the cause `session-pushed`, and its label says `parked: session-pushed`. It rests for its wait, then claims once. The item gets the label "needs you". The commits stay on the branch. A person removes them or keeps them. The next run sees them as foreign commits, as the section "The push of a result" says.
 - The runner reads a plan as one with no RED files when the `red-files` block of the plan-ready comment names no path and either the plan or that comment states "RED files: none", or the plan names no test file. A `red-files` block that names a path always means RED files.
 
 ## Tracker writes of the runner for an effect

@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, CORE_LABELS, PR_CAP_CAUSE } from '@better-effect/zf-model';
-import type { EffectKind, ResultEffect, StateError } from '@better-effect/zf-model';
+import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf } from '@better-effect/zf-model';
+import type { EffectKind, HoldScope, ResultEffect, StateError } from '@better-effect/zf-model';
 import { ownershipGate, runEffects, releasePlan } from '@better-effect/zf-effects';
 import type { EffectDeps, EffectEnd, PushPlan } from '@better-effect/zf-effects';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
@@ -15,7 +15,7 @@ import type { ActInput, Stage } from './finish-stage.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { Ending, FinishDeps } from './finish-types.ts';
 import { sessionPushCheck } from '@better-effect/zf-gates';
-import { patchSlot } from '@better-effect/zf-state';
+import { parkSlot, patchSlot } from '@better-effect/zf-state';
 
 const MOVING: readonly EffectKind[] = Object.freeze([
   'swap-state-label',
@@ -71,14 +71,20 @@ const sessionPush: Stage = (a, held) =>
       }),
     );
     if (sha === undefined) return GO;
+    const scope: HoldScope = `slot:${held.slot.slot}`;
     await ctx.use(
-      patchSlot(a.d.state, held.slot.slot, (record) => ({
-        ...record,
-        session: { ...record.session, state: 'needs-person' },
-      })),
+      parkSlot(a.d.state, {
+        slot: held.slot.slot,
+        cause: 'session-pushed',
+        evidence: sha,
+        now: a.d.clock.now(),
+        policy: holdPolicyOf(a.d.breakers, scope, 'session-pushed'),
+      }),
     );
-    a.d.log.warn(`agent-director: ${held.slot.slot}: the session pushed ${sha}; a person looks.`);
-    await ctx.use(attempt(a.d.core.label(held.slot.slot, { [CORE_LABELS.summary]: 'needs you' })));
+    a.d.log.warn(`agent-director: ${held.slot.slot}: the session pushed ${sha}. The slot rests.`);
+    await ctx.use(
+      attempt(a.d.core.label(held.slot.slot, { [CORE_LABELS.summary]: 'parked: session-pushed' })),
+    );
     return {
       kind: 'ending',
       ending: endingOf({

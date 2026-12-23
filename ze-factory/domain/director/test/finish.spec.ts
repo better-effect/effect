@@ -789,11 +789,15 @@ describe('finish: invalid input and refusals', () => {
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
     expect(
       bench.core.calls.filter(
-        (call) => call.method === 'label' && JSON.stringify(call.args).includes('needs you'),
+        (call) =>
+          call.method === 'label' && JSON.stringify(call.args).includes('parked: session-pushed'),
       ),
     ).toHaveLength(1);
     expect(count(bench, 'PLAN')).toBe(0);
     expect(slotOf(bench)?.session.state).toBe('needs-person');
+    expect(bench.cell.get().holds).toMatchObject([
+      { scope: 'slot:mbp-worker-1', cause: 'session-pushed', evidence: 'c'.repeat(40) },
+    ]);
     expect(bodies(bench).at(-1)).toContain('cause: session-pushed');
   });
 

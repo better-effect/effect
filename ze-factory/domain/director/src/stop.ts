@@ -1,9 +1,10 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import { CORE_LABELS, TEAM_STOP_READ_EVERY_MS, isoOf } from '@better-effect/zf-model';
+import { CORE_LABELS, TEAM_STOP_READ_EVERY_MS, holdPolicyOf } from '@better-effect/zf-model';
 import type {
   StateError,
   DirectorState,
+  HoldScope,
   SlotRecord,
   TrackerComment,
 } from '@better-effect/zf-model';
@@ -20,7 +21,8 @@ import {
   teamStopLine,
 } from './stop-policy.ts';
 import type { StopMemory, StopPorts } from './stop-ports.ts';
-import { patchSlot } from '@better-effect/zf-state';
+import { holdsOf, parkSlot } from '@better-effect/zf-state';
+import { holdEvent } from './hold-report.ts';
 import type { StateCell } from '@better-effect/zf-state';
 import type { RunControls, StopSignal } from './steps.ts';
 
@@ -162,10 +164,22 @@ export function applyStop(
 
 function tellTripped(ports: StopPorts, slot: SlotRecord): Op<string> {
   return op('stop-tell-tripped')(async (ctx) => {
-    const line = `${slot.slot}: 3 failed runs in a row. A person looks at it.`;
-    await ctx.use(settle(ports.core.label(slot.slot, { [CORE_LABELS.summary]: 'needs you' })));
+    const record = holdsOf(ports.state.get()).find(
+      (each) => each.scope === `slot:${slot.slot}` && each.cause === 'model-failures',
+    );
+    const until = record === undefined ? 'its wait' : record.nextProbeAt;
+    const line = `${slot.slot}: ${String(ports.slotInRow)} model failures in a row. The slot rests until ${until}.`;
+    await ctx.use(
+      settle(ports.core.label(slot.slot, { [CORE_LABELS.summary]: 'parked: model-failures' })),
+    );
     return line;
   });
+}
+
+function parkedBy(state: DirectorState, slot: string): boolean {
+  return holdsOf(state).some(
+    (record) => record.scope === `slot:${slot}` && record.cause === 'model-failures',
+  );
 }
 
 export function checkBreakers(
@@ -176,16 +190,25 @@ export function checkBreakers(
     const lines: string[] = [];
     const tripped = ports.state
       .get()
-      .slots.filter((slot) => slotTripped(slot) && !ports.memory.tripped.has(slot.slot));
+      .slots.filter(
+        (slot) => slotTripped(slot, ports.slotInRow) && !parkedBy(ports.state.get(), slot.slot),
+      );
     for (const slot of tripped) {
       ports.memory.tripped.add(slot.slot);
-      ports.log.event({ slot: slot.slot, event: 'slot-breaker', detail: { at: isoOf(input.now) } });
+      const scope: HoldScope = `slot:${slot.slot}`;
       await ctx.use(
-        patchSlot(ports.state, slot.slot, (current) => ({
-          ...current,
-          session: { ...current.session, state: 'needs-person' },
-        })),
+        parkSlot(ports.state, {
+          slot: slot.slot,
+          cause: 'model-failures',
+          evidence: `${String(ports.slotInRow)} model failures in a row`,
+          now: input.now,
+          policy: holdPolicyOf(ports.breakers, scope, 'model-failures'),
+        }),
       );
+      const record = holdsOf(ports.state.get()).find(
+        (each) => each.scope === scope && each.cause === 'model-failures',
+      );
+      if (record !== undefined) holdEvent(ports.log, 'slot-parked', record);
       lines.push(await ctx.use(tellTripped(ports, slot)));
     }
     return lines;

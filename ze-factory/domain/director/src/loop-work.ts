@@ -7,8 +7,9 @@ import {
   MAX_WORKERS,
   RETRY_START_EVERY_MS,
   runnerHeld,
+  slotParked,
 } from '@better-effect/zf-model';
-import type { StateError, SlotRecord } from '@better-effect/zf-model';
+import type { HoldRecord, StateError, SlotRecord } from '@better-effect/zf-model';
 import { recoveredClaimed } from '@better-effect/zf-claims';
 import { holdsOf } from '@better-effect/zf-state';
 import type { ClaimTick } from '@better-effect/zf-claims';
@@ -203,7 +204,11 @@ export function healthStep(context: LoopContext, memory: LoopMemory): Op<string 
   });
 }
 
-function summaryOf(record: SlotRecord): string {
+function summaryOf(record: SlotRecord, holds: readonly HoldRecord[]): string {
+  if (slotParked(holds, record.slot)) {
+    const cause = holds.find((each) => each.scope === `slot:${record.slot}`)?.cause;
+    return `parked: ${cause ?? 'wait'}`;
+  }
   return record.run === null
     ? record.phase
     : `#${String(record.run.issue)} ${record.run.state} ${record.phase}`;
@@ -211,9 +216,10 @@ function summaryOf(record: SlotRecord): string {
 
 export function refreshSummaries(context: LoopContext, memory: LoopMemory): Op<void> {
   return op('loop-tokens')(async (task) => {
+    const holds = holdsOf(context.cell.get());
     for (const record of context.cell.get().slots) {
       const place = record.terminal;
-      const summary = summaryOf(record);
+      const summary = summaryOf(record, holds);
       if (place === null || memory.shown.get(record.slot) === summary) continue;
       memory.shown.set(record.slot, summary);
       await task.use(settle(context.core.label(record.slot, { [CORE_LABELS.summary]: summary })));

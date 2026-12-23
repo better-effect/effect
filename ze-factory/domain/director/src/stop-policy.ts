@@ -177,8 +177,8 @@ export function holdFor(by: HoldBy, now: number): Hold {
   return { at: isoOf(now), by };
 }
 
-export function slotTripped(slot: SlotRecord): boolean {
-  return slot.role === 'worker' && slot.failedInRow >= SLOT_FAILED_LIMIT;
+export function slotTripped(slot: SlotRecord, limit: number): boolean {
+  return slot.role === 'worker' && slot.failedInRow >= limit;
 }
 
 export function exitCodeOf(reason: EndReason): 0 | 4 | 75 {

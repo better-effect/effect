@@ -1,8 +1,9 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { RUN_FILES, endedText, isoOf } from '@better-effect/zf-model';
-import type { StateError } from '@better-effect/zf-model';
-import { patchSlot } from '@better-effect/zf-state';
+import { RUN_FILES, endedText, holdPolicyOf, isoOf } from '@better-effect/zf-model';
+import type { HoldScope, StateError } from '@better-effect/zf-model';
+import { holdsOf, parkSlot, patchSlot } from '@better-effect/zf-state';
+import { holdEvent } from './hold-report.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { dropBeat } from './loop-memory.ts';
 
@@ -22,18 +23,33 @@ export function problemOf(result: Result<unknown, StateError>): string | undefin
   }
 }
 
-function abandonRun(context: LoopContext, memory: LoopMemory, key: string): Op<void, StateError> {
+function abandonRun(
+  context: LoopContext,
+  memory: LoopMemory,
+  key: string,
+  problem: string,
+): Op<void, StateError> {
   return op<{ errors: StateError }>('slot-abandon')(async (task) => {
     const run = context.cell.get().slots.find((slot) => slot.slot === key)?.run;
     if (run === null || run === undefined) return;
     await task.use(
-      patchSlot(context.cell, key, (record) => ({
-        ...record,
-        run: null,
-        phase: 'free',
-        session: { ...record.session, state: 'needs-person' },
-      })),
+      patchSlot(context.cell, key, (record) => ({ ...record, run: null, phase: 'free' })),
     );
+    const scope: HoldScope = `slot:${key}`;
+    const evidence = problem.slice(0, DEFECT_CAUSE);
+    await task.use(
+      parkSlot(context.cell, {
+        slot: key,
+        cause: 'run-defect',
+        evidence,
+        now: context.deps.clock.now(),
+        policy: holdPolicyOf(context.plan.config.breakers, scope, 'run-defect'),
+      }),
+    );
+    const parked = holdsOf(context.cell.get()).find(
+      (each) => each.scope === scope && each.cause === 'run-defect',
+    );
+    if (parked !== undefined) holdEvent(context.deps.log, 'slot-parked', parked);
     const text = endedText(run.runId, isoOf(context.deps.clock.now()));
     await task.use(settle(context.deps.files.runs.write(run.runDir, RUN_FILES.ended, text)));
     dropBeat(memory, key);
@@ -41,7 +57,7 @@ function abandonRun(context: LoopContext, memory: LoopMemory, key: string): Op<v
     memory.defected.delete(key);
     const issue = String(run.issue);
     context.deps.log.warn(
-      `${key}: the run of #${issue} failed twice inside the runner. The slot waits for a person. The claim of #${issue} stays live until ${run.leaseUntil}.`,
+      `${key}: the run of #${issue} failed twice inside the runner. The slot rests until ${parked?.nextProbeAt ?? 'its wait ends'}. The claim of #${issue} stays live until ${run.leaseUntil}.`,
     );
     context.deps.log.event({ slot: key, runId: run.runId, event: 'slot-abandoned' });
   });
@@ -65,7 +81,7 @@ function abandoned(
   context: LoopContext,
 ): Op<void> {
   return op('slot-abandoned')(async (task) => {
-    const ended = await task.use(settle(abandonRun(context, memory, key)));
+    const ended = await task.use(settle(abandonRun(context, memory, key, problem)));
     if (ended.kind !== 'ok') memory.fault = `${key}: ${problem}`;
   });
 }

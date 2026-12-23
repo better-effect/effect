@@ -69,7 +69,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - 6 environment ends in 30 minutes (`breakers.environmentFailures`) start the runner hold of their most frequent cause: `tracker-down`, `git-remote-down`, `gate-tools` or `environment`.
 - 2 runs in a row of two different items that end with a cause that starts with `gate-tool-fault` (`breakers.gateFaultsInRow`) start the runner hold `gate-tools`. A good end sets the count back to 0.
 - The hold counters start again from 0 after a hold starts, so a lifted hold does not start again at once.
-- A slot that fails 3 runs in a row (`SLOT_FAILED_LIMIT`) stops working. Another slot goes on. A new start resets the count.
+- A slot with 3 model failures in a row (`limits:failed-runs`) is parked: a slot hold `model-failures`. The slot shows `parked: model-failures`. It claims again after its wait (15 minutes, doubled by each failed probe, at most 4 hours), once. A good end lifts the park. A model failure during that run parks the slot again with a longer wait. The other slots go on. A defect twice in one run (`run-defect`), a push by the session (`session-pushed`) and an `esc` that the runner withheld (`esc-withheld`) park the slot the same way.
 - A first signal during a drain that a cap, a breaker or the team started prints one line that says the runner already drains. A second signal is a stop now.
 
 ## Stop paths

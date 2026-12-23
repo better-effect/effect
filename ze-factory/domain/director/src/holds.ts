@@ -27,7 +27,7 @@ import type {
   StateError,
 } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
-import { holdsOf, updateHolds } from '@better-effect/zf-state';
+import { holdsOf, patchSlot, updateHolds } from '@better-effect/zf-state';
 import type { StateCell } from '@better-effect/zf-state';
 import { breakerHolds, countersCleared } from './breakers.ts';
 import type { HoldStart } from './breakers.ts';
@@ -137,6 +137,24 @@ function applyResult(
   });
 }
 
+function openSlot(context: LoopContext, record: HoldRecord): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-open-slot')(async (task) => {
+    if (!record.scope.startsWith('slot:')) return;
+    const slot = record.scope.slice('slot:'.length);
+    const limit = context.knowledge.limits.failedRuns.slotInRow;
+    await task.use(
+      patchSlot(context.cell, slot, (held) => ({
+        ...held,
+        failedInRow: record.cause === 'model-failures' ? limit - 1 : held.failedInRow,
+        session:
+          held.session.state === 'needs-person'
+            ? { ...held.session, state: 'cleared' }
+            : held.session,
+      })),
+    );
+  });
+}
+
 function ownProbe(
   context: LoopContext,
   memory: LoopMemory,
@@ -158,7 +176,13 @@ function probeOne(
   return op<{ errors: StateError }>('holds-probe-one')(async (task) => {
     if (HALF_OPEN_CAUSES.includes(record.cause)) {
       await task.use(updateHolds(context.cell, (holds) => probeStarted(holds, keyOf(record))));
-      holdEvent(context.deps.log, 'hold-probe', record, { kind: 'half-open' });
+      await task.use(openSlot(context, record));
+      holdEvent(
+        context.deps.log,
+        record.scope.startsWith('slot:') ? 'slot-unparked' : 'hold-probe',
+        record,
+        { kind: 'half-open' },
+      );
       return;
     }
     const work = ownProbe(context, memory, record, now);
@@ -288,7 +312,8 @@ export function settleEnd(
     for (const record of before) {
       const kept = after.find((each) => sameHold(each, record));
       if (kept === undefined) {
-        holdEvent(ports.log, 'hold-lifted', record, { minutes: heldMinutes(record, now) });
+        const kind = record.scope.startsWith('slot:') ? 'slot-unparked' : 'hold-lifted';
+        holdEvent(ports.log, kind, record, { minutes: heldMinutes(record, now) });
       } else if (kept.attempt !== record.attempt) {
         holdEvent(ports.log, 'hold-probe', kept, { kind: 'failed' });
       }

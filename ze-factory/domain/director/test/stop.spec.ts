@@ -304,10 +304,11 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     for (const reason of ['breaker', 'error', 'crash'] as const) expect(exitCodeOf(reason)).toBe(4);
   });
 
-  it('[ADST-18] slotTripped needs three failed runs in a row of a worker', () => {
-    expect(slotTripped(sampleSlot({ failedInRow: 2 }))).toBe(false);
-    expect(slotTripped(sampleSlot({ failedInRow: 3 }))).toBe(true);
-    expect(slotTripped(sampleSlot({ failedInRow: 3, role: 'sweep' }))).toBe(false);
+  it('[ADST-18] slotTripped needs the limit of model failures in a row of a worker', () => {
+    expect(slotTripped(sampleSlot({ failedInRow: 2 }), 3)).toBe(false);
+    expect(slotTripped(sampleSlot({ failedInRow: 3 }), 3)).toBe(true);
+    expect(slotTripped(sampleSlot({ failedInRow: 3 }), 4)).toBe(false);
+    expect(slotTripped(sampleSlot({ failedInRow: 3, role: 'sweep' }), 3)).toBe(false);
   });
 
   it('[ADST-19] the lines: stopping, status, table, live claim, the stamp of a run and the end line input', () => {
@@ -450,16 +451,21 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.cell.get().hold).toBeNull();
   });
 
-  it('[ADST-25] checkBreakers parks a slot with three failed runs once, with one notification', async () => {
+  it('[ADST-25] checkBreakers parks a slot with three model failures once, with one notification and a record of the park', async () => {
     const r = stopRig({ slots: [sampleSlot({ failedInRow: 3 })] });
     const first = await value(checkBreakers(r.ports, { now: SAMPLE_TIME }));
-    expect(first).toStrictEqual(['mbp-worker-1: 3 failed runs in a row. A person looks at it.']);
+    expect(first).toHaveLength(1);
+    expect(first[0]).toContain('mbp-worker-1: 3 model failures in a row. The slot rests until ');
     expect(slotOf(r, 'mbp-worker-1')?.session.state).toBe('needs-person');
+    expect(r.cell.get().holds).toMatchObject([
+      { scope: 'slot:mbp-worker-1', cause: 'model-failures', attempt: 1, probing: false },
+    ]);
     const second = await value(checkBreakers(r.ports, { now: SAMPLE_TIME }));
     expect(second).toStrictEqual([]);
     expect(
       r.core.calls.filter(
-        (call) => call.method === 'label' && JSON.stringify(call.args).includes('needs you'),
+        (call) =>
+          call.method === 'label' && JSON.stringify(call.args).includes('parked: model-failures'),
       ),
     ).toHaveLength(1);
   });

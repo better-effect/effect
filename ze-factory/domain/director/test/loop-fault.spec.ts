@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op, panic, run } from '@better-effect/kernel';
 import { RUN_FILES, StateError, TICK_MS } from '@better-effect/zf-model';
 import { sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
-import { patchSlot } from '@better-effect/zf-state';
+import { holdsOf, patchSlot } from '@better-effect/zf-state';
 import type { FinishRequest } from '../src/steps.ts';
 import type { TestDeps } from './support/context.ts';
 import { SECOND, WATCH_MEMORY, build, drive, endsOnce } from './support/drive.ts';
@@ -198,7 +198,7 @@ describe('loop fault: unit tests generated from this BDD description: Given a ta
     expect(driven.end()?.reason).not.toBe('error');
   });
 
-  it('[ADLP-34] a second fault of the same run frees the slot, marks it needs-person, writes the ended file and names the live claim (exceptional)', async () => {
+  it('[ADLP-34] a second fault of the same run frees the slot, parks it with the cause run-defect, writes the ended file and names the live claim (exceptional)', async () => {
     const parts: TestDeps = build(
       {
         watchSlot: () => done({ kind: 'turn-ended' as const, memory: WATCH_MEMORY }),
@@ -211,10 +211,12 @@ describe('loop fault: unit tests generated from this BDD description: Given a ta
     const slot = parts.cell.get().slots[0];
     expect(slot?.phase).toBe('free');
     expect(slot?.session.state).toBe('needs-person');
+    const parked = holdsOf(parts.cell.get()).find((record) => record.cause === 'run-defect');
+    expect(parked).toMatchObject({ scope: 'slot:mbp-worker-1', probing: false });
     expect(parts.files.runFiles()[`${RUN.runDir}/${RUN_FILES.ended}`]).toContain(RUN.runId);
     const issue = String(RUN.issue);
     expect(parts.log.warnings).toContain(
-      `mbp-worker-1: the run of #${issue} failed twice inside the runner. The slot waits for a person. The claim of #${issue} stays live until ${RUN.leaseUntil}.`,
+      `mbp-worker-1: the run of #${issue} failed twice inside the runner. The slot rests until ${parked?.nextProbeAt ?? ''}. The claim of #${issue} stays live until ${RUN.leaseUntil}.`,
     );
     expect(parts.log.events.some((event) => event.event === 'slot-abandoned')).toBe(true);
     expect(driven.end()).toBeUndefined();
