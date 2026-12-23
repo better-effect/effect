@@ -85,15 +85,14 @@ function mismatch(
     : `${name}= must be ${want ?? 'absent'}, it is ${got ?? 'absent'}`;
 }
 
-function firstMismatch(
+function mismatches(
   fields: ReadonlyMap<string, string>,
   wants: Readonly<Record<string, string | undefined>>,
 ): string | undefined {
-  for (const [name, want] of Object.entries(wants)) {
-    const problem = mismatch(name, fields.get(name), want);
-    if (problem !== undefined) return problem;
-  }
-  return undefined;
+  const problems = Object.entries(wants)
+    .map(([name, want]) => mismatch(name, fields.get(name), want))
+    .filter((problem) => problem !== undefined);
+  return problems.length === 0 ? undefined : problems.join('; ');
 }
 
 function whoOf(f: CheckFacts, role: string): Record<string, string> {
@@ -132,7 +131,7 @@ function verdictLineProblem(
   if (lines[1]?.trim() !== `ROUND: ${round}`) {
     return `line 2 must be ROUND: ${round}, it is ${lines[1] ?? 'missing'}`;
   }
-  const problem = firstMismatch(fieldsOf(wordsOf(lines[2] ?? '')), {
+  const problem = mismatches(fieldsOf(wordsOf(lines[2] ?? '')), {
     stage: f.state,
     round,
     reviewer: f.agentId,
@@ -161,7 +160,7 @@ function checkDisputeAnswer(
 ): string | undefined {
   const dispute = newestOfKey(f.markers, 'dispute');
   if (dispute === undefined) return 'no DISPUTE marker is there to answer';
-  return firstMismatch(fields, { round: dispute.fields.get('round'), ...whoOf(f, 'worker') });
+  return mismatches(fields, { round: dispute.fields.get('round'), ...whoOf(f, 'worker') });
 }
 
 function checkAcceptedSha(fields: ReadonlyMap<string, string>, f: CheckFacts): string | undefined {
@@ -173,7 +172,7 @@ function checkAcceptedSha(fields: ReadonlyMap<string, string>, f: CheckFacts): s
 
 function checkFrozen(fields: ReadonlyMap<string, string>, f: CheckFacts): string | undefined {
   const verdict = approvedVerdict(f.markers, 'red-review');
-  return firstMismatch(fields, { sha: verdict?.fields.get('sha'), verdict: verdict?.url });
+  return mismatches(fields, { sha: verdict?.fields.get('sha'), verdict: verdict?.url });
 }
 
 type FieldCheck = (fields: ReadonlyMap<string, string>, f: CheckFacts) => string | undefined;
@@ -188,19 +187,19 @@ function roundWants(
 }
 
 const checkTestsReady: FieldCheck = (fields, f) =>
-  firstMismatch(fields, roundWants(f, 'RED READY', 'worker', f.pushedHead ?? f.remoteHead)) ??
+  mismatches(fields, roundWants(f, 'RED READY', 'worker', f.pushedHead ?? f.remoteHead)) ??
   (fields.has('no-verify') && !f.labels.includes('system-change')
     ? 'no-verify= only goes with system-change'
     : undefined);
 
 const checkImplementation: FieldCheck = (fields, f) =>
   f.prDraft === false
-    ? firstMismatch(fields, roundWants(f, 'GREEN READY', 'worker', f.pushedHead ?? f.remoteHead))
+    ? mismatches(fields, roundWants(f, 'GREEN READY', 'worker', f.pushedHead ?? f.remoteHead))
     : 'the PR must be ready for review before GREEN READY';
 
 const checkTestsCarried: FieldCheck = (fields, f) => {
   const ready = newestOfKey(f.markers, 'tests-ready');
-  return firstMismatch(fields, {
+  return mismatches(fields, {
     sha: ready?.fields.get('sha'),
     model: ready?.fields.get('model'),
   });
@@ -208,7 +207,7 @@ const checkTestsCarried: FieldCheck = (fields, f) => {
 
 const FIELD_CHECKS: Readonly<Partial<Record<MarkerKey, FieldCheck>>> = Object.freeze({
   'plan-ready': (fields, f) =>
-    firstMismatch(fields, {
+    mismatches(fields, {
       round: String(expectedMarkerRound(f.markers, 'PLAN READY')),
       sha: undefined,
       'origin-main': undefined,
@@ -218,7 +217,7 @@ const FIELD_CHECKS: Readonly<Partial<Record<MarkerKey, FieldCheck>>> = Object.fr
   'tests-ready': checkTestsReady,
   'implementation-ready': checkImplementation,
   dispute: (fields, f) =>
-    firstMismatch(fields, {
+    mismatches(fields, {
       round: String(expectedMarkerRound(f.markers, 'DISPUTE')),
       ...whoOf(f, 'worker'),
     }),
@@ -232,11 +231,11 @@ const FIELD_CHECKS: Readonly<Partial<Record<MarkerKey, FieldCheck>>> = Object.fr
   'tests-carried': checkTestsCarried,
   queued: checkQueued,
   'ready-for-owner-merge': checkQueued,
-  pick: (fields, f) => firstMismatch(fields, { vendor: f.vendor, model: f.model, run: f.runId }),
+  pick: (fields, f) => mismatches(fields, { vendor: f.vendor, model: f.model, run: f.runId }),
 });
 
 function checkQueued(fields: ReadonlyMap<string, string>, f: CheckFacts): string | undefined {
-  return firstMismatch(fields, {
+  return mismatches(fields, {
     sha: f.prHead ?? approvedVerdict(f.markers, 'code-review')?.fields.get('sha'),
   });
 }

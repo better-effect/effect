@@ -193,12 +193,14 @@ describe('effect normalize: unit tests generated from this BDD description: Give
     );
   });
 
-  it('[NRM-15] a verdict with no field line keeps line 3 and only the ROUND line is set (exceptional)', () => {
+  it('[NRM-15] a verdict with no field line gets the field line of the director before the text, so only the sha is left to the model (exceptional)', () => {
     expect(
       normalized('verdict-approved', 'VERDICT: APPROVED\nROUND:  3 \nprose', {
         state: 'plan-review',
       }),
-    ).toBe('VERDICT: APPROVED\nROUND: 1\nprose');
+    ).toBe(
+      `VERDICT: APPROVED\nROUND: 1\nstage=plan-review round=1 reviewer=${SAMPLE_AGENT} model=${SAMPLE_MODEL}\nprose`,
+    );
   });
 
   it('[NRM-16] a verdict outside a review state is not touched (invalid)', () => {

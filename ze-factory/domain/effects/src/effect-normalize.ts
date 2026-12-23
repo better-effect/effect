@@ -229,8 +229,8 @@ function verdictFieldsEdit(lines: string[], f: CheckFacts, round: string): reado
   const named = VERDICT_ORDER.some(
     (name) => line !== undefined && spanOf(line, name) !== undefined,
   );
-  if (line === undefined || !named) return [];
-  const edit = setFields(line, 0, VERDICT_ORDER, {
+  if (line === undefined || !named) lines.splice(2, 0, '');
+  const edit = setFields(lines[2] ?? '', 0, VERDICT_ORDER, {
     stage: f.state,
     round,
     reviewer: f.agentId,
@@ -238,7 +238,7 @@ function verdictFieldsEdit(lines: string[], f: CheckFacts, round: string): reado
     'author-model': f.authorModel,
     independence: f.independence ?? undefined,
   });
-  lines[2] = edit.text;
+  lines[2] = edit.text.trim();
   return edit.replaced;
 }
 

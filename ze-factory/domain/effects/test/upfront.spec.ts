@@ -68,6 +68,18 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
     expect(writes(bench)).toStrictEqual([]);
   });
 
+  it('[UPF-17] a verdict with no field line gets the fields of the director, and the refusal names only the sha that the model must give (invalid)', async () => {
+    const noFields = 'VERDICT: CHANGES_REQUESTED\nROUND: 1\nThe change has a fault.';
+    const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
+    const end = await runBench(bench, { ...BODIES, 'bodies/verdict.md': noFields });
+    expect(end).toStrictEqual({
+      kind: 'refused',
+      index: 1,
+      why: `line 3: sha= must be ${SAMPLE_SHA}, it is absent`,
+    });
+    expect(writes(bench)).toStrictEqual([]);
+  });
+
   it('[UPF-05] a bad effect at the last position writes nothing (invalid)', async () => {
     const lastBad: ResultEffect = { kind: 'add-label', label: 'bogus' };
     const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), lastBad]));
