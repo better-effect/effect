@@ -678,7 +678,7 @@ describe('work-order leftover worktree: unit tests generated from this BDD descr
 
 export type { Marker };
 
-describe('work-order upfront scratch: unit tests generated from this BDD description: Given a review item whose issue branch is on the remote or not, When prepareOrder runs, Then a red review order names a prepared scratch worktree of the issue branch in its inputs and keeps its own detached worktree as the folder of the harness, a red review with no branch on the remote gets no such input, and a code review or a plan review never gets one', () => {
+describe('work-order upfront scratch: unit tests generated from this BDD description: Given a review item whose issue branch is on the remote or not, When prepareOrder runs, Then a red review order names a prepared scratch worktree of the issue branch in its inputs and keeps its own detached worktree as the folder of the harness, a red review with no branch on the remote gets no such input, and a code review or a plan review never gets one, a red review gets the test report (ADWO-83), and a code review gets the gate log index (ADWO-84)', () => {
   const SCRATCH_INPUT = 'scratch-worktree.md';
 
   it('[ADWO-80] red review with the branch on the remote: the order has its own detached worktree and the input file names the scratch worktree of the issue branch (valid)', async () => {
@@ -719,6 +719,28 @@ describe('work-order upfront scratch: unit tests generated from this BDD descrip
     expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(1);
     expect(out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : []).not.toContain(
       SCRATCH_INPUT,
+    );
+  });
+
+  it('[ADWO-83] a red review order holds the test report of the director, and its rules say that the director runs every command (valid)', async () => {
+    const { out } = await prepare({ state: 'red-review', remote: true });
+    const names = out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : [];
+    expect(names).toContain('test-report.md');
+    const rules = out.kind === 'ordered' ? out.order.rules.join('\n') : '';
+    expect(rules).toContain('The director runs every command');
+    expect(rules).not.toContain('check-result');
+  });
+
+  it('[ADWO-84] a code review order holds the gate log index, which says none on this machine when no run folder is there (invalid)', async () => {
+    const { b, out } = await prepare({
+      state: 'code-review',
+      remote: true,
+      pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
+    });
+    const names = out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : [];
+    expect(names).toContain('gate-logs/index.md');
+    expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/inputs/gate-logs/index.md`)).toContain(
+      'none on this machine',
     );
   });
 });

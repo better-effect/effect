@@ -1481,6 +1481,9 @@ importers:
       '@better-effect/zf-claims':
         specifier: workspace:*
         version: link:../claims
+      '@better-effect/zf-gates':
+        specifier: workspace:*
+        version: link:../gates
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model

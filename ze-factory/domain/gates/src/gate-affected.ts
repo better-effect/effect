@@ -15,7 +15,7 @@ export const UNREAD_WHY = 'the group affected failed and its log names no failin
 
 const GROUP = 'affected';
 const RERUN_LIMIT = 20;
-const GRAPH_FILE = '.nx/workspace-data/project-graph.json';
+export const GRAPH_FILE = '.nx/workspace-data/project-graph.json';
 const OWNED_TARGETS: readonly string[] = Object.freeze(['lint', 'typecheck', 'build']);
 
 function textOf(g: Gate, file: string): Op<string | undefined> {
@@ -32,19 +32,22 @@ function affectedLogOf(g: Gate, ran: Ran): Op<string> {
   });
 }
 
+export function rootsOfGraph(text: string | undefined): ReadonlyMap<string, string> {
+  const parsed = settleSync((): unknown => JSON.parse(text ?? ''));
+  const nodes = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['nodes'] : undefined;
+  const roots = new Map<string, string>();
+  for (const [name, node] of Object.entries(isRecord(nodes) ? nodes : {})) {
+    const data = isRecord(node) ? node['data'] : undefined;
+    const root = isRecord(data) ? data['root'] : undefined;
+    if (typeof root === 'string') roots.set(name, root);
+  }
+  return roots;
+}
+
 export function projectRootsOf(g: Gate): Op<ReadonlyMap<string, string>> {
   return op('gate-project-roots')(async (ctx) => {
     const text = await ctx.use(textOf(g, path.join(g.i.worktree, GRAPH_FILE)));
-    const parsed = settleSync((): unknown => JSON.parse(text ?? ''));
-    const nodes =
-      parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['nodes'] : undefined;
-    const roots = new Map<string, string>();
-    for (const [name, node] of Object.entries(isRecord(nodes) ? nodes : {})) {
-      const data = isRecord(node) ? node['data'] : undefined;
-      const root = isRecord(data) ? data['root'] : undefined;
-      if (typeof root === 'string') roots.set(name, root);
-    }
-    return roots;
+    return rootsOfGraph(text);
   });
 }
 

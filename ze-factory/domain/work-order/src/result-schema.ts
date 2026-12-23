@@ -206,6 +206,23 @@ export const RESULT_SCHEMA = Object.freeze(
             },
             ['base'],
           ),
+          variant(
+            {
+              kind: { const: 'run-tests' },
+              specs: { type: 'array', maxItems: 10, items: text(FILE_MAX) },
+              at: text(40),
+              patch: text(262144),
+            },
+            ['specs'],
+          ),
+          variant(
+            {
+              kind: { const: 'run-target' },
+              target: { enum: ['test', 'typecheck', 'lint', 'build'] },
+              project: text(100),
+            },
+            ['target', 'project'],
+          ),
         ],
       },
     },

@@ -19,6 +19,7 @@ import type { StopSignal } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { FollowUpCause } from './follow-up-text.ts';
 import type { Op } from '@better-effect/kernel';
+import { namesOfRound, targetLogName } from './run-rules.ts';
 
 export type InputRequest = ResultRequest;
 export interface RequestContext {
@@ -94,6 +95,10 @@ export function askedOf(request: InputRequest): string {
       return `failed-log ${String(request.run)}`;
     case 'scratch-worktree':
       return `scratch-worktree ${request.base}`;
+    case 'run-tests':
+      return `run-tests ${request.specs.join(' ')}${request.at === undefined ? '' : ` at ${request.at}`}${request.patch === undefined ? '' : ' with a patch'}`;
+    case 'run-target':
+      return `run-target ${request.project}:${request.target}`;
     default:
       return request satisfies never;
   }
@@ -130,6 +135,10 @@ export function requestFilesOf(
       return [`failed-logs/${String(request.run)}.log`];
     case 'scratch-worktree':
       return [SCRATCH_NOTE];
+    case 'run-tests':
+      return [namesOfRound(round, ordinal).report];
+    case 'run-target':
+      return [targetLogName(round, ordinal, request.project, request.target)];
     default:
       return request satisfies never;
   }

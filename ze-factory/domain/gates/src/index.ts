@@ -14,3 +14,7 @@ export type { GateCommands, GateDeps, GateInput, GateResult } from './gates.ts';
 export type { Step as GateStep } from './gate-types.ts';
 export { gateStartFindings, programFoundOf } from './gate-start-check.ts';
 export type { StartDeps, StartFinding, StartInput } from './gate-start-check.ts';
+export { GRAPH_FILE, rootsOfGraph } from './gate-affected.ts';
+export { readReport } from './gate-rstest-report.ts';
+export type { ReportCounts, ReportFailure, ReportRead } from './gate-rstest-report.ts';
+export { rstestCommand } from './gate-rstest-run.ts';
