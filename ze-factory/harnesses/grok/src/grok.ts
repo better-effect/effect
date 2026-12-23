@@ -27,9 +27,28 @@ export function grokLoginKind(stdout: string): LoginKind {
   const first = plainText(stdout)
     .split('\n')
     .map((line) => line.trim())
-    .find((line) => line !== '');
-  if (first === GROK_SUBSCRIPTION_LINE) return 'subscription';
-  return first !== undefined && KEY_LOGIN.test(first) ? 'api-key' : 'unknown';
+    .find((line) => line === GROK_SUBSCRIPTION_LINE || KEY_LOGIN.test(line));
+  if (first === undefined) return 'unknown';
+  return first === GROK_SUBSCRIPTION_LINE ? 'subscription' : 'api-key';
+}
+
+function listed(exec: Exec): Op<ExecOutput | undefined> {
+  return outputOf(exec, GROK_BINARY, ['models']);
+}
+
+const LOGIN_TRIES = 3;
+const LOGIN_WAIT_MS = 2000;
+
+export function grokLoginOf(exec: Exec): Op<LoginKind> {
+  return op('grok-login')(async (ctx) => {
+    for (let attempt = 1; attempt <= LOGIN_TRIES; attempt += 1) {
+      const output = await ctx.use(listed(exec));
+      const kind = output === undefined ? 'unknown' : grokLoginKind(output.stdout);
+      if (kind !== 'unknown') return kind;
+      if (attempt < LOGIN_TRIES) await ctx.sleep(LOGIN_WAIT_MS * attempt);
+    }
+    return 'unknown';
+  });
 }
 
 export function grokModels(stdout: string): readonly string[] {
@@ -42,10 +61,6 @@ export function grokModels(stdout: string): readonly string[] {
   });
 }
 
-function listed(exec: Exec): Op<ExecOutput | undefined> {
-  return outputOf(exec, GROK_BINARY, ['models']);
-}
-
 export const grokHarness: HarnessFactory = (host) =>
   pluginOf({
     id: 'grok',
@@ -55,11 +70,7 @@ export const grokHarness: HarnessFactory = (host) =>
     docs: GROK_DOCS,
     loginFix: 'grok login',
     keyVariables: GROK_KEY_VARIABLES,
-    loginKind: () =>
-      op('grok-login')(async (ctx) => {
-        const output = await ctx.use(listed(host.exec));
-        return output === undefined ? 'unknown' : grokLoginKind(output.stdout);
-      }),
+    loginKind: () => grokLoginOf(host.exec),
     modelList: () =>
       op('grok-models')(async (ctx) => {
         const output = await ctx.use(listed(host.exec));
