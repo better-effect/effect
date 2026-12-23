@@ -45,6 +45,7 @@ export interface ChangedSources {
   readonly local: ESLint.Plugin;
   readonly blocks: readonly ChangedBlock[];
   readonly publicExports?: PublicExports;
+  readonly pagePaths?: readonly string[];
 }
 
 function declaring(prefix: string, plugin: ESLint.Plugin): readonly string[] {
