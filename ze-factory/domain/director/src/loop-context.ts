@@ -192,6 +192,7 @@ export interface LoopMemory {
   startedAt: number | undefined;
   timed: Set<string>;
   housekeepingFailedSaid: boolean;
+  tailsRecovered: boolean;
 }
 
 export interface LoopContext {
@@ -279,6 +280,7 @@ export function newMemory(): LoopMemory {
     startedAt: undefined,
     timed: new Set(),
     housekeepingFailedSaid: false,
+    tailsRecovered: false,
   };
 }
 

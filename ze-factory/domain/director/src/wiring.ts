@@ -48,6 +48,7 @@ import {
 } from './wiring-deps.ts';
 import { housekeepingOf } from './wiring-housekeeping.ts';
 import { finishDepsOf } from './wiring-finish.ts';
+import { recoverTailsOf } from './wiring-tail.ts';
 import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
 import { endAllRetiringRooms } from './wiring-leftovers.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
@@ -173,6 +174,7 @@ export function stepsOf(c: WiringContext): Steps {
     sendFollowUp: (input) => sendFollowUp(launch, input),
     answerDialog: (input) => answerDialog(launch, input),
     recoverAll: (input) => recoverAll(recover, input),
+    recoverTails: recoverTailsOf(c, finish),
     claimForFreeSlots: (input) => claimForFreeSlots(candidates, input),
     startBeat: (input) => beat(input.claimed, input.onEnd),
     readTeamStop: (input) => readTeamStop(stop, input),
