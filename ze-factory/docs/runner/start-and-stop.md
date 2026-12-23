@@ -11,7 +11,7 @@ This file says how the runner starts, what one tick does, who owns each phase of
 
 ## Flags and modes
 
-- A run flag changes how the runner works. A mode flag makes the command do one other thing and exit: `--stop`, `--status`, `--report`, `--check-core`. Two modes at once are refused.
+- A run flag changes how the runner works. A mode flag makes the command do one other thing and exit: `--stop`, `--status`, `--report`, `--check-core`, `--cleanup`. Two modes at once are refused. `--apply` is allowed only with `--cleanup`.
 - A mode refuses each run flag. The run flags are `--setup`, `--dry-run`, `--once`, `--any-reviewer`, `--allow-unpriced`, `--first`, `--only`, `--states`, `--jobs`, `--space`, `--base-ref` (when not the default) and the four `--max-*` flags. The message is `<mode> takes no run flag: <flag>`. `--config` and `--hc` stay allowed. `--since` stays allowed with `--report`.
 - `--first <n>` with an item that `--only` does not list is refused with `--first <n> is not in --only`. A refusal is a usage error, exit 2.
 - `--once` ends the runner after one run for each slot of this start. A slot that a second start keeps from the first one counts the kept run as its one run.
@@ -47,7 +47,7 @@ The loop runs one tick every 15 seconds (`TICK_MS`). A tick does these steps in 
 
 A slot task never waits for the claim task, and the claim task never waits for a slot task. A claimed slot gets no slot task while the claim task runs.
 
-Housekeeping: every 10 minutes, while the runner does not drain, the loop launches one housekeeping task (the first one 10 minutes after the start). It reads the free disk space of the main clone and starts the hold `disk-low` when the space is under `disk.minFreeGb`. Once an hour (or at once when the disk is low) it removes the run folders past their retention, prunes the leftover and old scratch worktrees by the rules of the start prune, and counts the local branches and those merged into the base ref. Once a day it checks the price age, the harness versions, telemetry and the login. It deletes no branch, and a failing step is logged and does not stop the next step. The rules are in `ze-factory/docs/runner/state.md` (Retention).
+Housekeeping: every 10 minutes, while the runner does not drain, the loop launches one housekeeping task. The first one starts at the first tick and runs beside the claims: no claim waits for it (`ze-factory/docs/runner/worktrees.md`, "The cleanup job"). It reads the free disk space of the main clone and starts the hold `disk-low` when the space is under `disk.minFreeGb`. In each pass the worktree cleanup looks at a bounded part of the worktrees of the director. Once an hour (or at once when the disk is low) it removes the run folders past their retention and counts the local branches and those merged into the base ref. Once a day it checks the price age, the harness versions, telemetry and the login. It deletes no branch, and a failing step is logged and does not stop the next step. The rules are in `ze-factory/docs/runner/state.md` (Retention).
 
 ## Each phase: its owner and its deadline
 
@@ -143,7 +143,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - A person's stop ends the supervisor too. SIGINT and SIGTERM to the supervisor, and `--stop`, end it after the child ended. A signal during the wait ends the wait at once with exit 130. The supervisor forwards SIGTERM to the child once and never forwards SIGINT: the terminal sends it to both. SIGHUP is ignored by both.
 - A restart asks nothing. It reuses `answer.json` and shows no `go` prompt. `--setup` is dropped from the first restart on.
 - The supervisor writes the events `supervisor-start`, `supervisor-restart` (`restart`, `code`, `signal`, `waitMs`) and `supervisor-end` to the event log, and one line to the console at each restart.
-- A mode flag (`--stop`, `--status`, `--report`, `--check-core`, `--dry-run`, `--help`) runs once with no supervisor.
+- A mode flag (`--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--dry-run`, `--help`) runs once with no supervisor.
 
 ## Base and self-update
 
