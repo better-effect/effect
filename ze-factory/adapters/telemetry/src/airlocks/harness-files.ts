@@ -39,7 +39,11 @@ export function nestedFiles(
               file: join(root, folder.name, entry.name, name),
             })),
         )
-        .filter((found) => existsSync(found.file) && statSync(found.file).mtimeMs >= since),
+        .filter(
+          (found) =>
+            (statSync(found.file, { throwIfNoEntry: false })?.mtimeMs ??
+              Number.NEGATIVE_INFINITY) >= since,
+        ),
     failureOf,
   );
 }
