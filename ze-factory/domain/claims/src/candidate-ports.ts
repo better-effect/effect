@@ -24,6 +24,7 @@ export interface CandidateMemory {
   readonly stageFailed: Map<string, StageFailure>;
   readonly rebuild: { at: number };
   readonly own: { untrusted: boolean };
+  readonly startLast: { at: number | undefined };
 }
 
 export interface CandidatePorts extends PendingPorts {
@@ -56,5 +57,6 @@ export function createCandidateMemory(): CandidateMemory {
     stageFailed: new Map(),
     rebuild: { at: 0 },
     own: { untrusted: false },
+    startLast: { at: undefined },
   };
 }
