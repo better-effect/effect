@@ -3,7 +3,8 @@ import { describe, expect, it } from '@rstest/core';
 import { fakeGit } from '@better-effect/zf-testkit';
 import type { GitSeed } from '@better-effect/zf-testkit';
 import { failureOf, valueOf } from '@better-effect/zf-process-rules/testkit';
-import { standOnBase } from '../src/base-stand.ts';
+import { serialLock } from '@better-effect/zf-model';
+import { BASE_FETCH_WAITS_MS, fetchBase, standOnBase } from '../src/base-stand.ts';
 import type { StandInput } from '../src/base-stand.ts';
 
 const OLD = 'a'.repeat(40);
@@ -16,10 +17,17 @@ const INPUT: StandInput = {
   follow: true,
   mayMove: true,
   watched: ['ze-factory', 'pnpm-lock.yaml'],
+  fetchWaitsMs: [0, 0],
 };
 
 function git(seed: GitSeed = {}) {
   return fakeGit({ head: OLD, remote: { 'origin/main': NEW }, ...seed });
+}
+
+function failFetches(fake: ReturnType<typeof git>, times: number): void {
+  for (let done = 0; done < times; done += 1) {
+    fake.failNext('fetch', 'Could not resolve host', 'fetch failed');
+  }
 }
 
 const moves = (fake: ReturnType<typeof git>): readonly string[] =>
@@ -27,7 +35,7 @@ const moves = (fake: ReturnType<typeof git>): readonly string[] =>
     .filter((call) => call.method === 'standOn')
     .map((call) => JSON.stringify(call.args[0]));
 
-describe('base stand: unit tests generated from this BDD description: Given a main clone, a base ref that moved on origin and a fake git, When the base is stood on with follow on or off, Then a run without --base-ref moves the clone to the ref when no run reads it, a run with --base-ref stays on its sha, a reader or a dirty clone or a newer agent-director stops the move, and a failing ref read fails as before (ADBS-09)', () => {
+describe('base stand: unit tests generated from this BDD description: Given a main clone, a base ref that moved on origin and a fake git, When the base is stood on with follow on or off, Then a run without --base-ref moves the clone to the ref when no run reads it, a run with --base-ref stays on its sha, a reader or a dirty clone or a newer agent-director stops the move, and a failing ref read fails as before (ADBS-09), and a failed fetch is tried again with a wait, then the local ref is used and the failure is named, and the fetch runs outside the lock (ADBS-14)', () => {
   it('[ADBS-01] follow and no reader: the clone moves to the base ref and the new sha is the result', async () => {
     const fake = git();
     const stand = valueOf(await run(standOnBase(fake, INPUT)));
@@ -99,5 +107,58 @@ describe('base stand: unit tests generated from this BDD description: Given a ma
     expect(moves(fake)).toStrictEqual([]);
     expect(stand.mainSha).toBe(OLD);
     expect(stand.behind).toBe(false);
+  });
+
+  it('[ADBS-10] the fetch fails once and then works: the stand is the same as with no failure and has no fetchFailed', async () => {
+    const fake = git();
+    fake.failNext('fetch', 'Could not resolve host', 'fetch failed');
+    const stand = valueOf(await run(standOnBase(fake, INPUT)));
+    expect(fake.calls.filter((call) => call.method === 'fetch')).toHaveLength(2);
+    expect(stand.mainSha).toBe(NEW);
+    expect(stand.fetchFailed).toBeUndefined();
+  });
+
+  it('[ADBS-11] the fetch fails on every try and the local ref exists: the stand goes on with the local ref and names the failure', async () => {
+    const fake = git();
+    failFetches(fake, 3);
+    const stand = valueOf(await run(standOnBase(fake, INPUT)));
+    expect(fake.calls.filter((call) => call.method === 'fetch')).toHaveLength(3);
+    expect(stand.mainSha).toBe(NEW);
+    expect(stand.fetchFailed).toBe('Could not resolve host');
+    expect(moves(fake)).toStrictEqual(['"origin/main"']);
+  });
+
+  it('[ADBS-12] the fetch fails on every try and the ref does not exist locally: the step fails with the fetch error', async () => {
+    const fake = git({ remote: {} });
+    failFetches(fake, 3);
+    const failure = failureOf(await run(standOnBase(fake, INPUT)));
+    expect(failure.message).toBe('fetch failed');
+    expect(moves(fake)).toStrictEqual([]);
+  });
+
+  it('[ADBS-13] no waits are given: the fetch is tried once and a failure is kept with the default waits listed', async () => {
+    const fake = git();
+    fake.failNext('fetch', 'down', 'fetch failed');
+    const fetched = valueOf(await run(fetchBase(fake, [])));
+    expect(fetched.ok).toBe(false);
+    expect(fake.calls.filter((call) => call.method === 'fetch')).toHaveLength(1);
+    expect(BASE_FETCH_WAITS_MS).toStrictEqual([2000, 5000]);
+  });
+
+  it('[ADBS-14] a lock is given: the fetch runs before the lock is taken and the rest runs inside it', async () => {
+    const fake = git();
+    const seen: string[] = [];
+    const inner = serialLock();
+    const lock = {
+      run: <A, E>(work: Parameters<typeof inner.run<A, E>>[0]) => {
+        seen.push(
+          `lock after ${String(fake.calls.filter((c) => c.method === 'fetch').length)} fetch`,
+        );
+        return inner.run(work);
+      },
+    };
+    const stand = valueOf(await run(standOnBase(fake, { ...INPUT, lock })));
+    expect(seen).toStrictEqual(['lock after 1 fetch']);
+    expect(stand.mainSha).toBe(NEW);
   });
 });

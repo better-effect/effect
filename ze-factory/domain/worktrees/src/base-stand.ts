@@ -1,9 +1,11 @@
+import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { GitError } from '@better-effect/zf-model';
+import type { GitError, SerialLock } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 
 export const CHANGED_SHOWN = 5;
+export const BASE_FETCH_WAITS_MS: readonly number[] = Object.freeze([2_000, 5_000]);
 
 export interface BaseStand {
   readonly mainSha: string;
@@ -12,7 +14,11 @@ export interface BaseStand {
   readonly behind?: boolean;
   readonly pendingSelf?: boolean;
   readonly changed?: readonly string[];
+  readonly fetchFailed?: string;
 }
+export type BaseFetched =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly error: GitError; readonly detail: string };
 export interface StandInput {
   readonly mainClone: string;
   readonly baseRef: string;
@@ -21,6 +27,8 @@ export interface StandInput {
   readonly follow?: boolean;
   readonly mayMove?: boolean;
   readonly watched?: readonly string[];
+  readonly lock?: SerialLock;
+  readonly fetchWaitsMs?: readonly number[];
 }
 
 function followed(
@@ -63,10 +71,55 @@ function pinned(
   });
 }
 
+function fetchOnce(git: GitPort): Op<BaseFetched> {
+  return recover(
+    map(git.fetch(), (): BaseFetched => ({ ok: true })),
+    {
+      GitError: (error): BaseFetched => ({
+        ok: false,
+        error,
+        detail: error.stderr === '' ? error.message : error.stderr,
+      }),
+    },
+  );
+}
+
+export function fetchBase(
+  git: GitPort,
+  waits: readonly number[] = BASE_FETCH_WAITS_MS,
+): Op<BaseFetched> {
+  return op('fetch-base')(async (ctx) => {
+    let last = await ctx.use(fetchOnce(git));
+    for (const wait of waits) {
+      if (last.ok) return last;
+      await ctx.sleep(wait);
+      last = await ctx.use(fetchOnce(git));
+    }
+    return last;
+  });
+}
+
+function localStand(
+  git: GitPort,
+  input: StandInput,
+  fetched: BaseFetched,
+): Op<BaseStand, GitError> {
+  return op<{ errors: GitError }>('stand-on-base-local')(async (ctx) => {
+    if (!fetched.ok && (await ctx.use(git.revParse(input.baseRef))) === undefined) {
+      return ctx.fail(fetched.error);
+    }
+    const dirty = await ctx.use(git.status(input.mainClone));
+    const stand = await ctx.use(
+      input.follow === true ? followed(git, input, dirty) : pinned(git, input, dirty),
+    );
+    return fetched.ok ? stand : { ...stand, fetchFailed: fetched.detail };
+  });
+}
+
 export function standOnBase(git: GitPort, input: StandInput): Op<BaseStand, GitError> {
   return op<{ errors: GitError }>('stand-on-base')(async (ctx) => {
-    await ctx.use(git.fetch());
-    const dirty = await ctx.use(git.status(input.mainClone));
-    return ctx.use(input.follow === true ? followed(git, input, dirty) : pinned(git, input, dirty));
+    const fetched = await ctx.use(fetchBase(git, input.fetchWaitsMs));
+    const local = localStand(git, input, fetched);
+    return ctx.use(input.lock === undefined ? local : input.lock.run(local));
   });
 }

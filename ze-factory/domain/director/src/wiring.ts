@@ -139,15 +139,14 @@ export function stepsOf(c: WiringContext): Steps {
   const beat = startBeatOf(c);
   const files = runFilesFor(c);
   const stand: Steps['standOnBase'] = (input) =>
-    c.lock.run(
-      standOnBase(c.git, {
-        mainClone: c.plan.mainClone,
-        baseRef: c.plan.flags.baseRef,
-        startSha: input.startSha,
-        selfPaths: c.plan.config.selfPaths,
-        ...followOf(c, watchedPaths(c.plan.config)),
-      }),
-    );
+    standOnBase(c.git, {
+      mainClone: c.plan.mainClone,
+      baseRef: c.plan.flags.baseRef,
+      startSha: input.startSha,
+      selfPaths: c.plan.config.selfPaths,
+      lock: c.lock,
+      ...followOf(c, watchedPaths(c.plan.config)),
+    });
   const heal: Steps['healMainClone'] = (input) =>
     c.lock.run(
       healMainClone({

@@ -692,9 +692,11 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     expect(made.kind === 'made' ? made.record.detached : undefined).toBe(true);
   });
 
-  it('[ADWT-25] a fetch that fails: standOnBase fails with the git error', async () => {
+  it('[ADWT-25] a fetch that fails on every try and a base ref that is not known locally: standOnBase fails with the git error', async () => {
     const git = fakeGit();
-    git.failNext('fetch', 'cannot lock ref');
+    for (const stderr of ['cannot lock ref', 'cannot lock ref', 'cannot lock ref']) {
+      git.failNext('fetch', stderr);
+    }
     const error = failureOf(
       await run(
         standOnBase(git, {
@@ -702,6 +704,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
           baseRef: 'origin/main',
           startSha: 's',
           selfPaths: [],
+          fetchWaitsMs: [0, 0],
         }),
       ),
     );
