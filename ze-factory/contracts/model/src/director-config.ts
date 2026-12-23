@@ -7,12 +7,16 @@ export interface HeavyQueueConfig {
   readonly shortWidth: number;
   readonly longGates: readonly string[];
   readonly slowWaitMinutes: number;
+  readonly loadLimit: number;
+  readonly staggerSeconds: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
   shortWidth: 1,
   longGates: Object.freeze(['preflight']),
   slowWaitMinutes: 10,
+  loadLimit: 0,
+  staggerSeconds: 0,
 });
 export const HEAVY_WIDTH_MAX = 8;
 export const DEFAULT_HEAL_MAIN_CLONE = false;

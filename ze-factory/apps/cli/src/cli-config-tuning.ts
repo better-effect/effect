@@ -27,11 +27,18 @@ export function wholeIn(
   key: string,
   fallback: number,
   max: number,
+  min = 1,
 ): number | undefined {
   if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
   const found = propertyOf(source, key, isNumber);
-  const valid = found !== undefined && Number.isInteger(found) && found >= 1 && found <= max;
+  const valid = found !== undefined && Number.isInteger(found) && found >= min && found <= max;
   return valid ? found : undefined;
+}
+
+export function fractionIn(source: unknown, key: string, fallback: number): number | undefined {
+  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+  const found = propertyOf(source, key, isNumber);
+  return found !== undefined && found >= 0 && found <= 1 ? found : undefined;
 }
 
 interface Section {

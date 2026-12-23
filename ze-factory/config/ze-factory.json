@@ -62,7 +62,14 @@
     "heal": "ai-sdlc/tasks/heal-the-process.md"
   },
   "selfPaths": ["ze-factory", "packages/tools/preflight", "tools/config/preflight"],
-  "heavyQueue": { "width": 1, "shortWidth": 3, "longGates": ["preflight"], "slowWaitMinutes": 10 },
+  "heavyQueue": {
+    "width": 4,
+    "shortWidth": 3,
+    "longGates": ["preflight"],
+    "slowWaitMinutes": 10,
+    "loadLimit": 0.75,
+    "staggerSeconds": 90
+  },
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "trustedLogins": [],

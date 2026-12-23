@@ -55,7 +55,7 @@ function sameGroup(job: HeavyJob, group: HeavyGroup): boolean {
   return job.group === group;
 }
 
-function runningIn(state: QueueState, group: HeavyGroup): number {
+export function runningIn(state: QueueState, group: HeavyGroup): number {
   return state.running.filter((job) => sameGroup(job, group)).length;
 }
 

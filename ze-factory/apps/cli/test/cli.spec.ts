@@ -615,6 +615,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
       shortWidth: 1,
       longGates: ['preflight'],
       slowWaitMinutes: 10,
+      loadLimit: 0,
+      staggerSeconds: 0,
     });
     const wide = decodeConfig(
       JSON.stringify({
@@ -624,6 +626,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
           shortWidth: 4,
           longGates: ['preflight', 'clean-room'],
           slowWaitMinutes: 3,
+          loadLimit: 0.75,
+          staggerSeconds: 90,
         },
       }),
     );
@@ -632,6 +636,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
       shortWidth: 4,
       longGates: ['preflight', 'clean-room'],
       slowWaitMinutes: 3,
+      loadLimit: 0.75,
+      staggerSeconds: 90,
     });
     const half = decodeConfig(JSON.stringify({ ...sampleConfig(), heavyQueue: { width: 2 } }));
     expect(half.kind === 'ok' ? half.value.heavyQueue : undefined).toStrictEqual({
@@ -639,6 +645,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
       shortWidth: 1,
       longGates: ['preflight'],
       slowWaitMinutes: 10,
+      loadLimit: 0,
+      staggerSeconds: 0,
     });
     const none2 = decodeConfig(
       JSON.stringify({ ...sampleConfig(), heavyQueue: { longGates: [] } }),
@@ -675,6 +683,38 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     );
     expect(message('wide')).toBe('the config file has no valid heavyQueue');
     expect(message(null)).toBe('the config file has no valid heavyQueue');
+  });
+
+  it('[AD-CLI-54] decodeConfig keeps the load limit and the stagger of the heavy queue, accepts the edges 0 and 1 and a stagger of 0, and gives 0 and 0 when the keys are missing (valid)', () => {
+    const read = (heavyQueue: unknown): unknown => {
+      const found = decodeConfig(JSON.stringify({ ...sampleConfig(), heavyQueue }));
+      return found.kind === 'ok'
+        ? [found.value.heavyQueue.loadLimit, found.value.heavyQueue.staggerSeconds]
+        : found.error.message;
+    };
+    expect(read({ width: 4, loadLimit: 0.75, staggerSeconds: 90 })).toStrictEqual([0.75, 90]);
+    expect(read({ loadLimit: 0, staggerSeconds: 0 })).toStrictEqual([0, 0]);
+    expect(read({ loadLimit: 1 })).toStrictEqual([1, 0]);
+    expect(read({ staggerSeconds: 3600 })).toStrictEqual([0, 3600]);
+    expect(read({ width: 2 })).toStrictEqual([0, 0]);
+  });
+
+  it('[AD-CLI-55] decodeConfig refuses a load limit that is no number from 0 to 1 and a stagger that is no whole number from 0, and names the key (invalid, exceptional)', () => {
+    const message = (heavyQueue: unknown): string => {
+      const found = decodeConfig(JSON.stringify({ ...sampleConfig(), heavyQueue }));
+      return found.kind === 'failure' ? found.error.message : 'ok';
+    };
+    for (const bad of [1.5, -1, -0.01, 'x', '0.5', null, true, [], {}]) {
+      expect(message({ loadLimit: bad })).toBe('the config file has no valid heavyQueue.loadLimit');
+    }
+    for (const bad of [-1, 1.5, 'x', '90', null, false, []]) {
+      expect(message({ staggerSeconds: bad })).toBe(
+        'the config file has no valid heavyQueue.staggerSeconds',
+      );
+    }
+    expect(message({ loadLimit: 2, staggerSeconds: -5 })).toBe(
+      'the config file has no valid heavyQueue.loadLimit, heavyQueue.staggerSeconds',
+    );
   });
 
   it('[AD-CLI-30] decodeConfig gives healMainClone false when the key is missing and keeps true or false when it is set (valid)', () => {

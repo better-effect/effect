@@ -15,12 +15,15 @@ import {
   drop,
   mayStart,
   queuedDetail,
+  runningIn,
   slowLine,
   start,
   startedDetail,
   told,
   waitingSinceOf,
 } from './queue-state.ts';
+import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
+import type { GuardRule } from './queue-guard.ts';
 import type { HeavyGroup, HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
 
 export const DEFAULT_POLL_MS = 500;
@@ -36,6 +39,7 @@ export interface HeavyQueueDeps {
   readonly shortLanes: HeavyLanes;
   readonly pid: number;
   readonly home: string;
+  readonly load?: () => number;
 }
 export interface HeavyQueueOptions {
   readonly width: number;
@@ -44,6 +48,8 @@ export interface HeavyQueueOptions {
   readonly slowWaitMs: number;
   readonly pollMs?: number;
   readonly beatMs?: number;
+  readonly loadLimit?: number;
+  readonly staggerMs?: number;
 }
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
@@ -92,6 +98,14 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   let state = emptyQueue();
   const yieldUntil: Record<HeavyGroup, number> = { long: 0, short: 0 };
   let warned = false;
+  let lastLongStart: number | undefined;
+  const held = new Set<number>();
+  const claiming = new Map<number, number>();
+  const rule: GuardRule = {
+    loadLimit: options.loadLimit ?? 0,
+    staggerMs: options.staggerMs ?? 0,
+    load: deps.load,
+  };
 
   const emit = (job: HeavyJob, event: string, detail: Record<string, JSONValue>): void => {
     log.event({ slot: job.slot, event, detail });
@@ -116,6 +130,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
 
   const begin = (job: HeavyJob, taken: LaneTaken, now: number): Turn => {
     state = start(state, job.id);
+    if (job.group === 'long' && job.follows !== true) lastLongStart = now;
     emit(job, 'heavy-started', startedDetail(now - job.queuedAt, taken.lane));
     return { kind: 'turn', taken };
   };
@@ -128,16 +143,20 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
 
   const attempt = (job: HeavyJob, now: number): Op<Turn | undefined> =>
     op('heavy-take')(async (ctx) => {
-      const found = await ctx.use(attemptTake(lanesOf(job.group), holderOf(job, now)));
-      if (found.kind === 'taken') return begin(job, found.taken, now);
-      if (found.kind === 'busy') return undefined;
-      if (!warned) {
-        warned = true;
-        log.warn(
-          `heavy-queue: lanes are not usable (${found.text}); ${job.label} runs without a lane`,
-        );
+      try {
+        const found = await ctx.use(attemptTake(lanesOf(job.group), holderOf(job, now)));
+        if (found.kind === 'taken') return begin(job, found.taken, now);
+        if (found.kind === 'busy') return undefined;
+        if (!warned) {
+          warned = true;
+          log.warn(
+            `heavy-queue: lanes are not usable (${found.text}); ${job.label} runs without a lane`,
+          );
+        }
+        return begin(job, withoutLane(), now);
+      } finally {
+        claiming.delete(job.id);
       }
-      return begin(job, withoutLane(), now);
     });
 
   const tellSlow = (job: HeavyJob, now: number): void => {
@@ -147,6 +166,23 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     log.line('contribute', line);
   };
 
+  const holds = (job: HeavyJob, now: number): boolean => {
+    const hold = holdOf(job, rule, {
+      running: runningIn(state, job.group) + claiming.size,
+      lastStart: Math.max(lastLongStart ?? NO_START, ...claiming.values()),
+      now,
+    });
+    if (hold === undefined) {
+      if (job.group === 'long' && job.follows !== true) claiming.set(job.id, now);
+      return false;
+    }
+    if (!held.has(job.id)) {
+      held.add(job.id);
+      emit(job, 'heavy-held', heldDetail(job, hold));
+    }
+    return true;
+  };
+
   const step = (job: HeavyJob, cancelled: () => boolean): Op<Turn | undefined> =>
     op('heavy-step')(async (ctx) => {
       const now = clock.now();
@@ -154,6 +190,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
       if (now < yieldUntil[job.group] || !mayStart(state, job.id, widthOf(job.group))) {
         return undefined;
       }
+      if (holds(job, now)) return undefined;
       return ctx.use(attempt(job, now));
     });
 
@@ -167,6 +204,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
           await clock.sleep(poll, { signal: ctx.signal });
         }
       } finally {
+        held.delete(job.id);
         state = drop(state, job.id);
       }
     });

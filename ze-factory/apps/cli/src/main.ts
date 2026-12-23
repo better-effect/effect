@@ -68,6 +68,10 @@ function workerEntry(resolve: (specifier: string) => string): string {
   return decodeURIComponent(new URL('./main.ts', resolve(WORKER_PACKAGE)).pathname);
 }
 
+function coreLoad(): number {
+  return (loadavg()[0] ?? 0) / availableParallelism();
+}
+
 function isAlive(pid: number): boolean {
   return settleSync(() => process.kill(pid, 0)).kind === 'ok';
 }
@@ -206,7 +210,7 @@ function entryOf(): Op<number, ContributeExit> {
               files: loopFiles,
               signals,
               log,
-              host: { pid: process.pid, hostName: hostname(), userHome: homedir() },
+              host: { pid: process.pid, hostName: hostname(), userHome: homedir(), load: coreLoad },
               env: base,
               harnesses: end.harnesses,
               steps: stepsOf,
