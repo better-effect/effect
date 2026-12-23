@@ -255,7 +255,7 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     expect(left).toEqual({ text: '', after: 7 });
   });
 
-  it('[FD-13] the last marker of an issue is its newest comment that starts with a marker word, with no claim, release or trace (valid, invalid, exceptional)', () => {
+  it('[FD-13] the note of an issue is its newest marker comment as a plain sentence, with no claim, release or trace (valid, invalid, exceptional)', () => {
     const said = (number: number, body: string): unknown => ({
       issue_url: `https://api.github.com/repos/owner/name/issues/${String(number)}`,
       body,
@@ -271,15 +271,15 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
       { body: 'VERDICT: no issue' },
       'x',
     ]);
-    expect(notes[105]).toBe('PLAN READY round=4 planner=w2');
+    expect(notes[105]).toBe('The plan is ready (round 4), written by w2.');
     expect(notes[106]).toBeUndefined();
-    expect(notes[108]).toBe('Q485: Which cases?');
-    expect(notes[107]).toHaveLength(141);
+    expect(notes[108]).toBe('A question waits for the owner: Q485: Which cases?');
+    expect(notes[107]).toHaveLength(201);
     const told = statusText(eventsOf([event(5, 'labeled', 'stage:red')]), 1, REPOSITORY, notes);
-    expect(told.text.split('\n')[1]).toBe('  - last marker: PLAN READY round=4 planner=w2');
+    expect(told.text.split('\n')[1]).toBe('  - The plan is ready (round 4), written by w2.');
   });
 
-  it('[FD-14] the feed adds the last marker to a status line, and a failed read of the comments keeps the line (valid, exceptional)', async () => {
+  it('[FD-14] the feed adds the note of the last marker under a status line, and a failed read of the comments keeps the line (valid, exceptional)', async () => {
     const run = world();
     run.feeds.events = done([event(5, 'closed')]);
     const feed = feedOf(run.input);
@@ -290,12 +290,12 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     ]);
     run.clock.now += STATUS_MS;
     const second = await feed(first.state);
-    expect(run.posts.at(-1)?.text).toContain('  - last marker: PLAN READY');
+    expect(run.posts.at(-1)?.text).toContain('\n  - The plan is ready.');
     run.feeds.events = done([event(7, 'labeled', 'stage:green')]);
     run.feeds.comments = failed('no network');
     run.clock.now += STATUS_MS;
     await feed(second.state);
     expect(run.posts.at(-1)?.text).toContain('now in **green**');
-    expect(run.posts.at(-1)?.text).not.toContain('last marker');
+    expect(run.posts.at(-1)?.text).not.toContain('\n  - ');
   });
 });

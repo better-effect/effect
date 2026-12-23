@@ -1,4 +1,5 @@
 import { isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
+import { markerText } from './markers.ts';
 
 export interface RepoEvent {
   readonly id: number;
@@ -32,15 +33,7 @@ const TITLE_MAX = 90;
 const STAGE_PREFIX = 'stage:';
 const WAIT_PREFIX = 'wait:';
 const DECIDED_PREFIX = 'decided-by:';
-const NOTE_MAX = 140;
-const RESULT_LINE: Readonly<RegExp> = Object.freeze(/^[A-Z][A-Z0-9]+\b/u);
-const BOOKKEEPING: readonly string[] = Object.freeze([
-  'CLAIM',
-  'RELEASED',
-  'TRACE',
-  'CONTRIBUTE',
-  'HEARTBEAT',
-]);
+const NOTE_MAX = 200;
 const STAGE_ORDER: readonly string[] = Object.freeze([
   'plan',
   'plan-review',
@@ -159,7 +152,7 @@ function statusLine(
   const link = `${WEB_HOST}/${repository}/issues/${String(first.number)}`;
   return [
     `- [**${name}**](${link}) ${changes.join(', ')} — ${short}`,
-    ...(note === undefined ? [] : [`  - last marker: ${note}`]),
+    ...(note === undefined ? [] : [`  - ${note}`]),
   ];
 }
 
@@ -168,10 +161,9 @@ export type Notes = Readonly<Record<number, string>>;
 function noteOf(comment: unknown): readonly [number, string] | undefined {
   const place = propertyOf(comment, 'issue_url', isString) ?? '';
   const number = Number(place.slice(place.lastIndexOf('/') + 1));
-  const first = (propertyOf(comment, 'body', isString) ?? '').split('\n')[0] ?? '';
-  const line = plain(first.replace(/^#+\s*/u, ''));
-  const kept = RESULT_LINE.test(line) && !BOOKKEEPING.some((word) => line.startsWith(word));
-  if (!Number.isInteger(number) || number < 1 || !kept) return undefined;
+  const told = markerText((propertyOf(comment, 'body', isString) ?? '').split('\n')[0] ?? '');
+  if (!Number.isInteger(number) || number < 1 || told === undefined) return undefined;
+  const line = plain(told);
   return [number, line.length > NOTE_MAX ? `${line.slice(0, NOTE_MAX)}…` : line];
 }
 
