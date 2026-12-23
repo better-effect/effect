@@ -58,7 +58,19 @@ export function listedAdminOf(common: string, folder: string): string | undefine
 export function adminTools(input: AdminInput): AdminTools {
   const { mainClone, raw, out } = input;
   const known = new Map<string, string>();
-  const checked = new Map<string, { readonly admin: string; readonly at: number }>();
+  const checked = new Map<
+    string,
+    { readonly admin: string; readonly at: number; readonly pointer: string }
+  >();
+  const pointerOf = (real: string): string | undefined => {
+    const text = readText(path.join(real, '.git'));
+    return text.kind === 'ok' ? text.value : undefined;
+  };
+  const recentOf = (real: string): string | undefined => {
+    const recent = checked.get(real);
+    if (recent === undefined || now() - recent.at >= ADMIN_CHECK_MS) return undefined;
+    return pointerOf(real) === recent.pointer ? recent.admin : undefined;
+  };
   const now = input.now ?? Date.now;
   const cached: { common: string | undefined } = { common: undefined };
   const commonOf = (): Op<string, GitError> =>
@@ -75,8 +87,8 @@ export function adminTools(input: AdminInput): AdminTools {
       const real = realOr(folder);
       const remembered = known.get(real);
       if (remembered !== undefined) return remembered;
-      const recent = checked.get(real);
-      if (recent !== undefined && now() - recent.at < ADMIN_CHECK_MS) return recent.admin;
+      const recent = recentOf(real);
+      if (recent !== undefined) return recent;
       const common = await ctx.use(commonOf());
       if (real === realOr(mainClone)) return common;
       const pointed = pointersTo(common, real);
@@ -87,7 +99,10 @@ export function adminTools(input: AdminInput): AdminTools {
       if (printed.code !== 0) return undefined;
       const own = realOr(trimmed(printed.stdout));
       const admin = pointed.find((dir) => realOr(dir) === own);
-      if (admin !== undefined) checked.set(real, { admin, at: now() });
+      const pointer = pointerOf(real);
+      if (admin !== undefined && pointer !== undefined) {
+        checked.set(real, { admin, at: now(), pointer });
+      }
       return admin;
     });
   const adminFor = (folder: string): Op<string, GitError> =>
