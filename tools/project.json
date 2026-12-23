@@ -196,6 +196,7 @@
         "{projectRoot}/scripts/test/worker-report*",
         "{projectRoot}/scripts/test/dependencies-migration*",
         "{projectRoot}/scripts/test/plan-base-check*",
+        "{projectRoot}/scripts/test/plan-readers*",
         "{workspaceRoot}/packages/ai-sdlc/tools/process-docs/src/**/*.ts",
         "{workspaceRoot}/packages/ai-sdlc/tools/rstest.config.ts",
         "{workspaceRoot}/packages/ai-sdlc/tools/test/**/*.spec.ts",
@@ -205,7 +206,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check",
+        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/plan-readers",
         "cwd": "tools"
       }
     },

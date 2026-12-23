@@ -696,6 +696,21 @@ importers:
         specifier: workspace:*
         version: link:../../ai-sdlc/tools/pick
 
+  packages/tools/plan-readers:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../ai-sdlc/tools/pick
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
   packages/tools/preflight:
     dependencies:
       '@better-effect/kernel':
