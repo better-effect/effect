@@ -34,7 +34,6 @@ import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 
 export const HANDOFF_WAIT_MS = 60_000;
 export const RELEASED_REF_WAIT_MS = 60_000;
-export const ORPHAN_REF_WAIT_MS = 600_000;
 export const STAGE_PREFIX = 'stage:';
 export const WAIT_LABEL = 'wait:owner';
 export const POLISH_LABEL = 'kind:process-polish';
@@ -73,6 +72,7 @@ export interface CheckInput {
   readonly leaseMs: number;
   readonly repository: string;
   readonly escalation?: EscalationLimits;
+  readonly orphanWaitMs?: number;
 }
 
 type Early = LineCheck | undefined;
@@ -180,14 +180,17 @@ export function workStateOf(name: string): WorkState | undefined {
 
 function refWaitOf(
   input: CheckInput,
-  wait: { readonly why: 'released-ref' | 'orphan-ref'; readonly claimId: number | undefined },
+  wait: {
+    readonly why: 'released-ref' | 'orphan-ref';
+    readonly ms: number;
+    readonly claimId: number | undefined;
+  },
 ): LineCheck {
   const { deferral } = input;
   if (deferral?.why !== wait.why) {
-    const ms = wait.why === 'orphan-ref' ? ORPHAN_REF_WAIT_MS : RELEASED_REF_WAIT_MS;
     return {
       kind: 'defer',
-      deferral: { until: input.now + ms, why: wait.why, claimId: wait.claimId },
+      deferral: { until: input.now + wait.ms, why: wait.why, claimId: wait.claimId },
     };
   }
   return deferral.until > input.now ? { kind: 'defer', deferral } : refGone(deferral.claimId);
@@ -195,6 +198,23 @@ function refWaitOf(
 
 function refGone(seen: number | undefined): LineCheck {
   return { kind: 'pass', independence: null, ref: 'released', claimId: seen, expired: undefined };
+}
+
+type RefSort = ReturnType<typeof sortRef>;
+
+function standingRef(
+  input: CheckInput,
+  found: { readonly ref: string; readonly sort: RefSort; readonly newest: ClaimMarker | undefined },
+): LineCheck {
+  const { sort, newest } = found;
+  const orphanMs = input.orphanWaitMs;
+  if (sort === 'ambiguous' && newest === undefined && orphanMs !== undefined) {
+    return refWaitOf(input, { why: 'orphan-ref', ms: orphanMs, claimId: undefined });
+  }
+  if (sort !== 'released') {
+    return { kind: 'skip', code: 'claim-ref', why: `claim ref ${found.ref} is ${sort}` };
+  }
+  return refWaitOf(input, { why: 'released-ref', ms: RELEASED_REF_WAIT_MS, claimId: newest?.id });
 }
 
 function refCheck(
@@ -205,7 +225,7 @@ function refCheck(
 ): LineCheck {
   const ref = `claim/${state}-${String(input.line.number)}`;
   const sort = sortRef(state, markers, input.now, input.leaseMs);
-  const newestClaim = markers
+  const newest = markers
     .filter((marker): marker is ClaimMarker => marker.kind === 'claim' && marker.stage === state)
     .at(-1);
   const passed = (kind: 'none' | 'expired', claim: ClaimMarker | undefined): LineCheck => ({
@@ -215,16 +235,9 @@ function refCheck(
     claimId: claim?.id,
     expired: claim,
   });
-  if (sort === 'expired') return passed('expired', newestClaim);
+  if (sort === 'expired') return passed('expired', newest);
   if (!refIsIn(input.snapshot.claimRefs, ref)) return passed('none', undefined);
-  const orphan = sort === 'ambiguous' && newestClaim === undefined;
-  if (sort !== 'released' && !orphan) {
-    return { kind: 'skip', code: 'claim-ref', why: `claim ref ${ref} is ${sort}` };
-  }
-  const waited = refWaitOf(input, {
-    why: orphan ? 'orphan-ref' : 'released-ref',
-    claimId: newestClaim?.id,
-  });
+  const waited = standingRef(input, { ref, sort, newest });
   return waited.kind === 'pass' ? { ...waited, independence } : waited;
 }
 

@@ -16,12 +16,10 @@ import {
   DEFER_CODE,
   TAKE_OVER_CODE,
   heldEvent,
-  noteOnce,
   skipped,
   unknownState,
 } from './candidate-skip.ts';
-import { escalationLimitsOf, escalationSkip } from './escalation.ts';
-import type { EscalationLimits } from './escalation.ts';
+import { escalationSkip } from './escalation.ts';
 import type { Independence, SlotRecord, StateError, VendorPolicy } from '@better-effect/zf-model';
 import type { SlotWorker } from '@better-effect/zf-eligibility';
 import { limitOf } from '@better-effect/zf-process-rules';
@@ -31,6 +29,7 @@ import { markFinishing } from './recover.ts';
 import type { Claimed, ClaimTick } from './claim-types.ts';
 import { startRefusedOf } from './candidate-gate-start.ts';
 import { op } from '@better-effect/kernel';
+import { checkLimitsOf } from './candidate-limits.ts';
 import { statesOf } from './pick-states.ts';
 import type { TickReads } from './tick-reads.ts';
 
@@ -256,16 +255,6 @@ function decided(
   });
 }
 
-function limitsOf(ports: CandidatePorts, slot: SlotRecord): EscalationLimits {
-  const limits = escalationLimitsOf(ports.limitsText);
-  for (const key of limits.invalid) {
-    noteOnce(ports, `limit-invalid-${key}`, () => {
-      ports.log.event({ slot: slot.slot, event: 'limit-invalid', detail: { key } });
-    });
-  }
-  return limits;
-}
-
 function forgetAfterCheck(
   ports: CandidatePorts,
   shared: Shared,
@@ -336,7 +325,7 @@ function tryLine(
         now: shared.now,
         leaseMs: ports.leaseMs,
         repository: ports.state.get().repository,
-        escalation: limitsOf(ports, slot),
+        ...checkLimitsOf(ports, slot),
       }),
     );
     forgetAfterCheck(ports, shared, { line, deferral, check });
