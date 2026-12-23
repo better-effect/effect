@@ -9,7 +9,13 @@ export type { ScratchBase, ShaBase } from './scratch-base.ts';
 export { makeWorktree, readWorktreeFacts, takenNamesOf } from './worktree.ts';
 export { RESUMED_FILE, RESUMED_WHAT } from './leftover-text.ts';
 export { isBuildDaemon, stopBuildDaemons } from './daemon.ts';
-export { ownerOf, pruneLeftovers, inspectWork, holdsWork } from './leftover.ts';
+export {
+  ownerOf,
+  pruneLeftovers,
+  inspectWork,
+  holdsWork,
+  remoteIssueBranches,
+} from './leftover.ts';
 export { workIgnored } from './ignored.ts';
 export type { LeftoverScope, WorkRead } from './leftover.ts';
 export type { Pruned } from './worktree-plan.ts';

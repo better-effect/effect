@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
-import { inspectedCandidate, ownedIdle, removeEmpty } from './leftover.ts';
+import { inspectedCandidate, ownedIdle, remoteHas, removeEmpty } from './leftover.ts';
 import type { Candidate, LeftoverScope, PruneInput } from './leftover.ts';
 import { operationReason } from './operation.ts';
 import { saveThenRemoveScratch } from './scratch-save.ts';
@@ -126,11 +126,9 @@ function pruneScratch(
     const busy = await ctx.use(operationReason(git, entry.path));
     if (busy !== undefined) return kept(entry, busy);
     const branch = `issue-${issueOfScratch(nameOf(entry.path)) ?? ''}`;
-    const remote = await ctx.use(attemptGit(git.remoteHead(branch)));
-    if (!remote.ok) return kept(entry, 'the remote branch could not be read');
-    const found = await ctx.use(
-      inspectedCandidate(git, { entry, branch, remote: remote.value !== undefined, mark }),
-    );
+    const remote = await ctx.use(remoteHas(git, scope, branch));
+    if (remote === undefined) return kept(entry, 'the remote branch could not be read');
+    const found = await ctx.use(inspectedCandidate(git, { entry, branch, remote, mark }));
     if (found === undefined) return kept(entry, 'it could not be inspected');
     return ctx.use(endOf(git, scope, input, found));
   });

@@ -9,6 +9,7 @@ import {
   pruneLeftovers,
   pruneRooms,
   pruneScratches,
+  remoteIssueBranches,
   retireRooms,
   runStandingOf,
   scratchRootOf,
@@ -36,11 +37,13 @@ export function pruneAtStart(input: StartPruneInput): Op<void> {
     const keep = new Set(
       state.slots.flatMap((slot) => (slot.run?.worktree ? [slot.run.worktree.path] : [])),
     );
+    const remoteBranches = await ctx.use(remoteIssueBranches(input.git));
     const scope = {
       owner: `${state.login}/${state.machine}/`,
       instance: input.instance,
       standing: input.standing,
       lock: input.lock,
+      ...(remoteBranches === undefined ? {} : { remoteBranches }),
     };
     const issues = await ctx.use(pruneLeftovers(input.git, scope, { root: input.root, keep }));
     const rooms = await ctx.use(pruneRooms(input.git, scope, { root: input.root, keep }));

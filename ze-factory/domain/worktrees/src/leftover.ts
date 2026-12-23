@@ -23,6 +23,7 @@ export interface LeftoverScope {
   readonly instance: string;
   readonly standing: StandingOf;
   readonly lock: SerialLock;
+  readonly remoteBranches?: ReadonlySet<string>;
 }
 export interface LeftoverTarget {
   readonly root: string;
@@ -289,6 +290,26 @@ export function readLeftovers(
   });
 }
 
+export function remoteHas(
+  git: GitPort,
+  scope: LeftoverScope,
+  branch: string,
+): Op<boolean | undefined> {
+  return op('leftover-remote-has')(async (ctx) => {
+    if (scope.remoteBranches !== undefined) return scope.remoteBranches.has(branch);
+    const remote = await ctx.use(attemptGit(git.remoteHead(branch)));
+    return remote.ok ? remote.value !== undefined : undefined;
+  });
+}
+
+export function remoteIssueBranches(git: GitPort): Op<ReadonlySet<string> | undefined> {
+  return op('leftover-remote-branches')(async (ctx) => {
+    const refs = await ctx.use(attemptGit(git.remoteRefs('refs/heads/issue-*')));
+    if (!refs.ok) return undefined;
+    return new Set(refs.value.map((ref) => ref.replace(/^refs\/heads\//u, '')));
+  });
+}
+
 function pruneOne(
   git: GitPort,
   scope: LeftoverScope,
@@ -304,13 +325,13 @@ function pruneOne(
       return undefined;
     }
     const branch = `issue-${issueOfName(nameOf(entry.path)) ?? ''}`;
-    const remote = await ctx.use(attemptGit(git.remoteHead(branch)));
-    if (!remote.ok) return undefined;
+    const remote = await ctx.use(remoteHas(git, scope, branch));
+    if (remote === undefined) return undefined;
     const candidate = await ctx.use(
       inspectedCandidate(git, {
         entry,
         branch,
-        remote: remote.value !== undefined,
+        remote,
         mark,
         ...(kept === undefined ? {} : { kept }),
       }),

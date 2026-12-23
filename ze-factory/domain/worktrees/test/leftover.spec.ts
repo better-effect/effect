@@ -7,7 +7,7 @@ import type { GitPort, ProcessEntry, WorktreeEntry } from '@better-effect/zf-por
 import { fakeGit } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
-import { isOwnedMark, ownerOf, pruneLeftovers } from '../src/leftover.ts';
+import { isOwnedMark, ownerOf, pruneLeftovers, remoteIssueBranches } from '../src/leftover.ts';
 import type { LeftoverScope } from '../src/leftover.ts';
 import type { RunStanding } from '../src/standing.ts';
 import { makeWorktree, readWorktreeFacts } from '../src/worktree.ts';
@@ -689,6 +689,40 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
       [`${ROOT}/green-3024-2`, false],
       [`${ROOT}/red-review-5`, false],
     ]);
+  });
+
+  it('[ADWT-107] a start prune that holds the list of the remote issue branches asks the remote for no single branch, and prunes the same empty leftovers (valid)', async () => {
+    const git = worldOf([
+      { path: PATH, mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/red-13`, mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/red-99`, mark: OLD_RUN, commits: 2 },
+    ]);
+    const scope = scopeOf({ remoteBranches: new Set(['issue-13']) });
+    const pruned = valueOf(await run(pruneLeftovers(git, scope, { root: ROOT, keep: new Set() })));
+    expect(pruned.map((each) => each.name)).toStrictEqual(['red-12', 'red-13']);
+    expect(git.calls.filter((call) => call.method === 'remoteHead')).toStrictEqual([]);
+  });
+
+  it('[ADWT-108] the list of the remote issue branches is read with one call and holds the branch names; with no such branch it is empty (valid), and a remote that cannot be read gives no list, so each branch is asked for by itself (exceptional)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    const none = valueOf(await run(remoteIssueBranches(git)));
+    expect(none === undefined ? undefined : [...none]).toStrictEqual([]);
+    expect(
+      git.calls.filter((call) => call.method === 'remoteRefs').map((c) => c.args),
+    ).toStrictEqual([['refs/heads/issue-*']]);
+    const listed = {
+      ...git,
+      remoteRefs: () => given(['refs/heads/issue-12', 'refs/heads/issue-7']),
+    };
+    const found = valueOf(await run(remoteIssueBranches(listed)));
+    expect(found === undefined ? undefined : [...found]).toStrictEqual(['issue-12', 'issue-7']);
+    git.failNext('remoteRefs', 'network down');
+    expect(valueOf(await run(remoteIssueBranches(git)))).toBeUndefined();
+    const pruned = valueOf(
+      await run(pruneLeftovers(git, scopeOf(), { root: ROOT, keep: new Set() })),
+    );
+    expect(pruned.map((each) => each.name)).toStrictEqual(['red-12']);
+    expect(git.calls.filter((call) => call.method === 'remoteHead')).toHaveLength(1);
   });
 
   it('[ADWT-68] the start prune leaves an owned empty leftover alone while a rebase, merge, am, cherry-pick or bisect is in progress in it, and still removes the others (invalid)', async () => {
