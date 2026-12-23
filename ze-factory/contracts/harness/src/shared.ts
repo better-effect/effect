@@ -1,4 +1,4 @@
-import { orElse } from '@better-effect/core';
+import { map, orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
@@ -30,9 +30,19 @@ export function plainText(text: string): string {
 export const OUTPUT_TRIES = 3;
 export const OUTPUT_WAIT_MS = 300;
 
-function onceOf(exec: Exec, command: string, args: readonly string[]): Op<ExecOutput | undefined> {
-  return orElse(exec({ command, args, timeout: HARNESS_COMMAND_LIMIT_MS }), () =>
-    op('harness-output-lost')(async () => Promise.resolve(undefined)),
+type Once =
+  | { readonly kind: 'answer'; readonly output: ExecOutput }
+  | { readonly kind: 'lost'; readonly again: boolean };
+
+function onceOf(exec: Exec, command: string, args: readonly string[]): Op<Once> {
+  const asked = map(exec({ command, args, timeout: HARNESS_COMMAND_LIMIT_MS }), (output): Once => ({
+    kind: 'answer',
+    output,
+  }));
+  return orElse(asked, (error) =>
+    op('harness-output-lost')(async (): Promise<Once> =>
+      Promise.resolve({ kind: 'lost', again: error.reason !== 'not-installed' }),
+    ),
   );
 }
 
@@ -43,8 +53,9 @@ export function outputOf(
 ): Op<ExecOutput | undefined> {
   return op('harness-output')(async (ctx) => {
     for (let attempt = 1; attempt <= OUTPUT_TRIES; attempt += 1) {
-      const output = await ctx.use(onceOf(exec, command, args));
-      if (output !== undefined) return output;
+      const once = await ctx.use(onceOf(exec, command, args));
+      if (once.kind === 'answer') return once.output;
+      if (!once.again) return undefined;
       if (attempt < OUTPUT_TRIES) await ctx.sleep(OUTPUT_WAIT_MS * 2 ** (attempt - 1));
     }
     return undefined;
