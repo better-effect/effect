@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { withOrder } from '@better-effect/zf-model';
@@ -332,6 +333,25 @@ function afterPrepare(
   });
 }
 
+const PREPARE_PARALLEL = 2;
+
+function clearEarly(
+  context: LoopContext,
+  memory: LoopMemory,
+  slot: string,
+): Op<'cleared' | 'kept', StateError> {
+  return op<{ errors: StateError }>('slot-clear-early')(async (task) => {
+    if (memory.signal.kind !== 'none') return 'kept';
+    return task.use(
+      context.steps.clearIfUsed({
+        slot,
+        next: memory.pending.get(slot),
+        coreId: memory.coreID,
+      }),
+    );
+  });
+}
+
 export function prepareClaimed(context: LoopContext, memory: LoopMemory, claimed: Claimed): Step {
   return op<{ errors: StateError }>('slot-prepare')(async (task) => {
     const slot = claimed.slot;
@@ -348,9 +368,15 @@ export function prepareClaimed(context: LoopContext, memory: LoopMemory, claimed
       return;
     }
     await task.use(noteBase(context, memory, base.value));
-    const outcome = await task.use(
-      context.steps.prepareOrder({ claimed, base: base.value, signal: task.signal }),
+    const { prepared } = await task.use(
+      all(
+        {
+          prepared: context.steps.prepareOrder({ claimed, base: base.value, signal: task.signal }),
+          cleared: settle(clearEarly(context, memory, slot)),
+        },
+        { concurrency: PREPARE_PARALLEL },
+      ),
     );
-    await task.use(afterPrepare(context, memory, claimed, outcome));
+    await task.use(afterPrepare(context, memory, claimed, prepared));
   });
 }

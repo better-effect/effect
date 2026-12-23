@@ -117,5 +117,6 @@ export function quietSteps(): Steps {
     tickJobs: () => done(undefined),
     selfUpdateDue: () => done(undefined),
     housekeeping: () => done(QUIET_REPORT),
+    clearIfUsed: () => done('kept' as const),
   };
 }

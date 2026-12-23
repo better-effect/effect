@@ -186,4 +186,9 @@ export interface Steps {
   tickJobs: (input: { readonly retiring: readonly string[] }) => Op<void, StateError>;
   selfUpdateDue: (input: { readonly now: number }) => Op<StopSignal | undefined>;
   housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;
+  clearIfUsed: (input: {
+    readonly slot: string;
+    readonly next: EndInput['next'];
+    readonly coreId: string | undefined;
+  }) => Op<'cleared' | 'kept', StateError>;
 }

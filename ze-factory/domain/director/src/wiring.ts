@@ -52,6 +52,27 @@ function refused(slot: string, why: string): StateError {
   return new StateError({ message: `${slot}: ${why}`, file: slot, problems: [why] });
 }
 
+function clearIfUsed(
+  c: WiringContext,
+  session: ReturnType<typeof sessionDepsOf>,
+  input: Parameters<Steps['clearIfUsed']>[0],
+): ReturnType<Steps['clearIfUsed']> {
+  return op<{ errors: StateError }>('wiring-clear-if-used')(async (ctx) => {
+    const record = c.cell.get().slots.find((each) => each.slot === input.slot);
+    if (record === undefined || record.session.state !== 'used') return 'kept';
+    if ((record.run?.promptAttempts ?? 0) > 0) return 'kept';
+    const ended = await ctx.use(
+      endSession(session, {
+        slot: input.slot,
+        next: input.next,
+        deadline: undefined,
+        coreId: input.coreId,
+      }),
+    );
+    return ended === 'ended' ? 'cleared' : 'kept';
+  });
+}
+
 function watchStepOf(c: WiringContext): Steps['watchSlot'] {
   return (input) =>
     op<{ errors: StateError }>('wiring-watch-slot')(async (ctx) => {
@@ -178,5 +199,6 @@ export function stepsOf(c: WiringContext): Steps {
     tickJobs: tickJobsOf(jobPorts),
     selfUpdateDue: () => valueOp(undefined),
     housekeeping: housekeepingOf(c, files),
+    clearIfUsed: (input) => clearIfUsed(c, session, input),
   };
 }

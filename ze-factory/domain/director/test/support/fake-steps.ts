@@ -48,5 +48,6 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     tickJobs: hook('tickJobs', set.tickJobs),
     selfUpdateDue: hook('selfUpdateDue', set.selfUpdateDue),
     housekeeping: hook('housekeeping', set.housekeeping ?? (() => done(QUIET_REPORT))),
+    clearIfUsed: hook('clearIfUsed', set.clearIfUsed ?? (() => done('kept' as const))),
   };
 }
