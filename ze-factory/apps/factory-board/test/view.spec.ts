@@ -581,17 +581,17 @@ describe('factory board view: unit tests generated from this BDD description: Gi
   });
 
   it('[FBV-05] the shell has the contributor, stage and author lists with their labels and the UTC note, and it has no form, no password field, no forget token button and no advice for a token, and the board and the page have none either (valid)', () => {
-    const shell = renderShell();
-    expect(shell).toContain('<label>Contributor <select id="contributor"><option');
-    expect(shell).toContain('<label>PR stage <select id="stage"><option');
-    expect(shell).toContain('<label>PR author <select id="author"><option');
-    expect(shell).toContain('<span class="meta">Times in UTC</span>');
-    expect(shell).toContain('<nav id="tabs"><div>');
-    expect(shell).toContain('<span id="pr-lists"><label>PR stage');
-    expect(shell.indexOf('<nav id="tabs">')).toBeLessThan(shell.indexOf('<div id="data"'));
-    expect(shell.indexOf('<select id="contributor">')).toBeLessThan(shell.indexOf('id="pr-lists"'));
+    const html = renderShell();
+    expect(html).toContain('<label>Contributor <select id="contributor"><option');
+    expect(html).toContain('<label>PR stage <select id="stage"><option');
+    expect(html).toContain('<label>PR author <select id="author"><option');
+    expect(html).toContain('<span class="meta">Times in UTC</span>');
+    expect(html).toContain('<nav id="tabs"><div>');
+    expect(html).toContain('<span id="pr-lists"><label>PR stage');
+    expect(html.indexOf('<nav id="tabs">')).toBeLessThan(html.indexOf('<div id="data"'));
+    expect(html.indexOf('<select id="contributor">')).toBeLessThan(html.indexOf('id="pr-lists"'));
     for (const gone of ['<form', 'password', 'forget token', 'forget-token', 'fine-grained']) {
-      expect(shell).not.toContain(gone);
+      expect(html).not.toContain(gone);
       expect(board()).not.toContain(gone);
       expect(pageHTML()).not.toContain(gone);
     }

@@ -35,12 +35,7 @@ function conflictOf(value: unknown): boolean | undefined {
   return value === 'MERGEABLE' ? false : undefined;
 }
 export function withSignals(pull: PullRequest, head: Row | undefined): PullRequest {
-  if (
-    !head ||
-    head['sha'] !== pull.headSha ||
-    head['number'] !== pull.number ||
-    !isArray(head['checks'])
-  )
+  if (head?.['sha'] !== pull.headSha || head['number'] !== pull.number || !isArray(head['checks']))
     return pull;
   const checks = head['checks'].filter(isRecord);
   const ci = checks.filter(

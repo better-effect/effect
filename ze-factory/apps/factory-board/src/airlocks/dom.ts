@@ -293,10 +293,10 @@ export function startBoard(
         const internal = () => href?.startsWith('#/') === true && plainClick(event);
         if (href !== null && internal()) {
           const url = new URL(href, host.location.href);
-          const current = boardViewOf(host.location.hash, host.location.search).route.tab;
+          const origin = boardViewOf(host.location.hash, host.location.search).route.tab;
           const destination = boardViewOf(url.hash, url.search).route.tab;
           const clear = () =>
-            (current !== destination || destination === 'workflows') &&
+            (origin !== destination || destination === 'workflows') &&
             [
               'how-it-works',
               'picker',
@@ -306,7 +306,7 @@ export function startBoard(
               'decisions',
               'attention',
               'journey',
-            ].some((tab) => tab === current || tab === destination);
+            ].some((tab) => tab === origin || tab === destination);
           if (clear()) {
             for (const field of [
               'detail',
