@@ -1,4 +1,5 @@
 import { environmentHoldCauseOf } from '@better-effect/zf-model';
+import { withinWindow } from './finish-state.ts';
 import type {
   BreakerConfig,
   Counters,
@@ -18,11 +19,6 @@ export interface HoldStart extends HoldKey {
 
 const MINUTE_MS = 60_000;
 const TOP_CAUSES = 3;
-
-function withinWindow(at: string, now: number, windowMs: number): boolean {
-  const stamp = Date.parse(at);
-  return !Number.isNaN(stamp) && now - Math.min(stamp, now) < windowMs;
-}
 
 function failedRunsStart(input: {
   readonly state: DirectorState;

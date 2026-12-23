@@ -207,7 +207,7 @@ function slotFailureOf(end: AfterEnd, before: number): number {
   return kind === 'none' ? 0 : before;
 }
 
-function withinWindow(at: string, now: number, windowMs: number): boolean {
+export function withinWindow(at: string, now: number, windowMs: number): boolean {
   const stamp = Date.parse(at);
   return !Number.isNaN(stamp) && now - Math.min(stamp, now) < windowMs;
 }

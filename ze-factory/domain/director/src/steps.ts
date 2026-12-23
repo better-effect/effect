@@ -87,6 +87,16 @@ export interface StopNowReport {
   readonly exit: 130 | undefined;
   readonly live: readonly LiveClaim[];
 }
+export interface EndAllInput {
+  readonly reason: EndReason;
+  readonly ledger: readonly RunSummary[];
+  readonly live: readonly LiveClaim[];
+  readonly runs: RunControls;
+  readonly usageUnknown: number;
+  readonly counts?: ReadonlyMap<string, number>;
+  readonly hurry?: boolean;
+}
+
 export interface EndReport {
   readonly exit: 0 | 4 | 75 | 130;
   readonly endPosted: boolean;
@@ -172,15 +182,7 @@ export interface Steps {
     readonly runs: RunControls;
     readonly signalsAtStart: number;
   }) => Op<StopNowReport, StateError>;
-  endAll: (input: {
-    readonly reason: EndReason;
-    readonly ledger: readonly RunSummary[];
-    readonly live: readonly LiveClaim[];
-    readonly runs: RunControls;
-    readonly usageUnknown: number;
-    readonly counts?: ReadonlyMap<string, number>;
-    readonly hurry?: boolean;
-  }) => Op<EndReport>;
+  endAll: (input: EndAllInput) => Op<EndReport>;
   standOnBase: (input: { readonly startSha: string }) => Op<BaseStand, GitError>;
   healMainClone: (input: { readonly now: number }) => Op<HealOutcome>;
   prepareOrder: (input: PrepareInput) => Op<OrderOutcome, StateError>;
