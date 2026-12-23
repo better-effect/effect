@@ -333,6 +333,7 @@ export interface Flags {
   readonly hostCommand: readonly string[] | undefined;
   readonly placement: string | undefined;
   readonly baseRef: string;
+  readonly pinnedBase?: boolean;
   readonly config: string | undefined;
   readonly maxItems: number | undefined;
   readonly maxItemsPerSlot: number | undefined;

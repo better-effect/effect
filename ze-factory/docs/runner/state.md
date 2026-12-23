@@ -5,15 +5,16 @@ This file says what the runner keeps on disk between ticks and between starts. P
 ## The home folder
 
 - The home folder is `~/.better-effect/agent-director`, or the folder that `AGENT_DIRECTOR_HOME` names. Nothing of it is in the repository.
-- It holds five files: `state.json`, `director.lock`, `events.jsonl`, `stop` and `answer.json`. The folder and each file are private to the user.
+- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop` and `answer.json`. The folder and each file are private to the user.
 - One runner runs for each home folder. Two runners on one machine use two home folders.
 - Each line that names a home folder for the person (`--stop`, `--status`, the refusal of a second runner) names the folder that is in use.
 
 ## The lock
 
-- A start takes the lock by writing its pid to `director.lock`. A start that finds a live pid in the file ends with exit 5. The line names the home folder, the pid and the file to remove when no runner runs: `remove <home>/director.lock`.
+- A start takes the lock by writing its pid and its start time to `director.lock`, as `<pid> <start>` (the start time is the output of `ps -o lstart=`). A start that finds a live pid in the file ends with exit 5. The line names the home folder, the pid and the file to remove when no runner runs: `remove <home>/director.lock`.
 - A lock whose pid is not alive is stale. A start takes a stale lock over under a take guard: it makes the file `director.lock.taking` with its pid, and only the holder of that guard may remove the lock file. The holder reads the lock again, removes it only when it still holds the stale text, and drops the guard. It never moves a lock that a live start made. Then the start claims the empty path, and the file system lets one starter create it. Of three starters at one stale lock, one holds it and the others get exit 5. A guard of a dead start is removed by the next start.
-- A pid can be reused by another process. The runner then sees a live lock that no runner holds. The fix line says what to do: remove the lock file when no runner runs.
+- The lock holds the pid and the start time of the runner. A reused pid has another start time, and the next start takes the lock over. A lock of the old form (the pid alone) and a start time that `ps` cannot read keep the rule of the pid alone: the runner then sees a live lock that no runner holds, and the fix line says what to do: remove the lock file when no runner runs.
+- A heavy lane file holds the start time of its holder in the field `start`. A lane is stale when its holder is dead, when its start time differs, or when its beat is older than ten times the stale limit. A holder that wakes from a sleep keeps its lane.
 - A start removes the stop file of an earlier runner when it takes the lock. A start that fails to get the lock leaves the stop file alone.
 - Each end of the command frees the lock. A killed process leaves a stale one.
 - At the lock the runner also tidies the home folder: it removes the temp files of dead processes and rotates a large event log (see "The event log").
@@ -22,8 +23,10 @@ This file says what the runner keeps on disk between ticks and between starts. P
 
 - `state.json` holds the repository, the main clone, the base ref, the login, the machine and the prefix, the start id, the start sha, the caps and the counters, the cooldowns, the hold, the sweep log issue and its comment ids, and one record for each slot with its run.
 - The file has a version. The runner reads versions 2 and 3 and writes version 3. A file of an older version or of a newer one is refused with a message and a fix line.
-- A file that is not JSON, that holds a field the runner does not know or that misses a field is invalid. The start ends with exit 4. The line ends with the fix: `remove <file> once no runner runs`. The runner never repairs a state file.
-- The runner writes the file whole: it writes a temp file and renames it. A crash in the middle of a write leaves a temp file and the old state. The runner does not call fsync, so a power loss after the rename can leave an empty file. That file is invalid and gives the same fix line.
+- A file that is not JSON, that holds a field the runner does not know or that misses a field is invalid. The runner never repairs a state file.
+- The runner writes the file whole. It writes a temp file, syncs it to the disk (fsync), renames the old `state.json` to `state.json.bak` when it exists, and renames the temp file to `state.json`. A crash in the middle of a write leaves a temp file and a whole old state, or no `state.json` and a whole `state.json.bak`. A write that fails (the sync, the backup or the rename) leaves the old file in place.
+- The read falls back to the backup when `state.json` is missing, empty, not JSON or invalid, and `state.json.bak` is valid. The runner then logs the event `state-restored` with the problems of the main file. A file of another version is refused with its own line and no fallback.
+- When both files are invalid, the start ends with exit 4. The line names both files and ends with the fix: `remove <file> and <backup> once no runner runs`. Under the supervisor this repeats with a growing wait until a person fixes it. A person who resets the state removes both files: a missing `state.json` with a valid backup is restored.
 - A temp file of a dead process is removed at the next lock.
 
 What a new start keeps, for the same repository and the same main clone:

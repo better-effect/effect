@@ -114,7 +114,10 @@ const FIELDS: readonly Field[] = Object.freeze([
   (raw) => embed(jobsOf(textOf(raw, 'jobs')), (jobs) => ({ jobs })),
   (raw) => embed(commandOf(textOf(raw, 'hc')), (hostCommand) => ({ hostCommand })),
   (raw) => embed(placementOf(textOf(raw, 'space')), (placement) => ({ placement })),
-  (raw) => embed(refOf(textOf(raw, 'base-ref')), (baseRef) => ({ baseRef })),
+  (raw) =>
+    embed(refOf(textOf(raw, 'base-ref')), (baseRef) =>
+      textOf(raw, 'base-ref') === undefined ? { baseRef } : { baseRef, pinnedBase: true },
+    ),
   (raw) => embed(sinceOf(raw), (sinceHours) => ({ sinceHours })),
   (raw) =>
     embed(countOf('--max-items', textOf(raw, 'max-items'), POSITIVE, 1), (maxItems) => ({

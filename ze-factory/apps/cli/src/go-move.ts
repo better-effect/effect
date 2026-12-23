@@ -37,10 +37,11 @@ export function confirmAndMove(input: {
   readonly git: GitPort;
   readonly mainClone: string;
   readonly baseRef: string;
+  readonly restart?: boolean;
 }): Op<void, Declined> {
   return op<{ errors: Declined }>('confirm-and-move')(async (ctx) => {
     if (input.dryRun) return;
-    await ctx.use(confirm(input.prompter));
+    if (input.restart !== true) await ctx.use(confirm(input.prompter));
     await ctx.use(
       moveAfterGo(input.git, {
         mainClone: input.mainClone,

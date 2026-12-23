@@ -1032,33 +1032,50 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     expect(parts.steps.calls).not.toContain('ensureSlots');
   });
 
-  it('[ADLP-18] when no slot can start, the director ends with the reason no-slot', async () => {
+  it('[ADLP-18] when no slot can start, the loop does not end: it warns once, goes on, and a later retryStart brings the slot up (exceptional)', async () => {
     const reasons: string[] = [];
-    const parts = build({
-      ensureSlots: () =>
-        done({
-          reports: [
-            {
-              slot: 'mbp-worker-1',
-              harness: 'claude',
-              model: 'm',
-              start: 'not-started',
-              why: 'no',
-            },
-          ],
-          warnings: ['one warning'],
-          pendingChange: new Map(),
-          retiring: [],
-        }),
-      endAll: (input) => {
-        reasons.push(input.reason);
-        return done({ exit: 0, endPosted: true, lines: ['ended'] });
+    const tries: number[] = [];
+    const parts: TestDeps = build(
+      {
+        ensureSlots: () =>
+          done({
+            reports: [
+              {
+                slot: 'mbp-worker-1',
+                harness: 'claude',
+                model: 'm',
+                start: 'not-started',
+                why: 'no',
+              },
+            ],
+            warnings: ['one warning'],
+            pendingChange: new Map(),
+            retiring: [],
+          }),
+        retryStart: () => {
+          tries.push(parts.clock.now());
+          return done({ start: 'ready', why: undefined });
+        },
+        endAll: (input) => {
+          reasons.push(input.reason);
+          return done({ exit: 0, endPosted: true, lines: ['ended'] });
+        },
       },
-    });
+      sampleState({
+        slots: [sampleSlot({ session: { ...sampleSlot().session, state: 'not-started' } })],
+      }),
+    );
     const driven = drive(parts);
-    expect(await driven.until(() => driven.end() !== undefined, 3)).toBe(true);
-    expect(reasons).toStrictEqual(['no-slot']);
-    expect(parts.log.warnings).toStrictEqual(['one warning']);
+    expect(await driven.until(() => tries.length > 0, 6)).toBe(true);
+    expect(driven.end()).toBeUndefined();
+    expect(reasons).toStrictEqual([]);
+    expect(parts.log.warnings).toStrictEqual([
+      'one warning',
+      'contribute: no slot is usable yet; the runner tries the starts again',
+    ]);
+    parts.signals.send('SIGINT');
+    expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
+    expect(reasons).toStrictEqual(['drain']);
     expect(driven.failure()).toBeUndefined();
   });
 

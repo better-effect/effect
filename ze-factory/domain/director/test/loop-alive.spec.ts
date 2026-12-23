@@ -110,19 +110,21 @@ describe('loop alive seams: unit tests generated from this BDD description: Give
     expect(driven.end()?.reason).toBe('error');
   });
 
-  it('[ADAL-04] the wired selfUpdateDue gives undefined until a track replaces it (alive-stub) (exceptional)', async () => {
+  it('[ADAL-04] the wired selfUpdateDue gives undefined while no self-update record lives (valid)', async () => {
     const steps = stepsOf(wiringOf());
     const answer = await run(steps.selfUpdateDue({ now: 1_000 }), {}, {});
     expect(answer.kind).toBe('ok');
     expect(answer.kind === 'ok' ? answer.value : 'failed').toBeUndefined();
   });
 
-  it('[ADAL-05] keepCurrent changes nothing in the memory until T3 replaces it (alive-stub) (valid)', () => {
+  it('[ADAL-05] keepCurrent in a run pinned with --base-ref and with no START line waiting changes only the clock reading of the memory (valid)', () => {
     const wiring = wiringOf();
+    const pinned = { ...wiring.plan, flags: { ...wiring.plan.flags, pinnedBase: true } };
     const memory = newMemory();
     const before = seamsOf(memory);
-    keepCurrent(loopContextOf(wiring), memory);
-    expect(seamsOf(memory)).toStrictEqual(before);
+    keepCurrent(loopContextOf({ ...wiring, plan: pinned }), memory);
+    expect(memory.clockAt).toBeDefined();
+    expect({ ...seamsOf(memory), clockAt: undefined }).toStrictEqual(before);
     expect(memory.signal.kind).toBe('none');
   });
 

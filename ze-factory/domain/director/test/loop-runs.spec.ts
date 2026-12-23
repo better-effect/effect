@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { err } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
 import { ITEM_FAILURE_WINDOW_MS, TrackerError } from '@better-effect/zf-model';
 import {
   sampleFlags,
@@ -111,30 +111,38 @@ describe('loop runs: unit tests generated from this BDD description: Given the s
     expect(other.sweepLog).toStrictEqual({ issue: 0, startCommentId: null, endCommentId: null });
   });
 
-  it('[ADLP-43] a START line that fails for a tracker reason ends the run with exit 4 and the failure line, before any recovery (exceptional)', async () => {
+  it('[ADLP-43] a START line that fails for a tracker reason does not end the run: recovery runs, the event start-line-later is logged, and the line is posted at a later tick (exceptional)', async () => {
     let recovered = 0;
+    let posts = 0;
     const parts = build({
-      postStartLine: () => async () =>
-        Promise.resolve(
-          err(
-            new TrackerError({
-              message: 'no GitHub token: nothing',
-              class: 'credentials-lost',
-              status: undefined,
-              write: true,
-            }),
-          ),
-        ),
+      postStartLine: () => async () => {
+        posts += 1;
+        return Promise.resolve(
+          posts === 1
+            ? err(
+                new TrackerError({
+                  message: 'no GitHub token: nothing',
+                  class: 'credentials-lost',
+                  status: undefined,
+                  write: true,
+                }),
+              )
+            : ok(1),
+        );
+      },
       recoverAll: () => {
         recovered += 1;
         return done([]);
       },
     });
     const driven = drive(parts);
+    expect(await driven.until(() => posts > 0, 4)).toBe(true);
+    expect(driven.end()).toBeUndefined();
+    expect(recovered).toBe(1);
+    expect(parts.log.events.map((event) => event.event)).toContain('start-line-later');
+    expect(await driven.until(() => posts > 1, 25)).toBe(true);
+    expect(parts.log.events.map((event) => event.event)).toContain('start-line-posted-later');
+    parts.signals.send('SIGINT');
     expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
-    expect(driven.end()?.exit).toBe(4);
-    expect(driven.end()?.reason).toBe('error');
-    expect(driven.end()?.lines.join('\n')).toContain('no GitHub token: nothing');
-    expect(recovered).toBe(0);
   });
 });

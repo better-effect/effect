@@ -164,7 +164,6 @@ export interface LoopMemory {
   previousStart: { readonly startId: string; readonly startCommentId: number | null } | undefined;
   healTick: number;
   healFailedFor: string;
-  newerSaid: boolean;
   telemetry: TelemetryCache | undefined;
   telemetryTask: Task<void, never> | undefined;
   jobsTask: Task<void, never> | undefined;
@@ -248,7 +247,6 @@ export function newMemory(): LoopMemory {
     previousStart: undefined,
     healTick: -1,
     healFailedFor: '',
-    newerSaid: false,
     telemetry: undefined,
     telemetryTask: undefined,
     jobsTask: undefined,

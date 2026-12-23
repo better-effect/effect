@@ -19,6 +19,16 @@ export { environmentOf } from './exec-run.ts';
 export { EVENTS_ROTATED_FILE } from './home-tidy.ts';
 export { guardedConsole } from './console-guard.ts';
 export type { GuardedConsole } from './console-guard.ts';
-export { FORCE_AFTER, listenSignals } from './signal-listener.ts';
-export type { SignalHooks } from './signal-listener.ts';
+export { CRASH_EVENT, listenCrashes } from './airlocks/crash-guard.ts';
+export type { CrashLog, CrashTarget } from './airlocks/crash-guard.ts';
+export {
+  FORCE_AFTER,
+  ignoreHangups,
+  listenSignals,
+  listenSupervisorSignals,
+} from './signal-listener.ts';
+export type { SignalHooks, SignalTarget, SupervisorSignals } from './signal-listener.ts';
+export { SPAWN_FAILED, spawnSelf } from './airlocks/spawn-self.ts';
+export type { ChildEnd, SpawnedSelf, SpawnSelfInput } from './airlocks/spawn-self.ts';
+export { startOfPid } from './process-start.ts';
 export { terminalPrompter } from './terminal-prompter.ts';

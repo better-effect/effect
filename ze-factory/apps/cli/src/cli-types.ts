@@ -29,6 +29,7 @@ export interface ContributeDeps {
   readonly cwd: string;
   readonly host: string;
   readonly now: () => number;
+  readonly restart: number;
   readonly exec: Exec;
   readonly prompter: Prompter;
   readonly files: DirectorFiles;
@@ -47,7 +48,7 @@ export interface ContributeDeps {
   ) => Result<readonly SlotName[], CheckFailed>;
 }
 export type ContributeEnd =
-  | { readonly kind: 'done'; readonly code: 0 | 1 }
+  | { readonly kind: 'done'; readonly code: 0 | 1 | 75 }
   | {
       readonly kind: 'go';
       readonly plan: StartPlan;

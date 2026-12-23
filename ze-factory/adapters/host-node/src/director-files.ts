@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { recover } from '@better-effect/core';
-import { op } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
@@ -18,12 +18,13 @@ import {
   removePathOf,
   renamePath,
   writeAtomicFile,
+  writeSyncedFile,
   writeStrayFile,
 } from './airlocks/files-io.ts';
 import { freeBytesOf } from './airlocks/disk.ts';
 import { readSafeFile } from './airlocks/safe-read.ts';
 import { EVENTS_ROTATE_BYTES, tidyHome } from './home-tidy.ts';
-import { pidOf } from './pid-text.ts';
+import { lockTextOf, pidOf, sameProcess } from './pid-text.ts';
 import { takeStale } from './stale-take.ts';
 
 export { EVENTS_ROTATE_BYTES, EVENTS_ROTATED_FILE } from './home-tidy.ts';
@@ -34,9 +35,10 @@ import {
   runFolderOf,
   isAnswer,
   isDirectorState,
+  isoOf,
   stateProblems,
 } from '@better-effect/zf-model';
-import type { Answer } from '@better-effect/zf-model';
+import type { Answer, DirectorState } from '@better-effect/zf-model';
 import type {
   AnswerFile,
   DirectorFiles,
@@ -55,6 +57,7 @@ export interface DirectorFilesInput {
   readonly scratchFolder: string;
   readonly pid: number;
   readonly isAlive: (pid: number) => boolean;
+  readonly startOf?: (pid: number) => string | undefined;
   readonly rotateBytes?: number;
 }
 
@@ -77,8 +80,10 @@ function invalid(file: string, problems: readonly string[]): StateError {
   return new StateError({ message: `${file}: ${problems.join('; ')}`, file, problems });
 }
 
-function removeFix(file: string): string {
-  return `remove ${file} once no runner runs`;
+function removeFix(file: string, backup?: string): string {
+  return backup === undefined
+    ? `remove ${file} once no runner runs`
+    : `remove ${file} and ${backup} once no runner runs`;
 }
 
 const OLDEST_READABLE_VERSION = 2;
@@ -104,15 +109,66 @@ function versionedOf(value: unknown): Versioned {
   return { problem: undefined, value: { ...value, version: STATE_VERSION } };
 }
 
+type Decoded =
+  | { readonly kind: 'ok'; readonly state: DirectorState }
+  | { readonly kind: 'absent'; readonly problems: readonly string[] }
+  | { readonly kind: 'broken'; readonly problems: readonly string[] }
+  | { readonly kind: 'refused'; readonly problems: readonly string[] };
+
+function decodeState(text: string | undefined): Decoded {
+  if (text === undefined) return { kind: 'absent', problems: [] };
+  const parsed = parseJson(text);
+  if (parsed.kind !== 'ok') return { kind: 'broken', problems: ['not JSON'] };
+  const { problem, value } = versionedOf(parsed.value);
+  if (problem !== undefined) return { kind: 'refused', problems: [problem] };
+  const problems = stateProblems(value);
+  return problems.length > 0 || !isDirectorState(value)
+    ? { kind: 'broken', problems }
+    : { kind: 'ok', state: value };
+}
+
+function problemsOf(decoded: Decoded): readonly string[] {
+  if (decoded.kind === 'ok') return [];
+  return decoded.problems.length > 0 ? decoded.problems : ['invalid'];
+}
+
+function noteRestored(
+  input: DirectorFilesInput,
+  file: string,
+  problems: readonly string[],
+): Op<void, StateError> {
+  const line = JSON.stringify({
+    at: isoOf(DEFAULT_CLOCK.now()),
+    event: 'state-restored',
+    detail: { file, problems: problems.slice(0, 5) },
+  });
+  return op<{ errors: StateError }>('state-restored')(async (ctx) => {
+    await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));
+    await ctx.use(appendTextFile(path.join(input.home, HOME_FILES.events), `${line}\n`));
+  });
+}
+
 function stateStore(input: DirectorFilesInput): StateStore {
   const stateFile = path.join(input.home, HOME_FILES.state);
   const lockFile = path.join(input.home, HOME_FILES.lock);
+  const backupFile = path.join(input.home, HOME_FILES.stateBackup);
+  const startOf = (pid: number): string | undefined => input.startOf?.(pid);
+  const heldBy = (text: string | undefined): boolean => {
+    const pid = pidOf(text);
+    return pid !== undefined && input.isAlive(pid) && sameProcess(text, startOf);
+  };
   const claim = (): Op<boolean, StateError> =>
-    through('lock-claim', createWithText, lockFile, String(input.pid), input.pid);
+    through(
+      'lock-claim',
+      createWithText,
+      lockFile,
+      lockTextOf(input.pid, startOf(input.pid)),
+      input.pid,
+    );
   const holderOf = (): Op<number | undefined, StateError> =>
     op<{ errors: StateError }>('lock-holder')(async (ctx) => {
-      const pid = pidOf(await ctx.use(readTextFile(lockFile)));
-      return pid !== undefined && input.isAlive(pid) ? pid : undefined;
+      const text = await ctx.use(readTextFile(lockFile));
+      return heldBy(text) ? pidOf(text) : undefined;
     });
   const attempt = (): Op<'locked' | { readonly pid: number }, StateError> =>
     op<{ errors: StateError }>('state-lock-attempt')(async (ctx) => {
@@ -120,7 +176,7 @@ function stateStore(input: DirectorFilesInput): StateStore {
       if (await ctx.use(claim())) return 'locked';
       const text = await ctx.use(readTextFile(lockFile));
       const holder = pidOf(text);
-      if (holder !== undefined && input.isAlive(holder)) return { pid: holder };
+      if (holder !== undefined && heldBy(text)) return { pid: holder };
       const taken =
         text === undefined
           ? 'free'
@@ -131,20 +187,36 @@ function stateStore(input: DirectorFilesInput): StateStore {
   return {
     read: () =>
       op<{ errors: StateError }>('state-read')(async (ctx) => {
-        const text = await ctx.use(readTextFile(stateFile));
-        if (text === undefined) return undefined;
-        const parsed = parseJson(text);
-        if (parsed.kind !== 'ok')
-          return ctx.fail(invalid(stateFile, ['not JSON', removeFix(stateFile)]));
-        const { problem, value } = versionedOf(parsed.value);
-        if (problem !== undefined) return ctx.fail(invalid(stateFile, [problem]));
-        const problems = stateProblems(value);
-        if (problems.length > 0 || !isDirectorState(value)) {
-          return ctx.fail(invalid(stateFile, [...problems, removeFix(stateFile)]));
+        const main = decodeState(await ctx.use(readTextFile(stateFile)));
+        if (main.kind === 'ok') return main.state;
+        if (main.kind === 'refused') return ctx.fail(invalid(stateFile, main.problems));
+        const saved = decodeState(await ctx.use(readTextFile(backupFile)));
+        if (main.kind === 'absent' && saved.kind === 'absent') return undefined;
+        if (saved.kind === 'ok') {
+          const said = noteRestored(input, stateFile, problemsOf(main));
+          await ctx.use(recover(said, { StateError: (): undefined => undefined }));
+          return saved.state;
         }
-        return value;
+        const fix = removeFix(stateFile, saved.kind === 'absent' ? undefined : backupFile);
+        const named =
+          saved.kind === 'absent'
+            ? []
+            : problemsOf(saved).map((problem) => `${backupFile}: ${problem}`);
+        const own = main.kind === 'absent' ? ['the state file is missing'] : problemsOf(main);
+        return ctx.fail(invalid(stateFile, [...own, ...named, fix]));
       }),
-    write: (state) => homeWrite(input, stateFile, `${JSON.stringify(state, null, JSON_INDENT)}\n`),
+    write: (state) =>
+      op<{ errors: StateError }>('state-write')(async (ctx) => {
+        await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));
+        await ctx.use(
+          writeSyncedFile(
+            stateFile,
+            backupFile,
+            `${JSON.stringify(state, null, JSON_INDENT)}\n`,
+            input.pid,
+          ),
+        );
+      }),
     lock: () =>
       op<{ errors: StateError }>('state-lock')(async (ctx) => {
         const locked = await ctx.use(attempt());

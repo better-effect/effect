@@ -17,13 +17,16 @@ import {
   directorFiles,
   guardedConsole,
   FORCE_AFTER,
+  ignoreHangups,
+  listenCrashes,
   fileLanes,
   LANE_STALE_MS,
   loadGate,
   listenSignals,
+  startOfPid,
   terminalPrompter,
 } from '@better-effect/zf-host-node';
-import { HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
+import { EXIT, HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
@@ -35,10 +38,14 @@ import {
   trackerPort,
 } from '@better-effect/zf-tracker-github';
 import { programLookup } from './cli-harnesses.ts';
+import { moveAfterDrain } from './main-install.ts';
 import { contribute } from './cli.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { runPlan } from './contribute-run.ts';
 import { reportLines } from './report-run.ts';
+import { restartOf } from './restart-kit.ts';
+import { supervisorEntry } from './supervisor-entry.ts';
+import { roleOf } from './supervisor.ts';
 import {
   boardInputOf,
   ContributeExit,
@@ -92,7 +99,14 @@ function entryOf(): Op<number, ContributeExit> {
       ),
     );
     const filesFor = (scratchFolder: string, commonDir: string): ReturnType<typeof directorFiles> =>
-      directorFiles({ home, commonDir, scratchFolder, pid: process.pid, isAlive });
+      directorFiles({
+        home,
+        commonDir,
+        scratchFolder,
+        pid: process.pid,
+        isAlive,
+        startOf: startOfPid,
+      });
     const files = filesFor(NO_SCRATCH, path.join(mainClone, '.git'));
     const core: ContributeDeps['core'] = (command) =>
       DEFAULT_SESSION_HOST.connect(
@@ -117,6 +131,7 @@ function entryOf(): Op<number, ContributeExit> {
       cwd: cwd(),
       host: hostname(),
       now: () => DEFAULT_CLOCK.now(),
+      restart: restartOf(base),
       exec,
       prompter: terminalPrompter({ input: stdin, output: stdout }),
       files,
@@ -139,6 +154,9 @@ function entryOf(): Op<number, ContributeExit> {
       const signals = listenSignals(process, {
         onQuiet: (name) => {
           CONSOLE.quiet(name);
+        },
+        onIgnored: (name) => {
+          log.event({ event: 'sighup-ignored', detail: { signal: name } });
         },
         force: { after: FORCE_AFTER, run: forceEnd },
       });
@@ -189,6 +207,7 @@ function entryOf(): Op<number, ContributeExit> {
                   group,
                   pid: process.pid,
                   isAlive,
+                  startOf: startOfPid,
                   clock: DEFAULT_CLOCK,
                   staleMs: LANE_STALE_MS,
                   busy: machineBusy,
@@ -223,6 +242,21 @@ function entryOf(): Op<number, ContributeExit> {
         );
         show('out', summary);
         show(ended.exit === 0 ? 'out' : 'err', ended.lines);
+        if (ended.exit === EXIT.selfUpdate) {
+          await ctx.use(
+            moveAfterDrain({
+              dryRun: false,
+              installOnMove: end.plan.config.base.installOnMove,
+              git: git(end.plan.mainClone, end.plan.repository),
+              exec,
+              mainClone: end.plan.mainClone,
+              baseRef: end.plan.flags.baseRef,
+              say: (line) => {
+                show('out', [line]);
+              },
+            }),
+          );
+        }
         await ctx.use(log.flush());
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
@@ -242,6 +276,7 @@ const REPORT_LOG = Object.freeze(
       scratchFolder: NO_SCRATCH,
       pid: process.pid,
       isAlive,
+      startOf: startOfPid,
     }).appendEvent,
     clock: DEFAULT_CLOCK,
     out: CONSOLE.out,
@@ -250,8 +285,36 @@ const REPORT_LOG = Object.freeze(
   }),
 );
 
-runMain(entryOf(), {
-  exitCode: (failure) => failure.code,
-  report: reportOf(REPORT_LOG.warn),
-  signals: [],
-});
+function mainOptions(): {
+  readonly exitCode: (failure: ContributeExit) => number;
+  readonly report: ReturnType<typeof reportOf>;
+  readonly signals: readonly [];
+} {
+  return {
+    exitCode: (failure) => failure.code,
+    report: reportOf(REPORT_LOG.warn),
+    signals: [],
+  };
+}
+
+if (roleOf(env, argv.slice(2)) === 'supervisor') {
+  runMain(
+    supervisorEntry({
+      args: argv.slice(2),
+      env,
+      target: process,
+      clock: DEFAULT_CLOCK,
+      event: (event, detail) => {
+        REPORT_LOG.event({ event, detail });
+      },
+      say: REPORT_LOG.warn,
+    }),
+    mainOptions(),
+  );
+} else {
+  listenCrashes(process, (event, detail) => {
+    REPORT_LOG.event({ event, detail });
+  });
+  if (roleOf(env, argv.slice(2)) === 'child') ignoreHangups(process);
+  runMain(entryOf(), mainOptions());
+}

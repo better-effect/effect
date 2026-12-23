@@ -23,6 +23,9 @@ import {
   parseWorkOrder,
   RUNNER_FILE_MAX,
 } from '@better-effect/zf-work-order';
+import { followOf } from './base-follow.ts';
+import { selfUpdateSignal } from './self-update.ts';
+import { watchedPaths } from './watched-paths.ts';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
@@ -99,6 +102,7 @@ export function stepsOf(c: WiringContext): Steps {
         baseRef: c.plan.flags.baseRef,
         startSha: input.startSha,
         selfPaths: c.plan.config.selfPaths,
+        ...followOf(c, watchedPaths(c.plan.config)),
       }),
     );
   const heal: Steps['healMainClone'] = (input) =>
@@ -173,6 +177,6 @@ export function stepsOf(c: WiringContext): Steps {
     readTelemetry: (input) => telemetryOf(c).read(input.runs),
     finishRun: (input) => finishRun(finish, input),
     tickJobs: tickJobsOf(jobPorts),
-    selfUpdateDue: () => valueOp(undefined),
+    selfUpdateDue: () => valueOp(selfUpdateSignal(c.plan, c.cell.get())),
   };
 }

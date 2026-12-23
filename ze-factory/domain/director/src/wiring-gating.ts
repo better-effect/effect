@@ -51,13 +51,16 @@ function fingerprintOf(c: WiringContext): Op<string | undefined> {
   });
 }
 
+export const FINGERPRINT_MS = 3_600_000;
+
 export function runnerOf(c: WiringContext): () => Op<string | undefined> {
-  let known: { readonly value: string | undefined } | undefined;
+  let known: { readonly value: string | undefined; readonly at: number } | undefined;
   return () =>
     op('wiring-runner')(async (ctx) => {
-      if (known !== undefined) return known.value;
+      const now = c.deps.clock.now();
+      if (known !== undefined && now - known.at < FINGERPRINT_MS) return known.value;
       const value = await ctx.use(fingerprintOf(c));
-      known = { value };
+      known = { value, at: now };
       return value;
     });
 }

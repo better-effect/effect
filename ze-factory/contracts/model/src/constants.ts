@@ -65,6 +65,8 @@ export const START_BREAKER_WINDOW_MS = 1_800_000;
 export const DEFAULT_BASE_REF = 'origin/main';
 export const HOME_FOLDER = '.better-effect/agent-director';
 export const HOME_VARIABLE = 'AGENT_DIRECTOR_HOME';
+export const CHILD_VARIABLE = 'AGENT_DIRECTOR_CHILD';
+export const RESTART_VARIABLE = 'AGENT_DIRECTOR_RESTART';
 export const STATE_VERSION = 3;
 export const HEAVY_LANES_FOLDER = '.better-effect/heavy-lanes';
 export const SLOT_VARIABLE = 'AGENT_DIRECTOR_SLOT';
@@ -81,6 +83,7 @@ export const CORE_OWNER = 'agent-director';
 export const HOME_FILES = Object.freeze({
   answer: 'answer.json',
   state: 'state.json',
+  stateBackup: 'state.json.bak',
   lock: 'director.lock',
   events: 'events.jsonl',
   stop: 'stop',
