@@ -9,6 +9,14 @@ export interface PlacementInput {
   readonly env: Environment;
   readonly core: Pick<SessionHost, 'placementOf'>;
   readonly host: Pick<SessionHostProfile, 'variables'>;
+  readonly repository?: string;
+}
+
+const SPACE_NAME: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u);
+
+export function repositorySpace(repository: string | undefined): string | undefined {
+  const name = (repository ?? '').split('/').at(-1) ?? '';
+  return SPACE_NAME.test(name) ? name : undefined;
 }
 
 function wordOf(value: string | undefined): string | undefined {
@@ -21,9 +29,10 @@ export function runnerPlacement(input: PlacementInput): Op<string | undefined> {
     const { variables } = input.host;
     const named = input.flags.placement ?? wordOf(input.env[variables.placement]);
     if (named !== undefined || input.flags.dryRun) return named;
+    const fallback = repositorySpace(input.repository);
     const terminal = wordOf(input.env[variables.terminal]);
-    if (terminal === undefined) return undefined;
+    if (terminal === undefined) return fallback;
     const read = await ctx.use(tried(input.core.placementOf(terminal)));
-    return read.ok ? wordOf(read.value) : undefined;
+    return (read.ok ? wordOf(read.value) : undefined) ?? fallback;
   });
 }

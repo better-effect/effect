@@ -17,7 +17,7 @@ export const USAGE: string = Object.freeze(
     '  --states <name,name>         claim only the listed stages: plan, plan-review, red, red-review, green, code-review, merge, decide',
     '  --jobs <name,name>           also run the single-job slots: sweep, watch, polish, heal, triage',
     '  --hc "<command>"             the command that reaches herdr-core (default: hc connect)',
-    '  --space <id>                 the Herdr space where the slot terminals show as tabs (default: AGENT_DIRECTOR_SPACE, or the space of this terminal)',
+    '  --space <id>                 the Herdr space where the slot terminals show as tabs (default: AGENT_DIRECTOR_SPACE, or the space of this terminal, or the name of the repository)',
     '  --base-ref <ref>             the ref of the process files and the code (default origin/main)',
     '  --config <file>              the config file, given by the root script',
     '  --max-items <n>              stop after n items',

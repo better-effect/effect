@@ -67,4 +67,4 @@ export type {
 export { ensureSlots } from './sessions.ts';
 export { SETUP_FIX, slotStatesOf, slotsOf } from './slots.ts';
 export type { SlotOwner, SlotPlan } from './slots.ts';
-export { runnerPlacement } from './placement.ts';
+export { repositorySpace, runnerPlacement } from './placement.ts';

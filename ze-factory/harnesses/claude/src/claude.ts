@@ -54,6 +54,12 @@ export const CLAUDE_START_SCREENS: readonly Dialog[] = Object.freeze([
     when: 'start',
     step: 'Claude Code asks to accept the bypass mode. Do the one-time bypass step in ai-sdlc/humans-readme/prerequisites.md.',
   } satisfies Dialog),
+  Object.freeze({
+    name: 'autocompact-notice',
+    patterns: Object.freeze([/Autocompact now defaults to/u, /enter to confirm/u]),
+    when: 'start',
+    step: 'Claude Code shows its one-time notice about autocompact. Do the one-time notice step in ai-sdlc/humans-readme/prerequisites.md.',
+  } satisfies Dialog),
 ]);
 
 export const CLAUDE_DENY_PROMPTS: readonly DenyPrompt[] = Object.freeze([
