@@ -70,3 +70,33 @@ export interface DiagnosisLimits {
   readonly looping: number;
   readonly loopingCalls: number;
 }
+
+export interface TrackerFacts {
+  readonly claims: readonly Claim[] | undefined;
+  readonly pulls: ReadonlyMap<number, number>;
+}
+
+export interface RunSource {
+  readonly runs: readonly SlotRuns[] | undefined;
+  readonly links: readonly SessionLink[] | undefined;
+  readonly source: string;
+}
+
+export interface GitAnswer {
+  readonly failed: boolean;
+  readonly stdout: string;
+}
+
+export type GitRun = (directory: string, args: readonly string[]) => Promise<GitAnswer>;
+
+export interface ListedWorktree {
+  readonly path: string;
+  readonly branch: string | undefined;
+}
+
+export interface RepositoryFacts {
+  readonly clone: string | undefined;
+  readonly listed: readonly ListedWorktree[] | undefined;
+  readonly remoteBranches: ReadonlySet<string> | undefined;
+  readonly mainClone: Worktree | undefined;
+}

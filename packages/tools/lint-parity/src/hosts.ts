@@ -5,8 +5,8 @@ import { isRecord } from '@better-effect/kernel/guards';
 import type { Op, Result } from '@better-effect/kernel';
 import { parseJson, readTextFile, realPath, resolveModule } from './airlocks/lint-parity-io.ts';
 import { LintParityError } from './errors.ts';
-import { LINT_ENTRY, OXLINT_PRESET_DIR, PLUGIN_PREFIX, PRESET_OF, REPO_ROOT } from './model.ts';
-import type { FixtureName, HostName, ParityFinding } from './model.ts';
+import { PLUGIN_PREFIX, PRESET_OF } from './model.ts';
+import type { FixtureName, HostName, ParityFinding, ParityPlaces } from './model.ts';
 
 export interface HostCli {
   readonly lint: readonly string[];
@@ -49,10 +49,11 @@ export const relativeFile = (cwd: string, file: string): Op<Result<string, LintP
 
 export const oxlintRules = (
   fixture: FixtureName,
+  presetsDir: string,
 ): Op<Result<Readonly<Record<string, unknown>>, LintParityError>> =>
   op('oxlintRules')(async () => {
     const preset = PRESET_OF[fixture];
-    const text = await readTextFile(path.join(OXLINT_PRESET_DIR, `${preset}.json`));
+    const text = await readTextFile(path.join(presetsDir, `${preset}.json`));
     if (text.kind !== 'ok') return text;
     const parsed = await parseJson(text.value, `${preset} preset`);
     if (parsed.kind !== 'ok') return parsed;
@@ -69,25 +70,23 @@ export const hostConfig = (
   host: HostName,
   fixture: FixtureName,
   rules: unknown,
+  places: ParityPlaces,
 ): Op<Result<readonly [string, string], LintParityError>> =>
   op('hostConfig')(async () => {
-    const entry = JSON.stringify(pathToFileURL(LINT_ENTRY).href);
+    const entry = JSON.stringify(pathToFileURL(places.lintEntry).href);
     const preset = JSON.stringify(PRESET_OF[fixture]);
     const prefix = JSON.stringify(PLUGIN_PREFIX);
     if (host === 'oxlint') {
       const config = {
         plugins: [],
         categories: { correctness: 'off' },
-        jsPlugins: [{ name: PLUGIN_PREFIX, specifier: LINT_ENTRY }],
+        jsPlugins: [{ name: PLUGIN_PREFIX, specifier: places.lintEntry }],
         rules,
       };
       return ok(['.oxlintrc.json', `${JSON.stringify(config, null, 2)}\n`]);
     }
     if (host === 'eslint') {
-      const resolved = await resolveModule(
-        path.join(REPO_ROOT, 'package.json'),
-        'typescript-eslint',
-      );
+      const resolved = await resolveModule(places.manifest, 'typescript-eslint');
       if (resolved.kind !== 'ok') return resolved;
       const parser = JSON.stringify(pathToFileURL(resolved.value).href);
       return ok([

@@ -2,7 +2,7 @@
 
 <when>
 
-- A sweep runs. Every open PR has a mover.
+- A sweep runs. In this pass, the sweep named the mover of every open PR.
 - Plan has fewer pickable issues than the intake limits ask for.
 
 </when>

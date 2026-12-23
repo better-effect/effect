@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { airlockSync } from '@better-effect/core';
 import type { SyncResult } from '@better-effect/core';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
-import { ScriptIoError } from '../script-io-error.ts';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 export function writeTextSync(
   file: string,

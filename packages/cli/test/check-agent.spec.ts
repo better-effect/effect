@@ -1,3 +1,4 @@
+import type { ValueOf } from '@better-effect/core';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { agentBatch, parseCheckArgs, runCheckCommand } from '../src/check.ts';
@@ -10,6 +11,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const SUMMARY = 'Fix these, commit, run again.';
 
@@ -85,7 +87,7 @@ const LOCKFILE = [
 
 async function runUnchecked(
   args: readonly string[],
-): Promise<{ outcome: Awaited<ReturnType<typeof runCheckCommand>>; calls: string[] }> {
+): Promise<{ outcome: ValueOf<ReturnType<typeof runCheckCommand>>; calls: string[] }> {
   const dir = await makeProject(lateFiles(1));
   const project = await projectInfo(dir);
   const calls: string[] = [];
@@ -101,7 +103,7 @@ async function runUnchecked(
     rename: refuse('rename'),
     remove: refuse('remove'),
   };
-  const outcome = await runCheckCommand(args, project, { ...ports, fs: fsPort });
+  const outcome = await valueOfOp(runCheckCommand(args, project, { ...ports, fs: fsPort }));
   return { outcome, calls };
 }
 
@@ -164,8 +166,12 @@ describe('check agent mode', () => {
     '[DL-49] the same tree shown twice gives the same batch',
     async () => {
       const dir = await makeProject(lateFiles(12));
-      const first = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
-      const second = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
+      const first = await valueOfOp(
+        runCheckCommand(['--format=agent'], await projectInfo(dir), ports),
+      );
+      const second = await valueOfOp(
+        runCheckCommand(['--format=agent'], await projectInfo(dir), ports),
+      );
       expect(first.exitCode).toBe(1);
       expect(first.lines).toHaveLength(11);
       expect(second.exitCode).toBe(1);
@@ -178,7 +184,9 @@ describe('check agent mode', () => {
     '[DL-49] the command prints the batch of a real project',
     async () => {
       const dir = await makeProject(lateFiles(12));
-      const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
+      const outcome = await valueOfOp(
+        runCheckCommand(['--format=agent'], await projectInfo(dir), ports),
+      );
       expect(outcome.lines).toHaveLength(11);
       expect(outcome.lines[10]).toBe(
         `2 more findings remain; fix this batch, commit, then run \`${AGENT_RERUN}\` again.`,
@@ -202,7 +210,9 @@ describe('check agent mode', () => {
         'package.json': CLEAN_PACKAGE,
         'pnpm-lock.yaml': LOCKFILE,
       });
-      const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
+      const outcome = await valueOfOp(
+        runCheckCommand(['--format=agent'], await projectInfo(dir), ports),
+      );
       expect(outcome.exitCode).toBe(0);
       expect(outcome.lines).toStrictEqual(['No findings remain.']);
     },
@@ -213,10 +223,8 @@ describe('check agent mode', () => {
     '[DL-49] --batch-size changes the batch',
     async () => {
       const dir = await makeProject(lateFiles(12));
-      const outcome = await runCheckCommand(
-        ['--format=agent', '--batch-size', '3'],
-        await projectInfo(dir),
-        ports,
+      const outcome = await valueOfOp(
+        runCheckCommand(['--format=agent', '--batch-size', '3'], await projectInfo(dir), ports),
       );
       expect(outcome.lines).toHaveLength(4);
       expect(outcome.lines[3]).toBe(
@@ -235,8 +243,10 @@ describe('check agent mode', () => {
         [dirty, 1],
         [clean, 0],
       ] as const) {
-        const agent = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
-        const plain = await runCheckCommand([], await projectInfo(dir), ports);
+        const agent = await valueOfOp(
+          runCheckCommand(['--format=agent'], await projectInfo(dir), ports),
+        );
+        const plain = await valueOfOp(runCheckCommand([], await projectInfo(dir), ports));
         expect(agent.exitCode).toBe(exitCode);
         expect(plain.exitCode).toBe(exitCode);
       }
@@ -286,7 +296,7 @@ describe('check agent mode', () => {
     async () => {
       const dir = await makeProject(lateFiles(12));
       const args = ['--format=agent', '--batch-size', '9007199254740991'];
-      const outcome = await runCheckCommand(args, await projectInfo(dir), ports);
+      const outcome = await valueOfOp(runCheckCommand(args, await projectInfo(dir), ports));
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines).toHaveLength(13);
       const last = outcome.lines[12] ?? '';
@@ -355,7 +365,7 @@ describe('check agent mode', () => {
       `[FA-12][regression] the last line with findings left (${args.join(' ')})`,
       async () => {
         const dir = await makeProject(lateFiles(count));
-        const outcome = await runCheckCommand(args, await projectInfo(dir), ports);
+        const outcome = await valueOfOp(runCheckCommand(args, await projectInfo(dir), ports));
         expect(outcome.exitCode).toBe(1);
         expect(outcome.lines.at(-1)).toBe(line);
       },
@@ -372,7 +382,9 @@ describe('check agent mode', () => {
       `[FA-13] the last batch asks for a confirming run (findings: ${String(count)})`,
       async () => {
         const dir = await makeProject(lateFiles(count));
-        const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
+        const outcome = await valueOfOp(
+          runCheckCommand(['--format=agent'], await projectInfo(dir), ports),
+        );
         expect(outcome.exitCode).toBe(1);
         expect(outcome.lines).toHaveLength(count + 1);
         expect(outcome.lines[count]).toBe(

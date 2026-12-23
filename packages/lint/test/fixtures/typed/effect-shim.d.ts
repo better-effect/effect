@@ -18,4 +18,26 @@ declare module 'effect' {
       catch: (cause: unknown) => E;
     }): Effect<A, E>;
   }
+  export interface Some<out A> {
+    readonly _tag: 'Some';
+    readonly value: A;
+  }
+  export interface None<out A> {
+    readonly _tag: 'None';
+    readonly _A: (_: never) => A;
+  }
+  export namespace Option {
+    // eslint-disable-next-line @better-effect/no-tag-on-data -- mirrors Effect's Option, whose _tag union the migration reads
+    type Option<A> = None<A> | Some<A>;
+    function some<A>(value: A): Option<A>;
+    function none<A = never>(): Option<A>;
+    function isSome<A>(self: Option<A>): self is Some<A>;
+    function isNone<A>(self: Option<A>): self is None<A>;
+    function match<A, B, C = B>(
+      self: Option<A>,
+      cases: { readonly onNone: () => B; readonly onSome: (value: A) => C },
+    ): B | C;
+    function getOrElse<A, B>(self: Option<A>, onNone: () => B): A | B;
+    function map<A, B>(self: Option<A>, f: (value: A) => B): Option<B>;
+  }
 }

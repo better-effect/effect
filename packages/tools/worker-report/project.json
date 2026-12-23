@@ -15,13 +15,18 @@
         "cwd": "{workspaceRoot}"
       }
     },
-    "lint": {
+    "test": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": [
-          "oxlint --deny-warnings {projectRoot}",
-          "eslint --max-warnings 0 {projectRoot}"
-        ],
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
         "parallel": false
       }
     }

@@ -3,8 +3,8 @@ import { argv } from 'node:process';
 import { err, ok } from '@better-effect/core';
 import type { Err } from '@better-effect/core';
 import { notImplemented } from '@better-effect/kernel';
+import { hasDirectoryEntry, readTextSync } from '@better-effect/tools-io/script-io';
 import { writeTextSync } from './airlocks/docs-nav-io.ts';
-import { hasDirectoryEntry, readTextSync } from './airlocks/script-io.ts';
 import { DocsNavError } from './docs-nav-error.ts';
 import type {
   NavFile,

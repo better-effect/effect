@@ -2,10 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { DocsNavError } from '../docs-nav-error.ts';
 import type { NavFile, NavOrder, NavPage } from '../docs-nav-model.ts';
 import { checkNav, main, NAV_FILES, ORDER_FILE, TITLES_FILE, writeNav } from '../docs-nav.ts';
-import { useConsoleCapture } from './support/console.ts';
 
 const TEACHES = 'MARKETING SENTENCE never in nav';
 

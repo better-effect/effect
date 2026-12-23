@@ -11,7 +11,7 @@ import {
   targetOf,
 } from '../red-scope-plan.ts';
 import type { PlanTarget } from '../red-scope-plan.ts';
-import { ScriptIoError } from '../script-io-error.ts';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import {
   EDITED_AT,
   ISSUE,
@@ -131,7 +131,7 @@ describe('red-scope-plan: where to look', () => {
 
   it('[RSP-07] targetOf refuses a branch issue-<m> that differs from Closes #<n> and accepts a branch that is not issue-<m> (invalid, valid)', () => {
     const mismatch = failureOf(targetOf({ ...ENVIRONMENT, GITHUB_HEAD_REF: 'issue-12' }, BODY));
-    expect(mismatch.message).toContain('issue-12');
+    expect(mismatch.message).toBe('the branch issue-12 does not match "Closes #2759"');
     expect(mismatch.message).toContain(`#${String(ISSUE)}`);
     for (const branch of ['feature/other', 'issue-2759-extra', '', undefined]) {
       const outcome = targetOf({ ...ENVIRONMENT, GITHUB_HEAD_REF: branch }, BODY);
@@ -176,7 +176,9 @@ describe('red-scope-plan: the approved plan', () => {
         planReadyComment(FIRST_FILES),
         verdictComment({ association }),
       ]);
-      expect(failureOf(outcome).message).toContain('VERDICT: APPROVED');
+      expect(failureOf(outcome).message).toBe(
+        'no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER',
+      );
     }
     const hidden = await approved([
       planReadyComment(FIRST_FILES),
@@ -210,7 +212,9 @@ describe('red-scope-plan: the approved plan', () => {
       planReadyComment(FIRST_FILES, { association: 'NONE' }),
       verdictComment(),
     ]);
-    expect(failureOf(onlyForged).message).toContain('PLAN READY');
+    expect(failureOf(onlyForged).message).toBe(
+      'no PLAN READY comment from a MEMBER or OWNER before the approving verdict',
+    );
   });
 
   it('[RSP-14] a newest plan-review verdict of CHANGES_REQUESTED fails and names it (invalid)', async () => {
@@ -219,7 +223,9 @@ describe('red-scope-plan: the approved plan', () => {
       verdictComment({ id: 900 }),
       verdictComment({ id: 901, verdict: 'CHANGES_REQUESTED', createdAt: '2026-12-10T06:00:00Z' }),
     ]);
-    expect(failureOf(outcome).message).toContain('CHANGES_REQUESTED');
+    expect(failureOf(outcome).message).toBe(
+      'the newest plan-review verdict is CHANGES_REQUESTED (comment 901); no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER',
+    );
   });
 
   it('[RSP-15] a plan comment edited after the verdict fails and names the comment id and both times (invalid)', async () => {
@@ -240,12 +246,16 @@ describe('red-scope-plan: the approved plan', () => {
 
   it('[RSP-17] no PLAN READY before the verdict fails and names it (invalid)', async () => {
     const none = await approved([chatterComment(1), verdictComment()]);
-    expect(failureOf(none).message).toContain('PLAN READY');
+    expect(failureOf(none).message).toBe(
+      'no PLAN READY comment from a MEMBER or OWNER before the approving verdict',
+    );
     const late = await approved([
       verdictComment(),
       planReadyComment(FIRST_FILES, { createdAt: '2026-12-10T04:00:00Z' }),
     ]);
-    expect(failureOf(late).message).toContain('PLAN READY');
+    expect(failureOf(late).message).toBe(
+      'no PLAN READY comment from a MEMBER or OWNER before the approving verdict',
+    );
   });
 
   it('[RSP-22] a verdict of another stage is ignored (invalid)', async () => {
@@ -253,7 +263,9 @@ describe('red-scope-plan: the approved plan', () => {
       planReadyComment(FIRST_FILES),
       verdictComment({ stage: 'code-review' }),
     ]);
-    expect(failureOf(outcome).message).toContain('VERDICT: APPROVED');
+    expect(failureOf(outcome).message).toBe(
+      'no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER',
+    );
   });
 
   it('[RSP-18] comments on a second page are read, and more than 20 pages fail (exceptional)', async () => {
@@ -291,7 +303,7 @@ describe('red-scope-plan: the approved plan', () => {
     const outcome = await approvedRedFiles(reader, TARGET);
     const failure = failureOf(outcome);
     expect(failure).toBeInstanceOf(PlanEvidenceError);
-    expect(failure.message).toContain('connection reset');
+    expect(failure.message).toBe('GET /repos/better-effect/effect failed: connection reset');
     expect(failure.message).not.toContain(TOKEN);
   });
 
@@ -300,7 +312,7 @@ describe('red-scope-plan: the approved plan', () => {
       readerOf(() => ({ message: 'Not Found' })),
       TARGET,
     );
-    expect(failureOf(notList).message).toContain('list');
+    expect(failureOf(notList).message).toBe('the comments answer is not a list');
     const mixed = await approvedRedFiles(
       readerOf(() => [
         null,

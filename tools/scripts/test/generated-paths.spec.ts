@@ -3,16 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import {
-  OXFMT_CONFIG,
-  PENDING_BACKING,
-  checkGeneratedPaths,
-  main,
-  writeOxfmtBlock,
-} from '../generated-paths.ts';
+import { OXFMT_CONFIG, checkGeneratedPaths, main, writeOxfmtBlock } from '../generated-paths.ts';
 import { parseGeneratedPatterns, renderIgnoreBlock } from '../generated-paths-attributes.ts';
-import { stepsOf, targetsOfStep, workflow } from './support/ci-workflow-test-support.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
+import {
+  stepsOf,
+  targetsOfStep,
+  workflow,
+} from '../../../packages/tools/repo-checks/test/support/ci-workflow-test-support.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 
 type Files = Readonly<Record<string, string | null>>;
 
@@ -33,7 +31,6 @@ const BLOCK: readonly string[] = [API_MAP, REPORT, LOCK, PRESETS];
 const REAL_PATTERNS: readonly string[] = [
   API_MAP,
   'docs/migration/exports/**',
-  'tools/gates/**',
   LOCK,
   '**/__snapshots__/**',
   KIT_SOURCE,
@@ -49,7 +46,6 @@ const REAL_PATTERNS: readonly string[] = [
 const SAMPLE_PATHS: readonly string[] = [
   'docs/api-map/core.md',
   'docs/migration/exports/core.md',
-  'tools/gates/check-pr-frozen.mjs',
   'pnpm-lock.yaml',
   'packages/core/test/__snapshots__/a.snap',
   'packages/kit/src/core.ts',
@@ -72,7 +68,7 @@ const oxfmt = (patterns: readonly string[]): string =>
 const BASE: Files = {
   '.gitattributes': lines(API_MAP_LINE, REPORT_LINE, LOCK_LINE, PRESETS_LINE),
   '.oxfmtrc.json': oxfmt([...BLOCK, ...HAND_WRITTEN]),
-  '.jscpd.json': json({ ignore: ['**/test/**', ...PENDING_BACKING.map(({ entry }) => entry)] }),
+  '.jscpd.json': json({ ignore: ['**/test/**'] }),
   '.oxlintrc.json': json({ ignorePatterns: ['**/dist/**'] }),
   'package.json': json({
     packageManager: 'pnpm@12.6.0',
@@ -297,36 +293,13 @@ describe('generated-paths', () => {
         `src/generated/** ${GENERATED} generator=nx:api-map gate=${SPEC_GATE}`,
       ),
       [OXFMT_CONFIG]: oxfmt([...BLOCK, 'src/generated/**', ...HAND_WRITTEN]),
-      '.jscpd.json': json({
-        ignore: ['src/generated/**', ...PENDING_BACKING.map(({ entry }) => entry)],
-      }),
+      '.jscpd.json': json({ ignore: ['src/generated/**'] }),
     });
     expect(backed).toBe('');
     const pending = await findings({
-      '.oxlintrc.json': json({ ignorePatterns: PENDING_BACKING.map(({ entry }) => entry) }),
+      '.oxlintrc.json': json({ ignorePatterns: ['**/*.generated.ts'] }),
     });
     expect(pending).toContain('.oxlintrc.json');
-  });
-
-  it('[GP-13] a pending backing row that is stale or now backed is reported (invalid)', async () => {
-    const [row] = PENDING_BACKING;
-    expect(row).toBeDefined();
-    const entry = row?.entry ?? '';
-    const gone = await findings({ '.jscpd.json': json({ ignore: ['**/test/**'] }) });
-    expect(gone).toContain(entry);
-    expect(gone).toContain(String(row?.issue));
-    const backed = await findings({
-      ...attributesOf(
-        API_MAP_LINE,
-        REPORT_LINE,
-        LOCK_LINE,
-        PRESETS_LINE,
-        `${entry} ${GENERATED} generator=nx:api-map gate=${SPEC_GATE}`,
-      ),
-      [OXFMT_CONFIG]: oxfmt([...BLOCK, entry, ...HAND_WRITTEN]),
-    });
-    expect(backed).toContain(entry);
-    expect(backed).toContain(String(row?.issue));
   });
 
   it('[GP-14] the real repository has no finding and every real pattern keeps its generated mark', async () => {

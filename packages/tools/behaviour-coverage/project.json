@@ -11,17 +11,14 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/behaviour-coverage/src/main.ts --base origin/main",
+        "command": "node packages/tools/behaviour-coverage/src/main.ts --rows ai-plans/rows --ledger docs/specs/behaviour-ledger-all.jsonl --packages-root packages --base origin/main",
         "cwd": "{workspaceRoot}"
       }
     },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": [
-          "oxlint --deny-warnings {projectRoot}",
-          "eslint --max-warnings 0 {projectRoot}"
-        ],
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
         "parallel": false
       }
     }

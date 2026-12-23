@@ -11,9 +11,22 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { causeOf, unreachable } from '@better-effect/core';
+import { causeOf, run, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { errorMessage, isRecord } from '@better-effect/kernel/guards';
 import { expect } from '@rstest/core';
+import {
+  releaseVersion,
+  treeArgs,
+  treeOf,
+} from '../../../../packages/tools/release-version/src/index.ts';
+import type {
+  ReleaseTree,
+  VersionRunner,
+} from '../../../../packages/tools/release-version/src/index.ts';
+import { nxRunArgs } from '../../../../packages/tools/repo-checks/src/index.ts';
+
+export { isRecord };
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 export const ALPHA_LINE = /^0\.1\.0-alpha\.(\d+)$/;
@@ -74,10 +87,6 @@ export function write(root: string, file: string, content: string): void {
 
 export function read(root: string, file: string): string {
   return readFileSync(path.join(root, file), 'utf8');
-}
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function readObject(root: string, file: string): Readonly<Record<string, unknown>> {
@@ -250,14 +259,18 @@ export function stepValue<A>(step: Result<A, unknown>): A {
     : unreachable(`expected the step to be ok, got ${step.kind}`);
 }
 
-export function caughtFrom(action: () => Result<unknown, unknown>): unknown {
-  const outcome = action();
+export function caughtFrom(
+  action: (() => Result<unknown, unknown>) | Result<unknown, unknown>,
+): unknown {
+  const outcome = typeof action === 'function' ? action() : action;
   return outcome.kind === 'ok' ? unreachable('expected the call to fail') : causeOf(outcome);
 }
 
-export function errorOf(action: () => Result<unknown, unknown>): string {
+export function errorOf(
+  action: (() => Result<unknown, unknown>) | Result<unknown, unknown>,
+): string {
   const thrown = caughtFrom(action);
-  return thrown instanceof Error ? thrown.message : String(thrown);
+  return errorMessage(thrown);
 }
 
 export function raise(failure: unknown): never {
@@ -287,4 +300,21 @@ export function removeTempDirs(): void {
   for (const dir of tempDirs) {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+export const TREE_ARGS: readonly string[] = nxRunArgs('packages/tools/release-version');
+
+export function treeAt(root: string): ReleaseTree {
+  const parsed = treeArgs(TREE_ARGS);
+  return parsed === undefined
+    ? unreachable('the run target of release-version names no packages or sites')
+    : treeOf(root, parsed);
+}
+
+export async function releaseOf(
+  root: string,
+  runner?: VersionRunner,
+): Promise<Result<string, unknown>> {
+  const outcome = await run(releaseVersion(treeAt(root), runner));
+  return outcome.kind === 'ok' ? outcome.value : outcome;
 }

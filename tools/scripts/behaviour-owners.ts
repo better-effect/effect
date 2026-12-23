@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { panic, settleSync } from '@better-effect/kernel';
 import { isPositiveSafeInteger, isRecord } from '@better-effect/kernel/guards';
-import { parseJsonSync, readText } from './airlocks/script-io.ts';
+import { parseJsonSync, readText } from '@better-effect/tools-io/script-io';
 
 export interface LedgerEntry {
   readonly id: string;

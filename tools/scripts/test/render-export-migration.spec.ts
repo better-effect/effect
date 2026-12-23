@@ -13,8 +13,8 @@ import {
   readBundles,
   splitRow,
 } from '../render-export-migration.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 const HEADER =
   '| Export | Kind | Disposition | better-effect equivalent | Note |\n|---|---|---|---|---|';

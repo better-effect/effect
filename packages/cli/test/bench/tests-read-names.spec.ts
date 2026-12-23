@@ -4,6 +4,7 @@ import { runTests } from '../../src/bench/tests.ts';
 import type { Worktree } from '../../src/bench/types.ts';
 import type { Exec, ExecResult, Ports } from '../../src/ports.ts';
 import { cleanupProjects, makeProject, realPorts } from '../support/project.ts';
+import { valueOfOp } from '../support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -21,7 +22,7 @@ async function packageRoot(script: string): Promise<string> {
 
 async function idsOf(root: string, report: unknown): Promise<readonly string[]> {
   const side: Worktree = { path: root, gitSha: 'aaa111' };
-  const run = await runTests(side, 1, reporting(report));
+  const run = await valueOfOp(runTests(side, 1, reporting(report)));
   return run.cases.map(({ id }) => id);
 }
 

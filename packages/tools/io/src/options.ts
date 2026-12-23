@@ -1,0 +1,10 @@
+export interface TakenOption {
+  readonly value: string | undefined;
+  readonly rest: readonly string[];
+}
+
+export function takeOption(args: readonly string[], name: string): TakenOption {
+  const at = args.indexOf(name);
+  if (at < 0) return { value: undefined, rest: args };
+  return { value: args[at + 1], rest: args.filter((_, index) => index !== at && index !== at + 1) };
+}

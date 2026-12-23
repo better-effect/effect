@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseJson, readText } from './airlocks/script-io.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
 import {
   GATE_ATTRIBUTE,
   GENERATOR_ATTRIBUTE,
@@ -29,16 +29,6 @@ export const WRITE_FLAG = '--write';
 export const USAGE = 'usage: node tools/scripts/generated-paths.ts [--write]';
 export const WRITE_COMMAND = `node tools/scripts/generated-paths.ts ${WRITE_FLAG}`;
 
-export interface PendingBacking {
-  readonly file: string;
-  readonly entry: string;
-  readonly issue: number;
-}
-
-export const PENDING_BACKING: readonly PendingBacking[] = Object.freeze([
-  { file: '.jscpd.json', entry: '**/*.generated.ts', issue: 2025 },
-]);
-
 interface ToolConfig {
   readonly file: string;
   readonly key: string;
@@ -49,9 +39,9 @@ export const TOOL_CONFIGS: readonly ToolConfig[] = Object.freeze([
   { file: OXLINT_CONFIG, key: IGNORE_KEY },
 ]);
 
-type JsonRecord = Readonly<Record<string, unknown>>;
+type JSONRecord = Readonly<Record<string, unknown>>;
 
-export const EXTERNAL_TOOLS: Readonly<Record<string, (manifest: JsonRecord) => boolean>> =
+export const EXTERNAL_TOOLS: Readonly<Record<string, (manifest: JSONRecord) => boolean>> =
   Object.freeze({
     pnpm: (manifest) => String(manifest['packageManager']).startsWith('pnpm@'),
     rstest: (manifest) => '@rstest/core' in recordOf(manifest['devDependencies']),
@@ -68,12 +58,12 @@ type Loaded =
 
 interface Repository {
   readonly root: string;
-  readonly manifest: JsonRecord;
+  readonly manifest: JSONRecord;
   readonly targets: ReadonlySet<string>;
   readonly workflow: string;
 }
 
-function recordOf(value: unknown): JsonRecord {
+function recordOf(value: unknown): JSONRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? Object.fromEntries(Object.entries(value))
     : {};
@@ -85,7 +75,7 @@ function stringsOf(value: unknown): readonly string[] {
     : [];
 }
 
-async function readJson(root: string, file: string): Promise<Loaded> {
+async function readJSON(root: string, file: string): Promise<Loaded> {
   const text = await readText(path.join(root, file), file);
   if (text.kind !== 'ok') return { ok: false, message: `${file} cannot be read` };
   const parsed = await parseJson(text.value, file);
@@ -94,8 +84,8 @@ async function readJson(root: string, file: string): Promise<Loaded> {
     : { ok: false, message: `${file} is not valid JSON; fix it by hand` };
 }
 
-async function readOptionalJson(root: string, file: string): Promise<JsonRecord> {
-  const loaded = await readJson(root, file);
+async function readOptionalJSON(root: string, file: string): Promise<JSONRecord> {
+  const loaded = await readJSON(root, file);
   return loaded.ok ? recordOf(loaded.value) : {};
 }
 
@@ -110,9 +100,9 @@ function projectFiles(root: string): readonly string[] {
 }
 
 async function targetsOf(root: string): Promise<ReadonlySet<string>> {
-  const nx = await readOptionalJson(root, 'nx.json');
+  const nx = await readOptionalJSON(root, 'nx.json');
   const projects = await Promise.all(
-    projectFiles(root).map(async (file) => readOptionalJson(root, file)),
+    projectFiles(root).map(async (file) => readOptionalJSON(root, file)),
   );
   return new Set([
     ...Object.keys(recordOf(nx['targetDefaults'])),
@@ -126,7 +116,7 @@ async function repositoryOf(root: string): Promise<Repository> {
   );
   return {
     root,
-    manifest: await readOptionalJson(root, 'package.json'),
+    manifest: await readOptionalJSON(root, 'package.json'),
     targets: await targetsOf(root),
     workflow: texts.map((text) => (text.kind === 'ok' ? text.value : '')).join('\n'),
   };
@@ -139,7 +129,7 @@ function splitReference(reference: string): readonly [string, string] {
 
 async function resolveScript(repository: Repository, reference: string): Promise<boolean> {
   const colon = reference.indexOf(':');
-  const manifest = await readOptionalJson(repository.root, reference.slice(0, colon));
+  const manifest = await readOptionalJSON(repository.root, reference.slice(0, colon));
   return colon > 0 && reference.slice(colon + 1) in recordOf(manifest['scripts']);
 }
 
@@ -151,7 +141,7 @@ async function generatorResolves(repository: Repository, reference: string): Pro
   return form === 'tool' && probe?.(repository.manifest) === true;
 }
 
-function checkScriptWords(manifest: JsonRecord): readonly string[] {
+function checkScriptWords(manifest: JSONRecord): readonly string[] {
   return String(recordOf(manifest['scripts'])['check']).split(/[\s,]+/u);
 }
 
@@ -247,28 +237,12 @@ function unbackedFindings(
   entries: readonly string[],
   known: ReadonlySet<string>,
 ): readonly string[] {
-  const pending = PENDING_BACKING.filter((row) => row.file === file).map((row) => row.entry);
   return entries
-    .filter((entry) => entry.includes('generated') && !known.has(entry) && !pending.includes(entry))
+    .filter((entry) => entry.includes('generated') && !known.has(entry))
     .map(
       (entry) =>
         `${file}: ${entry} looks like a generated path that .gitattributes does not list; add a line with ${GENERATOR_ATTRIBUTE} and ${GATE_ATTRIBUTE}`,
     );
-}
-
-function pendingFindings(
-  entriesByFile: ReadonlyMap<string, readonly string[]>,
-  known: ReadonlySet<string>,
-): readonly string[] {
-  return PENDING_BACKING.flatMap((row) => {
-    const tail = `${row.entry} in ${row.file} (issue #${String(row.issue)})`;
-    if (!(entriesByFile.get(row.file) ?? []).includes(row.entry)) {
-      return [`pending backing row for ${tail} is stale: the entry is gone, remove the row`];
-    }
-    return known.has(row.entry)
-      ? [`pending backing row for ${tail} is backed by .gitattributes now, remove the row`]
-      : [];
-  });
 }
 
 async function configEntries(
@@ -276,7 +250,7 @@ async function configEntries(
 ): Promise<{ readonly map: ReadonlyMap<string, readonly string[]>; readonly problem?: string }> {
   const map = new Map<string, readonly string[]>();
   for (const { file, key } of TOOL_CONFIGS) {
-    const loaded = await readJson(root, file);
+    const loaded = await readJSON(root, file);
     if (!loaded.ok) return { map, problem: loaded.message };
     map.set(file, stringsOf(recordOf(loaded.value)[key]));
   }
@@ -285,7 +259,7 @@ async function configEntries(
 
 export async function inspectGeneratedPaths(root: string): Promise<Inspection> {
   const attributes = await readText(path.join(root, ATTRIBUTES_FILE), ATTRIBUTES_FILE);
-  const oxfmt = await readJson(root, OXFMT_CONFIG);
+  const oxfmt = await readJSON(root, OXFMT_CONFIG);
   const configs = await configEntries(root);
   if (attributes.kind !== 'ok')
     return { kind: 'input', message: `${ATTRIBUTES_FILE} cannot be read` };
@@ -304,7 +278,6 @@ export async function inspectGeneratedPaths(root: string): Promise<Inspection> {
       ...(await backingFindings(await repositoryOf(root), records)),
       ...block,
       ...[...entries].flatMap(([file, values]) => unbackedFindings(file, values, known)),
-      ...pendingFindings(configs.map, known),
     ],
   };
 }
@@ -316,7 +289,7 @@ export async function checkGeneratedPaths(root: string): Promise<readonly string
 
 export async function writeOxfmtBlock(root: string): Promise<string | undefined> {
   const attributes = await readText(path.join(root, ATTRIBUTES_FILE), ATTRIBUTES_FILE);
-  const oxfmt = await readJson(root, OXFMT_CONFIG);
+  const oxfmt = await readJSON(root, OXFMT_CONFIG);
   if (attributes.kind !== 'ok') return `${ATTRIBUTES_FILE} cannot be read`;
   if (!oxfmt.ok) return oxfmt.message;
   const config = recordOf(oxfmt.value);

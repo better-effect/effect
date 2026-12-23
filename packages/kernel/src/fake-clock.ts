@@ -11,9 +11,9 @@ export interface FakeClockOptions {
 }
 
 export interface FakeClock extends Clock {
-  monotonic(): number;
-  advance(ms: number): Promise<void>;
-  set(time: number): Promise<void>;
+  readonly monotonic: () => number;
+  readonly advance: (ms: number) => Promise<void>;
+  readonly set: (time: number) => Promise<void>;
   readonly pending: readonly number[];
 }
 
@@ -26,6 +26,7 @@ declare const setImmediate: ((callback: () => void) => unknown) | undefined;
 
 const immediate = typeof setImmediate === 'function' ? setImmediate : undefined;
 
+// eslint-disable-next-line @typescript-eslint/promise-function-async -- return the host turn directly so each timer settles before the next wake
 function settle(): Promise<void> {
   return new Promise((resolve) => {
     if (immediate !== undefined) {
@@ -80,6 +81,7 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/promise-function-async -- forward the clock promise without another microtask
   function sleep(ms: number, sleepOptions?: SleepOptions): Promise<void> {
     if (real || !(ms > 0)) {
       return DEFAULT_CLOCK.sleep(ms > 0 ? ms : 0, sleepOptions);
@@ -104,6 +106,7 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
     await settle();
   }
 
+  // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid durations must throw synchronously
   function advance(ms: number): Promise<void> {
     if (!isNonNegativeFinite(ms)) {
       return panic(new RangeError(`advance: invalid duration ${String(ms)}`));
@@ -116,6 +119,7 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
     sleep,
     monotonic: () => (real ? performance.now() - realStart : monotonicTime),
     advance,
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid times must throw synchronously
     set: (next) => moveTo(toMillis(next, 'set')),
     get pending() {
       return timers.map((timer) => timer.at);

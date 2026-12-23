@@ -2,9 +2,9 @@ import { err, ok } from '@better-effect/core';
 import type { Err, Ok } from '@better-effect/core';
 import { notImplemented } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
+import { parseJsonSync } from '@better-effect/tools-io/script-io';
 import { DocsNavError } from './docs-nav-error.ts';
 import type { NavOrder, SourcePage } from './docs-nav-model.ts';
-import { parseJsonSync } from './airlocks/script-io.ts';
 
 export interface ParsedNav {
   readonly guide: readonly SourcePage[];

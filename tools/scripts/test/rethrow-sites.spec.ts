@@ -12,11 +12,11 @@ const RETHROWING_SOURCES: readonly string[] = [
   'tools/scripts/module-state-report.ts',
   'tools/scripts/new-package.ts',
   'tools/scripts/pack-offline.ts',
-  'tools/scripts/queue-verdict.ts',
+  'packages/tools/queue-verdict/src/queue-verdict.ts',
   'tools/scripts/render-export-migration.ts',
   'tools/scripts/render-migration-guide.ts',
   'tools/scripts/size-check.ts',
-  'tools/scripts/staged-checks.ts',
+  'packages/tools/hooks/src/staged-checks.ts',
   'packages/tools/behaviour-coverage/src/behaviour-coverage.ts',
 ];
 const DEAD_BRANCH_SOURCES: readonly string[] = [
@@ -29,7 +29,7 @@ const DEAD_BRANCH_SOURCES: readonly string[] = [
 const LOCAL_COPIES: readonly (readonly [string, RegExp])[] = [
   ['tools/scripts/api-parameter-names.ts', /function describe\(/u],
   ['tools/scripts/export-drift-report.ts', /function causeOf\(/u],
-  ['tools/scripts/staged-checks.ts', /function reasonOf\(/u],
+  ['packages/tools/hooks/src/staged-checks.ts', /function reasonOf\(/u],
   ['packages/tools/release-version/src/errors.ts', /function thrownOf\(/u],
 ];
 

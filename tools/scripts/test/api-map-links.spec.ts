@@ -7,7 +7,7 @@ import {
   packagesNamed,
 } from '../api-map-links.ts';
 import { parseBundle } from '../render-export-migration.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const module = (id: string, rows: string[]): string =>
   [

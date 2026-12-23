@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { checkNav, NAV_FILES, writeNav } from '../docs-nav.ts';
 
@@ -29,9 +30,6 @@ const blogRows = (): number => {
   }
   return count;
 };
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
 
 interface PageLike {
   readonly slug: string;
