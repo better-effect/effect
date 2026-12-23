@@ -46,6 +46,8 @@ export interface DocSampleReport {
 export const SAMPLE_PAGE_GLOBS: readonly string[] = [
   'packages/*/docs/*.md',
   'docs/recipes/**/*.md',
+  'docs/agent-guide/*.md',
+  'docs/migration/exports/effect/schema/Model.md',
 ];
 
 export const RUN_LANGUAGES: readonly string[] = ['ts', 'typescript', 'mts'];
@@ -73,6 +75,10 @@ export const STDERR_LINES = 5;
 export const NODE_NOISE_PATTERN = /^(\(node:|ExperimentalWarning)/u;
 
 export const SCRATCH_DIR = '.nx/doc-samples';
+
+export const SAMPLE_DEPENDENCIES: readonly string[] = ['zod', 'drizzle-orm', 'drizzle-zod'];
+
+export const SAMPLE_DEPENDENCY_HOST = 'packages/schema';
 
 export const SETUP_FILE = 'doc-samples';
 
