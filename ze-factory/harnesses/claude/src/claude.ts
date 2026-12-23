@@ -117,7 +117,14 @@ export const claudeHarness: HarnessFactory = (host) =>
       '--model',
       model,
       ...(place.textReply === true
-        ? ['--tools', 'Read,Glob,Grep,Write,Edit', '--permission-mode', 'acceptEdits']
+        ? [
+            '--tools',
+            'Read,Glob,Grep,Write,Edit',
+            '--permission-mode',
+            'acceptEdits',
+            '--setting-sources',
+            'user',
+          ]
         : ['--permission-mode', 'bypassPermissions']),
       '-n',
       slot,

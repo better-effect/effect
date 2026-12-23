@@ -844,6 +844,11 @@ it('restricts workflow sessions while preserving separate job launches', () => {
     expect(argv).not.toContain('bypassPermissions');
     expect(argv).not.toContain('--always-approve');
   }
+  const claudeWords = claude.session.startCommand(input);
+  expect(claudeWords[claudeWords.indexOf('--setting-sources') + 1]).toBe('user');
+  expect(
+    claude.session.startCommand({ ...input, place: { ...input.place, textReply: false } }),
+  ).not.toContain('--setting-sources');
   const words = codex.session.startCommand(input).join(' ');
   expect(words).toContain('network={enabled=false}');
   expect(words).toContain('"/repo"="read"');
