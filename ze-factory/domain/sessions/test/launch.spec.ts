@@ -87,6 +87,26 @@ function idleAfterPrompt(recent: string): Layer {
   });
 }
 
+function shortTurn(turns: number): Layer {
+  return (inner, base) => {
+    let sent = false;
+    return {
+      ...inner,
+      send: (name, text) => async (ctx) => {
+        const result = await inner.send(name, text)(ctx);
+        sent = true;
+        base.setStatus(name, 'idle');
+        return result;
+      },
+      agent: (name) => async (ctx) => {
+        const found = await inner.agent(name)(ctx);
+        if (found.kind !== 'ok' || found.value === undefined || !sent) return found;
+        return { ...found, value: { ...found.value, turn: found.value.turn + turns } };
+      },
+    };
+  };
+}
+
 const enterStarts: Layer = (inner, base) => ({
   ...inner,
   keys: (name, keys) => async (ctx) => {
@@ -1329,5 +1349,42 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       expect(valueOf(await order(held))).toStrictEqual({ kind: 'started', beat: true });
       expect(String(orderPrompts(held.rig.core)[0]?.[1]).endsWith(TEST_REQUEST)).toBe(true);
     }
+  });
+
+  it('[ADLA-65] a turn that ends before the first look still proves the prompt: the turn counter of the session host is above its value at the send (valid)', async () => {
+    const held = bed({ wrap: layers(shortTurn(1)) });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-66] a follow-up whose short turn ends before the first look is accepted, and no second Enter is sent (valid)', async () => {
+    const held = bed({
+      slot: {
+        phase: 'running',
+        session: { state: 'used', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+      },
+      files: [ROUND_FILE],
+      wrap: layers(shortTurn(1)),
+    });
+    const result = await follow(held, INPUTS);
+    expect(valueOf(result)?.kind).toBe('started');
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+  });
+
+  it('[ADLA-67] an idle harness whose turn counter did not move after the send is no proof, and the prompt still ends as not accepted (invalid)', async () => {
+    const held = bed({ wrap: layers(shortTurn(0)) });
+    held.rig.core.setScreen(SAMPLE_SLOT, `> Work order ${SAMPLE_RUN}: read`);
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-accepted' });
+  });
+
+  it('[ADLA-68] a session host that cannot name the agent before the send gives no base, so only a working status proves the turn (exceptional)', async () => {
+    const held = bed({ wrap: layers(shortTurn(1)) });
+    held.rig.core.failNext('agent', 'no-answer');
+    held.rig.core.setScreen(SAMPLE_SLOT, `> Work order ${SAMPLE_RUN}: read`);
+    const result = await order(held);
+    expect(valueOf(result)?.kind).not.toBe('started');
   });
 });

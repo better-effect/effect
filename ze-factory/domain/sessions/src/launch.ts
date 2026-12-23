@@ -104,12 +104,24 @@ function unwritten(deps: LaunchDeps, target: Target, code: string): Op<SendOutco
   });
 }
 
+function turnNoted(deps: LaunchDeps, target: Target): Op<void> {
+  return op('launch-turn-noted')(async (ctx) => {
+    const found = await ctx.use(tried(deps.core.agent(target.slot)));
+    if (found.ok && found.value !== undefined) {
+      deps.memory.turnAtSend.set(target.key, found.value.turn);
+    } else {
+      deps.memory.turnAtSend.delete(target.key);
+    }
+  });
+}
+
 function dispatch(deps: LaunchDeps, ready: Go): Op<SendOutcome | undefined, StateError> {
   return op<{ errors: StateError }>('launch-dispatch')(
     async (ctx): Promise<SendOutcome | undefined> => {
       const { target, line } = ready;
       if (await ctx.use(exhausted(deps, target))) return failed('prompt-not-delivered');
       await ctx.use(intent(deps, target));
+      await ctx.use(turnNoted(deps, target));
       const sent = await ctx.use(tried(deps.core.send(target.slot, line)));
       if (sent.ok) {
         await ctx.use(delivered(deps, target));

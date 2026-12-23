@@ -56,7 +56,7 @@ describe('fake session host: unit tests generated from this BDD description: Giv
     await value(core.send('a', "'codex'"));
     await value(core.send('a', 'do the work'));
     expect((await value(core.agent('a')))?.status).toBe('working');
-    expect((await value(core.agent('a')))?.turn).toBe(1);
+    expect((await value(core.agent('a')))?.turn).toBe(0);
     core.setStatus('a', 'done');
     expect((await value(core.agent('a')))?.status).toBe('done');
     expect(core.calls.map((call) => call.method)).toContain('send');

@@ -229,7 +229,7 @@ export function fakeSessionHost(seed: SessionHostSeed = {}): FakeSessionHost {
       entry.screen = `${entry.agent.kind} cleared`;
       return;
     }
-    entry.agent = { ...entry.agent, status: 'working', turn: entry.agent.turn + 1 };
+    entry.agent = { ...entry.agent, status: 'working' };
   };
   const exit = (entry: Entry): void => {
     entry.agent = undefined;

@@ -36,6 +36,7 @@ export interface LaunchMemory {
   readonly followSends: Map<string, number>;
   readonly starts: Map<string, number>;
   readonly denials: Map<string, DenialMemory>;
+  readonly turnAtSend: Map<string, number>;
 }
 export interface DenialMemory {
   readonly seenAt: number;
@@ -58,6 +59,7 @@ export function launchMemory(): LaunchMemory {
     blockedSince: new Map<string, number>(),
     followSends: new Map<string, number>(),
     starts: new Map<string, number>(),
+    turnAtSend: new Map<string, number>(),
     denials: new Map<string, DenialMemory>(),
   };
 }

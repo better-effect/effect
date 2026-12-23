@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { RUN_FILES, CORE_CODES, tried, valueOp } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
+import type { Agent } from '@better-effect/zf-session-host-contract';
 import {
   ENTER_WINDOW_MS,
   failed,
@@ -28,13 +29,20 @@ type Recent =
   | { readonly seen: 'busy' }
   | { readonly seen: 'error'; readonly code: string };
 
-function waitTurn(deps: LaunchDeps, slot: string, window: number): Op<Turn> {
+function tookTurn(agent: Agent | undefined, base: number | undefined): boolean {
+  if (agent === undefined) return false;
+  if (agent.status === 'working' || agent.status === 'blocked') return true;
+  return base !== undefined && agent.turn > base;
+}
+
+function waitTurn(deps: LaunchDeps, target: Target, window: number): Op<Turn> {
   return op('launch-wait-turn')(async (ctx): Promise<Turn> => {
+    const { slot } = target;
+    const base = deps.memory.turnAtSend.get(target.key);
     for (let at = 0; at <= window; at += PROOF_POLL_MS) {
       const found = await ctx.use(tried(deps.core.agent(slot)));
       if (found.ok && found.value === undefined) return 'lost';
-      const status = found.ok ? found.value?.status : undefined;
-      if (status === 'working' || status === 'blocked') return 'turn';
+      if (tookTurn(found.ok ? found.value : undefined, base)) return 'turn';
       if (at + PROOF_POLL_MS <= window) {
         await deps.clock.sleep(PROOF_POLL_MS, { signal: ctx.signal });
       }
@@ -122,7 +130,7 @@ function entered(deps: LaunchDeps, target: Target, screen: string): Op<SendOutco
       return { kind: 'blocked', dialog: await ctx.use(answerDialog(deps, { slot: target.slot })) };
     }
     await ctx.use(tried(deps.core.keys(target.slot, ['enter'])));
-    const turn = await ctx.use(waitTurn(deps, target.slot, ENTER_WINDOW_MS));
+    const turn = await ctx.use(waitTurn(deps, target, ENTER_WINDOW_MS));
     if (turn === 'lost') return failed('session-lost');
     if (turn === 'turn' || (await ctx.use(resultThere(deps, target)))) {
       return ctx.use(started(deps, target));
@@ -144,7 +152,7 @@ function afterText(
       );
     case 'busy':
       return op<{ errors: StateError }>('launch-proof-busy')(async (ctx): Promise<Proved> => {
-        const turn = await ctx.use(waitTurn(deps, target.slot, 0));
+        const turn = await ctx.use(waitTurn(deps, target, 0));
         if (turn === 'lost') return failed('session-lost');
         return turn === 'turn' ? ctx.use(started(deps, target)) : waiting('proof pending');
       });
@@ -171,7 +179,7 @@ export function proveTurn(
   again: boolean,
 ): Op<Proved, StateError> {
   return op<{ errors: StateError }>('launch-prove')(async (ctx): Promise<Proved> => {
-    const turn = await ctx.use(waitTurn(deps, target.slot, PROOF_WINDOW_MS));
+    const turn = await ctx.use(waitTurn(deps, target, PROOF_WINDOW_MS));
     if (turn === 'lost') return failed('session-lost');
     if (turn === 'turn') return ctx.use(started(deps, target));
     return ctx.use(afterWindow(deps, target, again));
