@@ -251,7 +251,9 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
         fromRow(checkSwap(e, env.state, env.table, swapFactsOf(env.g, postedKeys(env.before)))))
       : undefined,
   'add-label': (e, env) =>
-    e.kind === 'add-label' ? refuse(checkLabel('add-label', e.label, env.g.facts)) : undefined,
+    e.kind === 'add-label'
+      ? refuse(checkLabel('add-label', e.label, env.g.facts, env.before))
+      : undefined,
   'remove-label': (e, env) =>
     e.kind === 'remove-label'
       ? refuse(checkLabel('remove-label', e.label, env.g.facts, env.before))

@@ -13,6 +13,7 @@ import {
   DECIDE_MODEL_PATTERN,
   DECIDE_MODELS_MAX,
   DEFAULT_DECIDE,
+  DEFAULT_QUESTIONS_TO_QUORUM,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAVY_QUEUE,
@@ -158,6 +159,13 @@ function permissionPromptsOf(root: unknown, problems: string[]): PermissionPromp
   return { graceSeconds: grace ?? DEFAULT_PERMISSION_PROMPTS.graceSeconds };
 }
 
+function quorumFlagOf(section: Record<string, unknown>, problems: string[]): boolean {
+  if (!Object.hasOwn(section, 'questionsToQuorum')) return DEFAULT_QUESTIONS_TO_QUORUM;
+  const found = propertyOf(section, 'questionsToQuorum', isBoolean);
+  if (found === undefined) problems.push('decide.questionsToQuorum');
+  return found ?? DEFAULT_QUESTIONS_TO_QUORUM;
+}
+
 function decideOf(root: unknown, problems: string[]): DecideConfig {
   if (!isRecord(root) || !Object.hasOwn(root, 'decide')) return DEFAULT_DECIDE;
   const section = root['decide'];
@@ -171,7 +179,10 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
     names.length <= DECIDE_MODELS_MAX &&
     names.every((name) => DECIDE_MODEL_PATTERN.test(name));
   if (!valid) problems.push('decide.excludedModels');
-  return { excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels };
+  return {
+    excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels,
+    questionsToQuorum: quorumFlagOf(section, problems),
+  };
 }
 
 export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError> {

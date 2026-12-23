@@ -8,6 +8,7 @@ import {
   markerKeyOfLine,
   newestOfKey,
 } from '@better-effect/zf-process-rules';
+import { DECIDED_BY_MODELS } from './effect-labels.ts';
 import type {
   ItemMarker,
   MarkerKey,
@@ -68,9 +69,10 @@ const LABEL_SHAPES: readonly Readonly<RegExp>[] = Object.freeze([
   /^system-change$/u,
   /^kind:decision$/u,
   /^stage:decide$/u,
+  /^decided-by:models$/u,
 ]);
 const LABELS_ALLOWED =
-  'priority:P1, priority:P2, priority:P3, scope:<name>, epic:<name>, system-change, kind:decision and stage:decide';
+  'priority:P1, priority:P2, priority:P3, scope:<name>, epic:<name>, system-change, kind:decision, stage:decide and decided-by:models';
 const STATUS_TEXT: Readonly<RegExp> = Object.freeze(
   /^(APPROVED|NOT READY|CHANGES REQUESTED) round (\d+) by (\S+)$/u,
 );
@@ -368,7 +370,9 @@ export function checkNewIssue(
   const bad = e.labels.find((label) => !LABEL_SHAPES.some((shape) => shape.test(label)));
   if (bad !== undefined)
     return `${bad} is not a label of a new issue. A new issue takes only ${LABELS_ALLOWED}`;
-  return e.labels.includes('stage:decide') === e.labels.includes('kind:decision')
-    ? undefined
-    : 'stage:decide goes with kind:decision only';
+  if (e.labels.includes('stage:decide') !== e.labels.includes('kind:decision'))
+    return 'stage:decide goes with kind:decision only';
+  return e.labels.includes(DECIDED_BY_MODELS) && !e.labels.includes('kind:decision')
+    ? `${DECIDED_BY_MODELS} goes with kind:decision only`
+    : undefined;
 }

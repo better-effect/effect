@@ -34,11 +34,14 @@ export const DEFAULT_PERMISSION_PROMPTS: PermissionPromptsConfig = Object.freeze
 });
 export const DECIDE_MODELS_MAX = 50;
 export const DECIDE_MODEL_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9._:-]{1,100}$/u);
+export const DEFAULT_QUESTIONS_TO_QUORUM = false;
 export interface DecideConfig {
   readonly excludedModels: readonly string[];
+  readonly questionsToQuorum: boolean;
 }
 export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
   excludedModels: Object.freeze([]),
+  questionsToQuorum: DEFAULT_QUESTIONS_TO_QUORUM,
 });
 export const DEFAULT_TRUSTED_LOGINS: readonly string[] = Object.freeze([]);
 export const DEFAULT_PREFLIGHT: Command = Object.freeze(['pnpm', 'preflight']);

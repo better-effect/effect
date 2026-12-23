@@ -127,6 +127,7 @@ export function finishDepsOf(
     running: c.memory.finishing,
     ...(c.plan.config.localGates === undefined ? {} : { localGates: c.plan.config.localGates }),
     mainClone: c.plan.mainClone,
+    questionsToQuorum: c.plan.config.decide.questionsToQuorum,
     worktreesFolder: c.plan.config.worktreesFolder,
     cooldownMs: limits.itemCooldown,
     failureWindowMs: limits.itemFailureWindow,

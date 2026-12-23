@@ -85,4 +85,4 @@
 - Default: none. A rule or a tool does each step with no model call: a count, a compare, a read, a run of a check.
 - An item starts with `model` or `person`, then names the step. `none` states the default in plain sight.
 - `model`: a semantic judgment, for example whether the tests cover a criterion.
-- `person`: each kind of decision in `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`. Such a step is never `model`, also when two models agree. Sample: a new public name is a reserved decision. A line that marks it `model` is a defect.
+- `person`: each kind of decision in `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`. Such a step is never `model`, also when two models agree. Sample: a license choice is a reserved decision. A line that marks it `model` is a defect.

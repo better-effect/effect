@@ -12,6 +12,7 @@ import type {
 import { endingOf, roundOrFail, runnerFileOf } from './finish-common.ts';
 import { ENDING_FILE, storedEndingOf } from './finish-close-ending.ts';
 import type { Held, Step } from './finish-common.ts';
+import { quorumIntake } from './finish-quorum.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
 import { isWorkOrder, decodeResult, problemsText, readResult } from '@better-effect/zf-work-order';
@@ -146,7 +147,10 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
         }),
       };
     }
-    if (read.kind === 'ok') return ctx.use(checked(d, held, read.result, order.state));
+    if (read.kind === 'ok') {
+      const result = await ctx.use(quorumIntake(d, held, order, read.result));
+      return ctx.use(checked(d, held, result, order.state));
+    }
     const step = await ctx.use(
       roundOrFail(d, held.slot.slot, held.run, {
         cause: 'result-invalid',

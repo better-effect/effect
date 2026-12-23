@@ -33,13 +33,21 @@ describe('wiring no decision: unit tests generated from this BDD description: Gi
 
   it('[ADWN-02] a config with a model gives that list (valid)', () => {
     expect(
-      noDecisionOf(sampleConfig({ decide: { excludedModels: ['claude-haiku-5-5'] } })),
+      noDecisionOf(
+        sampleConfig({
+          decide: { excludedModels: ['claude-haiku-5-5'], questionsToQuorum: false },
+        }),
+      ),
     ).toStrictEqual(['claude-haiku-5-5']);
   });
 
   it('[ADWN-03] a config with several models keeps their order (exceptional)', () => {
     expect(
-      noDecisionOf(sampleConfig({ decide: { excludedModels: ['b-1', 'a-1', 'c-1'] } })),
+      noDecisionOf(
+        sampleConfig({
+          decide: { excludedModels: ['b-1', 'a-1', 'c-1'], questionsToQuorum: false },
+        }),
+      ),
     ).toStrictEqual(['b-1', 'a-1', 'c-1']);
   });
 });

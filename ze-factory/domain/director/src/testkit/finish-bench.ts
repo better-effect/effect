@@ -86,6 +86,7 @@ export interface FinishSeed extends BenchSeed {
   readonly pausedRounds?: number;
   readonly continued?: ContinueResult;
   readonly localGates?: LocalGatesConfig;
+  readonly questionsToQuorum?: boolean;
 }
 
 export interface FinishBench extends Omit<Bench, 'deps'> {
@@ -293,6 +294,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     gating,
     running,
     mainClone: SAMPLE_MAIN_CLONE,
+    questionsToQuorum: seed.questionsToQuorum === true,
     worktreesFolder: '.worktrees',
     cooldownMs: 1_800_000,
     failureWindowMs: 86_400_000,

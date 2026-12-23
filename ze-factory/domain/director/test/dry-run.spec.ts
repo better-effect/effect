@@ -104,7 +104,9 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
     });
     const open = await dry(rig.ports.source);
     expect(open.end?.lines.join('\n')).toContain('would take #7 (decide)');
-    const config = sampleConfig({ decide: { excludedModels: [SAMPLE_MODEL] } });
+    const config = sampleConfig({
+      decide: { excludedModels: [SAMPLE_MODEL], questionsToQuorum: false },
+    });
     const closed = await dry(rig.ports.source, { config });
     expect(closed.end?.lines.join('\n')).toContain('mbp-worker-1 has nothing to take');
     expect(closed.end?.lines.join('\n')).not.toContain('would take');
@@ -112,7 +114,9 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
 
   it('[ADDR-12] a listed model still takes a line in another state in a dry run (exceptional)', async () => {
     const rig = candidateRig({ issues: [redIssue(7)] });
-    const config = sampleConfig({ decide: { excludedModels: [SAMPLE_MODEL] } });
+    const config = sampleConfig({
+      decide: { excludedModels: [SAMPLE_MODEL], questionsToQuorum: false },
+    });
     const { end } = await dry(rig.ports.source, { config });
     expect(end?.lines.join('\n')).toContain('would take #7 (red)');
   });

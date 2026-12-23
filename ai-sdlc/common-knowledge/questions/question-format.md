@@ -7,6 +7,7 @@
 - "Options, ranked for AI": 2 to 5 options, best first. Each has its own code sample, or a text sample for a process question. Each has one `AI:` line that says how well an agent understands and uses it.
 - "Recommendation": with the reason, and what changes after the answer.
 - The last line gives the reply format: `Q<n> A`.
+- A question to a person holds the line `Never: <id>`. The id is a line of `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`.
 
 <setup>
 
