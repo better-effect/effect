@@ -4,8 +4,10 @@ import type { Op } from '@better-effect/kernel';
 import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { NO_DENIED } from '@better-effect/zf-model';
+import { NO_BARE } from './contract.ts';
 import type {
   Dialog,
+  HarnessBare,
   HarnessPlugin,
   HarnessStartInput,
   ModelProof,
@@ -91,6 +93,7 @@ export interface PluginSeed {
   readonly reportsStatus?: boolean;
   readonly sandbox: SandboxSupport;
   readonly startNotice?: string;
+  readonly bare?: HarnessBare;
   readonly telemetry: OtelTarget;
   readonly usage: HarnessTelemetry;
 }
@@ -106,6 +109,7 @@ function identity(model: string): string {
 }
 
 export function pluginOf(seed: PluginSeed): HarnessPlugin {
+  const bare = seed.bare ?? NO_BARE;
   return {
     id: seed.id,
     displayName: seed.displayName,
@@ -124,13 +128,14 @@ export function pluginOf(seed: PluginSeed): HarnessPlugin {
     },
     models: { list: seed.modelList, normalize: seed.normalize ?? identity, proof: seed.proof },
     session: {
-      startCommand: (input) => [seed.binary, ...seed.startArgs(input)],
-      startEnv: seed.startEnv,
+      startCommand: (input) => [seed.binary, ...seed.startArgs(input), ...bare.args(input)],
+      startEnv: (model, textReply) => ({ ...seed.startEnv(model, textReply), ...bare.env }),
       dialogs: seed.dialogs ?? [],
       exitKeys: seed.exitKeys,
       reportsStatus: seed.reportsStatus ?? false,
       sandbox: seed.sandbox,
-      startNotice: seed.startNotice,
+      startNotice: seed.startNotice ?? bare.kept,
+      bare,
     },
     telemetry: seed.telemetry,
     usage: seed.usage,

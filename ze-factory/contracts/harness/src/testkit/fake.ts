@@ -1,6 +1,7 @@
 import { ok } from '@better-effect/kernel';
 import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import { NO_DENIED } from '@better-effect/zf-model';
+import { NO_BARE } from '../contract.ts';
 import type {
   Dialog,
   HarnessPlace,
@@ -210,6 +211,7 @@ export function fakeHarness(id: HarnessID, seed: FakeSeed = {}): HarnessPlugin {
       reportsStatus: seed.verified ?? true,
       sandbox: constants.sandbox,
       startNotice: undefined,
+      bare: NO_BARE,
     },
     telemetry: fakeTarget(id, constants.displayName, binary),
     usage: fakeUsage(id, seed.processNames ?? [binary]),

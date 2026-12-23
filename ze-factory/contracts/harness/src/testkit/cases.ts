@@ -174,6 +174,28 @@ function keyCase(plugin: HarnessPlugin): string | undefined {
     : `the key variable ${name} is named when blank`;
 }
 
+export function bareCaseOf(plugin: HarnessPlugin): string | undefined {
+  const model = 'kit-model-1';
+  const place = { root: '/kit/root', writable: ['/kit/run'], confine: true };
+  const bare = plugin.session.bare;
+  const words = bare.args({ model, slot: 'kit-slot-1', place });
+  const command = plugin.session.startCommand({ model, slot: 'kit-slot-1', place });
+  if (words.length > 0 && command.slice(-words.length).join('\n') !== words.join('\n')) {
+    return 'the start command does not end with the bare words';
+  }
+  const env = plugin.session.startEnv(model);
+  const missing = Object.keys(bare.env).find((name) => env[name] !== bare.env[name]);
+  if (missing !== undefined) return `the start environment lacks the bare variable ${missing}`;
+  const key = plugin.auth.keyVariables.find(
+    (name) => name in bare.env || words.some((word) => word.includes(name)),
+  );
+  if (key !== undefined) return `the bare start names the key variable ${key}`;
+  const silent = bare.kept === undefined && (words.length > 0 || Object.keys(bare.env).length > 0);
+  return silent
+    ? 'the bare start changes the start and states nothing that stays loaded'
+    : undefined;
+}
+
 function unusableCase(
   plugin: HarnessPlugin,
   expected: readonly UnusableReason[],
@@ -289,6 +311,11 @@ export function harnessContractCases(
       name: 'the usable verdict matches the fixture',
       run: async () => Promise.resolve(unusableCase(plugin, fixtures.unusable)),
     },
+    plain(
+      28,
+      'the bare words end the start command, the bare variables are in the start environment, no key variable is named and a bare start states what stays loaded',
+      bareCaseOf,
+    ),
   ];
 }
 

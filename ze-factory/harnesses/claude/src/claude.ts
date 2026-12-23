@@ -17,6 +17,7 @@ import {
 } from '@better-effect/zf-harness-contract';
 import { claudeTarget, claudeTelemetry } from './otel/index.ts';
 import { CLAUDE_BINARY } from './binary.ts';
+import { claudeBare } from './bare.ts';
 import { claudeSettingsPath } from './settings-path.ts';
 
 export const CLAUDE_DOCS = 'https://code.claude.com/docs/en/setup';
@@ -117,20 +118,14 @@ export const claudeHarness: HarnessFactory = (host) =>
       '--model',
       model,
       ...(place.textReply === true
-        ? [
-            '--tools',
-            'Read,Glob,Grep,Write,Edit',
-            '--permission-mode',
-            'acceptEdits',
-            '--setting-sources',
-            'user',
-          ]
+        ? ['--tools', 'Read,Glob,Grep,Write,Edit', '--permission-mode', 'acceptEdits']
         : ['--permission-mode', 'bypassPermissions']),
       '-n',
       slot,
       ...addDirsOf(place),
     ],
     startEnv: noEnv,
+    bare: claudeBare(host),
     dialogs: CLAUDE_START_SCREENS,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,

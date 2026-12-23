@@ -36,7 +36,10 @@ describe('grok text reply place: unit tests generated from this BDD description:
     expect(words).toContain('Read,Glob,Grep,Write,Edit');
     expect(words[words.indexOf('--permission-mode') + 1]).toBe('acceptEdits');
     expect(words).not.toContain('--always-approve');
-    expect(words.slice(words.indexOf('--cwd'))).toStrictEqual(['--cwd', '/run/one']);
+    expect(words.slice(words.indexOf('--cwd'), words.indexOf('--cwd') + 2)).toStrictEqual([
+      '--cwd',
+      '/run/one',
+    ]);
   });
 
   it('[GKP-02] a read only worktree adds no folder (invalid)', () => {

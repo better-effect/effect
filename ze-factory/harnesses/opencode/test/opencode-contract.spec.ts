@@ -52,10 +52,10 @@ const FIXTURES: KitFixtures = {
 
 const CASES = harnessContractCases(opencodeHarness, FIXTURES);
 
-describe('opencode contract: unit tests generated from this BDD description: Given the contract kit and the OpenCode plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-seven cases and each case passes (HC-opencode-01..27)', () => {
-  it('[HC-opencode-ids] the plugin gets the twenty-seven cases, numbered 01 to 27 (valid)', () => {
+describe('opencode contract: unit tests generated from this BDD description: Given the contract kit and the OpenCode plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-eight cases and each case passes (HC-opencode-01..28)', () => {
+  it('[HC-opencode-ids] the plugin gets the twenty-eight cases, numbered 01 to 28 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual(
-      Array.from({ length: 27 }, (_, index) => `HC-opencode-${String(index + 1).padStart(2, '0')}`),
+      Array.from({ length: 28 }, (_, index) => `HC-opencode-${String(index + 1).padStart(2, '0')}`),
     );
   });
 

@@ -16,6 +16,7 @@ import {
 import { codexTarget, codexTelemetry } from './otel/index.ts';
 import { CODEX_BINARY } from './binary.ts';
 import { codexSandboxWords } from './codex-sandbox.ts';
+import { codexBare } from './bare.ts';
 
 export const CODEX_DOCS = 'https://developers.openai.com/codex/cli';
 export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -23,8 +24,6 @@ export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
   'CODEX_API_KEY',
   'OPENAI_BASE_URL',
 ]);
-export const CODEX_NOTICE =
-  'Codex starts with its apps, plugins, browser and computer use turned off. It still loads the mcp_servers and the developer_instructions of its own config.toml. Check that file before you go.';
 export const CODEX_EFFORT = 'model_reasoning_effort=high';
 export const CODEX_NO_UPDATE_CHECK = 'check_for_update_on_startup=false';
 export const CODEX_DISABLED_FEATURES: readonly string[] = Object.freeze([
@@ -103,10 +102,10 @@ export const codexHarness: HarnessFactory = (host) =>
       ...codexSandboxWords(place),
     ],
     startEnv: noEnv,
+    bare: codexBare,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     sandbox: 'writes-confined',
-    startNotice: CODEX_NOTICE,
     telemetry: codexTarget,
     usage: codexTelemetry,
   });

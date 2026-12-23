@@ -44,6 +44,16 @@ export interface HarnessStartInput {
   readonly slot: string;
   readonly place: HarnessPlace;
 }
+export interface HarnessBare {
+  readonly args: (input: HarnessStartInput) => readonly string[];
+  readonly env: Readonly<Record<string, string>>;
+  readonly kept: string | undefined;
+}
+export const NO_BARE: HarnessBare = Object.freeze({
+  args: (): readonly string[] => [],
+  env: Object.freeze({}),
+  kept: undefined,
+});
 export interface HarnessPlugin {
   readonly id: HarnessID;
   readonly displayName: string;
@@ -73,6 +83,7 @@ export interface HarnessPlugin {
     readonly reportsStatus: boolean;
     readonly sandbox: SandboxSupport;
     readonly startNotice: string | undefined;
+    readonly bare: HarnessBare;
   };
   readonly telemetry: OtelTarget;
   readonly usage: HarnessTelemetry;

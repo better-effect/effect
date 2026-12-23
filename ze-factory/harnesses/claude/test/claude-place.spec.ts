@@ -36,7 +36,7 @@ describe('claude text reply place: unit tests generated from this BDD descriptio
     expect(words).toContain('Read,Glob,Grep,Write,Edit');
     expect(words[words.indexOf('--permission-mode') + 1]).toBe('acceptEdits');
     expect(words).not.toContain('bypassPermissions');
-    expect(words.slice(words.indexOf('--add-dir'))).toStrictEqual([
+    expect(words.slice(words.indexOf('--add-dir'), words.indexOf('--add-dir') + 4)).toStrictEqual([
       '--add-dir',
       '/run/one',
       '--add-dir',

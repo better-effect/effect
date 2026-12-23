@@ -1,8 +1,16 @@
-export { NO_DENIED, deniedOf, freshOf, keyVariablesSet, unusableReasons } from './contract.ts';
+export {
+  NO_BARE,
+  NO_DENIED,
+  deniedOf,
+  freshOf,
+  keyVariablesSet,
+  unusableReasons,
+} from './contract.ts';
 export type {
   DeniedVariables,
   Dialog,
   DialogPhase,
+  HarnessBare,
   HarnessFactory,
   HarnessHost,
   HarnessPlace,
