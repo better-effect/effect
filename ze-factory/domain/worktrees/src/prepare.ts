@@ -13,6 +13,7 @@ import {
   lockfileMismatch,
 } from './lockfile-repair.ts';
 import { SYNC_ARGS, SYNC_STEP_MS, syncMismatch, tsconfigPath } from './sync-repair.ts';
+import { branchFaultOf, passedRan, timedOut } from './prepare-ran.ts';
 
 export interface PrepareStep {
   readonly key: string;
@@ -21,7 +22,7 @@ export interface PrepareStep {
   readonly limitMs: number;
 }
 export type PrepareOutcome =
-  | { readonly kind: 'ready'; readonly logs: readonly string[] }
+  | { readonly kind: 'ready'; readonly logs: readonly string[]; readonly branchFault?: string }
   | { readonly kind: 'failed'; readonly cause: `prepare-failed: ${string}`; readonly log: string }
   | { readonly kind: 'stopped' };
 export interface StopSignal {
@@ -35,6 +36,7 @@ export interface PrepareInput {
   readonly signal: StopSignal;
   readonly git?: Pick<GitPort, 'status'>;
   readonly times?: PrepareTimes | undefined;
+  readonly changed?: readonly string[] | undefined;
 }
 export interface PrepareTimes {
   readonly stepMs: Readonly<Record<string, number>>;
@@ -48,7 +50,6 @@ const SYNC_KEY = 'nx-sync';
 const NX_PROGRAM = 'nx';
 const UNTRACKED_MARK = '??';
 const PATHS_NAMED = 5;
-const TIMEOUT_TEXT: Readonly<RegExp> = Object.freeze(/: no end after \d+ ms$/u);
 
 function prepareSteps(): readonly PrepareStep[] {
   return [
@@ -159,14 +160,6 @@ function projectAbsent(step: PrepareStep, ran: Ran): boolean {
   return nxLinesOf(ran).some((line) => line.includes(text));
 }
 
-function timedOut(ran: Ran): boolean {
-  return ran.kind === 'error' && TIMEOUT_TEXT.test(ran.text);
-}
-
-function passedRan(ran: Ran): boolean {
-  return ran.kind === 'ran' && ran.output.code === 0;
-}
-
 interface StepRun {
   readonly exec: Exec;
   readonly files: RunFiles;
@@ -175,6 +168,7 @@ interface StepRun {
   readonly log: string;
   readonly attempts: number;
   readonly syncOpen: boolean;
+  readonly faults: string[];
 }
 
 function attemptOf(work: StepRun, attempt: number, note: string): Op<Ran | undefined> {
@@ -187,7 +181,8 @@ function attemptOf(work: StepRun, attempt: number, note: string): Op<Ran | undef
   });
 }
 
-type StepEnd = 'passed' | 'failed' | 'stopped' | 'timed-out' | 'repaired' | 'sync-repaired';
+type Ended = 'passed' | 'failed' | 'stopped' | 'timed-out' | 'repaired' | 'sync-repaired';
+type StepEnd = Ended | 'branch-fault';
 
 function repairStep(times: PrepareTimes | undefined): PrepareStep {
   return {
@@ -258,6 +253,11 @@ function stepOutcome(work: StepRun): Op<StepEnd> {
       if (last === undefined) return 'stopped';
       if (passedRan(last)) return 'passed';
       if (timedOut(last)) return 'timed-out';
+      const fault = branchFaultOf(work.input.changed, last, work.step.args, work.log);
+      if (fault !== undefined) {
+        work.faults.push(fault);
+        return 'branch-fault';
+      }
       const repair = repairFor(work, last, attempt);
       if (repair !== undefined) return ctx.use(repair);
     }
@@ -306,7 +306,12 @@ type StepsEnd =
   | PrepareOutcome
   | { readonly kind: 'done'; readonly logs: readonly string[]; readonly repairs: Repairs };
 
-function runSteps(exec: Exec, files: RunFiles, input: PrepareInput): Op<StepsEnd> {
+function runSteps(
+  exec: Exec,
+  files: RunFiles,
+  run: { readonly input: PrepareInput; readonly faults: string[] },
+): Op<StepsEnd> {
+  const { input, faults } = run;
   return op('prepare-steps')(async (ctx) => {
     const logs: string[] = [];
     const repairs: Repairs = { lock: false, sync: false };
@@ -315,7 +320,8 @@ function runSteps(exec: Exec, files: RunFiles, input: PrepareInput): Op<StepsEnd
       const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
       logs.push(log);
       const syncOpen = !repairs.sync;
-      const end = await ctx.use(stepOutcome({ exec, files, input, step, log, attempts, syncOpen }));
+      const work = { exec, files, input, step, log, attempts, syncOpen, faults };
+      const end = await ctx.use(stepOutcome(work));
       if (end === 'stopped') return { kind: 'stopped' };
       if (end === 'repaired') repairs.lock = true;
       if (end === 'sync-repaired') repairs.sync = true;
@@ -378,8 +384,13 @@ export function prepareWorktree(
         log: '',
       };
     }
-    const steps = await ctx.use(runSteps(exec, files, input));
+    const faults: string[] = [];
+    const steps = await ctx.use(runSteps(exec, files, { input, faults }));
     if (steps.kind !== 'done') return steps;
-    return ctx.use(afterSteps(files, input, { before, logs: steps.logs, repairs: steps.repairs }));
+    const after = await ctx.use(
+      afterSteps(files, input, { before, logs: steps.logs, repairs: steps.repairs }),
+    );
+    const fault = faults.join('\n');
+    return after.kind === 'ready' && fault !== '' ? { ...after, branchFault: fault } : after;
   });
 }

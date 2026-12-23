@@ -157,7 +157,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     expect(gateNamesOf(made).filter((name) => name === 'clean-room')).toHaveLength(2);
     const names = await storedGatesOf(made);
     expect(names.every((name) => CACHED_GATES.includes(name))).toBe(true);
-    expect(CACHED_GATES).toStrictEqual(['vocabulary', 'preflight', 'red-lint-types']);
+    expect(CACHED_GATES).toStrictEqual(['vocabulary', 'preflight', 'red-proof', 'red-lint-types']);
     expect(CACHED_GATES).not.toContain('main-merge');
     expect(CACHED_GATES).not.toContain('frozen-paths');
   });

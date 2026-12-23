@@ -8,6 +8,7 @@ export type RunGateName =
   | 'main-merge'
   | 'frozen-paths'
   | 'preflight'
+  | 'red-proof'
   | 'red-lint-types'
   | 'clean-room'
   | 'red-scope'
@@ -58,12 +59,19 @@ export function gatesOf(state: 'red' | 'green'): readonly RunGateName[] {
       ];
 }
 
+function listedGatesOf(state: 'red' | 'green'): readonly RunGateName[] {
+  const all = gatesOf(state);
+  const at = all.indexOf('preflight') + 1;
+  return state === 'red' ? [...all.slice(0, at), 'red-proof', ...all.slice(at)] : all;
+}
+
 export function gatesFor(
   state: 'red' | 'green',
   local: readonly string[] | undefined,
 ): readonly RunGateName[] {
-  const all = gatesOf(state);
-  return local === undefined ? all : all.filter((name) => local.includes(name));
+  return local === undefined
+    ? gatesOf(state)
+    : listedGatesOf(state).filter((name) => local.includes(name));
 }
 
 export function gatesLeftOut(

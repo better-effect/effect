@@ -482,6 +482,38 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(METHODS(b)).not.toContain('removeWorktree');
   });
 
+  it('[ADWO-19B] a build of the prepare that fails on a file of the branch gives the order with the fault as its first input and no prepare-failed, and a fault on no file of the branch still fails (valid, invalid)', async () => {
+    const build = 'pnpm nx run-many -t build -p lint';
+    const line =
+      'test/guards.spec.ts(12,7): error TS2353: Object literal may only specify known properties';
+    const holder: { files?: MemoryFolder } = {};
+    const exec = async (changed: string): Promise<{ readonly b: Bed; readonly out: Prepared }> => {
+      const given = scriptedExec(
+        { [build]: [1, 1, 1] },
+        {
+          stdout: { [build]: line },
+          onCall: (input) => {
+            if (input.args.join(' ') === 'run prepare') {
+              holder.files?.texts.set(`${input.cwd ?? ''}/${HOOK_FILE}`, 'hook');
+            }
+          },
+        },
+      );
+      const b = bed({ state: 'red', git: { diff: `${changed}\n` } }, given);
+      holder.files = b.files;
+      return { b, out: valueOf(await run(prepareOrder(b.context, b.claimed))) };
+    };
+    const own = await exec('packages/kernel/test/guards.spec.ts');
+    expect(own.out.kind).toBe('ordered');
+    const names = own.out.kind === 'ordered' ? own.out.order.inputs.map((input) => input.name) : [];
+    expect(names[0]).toBe('prepare-failed.md');
+    const text = own.b.files.texts.get(`${SAMPLE_RUN_DIR}/inputs/prepare-failed.md`) ?? '';
+    expect(text).toContain('# The prepare failed on your branch: fix it');
+    expect(text).toContain(line);
+    const other = await exec('packages/other/src/a.ts');
+    expect(other.out.kind === 'failed' ? other.out.cause : '').toBe(`prepare-failed: ${build}`);
+  });
+
   it('[ADWO-20] a pull read that fails: snapshot-unreadable and no addWorktree', async () => {
     const b = bed({ state: 'code-review' });
     b.tracker.failNext('pull', 'outage');
