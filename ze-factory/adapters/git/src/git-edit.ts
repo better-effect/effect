@@ -37,6 +37,8 @@ export const REMOVE_PATH_ARGS: readonly string[] = Object.freeze([
   '--',
 ]);
 
+export const DETACH_ARGS: readonly string[] = Object.freeze(['checkout', '--detach', '--quiet']);
+const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
 const ABSENT = '000000';
 const PLAIN = '100644';
 const EXECUTABLE = '100755';
@@ -48,7 +50,10 @@ const HEAD_MODE_FIELD = 3;
 const INDEX_MODE_FIELD = 4;
 const WORKTREE_MODE_FIELD = 5;
 
-export type EditMethods = Pick<GitPort, 'changedPaths' | 'stagePaths' | 'removePaths'>;
+export type EditMethods = Pick<
+  GitPort,
+  'changedPaths' | 'stagePaths' | 'removePaths' | 'checkoutDetached'
+>;
 
 export interface EditInput {
   readonly checked: (cwd: string, args: readonly string[]) => Op<string, GitError>;
@@ -156,5 +161,12 @@ export function editMethods(input: EditInput): EditMethods {
       if (paths.length === 0) return;
       await ctx.use(checked(cwd, [...REMOVE_PATH_ARGS, ...paths]));
     });
-  return { changedPaths, stagePaths, removePaths };
+  const checkoutDetached: GitPort['checkoutDetached'] = (cwd, sha) =>
+    op<{ errors: GitError }>('git-checkout-detached')(async (ctx) => {
+      if (!SHA_FORM.test(sha)) {
+        return ctx.fail(gitFailure([...DETACH_ARGS, sha], '', 'git-checkout-sha-refused'));
+      }
+      await ctx.use(checked(cwd, [...DETACH_ARGS, sha, '--']));
+    });
+  return { changedPaths, stagePaths, removePaths, checkoutDetached };
 }

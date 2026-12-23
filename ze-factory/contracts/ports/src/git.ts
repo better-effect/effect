@@ -89,6 +89,7 @@ export interface GitPort {
   stagePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
   removePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
   head: (cwd: string) => Op<string, GitError>;
+  checkoutDetached: (cwd: string, sha: string) => Op<void, GitError>;
   standOn: (ref: string) => Op<string, GitError>;
   revParse: (ref: string, cwd?: string) => Op<string | undefined, GitError>;
   showFile: (ref: string, path: string) => Op<string | undefined, GitError>;

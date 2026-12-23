@@ -1,12 +1,17 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
-import { acquireRoom, roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
-import type { RoomAcquired } from '@better-effect/zf-worktrees';
+import { acquireRoom, isCarriedHow, roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
+import type { RoomAcquired, RoomHow } from '@better-effect/zf-worktrees';
 import { MEASURE_BASE } from './measure-kit.ts';
 import type { Scratched } from './request-kinds.ts';
 import { headOfScratch, listScratch, scratchFailure } from './scratch-request.ts';
 import type { ListedScratch, ScratchContext, ScratchTarget } from './scratch-request.ts';
+
+function howOf(how: RoomHow): 'made' | 'moved' | 'reused' {
+  if (how === 'made' || how === 'moved') return how;
+  return 'reused';
+}
 
 function logRoom(
   context: ScratchContext,
@@ -28,8 +33,8 @@ function logRoom(
     event: 'room-ready',
     detail: {
       path: got.path,
-      how: got.how === 'made' ? 'made' : 'reused',
-      reused: got.how === 'reused',
+      how: howOf(got.how),
+      reused: isCarriedHow(got.how),
       prepared: got.prepared,
     },
   });

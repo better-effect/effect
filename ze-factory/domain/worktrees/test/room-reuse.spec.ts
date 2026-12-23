@@ -103,7 +103,7 @@ function methods(git: ReturnType<typeof fakeGit>): readonly string[] {
   return git.calls.map((call) => call.method);
 }
 
-describe('room reuse: unit tests generated from this BDD description: Given a slot, the path of its room under the scratch folder of the slot, a fake git, a fake run folder and a scripted exec, When the runner acquires the room for an order and when the runner retires the rooms, Then a missing room is made and prepared once and carries a marker with the sha it was prepared at, a room of an earlier order of the same runner that is detached at the current origin/main, has no process, no changed path and no ignored work path is marked with the new run and used again with no new prepare, a room at an older main or with a change, a process or an ignored work path is removed with the plain remove and made again, a room that cannot be removed safely is kept and named and the order gets the room of its own run instead, a room of another runner is never touched, a failed prepare or a stop is reported and writes no marker, and the retire removes only the idle slot rooms of this runner and keeps and names the others (ADRU-20)', () => {
+describe('room reuse: unit tests generated from this BDD description: Given a slot, the path of its room under the scratch folder of the slot, a fake git, a fake run folder and a scripted exec, When the runner acquires the room for an order and when the runner retires the rooms, Then a missing room is made and prepared once and carries a marker with the sha it was prepared at, a room of an earlier order of the same runner that is detached at the current origin/main, has no process, no changed path and no ignored work path is marked with the new run and used again with no new prepare, a clean room of this runner with no process that is detached at an older main moves to the current main in place with a detached checkout and is prepared again over its kept build folders (ADRU-05, ADRU-30 to ADRU-37), a room on a branch or with a change, a process, an ignored work path or another instance moves nowhere and is kept or removed with the plain remove and made again, a failed checkout or a failed mark after the checkout falls back to the remove and the new room, a room that cannot be removed safely is kept and named and the order gets the room of its own run instead, a room of another runner is never touched, a failed prepare or a stop is reported and writes no marker, and the retire removes only the idle slot rooms of this runner and keeps and names the others (ADRU-20)', () => {
   it('[ADRU-01] the slot room path is the room folder under the scratch folder named after the slot, and only that shape is a slot room path (valid)', () => {
     expect(SLOT_ROOM).toBe('/main/.worktrees/scratch/slot-hd-worker-1/room');
     expect(isSlotRoomPath(ROOT, SLOT_ROOM)).toBe(true);
@@ -161,9 +161,10 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     expect(methods(git)).not.toContain('addWorktree');
   });
 
-  it('[ADRU-05] a room at an older main is removed with the plain remove and made again at the slot path and prepared again (valid)', async () => {
+  it('[ADRU-05] a clean room at an older main moves to main in place after the instance, process and change checks, is marked with the new run and prepared again over its kept folders, and nothing is removed or added (valid)', async () => {
     const git = carriedGit({
       worktrees: [{ path: SLOT_ROOM, head: MOVED, branch: undefined }],
+      gitFiles: { [`${SLOT_ROOM}::${ROOM_PREPARED_FILE}`]: `${MOVED}\n${HASH}\n` },
     });
     const files = memoryFolder(HOOKED);
     const exec = scriptedExec();
@@ -171,14 +172,25 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     expect(got).toStrictEqual({
       kind: 'ready',
       path: SLOT_ROOM,
-      how: 'made',
+      how: 'moved',
       prepared: true,
       kept: [],
     });
-    expect(git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([
-      { method: 'removeWorktree', args: [SLOT_ROOM, false] },
+    expect(git.calls.filter((call) => call.method === 'checkoutDetached')).toStrictEqual([
+      { method: 'checkoutDetached', args: [SLOT_ROOM, MAIN] },
+    ]);
+    expect(methods(git)).not.toContain('removeWorktree');
+    expect(methods(git)).not.toContain('addWorktree');
+    const order = methods(git);
+    for (const before of ['readWorktreeInstance', 'processesIn', 'status']) {
+      expect(order.indexOf(before)).toBeLessThan(order.indexOf('checkoutDetached'));
+    }
+    expect(order.indexOf('checkoutDetached')).toBeLessThan(order.lastIndexOf('markWorktree'));
+    expect(git.calls.filter((call) => call.method === 'markWorktree')).toStrictEqual([
+      { method: 'markWorktree', args: [SLOT_ROOM, RUN, INSTANCE] },
     ]);
     expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls.every((call) => call.cwd === SLOT_ROOM)).toBe(true);
     expect(await markerOf(git)).toBe(`${MAIN}\n${HASH}\n`);
   });
 
@@ -515,5 +527,128 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     expect(
       git.calls.filter((call) => call.method === 'markWorktree').map((call) => call.args[0]),
     ).toStrictEqual([RUN_ROOM]);
+  });
+
+  it('[ADRU-30] a room at an older main with no marker is prepared again after the move, and with no prepare asked it is moved and reported as not prepared (valid)', async () => {
+    const behind = [{ path: SLOT_ROOM, head: MOVED, branch: undefined }];
+    const unmarked = carriedGit({
+      worktrees: behind,
+      gitFiles: {},
+    });
+    const exec = scriptedExec();
+    const files = memoryFolder(HOOKED);
+    expect(
+      valueOf(await run(acquireRoom(unmarked, serialLock(), askOf(files, exec)))),
+    ).toMatchObject({
+      kind: 'ready',
+      how: 'moved',
+      prepared: true,
+    });
+    expect(exec.calls).toHaveLength(FIVE);
+    expect(await markerOf(unmarked)).toBe(`${MAIN}\n${HASH}\n`);
+    const bare = carriedGit({ worktrees: behind, gitFiles: {} });
+    expect(valueOf(await run(acquireRoom(bare, serialLock(), askOf(files))))).toStrictEqual({
+      kind: 'ready',
+      path: SLOT_ROOM,
+      how: 'moved',
+      prepared: false,
+      kept: [],
+    });
+  });
+
+  it('[ADRU-31] a room at an older main with a changed path or an ignored work path is not moved, it is kept, named and never forced (invalid)', async () => {
+    const behind = [{ path: SLOT_ROOM, head: MOVED, branch: undefined }];
+    for (const patch of [
+      { statuses: { [SLOT_ROOM]: [' M AGENTS.md'] } },
+      { ignored: { [SLOT_ROOM]: ['notes/todo.txt'] } },
+    ]) {
+      const git = carriedGit({ worktrees: behind, ...patch });
+      const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(memoryFolder(HOOKED)))));
+      expect(got).toMatchObject({ kind: 'ready', path: RUN_ROOM, how: 'made' });
+      expect(methods(git)).not.toContain('checkoutDetached');
+      expect(methods(git)).not.toContain('removeWorktree');
+    }
+  });
+
+  it('[ADRU-32] a room at an older main that belongs to another runner is not moved and not removed (invalid)', async () => {
+    const git = carriedGit({
+      worktrees: [{ path: SLOT_ROOM, head: MOVED, branch: undefined }],
+      instances: { [SLOT_ROOM]: 'inst-b' },
+    });
+    const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(memoryFolder(HOOKED)))));
+    expect(got).toMatchObject({ kind: 'ready', path: RUN_ROOM, how: 'made' });
+    expect(methods(git)).not.toContain('checkoutDetached');
+    expect(methods(git)).not.toContain('removeWorktree');
+  });
+
+  it('[ADRU-33] a room at an older main where a process still works is not moved and not removed (invalid)', async () => {
+    const git = carriedGit({
+      worktrees: [{ path: SLOT_ROOM, head: MOVED, branch: undefined }],
+      processes: { [SLOT_ROOM]: [{ pid: 77, command: 'node serve.js' }] },
+    });
+    const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(memoryFolder(HOOKED)))));
+    expect(got).toMatchObject({ kind: 'ready', path: RUN_ROOM, how: 'made' });
+    expect(methods(git)).not.toContain('checkoutDetached');
+    expect(methods(git)).not.toContain('removeWorktree');
+  });
+
+  it('[ADRU-34] a room on a branch at an older main is not moved, it is removed with the plain remove and made again (invalid)', async () => {
+    const git = carriedGit({
+      worktrees: [{ path: SLOT_ROOM, head: MOVED, branch: 'issue-1' }],
+    });
+    const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(memoryFolder(HOOKED)))));
+    expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'made' });
+    expect(methods(git)).not.toContain('checkoutDetached');
+    expect(git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([
+      { method: 'removeWorktree', args: [SLOT_ROOM, false] },
+    ]);
+  });
+
+  it('[ADRU-35] a checkout that fails falls back to the plain remove and a new room, and the order does not fail (exceptional)', async () => {
+    const git = carriedGit({
+      worktrees: [{ path: SLOT_ROOM, head: MOVED, branch: undefined }],
+    });
+    git.failNext('checkoutDetached', 'error: Your local changes would be overwritten');
+    const exec = scriptedExec();
+    const got = valueOf(
+      await run(acquireRoom(git, serialLock(), askOf(memoryFolder(HOOKED), exec))),
+    );
+    expect(got).toStrictEqual({
+      kind: 'ready',
+      path: SLOT_ROOM,
+      how: 'made',
+      prepared: true,
+      kept: [],
+    });
+    expect(git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([
+      { method: 'removeWorktree', args: [SLOT_ROOM, false] },
+    ]);
+    expect(methods(git)).toContain('addWorktree');
+    expect(exec.calls).toHaveLength(FIVE);
+  });
+
+  it('[ADRU-36] a mark that fails after the checkout falls back to the plain remove and a new room (exceptional)', async () => {
+    const git = carriedGit({
+      worktrees: [{ path: SLOT_ROOM, head: MOVED, branch: undefined }],
+    });
+    git.failNext('markWorktree', 'fatal: cannot write the mark');
+    const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(memoryFolder(HOOKED)))));
+    expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'made' });
+    expect(methods(git)).toContain('checkoutDetached');
+    expect(methods(git)).toContain('removeWorktree');
+    expect(methods(git)).toContain('addWorktree');
+  });
+
+  it('[ADRU-37] an origin/main that cannot be resolved moves no room, and a room already at main is marked and not moved (exceptional, valid)', async () => {
+    const behind = [{ path: SLOT_ROOM, head: MOVED, branch: undefined }];
+    const lost = carriedGit({ worktrees: behind });
+    lost.failNext('revParse', 'fatal: bad ref');
+    const failed = valueOf(await run(acquireRoom(lost, serialLock(), askOf(memoryFolder()))));
+    expect(failed).toMatchObject({ kind: 'failed' });
+    expect(methods(lost)).not.toContain('checkoutDetached');
+    const same = carriedGit();
+    const got = valueOf(await run(acquireRoom(same, serialLock(), askOf(memoryFolder(HOOKED)))));
+    expect(got).toMatchObject({ kind: 'ready', how: 'reused' });
+    expect(methods(same)).not.toContain('checkoutDetached');
   });
 });

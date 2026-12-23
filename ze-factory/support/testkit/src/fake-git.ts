@@ -257,6 +257,16 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     removePaths: (cwd, paths) => inv('removePaths', [cwd, paths], () => done),
     ignored: (cwd) => inv('ignored', [cwd], () => ok(seed.ignored?.[cwd] ?? [])),
     head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),
+    checkoutDetached: (cwd, sha) =>
+      inv('checkoutDetached', [cwd, sha], () => {
+        if (!SHA_FORM.test(sha) || !trees.some((tree) => tree.path === cwd)) {
+          return refused('checkout refused', [cwd, sha]);
+        }
+        trees = trees.map((tree) =>
+          tree.path === cwd ? { path: tree.path, head: sha, branch: undefined } : tree,
+        );
+        return done;
+      }),
     standOn: (ref) =>
       inv('standOn', [ref], () => {
         head = shaOf(ref) ?? head;
