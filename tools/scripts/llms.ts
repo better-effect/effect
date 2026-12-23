@@ -18,6 +18,7 @@ export const LLMS_TITLE = 'better-effect';
 export const LLMS_SUMMARY =
   'Typed errors, typed dependencies, structured concurrency and cancellation on native async/await.';
 export const DEFAULT_NAME = /(^|_)DEFAULTS?(_|$)/;
+const INTERNAL_PACKAGES: readonly string[] = ['@better-effect/kernel'];
 export const WRITE_TRAPS: readonly string[] = ['set', 'defineProperty', 'deleteProperty'];
 export const RELEASE_VERSION =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?$/;
@@ -55,16 +56,16 @@ export interface ApiManifest {
 
 export class ManifestError extends NamedError('ManifestError')<{ readonly message: string }> {}
 
-type JsonValue =
+type JsonCompatibleValue =
   | null
   | boolean
   | number
   | string
-  | readonly JsonValue[]
-  | { readonly [key: string]: JsonValue };
+  | readonly JsonCompatibleValue[]
+  | { readonly [key: string]: JsonCompatibleValue };
 
 const NOT_STATIC: unique symbol = Symbol('not static');
-type Static = JsonValue | typeof NOT_STATIC;
+type Static = JsonCompatibleValue | typeof NOT_STATIC;
 
 interface Context {
   readonly program: ts.Program;
@@ -78,11 +79,11 @@ function compareText(left: string, right: string): number {
 }
 
 // oxlint-disable-next-line local/no-guard-copy -- narrows a JsonValue to a JSON object type
-function isJsonObject(value: JsonValue): value is Readonly<Record<string, JsonValue>> {
+function isJsonRecord(value: JsonCompatibleValue): value is Readonly<Record<string, JsonCompatibleValue>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
+function isJsonList(value: JsonCompatibleValue): value is readonly JsonCompatibleValue[] {
   return isArray(value);
 }
 
@@ -144,13 +145,13 @@ function readLiteral(node: ts.Expression): Static {
 }
 
 function readElements(context: Context, elements: readonly ts.Expression[]): Static {
-  const items: JsonValue[] = [];
+  const items: JsonCompatibleValue[] = [];
   for (const element of elements) {
     const spread = ts.isSpreadElement(element);
     const value = readStatic(context, spread ? element.expression : element);
     if (value === NOT_STATIC) return NOT_STATIC;
     if (!spread) items.push(value);
-    else if (isJsonArray(value)) items.push(...value);
+    else if (isJsonList(value)) items.push(...value);
     else return NOT_STATIC;
   }
   return items;
@@ -173,7 +174,7 @@ function readMember(context: Context, member: ts.ObjectLiteralElementLike): Stat
 }
 
 function readObject(context: Context, node: ts.ObjectLiteralExpression): Static {
-  const entries: [string, JsonValue][] = [];
+  const entries: [string, JsonCompatibleValue][] = [];
   for (const member of node.properties) {
     const key = ts.isSpreadAssignment(member) ? undefined : propertyName(member.name);
     const value = key === undefined ? NOT_STATIC : readMember(context, member);
@@ -198,7 +199,7 @@ function readDeclaration(context: Context, symbol: ts.Symbol | undefined): Stati
 
 function readProperty(context: Context, node: ts.PropertyAccessExpression): Static {
   const owner = readStatic(context, node.expression);
-  if (owner === NOT_STATIC || !isJsonObject(owner)) return NOT_STATIC;
+  if (owner === NOT_STATIC || !isJsonRecord(owner)) return NOT_STATIC;
   const found = Object.entries(owner).find(([key]) => key === node.name.text);
   return found === undefined ? NOT_STATIC : found[1];
 }
@@ -298,7 +299,7 @@ function entryOf(context: Context, entry: ApiEntry): ManifestEntry {
   };
 }
 
-function readManifestJson(root: string, entry: ApiEntry): Readonly<Record<string, unknown>> {
+function readPackageManifest(root: string, entry: ApiEntry): Readonly<Record<string, unknown>> {
   const packages = path.join(root, 'packages');
   const [folder = ''] = path.relative(packages, entry.file).split(path.sep);
   const parsed: unknown = JSON.parse(
@@ -337,7 +338,7 @@ function packageOf(
   entries: readonly ApiEntry[],
 ): ManifestPackage {
   const [first] = entries;
-  const manifest = first === undefined ? {} : readManifestJson(root, first);
+  const manifest = first === undefined ? {} : readPackageManifest(root, first);
   const description = manifest['description'];
   return {
     name,
@@ -356,7 +357,15 @@ function apiFailure(result: Result<unknown, { readonly message: string }>): neve
 export function buildManifest(root: string): ApiManifest {
   const found = publicEntries(root);
   if (found.kind !== 'ok') return apiFailure(found);
-  const entries = found.value;
+  const entries = found.value.filter((entry) => !INTERNAL_PACKAGES.includes(entry.packageName));
+  if (entries.length === 0) {
+    return panic(
+      new ManifestError({
+        message:
+          'llms: no published package is left to list; the internal packages (@better-effect/kernel) are left out',
+      }),
+    );
+  }
   const api = readPublicApi(root, entries);
   if (api.kind !== 'ok') return apiFailure(api);
   const { program } = api.value;
