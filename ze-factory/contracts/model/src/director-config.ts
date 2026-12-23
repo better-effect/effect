@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_WORKERS, TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
+import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
@@ -108,7 +108,6 @@ export interface BaseFollowConfig {
   readonly installOnMove: boolean;
 }
 export interface RunnerTuning {
-  readonly maxWorkers: number;
   readonly breakers: BreakerConfig;
   readonly retention: RetentionConfig;
   readonly disk: DiskConfig;
@@ -119,10 +118,8 @@ export interface RunnerTuning {
   readonly measureMinutes: number;
   readonly base: BaseFollowConfig;
 }
-export const MAX_WORKERS_CEILING = 16;
 export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
 export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
-  maxWorkers: DEFAULT_MAX_WORKERS,
   breakers: Object.freeze({
     environmentFailures: Object.freeze({ count: 6, windowMinutes: 30 }),
     gateFaultsInRow: 2,

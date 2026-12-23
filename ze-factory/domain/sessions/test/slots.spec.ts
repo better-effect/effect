@@ -4,6 +4,7 @@ import {
   jobSlotName,
   jobSlotsOf,
   slotName,
+  slotStatesOf,
   slotsOf,
   summaryLines,
   usable,
@@ -246,5 +247,21 @@ describe('slots: unit tests generated from this BDD description: Given an answer
     const refused = jobSlotsOf({ login: 'octo', machine: 'mbp', prefix, jobs: [triage] });
     expect(failureOf(refused).check).toBe('slot-name');
     expect(failureOf(refused).message).toContain(`${prefix}-triage`);
+  });
+
+  it('[ADSL-11] slotStatesOf gives the stages of a line to each slot of that line, and no entry to the slots of a line with no stages (valid)', () => {
+    const answer = sampleAnswer({
+      lines: [
+        { harness: 'claude', model: 'claude-fable-5-2', workers: 1, states: ['plan'] },
+        { harness: 'claude', model: 'claude-opus-5-5', workers: 2 },
+        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 2, states: ['red', 'green'] },
+      ],
+    });
+    expect([...slotStatesOf(answer)]).toStrictEqual([
+      ['mbp-worker-1', ['plan']],
+      ['mbp-worker-4', ['red', 'green']],
+      ['mbp-worker-5', ['red', 'green']],
+    ]);
+    expect(slotStatesOf(sampleAnswer()).size).toBe(0);
   });
 });

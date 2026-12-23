@@ -44,7 +44,7 @@ export const HARNESS_RULES: readonly ExecRule[] = [
   { match: ['codex', 'debug', 'models'], output: { stdout: CODEX_MODELS } },
   { match: ['bash', 'telemetry.sh', '--check'], output: { stdout: 'OK   logs\n' } },
 ];
-export const REPLIES = ['', 'mbp', '1', '1', 'n', '1', '1'];
+export const REPLIES = ['', 'mbp', '1', '1', '', 'n', '1', '1', ''];
 export const WITH_CONFIG = ['--config', CONFIG_FILE];
 export const STUB_RUN = [...WITH_CONFIG, '--hc', 'node stub.ts'];
 

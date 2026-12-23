@@ -15,6 +15,7 @@ import {
   statusLines,
   jobSummaryLines,
   summaryLines,
+  untakenLines,
 } from '../src/summary.ts';
 import type { JobSummaryInput, SummaryInput } from '../src/summary.ts';
 import { codexHarness } from '@better-effect/zf-harness-codex';
@@ -433,5 +434,33 @@ describe('summary: unit tests generated from this BDD description: Given the rep
     expect(plain.some((line) => line.includes('--allow-unpriced'))).toBe(false);
     const flagged = summaryLines(input({ flags: sampleFlags({ allowUnpriced: true }) }));
     expect(flagged).toContain('Cap: --allow-unpriced');
+  });
+
+  it('[AD-SUM-21] the summary shows the stages of a line, and names the stages that no worker of the machine takes (valid)', () => {
+    const plain = summaryLines(input({}));
+    expect(plain.some((line) => line.includes('stages:'))).toBe(false);
+    expect(plain.some((line) => line.startsWith('No worker of this machine takes'))).toBe(false);
+    const staged = sampleAnswer({
+      machine: 'mbp',
+      prefix: 'mbp',
+      lines: [
+        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 2, states: ['red', 'green'] },
+        { harness: 'codex', model: 'gpt-6-luna', workers: 1, states: ['red-review'] },
+      ],
+    });
+    const shown = summaryLines(input({ answer: staged }));
+    expect(shown).toContain('claude  claude-sonnet-5-5  Anthropic  x2  stages: red, green');
+    expect(shown).toContain(
+      'No worker of this machine takes: plan, plan-review, code-review, merge, decide. Another machine must take them.',
+    );
+    const open = sampleAnswer({
+      machine: 'mbp',
+      prefix: 'mbp',
+      lines: [
+        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 2, states: ['red'] },
+        { harness: 'codex', model: 'gpt-6-luna', workers: 1 },
+      ],
+    });
+    expect(untakenLines(open)).toStrictEqual([]);
   });
 });

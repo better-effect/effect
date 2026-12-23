@@ -3,11 +3,12 @@ import type { Op } from '@better-effect/kernel';
 import { orElse } from '@better-effect/core';
 import { constant } from './check-line.ts';
 import type { CheckLine, MachineReport } from './checks.ts';
-import { Declined, DEFAULT_BASE_REF } from '@better-effect/zf-model';
+import { Declined, DEFAULT_BASE_REF, WORK_STATE_NAMES } from '@better-effect/zf-model';
 import { VENDOR_LINE, isLive, jobSlotNameOf, newestLease, twinOf } from '@better-effect/zf-jobs';
 import type { JobLease } from '@better-effect/zf-jobs';
 import type {
   Answer,
+  AnswerLine,
   DirectorState,
   Flags,
   HarnessID,
@@ -185,6 +186,19 @@ function holdLine(hold: Hold): string {
     : `${head} Your go lifts it.`;
 }
 
+function stagesText(line: AnswerLine): string {
+  return line.states === undefined ? '' : `  stages: ${line.states.join(', ')}`;
+}
+
+export function untakenLines(answer: Answer): readonly string[] {
+  const untaken = WORK_STATE_NAMES.filter((state) =>
+    answer.lines.every((line) => line.states?.includes(state) === false),
+  );
+  return untaken.length === 0
+    ? []
+    : [`No worker of this machine takes: ${untaken.join(', ')}. Another machine must take them.`];
+}
+
 export function summaryLines(input: SummaryInput): readonly string[] {
   const { answer, flags, hold } = input;
   const total = answer.lines.reduce((sum, line) => sum + line.workers, 0);
@@ -192,8 +206,9 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     `Login: ${answer.login}  Machine: ${answer.machine}  Prefix: ${answer.prefix}`,
     ...answer.lines.map(
       (line) =>
-        `${line.harness}  ${line.model}  ${vendorOf(input.report, line.harness, line.model)}  x${String(line.workers)}`,
+        `${line.harness}  ${line.model}  ${vendorOf(input.report, line.harness, line.model)}  x${String(line.workers)}${stagesText(line)}`,
     ),
+    ...untakenLines(answer),
     `Slots: ${input.slots.join(', ')}`,
     `Workers: ${String(total)}`,
     ...(input.jobs === undefined ? [] : jobSummaryLines(input.jobs)),

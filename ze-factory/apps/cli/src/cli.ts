@@ -227,14 +227,13 @@ function answerOf(
     readonly login: string;
     readonly usable: MachineReport['usable'];
     readonly leftOut: readonly string[];
-    readonly maxWorkers: number;
   },
   deps: ContributeDeps,
   ask: AskDeps,
 ): Op<Answer, CheckFailed | StateError> {
-  const { flags, login, usable, maxWorkers, leftOut } = input;
+  const { flags, login, usable, leftOut } = input;
   if (deps.restart <= 0) {
-    return readOrAsk({ setup: flags.setup, login, usable, host: deps.host, maxWorkers }, ask);
+    return readOrAsk({ setup: flags.setup, login, usable, host: deps.host }, ask);
   }
   return readForRestart(
     { login, usable, leftOut },
@@ -251,10 +250,9 @@ function answerInputOf(input: {
   readonly flags: Flags;
   readonly login: string;
   readonly report: MachineReport;
-  readonly maxWorkers: number;
 }): Parameters<typeof answerOf>[0] {
-  const { flags, login, report, maxWorkers } = input;
-  return { flags, login, usable: report.usable, leftOut: report.leftOut ?? [], maxWorkers };
+  const { flags, login, report } = input;
+  return { flags, login, usable: report.usable, leftOut: report.leftOut ?? [] };
 }
 
 function restartOf(deps: ContributeDeps): { readonly restart?: true } {
@@ -303,9 +301,7 @@ function startPlan(
     if (checked instanceof CheckFailed) return ctx.fail(checked);
     const { login, policy } = checked;
     const ask = askDepsOf(deps);
-    const read = await ctx.use(
-      answerOf(answerInputOf({ flags, login, report, maxWorkers: config.maxWorkers }), deps, ask),
-    );
+    const read = await ctx.use(answerOf(answerInputOf({ flags, login, report }), deps, ask));
     const tracker = leaseTrackerOf(deps, { flags, config, repository, login, read }, checkTracker);
     const { answer, summary } = await ctx.use(
       readJobs(

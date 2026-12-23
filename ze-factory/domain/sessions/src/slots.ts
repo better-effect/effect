@@ -9,6 +9,7 @@ import type {
   JobName,
   SlotRecord,
   SlotRole,
+  WorkState,
 } from '@better-effect/zf-model';
 import type { SlotReport } from './session-types.ts';
 
@@ -79,6 +80,18 @@ export function slotsOf(
     }
   }
   return ok(plans);
+}
+
+export function slotStatesOf(answer: Answer): ReadonlyMap<string, readonly WorkState[]> {
+  const found = new Map<string, readonly WorkState[]>();
+  let count = 0;
+  for (const line of answer.lines) {
+    for (let each = 0; each < line.workers; each += 1) {
+      count += 1;
+      if (line.states !== undefined) found.set(slotName(answer.prefix, count), line.states);
+    }
+  }
+  return found;
 }
 
 export function jobSlotsOf(input: {

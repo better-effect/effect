@@ -2,7 +2,6 @@ import { describe, expect, it } from '@rstest/core';
 import {
   DEFAULT_GATE_TIMES,
   DEFAULT_TUNING,
-  MAX_WORKERS_CEILING,
   gateTimesOf,
   holdPolicyOf,
   trackerWaitMs,
@@ -13,9 +12,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
 describe('director tuning: unit tests generated from this BDD description: Given the tuning keys of the runner with today values as defaults, When a breaker asks for the back-off policy of a hold and a gate asks for its times, Then the runner scope, the vendor scope, the job park and the other slot parks each read their own keys, and a gate with no entry gets the default times', () => {
-  it('[ADHO-13] the defaults are the values of today and the worker ceiling is 16 (valid)', () => {
-    expect(DEFAULT_TUNING.maxWorkers).toBe(10);
-    expect(MAX_WORKERS_CEILING).toBe(16);
+  it('[ADHO-13] the defaults are the values of today and no key limits the count of workers (valid)', () => {
+    expect(Object.keys(DEFAULT_TUNING)).not.toContain('maxWorkers');
     expect(DEFAULT_TUNING.breakers).toStrictEqual({
       environmentFailures: { count: 6, windowMinutes: 30 },
       gateFaultsInRow: 2,

@@ -12,7 +12,13 @@ import { startBeat, beatInputOf } from '@better-effect/zf-claims';
 import type { StateError, HarnessID, SlotRecord, WorktreeRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
 import type { PrepareContext, RequestContext } from '@better-effect/zf-work-order';
-import { launchMemory, DEFAULT_SHELL, shellKindOf, endSession } from '@better-effect/zf-sessions';
+import {
+  launchMemory,
+  DEFAULT_SHELL,
+  shellKindOf,
+  endSession,
+  slotStatesOf,
+} from '@better-effect/zf-sessions';
 import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
@@ -170,6 +176,7 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
 export function candidatePortsOf(c: WiringContext): CandidatePorts {
   const candidates = c.memory.candidates;
   const startRefusal = startRefusalOf(c);
+  const lineStates = slotStatesOf(c.plan.answer);
   return {
     ...claimPortsOf(c),
     core: c.core,
@@ -180,6 +187,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     first: c.plan.flags.first,
     once: c.plan.flags.once,
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
+    slotStates: (slot) => lineStates.get(slot),
     noDecision: c.plan.config.decide.excludedModels,
     memory: candidates,
     startFinding: {

@@ -265,11 +265,15 @@ export const ANSWER_SCHEMA = Object.freeze(
       machine: text(),
       prefix: text(),
       lines: listOf(
-        record({
-          harness: { type: 'string', pattern: HARNESS_ID },
-          model: text(),
-          workers: whole(),
-        }),
+        record(
+          {
+            harness: { type: 'string', pattern: HARNESS_ID },
+            model: text(),
+            workers: whole(),
+            states: listOf(choice(WORK_STATE_NAMES)),
+          },
+          ['states'],
+        ),
       ),
       jobs: listOf(
         record({

@@ -8,17 +8,19 @@ import { failLine } from '@better-effect/zf-model';
 import type { StateError, Knowledge, StartPlan } from '@better-effect/zf-model';
 import { knowledgeOfPlan } from '@better-effect/zf-process-rules';
 import type { DirectorEnd, LoopDeps } from './loop-context.ts';
-import { slotsOf } from '@better-effect/zf-sessions';
+import { slotStatesOf, slotsOf } from '@better-effect/zf-sessions';
 import type { SlotPlan } from '@better-effect/zf-sessions';
 
 export const DRY_RUN_HEAD = 'dry run: nothing is written to the tracker and no session starts';
 
 function workerOfPlan(slot: SlotPlan, plan: StartPlan): Worker {
+  const own = statesOf(slot.model, plan.config.decide.excludedModels);
+  const allowed: readonly string[] | undefined = slotStatesOf(plan.answer).get(slot.slot);
   return {
     id: slot.agentId,
     model: slot.model,
     vendor: slot.vendor,
-    states: statesOf(slot.model, plan.config.decide.excludedModels),
+    states: allowed === undefined ? own : own.filter((state) => allowed.includes(state)),
     sameVendorAllowed: plan.vendorPolicy.unknownAuthorsAllowed === true,
     vendorRules: plan.vendorPolicy.vendors ?? [],
   };

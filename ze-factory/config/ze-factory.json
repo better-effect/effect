@@ -113,7 +113,6 @@
     "\\.feature\\.md$",
     "^tools/lint-fixtures/"
   ],
-  "maxWorkers": 10,
   "breakers": {
     "environmentFailures": { "count": 6, "windowMinutes": 30 },
     "gateFaultsInRow": 2,

@@ -6,12 +6,19 @@ import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
 import { decodeJobLines } from './choose-jobs.ts';
-import type { CheckFailed, StateError, Answer, AnswerLine, JobLine } from '@better-effect/zf-model';
+import type {
+  CheckFailed,
+  StateError,
+  Answer,
+  AnswerLine,
+  JobLine,
+  WorkState,
+} from '@better-effect/zf-model';
 import {
   isoOf,
   MACHINE_PATTERN,
-  DEFAULT_MAX_WORKERS,
   PREFIX_PATTERN,
+  WORK_STATE_NAMES,
   answerProblems,
   isAnswer,
 } from '@better-effect/zf-model';
@@ -36,12 +43,15 @@ export const DEFAULT_MACHINE = 'machine';
 export const PREFIX_QUESTION =
   'Prefix of your slots ([a-z][a-z0-9]{0,15}). Choose a prefix that no slot of your other session tool uses on this machine:';
 
+export const ALL_STAGES = 'all';
+export const STAGES_EXPECTED = `all, or stages of ${WORK_STATE_NAMES.join(', ')}`;
+export const STAGES_QUESTION = `Which stages may these workers take? (${STAGES_EXPECTED}) [all]:`;
+
 export interface AskInput {
   readonly setup: boolean;
   readonly login: string;
   readonly usable: readonly UsableHarness[];
   readonly host: string;
-  readonly maxWorkers?: number;
 }
 const WHOLE_NUMBER: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 const YES: readonly string[] = Object.freeze(['y', 'yes']);
@@ -77,17 +87,14 @@ export function defaultMachine(host: string): string {
   return `${head}-${hashOf(whole)}`;
 }
 
-function lineProblem(
-  line: AnswerLine,
-  usable: readonly UsableHarness[],
-  maxWorkers: number,
-): string | undefined {
+function lineProblem(line: AnswerLine, usable: readonly UsableHarness[]): string | undefined {
   const found = usable.find((item) => item.harness.id === line.harness);
   if (found === undefined) return `${line.harness} is not usable on this machine`;
   if (!found.offer.kept.some((item) => item.model === line.model)) {
     return `${line.harness} no longer offers ${line.model}`;
   }
-  return Number.isInteger(line.workers) && line.workers >= 1 && line.workers <= maxWorkers
+  if (line.states?.length === 0) return `the line of ${line.model} names no stage`;
+  return Number.isSafeInteger(line.workers) && line.workers >= 1
     ? undefined
     : `${String(line.workers)} workers is out of range`;
 }
@@ -96,7 +103,6 @@ export function answerProblem(
   answer: Answer,
   login: string,
   usable: readonly UsableHarness[],
-  maxWorkers: number = DEFAULT_MAX_WORKERS,
 ): string | undefined {
   if (answer.login !== login) return `the saved answer is for ${answer.login}, not ${login}`;
   if (!MACHINE_PATTERN.test(answer.machine)) return 'the machine name is not valid';
@@ -104,21 +110,26 @@ export function answerProblem(
   const keys = answer.lines.map((line) => `${line.harness} ${line.model}`);
   if (new Set(keys).size !== keys.length) return 'a harness and model appear twice';
   const total = answer.lines.reduce((sum, line) => sum + line.workers, 0);
-  if (total < 1 || total > maxWorkers) return `${String(total)} workers is out of range`;
-  return answer.lines
-    .map((line) => lineProblem(line, usable, maxWorkers))
-    .find((text) => text !== undefined);
+  if (total < 1) return `${String(total)} workers is out of range`;
+  return answer.lines.map((line) => lineProblem(line, usable)).find((text) => text !== undefined);
 }
 
 function patternParser(pattern: Readonly<RegExp>): (text: string) => string | undefined {
   return (text) => (pattern.test(text) ? text : undefined);
 }
 
-function countParser(most: number): (text: string) => number | undefined {
-  return (text) => {
-    const count = WHOLE_NUMBER.test(text) ? Number(text) : undefined;
-    return count !== undefined && count <= most ? count : undefined;
-  };
+function countParser(text: string): number | undefined {
+  const count = WHOLE_NUMBER.test(text) ? Number(text) : undefined;
+  return count !== undefined && Number.isSafeInteger(count) ? count : undefined;
+}
+
+export function stagesParser(text: string): readonly WorkState[] | typeof ALL_STAGES | undefined {
+  const lower = text.toLowerCase();
+  if (lower === '' || lower === ALL_STAGES) return ALL_STAGES;
+  const named = lower.split(/[\s,]+/u).filter((word) => word !== '');
+  if (named.some((word) => !WORK_STATE_NAMES.some((state) => state === word))) return undefined;
+  const stages = WORK_STATE_NAMES.filter((state) => named.includes(state));
+  return stages.length === WORK_STATE_NAMES.length ? ALL_STAGES : stages;
 }
 
 function yesParser(text: string): boolean | undefined {
@@ -129,15 +140,13 @@ function yesParser(text: string): boolean | undefined {
 
 function harnessLines(
   item: UsableHarness,
-  room: number,
   prompter: Prompter,
 ): Op<readonly AnswerLine[], CheckFailed> {
   const kind = item.harness.id;
   return op<{ errors: CheckFailed }>('ask-harness')(async (ctx) => {
     const lines: AnswerLine[] = [];
-    let left = room;
     let models = item.offer.kept;
-    while (left > 0 && models.length > 0) {
+    while (models.length > 0) {
       if (lines.length > 0) {
         const more = await ctx.use(
           ask(prompter, `One more line for ${kind}? (y/n):`, yesParser, 'y or n'),
@@ -147,9 +156,9 @@ function harnessLines(
       const count = await ctx.use(
         ask(
           prompter,
-          `How many workers on ${kind}? (0 to ${String(left)}):`,
-          countParser(left),
-          `a whole number from 0 to ${String(left)}`,
+          `How many workers on ${kind}? (0 or more):`,
+          countParser,
+          'a whole number, 0 or more',
         ),
       );
       if (count === 0) break;
@@ -166,9 +175,14 @@ function harnessLines(
       );
       const chosen = models[at];
       if (chosen === undefined) break;
-      lines.push({ harness: kind, model: chosen.model, workers: count });
+      const stages = await ctx.use(ask(prompter, STAGES_QUESTION, stagesParser, STAGES_EXPECTED));
+      lines.push({
+        harness: kind,
+        model: chosen.model,
+        workers: count,
+        ...(stages === ALL_STAGES ? {} : { states: stages }),
+      });
       models = models.filter((offered) => offered.model !== chosen.model);
-      left -= count;
     }
     return lines;
   });
@@ -192,12 +206,9 @@ function questions(
     const prefix = await ctx.use(
       ask(deps.prompter, PREFIX_QUESTION, patternParser(PREFIX_PATTERN), '[a-z][a-z0-9]{0,15}'),
     );
-    const maxWorkers = input.maxWorkers ?? DEFAULT_MAX_WORKERS;
     const lines: AnswerLine[] = [];
     for (const item of input.usable) {
-      const total = lines.reduce((sum, line) => sum + line.workers, 0);
-      if (total >= maxWorkers) break;
-      lines.push(...(await ctx.use(harnessLines(item, maxWorkers - total, deps.prompter))));
+      lines.push(...(await ctx.use(harnessLines(item, deps.prompter))));
     }
     if (lines.length === 0) {
       return ctx.fail(answerFailure('nothing chosen', 'choose at least one worker'));
@@ -230,7 +241,7 @@ export function readOrAsk(input: AskInput, deps: AskDeps): Op<Answer, CheckFaile
     if (
       !input.setup &&
       saved !== undefined &&
-      answerProblem(saved, input.login, input.usable, input.maxWorkers) === undefined
+      answerProblem(saved, input.login, input.usable) === undefined
     ) {
       return saved;
     }

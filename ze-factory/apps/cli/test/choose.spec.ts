@@ -11,7 +11,9 @@ import {
   decodeJobLines,
   defaultMachine,
   PREFIX_QUESTION,
+  STAGES_QUESTION,
   readOrAsk,
+  stagesParser,
 } from '../src/choose.ts';
 import { jobChoiceOf } from '../src/choose-jobs.ts';
 import { VENDOR_LINE } from '@better-effect/zf-jobs';
@@ -52,7 +54,6 @@ async function asked(
     readonly saved?: string;
     readonly setup?: boolean;
     readonly host?: string;
-    readonly maxWorkers?: number;
   } = {},
 ): Promise<Asked> {
   const prompter = fakePrompter(replies);
@@ -64,7 +65,6 @@ async function asked(
         login: 'octo',
         usable: USABLE,
         host: over.host ?? 'mbp.local',
-        ...(over.maxWorkers === undefined ? {} : { maxWorkers: over.maxWorkers }),
       },
       { prompter, answers: files.answers, now: () => SAMPLE_TIME },
     ),
@@ -86,7 +86,7 @@ function failureOf(found: Asked): CheckFailed {
     : unreachable('expected a CheckFailed');
 }
 
-const TWO_LINES = ['', 'mbp', '2', '1', 'n', '1', '1'];
+const TWO_LINES = ['', 'mbp', '2', '1', '', 'n', '1', '1', ''];
 
 function saved(over: Partial<Answer> = {}): string {
   return JSON.stringify(sampleAnswer({ machine: 'mbp', prefix: 'mbp', ...over }));
@@ -197,11 +197,13 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     expect(found.prompter.asked).toStrictEqual([
       'Machine name ([a-z][a-z0-9-]{0,15}) [mbp-local]:',
       PREFIX_QUESTION,
-      'How many workers on claude? (0 to 10):',
+      'How many workers on claude? (0 or more):',
       'Which model? (number):',
+      STAGES_QUESTION,
       'One more line for claude? (y/n):',
-      'How many workers on codex? (0 to 8):',
+      'How many workers on codex? (0 or more):',
       'Which model? (number):',
+      STAGES_QUESTION,
     ]);
     expect(found.prompter.said).toStrictEqual([
       '  1. claude-sonnet-5-5 (Anthropic)',
@@ -224,12 +226,12 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
   it('[AD-CHO-04] the saved answer names a model that the harness no longer offers: the questions come again (invalid)', async () => {
     const old = saved({ lines: [{ harness: 'claude', model: 'claude-opus-4', workers: 1 }] });
     const found = await asked(TWO_LINES, { saved: old });
-    expect(found.prompter.asked).toHaveLength(7);
+    expect(found.prompter.asked).toHaveLength(9);
     expect(answerOf(found).lines[0]?.model).toBe('claude-sonnet-5-5');
     const other = await asked(TWO_LINES, { saved: saved({ login: 'someone' }) });
-    expect(other.prompter.asked).toHaveLength(7);
+    expect(other.prompter.asked).toHaveLength(9);
     const gone = saved({ lines: [{ harness: 'grok', model: 'grok-4.7', workers: 1 }] });
-    expect((await asked(TWO_LINES, { saved: gone })).prompter.asked).toHaveLength(7);
+    expect((await asked(TWO_LINES, { saved: gone })).prompter.asked).toHaveLength(9);
   });
 
   it('[AD-CHO-05] the prefix Team_1 prints the pattern and the question comes again (invalid)', async () => {
@@ -252,7 +254,7 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     );
   });
 
-  it('[AD-CHO-07] a saved answer with a total of 11 workers is refused, and 11 is out of range in the questions (invalid)', async () => {
+  it('[AD-CHO-07] a saved answer with a total of 11 workers is used with no question, and a count that is no whole number is asked again (invalid)', async () => {
     const eleven = saved({
       lines: [
         { harness: 'claude', model: 'claude-sonnet-5-5', workers: 6 },
@@ -261,10 +263,11 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     });
     const decoded = decodeAnswer(eleven);
     if (decoded.kind !== 'ok') return unreachable('expected a decoded answer');
-    expect(answerProblem(decoded.value, 'octo', USABLE)).toBe('11 workers is out of range');
-    const found = await asked(['', 'mbp', '11', '2', '1', 'no', '0'], { saved: eleven });
+    expect(answerProblem(decoded.value, 'octo', USABLE)).toBeUndefined();
+    expect((await asked([], { saved: eleven })).prompter.asked).toStrictEqual([]);
+    const found = await asked(['', 'mbp', '-1', '2', '1', '', 'no', '0']);
     expect(found.prompter.said).toContain(
-      'contribute: "11" is not valid. Expected a whole number from 0 to 10.',
+      'contribute: "-1" is not valid. Expected a whole number, 0 or more.',
     );
     expect(answerOf(found).lines).toStrictEqual([
       { harness: 'claude', model: 'claude-sonnet-5-5', workers: 2 },
@@ -291,7 +294,7 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
 
   it('[AD-CHO-10] answer.json is no JSON: it counts as missing and the questions come (exceptional)', async () => {
     const found = await asked(TWO_LINES, { saved: '{not json' });
-    expect(found.prompter.asked).toHaveLength(7);
+    expect(found.prompter.asked).toHaveLength(9);
     expect(answerOf(found).prefix).toBe('mbp');
     const bad = decodeAnswer('{"version":2}');
     if (bad.kind !== 'failure') return unreachable(`expected a failure, got ${bad.kind}`);
@@ -313,7 +316,7 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
       { job: 'sweep', harness: 'claude', model: 'claude-sonnet-5-5', everyMinutes: 30 },
     ] as const;
     const found = await asked(TWO_LINES, { saved: saved({ jobs }), setup: true });
-    expect(found.prompter.asked).toHaveLength(7);
+    expect(found.prompter.asked).toHaveLength(9);
     expect(answerOf(found).jobs).toStrictEqual(jobs);
   });
 
@@ -334,52 +337,105 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     return undefined;
   });
 
-  it('[AD-CHO-26] 9 workers typed on one harness are accepted, and 11 are refused with the range of 10 (valid)', async () => {
-    const nine = await asked(['', 'mbp', '9', '1', 'n', '1', '1']);
+  it('[AD-CHO-26] 9 workers typed on one harness are accepted, and 11 are accepted too (valid)', async () => {
+    const nine = await asked(['', 'mbp', '9', '1', '', 'n', '1', '1', '']);
     expect(answerOf(nine).lines).toStrictEqual([
       { harness: 'claude', model: 'claude-sonnet-5-5', workers: 9 },
       { harness: 'codex', model: 'gpt-6-luna', workers: 1 },
     ]);
-    expect(nine.prompter.asked).toContain('How many workers on codex? (0 to 1):');
-    const eleven = await asked(['', 'mbp', '11', '10', '1', '0']);
-    expect(eleven.prompter.said).toContain(
-      'contribute: "11" is not valid. Expected a whole number from 0 to 10.',
-    );
-    expect(answerOf(eleven).lines[0]?.workers).toBe(10);
+    expect(nine.prompter.asked).toContain('How many workers on codex? (0 or more):');
+    const eleven = await asked(['', 'mbp', '11', '1', '', 'n', '0']);
+    expect(eleven.prompter.said.filter((line) => line.startsWith('contribute:'))).toStrictEqual([]);
+    expect(answerOf(eleven).lines).toStrictEqual([
+      { harness: 'claude', model: 'claude-sonnet-5-5', workers: 11 },
+    ]);
   });
 
-  it('[AD-CHO-27] a saved answer of 11 workers is refused and 10 workers are in range (invalid)', () => {
+  it('[AD-CHO-27] a saved answer of 11 workers on one line is in range, and a line of 0 workers is refused (invalid)', () => {
     const eleven = sampleAnswer({
       machine: 'mbp',
       prefix: 'mbp',
       lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 11 }],
     });
-    expect(answerProblem(eleven, 'octo', USABLE)).toBe('11 workers is out of range');
-    const ten = sampleAnswer({
+    expect(answerProblem(eleven, 'octo', USABLE)).toBeUndefined();
+    const none = sampleAnswer({
       machine: 'mbp',
       prefix: 'mbp',
-      lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 10 }],
+      lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 0 }],
     });
-    expect(answerProblem(ten, 'octo', USABLE)).toBeUndefined();
+    expect(answerProblem(none, 'octo', USABLE)).toBe('0 workers is out of range');
   });
 
-  it('[AD-CHO-28] maxWorkers 1 asks the first harness once and nothing for the second (exceptional)', async () => {
-    const found = await asked(['', 'mbp', '1', '1'], { maxWorkers: 1 });
+  it('[AD-CHO-28] 40 workers on the first harness still ask each of its models and the second harness (exceptional)', async () => {
+    const found = await asked(['', 'mbp', '40', '1', '', 'y', '3', '1', '', '14', '1', '']);
     expect(found.prompter.asked).toStrictEqual([
       'Machine name ([a-z][a-z0-9-]{0,15}) [mbp-local]:',
       PREFIX_QUESTION,
-      'How many workers on claude? (0 to 1):',
+      'How many workers on claude? (0 or more):',
       'Which model? (number):',
+      STAGES_QUESTION,
+      'One more line for claude? (y/n):',
+      'How many workers on claude? (0 or more):',
+      'Which model? (number):',
+      STAGES_QUESTION,
+      'How many workers on codex? (0 or more):',
+      'Which model? (number):',
+      STAGES_QUESTION,
     ]);
     expect(answerOf(found).lines).toStrictEqual([
-      { harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 },
+      { harness: 'claude', model: 'claude-sonnet-5-5', workers: 40 },
+      { harness: 'claude', model: 'claude-opus-5-5', workers: 3 },
+      { harness: 'codex', model: 'gpt-6-luna', workers: 14 },
     ]);
-    const two = sampleAnswer({
-      machine: 'mbp',
-      prefix: 'mbp',
-      lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 2 }],
-    });
-    expect(answerProblem(two, 'octo', USABLE, 1)).toBe('2 workers is out of range');
+  });
+
+  it('[AD-CHO-29] the stages typed for a line are saved on that line in the order of the process, and a line with no stages typed takes every stage (valid)', async () => {
+    const found = await asked([
+      '',
+      'mbp',
+      '1',
+      '2',
+      'plan-review, plan',
+      'y',
+      '10',
+      '1',
+      'red green',
+      '3',
+      '1',
+      'all',
+    ]);
+    const answer = answerOf(found);
+    expect(answer.lines).toStrictEqual([
+      { harness: 'claude', model: 'claude-opus-5-5', workers: 1, states: ['plan', 'plan-review'] },
+      { harness: 'claude', model: 'claude-sonnet-5-5', workers: 10, states: ['red', 'green'] },
+      { harness: 'codex', model: 'gpt-6-luna', workers: 3 },
+    ]);
+    expect(decodeAnswer(JSON.stringify(answer))).toStrictEqual({ kind: 'ok', value: answer });
+    expect(answerProblem(answer, 'octo', USABLE)).toBeUndefined();
+    expect((await asked([], { saved: JSON.stringify(answer) })).prompter.asked).toStrictEqual([]);
+  });
+
+  it('[AD-CHO-30] a stage name that the process does not have is asked again, and a saved line with no stage or an unknown stage is refused (invalid)', async () => {
+    const found = await asked(['', 'mbp', '1', '1', 'plan, coding', 'plan', 'n', '0']);
+    expect(found.prompter.said).toContain(
+      'contribute: "plan, coding" is not valid. Expected all, or stages of plan, plan-review, red, red-review, green, code-review, merge, decide.',
+    );
+    expect(answerOf(found).lines).toStrictEqual([
+      { harness: 'claude', model: 'claude-sonnet-5-5', workers: 1, states: ['plan'] },
+    ]);
+    expect(stagesParser('')).toBe('all');
+    expect(stagesParser('ALL')).toBe('all');
+    expect(stagesParser('decide merge code-review green red-review red plan-review plan')).toBe(
+      'all',
+    );
+    expect(stagesParser('plan,,')).toStrictEqual(['plan']);
+    const line = { harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 } as const;
+    const empty = sampleAnswer({ machine: 'mbp', prefix: 'mbp', lines: [{ ...line, states: [] }] });
+    expect(answerProblem(empty, 'octo', USABLE)).toBe(
+      'the line of claude-sonnet-5-5 names no stage',
+    );
+    const unknown = JSON.stringify({ ...empty, lines: [{ ...line, states: ['coding'] }] });
+    expect(decodeAnswer(unknown).kind).toBe('failure');
   });
 
   it('[AD-CHO-13] defaultMachine("Valorkins-MacBook-Pro.local") keeps the start and adds a hash; "1.2.3" gives "machine" (valid)', () => {
