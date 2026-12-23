@@ -55,7 +55,7 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
             'merge group runs',
             [
               'api',
-              `${api}/actions/runs?event=merge_group&per_page=100`,
+              `${api}/actions/runs?event=merge_group&per_page=100&created=%3C%3D${encodeURIComponent(removedAt)}`,
               '--jq',
               groupJq(pr, removedAt),
             ],

@@ -1,4 +1,4 @@
-import { op } from '@better-effect/kernel';
+import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   cacheFolder,
@@ -38,6 +38,8 @@ export const GH_BOARD_CLIENT: BoardClient = Object.freeze({
   details: trackerDetails,
 });
 
+const CREDENTIALS_TEXT: Readonly<RegExp> = Object.freeze(/HTTP 401|Bad credentials/iu);
+
 export interface BoardInput {
   readonly repository: string;
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -54,13 +56,22 @@ export function pickBoardSource(
   return {
     board: (now) =>
       op<{ errors: GhFailure }>('pick-board')(async (ctx) => {
-        token ??= await ctx.use(tokenOf(input.env, client.readAuth));
+        const current = token ?? (await ctx.use(tokenOf(input.env, client.readAuth)));
+        token = current;
         cache ??= client.openCache();
         const open = cache;
-        const board = await ctx.use(client.loadBoard(input.repository, now, open, token, trust));
+        const loaded = await ctx.use(
+          asResult(client.loadBoard(input.repository, now, open, current, trust)),
+        );
+        if (loaded.kind === 'defect' || loaded.kind === 'aborted') return panic(causeOf(loaded));
+        if (loaded.kind === 'failure') {
+          if (CREDENTIALS_TEXT.test(loaded.error.message)) token = undefined;
+          return ctx.fail(loaded.error);
+        }
+        const board = loaded.value;
         return {
           board,
-          details: client.details(input.repository, open, token, board, trust),
+          details: client.details(input.repository, open, current, board, trust),
           loads: () => open.stats(),
         };
       }),

@@ -88,6 +88,24 @@ export function recovering<A, B>(
   });
 }
 
+export function afterWrite<A>(made: Op<A, TrackerError>): Op<A, TrackerError> {
+  return op<{ errors: TrackerError }>('tracker-after-write')(async (ctx) => {
+    const result = await ctx.use(asResult(made));
+    if (result.kind === 'ok') return result.value;
+    if (result.kind !== 'failure') return panic(causeOf(result));
+    const { message, status, retryAfterMs } = result.error;
+    return ctx.fail(
+      new TrackerError({
+        message,
+        class: 'ambiguous-write',
+        status,
+        write: true,
+        ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+      }),
+    );
+  });
+}
+
 export function ghTools(context: GhContext): GhTools {
   const { run, repository, trust } = context;
   const api = `repos/${repository}`;

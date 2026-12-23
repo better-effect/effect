@@ -4,9 +4,17 @@ import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { TrackerError } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
-import { toComment } from './author-decode.ts';
-import { BODY_FILE, ghTools, numberAtEnd, recovering, restIDOf, trimmed } from './gh-tools.ts';
+import {
+  BODY_FILE,
+  afterWrite,
+  ghTools,
+  numberAtEnd,
+  recovering,
+  restIDOf,
+  trimmed,
+} from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
+import { newestQuestionOf } from './newest-question.ts';
 import {
   decodeAll,
   numberField,
@@ -19,10 +27,6 @@ import {
   unreadable,
 } from './tracker-decode.ts';
 
-export const QUESTION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
-const questionNumber = (): RegExp => /\bQ(\d+)/gu;
-const QUESTION_COMMENTS =
-  '.[] | select(.body | startswith("QUESTION") or startswith("ANSWER") or startswith("## Q"))';
 const HISTORY_QUERY =
   'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){newest:userContentEdits(first:30){totalCount nodes{id editedAt diff}} oldest:userContentEdits(last:1){nodes{id editedAt diff}}}}}';
 const HISTORY_FILTER =
@@ -47,7 +51,7 @@ function nullable(listed: string): boolean {
 }
 
 export function githubIssues(context: GhContext): IssueTrackerPort {
-  const { repository, trust } = context;
+  const { repository } = context;
   const {
     api,
     owner,
@@ -71,44 +75,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
       );
       return id ?? ctx.fail(unreadable(`id of issue ${String(n)}`, true));
     });
-  const newestQuestion: IssueTrackerPort['newestQuestion'] = (queue) =>
-    op<{ errors: TrackerError }>('newest-question')(async (ctx) => {
-      const since = new Date(ctx.now() - QUESTION_WINDOW_MS).toISOString().replace(/\.\d+Z$/u, 'Z');
-      const queueText = await ctx.use(
-        read(['issue', 'view', String(queue), '-R', repository, '--json', 'body', '-q', '.body']),
-      );
-      const titles = await ctx.use(
-        read([
-          'issue',
-          'list',
-          '-R',
-          repository,
-          '--state',
-          'all',
-          '--label',
-          'kind:decision',
-          '--limit',
-          '100',
-          '--json',
-          'title',
-          '-q',
-          '.[].title',
-        ]),
-      );
-      const comments = await ctx.use(
-        pagedRows(
-          'question comments',
-          `${api}/issues/comments?since=${since}&per_page=100`,
-          (lines) => decodeAll(lines, (row) => toComment(row, trust)),
-          QUESTION_COMMENTS,
-        ),
-      );
-      const trusted = comments.filter((comment) => comment.trusted).map((comment) => comment.body);
-      const numbers = [queueText, titles, ...trusted].flatMap((output) =>
-        Array.from(output.matchAll(questionNumber()), (match) => Number(match[1])),
-      );
-      return Math.max(0, ...numbers);
-    });
+  const newestQuestion = newestQuestionOf(context, { api, read, pagedRows });
   const sweepLog: IssueTrackerPort['sweepLog'] = () =>
     op<{ errors: TrackerError }>('sweep-log')(async (ctx) => {
       const listed = trimmed(
@@ -178,7 +145,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         ),
       );
       const number = numberAtEnd(output) ?? ctx.fail(unreadable('issue url', true));
-      return { number, restId: await ctx.use(idOf(number)) };
+      return { number, restId: await ctx.use(afterWrite(idOf(number))) };
     });
   const addDependency: IssueTrackerPort['addDependency'] = (n, blocker) =>
     op<{ errors: TrackerError }>('add-dependency')(async (ctx) => {
