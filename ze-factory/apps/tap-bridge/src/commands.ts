@@ -21,6 +21,9 @@ import {
   QUESTION_LABELS,
   READ_TOOLS,
   READY_WAIT_MS,
+  RESUME_PROMPT,
+  CLOSE_STEP_MS,
+  CLOSE_TRIES,
   START_SESSION,
   TERMINAL_NAME,
   TOOL_SERVER,
@@ -124,14 +127,27 @@ export async function githubSecret(
     : failed('gh gave no GitHub token: run gh auth login, then run again');
 }
 
-async function startCommand(
+interface StartLines {
+  readonly fresh: readonly string[];
+  readonly resumed: readonly string[] | undefined;
+}
+
+async function scriptOf(
+  home: string,
+  name: string,
+  command: readonly string[],
+): Promise<Outcome<readonly string[]>> {
+  const script = path.join(home, name);
+  const body = startScript(launchLine(command, path.join(home, FILES.desk), 'posix'));
+  const wrote = await writeAtomicFile(script, body, pid)({});
+  return wrote.kind === 'ok' ? done(['/bin/sh', script]) : wrote;
+}
+
+async function sessionFiles(
   home: string,
   config: LocalConfig,
-  fromLogin: () => Promise<Outcome<string>>,
-): Promise<Outcome<readonly string[]>> {
-  const token = await githubSecret(home, fromLogin);
-  if (token.kind !== 'ok') return token;
-  const secret = token.value;
+  secret: string,
+): Promise<Outcome<{ readonly mcp: string; readonly settings: string }>> {
   const hook = fileURLToPath(new URL('hook-main.ts', import.meta.url));
   const hookLine = launchLine(
     [execPath, '--conditions=@better-effect/source', hook, path.join(home, FILES.spool)],
@@ -146,18 +162,33 @@ async function startCommand(
   const wroteServers = await writeAtomicFile(mcp, mcpConfigOf(config.githubMcp, secret), pid)({});
   if (wroteServers.kind !== 'ok') return wroteServers;
   const wroteHook = await writeAtomicFile(settings, hookSettingsOf(hookLine), pid)({});
-  if (wroteHook.kind !== 'ok') return wroteHook;
-  const start = claudeRemoteCommand({
+  return wroteHook.kind === 'ok' ? done({ mcp, settings }) : wroteHook;
+}
+
+async function startCommand(
+  home: string,
+  config: LocalConfig,
+  fromLogin: () => Promise<Outcome<string>>,
+  resume: string | undefined,
+): Promise<Outcome<StartLines>> {
+  const token = await githubSecret(home, fromLogin);
+  if (token.kind !== 'ok') return token;
+  const files = await sessionFiles(home, config, token.value);
+  if (files.kind !== 'ok') return files;
+  const profile = {
     model: config.model,
-    mcpConfig: mcp,
-    settings,
+    mcpConfig: files.value.mcp,
+    settings: files.value.settings,
     allowedTools: allowedTools(TOOL_SERVER, [...READ_TOOLS, ...WRITE_TOOLS]),
-  });
+  };
+  const start = claudeRemoteCommand(profile);
   if (start.kind !== 'ok') return failed(`the start profile has no ${start.missing}`);
-  const script = path.join(home, FILES.start);
-  const body = startScript(launchLine(start.command, path.join(home, FILES.desk), 'posix'));
-  const wroteStart = await writeAtomicFile(script, body, pid)({});
-  return wroteStart.kind === 'ok' ? done(['/bin/sh', script]) : wroteStart;
+  const fresh = await scriptOf(home, FILES.start, start.command);
+  if (fresh.kind !== 'ok') return fresh;
+  const again = resume === undefined ? undefined : claudeRemoteCommand({ ...profile, resume });
+  if (again?.kind !== 'ok') return done({ fresh: fresh.value, resumed: undefined });
+  const resumed = await scriptOf(home, FILES.resume, again.command);
+  return resumed.kind === 'ok' ? done({ fresh: fresh.value, resumed: resumed.value }) : resumed;
 }
 
 async function acceptTrust(host: SessionHost, input: CommandInput): Promise<void> {
@@ -200,41 +231,90 @@ async function shown(
   return space;
 }
 
-async function ensureSession(
+type SessionProbe = Pick<SessionHost, 'foreground'>;
+
+async function inSession(host: SessionProbe, home: string): Promise<boolean> {
+  const foreground = await host.foreground(TERMINAL_NAME)({});
+  const scripts = [FILES.start, FILES.resume].map((name) => path.join(home, name));
+  return (
+    foreground.kind === 'ok' &&
+    scripts.some((script) => isSession(foreground.value, CLAUDE_BINARY, script))
+  );
+}
+
+export async function closeSession(
+  host: Pick<SessionHost, 'foreground' | 'keys' | 'send'>,
+  home: string,
+  wait: (ms: number) => Promise<void>,
+  leave: boolean,
+): Promise<boolean> {
+  for (let tries = 0; tries < CLOSE_TRIES && (await inSession(host, home)); tries += 1) {
+    await host.keys(TERMINAL_NAME, ['ctrl+c'])({});
+    await wait(CLOSE_STEP_MS);
+  }
+  if (await inSession(host, home)) return false;
+  if (leave) await host.send(TERMINAL_NAME, 'exit')({});
+  return true;
+}
+
+async function launched(
   host: SessionHost,
   input: CommandInput,
   command: readonly string[],
-): Promise<Outcome<boolean>> {
-  const terminals = await host.terminals()({});
-  if (terminals.kind !== 'ok') return terminals;
-  const shell = input.env['SHELL'] ?? DEFAULT_SHELL;
+): Promise<Outcome<void>> {
   const desk = path.join(input.home, FILES.desk);
-  const exists = terminals.value.some((terminal) => terminal.name === TERMINAL_NAME);
-  const placement = await shown(host, input, exists);
-  if (exists) {
-    const foreground = await host.foreground(TERMINAL_NAME)({});
-    const script = path.join(input.home, FILES.start);
-    if (foreground.kind === 'ok' && isSession(foreground.value, CLAUDE_BINARY, script)) {
-      await acceptTrust(host, input);
-      return done(false);
-    }
-    input.print('The desk terminal has no Claude session. The bridge starts it again.');
-    await host.keys(TERMINAL_NAME, ['ctrl+c'])({});
-  } else {
-    const opened = await host.open({
-      name: TERMINAL_NAME,
-      cwd: desk,
-      shell,
-      where: WHERE_LABEL,
-      placement,
-    })({});
-    if (opened.kind !== 'ok') return opened;
-  }
-  const line = launchLine(command, desk, shellKindOf(shell) ?? 'posix');
-  const started = await host.send(TERMINAL_NAME, line)({});
+  const shell = input.env['SHELL'] ?? DEFAULT_SHELL;
+  const started = await host.send(
+    TERMINAL_NAME,
+    launchLine(command, desk, shellKindOf(shell) ?? 'posix'),
+  )({});
   if (started.kind !== 'ok') return started;
   await acceptTrust(host, input);
-  return done(true);
+  await input.sleep(READY_WAIT_MS);
+  return done(undefined);
+}
+
+async function deskTerminal(host: SessionHost, input: CommandInput): Promise<Outcome<void>> {
+  const terminals = await host.terminals()({});
+  if (terminals.kind !== 'ok') return terminals;
+  const exists = terminals.value.some(
+    (terminal) => terminal.name === TERMINAL_NAME && terminal.ended === undefined,
+  );
+  const placement = await shown(host, input, exists);
+  if (exists) {
+    const closed = await closeSession(host, input.home, input.sleep, false);
+    return closed
+      ? done(undefined)
+      : failed(
+          'the old session in the desk terminal did not stop: close that terminal, then run again',
+        );
+  }
+  const opened = await host.open({
+    name: TERMINAL_NAME,
+    cwd: path.join(input.home, FILES.desk),
+    shell: input.env['SHELL'] ?? DEFAULT_SHELL,
+    where: WHERE_LABEL,
+    placement,
+  })({});
+  return opened.kind === 'ok' ? done(undefined) : opened;
+}
+
+async function ensureSession(
+  host: SessionHost,
+  input: CommandInput,
+  lines: StartLines,
+): Promise<Outcome<boolean>> {
+  const terminal = await deskTerminal(host, input);
+  if (terminal.kind !== 'ok') return terminal;
+  input.print('The Claude session starts. The bridge waits until its GitHub tools are ready.');
+  if (lines.resumed !== undefined) {
+    const again = await launched(host, input, lines.resumed);
+    if (again.kind !== 'ok') return again;
+    if (await inSession(host, input.home)) return done(true);
+    input.print('The last conversation could not be continued. A new one starts.');
+  }
+  const fresh = await launched(host, input, lines.fresh);
+  return fresh.kind === 'ok' ? done(false) : fresh;
 }
 
 async function countOf(
@@ -431,34 +511,62 @@ export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
   if (config.kind !== 'ok') return config;
   const owner = await ownerRuns(input, config.value);
   if (owner.kind !== 'ok') return owner;
-  const command = await startCommand(input.home, config.value, async () => loginToken(input));
-  if (command.kind !== 'ok') return command;
-  const session = await ensureSession(host, input, command.value);
-  if (session.kind !== 'ok') return session;
-  if (session.value) {
-    input.print('The Claude session starts. The bridge waits until its GitHub tools are ready.');
-    await input.sleep(READY_WAIT_MS);
-    const asked = await host.send(TERMINAL_NAME, firstPromptOf(config.value.repository))({});
-    if (asked.kind !== 'ok') return asked;
-  }
   const stateFile = path.join(input.home, FILES.state);
+  const state = await savedState(stateFile);
+  const lines = await startCommand(
+    input.home,
+    config.value,
+    async () => loginToken(input),
+    state.seen?.session,
+  );
+  if (lines.kind !== 'ok') return lines;
+  const resumed = await ensureSession(host, input, lines.value);
+  if (resumed.kind !== 'ok') return resumed;
+  const prompt = resumed.value ? RESUME_PROMPT : firstPromptOf(config.value.repository);
+  const asked = await host.send(TERMINAL_NAME, prompt)({});
+  if (asked.kind !== 'ok') return asked;
   await announce(input, config.value);
   for (const line of stepOf('ready')) input.print(line);
-  await runBridge(
-    {
-      chat: chatOf(input.home, config.value),
-      spool: spoolPort(path.join(input.home, FILES.spool)),
-      terminal: { send: async (text) => host.send(TERMINAL_NAME, text)({}) },
-      log: { line: input.log },
-      ownerId: config.value.ownerId,
-      keyOf,
-      save: async (state) => writeAtomicFile(stateFile, `${JSON.stringify(state)}\n`, pid)({}),
-      wait: input.sleep,
-      running: input.running,
-      feed: await feedFor(input, host, config.value),
-    },
-    await savedState(stateFile),
-  );
+  return bridged(input, host, config.value, stateFile, state);
+}
+
+async function bridged(
+  input: CommandInput,
+  host: SessionHost,
+  config: LocalConfig,
+  stateFile: string,
+  state: BridgeState,
+): Promise<Outcome<void>> {
+  const feed = await feedFor(input, host, config);
+  try {
+    await runBridge(
+      {
+        chat: chatOf(input.home, config),
+        spool: spoolPort(path.join(input.home, FILES.spool)),
+        terminal: { send: async (text) => host.send(TERMINAL_NAME, text)({}) },
+        log: { line: input.log },
+        ownerId: config.ownerId,
+        keyOf,
+        save: async (next) => writeAtomicFile(stateFile, `${JSON.stringify(next)}\n`, pid)({}),
+        wait: input.sleep,
+        running: input.running,
+        feed,
+      },
+      state,
+    );
+  } finally {
+    const closed = await closeSession(
+      host,
+      input.home,
+      async (ms) => DEFAULT_CLOCK.sleep(ms),
+      true,
+    );
+    input.print(
+      closed
+        ? 'The desk session is closed. The next start continues its conversation.'
+        : 'The desk session did not stop. Close the desk terminal by hand.',
+    );
+  }
   return done(undefined);
 }
 

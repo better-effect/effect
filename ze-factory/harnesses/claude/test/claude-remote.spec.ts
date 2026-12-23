@@ -92,4 +92,28 @@ describe('claude remote start: unit tests generated from this BDD description: G
       });
     }
   });
+
+  it('[CR-08] a start that continues a conversation names its session, after the allowed tools (valid)', () => {
+    const command = commandOf({
+      ...START,
+      allowedTools: ['mcp__github__get_me'],
+      resume: '0b1c2d3e-aaaa-bbbb-cccc-1234567890ab',
+    });
+    expect(command.slice(-4)).toEqual([
+      '--allowedTools',
+      'mcp__github__get_me',
+      '--resume',
+      '0b1c2d3e-aaaa-bbbb-cccc-1234567890ab',
+    ]);
+    expect(commandOf({ ...START, resume: undefined })).toEqual(commandOf(START));
+  });
+
+  it('[CR-09] a session name with a space, a slash, a leading option or no character is refused (invalid, exceptional)', () => {
+    for (const resume of ['a b', '../x', '--model', '', 'x'.repeat(65)]) {
+      expect(claudeRemoteCommand({ ...START, resume })).toEqual({
+        kind: 'failure',
+        missing: 'resume',
+      });
+    }
+  });
 });

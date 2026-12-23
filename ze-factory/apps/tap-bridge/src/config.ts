@@ -32,6 +32,10 @@ export const DECISION_LABELS: readonly string[] = Object.freeze([
   'stage:approval',
 ]);
 export const READY_WAIT_MS = 10_000;
+export const CLOSE_STEP_MS = 700;
+export const CLOSE_TRIES = 5;
+export const RESUME_PROMPT =
+  'The chat bridge started again. Show the question that waits for the owner now, in one message.';
 export const STATUS_MS = 30_000;
 export const RUNNERS_MS = 10_000;
 export const TOOL_SERVER = 'github';
@@ -75,6 +79,7 @@ export const FILES = Object.freeze({
   spool: 'spool',
   desk: 'desk',
   start: 'desk-start.sh',
+  resume: 'desk-resume.sh',
   blueprint: 'event-line.json',
 } as const);
 

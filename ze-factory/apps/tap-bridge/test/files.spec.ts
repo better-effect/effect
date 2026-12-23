@@ -2,7 +2,15 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { channelsCommand, COMMANDS, keyOf, runCommand, stateOf } from '../src/commands.ts';
+import { op } from '@better-effect/kernel';
+import {
+  channelsCommand,
+  closeSession,
+  COMMANDS,
+  keyOf,
+  runCommand,
+  stateOf,
+} from '../src/commands.ts';
 import type { CommandInput } from '../src/commands.ts';
 import { FILES } from '../src/config.ts';
 import { failed, messageOf } from '../src/model/types.ts';
@@ -229,5 +237,57 @@ describe('files of the bridge: unit tests generated from this BDD description: G
     );
     writeFileSync(file, '{"accessToken":""}');
     expect((await tokenSource(file).current()).kind).toBe('failure');
+  });
+
+  it('[FI-12] closing the desk session presses the stop key until the session is gone, then leaves the shell when asked (valid)', async () => {
+    const pressed: string[] = [];
+    const typed: string[] = [];
+    const waits: number[] = [];
+    const programs = [['claude'], ['claude'], ['zsh'], ['zsh']];
+    const host = {
+      foreground: () => op('fake-foreground')(async () => Promise.resolve(programs.shift())),
+      keys: (_name: string, keys: readonly string[]) =>
+        op('fake-keys')(async () => {
+          pressed.push(...keys);
+          return Promise.resolve();
+        }),
+      send: (_name: string, text: string) =>
+        op('fake-send')(async () => {
+          typed.push(text);
+          return Promise.resolve();
+        }),
+    };
+    const wait = async (ms: number): Promise<void> => {
+      waits.push(ms);
+      return Promise.resolve();
+    };
+    expect(await closeSession(host, '/home', wait, true)).toBe(true);
+    expect(pressed).toEqual(['ctrl+c', 'ctrl+c']);
+    expect(typed).toEqual(['exit']);
+    expect(waits).toHaveLength(2);
+  });
+
+  it('[FI-13] a terminal with no session gets no key, a kept shell gets no exit, and a session that never stops is told (invalid, exceptional)', async () => {
+    const pressed: string[] = [];
+    const typed: string[] = [];
+    const hostOf = (program: string): Parameters<typeof closeSession>[0] => ({
+      foreground: () => op('fake-foreground')(async () => Promise.resolve([program])),
+      keys: (_name, keys) =>
+        op('fake-keys')(async () => {
+          pressed.push(...keys);
+          return Promise.resolve();
+        }),
+      send: (_name, text) =>
+        op('fake-send')(async () => {
+          typed.push(text);
+          return Promise.resolve();
+        }),
+    });
+    const wait = async (): Promise<void> => Promise.resolve();
+    expect(await closeSession(hostOf('zsh'), '/home', wait, false)).toBe(true);
+    expect([pressed, typed]).toEqual([[], []]);
+    expect(await closeSession(hostOf('claude'), '/home', wait, true)).toBe(false);
+    expect(pressed).toHaveLength(5);
+    expect(typed).toEqual([]);
   });
 });
