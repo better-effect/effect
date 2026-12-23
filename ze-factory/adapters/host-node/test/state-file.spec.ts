@@ -125,7 +125,9 @@ describe('state file: unit tests generated from this BDD description: Given a ho
     writeFileSync(stateFile(), JSON.stringify({ version: 99 }));
     const result = await runOp(files.state.read());
     if (result.kind !== 'failure') return unreachable('expected a failure');
-    expect(result.error.message).toContain('written by a newer runner (state version 99)');
+    expect(result.error.message).toBe(
+      `${stateFile()}: this state was written by a newer runner (state version 99); start that runner, or remove the file once no runner runs`,
+    );
     expect(events()).toStrictEqual([]);
     return undefined;
   });
