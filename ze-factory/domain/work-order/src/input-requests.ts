@@ -1,12 +1,15 @@
-import { map, recover } from '@better-effect/core';
+import { all, map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError, Read } from '@better-effect/zf-model';
+import type { StateError } from '@better-effect/zf-model';
+import { ANSWER_CONCURRENCY, isSerialRequest, mergedInOrder, plannedOf } from './answer-plan.ts';
+import type { Planned } from './answer-plan.ts';
+import { asked, gatherIssue, gatherPull } from './gather-reads.ts';
 import { collectInputs } from './inputs-collect.ts';
 import { questionCacheOf } from './next-question.ts';
-import { decideCommentFiles, issueText, writeInputs } from './inputs.ts';
+import { decideCommentFiles, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
-import { cutJSONList, LIST_NOTE, logTail, shortened } from './input-cut.ts';
+import { logTail } from './input-cut.ts';
 import { MAX_INPUT_ROUNDS, readOf } from '@better-effect/zf-model';
 import {
   askedOf,
@@ -29,105 +32,13 @@ import { gatherRun, isRunRequest } from './run-requests.ts';
 import type { RunRequest } from './run-requests.ts';
 import { scratchGathered, scratchOf, scratchTargetOf } from './scratch-request.ts';
 import type { ScratchRequest } from './scratch-request.ts';
-import { checkStateOf, readSnapshot } from './snapshot.ts';
+import { readSnapshot } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
 import { writeFollowUp } from './work-order.ts';
 import type { FollowUpCause } from './follow-up-text.ts';
 
 export { askedOf, MAX_INPUT_ROUNDS, requestFilesOf, SCRATCH_NOTE, SEARCH_LIMIT };
 export type { Answered, InputRequest, RequestContext, RequestRun };
-
-function failedFile(
-  name: string,
-  error: { readonly class: string; readonly message: string },
-): InputFile {
-  return input(
-    name,
-    'The error of a request that failed.',
-    `request failed: ${error.class}: ${error.message}\n`,
-  );
-}
-
-function asked(
-  request: InputRequest,
-  names: readonly string[],
-  result: Read<readonly InputFile[]>,
-): Gathered {
-  if (result.ok) return { files: result.value, failed: [] };
-  const [first = ''] = names;
-  return {
-    files: [failedFile(first, result.error)],
-    failed: [{ asked: askedOf(request), file: first }],
-  };
-}
-
-function gatherIssue(
-  context: RequestContext,
-  request: IssueRequest,
-  names: readonly string[],
-): Op<Gathered> {
-  const [first = '', second = ''] = names;
-  const label = `#${String(request.number)}`;
-  return op('gather-issue')(async (ctx) => {
-    const issue = await ctx.use(readOf(context.tracker.issue(request.number)));
-    if (!issue.ok) return asked(request, [first], issue);
-    const comments = await ctx.use(readOf(context.tracker.comments(request.number)));
-    const head = input(
-      first,
-      `The title, state, labels and body of ${label}.`,
-      issueText(issue.value),
-    );
-    if (!comments.ok) {
-      const gathered = asked(request, [second], comments);
-      return { files: [head, ...gathered.files], failed: gathered.failed };
-    }
-    return {
-      files: [
-        head,
-        input(
-          second,
-          `Every comment of ${label}. ${LIST_NOTE}`,
-          json(cutJSONList('comments', comments.value, shortened).value),
-        ),
-      ],
-      failed: [],
-    };
-  });
-}
-
-function gatherPull(
-  context: RequestContext,
-  request: PullRequestRef,
-  names: readonly string[],
-): Op<Gathered> {
-  const [first = '', second = '', third = '', fourth = '', fifth = ''] = names;
-  const label = `the PR #${String(request.number)}`;
-  return op('gather-pr')(async (ctx) => {
-    const pull = await ctx.use(readOf(context.tracker.pull(request.number)));
-    if (!pull.ok) return asked(request, names, pull);
-    const comments = await ctx.use(readOf(context.tracker.pullComments(request.number)));
-    if (!comments.ok) return asked(request, names, comments);
-    const { reviews, reviewComments, checks, ...view } = pull.value;
-    return {
-      files: [
-        input(first, `${label}: number, title, body, state and head.`, json(view)),
-        input(
-          second,
-          `Every comment of ${label}. ${LIST_NOTE}`,
-          json(cutJSONList('comments', comments.value, shortened).value),
-        ),
-        input(third, `Every review of ${label}.`, json(reviews)),
-        input(fourth, `Every inline review comment of ${label}.`, json(reviewComments)),
-        input(
-          fifth,
-          `Each check of the head of ${label}.`,
-          json(checks.map((c) => ({ name: c.name, state: checkStateOf(c), link: c.link }))),
-        ),
-      ],
-      failed: [],
-    };
-  });
-}
 
 function gatherOther(
   context: RequestContext,
@@ -213,8 +124,6 @@ function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<
   });
 }
 
-type IssueRequest = Extract<InputRequest, { number: number }>;
-type PullRequestRef = IssueRequest;
 type OtherRequest = Extract<InputRequest, { kind: 'search' | 'failed-log' }>;
 
 function gatherFor(
@@ -239,6 +148,10 @@ function gatherFor(
   }
 }
 
+interface Stopped {
+  readonly kind: 'stopped';
+}
+
 interface Step {
   readonly kind: 'gathered';
   readonly gathered: Gathered;
@@ -250,7 +163,7 @@ function answerOne(
   run: RequestRun,
   request: InputRequest,
   slot: { readonly round: number; readonly ordinal: number },
-): Op<Step | { readonly kind: 'stopped' }, StateError> {
+): Op<Step | Stopped, StateError> {
   return op<{ errors: StateError }>('answer-one')(async (ctx) => {
     if (request.kind === 'scratch-worktree') {
       const scratch = await ctx.use(scratchOf(context, scratchTargetOf(run.order), request.base));
@@ -277,34 +190,51 @@ interface All {
   readonly scratch: Scratched | undefined;
 }
 
+function inOrder(
+  context: RequestContext,
+  run: RequestRun,
+  items: readonly Planned[],
+): Op<readonly (Step | Stopped)[], StateError> {
+  return op<{ errors: StateError }>('answer-serial')(async (ctx) => {
+    const steps: (Step | Stopped)[] = [];
+    for (const item of items) {
+      const step = await ctx.use(answerOne(context, run, item.request, item.slot));
+      steps.push(step);
+      if (step.kind === 'stopped') break;
+    }
+    return steps;
+  });
+}
+
 function answerAll(
   context: RequestContext,
   run: RequestRun,
   given: { readonly requests: readonly InputRequest[]; readonly round: number },
-): Op<All | { readonly kind: 'stopped' }, StateError> {
+): Op<All | Stopped, StateError> {
   return op<{ errors: StateError }>('answer-all')(async (ctx) => {
+    const planned = plannedOf(given.requests, given.round);
+    const reading = planned.filter((item) => !isSerialRequest(item.request));
+    const serial = planned.filter((item) => isSerialRequest(item.request));
+    const done = await ctx.use(
+      all({
+        reads: all(
+          reading.map((item) => answerOne(context, run, item.request, item.slot)),
+          { concurrency: ANSWER_CONCURRENCY },
+        ),
+        serial: inOrder(context, run, serial),
+      }),
+    );
+    const steps = mergedInOrder(planned, done);
     const list: InputFile[] = [];
     const failed: { asked: string; file: string }[] = [];
-    const askedList: string[] = [];
-    let searches = 0;
-    let runs = 0;
     let scratch: Scratched | undefined;
-    for (const request of given.requests) {
-      askedList.push(askedOf(request));
-      if (request.kind === 'search') searches += 1;
-      if (isRunRequest(request)) runs += 1;
-      const step = await ctx.use(
-        answerOne(context, run, request, {
-          round: given.round,
-          ordinal: request.kind === 'search' ? searches : runs,
-        }),
-      );
+    for (const step of steps) {
       if (step.kind === 'stopped') return { kind: 'stopped' };
       list.push(...step.gathered.files);
       failed.push(...step.gathered.failed);
       scratch = step.scratch ?? scratch;
     }
-    return { kind: 'all', list, failed, askedList, scratch };
+    return { kind: 'all', list, failed, askedList: planned.map((item) => item.asked), scratch };
   });
 }
 
