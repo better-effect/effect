@@ -44,6 +44,7 @@ import type {
   StartBeatResult,
 } from '@better-effect/zf-jobs';
 import type { HousekeepingReport } from './housekeeping.ts';
+import type { AheadReport } from './ahead-state.ts';
 import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 
@@ -201,6 +202,7 @@ export interface Steps {
   probeHold: (input: { readonly record: HoldRecord; readonly now: number }) => Op<ProbeResult>;
   postHoldEscalation: (input: { readonly record: HoldRecord; readonly now: number }) => Op<boolean>;
   housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;
+  prepareAhead?: (input: { readonly now: number }) => Op<AheadReport, StateError>;
   clearIfUsed: (input: {
     readonly slot: string;
     readonly next: EndInput['next'];

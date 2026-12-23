@@ -1,5 +1,5 @@
 import { map, recover } from '@better-effect/core';
-import { op, run, scope } from '@better-effect/kernel';
+import { op, run, scope, settleSync } from '@better-effect/kernel';
 import type { Clock, Op, Result } from '@better-effect/kernel';
 import { valueOp } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
@@ -61,6 +61,7 @@ export interface HeavyQueue {
     work: Op<A, E>,
   ) => Op<Queued<A>, E>;
   readonly waitingSince: (slot: string) => number | undefined;
+  readonly spare?: (group: HeavyGroup) => boolean;
 }
 
 type Take =
@@ -105,6 +106,13 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     loadLimit: options.loadLimit ?? 0,
     staggerMs: options.staggerMs ?? 0,
     load: deps.load,
+  };
+
+  const loadIsLow = (): boolean => {
+    const { load, loadLimit } = rule;
+    if (loadLimit <= 0 || load === undefined) return true;
+    const read = settleSync(load);
+    return read.kind === 'ok' && read.value < loadLimit;
   };
 
   const emit = (job: HeavyJob, event: string, detail: Record<string, JSONValue>): void => {
@@ -247,6 +255,10 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
 
   return {
     waitingSince: (slot) => waitingSinceOf(state, slot),
+    spare: (group) =>
+      !hasWaiting(state, group) &&
+      runningIn(state, group) + (group === 'long' ? claiming.size : 0) < widthOf(group) &&
+      loadIsLow(),
     run: <A, E>(
       request: HeavyRequest,
       cancelled: () => boolean,

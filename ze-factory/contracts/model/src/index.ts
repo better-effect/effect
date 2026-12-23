@@ -39,6 +39,15 @@ export {
 } from './director-fault.ts';
 export type { ClampTimes, DirectorMoment, FailureCounts, FailureWindow } from './director-fault.ts';
 export type { Cooldown, DirectorFailures, Hold, HoldBy } from './cooldown.ts';
+export {
+  AHEAD_AGE_RANGE,
+  AHEAD_COUNT_MAX,
+  AHEAD_DISK_RANGE,
+  AHEAD_EVERY_RANGE,
+  AHEAD_STATE_NAMES,
+  DEFAULT_PREPARE_AHEAD,
+} from './prepare-ahead-config.ts';
+export type { AheadState, PrepareAheadConfig } from './prepare-ahead-config.ts';
 export type {
   BaseFollowConfig,
   BreakerConfig,

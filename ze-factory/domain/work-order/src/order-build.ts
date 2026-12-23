@@ -33,7 +33,13 @@ import {
 import type { Marker, MarkerText, ProcessLayout } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checksOfState } from './snapshot.ts';
-import type { StopSignal, BaseStand, StandingOf } from '@better-effect/zf-worktrees';
+import type {
+  AdoptAsk,
+  AheadTaken,
+  StopSignal,
+  BaseStand,
+  StandingOf,
+} from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { OrderTuning } from './order-tuning.ts';
 import type { MadeTree } from './tree-facts.ts';
@@ -65,6 +71,7 @@ export interface PrepareContext extends OrderTuning {
   readonly now: () => number;
   readonly mergedOpenGraceMs?: number;
   readonly record: (patch: { readonly worktree: WorktreeRecord }) => Op<void, StateError>;
+  readonly adopt?: (ask: AdoptAsk) => Op<AheadTaken, StateError>;
 }
 export interface OrderParts {
   readonly context: PrepareContext;

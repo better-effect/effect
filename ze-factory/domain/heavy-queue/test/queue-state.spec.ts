@@ -233,4 +233,48 @@ describe('queue state: unit tests generated from this BDD description: Given a p
     expect(mayStart(busy, rerun.job.id, 1)).toBe(false);
     expect(aheadOf(busy, rerun.job.id)).toBe(1);
   });
+  it('[HVQ-66] a background job queued first ranks after a normal job that came later, and after a following job (valid)', () => {
+    const background = enqueue(
+      emptyQueue(),
+      { kind: 'prepare', slot: 'ahead', issue: 7, label: 'install', background: true },
+      0,
+      'short',
+    );
+    const normal = added(background.state, 'two', 'normal', 'short');
+    expect(mayStart(normal.state, normal.id, 1)).toBe(true);
+    expect(mayStart(normal.state, background.job.id, 1)).toBe(false);
+    expect(aheadOf(normal.state, background.job.id)).toBe(1);
+  });
+
+  it('[HVQ-67] a background job starts when it is the only waiting job of its group, and a width of 2 starts it beside a normal job (valid)', () => {
+    const background = enqueue(
+      emptyQueue(),
+      { kind: 'prepare', slot: 'ahead', issue: 7, label: 'install', background: true },
+      0,
+      'short',
+    );
+    expect(mayStart(background.state, background.job.id, 1)).toBe(true);
+    const normal = added(background.state, 'two', 'normal', 'short');
+    expect(mayStart(normal.state, background.job.id, 2)).toBe(true);
+    expect(mayStart(normal.state, normal.id, 2)).toBe(true);
+  });
+
+  it('[HVQ-68] a following job still ranks first, ahead of both normal and background jobs (invalid)', () => {
+    const background = enqueue(
+      emptyQueue(),
+      { kind: 'gate', slot: 'ahead', issue: 7, label: 'bg', background: true },
+      0,
+      'long',
+    );
+    const normal = added(background.state, 'two');
+    const rerun = enqueue(
+      normal.state,
+      { kind: 'gate', slot: 'one', issue: 7, label: 'rerun', follows: true },
+      0,
+      'long',
+    );
+    expect(aheadOf(rerun.state, rerun.job.id)).toBe(0);
+    expect(aheadOf(rerun.state, normal.id)).toBe(1);
+    expect(aheadOf(rerun.state, background.job.id)).toBe(2);
+  });
 });

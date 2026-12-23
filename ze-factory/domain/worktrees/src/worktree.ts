@@ -134,14 +134,14 @@ function failed(
   return { kind: 'failed', cause, detail, record };
 }
 
-interface CaughtUp {
+export interface CaughtUp {
   readonly behindMain: number | undefined;
   readonly catchUpRefused: string | undefined;
 }
 
 const CAUGHT_UP: CaughtUp = Object.freeze({ behindMain: 0, catchUpRefused: undefined });
 
-function catchUpOf(git: GitPort, path: string, base: string | undefined): Op<CaughtUp> {
+export function catchUpOf(git: GitPort, path: string, base: string | undefined): Op<CaughtUp> {
   return op('catch-up-to-main')(async (ctx) => {
     if (base === undefined) return CAUGHT_UP;
     const merged = await ctx.use(attemptGit(git.merge(path, base, 'ff-only')));

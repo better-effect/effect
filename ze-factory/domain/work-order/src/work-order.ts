@@ -6,7 +6,6 @@ import type {
   OrderInput,
   QueueState,
   WorkOrder,
-  GitError,
   StateError,
   WorktreeRecord,
 } from '@better-effect/zf-model';
@@ -24,13 +23,11 @@ import type { PrepareContext } from './order-build.ts';
 import {
   prepareWorktree,
   makeWorktree,
-  ownerOf,
-  readWorktreeFacts,
   RESUMED_FILE,
   RESUMED_WHAT,
   worktreePlan,
 } from '@better-effect/zf-worktrees';
-import { logLeftovers, madeTreeOf } from './tree-facts.ts';
+import { factsOf, madeTreeOf } from './tree-facts.ts';
 import type { MadeTree } from './tree-facts.ts';
 import { routeInputOf, routeOf } from './route.ts';
 import type { NoModelRoute, RouteResult } from './route.ts';
@@ -41,7 +38,6 @@ import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
 import { snapshotOf } from './order-snapshot.ts';
 import { writeOrder } from './order-write.ts';
-import type { PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
 
 export { orderOf } from './order-build.ts';
 export { followUpOf, nextFollowUpIndex, writeFollowUp, writeOrder } from './order-write.ts';
@@ -128,83 +124,24 @@ type Tree =
     }
   | { readonly kind: 'end'; readonly end: Prepared };
 
-function pullHeadOf(snapshot: ItemSnapshot): PullHead | undefined {
-  const { pull } = snapshot;
-  return pull === undefined ? undefined : { number: pull.number, headSha: pull.headSha };
+interface MadeInput {
+  readonly worktree: MadeTree | undefined;
+  readonly note: string | undefined;
+  readonly resumed: string | undefined;
+  readonly skip: boolean;
 }
 
-type FactsRead =
-  | { readonly ok: true; readonly value: WorktreeFacts }
-  | { readonly ok: false; readonly detail: string };
-
-function factsOf(
+function preparedTree(
   context: PrepareContext,
   claimed: Claimed,
-  input: { readonly snapshot: ItemSnapshot; readonly branch: string },
-): Op<FactsRead, StateError> {
-  return op<{ errors: StateError }>('prepare-facts')(async (ctx) => {
-    const facts = await ctx.use(
-      recover(
-        map(
-          readWorktreeFacts(context.git, context.files, {
-            mainClone: context.mainClone,
-            root: `${context.mainClone}/${context.worktreesFolder}`,
-            state: claimed.state,
-            issue: claimed.issue,
-            branch: input.branch,
-            pull: pullHeadOf(input.snapshot),
-            continues: claimed.continues,
-            leftovers: {
-              owner: ownerOf(claimed.runId),
-              instance: context.instance,
-              standing: context.standing,
-              lock: context.lock,
-            },
-          }),
-          (value): FactsRead => ({ ok: true, value }),
-        ),
-        {
-          GitError: (error: GitError): FactsRead => ({
-            ok: false,
-            detail: error.stderr === '' ? error.message : error.stderr,
-          }),
-          StateError: (error: StateError): FactsRead => ({ ok: false, detail: error.message }),
-        },
-      ),
-    );
-    if (facts.ok) logLeftovers(context, claimed, facts.value);
-    return facts;
-  });
-}
-
-function treeOf(
-  context: PrepareContext,
-  claimed: Claimed,
-  snapshot: ItemSnapshot,
-  branch: string,
+  input: MadeInput,
 ): Op<Tree, StateError> {
-  const aborted = (): boolean => context.signal.aborted;
-  return op<{ errors: StateError }>('prepare-tree')(async (ctx) => {
-    const facts = await ctx.use(factsOf(context, claimed, { snapshot, branch }));
-    if (!facts.ok) {
-      return { kind: 'end', end: failed('worktree-add-failed', facts.detail, undefined) };
+  const { worktree, note, resumed } = input;
+  return op<{ errors: StateError }>('prepared-tree')(async (ctx) => {
+    if (context.signal.aborted) {
+      return { kind: 'end', end: { kind: 'stopped', worktree: worktree?.record } };
     }
-    const made = await ctx.use(
-      makeWorktree(context.git, context.lock, {
-        plan: worktreePlan(facts.value),
-        runId: claimed.runId,
-        instance: context.instance,
-        scratch: false,
-        record: (worktree) => context.record({ worktree }),
-      }),
-    );
-    if (made.kind === 'failed') {
-      return { kind: 'end', end: failed(made.cause, made.detail, made.record) };
-    }
-    const worktree = made.kind === 'made' ? madeTreeOf(context, claimed, made) : undefined;
-    const { note, resumed } = made.kind === 'made' ? made : { note: undefined, resumed: undefined };
-    if (aborted()) return { kind: 'end', end: { kind: 'stopped', worktree: worktree?.record } };
-    if (worktree === undefined) return { kind: 'ready', worktree, note, resumed };
+    if (worktree === undefined || input.skip) return { kind: 'ready', worktree, note, resumed };
     const prepared = await ctx.use(
       prepareWorktree(context.exec, context.files, {
         git: context.git,
@@ -223,6 +160,70 @@ function treeOf(
       return { kind: 'end', end: failed(prepared.cause, prepared.log, worktree.record) };
     }
     return { kind: 'ready', worktree, note, resumed };
+  });
+}
+
+function adoptedTree(
+  context: PrepareContext,
+  claimed: Claimed,
+  branch: string,
+): Op<Tree | undefined, StateError> {
+  return op<{ errors: StateError }>('adopted-tree')(async (ctx) => {
+    if (claimed.continues !== undefined || context.adopt === undefined) return undefined;
+    const taken = await ctx.use(
+      context.adopt({
+        state: claimed.state,
+        issue: claimed.issue,
+        branch,
+        runId: claimed.runId,
+        signal: context.signal,
+        record: (worktree) => context.record({ worktree }),
+      }),
+    );
+    if (taken.kind === 'none') return undefined;
+    if (taken.kind === 'failed') {
+      return { kind: 'end', end: failed('worktree-add-failed', taken.detail, taken.record) };
+    }
+    const worktree = madeTreeOf(context, claimed, taken.made);
+    return ctx.use(
+      preparedTree(context, claimed, {
+        worktree,
+        note: taken.made.note,
+        resumed: undefined,
+        skip: taken.fresh,
+      }),
+    );
+  });
+}
+
+function treeOf(
+  context: PrepareContext,
+  claimed: Claimed,
+  snapshot: ItemSnapshot,
+  branch: string,
+): Op<Tree, StateError> {
+  return op<{ errors: StateError }>('prepare-tree')(async (ctx) => {
+    const adopted = await ctx.use(adoptedTree(context, claimed, branch));
+    if (adopted !== undefined) return adopted;
+    const facts = await ctx.use(factsOf(context, claimed, { snapshot, branch }));
+    if (!facts.ok) {
+      return { kind: 'end', end: failed('worktree-add-failed', facts.detail, undefined) };
+    }
+    const made = await ctx.use(
+      makeWorktree(context.git, context.lock, {
+        plan: worktreePlan(facts.value),
+        runId: claimed.runId,
+        instance: context.instance,
+        scratch: false,
+        record: (worktree) => context.record({ worktree }),
+      }),
+    );
+    if (made.kind === 'failed') {
+      return { kind: 'end', end: failed(made.cause, made.detail, made.record) };
+    }
+    const worktree = made.kind === 'made' ? madeTreeOf(context, claimed, made) : undefined;
+    const { note, resumed } = made.kind === 'made' ? made : { note: undefined, resumed: undefined };
+    return ctx.use(preparedTree(context, claimed, { worktree, note, resumed, skip: false }));
   });
 }
 

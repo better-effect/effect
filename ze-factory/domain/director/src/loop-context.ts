@@ -43,6 +43,8 @@ import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
+import { newAheadMemory } from './ahead-state.ts';
+import type { AheadMemory } from './ahead-state.ts';
 
 export interface ToolEntries {
   readonly otel: string;
@@ -144,6 +146,7 @@ export interface LoopMemory {
   defects: Map<string, number>;
   defected: Map<string, string>;
   readonly candidates: CandidateMemory;
+  readonly ahead: AheadMemory;
   readonly startBeat: StartBeatMemory;
   ledger: RunSummary[];
   tick: number;
@@ -224,6 +227,7 @@ export function newMemory(): LoopMemory {
     defects: new Map(),
     defected: new Map(),
     candidates: createCandidateMemory(),
+    ahead: newAheadMemory(),
     startBeat: {
       fields: undefined,
       gone: false,

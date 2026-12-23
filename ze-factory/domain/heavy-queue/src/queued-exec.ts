@@ -17,6 +17,7 @@ export interface QueuedOwner {
   readonly slot: string;
   readonly issue: number;
   readonly cancelled: () => boolean;
+  readonly background?: () => boolean;
   readonly noteWait?: (waitMs: number) => Op<void, StateError>;
 }
 
@@ -42,6 +43,7 @@ export function queuedExec(queue: HeavyQueue, owner: QueuedOwner, exec: Exec): E
       label: labelOf(input),
       ...(input.gate === undefined ? {} : { gate: input.gate }),
       ...(input.follows === true ? { follows: true } : {}),
+      ...(owner.background?.() === true ? { background: true } : {}),
     };
     const cancelled = (): boolean => owner.cancelled() || input.abort?.aborted === true;
     return op<{ errors: ExecError }>('queued-exec')(async (ctx) => {

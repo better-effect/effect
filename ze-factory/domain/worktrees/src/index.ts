@@ -22,7 +22,33 @@ export { SCRATCH_SUBFOLDER, scratchPlan, scratchRootOf, worktreePlan } from './w
 export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
 export { shaBaseOf, shaOfBase } from './scratch-base.ts';
 export type { ScratchBase, ShaBase } from './scratch-base.ts';
-export { makeWorktree, readWorktreeFacts, takenNamesOf } from './worktree.ts';
+export { catchUpOf, makeWorktree, readWorktreeFacts, takenNamesOf } from './worktree.ts';
+export type { CaughtUp } from './worktree.ts';
+export {
+  AHEAD_FILE,
+  AHEAD_ROWS,
+  AHEAD_SLOT,
+  AHEAD_STATES,
+  MANIFEST_PATHS,
+  aheadMarkOf,
+  aheadNoteText,
+  isAheadMark,
+  parseAheadNote,
+} from './ahead-text.ts';
+export type { AheadNote } from './ahead-text.ts';
+export { adoptAhead, aheadProblem, dropAhead, scanAhead } from './ahead-take.ts';
+export type {
+  AdoptAsk,
+  AdoptInput,
+  AheadDropped,
+  AheadFound,
+  AheadTaken,
+  AheadTree,
+  MadeTree,
+  ScanInput,
+} from './ahead-take.ts';
+export { makeAhead } from './ahead.ts';
+export type { AheadDeps, AheadMade, AheadMakeInput } from './ahead.ts';
 export { RESUMED_FILE, RESUMED_WHAT } from './leftover-text.ts';
 export { isBuildDaemon, stopBuildDaemons } from './daemon.ts';
 export {
