@@ -241,6 +241,14 @@ function judgementOf(g: Gate, report: FailureReport, expectedRed: boolean): Op<J
   });
 }
 
+const NOT_RUN_MARK = ' (not run)';
+
+export function stoppedEarly(report: FailureReport, expectedRed: boolean): FailureReport {
+  const named = report.specs.length > 0 || report.otherTasks.length > 0;
+  const onlyNotRun = report.unread.every((name) => name.endsWith(NOT_RUN_MARK));
+  return named && onlyNotRun && !expectedRed ? { ...report, unread: [] } : report;
+}
+
 function unreadFault(report: FailureReport): string | undefined {
   return report.unread.length === 0
     ? undefined
@@ -291,10 +299,10 @@ export function affectedProblem(g: Gate, ran: Ran): Op<AffectedProblem> {
       projectRoots: await ctx.use(projectRootsOf(g)),
       fullLogs: await ctx.use(fullLogsOf(g, log)),
     };
-    const report = failureReportOf(log, place);
+    const expectedRed = g.i.state === 'red' && g.i.expectedRedFailures;
+    const report = stoppedEarly(failureReportOf(log, place), expectedRed);
     const unread = unreadFault(report);
     if (unread !== undefined) return { kind: 'fault', why: unread };
-    const expectedRed = g.i.state === 'red' && g.i.expectedRedFailures;
     const others = report.otherTasks.filter((task) => !owned(task, expectedRed));
     const judged = await ctx.use(judgementOf(g, report, expectedRed));
     if (judged.fault !== undefined) return { kind: 'fault', why: judged.fault };
