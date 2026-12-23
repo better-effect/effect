@@ -4,6 +4,7 @@ import type { ContractCase } from './tracker-contract-types.ts';
 
 const SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CLAIM = 'claim/contract-1';
+const FULL_CLAIM = `refs/heads/${CLAIM}`;
 
 export function refsContract(): readonly ContractCase<ClaimRefsPort>[] {
   return [
@@ -14,7 +15,7 @@ export function refsContract(): readonly ContractCase<ClaimRefsPort>[] {
       run: async ({ port }) => {
         const first = await valueOfOp(port.createRef(CLAIM, SHA));
         const second = await valueOfOp(port.createRef(CLAIM, SHA));
-        const listed = (await valueOfOp(port.claimRefs())).some((ref) => ref.endsWith(CLAIM));
+        const listed = (await valueOfOp(port.claimRefs())).includes(FULL_CLAIM);
         return same([first, second, listed], ['created', 'exists', true]);
       },
     },
@@ -65,7 +66,7 @@ export function refsContract(): readonly ContractCase<ClaimRefsPort>[] {
         await valueOfOp(port.createRef(CLAIM, SHA));
         breakNext('claimRefs');
         const first = await failureOfOp(port.claimRefs());
-        const second = (await valueOfOp(port.claimRefs())).some((ref) => ref.endsWith(CLAIM));
+        const second = (await valueOfOp(port.claimRefs())).includes(FULL_CLAIM);
         return same([first, second], ['tracker-error', true]);
       },
     },
