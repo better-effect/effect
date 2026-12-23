@@ -1,34 +1,38 @@
-import { map, orElse } from '@better-effect/core';
+import { all, map, orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { checked, constant, firstLine, lateLine, limitsOf, lineOf, within } from './check-line.ts';
-import type { CheckLimit, CheckLine, Failing } from './check-line.ts';
-import { CORE_CODES } from '@better-effect/zf-model';
-import type { CoreError, DirectorConfig, Environment } from '@better-effect/zf-model';
-import { harnessChecks } from './harness-checks.ts';
-import type { UsableHarness } from './harness-checks.ts';
+import {
+  checked,
+  constant,
+  firstLine,
+  lateLine,
+  limitsOf,
+  lineOf,
+  softenedLine,
+  within,
+} from './check-line.ts';
+import type { CheckLimit, CheckLimits, CheckLine, Failing } from './check-line.ts';
+import type { DirectorConfig, Environment } from '@better-effect/zf-model';
+import { harnessModels, harnessProbes, toleratedChecks } from './harness-checks.ts';
+import type { HarnessChecksInput, UsableHarness } from './harness-checks.ts';
 import { policyOf } from '@better-effect/zf-eligibility';
 import type { ModelsPolicy } from '@better-effect/zf-eligibility';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { ConfigFinding, Exec, GitPort, IssueTrackerPort } from '@better-effect/zf-ports';
-import type {
-  HostGap,
-  SessionHost,
-  SessionHostProfile,
-} from '@better-effect/zf-session-host-contract';
-import { DEFAULT_SHELL, shellKindOf } from '@better-effect/zf-sessions';
+import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
+import { cleanEnvironmentLine, shellLine } from './check-env-lines.ts';
+import { coreChain, ghChain } from './check-core-gh.ts';
+import type { Chain } from './check-core-gh.ts';
 import { telemetryStep } from './telemetry-check.ts';
 import { gateStartLine } from './gate-start-line.ts';
 import type { StartDeps } from '@better-effect/zf-gates';
 
 export type { CheckID, CheckLevel, CheckLine } from './check-line.ts';
 export type { UsableHarness } from './harness-checks.ts';
+export { LOGIN_FIX } from './check-core-gh.ts';
+export { cleanEnvironmentLine, ENV_FIX, SHELL_FIX, shellLine } from './check-env-lines.ts';
 
-export const SHELL_FIX = 'start the runner from zsh, bash or fish';
 export const BASE_REF_FIX = 'git fetch origin, or pass --base-ref with a ref that holds this file';
-export const LOGIN_FIX = 'gh auth login';
-export const ENV_FIX =
-  'unset NX_WORKSPACE_ROOT_PATH, then start the director from a plain terminal and not from a tool that sets it';
 export const DIRTY_LINES = 10;
 export const SHA_LENGTH = 12;
 
@@ -69,123 +73,6 @@ export interface MachineReport {
 interface PolicyRead {
   readonly line: CheckLine;
   readonly policy: ModelsPolicy | undefined;
-}
-
-type HostWords = CheckDeps['host'];
-
-function coreInstalled(core: SessionHost, host: HostWords, limit: CheckLimit): Op<CheckLine> {
-  const name = `${host.displayName} installed`;
-  const found = map(core.version(), (version) => lineOf('1', name, 'OK', version));
-  const failed = orElse(found, (error: CoreError) =>
-    constant(
-      'core-missing',
-      error.code === CORE_CODES.notInstalled
-        ? lineOf('1', name, 'FAIL', host.texts.notInstalled, host.texts.installFix)
-        : lineOf('1', name, 'FAIL', firstLine(error.message)),
-    ),
-  );
-  return within(failed, lateLine('1', name, 'FAIL', limit), limit);
-}
-
-export function cleanEnvironmentLine(env: Environment): CheckLine {
-  const name = 'clean environment';
-  const root = env['NX_WORKSPACE_ROOT_PATH'];
-  return root === undefined || root === ''
-    ? lineOf('1b', name, 'OK', 'NX_WORKSPACE_ROOT_PATH is not set')
-    : lineOf(
-        '1b',
-        name,
-        'FAIL',
-        'NX_WORKSPACE_ROOT_PATH is set, so every nx run of a worktree would build the clone it names',
-        ENV_FIX,
-      );
-}
-
-export function shellLine(env: Environment): CheckLine {
-  const name = 'shell';
-  const given = env['SHELL'];
-  const shellPath = given === undefined || given === '' ? DEFAULT_SHELL : given;
-  const kind = shellKindOf(shellPath);
-  return kind === undefined
-    ? lineOf(
-        '1c',
-        name,
-        'FAIL',
-        `$SHELL is ${shellPath}; the runner types posix or fish lines`,
-        SHELL_FIX,
-      )
-    : lineOf('1c', name, 'OK', `${shellPath.split('/').pop() ?? shellPath} (${kind})`);
-}
-
-function coreAnswers(core: SessionHost, host: HostWords, limit: CheckLimit): Op<CheckLine> {
-  const name = `${host.displayName} answers`;
-  return checked(
-    '2',
-    name,
-    map(core.answers(), (runs) =>
-      runs
-        ? lineOf('2', name, 'OK', 'yes')
-        : lineOf('2', name, 'FAIL', `${host.displayName} does not answer`, host.texts.startFix),
-    ),
-    host.texts.startFix,
-    limit,
-  );
-}
-
-function gapText(gaps: readonly HostGap[]): string {
-  return gaps.map((gap) => gap.summary).join('; ');
-}
-
-function coreContract(core: SessionHost, host: HostWords, limit: CheckLimit): Op<CheckLine> {
-  const name = `${host.displayName} contract`;
-  return checked(
-    '2b',
-    name,
-    map(core.gaps(), (gaps) => {
-      const text = gapText(gaps);
-      return text === ''
-        ? lineOf('2b', name, 'OK', 'every method and field is there')
-        : lineOf('2b', name, 'FAIL', text, host.texts.decodeFix);
-    }),
-    host.texts.decodeFix,
-    limit,
-  );
-}
-
-function ghLogin(tracker: CheckDeps['tracker'], limit: CheckLimit): Op<CheckLine> {
-  const name = 'gh login';
-  return checked(
-    '3',
-    name,
-    map(tracker.login(), (login) =>
-      login.trim() === ''
-        ? lineOf('3', name, 'FAIL', 'gh has no login', LOGIN_FIX)
-        : lineOf('3', name, 'OK', login),
-    ),
-    LOGIN_FIX,
-    limit,
-  );
-}
-
-function ghWrite(
-  tracker: CheckDeps['tracker'],
-  login: string,
-  repository: string,
-  limit: CheckLimit,
-): Op<CheckLine> {
-  const name = 'gh may write';
-  const fix = `ask an owner of ${repository} for write access`;
-  return checked(
-    '4',
-    name,
-    map(tracker.canWrite(), (may) =>
-      may
-        ? lineOf('4', name, 'OK', `${login} may push to ${repository}`)
-        : lineOf('4', name, 'FAIL', `${login} may not push to ${repository}`, fix),
-    ),
-    fix,
-    limit,
-  );
 }
 
 export function configFixOf(found: readonly ConfigFinding[]): string {
@@ -310,67 +197,62 @@ function modelsPolicy(input: CheckInput, git: GitPort, limit: CheckLimit): Op<Po
   return within(guarded, failed(lateLine('7c', name, 'FAIL', limit).detail), limit);
 }
 
-function coreLines(
-  deps: Pick<CheckDeps, 'core' | 'host'>,
-  add: (line: CheckLine) => CheckLine,
-  limit: CheckLimit,
-): Op<string | undefined> {
-  const { core, host } = deps;
-  return op('core-lines')(async (ctx) => {
-    const installed = add(await ctx.use(coreInstalled(core, host, limit)));
-    if (installed.level !== 'OK') return undefined;
-    add(await ctx.use(coreAnswers(core, host, limit)));
-    add(await ctx.use(coreContract(core, host, limit)));
-    return installed.detail;
+function gitChain(
+  input: CheckInput,
+  deps: Pick<CheckDeps, 'git' | 'gateStart'>,
+  limits: CheckLimits,
+): Op<Chain<ModelsPolicy | undefined>> {
+  return op('git-chain')(async (ctx) => {
+    const lines: CheckLine[] = [
+      await ctx.use(cloneConfig(deps.git, input.mainClone, limits.general)),
+    ];
+    if (deps.gateStart !== undefined)
+      lines.push(await ctx.use(gateStartLine(input, deps.gateStart)));
+    const fetchLine = await ctx.use(fetched(deps.git, limits.fetch));
+    lines.push(input.restart === true ? softenedLine(fetchLine) : fetchLine);
+    const clean = await ctx.use(cleanClone(deps.git, input.mainClone, limits.general));
+    lines.push(clean);
+    const baseLine = await ctx.use(headAt(input, deps.git, clean.level === 'OK', limits.general));
+    lines.push(baseLine);
+    if (baseLine.level !== 'OK') return { lines, value: undefined };
+    const [order, read] = await ctx.use(
+      all([
+        workOrderTask(input, deps.git, limits.general),
+        modelsPolicy(input, deps.git, limits.general),
+      ]),
+    );
+    return { lines: [...lines, order, read.line], value: read.policy };
   });
 }
 
 export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport> {
   return op('run-checks')(async (ctx) => {
     const limits = limitsOf(input.config);
-    const lines: CheckLine[] = [];
-    const add = (line: CheckLine): CheckLine => {
-      lines.push(line);
-      return line;
-    };
-    add(cleanEnvironmentLine(input.env));
-    if (!input.dryRun) add(shellLine(input.env));
-    const coreVersion = input.dryRun
-      ? undefined
-      : await ctx.use(coreLines(deps, add, limits.general));
-    const loginLine = add(await ctx.use(ghLogin(deps.tracker, limits.general)));
-    const login = loginLine.level === 'OK' ? loginLine.detail : undefined;
-    if (login !== undefined)
-      add(await ctx.use(ghWrite(deps.tracker, login, input.repository, limits.general)));
-    add(await ctx.use(cloneConfig(deps.git, input.mainClone, limits.general)));
-    if (deps.gateStart !== undefined) {
-      add(await ctx.use(gateStartLine(input, deps.gateStart)));
-    }
-    add(await ctx.use(fetched(deps.git, limits.fetch)));
-    const clean =
-      add(await ctx.use(cleanClone(deps.git, input.mainClone, limits.general))).level === 'OK';
-    const baseLine = add(await ctx.use(headAt(input, deps.git, clean, limits.general)));
-    let policy: ModelsPolicy | undefined;
-    if (baseLine.level === 'OK') {
-      add(await ctx.use(workOrderTask(input, deps.git, limits.general)));
-      const read = await ctx.use(modelsPolicy(input, deps.git, limits.general));
-      add(read.line);
-      ({ policy } = read);
-    }
-    const registry = deps.harnesses(policy?.listedIDs ?? []);
-    const harnesses = await ctx.use(
-      harnessChecks({
-        harnesses: registry,
-        policy,
-        coreDouble: input.coreDouble && isCoreDouble(coreVersion),
-        hostName: deps.host.displayName,
-        dryRun: input.dryRun,
-        env: input.env,
-        restart: input.restart === true,
-        limit: limits.general,
-      }),
+    const head: CheckLine[] = [cleanEnvironmentLine(input.env)];
+    if (!input.dryRun) head.push(shellLine(input.env));
+    const [core, gh, git] = await ctx.use(
+      all([
+        coreChain(deps, input.dryRun, limits.general),
+        ghChain(deps, input.repository, limits.general),
+        gitChain(input, deps, limits),
+      ]),
     );
-    lines.push(...harnesses.lines);
+    const { value: coreVersion } = core;
+    const { value: login } = gh;
+    const { value: policy } = git;
+    const registry = deps.harnesses(policy?.listedIDs ?? []);
+    const probeInput: HarnessChecksInput = {
+      harnesses: registry,
+      policy,
+      coreDouble: input.coreDouble && isCoreDouble(coreVersion),
+      hostName: deps.host.displayName,
+      dryRun: input.dryRun,
+      env: input.env,
+      restart: input.restart === true,
+      limit: limits.general,
+    };
+    const staged = await ctx.use(harnessProbes(probeInput));
+    const harnesses = toleratedChecks(probeInput, await ctx.use(harnessModels(probeInput, staged)));
     const telemetry = await ctx.use(
       telemetryStep(
         {
@@ -384,9 +266,15 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
         deps.exec,
       ),
     );
-    lines.push(telemetry.line);
     return {
-      lines,
+      lines: [
+        ...head,
+        ...core.lines,
+        ...gh.lines,
+        ...git.lines,
+        ...harnesses.lines,
+        telemetry.line,
+      ],
       login,
       coreVersion,
       policy,

@@ -26,6 +26,24 @@ async function driven(w: World, step: Op<MachineReport>, seconds: number): Promi
   return done.kind === 'ok' ? done.value : unreachable(`expected ok, got ${done.kind}`);
 }
 
+async function elapsed(w: World, step: Op<MachineReport>, most: number): Promise<number> {
+  const state = { done: false };
+  const pending = run(step, {}, { clock: w.clock }).then((result) => {
+    state.done = true;
+    return result;
+  });
+  let seconds = 0;
+  while (!state.done && seconds < most) {
+    for (let count = 0; count < FLUSHES; count += 1) await w.clock.advance(0);
+    if (state.done) break;
+    await w.clock.advance(SECOND);
+    seconds += 1;
+  }
+  for (let count = 0; count < FLUSHES; count += 1) await w.clock.advance(0);
+  await pending;
+  return seconds;
+}
+
 function lineOf(report: MachineReport, id: string): CheckLine {
   return report.lines.find((line) => line.id === id) ?? unreachable(`no line ${id}`);
 }
@@ -164,5 +182,78 @@ describe('start check limits: unit tests generated from this BDD description: Gi
     });
     expect(limits.fetch).toStrictEqual({ ms: 600_000, retries: 0 });
     expect(limits.general.ms).toBe(5000);
+  });
+
+  it('[AD-SCL-09] core, gh and the git checks run side by side: three 10 s answers take about 10 s and not 30 s (valid)', async () => {
+    const w = withChecks(world(), { limitSeconds: 60, fetchSeconds: 60 });
+    const core = { ...w.core, version: () => after(10, '0.0.0-fake') };
+    const tracker = { ...w.tracker, login: () => after(10, 'octo') };
+    const git = { ...w.git, fetch: () => after(10, undefined) };
+    const seconds = await elapsed(w, runChecks(w.input, { ...w.deps, core, tracker, git }), 60);
+    expect(seconds).toBeGreaterThanOrEqual(10);
+    expect(seconds).toBeLessThan(20);
+  });
+
+  it('[AD-SCL-10] the report keeps the order of the lines although the chains end in another order (valid)', async () => {
+    const w = withChecks(world(), { limitSeconds: 60 });
+    const tracker = { ...w.tracker, login: () => after(8, 'octo') };
+    const report = await driven(w, runChecks(w.input, { ...w.deps, tracker }), 10);
+    expect(report.lines.map((line) => line.id).slice(0, 9)).toStrictEqual([
+      '1b',
+      '1c',
+      '1',
+      '2',
+      '2b',
+      '3',
+      '4',
+      '4b',
+      '5',
+    ]);
+  });
+
+  it('[AD-SCL-11] the harnesses of one start are probed in their own chains: a slow codex install does not hold the claude login (valid)', async () => {
+    const w = withChecks(world(), { limitSeconds: 60 });
+    const harnesses = w.harnesses.map((harness) => {
+      if (harness.id === 'codex') {
+        return { ...harness, install: { ...harness.install, installed: () => after(10, '1.0.0') } };
+      }
+      if (harness.id === 'claude') {
+        return {
+          ...harness,
+          auth: { ...harness.auth, loginKind: () => after(10, 'subscription' as const) },
+        };
+      }
+      return harness;
+    });
+    const seconds = await elapsed(
+      w,
+      runChecks(w.input, { ...w.deps, harnesses: () => harnesses }),
+      60,
+    );
+    expect(seconds).toBeGreaterThanOrEqual(10);
+    expect(seconds).toBeLessThan(20);
+  });
+
+  it('[AD-SCL-12] on a restart a failed or late fetch is a WARN that does not stop the start, and a first start still stops (exceptional)', async () => {
+    const failing = (w: World): World['git'] => ({
+      ...w.git,
+      fetch: () => after(3600, undefined),
+    });
+    const restarted = withChecks(world(), { fetchSeconds: 5 });
+    const restartInput = { ...restarted.input, restart: true };
+    const soft = await driven(
+      restarted,
+      runChecks(restartInput, { ...restarted.deps, git: failing(restarted) }),
+      8,
+    );
+    expect(lineOf(soft, '5')).toMatchObject({ level: 'WARN', stops: false });
+    expect(soft.lines.some((line) => line.stops)).toBe(false);
+    const first = withChecks(world(), { fetchSeconds: 5 });
+    const hard = await driven(
+      first,
+      runChecks(first.input, { ...first.deps, git: failing(first) }),
+      8,
+    );
+    expect(lineOf(hard, '5')).toMatchObject({ level: 'FAIL', stops: true });
   });
 });

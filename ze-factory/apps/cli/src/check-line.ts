@@ -50,6 +50,10 @@ export function lineOf(
   return { id, name, level, detail, fix, stops: level === 'FAIL' };
 }
 
+export function softenedLine(line: CheckLine): CheckLine {
+  return line.level === 'FAIL' ? { ...line, level: 'WARN', stops: false } : line;
+}
+
 export function firstLine(text: string): string {
   return (
     text
