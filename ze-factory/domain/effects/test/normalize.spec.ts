@@ -293,6 +293,29 @@ describe('effect normalize: unit tests generated from this BDD description: Give
     ]);
   });
 
+  it('[NRM-27] a status whose description has free text gets the description that its state names, with the round and the model of the run: success is APPROVED, pending is NOT READY, failure is CHANGES REQUESTED (valid, invalid)', () => {
+    const words = [
+      ['success', 'APPROVED'],
+      ['pending', 'NOT READY'],
+      ['failure', 'CHANGES REQUESTED'],
+    ] as const;
+    for (const [state, word] of words) {
+      const free = {
+        kind: 'verdict-status',
+        state,
+        description: 'Code review round 1: approved on f038711, no open findings',
+      } as const;
+      const got = normalizeStatus(free, factsOf(), 3);
+      expect(got.effect).toStrictEqual({
+        ...free,
+        description: `${word} round 3 by ${SAMPLE_MODEL}`,
+      });
+      expect(replacedLines(got.replaced)).toStrictEqual([
+        `description: ${free.description} -> ${word} round 3 by ${SAMPLE_MODEL}`,
+      ]);
+    }
+  });
+
   it('[NRM-26] a status that is right, has no verdict, has a wrong shape or is no status is not touched (exceptional)', () => {
     const right = {
       kind: 'verdict-status',
@@ -302,7 +325,7 @@ describe('effect normalize: unit tests generated from this BDD description: Give
     expect(normalizeStatus(right, factsOf(), 2)).toStrictEqual({ effect: right, replaced: [] });
     expect(normalizeStatus(right, factsOf(), undefined).effect).toBe(right);
     const shape = { ...right, description: 'CHANGES_REQUESTED' };
-    expect(normalizeStatus(shape, factsOf(), 2).effect).toBe(shape);
+    expect(normalizeStatus(shape, factsOf(), undefined).effect).toBe(shape);
     const push = { kind: 'push' } as const;
     expect(normalizeStatus(push, factsOf(), 2).effect).toBe(push);
   });

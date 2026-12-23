@@ -295,26 +295,30 @@ export interface NormalizedEffect {
   readonly replaced: readonly Replacement[];
 }
 
+const WORD_OF_STATE: Readonly<Record<string, string>> = Object.freeze({
+  success: 'APPROVED',
+  pending: 'NOT READY',
+  failure: 'CHANGES REQUESTED',
+});
+
 export function normalizeStatus(
   effect: ResultEffect,
   f: CheckFacts,
   round: number | undefined,
 ): NormalizedEffect {
-  const found = effect.kind === 'verdict-status' ? STATUS_TEXT.exec(effect.description) : null;
-  if (effect.kind !== 'verdict-status' || found === null || round === undefined) {
-    return { effect, replaced: [] };
-  }
-  const replaced: Replacement[] = [];
-  if (found[2] !== String(round))
-    replaced.push({ field: 'round', was: found[2], now: String(round) });
-  if (found[3] !== f.model) replaced.push({ field: 'model', was: found[3], now: f.model });
-  return replaced.length === 0
-    ? { effect, replaced }
-    : {
-        effect: {
-          ...effect,
-          description: `${found[1] ?? ''} round ${String(round)} by ${f.model}`,
-        },
-        replaced,
-      };
+  if (effect.kind !== 'verdict-status' || round === undefined) return { effect, replaced: [] };
+  const found = STATUS_TEXT.exec(effect.description);
+  const word = found?.[1] ?? WORD_OF_STATE[effect.state] ?? '';
+  const description = `${word} round ${String(round)} by ${f.model}`;
+  if (description === effect.description) return { effect, replaced: [] };
+  const replaced: Replacement[] =
+    found === null
+      ? [{ field: 'description', was: effect.description, now: description }]
+      : [
+          ...(found[2] === String(round)
+            ? []
+            : [{ field: 'round', was: found[2], now: String(round) }]),
+          ...(found[3] === f.model ? [] : [{ field: 'model', was: found[3], now: f.model }]),
+        ];
+  return { effect: { ...effect, description }, replaced };
 }

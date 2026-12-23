@@ -29,13 +29,16 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
     ]);
   });
 
-  it('[UPF-02] a bad status description at the third effect writes nothing and keeps the refusal text (invalid)', async () => {
-    const bench = seedBench(reviewSeed([review, verdict, status('CHANGES_REQUESTED'), swap]));
+  it('[UPF-02] a status description in free text is written by the director from the state, and a state that does not go with the verdict at the third effect writes nothing and keeps the refusal text (valid, invalid)', async () => {
+    const free = seedBench(reviewSeed([review, verdict, status('CHANGES_REQUESTED'), swap]));
+    expect(await runBench(free, BODIES)).toMatchObject({ kind: 'done', effectsDone: 4 });
+    const wrong: ResultEffect = { kind: 'verdict-status', state: 'success', description: 'fine' };
+    const bench = seedBench(reviewSeed([review, verdict, wrong, swap]));
     const end = await runBench(bench, BODIES);
     expect(end).toStrictEqual({
       kind: 'refused',
       index: 2,
-      why: 'the description is <APPROVED|NOT READY|CHANGES REQUESTED> round <n> by <model>',
+      why: 'success does not go with APPROVED after a changes-requested verdict',
     });
     expect(writes(bench)).toStrictEqual([]);
     expect(bench.tracker.commentsOf(PULL)).toStrictEqual([]);
