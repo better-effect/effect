@@ -45,6 +45,7 @@ const SCREEN_CAUSES: readonly HoldCause[] = Object.freeze([
 ]);
 const SCREEN_WAITING: readonly string[] = Object.freeze(['blocked', 'unknown']);
 const FIRST_LINE_MAX = 120;
+const PROBE_RESET: readonly HoldCause[] = Object.freeze(['model-failures', 'job-passes']);
 
 function withStarts(
   state: DirectorState,
@@ -150,11 +151,12 @@ function openSlot(context: LoopContext, record: HoldRecord): Op<void, StateError
   return op<{ errors: StateError }>('holds-open-slot')(async (task) => {
     if (!record.scope.startsWith('slot:')) return;
     const slot = record.scope.slice('slot:'.length);
-    const limit = context.knowledge.limits.failedRuns.slotInRow;
+    const { limits } = context.knowledge;
+    const limit = record.cause === 'job-passes' ? limits.failedPasses : limits.failedRuns.slotInRow;
     await task.use(
       patchSlot(context.cell, slot, (held) => ({
         ...held,
-        failedInRow: record.cause === 'model-failures' ? limit - 1 : held.failedInRow,
+        failedInRow: PROBE_RESET.includes(record.cause) ? limit - 1 : held.failedInRow,
         session:
           held.session.state === 'needs-person'
             ? { ...held.session, state: 'cleared' }

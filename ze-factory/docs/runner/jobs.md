@@ -47,7 +47,7 @@ The runner reads the team state before it writes a job order, and it writes it t
 - A slot also stands by when another job runs on a model of the same vendor: the watch runs on a model of another vendor than the sweep. The standby why is `held`, `vendor`, `ref-busy`, `no-log` or `failed`.
 - A take of a free job creates the ref, then posts or edits the lease comment, then reads the comment back. When the read back fails, the runner undoes the lease and stands by with the why `failed`. It never keeps a lease that it did not confirm.
 - A pass has a limit of three times the interval of the job, at least 30 minutes. The runner cuts a pass at that time. The job order names the end of the pass.
-- A pass that fails 3 times in a row trips the slot: it needs a person, and the runner releases the lease.
+- A pass that fails 3 times in a row (`limits:failed-passes`) parks the slot with the cause `job-passes` and releases the lease. The slot shows `parked: job-passes`. After 60 minutes the runner lets one pass go. A good pass lifts the park. A failed pass parks the slot again with a longer wait, at most 4 hours.
 - The release acts only when the newest lease is the own comment of the slot. It ends that lease and gives the ref back. When the newest lease is another comment, the release drops the run and writes nothing.
 
 ## Tracker writes of a pass

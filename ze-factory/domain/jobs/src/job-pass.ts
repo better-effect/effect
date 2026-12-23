@@ -1,6 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_LABELS, isoOf } from '@better-effect/zf-model';
+import { CORE_LABELS, holdLifted, isoOf } from '@better-effect/zf-model';
 import type { Usage, StateError, JSONValue, SlotRecord } from '@better-effect/zf-model';
 import { isUncountedCause } from '@better-effect/zf-claims';
 import { releaseLease } from './job-beat.ts';
@@ -9,7 +9,7 @@ import type { EndInput, JobMemory, JobPorts, PassCause } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
 import { postJobTrace } from './job-trace.ts';
 import type { Log } from '@better-effect/zf-ports';
-import { patchSlot } from '@better-effect/zf-state';
+import { holdsOf, parkSlot, patchSlot, updateHolds } from '@better-effect/zf-state';
 import type { StateCell } from '@better-effect/zf-state';
 
 function failedInRowAfter(record: SlotRecord, input: EndInput): number {
@@ -46,18 +46,57 @@ function closeRecord(ports: JobPorts, input: EndInput, now: number): Op<void, St
   });
 }
 
+function lifted(ports: JobPorts, slot: string): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-unpark')(async (ctx) => {
+    const scope = `slot:${slot}` as const;
+    const open = holdsOf(ports.state.get()).find(
+      (each) => each.scope === scope && each.cause === 'job-passes',
+    );
+    if (open === undefined) return;
+    await ctx.use(
+      updateHolds(ports.state, (holds) => holdLifted(holds, { scope, cause: 'job-passes' })),
+    );
+    ports.log.event({
+      slot,
+      event: 'slot-unparked',
+      detail: { scope, cause: 'job-passes', attempt: open.attempt },
+    });
+  });
+}
+
 function trip(ports: JobPorts, input: EndInput, record: SlotRecord): Op<void, StateError> {
   return op<{ errors: StateError }>('job-trip')(async (ctx) => {
     await ctx.use(ports.clear(input.slot, `Job order ${record.run?.runId ?? ''}`));
-    await ctx.use(
-      patchSlot(ports.state, input.slot, (held) => ({
-        ...held,
-        session: { ...held.session, state: 'needs-person' },
-      })),
-    );
     const failed = `${String(ports.failedPasses)} failed passes of ${record.role} in a row.`;
-    ports.log.warn(`agent-director: ${input.slot}: ${failed} A person looks at it.`);
-    await ctx.use(settle(ports.core.label(input.slot, { [CORE_LABELS.summary]: 'needs you' })));
+    await ctx.use(
+      parkSlot(ports.state, {
+        slot: input.slot,
+        cause: 'job-passes',
+        evidence: failed,
+        now: ports.clock.now(),
+        policy: ports.parkPolicy,
+      }),
+    );
+    const parked = holdsOf(ports.state.get()).find(
+      (each) => each.scope === `slot:${input.slot}` && each.cause === 'job-passes',
+    );
+    ports.log.warn(
+      `agent-director: ${input.slot}: ${failed} The slot rests until ${parked?.nextProbeAt ?? 'its wait ends'}.`,
+    );
+    ports.log.event({
+      slot: input.slot,
+      event: 'slot-parked',
+      detail: {
+        scope: `slot:${input.slot}`,
+        cause: 'job-passes',
+        attempt: parked?.attempt ?? 1,
+        nextProbeAt: parked?.nextProbeAt ?? '',
+        evidence: failed,
+      },
+    });
+    await ctx.use(
+      settle(ports.core.label(input.slot, { [CORE_LABELS.summary]: 'parked: job-passes' })),
+    );
     const self = leaseSelfOf(record);
     if (self === undefined) return;
     const now = ports.clock.now();
@@ -118,6 +157,7 @@ export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> 
       );
     }
     await ctx.use(closeRecord(ports, input, now));
+    if (input.outcome === 'completed') await ctx.use(lifted(ports, input.slot));
     const after = recordOf(ports, input.slot);
     if (after !== undefined && after.failedInRow >= ports.failedPasses) {
       await ctx.use(trip(ports, input, after));
