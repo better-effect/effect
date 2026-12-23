@@ -1,6 +1,6 @@
 import { isFunction, isNumber, propertyOf } from '../guards.ts';
 import { panic } from '../panic.ts';
-import type { RunContext, Work } from '../types.ts';
+import type { RunOptions, Work } from '../types.ts';
 import { DEFAULT_CLOCK } from '../clock.ts';
 import { DEFAULT_DETACH_GRACE, DEFAULT_SIGNAL } from '../defaults.ts';
 
@@ -13,7 +13,7 @@ interface Join {
   users: number;
 }
 
-type JoinContext = RunContext & { readonly [JOIN_LIST]?: Join };
+type JoinContext = RunOptions & { readonly [JOIN_LIST]?: Join };
 
 function isSet(candidate: unknown): candidate is ReadonlySet<unknown> {
   return candidate instanceof Set;
@@ -28,13 +28,13 @@ function isJoin(value: unknown): value is Join {
   );
 }
 
-function joinOf(ctx: RunContext | undefined): Join | undefined {
+function joinOf(ctx: RunOptions | undefined): Join | undefined {
   if (ctx === undefined) return undefined;
   const held: unknown = Reflect.get(ctx, JOIN_LIST);
   return isJoin(held) ? held : undefined;
 }
 
-export function sinkOf(ctx: RunContext): (work: Work) => void {
+export function sinkOf(ctx: RunOptions): (work: Work) => void {
   const join = joinOf(ctx);
   return (
     ctx.waitUntil ??
@@ -47,22 +47,22 @@ export function sinkOf(ctx: RunContext): (work: Work) => void {
   );
 }
 
-export function detachedSignalOf(ctx: RunContext): AbortSignal {
+export function detachedSignalOf(ctx: RunOptions): AbortSignal {
   if (ctx.waitUntil !== undefined) {
     return ctx.shutdown ?? DEFAULT_SIGNAL;
   }
   return joinOf(ctx)?.signal() ?? DEFAULT_SIGNAL;
 }
 
-function checkedGrace(ctx: RunContext | undefined): number {
-  const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE;
+function checkedGrace(ctx: RunOptions | undefined): number {
+  const grace = ctx?.detachGrace ?? DEFAULT_DETACH_GRACE;
   if (!(grace >= 0)) {
-    return panic(new RangeError('detachGraceMs must be 0 or more (Infinity waits)'));
+    return panic(new RangeError('detachGrace must be 0 or more (Infinity waits)'));
   }
   return grace;
 }
 
-function startGrace(ctx: RunContext | undefined, controller: AbortController): () => void {
+function startGrace(ctx: RunOptions | undefined, controller: AbortController): () => void {
   const grace = checkedGrace(ctx);
   const owners = [ctx?.signal, ctx?.shutdown].filter(
     (signal): signal is AbortSignal => signal !== undefined,
@@ -101,8 +101,8 @@ async function drainWork(work: Set<Work>, release: () => void): Promise<void> {
   }
 }
 
-export function joinable(ctx: RunContext | undefined): {
-  readonly ctx: RunContext | undefined;
+export function joinable(ctx: RunOptions | undefined): {
+  readonly ctx: RunOptions | undefined;
   readonly drain: () => Promise<void>;
 } {
   if (ctx?.waitUntil !== undefined) {

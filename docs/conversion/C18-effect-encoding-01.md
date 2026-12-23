@@ -100,7 +100,7 @@ Nothing to install on a current runtime; the picks cover the laggards.
 
 Upstream purpose: A streaming CSV codec built on channels: parse text or UTF-8 byte chunks into records (arrays of cells, or objects keyed by a header row) with delimiter, size-limit and empty-line options; write records back as CSV; and schema-aware variants that decode each record into a typed value or encode typed values into rows.
 
-Module disposition: out-of-scope → a CSV library (`csv-parse` / `csv-stringify`, or `papaparse` in browsers) whose output is an `AsyncIterable`; typed rows through `@better-effect/stream` `mapOp` + `@better-effect/schema` `decode(schema)`
+Module disposition: out-of-scope → a CSV library (`csv-parse` / `csv-stringify`, or `papaparse` in browsers) whose output is an `AsyncIterable`; typed rows through `@better-effect/stream` `map` + `@better-effect/schema` `decode(schema)`
 
 Package fate: see package summary (`encoding/index`, this batch): no `@better-effect/encoding`
 
@@ -117,8 +117,8 @@ Package fate: see package summary (`encoding/index`, this batch): no `@better-ef
 | `EncodeSchemaOptions` | type | `not-needed` | `const columns = ["id", "name"] as const satisfies readonly (keyof User)[]` passed to `stringify({ header: true, columns })` | `satisfies` gives the same "columns must be keys of the row" check |
 | `decodeString` | const | `out-of-scope` | Whole string: `import { parse } from "csv-parse/sync"; const rows = parse(text, { columns: true })`. Streaming: `for await (const row of source.pipe(parse({ columns: true }))) { … }` | The streaming parser is a Node `Transform`, hence an `AsyncIterable`, hence a valid input to every `@better-effect/stream` operator |
 | `decode` | const | `out-of-scope` | `const rows = createReadStream(path).pipe(parse({ columns: true }))`; from `fetch`: `Readable.fromWeb(res.body).pipe(parse({ columns: true }))` | `csv-parse` decodes UTF-8 bytes itself (`encoding`, `bom: true` options). In browsers `papaparse` takes a `File` directly |
-| `decodeSchemaString` | const | `package` | `const users = mapOp(source.pipe(parse({ columns: true })), decode(User))` then `await use(collect(users))` | `mapOp` is the proposed `@better-effect/stream` operator (N-C08-05); `decode` is curried. How a failing element surfaces from a `@better-effect/stream` pipeline is Q-C08-10 |
-| `decodeSchema` | const | `package` | `mapOp(createReadStream(path).pipe(parse({ columns: true })), decode(User))` | Same as the string form; the parser takes bytes |
+| `decodeSchemaString` | const | `package` | `const users = map(source.pipe(parse({ columns: true })), decode(User))` then `await use(collect(users))` | `map` is the proposed `@better-effect/stream` operator (N-C08-05); `decode` is curried. How a failing element surfaces from a `@better-effect/stream` pipeline is Q-C08-10 |
+| `decodeSchema` | const | `package` | `map(createReadStream(path).pipe(parse({ columns: true })), decode(User))` | Same as the string form; the parser takes bytes |
 | `encodeString` | const | `out-of-scope` | Whole array: `import { stringify } from "csv-stringify/sync"; const text = stringify(rows, { header: true })`. Streaming: `Readable.from(rows).pipe(stringify({ header: true }))` | Yields text chunks; quoting and escaping are the library's job |
 | `encode` | const | `out-of-scope` | `await pipeline(Readable.from(rows), stringify({ header: true }), createWriteStream(path))` | Node streams write UTF-8 by default; on Web Streams add `.pipeThrough(new TextEncoderStream())` |
 | `encodeSchemaString` | const | `package` | `Readable.from(map(users, toRow)).pipe(stringify({ header: true, columns }))` with `const toRow = (u: User) => ({ id: String(u.id), name: u.name })` | Standard Schema validates in one direction only, so the "encode with the schema" half is a plain function you write (`toRow`, `toWire`); recorded as Q-C08-11 |
@@ -150,8 +150,8 @@ CSV: the format with no standard, five dialects and one RFC nobody's export butt
 
 **Provided by better-effect** (4)
 
-- `Csv.decodeSchemaString` → `const users = mapOp(source.pipe(parse({ columns: true })), decode(User))` then `await use(collect(users))` (`package`)
-- `Csv.decodeSchema` → `mapOp(createReadStream(path).pipe(parse({ columns: true })), decode(User))` (`package`)
+- `Csv.decodeSchemaString` → `const users = map(source.pipe(parse({ columns: true })), decode(User))` then `await use(collect(users))` (`package`)
+- `Csv.decodeSchema` → `map(createReadStream(path).pipe(parse({ columns: true })), decode(User))` (`package`)
 - `Csv.encodeSchemaString` → `Readable.from(map(users, toRow)).pipe(stringify({ header: true, columns }))` with `const toRow = (u: User) => ({ id: String(u.id), name: u.name })` (`package`)
 - `Csv.encodeSchema` → `await pipeline(Readable.from(map(users, toRow)), stringify({ header: true, columns }), createWriteStream(path))` (`package`)
 
@@ -159,7 +159,7 @@ CSV: the format with no standard, five dialects and one RFC nobody's export butt
 
 Fifteen exports so a spreadsheet can enter the type system through the front door. The libraries below were already holding it open.
 
-- [csv-parse](https://www.npmjs.com/package/csv-parse): streaming and sync CSV parser with header, delimiter, BOM and size-limit options. Fits because: its stream is an `AsyncIterable`, so `mapOp(rows, decode(Row))` works unchanged; MIT.
+- [csv-parse](https://www.npmjs.com/package/csv-parse): streaming and sync CSV parser with header, delimiter, BOM and size-limit options. Fits because: its stream is an `AsyncIterable`, so `map(rows, decode(Row))` works unchanged; MIT.
 - [csv-stringify](https://www.npmjs.com/package/csv-stringify): the matching writer: arrays or objects to CSV text, streaming or sync. Fits because: same project, same options vocabulary; MIT.
 - [papaparse](https://www.npmjs.com/package/papaparse): CSV parser for browsers and workers (`File`, string or URL input, step callbacks). Fits because: no Node stream dependency, MIT; wrap `step` in an async generator to feed `@better-effect/stream`.
 
@@ -357,7 +357,7 @@ Package fate: see package summary (`encoding/index`, this batch): no `@better-ef
 | `decodeString` | const | `platform` | Fits in memory: `for (const item of JSON.parse(text).items) { … }`. Does not: see `decode` | Most "streaming JSON" needs end here |
 | `decode` | const | `out-of-scope` | `import { JSONParser } from "@streamparser/json-whatwg"; const items = map(res.body.pipeThrough(new JSONParser({ paths: ["$.items.*"], keepStack: false })), (x) => x.value)` | The parser is a `TransformStream` that takes bytes or strings and emits `{ value, key, parent, stack }`; `map` is `@better-effect/stream`'s |
 | `decodeSchemaString` | const | `package` | `const items = await use(decode(z.array(Item))(JSON.parse(text).items))` | One validation of the whole array; `JSON.parse` throwing is a `SyntaxError` to catch if the text is untrusted |
-| `decodeSchema` | const | `package` | `mapOp(map(res.body.pipeThrough(new JSONParser({ paths: ["$.items.*"] })), (x) => x.value), decode(Item))` | Element by element, constant memory. How a failing element surfaces from a `@better-effect/stream` pipeline is Q-C08-10 |
+| `decodeSchema` | const | `package` | `map(map(res.body.pipeThrough(new JSONParser({ paths: ["$.items.*"] })), (x) => x.value), decode(Item))` | Element by element, constant memory. How a failing element surfaces from a `@better-effect/stream` pipeline is Q-C08-10 |
 | `encodeString` | const | `platform` | `async function* jsonArray(src: AsyncIterable<unknown>) { let sep = "["; for await (const x of src) { yield sep + JSON.stringify(x); sep = ","; } yield sep === "[" ? "[]" : "]"; }` | The whole encoder. Small arrays: `JSON.stringify(values)` |
 | `encode` | const | `platform` | `const enc = new TextEncoder(); const bytes = map(jsonArray(values), (s) => enc.encode(s))`; as a response body: `new Response(ReadableStream.from(bytes))` | `ReadableStream.from` is in Node 20+, Deno, Bun and Firefox; elsewhere build the stream with `new ReadableStream({ pull })` |
 | `encodeSchemaString` | const | `package` | `jsonArray(map(orders, toWire))` with a plain `const toWire = (o: Order) => ({ id: o.id, at: o.at.toISOString() })` | Standard Schema validates in one direction only, so the "encode with the schema" half is a plain function you write (`toRow`, `toWire`); recorded as Q-C08-11 |
@@ -383,7 +383,7 @@ For the API that returns four gigabytes inside one pair of square brackets. The 
 **Provided by better-effect** (4)
 
 - `JsonArray.decodeSchemaString` → `const items = await use(decode(z.array(Item))(JSON.parse(text).items))` (`package`)
-- `JsonArray.decodeSchema` → `mapOp(map(res.body.pipeThrough(new JSONParser({ paths: ["$.items.*"] })), (x) => x.value), decode(Item))` (`package`)
+- `JsonArray.decodeSchema` → `map(map(res.body.pipeThrough(new JSONParser({ paths: ["$.items.*"] })), (x) => x.value), decode(Item))` (`package`)
 - `JsonArray.encodeSchemaString` → `jsonArray(map(orders, toWire))` with a plain `const toWire = (o: Order) => ({ id: o.id, at: o.at.toISOString() })` (`package`)
 - `JsonArray.encodeSchema` → `map(jsonArray(map(orders, toWire)), (s) => enc.encode(s))` (`package`)
 
@@ -446,7 +446,7 @@ Your editor already ships this parser. You may as well use the same one.
 
 Upstream purpose: Newline-delimited JSON over channels: encoders that turn values into one JSON line each (as text or UTF-8 bytes), decoders that split incoming text or bytes into lines and parse each (with options to skip empty lines and cap line length), schema-aware variants, and helpers that wrap a bidirectional byte or string channel so both directions speak NDJSON.
 
-Module disposition: package → `@better-effect/stream` `splitLines` + `map` with `JSON.parse` / `JSON.stringify`; `TextDecoderStream` for bytes; `mapOp(…, decode(schema))` for typed lines
+Module disposition: package → `@better-effect/stream` `splitLines` + `map` with `JSON.parse` / `JSON.stringify`; `TextDecoderStream` for bytes; `map(…, decode(schema))` for typed lines
 
 Package fate: see package summary (`encoding/index`, this batch): no `@better-effect/encoding`
 
@@ -463,12 +463,12 @@ Package fate: see package summary (`encoding/index`, this batch): no `@better-ef
 | `encodeSchemaString` | const | `package` | `map(events, (e) => JSON.stringify(toWire(e)) + "\n")` | Standard Schema validates in one direction only, so the "encode with the schema" half is a plain function you write (`toRow`, `toWire`); recorded as Q-C08-11 |
 | `decodeString` | const | `package` | `map(filter(splitLines(text), (l) => l.trim() !== ""), (l) => JSON.parse(l))` | `splitLines` is the `@better-effect/stream` operator (N-C08-05). The `filter` is upstream's `ignoreEmptyLines: true`; leave it out to treat an empty line as bad input |
 | `decode` | const | `new-in-be` | `map(splitLines(res.body.pipeThrough(new TextDecoderStream()), { maxLength: 1_000_000 }), (l) => JSON.parse(l))` | N-C18-01: `splitLines(src, { maxLength })` with a typed `LineTooLong` failure. Without it one peer that never sends a newline grows the buffer without bound; upstream has `maxLineBytes` for the same reason. `TextDecoderStream` already handles multi-byte characters split across chunks |
-| `decodeSchema` | const | `package` | `mapOp(map(splitLines(res.body.pipeThrough(new TextDecoderStream())), (l) => JSON.parse(l)), decode(Msg))` | `decode` is curried and returns an op, so it drops straight into `mapOp` |
-| `decodeSchemaString` | const | `package` | `mapOp(map(splitLines(text), (l) => JSON.parse(l)), decode(Msg))` | Same without the byte step |
+| `decodeSchema` | const | `package` | `map(map(splitLines(res.body.pipeThrough(new TextDecoderStream())), (l) => JSON.parse(l)), decode(Msg))` | `decode` is curried and returns an op, so it drops straight into `map` |
+| `decodeSchemaString` | const | `package` | `map(map(splitLines(text), (l) => JSON.parse(l)), decode(Msg))` | Same without the byte step |
 | `duplex` | const | `not-needed` | A duplex is a `{ readable, writable }` pair; wrap each side: `const incoming = map(splitLines(sock.readable.pipeThrough(new TextDecoderStream())), (l) => JSON.parse(l)); const out = sock.writable.getWriter(); await out.write(enc.encode(JSON.stringify(msg) + "\n"))` | No bidirectional channel type (DL-03 direction; see `Channel` in C08). Two one-way streams were always what a socket was |
 | `duplexString` | const | `not-needed` | Same with a text transport: `map(splitLines(port.readable), (l) => JSON.parse(l))` and `await out.write(JSON.stringify(msg) + "\n")` | Same |
-| `duplexSchema` | const | `not-needed` | Inbound `mapOp(incoming, decode(Request))`; outbound `await out.write(enc.encode(JSON.stringify(toWire(reply)) + "\n"))` | Same; Standard Schema validates in one direction only, so the "encode with the schema" half is a plain function you write (`toRow`, `toWire`); recorded as Q-C08-11 |
-| `duplexSchemaString` | const | `not-needed` | Inbound `mapOp(map(splitLines(port.readable), (l) => JSON.parse(l)), decode(Request))`; outbound `await out.write(JSON.stringify(toWire(reply)) + "\n")` | Same |
+| `duplexSchema` | const | `not-needed` | Inbound `map(incoming, decode(Request))`; outbound `await out.write(enc.encode(JSON.stringify(toWire(reply)) + "\n"))` | Same; Standard Schema validates in one direction only, so the "encode with the schema" half is a plain function you write (`toRow`, `toWire`); recorded as Q-C08-11 |
+| `duplexSchemaString` | const | `not-needed` | Inbound `map(map(splitLines(port.readable), (l) => JSON.parse(l)), decode(Request))`; outbound `await out.write(JSON.stringify(toWire(reply)) + "\n")` | Same |
 
 ## You already have this
 
@@ -483,8 +483,8 @@ NDJSON is JSON with a newline after it. Fifteen exports is a generous reading of
 - `Ndjson.NdjsonErrorReason` (type) → Nothing to declare. The three reasons are three native errors: `SyntaxError` from `JSON.parse`, `TypeError` from `new TextDecoderStream("utf-8", { fatal: true })`, and the line cap proposed under `decode`
 - `Ndjson.duplex` → A duplex is a `{ readable, writable }` pair; wrap each side: `const incoming = map(splitLines(sock.readable.pipeThrough(new TextDecoderStream())), (l) => JSON.parse(l)); const out = sock.writable.getWriter(); await out.write(enc.encode(JSON.stringify(msg) + "\n"))`
 - `Ndjson.duplexString` → Same with a text transport: `map(splitLines(port.readable), (l) => JSON.parse(l))` and `await out.write(JSON.stringify(msg) + "\n")`
-- `Ndjson.duplexSchema` → Inbound `mapOp(incoming, decode(Request))`; outbound `await out.write(enc.encode(JSON.stringify(toWire(reply)) + "\n"))`
-- `Ndjson.duplexSchemaString` → Inbound `mapOp(map(splitLines(port.readable), (l) => JSON.parse(l)), decode(Request))`; outbound `await out.write(JSON.stringify(toWire(reply)) + "\n")`
+- `Ndjson.duplexSchema` → Inbound `map(incoming, decode(Request))`; outbound `await out.write(enc.encode(JSON.stringify(toWire(reply)) + "\n"))`
+- `Ndjson.duplexSchemaString` → Inbound `map(map(splitLines(port.readable), (l) => JSON.parse(l)), decode(Request))`; outbound `await out.write(JSON.stringify(toWire(reply)) + "\n")`
 
 **Provided by better-effect** (9)
 
@@ -495,8 +495,8 @@ NDJSON is JSON with a newline after it. Fifteen exports is a generous reading of
 - `Ndjson.encodeSchemaString` → `map(events, (e) => JSON.stringify(toWire(e)) + "\n")` (`package`)
 - `Ndjson.decodeString` → `map(filter(splitLines(text), (l) => l.trim() !== ""), (l) => JSON.parse(l))` (`package`)
 - `Ndjson.decode` → `map(splitLines(res.body.pipeThrough(new TextDecoderStream()), { maxLength: 1_000_000 }), (l) => JSON.parse(l))` (`new-in-be`)
-- `Ndjson.decodeSchema` → `mapOp(map(splitLines(res.body.pipeThrough(new TextDecoderStream())), (l) => JSON.parse(l)), decode(Msg))` (`package`)
-- `Ndjson.decodeSchemaString` → `mapOp(map(splitLines(text), (l) => JSON.parse(l)), decode(Msg))` (`package`)
+- `Ndjson.decodeSchema` → `map(map(splitLines(res.body.pipeThrough(new TextDecoderStream())), (l) => JSON.parse(l)), decode(Msg))` (`package`)
+- `Ndjson.decodeSchemaString` → `map(map(splitLines(text), (l) => JSON.parse(l)), decode(Msg))` (`package`)
 
 ## Use these instead
 
@@ -509,7 +509,7 @@ Nothing to install. If a dependency appears in your NDJSON path, ask it what it 
 
 - This is the one stream format better-effect covers itself, as a recipe over operators already proposed (N-C08-05). No `ndjson` helper is added: it would be two one-line functions. If reviewers want named helpers (`ndjsonParse`, `ndjsonStringify`) in `@better-effect/stream`, that is a small addition on top of this mapping, not a different design.
 - N-C18-01 is the only gap: a length cap on `splitLines`. It needs the stream failure typing decision (Q-C08-10) to say how `LineTooLong` reaches the consumer.
-- A thrown `SyntaxError` inside a plain `map` callback is a defect. For untrusted peers use `mapOp` with an op that catches and calls `fail(new BadLine(…))`.
+- A thrown `SyntaxError` inside a plain `map` callback is a defect. For untrusted peers use `map` with an op that catches and calls `fail(new BadLine(…))`.
 - Docs: section "NDJSON (upstream `Ndjson`)" in the "Streams" page.
 
 ---
@@ -540,8 +540,8 @@ Package fate: see package summary (`encoding/index`, this batch): no `@better-ef
 | `encoder` | function | `out-of-scope` | `const packr = new Packr({ structures: [] }); const bytes = packr.pack(msg)` | One `Packr` per connection keeps its structure table for that connection |
 | `Encoder` | interface | `not-needed` | Nothing to declare; the `Packr` instance is the writer | An interface with two methods wrapping a class with two methods |
 | `encode` | const | `package` | `map(values, (v) => pack(v))` | `map` from `@better-effect/stream` (N-C08-05) |
-| `decode` | const | `package` | `mapOp(decodeMultiStream(res.body), decode(Msg))` | Frames in, validated values out. How a failing element surfaces from a `@better-effect/stream` pipeline is Q-C08-10 |
-| `duplex` | const | `not-needed` | Two one-way streams: inbound `mapOp(decodeMultiStream(sock.readable), decode(Request))`, outbound `await writer.write(pack(reply))` | No bidirectional channel type; see `encoding/Ndjson` `duplex` |
+| `decode` | const | `package` | `map(decodeMultiStream(res.body), decode(Msg))` | Frames in, validated values out. How a failing element surfaces from a `@better-effect/stream` pipeline is Q-C08-10 |
+| `duplex` | const | `not-needed` | Two one-way streams: inbound `map(decodeMultiStream(sock.readable), decode(Request))`, outbound `await writer.write(pack(reply))` | No bidirectional channel type; see `encoding/Ndjson` `duplex` |
 | `fieldId` | function | `out-of-scope` | Field numbers belong in an IDL: `message Order { string id = 1; int32 qty = 2; }` compiled with `@bufbuild/protobuf`. With MessagePack maps, the key name is the id: do not rename keys | Schema evolution by stable numeric ids is exactly what protobuf is for |
 | `int32` | const | `standard` | `z.int().check(z.gte(-(2 ** 31)), z.lte(2 ** 31 - 1))`; to write the four bytes yourself: `new DataView(buf).setInt32(offset, n, true)` | valibot has no sized-integer schemas; spelled out: `z.int().check(z.gte(-(2 ** 31)), z.lte(2 ** 31 - 1))` |
 | `uint32` | const | `standard` | `z.int().check(z.gte(0), z.lte(2 ** 32 - 1))`; bytes: `new DataView(buf).setUint32(offset, n, true)` | Same |
@@ -565,7 +565,7 @@ Package fate: see package summary (`encoding/index`, this batch): no `@better-ef
 - `SchemaBinary.toCodec` (interface) → Nothing to declare. If you want the pair as a value: `type Codec<A> = { pack(a: A): Uint8Array; unpack(b: Uint8Array): Op<A, ParseError, {}> }`
 - `SchemaBinary.toCodecDirect` → Skip validation by not calling it: `const order = unpack(bytes) as Order`
 - `SchemaBinary.Encoder` (interface) → Nothing to declare; the `Packr` instance is the writer
-- `SchemaBinary.duplex` → Two one-way streams: inbound `mapOp(decodeMultiStream(sock.readable), decode(Request))`, outbound `await writer.write(pack(reply))`
+- `SchemaBinary.duplex` → Two one-way streams: inbound `map(decodeMultiStream(sock.readable), decode(Request))`, outbound `await writer.write(pack(reply))`
 
 **Not ours to ship; write or use this instead** (`out-of-scope`, 9)
 
@@ -582,7 +582,7 @@ Package fate: see package summary (`encoding/index`, this batch): no `@better-ef
 **Provided by better-effect** (2)
 
 - `SchemaBinary.encode` → `map(values, (v) => pack(v))` (`package`)
-- `SchemaBinary.decode` → `mapOp(decodeMultiStream(res.body), decode(Msg))` (`package`)
+- `SchemaBinary.decode` → `map(decodeMultiStream(res.body), decode(Msg))` (`package`)
 
 ## Use these instead
 
@@ -622,8 +622,8 @@ Package fate: see package summary (`encoding/index`, this batch): no `@better-ef
 | `DecodeOptions` | interface | `out-of-scope` | `new EventSourceParserStream({ onRetry: (ms) => { retryMs = ms }, onError: "terminate" })` | `maxEventSize`: see `EventTooLarge`. `dispatchEmptyNamedEvents`: the library follows the WHATWG rule (no data, no event); upstream's switch is a deviation from the standard |
 | `decode` | const | `out-of-scope` | `import { EventSourceParserStream } from "eventsource-parser/stream"; const events = res.body.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream())` | A `ReadableStream<{ id?, event?, data }>`; feed it to `@better-effect/stream` operators or `for await`. In a browser page with a GET endpoint: `new EventSource(url).addEventListener("tick", (e) => …)` |
 | `EventCodec` | interface | `not-needed` | Nothing to declare: any schema whose input is the parsed event, e.g. `z.object({ event: z.literal("tick"), data: z.string() })` | A constraint type for upstream's codec machinery |
-| `decodeSchema` | const | `package` | `mapOp(events, decode(TickEvent))` | `mapOp` from `@better-effect/stream` (N-C08-05) + curried `decode`. How a failing element surfaces from a `@better-effect/stream` pipeline is Q-C08-10 |
-| `decodeDataSchema` | const | `package` | `mapOp(events, (e) => decode(Tick)(JSON.parse(e.data)))` | The common case: JSON in `data`. `JSON.parse` throws `SyntaxError`; for an untrusted server wrap it in an op that calls `fail` |
+| `decodeSchema` | const | `package` | `map(events, decode(TickEvent))` | `map` from `@better-effect/stream` (N-C08-05) + curried `decode`. How a failing element surfaces from a `@better-effect/stream` pipeline is Q-C08-10 |
+| `decodeDataSchema` | const | `package` | `map(events, (e) => decode(Tick)(JSON.parse(e.data)))` | The common case: JSON in `data`. `JSON.parse` throws `SyntaxError`; for an untrusted server wrap it in an op that calls `fail` |
 | `makeParser` | function | `out-of-scope` | `import { createParser } from "eventsource-parser"; const parser = createParser({ onEvent: (e) => queue.push(e), onRetry: (ms) => { retryMs = ms } }); parser.feed(chunk)` | The callback form, for transports that are not Web Streams |
 | `Parser` | interface | `out-of-scope` | The object `createParser` returns: `parser.feed(chunk)`, `parser.reset()` | Same two methods |
 | `encode` | const | `platform` | `map(events, frame)` with `const frame = (e: { id?: string; event?: string; data: string }) => (e.id ? "id: " + e.id + "\n" : "") + (e.event ? "event: " + e.event + "\n" : "") + e.data.split("\n").map((l) => "data: " + l + "\n").join("") + "\n"` | The whole wire format. Set `content-type: text/event-stream` and `cache-control: no-cache`. With Hono: `streamSSE(c, (s) => s.writeSSE({ event, data }))` behind the Hono recipe (`airlocks/hono.ts`) |
@@ -674,8 +674,8 @@ Server-Sent Events is a text protocol with four field names. It arrives here wit
 
 - `Sse.EventTooLarge` → `class EventTooLarge extends NamedError("EventTooLarge")<{ max: number }> {}`; enforce it yourself by counting characters fed since the last event and calling `fail(new EventTooLarge({ max }))` (`core`)
 - `Sse.SseError` → List the concrete failure in the op: `op<{ errors: EventTooLarge | HttpFailed }>()` (`core`)
-- `Sse.decodeSchema` → `mapOp(events, decode(TickEvent))` (`package`)
-- `Sse.decodeDataSchema` → `mapOp(events, (e) => decode(Tick)(JSON.parse(e.data)))` (`package`)
+- `Sse.decodeSchema` → `map(events, decode(TickEvent))` (`package`)
+- `Sse.decodeDataSchema` → `map(events, (e) => decode(Tick)(JSON.parse(e.data)))` (`package`)
 - `Sse.encodeSchema` → `map(ticks, (t) => frame({ event: "tick", data: JSON.stringify(toWire(t)) }))` (`package`)
 
 ## Use these instead
@@ -689,7 +689,7 @@ The browser has shipped an SSE client since 2011. For everything else there is o
 
 ## Notes and gaps
 
-- Judgment call to confirm at reconciliation: SSE is how model providers stream, so there is a case for an SSE reader in a better-effect recipe. This batch keeps it out of scope because `eventsource-parser` is already a `TransformStream` and adds nothing an `Op` needs; the recipe is `airlock({ classify })(fetch)` → `pipeThrough` → `mapOp(decode)`.
+- Judgment call to confirm at reconciliation: SSE is how model providers stream, so there is a case for an SSE reader in a better-effect recipe. This batch keeps it out of scope because `eventsource-parser` is already a `TransformStream` and adds nothing an `Op` needs; the recipe is `airlock({ classify })(fetch)` → `pipeThrough` → `map(decode)`.
 - Cancellation: pass the op's `signal` to `fetch`; aborting closes the body stream and ends the pipeline.
 - Idle timeout between events is Q-P03-02; reconnection policy shape is the plain retry policy function (conventions).
 - Docs: section "Server-Sent Events (upstream `Sse`)" in "Data formats: bring a parser", cross-linked from "Streams".
@@ -1005,7 +1005,7 @@ Upstream purpose: The entry point of the `effect/encoding` subpath: re-exports s
 
 Module disposition: out-of-scope → no `@better-effect/encoding`: byte-to-text encodings are platform built-ins, NDJSON is a `@better-effect/stream` recipe, every other format is a parser library whose output goes through `@better-effect/schema` `decode(schema)`
 
-Package fate: not needed (the `effect/encoding` subpath of the `effect` package; better-effect ships no encoding package). Base64, Base64Url and Hex → platform (`Uint8Array` ES2026 methods, `TextEncoder` / `TextDecoder`). Ndjson → recipe on `@better-effect/stream` (`splitLines`, `map`, `mapOp`) with one proposal, N-C18-01. EncodingError → app-declared `NamedError` failures from `@better-effect/core`. Ini, Json5, Jsonc, Toml, Yaml, Csv, JsonArray, Sse, Xml, Tar, Zip, SchemaBinary → out of scope with npm picks; typed results through `@better-effect/schema`, config files through `@better-effect/config`
+Package fate: not needed (the `effect/encoding` subpath of the `effect` package; better-effect ships no encoding package). Base64, Base64Url and Hex → platform (`Uint8Array` ES2026 methods, `TextEncoder` / `TextDecoder`). Ndjson → recipe on `@better-effect/stream` (`splitLines`, `map`) with one proposal, N-C18-01. EncodingError → app-declared `NamedError` failures from `@better-effect/core`. Ini, Json5, Jsonc, Toml, Yaml, Csv, JsonArray, Sse, Xml, Tar, Zip, SchemaBinary → out of scope with npm picks; typed results through `@better-effect/schema`, config files through `@better-effect/config`
 
 ## Exports (17)
 
@@ -1013,7 +1013,7 @@ Package fate: not needed (the `effect/encoding` subpath of the `effect` package;
 |---|---|---|---|---|
 | `Base64` | namespace-re-export | `platform` | No namespace to import; see `encoding/Base64`: `bytes.toBase64()` / `Uint8Array.fromBase64(text)` | ES2026; `Buffer` or `uint8array-extras` on Node 24/24 |
 | `Base64Url` | namespace-re-export | `platform` | No namespace to import; see `encoding/Base64Url`: `bytes.toBase64({ alphabet: "base64url", omitPadding: true })` / `Uint8Array.fromBase64(text, { alphabet: "base64url" })` | Same Node 24 (C-02; floor is Node ≥ 24, DL-36): `Buffer.from(bytes).toString('base64url')`; `new Uint8Array(Buffer.from(s, 'base64url'))`. |
-| `Csv` | namespace-re-export | `out-of-scope` | No namespace to import; see `encoding/Csv`: `mapOp(source.pipe(parse({ columns: true })), decode(Row))` with `csv-parse` | Bring a CSV library |
+| `Csv` | namespace-re-export | `out-of-scope` | No namespace to import; see `encoding/Csv`: `map(source.pipe(parse({ columns: true })), decode(Row))` with `csv-parse` | Bring a CSV library |
 | `EncodingError` | namespace-re-export | `core` | No namespace to import; see `encoding/EncodingError`: `class BadEncoding extends NamedError("BadEncoding")<{ format: string; message: string }> {}` | App-declared failure (CC-01) |
 | `Hex` | namespace-re-export | `platform` | No namespace to import; see `encoding/Hex`: `bytes.toHex()` / `Uint8Array.fromHex(text)`; random ids `crypto.getRandomValues(new Uint8Array(8)).toHex()` | ES2026; `Buffer` on older Node Node 24 (C-02; floor is Node ≥ 24, DL-36): `Buffer.from(bytes).toString('hex')`; `new Uint8Array(Buffer.from(s, 'hex'))`. |
 | `Ini` | namespace-re-export | `out-of-scope` | No namespace to import; see `encoding/Ini`: `parse(text)` from `ini` | Bring a parser |
@@ -1041,7 +1041,7 @@ Seventeen namespaces. Three are methods on `Uint8Array`, one is `JSON.parse` in 
 
 **Not ours to ship; write or use this instead** (`out-of-scope`, 12)
 
-- `index.Csv` → No namespace to import; see `encoding/Csv`: `mapOp(source.pipe(parse({ columns: true })), decode(Row))` with `csv-parse`
+- `index.Csv` → No namespace to import; see `encoding/Csv`: `map(source.pipe(parse({ columns: true })), decode(Row))` with `csv-parse`
 - `index.Ini` → No namespace to import; see `encoding/Ini`: `parse(text)` from `ini`
 - `index.Json5` → No namespace to import; see `encoding/Json5`: `JSON5.parse(text)` from `json5`
 - `index.JsonArray` → No namespace to import; see `encoding/JsonArray`: `JSON.parse(text).items`, or `res.body.pipeThrough(new JSONParser({ paths: ["$.items.*"] }))` from `@streamparser/json-whatwg`

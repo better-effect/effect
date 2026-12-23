@@ -38,8 +38,13 @@ async function loadLint(): Promise<{
   const deviations = parseDeviations(
     readFileSync(path.join(root, 'docs/architecture/arc42/effect-deviations.md'), 'utf8'),
   );
+  const durationModule: unknown = await import(
+    pathToFileURL(path.join(root, 'packages/lint/src/rules/no-suspicious-duration.ts')).href
+  );
+  const minimum = isRecord(durationModule) ? durationModule['DEFAULT_MINIMUM'] : undefined;
+  if (typeof minimum !== 'number') return unreachable('DEFAULT_MINIMUM is not a number');
   return {
-    input: { mapping, catalogue, deviations },
+    input: { mapping, catalogue, deviations, placeholders: { minimum: String(minimum) } },
     guideURLBase: base,
   };
 }

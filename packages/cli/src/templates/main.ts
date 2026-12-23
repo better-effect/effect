@@ -6,7 +6,7 @@ export const mainTemplate: Template = Object.freeze<Template>({
   text: ({ importStyle }) =>
     [
       ...importLines(importStyle, [
-        { from: 'core', values: ['run'], types: ['Op', 'Result', 'RunContext'] },
+        { from: 'core', values: ['run'], types: ['Op', 'Result', 'RunOptions'] },
       ]),
       '',
       'interface MainHost {',
@@ -198,7 +198,7 @@ export const mainTemplate: Template = Object.freeze<Template>({
       '    },',
       '  }));',
       '  for (const { signal, listener } of listeners) host.on(signal, listener);',
-      '  const program = (empty: object, ctx?: RunContext): Promise<Result<A, F>> =>',
+      '  const program = (empty: object, ctx?: RunOptions): Promise<Result<A, F>> =>',
       '    main(deps ?? empty, ctx);',
       '  let finished: Result<A, F> | undefined;',
       '  try {',

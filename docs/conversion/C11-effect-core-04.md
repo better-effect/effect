@@ -366,10 +366,10 @@ Package fate: see package summary
 | `MaxOpsBeforeYield` | re-export | `not-needed` | Nothing to configure; in a long sync loop: `if (i % 1000 === 0) await new Promise((r) => setImmediate(r))` | No scheduler (DL-01) |
 | `MinimumTraceLevel` | re-export | `standard` | OTel sampler configuration (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`) | Same as CurrentTraceLevel |
 | `PreventSchedulerYield` | re-export | `not-needed` | Nothing to write; code between two `await`s already runs without interruption | No scheduler (DL-01) |
-| `Tracer` | re-export | `standard` | `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("name", op)` from `@better-effect/opentelemetry` uses it | CC-07 |
+| `Tracer` | re-export | `standard` | `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `withSpan("name", op)` from `@better-effect/opentelemetry` uses it | CC-07 |
 | `CurrentLogAnnotations` | const | `not-needed` | `const log = deps.log.child({ requestId, tenant })` and pass `log` on | Bound fields are a logger feature |
 | `CurrentLogLevel` | const | `not-needed` | `deps.log.info(…)` / `deps.log.warn(…)`: the level is the method you call | No ambient "current level" |
-| `CurrentLogSpans` | const | `not-needed` | `const t0 = performance.now(); …; log.info({ ms: performance.now() - t0 }, "loaded")`, or a real span via `traced("load", op)` | Log spans are just elapsed time |
+| `CurrentLogSpans` | const | `not-needed` | `const t0 = performance.now(); …; log.info({ ms: performance.now() - t0 }, "loaded")`, or a real span via `withSpan("load", op)` | Log spans are just elapsed time |
 | `CurrentStackFrame` | const | `platform` | Native async stack traces: `new Error("x").stack` already shows the awaiting frames (QG-02) | No captured-frame chain to maintain |
 | `MinimumLogLevel` | const | `not-needed` | `pino({ level: process.env.LOG_LEVEL ?? "info" })` | Logger configuration |
 | `TracerEnabled` | const | `standard` | Do not register an SDK (the OTel API is a no-op), or set `OTEL_SDK_DISABLED=true` | Standard OTel switch |
@@ -392,7 +392,7 @@ Twenty dials on a runtime better-effect does not have. The ones that mattered we
 - `References.PreventSchedulerYield` → Nothing to write; code between two `await`s already runs without interruption
 - `References.CurrentLogAnnotations` → `const log = deps.log.child({ requestId, tenant })` and pass `log` on
 - `References.CurrentLogLevel` → `deps.log.info(…)` / `deps.log.warn(…)`: the level is the method you call
-- `References.CurrentLogSpans` → `const t0 = performance.now(); …; log.info({ ms: performance.now() - t0 }, "loaded")`, or a real span via `traced("load", op)`
+- `References.CurrentLogSpans` → `const t0 = performance.now(); …; log.info({ ms: performance.now() - t0 }, "loaded")`, or a real span via `withSpan("load", op)`
 - `References.MinimumLogLevel` → `pino({ level: process.env.LOG_LEVEL ?? "info" })`
 - `References.TracerTimingEnabled` → Nothing to write; OTel spans always carry start and end timestamps
 - `References.CurrentLoggers` → `deps.log` (one logger port in deps); several destinations: `pino(pino.multistream([{ stream: process.stdout }, { stream: file }]))`
@@ -410,7 +410,7 @@ Twenty dials on a runtime better-effect does not have. The ones that mattered we
 - `References.CurrentTraceLevel` → OTel sampling: `new NodeSDK({ sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }) })`; per span: `span.setAttribute("level", "debug")`
 - `References.DisablePropagation` → `context.with(suppressTracing(context.active()), () => fetch(url, { signal }))` (`@opentelemetry/core`)
 - `References.MinimumTraceLevel` → OTel sampler configuration (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`)
-- `References.Tracer` → `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `traced("name", op)` from `@better-effect/opentelemetry` uses it
+- `References.Tracer` → `trace.getTracer("my-service", version)` from `@opentelemetry/api`; `withSpan("name", op)` from `@better-effect/opentelemetry` uses it
 - `References.TracerEnabled` → Do not register an SDK (the OTel API is a no-op), or set `OTEL_SDK_DISABLED=true`
 - `References.TracerSpanAnnotations` → Resource attributes on the SDK for global ones; `trace.getActiveSpan()?.setAttributes({ tenant })` for local ones
 - `References.TracerSpanLinks` → `tracer.startActiveSpan("job", { links: [{ context: origin.spanContext() }] }, fn)`
@@ -543,7 +543,7 @@ A class hierarchy for describing a function call you have not made yet. DataLoad
 
 Upstream purpose: The executor side of request batching: a resolver receives the requests collected in a window and completes them, with constructors from plain or effectful functions, batch-window and batch-size controls, grouping, racing, tracing and caching wrappers, and a persisted variant.
 
-Module disposition: package → `@better-effect/cache` `batch(loader, options)`; caching by wrapping with `memo`; tracing with `traced`
+Module disposition: package → `@better-effect/cache` `batch(loader, options)`; caching by wrapping with `memo`; tracing with `withSpan`
 
 Package fate: see package summary
 
@@ -568,7 +568,7 @@ Package fate: see package summary
 | `batchN` | const | `package` | `batch(loader, { maxBatch: 50 })` |  |
 | `grouped` | const | `package` | `Object.groupBy(keys, (k) => k.region)` inside the loader, one call per group |  |
 | `race` | const | `core` | `batch((ids, signal) => run(race([fromPrimary(ids), fromReplica(ids)]), deps, { signal }))` | Core `race`; the loser is aborted through its signal |
-| `withSpan` | const | `package` | `batch((ids, signal) => run(traced("users.batch", loadUsers(ids)), deps, { signal }))` | `@better-effect/opentelemetry`; set `span.setAttribute("batch.size", ids.length)` in the loader |
+| `withSpan` | const | `package` | `batch((ids, signal) => run(withSpan("users.batch", loadUsers(ids)), deps, { signal }))` | `@better-effect/opentelemetry`; set `span.setAttribute("batch.size", ids.length)` in the loader |
 | `asCache` | const | `package` | `const getUser = memo(batch(loadUsers), { key: (id: string) => id, ttl: () => 60_000, capacity: 1_000 })` | `@better-effect/cache` `memo` around the batched function |
 | `withCache` | const | `package` | `memo(batch(loadUsers), { key: (id: string) => id, ttl: () => Infinity, capacity: 1_000 })` |  |
 | `persisted` | const | `open` | Q-C11-03: does `memo` take a `store` port for a persistent backing? Today: read-through by hand in the loader: `const hit = await deps.kv.get(id); if (hit) return ok(JSON.parse(hit))` | Persistence layer undecided |
@@ -589,7 +589,7 @@ Twenty-one ways to build the function DataLoader takes as its one constructor ar
 
 ## Notes and gaps
 
-- A resolver is the loader function passed to `batch`. Wrappers that upstream expresses as resolver combinators are ordinary code around or inside that function: `Object.groupBy` for grouping, `race` from `@better-effect/core` for hedging, `traced` from `@better-effect/opentelemetry` for spans, `memo` from `@better-effect/cache` for caching.
+- A resolver is the loader function passed to `batch`. Wrappers that upstream expresses as resolver combinators are ordinary code around or inside that function: `Object.groupBy` for grouping, `race` from `@better-effect/core` for hedging, `withSpan` from `@better-effect/opentelemetry` for spans, `memo` from `@better-effect/cache` for caching.
 - Q-C11-02 (open): pin the `batch` options and contract. Proposed: `batch(loader, { key?: (k) => string, maxBatch?: number, windowMs?: number })`. `windowMs` defaults to 0 (collect within the current tick, as DataLoader does); the loader returns one `Result` per key in key order. Open sub-question: is a custom scheduling function (upstream `setDelayEffect`, DataLoader `batchScheduleFn`) needed, or is `windowMs` enough?
 - Q-C11-03 (open): persistent backing store for `memo` (upstream `persisted`): does `memo` accept a `store` port (`get` / `set` / `delete` with TTL, in the style of a KV binding or Keyv), or is persistence always written by hand in the loader? Related to Q-C08-09 (memo introspection).
 - Batching and caching compose in a fixed order: `memo(batch(loader))` caches per key and batches the misses.
@@ -1135,7 +1135,7 @@ Package fate: see package summary (the Schema family inside `effect`: Schema, Sc
 | `brand` | function | `standard` | `z.uuid().brand<"UserId">()` | See the Brand module: the validator owns branding |
 | `fromBrand` | function | `standard` | `z.uuid().brand<"UserId">()` | See the Brand module: the validator owns branding |
 | `middlewareDecoding` | interface | `not-needed` | Nothing to declare: the type is inferred from what you write, `recover(decode(User)(input), { ParseError: () => guestUser })` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
-| `middlewareDecoding` | function | `core` | `recover(decode(User)(input), { ParseError: () => guestUser })` | Wrap the decode op like any other op: `recover`, `mapError`, `timeout`, `traced` |
+| `middlewareDecoding` | function | `core` | `recover(decode(User)(input), { ParseError: () => guestUser })` | Wrap the decode op like any other op: `recover`, `mapError`, `timeout`, `withSpan` |
 | `middlewareEncoding` | interface | `open` | Follows the constructor row (same open question). Nothing to declare: the type is inferred from what you write, `const wire = toWire(await use(loadUser(id)))` | Per-combinator interface types disappear; every schema is a `StandardSchemaV1<In, Out>` |
 | `middlewareEncoding` | function | `open` | Q-C08-11: does `@better-effect/schema` define an encode direction? Today, a plain mapper or the validator's codec: `const wire = toWire(await use(loadUser(id)))` | Encode direction undecided (Q-C08-11) |
 | `catchDecoding` | function | `standard` | `z.catch(z.number(), 0)` | Fallback value on invalid input, where the validator has it; otherwise `recover(decode(S)(x), { ParseError: … })` |
@@ -3626,7 +3626,7 @@ A catalogue of conversion pairs. Validators ship the same ones as coercions and 
 ## Notes and gaps
 
 - Each catalogue row shows the decode direction as a validator expression. Where a two-way pair is really needed today, use the validator's codec feature; whether `@better-effect/schema` itself defines encoding is the existing Q-C08-11, so the pair type and its constructors are recorded as `open` under it.
-- Middleware around parsing is not a schema feature in better-effect: `decode(schema)(input)` is an op, so `recover`, `mapError`, `timeout` and `traced` apply to it like to any other op.
+- Middleware around parsing is not a schema feature in better-effect: `decode(schema)(input)` is an op, so `recover`, `mapError`, `timeout` and `withSpan` apply to it like to any other op.
 - Effectful transformations are split in two steps: decode, then run an op on the decoded value (see SchemaGetter).
 - Option-producing transformations disappear with Option: optional and nullable inputs normalise to `undefined`.
 
@@ -4016,7 +4016,7 @@ Package fate: see package summary
 | `make` | const | `package` | `const sem = semaphore(5)` |  |
 | `resize` | const | `open` | Q-C11-06: `sem.resize(n)`? Today: capacity is fixed at `semaphore(n)` | Adaptive concurrency limits |
 | `withPermits` | const | `package` | `using _p = await sem.acquire({ permits: 2, signal }); return await use(work);` |  |
-| `withPermitsTraced` | const | `package` | `traced("db.permit", acquire)` around the acquire only, then run the body outside that span | Span from `@better-effect/opentelemetry`; no separate traced variant (times only the queue wait; wrapping the body too would time the body as well) |
+| `withPermitsTraced` | const | `package` | `withSpan("db.permit", acquire)` around the acquire only, then run the body outside that span | Span from `@better-effect/opentelemetry`; no separate traced variant (times only the queue wait; wrapping the body too would time the body as well) |
 | `withPermit` | const | `package` | `using _p = await sem.acquire({ signal }); return await use(work);` |  |
 | `withPermitsIfAvailable` | const | `package` | `using p = sem.tryAcquire({ permits: 2 }); if (!p) return undefined; return await use(work);` | `undefined` replaces `None` |
 | `take` | const | `package` | `const permit = await sem.acquire({ permits: 2, signal })` |  |
@@ -4097,9 +4097,9 @@ Package fate: see package summary
 | `map` | const | `platform` | `const out = f(await use(collect(stream)))` | Transform the result with an expression |
 | `as` | const | `platform` | `await use(drain(stream)); const out = value;` |  |
 | `mapInput` | const | `package` | `collect(map(stream, f))` | Map the stream before the terminal (`map`, N-C08-05) |
-| `mapInputEffect` | const | `package` | `collect(mapOp(stream, f, { concurrency: 1 }))` | `mapOp`, N-C08-05 |
+| `mapInputEffect` | const | `package` | `collect(map(stream, f, { concurrency: 1 }))` | `map`, N-C08-05 |
 | `mapInputArray` | const | `package` | `collect(map(stream, f))`; on arrays: `collect(map(batch(stream, 100), g))` | No implicit chunks |
-| `mapInputArrayEffect` | const | `package` | `collect(mapOp(batch(stream, 100), g))` |  |
+| `mapInputArrayEffect` | const | `package` | `collect(map(batch(stream, 100), g))` |  |
 | `mapEnd` | const | `platform` | `const out = f(await use(collect(stream)))` |  |
 | `mapEffectEnd` | const | `core` | `const out = await use(next(await use(collect(stream))))` |  |
 | `mapEffect` | const | `core` | `const out = await use(next(await use(collect(stream))))` |  |

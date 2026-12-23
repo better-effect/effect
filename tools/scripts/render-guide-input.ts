@@ -39,11 +39,13 @@ export interface GuideInput {
   readonly mapping: readonly GuideMappingEntry[];
   readonly catalogue: readonly GuideCatalogueRow[];
   readonly deviations: readonly GuideDeviation[];
+  readonly placeholders?: Readonly<Record<string, string>>;
 }
 
 export const DEVIATIONS_FILE = 'docs/architecture/arc42/effect-deviations.md';
 export const CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
 export const MAPPING_SOURCE = 'packages/lint/src/mapping.ts';
+export const DURATION_RULE_SOURCE = 'packages/lint/src/rules/no-suspicious-duration.ts';
 
 export const failure = (message: string): Err<MigrationGuideError> =>
   err(new MigrationGuideError({ message }));
@@ -132,9 +134,17 @@ export async function loadInput(root: string): Promise<Result<GuideInput, Migrat
   const catalogue = await loadExport(root, CATALOGUE_SOURCE, 'CATALOGUE');
   if (catalogue.kind !== 'ok') return catalogue;
   const deviations = parseDeviations(readFileSync(path.resolve(root, DEVIATIONS_FILE), 'utf8'));
+  const duration: unknown = await import(
+    pathToFileURL(path.resolve(root, DURATION_RULE_SOURCE)).href
+  );
+  const minimum = isRecord(duration) ? duration['DEFAULT_MINIMUM'] : undefined;
+  if (typeof minimum !== 'number') {
+    return failure(`${DURATION_RULE_SOURCE} does not export a number "DEFAULT_MINIMUM"`);
+  }
   return ok({
     mapping: mapping.value.map(toMapping),
     catalogue: catalogue.value.map(toCatalogue),
     deviations,
+    placeholders: { minimum: String(minimum) },
   });
 }

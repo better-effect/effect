@@ -3,7 +3,7 @@ import { settle } from '../../src/outcome.ts';
 import { panic } from '../../src/panic.ts';
 import { run } from '../../src/run.ts';
 import type { Result } from '../../src/result.ts';
-import type { Op, RunContext } from '../../src/types.ts';
+import type { Op, RunOptions } from '../../src/types.ts';
 import { deferred } from './deferred.ts';
 
 export async function flush(): Promise<void> {
@@ -29,7 +29,7 @@ export function early<P extends Promise<unknown>>(pending: P): P {
 
 export async function settledPlain<A, E>(
   target: Op<A, E>,
-  ctx?: RunContext,
+  ctx?: RunOptions,
 ): Promise<Result<A, E>> {
   const outcome = await run(settle(target), {}, ctx);
   if (outcome.kind !== 'ok') {

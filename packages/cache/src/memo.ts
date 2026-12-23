@@ -1,5 +1,5 @@
 import { causeOf, err, ok, panic, scope, settle } from '@better-effect/core';
-import type { Err, Ok, Op, Result, RunContext } from '@better-effect/core';
+import type { Err, Ok, Op, Result, RunOptions } from '@better-effect/core';
 
 type Done<A, E> = Ok<A> | Err<E>;
 
@@ -90,7 +90,7 @@ function isCancelled<A, E>(load: Load<A, E> | undefined): boolean {
   return load?.cancelled === true;
 }
 
-function clockNow(ctx: RunContext | undefined): number {
+function clockNow(ctx: RunOptions | undefined): number {
   return ctx?.clock?.now() ?? Date.now();
 }
 
@@ -100,7 +100,7 @@ function deliver<A, E>(outcome: Result<A, E>): Done<A, E> {
   return panic(causeOf(outcome));
 }
 
-function loadContext(ctx: RunContext | undefined): RunContext {
+function loadContext(ctx: RunOptions | undefined): RunOptions {
   return {
     ...(ctx?.clock === undefined ? {} : { clock: ctx.clock }),
     ...(ctx?.random === undefined ? {} : { random: ctx.random }),
@@ -232,13 +232,13 @@ export function memo<Args extends readonly unknown[], A, E, R>(
 
   const delayed =
     (args: Args): Op<A, E, R> =>
-    async (deps: R, ctx?: RunContext) =>
+    async (deps: R, ctx?: RunOptions) =>
       factory(...args)(deps, ctx);
 
   const execute = async (
     args: Args,
     deps: R,
-    runCtx: RunContext | undefined,
+    runCtx: RunOptions | undefined,
   ): Promise<Result<A, E>> => {
     const done = await settle(delayed(args))(deps, runCtx);
     return done.kind === 'ok' ? done.value : done;
@@ -247,7 +247,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   const lookup = (
     key: MemoKey,
     signal: AbortSignal | undefined,
-    ctx: RunContext | undefined,
+    ctx: RunOptions | undefined,
   ): Promise<Done<A, E>> | undefined => {
     const found = slots.get(key);
     if (found?.kind === 'stored') {
@@ -265,7 +265,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     load: Load<A, E>,
     args: Args,
     deps: R,
-    ctx: RunContext | undefined,
+    ctx: RunOptions | undefined,
   ): Promise<Result<A, E>> => {
     const loading = scope<Result<A, E>, never, R>(
       async (s) => {
@@ -286,7 +286,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     key: MemoKey,
     args: Args,
     deps: R,
-    ctx: RunContext | undefined,
+    ctx: RunOptions | undefined,
   ): Promise<Done<A, E>> => {
     const load: Load<A, E> = { key, stop: IGNORE_STOP, waiters: 0, cancelled: false };
     const settled = (async (): Promise<Done<A, E>> => {
@@ -304,14 +304,14 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     key: MemoKey,
     args: Args,
     deps: R,
-    ctx: RunContext | undefined,
+    ctx: RunOptions | undefined,
   ): Promise<Done<A, E>> => {
     const outcome = await execute(args, deps, ctx);
     return deliver(await finish(outcome, key, undefined, clockNow(ctx)));
   };
 
   return (...args: Args): Op<A, E, R> =>
-    async (deps: R, ctx?: RunContext): Promise<Done<A, E>> => {
+    async (deps: R, ctx?: RunOptions): Promise<Done<A, E>> => {
       const signal = ctx?.signal;
       if (signal?.aborted === true) return panic(signal.reason);
       const key = keyFor(args);

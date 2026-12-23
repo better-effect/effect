@@ -91,7 +91,7 @@ const invalid: InvalidCase[] = [
         'const t = op()(async () => {',
         '  await clock.advance(1000);',
         '  await clock.advance(2_000);',
-        '  await clock.set(NOW_MS);',
+        '  await clock.setTime(NOW_MS);',
         '});',
       ),
     ),
@@ -111,7 +111,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const clock = fakeClock({ now: NOW_MS });',
         'const t = op()(async () => {',
-        '  await clock.set(1704067200000);',
+        '  await clock.setTime(1704067200000);',
         '});',
       ),
     ),
@@ -132,8 +132,8 @@ const invalid: InvalidCase[] = [
       lines(
         'const clock = fakeClock({ now: NOW_MS });',
         'const t = op()(async () => {',
-        '  await clock.set(new Date(start + 1000).getTime());',
-        '  await clock.set(0);',
+        '  await clock.setTime(new Date(start + 1000).getTime());',
+        '  await clock.setTime(0);',
         '});',
       ),
     ),
@@ -153,7 +153,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const clock = fakeClock({ now: NOW_MS });',
         'const t = op()(async () => {',
-        "  await clock.set(new Date('nope').getTime());",
+        "  await clock.setTime(new Date('nope').getTime());",
         '});',
       ),
     ),
@@ -173,7 +173,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const clock = fakeClock({ now: NOW_MS });',
         'const t = op()(async () => {',
-        '  await clock.set(NOW_MS + 5);',
+        '  await clock.setTime(NOW_MS + 5);',
         '});',
       ),
     ),

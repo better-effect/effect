@@ -16,7 +16,7 @@ Package fate: see package summary (`chat/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `Chat` | class | `out-of-scope` | `deps.chat` typed by your own port: `type ChatPort = { post(t: ThreadRef, c: { markdown: string }): Op<Posted, ChatFailure, {}>; … }`; call `await use(deps.chat.post(thread, { markdown: 'Hello' }))` | Routing by platform is `ports[thread.platform] ?? fail(new NoAdapter({ platform }))`. Spans: `traced('chat.post', op)` from `@better-effect/opentelemetry` |
+| `Chat` | class | `out-of-scope` | `deps.chat` typed by your own port: `type ChatPort = { post(t: ThreadRef, c: { markdown: string }): Op<Posted, ChatFailure, {}>; … }`; call `await use(deps.chat.post(thread, { markdown: 'Hello' }))` | Routing by platform is `ports[thread.platform] ?? fail(new NoAdapter({ platform }))`. Spans: `withSpan('chat.post', op)` from `@better-effect/opentelemetry` |
 | `layer` | const | `not-needed` | `wire({ chat: ({ slack, discord }: { slack: SlackPort; discord: DiscordPort }) => routeByPlatform({ slack, discord }) })` | No layers (CC-08). A platform that is off is a key you leave out of the object |
 | `withoutRetries` | const | `not-needed` | Call the port method directly instead of the one wrapped in `retry(…)`: `await use(deps.chat.post(t, c))` | Retries are explicit at the call site (`@better-effect/schedule`, CC-06), so there is no ambient switch to turn off |
 
@@ -45,7 +45,7 @@ A Slack bot framework, inside the effect system, inside the standard library. Th
 
 - Chat bots are a product area (G1 parity table last rows, DL-05). better-effect ships no chat abstraction and G2 lists no chat recipe; this batch does not propose one.
 - `history` and `download` are upstream streams. In a port they are `AsyncIterable<ChatMessage>` and `ReadableStream<Uint8Array>`; how a mid-stream failure is typed is the already recorded Q-C08-10.
-- The per-call span attributes (`chat.platform`, `chat.op`, failure reason) are a `traced('chat.post', op)` wrapper plus `trace.getActiveSpan()?.setAttribute(…)` from `@opentelemetry/api` (CC-07).
+- The per-call span attributes (`chat.platform`, `chat.op`, failure reason) are a `withSpan('chat.post', op)` wrapper plus `trace.getActiveSpan()?.setAttribute(…)` from `@opentelemetry/api` (CC-07).
 
 ---
 <!-- file: api/packages/effect/chat/ChatAdapter.md -->
@@ -290,7 +290,7 @@ Package fate: see package summary (`chat/index`)
 |---|---|---|---|---|
 | `NotAccepted` | class | `out-of-scope` | `class NotAccepted extends NamedError('NotAccepted') {}` | App-defined; the webhook maps it to a non-2xx so the platform redelivers |
 | `ChatHandler` | class | `not-needed` | `const handle = (event: ChatEvent) => op<{ errors: NotAccepted; deps: { chat: ChatPort } }>('handle')(async ({ use, deps }) => { … })` | No service tag for a callback (CC-03); pass the function to whatever receives webhooks |
-| `layer` | const | `not-needed` | `if (event.kind === 'MessageCreated' && event.message.author.isSelf) return;` then `traced('chat.handle', handle(event))` | No layers (CC-08). The self-message filter is one `if`; the span is `@better-effect/opentelemetry` `traced` |
+| `layer` | const | `not-needed` | `if (event.kind === 'MessageCreated' && event.message.author.isSelf) return;` then `withSpan('chat.handle', handle(event))` | No layers (CC-08). The self-message filter is one `if`; the span is `@better-effect/opentelemetry` `withSpan` |
 
 ## You already have this
 
@@ -299,7 +299,7 @@ A service whose interface is one function, provided by a layer that takes that f
 **The concept is gone; write this instead** (`not-needed`, 2)
 
 - `ChatHandler.ChatHandler` → `const handle = (event: ChatEvent) => op<{ errors: NotAccepted; deps: { chat: ChatPort } }>('handle')(async ({ use, deps }) => { … })`
-- `ChatHandler.layer` → `if (event.kind === 'MessageCreated' && event.message.author.isSelf) return;` then `traced('chat.handle', handle(event))`
+- `ChatHandler.layer` → `if (event.kind === 'MessageCreated' && event.message.author.isSelf) return;` then `withSpan('chat.handle', handle(event))`
 
 **Not ours to ship; write or use this instead** (`out-of-scope`, 1)
 
@@ -704,7 +704,7 @@ A test kit for the chat kit. In plain async land, the fake is the test kit.
 
 ## Notes and gaps
 
-- `@better-effect/test` already covers the generic parts used here: `fakeDeps`, `fakeClock` (for the reply deadline and write throttling) and `expectFailure(tag)`.
+- `@better-effect/test` already covers the generic parts used here: `fakeDeps`, `fakeClock` (for the reply deadline and write throttling) and `assertFailure(tag)`.
 - Failure injection is a queue on the fake: `chat.failNext('post', new RateLimited({ … }))`; with `fakeClock` the retry policy is tested without waiting.
 - The idea of a contract suite shared by all implementations of a port is good practice and needs no library support: export a function that declares the tests.
 
@@ -883,7 +883,7 @@ Eleven modules so a program can say hello in Slack. `fetch` was also an option.
 - `index.ChatError` → No namespace to import; see `chat/ChatError`: `class RateLimited extends NamedError('RateLimited')<{ … }> {}` and a union
 - `index.ChatEvent` → No namespace to import; see `chat/ChatEvent`: `switch (event.kind) { … }` over a validated union
 - `index.ChatHandler` → No namespace to import; see `chat/ChatHandler`: a function `handle(event)` returning an `Op`
-- `index.ChatInteraction` → No namespace to import; see `chat/ChatInteraction`: the SDK's action/command listeners calling `run(op, deps).then(expectOk)`
+- `index.ChatInteraction` → No namespace to import; see `chat/ChatInteraction`: the SDK's action/command listeners calling `run(op, deps).then(assertOk)`
 - `index.ChatMarkdown` → No namespace to import; see `chat/ChatMarkdown`: a `for` loop over chunks; `throttle` for streamed edits
 - `index.ChatMessage` → No namespace to import; see `chat/ChatMessage`: a plain message type, `message.mentions.some((m) => m.isSelf)`
 - `index.ChatTest` → No namespace to import; see `chat/ChatTest`: `fakeDeps({ chat: fakeChat() })`

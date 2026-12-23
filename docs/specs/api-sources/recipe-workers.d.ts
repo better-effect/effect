@@ -67,7 +67,7 @@ export interface WorkersQueueMessage<Body = unknown> {
   readonly timestamp: Date;
   readonly body: Body;
   readonly attempts: number;
-  retry(options?: { delaySeconds?: number }): void;
+  retry(options?: Partial<Record<'delaySeconds', number>>): void;
   ack(): void;
 }
 
@@ -75,7 +75,7 @@ export interface WorkersQueueMessage<Body = unknown> {
 export interface WorkersMessageBatch<Body = unknown> {
   readonly messages: readonly WorkersQueueMessage<Body>[];
   readonly queue: string;
-  retryAll(options?: { delaySeconds?: number }): void;
+  retryAll(options?: Partial<Record<'delaySeconds', number>>): void;
   ackAll(): void;
 }
 
@@ -103,10 +103,12 @@ export interface QueueHandlerOptions<Env, Body, E, D> {
   /** The op for one message. Runs with this invocation's deps view and signal. */
   readonly message: (body: Body, message: WorkersQueueMessage<Body>, inv: WorkerInvocation<Env>) => Op<unknown, E, NoInfer<D>>;
   /**
-   * Delay before redelivery of a message whose op ended in a typed failure, in seconds
-   * (the platform's unit). `undefined`: the queue's configured delay.
+   * Delay before redelivery of a message whose op ended in a typed failure, in milliseconds
+   * (DL-111, DL-567). Cloudflare Queues counts in seconds: the recipe converts it to the platform's
+   * `retryDelaySeconds`/`delaySeconds`, rounding up to whole seconds. `undefined`: the queue's
+   * configured delay.
    */
-  readonly retryDelaySeconds?: (error: E, message: WorkersQueueMessage<Body>) => number | undefined;
+  readonly retryDelay?: (error: E, message: WorkersQueueMessage<Body>) => number | undefined;
   /** Messages processed at once. Default `WORKER_DEFAULTS.queueConcurrency`. `1` keeps batch order. */
   readonly concurrency?: number | "unbounded";
 }
@@ -176,7 +178,7 @@ export interface WorkerHandler<Env, Body> {
  *   platform answers with its error page unless `passThroughOnException` was called).
  * - `scheduled`: `ok` resolves; a typed failure rejects with the failure itself (thrown by the recipe through `unwrap`, DL-62; `run` never rejects, DL-27),
  *   a defect rejects with the thrown value, an abort with its reason.
- * - `queue`: each message's op runs; `ok` → `ack()`, typed failure → `retry({ delaySeconds })`,
+ * - `queue`: each message's op runs; `ok` → `ack()`, typed failure → `retry({ delaySeconds })` (the recipe rounds `retryDelay` up to whole seconds),
  *   defect → `retry()` plus `onError`; the handler itself resolves, so one bad message does
  *   not redeliver the batch (⚑ Q-API-recipe-workers-02).
  * - `flush`: once per invocation, through `ctx.waitUntil`, after the response or the op and

@@ -333,9 +333,9 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
           'check `kind` of the result before you use the value',
         ],
-        expectOk: [
+        assertOk: [
           'A test drops the result of `run` or `settle`',
-          'wrap the awaited call in `expectOk(...)`',
+          'wrap the awaited call in `assertOk(...)`',
         ],
       },
       status: 'built',
@@ -438,7 +438,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       letter: 'R',
       messages: {
         suspiciousDuration: [
-          'A number under 50 is passed as milliseconds, which is almost always seconds',
+          'A number under {{minimum}} is passed as milliseconds, which is almost always seconds',
           'Write the value in ms, for example `30_000`',
         ],
         toMilliseconds: [

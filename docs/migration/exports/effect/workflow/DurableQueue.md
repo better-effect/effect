@@ -54,5 +54,5 @@ A queue on top of a persisted queue on top of a deferred on top of an engine. Th
 ## Notes and gaps
 
 - Fate: out of scope, following `PersistedQueue` (C25), which this module is built on.
-- Trace context: upstream copies trace id, span id and the sampled flag into the queued item by hand. Temporal's OpenTelemetry interceptors and BullMQ's telemetry option propagate context themselves; inside the worker, `traced('render', op)` from `@better-effect/opentelemetry` continues the trace (C24: stock OTel SDK).
+- Trace context: upstream copies trace id, span id and the sampled flag into the queued item by hand. Temporal's OpenTelemetry interceptors and BullMQ's telemetry option propagate context themselves; inside the worker, `withSpan('render', op)` from `@better-effect/opentelemetry` continues the trace (C24: stock OTel SDK).
 - In-process hand-off with back-pressure, not durable: `channel<RenderJob>({ capacity })` from `@better-effect/sync` with N consumers spawned in a `scope` (C10).

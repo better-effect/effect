@@ -6,7 +6,7 @@ interface Env {
   KV: KVNamespace;
 }
 type Deps = { kv: KVNamespace };
-class Busy extends NamedError("Busy")<{ seconds: number }> {}
+class Busy extends NamedError("Busy")<{ ms: number }> {}
 declare const job: Op<void, Busy, Deps>;
 declare const narrowJob: Op<number, never, { kv: KVNamespace }>;
 declare const needsOther: Op<void, never, { db: string }>;
@@ -16,7 +16,7 @@ const h = workerHandler({
   deps: (env: Env): Deps => ({ kv: env.KV }),
   fetch: async (_req, deps) => new Response(String(await deps.kv.get("k"))),
   scheduled: () => job,
-  queue: { message: (_body: { id: string }) => job, retryDelaySeconds: (e) => e.seconds },
+  queue: { message: (_body: { id: string }) => job, retryDelay: (e) => e.ms },
 });
 const asPlatform: ExportedHandler<Env, { id: string }> = h;
 void asPlatform;
@@ -26,11 +26,11 @@ void own;
 // Async deps factories are awaited (typically `wire`).
 workerHandler({ deps: async (env: Env) => ({ kv: env.KV }), scheduled: () => narrowJob });
 
-// The failure type reaches `retryDelaySeconds`.
+// The failure type reaches `retryDelay`.
 workerHandler({
   deps: (env: Env): Deps => ({ kv: env.KV }),
   // @ts-expect-error Busy has no `retryAfter`
-  queue: { message: () => job, retryDelaySeconds: (e) => e.retryAfter },
+  queue: { message: () => job, retryDelay: (e) => e.retryAfter },
 });
 
 // Ops must be satisfiable by the built deps.

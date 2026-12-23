@@ -4,14 +4,14 @@
 // Erasable syntax only (C-09). Nothing here runs.
 
 import { NamedError, op, timeout, idempotent, recover } from "./core.js";
-import type { Op, TimeoutError } from "./core.js";
+import type { Op, TimeoutLimitError } from "./core.js";
 import { retry, repeat, fallback, exponential, jitter, maxElapsed, StepUnavailable, breaker, limiter, BREAKER_DEFAULTS, CircuitOpen, RateLimitExceeded } from "./schedule.js";
 import type { Policy, AttemptEvent } from "./schedule.js";
 
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
 declare function expectType<Expected>(): <Actual>(value: Actual & (Equal<Actual, Expected> extends true ? unknown : never)) => void;
 
-class Transient extends NamedError("Transient")<{ retryAfterMs: number | undefined }> {}
+class Transient extends NamedError("Transient")<{ retryAfter: number | undefined }> {}
 class NotFound extends NamedError("NotFound")<{ id: string }> {}
 class ModelDown extends NamedError("ModelDown") {}
 
@@ -32,14 +32,14 @@ expectType<Op<{ id: string }, Transient | NotFound, { stripe: unknown }>>()(
 
 // retryOnError: tags are checked against E
 retry(charge, { retryOnError: ["Transient", "NotFound"] });
-// @ts-expect-error "TimeoutError" is not a tag of E
-retry(charge, { retryOnError: "TimeoutError" });
+// @ts-expect-error "TimeoutLimitError" is not a tag of E
+retry(charge, { retryOnError: "TimeoutLimitError" });
 // predicate form receives E
 retry(charge, { retryOnError: (e) => e.name === "Transient" });
 
 // generic policy: info.error is E, info.value is A (⚑ D-52 / Q-P03-06)
 retry(charge, {
-  policy: ({ attempt, error }) => (error?.name === "Transient" ? (error.retryAfterMs ?? 100 * 2 ** (attempt - 1)) : undefined),
+  policy: ({ attempt, error }) => (error?.name === "Transient" ? (error.retryAfter ?? 100 * 2 ** (attempt - 1)) : undefined),
 });
 // @ts-expect-error E has no `status` member, so the generic policy catches the typo
 retry(charge, { policy: ({ error }) => error?.status });
@@ -67,7 +67,7 @@ expectType<Op<{ status: "pending" | "done" }, Transient, {}>>()(
 repeat(poll, { policy: ({ error }) => error!.name.length });
 
 // ── policies are plain functions ─────────────────────────────────────────────
-const custom: Policy<Transient> = ({ attempt, error }) => (attempt <= 5 ? (error?.retryAfterMs ?? attempt * 200) : undefined);
+const custom: Policy<Transient> = ({ attempt, error }) => (attempt <= 5 ? (error?.retryAfter ?? attempt * 200) : undefined);
 // @ts-expect-error a policy written for Transient only cannot judge NotFound (options do not widen E)
 retry(charge, { policy: maxElapsed(custom, 30_000) });
 const both: Policy<Transient | NotFound> = ({ error }) => (error?.name === "Transient" ? 500 : undefined);
@@ -113,27 +113,27 @@ expectType<Op<number, Transient | NotFound, { stripe: unknown }>>()(retry(charge
 expectType<Op<{ id: string }, Transient | NotFound, { stripe: unknown } & { db: unknown }>>()(
   retry(inTransaction(charge), { times: 5, retryOnError: isTransient }),
 );
-retry(chargeFor("x"), { policy: ({ error }) => (error?.name === "Transient" ? error.retryAfterMs : undefined) });
+retry(chargeFor("x"), { policy: ({ error }) => (error?.name === "Transient" ? error.retryAfter : undefined) });
 // @ts-expect-error unknown failure name, still caught inline
 retry(chargeFor(1), { retryOnError: "Nope" });
 
 // ── idempotency is a type (DL-48; G6 QS-45) ──────────────────────────────────
 // A timed-out call may still be running: retrying it compiles only for an op marked idempotent.
-// @ts-expect-error charge is not marked idempotent and can fail with TimeoutError
+// @ts-expect-error charge is not marked idempotent and can fail with TimeoutLimitError
 retry(timeout(charge, 2_000), { times: 2 });
 // @ts-expect-error the same guard on fallback
 fallback(timeout(charge, 2_000), [{ times: 1 }]);
 // @ts-expect-error the guard holds with no options as well
 retry(timeout(chargeFor(1), 2_000));
 // marked: compiles, and the result types are unchanged
-expectType<Op<{ id: string }, Transient | NotFound | TimeoutError, { stripe: unknown }>>()(retry(timeout(idempotent(charge), 2_000), { times: 2 }));
-retry(idempotent(timeout(charge, 2_000)), { times: 2, retryOnError: "TimeoutError" });
+expectType<Op<{ id: string }, Transient | NotFound | TimeoutLimitError, { stripe: unknown }>>()(retry(timeout(idempotent(charge), 2_000), { times: 2 }));
+retry(idempotent(timeout(charge, 2_000)), { times: 2, retryOnError: "TimeoutLimitError" });
 fallback(timeout(idempotent(charge), 2_000), [{ times: 1 }]);
-// TimeoutError handled before the retry: nothing timed out can be repeated, so no marker is needed
-retry(recover(timeout(charge, 2_000), { TimeoutError: () => ({ id: "none" }) }), { times: 2 });
+// TimeoutLimitError handled before the retry: nothing timed out can be repeated, so no marker is needed
+retry(recover(timeout(charge, 2_000), { TimeoutLimitError: () => ({ id: "none" }) }), { times: 2 });
 // the timeout outside the retry: each try is not a timed-out call
 timeout(retry(charge, { times: 2 }), 5_000);
-// an op without TimeoutError in its failures needs no marker
+// an op without TimeoutLimitError in its failures needs no marker
 retry(charge, { times: 2 });
 // @ts-expect-error retryIf sees the inferred value type
 retry(chargeFor(1), { retryIf: (v: string) => v === "" });
@@ -142,9 +142,9 @@ repeat(chargeFor(1), { until: (v) => v > 2, times: 3 });
 
 // ── H11. Breaker and limiter (DL-101, DL-89, DL-86) ────────────────────────────
 {
-  const guarded = breaker({ failureThreshold: BREAKER_DEFAULTS.failureThreshold, openMs: 30_000, key: "stripe" })(charge);
+  const guarded = breaker({ failureThreshold: BREAKER_DEFAULTS.failureThreshold, cooldown: 30_000, key: "stripe" })(charge);
   expectType<Op<{ id: string }, Transient | NotFound | CircuitOpen, { stripe: unknown }>>()(guarded);
-  const limited = limiter({ limit: 10, windowMs: 1_000 })(charge);
+  const limited = limiter({ limit: 10, window: 1_000 })(charge);
   expectType<Op<{ id: string }, Transient | NotFound | RateLimitExceeded, { stripe: unknown }>>()(limited);
   expectType<5>()(BREAKER_DEFAULTS.failureThreshold);
   // @ts-expect-error a limiter needs a limit and a window (DL-101)

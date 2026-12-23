@@ -41,4 +41,4 @@ A fluent assertion DSL for one schema library. With Standard Schema the validato
 
 - Snippet dialect: valibot (`import * as z from "zod/mini"`); any Standard Schema validator works the same way through `decode(schema)(input)`.
 - Arbitraries from schemas: Standard Schema cannot enumerate a schema's structure, so generators are written by hand with `fc.record({ … })` or come from the validator's own ecosystem (C08 `Arbitrary` → out-of-scope, `fast-check`).
-- `@better-effect/test` `expectFailure(tag)` (G2) is the shorter spelling of the failure assertion once its exact signature is fixed; the row shows the long form so that it does not depend on it.
+- `@better-effect/test` `assertFailure(tag)` (G2) is the shorter spelling of the failure assertion once its exact signature is fixed; the row shows the long form so that it does not depend on it.

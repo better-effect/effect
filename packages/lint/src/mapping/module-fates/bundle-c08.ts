@@ -90,7 +90,7 @@ export const BUNDLE_C08_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'ChannelSchema',
     disposition: 'package',
     target:
-      '`@better-effect/stream` `mapOp` (name proposed, N-C08-05) combined with `@better-effect/schema` `decode(schema)`',
+      '`@better-effect/stream` `map` (name proposed, N-C08-05) combined with `@better-effect/schema` `decode(schema)`',
     anchor: 'not-yet-covered',
     source: 'C08:1278',
   }),

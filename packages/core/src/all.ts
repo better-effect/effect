@@ -13,7 +13,7 @@ import type {
   OpResult,
   ResultsOf,
   Result,
-  RunContext,
+  RunOptions,
   RunnableOp,
   Scope,
   SpawnOptions,
@@ -48,7 +48,7 @@ interface Plan {
   readonly settled: boolean;
   readonly source: Source;
   readonly limit: number;
-  readonly ctx: RunContext | undefined;
+  readonly ctx: RunOptions | undefined;
   readonly caller: AbortSignal | undefined;
 }
 
@@ -275,7 +275,7 @@ async function runCollection(
   input: OpInput,
   concurrency: unknown,
   deps: unknown,
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
 ): Promise<Verdict> {
   const limit = limitOf(concurrency);
   const source = sourceOf(input);
@@ -304,7 +304,7 @@ export function all<A, E, R>(
 ): NoInfer<Op<A[], E, R>>;
 export function all(ops: OpInput, options?: AllOptions): AnyOp {
   const concurrency: unknown = options?.concurrency;
-  return async (deps: unknown, ctx?: RunContext) =>
+  return async (deps: unknown, ctx?: RunOptions) =>
     runCollection('all', ops, concurrency, deps, ctx);
 }
 
@@ -318,6 +318,6 @@ export function allSettled<A, E, R>(
 ): NoInfer<Op<Result<A, E>[], never, R>>;
 export function allSettled(ops: OpInput, options?: AllOptions): AnyOp {
   const concurrency: unknown = options?.concurrency;
-  return async (deps: unknown, ctx?: RunContext) =>
+  return async (deps: unknown, ctx?: RunOptions) =>
     runCollection('settled', ops, concurrency, deps, ctx);
 }

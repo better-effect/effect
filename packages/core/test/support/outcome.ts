@@ -1,6 +1,6 @@
 import { NamedError } from '../../../kernel/src/named-error.ts';
 import type { Result } from '../../../kernel/src/result.ts';
-import type { Op, RunContext } from '../../../kernel/src/types.ts';
+import type { Op, RunOptions } from '../../../kernel/src/types.ts';
 import { abortController } from '../../../kernel/test/support/abort-controller.ts';
 import { early, flush, settledPlain } from '../../../kernel/test/support/ops.ts';
 
@@ -10,7 +10,7 @@ export async function settleThenAbort<A, E>(
   target: Op<A, E>,
   controller: AbortController,
   abort: () => void,
-  extra?: RunContext,
+  extra?: RunOptions,
 ): Promise<Result<A, E>> {
   const pending = early(settledPlain(target, { ...extra, signal: controller.signal }));
   await flush();
@@ -21,7 +21,7 @@ export async function settleThenAbort<A, E>(
 export async function settleAborted<A, E>(
   target: Op<A, E>,
   reason: unknown,
-  extra?: RunContext,
+  extra?: RunOptions,
 ): Promise<Result<A, E>> {
   const controller = abortController();
   return await settleThenAbort(

@@ -37,7 +37,7 @@ const expectDefect = (outcome: Result<unknown, unknown>): void => {
   });
 };
 
-const expectFailure = (outcome: Result<unknown, unknown>): void => {
+const assertFailure = (outcome: Result<unknown, unknown>): void => {
   expect(failureOf(outcome)).toBe(settingsMissing);
 };
 
@@ -68,7 +68,7 @@ const EAGER_ROWS: readonly EagerRow[] = [
       '[WH-07] [regression] the first run reports an eager build that ended with a typed failure and then a new build',
     onBuildFailure: 'retry',
     end: endWithFailure,
-    expectEnding: expectFailure,
+    expectEnding: assertFailure,
     expectSecond: expectReady,
     calls: 2,
   },
@@ -77,8 +77,8 @@ const EAGER_ROWS: readonly EagerRow[] = [
       '[WH-07] the first run reports an eager build that ended with a typed failure that is kept',
     onBuildFailure: 'keep',
     end: endWithFailure,
-    expectEnding: expectFailure,
-    expectSecond: expectFailure,
+    expectEnding: assertFailure,
+    expectSecond: assertFailure,
     calls: 1,
   },
 ];

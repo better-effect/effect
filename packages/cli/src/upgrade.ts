@@ -1,5 +1,5 @@
 import { causeOf, op, panic, run as runOp } from '@better-effect/core';
-import type { Op, RunContext, ValueOf } from '@better-effect/core';
+import type { Op, RunOptions, ValueOf } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
@@ -124,7 +124,7 @@ export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 export const upgrade = (
   options: UpgradeOptions,
   ports: Ports,
-  context?: RunContext,
+  context?: RunOptions,
 ): Op<ExitCode> =>
   op('upgrade')(async (ctx): Promise<ExitCode> => {
     const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);

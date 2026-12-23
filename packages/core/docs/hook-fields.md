@@ -3,12 +3,12 @@
 No summary yet.
 
 ```dts
-export type HookFields = Omit<RunContext, 'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
+export type HookFields = Omit<RunOptions, 'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGrace'>;
 ```
 
 ## Examples
 
-`HookFields` is the part of a context that a hook may set when it calls `next(deps, fields)`: `attempt`, `clock`, `random` and a field that a package adds to `RunContext`. The keys that stay the caller's are not in the type: `runHook`, `signal`, `shutdown`, `waitUntil` and `detachGraceMs`.
+`HookFields` is the part of a context that a hook may set when it calls `next(deps, fields)`: `attempt`, `clock`, `random` and a field that a package adds to `RunOptions`. The keys that stay the caller's are not in the type: `runHook`, `signal`, `shutdown`, `waitUntil` and `detachGrace`.
 
 ```ts
 import { strict as assert } from 'node:assert';

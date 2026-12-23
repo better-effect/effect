@@ -55,4 +55,4 @@ test('get_invoice reports a missing invoice to the model', async () => {
 
 ## Notes and gaps
 
-- Most tool logic needs no MCP in the test at all: `await run(getInvoice('42'), fakeDeps(…))` tests the op, `expectFailure('InvoiceNotFound')` checks the failure. The in-memory pair is for testing the registration: names, schemas, annotations and how failures are rendered.
+- Most tool logic needs no MCP in the test at all: `await run(getInvoice('42'), fakeDeps(…))` tests the op, `assertFailure('InvoiceNotFound')` checks the failure. The in-memory pair is for testing the registration: names, schemas, annotations and how failures are rendered.

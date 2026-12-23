@@ -40,7 +40,7 @@ export function parseDurationMs(text: string): number {
 
 exports[`generated template text stays the same > [TL-1793-2] the lambda template generates the text of the snapshot 1`] = `
 "import { causeOf, panic, run } from '@better-effect/core';
-import type { Op, Result, RunContext } from '@better-effect/core';
+import type { Op, Result, RunOptions } from '@better-effect/core';
 
 /** What the platform hands the handler: the time left of the invocation. */
 export interface LambdaContext {
@@ -81,7 +81,7 @@ export function lambdaHandler<Ev, A, F, D, E>(
   options: LambdaOptions<Ev, A, F, D, E>,
 ): (event: Ev, context: LambdaContext) => Promise<LambdaResponse> {
   return async (event, context) => {
-    const program = async (_deps: object, ctx?: RunContext): Promise<Result<A, E | F>> => {
+    const program = async (_deps: object, ctx?: RunOptions): Promise<Result<A, E | F>> => {
       const built = await options.app({}, ctx);
       if (built.kind !== 'ok') return built;
       return options.handle(event)(built.value, ctx);
@@ -117,7 +117,7 @@ export function lambdaHandler<Ev, A, F, D, E>(
 
 exports[`generated template text stays the same > [TL-1793-3] [regression] the main template generates the same text 1`] = `
 "import { run } from '@better-effect/core';
-import type { Op, Result, RunContext } from '@better-effect/core';
+import type { Op, Result, RunOptions } from '@better-effect/core';
 
 interface MainHost {
   exitCode?: number | string | undefined;
@@ -308,7 +308,7 @@ export async function runMain<A, F>(
     },
   }));
   for (const { signal, listener } of listeners) host.on(signal, listener);
-  const program = (empty: object, ctx?: RunContext): Promise<Result<A, F>> =>
+  const program = (empty: object, ctx?: RunOptions): Promise<Result<A, F>> =>
     main(deps ?? empty, ctx);
   let finished: Result<A, F> | undefined;
   try {

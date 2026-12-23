@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, rs } from '@rstest/core';
 import { all, op, run } from '../src/index.ts';
-import type { Clock, Op, RunContext } from '../../kernel/src/types.ts';
+import type { Clock, Op, RunOptions } from '../../kernel/src/types.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
@@ -66,10 +66,10 @@ async function cancelledRun(grace: number | undefined) {
     ctx.waitUntil(detached);
     return Promise.resolve('parent');
   });
-  const ctx: RunContext =
+  const ctx: RunOptions =
     grace === undefined
       ? { clock, signal: controller.signal }
-      : { clock, signal: controller.signal, detachGraceMs: grace };
+      : { clock, signal: controller.signal, detachGrace: grace };
   const running = run(parent, {}, ctx);
   await started.promise;
   return {

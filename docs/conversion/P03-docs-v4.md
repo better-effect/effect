@@ -22,23 +22,23 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 
 ## better-effect page outline
 
-- Retry-After: `policy: ({ attempt, error }) => Math.max(backoff(attempt), error.retryAfterMs)`
+- Retry-After: `policy: ({ attempt, error }) => Math.max(backoff(attempt), error.retryAfter)`
 - Server-directed polling: `retryIf` on the pending value, `policy: ({ value }) => value.pollAfterMs`
 - Deadline for the whole loop: `timeout(retry(…), 250)`; per attempt: `retry(timeout(op, 250), …)`
 - Quick then slow: `policy: ({ attempt }) => (attempt <= 3 ? 100 : 5000)`
-- Recording retries: a line in the policy, or `traced` spans per attempt (RT-03)
+- Recording retries: a line in the policy, or `withSpan` spans per attempt (RT-03)
 - Testing each recipe with `fakeClock`: start the run, `await clock.advance(ms)`, await the result
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
 ```ts
-class RateLimited extends NamedError("RateLimited")<{ retryAfterMs: number }> {}
+class RateLimited extends NamedError("RateLimited")<{ retryAfter: number }> {}
 
 // 1. follow Retry-After, never faster than the backoff
 const download = retry(downloadReport, {
   times: 4,
   retryOnError: "RateLimited",
-  policy: ({ attempt, error }) => Math.max(1000 * 2 ** (attempt - 1), (error as RateLimited).retryAfterMs),
+  policy: ({ attempt, error }) => Math.max(1000 * 2 ** (attempt - 1), (error as RateLimited).retryAfter),
 });
 
 // 2. poll at the interval the server asks for
@@ -53,13 +53,13 @@ if (status.name !== "Ready") return fail(new ExportNotReady());
 await use(timeout(retry(loadInventory, { times: 4, policy: exponential({ base: 100 }) }), 250));
 
 // 5. record each planned retry
-const events: { retry: number; status: number; delayMs: number }[] = [];
+const events: { retry: number; status: number; delay: number }[] = [];
 await use(retry(fetchInvoice, {
   times: 4,
   policy: ({ attempt, error }) => {
-    const delayMs = 100 * 2 ** (attempt - 1);
-    events.push({ retry: attempt, status: (error as GatewayError).status, delayMs });
-    return delayMs;
+    const delay = 100 * 2 ** (attempt - 1);
+    events.push({ retry: attempt, status: (error as GatewayError).status, delay });
+    return delay;
   },
 }));
 ```
@@ -72,9 +72,9 @@ await use(retry(fetchInvoice, {
 | `Effect.repeat` | package | `@better-effect/schedule` `repeat(op, { times, delay \| policy })` |  |
 | `Schedule.modifyDelay` | platform | `(i) => { const d = base(i); return d === undefined ? d : Math.min(d, 10_000); }` | policy-as-function, proposed in P02; reused here; aligned to API ledger packages/effect/Schedule#modifyDelay (R-B) |
 | `Schedule.max` | platform | `(i) => { const a = p(i), b = q(i); return a === undefined \|\| b === undefined ? undefined : Math.max(a, b); }` | same P02 proposal; aligned to API ledger packages/effect/Schedule#max (R-B) |
-| `Schedule.setInputType` | open | `(error as RateLimited).retryAfterMs` inside the policy today | Q-P03-06: should the policy `info` be typed by the op error and value types? |
+| `Schedule.setInputType` | open | `(error as RateLimited).retryAfter` inside the policy today | Q-P03-06: should the policy `info` be typed by the op error and value types? |
 | `Schedule.concat` | platform | `(i) => (i.attempt <= 3 ? 100 : i.attempt <= 6 ? 5_000 : undefined)` | same P02 proposal; aligned to API ledger packages/effect/Schedule#concat (R-B) |
-| `Schedule.tap` | package | `retry(op, { onAttempt: (e) => log.warn(e) })` | or `traced` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
+| `Schedule.tap` | package | `retry(op, { onAttempt: (e) => log.warn(e) })` | or `withSpan` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
 | `Schedule.exponential` | package | `@better-effect/schedule` `exponential({ base, factor, max })` |  |
 | `Schedule.upTo` | package | `{ times: 4 }`; for elapsed time `maxElapsed(30_000, policy)` | G2 `@better-effect/schedule` |
 | `Schedule.recurs` | package | `@better-effect/schedule` `{ times: n }` |  |
@@ -3801,7 +3801,7 @@ Target: better-effect page "Streams" (`@better-effect/stream`). Reason: G1 parit
 - A stream is an `AsyncIterable<T>`; an `Op` is one value, a stream is many
 - Empty, one, finite, infinite: an array, a generator, an async generator
 - Sources receive the op `signal`; `for await` + `break` gives backpressure and early exit for free
-- Where `@better-effect/stream` adds value: concurrency-limited `mapOp`, `merge`, `batch`, `buffer`, `throttle`
+- Where `@better-effect/stream` adds value: concurrency-limited `map`, `merge`, `batch`, `buffer`, `throttle`
 - Byte streams and interop: `ReadableStream`, `pipeThrough(new TransformStream(…))`
 - Failures: a throw ends the stream (typed stream failures: open)
 
@@ -3891,12 +3891,12 @@ What it teaches:
 
 Page disposition: merge into better-effect page "Streams" (`@better-effect/stream`), section "Operators (upstream: Stream operations: map, mapEffect, filter, scan, take*, zip*, group*, merge, flatMap / switchMap, broadcast, buffer, debounce, throttle)"
 
-Target: better-effect page "Streams" (`@better-effect/stream`), section "Operators (upstream: Stream operations: map, mapEffect, filter, scan, take*, zip*, group*, merge, flatMap / switchMap, broadcast, buffer, debounce, throttle)". Reason: G1: "smaller by design". The proposed set (N-C08-05: `map`, `filter`, `tap`, `scan`, `mapOp`, `merge`, `switchMap`, `batch`, `buffer`, `throttle`, `takeUntil`, `collect`, `forEach`, `drain`) covers what needs concurrency, time or backpressure; the rest are generators.
+Target: better-effect page "Streams" (`@better-effect/stream`), section "Operators (upstream: Stream operations: map, mapEffect, filter, scan, take*, zip*, group*, merge, flatMap / switchMap, broadcast, buffer, debounce, throttle)". Reason: G1: "smaller by design". The proposed set (N-C08-05: `map`, `filter`, `tap`, `scan`, `merge`, `switchMap`, `batch`, `buffer`, `throttle`, `takeUntil`, `collect`, `forEach`, `drain`) covers what needs concurrency, time or backpressure; the rest are generators.
 
 ## better-effect page outline
 
 - Shipped operators and what each needs from the library (concurrency, time, backpressure)
-- `mapOp(stream, f, { concurrency })`: ordered results, linked signals
+- `map(stream, f, { concurrency })`: ordered results, linked signals
 - `merge(streams, { until })`, `switchMap`
 - `batch(stream, { size, within })`, `buffer(stream, { capacity, strategy })`, `throttle`
 - Everything else as generators: take, takeWhile, zip with index, distinct-until-changed, intersperse, concat, flatten
@@ -3908,7 +3908,7 @@ Sketch (better-effect TypeScript, written for this mapping; example only):
 
 ```ts
 // concurrency-limited op per element, results in order
-const pages = mapOp(urls, (url) => fetchUrl(url), { concurrency: 2 });
+const pages = map(urls, (url) => fetchUrl(url), { concurrency: 2 });
 
 // the generator-sized ones
 async function* take<T>(src: AsyncIterable<T>, n: number) {
@@ -3944,7 +3944,7 @@ const [forMax, forLog] = ReadableStream.from(numbers).tee();
 | `Cause.Done` | platform | `done === true` from `it.next()` |  |
 | `Stream.rechunk / grouped` | package | `batch(stream, { size: 3 })` from `@better-effect/stream` | N-C08-05; no hidden chunking to tune |
 | `Stream.groupedWithin` | package | `batch(stream, { size: 18, maxWait: 1500 })` | size-or-time window; option names to confirm with N-C08-05 |
-| `Stream.mapEffect` | package | `mapOp(stream, (url) => fetchUrl(url), { concurrency: 2 })` | N-C08-05; results in source order |
+| `Stream.mapEffect` | package | `map(stream, (url) => fetchUrl(url), { concurrency: 2 })` | N-C08-05; results in source order |
 | `Stream.mapAccum` | platform | `async function* () { let state = initial; for await (const x of src) { const [next, out] = step(state, x); state = next; yield* out; } }` | N-C08-05; aligned to API ledger packages/effect/Stream#mapAccum (R-B) |
 | `Stream.scan` | package | `scan(stream, 0, (a, b) => a + b)` | N-C08-05 |
 | `Stream.runFold` | platform | `let acc = 0; for await (const n of stream) acc += n;` | a fold is a variable and a loop |
@@ -3957,11 +3957,11 @@ const [forMax, forLog] = ReadableStream.from(numbers).tee();
 | `Stream.zipWithIndex` | platform | `let i = 0; for await (const x of s) yield [x, i++];` |  |
 | `Stream.cross` | platform | `const right = await Array.fromAsync(s2); for await (const a of s1) for (const b of right) yield [a, b];` | collecting the right side once avoids re-running it |
 | `Stream.partition / partitionEffect` | platform | `const { true: evens = [], false: odds = [] } = Object.groupBy(await Array.fromAsync(s), (n) => String(n % 2 === 0));` | live split of an unbounded stream: `tee()` + two filters |
-| `Filter.fromPredicate / makeEffect` | platform | `(n: number) => n % 2 === 0` | a predicate; async form via `mapOp` + `filter` |
+| `Filter.fromPredicate / makeEffect` | platform | `(n: number) => n % 2 === 0` | a predicate; async form via `map` + `filter` |
 | `Stream.groupByKey / groupBy` | platform | `Map.groupBy(await Array.fromAsync(s), (exam) => Math.floor(exam.score / 10) * 10)` | finite streams; unbounded keyed sub-streams are not offered (smaller by design) |
 | `Stream.concat` | platform | `async function* () { yield* a; yield* b; }` |  |
 | `Stream.flatten` | platform | `for (const s of [s1, s2, s3]) yield* s;` |  |
-| `Stream.flatMap` | platform | `async function* () { for await (const a of src) yield* inner(a); }` | concurrent form: `mapOp(stream, f, { concurrency })` then flatten |
+| `Stream.flatMap` | platform | `async function* () { for await (const a of src) yield* inner(a); }` | concurrent form: `map(stream, f, { concurrency })` then flatten |
 | `Stream.switchMap` | package | `switchMap(stream, (q) => search(q))` from `@better-effect/stream` | N-C08-05; the previous inner stream is aborted through its signal |
 | `Stream.merge` | package | `merge([s1, s2])` from `@better-effect/stream` | N-C08-05 |
 | `Stream.merge haltStrategy` | package | `merge([s1, s2], { until: "first" })` (`"all"` by default) | N-C08-05; "left" / "right" have no counterpart: wrap the driving side with `takeUntil(other, signal)` |
@@ -4025,11 +4025,11 @@ Platform built-ins:
 - `Stream.zipWithIndex` → `let i = 0; for await (const x of s) yield [x, i++];`
 - `Stream.cross` → `const right = await Array.fromAsync(s2); for await (const a of s1) for (const b of right) yield [a, b];` (collecting the right side once avoids re-running it)
 - `Stream.partition / partitionEffect` → `const { true: evens = [], false: odds = [] } = Object.groupBy(await Array.fromAsync(s), (n) => String(n % 2 === 0));` (live split of an unbounded stream: `tee()` + two filters)
-- `Filter.fromPredicate / makeEffect` → `(n: number) => n % 2 === 0` (a predicate; async form via `mapOp` + `filter`)
+- `Filter.fromPredicate / makeEffect` → `(n: number) => n % 2 === 0` (a predicate; async form via `map` + `filter`)
 - `Stream.groupByKey / groupBy` → `Map.groupBy(await Array.fromAsync(s), (exam) => Math.floor(exam.score / 10) * 10)` (finite streams; unbounded keyed sub-streams are not offered (smaller by design))
 - `Stream.concat` → `async function* () { yield* a; yield* b; }`
 - `Stream.flatten` → `for (const s of [s1, s2, s3]) yield* s;`
-- `Stream.flatMap` → `async function* () { for await (const a of src) yield* inner(a); }` (concurrent form: `mapOp(stream, f, { concurrency })` then flatten)
+- `Stream.flatMap` → `async function* () { for await (const a of src) yield* inner(a); }` (concurrent form: `map(stream, f, { concurrency })` then flatten)
 - `Stream.intersperse / intersperseAffixes` → `let first = true; for await (const x of s) { if (!first) yield 0; first = false; yield x; }`
 - `Stream.broadcastN` → `const [a, b] = ReadableStream.from(source).tee();` (the slower branch buffers; bound it with a queuing strategy)
 - `Stream.fromSchedule` → `async function* () { for (let i = 0; i < 10; i++) { await sleep(100); yield i; } }`
@@ -4073,7 +4073,7 @@ An operator per verb. Generators cover the verbs; a library is for the ones invo
 ## Notes and gaps
 
 - Upstream throttling counts chunks; better-effect streams have no chunk layer, so every operator counts elements. Batching is explicit (`batch`).
-- OPEN: Q-P03-01: operator scope of `@better-effect/stream`. N-C08-05 lists `map`, `filter`, `tap`, `scan`, `mapOp`, `merge`, `switchMap`, `batch`, `buffer`, `throttle`, `takeUntil(signal)`, `collect`, `forEach`, `drain`. This page also uses count/predicate `take*`, `changes`, `zip`, `zipLatest`, `debounce` and throttle burst/drop modes. Ship those too, or keep the set and document the generator for each until TC39 async iterator helpers land? (QG-01 caps the core at 60 exports; `@better-effect/stream` has no stated cap.)
+- OPEN: Q-P03-01: operator scope of `@better-effect/stream`. N-C08-05 lists `map`, `filter`, `tap`, `scan`, `merge`, `switchMap`, `batch`, `buffer`, `throttle`, `takeUntil(signal)`, `collect`, `forEach`, `drain`. This page also uses count/predicate `take*`, `changes`, `zip`, `zipLatest`, `debounce` and throttle burst/drop modes. Ship those too, or keep the set and document the generator for each until TC39 async iterator helpers land? (QG-01 caps the core at 60 exports; `@better-effect/stream` has no stated cap.)
 
 ---
 <!-- file: web/content/docs/v4/stream/resourceful-streams.mdx.md -->
@@ -4123,7 +4123,7 @@ async function* withCleanup<T>(source: AsyncIterable<T>, dir: string) {
 | `Stream.fromEffect` | core | `async function* () { yield await use(op); }` inside the op body |  |
 | `Effect.acquireRelease` | core | `resource(acquire, release)` used with `await using` | CC-05 |
 | `Stream.ensuring` | platform | `async function* () { try { yield* source; } finally { await cleanup(); } }` | runs on end, failure, `break` and abort |
-| `Stream.flatMap` | platform | `async function* () { for await (const a of src) yield* inner(a); }` | concurrent form: `mapOp(stream, f, { concurrency })` then flatten |
+| `Stream.flatMap` | platform | `async function* () { for await (const a of src) yield* inner(a); }` | concurrent form: `map(stream, f, { concurrency })` then flatten |
 | `Stream.fromIterableEffect` | core | `async function* () { yield* await use(getUsers); }` |  |
 | `Stream.runCollect` | package | `await use(collect(stream))` from `@better-effect/stream`, or `await Array.fromAsync(stream)` | N-C08-05 |
 | `Effect.gen` | core | `op<{ errors; deps }>('loadUser')(async ({ use, fail, deps, signal, now, sleep }) => …)` | native `await use(sub)` instead of `yield*` |
@@ -4142,7 +4142,7 @@ Platform built-ins:
 
 - `Stream.scoped` → `async function* () { await using file = await openFile(); yield* file.lines(); }` (the resource lives as long as the generator (CC-05))
 - `Stream.ensuring` → `async function* () { try { yield* source; } finally { await cleanup(); } }` (runs on end, failure, `break` and abort)
-- `Stream.flatMap` → `async function* () { for await (const a of src) yield* inner(a); }` (concurrent form: `mapOp(stream, f, { concurrency })` then flatten)
+- `Stream.flatMap` → `async function* () { for await (const a of src) yield* inner(a); }` (concurrent form: `map(stream, f, { concurrency })` then flatten)
 - `Console.log` → `console.log("Hello, World!")`
 
 Gone by design:

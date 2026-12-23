@@ -32,4 +32,4 @@ Nothing to install: `node:util` `parseArgs`, `node:fs/promises` `glob`. Optional
 
 ## Notes and gaps
 
-- Concurrency: `Promise.all` over the files is the unbounded `forEach` upstream uses; use `mapOp` from `@better-effect/stream` with a limit when the file count is large.
+- Concurrency: `Promise.all` over the files is the unbounded `forEach` upstream uses; use `map` from `@better-effect/stream` with a limit when the file count is large.

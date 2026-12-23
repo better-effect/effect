@@ -73,7 +73,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      '`span.recordException(error); span.setStatus({ code: SpanStatusCode.ERROR })` (OpenTelemetry API); `traced` in `@better-effect/otel` does it for named ops',
+      '`span.recordException(error); span.setStatus({ code: SpanStatusCode.ERROR })` (OpenTelemetry API); `withSpan` in `@better-effect/otel` does it for named ops',
     line: 2563,
   }),
   Object.freeze({

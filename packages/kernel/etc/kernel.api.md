@@ -140,7 +140,7 @@ export interface FakeClock extends Clock {
     // (undocumented)
     readonly pending: readonly number[];
     // (undocumented)
-    readonly set: (time: number) => Promise<void>;
+    readonly setTime: (time: number) => Promise<void>;
 }
 
 // @public (undocumented)
@@ -167,7 +167,7 @@ export type Handlers<E> = {
 };
 
 // @public (undocumented)
-export type HookFields = Omit<RunContext, 'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
+export type HookFields = Omit<RunOptions, 'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGrace'>;
 
 // @public (undocumented)
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
@@ -245,7 +245,7 @@ export interface Ok<A> {
 export function ok<A>(value: A): Ok<A>;
 
 // @public (undocumented)
-export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
+export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunOptions) => Promise<Result<A, E>>;
 
 // @public (undocumented)
 export function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;
@@ -363,22 +363,31 @@ export type ReturnedError<X> = X extends AnyOp ? ErrorOf<X> : never;
 export type ReturnedValue<X> = X extends AnyOp ? ValueOf<X> : Awaited<X>;
 
 // @public (undocumented)
-export function run<A, E>(target: Op<A, E>, deps?: object, ctx?: RunContext): Promise<Result<A, E>>;
+export function run<A, E>(target: Op<A, E>, deps?: object, ctx?: RunOptions): Promise<Result<A, E>>;
 
 // @public (undocumented)
-export function run<A, E, R>(target: Op<A, E, R>, deps: R, ctx?: RunContext): Promise<Result<A, E>>;
+export function run<A, E, R>(target: Op<A, E, R>, deps: R, ctx?: RunOptions): Promise<Result<A, E>>;
 
 // @public (undocumented)
-export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
+export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunOptions] : [deps: R, ctx?: RunOptions];
 
 // @public (undocumented)
-export interface RunContext {
+export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunOptions, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;
+
+// @public (undocumented)
+export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
+
+// @public (undocumented)
+export type RunnableOp = Op<unknown, unknown, unknown>;
+
+// @public (undocumented)
+export interface RunOptions {
     // (undocumented)
     readonly attempt?: number;
     // (undocumented)
     readonly clock?: Clock;
     // (undocumented)
-    readonly detachGraceMs?: number;
+    readonly detachGrace?: number;
     // (undocumented)
     readonly random?: () => number;
     // (undocumented)
@@ -390,15 +399,6 @@ export interface RunContext {
     // (undocumented)
     readonly waitUntil?: (work: Work) => void;
 }
-
-// @public (undocumented)
-export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunContext, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;
-
-// @public (undocumented)
-export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
-
-// @public (undocumented)
-export type RunnableOp = Op<unknown, unknown, unknown>;
 
 // @public (undocumented)
 export interface Scope<E, R> {

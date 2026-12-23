@@ -5,7 +5,7 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Stream',
     disposition: 'package',
     target:
-      '`@better-effect/stream`: a small operator set over `AsyncIterable<T>` / `ReadableStream<T>` (`map`, `filter`, `tap`, `mapOp`, `scan`, `merge`, `switchMap`, `bu…',
+      '`@better-effect/stream`: a small operator set over `AsyncIterable<T>` / `ReadableStream<T>` (`map`, `filter`, `tap`, `scan`, `merge`, `switchMap`, `bu…',
     anchor: 'not-yet-covered',
     source: 'C12:11',
   }),
@@ -37,7 +37,7 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Supervisor',
     disposition: 'not-needed',
     target:
-      'no fibers to supervise (DL-01); `scope` in `@better-effect/core` owns its children, and OpenTelemetry spans via `traced` are the lifecycle record',
+      'no fibers to supervise (DL-01); `scope` in `@better-effect/core` owns its children, and OpenTelemetry spans via `withSpan` are the lifecycle record',
     anchor: 'not-yet-covered',
     source: 'C12:800',
   }),
@@ -84,7 +84,7 @@ export const BUNDLE_C12_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Tracer',
     disposition: 'standard',
     target:
-      'the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `traced("name", op)` from `@better-effect/otel` for spans around ops (CC-07, ST-16, ST-1…',
+      'the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `withSpan("name", op)` from `@better-effect/otel` for spans around ops (CC-07, ST-16, ST-1…',
     anchor: 'not-yet-covered',
     source: 'C12:1109',
   }),

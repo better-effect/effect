@@ -34,7 +34,7 @@ export const SAMPLE_LANGUAGES: ReadonlyMap<string, string> = new Map([
 
 export const RESULT_KINDS: readonly string[] = ['ok', 'failure', 'defect', 'aborted'];
 
-export const NAMED_BUILDERS: readonly string[] = ['op', 'traced'];
+export const NAMED_BUILDERS: readonly string[] = ['op', 'withSpan'];
 
 export const PLACEHOLDER_OP_NAME = 'name';
 

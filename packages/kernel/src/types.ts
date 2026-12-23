@@ -7,30 +7,30 @@ export interface Clock {
 }
 
 export type HookFields = Omit<
-  RunContext,
-  'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'
+  RunOptions,
+  'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGrace'
 >;
 
 export type RunHook = <A, E, R>(
   name: string,
   deps: R,
-  ctx: RunContext,
+  ctx: RunOptions,
   next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>,
 ) => Promise<Ok<A> | Err<E>>;
 
-export interface RunContext {
+export interface RunOptions {
   readonly signal?: AbortSignal;
   readonly clock?: Clock;
   readonly random?: () => number;
   readonly attempt?: number;
   readonly waitUntil?: (work: Work) => void;
   readonly shutdown?: AbortSignal;
-  readonly detachGraceMs?: number;
+  readonly detachGrace?: number;
   readonly runHook?: RunHook;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
-export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
+export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunOptions) => Promise<Result<A, E>>;
 
 export type AnyOp = Op<unknown, unknown, never>;
 export type RunnableOp = Op<unknown, unknown, unknown>;
@@ -64,7 +64,7 @@ export interface OpContext<E, R> {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
-export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
+export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunOptions] : [deps: R, ctx?: RunOptions];
 
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void
   ? I

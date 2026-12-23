@@ -174,14 +174,14 @@ export const FIBER_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'withSpan',
     type: false,
     core: false,
-    replacement: "`traced('charge', sub)` from `@better-effect/otel`",
+    replacement: "`withSpan('charge', sub)` from `@better-effect/otel`",
     line: 2652,
   }),
   Object.freeze({
     member: 'withSpanScoped',
     type: false,
     core: false,
-    replacement: "`traced('charge', sub)` from `@better-effect/otel`",
+    replacement: "`withSpan('charge', sub)` from `@better-effect/otel`",
     line: 2653,
   }),
   Object.freeze({

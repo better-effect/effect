@@ -65,7 +65,7 @@ An actor model assembled from schemas, layers, mailboxes and a shard table. Or o
 
 **Not ours to ship; write or use this instead** (`out-of-scope`, 4)
 
-- `Entity.Entity` (interface) → `export class Counter extends DurableObject<Env> { async add(n: number) { return run(add(n), depsFor(this.ctx, this.env)).then(expectOk); } }`
+- `Entity.Entity` (interface) → `export class Counter extends DurableObject<Env> { async add(n: number) { return run(add(n), depsFor(this.ctx, this.env)).then(assertOk); } }`
 - `Entity.fromRpcGroup` → with oRPC: `export class Counter extends DurableObject { fetch = (req: Request) => handler.handle(req) }` where `handler` serves your oRPC router
 - `Entity.makeTestClient` → `const stub = env.COUNTER.get(env.COUNTER.idFromName('t1')); expect(await stub.add(1)).toBe(1)` under `@cloudflare/vitest-plugin`/miniflare; the logic itself: `await run(add(1), fakeDeps)`
 - `Entity.keepAlive` → `await this.ctx.storage.setAlarm(Date.now() + 30_000)` and re-arm in `alarm()` while work is pending

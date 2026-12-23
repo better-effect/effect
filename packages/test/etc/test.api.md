@@ -11,15 +11,15 @@ import { FakeClockOptions } from '@better-effect/kernel';
 import type { NameOf } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 
-export { DEFAULT_FAKE_CLOCK_START }
-
 // @public (undocumented)
-export function expectFailure<A, E, T extends NameOf<E>>(outcome: Result<A, E>, tag: T): Extract<E, {
+export function assertFailure<A, E, T extends NameOf<E>>(outcome: Result<A, E>, tag: T): Extract<E, {
     readonly name: T;
 }>;
 
 // @public (undocumented)
-export function expectOk<A, E>(outcome: Result<A, E>): A;
+export function assertOk<A, E>(outcome: Result<A, E>): A;
+
+export { DEFAULT_FAKE_CLOCK_START }
 
 export { FakeClock }
 

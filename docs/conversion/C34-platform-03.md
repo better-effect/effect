@@ -200,7 +200,7 @@ Package fate: see package summary (`index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `layerLocalStorage` | const | `platform` | `wire({ kv: () => storageKv(localStorage) })`; underneath `localStorage.getItem(key) ?? undefined`, `localStorage.setItem(key, value)`, `localStorage.removeItem(key)` | `storageKv` is the ten-line recipe from C25 `KeyValueStore.layerStorage`. Whether a `@better-effect/*` package exports the `Kv` port type is Q-C25-01 (open). No layers (CC-08); the composition root is `wire({ … })` |
+| `layerLocalStorage` | const | `platform` | `wire({ kv: () => storageKv(localStorage) })`; underneath `localStorage.getItem(key) ?? undefined`, `localStorage.setItem(key, value)`, `localStorage.removeItem(key)` | `storageKv` is the ten-line recipe from C25 `KeyValueStore.layerStorage`. Whether a `@better-effect/*` package exports the `KeyValueStore` port type is Q-C25-01 (open). No layers (CC-08); the composition root is `wire({ … })` |
 | `layerSessionStorage` | const | `platform` | `wire({ kv: () => storageKv(sessionStorage) })`; in a server process a `new Map<string, string>()` does the same job | Process-lifetime storage. Typed values: `decode(Schema)(JSON.parse(raw))` |
 
 ## You already have this
@@ -491,9 +491,9 @@ import { NamedError, op } from '@better-effect/core';
 class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' | 'unknown'; cause: unknown }> {}
 
 // Open a TCP connection inside an op: typed failure, open timeout, cancellation through the op's signal.
-export const openConn = (options: Deno.ConnectOptions, openTimeoutMs = 10_000) =>
+export const openConn = (options: Deno.ConnectOptions, openTimeout = 10_000) =>
   op<{ errors: SocketOpenFailed; deps: {} }>('openConn')(async ({ fail, signal }) => {
-    const timer = AbortSignal.timeout(openTimeoutMs);
+    const timer = AbortSignal.timeout(openTimeout);
     const until = AbortSignal.any([signal, timer]);
     const pending = Deno.connect(options);
     const gaveUp = new Promise<never>((_, reject) =>
@@ -1143,7 +1143,7 @@ Package fate: see package summary (`index`)
 | `dnsErrorFromCause` | const | `core` | `class DnsError extends NamedError('DnsError')<{ kind: DnsErrorKind; code?: string; hostname: string; cause: unknown }> {}` with the curried classifier `toDnsError(hostname)(cause)` | The recipe from C23 `Dns.DnsError`, defined in full in the example below. Node's own codes (`ENOTFOUND`, `ETIMEOUT`, `ESERVFAIL`, `EAI_AGAIN`) stay as they are in `code`; a small table adds the `kind`; which ones are worth retrying is decided in `retry(op, { retryOnError: (e) => e.code === 'ETIMEOUT' })` |
 | `domainNameFromResolverUnsafe` | const | `not-needed` | `const fqdn = name.endsWith('.') ? name : name + '.'` when you really need the trailing dot | Names are strings (C23 `net/Host`). Resolvers accept both forms |
 | `nameTextFromResolver` | const | `platform` | `const text = name.replace(/\\(\d{3})/g, (_, d: string) => String.fromCharCode(Number(d)))` | Decodes the `\DDD` decimal escapes a resolver may return for unusual label bytes. Needed only if you display such names; for full control over wire-format names use `dns-packet` |
-| `secondsFromInt32` | const | `platform` | `const ttlMs = (ttl >>> 0) * 1000` | `>>> 0` reads a value reported as signed 32-bit as unsigned; durations are milliseconds (convention) |
+| `secondsFromInt32` | const | `platform` | `const ttl = (ttl >>> 0) * 1000` | `>>> 0` reads a value reported as signed 32-bit as unsigned; durations are milliseconds (convention) |
 | `utf8FromLatin1` | const | `platform` | `Buffer.from(value, 'latin1').toString('utf8')` | Re-decodes TXT data that the resolver returned one byte per character |
 | `recordsFromResolver` | const | `not-needed` | `const records = await resolveMx(name)` (already `MxRecord[]`: `{ exchange, priority }`) | `node:dns` types its answers; nothing to convert. Where the data is untrusted input for your domain, validate what you use: `decode(z.array(z.object({ exchange: z.string(), priority: z.number() })))(records)` |
 | `toFamily` | const | `platform` | `lookup(host, { family: 4 })` (`4`, `6`, or `0` for both) | The option already is the number |
@@ -1170,7 +1170,7 @@ Half the module converts `node:dns` results into types the other half needed bec
 
 - `NodeDns.Options` → `const r = new Resolver({ timeout: 2_000, tries: 2 }); r.setServers(['1.1.1.1', '[2606:4700:4700::1111]:53'])`
 - `NodeDns.nameTextFromResolver` → `const text = name.replace(/\\(\d{3})/g, (_, d: string) => String.fromCharCode(Number(d)))`
-- `NodeDns.secondsFromInt32` → `const ttlMs = (ttl >>> 0) * 1000`
+- `NodeDns.secondsFromInt32` → `const ttl = (ttl >>> 0) * 1000`
 - `NodeDns.utf8FromLatin1` → `Buffer.from(value, 'latin1').toString('utf8')`
 - `NodeDns.toFamily` → `lookup(host, { family: 4 })` (`4`, `6`, or `0` for both)
 - `NodeDns.addressesFromLookup` → `(await lookup(host, { all: true })).map((a) => a.address)`

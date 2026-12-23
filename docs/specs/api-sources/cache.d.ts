@@ -9,7 +9,7 @@
  * Runtime exports: 2 (proposed budget 12, Q-API-schedule-04). Type-only exports: 12.
  * Keyed resources with leases (upstream ScopedCache) live in `@better-effect/wire` `keyed` (N-C09-04).
  */
-import type { Clock, Op, Result, RunContext } from "./core.js";
+import type { Clock, Op, Result, RunOptions } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Key-value port (type only, ⚑ D-23 / Q-C25-01)
@@ -21,15 +21,15 @@ import type { Clock, Op, Result, RunContext } from "./core.js";
  * Redis, `localStorage` or a SQL table. `@better-effect/cache` ships no implementation.
  *
  * - `get` returns `undefined` for a missing key. It may answer synchronously.
- * - `set` replaces the value; `ttlMs` is a hint the store may honour (expiry is also checked
+ * - `set` replaces the value; `ttl` is a hint the store may honour (expiry is also checked
  *   by `memo` itself from the stored `expiresAt`).
  * - `delete` of a missing key is not an error.
  * - Values are returned unchanged; the store decides which values it can hold
  *   (⚑ Q-B-misc01-05: generic value type; `memo` writes JSON-compatible values only).
  */
-export interface Kv<V = unknown> {
+export interface KeyValueStore<V = unknown> {
   get(key: string): V | undefined | PromiseLike<V | undefined>;
-  set(key: string, value: V, ttlMs?: number): unknown;
+  set(key: string, value: V, ttl?: number): unknown;
   delete(key: string): unknown;
 }
 
@@ -57,7 +57,7 @@ export interface StandardSchemaLike<Out> {
 }
 
 /**
- * What `memo` writes to a `Kv`: the `ok` or `failure` result as plain data plus its expiry
+ * What `memo` writes to a `KeyValueStore`: the `ok` or `failure` result as plain data plus its expiry
  * (epoch ms, `null` = never). Same `kind` field as `Result` (DL-62); defects and aborts are never stored.
  */
 export type StoredEntry =
@@ -69,7 +69,7 @@ export type StoredEntry =
  * (⚑ D-23 / Q-C11-03; object form with `namespace` and validators: ⚑ Q-B-misc01-04, Q-B-misc01-06, Q-API-cache-04).
  */
 export interface MemoStore<A, E> {
-  readonly kv: Kv<StoredEntry>;
+  readonly kv: KeyValueStore<StoredEntry>;
   /** Store key is `JSON.stringify([namespace, typeof key, String(key)])`: two memos never alias. */
   readonly namespace: string;
   /** Checks a stored value on read; a value that does not pass is a miss and is overwritten. */
@@ -95,7 +95,7 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
   readonly capacity?: number;
   /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */
   readonly clock?: Clock;
-  /** Beta. Second tier in a `Kv` (⚑ D-23). */
+  /** Beta. Second tier in a `KeyValueStore` (⚑ D-23). */
   readonly store?: MemoStore<A, E>;
 }
 
@@ -168,12 +168,12 @@ export type BatchResult<V, E> =
 /**
  * What a loader is told about the call that opened its window: that call's run context without
  * its signal (the loader gets the shared signal separately). Fields that other packages add to
- * `RunContext` travel with it, such as `otelContext` from `@better-effect/opentelemetry`, so
- * `run(traced('users.batch', load(keys)), deps, { ...ctx, signal })` parents the loader's span under
+ * `RunOptions` travel with it, such as `otelContext` from `@better-effect/opentelemetry`, so
+ * `run(withSpan('users.batch', load(keys)), deps, { ...ctx, signal })` parents the loader's span under
  * the first caller's span on every runtime. Later callers in the same window do not change it.
  * ⚑ Q-API-cache-10 (new, consistency pass 29 Nov; recommended, not decided).
  */
-export type LoaderContext = Omit<RunContext, "signal">;
+export type LoaderContext = Omit<RunOptions, "signal">;
 
 /**
  * The loader: a plain function of the keys, one shared signal and the opening call's context,
@@ -189,7 +189,7 @@ export interface BatchOptions<K> {
   /** Most keys per loader call. Positive integer or `Infinity` (default). Otherwise `RangeError`. */
   readonly maxBatch?: number;
   /** How long a window stays open after its first key, in ms. Default 0: one macrotask turn. */
-  readonly windowMs?: number;
+  readonly window?: number;
 }
 
 /**

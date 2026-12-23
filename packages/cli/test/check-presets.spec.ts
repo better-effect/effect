@@ -53,9 +53,9 @@ const EFFECT_PACKAGE = JSON.stringify({
 });
 
 const SPAN_SOURCE = [
-  "import { traced } from '@better-effect/otel';",
+  "import { withSpan } from '@better-effect/otel';",
   'export function load(id: string): string {',
-  '  return traced(`load-${id}`, () => id);',
+  '  return withSpan(`load-${id}`, () => id);',
   '}',
   '',
 ].join('\n');

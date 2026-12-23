@@ -1,5 +1,5 @@
 import type { Err, Ok } from '../result.ts';
-import type { HookFields, RunContext } from '../types.ts';
+import type { HookFields, RunOptions } from '../types.ts';
 import type { ResolvedContext } from './context.ts';
 import { ENDING_SINK } from './ending.ts';
 import { JOIN_LIST } from './join.ts';
@@ -12,7 +12,7 @@ export type HookEntry = typeof HOOKED | typeof DIRECT;
 
 type Enter<A, E, R> = (
   deps: R,
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
   entry: HookEntry,
 ) => Promise<Ok<A> | Err<E>>;
 
@@ -21,7 +21,7 @@ const CALLER_KEYS: ReadonlySet<PropertyKey> = new Set([
   'signal',
   'shutdown',
   'waitUntil',
-  'detachGraceMs',
+  'detachGrace',
   JOIN_LIST,
   ENDING_SINK,
 ]);
@@ -39,7 +39,7 @@ function allowedFields(fields: HookFields): Record<PropertyKey, unknown> {
 export function throughHook<A, E, R>(
   enter: Enter<A, E, R>,
   deps: R,
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
   resolved: ResolvedContext,
   entry: HookEntry,
 ): Promise<Ok<A> | Err<E>> | undefined {

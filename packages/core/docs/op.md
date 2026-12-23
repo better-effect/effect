@@ -13,7 +13,7 @@ export declare function op<Spec extends OpSpec = {}>(name: string): <A>(body: (c
 No summary yet.
 
 ```dts
-export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
+export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunOptions) => Promise<Result<A, E>>;
 ```
 
 ## Examples

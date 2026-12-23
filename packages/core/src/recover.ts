@@ -6,7 +6,7 @@ import type {
   Ok,
   Op,
   Recovered,
-  RunContext,
+  RunOptions,
   RunnableOp,
   UnknownTags,
   ValueHandlers,
@@ -29,7 +29,7 @@ function isHandler(candidate: unknown): candidate is Handler {
 async function handled(
   failed: Exclude<OpResult<unknown, unknown>, Ok<unknown>>,
   handlers: object,
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
 ): Promise<OpResult<unknown, unknown>> {
   const tag = tagOf(failed.error);
   if (tag === undefined || !Object.hasOwn(handlers, tag)) {
@@ -49,7 +49,7 @@ export function recover<A, E, R, H extends Handlers<E>>(
   ..._unknownTags: UnknownTags<E, H>
 ): NoInfer<Recovered<Op<A, E, R>, H>>;
 export function recover(op: RunnableOp, handlers: object): RunnableOp {
-  return async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> => {
+  return async (deps: unknown, ctx?: RunOptions): Promise<OpResult<unknown, unknown>> => {
     const settled = await invoke(op, deps, ctx);
     return settled.kind === 'ok' ? settled : handled(settled, handlers, ctx);
   };

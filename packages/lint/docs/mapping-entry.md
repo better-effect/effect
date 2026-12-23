@@ -12,11 +12,11 @@ export interface MappingEntry {
     readonly target: TargetPackage;
     readonly introduces: readonly string[];
     readonly fix: FixKind;
-    readonly rule: RuleId;
+    readonly rule: RuleID;
     readonly anchor: GuideAnchor;
     readonly dual: boolean;
     readonly ownsCallbackReturns: boolean;
-    readonly group: GroupId;
+    readonly group: GroupID;
     readonly outcome: SiteOutcome;
     readonly confidence: Confidence;
     readonly deviations: readonly string[];

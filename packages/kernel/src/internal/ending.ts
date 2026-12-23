@@ -1,5 +1,5 @@
 import { panic } from '../panic.ts';
-import type { RunContext } from '../types.ts';
+import type { RunOptions } from '../types.ts';
 import { settleSync } from '../settle-sync.ts';
 import { isAborted } from './context.ts';
 
@@ -17,7 +17,7 @@ export interface EndingRecord {
 
 type SinkFn = (record: EndingRecord) => void;
 
-export type EndingContext = RunContext & {
+export type EndingContext = RunOptions & {
   readonly [ENDING_SINK]?: SinkFn;
 };
 
@@ -25,14 +25,14 @@ function isSink(value: unknown): value is SinkFn {
   return typeof value === 'function';
 }
 
-export function reportEnding(ctx: RunContext | undefined, record: EndingRecord): void {
+export function reportEnding(ctx: RunOptions | undefined, record: EndingRecord): void {
   const sink: unknown = ctx === undefined ? undefined : Reflect.get(ctx, ENDING_SINK);
   if (isSink(sink)) {
     sink(record);
   }
 }
 
-export function rethrowDefect(ctx: RunContext | undefined, thrown: unknown): never {
+export function rethrowDefect(ctx: RunOptions | undefined, thrown: unknown): never {
   const caller = ctx?.signal;
   if (isAborted(caller)) {
     reportEnding(ctx, { kind: 'defect', value: thrown, errors: [caller?.reason] });
@@ -41,7 +41,7 @@ export function rethrowDefect(ctx: RunContext | undefined, thrown: unknown): nev
 }
 
 export interface EndingSink {
-  readonly ctx: RunContext;
+  readonly ctx: RunOptions;
   readonly find: (value: unknown) => EndingRecord | undefined;
   readonly release: () => void;
 }
@@ -61,7 +61,7 @@ function isDispatcherState(value: unknown): value is DispatcherState {
   );
 }
 
-function dispatcherOf(ctx: RunContext): unknown {
+function dispatcherOf(ctx: RunOptions): unknown {
   const looked = settleSync(
     (): unknown => Reflect.getOwnPropertyDescriptor(ctx, ENDING_SINK)?.value,
   );
@@ -72,7 +72,7 @@ function dispatcherOf(ctx: RunContext): unknown {
   return read.kind === 'ok' ? read.value : undefined;
 }
 
-function ownedListeners(ctx: RunContext): Set<SinkFn> | undefined {
+function ownedListeners(ctx: RunOptions): Set<SinkFn> | undefined {
   const dispatcher = dispatcherOf(ctx);
   if (typeof dispatcher !== 'function') {
     return undefined;
@@ -85,7 +85,7 @@ function ownedListeners(ctx: RunContext): Set<SinkFn> | undefined {
     : undefined;
 }
 
-function installDispatcher(ctx: RunContext): Set<SinkFn> {
+function installDispatcher(ctx: RunOptions): Set<SinkFn> {
   const listeners = new Set<SinkFn>();
   const dispatcher = (record: EndingRecord): void => {
     for (const each of listeners) {
@@ -108,7 +108,7 @@ function installDispatcher(ctx: RunContext): Set<SinkFn> {
 }
 
 function attach(
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
   listener: SinkFn,
 ): { ctx: EndingContext; detach: () => void } {
   if (ctx !== undefined && Object.isExtensible(ctx)) {
@@ -124,7 +124,7 @@ function attach(
   return { ctx: { ...ctx, [ENDING_SINK]: listener }, detach: () => undefined };
 }
 
-export function withSink(ctx: RunContext | undefined): EndingSink {
+export function withSink(ctx: RunOptions | undefined): EndingSink {
   const records: EndingRecord[] = [];
   const attached = attach(ctx, (record) => {
     records.push(record);

@@ -67,7 +67,7 @@ const greeting = (id: string) =>
   });
 ```
 
-The exact loader contract (how a loader signals a database failure for the whole batch, whether it receives `signal`, option names such as `maxBatch` and `windowMs`) is Q-C11-02; the snippet follows the C11 spelling.
+The exact loader contract (how a loader signals a database failure for the whole batch, whether it receives `signal`, option names such as `maxBatch` and `window`) is Q-C11-02; the snippet follows the C11 spelling.
 
 ## Use these instead
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { ENDING_SINK, reportEnding, withSink } from '../src/internal/ending.ts';
 import type { EndingSink } from '../src/internal/ending.ts';
-import type { RunContext } from '../src/types.ts';
+import type { RunOptions } from '../src/types.ts';
 import { unreachable } from '../src/unreachable.ts';
 
 const ENDING_STATE = Symbol.for('@better-effect/kernel/ending-state');
@@ -10,14 +10,14 @@ function received(sinks: readonly EndingSink[], value: unknown): readonly boolea
   return sinks.map((sink) => sink.find(value) !== undefined);
 }
 
-function contextOf(value: unknown): RunContext {
+function contextOf(value: unknown): RunOptions {
   if (typeof value === 'object' && value !== null) return value;
   return unreachable('expected a context object');
 }
 
 describe('kernel/ending-state', () => {
   it('[MW-04] [regression] sinks on one context share reports and keep the sink property shape', () => {
-    const ctx: RunContext = {};
+    const ctx: RunOptions = {};
     const first = withSink(ctx);
     const before = Reflect.ownKeys(ctx);
     const descriptorBefore = Object.getOwnPropertyDescriptor(ctx, ENDING_SINK);
@@ -35,9 +35,9 @@ describe('kernel/ending-state', () => {
   });
 
   it('[MW-04] [regression] a spread copy receives reports through its own sink', () => {
-    const ctx: RunContext = {};
+    const ctx: RunOptions = {};
     const first = withSink(ctx);
-    const copy: RunContext = { ...ctx };
+    const copy: RunOptions = { ...ctx };
     const second = withSink(copy);
     const value = {};
     reportEnding(copy, { kind: 'failure', value, errors: [] });
@@ -45,9 +45,9 @@ describe('kernel/ending-state', () => {
   });
 
   it('[MW-04] a descriptor copy receives reports through its own sink', () => {
-    const ctx: RunContext = {};
+    const ctx: RunOptions = {};
     const first = withSink(ctx);
-    const copy: RunContext = Object.defineProperties({}, Object.getOwnPropertyDescriptors(ctx));
+    const copy: RunOptions = Object.defineProperties({}, Object.getOwnPropertyDescriptors(ctx));
     const second = withSink(copy);
     const value = {};
     reportEnding(copy, { kind: 'failure', value, errors: [] });
@@ -55,7 +55,7 @@ describe('kernel/ending-state', () => {
   });
 
   it('[MW-04] [regression] an object child receives reports through its own sink', () => {
-    const ctx: RunContext = {};
+    const ctx: RunOptions = {};
     const first = withSink(ctx);
     const child = contextOf(Object.create(ctx));
     const second = withSink(child);
@@ -65,16 +65,16 @@ describe('kernel/ending-state', () => {
   });
 
   it('[MW-04] [regression] a spread context without a sink still reaches its parent sink', () => {
-    const ctx: RunContext = {};
+    const ctx: RunOptions = {};
     const sink = withSink(ctx);
-    const copy: RunContext = { ...ctx };
+    const copy: RunOptions = { ...ctx };
     const value = {};
     reportEnding(copy, { kind: 'failure', value, errors: [] });
     expect(sink.find(value)).toBeDefined();
   });
 
   it('[MW-04] [regression] a frozen context gives its sink a copy without changing the context', () => {
-    const ctx: RunContext = Object.freeze({});
+    const ctx: RunOptions = Object.freeze({});
     const sink = withSink(ctx);
     expect(sink.ctx).not.toBe(ctx);
     expect(Reflect.ownKeys(ctx)).toEqual([]);
@@ -82,7 +82,7 @@ describe('kernel/ending-state', () => {
 
   it('[MW-04] attaching through a proxy does not run its get trap', () => {
     let reads = 0;
-    const ctx = new Proxy<RunContext>(
+    const ctx = new Proxy<RunOptions>(
       {},
       {
         get: () => {
@@ -99,7 +99,7 @@ describe('kernel/ending-state', () => {
   });
 
   it('[MW-04] descriptor traps can throw while two sinks share the proxy dispatcher', () => {
-    const ctx = new Proxy<RunContext>(
+    const ctx = new Proxy<RunOptions>(
       {},
       {
         getOwnPropertyDescriptor: () => unreachable(),
@@ -114,7 +114,7 @@ describe('kernel/ending-state', () => {
   });
 
   it('[MW-04] the dispatcher state property has fixed hidden attributes', () => {
-    const ctx: RunContext = {};
+    const ctx: RunOptions = {};
     withSink(ctx);
     const dispatcher: unknown = Reflect.get(ctx, ENDING_SINK);
     if (typeof dispatcher !== 'function') return unreachable('expected a dispatcher');
@@ -127,7 +127,7 @@ describe('kernel/ending-state', () => {
   });
 
   it('[MW-04] a missing dispatcher is installed again for the next sink', () => {
-    const ctx: RunContext = {};
+    const ctx: RunOptions = {};
     const first = withSink(ctx);
     expect(Reflect.deleteProperty(ctx, ENDING_SINK)).toBe(true);
     const second = withSink(ctx);
@@ -137,7 +137,7 @@ describe('kernel/ending-state', () => {
   });
 
   it('[MW-04] a target and its proxy do not share the target dispatcher', () => {
-    const ctx: RunContext = {};
+    const ctx: RunOptions = {};
     const first = withSink(ctx);
     const proxy = new Proxy(ctx, {});
     const middle = withSink(proxy);

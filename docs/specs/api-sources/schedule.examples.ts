@@ -4,11 +4,11 @@ import { NamedError, op, run, scope, settle } from "./core.js";
 import type { Op } from "./core.js";
 import { retry, repeat, fallback, exponential, jitter, maxElapsed } from "./schedule.js";
 import type { Policy } from "./schedule.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 
 // #region ex1
 // 1. Retry a transient failure; honour the server's hint; one span per attempt (G2 RT-03)
-class HttpStatusError extends NamedError("HttpStatusError")<{ status: number; retryAfterMs: number | undefined }> {}
+class HttpStatusError extends NamedError("HttpStatusError")<{ status: number; retryAfter: number | undefined }> {}
 class NetworkError extends NamedError("NetworkError")<{ cause: unknown }> {}
 type Charge = { id: string };
 
@@ -17,13 +17,13 @@ declare const charge: (amount: number) => Op<Charge, HttpStatusError | NetworkEr
 // a policy is a plain function; info.error is typed by the op (⚑ D-52)
 const backoff = jitter(exponential({ base: 200, maxDelay: 5_000 }));
 const respectRetryAfter: Policy<HttpStatusError | NetworkError> = (info) => {
-  const hint = info.error?.name === "HttpStatusError" ? info.error.retryAfterMs : undefined;
+  const hint = info.error?.name === "HttpStatusError" ? info.error.retryAfter : undefined;
   const d = backoff(info);
   return d === undefined ? undefined : Math.max(d, hint ?? 0);
 };
 
 export const chargeWithRetry = (amount: number) =>
-  traced("charge", retry(traced("charge.attempt", charge(amount)), {
+  withSpan("charge", retry(withSpan("charge.attempt", charge(amount)), {
     times: 4,
     policy: maxElapsed(respectRetryAfter, 30_000),
     retryOnError: (e) => e.name === "NetworkError" || e.status === 429 || e.status >= 500,

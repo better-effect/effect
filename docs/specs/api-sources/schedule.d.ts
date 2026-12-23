@@ -15,7 +15,7 @@
  * wait around a network call.
  *
  * Pass 4, 30 Nov 2026: `retry` and `fallback` check the `Idempotent` marker of core (DL-48):
- * an op that can fail with `TimeoutError` and is not marked `idempotent(…)` is a compile error.
+ * an op that can fail with `TimeoutLimitError` and is not marked `idempotent(…)` is a compile error.
  * Failures are matched by `name` (DL-58).
  * Not shipped (D-22): cron policies (platform scheduler plus a cron library).
  * Decided 30 Nov (DL-73, DL-81): a small clean-room circuit breaker and a rate limiter ship in this
@@ -112,10 +112,10 @@ export interface AttemptPosition {
  */
 export type AttemptEvent<A, E> =
   | (AttemptPosition & { readonly kind: "start" })
-  | (AttemptPosition & { readonly kind: "ok"; readonly value: A; readonly durationMs: number; readonly delay: number | undefined })
-  | (AttemptPosition & { readonly kind: "failure"; readonly error: E; readonly durationMs: number; readonly delay: number | undefined })
-  | (AttemptPosition & { readonly kind: "defect"; readonly defect: unknown; readonly durationMs: number })
-  | (AttemptPosition & { readonly kind: "aborted"; readonly reason: unknown; readonly durationMs: number });
+  | (AttemptPosition & { readonly kind: "ok"; readonly value: A; readonly duration: number; readonly delay: number | undefined })
+  | (AttemptPosition & { readonly kind: "failure"; readonly error: E; readonly duration: number; readonly delay: number | undefined })
+  | (AttemptPosition & { readonly kind: "defect"; readonly defect: unknown; readonly duration: number })
+  | (AttemptPosition & { readonly kind: "aborted"; readonly reason: unknown; readonly duration: number });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. retry
@@ -123,19 +123,19 @@ export type AttemptEvent<A, E> =
 
 /**
  * Compile-time guard of `retry` and `fallback` (DL-48; G6 QS-45). When the op's failures include
- * core's `TimeoutError`, a run that timed out may still be in progress on the other side, so running
+ * core's `TimeoutLimitError`, a run that timed out may still be in progress on the other side, so running
  * it again is only safe for an op marked with `idempotent(…)`. The guard then requires the
  * marker: without it the call needs one more argument, named `markTheOpIdempotent`, that no
  * value can fill (the pattern `recover` uses for unknown keys), so the compiler reports
  * "Expected 3 arguments" and names it.
  * Fixes: wrap the op that is retried, `retry(idempotent(timeout(x, ms)))`, when the call is safe
- * to repeat (a read, or a write with an idempotency key, PT-34); or take `TimeoutError` out of the
- * failures first, `retry(recover(timeout(x, ms), { TimeoutError: … }))`; or put the `timeout` outside
+ * to repeat (a read, or a write with an idempotency key, PT-34); or take `TimeoutLimitError` out of the
+ * failures first, `retry(recover(timeout(x, ms), { TimeoutLimitError: … }))`; or put the `timeout` outside
  * the `retry`.
  */
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
   ? [] // failure type `any` (also the state of an inline generic op during inference): no check
-  : [Extract<ErrorOf<O>, { readonly name: "TimeoutError" }>] extends [never]
+  : [Extract<ErrorOf<O>, { readonly name: "TimeoutLimitError" }>] extends [never]
     ? []
     : O extends Idempotent
       ? []
@@ -174,9 +174,9 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
    * Reads a "do not try again before" hint, in ms, from the failure of the run just finished
    * (DL-33: `Retry-After` is honoured). The wait before the next try is the larger of this hint
    * and the delay from `delay` / `policy` (or 0 when neither is given), so a hint applies even
-   * to a retry with no policy. Default: the failure's own `retryAfterMs` field when it is a
+   * to a retry with no policy. Default: the failure's own `retryAfter` field when it is a
    * non-negative finite number, else no hint. `false` turns the hint off.
-   * ⚑ Q-API-schedule-08 (new, open): the field name `retryAfterMs`, and whether a hint is capped.
+   * ⚑ Q-API-schedule-08 (new, open): the field name `retryAfter`, and whether a hint is capped.
    */
   readonly retryAfter?: false | ((error: E) => number | undefined);
   /** Called synchronously for every event. A throw is ignored (⚑ Q-API-schedule-05). */
@@ -193,7 +193,7 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
  *   `delay` or `policy` around an op that calls the network.
  * - A `Retry-After` hint on the failure is honoured (`retryAfter` option).
  * - Ends with the outcome of the last run. Defects are never retried; an abort ends at once.
- * - Idempotency (DL-48): an op whose failures include `TimeoutError` must carry the `Idempotent`
+ * - Idempotency (DL-48): an op whose failures include `TimeoutLimitError` must carry the `Idempotent`
  *   marker (`RetrySafe`), otherwise the call does not compile.
  * - Waits on the run's clock (`sleep`) and its signal (⚑ D-11).
  * - Options are checked against the op: the type parameter is the op itself (`O`), and the
@@ -318,9 +318,9 @@ export declare function fallback<
  * prefix chosen by the caller. The default is in memory; the Redis recipe package
  * (`@better-effect/redis`, node-redis on Node, DL-86) provides the shared one (DL-82).
  */
-export interface StateStore {
+export interface KeyValueStore {
   get(key: string, signal?: AbortSignal): Promise<string | undefined>;
-  set(key: string, value: string, options?: { readonly ttlMs?: number; readonly signal?: AbortSignal }): Promise<void>;
+  set(key: string, value: string, options?: { readonly ttl?: number; readonly signal?: AbortSignal }): Promise<void>;
 }
 
 /** Named defaults of the breaker (CC-15). Decided 1 Dec (DL-89, Q-CB-02); migration writes Effect's explicit values. */
@@ -328,35 +328,35 @@ export declare const BREAKER_DEFAULTS: {
   /** Consecutive failures that open the breaker. */
   readonly failureThreshold: 5;
   /** Ms the breaker stays open before a half-open trial. */
-  readonly openMs: 30000;
+  readonly cooldown: 30000;
   /** Calls let through while half-open. */
   readonly halfOpenTrials: 1;
 };
 
-/** Options of `breaker` (DL-101). Every field has a named default; durations are ms numbers (DL-111). */
+/** Options of `breaker` (DL-101). Every field has a named default; durations are ms numbers (DL-111); `cooldown` is the open time (DL-566). */
 export interface BreakerOptions<K extends string = string> {
   readonly failureThreshold?: number;
-  readonly openMs?: number;
+  readonly cooldown?: number;
   readonly halfOpenTrials?: number;
   /** One breaker state per key; default: one shared state. */
   readonly key?: K;
   /** Default: in memory. */
-  readonly store?: StateStore;
+  readonly store?: KeyValueStore;
 }
 
 /** The failure a breaker adds while open: flat, `name` `CircuitOpen` (DL-101). */
 export declare class CircuitOpen extends Error implements NamedError<"CircuitOpen"> {
-  constructor(fields: { readonly key: string; readonly retryAfterMs: number });
+  constructor(fields: { readonly key: string; readonly retryAfter: number });
   readonly name: "CircuitOpen";
   readonly key: string;
-  readonly retryAfterMs: number;
+  readonly retryAfter: number;
   toJSON(): { readonly name: "CircuitOpen"; readonly [field: string]: unknown };
 }
 
 /**
- * Wraps an op in a circuit breaker: `breaker({ failureThreshold, openMs, halfOpenTrials, key, store })(op)`.
+ * Wraps an op in a circuit breaker: `breaker({ failureThreshold, cooldown, halfOpenTrials, key, store })(op)`.
  * Closed → open after `failureThreshold` consecutive typed failures or defects; open → fails at
- * once with `CircuitOpen` until `openMs` passed; half-open → `halfOpenTrials` calls decide.
+ * once with `CircuitOpen` until `cooldown` passed; half-open → `halfOpenTrials` calls decide.
  * Aborts do not count. One breaker library per project: lint `no-mixed-breakers` (DL-95).
  */
 export declare function breaker(options?: BreakerOptions): <O extends AnyOp>(op: O) => Op<ValueOf<O>, ErrorOf<O> | CircuitOpen, Deps<O>>;
@@ -366,11 +366,11 @@ export interface LimiterOptions {
   /** Calls allowed per window. */
   readonly limit: number;
   /** Window length in ms. */
-  readonly windowMs: number;
+  readonly window: number;
   /** One budget per key; default: one shared budget. */
   readonly key?: string;
   /** Default: in memory. */
-  readonly store?: StateStore;
+  readonly store?: KeyValueStore;
   /**
    * Counting algorithm. Default `"token-bucket"` (DL-81). Code migrated from Effect is written
    * with `"fixed-window"`, Effect's default, marked `@deprecated` (DL-121, DV-40).
@@ -385,17 +385,17 @@ export interface LimiterOptions {
  * (DL-86, Q-RL-02, DV-41). The codemod rewrites reads of Effect's inner fields.
  */
 export declare class RateLimitExceeded extends Error implements NamedError<"RateLimitExceeded"> {
-  constructor(fields: { readonly key: string; readonly retryAfterMs: number; readonly limit: number; readonly remaining: number });
+  constructor(fields: { readonly key: string; readonly retryAfter: number; readonly limit: number; readonly remaining: number });
   readonly name: "RateLimitExceeded";
   readonly key: string;
-  readonly retryAfterMs: number;
+  readonly retryAfter: number;
   readonly limit: number;
   readonly remaining: number;
   toJSON(): { readonly name: "RateLimitExceeded"; readonly [field: string]: unknown };
 }
 
 /**
- * Wraps an op in a rate limiter: `limiter({ limit, windowMs })(op)`. Over the limit it fails at
+ * Wraps an op in a rate limiter: `limiter({ limit, window })(op)`. Over the limit it fails at
  * once with `RateLimitExceeded` (DL-81); `wait: true` waits instead. Adaptive limiting from
  * HTTP 429 + `Retry-After` is a recipe, not this function (DL-86, Q-RL-03).
  * One limiter library per project: lint `no-mixed-rate-limiters` (DL-88).

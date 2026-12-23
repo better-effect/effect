@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op, run, NamedError } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { throwNow } from '../../kernel/test/support/ops.ts';
-import { expectFailure, expectOk } from '../src/index.ts';
+import { assertFailure, assertOk } from '../src/index.ts';
 import { thrownBy } from './support/thrown-by.ts';
 
 const NotFoundBase = NamedError('NotFound');
@@ -15,13 +15,7 @@ class NotFound extends NotFoundBase<{
   }
 }
 
-const BusyBase = NamedError('Busy');
-class BusyEmptyMessage extends BusyBase<{ readonly message?: string }> {
-  constructor() {
-    super({ message: '' });
-  }
-}
-class Busy extends NamedError('Busy') {}
+class Busy extends NamedError('Busy')<{ readonly message?: string }> {}
 
 class SecretWriteFailed extends NamedError('SecretWriteFailed') {}
 
@@ -52,17 +46,17 @@ async function caught(call: () => unknown): Promise<Error> {
 }
 
 describe('test/expect', () => {
-  it('[B-expectOk-misc02-01] expectOk returns the value of an ok outcome', () => {
-    const first: number = expectOk(succeeded(42));
+  it('[B-expectOk-misc02-01] assertOk returns the value of an ok outcome', () => {
+    const first: number = assertOk(succeeded(42));
     expect(first).toBe(42);
     const payload = { n: 1 };
-    const second: { n: number } = expectOk(succeeded(payload));
+    const second: { n: number } = assertOk(succeeded(payload));
     expect(second).toBe(payload);
   });
 
-  it('[new] expectOk on a typed failure throws with the core-A4 message', async () => {
+  it('[new] assertOk on a typed failure throws with the core-A4 message', async () => {
     const failure = new NotFound({ id: 'x' });
-    const error = await caught(() => expectOk(failed(failure)));
+    const error = await caught(() => assertOk(failed(failure)));
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('AssertionError');
     expect(error.message).toBe('NotFound: no such id x');
@@ -70,39 +64,38 @@ describe('test/expect', () => {
   });
 
   it('[new] the message is the tag alone when the message is empty or equals the tag', async () => {
-    expect((await caught(() => expectOk(failed(new BusyEmptyMessage())))).message).toBe('Busy');
-    expect((await caught(() => expectOk(failed(new Busy())))).message).toBe('Busy');
+    expect((await caught(() => assertOk(failed(new Busy({ message: '' }))))).message).toBe('Busy');
+    expect((await caught(() => assertOk(failed(new Busy())))).message).toBe('Busy');
   });
 
-  it('[new] expectOk keeps the failure message for rejects.toThrow matchers', async () => {
+  it('[new] assertOk keeps the failure message for rejects.toThrow matchers', async () => {
     const target = op<{ errors: NotFound }>('target')((ctx) => ctx.fail(new NotFound({ id: 'x' })));
-    await expect(run(target, {}).then(expectOk)).rejects.toThrow(/no such id x/);
+    await expect(run(target, {}).then(assertOk)).rejects.toThrow(/no such id x/);
   });
 
-  it('[new] expectOk on a defect carries the defect message and the defect as cause', async () => {
+  it('[new] assertOk on a defect carries the defect message and the defect as cause', async () => {
     const boom = new Error('kaboom');
-    const error = await caught(() => expectOk({ kind: 'defect', defect: boom }));
+    const error = await caught(() => assertOk({ kind: 'defect', defect: boom }));
     expect(error.name).toBe('AssertionError');
-    expect(error.message).toContain('kaboom');
+    expect(error.message).toMatch(/^defect: kaboom$/);
     expect(error.cause).toBe(boom);
-    const plain = await caught(() => expectOk({ kind: 'defect', defect: 'plain' }));
-    expect(plain.message).toContain('plain');
+    const plain = await caught(() => assertOk({ kind: 'defect', defect: 'plain' }));
+    expect(plain.message).toMatch(/^defect: plain$/);
     expect(plain.cause).toBe('plain');
   });
 
-  it('[new] expectOk on an aborted outcome names the reason', async () => {
+  it('[new] assertOk on an aborted outcome names the reason', async () => {
     const reason = new Error('stop');
-    const error = await caught(() => expectOk({ kind: 'aborted', reason }));
+    const error = await caught(() => assertOk({ kind: 'aborted', reason }));
     expect(error.name).toBe('AssertionError');
-    expect(error.message).toMatch(/aborted/);
-    expect(error.message).toContain('stop');
+    expect(error.message).toMatch(/^aborted: stop$/);
     expect(error.cause).toBe(reason);
   });
 
-  it('[B-expectOk-misc02-01] expectFailure returns the narrowed failure', () => {
+  it('[B-expectOk-misc02-01] assertFailure returns the narrowed failure', () => {
     const failure = new NotFound({ id: 'x' });
-    const outcome: Result<never, NotFound | BusyEmptyMessage> = failed(failure);
-    const returned = expectFailure(outcome, 'NotFound');
+    const outcome: Result<never, NotFound | Busy> = failed(failure);
+    const returned = assertFailure(outcome, 'NotFound');
     expect(returned).toBe(failure);
     const id: string = returned.id;
     expect(id).toBe('x');
@@ -112,72 +105,70 @@ describe('test/expect', () => {
     const write = op<{ errors: SecretWriteFailed }>('write')((ctx) =>
       ctx.fail(new SecretWriteFailed()),
     );
-    const failure = expectFailure(await run(write, {}), 'SecretWriteFailed');
+    const failure = assertFailure(await run(write, {}), 'SecretWriteFailed');
     expect(failure).toBeInstanceOf(SecretWriteFailed);
   });
 
-  it('[new] expectFailure on an ok outcome', async () => {
+  it('[new] assertFailure on an ok outcome', async () => {
     const outcome = succeeded<number, NotFound>(1);
-    const error = await caught(() => expectFailure(outcome, 'NotFound'));
+    const error = await caught(() => assertFailure(outcome, 'NotFound'));
     expect(error.name).toBe('AssertionError');
-    expect(error.message).toContain('ok');
-    expect(error.message).toContain('1');
+    expect(error.message).toMatch(/^expected a failure but the outcome is ok with value 1$/);
   });
 
-  it('[new] expectFailure on a defect or an aborted outcome', async () => {
+  it('[new] assertFailure on a defect or an aborted outcome', async () => {
     const defect = crashed<NotFound>('kaboom');
     const reason = new Error('R');
     const aborted = stopped<NotFound>(reason);
-    const fromDefect = await caught(() => expectFailure(defect, 'NotFound'));
+    const fromDefect = await caught(() => assertFailure(defect, 'NotFound'));
     expect(fromDefect.name).toBe('AssertionError');
-    expect(fromDefect.message).toContain('defect');
+    expect(fromDefect.message).toMatch(/^defect: kaboom$/);
     expect(fromDefect.cause).toBe('kaboom');
-    const fromAbort = await caught(() => expectFailure(aborted, 'NotFound'));
+    const fromAbort = await caught(() => assertFailure(aborted, 'NotFound'));
     expect(fromAbort.name).toBe('AssertionError');
-    expect(fromAbort.message).toContain('aborted');
+    expect(fromAbort.message).toMatch(/^aborted: R$/);
     expect(fromAbort.cause).toBe(reason);
   });
 
-  it('[new] expectFailure with another tag', async () => {
-    const busy = new BusyEmptyMessage();
-    const outcome: Result<never, NotFound | BusyEmptyMessage> = failed(busy);
-    const error = await caught(() => expectFailure(outcome, 'NotFound'));
+  it('[new] assertFailure with another tag', async () => {
+    const busy = new Busy({ message: '' });
+    const outcome: Result<never, NotFound | Busy> = failed(busy);
+    const error = await caught(() => assertFailure(outcome, 'NotFound'));
     expect(error.name).toBe('AssertionError');
-    expect(error.message).toContain('Busy');
-    expect(error.message).toContain('NotFound');
+    expect(error.message).toMatch(/^expected failure NotFound but got Busy$/);
     expect(error.cause).toBe(busy);
   });
 
-  it('[new] expectFailure on an untagged failure', async () => {
+  it('[new] assertFailure on an untagged failure', async () => {
     const outcome: Result<never, string | NotFound> = failed('plain string');
-    const error = await caught(() => expectFailure(outcome, 'NotFound'));
+    const error = await caught(() => assertFailure(outcome, 'NotFound'));
     expect(error.name).toBe('AssertionError');
-    expect(error.message).toMatch(/no tag/i);
+    expect(error.message).toMatch(/^failure has no tag \(expected NotFound\): plain string$/);
   });
 
   it('[new] unknown tags do not compile', () => {
     const outcome: Result<never, NotFound> = failed(new NotFound({ id: 'x' }));
     // @ts-expect-error -- 'Unknown' is not a tag of the error type
-    expect(() => expectFailure(outcome, 'Unknown')).toThrow(/Unknown/);
+    expect(() => assertFailure(outcome, 'Unknown')).toThrow(/Unknown/);
   });
 
   it('[new] only a Result is accepted', async () => {
     const literal = { kind: 'ok', value: 1 } as const;
     const outcome = succeeded(1);
     const target = op('target')(async () => Promise.resolve(1));
-    expect(expectOk(literal)).toBe(1);
+    expect(assertOk(literal)).toBe(1);
     // @ts-expect-error -- a Promise of a result is not a Result
-    const fromPromise = () => expectOk(Promise.resolve(outcome));
+    const fromPromise = () => assertOk(Promise.resolve(outcome));
     // @ts-expect-error -- an op is not a Result
-    const fromOp = () => expectOk(target);
-    expect(expectOk(outcome)).toBe(1);
+    const fromOp = () => assertOk(target);
+    expect(assertOk(outcome)).toBe(1);
     expect([fromPromise, fromOp]).toHaveLength(2);
     const names = await import('../src/index.ts');
     expect(Object.keys(names)).not.toContain('outcomeOf');
   });
 
   it('[new] works in any runner', async () => {
-    const error = await caught(() => expectOk(failed(new NotFound({ id: 'x' }))));
+    const error = await caught(() => assertOk(failed(new NotFound({ id: 'x' }))));
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('AssertionError');
     expect(JSON.stringify(error.message)).toBe('"NotFound: no such id x"');

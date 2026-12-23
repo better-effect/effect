@@ -3,7 +3,7 @@ import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
-import { acceptsOptions } from '../support/options.ts';
+import { acceptsOptions, eslintMessages } from '../support/options.ts';
 import { noSuspiciousDurationRule } from '../../src/rules/no-suspicious-duration.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -100,8 +100,8 @@ const valid: ValidCase[] = [
     'timeout(load, -5)',
     'timeout(load, seconds * 1000)',
   ]),
-  valid1('minMs of zero accepts every number', ['timeout(load, 1)'], {
-    options: [{ minMs: 0 }],
+  valid1('minimum of zero accepts every number', ['timeout(load, 1)'], {
+    options: [{ minimum: 0 }],
   }),
   valid1('a timeout of another library is valid', ['timeout(fn, 30)', 'other({ delay: 5 })'], {
     head: [
@@ -181,10 +181,10 @@ const invalid: InvalidCase[] = [
     [[1, 12, '49', '49_000']],
   ),
   invalid1(
-    'the minMs option lowers the threshold',
+    'the minimum option lowers the threshold',
     ['timeout(a, 30)', 'timeout(b, 5)'],
     [[2, 12, '5', '5_000']],
-    { options: [{ minMs: 10 }] },
+    { options: [{ minimum: 10 }] },
   ),
   invalid1(
     'identical reports on all hosts, no type information',
@@ -234,14 +234,24 @@ const invalid: InvalidCase[] = [
 runRuleCases(NAME, noSuspiciousDurationRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
 
 describe('no-suspicious-duration options', () => {
-  it('[no-suspicious-duration] accepts no option and a non-negative minMs', () => {
+  it('[no-suspicious-duration] the message names the minimum that the option sets', () => {
+    const code = "import { timeout } from '@better-effect/core';\ntimeout(a, 5);";
+    const [found] = eslintMessages({ [NAME]: noSuspiciousDurationRule }, code, 'sample.js', {}, [
+      { minimum: 10 },
+    ]);
+    expect(found?.message).toMatch(
+      /^A number under 10 is passed as milliseconds, which is almost always seconds\. Fix: Write the value in ms, for example `30_000`$/u,
+    );
+  });
+
+  it('[no-suspicious-duration] accepts no option and a non-negative minimum', () => {
     expect(acceptsOptions(NAME, noSuspiciousDurationRule, [])).toBe(true);
-    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minMs: 10 }])).toBe(true);
-    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minMs: 0 }])).toBe(true);
+    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: 10 }])).toBe(true);
+    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: 0 }])).toBe(true);
   });
   it('[no-suspicious-duration] rejects a negative number, a string and an unknown key', () => {
-    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minMs: -1 }])).toBe(false);
-    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minMs: '50' }])).toBe(false);
+    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: -1 }])).toBe(false);
+    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: '50' }])).toBe(false);
     expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ max: 50 }])).toBe(false);
   });
 });

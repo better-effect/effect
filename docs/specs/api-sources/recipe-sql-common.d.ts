@@ -105,7 +105,7 @@ export declare class SerializationFailure extends Error implements NamedError<"S
 
 /**
  * A server-side or driver-side time limit ended the statement or a lock wait (statement
- * timeout, lock timeout, SQLite busy or locked). Not the core `TimeoutError` of `timeout(op, ms)`,
+ * timeout, lock timeout, SQLite busy or locked). Not the core `TimeoutLimitError` of `timeout(op, ms)`,
  * which stays a separate tag (⚑ D-03). Transient.
  */
 export declare class DbTimeout extends Error implements NamedError<"DbTimeout"> {

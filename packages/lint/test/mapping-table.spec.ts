@@ -4,10 +4,10 @@ import {
   GUIDE_URL_BASE,
   KNOWN_NAMES,
   MAPPING,
-  guideUrl,
+  guideURL,
   lookup,
 } from '../src/mapping.ts';
-import type { RuleId } from '../src/mapping.ts';
+import type { RuleID } from '../src/mapping.ts';
 
 const PR55_APIS: readonly string[] = [
   'Data.TaggedError',
@@ -65,7 +65,7 @@ const PR55_APIS: readonly string[] = [
   'Function.pipe',
 ];
 
-const RULE_IDS: ReadonlySet<RuleId> = new Set<RuleId>([
+const RULE_IDS: ReadonlySet<RuleID> = new Set<RuleID>([
   'migrate-imports',
   'migrate-pipe',
   'migrate-tagged-error',
@@ -154,7 +154,7 @@ describe('mapping table', () => {
     }
   });
 
-  it("[mapping] every entry's rule is a RuleId and fix kind valid; auto entries have a non-empty replacement", () => {
+  it("[mapping] every entry's rule is a RuleID and fix kind valid; auto entries have a non-empty replacement", () => {
     expect(MAPPING.length).toBeGreaterThan(0);
     for (const entry of MAPPING) {
       expect(RULE_IDS.has(entry.rule), entry.key).toBe(true);
@@ -179,9 +179,9 @@ describe('mapping table', () => {
     }
   });
 
-  it('[mapping] guideUrl builds GUIDE_URL_BASE#anchor; lookup returns undefined for unknown members', () => {
-    expect(guideUrl('imports')).toBe(`${GUIDE_URL_BASE}#imports`);
-    expect(guideUrl('rule-migrate-gen')).toBe(`${GUIDE_URL_BASE}#rule-migrate-gen`);
+  it('[mapping] guideURL builds GUIDE_URL_BASE#anchor; lookup returns undefined for unknown members', () => {
+    expect(guideURL('imports')).toBe(`${GUIDE_URL_BASE}#imports`);
+    expect(guideURL('rule-migrate-gen')).toBe(`${GUIDE_URL_BASE}#rule-migrate-gen`);
     expect(lookup('Effect', 'noSuchMember')).toBeUndefined();
     expect(lookup('NoSuchModule', 'gen')).toBeUndefined();
   });

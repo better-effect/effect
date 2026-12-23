@@ -5,10 +5,10 @@ No summary yet.
 ```dts
 export type RunArgs<R> = {} extends R ? [
     deps?: R,
-    ctx?: RunContext
+    ctx?: RunOptions
 ] : [
     deps: R,
-    ctx?: RunContext
+    ctx?: RunOptions
 ];
 ```
 

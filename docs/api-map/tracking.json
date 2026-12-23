@@ -32,7 +32,7 @@
    "decisions": [],
    "notes": "issue via generate, stream"
   },
-  "AdapterOwnedOption": {
+  "RecipeOwnedOption": {
    "issues": [],
    "decisions": [
     {
@@ -314,7 +314,7 @@
     431
    ],
    "decisions": [],
-   "notes": "issue via opTool"
+   "notes": "issue via toTool"
   },
   "NoExtraTags": {
    "issues": [],
@@ -336,7 +336,7 @@
     431
    ],
    "decisions": [],
-   "notes": "issue via opTool"
+   "notes": "issue via toTool"
   },
   "ToolFailureOutput": {
    "issues": [
@@ -351,16 +351,16 @@
      "line": 4
     }
    ],
-   "notes": "issue via opTool"
+   "notes": "issue via toTool"
   },
   "OpToolConfig": {
    "issues": [
     431
    ],
    "decisions": [],
-   "notes": "issue via opTool"
+   "notes": "issue via toTool"
   },
-  "opTool": {
+  "toTool": {
    "issues": [
     431
    ],
@@ -432,7 +432,7 @@
    "decisions": [],
    "notes": "recipe draft (DL-05), epic #248"
   },
-  "mcpTool": {
+  "toMcpTool": {
    "issues": [],
    "decisions": [],
    "notes": "recipe draft (DL-05), epic #248"
@@ -1455,7 +1455,7 @@
   }
  },
  "cache": {
-  "Kv": {
+  "KeyValueStore": {
    "issues": [
     477
    ],
@@ -2602,7 +2602,7 @@
    ],
    "notes": ""
   },
-  "RunContext": {
+  "RunOptions": {
    "issues": [],
    "decisions": [
     {
@@ -3040,7 +3040,7 @@
    "decisions": [],
    "notes": "issue via NamedError"
   },
-  "TimeoutError": {
+  "TimeoutLimitError": {
    "issues": [
     261,
     467
@@ -3758,9 +3758,9 @@
      "line": 19
     }
    ],
-   "notes": "issue via traced"
+   "notes": "issue via withSpan"
   },
-  "traced": {
+  "withSpan": {
    "issues": [
     262,
     280
@@ -4088,7 +4088,7 @@
    ],
    "notes": ""
   },
-  "StateStore": {
+  "KeyValueStore": {
    "issues": [
     267,
     268,
@@ -4650,7 +4650,7 @@
    ],
    "notes": ""
   },
-  "MapOpOptions": {
+  "MapOptions": {
    "issues": [
     287,
     288,
@@ -4660,7 +4660,7 @@
    "decisions": [],
    "notes": "package-level issues, no per-export issue"
   },
-  "MapOpUseOptions": {
+  "MapUseOptions": {
    "issues": [
     287,
     288,
@@ -4669,15 +4669,6 @@
    ],
    "decisions": [],
    "notes": "package-level issues, no per-export issue"
-  },
-  "mapOp": {
-   "issues": [
-    288,
-    289,
-    516
-   ],
-   "decisions": [],
-   "notes": "issue via map"
   },
   "MergeOptions": {
    "issues": [
@@ -4696,7 +4687,7 @@
     516
    ],
    "decisions": [],
-   "notes": "issue via mapOp"
+   "notes": "issue via map"
   },
   "switchMap": {
    "issues": [
@@ -5264,7 +5255,7 @@
    "decisions": [],
    "notes": ""
   },
-  "expectOk": {
+  "assertOk": {
    "issues": [
     486
    ],
@@ -5300,7 +5291,7 @@
    ],
    "notes": ""
   },
-  "expectFailure": {
+  "assertFailure": {
    "issues": [
     486
    ],

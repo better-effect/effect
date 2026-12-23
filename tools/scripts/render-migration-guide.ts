@@ -101,8 +101,14 @@ function migrationRules(catalogue: readonly GuideCatalogueRow[]): readonly Guide
 function joinMessages(
   row: GuideCatalogueRow,
   pick: (message: { readonly what: string; readonly fix: string }) => string,
+  placeholders: Readonly<Record<string, string>>,
 ): string {
-  return Object.values(row.messages).map(pick).join('<br>');
+  return Object.values(row.messages)
+    .map(pick)
+    .map((text) =>
+      text.replaceAll(/\{\{(\w+)\}\}/g, (whole, name: string) => placeholders[name] ?? whole),
+    )
+    .join('<br>');
 }
 
 function referencedDeviations(
@@ -143,8 +149,8 @@ export function renderGuide(input: GuideInput): Result<GuideOutput, MigrationGui
     ['Rule', 'What', 'Fix', 'Severity', 'Presets'],
     rules.map((row) => [
       `\`${row.id}\``,
-      joinMessages(row, (m) => m.what),
-      joinMessages(row, (m) => m.fix),
+      joinMessages(row, (m) => m.what, input.placeholders ?? {}),
+      joinMessages(row, (m) => m.fix, input.placeholders ?? {}),
       row.severity,
       row.presets.join(', '),
     ]),

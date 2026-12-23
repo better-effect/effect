@@ -408,7 +408,7 @@ Package fate: see package summary (`sql/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `makeRepository` | const | `open` | Q-C28-01. Today: `const users = { insert: (input: UserInsert) => query((db, signal) => db.insertInto('users').values(input).returningAll().executeTakeFirstOrThrow({ signal })), findById, update, remove }`, each an op traced with `traced('users.insert', …)` | Standard Schema cannot enumerate a schema's keys (C18 convention), so a schema-driven generic repository is not implementable validator-neutrally; a table-driven one is, which is why this hangs on Q-C28-01. `query` is the assumed recipe helper (Q-C29-01); without it, `airlock({ classify: toDbError })(…)` |
+| `makeRepository` | const | `open` | Q-C28-01. Today: `const users = { insert: (input: UserInsert) => query((db, signal) => db.insertInto('users').values(input).returningAll().executeTakeFirstOrThrow({ signal })), findById, update, remove }`, each an op traced with `withSpan('users.insert', …)` | Standard Schema cannot enumerate a schema's keys (C18 convention), so a schema-driven generic repository is not implementable validator-neutrally; a table-driven one is, which is why this hangs on Q-C28-01. `query` is the assumed recipe helper (Q-C29-01); without it, `airlock({ classify: toDbError })(…)` |
 | `makeResolvers` | const | `package` | `const loadUser = batch(async (ids: string[]) => { const rows = await db.selectFrom('users').selectAll().where('id', 'in', ids).where('deleted_at', 'is', null).execute(); const by = new Map(rows.map((r) => [r.id, r])); return ids.map((id) => (by.has(id) ? ok(by.get(id)!) : err(new NotFound({ id })))); })` | `@better-effect/cache` `batch` over the same queries (see `sql/SqlResolver`). If Q-C28-01 lands on a repository helper, batched variants are an option of it rather than a second factory |
 
 ## You already have this
@@ -421,13 +421,13 @@ A generic repository generator. The query builder already knows the table; a typ
 
 **Still open; what you write today** (`open`, 1)
 
-- `SqlModel.makeRepository` → Q-C28-01. Today: `const users = { insert: (input: UserInsert) => query((db, signal) => db.insertInto('users').values(input).returningAll().executeTakeFirstOrThrow({ signal })), findById, update, remove }`, each an op traced with `traced('users.insert', …)`
+- `SqlModel.makeRepository` → Q-C28-01. Today: `const users = { insert: (input: UserInsert) => query((db, signal) => db.insertInto('users').values(input).returningAll().executeTakeFirstOrThrow({ signal })), findById, update, remove }`, each an op traced with `withSpan('users.insert', …)`
 
 ### Recipe: the repository, written out (Kysely)
 
 ```ts
 import { NamedError, airlock, op } from '@better-effect/core';
-import { traced } from '@better-effect/opentelemetry';
+import { withSpan } from '@better-effect/opentelemetry';
 import type { Insertable, Kysely, Updateable } from 'kysely';
 
 type Deps = { db: Kysely<DB> };
@@ -435,23 +435,23 @@ type UserInsert = Insertable<DB['users']>;
 type UserUpdate = Updateable<DB['users']>;
 
 export const users = {
-  insert: (input: UserInsert) => traced('users.insert', op<{ errors: DbError; deps: Deps }>('insert')(async ({ deps, use }) =>
+  insert: (input: UserInsert) => withSpan('users.insert', op<{ errors: DbError; deps: Deps }>('insert')(async ({ deps, use }) =>
     use(airlock({ classify: toDbError })((signal) => deps.db.insertInto('users').values(input).returningAll().executeTakeFirstOrThrow({ signal }))))),
 
-  findById: (id: string) => traced('users.findById', op<{ errors: NotFound | DbError; deps: Deps }>('findById')(async ({ deps, use, fail }) => {
+  findById: (id: string) => withSpan('users.findById', op<{ errors: NotFound | DbError; deps: Deps }>('findById')(async ({ deps, use, fail }) => {
     const row = await use(airlock({ classify: toDbError })((signal) => deps.db.selectFrom('users').selectAll()
       .where('id', '=', id).where('deleted_at', 'is', null).executeTakeFirst({ signal })));
     return row ?? fail(new NotFound({ id }));
   })),
 
-  update: (id: string, patch: UserUpdate) => traced('users.update', op<{ errors: NotFound | DbError; deps: Deps }>('update')(async ({ deps, use, fail }) => {
+  update: (id: string, patch: UserUpdate) => withSpan('users.update', op<{ errors: NotFound | DbError; deps: Deps }>('update')(async ({ deps, use, fail }) => {
     const row = await use(airlock({ classify: toDbError })((signal) => deps.db.updateTable('users').set(patch)
       .where('id', '=', id).where('deleted_at', 'is', null).returningAll().executeTakeFirst({ signal })));
     return row ?? fail(new NotFound({ id }));
   })),
 
   // soft delete: upstream `softDeleteColumn`. `now()` is the op clock, so fakeClock controls it in tests.
-  remove: (id: string) => traced('users.remove', op<{ errors: DbError; deps: Deps }>('remove')(async ({ deps, use, now }) => {
+  remove: (id: string) => withSpan('users.remove', op<{ errors: DbError; deps: Deps }>('remove')(async ({ deps, use, now }) => {
     await use(airlock({ classify: toDbError })((signal) => deps.db.updateTable('users').set({ deleted_at: new Date(now()) })
       .where('id', '=', id).execute({ signal })));
   })),
@@ -470,7 +470,7 @@ Differences from upstream worth knowing: an update that matches no row is a type
 
 - Running example used by the rows: `deps: { db: Kysely<DB> }` (the Drizzle spelling is given where it differs), `class DbError extends NamedError('DbError')<{ cause: unknown }> {}` as in G2 section 4.2, `const toDbError = (cause: unknown) => new DbError({ cause })`, and a valibot row schema `const User = z.object({ id: z.uuid(), email: z.email(), name: z.string() })` with `type User = z.output<typeof User>`. Any Standard Schema validator works the same way through `decode(schema)(input)`.
 - This module is the consumer of upstream `Model` (C28). C28 concluded: no `@better-effect/schema-model`, variants are ordinary schemas or come from the table (`drizzle-valibot`, Kysely `Selectable` / `Insertable` / `Updateable`), and the recommended route is Q-C28-01. `makeRepository` is recorded under the same question instead of a new one.
-- Spans: upstream takes a `spanPrefix` and names spans `<prefix>.insert` and so on. Here each op is wrapped once with `traced('users.insert', op)` from `@better-effect/opentelemetry`; driver-level spans come from the OTel instrumentation of the driver (C24).
+- Spans: upstream takes a `spanPrefix` and names spans `<prefix>.insert` and so on. Here each op is wrapped once with `withSpan('users.insert', op)` from `@better-effect/opentelemetry`; driver-level spans come from the OTel instrumentation of the driver (C24).
 - The Drizzle spelling of the same repository: `db.insert(users).values(input).returning()`, `db.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt)))`, `db.update(users).set(patch).where(eq(users.id, id)).returning()`.
 - Open: Q-C28-01 (recorded in C28; referenced here, not duplicated). Related: Q-C29-01 (`query` / `transaction` helper names), Q-C25-02 (same package-or-recipe family).
 
@@ -535,7 +535,7 @@ const greeting = (id: string) =>
   });
 ```
 
-The exact loader contract (how a loader signals a database failure for the whole batch, whether it receives `signal`, option names such as `maxBatch` and `windowMs`) is Q-C11-02; the snippet follows the C11 spelling.
+The exact loader contract (how a loader signals a database failure for the whole batch, whether it receives `signal`, option names such as `maxBatch` and `window`) is Q-C11-02; the snippet follows the C11 spelling.
 
 ## Use these instead
 
@@ -672,7 +672,7 @@ Nothing to install: `ReadableStream` and `for await` are on every C-02 runtime. 
 ## Notes and gaps
 
 - Kysely 0.29 `stream()` accepts a chunk size or an options object; the `signal` field in the recipe follows its abortable options. With older versions, check `signal.aborted` inside the loop.
-- Pipelines over row streams use the `@better-effect/stream` operators (N-C08-05: `map`, `filter`, `batch`, `mapOp`, …), which take any `AsyncIterable` or `ReadableStream`.
+- Pipelines over row streams use the `@better-effect/stream` operators (N-C08-05: `map`, `filter`, `batch`, …), which take any `AsyncIterable` or `ReadableStream`.
 - Referenced: Q-C08-10 (stream error typing), Q-P03-01 (stream operator scope).
 
 ---
@@ -700,8 +700,8 @@ Package fate: see package summary (`sql/index`)
 | `Statement` | interface | `out-of-scope` | `const q = db.selectFrom('users').selectAll().where('id', '=', id)`; run: `await q.execute({ signal })`; inspect: `q.compile()` → `{ sql, parameters }`; raw tag: `` await sql<User>`select * from users where id = ${id}`.execute(db, { signal }) `` | A builder object is not an op and is not awaitable until `execute`: laziness without a runtime. Upstream members: rows → `execute()`, `raw` → the tag's `QueryResult` (`rows`, `numAffectedRows`, `insertId`), `stream` → `.stream()`, `values` → driver row mode (pg `rowMode: 'array'`), `withoutTransform` → `db.withoutPlugins()`, `unprepared` → the driver's simple-query call, `compile` → `.compile()` (Drizzle `.toSQL()`); recipe: airlocks/sql.ts (Q-P3-18 open: disposition word) |
 | `Transformer` | type | `out-of-scope` | `const tenantGuard: KyselyPlugin = { transformQuery: (args) => rewrite(args.node), transformResult: async (args) => args.result }`, installed with `db.withPlugin(tenantGuard)` | A hook that rewrites every statement before it runs is a Kysely plugin. For "set a session variable first", prefer an explicit transaction: `` await sql`select set_config('app.tenant', ${tenant}, true)`.execute(trx) ``; recipe: airlocks/sql.ts (Q-P3-18 open: disposition word) |
 | `CurrentTransformer` | const | `not-needed` | `{ ...deps, db: deps.db.withPlugin(tenantGuard) }` for the sub-tree that needs it | A context reference becomes a different value under the same dep name; visible in the code that sets it |
-| `SpanPropagationEnabled` | const | `not-needed` | Nothing to enable: register `new PgInstrumentation()` in the OTel SDK; its spans are children of the active `traced('users.findById', op)` span through OTel context | Upstream needs a flag because its fiber context is not the driver's async context. With native async, `AsyncLocalStorage`-based OTel context already flows into the driver (C24) |
-| `SpanNameGenerator` | const | `standard` | `traced('users.findById', op)` for your span; driver spans are named by the instrumentation per the OTel database conventions | To customise driver spans use the instrumentation's hooks: `new PgInstrumentation({ requestHook: (span, info) => span.setAttribute('app.query', info.query.name ?? '') })`. Span options on `traced`: Q-C12-02 |
+| `SpanPropagationEnabled` | const | `not-needed` | Nothing to enable: register `new PgInstrumentation()` in the OTel SDK; its spans are children of the active `withSpan('users.findById', op)` span through OTel context | Upstream needs a flag because its fiber context is not the driver's async context. With native async, `AsyncLocalStorage`-based OTel context already flows into the driver (C24) |
+| `SpanNameGenerator` | const | `standard` | `withSpan('users.findById', op)` for your span; driver spans are named by the instrumentation per the OTel database conventions | To customise driver spans use the instrumentation's hooks: `new PgInstrumentation({ requestHook: (span, info) => span.setAttribute('app.query', info.query.name ?? '') })`. Span options on `withSpan`: Q-C12-02 |
 | `isFragment` | const | `out-of-scope` | `isExpression(x)` from `kysely`; Drizzle: `is(x, SQL)` | Rarely needed outside helper libraries; recipe: airlocks/sql.ts (Q-P3-18 open: disposition word) |
 | `isCustom` | const | `not-needed` | Nothing to test: a dialect-specific construct is a function returning a fragment, `` const jsonb = (value: unknown) => sql`${JSON.stringify(value)}::jsonb` `` | Custom segments exist so drivers can extend upstream's compiler. With a template tag the extension point is a function |
 | `Segment` | type | `not-needed` | Nothing to declare: the type of a fragment is inferred from what you write, `` const active = sql<boolean>`deleted_at is null` `` | Part of upstream's statement AST. The query builder has its own (Kysely `OperationNode`, Drizzle `SQL` chunks); app code never touches it |
@@ -738,7 +738,7 @@ Package fate: see package summary (`sql/index`)
 | `primitiveKind` | const | `platform` | `value === null ? 'null' : value instanceof Date ? 'Date' : value instanceof Uint8Array ? 'Uint8Array' : typeof value` | `typeof` and `instanceof`. Drivers do this themselves when serialising parameters |
 | `defaultTransforms` | const | `out-of-scope` | `new Kysely<DB>({ dialect, plugins: [new CamelCasePlugin()] })`; Drizzle: `drizzle(pool, { casing: 'snake_case' })` | snake_case columns ↔ camelCase keys, both directions. For nested JSON columns Kysely needs `ParseJSONResultsPlugin` (note: `CamelCasePlugin` renames keys inside nested plain objects and arrays by default, JSON column values included; `maintainNestedObjectKeys: true` keeps them as stored; verified kysely 0.29.9. Drizzle `casing` renames columns only); upstream's `nested` flag is that choice; recipe: airlocks/sql.ts (Q-P3-18 open: disposition word) |
 | `spanTarget` | const | `standard` | Nothing to compute: `@opentelemetry/instrumentation-pg` sets `db.namespace`, `server.address` and `server.port` on its spans | OpenTelemetry database semantic conventions, implemented by the instrumentation (C24: stock OTel SDK) |
-| `spanName` | const | `standard` | `traced('users.findById', op)` names the operation span; the driver span name comes from the instrumentation | Upstream falls back from target to system name to a fixed string. Nobody should have to maintain that |
+| `spanName` | const | `standard` | `withSpan('users.findById', op)` names the operation span; the driver span name comes from the instrumentation | Upstream falls back from target to system name to a fixed string. Nobody should have to maintain that |
 | `executeBatch` | const | `out-of-scope` | `await db.batch([db.insert(users).values(u), db.update(teams).set({ size: bump }).where(eq(teams.id, u.teamId))])` (Drizzle on libSQL, D1, Neon HTTP) | One round trip, implicit transaction on those drivers. On pooled TCP drivers the equivalent is a transaction: `transaction(body)` (assumed, Q-C29-01). Kysely has no batch call; use a transaction. `bump` is `` sql`size + 1` ``; recipe: airlocks/sql.ts (Q-P3-18 open: disposition word) |
 
 ## You already have this
@@ -753,9 +753,9 @@ Fifty exports to build a string and a parameter array. A query builder is a fine
 
 **A standard already covers it** (`standard`, 3)
 
-- `Statement.SpanNameGenerator` → `traced('users.findById', op)` for your span; driver spans are named by the instrumentation per the OTel database conventions
+- `Statement.SpanNameGenerator` → `withSpan('users.findById', op)` for your span; driver spans are named by the instrumentation per the OTel database conventions
 - `Statement.spanTarget` → Nothing to compute: `@opentelemetry/instrumentation-pg` sets `db.namespace`, `server.address` and `server.port` on its spans
-- `Statement.spanName` → `traced('users.findById', op)` names the operation span; the driver span name comes from the instrumentation
+- `Statement.spanName` → `withSpan('users.findById', op)` names the operation span; the driver span name comes from the instrumentation
 
 **The query builder does it (behind the SQL recipe)** (`out-of-scope`, recipe (Q-P3-18), 21)
 
@@ -788,7 +788,7 @@ Fifty exports to build a string and a parameter array. A query builder is a fine
 - `Statement.SegmentTypeId` (const) → Nothing to write; segments are the builder's internal nodes
 - `Statement.SegmentTypeId` (type) → Nothing to write; segments are the builder's internal nodes
 - `Statement.CurrentTransformer` → `{ ...deps, db: deps.db.withPlugin(tenantGuard) }` for the sub-tree that needs it
-- `Statement.SpanPropagationEnabled` → Nothing to enable: register `new PgInstrumentation()` in the OTel SDK; its spans are children of the active `traced('users.findById', op)` span through OTel context
+- `Statement.SpanPropagationEnabled` → Nothing to enable: register `new PgInstrumentation()` in the OTel SDK; its spans are children of the active `withSpan('users.findById', op)` span through OTel context
 - `Statement.isCustom` → Nothing to test: a dialect-specific construct is a function returning a fragment, `` const jsonb = (value: unknown) => sql`${JSON.stringify(value)}::jsonb` ``
 - `Statement.Segment` → Nothing to declare: the type of a fragment is inferred from what you write, `` const active = sql<boolean>`deleted_at is null` ``
 - `Statement.Literal` → Nothing to declare: the type of a fragment is inferred from what you write, `` const active = sql<boolean>`deleted_at is null` ``
@@ -828,14 +828,14 @@ Fifty exports to build a string and a parameter array. A query builder is a fine
 
 - [kysely](https://www.npmjs.com/package/kysely): typed SQL query builder with a `sql` template tag, transactions, savepoints, plugins and a migrator. Fits because: promise API; `execute({ signal })` takes an `AbortSignal`; the transaction is a value (`trx`) you pass as the `db` dep; G2 plans the SQL recipe (`airlocks/sql.ts`); MIT.
 - [drizzle-orm](https://www.npmjs.com/package/drizzle-orm): typed tables and queries in TypeScript, `db.transaction`, `sql` tag, `db.batch` on HTTP drivers. Fits because: promise API, tables are plain values, nested `tx.transaction` is a savepoint; G2 plans the SQL recipe (`airlocks/sql.ts`); Apache-2.0.
-- [@opentelemetry/instrumentation-pg](https://www.npmjs.com/package/@opentelemetry/instrumentation-pg): OpenTelemetry auto-instrumentation for `pg`: one client span per query, with `db.*` attributes. Fits because: registered once in the stock OTel SDK (C24); spans nest under the active `traced(...)` span through OTel context, no flag needed; Apache-2.0.
+- [@opentelemetry/instrumentation-pg](https://www.npmjs.com/package/@opentelemetry/instrumentation-pg): OpenTelemetry auto-instrumentation for `pg`: one client span per query, with `db.*` attributes. Fits because: registered once in the stock OTel SDK (C24); spans nest under the active `withSpan(...)` span through OTel context, no flag needed; Apache-2.0.
 
 ## Notes and gaps
 
 - Running example used by the rows: `deps: { db: Kysely<DB> }` (the Drizzle spelling is given where it differs), `class DbError extends NamedError('DbError')<{ cause: unknown }> {}` as in G2 section 4.2, `const toDbError = (cause: unknown) => new DbError({ cause })`, and a valibot row schema `const User = z.object({ id: z.uuid(), email: z.email(), name: z.string() })` with `type User = z.output<typeof User>`. Any Standard Schema validator works the same way through `decode(schema)(input)`.
 - Library spellings were checked against the installed type definitions of kysely 0.29.9 and drizzle-orm 0.45.4 (for example `execute({ signal })`, `startTransaction()`, `savepoint`, `sql.ref` / `sql.id` / `sql.lit` / `sql.raw` / `sql.join` / `sql.val`, `CamelCasePlugin`, `FileMigrationProvider`; Drizzle `sql.identifier` / `sql.raw` / `sql.join` / `sql.param`, `inArray`, `transaction(fn, { isolationLevel })`, `DrizzleQueryError.cause`, `casing`).
 - Why `recipe` and not `package`: a SQL builder with a dialect compiler is a product (DL-05). The recipes stay thin: they do not wrap, re-export or rename the builder's API; they only bridge it to ops (Q-C29-01).
-- Observability (C24): one `traced(name, op)` span per operation from `@better-effect/opentelemetry`, driver spans from `@opentelemetry/instrumentation-pg` / `-mysql2` registered in `new NodeSDK({ instrumentations: [...] })`. On fetch-only runtimes without auto-instrumentation (Q-C24-02, referenced) the `traced` span around the query op is what you get.
+- Observability (C24): one `withSpan(name, op)` span per operation from `@better-effect/opentelemetry`, driver spans from `@opentelemetry/instrumentation-pg` / `-mysql2` registered in `new NodeSDK({ instrumentations: [...] })`. On fetch-only runtimes without auto-instrumentation (Q-C24-02, referenced) the `withSpan` span around the query op is what you get.
 - Statement transformers upstream are also how SQL comments carrying trace context get attached. With OTel that is the instrumentation's option (for pg: `addSqlCommenterCommentToQueries: true`), not app code.
 - Multi-dialect helpers (`onDialect`, `onDialectOrElse`): library authors who must support several databases branch on a dialect name they pass around; an application targets one database and writes that database's SQL.
 - Open: Q-C29-01 (recipe surface; recorded in `sql/index`). Referenced: Q-C12-02 (traced span options), Q-C24-02.

@@ -46,7 +46,7 @@ describe('codemod over TestClock.setTime with a Date', () => {
     '[T-1201] a constant Date becomes a number',
     async () => {
       const { first } = await migrate("new Date('2024-01-01T00:00:00Z')");
-      expect(first).toContain('await clock.set(1704067200000);');
+      expect(first).toContain('await clock.setTime(1704067200000);');
       expect(first).not.toContain('new Date');
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -65,7 +65,7 @@ describe('codemod over TestClock.setTime with a Date', () => {
     '[T-1201] a computed Date reads its epoch milliseconds (exceptional)',
     async () => {
       const { first } = await migrate('new Date(start + 1000)');
-      expect(first).toContain('await clock.set(new Date(start + 1000).getTime());');
+      expect(first).toContain('await clock.setTime(new Date(start + 1000).getTime());');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
