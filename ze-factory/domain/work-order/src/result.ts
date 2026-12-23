@@ -24,6 +24,7 @@ import {
   refusalText,
 } from './result-files.ts';
 import type { FactReader, FileFact } from './result-files.ts';
+import { changeScopeProblems, changeShapeProblems } from './result-change.ts';
 import { isResultFile, resultProblems, withDefaultEffects } from './result-schema.ts';
 
 export interface ResultProblem {
@@ -119,12 +120,7 @@ function headProblems(result: ResultFile, ctx: ResultContext): readonly ResultPr
     problems.push({ path: '/runId', message: `must be ${ctx.runId}` });
   }
   problems.push(...releaseProblems(result));
-  if (result.change && (ctx.done.length > 0 || !['green', 'red'].includes(ctx.state)))
-    problems.push({
-      path: '/change',
-      message:
-        'Only test and implementation authors may propose a patch before publishing effects.',
-    });
+  problems.push(...changeScopeProblems(result, ctx));
   if (CAUSE_OUTCOMES.includes(result.outcome) && (result.cause ?? '').trim() === '') {
     problems.push({ path: '/cause', message: `${result.outcome} needs a cause` });
   }
@@ -170,16 +166,7 @@ function noEffectsMessage(result: ResultFile, ctx: ResultContext): string {
 
 function requestProblems(result: ResultFile): readonly ResultProblem[] {
   const count = (result.requests ?? []).length;
-  if (result.change !== undefined) {
-    return result.outcome === 'needs-input' && count === 0 && result.effects.length === 0
-      ? []
-      : [
-          {
-            path: '/change',
-            message: 'A patch goes alone with needs-input, no effects and no other requests.',
-          },
-        ];
-  }
+  if (result.change !== undefined) return changeShapeProblems(result, count);
   if (result.outcome === 'needs-input' && count === 0) {
     return [{ path: '/requests', message: 'needs-input names at least one request' }];
   }

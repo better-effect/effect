@@ -36,6 +36,7 @@ import {
 export { GIT_LIMIT_MS } from './git-call.ts';
 export { GIT_FETCH_LIMIT_MS } from './git-fetch.ts';
 export { GIT_PUSH_LIMIT_MS } from './git-push.ts';
+const PROPOSAL_LIMIT_MS = 120_000;
 export const CONFLICT_TEXT = 'CONFLICT';
 export const MARK_FILE = 'run-id';
 export const DEFAULT_BASE = 'origin/main';
@@ -120,7 +121,7 @@ export function gitPort(input: GitInput): GitPort {
   const checkedCall = (
     cwd: string,
     args: readonly string[],
-    extra: Pick<GitCall, 'timeout' | 'network'> = {},
+    extra: Pick<GitCall, 'timeout' | 'network' | 'stdin'> = {},
   ): Op<string, GitError> =>
     withPin(cwd, (pin) =>
       op<{ errors: GitError }>('git-checked-call')(async (ctx) => {
@@ -317,6 +318,21 @@ export function gitPort(input: GitInput): GitPort {
     parentsOf: parentsOfCommit(out),
     readGitFile,
     writeGitFile,
+    applyPatch: (cwd, patch) =>
+      map(
+        checkedCall(cwd, ['apply', '--index', '--whitespace=error', '-'], {
+          stdin: patch,
+          timeout: PROPOSAL_LIMIT_MS,
+        }),
+        () => undefined,
+      ),
+    commitStaged: (cwd, message) =>
+      map(
+        checkedCall(cwd, ['commit', '--no-gpg-sign', '-m', message], {
+          timeout: PROPOSAL_LIMIT_MS,
+        }),
+        () => undefined,
+      ),
     restorePaths: (cwd, paths) =>
       paths.length === 0 ? noop : map(checked(cwd, [...RESTORE_ARGS, ...paths]), () => undefined),
     head: (cwd) => map(pinned(cwd, ['rev-parse', 'HEAD']), trimmed),

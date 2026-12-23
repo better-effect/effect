@@ -66,6 +66,7 @@ function handoff(order: DoubleOrder): DoubleOutput {
       resultOf(order, {
         outcome: 'handed-off',
         releaseReason: 'handoff',
+        verification: 'the model double read the item and wrote the plan body',
         effects: handoffEffects(),
       }),
     ),

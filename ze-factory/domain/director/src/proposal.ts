@@ -3,7 +3,6 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, MAX_GATE_ROUNDS } from '@better-effect/zf-model';
 import type { ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
-import { gateEnv } from '@better-effect/zf-gates';
 import { STAGES, WORKFLOWS, isWorkflow, allowedTarget } from '@better-effect/tools-pick';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
@@ -240,21 +239,8 @@ function commitProposal(
   return op<{ errors: StateError }>('commit-proposal')(async (inner) => {
     const { d } = a;
     const slot = held.slot.slot;
-    const git = (args: string[], stdin?: string) =>
-      attempt(
-        d.exec({
-          command: 'git',
-          args,
-          cwd: path,
-          timeout: 120000,
-          env: gateEnv(d.env, d.mainClone, undefined, d.denied),
-          ...(stdin === undefined ? {} : { stdin }),
-        }),
-      );
-    const applied = await inner.use(
-      git(['apply', '--index', '--whitespace=error', '-'], change.patch),
-    );
-    if (applied.kind !== 'ok' || applied.value.code !== 0)
+    const applied = await inner.use(attempt(d.git.applyPatch(path, change.patch)));
+    if (applied.kind !== 'ok')
       return inner.use(
         retry(
           a,
@@ -262,8 +248,8 @@ function commitProposal(
           `The diff did not apply cleanly. Check the context and whitespace against ${head}`,
         ),
       );
-    const commit = await inner.use(git(['commit', '-m', change.message]));
-    if (commit.kind !== 'ok' || commit.value.code !== 0) return stop('director-commit-failed');
+    const commit = await inner.use(attempt(d.git.commitStaged(path, change.message)));
+    if (commit.kind !== 'ok') return stop('director-commit-failed');
     const after = await inner.use(attempt(d.git.head(path)));
     if (after.kind !== 'ok' || after.value === head) return stop('director-commit-unconfirmed');
     await inner.use(

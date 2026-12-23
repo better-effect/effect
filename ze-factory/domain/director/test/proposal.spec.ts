@@ -15,9 +15,6 @@ const seed: FinishSeed = {
   noReleaseReason: true,
   result: { outcome: 'needs-input', change },
   rules: [
-    { match: ['git', 'apply'] },
-    { match: ['git', 'commit'] },
-    { match: ['git', 'rev-list'] },
     { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
     {
       match: ['pnpm', 'preflight'],
@@ -56,7 +53,7 @@ describe('Director verification of proposed code', () => {
     const b = finishBench({ ...seed, run: { orderDigest: 'wrong' } });
     await prepareFiles(b, seed);
     expect(await runFinish(b)).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
-    expect(b.exec.calls.some((c) => c.args[0] === 'apply')).toBe(false);
+    expect(b.git.calls.some((c) => c.method === 'applyPatch')).toBe(false);
     expect(b.followUps).toHaveLength(0);
   });
   it('returns stale proposals without applying them', async () => {
@@ -70,7 +67,7 @@ describe('Director verification of proposed code', () => {
     });
     await runFinish(b);
     expect(b.followUps[0]?.lines.join(' ')).toContain('Stale patch');
-    expect(b.exec.calls.some((c) => c.args[0] === 'apply')).toBe(false);
+    expect(b.git.calls.some((c) => c.method === 'applyPatch')).toBe(false);
   });
   it('keeps a failed revision local and returns the new base for a correction', async () => {
     const b = finishBench({
@@ -90,7 +87,7 @@ describe('Director verification of proposed code', () => {
       git: {
         ...b.deps.git,
         head: () => async () =>
-          Promise.resolve(ok(b.exec.calls.some((c) => c.args[0] === 'commit') ? after : base)),
+          Promise.resolve(ok(b.git.calls.some((c) => c.method === 'commitStaged') ? after : base)),
         countCommits: (cwd: string, range: string) =>
           range.includes('..origin/issue-')
             ? async () => Promise.resolve(ok(0))
@@ -111,7 +108,7 @@ describe('Director verification of proposed code', () => {
       git: {
         ...b.deps.git,
         head: () => async () =>
-          Promise.resolve(ok(b.exec.calls.some((c) => c.args[0] === 'commit') ? after : base)),
+          Promise.resolve(ok(b.git.calls.some((c) => c.method === 'commitStaged') ? after : base)),
         countCommits: (cwd: string, range: string) =>
           range.includes('..origin/issue-')
             ? async () => Promise.resolve(ok(0))
@@ -119,7 +116,7 @@ describe('Director verification of proposed code', () => {
       },
     };
     const end = await runFinish({ ...b, deps });
-    expect(b.exec.calls.find((c) => c.args[0] === 'apply')?.stdin).toBe(patch);
+    expect(b.git.calls.find((c) => c.method === 'applyPatch')?.args[1]).toBe(patch);
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(b.followUps[0]?.lines.join(' ')).toContain(after);
     expect(b.cell.get().slots[0]?.run?.proposal).toMatchObject({ verified: true, head: after });

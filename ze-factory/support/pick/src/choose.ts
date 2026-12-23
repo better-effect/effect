@@ -15,27 +15,16 @@ import {
   STALE_HINT,
 } from './model.ts';
 import { vendorOf } from './vendors.ts';
-import type { Board, Candidate, Comment, Details, Pick, PickTrace, Worker } from './model.ts';
+import type { Board, Candidate, Details, Pick, PickTrace, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
+import { markerOf, newest } from './pick-markers.ts';
+import type { Marker } from './pick-markers.ts';
 
-const ROUND_PATTERN: Readonly<RegExp> = Object.freeze(/^ROUND: (\d+)/mu);
-const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
-  /^(PLAN READY|RED READY|GREEN READY|MERGE WITHDRAWN|CLAIM|RELEASED)\b/u,
-);
-const VERDICT_PREFIX = 'VERDICT:';
 const VERDICT_STATES: readonly string[] = Object.freeze([
   'plan-review',
   'red-review',
   'code-review',
 ]);
-
-interface Marker {
-  readonly word: string;
-  readonly createdAt: string;
-  readonly editedAt: string;
-  readonly fields: ReadonlyMap<string, string>;
-  readonly round: number | undefined;
-}
 
 interface Read {
   readonly markers: readonly Marker[];
@@ -50,53 +39,6 @@ const AUTHOR_MARKERS: ReadonlyMap<string, readonly [string, string]> = new Map([
 ]);
 
 const LEASE_CAP_FACTOR = 2;
-
-function validTime(time: string | undefined): time is string {
-  return time !== undefined && !Number.isNaN(Date.parse(time));
-}
-
-function editedAtOf(comment: Comment): string {
-  return validTime(comment.updatedAt) ? comment.updatedAt : comment.createdAt;
-}
-
-function wordOf(firstLine: string): string {
-  return firstLine.startsWith(VERDICT_PREFIX)
-    ? 'VERDICT'
-    : (WORD_PATTERN.exec(firstLine)?.[1] ?? '');
-}
-
-function fieldsOfLine(text: string): ReadonlyMap<string, string> {
-  const fields = new Map<string, string>();
-  for (const found of text.matchAll(/(\w[\w-]*)=(\S+)/gu)) {
-    fields.set(found[1] ?? '', found[2] ?? '');
-  }
-  return fields;
-}
-
-function markerOf(comment: Comment): Marker {
-  const base = { createdAt: comment.createdAt, editedAt: editedAtOf(comment) };
-  if (!comment.trusted) return { ...base, word: '', fields: new Map(), round: undefined };
-  const firstLine = comment.body.split('\n', 1)[0] ?? '';
-  const round = ROUND_PATTERN.exec(comment.body)?.[1];
-  const word = wordOf(firstLine);
-  const head = word === 'VERDICT' ? comment.body.split('\n', 3).join('\n') : firstLine;
-  return {
-    ...base,
-    word,
-    fields: fieldsOfLine(head),
-    round: round === undefined ? undefined : Number(round),
-  };
-}
-
-function newest(markers: readonly Marker[], word: string, state?: string): Marker | undefined {
-  let last: Marker | undefined;
-  for (const marker of markers) {
-    if (marker.word !== word) continue;
-    if (state !== undefined && marker.fields.get('stage') !== state) continue;
-    if (last === undefined || marker.createdAt >= last.createdAt) last = marker;
-  }
-  return last;
-}
 
 function sameWorker(id: string | undefined, worker: Worker): boolean {
   return id !== undefined && (id === worker.id || id.endsWith(`/${worker.id}`));

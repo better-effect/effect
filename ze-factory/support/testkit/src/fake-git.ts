@@ -235,6 +235,8 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         return done;
       }),
     restorePaths: (cwd, paths) => inv('restorePaths', [cwd, paths], () => done),
+    applyPatch: (cwd, patch) => inv('applyPatch', [cwd, patch], () => done),
+    commitStaged: (cwd, message) => inv('commitStaged', [cwd, message], () => done),
     ignored: (cwd) => inv('ignored', [cwd], () => ok(seed.ignored?.[cwd] ?? [])),
     head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),
     standOn: (ref) =>
