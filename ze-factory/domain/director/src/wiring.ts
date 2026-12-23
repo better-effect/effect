@@ -59,7 +59,7 @@ function clearIfUsed(
 ): ReturnType<Steps['clearIfUsed']> {
   return op<{ errors: StateError }>('wiring-clear-if-used')(async (ctx) => {
     const record = c.cell.get().slots.find((each) => each.slot === input.slot);
-    if (record === undefined || record.session.state !== 'used') return 'kept';
+    if (record?.session.state !== 'used') return 'kept';
     if ((record.run?.promptAttempts ?? 0) > 0) return 'kept';
     const ended = await ctx.use(
       endSession(session, {
