@@ -31,6 +31,32 @@ export const DECISION_LABELS: readonly string[] = Object.freeze([
   'decided-by:models',
   'stage:approval',
 ]);
+export const READY_WAIT_MS = 10_000;
+export const TOOL_SERVER = 'github';
+export const READ_TOOLS: readonly string[] = Object.freeze([
+  'get_me',
+  'get_file_contents',
+  'get_label',
+  'get_commit',
+  'issue_read',
+  'list_issues',
+  'list_issue_types',
+  'list_issue_fields',
+  'list_pull_requests',
+  'list_commits',
+  'list_branches',
+  'pull_request_read',
+  'search_issues',
+  'search_pull_requests',
+  'search_code',
+]);
+export const WRITE_TOOLS: readonly string[] = Object.freeze([
+  'add_issue_comment',
+  'update_issue_comment',
+  'issue_write',
+  'sub_issue_write',
+  'update_issue_status',
+]);
 export const TRUST_TRIES = 5;
 export const TRUST_WAIT_MS = 2000;
 export const TRUST_PATTERN: Readonly<RegExp> = Object.freeze(

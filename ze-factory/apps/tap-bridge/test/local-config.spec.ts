@@ -1,7 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_GITHUB_MCP, DEFAULT_MODEL } from '../src/config.ts';
+import {
+  DEFAULT_GITHUB_MCP,
+  DEFAULT_MODEL,
+  READ_TOOLS,
+  TOOL_SERVER,
+  WRITE_TOOLS,
+} from '../src/config.ts';
 import { isOwner, localConfigOf } from '../src/model/local-config.ts';
 import {
+  allowedTools,
   firstPromptOf,
   hookSettingsOf,
   isSession,
@@ -135,5 +142,22 @@ describe('local config and session files: unit tests generated from this BDD des
     expect(trustKeys('❯ ')).toBeUndefined();
     expect(trustKeys('a comment says: Trust this folder? yes')).toBeUndefined();
     expect(trustKeys(`${old}\n> working\n${now}`)).toEqual(['down', 'enter']);
+  });
+  it('[SF-09] the allowed tools name the server, hold the issue tools and hold no tool that writes code (valid, invalid)', () => {
+    const allowed = allowedTools(TOOL_SERVER, [...READ_TOOLS, ...WRITE_TOOLS]);
+    expect(allowed).toContain('mcp__github__issue_read');
+    expect(allowed).toContain('mcp__github__add_issue_comment');
+    for (const name of [
+      'push_files',
+      'create_or_update_file',
+      'delete_file',
+      'merge_pull_request',
+      'create_branch',
+      'delete_repository',
+      'create_pull_request',
+    ]) {
+      expect(allowed).not.toContain(`mcp__github__${name}`);
+    }
+    expect(allowedTools(TOOL_SERVER, [])).toEqual([]);
   });
 });

@@ -32,7 +32,7 @@ describe('claude remote start: unit tests generated from this BDD description: G
   });
 
   it('[CR-02] the prompt is the last argument, and an empty prompt adds none (valid)', () => {
-    expect(commandOf({ ...START, prompt: ' go ' }).at(-1)).toBe('go');
+    expect(commandOf({ ...START, prompt: ' go ' }).slice(-2)).toEqual(['--', 'go']);
     expect(commandOf({ ...START, prompt: '  ' })).toEqual(commandOf(START));
   });
 
@@ -68,5 +68,28 @@ describe('claude remote start: unit tests generated from this BDD description: G
       kind: 'failure',
       missing: 'settings',
     });
+  });
+  it('[CR-06] the allowed tools are one argument, so only those tools run with no question (valid)', () => {
+    const command = commandOf({
+      ...START,
+      allowedTools: ['mcp__github__issue_read', 'mcp__github__list_issues'],
+    });
+    expect(command.slice(-2)).toEqual([
+      '--allowedTools',
+      'mcp__github__issue_read,mcp__github__list_issues',
+    ]);
+    expect(commandOf({ ...START, allowedTools: [] })).toEqual(commandOf(START));
+    expect(
+      commandOf({ ...START, allowedTools: ['mcp__github__get_me'], prompt: 'go' }).slice(-2),
+    ).toEqual(['--', 'go']);
+  });
+
+  it('[CR-07] an allowed tool with a space, a comma or a bracket is refused (invalid)', () => {
+    for (const name of ['Bash(rm *)', 'a,b', 'a b', '']) {
+      expect(claudeRemoteCommand({ ...START, allowedTools: [name] })).toEqual({
+        kind: 'failure',
+        missing: 'allowed-tools',
+      });
+    }
   });
 });

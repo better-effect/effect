@@ -98,10 +98,13 @@ export interface RemoteStart {
   readonly model: string;
   readonly mcpConfig: string;
   readonly settings: string;
+  readonly allowedTools?: readonly string[];
   readonly prompt?: string;
 }
 
-export type RemoteMissing = 'model' | 'mcp-config' | 'settings';
+export type RemoteMissing = 'model' | 'mcp-config' | 'settings' | 'allowed-tools';
+
+const TOOL_NAME: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9_-]+$/u);
 
 export type RemoteCommand =
   | { readonly kind: 'ok'; readonly command: readonly string[] }
@@ -111,6 +114,10 @@ export function claudeRemoteCommand(input: RemoteStart): RemoteCommand {
   if (!CLAUDE_MODEL_ID.test(input.model)) return { kind: 'failure', missing: 'model' };
   if (input.mcpConfig.trim() === '') return { kind: 'failure', missing: 'mcp-config' };
   if (input.settings.trim() === '') return { kind: 'failure', missing: 'settings' };
+  const allowed = input.allowedTools ?? [];
+  if (!allowed.every((name) => TOOL_NAME.test(name))) {
+    return { kind: 'failure', missing: 'allowed-tools' };
+  }
   const prompt = (input.prompt ?? '').trim();
   return {
     kind: 'ok',
@@ -128,7 +135,8 @@ export function claudeRemoteCommand(input: RemoteStart): RemoteCommand {
       input.settings,
       '--permission-mode',
       'dontAsk',
-      ...(prompt === '' ? [] : [prompt]),
+      ...(allowed.length === 0 ? [] : ['--allowedTools', allowed.join(',')]),
+      ...(prompt === '' ? [] : ['--', prompt]),
     ],
   };
 }

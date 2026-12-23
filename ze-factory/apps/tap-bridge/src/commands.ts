@@ -16,11 +16,15 @@ import {
   DECISION_LABELS,
   FILES,
   QUESTION_LABELS,
+  READ_TOOLS,
+  READY_WAIT_MS,
   START_SESSION,
   TERMINAL_NAME,
+  TOOL_SERVER,
   TRUST_TRIES,
   TRUST_WAIT_MS,
   WHERE_LABEL,
+  WRITE_TOOLS,
 } from './config.ts';
 import { channelPlan } from './model/channels.ts';
 import { stepOf } from './model/guide.ts';
@@ -28,6 +32,7 @@ import { isOwner, localConfigOf } from './model/local-config.ts';
 import type { LocalConfig } from './model/local-config.ts';
 import { spoolName } from './model/hook.ts';
 import {
+  allowedTools,
   firstPromptOf,
   hookSettingsOf,
   isSession,
@@ -130,8 +135,12 @@ async function startCommand(
   if (wroteServers.kind !== 'ok') return wroteServers;
   const wroteHook = await writeAtomicFile(settings, hookSettingsOf(hookLine), pid)({});
   if (wroteHook.kind !== 'ok') return wroteHook;
-  const prompt = firstPromptOf(config.repository);
-  const start = claudeRemoteCommand({ model: config.model, mcpConfig: mcp, settings, prompt });
+  const start = claudeRemoteCommand({
+    model: config.model,
+    mcpConfig: mcp,
+    settings,
+    allowedTools: allowedTools(TOOL_SERVER, [...READ_TOOLS, ...WRITE_TOOLS]),
+  });
   if (start.kind !== 'ok') return failed(`the start profile has no ${start.missing}`);
   const script = path.join(home, FILES.start);
   const body = startScript(launchLine(start.command, path.join(home, FILES.desk), 'posix'));
@@ -155,7 +164,7 @@ async function ensureSession(
   host: SessionHost,
   input: CommandInput,
   command: readonly string[],
-): Promise<Outcome<void>> {
+): Promise<Outcome<boolean>> {
   const terminals = await host.terminals()({});
   if (terminals.kind !== 'ok') return terminals;
   const shell = input.env['SHELL'] ?? DEFAULT_SHELL;
@@ -165,7 +174,7 @@ async function ensureSession(
     const script = path.join(input.home, FILES.start);
     if (foreground.kind === 'ok' && isSession(foreground.value, CLAUDE_BINARY, script)) {
       await acceptTrust(host, input);
-      return done(undefined);
+      return done(false);
     }
     input.print('The desk terminal has no Claude session. The bridge starts it again.');
     await host.keys(TERMINAL_NAME, ['ctrl+c'])({});
@@ -179,7 +188,7 @@ async function ensureSession(
   const started = await host.send(TERMINAL_NAME, line)({});
   if (started.kind !== 'ok') return started;
   await acceptTrust(host, input);
-  return done(undefined);
+  return done(true);
 }
 
 async function countOf(
@@ -319,6 +328,12 @@ export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
   if (command.kind !== 'ok') return command;
   const session = await ensureSession(host, input, command.value);
   if (session.kind !== 'ok') return session;
+  if (session.value) {
+    input.print('The Claude session starts. The bridge waits until its GitHub tools are ready.');
+    await input.sleep(READY_WAIT_MS);
+    const asked = await host.send(TERMINAL_NAME, firstPromptOf(config.value.repository))({});
+    if (asked.kind !== 'ok') return asked;
+  }
   const stateFile = path.join(input.home, FILES.state);
   await announce(input, config.value);
   for (const line of stepOf('ready')) input.print(line);

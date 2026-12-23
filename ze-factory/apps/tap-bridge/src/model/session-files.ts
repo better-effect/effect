@@ -55,3 +55,7 @@ export function summaryOf(questions: number | undefined, decisions: number | und
     'Type here to answer. The session shows one question in one message.',
   ].join('\n');
 }
+
+export function allowedTools(server: string, names: readonly string[]): readonly string[] {
+  return names.map((name) => `mcp__${server}__${name}`);
+}
