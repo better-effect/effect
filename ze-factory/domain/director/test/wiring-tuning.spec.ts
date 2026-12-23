@@ -18,7 +18,7 @@ import {
   stopPortsOf,
 } from '../src/wiring-deps.ts';
 import { finishDepsOf } from '../src/wiring-finish.ts';
-import { tuningOf } from '../src/wiring-tuning.ts';
+import { reportMissingKeys, tuningOf } from '../src/wiring-tuning.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 import type { TestOverrides } from './support/context.ts';
 
@@ -42,6 +42,27 @@ function contextOf(over: TestOverrides = {}, knowledge = sampleKnowledge()): Wir
   };
 }
 
+function loggedOf(missing: readonly string[]): {
+  readonly c: WiringContext;
+  readonly base: ReturnType<typeof testDeps>;
+} {
+  const base = testDeps();
+  const c: WiringContext = {
+    plan: base.plan,
+    deps: base.deps,
+    core: base.core,
+    tracker: base.tracker,
+    git: base.git,
+    cell: base.cell,
+    knowledge: sampleKnowledge({ missing }),
+    lock: serialLock(),
+    heavy: testHeavy(base),
+    memory: newMemory(),
+    commonDir: '/clone/.git',
+  };
+  return { c, base };
+}
+
 const FAILURE = new TrackerError({
   class: 'outage',
   message: 'down',
@@ -62,7 +83,7 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
     expect(tuning.jobPark).toStrictEqual({ baseMs: 60 * MINUTE, maxMs: 4 * HOUR });
     expect(tuning.gate('preflight')).toStrictEqual({ limitMinutes: 120, hangMinutes: 5 });
     expect(tuning.waitOf(FAILURE, 1)).toBe(2000);
-    expect(tuning.waitOf(FAILURE, 4)).toBe(2000);
+    expect(tuning.waitOf(FAILURE, 4)).toBe(250_000);
     expect(tuning.measureMs).toBe(600_000);
     expect(tuning.failedPasses).toBe(3);
   });
@@ -106,12 +127,12 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
       environmentWindowMs: 30 * MINUTE,
     });
     expect(finish.times('preflight')).toStrictEqual({ limitMinutes: 90, hangMinutes: 15 });
-    expect(finish.wait(FAILURE, 2)).toBe(2000);
+    expect(finish.wait(FAILURE, 2)).toBe(10_000);
   });
 
-  it('[ADWF-03] the claim ports wait 2000 ms through waitOf, and the start finding of the candidate ports keeps and clears its time (exceptional)', () => {
+  it('[ADWF-03] the claim ports wait 50000 ms for the third attempt through waitOf, and the start finding of the candidate ports keeps and clears its time (exceptional)', () => {
     const c = contextOf();
-    expect(claimPortsOf(c).waitOf(FAILURE, 3)).toBe(2000);
+    expect(claimPortsOf(c).waitOf(FAILURE, 3)).toBe(50_000);
     const { startFinding } = candidatePortsOf(c);
     expect(startFinding.at()).toBeUndefined();
     startFinding.set(1234);
@@ -119,5 +140,41 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
     expect(c.memory.startCheckFailedAt).toBe(1234);
     startFinding.set(undefined);
     expect(startFinding.at()).toBeUndefined();
+  });
+
+  it('[ADWF-04] the rounds and the prepare times of the limits reach the tuning, the order contexts and the finish deps (valid)', () => {
+    const limits = sampleLimits({
+      inputRounds: 7,
+      gateRounds: 4,
+      prepareStepMs: { install: 60_000 },
+      prepareAttempts: 4,
+    });
+    const c = contextOf({}, sampleKnowledge({ limits }));
+    expect(tuningOf(c).rounds).toStrictEqual({ inputRounds: 7, gateRounds: 4 });
+    expect(tuningOf(c).prepare).toStrictEqual({ stepMs: { install: 60_000 }, attempts: 4 });
+    const prepared = prepareContextOf(c, {
+      claimed: sampleClaimed({ slot: SAMPLE_SLOT, issue: SAMPLE_ISSUE }),
+      base: { mainSha: 'abc', dirty: [], newerSelf: false },
+      signal: { aborted: false },
+    });
+    expect(prepared.limits).toStrictEqual({ inputRounds: 7, gateRounds: 4 });
+    expect(prepared.prepare).toStrictEqual({ stepMs: { install: 60_000 }, attempts: 4 });
+    const session = sessionDepsOf(c, new Set());
+    expect(finishDepsOf(c, { commonDir: '/clone/.git', session }).rounds).toStrictEqual({
+      inputRounds: 7,
+      gateRounds: 4,
+    });
+  });
+
+  it('[ADWF-05] one limit-missing event for each key that limits.md lacks, and none when no key is missing (valid)', () => {
+    const lacking = loggedOf(['failed-runs', 'prepare-step']);
+    reportMissingKeys(lacking.c);
+    expect(lacking.base.log.events).toStrictEqual([
+      { event: 'limit-missing', detail: { key: 'failed-runs' } },
+      { event: 'limit-missing', detail: { key: 'prepare-step' } },
+    ]);
+    const complete = loggedOf([]);
+    reportMissingKeys(complete.c);
+    expect(complete.base.log.events).toStrictEqual([]);
   });
 });

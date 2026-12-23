@@ -85,14 +85,18 @@ The rows of this step belong to the work order package. See `ze-factory/docs/run
 
 ## W6 The end of a scratch worktree
 
-| Scenario                                           | Kind | Handled by         | End state                              | Test id                                                  |
-| -------------------------------------------------- | ---- | ------------------ | -------------------------------------- | -------------------------------------------------------- |
-| Dirty detached scratch                             | V    | `scratch-save.ts`  | patch proved, forced remove            | FIN-70, ADSS-01, ADSP-02                                 |
-| Forced removal only for a proved patch             | S    | `scratch-save.ts`  | none                                   | FIN-72, FIN-73                                           |
-| Scratch with a rebase, merge or bisect in progress | S    | `operation.ts`     | kept for good, never aborted           | FIN-79, ADSP-10                                          |
-| Forced removal fails after the patch               | X    | `scratch-save.ts`  | kept, the reason names the patch       | ADSS-09                                                  |
-| Git error during one scratch                       | X    | `scratch-prune.ts` | kept with the reason, the others go on | ADSP-08                                                  |
-| `reset --hard`, `clean`, branch delete, stash      | S    | no code runs them  | none                                   | the scan of `ze-factory` in `packages/tools/repo-checks` |
+| Scenario                                           | Kind | Handled by               | End state                                                       | Test id                                                  |
+| -------------------------------------------------- | ---- | ------------------------ | --------------------------------------------------------------- | -------------------------------------------------------- |
+| Dirty detached scratch                             | V    | `scratch-save.ts`        | patch proved, forced remove                                     | FIN-70, ADSS-01, ADSP-02                                 |
+| Forced removal only for a proved patch             | S    | `scratch-save.ts`        | none                                                            | FIN-72, FIN-73                                           |
+| Scratch with a rebase, merge or bisect in progress | S    | `operation.ts`           | kept for good, never aborted                                    | FIN-79, ADSP-10                                          |
+| Scratch merged with main                           | V    | `scratch-request.ts`     | clean detached worktree on a merge commit, no merge in progress | ADSM-01, ADSM-02, ZGM-06, ZGM-07                         |
+| Merge with main fails or the branch is gone        | X    | `scratch-request.ts`     | scratch failure, no worktree is added                           | ADSM-03, ADSM-04, ZGM-08                                 |
+| Hourly prune of leftovers and old scratch          | V    | `wiring-housekeeping.ts` | the start rules; a worktree made in the last hour stays         | ADHK-08, ADHK-16, ADHK-17, ADLS-01                       |
+| Count of local branches                            | V    | `git-merge-check.ts`     | two numbers are logged; no branch is deleted                    | ZGB-01, ZGB-02, ZGB-03                                   |
+| Forced removal fails after the patch               | X    | `scratch-save.ts`        | kept, the reason names the patch                                | ADSS-09                                                  |
+| Git error during one scratch                       | X    | `scratch-prune.ts`       | kept with the reason, the others go on                          | ADSP-08                                                  |
+| `reset --hard`, `clean`, branch delete, stash      | S    | no code runs them        | none                                                            | the scan of `ze-factory` in `packages/tools/repo-checks` |
 
 ## W7 The start
 

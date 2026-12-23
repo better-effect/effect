@@ -15,6 +15,8 @@ export interface FilesSeed {
   readonly strayFiles?: Readonly<Record<string, string>>;
   readonly special?: Readonly<Record<string, 'link' | 'fifo'>>;
   readonly freeBytes?: number | undefined;
+  readonly changedAt?: Readonly<Record<string, number>>;
+  readonly failedRuns?: readonly string[];
 }
 
 export interface FakeFiles extends DirectorFiles {
@@ -148,7 +150,11 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
           runs.set(keyOf(dir, name), text);
           return ok(undefined);
         }),
-      exists: (dir, name) => wrap(() => ok(runs.has(keyOf(dir, name)))),
+      exists: (dir, name) =>
+        wrap(() => {
+          const key = keyOf(dir, name);
+          return ok(runs.has(key) || [...runs.keys()].some((each) => each.startsWith(`${key}/`)));
+        }),
       read: (dir, name) => wrap(() => ok(runs.get(keyOf(dir, name)))),
       readSafe: (dir, name, maxBytes) =>
         wrap(() => {
@@ -181,12 +187,13 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
         }),
       list: (dir) =>
         wrap(() =>
-          ok(
-            [...runs.keys()]
-              .filter((key) => key.startsWith(`${dir}/`))
-              .map((key) => key.slice(dir.length + 1))
-              .filter((name) => !name.includes('/')),
-          ),
+          ok([
+            ...new Set(
+              [...runs.keys()]
+                .filter((key) => key.startsWith(`${dir}/`))
+                .map((key) => key.slice(dir.length + 1).split('/')[0] ?? ''),
+            ),
+          ]),
         ),
       newestChange: (dir, ignore = []) =>
         wrap(() =>
@@ -201,6 +208,19 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
           ),
         ),
       modifiedAt: (dir, name) => wrap(() => ok(runs.has(keyOf(dir, name)) ? 0 : undefined)),
+      listRuns: (root) =>
+        wrap(() =>
+          ok(
+            [...runs.keys()]
+              .filter((key) => key.startsWith(`${root}/`) && key.endsWith('/run-id'))
+              .map((key) => key.slice(0, -'/run-id'.length))
+              .map((dir) => ({
+                dir,
+                changedAt: seed.changedAt?.[dir] ?? 0,
+                failed: seed.failedRuns?.includes(dir) ?? false,
+              })),
+          ),
+        ),
     },
     strays: {
       copy: (from, to) =>

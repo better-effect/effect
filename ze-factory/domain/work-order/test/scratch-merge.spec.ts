@@ -1,0 +1,134 @@
+import { run } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { HOOK_FILE } from '@better-effect/zf-worktrees';
+import { serialLock } from '@better-effect/zf-model';
+import {
+  fakeGit,
+  SAMPLE_RUN,
+  SAMPLE_RUN_DIR,
+  scriptedExec,
+  stopper,
+} from '@better-effect/zf-testkit';
+import type { FakeGit, GitSeed, ScriptedExec } from '@better-effect/zf-testkit';
+import { valueOf } from '@better-effect/zf-process-rules/testkit';
+import { memoryFolder } from '@better-effect/zf-state/testkit';
+import type { MemoryFolder } from '@better-effect/zf-state/testkit';
+import { scratchOf } from '../src/scratch-request.ts';
+import type { ScratchContext, ScratchTarget } from '../src/scratch-request.ts';
+
+const MERGED = 'd'.repeat(40);
+const SCRATCH_ROOT = `/main/.worktrees/scratch/${SAMPLE_RUN.replaceAll('/', '-')}`;
+const PATH = `${SCRATCH_ROOT}/red-review-12-scratch`;
+const TARGET: ScratchTarget = {
+  slot: 'mbp-worker-1',
+  state: 'red-review',
+  issue: 12,
+  branch: 'issue-12',
+  runId: SAMPLE_RUN,
+  runDir: SAMPLE_RUN_DIR,
+};
+const BASE = 'issue-branch-merged-with-main';
+
+interface Bed {
+  readonly context: ScratchContext;
+  readonly git: FakeGit;
+  readonly exec: ScriptedExec;
+  readonly files: MemoryFolder;
+}
+
+function bed(seed: GitSeed = {}): Bed {
+  const files = memoryFolder();
+  const controller = stopper();
+  const exec = scriptedExec(
+    {},
+    {
+      onCall: (input) => {
+        if (input.args.join(' ') === 'run prepare') {
+          files.texts.set(`${input.cwd ?? ''}/${HOOK_FILE}`, 'hook');
+        }
+      },
+    },
+  );
+  const git = fakeGit({ remote: { 'issue-12': 'c'.repeat(40) }, ...seed });
+  const context: ScratchContext = {
+    git,
+    exec,
+    files,
+    lock: serialLock(),
+    instance: 'inst-a',
+    mainClone: '/main',
+    worktreesFolder: '.worktrees',
+    nxCacheFolder: '.nx/cache',
+    builtFiles: [],
+    signal: controller.signal,
+  };
+  return { context, git, exec, files };
+}
+
+const methods = (b: Bed): readonly string[] => b.git.calls.map((call) => call.method);
+
+describe('scratch merged with main: unit tests generated from this BDD description: Given a review order with an issue branch on the remote, When a scratch worktree with the base issue-branch-merged-with-main is asked, Then the runner makes the merge commit in the object store first and stands a detached, clean worktree on it, with no merge in progress and no merge call in the worktree (ADSM-01), conflicts come from the merge and the tree is not installed (ADSM-02), a missing remote branch keeps the old failure and makes no commit (ADSM-03), a failing merge is a scratch failure that adds no worktree (ADSM-04), and the other bases make no merge commit (ADSM-05)', () => {
+  it('[ADSM-01] a clean merge makes one commit, stands the detached worktree on it and calls no merge in the worktree (valid)', async () => {
+    const b = bed({
+      mergedCommits: { 'origin/issue-12|origin/main': { sha: MERGED, conflicts: [] } },
+    });
+    const out = valueOf(await run(scratchOf(b.context, TARGET, BASE)));
+    expect(b.git.calls.find((call) => call.method === 'mergedCommit')?.args).toStrictEqual([
+      'origin/issue-12',
+      'origin/main',
+      'scratch merge of #12',
+    ]);
+    expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
+      { kind: 'detached', path: PATH, commitish: MERGED },
+    ]);
+    expect(methods(b)).not.toContain('merge');
+    expect(out.info).toStrictEqual({ path: PATH, base: BASE, conflicts: [], prepared: true });
+    expect(b.exec.calls.length).toBeGreaterThan(0);
+  });
+
+  it('[ADSM-02] a merge with conflicts lists the files, skips the install and still stands the worktree on the commit (valid)', async () => {
+    const b = bed({
+      mergedCommits: {
+        'origin/issue-12|origin/main': { sha: MERGED, conflicts: ['a.ts', 'src/c.ts'] },
+      },
+    });
+    const out = valueOf(await run(scratchOf(b.context, TARGET, BASE)));
+    expect(out.info?.conflicts).toStrictEqual(['a.ts', 'src/c.ts']);
+    expect(out.info?.prepared).toBe(false);
+    expect(b.exec.calls).toHaveLength(0);
+    expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
+      { kind: 'detached', path: PATH, commitish: MERGED },
+    ]);
+    expect(methods(b)).not.toContain('status');
+  });
+
+  it('[ADSM-03] no remote branch keeps the old failure and makes no commit (invalid)', async () => {
+    const b = bed({ remote: {} });
+    const out = valueOf(await run(scratchOf(b.context, TARGET, BASE)));
+    expect(out.failed).toStrictEqual(['no remote branch issue-12']);
+    expect(methods(b)).not.toContain('mergedCommit');
+    expect(methods(b)).not.toContain('addWorktree');
+  });
+
+  it('[ADSM-04] a merge that fails is a scratch failure and no worktree is added (exceptional)', async () => {
+    const b = bed();
+    b.git.failNext('mergedCommit', 'fatal: refusing to merge unrelated histories');
+    const out = valueOf(await run(scratchOf(b.context, TARGET, BASE)));
+    expect(out.info).toBeUndefined();
+    expect(out.failed[0]).toContain('the merge with main failed');
+    expect(methods(b)).not.toContain('addWorktree');
+    expect(b.files.texts.has(`${SAMPLE_RUN_DIR}/scratch-worktrees.jsonl`)).toBe(false);
+  });
+
+  it('[ADSM-05] the bases origin/main and issue-branch make no merge commit, and a second ask of the merged base reuses the worktree (valid)', async () => {
+    const plain = bed();
+    valueOf(await run(scratchOf(plain.context, TARGET, 'origin/main')));
+    valueOf(await run(scratchOf(plain.context, { ...TARGET, issue: 13 }, 'issue-branch')));
+    expect(methods(plain)).not.toContain('mergedCommit');
+    const again = bed();
+    valueOf(await run(scratchOf(again.context, TARGET, BASE)));
+    valueOf(await run(scratchOf(again.context, TARGET, BASE)));
+    expect(methods(again).filter((name) => name === 'mergedCommit')).toHaveLength(1);
+    expect(methods(again).filter((name) => name === 'addWorktree')).toHaveLength(1);
+  });
+});

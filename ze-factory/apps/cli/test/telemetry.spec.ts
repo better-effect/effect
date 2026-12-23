@@ -107,7 +107,7 @@ describe('telemetry: unit tests generated from this BDD description: Given the J
       '--window',
       '12',
       '--hung-tool',
-      '20',
+      '40',
       '--hung-model',
       '10',
       '--all',

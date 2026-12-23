@@ -15,7 +15,7 @@ import {
   STALE_HINT,
 } from './model.ts';
 import { vendorOf } from './vendors.ts';
-import type { Board, Candidate, Details, Pick, PickTrace, Worker } from './model.ts';
+import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
 import { markerOf, newest } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
@@ -321,9 +321,12 @@ export function choose(
   limit: number = DEFAULT_LIMIT,
   trace?: PickTrace,
   pool?: PickPool,
+  wip: HeldLimits = {},
 ): Op<readonly Pick[]> {
   return op('choose')(async (ctx) => {
-    const listed = await ctx.use(conflictFirst(candidates(board, worker, trace), details, trace));
+    const listed = await ctx.use(
+      conflictFirst(candidates(board, worker, trace, wip), details, trace),
+    );
     trace?.ranked?.(listed);
     const found = new Map<number, Pick | undefined>();
     const pickFor = async (candidate: Candidate): Promise<Pick | undefined> => {

@@ -229,6 +229,25 @@ describe('main wiring of the trusted logins: unit tests generated from this BDD 
     });
   });
 
+  it('[ZFC-17] the default branch that the start read is passed into the git input (valid)', () => {
+    const base = { PATH: '/bin', GH_TOKEN: undefined };
+    const input = gitInputOf(
+      { mainClone: '/work/effect', exec: REAL_EXEC, env: base },
+      'octo/repo',
+      undefined,
+      'trunk',
+    );
+    expect(input.defaultBranch).toBe('trunk');
+    expect(input.network).toStrictEqual({ kind: 'repository', repository: 'octo/repo' });
+  });
+
+  it('[ZFC-18] a default branch that was not read, or an empty one, leaves the git input without it (invalid, exceptional)', () => {
+    const parts = { mainClone: '/work/effect', exec: REAL_EXEC, env: { PATH: '/bin' } };
+    expect('defaultBranch' in gitInputOf(parts, 'octo/repo')).toBe(false);
+    expect('defaultBranch' in gitInputOf(parts, 'octo/repo', undefined, undefined)).toBe(false);
+    expect('defaultBranch' in gitInputOf(parts, 'octo/repo', undefined, '')).toBe(false);
+  });
+
   it('[ZFC-12b] the main clone is found with the hardened base environment: the path and the home stay, a token and a repository variable go (valid, invalid)', async () => {
     const seen: ExecInput[] = [];
     const recording: Exec = (input) => async () => {

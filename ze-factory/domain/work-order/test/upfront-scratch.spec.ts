@@ -113,8 +113,8 @@ describe('upfront scratch worktree: unit tests generated from this BDD descripti
     expect(b.files.texts.has(LIST)).toBe(false);
   });
 
-  it('[ADUS-03] a prepare that fails twice gives no input file and no list line, and the order goes on (invalid)', async () => {
-    const b = bed({ codes: { [INSTALL]: [1, 1] } });
+  it('[ADUS-03] a prepare that fails three times gives no input file and no list line, and the order goes on (invalid)', async () => {
+    const b = bed({ codes: { [INSTALL]: [1, 1, 1] } });
     const out = valueOf(await run(upfrontInputs(b.context, TARGET)));
     expect(out).toStrictEqual({ kind: 'measured', refs: [] });
     expect(b.files.texts.has(LIST)).toBe(false);

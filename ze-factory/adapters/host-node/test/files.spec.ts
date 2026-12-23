@@ -207,10 +207,11 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     for (const name of kept) expect(existsSync(path.join(home, name))).toBe(true);
   });
 
-  it('[ADF-20] the lock rotates an event log over the limit to events.1.jsonl and replaces an older rotated log, and a small log stays (valid)', async () => {
+  it('[ADF-20] the lock moves an event log over the limit up the chain events.1.jsonl, events.2.jsonl and so on, and a small log stays (valid)', async () => {
     mkdirSync(home, { recursive: true });
     const events = path.join(home, HOME_FILES.events);
     const rotated = path.join(home, EVENTS_ROTATED_FILE);
+    const second = path.join(home, 'events.2.jsonl');
     writeFileSync(events, 'x'.repeat(100));
     writeFileSync(rotated, 'old');
     expect(valueOf(await runOp(filesOf(OWN_PID, [OWN_PID], 1000).state.lock()))).toBe('locked');
@@ -220,6 +221,7 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(valueOf(await runOp(filesOf(OWN_PID, [OWN_PID], 50).state.lock()))).toBe('locked');
     expect(existsSync(events)).toBe(false);
     expect(readFileSync(rotated, 'utf8')).toBe('x'.repeat(100));
+    expect(readFileSync(second, 'utf8')).toBe('old');
   });
 
   it('[ADF-05] a lock of a dead pid is taken over', async () => {

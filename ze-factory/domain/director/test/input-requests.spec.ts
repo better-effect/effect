@@ -282,8 +282,9 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     const b = bed({
       git: {
         remote: { 'issue-12': 'b'.repeat(40) },
-        merge: 'conflict',
-        status: ['UU a.ts', 'M  b.ts', 'AA c.ts'],
+        mergedCommits: {
+          'origin/issue-12|origin/main': { sha: 'd'.repeat(40), conflicts: ['a.ts', 'c.ts'] },
+        },
       },
     });
     const out = followUp(
@@ -329,8 +330,8 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(b.files.texts.get(`${INPUTS}/scratch-worktree.txt`)).toContain('no remote branch');
   });
 
-  it('[ADIR-15] a scratch worktree whose install fails twice: a note names the failed step and the log', async () => {
-    const exec = scriptedExec({ 'pnpm install --frozen-lockfile --prefer-offline': [1, 1] });
+  it('[ADIR-15] a scratch worktree whose install fails three times: a note names the failed step and the log', async () => {
+    const exec = scriptedExec({ 'pnpm install --frozen-lockfile --prefer-offline': [1, 1, 1] });
     const b = bed({ exec });
     const out = followUp(await answer(b, [{ kind: 'scratch-worktree', base: 'origin/main' }]));
     expect(b.files.texts.get(`${INPUTS}/scratch-worktree.txt`)).toContain('prepare-failed');

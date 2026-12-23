@@ -96,7 +96,7 @@ describe('director tuning: unit tests generated from this BDD description: Given
     expect(gateTimesOf(tuning, 'toString')).toStrictEqual(DEFAULT_GATE_TIMES);
   });
 
-  it('[ADHO-16] the tracker wait is 2000 ms for every failure and attempt, and a ceiling under it cuts it (valid, exceptional)', () => {
+  it('[ADHO-16] the tracker wait starts at 2000 ms, grows with the attempt, and a ceiling under it cuts it (valid, exceptional)', () => {
     const failure = new TrackerError({
       message: 'x',
       class: 'rate-limited',
@@ -104,7 +104,8 @@ describe('director tuning: unit tests generated from this BDD description: Given
       write: false,
     });
     expect(trackerWaitMs(failure, 1, 300_000)).toBe(2000);
-    expect(trackerWaitMs(failure, 9, 300_000)).toBe(2000);
+    expect(trackerWaitMs(failure, 2, 300_000)).toBe(10_000);
+    expect(trackerWaitMs(failure, 9, 300_000)).toBe(300_000);
     expect(trackerWaitMs(failure, 0, 1000)).toBe(1000);
   });
 });

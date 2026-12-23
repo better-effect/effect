@@ -107,11 +107,15 @@ describe('schemas: unit tests generated from this BDD description: Given a state
     expect(problems).toStrictEqual(['#/version: expected 1']);
   });
 
-  it('[ADS-06] the sample work order passes, and a wrong limit or a missing field is named', () => {
+  it('[ADS-06] the sample work order passes, and a limit of another count passes, a wrong limit type or a missing field is named', () => {
     expect(workOrderProblems(sampleOrder())).toStrictEqual([]);
     expect(isWorkOrder(sampleOrder())).toBe(true);
-    const wrongLimit = { ...sampleOrder(), limits: { inputRounds: 6, gateRounds: 3 } };
-    expect(workOrderProblems(wrongLimit)).toStrictEqual(['#/limits/inputRounds: expected 5']);
+    const otherLimit = { ...sampleOrder(), limits: { inputRounds: 7, gateRounds: 4 } };
+    expect(workOrderProblems(otherLimit)).toStrictEqual([]);
+    const wrongLimit = { ...sampleOrder(), limits: { inputRounds: 'x', gateRounds: 3 } };
+    expect(workOrderProblems(wrongLimit)).toStrictEqual([
+      '#/limits/inputRounds: expected type integer',
+    ]);
     const missing = Object.fromEntries(
       Object.entries(sampleOrder()).filter(([name]) => name !== 'rules'),
     );

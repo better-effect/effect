@@ -38,6 +38,7 @@ export class TrackerError extends NamedError('TrackerError')<{
   readonly class: FailureClass;
   readonly status: number | undefined;
   readonly write: boolean;
+  readonly retryAfterMs?: number | undefined;
 }> {}
 
 export class GitError extends NamedError('GitError')<{

@@ -3,11 +3,11 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Outcome, StateError } from '@better-effect/zf-model';
 import type { LoopMemory, WiringContext } from './loop-context.ts';
-import { RUN_FILES, KILL_GRACE_MS } from '@better-effect/zf-model';
+import { RUN_FILES, KILL_GRACE_MS, runIDOfFolder } from '@better-effect/zf-model';
 import type { FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
 import { finishRun } from './finish.ts';
 import type { BeatEnd, BeatHandle, Claimed } from '@better-effect/zf-claims';
-import type { FinishInput, FinishOutcome, RunControls } from './steps.ts';
+import type { FinishInput, FinishOutcome, RunControls, RunSummary } from './steps.ts';
 
 export type BeatStarter = (claimed: Claimed, onEnd: (end: BeatEnd) => void) => BeatHandle;
 
@@ -36,12 +36,30 @@ export function dropBeat(memory: LoopMemory, slot: string): void {
   memory.ended.delete(slot);
 }
 
+export const LEDGER_MAX = 500;
+
+export function pushLedger(memory: LoopMemory, summary: RunSummary): void {
+  memory.ledgerCounts.set(summary.outcome, (memory.ledgerCounts.get(summary.outcome) ?? 0) + 1);
+  memory.ledger.push(summary);
+  if (memory.ledger.length > LEDGER_MAX) memory.ledger.splice(0, memory.ledger.length - LEDGER_MAX);
+}
+
+function forgetRun(memory: LoopMemory, slot: string, runDir: string): void {
+  const runID = runIDOfFolder(runDir);
+  if (runID !== undefined) memory.defects.delete(runID);
+  memory.defected.delete(slot);
+  for (const key of memory.releaseSaid) {
+    if (key.startsWith(`${slot}:`)) memory.releaseSaid.delete(key);
+  }
+}
+
 export function noteFinished(
   memory: LoopMemory,
   slot: string,
   result: Extract<FinishResult, { kind: 'finished' }>,
 ): void {
-  memory.ledger.push(result.summary);
+  pushLedger(memory, result.summary);
+  forgetRun(memory, slot, result.runDir);
   memory.endTranscript.set(slot, `${result.runDir}/${RUN_FILES.transcript}`);
   if (result.fatal !== undefined) memory.fatal = result.fatal;
   dropBeat(memory, slot);

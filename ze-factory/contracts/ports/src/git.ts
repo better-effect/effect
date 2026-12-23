@@ -45,6 +45,14 @@ export interface CommitRange {
   readonly exclude: readonly string[];
   readonly noMerges: boolean;
 }
+export interface MergedCommit {
+  readonly sha: string;
+  readonly conflicts: readonly string[];
+}
+export interface BranchCount {
+  readonly all: number;
+  readonly merged: number;
+}
 export interface GitPort {
   commonDir: (cwd: string) => Op<string, GitError>;
   fetch: (refspec?: string) => Op<void, GitError>;
@@ -102,4 +110,6 @@ export interface GitPort {
   mergeCheck: (ours: string, theirs: string) => Op<MergeCheck, GitError>;
   listCommits: (cwd: string, range: CommitRange) => Op<readonly string[], GitError>;
   parentsOf: (cwd: string, sha: string) => Op<readonly string[], GitError>;
+  branchCount: (pattern: string, mergedInto: string) => Op<BranchCount, GitError>;
+  mergedCommit: (ours: string, theirs: string, message: string) => Op<MergedCommit, GitError>;
 }

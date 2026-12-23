@@ -81,6 +81,7 @@ export type {
   Candidate,
   Comment,
   Details,
+  HeldLimits,
   Issue,
   Pick,
   PullRequest,

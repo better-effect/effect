@@ -35,11 +35,12 @@ import type { RunFiles } from '@better-effect/zf-state';
 import { checksOfState } from './snapshot.ts';
 import type { StopSignal, BaseStand, StandingOf } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
+import type { OrderTuning } from './order-tuning.ts';
 import type { MadeTree } from './tree-facts.ts';
 import { orderKindOf, orderRulesOf } from './order-rules.ts';
 import type { Op } from '@better-effect/kernel';
 
-export interface PrepareContext {
+export interface PrepareContext extends OrderTuning {
   readonly tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort;
   readonly git: GitPort;
   readonly exec: Exec;
@@ -51,7 +52,6 @@ export interface PrepareContext {
   readonly nxCacheFolder: string;
   readonly builtFiles: readonly string[];
   readonly questionQueue: number;
-  readonly measureMs?: number;
   readonly hostRules: readonly string[];
   readonly base: BaseStand;
   readonly markerTexts: readonly MarkerText[];
@@ -167,7 +167,7 @@ export function orderOf(parts: OrderParts): WorkOrder {
     facts: factsOf(parts),
     inputs: parts.inputs,
     allowedEffects: allowedEffectsOf(claimed.state),
-    limits: { inputRounds: MAX_INPUT_ROUNDS, gateRounds: MAX_GATE_ROUNDS },
+    limits: context.limits ?? { inputRounds: MAX_INPUT_ROUNDS, gateRounds: MAX_GATE_ROUNDS },
     rules: orderRulesOf(
       worktree?.record.path ?? null,
       context.hostRules,

@@ -1,4 +1,4 @@
-import { map, recover } from '@better-effect/core';
+import { all, map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
@@ -16,6 +16,7 @@ import type { DiffRead, InputFile, TransitionRowView } from './inputs.ts';
 import { linkedIssuesText } from './linked-issues.ts';
 import { nextQuestionText } from './next-question.ts';
 import { readBranch } from './branch-inputs.ts';
+import type { BranchFacts } from './branch-inputs.ts';
 import { groupFacts, removedAtOf } from './queue-group.ts';
 import type { GroupFacts } from './queue-group.ts';
 import { historyText, threadsText, wantsHistory, wantsThreads } from './thread-inputs.ts';
@@ -107,36 +108,56 @@ function readLogs(
   });
 }
 
+interface DiffAndBranch {
+  readonly diff: DiffRead | undefined;
+  readonly branch: BranchFacts | undefined;
+}
+
+function diffAndBranch(git: GitPort, input: CollectInput): Op<DiffAndBranch> {
+  return op('diff-and-branch')(async (ctx) => {
+    if (input.state === 'decide') return { diff: undefined, branch: undefined };
+    const diff = await ctx.use(readDiff(git, input));
+    const files = diff?.kind === 'diff' ? diff.files : [];
+    const branch = await ctx.use(readBranch(git, input, files));
+    return { diff, branch };
+  });
+}
+
+export const COLLECT_CONCURRENCY = 6;
+
 export function collectInputs(
   tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
   git: GitPort,
   input: CollectInput,
 ): Op<readonly InputFile[]> {
   return op('collect-inputs')(async (ctx) => {
-    const { failedLogs, group } = await ctx.use(readLogs(tracker, input));
-    const diff = input.state === 'decide' ? undefined : await ctx.use(readDiff(git, input));
-    const files = diff?.kind === 'diff' ? diff.files : [];
-    const branch =
-      input.state === 'decide' ? undefined : await ctx.use(readBranch(git, input, files));
-    const linked = await ctx.use(linkedIssuesText(tracker, input.markerTexts, input.snapshot));
-    const nextQuestion = await ctx.use(nextQuestionText(tracker, input.questionQueue));
     const pull = input.snapshot.pull?.number;
-    const threads = wantsThreads(input.state, pull)
-      ? await ctx.use(threadsText(tracker, pull))
-      : undefined;
-    const history = wantsHistory(input.state)
-      ? await ctx.use(historyText(tracker, input.snapshot.issue.number))
-      : undefined;
+    const none = op('collect-none')(async () => Promise.resolve(undefined));
+    const read = await ctx.use(
+      all(
+        {
+          logs: readLogs(tracker, input),
+          diff: diffAndBranch(git, input),
+          linked: linkedIssuesText(tracker, input.markerTexts, input.snapshot),
+          nextQuestion: nextQuestionText(tracker, input.questionQueue),
+          threads: wantsThreads(input.state, pull) ? threadsText(tracker, pull) : none,
+          history: wantsHistory(input.state)
+            ? historyText(tracker, input.snapshot.issue.number)
+            : none,
+        },
+        { concurrency: COLLECT_CONCURRENCY },
+      ),
+    );
     return inputFilesOf({
       ...input,
-      failedLogs,
-      diff,
-      branch,
-      group,
-      linked,
-      nextQuestion,
-      threads,
-      history,
+      failedLogs: read.logs.failedLogs,
+      diff: read.diff.diff,
+      branch: read.diff.branch,
+      group: read.logs.group,
+      linked: read.linked,
+      nextQuestion: read.nextQuestion,
+      threads: read.threads,
+      history: read.history,
     });
   });
 }

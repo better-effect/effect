@@ -7,6 +7,7 @@ export type { Exec, ExecInput, ExecOutput } from './exec.ts';
 export type {
   AnswerFile,
   DirectorFiles,
+  RunFolderInfo,
   RunFolderPort,
   SafeRead,
   SafeRefusal,
@@ -17,12 +18,14 @@ export type {
 export type { HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
 export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
 export type {
+  BranchCount,
   CommitRange,
   ConfigFinding,
   GitPort,
   LocalBranch,
   MergeCheck,
   MergeMode,
+  MergedCommit,
   ProcessEntry,
   ShaPush,
   WorktreeAdd,

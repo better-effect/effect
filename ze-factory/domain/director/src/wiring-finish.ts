@@ -130,6 +130,7 @@ export function finishDepsOf(
     cooldownMs: limits.itemCooldown,
     failureWindowMs: limits.itemFailureWindow,
     pausedRounds: pausedRoundsOf(c),
+    rounds: tuningOf(c).rounds,
     stopped: () => c.memory.signal.kind === 'now',
     capCut: () => c.memory.signal.kind === 'now' && c.memory.signal.reason === 'cap',
     commands: {

@@ -264,10 +264,15 @@ function waitingIn(board: Board, states: readonly string[]): number {
     .length;
 }
 
-function heldStates(board: Board): readonly string[] {
+export interface HeldLimits {
+  readonly plan?: number | undefined;
+  readonly code?: number | undefined;
+}
+
+function heldStates(board: Board, wip: HeldLimits): readonly string[] {
   const held: string[] = [];
-  if (waitingIn(board, STAGES_AFTER_PLAN) >= PLAN_REVIEW_LIMIT) held.push('plan');
-  if (waitingIn(board, STAGES_AFTER_RED) >= CODE_QUEUE_LIMIT) held.push('red');
+  if (waitingIn(board, STAGES_AFTER_PLAN) >= (wip.plan ?? PLAN_REVIEW_LIMIT)) held.push('plan');
+  if (waitingIn(board, STAGES_AFTER_RED) >= (wip.code ?? CODE_QUEUE_LIMIT)) held.push('red');
   return held;
 }
 
@@ -275,9 +280,10 @@ export function candidates(
   board: Board,
   worker: Worker | undefined,
   trace?: PickTrace,
+  wip: HeldLimits = {},
 ): readonly Candidate[] {
   const pulls = pullsByIssue(board.pulls);
-  const full = heldStates(board);
+  const full = heldStates(board, wip);
   const found: Candidate[] = [];
   for (const issue of board.issues) {
     const state = stateOf(issue);

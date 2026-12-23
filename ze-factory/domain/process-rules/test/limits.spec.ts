@@ -105,7 +105,14 @@ describe('limits: unit tests generated from this BDD description: Given the text
 
   it('[ADLI-06] empty text gives every default and names every time key', () => {
     const { limits, missing } = limitsOf('');
-    expect(missing).toStrictEqual(TIME_KEYS.map((entry) => entry.key));
+    expect(missing).toStrictEqual([
+      ...TIME_KEYS.map((entry) => entry.key),
+      'failed-runs',
+      'failed-passes',
+      'input-rounds',
+      'gate-rounds',
+      'prepare-step',
+    ]);
     expect(limits.retry).toStrictEqual(DEFAULT_RETRY);
     expect(limits.wipPlan).toBeUndefined();
     expect(limitOf('', 'lease')).toStrictEqual({ kind: 'invalid', line: undefined });
@@ -169,7 +176,7 @@ describe('limits of the fix program: unit tests generated from this BDD descript
         'sync-website': 600_000,
         hooks: 300_000,
       },
-      prepareAttempts: 2,
+      prepareAttempts: 3,
     };
     for (const text of [REAL_FILE, '', '- `failed-runs`: nonsense']) {
       const { limits } = limitsOf(text);
@@ -182,5 +189,152 @@ describe('limits of the fix program: unit tests generated from this BDD descript
         prepareAttempts: limits.prepareAttempts,
       }).toStrictEqual(expected);
     }
+  });
+
+  it('[ADLI-26] the real limits file gives failed-runs 3 in a row and 6 in 30 minutes, failed-passes 3, input-rounds 5 and gate-rounds 3 (valid)', () => {
+    const { limits, missing } = limitsOf(REAL_FILE);
+    expect(limits.failedRuns).toStrictEqual({
+      slotInRow: 3,
+      runnerCount: 6,
+      runnerWindowMs: 1_800_000,
+    });
+    expect([limits.failedPasses, limits.inputRounds, limits.gateRounds]).toStrictEqual([3, 5, 3]);
+    expect(missing).toStrictEqual([]);
+  });
+
+  it('[ADLI-27] a changed failed-runs line gives its own numbers to the slot and to the runner (valid)', () => {
+    const text =
+      '- `failed-runs`: 4 failed runs in a row stop a slot. 9 failed runs in 45 minutes, over all slots of a runner, stop the runner.';
+    expect(limitsOf(text).limits.failedRuns).toStrictEqual({
+      slotInRow: 4,
+      runnerCount: 9,
+      runnerWindowMs: 2_700_000,
+    });
+  });
+
+  it('[ADLI-28] a failed-runs line with only one of the two rules keeps the defaults and names the key (invalid)', () => {
+    const { limits, missing } = limitsOf('- `failed-runs`: 4 failed runs in a row stop a slot.');
+    expect(limits.failedRuns).toStrictEqual({
+      slotInRow: 3,
+      runnerCount: 6,
+      runnerWindowMs: 1_800_000,
+    });
+    expect(missing).toContain('failed-runs');
+  });
+
+  it('[ADLI-29] failed-passes, input-rounds and gate-rounds read the count at the start of their line (valid)', () => {
+    const { limits, missing } = limitsOf(
+      [
+        '- `failed-passes`: 5. A job slot rests.',
+        '- `input-rounds`: 7. At most this many rounds.',
+        '- `gate-rounds`: 4. At most this many follow-ups.',
+      ].join('\n'),
+    );
+    expect([limits.failedPasses, limits.inputRounds, limits.gateRounds]).toStrictEqual([5, 7, 4]);
+    expect(missing).not.toContain('failed-passes');
+    expect(missing).not.toContain('input-rounds');
+    expect(missing).not.toContain('gate-rounds');
+  });
+
+  it('[ADLI-30] a count line with no number or with a zero keeps the default and names the key (invalid)', () => {
+    const { limits, missing } = limitsOf(
+      [
+        '- `failed-passes`: many. A job slot rests.',
+        '- `input-rounds`: 0. At most this many rounds.',
+        '- `gate-rounds`: -2. At most this many follow-ups.',
+      ].join('\n'),
+    );
+    expect([limits.failedPasses, limits.inputRounds, limits.gateRounds]).toStrictEqual([3, 5, 3]);
+    expect(missing).toStrictEqual(
+      expect.arrayContaining(['failed-passes', 'input-rounds', 'gate-rounds']),
+    );
+  });
+
+  it('[ADLI-31] the prepare-step line gives each step time and the number of attempts (valid)', () => {
+    const text =
+      '- `prepare-step`: One attempt of a prepare step ends after its time: install 25 minutes, build-lint 35 minutes, build-core 31 minutes, sync-website 12 minutes, hooks 6 minutes. A step has at most 4 attempts.';
+    const { limits, missing } = limitsOf(text);
+    expect(limits.prepareStepMs).toStrictEqual({
+      install: 1_500_000,
+      'build-lint': 2_100_000,
+      'build-core': 1_860_000,
+      'sync-website': 720_000,
+      hooks: 360_000,
+    });
+    expect(limits.prepareAttempts).toBe(4);
+    expect(missing).not.toContain('prepare-step');
+  });
+
+  it('[ADLI-32] a prepare-step line that lacks one step or the attempts keeps every default and names the key (invalid)', () => {
+    const noHooks =
+      '- `prepare-step`: install 25 minutes, build-lint 35 minutes, build-core 31 minutes, sync-website 12 minutes. A step has at most 4 attempts.';
+    const noAttempts =
+      '- `prepare-step`: install 25 minutes, build-lint 35 minutes, build-core 31 minutes, sync-website 12 minutes, hooks 6 minutes.';
+    for (const text of [noHooks, noAttempts]) {
+      const { limits, missing } = limitsOf(text);
+      expect(limits.prepareStepMs['install']).toBe(1_200_000);
+      expect(limits.prepareAttempts).toBe(3);
+      expect(missing).toContain('prepare-step');
+    }
+  });
+
+  it('[ADLI-33] a duration in days or in seconds parses: 3 days and 90 seconds (valid)', () => {
+    expect(limitOf('- `cap-drain`: The drain waits 3 days.', 'cap-drain')).toStrictEqual({
+      kind: 'valid',
+      value: 259_200_000,
+    });
+    expect(limitOf('- `breaker`: It cools down for 90 seconds.', 'breaker')).toStrictEqual({
+      kind: 'valid',
+      value: 90_000,
+    });
+    expect(limitOf('- `lease`: A lease is 1 day.', 'lease')).toStrictEqual({
+      kind: 'valid',
+      value: 86_400_000,
+    });
+  });
+
+  it('[ADLI-34] a duration of zero is invalid and names its line (invalid)', () => {
+    const line = '- `lease`: A claim lease is 0 minutes.';
+    expect(limitOf(line, 'lease')).toStrictEqual({ kind: 'invalid', line });
+    expect(limitsOf(line).missing).toContain('lease');
+    expect(limitsOf(line).limits.lease).toBe(1_800_000);
+  });
+
+  it('[ADLI-35] the real limits file gives hung-tool 40 minutes and pick-wait 2 minutes (valid)', () => {
+    const { limits } = limitsOf(REAL_FILE);
+    expect(limits.hungTool).toBe(2_400_000);
+    expect(limits.pickWait).toBe(120_000);
+    expect(PICK_WAIT_MS).toBe(120_000);
+  });
+
+  it('[ADLI-36] the real prepare-step line gives the five times and 3 attempts (valid)', () => {
+    const { limits } = limitsOf(REAL_FILE);
+    expect(limits.prepareStepMs).toStrictEqual({
+      install: 1_200_000,
+      'build-lint': 1_800_000,
+      'build-core': 1_800_000,
+      'sync-website': 600_000,
+      hooks: 300_000,
+    });
+    expect(limits.prepareAttempts).toBe(3);
+  });
+
+  it('[ADLI-37] a text that has none of the new keys gives the defaults and names the five keys, in this order (exceptional)', () => {
+    const { missing } = limitsOf(REAL_TEXT);
+    expect(missing.slice(-5)).toStrictEqual([
+      'failed-runs',
+      'failed-passes',
+      'input-rounds',
+      'gate-rounds',
+      'prepare-step',
+    ]);
+  });
+
+  it('[ADLI-38] a failed-runs line with a zero count keeps the defaults (exceptional)', () => {
+    const text =
+      '- `failed-runs`: 0 failed runs in a row stop a slot. 0 failed runs in 0 minutes stop the runner.';
+    const { limits, missing } = limitsOf(text);
+    expect(limits.failedRuns.slotInRow).toBe(3);
+    expect(missing).toContain('failed-runs');
   });
 });

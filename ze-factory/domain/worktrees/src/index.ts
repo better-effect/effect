@@ -1,8 +1,8 @@
 export { standOnBase } from './base-stand.ts';
 export type { BaseStand } from './base-stand.ts';
 export { HOOK_FILE, prepareEnv, prepareWorktree } from './prepare.ts';
-export type { StopSignal } from './prepare.ts';
-export { scratchPlan, scratchRootOf, worktreePlan } from './worktree-plan.ts';
+export type { PrepareTimes, StopSignal } from './prepare.ts';
+export { SCRATCH_SUBFOLDER, scratchPlan, scratchRootOf, worktreePlan } from './worktree-plan.ts';
 export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
 export { shaBaseOf, shaOfBase } from './scratch-base.ts';
 export type { ScratchBase, ShaBase } from './scratch-base.ts';

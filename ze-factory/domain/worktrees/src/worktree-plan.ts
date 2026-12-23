@@ -123,6 +123,7 @@ export interface ScratchInput {
   readonly base: ScratchBase;
   readonly taken: ReadonlySet<string>;
   readonly root: string;
+  readonly commitish?: string;
 }
 
 export const NAME_SUFFIX_LIMIT = 9;
@@ -299,7 +300,8 @@ export function scratchPlan(input: ScratchInput): WorktreePlan {
   const name = nameOf(`${input.state}-${String(input.issue)}-scratch`, input.taken);
   if (name === undefined) return { kind: 'no-name' };
   const sha = shaOfBase(input.base);
-  const commitish = sha ?? (input.base === 'origin/main' ? MAIN_REF : `origin/${input.branch}`);
+  const commitish =
+    sha ?? input.commitish ?? (input.base === 'origin/main' ? MAIN_REF : `origin/${input.branch}`);
   return {
     kind: 'add',
     row: 10,

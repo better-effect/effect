@@ -6,9 +6,11 @@ import type {
   CommitRange,
   ConfigFinding,
   GitPort,
+  BranchCount,
   LocalBranch,
   MergeCheck,
   MergeMode,
+  MergedCommit,
   ProcessEntry,
   ShaPush,
   WorktreeAdd,
@@ -58,6 +60,8 @@ export interface GitSeed {
   readonly admins?: Readonly<Record<string, string | null>>;
   readonly gitFiles?: Readonly<Record<string, string>>;
   readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
+  readonly mergedCommits?: Readonly<Record<string, MergedCommit>>;
+  readonly branchCounts?: Readonly<Record<string, BranchCount>>;
   readonly commitLists?: Readonly<Record<string, readonly string[]>>;
   readonly parents?: Readonly<Record<string, readonly string[]>>;
   readonly known?: readonly string[];
@@ -328,6 +332,14 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         [ours, theirs].some(refInvalid)
           ? refused('ref-invalid', [ours, theirs])
           : ok(seed.mergeChecks?.[`${ours}|${theirs}`] ?? { kind: 'clean', tree: FAKE_TREE }),
+      ),
+    mergedCommit: (ours, theirs, message) =>
+      inv('mergedCommit', [ours, theirs, message], () =>
+        ok(seed.mergedCommits?.[`${ours}|${theirs}`] ?? { sha: FAKE_SHA, conflicts: [] }),
+      ),
+    branchCount: (pattern, mergedInto) =>
+      inv('branchCount', [pattern, mergedInto], () =>
+        ok(seed.branchCounts?.[`${pattern}|${mergedInto}`] ?? { all: 0, merged: 0 }),
       ),
     listCommits: (cwd, range) =>
       inv('listCommits', [cwd, { ...range }], () =>
