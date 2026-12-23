@@ -1,6 +1,7 @@
 export { beatInputOf, startBeat } from './beat.ts';
 export type { BeatPorts } from './beat.ts';
 export { PICK_LIMIT, holdOf, orderLines } from './candidate-order.ts';
+export { probeAllowance, slotHeld } from './candidate-holds.ts';
 export { createCandidateMemory } from './candidate-ports.ts';
 export type { CandidateMemory, CandidatePorts } from './candidate-ports.ts';
 export { eligibilityView } from './candidate-snapshot.ts';
