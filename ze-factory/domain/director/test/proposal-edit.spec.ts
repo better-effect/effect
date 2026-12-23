@@ -142,6 +142,28 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
     expect(called(b, 'commitStaged')).toBe(false);
   });
 
+  it('[PRE-15] a change over a clean worktree that holds the work of an earlier run is taken as that work: the head is recorded as the proposal with no commit and no refusal, also when the base is an older commit; a dirty worktree with an old base stays stale (valid, invalid)', async () => {
+    const resumed = {
+      workflow: { name: 'Features', expedited: false },
+      inputs: [{ name: 'resumed-worktree.md', path: '/run/inputs/resumed-worktree.md', what: 'w' }],
+    };
+    const clean = seedOf({ git: { head: base, status: [] }, orderPatch: resumed });
+    const same = await started(clean);
+    await runFinish(same);
+    expect(said(same)).not.toContain(NO_CHANGE_TEXT);
+    expect(called(same, 'commitStaged')).toBe(false);
+    expect(proposalOf(same)?.head).toBe(base);
+    const old = { ...change, base: 'a'.repeat(40) };
+    const older = await started(clean, { ...RESULT_BASE, change: old });
+    await runFinish(older);
+    expect(said(older)).not.toContain('Stale change');
+    expect(proposalOf(older)?.head).toBe(base);
+    const dirty = await started(seedOf({ orderPatch: resumed }), { ...RESULT_BASE, change: old });
+    await runFinish(dirty);
+    expect(said(dirty)).toContain('Stale change');
+    expect(proposalOf(dirty)).toBeUndefined();
+  });
+
   it('[PRE-03] more than 100 changed files are refused with their count (invalid)', async () => {
     const lines = Array.from({ length: MAX_EDIT_PATHS + 1 }, (_, i) => ` M src/f${String(i)}.ts`);
     const b = committing(await started(seedOf({ git: { head: base, status: lines } })));

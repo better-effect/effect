@@ -4,6 +4,8 @@ import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { ChangedPath } from '@better-effect/zf-ports';
+import { RESUMED_FILE } from '@better-effect/zf-worktrees';
+import { patchRun } from './finish-common.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -69,11 +71,27 @@ function replayed(held: Held, input: EditInput): boolean {
   return proposal?.base === input.change.base && proposal.head === input.head;
 }
 
+function resumedWork(a: ActInput, held: Held): boolean {
+  return (
+    held.run.proposal === undefined && a.order.inputs.some((item) => item.name === RESUMED_FILE)
+  );
+}
+
+function adopted(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
+  return op<{ errors: StateError }>('edit-adopted')(async (inner) => {
+    const { head } = input;
+    const proposal = { base: head, head, digest: digestOfEdit([], head), verified: false };
+    await inner.use(patchRun(a.d, held.slot.slot, (r) => ({ ...r, proposal })));
+    return GO;
+  });
+}
+
 function staleOrReplay(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('edit-stale')(async (inner) => {
-    if (replayed(held, input)) {
+    if (replayed(held, input) || resumedWork(a, held)) {
       const found = await inner.use(attempt(a.d.git.changedPaths(input.path)));
-      if (found.kind === 'ok' && found.value.length === 0) return GO;
+      const clean = found.kind === 'ok' && found.value.length === 0;
+      if (clean) return replayed(held, input) ? GO : inner.use(adopted(a, held, input));
     }
     return inner.use(
       retry(a, held, `Stale change. Read the updated files and use base ${input.head}`),
@@ -90,6 +108,9 @@ export function editProposal(a: ActInput, held: Held, input: EditInput): Op<Step
     if (change.base !== head) return inner.use(staleOrReplay(a, held, input));
     const found = await inner.use(attempt(d.git.changedPaths(path)));
     if (found.kind !== 'ok') return stop('director-commit-failed');
+    if (found.value.length === 0 && resumedWork(a, held)) {
+      return inner.use(adopted(a, held, input));
+    }
     const problem = editProblem(found.value);
     if (problem !== undefined) return inner.use(retry(a, held, problem));
     const staged = await inner.use(
