@@ -290,6 +290,7 @@ export interface AnswerLine {
   readonly harness: HarnessID;
   readonly model: string;
   readonly workers: number;
+  readonly states?: readonly WorkState[];
 }
 export interface JobLine {
   readonly job: JobName;

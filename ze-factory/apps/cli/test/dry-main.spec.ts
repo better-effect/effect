@@ -32,7 +32,7 @@ import { memoryLanes } from '@better-effect/zf-heavy-queue';
 
 const CONFIG_FILE = '/cfg/agent-director.json';
 const CONFIG = sampleConfig();
-const REPLIES = ['', 'mbp', '1', '1', 'n'];
+const REPLIES = ['', 'mbp', '1', '1', '', 'n'];
 const STUB_DRY = ['--config', CONFIG_FILE, '--hc', 'node stub.ts', '--dry-run'];
 const CORE_WRITES = ['open', 'label', 'send', 'keys'] as const;
 const TRACKER_WRITES = [

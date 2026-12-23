@@ -122,4 +122,32 @@ describe('no decision for excluded models: unit tests generated from this BDD de
     const result = await tick(r, ['gpt-6-luna', 'no-such-model']);
     expect(takenBy(result)).toStrictEqual([['mbp-worker-1', 7, 'decide']]);
   });
+
+  it('[ADCA-ND-09] workerOf keeps only the stages of the line of the slot, and a listed model still gets no decide state (valid)', () => {
+    const policy = sampleVendorPolicy();
+    expect(workerOf(OPUS_SLOT, policy, [], ['plan', 'plan-review']).states).toStrictEqual([
+      'plan',
+      'plan-review',
+    ]);
+    expect(workerOf(HAIKU_SLOT, policy, [HAIKU], ['green', 'decide']).states).toStrictEqual([
+      'green',
+    ]);
+    expect(workerOf(OPUS_SLOT, policy, [], undefined).states).toStrictEqual(PICK_STATES);
+  });
+
+  it('[ADCA-ND-10] a slot whose line has the stage plan takes no red line, and a slot whose line has the stage red takes it (valid)', async () => {
+    const r = candidateRig({
+      state: sampleState({ slots: [HAIKU_SLOT, OPUS_SLOT] }),
+      issues: [redIssue(7)],
+    });
+    const stages = new Map([
+      ['mbp-worker-1', ['plan']],
+      ['mbp-worker-2', ['red', 'green']],
+    ]);
+    const ports = { ...r.ports, slotStates: (slot: string) => stages.get(slot) };
+    const result = await claimForFreeSlots(ports, { now: r.clock.now(), exclude: [] })({});
+    if (result.kind !== 'ok') return panic(new Error(`no tick: ${result.kind}`));
+    expect(takenBy(result.value)).toStrictEqual([['mbp-worker-2', 7, 'red']]);
+    return undefined;
+  });
 });

@@ -10,7 +10,7 @@ Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code 
 
 ## 2. Start the team
 
-- Run `pnpm contribute` in the main clone. The clone must have no changed file: the runner moves it to the newest `origin/main`. It checks the machine and prints each failed check with its fix. Then it asks for your machine name and your prefix, and for each harness the count of workers and the model. The runner sets no limit on the count of workers. Read the summary, then type `go`. The next start reuses your answers: `pnpm contribute --setup` asks again.
+- Run `pnpm contribute` in the main clone. The clone must have no changed file: the runner moves it to the newest `origin/main`. It checks the machine and prints each failed check with its fix. Then it asks for your machine name and your prefix, and for each harness the count of workers, the model and the stages that these workers may take. One harness can have one line for each of its models. The runner sets no limit on the count of workers. Read the summary, then type `go`. The next start reuses your answers: `pnpm contribute --setup` asks again.
 - Start it once, with no `--max-minutes`. `pnpm contribute` is a supervisor: it starts the runner again after a crash or a newer version on `origin/main`, with no question. The main clone follows `origin/main` by itself when no run reads it; `--base-ref` pins it. Stop it with `ctrl+c` or `pnpm contribute --stop`.
 - The runner makes one lasting herdr-core terminal for each slot. It picks, claims, writes the work order, and does each write to GitHub from the result file of the session.
 - Add the single-job slots on one machine: `pnpm contribute --jobs sweep,watch,polish,heal,triage`. The watch runs on a model of another vendor than the sweep.
