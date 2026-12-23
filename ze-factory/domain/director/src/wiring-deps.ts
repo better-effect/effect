@@ -180,6 +180,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     first: c.plan.flags.first,
     once: c.plan.flags.once,
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
+    noDecision: c.plan.config.decide.excludedModels,
     memory: candidates,
     startFinding: {
       at: () => c.memory.startCheckFailedAt,

@@ -28,6 +28,14 @@ export interface PermissionPromptsConfig {
 export const DEFAULT_PERMISSION_PROMPTS: PermissionPromptsConfig = Object.freeze({
   graceSeconds: 0,
 });
+export const DECIDE_MODELS_MAX = 50;
+export const DECIDE_MODEL_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9._:-]{1,100}$/u);
+export interface DecideConfig {
+  readonly excludedModels: readonly string[];
+}
+export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
+  excludedModels: Object.freeze([]),
+});
 export const DEFAULT_TRUSTED_LOGINS: readonly string[] = Object.freeze([]);
 export const DEFAULT_PREFLIGHT: Command = Object.freeze(['pnpm', 'preflight']);
 export const DEFAULT_PLAN_BASE: Command = Object.freeze([
@@ -205,6 +213,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly healMainClone: boolean;
   readonly sandboxWorkOrders: boolean;
   readonly permissionPrompts: PermissionPromptsConfig;
+  readonly decide: DecideConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;

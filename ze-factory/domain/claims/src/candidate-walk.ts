@@ -1,5 +1,4 @@
 import type { Op } from '@better-effect/kernel';
-import { WORK_STATES } from '@better-effect/tools-pick';
 import type { Board, Details, Pick, Worker } from '@better-effect/tools-pick';
 import { checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
@@ -33,8 +32,7 @@ import { markFinishing } from './recover.ts';
 import type { Claimed, ClaimTick } from './claim-types.ts';
 import { startRefusedOf } from './candidate-gate-start.ts';
 import { op } from '@better-effect/kernel';
-
-export const PICK_STATES: readonly string[] = Object.freeze([...WORK_STATES, 'decide']);
+import { statesOf } from './pick-states.ts';
 
 export interface Shared {
   readonly now: number;
@@ -56,12 +54,16 @@ export type SlotWalk =
 
 type LineWalk = SlotWalk | { readonly kind: 'next' };
 
-export function workerOf(slot: SlotRecord, policy?: VendorPolicy): Worker {
+export function workerOf(
+  slot: SlotRecord,
+  policy?: VendorPolicy,
+  noDecision?: readonly string[],
+): Worker {
   return {
     id: slot.agentId,
     model: slot.model,
     vendor: policy?.vendorOf(slot.model) ?? slot.vendor,
-    states: PICK_STATES,
+    states: statesOf(slot.model, noDecision),
     sameVendorAllowed: policy?.unknownAuthorsAllowed === true,
     vendorRules: policy?.vendors ?? [],
   };
