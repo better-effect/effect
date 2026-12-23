@@ -23,6 +23,7 @@
     },
     "typecheck": {
       "executor": "nx:run-commands",
+      "dependsOn": ["sync"],
       "options": {
         "command": "astro check",
         "cwd": "{projectRoot}"
