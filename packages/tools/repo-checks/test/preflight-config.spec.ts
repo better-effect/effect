@@ -65,7 +65,12 @@ describe('[preflight-config] the preflight groups of this repository', () => {
     const documented = match?.[1]?.split(',') ?? [];
     const message = `configured: ${configured.join(',')}; documented: ${documented.join(',')}`;
     expect(configured, message).toEqual(
-      expect.arrayContaining([...documented, 'generated-paths', 'lint-api', 'docs-samples']),
+      expect.arrayContaining([
+        ...documented,
+        'generated-paths',
+        'lint-api',
+        'docs-samples',
+      ]),
     );
   });
 });
