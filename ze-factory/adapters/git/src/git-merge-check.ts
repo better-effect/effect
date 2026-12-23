@@ -59,3 +59,22 @@ export function listCommitsOf(out: GitOut): GitPort['listCommits'] {
       return linesOf(await ctx.use(out({ args, cwd })));
     });
 }
+
+export function branchCountOf(out: GitOut, mainClone: string): GitPort['branchCount'] {
+  return (pattern, mergedInto) =>
+    op<{ errors: GitError }>('git-branch-count')(async (ctx) => {
+      const fault = refsFault([pattern, mergedInto]);
+      if (fault !== undefined) return ctx.fail(fault);
+      const listed = (extra: readonly string[]): readonly string[] => [
+        'for-each-ref',
+        '--format=%(refname)',
+        ...extra,
+        `refs/heads/${pattern}`,
+      ];
+      const all = linesOf(await ctx.use(out({ args: listed([]), cwd: mainClone })));
+      const merged = linesOf(
+        await ctx.use(out({ args: listed(['--merged', mergedInto]), cwd: mainClone })),
+      );
+      return { all: all.length, merged: merged.length };
+    });
+}

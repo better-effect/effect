@@ -6,6 +6,7 @@ import type {
   CommitRange,
   ConfigFinding,
   GitPort,
+  BranchCount,
   LocalBranch,
   MergeCheck,
   MergeMode,
@@ -58,6 +59,7 @@ export interface GitSeed {
   readonly admins?: Readonly<Record<string, string | null>>;
   readonly gitFiles?: Readonly<Record<string, string>>;
   readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
+  readonly branchCounts?: Readonly<Record<string, BranchCount>>;
   readonly commitLists?: Readonly<Record<string, readonly string[]>>;
   readonly configFindings?: Readonly<Record<string, readonly ConfigFinding[]>>;
 }
@@ -279,6 +281,10 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     mergeCheck: (ours, theirs) =>
       inv('mergeCheck', [ours, theirs], () =>
         ok(seed.mergeChecks?.[`${ours}|${theirs}`] ?? { kind: 'clean', tree: FAKE_TREE }),
+      ),
+    branchCount: (pattern, mergedInto) =>
+      inv('branchCount', [pattern, mergedInto], () =>
+        ok(seed.branchCounts?.[`${pattern}|${mergedInto}`] ?? { all: 0, merged: 0 }),
       ),
     listCommits: (cwd, range) =>
       inv('listCommits', [cwd, { ...range }], () =>

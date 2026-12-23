@@ -1,0 +1,105 @@
+import { op, settle } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { messageOf } from '@better-effect/zf-model';
+import type { GitError, JSONValue, StateError } from '@better-effect/zf-model';
+import type { Log } from '@better-effect/zf-ports';
+import { bytesToGb, fullDue } from './housekeeping.ts';
+import type { BranchCounts, HousekeepingReport, PruneCounts } from './housekeeping.ts';
+
+export interface HousekeepingPorts {
+  readonly log: Log;
+  readonly now: () => number;
+  readonly prune: (now: number) => Op<PruneCounts, StateError | GitError>;
+  readonly branches: () => Op<BranchCounts, GitError>;
+  readonly freeBytes: () => Op<number | undefined>;
+}
+export interface HousekeepingMemory {
+  fullAt: number | undefined;
+}
+
+type Tally = {
+  -readonly [
+    Key in keyof Omit<HousekeepingReport, 'failed' | 'ms' | 'full'>
+  ]: HousekeepingReport[Key];
+};
+
+function guarded<A, E>(
+  ports: HousekeepingPorts,
+  failed: string[],
+  name: string,
+  target: Op<A, E>,
+): Op<A | undefined> {
+  return op(`housekeeping-${name}`)(async (task) => {
+    const result = await task.use(settle(target));
+    if (result.kind === 'ok') return result.value;
+    failed.push(name);
+    ports.log.event({
+      event: 'housekeeping-step-failed',
+      detail: { step: name, problem: messageOf(result) },
+    });
+    return undefined;
+  });
+}
+
+function freeStep(ports: HousekeepingPorts, tally: Tally, failed: string[]): Op<void> {
+  return op('housekeeping-disk')(async (task) => {
+    const free = await task.use(guarded(ports, failed, 'disk', ports.freeBytes()));
+    tally.freeGb = free === undefined ? undefined : bytesToGb(free);
+  });
+}
+
+function fullSteps(
+  ports: HousekeepingPorts,
+  tally: Tally,
+  failed: string[],
+  now: number,
+): Op<void> {
+  return op('housekeeping-full')(async (task) => {
+    const pruned = await task.use(guarded(ports, failed, 'prune', ports.prune(now)));
+    if (pruned !== undefined) {
+      tally.worktreesRemoved = pruned.worktrees;
+      tally.scratchRemoved = pruned.scratch;
+    }
+    tally.branches = await task.use(guarded(ports, failed, 'branches', ports.branches()));
+  });
+}
+
+export function housekeepingStepOf(
+  ports: HousekeepingPorts,
+  memory: HousekeepingMemory,
+): (input: { readonly now: number }) => Op<HousekeepingReport> {
+  return (input) =>
+    op('housekeeping')(async (task) => {
+      const started = ports.now();
+      const full = fullDue(memory.fullAt, input.now);
+      const failed: string[] = [];
+      const tally: Tally = {
+        runFoldersRemoved: 0,
+        worktreesRemoved: 0,
+        scratchRemoved: 0,
+        branches: undefined,
+        freeGb: undefined,
+      };
+      if (full) {
+        memory.fullAt = input.now;
+        await task.use(fullSteps(ports, tally, failed, input.now));
+      }
+      await task.use(freeStep(ports, tally, failed));
+      const report: HousekeepingReport = { full, ...tally, failed, ms: ports.now() - started };
+      ports.log.event({ event: 'housekeeping', detail: eventOf(report) });
+      return report;
+    });
+}
+
+function eventOf(report: HousekeepingReport): Readonly<Record<string, JSONValue>> {
+  return {
+    full: report.full,
+    runFoldersRemoved: report.runFoldersRemoved,
+    worktreesRemoved: report.worktreesRemoved,
+    scratchRemoved: report.scratchRemoved,
+    branches: report.branches === undefined ? null : { ...report.branches },
+    freeGb: report.freeGb ?? null,
+    failed: report.failed,
+    ms: report.ms,
+  };
+}

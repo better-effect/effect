@@ -18,7 +18,7 @@ import type { GitCall, GitRaw } from './git-call.ts';
 import { fetchMethods } from './git-fetch.ts';
 import { remoteTools } from './git-network.ts';
 import type { GitNetwork } from './git-network.ts';
-import { listCommitsOf, mergeCheckOf } from './git-merge-check.ts';
+import { branchCountOf, listCommitsOf, mergeCheckOf } from './git-merge-check.ts';
 import { pushShaOf } from './git-push.ts';
 import { stageMethods } from './git-stage.ts';
 import { ignoredOf, isMissingFile, linesOf, processesOf, worktreesOf } from './git-parse.ts';
@@ -319,6 +319,7 @@ export function gitPort(input: GitInput): GitPort {
     }),
     mergeCheck: mergeCheckOf({ mainClone, raw, guard }),
     listCommits: listCommitsOf(out),
+    branchCount: branchCountOf(out, mainClone),
     readGitFile,
     writeGitFile,
     restorePaths: (cwd, paths) =>

@@ -74,7 +74,7 @@ function seamsOf(memory: ReturnType<typeof newMemory>) {
   };
 }
 
-describe('loop alive seams: unit tests generated from this BDD description: Given a loop with the self-update step, the housekeeping seam and the keep-current seam, When it ticks, Then it asks the self-update step with the clock on every tick, a drain with reason self-update ends it with that reason, a stronger stop wins, and the stubs change nothing', () => {
+describe('loop alive seams: unit tests generated from this BDD description: Given a loop with the self-update step, the housekeeping seam and the keep-current seam, When it ticks, Then it asks the self-update step with the clock on every tick, a drain with reason self-update ends it with that reason, a stronger stop wins, and the keep-current stub changes nothing', () => {
   it('[ADAL-01] every tick asks selfUpdateDue with the clock, and an answer of undefined lets the loop run on (valid)', async () => {
     const nows: number[] = [];
     const parts = build({
@@ -126,7 +126,7 @@ describe('loop alive seams: unit tests generated from this BDD description: Give
     expect(memory.signal.kind).toBe('none');
   });
 
-  it('[ADAL-06] launchHousekeeping starts no task until T2 replaces it (alive-stub) (valid)', () => {
+  it('[ADAL-06] launchHousekeeping starts no task at the first call, because the first pass is ten minutes after the start (valid)', () => {
     const wiring = wiringOf();
     const memory = newMemory();
     launchHousekeeping(loopContextOf(wiring), memory);

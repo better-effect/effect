@@ -16,6 +16,7 @@ import {
 import type { PatchSink, ScratchPruneEnd, StandingOf } from '@better-effect/zf-worktrees';
 import type { WiringContext } from './loop-context.ts';
 import { sinkFactoryOf } from './wiring-scratch-patch.ts';
+import type { PruneCounts } from './housekeeping.ts';
 import type { EndReport } from './steps.ts';
 
 export interface StartPruneInput {
@@ -28,14 +29,16 @@ export interface StartPruneInput {
   readonly root: string;
   readonly legacyRoot: string;
   readonly sinkOf: (runID: string) => PatchSink;
+  readonly extraKeep?: ReadonlySet<string>;
 }
 
-export function pruneAtStart(input: StartPruneInput): Op<void> {
+export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
   return op('prune-leftovers-at-start')(async (ctx) => {
     const { state } = input;
-    const keep = new Set(
-      state.slots.flatMap((slot) => (slot.run?.worktree ? [slot.run.worktree.path] : [])),
-    );
+    const keep = new Set([
+      ...state.slots.flatMap((slot) => (slot.run?.worktree ? [slot.run.worktree.path] : [])),
+      ...(input.extraKeep ?? []),
+    ]);
     const scope = {
       owner: `${state.login}/${state.machine}/`,
       instance: input.instance,
@@ -59,6 +62,10 @@ export function pruneAtStart(input: StartPruneInput): Op<void> {
       });
     }
     for (const each of scratches) logScratchEnd(input.log, each);
+    return {
+      worktrees: issues.length + rooms.length,
+      scratch: scratches.filter((each) => each.kind === 'removed').length,
+    };
   });
 }
 

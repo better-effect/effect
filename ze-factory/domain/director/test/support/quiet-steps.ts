@@ -1,6 +1,7 @@
 import { ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { sampleOrder, sampleSlot, SAMPLE_MODEL, SAMPLE_SLOT } from '@better-effect/zf-testkit';
+import type { HousekeepingReport } from '../../src/housekeeping.ts';
 import type { Steps, StopSignal } from '../../src/steps.ts';
 
 export const NO_SIGNAL: StopSignal = Object.freeze({
@@ -8,6 +9,17 @@ export const NO_SIGNAL: StopSignal = Object.freeze({
   by: undefined,
   reason: undefined,
   why: '',
+});
+
+export const QUIET_REPORT: HousekeepingReport = Object.freeze({
+  full: false,
+  runFoldersRemoved: 0,
+  worktreesRemoved: 0,
+  scratchRemoved: 0,
+  branches: undefined,
+  freeGb: undefined,
+  failed: [],
+  ms: 0,
 });
 
 export function done<A>(value: A): Op<A> {
@@ -103,5 +115,6 @@ export function quietSteps(): Steps {
     finishRun: () => done({ kind: 'no-run' }),
     tickJobs: () => done(undefined),
     selfUpdateDue: () => done(undefined),
+    housekeeping: () => done(QUIET_REPORT),
   };
 }

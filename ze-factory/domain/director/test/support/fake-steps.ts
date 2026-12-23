@@ -1,4 +1,5 @@
 import { panic } from '@better-effect/kernel';
+import { QUIET_REPORT, done } from './quiet-steps.ts';
 import type { Steps } from '../../src/steps.ts';
 
 export interface FakeSteps extends Steps {
@@ -46,5 +47,6 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     finishRun: hook('finishRun', set.finishRun),
     tickJobs: hook('tickJobs', set.tickJobs),
     selfUpdateDue: hook('selfUpdateDue', set.selfUpdateDue),
+    housekeeping: hook('housekeeping', set.housekeeping ?? (() => done(QUIET_REPORT))),
   };
 }

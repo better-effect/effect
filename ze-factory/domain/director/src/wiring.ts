@@ -42,6 +42,7 @@ import {
   telemetryOf,
   watchContextOf,
 } from './wiring-deps.ts';
+import { housekeepingOf } from './wiring-housekeeping.ts';
 import { finishDepsOf } from './wiring-finish.ts';
 import { endAllRetiringRooms, pruneAtStart, startPruneOf } from './wiring-leftovers.ts';
 
@@ -176,5 +177,6 @@ export function stepsOf(c: WiringContext): Steps {
     finishRun: (input) => finishRun(finish, input),
     tickJobs: tickJobsOf(jobPorts),
     selfUpdateDue: () => valueOp(undefined),
+    housekeeping: housekeepingOf(c, files),
   };
 }
