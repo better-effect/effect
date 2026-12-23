@@ -5,7 +5,7 @@ import { acquireRoom, roomPathOf, slotRoomPathOf } from '@better-effect/zf-workt
 import type { RoomAcquired } from '@better-effect/zf-worktrees';
 import { MEASURE_BASE } from './measure-kit.ts';
 import type { Scratched } from './request-kinds.ts';
-import { listScratch, scratchFailure } from './scratch-request.ts';
+import { headOfScratch, listScratch, scratchFailure } from './scratch-request.ts';
 import type { ListedScratch, ScratchContext, ScratchTarget } from './scratch-request.ts';
 
 function logRoom(
@@ -35,8 +35,11 @@ function logRoom(
   });
 }
 
-function scratchOfRoom(got: Extract<RoomAcquired, { kind: 'ready' }>): ListedScratch {
-  return { path: got.path, base: MEASURE_BASE, conflicts: [], prepared: got.prepared };
+function scratchOfRoom(
+  got: Extract<RoomAcquired, { kind: 'ready' }>,
+  head: { readonly sha?: string },
+): ListedScratch {
+  return { path: got.path, base: MEASURE_BASE, conflicts: [], prepared: got.prepared, ...head };
 }
 
 export function roomScratchOf(
@@ -68,7 +71,7 @@ export function roomScratchOf(
     logRoom(context, target, got);
     if (got.kind === 'failed') return scratchFailure(got.detail);
     if (got.kind === 'prepare-failed') return scratchFailure(`${got.cause}; see ${got.log}`);
-    const info = scratchOfRoom(got);
+    const info = scratchOfRoom(got, await ctx.use(headOfScratch(context, got.path)));
     await ctx.use(listScratch(context.files, target.runDir, info));
     return { info, failed: [], stopped: false };
   });

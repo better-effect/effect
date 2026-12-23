@@ -81,7 +81,7 @@ export interface GateRuntime {
   readonly runner: () => Op<string | undefined>;
   readonly remoteWaitsMs?: readonly number[];
 }
-export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
+export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'scratchBases'> {
   readonly gitLock?: SerialLock;
   readonly exec: Exec;
   readonly denied: DeniedVariables;

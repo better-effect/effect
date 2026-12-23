@@ -50,6 +50,7 @@ export interface EffectDeps {
   readonly eligibility: (snapshot: ItemSnapshot, order: WorkOrder) => Eligibility;
   readonly release: (reason: NonNullable<ReleasePlan['reason']>) => Op<ReleaseOutcome, StateError>;
   readonly beatNow: () => Op<unknown>;
+  readonly scratchBases?: (run: RunRecord) => Op<readonly string[]>;
 }
 export type PushPlan =
   | { readonly kind: 'gated'; readonly sha: string }

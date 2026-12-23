@@ -14,6 +14,7 @@ import { HOOK_FILE } from '@better-effect/zf-worktrees';
 import { serialLock } from '@better-effect/zf-model';
 import { finishBench } from '../src/testkit/finish-bench.ts';
 import {
+  FAKE_SHA,
   fakeGit,
   fakeTracker,
   sampleIssue,
@@ -275,6 +276,7 @@ describe('input-requests: unit tests generated from this BDD description: Given 
       base: 'origin/main',
       conflicts: [],
       prepared: true,
+      sha: FAKE_SHA,
     });
   });
 
