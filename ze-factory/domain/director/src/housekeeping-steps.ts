@@ -5,13 +5,18 @@ import type { GitError, JSONValue, StateError } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
 import { dailyDue } from './daily-checks.ts';
 import { GB, bytesToGb, fullDue } from './housekeeping.ts';
-import type { BranchCounts, HousekeepingReport, PruneCounts } from './housekeeping.ts';
+import type { BranchCounts, HousekeepingReport } from './housekeeping.ts';
+import { CLEANUP_LOW_DISK_FACTOR, CLEANUP_PASS_LIMIT } from './worktree-cleanup.ts';
+import type { CleanupReport } from './worktree-cleanup.ts';
 
 export interface HousekeepingPorts {
   readonly log: Log;
   readonly now: () => number;
   readonly runFolders: (now: number) => Op<number, StateError>;
-  readonly prune: (now: number) => Op<PruneCounts, StateError | GitError>;
+  readonly cleanup: (input: {
+    readonly now: number;
+    readonly limit: number;
+  }) => Op<CleanupReport, StateError | GitError>;
   readonly branches: () => Op<BranchCounts, GitError>;
   readonly freeBytes: () => Op<number | undefined>;
   readonly minFreeGb: number;
@@ -58,6 +63,23 @@ function diskStep(ports: HousekeepingPorts, tally: Tally, failed: string[]): Op<
   });
 }
 
+function cleanupStep(
+  ports: HousekeepingPorts,
+  tally: Tally,
+  failed: string[],
+  input: { readonly now: number; readonly low: boolean },
+): Op<void> {
+  return op('housekeeping-cleanup')(async (task) => {
+    const limit = input.low ? CLEANUP_PASS_LIMIT * CLEANUP_LOW_DISK_FACTOR : CLEANUP_PASS_LIMIT;
+    const done = await task.use(
+      guarded(ports, failed, 'worktree-cleanup', ports.cleanup({ now: input.now, limit })),
+    );
+    if (done === undefined) return;
+    tally.worktreesRemoved = done.removedWorktrees;
+    tally.scratchRemoved = done.removedScratch;
+  });
+}
+
 function fullSteps(
   ports: HousekeepingPorts,
   tally: Tally,
@@ -67,11 +89,6 @@ function fullSteps(
   return op('housekeeping-full')(async (task) => {
     const folders = await task.use(guarded(ports, failed, 'run-folders', ports.runFolders(now)));
     tally.runFoldersRemoved = folders ?? 0;
-    const pruned = await task.use(guarded(ports, failed, 'prune', ports.prune(now)));
-    if (pruned !== undefined) {
-      tally.worktreesRemoved = pruned.worktrees;
-      tally.scratchRemoved = pruned.scratch;
-    }
     tally.branches = await task.use(guarded(ports, failed, 'branches', ports.branches()));
   });
 }
@@ -95,6 +112,7 @@ export function housekeepingStepOf(
       const low = await task.use(diskStep(ports, tally, failed));
       if (due) memory.fullAt = input.now;
       const full = due || low;
+      await task.use(cleanupStep(ports, tally, failed, { now: input.now, low }));
       if (full) await task.use(fullSteps(ports, tally, failed, input.now));
       if (dailyDue(memory.dailyAt, input.now)) {
         memory.dailyAt = input.now;

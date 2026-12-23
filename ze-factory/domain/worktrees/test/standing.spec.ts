@@ -9,6 +9,8 @@ import { endedText, runStandingOf } from '../src/standing.ts';
 const COMMON = '/main/.git';
 const SCRATCH = 'scratch-worktrees';
 const RUN = 'octo/mbp/mbp-worker-1@20261218T090000Z';
+const EARLIER = 'ai-sdlc-scratchpad';
+const EARLIER_FILE = `${runFolderOf(COMMON, EARLIER, RUN)}/${RUN_FILES.ended}`;
 const OTHER = 'octo/mbp/mbp-worker-2@20261218T090000Z';
 const ENDED_FILE = `${runFolderOf(COMMON, SCRATCH, RUN)}/${RUN_FILES.ended}`;
 
@@ -17,6 +19,7 @@ async function standingFor(
   patch: {
     readonly state?: () => ReturnType<typeof sampleState> | undefined;
     readonly files?: Record<string, string>;
+    readonly earlier?: readonly string[];
   } = {},
 ): Promise<string> {
   const files = memoryFolder(patch.files ?? {});
@@ -25,6 +28,7 @@ async function standingFor(
     files,
     commonDir: COMMON,
     scratchFolder: SCRATCH,
+    ...(patch.earlier === undefined ? {} : { earlierFolders: patch.earlier }),
   });
   return valueOf(await run(standing(runID)));
 }
@@ -62,5 +66,24 @@ describe('run standing: unit tests generated from this BDD description: Given th
         files: { [ENDED_FILE]: endedText(RUN, 'x') },
       }),
     ).toBe('unknown');
+  });
+
+  it('[ADWT-94] a run whose ended file is only in an earlier run folder root is ended, and without that root it stays unknown (valid, invalid)', async () => {
+    const files = { [EARLIER_FILE]: endedText(RUN, 'x') };
+    expect(await standingFor(RUN, { files, earlier: [EARLIER] })).toBe('ended');
+    expect(await standingFor(RUN, { files })).toBe('unknown');
+  });
+
+  it('[ADWT-95] an earlier root whose ended file names another run, or a run that holds a slot, gives no ended (invalid)', async () => {
+    const wrong = { [EARLIER_FILE]: endedText(OTHER, 'x') };
+    expect(await standingFor(RUN, { files: wrong, earlier: [EARLIER] })).toBe('unknown');
+    const live = sampleState({ slots: [sampleSlot({ run: sampleRun({ runId: RUN }) })] });
+    expect(
+      await standingFor(RUN, {
+        state: () => live,
+        files: { [EARLIER_FILE]: endedText(RUN, 'x') },
+        earlier: [EARLIER],
+      }),
+    ).toBe('live');
   });
 });

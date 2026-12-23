@@ -22,6 +22,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
     processEntry: 'ENTRY.md',
     worktreesFolder: '.worktrees',
     scratchFolder: 'scratch',
+    earlierScratchFolders: [],
     nxCacheFolder: '.nx/cache',
     builtFiles: ['dist/index.js'],
     limitsFile: 'process/limits.md',

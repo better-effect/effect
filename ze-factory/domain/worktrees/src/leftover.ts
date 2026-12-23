@@ -3,12 +3,13 @@ import type { Op } from '@better-effect/kernel';
 import { attemptGit, startedAtOf, WORK_STATE_NAMES } from '@better-effect/zf-model';
 import type { GitError, SerialLock, WorkState } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
-import { isBuildDaemon } from './daemon.ts';
+import { ownedIdle } from './leftover-owner.ts';
+import type { OwnerScope } from './leftover-owner.ts';
 import { operationReason } from './operation.ts';
 import { holdsWork, inspectWork } from './leftover-work.ts';
 import type { WorkRead } from './leftover-work.ts';
 import { hiddenReason, nestedGitReason } from './scratch-keep.ts';
-import type { StandingOf } from './standing.ts';
+import { noteTidy } from './tidy-note.ts';
 import { resumeNote, resumeText } from './leftover-text.ts';
 import type { ResumeFacts } from './leftover-text.ts';
 import { DETACHED_STATES, NO_WORKTREE_STATES } from './worktree-plan.ts';
@@ -16,12 +17,10 @@ import type { Pruned, Resumed } from './worktree-plan.ts';
 
 export { RESUMED_FILE, RESUMED_WHAT } from './leftover-text.ts';
 export { holdsWork, inspectWork } from './leftover-work.ts';
+export { isOwnedMark, ownedIdle } from './leftover-owner.ts';
 export type { WorkRead } from './leftover-work.ts';
 
-export interface LeftoverScope {
-  readonly owner: string;
-  readonly instance: string;
-  readonly standing: StandingOf;
+export interface LeftoverScope extends OwnerScope {
   readonly lock: SerialLock;
   readonly remoteBranches?: ReadonlySet<string>;
 }
@@ -59,57 +58,17 @@ export function ownerOf(runID: string): string {
   return agent.slice(0, agent.lastIndexOf('/') + 1);
 }
 
-export function isOwnedMark(owner: string, mark: string | undefined): boolean {
-  return (
-    owner !== '' && mark !== undefined && mark.startsWith(owner) && startedAtOf(mark) !== undefined
-  );
-}
-
 function nameOf(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
 
-function issueOfName(name: string): string | undefined {
+export function issueOfName(name: string): string | undefined {
   const states = WORK_STATE_NAMES.filter((state) => !NO_WORKTREE_STATES.includes(state));
   return new RegExp(`^(?:${states.join('|')})-(\\d+)(?:-[2-9])?$`, 'u').exec(name)?.[1];
 }
 
 function nameFits(state: WorkState, issue: number, name: string): boolean {
   return new RegExp(`^${state}-${String(issue)}(?:-[2-9])?$`, 'u').test(name);
-}
-
-function ownedEnded(
-  git: GitPort,
-  scope: LeftoverScope,
-  entry: WorktreeEntry,
-): Op<string | undefined> {
-  return op('owned-ended-worktree')(async (ctx) => {
-    const mark = await ctx.use(attemptGit(git.readWorktreeMark(entry.path)));
-    if (!mark.ok || mark.value === undefined || !isOwnedMark(scope.owner, mark.value)) {
-      return undefined;
-    }
-    const instance = await ctx.use(attemptGit(git.readWorktreeInstance(entry.path)));
-    if (!instance.ok || scope.instance === '' || instance.value !== scope.instance) {
-      return undefined;
-    }
-    return (await ctx.use(scope.standing(mark.value))) === 'ended' ? mark.value : undefined;
-  });
-}
-
-export function ownedIdle(
-  git: GitPort,
-  scope: LeftoverScope,
-  entry: WorktreeEntry,
-): Op<string | undefined> {
-  return op('owned-idle-worktree')(async (ctx) => {
-    const mark = await ctx.use(ownedEnded(git, scope, entry));
-    if (mark === undefined) return undefined;
-    const busy = await ctx.use(attemptGit(git.processesIn(entry.path)));
-    if (!busy.ok || busy.value.some((each) => !isBuildDaemon(each.command, entry.path))) {
-      return undefined;
-    }
-    return mark;
-  });
 }
 
 export function inspectedCandidate(
@@ -310,6 +269,24 @@ export function remoteIssueBranches(git: GitPort): Op<ReadonlySet<string> | unde
   });
 }
 
+export function noteWork(scope: LeftoverScope, candidate: Candidate): void {
+  const { work } = candidate;
+  const path = candidate.entry.path;
+  if (work.own > 0) {
+    noteTidy(scope, {
+      path,
+      outcome: 'kept-unpushed',
+      why: `${String(work.own)} commits are on no remote branch`,
+    });
+    return;
+  }
+  noteTidy(scope, {
+    path,
+    outcome: 'kept-dirty',
+    why: `${String(work.dirty.length)} changed paths and ${String(work.ignored.length)} ignored work files`,
+  });
+}
+
 function pruneOne(
   git: GitPort,
   scope: LeftoverScope,
@@ -322,11 +299,19 @@ function pruneOne(
     const busy = await ctx.use(operationReason(git, entry.path));
     if (busy !== undefined) {
       kept?.push({ path: entry.path, name: nameOf(entry.path), why: busy });
+      noteTidy(scope, { path: entry.path, outcome: 'kept-dirty', why: busy });
       return undefined;
     }
     const branch = `issue-${issueOfName(nameOf(entry.path)) ?? ''}`;
     const remote = await ctx.use(remoteHas(git, scope, branch));
-    if (remote === undefined) return undefined;
+    if (remote === undefined) {
+      noteTidy(scope, {
+        path: entry.path,
+        outcome: 'kept-unread',
+        why: 'the remote branch could not be read',
+      });
+      return undefined;
+    }
     const candidate = await ctx.use(
       inspectedCandidate(git, {
         entry,
@@ -336,8 +321,23 @@ function pruneOne(
         ...(kept === undefined ? {} : { kept }),
       }),
     );
-    if (candidate === undefined || holdsWork(candidate.work)) return undefined;
-    return ctx.use(removeEmpty(git, scope, candidate, kept));
+    if (candidate === undefined) {
+      noteTidy(scope, {
+        path: entry.path,
+        outcome: 'kept-unread',
+        why: 'it could not be inspected',
+      });
+      return undefined;
+    }
+    if (holdsWork(candidate.work)) {
+      noteWork(scope, candidate);
+      return undefined;
+    }
+    const gone = await ctx.use(removeEmpty(git, scope, candidate, kept));
+    if (gone === undefined) {
+      noteTidy(scope, { path: entry.path, outcome: 'kept-unread', why: 'it was not removed' });
+    }
+    return gone;
   });
 }
 

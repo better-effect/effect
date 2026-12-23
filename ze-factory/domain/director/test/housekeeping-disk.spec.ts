@@ -6,6 +6,7 @@ import { stateCell, holdsOf } from '@better-effect/zf-state';
 import { GB } from '../src/housekeeping.ts';
 import { housekeepingStepOf } from '../src/housekeeping-steps.ts';
 import type { HousekeepingMemory, HousekeepingPorts } from '../src/housekeeping-steps.ts';
+import { NO_CLEANUP } from '../src/worktree-cleanup.ts';
 import { diskHoldOf } from '../src/wiring-housekeeping.ts';
 import { done } from './support/quiet-steps.ts';
 
@@ -29,9 +30,9 @@ function probeOf(free: number | undefined, over: Partial<HousekeepingPorts> = {}
       full.push('run-folders');
       return done(0);
     },
-    prune: () => {
-      full.push('prune');
-      return done({ worktrees: 0, scratch: 0 });
+    cleanup: () => {
+      full.push('cleanup');
+      return done(NO_CLEANUP);
     },
     branches: () => {
       full.push('branches');
@@ -55,19 +56,19 @@ describe('disk guard: unit tests generated from this BDD description: Given a ho
     const step = housekeepingStepOf(probe.ports, { fullAt: 0 });
     const result = await run(step({ now: 10 * MINUTE }));
     expect(probe.held).toStrictEqual(['5 GB free, need 20']);
-    expect(probe.full).toStrictEqual(['run-folders', 'prune', 'branches']);
+    expect(probe.full).toStrictEqual(['cleanup', 'run-folders', 'branches']);
     expect(result.kind === 'ok' ? [result.value.diskLow, result.value.full] : []).toStrictEqual([
       true,
       true,
     ]);
   });
 
-  it('[ADHK-21] free space over the limit starts no hold and the light pass cleans nothing (valid)', async () => {
+  it('[ADHK-21] free space over the limit starts no hold and the light pass runs only the bounded worktree cleanup (valid)', async () => {
     const probe = probeOf(21 * GB);
     const step = housekeepingStepOf(probe.ports, { fullAt: 0 });
     const result = await run(step({ now: 10 * MINUTE }));
     expect(probe.held).toStrictEqual([]);
-    expect(probe.full).toStrictEqual([]);
+    expect(probe.full).toStrictEqual(['cleanup']);
     expect(result.kind === 'ok' ? result.value.diskLow : undefined).toBe(false);
   });
 
@@ -76,7 +77,7 @@ describe('disk guard: unit tests generated from this BDD description: Given a ho
     const step = housekeepingStepOf(probe.ports, { fullAt: 0 });
     const result = await run(step({ now: 10 * MINUTE }));
     expect(probe.held).toStrictEqual([]);
-    expect(probe.full).toStrictEqual([]);
+    expect(probe.full).toStrictEqual(['cleanup']);
     expect(result.kind === 'ok' ? result.value.freeGb : 'x').toBeUndefined();
   });
 
@@ -109,7 +110,7 @@ describe('disk guard: unit tests generated from this BDD description: Given a ho
     const step = housekeepingStepOf(probe.ports, { fullAt: 0 });
     const result = await run(step({ now: 10 * MINUTE }));
     expect(result.kind === 'ok' ? result.value.failed : undefined).toStrictEqual(['disk-hold']);
-    expect(probe.full).toStrictEqual(['run-folders', 'prune', 'branches']);
+    expect(probe.full).toStrictEqual(['cleanup', 'run-folders', 'branches']);
   });
 
   it('[ADHK-25] a light pass that found the disk low does not move the time of the next hourly pass (valid)', async () => {

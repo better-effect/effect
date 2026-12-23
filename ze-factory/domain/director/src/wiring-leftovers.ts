@@ -6,6 +6,7 @@ import type { DirectorState, SerialLock } from '@better-effect/zf-model';
 import type { GitPort, Log } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import {
+  noteTidy,
   pruneLeftovers,
   pruneRooms,
   pruneScratches,
@@ -14,7 +15,12 @@ import {
   runStandingOf,
   scratchRootOf,
 } from '@better-effect/zf-worktrees';
-import type { PatchSink, ScratchPruneEnd, StandingOf } from '@better-effect/zf-worktrees';
+import type {
+  PatchSink,
+  ScratchPruneEnd,
+  StandingOf,
+  TidyNoter,
+} from '@better-effect/zf-worktrees';
 import type { WiringContext } from './loop-context.ts';
 import { sinkFactoryOf } from './wiring-scratch-patch.ts';
 import type { PruneCounts } from './housekeeping.ts';
@@ -31,6 +37,7 @@ export interface StartPruneInput {
   readonly legacyRoot: string;
   readonly sinkOf: (runID: string) => PatchSink;
   readonly extraKeep?: ReadonlySet<string>;
+  readonly note?: TidyNoter;
 }
 
 export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
@@ -46,6 +53,7 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
       instance: input.instance,
       standing: input.standing,
       lock: input.lock,
+      ...(input.note === undefined ? {} : { note: input.note }),
       ...(remoteBranches === undefined ? {} : { remoteBranches }),
     };
     const issues = await ctx.use(pruneLeftovers(input.git, scope, { root: input.root, keep }));
@@ -65,6 +73,10 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
       });
     }
     for (const each of scratches) logScratchEnd(input.log, each);
+    const removed = [...issues, ...rooms, ...scratches.filter((each) => each.kind === 'removed')];
+    for (const each of removed) {
+      noteTidy(scope, { path: each.path, outcome: 'removed', why: 'it held no work' });
+    }
     return {
       worktrees: issues.length + rooms.length,
       scratch: scratches.filter((each) => each.kind === 'removed').length,
@@ -103,6 +115,7 @@ export function standingOf(c: WiringContext, files: RunFiles): StandingOf {
     files,
     commonDir: c.commonDir,
     scratchFolder: c.plan.config.scratchFolder,
+    earlierFolders: c.plan.config.earlierScratchFolders,
   });
 }
 

@@ -101,4 +101,19 @@ describe('config keys trustedLogins, preflight and frozenPaths: unit tests gener
       'the config file has no valid trustedLogins, preflight, frozenPaths',
     );
   });
+
+  it('[AD-CLI-103] earlierScratchFolders is empty when absent, holds ai-sdlc-scratchpad in the repository config, and a wrong value is refused and named (valid, invalid)', () => {
+    const absent = decodeConfig(withoutKeys(['earlierScratchFolders']));
+    expect(absent.kind === 'ok' ? absent.value.earlierScratchFolders : undefined).toStrictEqual([]);
+    const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
+    const found = decodeConfig(readFileSync(file, 'utf8'));
+    expect(found.kind === 'ok' ? found.value.earlierScratchFolders : undefined).toStrictEqual([
+      'ai-sdlc-scratchpad',
+    ]);
+    for (const bad of [[1], [''], 'ai-sdlc-scratchpad', null]) {
+      expect(messageOf({ earlierScratchFolders: bad })).toBe(
+        'the config file has no valid earlierScratchFolders',
+      );
+    }
+  });
 });

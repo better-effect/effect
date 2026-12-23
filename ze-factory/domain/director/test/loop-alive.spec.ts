@@ -128,11 +128,12 @@ describe('loop alive seams: unit tests generated from this BDD description: Give
     expect(memory.signal.kind).toBe('none');
   });
 
-  it('[ADAL-06] launchHousekeeping starts no task at the first call, because the first pass is ten minutes after the start (valid)', () => {
+  it('[ADAL-06] launchHousekeeping starts the first pass at the first call, as a task beside the slots (valid)', () => {
     const wiring = wiringOf();
     const memory = newMemory();
+    memory.spawn = (work) => ({ done: run(work), abort: () => undefined });
     launchHousekeeping(loopContextOf(wiring), memory);
-    expect(memory.housekeepingTask).toBeUndefined();
+    expect(memory.housekeepingTask).toBeDefined();
     expect(memory.tasks.size).toBe(0);
   });
 

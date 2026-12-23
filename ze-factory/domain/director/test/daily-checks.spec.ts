@@ -8,6 +8,7 @@ import { PRICE_OLD_DAYS, dailyChecksStepOf, dailyDue } from '../src/daily-checks
 import type { DailyMemory, DailyPorts } from '../src/daily-checks.ts';
 import { housekeepingStepOf } from '../src/housekeeping-steps.ts';
 import type { DailyReport } from '../src/loop-context.ts';
+import { NO_CLEANUP } from '../src/worktree-cleanup.ts';
 import { parksDueNow, runnerHoldOf } from '../src/wiring-housekeeping.ts';
 import { done } from './support/quiet-steps.ts';
 
@@ -143,7 +144,7 @@ describe('daily checks: unit tests generated from this BDD description: Given th
         log,
         now: () => 0,
         runFolders: () => done(0),
-        prune: () => done({ worktrees: 0, scratch: 0 }),
+        cleanup: () => done(NO_CLEANUP),
         branches: () => done({ all: 0, merged: 0 }),
         freeBytes: () => done<number | undefined>(undefined),
         minFreeGb: 20,

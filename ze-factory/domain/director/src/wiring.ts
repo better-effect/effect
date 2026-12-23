@@ -48,7 +48,7 @@ import {
 import { housekeepingOf } from './wiring-housekeeping.ts';
 import { finishDepsOf } from './wiring-finish.ts';
 import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
-import { endAllRetiringRooms, pruneAtStart, startPruneOf } from './wiring-leftovers.ts';
+import { endAllRetiringRooms } from './wiring-leftovers.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
 
@@ -152,12 +152,7 @@ export function stepsOf(c: WiringContext): Steps {
     sendOrder: (input) => sendOrder(launch, input),
     sendFollowUp: (input) => sendFollowUp(launch, input),
     answerDialog: (input) => answerDialog(launch, input),
-    recoverAll: (input) =>
-      op<{ errors: StateError }>('wiring-recover-all')(async (ctx) => {
-        const actions = await ctx.use(recoverAll(recover, input));
-        await ctx.use(pruneAtStart(startPruneOf(c, files)));
-        return actions;
-      }),
+    recoverAll: (input) => recoverAll(recover, input),
     claimForFreeSlots: (input) => claimForFreeSlots(candidates, input),
     startBeat: (input) => beat(input.claimed, input.onEnd),
     readTeamStop: (input) => readTeamStop(stop, input),
