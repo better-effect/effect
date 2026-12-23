@@ -174,7 +174,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 
 ## A gap in the dependencies
 
-- A "Depends on" line in the body that names an open issue with no tracker dependency is a gap: add the dependency with `tracker:add-dependency`, then take the next line of the pick list.
+- A "Depends on" line in the body that names an open issue with no tracker dependency is a gap: add the dependency with `tracker:add-dependency`, then take the next line of the pick list. A number that names no issue, and a dependency that the tracker refuses as a cycle, are left out with the event `dependency-skipped`: they do not block the item.
 
 ## Hotfix: the check of a push
 
