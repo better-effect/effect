@@ -61,6 +61,7 @@ export {
   isModelDecision,
   issueOfPull,
   LATE_ROUND,
+  APPROVED_HINT,
   OWN_HINT,
   STALE_HINT,
   PLAN_REVIEW_LIMIT,

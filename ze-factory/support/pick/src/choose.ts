@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
+  APPROVED_HINT,
   AUTHOR_STATES,
   BLOCKED_REASON,
   candidates,
@@ -17,6 +18,7 @@ import {
 import { vendorOf } from './vendors.ts';
 import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
+import { approvedOpen, verdictAfter, withdrawnAfter } from './approved-open.ts';
 import { markerOf, newest } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
@@ -117,18 +119,14 @@ function reviewDone(
   markers: readonly Marker[],
   worker: Worker | undefined,
 ): boolean {
-  if (!VERDICT_STATES.includes(candidate.state)) return false;
+  if (!VERDICT_STATES.includes(candidate.state) || approvedOpen(candidate, markers)) return false;
   const author = AUTHOR_MARKERS.get(candidate.state);
-  const ready = author === undefined ? undefined : newest(markers, author[0]);
-  const verdict = newest(markers, 'VERDICT');
-  if (ready === undefined || verdict === undefined || verdict.createdAt <= ready.createdAt) {
-    return false;
-  }
+  const verdict = author === undefined ? undefined : verdictAfter(markers, author[0]);
+  if (verdict === undefined) return false;
   if (verdict.fields.get('independence') === 'waived' && worker?.sameVendorAllowed !== true) {
     return false;
   }
-  const withdrawn = newest(markers, 'MERGE WITHDRAWN');
-  return withdrawn === undefined || withdrawn.createdAt <= verdict.createdAt;
+  return !withdrawnAfter(markers, verdict);
 }
 
 function testsRefused(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
@@ -283,6 +281,10 @@ function workerReason(
   pool.matched(candidate.issue.number, eligible);
   return undefined;
 }
+function hintOf(candidate: Candidate, markers: readonly Marker[], claim: string): string {
+  if (claim === 'stale') return STALE_HINT;
+  return approvedOpen(candidate, markers) ? APPROVED_HINT : '';
+}
 function readinessReason(candidate: Candidate): string {
   if (!candidate.pull) return 'Review requires an open PR';
   return candidate.pull.draft ? 'PR is a draft' : 'PR checks still running';
@@ -310,7 +312,7 @@ function pickOf(
     const reason = workerReason(candidate, markers, worker, pool);
     if (reason !== undefined) return skip(reason);
     if (!(await ctx.use(pullReady(candidate, details)))) return skip(readinessReason(candidate));
-    return pickFrom(candidate, claim === 'stale' ? STALE_HINT : '');
+    return pickFrom(candidate, hintOf(candidate, markers, claim));
   });
 }
 

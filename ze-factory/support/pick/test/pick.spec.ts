@@ -14,6 +14,7 @@ import {
   lineOf,
   NO_TOKEN,
   NOTHING,
+  APPROVED_HINT,
   OWN_HINT,
   parseOptions,
   pick,
@@ -726,7 +727,7 @@ describe('pick', () => {
     expect(reads.toSorted()).toStrictEqual(['1:false', '1:true', '2:false', '3:false']);
   });
 
-  it('[PK-24] lists a code review again when a merge withdrawal is newer than the newest verdict', async () => {
+  it('[PK-24] lists a code review again when a merge withdrawal is newer than the newest verdict, and also lists an approved verdict that no withdrawal follows so that the route can move it to merge', async () => {
     const issues = [issue(1, ['stage:code-review']), issue(2, ['stage:code-review'])];
     const ready = said(
       '2026-12-12T19:00',
@@ -738,7 +739,8 @@ describe('pick', () => {
       [2, [said('2026-12-12T18:50', 'MERGE WITHDRAWN: an older one'), ready, verdict]],
     ]);
     const picked = await chosen(board(issues, [pull(10, 1), pull(20, 2)]), LUNA, details(comments));
-    expect(numbers(picked)).toStrictEqual([1]);
+    expect(numbers(picked)).toStrictEqual([1, 2]);
+    expect(picked.map((item) => item.hint)).toStrictEqual(['', APPROVED_HINT]);
   });
 
   it('[PK-32] reads the details of one item once in a run, reads again with fresh, and never keeps a failed read', async () => {

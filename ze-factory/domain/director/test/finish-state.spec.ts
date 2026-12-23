@@ -366,4 +366,44 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(next.slots[1]?.nextPickAt).toBe(isoOf(NOW + HOUR));
     expect(next.slots[2]?.nextPickAt).toBe(due);
   });
+
+  it('[FST-22] a waiting end that moved no label, from a model or from a made result, sets the item cooldown with no failure, and a waiting end of a model that moved the label sets none (valid, invalid)', () => {
+    const waiting = { outcome: 'handed-off', released: 'waiting', cause: undefined } as const;
+    for (const made of [false, true]) {
+      const next = after(start(), { ...waiting, made, stage: 'code-review' }, NOW);
+      expect(only(next)).toStrictEqual({
+        issue: SAMPLE_ISSUE,
+        until: isoOf(NOW + 1_800_000),
+        why: 'handed-off',
+        failures: 0,
+      });
+    }
+    const moved = after(
+      start(),
+      { ...waiting, made: false, moved: true, stage: 'code-review' },
+      NOW,
+    );
+    expect(moved.cooldowns).toStrictEqual([]);
+  });
+
+  it('[FST-23] repeated waiting ends of one item never add a model failure, so the item is never skipped for failures (exceptional)', () => {
+    let state = start();
+    for (let again = 0; again < 4; again += 1) {
+      state = after(
+        state,
+        {
+          outcome: 'handed-off',
+          released: 'waiting',
+          made: true,
+          cause: undefined,
+          stage: 'code-review',
+        },
+        NOW + again * HOUR,
+      );
+    }
+    expect(only(state).failures).toBe(0);
+    expect(
+      skipWhyOf(only(state), { now: NOW + 5 * HOUR, ms: ITEM_FAILURE_WINDOW_MS }),
+    ).toBeUndefined();
+  });
 });

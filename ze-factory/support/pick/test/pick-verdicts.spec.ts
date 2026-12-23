@@ -121,7 +121,7 @@ describe('pick late round bar: unit tests generated from this BDD description: G
     expect(await listed(flow('other'))).toBe(true);
   });
 
-  it('[PK-94] a waived approved verdict ends the review only for a worker of a waiver run (valid, invalid)', async () => {
+  it('[PK-94] a waived approved verdict ends the review only for a worker of a waiver run, and an approved verdict that is not waived ends nothing (valid, invalid)', async () => {
     const waived = at(
       -10 * MIN,
       'VERDICT: APPROVED\nstage=code-review reviewer=other independence=waived sha=abc',
@@ -130,6 +130,7 @@ describe('pick late round bar: unit tests generated from this BDD description: G
     expect(await listed(comments)).toBe(true);
     expect(await listed(comments, { ...REVIEWER, sameVendorAllowed: true })).toBe(false);
     const plain = at(-10 * MIN, 'VERDICT: APPROVED\nstage=code-review reviewer=other sha=abc');
-    expect(await listed([ready(-20 * MIN, 1), plain])).toBe(false);
+    expect(await listed([ready(-20 * MIN, 1), plain])).toBe(true);
+    expect(await listed([ready(-20 * MIN, 1), changes(-10 * MIN, 'reviewer=other')])).toBe(false);
   });
 });

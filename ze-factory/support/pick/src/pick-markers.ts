@@ -5,8 +5,10 @@ const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
   /^(PLAN READY|RED READY|GREEN READY|MERGE WITHDRAWN|CLAIM|RELEASED)\b/u,
 );
 const VERDICT_PREFIX = 'VERDICT:';
+const APPROVED_WORD = 'APPROVED';
 export interface Marker {
   readonly word: string;
+  readonly approved: boolean;
   readonly createdAt: string;
   readonly editedAt: string;
   readonly fields: ReadonlyMap<string, string>;
@@ -27,6 +29,13 @@ function wordOf(firstLine: string): string {
     : (WORD_PATTERN.exec(firstLine)?.[1] ?? '');
 }
 
+function approvedOf(firstLine: string): boolean {
+  return (
+    firstLine.startsWith(VERDICT_PREFIX) &&
+    firstLine.slice(VERDICT_PREFIX.length).trim().startsWith(APPROVED_WORD)
+  );
+}
+
 function fieldsOfLine(text: string): ReadonlyMap<string, string> {
   const fields = new Map<string, string>();
   for (const found of text.matchAll(/(\w[\w-]*)=(\S+)/gu)) {
@@ -37,7 +46,9 @@ function fieldsOfLine(text: string): ReadonlyMap<string, string> {
 
 export function markerOf(comment: Comment): Marker {
   const base = { createdAt: comment.createdAt, editedAt: editedAtOf(comment) };
-  if (!comment.trusted) return { ...base, word: '', fields: new Map(), round: undefined };
+  if (!comment.trusted) {
+    return { ...base, word: '', approved: false, fields: new Map(), round: undefined };
+  }
   const firstLine = comment.body.split('\n', 1)[0] ?? '';
   const round = ROUND_PATTERN.exec(comment.body)?.[1];
   const word = wordOf(firstLine);
@@ -45,6 +56,7 @@ export function markerOf(comment: Comment): Marker {
   return {
     ...base,
     word,
+    approved: approvedOf(firstLine),
     fields: fieldsOfLine(head),
     round: round === undefined ? undefined : Number(round),
   };
