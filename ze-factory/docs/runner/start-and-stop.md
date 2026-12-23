@@ -5,7 +5,7 @@ This file says how the runner starts, what one tick does, who owns each phase of
 ## Platform
 
 - The runner runs on macOS and on Linux. It needs herdr-core, a POSIX shell and `ps`. No Windows branch exists.
-- Both time bounds of the runner use the wall clock: `--max-minutes` and the failure window of the breaker. A jump of the clock moves them by the size of the jump. The clock of Node that does not count a sleep of the machine is not used, because a person reads `--max-minutes` as a time on the clock.
+- Both time bounds of the runner use the wall clock: `--max-minutes` and the failure window of the breaker. A jump of the clock moves them by the size of the jump. The waits and the windows of the holds are clamped when the clock jumps: a wait that is longer than its maximum is due at once. The clock of Node that does not count a sleep of the machine is not used, because a person reads `--max-minutes` as a time on the clock.
 - A clock jump is found by the gap of the wall clock minus the gap of the monotonic clock between two ticks. A gap over three ticks (45 seconds) logs the event `clock-jump` with `wallMs` and `monoMs`. A forward jump over the lease (30 minutes) makes the runner holds `environment`, `tracker-down` and `git-remote-down` due at once and clears the environment ends, in one write of the state. A hold wait that is longer than its maximum after a jump is due at once. The beats and the watch read the ownership again.
 - The runner finds the Codex session of a run by the names of the folders `~/.codex/sessions/<year>/<month>/<day>`: the newest 31 day folders, newest first. It does no date math, so a folder of the local date is found.
 
@@ -15,7 +15,8 @@ This file says how the runner starts, what one tick does, who owns each phase of
 - A mode refuses each run flag. The run flags are `--setup`, `--dry-run`, `--once`, `--any-reviewer`, `--allow-unpriced`, `--first`, `--only`, `--states`, `--jobs`, `--space`, `--base-ref` (when not the default) and the four `--max-*` flags. The message is `<mode> takes no run flag: <flag>`. `--config` and `--hc` stay allowed. `--since` stays allowed with `--report`.
 - `--first <n>` with an item that `--only` does not list is refused with `--first <n> is not in --only`. A refusal is a usage error, exit 2.
 - `--once` ends the runner after one run for each slot of this start. A slot that a second start keeps from the first one counts the kept run as its one run.
-- `--max-items n` ends the runner after n runs. `--max-items-per-slot n` ends it when each worker slot did n runs. `--max-minutes n` ends it after n minutes of this start. Each one is a drain: the runs that work end by themselves.
+- `--base-ref <ref>` pins the run. The clone stands on the sha of the ref that the runner pins at "go". The run never follows `origin/main` and never self-updates (see "Base and self-update").
+- `--max-items n` ends the runner after n runs. `--max-items-per-slot n` ends it when each worker slot did n runs. `--max-minutes n` ends it after n minutes of this start. Each one is a drain: the runs that work end by themselves. A `--max-minutes` under one day prints the line `WARN --max-minutes <n> ends the runner after <n> minutes; a runner meant to work alone starts with no --max-minutes`, and a cap ends the supervisor too.
 - `--max-prs n` opens no new pull request after n. With 0 the runner opens none. It does not stop: the runs that need no pull request go on, and a run that would open one ends without it.
 - `--dry-run` takes the lock like a start, so it refuses to run while a runner runs (exit 5). It runs the checks of the machine, the pick and the checks before a claim. It prints the work orders that it would make. It writes nothing to the tracker, starts no session and does not move the clone.
 - One runner runs for each home folder. A second runner on another home folder (`AGENT_DIRECTOR_HOME`) has its own lock and its own state. The two share the lanes of the heavy queue, so they never run more heavy jobs than the width allows.
@@ -27,8 +28,8 @@ This file says how the runner starts, what one tick does, who owns each phase of
 3. The main clone is found from the folder where the command runs. A linked worktree of the clone works: the runner uses the main clone that git names.
 4. The lock of the home folder is taken. A live holder gives exit 5 and the line that names the home folder, the pid and the lock file to remove when no runner runs. The stop file of an earlier runner is removed when the lock is taken.
 5. The state file is read. An invalid file ends the start with exit 4 and a fix line. A state file of another main clone is refused only when it holds a run or a used session. An idle one is replaced, and the runner writes the event `state-replaced` with the repository and the clone that it replaced.
-6. The summary is printed and the runner asks for "go". Input that ends before the answer is no "go": exit 3, and nothing moved.
-7. After "go" the clone stands on the base ref (not in a dry run, and not when the clone has changed files). The loop starts.
+6. The summary is printed and the runner asks for "go". Input that ends before the answer is no "go": exit 3, and nothing moved. A restart (the supervisor started the child again) asks nothing: it reuses the saved answer and shows no "go" prompt.
+7. After "go" the clone stands on the base ref (not in a dry run, and not when the clone has changed files). When the move changed `pnpm-lock.yaml`, `pnpm install` runs in the clone. When it changed a watched path, the start ends with exit 75 and the supervisor starts it again. The loop starts.
 
 The runner frees the lock at each end of the command. A process that dies leaves a stale lock. The next start takes it over (see `ze-factory/docs/runner/state.md`).
 
