@@ -1,3 +1,4 @@
+import { clockStep } from './clock-jump.ts';
 import { baseStep } from './base-step.ts';
 import { retryStartLine } from './start-retry.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
@@ -14,4 +15,5 @@ function startLineStep(context: LoopContext, memory: LoopMemory): void {
 export function keepCurrent(context: LoopContext, memory: LoopMemory): void {
   startLineStep(context, memory);
   baseStep(context, memory);
+  clockStep(context, memory);
 }
