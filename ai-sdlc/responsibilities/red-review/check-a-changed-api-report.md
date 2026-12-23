@@ -15,7 +15,7 @@
 
 <do>
 
-- Run the API report generator again. Check that the committed report equals its output.
+- Read the API report check of the head in `inputs/gate-logs/` and in `inputs/pr-checks.json`: the director ran the gates before the push. Check in `inputs/diff.patch` that each changed line of the report follows from a declaration change of the tests. A line that no declaration change explains is a hand edit.
 - Check that a changeset exists.
 - Report a hand edit in the report as a critical finding.
 - Report each new public name that no answer of a person names, as a <fact>tracker.markers:finding-decision</fact> finding.

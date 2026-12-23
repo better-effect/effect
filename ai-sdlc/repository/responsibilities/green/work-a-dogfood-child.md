@@ -8,8 +8,8 @@
 
 <do>
 
-- Run the first tool step on the target files. Commit.
-- Run the agent tool step on the target files. Commit.
+- The director runs the first tool step on the target files. Put its output into the patch of your `change`. Commit.
+- The director runs the agent tool step on the target files. Put its output into the patch of your `change`. Commit.
 - Make your hand edits last, in their own commits.
 - File an issue for each gap that you find in the tool: add one effect `file-issue` for each.
 - Put the dogfood line in the PR body, with a link to the first hand-edit commit: add the effect `edit-pr-body` with the whole new body in a file of the run folder.

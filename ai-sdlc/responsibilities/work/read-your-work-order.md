@@ -15,7 +15,7 @@
 - Read source files from the assigned worktree or main clone. Write only in the run folder.
 - Write each other file into the run folder of the order: a body of a comment, a plan, a verdict, a review, a log.
 - For a workflow order, propose changes as a text diff in the result. Wait for the director to apply, commit and check the diff.
-- When a step needs a read that no input file holds, or a scratch worktree: ask for it with the outcome `needs-input`, as `ai-sdlc/responsibilities/work/write-the-result.md` says.
+- When a step needs a read that no input file holds, a scratch worktree, a spec run or a target run: ask for it with the outcome `needs-input`, as `ai-sdlc/responsibilities/work/write-the-result.md` says. The kinds are `run-tests` and `run-target` for runs.
 
 </do>
 
