@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { messageOf } from '@better-effect/zf-model';
 import type { GitError, JSONValue, StateError } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
+import { dailyDue } from './daily-checks.ts';
 import { GB, bytesToGb, fullDue } from './housekeeping.ts';
 import type { BranchCounts, HousekeepingReport, PruneCounts } from './housekeeping.ts';
 
@@ -15,9 +16,11 @@ export interface HousekeepingPorts {
   readonly freeBytes: () => Op<number | undefined>;
   readonly minFreeGb: number;
   readonly holdDiskLow: (evidence: string) => Op<void, StateError>;
+  readonly daily: () => Op<void>;
 }
 export interface HousekeepingMemory {
   fullAt: number | undefined;
+  dailyAt?: number | undefined;
 }
 
 type Tally = {
@@ -93,6 +96,10 @@ export function housekeepingStepOf(
       if (due) memory.fullAt = input.now;
       const full = due || low;
       if (full) await task.use(fullSteps(ports, tally, failed, input.now));
+      if (dailyDue(memory.dailyAt, input.now)) {
+        memory.dailyAt = input.now;
+        await task.use(guarded(ports, failed, 'daily', ports.daily()));
+      }
       const report: HousekeepingReport = {
         full,
         diskLow: low,

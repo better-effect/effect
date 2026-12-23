@@ -64,6 +64,7 @@ function probeOf(over: Partial<HousekeepingPorts> = {}): Probe {
     },
     freeBytes: () => done<number | undefined>(37 * GB + 5),
     minFreeGb: 20,
+    daily: () => done(undefined),
     holdDiskLow: (evidence) => {
       held.push(evidence);
       return done(undefined);

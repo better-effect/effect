@@ -1,11 +1,12 @@
 import path from 'node:path';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { holdPolicyOf, sameHold, startedHold } from '@better-effect/zf-model';
-import type { BreakerConfig, GitError, StateError } from '@better-effect/zf-model';
+import { holdPolicyOf, isoOf, sameHold, startedHold } from '@better-effect/zf-model';
+import type { BreakerConfig, GitError, HoldRecord, StateError } from '@better-effect/zf-model';
 import { holdsOf, updateHolds } from '@better-effect/zf-state';
 import type { RunFiles, StateCell } from '@better-effect/zf-state';
 import { LEGACY_SCRATCH_FOLDER, SCRATCH_SUBFOLDER } from '@better-effect/zf-worktrees';
+import { dailyChecksStepOf } from './daily-checks.ts';
 import { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
 import { recentWorktrees } from './housekeeping.ts';
 import type { Log } from '@better-effect/zf-ports';
@@ -46,16 +47,20 @@ function pruneOf(
   });
 }
 
-export interface DiskHoldInput {
+export interface RunnerHoldInput {
   readonly cell: StateCell;
   readonly breakers: BreakerConfig;
   readonly now: () => number;
   readonly log: Log;
 }
 
-export function diskHoldOf(input: DiskHoldInput, evidence: string): Op<void, StateError> {
-  return op<{ errors: StateError }>('housekeeping-disk-hold')(async (task) => {
-    const key = { scope: 'runner', cause: 'disk-low' } as const;
+export function runnerHoldOf(
+  input: RunnerHoldInput,
+  cause: 'disk-low' | 'credentials',
+  evidence: string,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('housekeeping-runner-hold')(async (task) => {
+    const key = { scope: 'runner', cause } as const;
     if (holdsOf(input.cell.get()).some((record) => sameHold(record, key))) return;
     const policy = holdPolicyOf(input.breakers, key.scope, key.cause);
     const now = input.now();
@@ -67,6 +72,56 @@ export function diskHoldOf(input: DiskHoldInput, evidence: string): Op<void, Sta
       detail: { scope: key.scope, cause: key.cause, evidence },
     });
   });
+}
+
+export function diskHoldOf(input: RunnerHoldInput, evidence: string): Op<void, StateError> {
+  return runnerHoldOf(input, 'disk-low', evidence);
+}
+
+export function parksDueNow(
+  c: { readonly cell: StateCell; readonly now: () => number },
+  harness: string,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('housekeeping-parks-due')(async (task) => {
+    const slots = c.cell
+      .get()
+      .slots.filter((record) => record.vendor === harness)
+      .map((record) => `slot:${record.slot}`);
+    const at = isoOf(c.now());
+    await task.use(
+      updateHolds(c.cell, (holds) => {
+        const due = (record: HoldRecord): boolean =>
+          record.cause === 'start-screen' &&
+          !record.probing &&
+          slots.includes(record.scope) &&
+          record.nextProbeAt !== at;
+        return holds.some(due)
+          ? holds.map((record) => (due(record) ? { ...record, nextProbeAt: at } : record))
+          : holds;
+      }),
+    );
+  });
+}
+
+function dailyOf(c: WiringContext): HousekeepingPorts['daily'] {
+  const hold: RunnerHoldInput = {
+    cell: c.cell,
+    breakers: c.plan.config.breakers,
+    now: () => c.deps.clock.now(),
+    log: c.deps.log,
+  };
+  const step = dailyChecksStepOf(
+    {
+      log: c.deps.log,
+      checks: c.deps.dailyChecks,
+      login: () => c.cell.get().login,
+      holdCredentials: (evidence) => runnerHoldOf(hold, 'credentials', evidence),
+      harnessChanged: (harness) =>
+        parksDueNow({ cell: c.cell, now: () => c.deps.clock.now() }, harness),
+    },
+    { versions: undefined },
+  );
+  return step;
 }
 
 export function housekeepingPortsOf(c: WiringContext, files: RunFiles): HousekeepingPorts {
@@ -97,6 +152,7 @@ export function housekeepingPortsOf(c: WiringContext, files: RunFiles): Housekee
         },
         evidence,
       ),
+    daily: dailyOf(c),
   };
 }
 
