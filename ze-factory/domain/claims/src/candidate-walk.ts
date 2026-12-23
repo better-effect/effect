@@ -379,6 +379,7 @@ export function walkLines(
         heldLines.push(line);
         return { kind: 'next' };
       }
+      shared.reserved.add(line.number);
       return ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
     };
     for (const line of input.lines) {
