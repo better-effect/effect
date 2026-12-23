@@ -16,6 +16,7 @@ import { clampCooldowns, isoOf, runIDOf } from '@better-effect/zf-model';
 import { claimParallelOf } from './claim-parallel.ts';
 import { resolvePending } from './recover.ts';
 import { servePool } from './serve-pool.ts';
+import { tickReads } from './tick-reads.ts';
 import { beginPass, countSkip, endPass } from './slot-pass.ts';
 import {
   rebuildStageViews,
@@ -287,6 +288,7 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
       details: outcome.read.details,
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
+      reads: tickReads(),
       ...(input.keepGoing === undefined ? {} : { keepGoing: input.keepGoing }),
       ...(input.onClaimed === undefined ? {} : { onClaimed: input.onClaimed }),
     };

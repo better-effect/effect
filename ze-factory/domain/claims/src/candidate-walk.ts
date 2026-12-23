@@ -7,7 +7,6 @@ import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { prefetchSnapshots } from './candidate-prefetch.ts';
 import type { Prefetched } from './candidate-prefetch.ts';
-import { readSnapshot } from './candidate-snapshot.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
 import type { ClaimInput, ClaimResult } from './claim.ts';
@@ -33,6 +32,7 @@ import type { Claimed, ClaimTick } from './claim-types.ts';
 import { startRefusedOf } from './candidate-gate-start.ts';
 import { op } from '@better-effect/kernel';
 import { statesOf } from './pick-states.ts';
+import type { TickReads } from './tick-reads.ts';
 
 export interface Shared {
   readonly now: number;
@@ -40,6 +40,7 @@ export interface Shared {
   readonly details: Details;
   readonly wip: Wip;
   readonly reserved: Set<number>;
+  readonly reads: TickReads;
   readonly keepGoing?: () => boolean;
   readonly onClaimed?: (claimed: Claimed) => void;
 }
@@ -318,7 +319,7 @@ function tryLine(
     shared.reserved.add(line.number);
     const read =
       input.prefetched.get(line.number) ??
-      (await ctx.use(readSnapshot(ports, { issue: line.number, pull: line.pull })));
+      (await ctx.use(shared.reads.snapshot(ports, { issue: line.number, pull: line.pull })));
     if (read.kind === 'failed') return unreadWalk(ports, { slot, line, read });
     const blocking =
       shared.board.issues.find((issue) => issue.number === line.number)?.blocking ?? 0;
@@ -366,7 +367,9 @@ export function walkLines(
   return op<{ errors: StateError }>('candidate-walk-lines')(async (ctx) => {
     const { slot, runID } = input;
     const heldLines: Pick[] = [];
-    const prefetched = await ctx.use(prefetchSnapshots(ports, readable(ports, shared, input)));
+    const prefetched = await ctx.use(
+      prefetchSnapshots(ports, readable(ports, shared, input), undefined, shared.reads),
+    );
     const visit = async (line: Pick, held: boolean): Promise<LineWalk> => {
       const cheap = cheapSkip(line, slot, ports.state.get(), shared.reserved, {
         now: shared.now,

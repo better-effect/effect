@@ -10,6 +10,7 @@ import { claimParallelOf } from '../src/claim-parallel.ts';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import type { Shared, SlotWalk } from '../src/candidate-walk.ts';
 import type { Claimed, ClaimTick } from '../src/claim-types.ts';
+import { tickReads } from '../src/tick-reads.ts';
 import { servePool } from '../src/serve-pool.ts';
 import type { PoolResult } from '../src/serve-pool.ts';
 import { WIP_TEXT, candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
@@ -41,6 +42,7 @@ async function sharedOf(extra: Partial<Shared> = {}): Promise<Shared> {
     details: read.value.details,
     wip: { 'wip-plan': { kind: 'valid', value: 1 }, 'wip-code': { kind: 'valid', value: 1 } },
     reserved: new Set(),
+    reads: tickReads(),
     ...extra,
   };
 }
