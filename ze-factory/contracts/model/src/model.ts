@@ -367,6 +367,7 @@ export interface HostInfo {
   readonly pid: number;
   readonly hostName: string;
   readonly userHome: string;
+  readonly load?: () => number;
 }
 export interface Limits {
   readonly lease: number;

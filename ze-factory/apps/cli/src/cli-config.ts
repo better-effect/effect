@@ -22,7 +22,7 @@ import {
   isHarnessID,
 } from '@better-effect/zf-model';
 import type { DirectorConfig, HeavyQueueConfig } from '@better-effect/zf-model';
-import { tuningIn, wholeIn } from './cli-config-tuning.ts';
+import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
 
 function namesIn(
   source: unknown,
@@ -69,11 +69,21 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
   const shortWidth = wholeIn(found, 'shortWidth', fallback.shortWidth, HEAVY_WIDTH_MAX);
   const longGates = namesIn(found, 'longGates', fallback.longGates);
   const slow = wholeIn(found, 'slowWaitMinutes', fallback.slowWaitMinutes, Number.MAX_SAFE_INTEGER);
+  const loadLimit = fractionIn(found, 'loadLimit', fallback.loadLimit);
+  const stagger = wholeIn(
+    found,
+    'staggerSeconds',
+    fallback.staggerSeconds,
+    Number.MAX_SAFE_INTEGER,
+    0,
+  );
   const bad = [
     ['width', width],
     ['shortWidth', shortWidth],
     ['longGates', longGates],
     ['slowWaitMinutes', slow],
+    ['loadLimit', loadLimit],
+    ['staggerSeconds', stagger],
   ].filter(([, value]) => value === undefined);
   problems.push(...bad.map(([key]) => `heavyQueue.${String(key)}`));
   return {
@@ -81,6 +91,8 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     shortWidth: shortWidth ?? fallback.shortWidth,
     longGates: longGates ?? fallback.longGates,
     slowWaitMinutes: slow ?? fallback.slowWaitMinutes,
+    loadLimit: loadLimit ?? fallback.loadLimit,
+    staggerSeconds: stagger ?? fallback.staggerSeconds,
   };
 }
 

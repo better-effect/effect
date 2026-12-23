@@ -23,6 +23,7 @@ import {
   SAMPLE_ISSUE,
   SAMPLE_SLOT,
   fakeExec,
+  fakeLog,
   sampleKnowledge,
   sampleRun,
   sampleSlot,
@@ -308,7 +309,14 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     const queue = heavyQueueOf(
       {
         ...base.plan.config,
-        heavyQueue: { width: 3, shortWidth: 2, longGates: ['preflight'], slowWaitMinutes: 4 },
+        heavyQueue: {
+          width: 3,
+          shortWidth: 2,
+          longGates: ['preflight'],
+          slowWaitMinutes: 4,
+          loadLimit: 0,
+          staggerSeconds: 0,
+        },
       },
       { ...base.deps, lanes, env: { [HOME_VARIABLE]: '/runner-home' } },
     );
@@ -397,5 +405,67 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     release.resolve(null);
     expect((await gate).kind).toBe('ok');
     expect(order.at(-1)).toBe('gate-end');
+  });
+
+  it('[ADWH-10] the queue of the loop gets the load reader of the host, the load limit and the stagger of the config in milliseconds: a second preflight is held by the load, and by the stagger when the host has no load reader (valid, exceptional)', async () => {
+    const base = testDeps();
+    const config = (loadLimit: number, staggerSeconds: number) => ({
+      ...base.plan.config,
+      heavyQueue: {
+        ...base.plan.config.heavyQueue,
+        width: 2,
+        loadLimit,
+        staggerSeconds,
+      },
+    });
+    const gateOf = (slot: string): HeavyRequest => ({
+      kind: 'gate',
+      slot,
+      issue: 5,
+      label: `${slot}.log`,
+      gate: 'preflight',
+    });
+    const held = async (
+      load: (() => number) | undefined,
+      loadLimit: number,
+      staggerSeconds: number,
+    ): Promise<readonly unknown[]> => {
+      const log = fakeLog();
+      const clock = fakeClock({ now: 1_000, sleep: 'virtual' });
+      const queue = heavyQueueOf(config(loadLimit, staggerSeconds), {
+        ...base.deps,
+        clock,
+        log,
+        lanes: memoryLanes,
+        env: {},
+        host: { ...base.deps.host, ...(load === undefined ? {} : { load }) },
+      });
+      const release = Promise.withResolvers<null>();
+      const blocker = op('blocker')(async () => {
+        await release.promise;
+        return 'a';
+      });
+      const first = run(queue.run(gateOf('one'), () => false, blocker));
+      await clock.advance(0);
+      const second = run(queue.run(gateOf('two'), () => false, valueOp('b')));
+      await clock.advance(0);
+      const events = log.events
+        .filter((event) => event.event === 'heavy-held')
+        .map((event) => event.detail);
+      release.resolve(null);
+      await clock.advance(5_000);
+      await Promise.all([first, second]);
+      return events;
+    };
+    expect(await held(() => 0.9, 0.5, 0)).toStrictEqual([
+      { label: 'two.log', why: 'load', load: 0.9 },
+    ]);
+    expect(await held(() => 0.1, 0.5, 3)).toStrictEqual([
+      { label: 'two.log', why: 'stagger', load: 0.1 },
+    ]);
+    expect(await held(undefined, 0.5, 3)).toStrictEqual([
+      { label: 'two.log', why: 'stagger', load: 0 },
+    ]);
+    expect(await held(() => 0.9, 0, 0)).toStrictEqual([]);
   });
 });
