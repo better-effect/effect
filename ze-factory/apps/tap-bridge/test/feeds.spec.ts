@@ -6,6 +6,7 @@ import {
   eventsOf,
   notesOf,
   rosterOf,
+  runText,
   runnerText,
   sameRoster,
   statusText,
@@ -186,7 +187,7 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
       {
         role: 'status',
         text: 'The bridge watches owner/name. Changes show here.',
-        key: 'status-5#0',
+        key: 'status-5-undefined#0',
       },
       {
         role: 'runners',
@@ -355,6 +356,56 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     ]);
     expect(notes[5]).toBe('The reviewer approved it. — by a runner of vika');
     expect(notes[6]).toBe('The branch has a merge conflict.');
+  });
+
+  it('[FD-17] each new trace comment is one line with the issue, the worker, the outcome and the cost, oldest first; the first read gives no line (valid)', () => {
+    const trace = (id: number, number: number, body: string): unknown => ({
+      id,
+      issue_url: `https://api.github.com/repos/owner/name/issues/${String(number)}`,
+      user: { login: 'me' },
+      body,
+    });
+    const comments = [
+      trace(
+        9,
+        3050,
+        'TRACE worker=me/mac/w2 model=m2 outcome=completed tokens=1500000 cost=0.5 issue=12 stage=green',
+      ),
+      trace(8, 7, 'VERDICT: APPROVED'),
+      trace(7, 7, 'TRACE worker=me/mac/w1 model=m1 outcome=blocked tokens=unknown cost=unknown'),
+      trace(5, 7, 'TRACE worker=old outcome=completed'),
+    ];
+    expect(runText(comments, undefined, REPOSITORY)).toEqual({ text: '', after: 9 });
+    expect(runText(comments, 5, REPOSITORY)).toEqual({
+      text: [
+        '- [**#7**](https://github.com/owner/name/issues/7) run ended — w1 (m1) on mac, a runner of me: stopped, because the work is blocked — cost not reported',
+        '- [**#12**](https://github.com/owner/name/issues/12) run ended — w2 (m2) on mac, a runner of me: finished the work (green) — 1.5M tokens, $0.50',
+      ].join('\n'),
+      after: 9,
+    });
+  });
+
+  it('[FD-18] no comment gives no cursor, and a feed posts a run line also when no label changed (invalid, exceptional)', async () => {
+    expect(runText([], undefined, REPOSITORY)).toEqual({ text: '', after: undefined });
+    expect(runText([], 4, REPOSITORY)).toEqual({ text: '', after: 4 });
+    const run = world();
+    run.feeds.events = done([event(5, 'closed')]);
+    const said = (id: number): unknown => ({
+      id,
+      issue_url: 'https://api.github.com/repos/owner/name/issues/7',
+      body: 'TRACE worker=w1 outcome=completed tokens=2000 cost=0.01',
+    });
+    run.feeds.comments = done([said(1)]);
+    const feed = feedOf(run.input);
+    const first = await feed({ after: 1, own: [] });
+    expect(first.state).toMatchObject({ events: 5, traces: 1 });
+    run.feeds.comments = done([said(2), said(1)]);
+    run.clock.now += STATUS_MS;
+    const second = await feed(first.state);
+    expect(second.state.traces).toBe(2);
+    expect(run.posts.at(-1)?.text).toContain(
+      'run ended — w1: finished the work — 2k tokens, $0.01',
+    );
   });
 });
 

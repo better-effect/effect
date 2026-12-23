@@ -61,11 +61,12 @@ describe('files of the bridge: unit tests generated from this BDD description: G
     expect(stateOf({ after: 7, own: ['m1', 3, 'm2'] })).toEqual({ after: 7, own: ['m1', 'm2'] });
     expect(stateOf({ after: '7' })).toEqual({ after: undefined, own: [] });
     expect(stateOf(undefined)).toEqual({ after: undefined, own: [] });
-    expect(stateOf({ own: [], seen: { session: 's', line: 4 }, events: 9 })).toEqual({
+    expect(stateOf({ own: [], seen: { session: 's', line: 4 }, events: 9, traces: 3 })).toEqual({
       after: undefined,
       own: [],
       seen: { session: 's', line: 4 },
       events: 9,
+      traces: 3,
     });
     expect(stateOf({ own: [], seen: { session: 's' }, events: 'x' })).toEqual({
       after: undefined,

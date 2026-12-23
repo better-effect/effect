@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { byText, isClaim, makerOf, markerText } from '../src/model/markers.ts';
+import { byText, isClaim, makerOf, markerText, runOf } from '../src/model/markers.ts';
 
 describe('marker sentences: unit tests generated from this BDD description: Given the first line of a comment of the tracker, When the bridge reads it as a marker, Then a known marker becomes one plain sentence with the fields that the line has, a line of the runner and a line that is no marker give nothing, and an unknown marker stays as written', () => {
   it('[MK-01] an author marker names the round, and its maker is the worker and the model of the line (valid)', () => {
@@ -76,5 +76,36 @@ describe('marker sentences: unit tests generated from this BDD description: Give
 
   it('[MK-07] a marker that the list does not know stays as written (exceptional)', () => {
     expect(markerText('NEW MARKER x=1')).toBe('NEW MARKER x=1');
+  });
+
+  it('[MK-09] a trace line is a run with its maker, its issue, its outcome, its tokens, its cost and its time (valid)', () => {
+    const run = runOf(
+      'TRACE worker=me/mac/w9 model=m9 run=r outcome=handed-off off-path=3 tokens=5020851 cost=2.7345 issue=334 stage=plan agent-s=725',
+    );
+    expect(run).toEqual({
+      maker: { worker: 'me/mac/w9', model: 'm9' },
+      issue: 334,
+      told: 'did its part and handed the work on (plan) — 5.0M tokens, $2.73, 12 min',
+    });
+    expect(runOf('TRACE worker=w outcome=completed tokens=7649 cost=0.0031 agent-s=40')?.told).toBe(
+      'finished the work — 8k tokens, $0.00, 40 s',
+    );
+    expect(runOf('TRACE worker=w outcome=failed tokens=12 cost=unpriced')?.told).toBe(
+      'failed — 12 tokens, no price for this model',
+    );
+  });
+
+  it('[MK-10] a trace with no usage says that the cost was not reported, an unknown outcome is named, and another line is no run (invalid, exceptional)', () => {
+    expect(runOf('TRACE worker=w outcome=blocked tokens=unknown cost=unknown')).toEqual({
+      maker: { worker: 'w', model: undefined },
+      issue: undefined,
+      told: 'stopped, because the work is blocked — cost not reported',
+    });
+    expect(runOf('TRACE worker=w outcome=new-kind issue=x')?.told).toBe(
+      'ended its run: new-kind — cost not reported',
+    );
+    expect(runOf('TRACE worker=w')?.told).toBe('ended its run: unknown — cost not reported');
+    expect(runOf('CLAIM stage=plan worker=w')).toBeUndefined();
+    expect(runOf('')).toBeUndefined();
   });
 });

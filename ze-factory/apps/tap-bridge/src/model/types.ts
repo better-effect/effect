@@ -53,6 +53,7 @@ export interface BridgeState {
   readonly own: readonly string[];
   readonly seen?: Seen;
   readonly events?: number | undefined;
+  readonly traces?: number | undefined;
 }
 
 export interface Seen {

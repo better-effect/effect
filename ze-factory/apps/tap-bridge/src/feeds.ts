@@ -1,6 +1,14 @@
 import { CHANNELS_TOOL, POST_MAX, RUNNERS_MS, STATUS_MS, WORKSPACES_TOOL } from './config.ts';
 import type { Pass } from './bridge.ts';
-import { eventsOf, notesOf, rosterOf, runnerText, sameRoster, statusText } from './model/feeds.ts';
+import {
+  eventsOf,
+  notesOf,
+  rosterOf,
+  runnerText,
+  runText,
+  sameRoster,
+  statusText,
+} from './model/feeds.ts';
 import type { Roster, RosterRow } from './model/feeds.ts';
 import { blocksOf } from './model/forward.ts';
 import { namedOf, roleChannels } from './model/setup.ts';
@@ -62,31 +70,27 @@ export function feedOf(input: FeedInput): (state: BridgeState) => Promise<Pass> 
   let last: Roster | undefined;
   let count = 0;
 
-  const noted = async (
-    events: ReturnType<typeof eventsOf>,
-    after: number | undefined,
-    plainText: string,
-  ): Promise<string> => {
-    if (plainText === '') return plainText;
-    const comments = await input.comments();
-    if (comments.kind !== 'ok') return plainText;
-    return statusText(events, after, input.repository, notesOf(comments.value, events)).text;
-  };
-
   const status = async (state: BridgeState): Promise<Pass> => {
     if (input.now() < statusDue) return { state, failure: undefined };
     statusDue = input.now() + STATUS_MS;
     const read = await input.events();
     if (read.kind !== 'ok') return { state, failure: `status: ${messageOf(read)}` };
-    const first = state.events === undefined;
-    const next = statusText(eventsOf(read.value), state.events, input.repository);
-    if (next.after === state.events) return { state, failure: undefined };
-    const text = first
-      ? `The bridge watches ${input.repository}. Changes show here.`
-      : await noted(eventsOf(read.value), state.events, next.text);
-    const failure = await posted(input, 'status', text, String(next.after));
+    const said = await input.comments();
+    const comments = said.kind === 'ok' ? said.value : [];
+    const events = eventsOf(read.value);
+    const next = statusText(events, state.events, input.repository, notesOf(comments, events));
+    const runs = runText(comments, state.traces, input.repository);
+    if (next.after === state.events && runs.after === state.traces) {
+      return { state, failure: undefined };
+    }
+    const text =
+      state.events === undefined
+        ? `The bridge watches ${input.repository}. Changes show here.`
+        : [next.text, runs.text].filter((part) => part !== '').join('\n');
+    const name = `${String(next.after)}-${String(runs.after)}`;
+    const failure = await posted(input, 'status', text, name);
     return failure === undefined
-      ? { state: { ...state, events: next.after }, failure: undefined }
+      ? { state: { ...state, events: next.after, traces: runs.after }, failure: undefined }
       : { state, failure };
   };
 

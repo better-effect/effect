@@ -1,5 +1,5 @@
 import { isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
-import { byText, isClaim, makerOf, markerText } from './markers.ts';
+import { byText, isClaim, makerOf, markerText, runOf } from './markers.ts';
 import type { Maker } from './markers.ts';
 
 export interface RepoEvent {
@@ -166,6 +166,7 @@ function statusLine(
 export type Notes = Readonly<Record<number, string>>;
 
 interface Said {
+  readonly id: number;
   readonly number: number;
   readonly login: string;
   readonly first: string;
@@ -177,7 +178,7 @@ function saidOf(comment: unknown): readonly Said[] {
   if (!Number.isInteger(number) || number < 1) return [];
   const login = propertyOf(propertyOf(comment, 'user', isRecord), 'login', isString) ?? '';
   const first = (propertyOf(comment, 'body', isString) ?? '').split('\n')[0] ?? '';
-  return [{ number, login, first: first.trim() }];
+  return [{ id: propertyOf(comment, 'id', isNumber) ?? 0, number, login, first: first.trim() }];
 }
 
 function siblingsOf(events: readonly RepoEvent[], number: number): readonly number[] {
@@ -338,4 +339,26 @@ export function runnerText(
   if (before === undefined) return snapshot(now, owner, repository);
   const names = [...new Set([...Object.keys(before), ...Object.keys(now)])].toSorted();
   return names.flatMap((name) => changeLine(name, before[name], now[name], repository)).join('\n');
+}
+
+export function runText(
+  comments: readonly unknown[],
+  after: number | undefined,
+  repository: string,
+): StatusText {
+  const said = comments.flatMap((comment) => saidOf(comment));
+  const newest = Math.max(after ?? 0, ...said.map((entry) => entry.id));
+  if (after === undefined) return { text: '', after: said.length === 0 ? undefined : newest };
+  const lines = said
+    .filter((entry) => entry.id > after)
+    .toSorted((left, right) => left.id - right.id)
+    .flatMap((entry) => {
+      const run = runOf(entry.first);
+      if (run === undefined) return [];
+      const number = run.issue ?? entry.number;
+      const link = `[**#${String(number)}**](${WEB_HOST}/${repository}/issues/${String(number)})`;
+      const who = plain(byText(run.maker, entry.login)).replace(/^by /u, '');
+      return [`- ${link} run ended — ${who}: ${plain(run.told)}`];
+    });
+  return { text: lines.join('\n'), after: newest };
 }

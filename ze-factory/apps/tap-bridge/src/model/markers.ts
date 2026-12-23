@@ -151,3 +151,69 @@ export function byText(maker: Maker, login: string): string {
   const owner = login === '' ? '' : `, a runner of ${login}`;
   return `by ${slot}${model}${machine}${owner}`;
 }
+
+export interface Run {
+  readonly maker: Maker;
+  readonly issue: number | undefined;
+  readonly told: string;
+}
+
+const TRACE_START = 'TRACE ';
+const MILLION = 1_000_000;
+const THOUSAND = 1000;
+const MINUTE = 60;
+const OUTCOMES: Readonly<Record<string, string>> = Object.freeze({
+  completed: 'finished the work',
+  'handed-off': 'did its part and handed the work on',
+  blocked: 'stopped, because the work is blocked',
+  paused: 'paused the work',
+  failed: 'failed',
+  'ownership-lost': 'lost the claim of the work',
+  stopped: 'was stopped',
+});
+
+function tokensOf(value: string | undefined): string {
+  const count = Number(value);
+  if (value === undefined || !Number.isFinite(count)) return 'tokens unknown';
+  if (count >= MILLION) return `${(count / MILLION).toFixed(1)}M tokens`;
+  return count >= THOUSAND
+    ? `${String(Math.round(count / THOUSAND))}k tokens`
+    : `${String(count)} tokens`;
+}
+
+function costOf(value: string | undefined): string {
+  const cost = Number(value);
+  if (value === 'unpriced') return 'no price for this model';
+  return value === undefined || !Number.isFinite(cost) ? 'cost unknown' : `$${cost.toFixed(2)}`;
+}
+
+function timeOf(value: string | undefined): readonly string[] {
+  const seconds = Number(value);
+  if (value === undefined || !Number.isFinite(seconds) || seconds <= 0) return [];
+  return [
+    seconds < MINUTE ? `${String(seconds)} s` : `${String(Math.round(seconds / MINUTE))} min`,
+  ];
+}
+
+function factsOf(fields: Readonly<Record<string, string>>): string {
+  const usage = [tokensOf(fields['tokens']), costOf(fields['cost'])];
+  const known = usage.some((fact) => !fact.endsWith('unknown'));
+  return [...(known ? usage : ['cost not reported']), ...timeOf(fields['agent-s'])].join(', ');
+}
+
+function outcomeOf(fields: Readonly<Record<string, string>>): string {
+  const outcome = fields['outcome'] ?? 'unknown';
+  const stage = fields['stage'] === undefined ? '' : ` (${fields['stage']})`;
+  return `${OUTCOMES[outcome] ?? `ended its run: ${outcome}`}${stage}`;
+}
+
+export function runOf(first: string): Run | undefined {
+  if (!first.startsWith(TRACE_START)) return undefined;
+  const fields = fieldsOf(first);
+  const issue = Number(fields['issue']);
+  return {
+    maker: makerOf(first),
+    issue: Number.isInteger(issue) && issue > 0 ? issue : undefined,
+    told: `${outcomeOf(fields)} — ${factsOf(fields)}`,
+  };
+}

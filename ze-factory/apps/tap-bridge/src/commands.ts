@@ -89,11 +89,13 @@ export function stateOf(value: unknown): BridgeState {
   const session = propertyOf(seen, 'session', isString);
   const line = propertyOf(seen, 'line', isNumber);
   const events = propertyOf(value, 'events', isNumber);
+  const traces = propertyOf(value, 'traces', isNumber);
   return {
     after: propertyOf(value, 'after', isNumber),
     own: own.filter(isString),
     ...(session === undefined || line === undefined ? {} : { seen: { session, line } }),
     ...(events === undefined ? {} : { events }),
+    ...(traces === undefined ? {} : { traces }),
   };
 }
 
