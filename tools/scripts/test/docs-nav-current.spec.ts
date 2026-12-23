@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
@@ -166,5 +166,6 @@ describe('tools/docs-nav-current', () => {
         ].join('\n'),
       );
     }
+    expect(existsSync(path.join(REPOSITORY, 'docs/site/nav.json'))).toBe(false);
   });
 });

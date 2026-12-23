@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { DocsNavError } from '../docs-nav-error.ts';
-import type { NavFile, NavOrder, NavPage } from '../docs-nav-model.ts';
+import type { NavOrder, NavPage } from '../docs-nav-model.ts';
 import { checkNav, main, NAV_FILES, ORDER_FILE, TITLES_FILE, writeNav } from '../docs-nav.ts';
 
 const TEACHES = 'MARKETING SENTENCE never in nav';
@@ -91,8 +91,11 @@ const repo = (
   return root;
 };
 
+const readText = (root: string, file: string): string =>
+  readFileSync(path.join(root, file), 'utf8');
+
 const readValue = (root: string, file: string): unknown => {
-  const value: unknown = JSON.parse(readFileSync(path.join(root, file), 'utf8'));
+  const value: unknown = JSON.parse(readText(root, file));
   return value;
 };
 
@@ -105,7 +108,7 @@ const readNav = (root: string): unknown => ({
 
 const navBytes = (root: string): string =>
   Object.values(NAV_FILES)
-    .map((file) => readFileSync(path.join(root, file), 'utf8'))
+    .map((file) => readText(root, file))
     .join('\0');
 
 const WROTE: { readonly kind: 'ok'; readonly value: undefined } = { kind: 'ok', value: undefined };
@@ -129,24 +132,22 @@ const ERROR_MANAGEMENT_ORDER: NavOrder = orderOf(
   [{ id: 'error-management', slugs: ['error-management/retrying', 'error-management/basics'] }],
 );
 
-const TWO_PAGES: NavFile = {
-  guide: {
-    root: [],
-    sections: [
-      {
-        id: 'error-management',
-        title: 'Error Management',
-        pages: [
-          pageOf('error-management/retrying', RETRYING),
-          pageOf('error-management/basics', BASICS),
-        ],
-      },
-    ],
-  },
-  site: [],
-  v3: [],
-  blog: [],
-};
+const lineOf = (slug: string, row: Block): string => JSON.stringify(pageOf(slug, row));
+
+const TWO_PAGES_GUIDE = [
+  '{',
+  '  "root": [],',
+  '  "sections": [',
+  '    {"id":"error-management","title":"Error Management","pages":[',
+  `      ${lineOf('error-management/retrying', RETRYING)},`,
+  `      ${lineOf('error-management/basics', BASICS)}`,
+  '    ]}',
+  '  ]',
+  '}',
+  '',
+].join('\n');
+
+const NO_PAGES = '[]\n';
 
 const P01_BOTH = `${fileBlock(RETRYING)}\n${fileBlock(BASICS)}`;
 
@@ -162,7 +163,10 @@ describe('tools/docs-nav', () => {
   it('[NV-01] writeNav writes the pages in the order of the section slugs, twice the same bytes', () => {
     const root = repo({ 'P01-docs-v4.md': P01_BOTH }, ERROR_MANAGEMENT_ORDER, {});
     expect(writeNav(root)).toEqual(WROTE);
-    expect(readNav(root)).toEqual(TWO_PAGES);
+    expect(readText(root, NAV_FILES.guide)).toBe(TWO_PAGES_GUIDE);
+    expect(readText(root, NAV_FILES.site)).toBe(NO_PAGES);
+    expect(readText(root, NAV_FILES.v3)).toBe(NO_PAGES);
+    expect(readText(root, NAV_FILES.blog)).toBe(NO_PAGES);
     const first = navBytes(root);
     expect(writeNav(root)).toEqual(WROTE);
     expect(navBytes(root)).toBe(first);
@@ -184,8 +188,9 @@ describe('tools/docs-nav', () => {
     const answer = writeNav(root);
     expect(answer.kind).toBe('failure');
     if (answer.kind === 'failure') {
-      expect(answer.error.message).toContain('error-management/retrying');
-      expect(answer.error.message).toContain('nav-order.json');
+      expect(answer.error.message).toBe(
+        'error-management/retrying is missing from docs/site/nav-order.json',
+      );
     }
     expect(Object.values(NAV_FILES).some((file) => existsSync(path.join(root, file)))).toBe(false);
   });
@@ -211,7 +216,9 @@ describe('tools/docs-nav', () => {
     const answer = writeNav(root);
     expect(answer.kind).toBe('failure');
     if (answer.kind === 'failure') {
-      expect(answer.error.message).toContain('error-management/extra');
+      expect(answer.error.message).toBe(
+        'docs/site/nav-order.json lists error-management/extra, which no page of P01-P03 has',
+      );
     }
     expect(Object.values(NAV_FILES).some((file) => existsSync(path.join(root, file)))).toBe(false);
   });
@@ -257,10 +264,11 @@ describe('tools/docs-nav', () => {
     expect(answer.kind).toBe('failure');
     if (answer.kind === 'failure') {
       expect(answer.error).toBeInstanceOf(DocsNavError);
-      expect(answer.error.message).toContain('web/pages/rss.xml.ts.md');
-      expect(answer.error.message).toContain('web/pages/rss.xml.mdx.md');
+      expect(answer.error.message).toBe(
+        'P04-site-pages.md: slug pages/rss.xml is built from both web/pages/rss.xml.ts.md and web/pages/rss.xml.mdx.md',
+      );
     }
-    expect(navBytes(root)).toBe('');
+    expect(Object.values(NAV_FILES).some((file) => existsSync(path.join(root, file)))).toBe(false);
   });
 
   it('[NV-09] the title comes from the heading, the override table wins, and the body text stays out', () => {
