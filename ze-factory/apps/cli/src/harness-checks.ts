@@ -1,11 +1,10 @@
-import { all, map, timeout } from '@better-effect/core';
+import { all, map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { constant, limitText, lineOf } from './check-line.ts';
-import type { CheckID, CheckLine } from './check-line.ts';
+import { limitText, lineOf, SHORT_LIMIT, within } from './check-line.ts';
+import type { CheckID, CheckLimit, CheckLine } from './check-line.ts';
 import { keyVariablesSet, unusableReasons } from '@better-effect/zf-harness-contract';
 import type { HarnessPlugin, UnusableReason } from '@better-effect/zf-harness-contract';
-import { CHECK_LIMIT_MS } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import { offerOf } from '@better-effect/zf-eligibility';
 import type { ModelsPolicy, Offer } from '@better-effect/zf-eligibility';
@@ -25,6 +24,7 @@ export interface HarnessChecksInput {
   readonly dryRun: boolean;
   readonly env: Environment;
   readonly restart?: boolean;
+  readonly limit?: CheckLimit;
 }
 export interface HarnessChecks {
   readonly lines: readonly CheckLine[];
@@ -49,74 +49,98 @@ function probe<A, B>(
   name: string,
   work: Op<A>,
   judge: (value: A) => Judged<B>,
+  limit: CheckLimit,
 ): Op<Probe<B>> {
   const late = lineOf(
     id,
     `${harness.id} ${name}`,
     'WARN',
-    `${harness.id} did not answer in ${limitText()}; left out`,
+    `${harness.id} did not answer in ${limitText(limit)}; left out`,
   );
-  return timeout(
-    map(work, (value) => ({ harness, ...judge(value) })),
-    CHECK_LIMIT_MS,
-    { orElse: () => constant('probe-late', { harness, line: late, kept: undefined }) },
+  return within(
+    map(work, (value): Probe<B> => ({ harness, ...judge(value) })),
+    { harness, line: late, kept: undefined },
+    limit,
   );
 }
 
-function installedProbe(harness: HarnessPlugin): Op<Probe<string>> {
+function installedProbe(harness: HarnessPlugin, limit: CheckLimit): Op<Probe<string>> {
   const name = `${harness.id} installed`;
-  return probe(harness, '8', 'installed', harness.install.installed(), (version): Judged<string> =>
-    version === undefined
-      ? {
-          line: lineOf('8', name, 'WARN', `not found. Docs: ${harness.install.docs}`),
-          kept: undefined,
-        }
-      : { line: lineOf('8', name, 'OK', version), kept: version },
+  return probe(
+    harness,
+    '8',
+    'installed',
+    harness.install.installed(),
+    (version): Judged<string> =>
+      version === undefined
+        ? {
+            line: lineOf('8', name, 'WARN', `not found. Docs: ${harness.install.docs}`),
+            kept: undefined,
+          }
+        : { line: lineOf('8', name, 'OK', version), kept: version },
+    limit,
   );
 }
 
-function loginProbe(harness: HarnessPlugin): Op<Probe<true>> {
+function loginProbe(harness: HarnessPlugin, limit: CheckLimit): Op<Probe<true>> {
   const name = `${harness.id} login`;
-  return probe(harness, '10', 'login', harness.auth.loginKind(), (kind): Judged<true> =>
-    kind === 'subscription'
-      ? { line: lineOf('10', name, 'OK', 'subscription'), kept: true }
-      : {
-          line: lineOf(
-            '10',
-            name,
-            'WARN',
-            `${harness.id} login is ${kind}; left out`,
-            harness.auth.loginFix,
-          ),
-          kept: undefined,
-        },
+  return probe(
+    harness,
+    '10',
+    'login',
+    harness.auth.loginKind(),
+    (kind): Judged<true> =>
+      kind === 'subscription'
+        ? { line: lineOf('10', name, 'OK', 'subscription'), kept: true }
+        : {
+            line: lineOf(
+              '10',
+              name,
+              'WARN',
+              `${harness.id} login is ${kind}; left out`,
+              harness.auth.loginFix,
+            ),
+            kept: undefined,
+          },
+    limit,
   );
 }
 
-function modelsProbe(harness: HarnessPlugin, policy: ModelsPolicy): Op<Probe<Offer>> {
+function modelsProbe(
+  harness: HarnessPlugin,
+  policy: ModelsPolicy,
+  limit: CheckLimit,
+): Op<Probe<Offer>> {
   const name = `${harness.id} models`;
-  return probe(harness, '11', 'models', harness.models.list(), (listed): Judged<Offer> => {
-    const offer = offerOf(harness.models.normalize, listed, policy);
-    return offer.kept.length === 0
-      ? {
-          line: lineOf(
-            '11',
-            name,
-            'WARN',
-            `no model to offer (listed ${String(listed.length)}, kept 0); left out`,
-          ),
-          kept: undefined,
-        }
-      : {
-          line: lineOf(
-            '11',
-            name,
-            'OK',
-            `${String(offer.kept.length)} models: ${offer.kept.map((item) => item.model).join(', ')}`,
-          ),
-          kept: offer,
-        };
-  });
+  return probe(
+    harness,
+    '11',
+    'models',
+    harness.models.list(),
+    (listed): Judged<Offer> => {
+      const offer = offerOf(harness.models.normalize, listed, policy);
+      return offer.kept.length === 0
+        ? {
+            line: lineOf(
+              '11',
+              name,
+              'WARN',
+              `no model to offer (listed ${String(listed.length)}, kept 0); left out`,
+            ),
+            kept: undefined,
+          }
+        : {
+            line: lineOf(
+              '11',
+              name,
+              'OK',
+              `${String(offer.kept.length)} models: ${offer.kept.map((item) => item.model).join(', ')}`,
+            ),
+            kept: offer,
+          };
+    },
+    limit,
+  );
 }
 
 function keyLine(found: readonly HarnessPlugin[], env: Environment): CheckLine {
@@ -197,8 +221,12 @@ function verifiedLines(
 
 function checksOf(input: HarnessChecksInput): Op<HarnessChecks> {
   return op('harness-checks')(async (ctx) => {
+    const limit = input.limit ?? SHORT_LIMIT;
     const installed = await ctx.use(
-      all(input.harnesses.map(installedProbe), { concurrency: PROBE_CONCURRENCY }),
+      all(
+        input.harnesses.map((item) => installedProbe(item, limit)),
+        { concurrency: PROBE_CONCURRENCY },
+      ),
     );
     const found = installed.flatMap(({ harness, kept }) =>
       kept === undefined ? [] : [{ harness, version: kept }],
@@ -218,7 +246,12 @@ function checksOf(input: HarnessChecksInput): Op<HarnessChecks> {
     const leftOf = (usable: readonly UsableHarness[]): readonly string[] =>
       names.map((item) => item.id).filter((id) => !usable.some((each) => each.harness.id === id));
     lines.push(keyLine(names, input.env));
-    const logins = await ctx.use(all(names.map(loginProbe), { concurrency: PROBE_CONCURRENCY }));
+    const logins = await ctx.use(
+      all(
+        names.map((item) => loginProbe(item, limit)),
+        { concurrency: PROBE_CONCURRENCY },
+      ),
+    );
     lines.push(...logins.map((item) => item.line));
     const subscribed = verified.kept.filter((_item, at) => logins[at]?.kept === true);
     if (subscribed.length === 0) {
@@ -232,7 +265,7 @@ function checksOf(input: HarnessChecksInput): Op<HarnessChecks> {
     if (policy === undefined) return { lines, usable: [], leftOut: leftOf([]) };
     const modelled = await ctx.use(
       all(
-        subscribed.map((item) => modelsProbe(item.harness, policy)),
+        subscribed.map((item) => modelsProbe(item.harness, policy, limit)),
         { concurrency: PROBE_CONCURRENCY },
       ),
     );

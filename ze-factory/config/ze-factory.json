@@ -95,6 +95,7 @@
   "permissionPrompts": { "graceSeconds": 0 },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
   "decide": { "excludedModels": ["claude-haiku-5-5"], "questionsToQuorum": true },
+  "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
   "trustedLogins": [],
   "preflight": [
     "node",

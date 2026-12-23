@@ -1,8 +1,8 @@
 import { map, orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { checked, constant, firstLine, lateLine, lineOf, within } from './check-line.ts';
-import type { CheckLine, Failing } from './check-line.ts';
+import { checked, constant, firstLine, lateLine, limitsOf, lineOf, within } from './check-line.ts';
+import type { CheckLimit, CheckLine, Failing } from './check-line.ts';
 import { CORE_CODES } from '@better-effect/zf-model';
 import type { CoreError, DirectorConfig, Environment } from '@better-effect/zf-model';
 import { harnessChecks } from './harness-checks.ts';
@@ -73,7 +73,7 @@ interface PolicyRead {
 
 type HostWords = CheckDeps['host'];
 
-function coreInstalled(core: SessionHost, host: HostWords): Op<CheckLine> {
+function coreInstalled(core: SessionHost, host: HostWords, limit: CheckLimit): Op<CheckLine> {
   const name = `${host.displayName} installed`;
   const found = map(core.version(), (version) => lineOf('1', name, 'OK', version));
   const failed = orElse(found, (error: CoreError) =>
@@ -84,7 +84,7 @@ function coreInstalled(core: SessionHost, host: HostWords): Op<CheckLine> {
         : lineOf('1', name, 'FAIL', firstLine(error.message)),
     ),
   );
-  return within(failed, lateLine('1', name));
+  return within(failed, lateLine('1', name, 'FAIL', limit), limit);
 }
 
 export function cleanEnvironmentLine(env: Environment): CheckLine {
@@ -117,7 +117,7 @@ export function shellLine(env: Environment): CheckLine {
     : lineOf('1c', name, 'OK', `${shellPath.split('/').pop() ?? shellPath} (${kind})`);
 }
 
-function coreAnswers(core: SessionHost, host: HostWords): Op<CheckLine> {
+function coreAnswers(core: SessionHost, host: HostWords, limit: CheckLimit): Op<CheckLine> {
   const name = `${host.displayName} answers`;
   return checked(
     '2',
@@ -128,6 +128,7 @@ function coreAnswers(core: SessionHost, host: HostWords): Op<CheckLine> {
         : lineOf('2', name, 'FAIL', `${host.displayName} does not answer`, host.texts.startFix),
     ),
     host.texts.startFix,
+    limit,
   );
 }
 
@@ -135,7 +136,7 @@ function gapText(gaps: readonly HostGap[]): string {
   return gaps.map((gap) => gap.summary).join('; ');
 }
 
-function coreContract(core: SessionHost, host: HostWords): Op<CheckLine> {
+function coreContract(core: SessionHost, host: HostWords, limit: CheckLimit): Op<CheckLine> {
   const name = `${host.displayName} contract`;
   return checked(
     '2b',
@@ -147,10 +148,11 @@ function coreContract(core: SessionHost, host: HostWords): Op<CheckLine> {
         : lineOf('2b', name, 'FAIL', text, host.texts.decodeFix);
     }),
     host.texts.decodeFix,
+    limit,
   );
 }
 
-function ghLogin(tracker: CheckDeps['tracker']): Op<CheckLine> {
+function ghLogin(tracker: CheckDeps['tracker'], limit: CheckLimit): Op<CheckLine> {
   const name = 'gh login';
   return checked(
     '3',
@@ -161,10 +163,16 @@ function ghLogin(tracker: CheckDeps['tracker']): Op<CheckLine> {
         : lineOf('3', name, 'OK', login),
     ),
     LOGIN_FIX,
+    limit,
   );
 }
 
-function ghWrite(tracker: CheckDeps['tracker'], login: string, repository: string): Op<CheckLine> {
+function ghWrite(
+  tracker: CheckDeps['tracker'],
+  login: string,
+  repository: string,
+  limit: CheckLimit,
+): Op<CheckLine> {
   const name = 'gh may write';
   const fix = `ask an owner of ${repository} for write access`;
   return checked(
@@ -176,6 +184,7 @@ function ghWrite(tracker: CheckDeps['tracker'], login: string, repository: strin
         : lineOf('4', name, 'FAIL', `${login} may not push to ${repository}`, fix),
     ),
     fix,
+    limit,
   );
 }
 
@@ -188,7 +197,7 @@ export function configFixOf(found: readonly ConfigFinding[]): string {
     .join('; ');
 }
 
-function cloneConfig(git: GitPort, mainClone: string): Op<CheckLine> {
+function cloneConfig(git: GitPort, mainClone: string, limit: CheckLimit): Op<CheckLine> {
   const name = 'main clone config';
   const fix = 'remove each key that can run code from the config of the main clone';
   return checked(
@@ -206,18 +215,21 @@ function cloneConfig(git: GitPort, mainClone: string): Op<CheckLine> {
           ),
     ),
     fix,
+    limit,
   );
 }
 
-function fetched(git: GitPort): Op<CheckLine> {
+function fetched(git: GitPort, limit: CheckLimit): Op<CheckLine> {
   return checked(
     '5',
     'fetch',
     map(git.fetch(), () => lineOf('5', 'fetch', 'OK', 'done')),
+    undefined,
+    limit,
   );
 }
 
-function cleanClone(git: GitPort, mainClone: string): Op<CheckLine> {
+function cleanClone(git: GitPort, mainClone: string, limit: CheckLimit): Op<CheckLine> {
   const name = 'main clone clean';
   const fix = 'commit, move or remove these files in the main clone';
   return checked(
@@ -230,10 +242,11 @@ function cleanClone(git: GitPort, mainClone: string): Op<CheckLine> {
       return lineOf('6', name, 'FAIL', `${changed.slice(0, DIRTY_LINES).join('; ')}${more}`, fix);
     }),
     fix,
+    limit,
   );
 }
 
-function headAt(input: CheckInput, git: GitPort, clean: boolean): Op<CheckLine> {
+function headAt(input: CheckInput, git: GitPort, clean: boolean, limit: CheckLimit): Op<CheckLine> {
   const name = `head at ${input.baseRef}`;
   const short = (sha: string): string => sha.slice(0, SHA_LENGTH);
   return checked(
@@ -257,10 +270,12 @@ function headAt(input: CheckInput, git: GitPort, clean: boolean): Op<CheckLine> 
         input.dryRun ? `would move to ${target}` : `will move to ${target} after go`,
       );
     }),
+    undefined,
+    limit,
   );
 }
 
-function workOrderTask(input: CheckInput, git: GitPort): Op<CheckLine> {
+function workOrderTask(input: CheckInput, git: GitPort, limit: CheckLimit): Op<CheckLine> {
   const name = 'work order task';
   return checked(
     '7b',
@@ -271,10 +286,11 @@ function workOrderTask(input: CheckInput, git: GitPort): Op<CheckLine> {
         : lineOf('7b', name, 'OK', `found on ${input.baseRef}`),
     ),
     BASE_REF_FIX,
+    limit,
   );
 }
 
-function modelsPolicy(input: CheckInput, git: GitPort): Op<PolicyRead> {
+function modelsPolicy(input: CheckInput, git: GitPort, limit: CheckLimit): Op<PolicyRead> {
   const name = 'models policy';
   const failed = (detail: string, fix?: string): PolicyRead => ({
     line: lineOf('7c', name, 'FAIL', detail, fix),
@@ -291,25 +307,27 @@ function modelsPolicy(input: CheckInput, git: GitPort): Op<PolicyRead> {
   const guarded = orElse(read, (error) =>
     constant('check-policy-failed', failed(firstLine(error.message))),
   );
-  return within(guarded, failed(lateLine('7c', name).detail));
+  return within(guarded, failed(lateLine('7c', name, 'FAIL', limit).detail), limit);
 }
 
 function coreLines(
   deps: Pick<CheckDeps, 'core' | 'host'>,
   add: (line: CheckLine) => CheckLine,
+  limit: CheckLimit,
 ): Op<string | undefined> {
   const { core, host } = deps;
   return op('core-lines')(async (ctx) => {
-    const installed = add(await ctx.use(coreInstalled(core, host)));
+    const installed = add(await ctx.use(coreInstalled(core, host, limit)));
     if (installed.level !== 'OK') return undefined;
-    add(await ctx.use(coreAnswers(core, host)));
-    add(await ctx.use(coreContract(core, host)));
+    add(await ctx.use(coreAnswers(core, host, limit)));
+    add(await ctx.use(coreContract(core, host, limit)));
     return installed.detail;
   });
 }
 
 export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport> {
   return op('run-checks')(async (ctx) => {
+    const limits = limitsOf(input.config);
     const lines: CheckLine[] = [];
     const add = (line: CheckLine): CheckLine => {
       lines.push(line);
@@ -317,21 +335,25 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
     };
     add(cleanEnvironmentLine(input.env));
     if (!input.dryRun) add(shellLine(input.env));
-    const coreVersion = input.dryRun ? undefined : await ctx.use(coreLines(deps, add));
-    const loginLine = add(await ctx.use(ghLogin(deps.tracker)));
+    const coreVersion = input.dryRun
+      ? undefined
+      : await ctx.use(coreLines(deps, add, limits.general));
+    const loginLine = add(await ctx.use(ghLogin(deps.tracker, limits.general)));
     const login = loginLine.level === 'OK' ? loginLine.detail : undefined;
-    if (login !== undefined) add(await ctx.use(ghWrite(deps.tracker, login, input.repository)));
-    add(await ctx.use(cloneConfig(deps.git, input.mainClone)));
+    if (login !== undefined)
+      add(await ctx.use(ghWrite(deps.tracker, login, input.repository, limits.general)));
+    add(await ctx.use(cloneConfig(deps.git, input.mainClone, limits.general)));
     if (deps.gateStart !== undefined) {
       add(await ctx.use(gateStartLine(input, deps.gateStart)));
     }
-    add(await ctx.use(fetched(deps.git)));
-    const clean = add(await ctx.use(cleanClone(deps.git, input.mainClone))).level === 'OK';
-    const baseLine = add(await ctx.use(headAt(input, deps.git, clean)));
+    add(await ctx.use(fetched(deps.git, limits.fetch)));
+    const clean =
+      add(await ctx.use(cleanClone(deps.git, input.mainClone, limits.general))).level === 'OK';
+    const baseLine = add(await ctx.use(headAt(input, deps.git, clean, limits.general)));
     let policy: ModelsPolicy | undefined;
     if (baseLine.level === 'OK') {
-      add(await ctx.use(workOrderTask(input, deps.git)));
-      const read = await ctx.use(modelsPolicy(input, deps.git));
+      add(await ctx.use(workOrderTask(input, deps.git, limits.general)));
+      const read = await ctx.use(modelsPolicy(input, deps.git, limits.general));
       add(read.line);
       ({ policy } = read);
     }
@@ -345,6 +367,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
         dryRun: input.dryRun,
         env: input.env,
         restart: input.restart === true,
+        limit: limits.general,
       }),
     );
     lines.push(...harnesses.lines);
@@ -356,6 +379,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
           dryRun: input.dryRun,
           roster: harnesses.usable.map((item) => item.harness.displayName),
           known: registry.map((item) => item.displayName),
+          limit: limits.telemetry,
         },
         deps.exec,
       ),
