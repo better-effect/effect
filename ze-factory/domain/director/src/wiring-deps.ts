@@ -313,6 +313,8 @@ export function prepareContextOf(
     now: () => c.deps.clock.now(),
     ...graceOf(c),
     measureMs: tuningOf(c).measureMs,
+    limits: tuningOf(c).rounds,
+    prepare: tuningOf(c).prepare,
     record: patchOf(c, input.claimed.slot),
   };
 }
@@ -350,6 +352,8 @@ export function requestContextOf(
     now: () => c.deps.clock.now(),
     record: patchOf(c, slot),
     measureMs: tuningOf(c).measureMs,
+    limits: tuningOf(c).rounds,
+    prepare: tuningOf(c).prepare,
   };
 }
 

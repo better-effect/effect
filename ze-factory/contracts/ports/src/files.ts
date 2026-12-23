@@ -22,6 +22,11 @@ export type SafeRead =
   | { readonly kind: 'text'; readonly text: string; readonly size: number }
   | { readonly kind: 'missing' }
   | { readonly kind: 'refused'; readonly why: SafeRefusal };
+export interface RunFolderInfo {
+  readonly dir: string;
+  readonly changedAt: number;
+  readonly failed: boolean;
+}
 export interface RunFolderPort {
   make: (runId: string) => Op<string, StateError>;
   write: (dir: string, name: string, text: string) => Op<void, StateError>;
@@ -34,6 +39,7 @@ export interface RunFolderPort {
   list: (dir: string) => Op<readonly string[], StateError>;
   newestChange: (dir: string, ignore?: readonly string[]) => Op<number | undefined, StateError>;
   modifiedAt: (dir: string, name: string) => Op<number | undefined, StateError>;
+  listRuns: (root: string) => Op<readonly RunFolderInfo[], StateError>;
 }
 export interface StrayFilesPort {
   copy: (from: string, to: string) => Op<void, StateError>;

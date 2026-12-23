@@ -89,5 +89,34 @@
     "\\.spec\\.ts$",
     "\\.feature\\.md$",
     "^tools/lint-fixtures/"
-  ]
+  ],
+  "maxWorkers": 10,
+  "breakers": {
+    "environmentFailures": { "count": 6, "windowMinutes": 30 },
+    "gateFaultsInRow": 2,
+    "coreDownSeconds": 120,
+    "holdBaseSeconds": 60,
+    "holdMaxMinutes": 30,
+    "vendorBaseMinutes": 15,
+    "vendorMaxMinutes": 120,
+    "slotParkBaseMinutes": 15,
+    "slotParkMaxHours": 4,
+    "jobParkBaseMinutes": 60,
+    "holdEscalateHours": 4,
+    "probeQuietMinutes": 30
+  },
+  "retention": {
+    "runFolderDays": 14,
+    "failedRunFolderDays": 30,
+    "scratchKeepDays": 7,
+    "eventsRotateMb": 50,
+    "eventsKeep": 5
+  },
+  "disk": { "minFreeGb": 20 },
+  "git": { "callSeconds": 60, "fetchSeconds": 120, "pushMinutes": 30 },
+  "gates": { "preflight": { "limitMinutes": 120, "hangMinutes": 15 } },
+  "sessions": { "notReadySeconds": 300, "startSeconds": 120, "startTries": 2, "endRounds": 2 },
+  "tracker": { "callSeconds": 60 },
+  "measureMinutes": 10,
+  "base": { "follow": true, "maxLagHours": 12, "installOnMove": true }
 }

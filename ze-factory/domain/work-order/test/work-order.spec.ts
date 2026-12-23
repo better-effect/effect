@@ -472,8 +472,8 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     );
   });
 
-  it('[ADWO-19] install fails twice: prepare-failed with the record and no removeWorktree', async () => {
-    const exec = scriptedExec({ 'pnpm install --frozen-lockfile --prefer-offline': [1, 1] });
+  it('[ADWO-19] install fails three times: prepare-failed with the record and no removeWorktree', async () => {
+    const exec = scriptedExec({ 'pnpm install --frozen-lockfile --prefer-offline': [1, 1, 1] });
     const { b, out } = await prepare({ state: 'red' }, exec);
     expect(out.kind === 'failed' ? [out.cause, out.worktree?.name] : []).toStrictEqual([
       'prepare-failed: pnpm install --frozen-lockfile --prefer-offline',
@@ -942,5 +942,39 @@ describe('work-order tree facts: unit tests generated from this BDD description:
         why: 'an operation is in progress in it (merge)',
       },
     });
+  });
+
+  it('[ADWO-100] the limits and the prepare times of the context reach the order and the five commands (valid)', async () => {
+    const b = bed({ state: 'red' });
+    const context: PrepareContext = {
+      ...b.context,
+      limits: { inputRounds: 7, gateRounds: 4 },
+      prepare: { stepMs: { install: 60_000 }, attempts: 1 },
+    };
+    const out = valueOf(await run(prepareOrder(context, b.claimed)));
+    expect(out.kind === 'ordered' ? out.order.limits : undefined).toStrictEqual({
+      inputRounds: 7,
+      gateRounds: 4,
+    });
+    expect(b.exec.calls.map((call) => call.timeout)).toStrictEqual([
+      60_000, 1_800_000, 1_800_000, 600_000, 300_000,
+    ]);
+  });
+
+  it('[ADWO-101] a context with no limits gives the order the limits of today (invalid)', async () => {
+    const { out } = await prepare({ state: 'red' });
+    expect(out.kind === 'ordered' ? out.order.limits : undefined).toStrictEqual({
+      inputRounds: 5,
+      gateRounds: 3,
+    });
+  });
+
+  it('[ADWO-102] with one attempt and no time for the install, one failure ends the prepare (exceptional)', async () => {
+    const exec = scriptedExec({ 'pnpm install --frozen-lockfile --prefer-offline': [1] });
+    const b = bed({ state: 'red' }, exec);
+    const context: PrepareContext = { ...b.context, prepare: { stepMs: {}, attempts: 1 } };
+    const out = valueOf(await run(prepareOrder(context, b.claimed)));
+    expect(out.kind).toBe('failed');
+    expect(exec.calls).toHaveLength(1);
   });
 });

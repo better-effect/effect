@@ -174,7 +174,7 @@ export function sampleLimits(patch: Partial<Limits> = {}): Limits {
       'sync-website': 600_000,
       hooks: 300_000,
     },
-    prepareAttempts: 2,
+    prepareAttempts: 3,
     ...patch,
   };
 }

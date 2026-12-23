@@ -75,4 +75,57 @@ describe('report run: unit tests generated from this BDD description: Given the 
     const files = fakeFiles({ texts: { [`${HOME}/events.jsonl`]: 'broken\n{"x":1}\n' } });
     expect(await linesOf(depsOf(files), true)).toContain('unreadable: 2');
   });
+
+  it('[ADRP-05] the rotated files and the current file are read in time order, so the runs of every file are in the report (valid)', async () => {
+    const files = fakeFiles({
+      texts: {
+        [`${HOME}/events.3.jsonl`]: `${endedLine('o/m/w1@20261220T100000Z', '2026-12-20T11:10:00.000Z', { state: 'plan', tokens: 1 })}\n`,
+        [`${HOME}/events.2.jsonl`]: `${endedLine('o/m/w1@20261220T103000Z', '2026-12-20T11:20:00.000Z', { state: 'plan', tokens: 1 })}\n`,
+        [`${HOME}/events.1.jsonl`]: `${endedLine('o/m/w1@20261220T110000Z', '2026-12-20T11:30:00.000Z', { state: 'red', tokens: 1 })}\n`,
+        [`${HOME}/events.jsonl`]: `${endedLine('o/m/w1@20261220T113000Z', '2026-12-20T11:40:00.000Z', { state: 'red', tokens: 1 })}\n`,
+      },
+    });
+    const short = await linesOf(depsOf(files), true);
+    expect(short).toContain('Report of this run: 4 orders');
+  });
+
+  it('[ADRP-06] a missing rotated file between two present files does not stop the read (exceptional)', async () => {
+    const files = fakeFiles({
+      texts: {
+        [`${HOME}/events.3.jsonl`]: `${endedLine('o/m/w1@20261220T100000Z', '2026-12-20T11:10:00.000Z', { state: 'plan', tokens: 1 })}\n`,
+        [`${HOME}/events.jsonl`]: `${endedLine('o/m/w1@20261220T113000Z', '2026-12-20T11:40:00.000Z', { state: 'red', tokens: 1 })}\n`,
+      },
+    });
+    expect(await linesOf(depsOf(files), true)).toContain('Report of this run: 2 orders');
+  });
+
+  it('[ADRP-07] a rotated file whose last change is older than the window is not read, nor the files older than it (invalid)', async () => {
+    const base = fakeFiles({
+      texts: {
+        [`${HOME}/events.2.jsonl`]: `${endedLine('o/m/w1@20261220T090000Z', '2026-12-20T11:10:00.000Z', { state: 'plan', tokens: 1 })}\n`,
+        [`${HOME}/events.1.jsonl`]: `${endedLine('o/m/w1@20261220T100000Z', '2026-12-20T11:20:00.000Z', { state: 'plan', tokens: 1 })}\n`,
+        [`${HOME}/events.jsonl`]: `${endedLine('o/m/w1@20261220T113000Z', '2026-12-20T11:40:00.000Z', { state: 'red', tokens: 1 })}\n`,
+      },
+    });
+    const read: string[] = [];
+    const files: ReportDeps['files'] = {
+      ...base,
+      runs: {
+        ...base.runs,
+        modifiedAt: (_dir, name) => async () =>
+          Promise.resolve({
+            kind: 'ok' as const,
+            value: name === 'events.1.jsonl' ? NOW - 5 * HOUR_MS : undefined,
+          }),
+      },
+      readText: (file) => {
+        read.push(file);
+        return base.readText(file);
+      },
+    };
+    const short = await linesOf(depsOf(files), true);
+    expect(short).toContain('Report of this run: 1 orders');
+    expect(read).not.toContain(`${HOME}/events.1.jsonl`);
+    expect(read).not.toContain(`${HOME}/events.2.jsonl`);
+  });
 });

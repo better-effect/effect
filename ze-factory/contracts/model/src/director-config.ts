@@ -64,6 +64,10 @@ export interface GitTimes {
   readonly fetchSeconds: number;
   readonly pushMinutes: number;
 }
+export interface GitExtras {
+  readonly times?: GitTimes;
+  readonly defaultBranch?: string;
+}
 export interface GateTimes {
   readonly limitMinutes: number;
   readonly hangMinutes: number;
@@ -192,4 +196,14 @@ export interface DirectorConfig extends RunnerTuning {
   readonly preflight: Command;
   readonly planBase: Command;
   readonly frozenPaths: readonly string[];
+}
+
+export function gitExtrasOf(
+  config: { readonly git: GitTimes },
+  defaultBranch: string | undefined,
+): GitExtras {
+  return {
+    times: config.git,
+    ...(defaultBranch === undefined || defaultBranch === '' ? {} : { defaultBranch }),
+  };
 }

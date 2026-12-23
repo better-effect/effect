@@ -11,6 +11,7 @@ import type {
   Command,
   Environment,
   GitError,
+  GitExtras,
   StartPlan,
 } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
@@ -36,7 +37,8 @@ export interface ContributeDeps {
   readonly mainCloneOf: (cwd: string) => Op<string, GitError>;
   readonly userHome: string;
   readonly harnesses: readonly HarnessFactory[];
-  readonly git: (mainClone: string, repository: string) => GitPort;
+  readonly git: (mainClone: string, repository: string, extras?: GitExtras) => GitPort;
+  readonly defaultBranch?: (repository: string) => Op<string | undefined>;
   readonly sessionHost: SessionHostProfile;
   readonly core: (command: Command) => SessionHost;
   readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;

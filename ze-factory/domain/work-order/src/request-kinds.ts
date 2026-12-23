@@ -17,12 +17,13 @@ import type { MarkerText } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import type { StopSignal } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
+import type { OrderTuning } from './order-tuning.ts';
 import type { FollowUpCause } from './follow-up-text.ts';
 import type { Op } from '@better-effect/kernel';
 import { namesOfRound, targetLogName } from './run-rules.ts';
 
 export type InputRequest = ResultRequest;
-export interface RequestContext {
+export interface RequestContext extends OrderTuning {
   readonly tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort;
   readonly git: GitPort;
   readonly exec: Exec;
@@ -34,7 +35,6 @@ export interface RequestContext {
   readonly nxCacheFolder: string;
   readonly builtFiles: readonly string[];
   readonly questionQueue: number;
-  readonly measureMs?: number;
   readonly markerTexts: readonly MarkerText[];
   readonly rows: readonly TransitionRowView[];
   readonly signal: StopSignal;

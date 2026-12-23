@@ -8,3 +8,5 @@ export { capsReached } from './stop-policy.ts';
 export { watchedPaths } from './watched-paths.ts';
 export { stepsOf } from './wiring.ts';
 export { instanceHomeOf } from './wiring-leftovers.ts';
+export { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
+export { PRICE_OLD_DAYS } from './daily-checks.ts';

@@ -155,3 +155,68 @@ describe('git merge check and commit list: unit tests generated from this BDD de
     LAB_TEST_MS,
   );
 });
+
+describe('git merged commit: unit tests generated from this BDD description: Given two branches of a main clone, When the runner asks for the merge of them as a commit, Then a clean merge gives a commit with two parents, the merged tree and no conflicts, and moves no ref (ZGM-06), a merge with a conflict gives a commit whose tree holds the markers and lists the file (ZGM-07), and an unknown ref and a ref that starts with a dash fail with no commit made (ZGM-08)', () => {
+  let lab: Lab;
+  beforeEach(() => {
+    lab = makeLab();
+  });
+  afterEach(() => {
+    dropLab(lab);
+  });
+
+  it(
+    '[ZGM-06] a clean merge is a commit with two parents and the merged files, and no ref moves (valid)',
+    async () => {
+      const { main, port, first } = build(lab);
+      sh(lab, main, 'checkout', '-q', '-b', 'a');
+      const a = commit(lab, main, 'a.txt', 'a\n', 'a');
+      sh(lab, main, 'checkout', '-q', '-b', 'b', first);
+      const b = commit(lab, main, 'b.txt', 'b\n', 'b');
+      const before = sh(lab, main, 'for-each-ref', '--format=%(refname) %(objectname)');
+      const made = await run(port.mergedCommit(a, b, 'scratch merge of #7'));
+      const sha = made.kind === 'ok' ? made.value.sha : '';
+      expect(sha).toMatch(/^[0-9a-f]{40}$/u);
+      expect(made.kind === 'ok' ? made.value.conflicts : undefined).toStrictEqual([]);
+      expect(sh(lab, main, 'rev-list', '--parents', '-n', '1', sha).trim()).toBe(
+        `${sha} ${a} ${b}`,
+      );
+      expect(sh(lab, main, 'show', `${sha}:a.txt`)).toBe('a');
+      expect(sh(lab, main, 'show', `${sha}:b.txt`)).toBe('b');
+      expect(sh(lab, main, 'log', '-1', '--format=%s', sha).trim()).toBe('scratch merge of #7');
+      expect(sh(lab, main, 'for-each-ref', '--format=%(refname) %(objectname)')).toBe(before);
+      expect(sh(lab, main, 'status', '--porcelain')).toBe('');
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGM-07] a merge with a conflict gives a commit with the markers in the file and lists the file (valid)',
+    async () => {
+      const { main, port, first } = build(lab);
+      sh(lab, main, 'checkout', '-q', '-b', 'a');
+      const a = commit(lab, main, 'f.txt', 'one\n', 'a');
+      sh(lab, main, 'checkout', '-q', '-b', 'b', first);
+      const b = commit(lab, main, 'f.txt', 'two\n', 'b');
+      const made = await run(port.mergedCommit(a, b, 'scratch merge of #8'));
+      const value = made.kind === 'ok' ? made.value : undefined;
+      expect(value?.conflicts).toStrictEqual(['f.txt']);
+      expect(sh(lab, main, 'show', `${value?.sha ?? ''}:f.txt`)).toContain('<<<<<<<');
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGM-08] an unknown ref and a ref that starts with a dash fail and make no commit (exceptional)',
+    async () => {
+      const { main, port } = build(lab);
+      const objects = sh(lab, main, 'count-objects', '-v');
+      const unknown = await run(port.mergedCommit('main', 'no-such-ref', 'x'));
+      const dash = await run(port.mergedCommit('--all', 'main', 'x'));
+      expect(unknown.kind).toBe('failure');
+      expect(dash.kind).toBe('failure');
+      expect(sh(lab, main, 'count-objects', '-v')).toBe(objects);
+    },
+    LAB_TEST_MS,
+  );
+});

@@ -10,9 +10,20 @@ export interface Tuning {
   readonly waitOf: (failure: TrackerError, attempt: number) => number;
   readonly measureMs: number;
   readonly failedPasses: number;
+  readonly rounds: { readonly inputRounds: number; readonly gateRounds: number };
+  readonly prepare: {
+    readonly stepMs: Readonly<Record<string, number>>;
+    readonly attempts: number;
+  };
 }
 
 const MINUTE_MS = 60_000;
+
+export function reportMissingKeys(c: WiringContext): void {
+  for (const key of c.knowledge.missing) {
+    c.deps.log.event({ event: 'limit-missing', detail: { key } });
+  }
+}
 
 export function tuningOf(c: WiringContext): Tuning {
   const { config } = c.plan;
@@ -25,5 +36,7 @@ export function tuningOf(c: WiringContext): Tuning {
     waitOf: (failure, attempt) => trackerWaitMs(failure, attempt, limits.breaker),
     measureMs: config.measureMinutes * MINUTE_MS,
     failedPasses: limits.failedPasses,
+    rounds: { inputRounds: limits.inputRounds, gateRounds: limits.gateRounds },
+    prepare: { stepMs: limits.prepareStepMs, attempts: limits.prepareAttempts },
   };
 }

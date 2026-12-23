@@ -200,7 +200,7 @@ export interface WorkOrder {
   readonly facts: OrderFacts;
   readonly inputs: readonly OrderInput[];
   readonly allowedEffects: readonly EffectKind[];
-  readonly limits: { readonly inputRounds: 5; readonly gateRounds: 3 };
+  readonly limits: { readonly inputRounds: number; readonly gateRounds: number };
   readonly rules: readonly string[];
 }
 export type IssueTarget = number | { readonly fromEffect: string };

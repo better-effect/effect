@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS, roundClosed } from '@better-effect/zf-model';
+import { roundClosed } from '@better-effect/zf-model';
 import type {
   OrderInput,
   RoundGate,
@@ -94,7 +94,7 @@ export function roundOrFail(
   return op<{ errors: StateError }>('finish-round')(async (ctx) => {
     const intake = input.budget === 'intake';
     const round = (intake ? (run.intakeRounds ?? 0) : run.gateRounds) + 1;
-    if (round > (intake ? MAX_INPUT_ROUNDS : MAX_GATE_ROUNDS)) {
+    if (round > (intake ? d.rounds.inputRounds : d.rounds.gateRounds)) {
       return {
         kind: 'ending',
         ending: endingOf({

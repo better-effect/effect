@@ -17,7 +17,6 @@ export {
   BEAT_RETRY_MS,
   LEASE_MS,
   CHECK_LIMIT_MS,
-  AGENT_START_MS,
   KILL_GRACE_MS,
   RETRY_START_EVERY_MS,
   PICK_WAIT_MS,
@@ -31,9 +30,6 @@ export {
   MAX_GATE_ROUNDS,
   MAX_PAUSED_ROUNDS,
   MAX_NUDGES,
-  SLOT_BREAKER_RUNS,
-  START_BREAKER_RUNS,
-  START_BREAKER_WINDOW_MS,
   DEFAULT_BASE_REF,
   HOME_FOLDER,
   HOME_VARIABLE,
@@ -365,6 +361,7 @@ export interface StartPlan {
   readonly pricesChecked: string;
   readonly leftOut?: readonly string[];
   readonly restart?: boolean;
+  readonly defaultBranch?: string;
 }
 export interface HostInfo {
   readonly pid: number;

@@ -59,6 +59,7 @@ export function roomScratchOf(
             nxCacheFolder: context.nxCacheFolder,
             runDir: target.runDir,
             signal: context.signal,
+            times: context.prepare,
           },
         },
       }),

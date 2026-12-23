@@ -20,8 +20,6 @@ import type { RunFiles } from '@better-effect/zf-state';
 import { RUNNER_FILE_MAX } from './result-files.ts';
 import type { ScratchBase } from '@better-effect/zf-worktrees';
 
-const CONFLICT_CODES: readonly string[] = Object.freeze(['UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD']);
-
 export type ScratchRequest = Extract<InputRequest, { kind: 'scratch-worktree' }>;
 export type ScratchContext = Pick<
   RequestContext,
@@ -36,6 +34,7 @@ export type ScratchContext = Pick<
   | 'builtFiles'
   | 'signal'
   | 'measureMs'
+  | 'prepare'
 > & { readonly log?: Log };
 export interface ScratchTarget {
   readonly slot?: string;
@@ -54,12 +53,6 @@ export function scratchTargetOf(order: WorkOrder): ScratchTarget {
     runId: order.runId,
     runDir: order.runDir,
   };
-}
-
-function conflictsOf(lines: readonly string[]): readonly string[] {
-  return lines
-    .filter((line) => CONFLICT_CODES.includes(line.slice(0, 2)))
-    .map((line) => line.slice(3));
 }
 
 export function scratchFailure(reason: string): Scratched {
@@ -83,19 +76,30 @@ function preflight(
   });
 }
 
-function conflictsAfterMerge(
+type MergedBase =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'made'; readonly sha: string; readonly conflicts: readonly string[] }
+  | { readonly kind: 'failed'; readonly why: string };
+
+function mergedBaseOf(
   context: ScratchContext,
-  path: string,
+  target: ScratchTarget,
   base: ScratchBase,
-): Op<readonly string[]> {
-  return op('scratch-merge')(async (ctx) => {
-    if (base !== 'issue-branch-merged-with-main') return [];
+): Op<MergedBase> {
+  return op('scratch-merged-commit')(async (ctx) => {
+    if (base !== 'issue-branch-merged-with-main') return { kind: 'none' };
     const merged = await ctx.use(
-      attemptGit(context.git.merge(path, 'origin/main', 'no-commit-no-ff')),
+      attemptGit(
+        context.git.mergedCommit(
+          `origin/${target.branch}`,
+          'origin/main',
+          `scratch merge of #${String(target.issue)}`,
+        ),
+      ),
     );
-    if (!merged.ok || merged.value !== 'conflict') return [];
-    const status = await ctx.use(attemptGit(context.git.status(path)));
-    return status.ok ? conflictsOf(status.value) : [];
+    return merged.ok
+      ? { kind: 'made', sha: merged.value.sha, conflicts: merged.value.conflicts }
+      : { kind: 'failed', why: `the merge with main failed: ${merged.detail}` };
   });
 }
 
@@ -182,6 +186,8 @@ export function scratchOf(
         StateError: (): ReadonlySet<string> => new Set<string>(),
       }),
     );
+    const merged = await ctx.use(mergedBaseOf(context, target, base));
+    if (merged.kind === 'failed') return scratchFailure(merged.why);
     const made = await ctx.use(
       makeWorktree(context.git, context.lock, {
         plan: scratchPlan({
@@ -191,6 +197,7 @@ export function scratchOf(
           base,
           taken,
           root,
+          ...(merged.kind === 'made' ? { commitish: merged.sha } : {}),
         }),
         runId: target.runId,
         instance: context.instance,
@@ -200,19 +207,29 @@ export function scratchOf(
     );
     if (made.kind !== 'made')
       return scratchFailure(made.kind === 'failed' ? made.detail : 'no scratch worktree');
-    const { path } = made.record;
-    const conflicts = await ctx.use(conflictsAfterMerge(context, path, base));
+    const conflicts = merged.kind === 'made' ? merged.conflicts : [];
+    return ctx.use(preparedScratch(context, target, { path: made.record.path, base, conflicts }));
+  });
+}
+
+function preparedScratch(
+  context: ScratchContext,
+  target: ScratchTarget,
+  made: Pick<ListedScratch, 'path' | 'base' | 'conflicts'>,
+): Op<Scratched, StateError> {
+  return op<{ errors: StateError }>('scratch-prepared')(async (ctx) => {
     const prepared =
-      conflicts.length > 0
+      made.conflicts.length > 0
         ? undefined
         : await ctx.use(
             prepareWorktree(context.exec, context.files, {
               git: context.git,
-              worktree: path,
+              worktree: made.path,
               mainClone: context.mainClone,
               nxCacheFolder: context.nxCacheFolder,
               runDir: target.runDir,
               signal: context.signal,
+              times: context.prepare,
             }),
           );
     if (prepared?.kind === 'stopped') return { info: undefined, failed: [], stopped: true };
@@ -223,7 +240,7 @@ export function scratchOf(
         stopped: false,
       };
     }
-    const info: ListedScratch = { path, base, conflicts, prepared: prepared !== undefined };
+    const info: ListedScratch = { ...made, prepared: prepared !== undefined };
     await ctx.use(listScratch(context.files, target.runDir, info));
     return { info, failed: [], stopped: false };
   });

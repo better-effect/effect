@@ -43,6 +43,7 @@ import type {
   FollowResult,
   StartBeatResult,
 } from '@better-effect/zf-jobs';
+import type { HousekeepingReport } from './housekeeping.ts';
 import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 
@@ -198,4 +199,10 @@ export interface Steps {
   selfUpdateDue: (input: { readonly now: number }) => Op<StopSignal | undefined>;
   probeHold: (input: { readonly record: HoldRecord; readonly now: number }) => Op<ProbeResult>;
   postHoldEscalation: (input: { readonly record: HoldRecord; readonly now: number }) => Op<boolean>;
+  housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;
+  clearIfUsed: (input: {
+    readonly slot: string;
+    readonly next: EndInput['next'];
+    readonly coreId: string | undefined;
+  }) => Op<'cleared' | 'kept', StateError>;
 }

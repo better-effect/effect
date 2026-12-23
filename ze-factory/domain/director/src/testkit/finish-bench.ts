@@ -6,6 +6,8 @@ import {
   DEFAULT_PLAN_BASE,
   DEFAULT_PREFLIGHT,
   DEFAULT_TUNING,
+  MAX_GATE_ROUNDS,
+  MAX_INPUT_ROUNDS,
   MAX_PAUSED_ROUNDS,
 } from '@better-effect/zf-model';
 import type {
@@ -292,6 +294,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     cooldownMs: 1_800_000,
     failureWindowMs: 86_400_000,
     pausedRounds: seed.pausedRounds ?? MAX_PAUSED_ROUNDS,
+    rounds: { inputRounds: MAX_INPUT_ROUNDS, gateRounds: MAX_GATE_ROUNDS },
     stopped: () => flags.stopped,
     capCut: () => flags.capCut,
     commands: {

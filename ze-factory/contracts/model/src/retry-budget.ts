@@ -13,9 +13,13 @@ export interface BudgetInput {
 }
 
 export const TRACKER_WAIT_MS = 2000;
+export const TRACKER_WAIT_FACTOR = 5;
 
-export function trackerWaitMs(_failure: TrackerError, _attempt: number, ceilingMs: number): number {
-  return Math.min(TRACKER_WAIT_MS, ceilingMs);
+export function trackerWaitMs(failure: TrackerError, attempt: number, ceilingMs: number): number {
+  const named = failure.retryAfterMs;
+  if (named !== undefined && named > 0) return Math.min(named, ceilingMs);
+  const step = TRACKER_WAIT_MS * TRACKER_WAIT_FACTOR ** (Math.max(attempt, 1) - 1);
+  return Math.min(step, ceilingMs);
 }
 
 export const DEFAULT_WAIT = Object.freeze(

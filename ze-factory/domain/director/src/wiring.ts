@@ -31,6 +31,7 @@ import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
 import type { Steps } from './steps.ts';
 import { jobPortsOf, reportMissingLimits, tickJobsOf } from './wiring-jobs.ts';
+import { reportMissingKeys } from './wiring-tuning.ts';
 import {
   candidatePortsOf,
   launchDepsOf,
@@ -44,6 +45,7 @@ import {
   telemetryOf,
   watchContextOf,
 } from './wiring-deps.ts';
+import { housekeepingOf } from './wiring-housekeeping.ts';
 import { finishDepsOf } from './wiring-finish.ts';
 import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
 import { endAllRetiringRooms, pruneAtStart, startPruneOf } from './wiring-leftovers.ts';
@@ -52,6 +54,27 @@ export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
 
 function refused(slot: string, why: string): StateError {
   return new StateError({ message: `${slot}: ${why}`, file: slot, problems: [why] });
+}
+
+function clearIfUsed(
+  c: WiringContext,
+  session: ReturnType<typeof sessionDepsOf>,
+  input: Parameters<Steps['clearIfUsed']>[0],
+): ReturnType<Steps['clearIfUsed']> {
+  return op<{ errors: StateError }>('wiring-clear-if-used')(async (ctx) => {
+    const record = c.cell.get().slots.find((each) => each.slot === input.slot);
+    if (record?.session.state !== 'used') return 'kept';
+    if ((record.run?.promptAttempts ?? 0) > 0) return 'kept';
+    const ended = await ctx.use(
+      endSession(session, {
+        slot: input.slot,
+        next: input.next,
+        deadline: undefined,
+        coreId: input.coreId,
+      }),
+    );
+    return ended === 'ended' ? 'cleared' : 'kept';
+  });
 }
 
 function watchStepOf(c: WiringContext): Steps['watchSlot'] {
@@ -116,6 +139,7 @@ export function stepsOf(c: WiringContext): Steps {
         now: input.now,
       }),
     );
+  reportMissingKeys(c);
   const watch = watchStepOf(c);
   const jobPorts = jobPortsOf(c, { session, launch, watch, stand });
   if (c.plan.flags.jobs.length > 0) reportMissingLimits(c, jobPorts);
@@ -181,5 +205,7 @@ export function stepsOf(c: WiringContext): Steps {
     selfUpdateDue: () => valueOp(selfUpdateSignal(c.plan, c.cell.get())),
     probeHold: probeHoldOf(c),
     postHoldEscalation: postHoldEscalationOf(c),
+    housekeeping: housekeepingOf(c, files),
+    clearIfUsed: (input) => clearIfUsed(c, session, input),
   };
 }

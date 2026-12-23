@@ -42,8 +42,16 @@ export interface TimeKey {
   readonly fallback: number;
 }
 
+export const SECOND_MS = 1000;
 export const MINUTE_MS = 60_000;
 export const HOUR_MS = 3_600_000;
+export const DAY_MS = 86_400_000;
+const UNIT_MS: Readonly<Record<string, number>> = Object.freeze({
+  second: SECOND_MS,
+  minute: MINUTE_MS,
+  hour: HOUR_MS,
+  day: DAY_MS,
+});
 export const RETRY_KEY = 'retry';
 export const WIP_PLAN_KEY = 'wip-plan';
 export const WIP_CODE_KEY = 'wip-code';
@@ -65,7 +73,7 @@ export const DEFAULT_FAILED_RUNS: Limits['failedRuns'] = Object.freeze({
   runnerWindowMs: 30 * MINUTE_MS,
 });
 export const DEFAULT_FAILED_PASSES = 3;
-export const DEFAULT_PREPARE_ATTEMPTS = 2;
+export const DEFAULT_PREPARE_ATTEMPTS = 3;
 export const DEFAULT_PREPARE_STEP_MS: Readonly<Record<string, number>> = Object.freeze({
   install: 20 * MINUTE_MS,
   'build-lint': 30 * MINUTE_MS,
@@ -78,7 +86,7 @@ export const DEFAULT_TIMES: Readonly<Record<TimeField, number>> = Object.freeze(
   lease: LEASE_MS,
   beat: BEAT_EVERY_MS,
   silence: 15 * MINUTE_MS,
-  hungTool: 20 * MINUTE_MS,
+  hungTool: 40 * MINUTE_MS,
   hungModel: 10 * MINUTE_MS,
   silentRun: 30 * MINUTE_MS,
   activeRun: 120 * MINUTE_MS,
@@ -137,9 +145,11 @@ function countOf(line: string): LimitRead {
 }
 
 function durationOf(line: string): LimitRead {
-  const found = /(\d+)\s+(minutes?|hours?)\b/u.exec(bodyOf(line));
-  if (found?.[1] === undefined || found[2] === undefined) return { kind: 'invalid', line };
-  const unit = found[2].startsWith('hour') ? HOUR_MS : MINUTE_MS;
+  const found = /(\d+)\s+(seconds?|minutes?|hours?|days?)\b/u.exec(bodyOf(line));
+  if (found?.[1] === undefined || found[2] === undefined || Number(found[1]) === 0) {
+    return { kind: 'invalid', line };
+  }
+  const unit = UNIT_MS[found[2].replace(/s$/u, '')] ?? MINUTE_MS;
   return { kind: 'valid', value: Number(found[1]) * unit };
 }
 
@@ -187,22 +197,80 @@ function timesOf(text: string): {
   return { times, missing };
 }
 
+function positiveIn(text: string, pattern: Readonly<RegExp>): number | undefined {
+  const found = Number(pattern.exec(text)?.[1]);
+  return Number.isInteger(found) && found > 0 ? found : undefined;
+}
+
+function bodyOfKey(text: string, key: string): string {
+  const line = lineOfKey(text, key);
+  return line === undefined ? '' : bodyOf(line);
+}
+
+function roundsOf(text: string, key: string): number | undefined {
+  const read = limitCountOf(text, key);
+  return read.kind === 'valid' && read.value > 0 ? read.value : undefined;
+}
+
+function failedRunsOf(text: string): Limits['failedRuns'] | undefined {
+  const body = bodyOfKey(text, 'failed-runs');
+  const inRow = positiveIn(body, /(\d+) failed runs?(?: of the model)? in a row/u);
+  const count = positiveIn(body, /(\d+) failed runs?(?: of the model)? in \d+ minutes?/u);
+  const minutes = positiveIn(body, /\d+ failed runs?(?: of the model)? in (\d+) minutes?/u);
+  if (inRow === undefined || count === undefined || minutes === undefined) return undefined;
+  return { slotInRow: inRow, runnerCount: count, runnerWindowMs: minutes * MINUTE_MS };
+}
+
+function prepareOf(text: string):
+  | {
+      readonly stepMs: Readonly<Record<string, number>>;
+      readonly attempts: number;
+    }
+  | undefined {
+  const body = bodyOfKey(text, 'prepare-step');
+  const found = Object.keys(DEFAULT_PREPARE_STEP_MS).map((name): [string, number | undefined] => [
+    name,
+    positiveIn(body, new RegExp(`${name} (\\d+) minutes?`, 'u')),
+  ]);
+  const attempts = positiveIn(body, /at most (\d+) attempts?/u);
+  if (attempts === undefined || found.some(([, minutes]) => minutes === undefined)) {
+    return undefined;
+  }
+  return {
+    stepMs: Object.fromEntries(found.map(([name, minutes]) => [name, (minutes ?? 0) * MINUTE_MS])),
+    attempts,
+  };
+}
+
 export function limitsOf(text: string): {
   readonly limits: Limits;
   readonly missing: readonly string[];
 } {
   const { times, missing } = timesOf(text);
+  const failedRuns = failedRunsOf(text);
+  const passes = roundsOf(text, 'failed-passes');
+  const input = roundsOf(text, 'input-rounds');
+  const gate = roundsOf(text, 'gate-rounds');
+  const prepare = prepareOf(text);
+  const checked: readonly (readonly [string, unknown])[] = [
+    ['failed-runs', failedRuns],
+    ['failed-passes', passes],
+    ['input-rounds', input],
+    ['gate-rounds', gate],
+    ['prepare-step', prepare],
+  ];
+  const absent = checked.filter(([, value]) => value === undefined).map(([key]) => key);
   const limits: Limits = {
     ...times,
     wipPlan: countFrom(text, WIP_PLAN_KEY),
     wipCode: countFrom(text, WIP_CODE_KEY),
     retry: retryBudgets(text),
-    failedRuns: { ...DEFAULT_FAILED_RUNS },
-    failedPasses: DEFAULT_FAILED_PASSES,
-    inputRounds: MAX_INPUT_ROUNDS,
-    gateRounds: MAX_GATE_ROUNDS,
-    prepareStepMs: { ...DEFAULT_PREPARE_STEP_MS },
-    prepareAttempts: DEFAULT_PREPARE_ATTEMPTS,
+    failedRuns: failedRuns ?? { ...DEFAULT_FAILED_RUNS },
+    failedPasses: passes ?? DEFAULT_FAILED_PASSES,
+    inputRounds: input ?? MAX_INPUT_ROUNDS,
+    gateRounds: gate ?? MAX_GATE_ROUNDS,
+    prepareStepMs: prepare?.stepMs ?? { ...DEFAULT_PREPARE_STEP_MS },
+    prepareAttempts: prepare?.attempts ?? DEFAULT_PREPARE_ATTEMPTS,
   };
-  return { limits, missing };
+  return { limits, missing: [...missing, ...absent] };
 }
