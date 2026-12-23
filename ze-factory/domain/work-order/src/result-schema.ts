@@ -46,6 +46,11 @@ export const RESULT_SCHEMA = Object.freeze(
           base: { type: 'string', pattern: '^[a-f0-9]{40}$' },
           message: { type: 'string', maxLength: 200 },
           patch: { type: 'string', maxLength: 262144 },
+          remove: {
+            type: 'array',
+            maxItems: 100,
+            items: { type: 'string', maxLength: 400 },
+          },
         },
       },
       effects: { type: 'array', maxItems: 30, items: { $ref: '#/$defs/effect' } },

@@ -17,6 +17,7 @@ export const NO_CHANGE_TEXT = 'You changed no file of the worktree.';
 export const DIRTY_TEXT =
   'The worktree holds changes. Send `change` with `base` and `message` so that the director commits them, or restore the files.';
 const LISTED_PATHS = 10;
+const REMOVE_DETAIL = 300;
 
 function named(paths: readonly string[]): string {
   const shown = paths.slice(0, LISTED_PATHS).map((each) => JSON.stringify(each));
@@ -99,6 +100,31 @@ function staleOrReplay(a: ActInput, held: Held, input: EditInput): Op<Step, Stat
   });
 }
 
+export function removeProblem(paths: readonly string[]): string | undefined {
+  const unsafe = paths.filter((each) => each.startsWith('/') || unsafePath(each));
+  return unsafe.length === 0
+    ? undefined
+    : `The director removes no file with these paths: ${named(unsafe)}. Name paths of files from the root of the worktree.`;
+}
+
+function removed(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
+  return op<{ errors: StateError }>('edit-removed')(async (inner) => {
+    const paths = input.change.remove ?? [];
+    if (paths.length === 0) return GO;
+    const problem = removeProblem(paths);
+    if (problem !== undefined) return inner.use(retry(a, held, problem));
+    const gone = await inner.use(attempt(a.d.git.removePaths(input.path, paths)));
+    if (gone.kind === 'ok') return GO;
+    return inner.use(
+      retry(
+        a,
+        held,
+        `The director cannot remove ${named(paths)}: each path must be a file of the repository that you did not edit in this round. Git said: ${gone.error.message.slice(0, REMOVE_DETAIL)}`,
+      ),
+    );
+  });
+}
+
 export function editProposal(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('edit-proposal')(async (inner) => {
     const { d } = a;
@@ -106,6 +132,8 @@ export function editProposal(a: ActInput, held: Held, input: EditInput): Op<Step
     const invalid = headProblem(change);
     if (invalid !== undefined) return inner.use(retry(a, held, invalid));
     if (change.base !== head) return inner.use(staleOrReplay(a, held, input));
+    const cleared = await inner.use(removed(a, held, input));
+    if (cleared.kind !== 'go') return cleared;
     const found = await inner.use(attempt(d.git.changedPaths(path)));
     if (found.kind !== 'ok') return stop('director-commit-failed');
     if (found.value.length === 0 && resumedWork(a, held)) {

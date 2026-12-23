@@ -21,6 +21,14 @@ export const STAGE_PATH_ARGS: readonly string[] = Object.freeze([
   '--',
 ]);
 
+export const REMOVE_PATH_ARGS: readonly string[] = Object.freeze([
+  '--literal-pathspecs',
+  'rm',
+  '--quiet',
+  '--ignore-unmatch',
+  '--',
+]);
+
 const ABSENT = '000000';
 const PLAIN = '100644';
 const EXECUTABLE = '100755';
@@ -32,7 +40,7 @@ const HEAD_MODE_FIELD = 3;
 const INDEX_MODE_FIELD = 4;
 const WORKTREE_MODE_FIELD = 5;
 
-export type EditMethods = Pick<GitPort, 'changedPaths' | 'stagePaths'>;
+export type EditMethods = Pick<GitPort, 'changedPaths' | 'stagePaths' | 'removePaths'>;
 
 export interface EditInput {
   readonly checked: (cwd: string, args: readonly string[]) => Op<string, GitError>;
@@ -131,5 +139,10 @@ export function editMethods(input: EditInput): EditMethods {
       if (paths.length === 0) return;
       await ctx.use(checked(cwd, [...STAGE_PATH_ARGS, ...paths]));
     });
-  return { changedPaths, stagePaths };
+  const removePaths: GitPort['removePaths'] = (cwd, paths) =>
+    op<{ errors: GitError }>('git-remove-paths')(async (ctx) => {
+      if (paths.length === 0) return;
+      await ctx.use(checked(cwd, [...REMOVE_PATH_ARGS, ...paths]));
+    });
+  return { changedPaths, stagePaths, removePaths };
 }

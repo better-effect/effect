@@ -15,6 +15,7 @@ import {
   DIRTY_TEXT,
   MAX_EDIT_PATHS,
   NO_CHANGE_TEXT,
+  removeProblem,
   digestOfEdit,
   editProblem,
 } from '../src/proposal-edit.ts';
@@ -162,6 +163,31 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
     await runFinish(dirty);
     expect(said(dirty)).toContain('Stale change');
     expect(proposalOf(dirty)).toBeUndefined();
+  });
+
+  it('[PRE-16] a change with a remove list has the director remove the files before it reads the changed paths; an absolute path, a dot segment and a guarded folder are refused by name with no removal; a removal that git refuses gets a follow-up with its text (valid, invalid, exceptional)', async () => {
+    const gone = { ...change, remove: ['src/old.ts', 'test/old.spec.ts'] };
+    const b = committing(await started(seedOf(), { ...RESULT_BASE, change: gone }));
+    await runFinish(b);
+    expect(argsOf(b, 'removePaths')[1]).toStrictEqual(['src/old.ts', 'test/old.spec.ts']);
+    const order = b.git.calls.map((c) => c.method);
+    expect(order.indexOf('removePaths')).toBeLessThan(order.indexOf('changedPaths'));
+    expect(called(b, 'commitStaged')).toBe(true);
+    for (const bad of ['/etc/passwd', '../up.ts', '.git/config', 'a/node_modules/x.js']) {
+      const refused = committing(
+        await started(seedOf(), { ...RESULT_BASE, change: { ...change, remove: [bad] } }),
+      );
+      await runFinish(refused);
+      expect(said(refused)).toContain('The director removes no file with these paths');
+      expect(called(refused, 'removePaths')).toBe(false);
+      expect(called(refused, 'commitStaged')).toBe(false);
+    }
+    const failing = await started(seedOf(), { ...RESULT_BASE, change: gone });
+    failing.git.failNext('removePaths', 'git rm failed', 'has local modifications');
+    await runFinish(failing);
+    expect(said(failing)).toContain('The director cannot remove');
+    expect(called(failing, 'commitStaged')).toBe(false);
+    expect(removeProblem(['src/a.ts'])).toBeUndefined();
   });
 
   it('[PRE-03] more than 100 changed files are refused with their count (invalid)', async () => {

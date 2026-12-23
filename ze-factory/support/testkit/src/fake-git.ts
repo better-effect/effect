@@ -254,6 +254,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         ),
       ),
     stagePaths: (cwd, paths) => inv('stagePaths', [cwd, paths], () => done),
+    removePaths: (cwd, paths) => inv('removePaths', [cwd, paths], () => done),
     ignored: (cwd) => inv('ignored', [cwd], () => ok(seed.ignored?.[cwd] ?? [])),
     head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),
     standOn: (ref) =>

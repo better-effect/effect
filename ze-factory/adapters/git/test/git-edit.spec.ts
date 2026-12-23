@@ -155,6 +155,25 @@ describe('git edit calls: unit tests generated from this BDD description: Given 
   );
 
   it(
+    '[ZGD-11] the named files are removed from the worktree and the index, a glob word is a literal name, a path that no file has is passed over, no path removes nothing, and a folder that is no worktree fails (valid, invalid, exceptional)',
+    async () => {
+      const { tree, port } = build(lab);
+      expect((await run(port.removePaths(tree, ['gone.txt', '*.txt', 'absent.txt']))).kind).toBe(
+        'ok',
+      );
+      expect(existsSync(path.join(tree, 'gone.txt'))).toBe(false);
+      expect(existsSync(path.join(tree, 'edit.txt'))).toBe(true);
+      expect(sh(lab, tree, 'diff', '--cached', '--name-status')).toBe('D\tgone.txt');
+      expect((await run(port.changedPaths(tree))).kind).toBe('ok');
+      expect((await run(port.removePaths(tree, []))).kind).toBe('ok');
+      const stranger = path.join(lab.root, 'stranger-rm');
+      sh(lab, lab.root, 'init', '-q', stranger);
+      expect((await run(port.removePaths(stranger, ['a.txt']))).kind).toBe('failure');
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
     '[ZGD-07] a folder that the main clone does not list as a worktree fails both calls (invalid)',
     async () => {
       const { port } = build(lab);
