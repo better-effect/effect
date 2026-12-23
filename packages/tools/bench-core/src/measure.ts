@@ -13,6 +13,7 @@ import type {
 import {
   makeIoFile,
   readBytes,
+  readBytesOp,
   readMeasureInputs,
   removeIoDirectory,
   runBench,
@@ -168,10 +169,7 @@ async function runOurs(
 ): Promise<void> {
   const task = setup.loop
     ? inputs.runtime.op('bench-tiny')(async () => await Promise.resolve(TINY_VALUE))
-    : inputs.runtime.op('bench-read')(async ({ signal: taskSignal }) => {
-        const result = await readBytes(setup.ioFile?.file ?? '', taskSignal);
-        return result.kind === 'ok' ? result.value : 0;
-      });
+    : readBytesOp(inputs.runtime.op, setup.ioFile?.file ?? '');
   for (let index = 0; index < setup.operations; index += 1) {
     const result = await inputs.runtime.run(task);
     failures.ours ??= checkOk(pair, result, setup.expected);

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Bench } from 'tinybench';
 import { airlock, airlockSync, err, ok, run as runOp } from '@better-effect/kernel';
-import type { Airlock, Result, SyncResult } from '@better-effect/kernel';
+import type { Airlock, Op, Result, SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { BenchError } from '../errors.ts';
 import { IO_FILE_BYTES, IO_READS, IO_SAMPLES, LOOP_OPS, LOOP_SAMPLES } from '../model.ts';
@@ -303,6 +303,13 @@ export async function readBytes(
   const result = await runOp(door(async () => (await readFile(file, { signal })).byteLength));
   if (result.kind === 'ok') return ok(result.value);
   return err(errorOf(result) ?? new BenchError({ message: 'could not read the benchmark file' }));
+}
+
+export function readBytesOp(makeOp: CoreRuntime['op'], file: string): Op<number> {
+  return makeOp('bench-read')(async ({ signal }) => {
+    const result = await readBytes(file, signal);
+    return result.kind === 'ok' ? result.value : 0;
+  });
 }
 
 export async function removeIoDirectory(directory: string): Promise<Result<void, BenchError>> {
