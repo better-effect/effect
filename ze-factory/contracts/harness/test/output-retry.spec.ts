@@ -7,14 +7,17 @@ import { OUTPUT_TRIES, outputOf } from '../src/shared.ts';
 
 const GOOD: ExecOutput = { code: 0, stdout: 'You are logged in with grok.com.\n', stderr: '' };
 
-function execOf(answers: readonly (ExecOutput | undefined)[]): { exec: Exec; calls: () => number } {
+function execOf(
+  answers: readonly (ExecOutput | undefined)[],
+  reason: ExecError['reason'] = 'failed',
+): { exec: Exec; calls: () => number } {
   let calls = 0;
   const exec: Exec = (): Op<ExecOutput, ExecError> =>
     op<{ errors: ExecError }>('fake-exec')(async (ctx) => {
       const answer = answers[calls];
       calls += 1;
       return Promise.resolve(
-        answer ?? ctx.fail(new ExecError({ message: 'lost', command: ['grok'], reason: 'failed' })),
+        answer ?? ctx.fail(new ExecError({ message: 'lost', command: ['grok'], reason })),
       );
     });
   return { exec, calls: () => calls };
@@ -45,6 +48,15 @@ describe('harness output retry: unit tests generated from this BDD description: 
     const fake = execOf([]);
     expect(await ask(fake.exec)).toBeUndefined();
     expect(fake.calls()).toBe(OUTPUT_TRIES);
+  });
+
+  it('[HOR-05] a program that is not installed is asked once, and a timeout is asked again (exceptional)', async () => {
+    const absent = execOf([], 'not-installed');
+    expect(await ask(absent.exec)).toBeUndefined();
+    expect(absent.calls()).toBe(1);
+    const slow = execOf([undefined, GOOD], 'timeout');
+    expect(await ask(slow.exec)).toStrictEqual(GOOD);
+    expect(slow.calls()).toBe(2);
   });
 
   it('[HOR-04] an answer with a non-zero exit code is an answer and is not asked again (exceptional)', async () => {
