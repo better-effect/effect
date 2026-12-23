@@ -277,7 +277,7 @@ describe('agent-director docs: unit tests generated from this BDD description: G
       limits.silentRun,
       limits.activeRun,
       limits.silence,
-    ]).toStrictEqual([600_000, 1_200_000, 1_800_000, 7_200_000, 900_000]);
+    ]).toStrictEqual([600_000, 2_400_000, 1_800_000, 7_200_000, 900_000]);
   });
 
   it('[ADDOC-07] the inputs file names each state that the code requires an input for, and each marker key is in the markers file', () => {

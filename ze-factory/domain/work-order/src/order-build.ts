@@ -32,13 +32,14 @@ import {
 import type { Marker, MarkerText, ProcessLayout } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checksOfState } from './snapshot.ts';
-import type { StopSignal, BaseStand, PrepareTimes, StandingOf } from '@better-effect/zf-worktrees';
+import type { StopSignal, BaseStand, StandingOf } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
+import type { OrderTuning } from './order-tuning.ts';
 import type { MadeTree } from './tree-facts.ts';
 import { orderKindOf, orderRulesOf } from './order-rules.ts';
 import type { Op } from '@better-effect/kernel';
 
-export interface PrepareContext {
+export interface PrepareContext extends OrderTuning {
   readonly tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort;
   readonly git: GitPort;
   readonly exec: Exec;
@@ -50,9 +51,6 @@ export interface PrepareContext {
   readonly nxCacheFolder: string;
   readonly builtFiles: readonly string[];
   readonly questionQueue: number;
-  readonly measureMs?: number;
-  readonly limits?: WorkOrder['limits'];
-  readonly prepare?: PrepareTimes;
   readonly hostRules: readonly string[];
   readonly base: BaseStand;
   readonly markerTexts: readonly MarkerText[];

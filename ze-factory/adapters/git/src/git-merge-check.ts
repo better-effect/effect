@@ -17,31 +17,53 @@ export function refsFault(refs: readonly string[]): GitError | undefined {
   return bad === undefined ? undefined : refInvalid(bad);
 }
 
-export function mergeCheckOf(input: {
+interface TreeRead {
+  readonly args: readonly string[];
+  readonly tree: string;
+  readonly code: number;
+  readonly lines: readonly string[];
+  readonly stderr: string;
+}
+
+interface TreeInput {
   readonly mainClone: string;
   readonly raw: GitRaw;
   readonly guard: (cwd: string) => Op<void, GitError>;
-}): GitPort['mergeCheck'] {
+}
+
+function treeOf(input: TreeInput, ours: string, theirs: string): Op<TreeRead, GitError> {
+  return op<{ errors: GitError }>('git-merge-tree')(async (ctx) => {
+    const fault = refsFault([ours, theirs]);
+    if (fault !== undefined) return ctx.fail(fault);
+    await ctx.use(input.guard(input.mainClone));
+    const args = ['merge-tree', '--write-tree', '--name-only', '--no-messages', ours, theirs];
+    const output = await ctx.use(input.raw({ args, cwd: input.mainClone }));
+    const lines = output.stdout.split('\n');
+    return { args, tree: trimmed(lines[0] ?? ''), code: output.code, lines, stderr: output.stderr };
+  });
+}
+
+function treeFailed(read: TreeRead): GitError {
+  return new GitError({
+    message: 'merge-check-failed',
+    args: read.args,
+    stderr: gitFailure(read.args, read.stderr, `exit ${String(read.code)}`).message,
+  });
+}
+
+export function mergeCheckOf(input: TreeInput): GitPort['mergeCheck'] {
   return (ours, theirs) =>
     op<{ errors: GitError }>('git-merge-check')(async (ctx) => {
-      const fault = refsFault([ours, theirs]);
-      if (fault !== undefined) return ctx.fail(fault);
-      await ctx.use(input.guard(input.mainClone));
-      const args = ['merge-tree', '--write-tree', '--name-only', '--no-messages', ours, theirs];
-      const output = await ctx.use(input.raw({ args, cwd: input.mainClone }));
-      const lines = output.stdout.split('\n');
-      const tree = trimmed(lines[0] ?? '');
-      if (TREE_ID.test(tree) && output.code === 0) return { kind: 'clean', tree };
-      if (TREE_ID.test(tree) && output.code === 1) {
-        return { kind: 'conflict', tree, files: linesOf(lines.slice(1).join('\n')) };
+      const read = await ctx.use(treeOf(input, ours, theirs));
+      if (TREE_ID.test(read.tree) && read.code === 0) return { kind: 'clean', tree: read.tree };
+      if (TREE_ID.test(read.tree) && read.code === 1) {
+        return {
+          kind: 'conflict',
+          tree: read.tree,
+          files: linesOf(read.lines.slice(1).join('\n')),
+        };
       }
-      return ctx.fail(
-        new GitError({
-          message: 'merge-check-failed',
-          args,
-          stderr: gitFailure(args, output.stderr, `exit ${String(output.code)}`).message,
-        }),
-      );
+      return ctx.fail(treeFailed(read));
     });
 }
 
@@ -79,39 +101,22 @@ export function branchCountOf(out: GitOut, mainClone: string): GitPort['branchCo
     });
 }
 
-export function mergedCommitOf(input: {
-  readonly mainClone: string;
-  readonly raw: GitRaw;
-  readonly out: GitOut;
-  readonly guard: (cwd: string) => Op<void, GitError>;
-}): GitPort['mergedCommit'] {
+export function mergedCommitOf(
+  input: TreeInput & { readonly out: GitOut },
+): GitPort['mergedCommit'] {
   return (ours, theirs, message) =>
     op<{ errors: GitError }>('git-merged-commit')(async (ctx) => {
-      const fault = refsFault([ours, theirs]);
-      if (fault !== undefined) return ctx.fail(fault);
-      await ctx.use(input.guard(input.mainClone));
-      const args = ['merge-tree', '--write-tree', '--name-only', '--no-messages', ours, theirs];
-      const output = await ctx.use(input.raw({ args, cwd: input.mainClone }));
-      const lines = output.stdout.split('\n');
-      const tree = trimmed(lines[0] ?? '');
-      if (!TREE_ID.test(tree) || output.code > 1) {
-        return ctx.fail(
-          new GitError({
-            message: 'merge-check-failed',
-            args,
-            stderr: gitFailure(args, output.stderr, `exit ${String(output.code)}`).message,
-          }),
-        );
-      }
+      const read = await ctx.use(treeOf(input, ours, theirs));
+      if (!TREE_ID.test(read.tree) || read.code > 1) return ctx.fail(treeFailed(read));
       const made = await ctx.use(
         input.out({
-          args: ['commit-tree', tree, '-p', ours, '-p', theirs, '-m', message],
+          args: ['commit-tree', read.tree, '-p', ours, '-p', theirs, '-m', message],
           cwd: input.mainClone,
         }),
       );
       return {
         sha: trimmed(made),
-        conflicts: output.code === 1 ? linesOf(lines.slice(1).join('\n')) : [],
+        conflicts: read.code === 1 ? linesOf(read.lines.slice(1).join('\n')) : [],
       };
     });
 }
