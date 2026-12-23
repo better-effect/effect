@@ -94,7 +94,7 @@ export type TeedRun = (
   env?: Environment,
 ) => Promise<Result<Captured, ScriptIoError>>;
 
-const NX_SQLITE_FAILURE = /FOREIGN KEY constraint failed/;
+const NX_SQLITE_FAILURE = 'FOREIGN KEY constraint failed';
 
 function report(message: string): void {
   console.error(`${REPORT_PREFIX} ${message}`);
@@ -111,7 +111,7 @@ export function withSqliteRetry(
   return async (command, args, cwd, env) => {
     const first = await runTeed(command, args, cwd, env);
     if (first.kind !== 'ok') return first;
-    if (first.value.status === EXIT_CLEAN || !NX_SQLITE_FAILURE.test(first.value.output)) {
+    if (first.value.status === EXIT_CLEAN || !first.value.output.includes(NX_SQLITE_FAILURE)) {
       return ok(first.value.status);
     }
     report(`${command} hit the Nx SQLite foreign key error and runs once more`);

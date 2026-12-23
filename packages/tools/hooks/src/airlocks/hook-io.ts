@@ -110,12 +110,7 @@ export const readStandardInputOp = (): Op<string, ScriptIoError> =>
     settledOp(readStandardInput(), ctx.fail),
   );
 
-function appendTail(tail: string, chunk: string): string {
-  const joined = tail + chunk;
-  return joined.length > TEE_TAIL_LIMIT ? joined.slice(joined.length - TEE_TAIL_LIMIT) : joined;
-}
-
-function teedCommand(
+async function teedCommand(
   command: string,
   args: readonly string[],
   options: HookCommandOptions,
@@ -136,12 +131,12 @@ function teedCommand(
     child.stdout.setEncoding(TEE_ENCODING);
     child.stdout.on('data', (chunk: string) => {
       process.stdout.write(chunk);
-      output = appendTail(output, chunk);
+      output = (output + chunk).slice(-TEE_TAIL_LIMIT);
     });
     child.stderr.setEncoding(TEE_ENCODING);
     child.stderr.on('data', (chunk: string) => {
       process.stderr.write(chunk);
-      output = appendTail(output, chunk);
+      output = (output + chunk).slice(-TEE_TAIL_LIMIT);
     });
     child.on('error', (error) => {
       finish(err(new ScriptIoError({ message: `${command}: ${error.message}` })));
