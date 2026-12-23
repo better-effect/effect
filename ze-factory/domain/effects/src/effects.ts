@@ -5,6 +5,9 @@ import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { changedApplied } from './effect-applied.ts';
 import { ownershipGate } from './effect-own.ts';
+import type { Backed } from './effect-own.ts';
+import { knownAfter } from './effect-known.ts';
+import type { Gathered } from './effect-gather.ts';
 import { resolveEffects } from './effect-resolve.ts';
 import type { Resolved } from './effect-resolve.ts';
 import { threadsOnce } from './effect-thread.ts';
@@ -36,6 +39,7 @@ export type {
 interface Before {
   readonly end: EffectEnd | undefined;
   readonly released: boolean;
+  readonly g?: Gathered | undefined;
 }
 
 function logResolved(d: EffectDeps, slot: string, resolved: Resolved): void {
@@ -88,9 +92,14 @@ function releaseBefore(d: EffectDeps, i: EffectInput, index: number): Op<Before,
   });
 }
 
-function gateBefore(d: EffectDeps, run: RunRecord, index: number): Op<EffectEnd | undefined> {
+function gateBefore(
+  d: EffectDeps,
+  run: RunRecord,
+  index: number,
+  backed: Backed,
+): Op<EffectEnd | undefined> {
   return op('gate-before-effect')(async (ctx) => {
-    const gate = await ctx.use(ownershipGate(d, run));
+    const gate = await ctx.use(ownershipGate(d, run, backed));
     if (gate.kind === 'lost') {
       return { kind: 'ownership-lost', index, holderState: gate.holderState };
     }
@@ -100,17 +109,20 @@ function gateBefore(d: EffectDeps, run: RunRecord, index: number): Op<EffectEnd 
   });
 }
 
-function beforeEffect(s: Step, released: boolean): Op<Before, StateError> {
+function beforeEffect(s: Step, released: boolean, backed: Backed): Op<Before, StateError> {
   return op<{ errors: StateError }>('before-effect')(async (ctx) => {
     const { d, i, run, index } = s;
     if (releasesAt(i, index)) {
-      const refused = entryFor(s.ledger, index).intent ? undefined : await ctx.use(precheck(s));
-      if (refused !== undefined) return { end: refused, released };
+      const checked = entryFor(s.ledger, index).intent
+        ? { end: undefined, g: s.known }
+        : await ctx.use(precheck(s));
+      if (checked.end !== undefined) return { end: checked.end, released };
       const made = await ctx.use(releaseBefore(d, i, index));
       if (made.end !== undefined) return made;
-      return { end: await ctx.use(gateBefore(d, currentRun(d, i), index)), released: true };
+      const end = await ctx.use(gateBefore(d, currentRun(d, i), index, backed));
+      return { end, released: true, g: checked.g };
     }
-    return { end: await ctx.use(gateBefore(d, run, index)), released };
+    return { end: await ctx.use(gateBefore(d, run, index, backed)), released };
   });
 }
 
@@ -120,9 +132,10 @@ interface Begun {
   readonly effects: readonly ResultEffect[];
   readonly start: number;
   readonly threads?: ThreadRead | undefined;
+  readonly g?: Gathered | undefined;
 }
 
-function begin(d: EffectDeps, given: EffectInput): Op<Begun, StateError> {
+function begin(d: EffectDeps, given: EffectInput, backed: Backed): Op<Begun, StateError> {
   return op<{ errors: StateError }>('begin-effects')(async (ctx) => {
     const start = currentRun(d, given).effectsDone;
     const raw = given.result.effects;
@@ -130,7 +143,7 @@ function begin(d: EffectDeps, given: EffectInput): Op<Begun, StateError> {
     const changed = await ctx.use(changedApplied(d, given));
     if (changed !== undefined) return stop(changed);
     if (start >= raw.length) return stop(undefined);
-    const lost = await ctx.use(gateBefore(d, currentRun(d, given), start));
+    const lost = await ctx.use(gateBefore(d, currentRun(d, given), start, backed));
     if (lost !== undefined) return stop(lost);
     const g = await ctx.use(gathered(d, given));
     if (g === undefined) return stop(snapshotUnreadable(start));
@@ -141,7 +154,7 @@ function begin(d: EffectDeps, given: EffectInput): Op<Begun, StateError> {
       threadsOnce(d, resolved.effects, i.run.pull ?? g.snapshot.pull?.number),
     );
     const refused = await ctx.use(upfront(d, i, resolved.effects, g, threads));
-    return { end: refused, i, effects: resolved.effects, start, threads };
+    return { end: refused, i, effects: resolved.effects, start, threads, g };
   });
 }
 
@@ -155,26 +168,31 @@ function skipPush(step: Step): Op<void, StateError> {
 
 export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateError> {
   return op<{ errors: StateError }>('run-effects')(async (ctx) => {
-    const begun = await ctx.use(begin(d, given));
+    const backed: Backed = { done: false };
+    const begun = await ctx.use(begin(d, given, backed));
     if (begun.end !== undefined) return begun.end;
     const { i, effects, start, threads } = begun;
     const first = { guarded: false };
     let released = i.run.finish.released;
+    let known = begun.g;
     for (let index = start; index < effects.length; index += 1) {
       const effect = effects[index];
       if (effect === undefined) break;
       const run = currentRun(d, i);
       const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, run.runDir));
-      const step: Step = { d, i, index, effect, ledger, run, threads };
+      const step: Step = { d, i, index, effect, ledger, run, threads, known };
       if (effect.kind === 'push' && i.push?.kind === 'nothing-to-push') {
         await ctx.use(skipPush(step));
+        known = undefined;
         continue;
       }
-      const before = await ctx.use(beforeEffect(step, released));
+      const before = await ctx.use(beforeEffect(step, released, backed));
       if (before.end !== undefined) return before.end;
       released = before.released;
-      const stop = await ctx.use(oneEffect(step, first));
+      const warm = before.g ?? known;
+      const stop = await ctx.use(oneEffect({ ...step, known: warm }, first));
       if (stop !== undefined) return stop.end;
+      known = knownAfter(warm, effect, entryFor(ledger, index).done !== undefined);
     }
     return { kind: 'done', effectsDone: effects.length, released };
   });

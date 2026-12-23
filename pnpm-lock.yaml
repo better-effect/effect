@@ -1254,6 +1254,9 @@ importers:
 
   ze-factory/domain/effects:
     dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel

@@ -130,6 +130,12 @@ export interface Step {
   readonly ledger: readonly LedgerEntry[];
   readonly run: RunRecord;
   readonly threads?: ThreadRead | undefined;
+  readonly known?: Gathered | undefined;
+}
+
+export interface Prechecked {
+  readonly end: EffectEnd | undefined;
+  readonly g: Gathered | undefined;
 }
 
 export function failedEnd(index: number, cause: string, retry?: string): EffectEnd {
@@ -355,13 +361,13 @@ function guardStep(s: Step, g: Gathered, first: { guarded: boolean }): EffectEnd
   return cause === undefined ? undefined : failedEnd(s.index, cause);
 }
 
-export function precheck(s: Step): Op<EffectEnd | undefined, StateError> {
+export function precheck(s: Step): Op<Prechecked, StateError> {
   return op<{ errors: StateError }>('effect-precheck')(async (ctx) => {
     const refs = refsOf(s.ledger);
     const body = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
-    if (typeof body !== 'string') return unresolvedEnd(s.index, body);
-    const g = await ctx.use(gathered(s.d, s.i));
-    if (g === undefined) return failedEnd(s.index, 'snapshot-unreadable');
+    if (typeof body !== 'string') return { end: unresolvedEnd(s.index, body), g: undefined };
+    const g = s.known ?? (await ctx.use(gathered(s.d, s.i)));
+    if (g === undefined) return { end: failedEnd(s.index, 'snapshot-unreadable'), g };
     const ready = prepare(
       s.effect,
       s.i.result.effects.slice(0, s.index),
@@ -370,7 +376,8 @@ export function precheck(s: Step): Op<EffectEnd | undefined, StateError> {
       false,
       undefined,
     );
-    return ctx.use(checkStep({ ...s, effect: ready.effect }, g, ready.body, false));
+    const end = await ctx.use(checkStep({ ...s, effect: ready.effect }, g, ready.body, false));
+    return { end, g };
   });
 }
 
@@ -390,7 +397,7 @@ export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateE
     }
     const raw = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
     if (typeof raw !== 'string') return { end: unresolvedEnd(s.index, raw) };
-    const g = await ctx.use(gathered(s.d, s.i));
+    const g = s.known ?? (await ctx.use(gathered(s.d, s.i)));
     if (g === undefined) return { end: failedEnd(s.index, 'snapshot-unreadable') };
     const guarded = guardStep(s, g, first);
     if (guarded !== undefined) return { end: guarded };
