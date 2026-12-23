@@ -3,7 +3,8 @@ import { fakeClock, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
-import { OUTPUT_TRIES, outputOf } from '../src/shared.ts';
+import { CHECK_LIMIT_MS } from '@better-effect/zf-model';
+import { HARNESS_COMMAND_LIMIT_MS, OUTPUT_TRIES, outputOf } from '../src/shared.ts';
 
 const GOOD: ExecOutput = { code: 0, stdout: 'You are logged in with grok.com.\n', stderr: '' };
 
@@ -31,7 +32,7 @@ async function ask(exec: Exec): Promise<ExecOutput | undefined> {
   return result.kind === 'ok' ? result.value : panic(new Error(`no value: ${result.kind}`));
 }
 
-describe('harness output retry: unit tests generated from this BDD description: Given a harness command whose answer can be lost, When the check asks for its output, Then a lost answer is asked again up to three times with a growing wait, an answer at any try is returned, and three lost answers give no output', () => {
+describe('harness output retry: unit tests generated from this BDD description: Given a harness command whose answer can be lost, When the check asks for its output, Then a failed answer is asked again up to three times with a growing wait, an answer at any try is returned, three failed answers give no output, a timeout or a missing program is asked once, and one try ends before the check limit that wraps it', () => {
   it('[HOR-01] one lost answer is asked again and the second answer is returned (valid)', async () => {
     const fake = execOf([undefined, GOOD]);
     expect(await ask(fake.exec)).toStrictEqual(GOOD);
@@ -50,13 +51,24 @@ describe('harness output retry: unit tests generated from this BDD description: 
     expect(fake.calls()).toBe(OUTPUT_TRIES);
   });
 
-  it('[HOR-05] a program that is not installed is asked once, and a timeout is asked again (exceptional)', async () => {
+  it('[HOR-05] a program that is not installed is asked once (exceptional)', async () => {
     const absent = execOf([], 'not-installed');
     expect(await ask(absent.exec)).toBeUndefined();
     expect(absent.calls()).toBe(1);
+  });
+
+  it('[HOR-06] a timeout is asked once and gives no output, so the retry does not outlast the check limit (exceptional)', async () => {
     const slow = execOf([undefined, GOOD], 'timeout');
-    expect(await ask(slow.exec)).toStrictEqual(GOOD);
-    expect(slow.calls()).toBe(2);
+    expect(await ask(slow.exec)).toBeUndefined();
+    expect(slow.calls()).toBe(1);
+  });
+
+  it('[HOR-07] a try is cut before the check limit that wraps it, and a failed spawn is still asked again (valid, invalid)', async () => {
+    expect(HARNESS_COMMAND_LIMIT_MS).toBeLessThan(CHECK_LIMIT_MS);
+    expect(HARNESS_COMMAND_LIMIT_MS).toBeGreaterThan(0);
+    const failing = execOf([undefined, undefined, GOOD], 'failed');
+    expect(await ask(failing.exec)).toStrictEqual(GOOD);
+    expect(failing.calls()).toBe(3);
   });
 
   it('[HOR-04] an answer with a non-zero exit code is an answer and is not asked again (exceptional)', async () => {
