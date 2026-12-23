@@ -4,12 +4,13 @@ import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { ChangedPath } from '@better-effect/zf-ports';
-import { RESUMED_FILE } from '@better-effect/zf-worktrees';
+import { RESUMED_FILE, lockfileOnly } from '@better-effect/zf-worktrees';
 import { patchRun } from './finish-common.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
 import { commitRecorded, headProblem, retry, stop, unsafeSegment } from './proposal-common.ts';
+import { workspaceUpkeep } from './proposal-upkeep.ts';
 import type { Change } from './proposal-common.ts';
 
 export const MAX_EDIT_PATHS = 100;
@@ -56,7 +57,7 @@ export function strayEdits(a: ActInput, held: Held, path: string): Op<Step, Stat
   return op<{ errors: StateError }>('stray-edits')(async (inner) => {
     if ((a.result.requests ?? []).length > 0) return GO;
     const status = await inner.use(attempt(a.d.git.status(path)));
-    if (status.kind !== 'ok' || status.value.length === 0) return GO;
+    if (status.kind !== 'ok' || status.value.length === 0 || lockfileOnly(status.value)) return GO;
     return inner.use(retry(a, held, DIRTY_TEXT));
   });
 }
@@ -125,38 +126,46 @@ function removed(a: ActInput, held: Held, input: EditInput): Op<Step, StateError
   });
 }
 
+function stagedEdit(
+  a: ActInput,
+  held: Held,
+  input: EditInput & { readonly found: readonly ChangedPath[] },
+): Op<Step, StateError> {
+  return op<{ errors: StateError }>('edit-staged')(async (inner) => {
+    const { d } = a;
+    const { path, head, change, found } = input;
+    const problem = editProblem(found);
+    if (problem !== undefined) return inner.use(retry(a, held, problem));
+    const files = found.map((each) => each.path);
+    const staged = await inner.use(attempt(d.git.stagePaths(path, files)));
+    if (staged.kind !== 'ok') return stop('director-commit-failed');
+    const upkept = await inner.use(workspaceUpkeep(a, held, { path, files }));
+    if (upkept.kind === 'refused') return inner.use(retry(a, held, upkept.text));
+    if (upkept.kind === 'failed') return stop('director-commit-failed');
+    return inner.use(
+      commitRecorded(a, held, {
+        path,
+        head,
+        change,
+        digestOf: (after) => digestOfEdit(found, after),
+      }),
+    );
+  });
+}
+
 export function editProposal(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('edit-proposal')(async (inner) => {
-    const { d } = a;
     const { path, head, change } = input;
     const invalid = headProblem(change);
     if (invalid !== undefined) return inner.use(retry(a, held, invalid));
     if (change.base !== head) return inner.use(staleOrReplay(a, held, input));
     const cleared = await inner.use(removed(a, held, input));
     if (cleared.kind !== 'go') return cleared;
-    const found = await inner.use(attempt(d.git.changedPaths(path)));
+    const found = await inner.use(attempt(a.d.git.changedPaths(path)));
     if (found.kind !== 'ok') return stop('director-commit-failed');
     if (found.value.length === 0 && resumedWork(a, held)) {
       return inner.use(adopted(a, held, input));
     }
-    const problem = editProblem(found.value);
-    if (problem !== undefined) return inner.use(retry(a, held, problem));
-    const staged = await inner.use(
-      attempt(
-        d.git.stagePaths(
-          path,
-          found.value.map((each) => each.path),
-        ),
-      ),
-    );
-    if (staged.kind !== 'ok') return stop('director-commit-failed');
-    return inner.use(
-      commitRecorded(a, held, {
-        path,
-        head,
-        change,
-        digestOf: (after) => digestOfEdit(found.value, after),
-      }),
-    );
+    return inner.use(stagedEdit(a, held, { ...input, found: found.value }));
   });
 }

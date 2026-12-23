@@ -3,6 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
+import { lockfileOnly } from '@better-effect/zf-worktrees';
 import { STAGES, WORKFLOWS, isWorkflow, allowedTarget } from '@better-effect/tools-pick';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
@@ -148,7 +149,7 @@ function checkRevision(a: ActInput, held: Held, path: string, base: string): Op<
     const head = await inner.use(attempt(d.git.head(path)));
     const status = await inner.use(attempt(d.git.status(path)));
     if (head.kind !== 'ok' || status.kind !== 'ok') return stop('patch-requires-clean-worktree');
-    const verdict = dirtyVerdict(change, status.value.length > 0);
+    const verdict = dirtyVerdict(change, status.value.length > 0 && !lockfileOnly(status.value));
     if (verdict === 'follow-up') return inner.use(retry(a, held, DIRTY_TEXT));
     if (verdict === 'stop') return stop('patch-requires-clean-worktree');
     const expected = () => run.proposal?.head ?? base;
