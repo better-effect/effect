@@ -95,7 +95,7 @@ function behindLines(order: WorkOrder): readonly string[] {
   const commits = `${String(behind)} commits behind origin/main`;
   return order.allowedEffects.includes('push')
     ? [
-        `Your worktree is ${commits}: the agent-director could not merge main into it (conflict). Merge origin/main and resolve, as your state allows.`,
+        `Your worktree is ${commits}. The agent-director only fast-forwards it, and a branch with commits of its own is not moved, so this is no sign of a conflict. Do not merge origin/main unless a check reports a conflict with main.`,
       ]
     : [`The worktree is ${commits}.`];
 }
