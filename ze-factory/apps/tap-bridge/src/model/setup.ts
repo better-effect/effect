@@ -1,16 +1,50 @@
-import { isRecord, isString } from '@better-effect/kernel/guards';
+import { isBoolean, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import type { ChatEntry } from './types.ts';
 
 export type Answers = Readonly<Record<string, string>>;
 
-export const ASKED: readonly string[] = Object.freeze(['endpoint', 'roomId', 'repository']);
-
 export const QUESTIONS: Answers = Object.freeze({
-  endpoint: 'Address of the chat (https://...): ',
-  roomId: 'Id of the channel: ',
+  endpoint: 'Paste the address here: ',
   repository: 'Repository (owner/name): ',
-  githubToken: 'GitHub token (hidden): ',
+  githubToken: 'Paste the token here (hidden): ',
+  choice: 'Type the number. Press Enter: ',
 });
+
+export interface Named {
+  readonly id: string;
+  readonly name: string;
+  readonly joined: boolean;
+}
+
+const ADDRESS: Readonly<RegExp> = Object.freeze(/https:\/\/[^\s"'<>]+/u);
+
+export function addressOf(text: string): string {
+  const found = ADDRESS.exec(text)?.[0] ?? '';
+  return found.replace(/[.,;)]+$/u, '').replace(/\/+$/u, '');
+}
+
+export function namedOf(values: readonly unknown[], key: string): readonly Named[] {
+  return values.flatMap((value) => {
+    const id = propertyOf(value, key, isString) ?? '';
+    const name = propertyOf(value, 'name', isString) ?? id;
+    if (id === '') return [];
+    return [{ id, name, joined: propertyOf(value, 'joined', isBoolean) !== false }];
+  });
+}
+
+export function menuOf(items: readonly Named[]): readonly string[] {
+  return items.map(
+    (item, index) =>
+      `  ${String(index + 1)}. ${item.name}${item.joined ? '' : '   (the bridge member is not in it yet)'}`,
+  );
+}
+
+export function choiceOf(answer: string, count: number): number | undefined {
+  const text = answer.trim();
+  if (!/^\d{1,4}$/u.test(text)) return undefined;
+  const chosen = Number(text);
+  return chosen >= 1 && chosen <= count ? chosen - 1 : undefined;
+}
 
 export function answersOf(value: unknown): Answers {
   if (!isRecord(value)) return {};

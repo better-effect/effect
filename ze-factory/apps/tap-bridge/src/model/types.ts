@@ -43,6 +43,10 @@ export interface ChatPort {
   readonly post: (text: string, key: string) => Promise<Outcome<Posted>>;
 }
 
+export interface ChatLists {
+  readonly list: (tool: string, args: unknown) => Promise<Outcome<readonly unknown[]>>;
+}
+
 export interface BridgeState {
   readonly after: number | undefined;
   readonly own: readonly string[];

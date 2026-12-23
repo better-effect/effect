@@ -13,7 +13,7 @@ import { messageOf } from './model/types.ts';
 
 const FAILED = 1;
 const CODE_BYTES = 6;
-const USAGE = 'use one of: run, sign-in, channels';
+const USAGE = 'use: pnpm chat-bridge   (or, for one part only: sign-in, channels)';
 
 function entryOf(name: string): Op<void, BridgeError> {
   return op<{ errors: BridgeError }>('chat-bridge')(async (ctx) => {

@@ -6,7 +6,7 @@ export interface Check {
 
 export type Guide = Readonly<Record<string, readonly string[]>>;
 
-export const RUN_AGAIN = 'pnpm chat-bridge run';
+export const RUN_AGAIN = 'pnpm chat-bridge';
 
 export const FIXES: Guide = Object.freeze({
   gh: Object.freeze(['Type: brew install gh', 'Press Enter. Wait until it ends.']),
@@ -24,23 +24,26 @@ export const FIXES: Guide = Object.freeze({
 export const STEPS: Guide = Object.freeze({
   endpoint: Object.freeze([
     'STEP: the address of the chat',
-    '  What it is: the MCP address of the chat app. A program uses it to connect to the chat.',
-    '  How it looks: it starts with https:// and it usually ends with /mcp',
-    '  Where it is: open the settings of the chat app. Look for MCP or Connectors. Copy the address.',
-    '  What to do: paste the address below. Press Enter.',
-  ]),
-  roomId: Object.freeze([
-    'STEP: the channel',
-    '  What it is: the id of the one channel where you answer the questions.',
-    '  Where it is: open that channel in the chat app. Copy the link of the channel.',
-    '  The id is usually the last part of the link.',
-    '  What to do: paste the id below. Press Enter.',
+    '  You do this one time on this computer. The bridge keeps the address.',
+    '  1. Open the chat app (TAP).',
+    '  2. Open "Workspace Settings". Stay on the first tab, "General".',
+    '  3. Go down to the group "MCP Server". The row is "Harness endpoint".',
+    '  4. Press the button "Copy URL". The button "Copy command" works too.',
+    '  5. Come back to this window. Paste. Press Enter.',
   ]),
   repository: Object.freeze([
     'STEP: the repository',
-    '  What it is: the GitHub repository of the team, written as owner/name.',
-    '  Example: better-effect/effect',
-    '  What to do: type it below. Press Enter.',
+    '  The bridge could not read the repository from this folder.',
+    '  Type the GitHub repository of the team as owner/name. Example: better-effect/effect',
+    '  Press Enter.',
+  ]),
+  workspace: Object.freeze([
+    'STEP: pick the workspace',
+    '  The bridge member is in more than one workspace. Pick the one of the team.',
+  ]),
+  channel: Object.freeze([
+    'STEP: pick the channel',
+    '  This is the one channel where the questions show and where you answer.',
   ]),
   githubToken: Object.freeze([
     'STEP: the GitHub token',

@@ -49,6 +49,14 @@ export function pageOf(result: unknown, parse: TextParser): Outcome<ChatPage> {
   });
 }
 
+export function listOf(result: unknown, parse: TextParser): Outcome<readonly unknown[]> {
+  const text = toolText(result);
+  if (text.kind !== 'ok') return text;
+  const parsed = parse(text.value);
+  if (parsed.kind !== 'ok') return parsed;
+  return isArray(parsed.value) ? done(parsed.value) : failed('the chat answered with no list');
+}
+
 export function postedOf(result: unknown, parse: TextParser): Outcome<Posted> {
   const text = toolText(result);
   if (text.kind !== 'ok') return text;

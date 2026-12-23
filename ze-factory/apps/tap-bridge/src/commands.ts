@@ -26,7 +26,7 @@ import { isOwner, localConfigOf } from './model/local-config.ts';
 import type { LocalConfig } from './model/local-config.ts';
 import { firstPromptOf, hookSettingsOf, isToken, mcpConfigOf } from './model/session-files.ts';
 import { done, EMPTY_STATE, failed } from './model/types.ts';
-import type { BridgeState, ChatPort, Outcome } from './model/types.ts';
+import type { BridgeState, ChatLists, ChatPort, Outcome } from './model/types.ts';
 import { preflight } from './preflight.ts';
 import { readyConfig } from './setup.ts';
 import { signIn } from './sign-in.ts';
@@ -154,6 +154,16 @@ async function loginOf(input: CommandInput): Promise<Outcome<string>> {
     : failed('gh names no GitHub login: run gh auth login first');
 }
 
+async function repositoryOf(input: CommandInput): Promise<Outcome<string>> {
+  const seen = await execOf(input.env)({
+    command: 'gh',
+    args: ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'],
+    timeout: GH_TIMEOUT_MS,
+  })({});
+  if (seen.kind !== 'ok') return seen;
+  return done(seen.value.code === 0 ? seen.value.stdout.trim() : '');
+}
+
 async function ownerRuns(input: CommandInput, config: LocalConfig): Promise<Outcome<void>> {
   const login = await loginOf(input);
   if (login.kind !== 'ok') return login;
@@ -162,7 +172,7 @@ async function ownerRuns(input: CommandInput, config: LocalConfig): Promise<Outc
     : failed('only the owner of the repository runs the chat bridge');
 }
 
-function chatOf(home: string, config: LocalConfig): ChatPort {
+function chatOf(home: string, config: LocalConfig): ChatPort & ChatLists {
   return chatClient({
     endpoint: config.endpoint,
     roomId: config.roomId,
@@ -180,6 +190,7 @@ async function setUp(input: CommandInput): Promise<Outcome<LocalConfig>> {
     sleep: input.sleep,
     running: input.running,
     login: async () => loginOf(input),
+    repository: async () => repositoryOf(input),
     signIn: async (endpoint) => signIn(endpoint, input.print)({}),
     saveToken,
     chat: (config) => chatOf(input.home, config),

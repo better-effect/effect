@@ -166,6 +166,21 @@ describe('chat client: unit tests generated from this BDD description: Given the
     ]);
   });
 
+  it('[CC-08] a list call gives the items of the tool, and an answer that is no list is a failure (valid, invalid)', async () => {
+    const run = fake((call) => ({
+      status: 200,
+      result: call.method === 'initialize' ? {} : tool([{ workspaceId: 'w-1', name: 'Team' }]),
+    }));
+    const listed = await chatClient(run.input).list('list_workspaces', {});
+    expect(listed).toEqual({ kind: 'ok', value: [{ workspaceId: 'w-1', name: 'Team' }] });
+    expect(propertyOf(run.calls[1]?.params, 'name', isKnown)).toBe('list_workspaces');
+    const odd = fake((call) => ({
+      status: 200,
+      result: call.method === 'initialize' ? {} : tool(PAGE),
+    }));
+    expect((await chatClient(odd.input).list('list_workspaces', {})).kind).toBe('failure');
+  });
+
   it('[CC-07] a fault of the transport is a result and never an exception (exceptional)', async () => {
     const run = fake(() => ({ status: 0 }));
     const read = await chatClient(run.input).read(0);

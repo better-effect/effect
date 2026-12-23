@@ -11,9 +11,9 @@ import {
   POST_TOOL,
   READ_TOOL,
 } from './config.ts';
-import { pageOf, postedOf, rpcResult } from './model/chat-decode.ts';
+import { listOf, pageOf, postedOf, rpcResult } from './model/chat-decode.ts';
 import { done, failed } from './model/types.ts';
-import type { ChatPort, Outcome } from './model/types.ts';
+import type { ChatLists, ChatPort, Outcome } from './model/types.ts';
 
 export interface TokenSource {
   readonly current: () => Promise<Outcome<string>>;
@@ -32,7 +32,7 @@ const UNAUTHORIZED = 401;
 const OK_LOW = 200;
 const OK_HIGH = 299;
 
-export function chatClient(input: ChatInput): ChatPort {
+export function chatClient(input: ChatInput): ChatPort & ChatLists {
   const exchange = input.exchange ?? httpExchange;
   let session: string | undefined;
   let started = false;
@@ -98,6 +98,10 @@ export function chatClient(input: ChatInput): ChatPort {
   };
 
   return {
+    list: async (tool, args) => {
+      const result = await call(tool, args);
+      return result.kind === 'ok' ? listOf(result.value, parseJson) : result;
+    },
     read: async (after) => {
       const result = await call(READ_TOOL, { ...place, after, limit: PAGE_LIMIT });
       return result.kind === 'ok' ? pageOf(result.value, parseJson) : result;
