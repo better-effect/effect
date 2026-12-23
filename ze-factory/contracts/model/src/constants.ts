@@ -53,7 +53,6 @@ export const TELEMETRY_EVERY_MS = 60_000;
 export const TELEMETRY_STALE_MS = 180_000;
 export const USAGE_RETRY_MS = 30_000;
 export const SWEEP_LOG_WINDOW_MS = 604_800_000;
-export const DEFAULT_MAX_WORKERS = 10;
 export const MAX_INPUT_ROUNDS = 5;
 export const MAX_GATE_ROUNDS = 3;
 export const MAX_PAUSED_ROUNDS = 3;

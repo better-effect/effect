@@ -61,10 +61,8 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
 
 export function launchWork(context: LoopContext, memory: LoopMemory): void {
   const now = context.deps.clock.now();
-  const { maxWorkers } = context.plan.config;
   const holds = holdsOf(context.cell.get());
   for (const record of context.cell.get().slots) {
-    if (memory.tasks.size >= maxWorkers) return;
     if (!needsTask(record, memory, now)) continue;
     const idle = record.phase === 'free' && record.session.state === 'not-started';
     if (idle && vendorHeld(holds, record.harness)) continue;

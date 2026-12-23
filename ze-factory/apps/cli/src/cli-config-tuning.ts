@@ -1,5 +1,5 @@
 import { isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
-import { DEFAULT_GATE_TIMES, DEFAULT_TUNING, MAX_WORKERS_CEILING } from '@better-effect/zf-model';
+import { DEFAULT_GATE_TIMES, DEFAULT_TUNING } from '@better-effect/zf-model';
 import type {
   BaseFollowConfig,
   BreakerConfig,
@@ -157,7 +157,6 @@ function gatesOf(source: unknown, at: Section): Readonly<Record<string, GateTime
 export function tuningIn(root: Record<string, unknown>, problems: string[]): RunnerTuning {
   const top = sectionOf(root, '', problems);
   return {
-    maxWorkers: top.whole('maxWorkers', DEFAULT_TUNING.maxWorkers, MAX_WORKERS_CEILING),
     breakers: breakersOf(top.part('breakers')),
     retention: retentionOf(top.part('retention')),
     disk: diskOf(top.part('disk')),

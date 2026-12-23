@@ -21,11 +21,6 @@ function problemOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-function maxWorkersOf(value: number): number | undefined {
-  const found = decodeConfig(JSON.stringify({ ...sampleConfig(), maxWorkers: value }));
-  return found.kind === 'ok' ? found.value.maxWorkers : undefined;
-}
-
 function withoutTuning(): string {
   return JSON.stringify(
     Object.fromEntries(
@@ -36,7 +31,7 @@ function withoutTuning(): string {
 
 describe('config tuning keys: unit tests generated from this BDD description: Given the text of a config file with none of the tuning keys, When the start decodes the config, Then every tuning field holds the default of today', () => {
   it('[AD-CFT-01] a config with no tuning key decodes to the default tuning and the other fields stay as written (valid)', () => {
-    expect(TUNING_KEYS).toContain('maxWorkers');
+    expect(TUNING_KEYS).toContain('breakers');
     const found = decodeConfig(withoutTuning());
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
@@ -49,7 +44,6 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
 
   it('[AD-CFT-02] a config with every tuning key given decodes each value as written (valid)', () => {
     const given = {
-      maxWorkers: 9,
       breakers: {
         environmentFailures: { count: 7, windowMinutes: 40 },
         gateFaultsInRow: 3,
@@ -102,12 +96,13 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-04] maxWorkers 0 and 17 are refused by name, and 1 and 16 are the two edges that pass (invalid)', () => {
-    expect(problemOf({ maxWorkers: 0 })).toBe(invalidText('maxWorkers'));
-    expect(problemOf({ maxWorkers: 17 })).toBe(invalidText('maxWorkers'));
-    expect(problemOf({ maxWorkers: '9' })).toBe(invalidText('maxWorkers'));
-    expect(maxWorkersOf(1)).toBe(1);
-    expect(maxWorkersOf(16)).toBe(16);
+  it('[AD-CFT-04] maxWorkers is no tuning key: a config that still holds it decodes, whatever its value, and the config has no such field (valid)', () => {
+    expect(TUNING_KEYS).not.toContain('maxWorkers');
+    expect(problemOf({ maxWorkers: 0 })).toBeUndefined();
+    expect(problemOf({ maxWorkers: 500 })).toBeUndefined();
+    expect(problemOf({ maxWorkers: '9' })).toBeUndefined();
+    const found = decodeConfig(JSON.stringify({ ...sampleConfig(), maxWorkers: 9 }));
+    expect(found.kind === 'ok' ? Object.keys(found.value) : []).not.toContain('maxWorkers');
   });
 
   it('[AD-CFT-05] breakers that is not a record is refused by name (invalid)', () => {
@@ -169,8 +164,8 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
   });
 
   it('[AD-CFT-12] several wrong keys are all named in the order of the file (exceptional)', () => {
-    expect(problemOf({ maxWorkers: 0, tracker: { callSeconds: 0 }, disk: [] })).toBe(
-      invalidText('maxWorkers, disk, tracker.callSeconds'),
+    expect(problemOf({ measureMinutes: 0, tracker: { callSeconds: 0 }, disk: [] })).toBe(
+      invalidText('disk, tracker.callSeconds, measureMinutes'),
     );
   });
 

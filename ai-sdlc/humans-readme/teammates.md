@@ -15,7 +15,7 @@ For a person who runs agent sessions on their own machine next to the owner's te
 
 1. In your clone, with no changed file, run `pnpm contribute`. The runner moves the clone to the newest `origin/main`.
 2. The runner checks the machine. Each failed check prints its fix. Fix it and start again.
-3. Answer the questions: your machine name, your prefix, then for each harness the count of workers and the model. Answer 0 workers to skip a harness. The runner offers only the models that the team may use. At most 10 workers run on one machine (`maxWorkers` in `ze-factory/config/ze-factory.json`).
+3. Answer the questions: your machine name, your prefix, then for each harness the count of workers and the model. Answer 0 workers to skip a harness. The runner offers only the models that the team may use. The runner sets no limit on the count of workers: choose a count that your machine and your subscription can carry.
 4. Read the summary: the slots, the caps, the repository and your login. "This run writes to the repository as you."
 5. Type `go`. The runner posts a start line on the sweep log, the open issue with the label `kind:sweep-log`, and starts one session for each slot.
 
