@@ -994,6 +994,37 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     await driven.until(() => driven.end() !== undefined);
   });
 
+  it('[ADLP-99] an order that cannot be made logs the cause and the first 2000 characters of the detail in the event order-failed, and the slot is finished with the cause (exceptional)', async () => {
+    const causes: (string | undefined)[] = [];
+    const parts: TestDeps = build(
+      {
+        claimForFreeSlots: claimOnce(sampleClaimed()),
+        prepareOrder: () =>
+          done({
+            kind: 'failed' as const,
+            cause: 'snapshot-unreadable',
+            detail: `gh: HTTP 502 ${'x'.repeat(3000)}`,
+            worktree: undefined,
+          }),
+        finishRun: (input) => {
+          causes.push(input.cause);
+          return done({ kind: 'no-run' });
+        },
+      },
+      sampleState({ slots: [sampleSlot({ phase: 'claimed', run: sampleRun() })] }),
+    );
+    const driven = drive(parts);
+    expect(await driven.until(() => causes.length > 0)).toBe(true);
+    expect(causes[0]).toBe('snapshot-unreadable');
+    const logged = parts.log.events.filter((event) => event.event === 'order-failed');
+    expect(logged.length).toBeGreaterThan(0);
+    expect(logged[0]?.detail).toMatchObject({ cause: 'snapshot-unreadable' });
+    expect(JSON.stringify(logged[0]?.detail)).toContain('gh: HTTP 502');
+    expect(JSON.stringify(logged[0]?.detail).length).toBeLessThan(2100);
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
   it('[ADLP-22C] an ordered run records the target branch of its order in the run record (valid)', async () => {
     const parts: TestDeps = build(
       {

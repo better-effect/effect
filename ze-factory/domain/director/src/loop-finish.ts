@@ -18,6 +18,8 @@ const MAX_CAUSE = 120;
 
 type Step = Op<void, StateError>;
 
+const ORDER_DETAIL_LIMIT = 2000;
+
 export interface Ending {
   readonly from: FinishRequest['from'];
   readonly outcome?: FinishRequest['outcome'];
@@ -313,6 +315,11 @@ function afterPrepare(
         return;
       }
       case 'failed':
+        context.deps.log.event({
+          slot,
+          event: 'order-failed',
+          detail: { cause: outcome.cause, detail: outcome.detail.slice(0, ORDER_DETAIL_LIMIT) },
+        });
         await task.use(
           finishSlot(context, memory, slot, {
             from: 'release',
