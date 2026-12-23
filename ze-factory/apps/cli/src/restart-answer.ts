@@ -3,6 +3,7 @@ import type { Op, OpResult } from '@better-effect/kernel';
 import { isoOf } from '@better-effect/zf-model';
 import type { Answer, AnswerLine, CheckFailed, StateError } from '@better-effect/zf-model';
 import type { AnswerFile, Prompter } from '@better-effect/zf-ports';
+import { offeredModel } from '@better-effect/zf-eligibility';
 import { answerFailure } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
 import { answerProblem, decodeAnswer } from './choose.ts';
@@ -27,10 +28,10 @@ export function answerForRestart(
 }
 
 export function offered(usable: readonly UsableHarness[]): (line: AnswerLine) => boolean {
-  return (line) =>
-    usable
-      .find((item) => item.harness.id === line.harness)
-      ?.offer.kept.some((model) => model.model === line.model) === true;
+  return (line) => {
+    const found = usable.find((item) => item.harness.id === line.harness);
+    return found !== undefined && offeredModel(found.offer, line.model) !== undefined;
+  };
 }
 
 export interface RestartDeps {

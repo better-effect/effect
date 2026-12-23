@@ -6,14 +6,19 @@ import type { DirectorConfig } from '@better-effect/zf-model';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
 
-const TUNING_KEYS = Object.keys(DEFAULT_TUNING);
+const TUNING_KEYS = [...Object.keys(DEFAULT_TUNING), 'maxWorkers'];
 
 function invalidText(keys: string): string {
   return `the config file has no valid ${keys}`;
 }
 
 function tuningOf(config: DirectorConfig): Record<string, unknown> {
-  return Object.fromEntries(TUNING_KEYS.map((key) => [key, Reflect.get(config, key)]));
+  return Object.fromEntries(
+    TUNING_KEYS.flatMap((key) => {
+      const value: unknown = Reflect.get(config, key);
+      return value === undefined ? [] : [[key, value]];
+    }),
+  );
 }
 
 function problemOf(patch: Record<string, unknown>): string | undefined {
@@ -40,10 +45,8 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     const found = decodeConfig(withoutTuning());
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
-    const tuning = Object.fromEntries(
-      TUNING_KEYS.map((key) => [key, Reflect.get(found.value, key)]),
-    );
-    expect(tuning).toStrictEqual(DEFAULT_TUNING);
+    expect(tuningOf(found.value)).toStrictEqual(DEFAULT_TUNING);
+    expect(found.value.maxWorkers).toBeUndefined();
     expect(found.value).toStrictEqual(sampleConfig());
   });
 
@@ -102,12 +105,14 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-04] maxWorkers 0 and 17 are refused by name, and 1 and 16 are the two edges that pass (invalid)', () => {
+  it('[AD-CFT-04] maxWorkers 0, a fraction and a text are refused by name, and 1, 16, 33 and 5000 pass because the cap has no ceiling (invalid)', () => {
     expect(problemOf({ maxWorkers: 0 })).toBe(invalidText('maxWorkers'));
-    expect(problemOf({ maxWorkers: 17 })).toBe(invalidText('maxWorkers'));
+    expect(problemOf({ maxWorkers: 1.5 })).toBe(invalidText('maxWorkers'));
     expect(problemOf({ maxWorkers: '9' })).toBe(invalidText('maxWorkers'));
     expect(maxWorkersOf(1)).toBe(1);
     expect(maxWorkersOf(16)).toBe(16);
+    expect(maxWorkersOf(33)).toBe(33);
+    expect(maxWorkersOf(5000)).toBe(5000);
   });
 
   it('[AD-CFT-05] breakers that is not a record is refused by name (invalid)', () => {
@@ -145,20 +150,18 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-09] negative, fractional and too large values are refused, and the ceilings pass (exceptional)', () => {
+  it('[AD-CFT-09] negative and fractional values are refused, and a value above the old ceilings passes (exceptional)', () => {
     expect(problemOf({ disk: { minFreeGb: -1 } })).toBe(invalidText('disk.minFreeGb'));
     expect(problemOf({ git: { callSeconds: 1.5 } })).toBe(invalidText('git.callSeconds'));
-    expect(problemOf({ measureMinutes: 10_081 })).toBe(invalidText('measureMinutes'));
-    expect(problemOf({ retention: { runFolderDays: 3651 } })).toBe(
-      invalidText('retention.runFolderDays'),
-    );
-    expect(problemOf({ base: { maxLagHours: 721 } })).toBe(invalidText('base.maxLagHours'));
-    expect(problemOf({ disk: { minFreeGb: 10_000 }, measureMinutes: 10_080 })).toBeUndefined();
+    expect(problemOf({ measureMinutes: 10_081 })).toBeUndefined();
+    expect(problemOf({ retention: { runFolderDays: 3651 } })).toBeUndefined();
+    expect(problemOf({ base: { maxLagHours: 721 } })).toBeUndefined();
+    expect(problemOf({ disk: { minFreeGb: 10_001 }, measureMinutes: 99_999_999 })).toBeUndefined();
   });
 
-  it('[AD-CFT-10] eventsKeep 51 is refused and 50 passes (invalid)', () => {
-    expect(problemOf({ retention: { eventsKeep: 51 } })).toBe(invalidText('retention.eventsKeep'));
-    expect(problemOf({ retention: { eventsKeep: 50 } })).toBeUndefined();
+  it('[AD-CFT-10] eventsKeep 51 and 5000 pass and 0 is refused (invalid)', () => {
+    expect(problemOf({ retention: { eventsKeep: 51 } })).toBeUndefined();
+    expect(problemOf({ retention: { eventsKeep: 5000 } })).toBeUndefined();
     expect(problemOf({ retention: { eventsKeep: 0 } })).toBe(invalidText('retention.eventsKeep'));
   });
 

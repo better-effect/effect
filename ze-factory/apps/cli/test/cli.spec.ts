@@ -72,7 +72,7 @@ function flagsOf(args: readonly string[]): ReturnType<typeof parseFlags> {
   return parseFlags(args);
 }
 
-describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, a config that names a harness that is not registered stops the flow before any port is used, the heavy queue section of the config defaults to width 1 and 10 minutes and refuses a width that is no whole number from 1 to 8, and nothing is written before go', () => {
+describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, a config that names a harness that is not registered stops the flow before any port is used, the heavy queue section of the config defaults to width 1 and 10 minutes and refuses a width that is no whole number of 1 or more, and nothing is written before go', () => {
   it('[AD-CLI-01] every flag parses into Flags; --stop gives drain and --stop now gives now (valid)', () => {
     expect(flagsOf([])).toStrictEqual({ kind: 'ok', value: sampleFlags() });
     expect(
@@ -654,15 +654,15 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(none2.kind === 'ok' ? none2.value.heavyQueue.longGates : undefined).toStrictEqual([]);
   });
 
-  it('[AD-CLI-29] decodeConfig refuses a heavy queue width and short width that is no whole number from 1 to 8, a long gates list that is no list of non-empty names, a slow wait that is no positive whole number, and a section that is no object (invalid)', () => {
+  it('[AD-CLI-29] decodeConfig refuses a heavy queue width and short width that is no whole number from 1 up, a long gates list that is no list of non-empty names, a slow wait that is no positive whole number, and a section that is no object (invalid)', () => {
     const message = (heavyQueue: unknown): string => {
       const found = decodeConfig(JSON.stringify({ ...sampleConfig(), heavyQueue }));
       return found.kind === 'failure' ? found.error.message : 'ok';
     };
-    for (const bad of [0, 9, 1.5, -1, '2', null, true]) {
+    for (const bad of [0, 1.5, -1, '2', null, true]) {
       expect(message({ width: bad })).toBe('the config file has no valid heavyQueue.width');
     }
-    for (const bad of [0, 9, 1.5, -1, '2', null, true]) {
+    for (const bad of [0, 1.5, -1, '2', null, true]) {
       expect(message({ shortWidth: bad })).toBe(
         'the config file has no valid heavyQueue.shortWidth',
       );
@@ -683,6 +683,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     );
     expect(message('wide')).toBe('the config file has no valid heavyQueue');
     expect(message(null)).toBe('the config file has no valid heavyQueue');
+    expect(message({ width: 9, shortWidth: 64 })).toBe('ok');
   });
 
   it('[AD-CLI-54] decodeConfig keeps the load limit and the stagger of the heavy queue, accepts the edges 0 and 1 and a stagger of 0, and gives 0 and 0 when the keys are missing (valid)', () => {

@@ -289,4 +289,17 @@ describe('director reader: unit tests generated from this BDD description: Given
     const result = await run(reader.usage({ agentId: AGENT, runId: RUN }));
     expect(result.kind === 'ok' ? result.value.usage : '').toBe('reported');
   });
+  it('[DRD-14] a run started with a family name matches the exact id that the session reported, so its unpriced use makes the cost unpriced, and another family does not (valid, invalid)', async () => {
+    const side = { model: 'claude-opus-9-9[1m]', tokens: 40 };
+    const facts: ReportFacts = { ...SMALL, cost: 0.2, unpriced: [side] };
+    const costOf = async (model: string): Promise<unknown> => {
+      const reader = readerOver(scripted({ stdout: reportOf(facts) }), []);
+      const usage = await run(reader.usage({ agentId: AGENT, runId: RUN, model }));
+      return usage.kind === 'ok' ? usage.value.cost : '';
+    };
+    expect(await costOf('opus')).toBe('unpriced');
+    expect(await costOf('claude-opus-9-9')).toBe('unpriced');
+    expect(await costOf('sonnet')).toBe(0.2);
+    expect(await costOf('claude-opus-5-5')).toBe(0.2);
+  });
 });

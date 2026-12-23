@@ -16,7 +16,7 @@
 - `read`: `hc read <slot> --lines 120`
 - `status`: `hc get <slot> --json` It prints JSON with the status of the agent in the terminal.
 - `list-slots`: `pnpm contribute --status` It prints each slot of this machine with its run, its item and its phase.
-- `list-models`: `codex debug models`, `opencode models`, `grok models`. Claude Code prints no list: its models are the `claude-` ids of the models config file.
+- `list-models`: `codex debug models`, `opencode models`, `grok models`. Claude Code prints no list: its models are the family names (`opus`, `sonnet`, `haiku`) and the `claude-` ids of the models config file. The `--model` flag takes a family name as the newest model of the family.
 - `attach`: `hc attach <slot>` A person looks at one session. Detach with `ctrl+\`.
 - `export-logs`: `cp ~/.claude/projects/<project>/<session>.jsonl <folder>/` for a session of Claude Code. For each other harness: `hc read <slot> --lines 2000 > <folder>/<slot>.txt`.
 - `check`: `hc server status --json` It tells whether the server runs. A person never runs `hc server stop` while the runner runs.

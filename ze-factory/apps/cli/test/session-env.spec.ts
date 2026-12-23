@@ -383,4 +383,15 @@ describe('session environment: unit tests generated from this BDD description: G
     }
     rmSync(dir, { recursive: true });
   });
+  it('[ADEV-27] a family name is proven by the screen of its family and by no echo of the start command, and another family is no proof (valid, invalid, exceptional)', () => {
+    const proof = withClaude(/\S/u);
+    expect(provesModel('welcome\n  Opus 5.5 · Claude Max\n', proof, 'opus')).toBe(true);
+    expect(provesModel('welcome\n  claude-opus-5-5 · Claude Max\n', proof, 'opus')).toBe(true);
+    expect(
+      provesModel('% claude --model opus --permission-mode bypassPermissions', proof, 'opus'),
+    ).toBe(false);
+    expect(provesModel("'claude' '--model' 'opus'", proof, 'opus')).toBe(false);
+    expect(provesModel('welcome\n  Sonnet 5.5 · Claude Max\n', proof, 'opus')).toBe(false);
+    expect(provesModel('welcome\n  Opus 5.5 · Claude Max\n', proof, 'claude-opus-5-5')).toBe(true);
+  });
 });

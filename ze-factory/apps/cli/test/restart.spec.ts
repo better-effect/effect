@@ -6,6 +6,8 @@ import { run } from '@better-effect/kernel';
 import { fakeFiles } from '@better-effect/zf-testkit';
 import type { FakeFiles } from '@better-effect/zf-testkit';
 import { silentPrompter, restartOf } from '../src/restart-kit.ts';
+import { answerForRestart, offered } from '../src/restart-answer.ts';
+import { fakeHarness } from '@better-effect/zf-harness-contract/testkit';
 import { GO_PROMPT } from '../src/summary.ts';
 import { filesOf, REPLIES, started, STUB_RUN, textsOf } from './support/start-rig.ts';
 import type { Started } from './support/start-rig.ts';
@@ -148,5 +150,37 @@ describe('restart: unit tests generated from this BDD description: Given a runne
     const quiet = silentPrompter({ ask: () => unreachable('asked'), say: () => undefined });
     const asked = await run(quiet.ask('anything?'));
     expect(asked.kind).toBe('failure');
+  });
+  it('[AD-RST-11] a restart keeps a line of an exact Claude id when its family is offered, keeps the stages of a line, and drops a line of a family that is not offered (valid, invalid)', () => {
+    const usable = [
+      {
+        harness: fakeHarness('claude'),
+        version: '2.1.352',
+        offer: { kept: [{ model: 'opus', vendor: 'Anthropic' }], dropped: [] },
+      },
+    ];
+    const answer: Answer = {
+      version: 1,
+      login: 'octo',
+      machine: 'mbp',
+      prefix: 'mbp',
+      lines: [
+        { harness: 'claude', model: 'opus', workers: 10, states: ['plan'] },
+        { harness: 'claude', model: 'claude-opus-5-5', workers: 1 },
+        { harness: 'claude', model: 'haiku', workers: 1 },
+        { harness: 'codex', model: 'gpt-6-luna', workers: 1 },
+      ],
+      jobs: [],
+      savedAt: '2026-12-18T10:00:00Z',
+    };
+    const trimmed = answerForRestart(answer, offered(usable));
+    if (trimmed.kind !== 'ok') return unreachable('expected a trimmed answer');
+    expect(trimmed.value.answer.lines.map((line) => line.model)).toStrictEqual([
+      'opus',
+      'claude-opus-5-5',
+    ]);
+    expect(trimmed.value.answer.lines[0]?.states).toStrictEqual(['plan']);
+    expect(trimmed.value.dropped.map((line) => line.model)).toStrictEqual(['haiku', 'gpt-6-luna']);
+    return undefined;
   });
 });

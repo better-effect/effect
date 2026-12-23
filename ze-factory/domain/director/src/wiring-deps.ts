@@ -12,7 +12,13 @@ import { startBeat, beatInputOf } from '@better-effect/zf-claims';
 import type { StateError, HarnessID, SlotRecord, WorktreeRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
 import type { PrepareContext, RequestContext } from '@better-effect/zf-work-order';
-import { launchMemory, DEFAULT_SHELL, shellKindOf, endSession } from '@better-effect/zf-sessions';
+import {
+  launchMemory,
+  DEFAULT_SHELL,
+  shellKindOf,
+  endSession,
+  slotStatesOf,
+} from '@better-effect/zf-sessions';
 import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
@@ -181,6 +187,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     once: c.plan.flags.once,
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
     noDecision: c.plan.config.decide.excludedModels,
+    slotStates: slotStatesOf(c.plan.answer),
     memory: candidates,
     startFinding: {
       at: () => c.memory.startCheckFailedAt,

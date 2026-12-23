@@ -11,7 +11,6 @@ import {
 import { parseJson } from '@better-effect/tools-io';
 import {
   DECIDE_MODEL_PATTERN,
-  DECIDE_MODELS_MAX,
   DEFAULT_DECIDE,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_FROZEN_PATHS,
@@ -21,8 +20,6 @@ import {
   DEFAULT_PREFLIGHT,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_TRUSTED_LOGINS,
-  HEAVY_WIDTH_MAX,
-  PERMISSION_GRACE_MAX_SECONDS,
   UsageError,
   isHarnessID,
 } from '@better-effect/zf-model';
@@ -75,18 +72,12 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     return DEFAULT_HEAVY_QUEUE;
   }
   const fallback = DEFAULT_HEAVY_QUEUE;
-  const width = wholeIn(found, 'width', fallback.width, HEAVY_WIDTH_MAX);
-  const shortWidth = wholeIn(found, 'shortWidth', fallback.shortWidth, HEAVY_WIDTH_MAX);
+  const width = wholeIn(found, 'width', fallback.width);
+  const shortWidth = wholeIn(found, 'shortWidth', fallback.shortWidth);
   const longGates = namesIn(found, 'longGates', fallback.longGates);
-  const slow = wholeIn(found, 'slowWaitMinutes', fallback.slowWaitMinutes, Number.MAX_SAFE_INTEGER);
+  const slow = wholeIn(found, 'slowWaitMinutes', fallback.slowWaitMinutes);
   const loadLimit = fractionIn(found, 'loadLimit', fallback.loadLimit);
-  const stagger = wholeIn(
-    found,
-    'staggerSeconds',
-    fallback.staggerSeconds,
-    Number.MAX_SAFE_INTEGER,
-    0,
-  );
+  const stagger = wholeIn(found, 'staggerSeconds', fallback.staggerSeconds, 0);
   const bad = [
     ['width', width],
     ['shortWidth', shortWidth],
@@ -130,13 +121,7 @@ function permissionPromptsOf(root: unknown, problems: string[]): PermissionPromp
     problems.push('permissionPrompts');
     return DEFAULT_PERMISSION_PROMPTS;
   }
-  const grace = wholeIn(
-    section,
-    'graceSeconds',
-    DEFAULT_PERMISSION_PROMPTS.graceSeconds,
-    PERMISSION_GRACE_MAX_SECONDS,
-    0,
-  );
+  const grace = wholeIn(section, 'graceSeconds', DEFAULT_PERMISSION_PROMPTS.graceSeconds, 0);
   if (grace === undefined) problems.push('permissionPrompts.graceSeconds');
   return { graceSeconds: grace ?? DEFAULT_PERMISSION_PROMPTS.graceSeconds };
 }
@@ -149,10 +134,7 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
     return DEFAULT_DECIDE;
   }
   const names = namesIn(section, 'excludedModels', DEFAULT_DECIDE.excludedModels);
-  const valid =
-    names !== undefined &&
-    names.length <= DECIDE_MODELS_MAX &&
-    names.every((name) => DECIDE_MODEL_PATTERN.test(name));
+  const valid = names?.every((name) => DECIDE_MODEL_PATTERN.test(name)) === true;
   if (!valid) problems.push('decide.excludedModels');
   return { excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels };
 }
