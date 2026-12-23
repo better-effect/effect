@@ -112,6 +112,30 @@ describe('board source: unit tests generated from this BDD description: Given a 
     expect(seen.loads).toHaveLength(2);
   });
 
+  it('[BSR-11] a board load that fails with HTTP 401 or Bad credentials drops the token, so the next read takes the token again (exceptional)', async () => {
+    for (const text of ['gh api repos/octo/repo/issues: HTTP 401', 'Bad credentials']) {
+      const failure = new PickError({ message: text });
+      const { client, seen } = clientOf({ load: () => async () => Promise.resolve(err(failure)) });
+      const source = pickBoardSource(
+        { repository: REPOSITORY, env: {}, trustedLogins: [] },
+        client,
+      );
+      const first = await run(source.board(NOW));
+      expect(first).toStrictEqual({ kind: 'failure', error: failure });
+      await run(source.board(NOW + 1));
+      expect(seen.authReads).toBe(2);
+    }
+  });
+
+  it('[BSR-12] a board load that fails for another reason keeps the token and reads no new token (invalid)', async () => {
+    const failure = new PickError({ message: 'gh api repos/octo/repo/issues: HTTP 502' });
+    const { client, seen } = clientOf({ load: () => async () => Promise.resolve(err(failure)) });
+    const source = pickBoardSource({ repository: REPOSITORY, env: {}, trustedLogins: [] }, client);
+    await run(source.board(NOW));
+    await run(source.board(NOW + 1));
+    expect(seen.authReads).toBe(1);
+  });
+
   it('[BSR-10] pickBoardSource passes the trusted logins to the board and the details (valid)', async () => {
     const { client, seen } = clientOf({});
     const source = pickBoardSource(

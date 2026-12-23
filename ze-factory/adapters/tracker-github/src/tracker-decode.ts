@@ -27,7 +27,7 @@ export type PullBase = Omit<PullSnapshot, 'checks' | 'reviews' | 'reviewComments
 
 const STATUS_TEXT: Readonly<RegExp> = Object.freeze(/HTTP (\d{3})/u);
 const RATE_LIMIT_TEXT: Readonly<RegExp> = Object.freeze(
-  /rate limit|abuse detection|secondary rate limit/iu,
+  /rate limit|abuse detection|secondary rate limit|submitted too quickly/iu,
 );
 const RETRY_AFTER_TEXT: Readonly<RegExp> = Object.freeze(/retry[- ]after:?\s*(\d+)/iu);
 const RESET_TEXT: Readonly<RegExp> = Object.freeze(/x-ratelimit-reset:?\s*(\d+)/iu);

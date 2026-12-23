@@ -1,9 +1,11 @@
+import { all } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { EndedPull, TrackerError } from '@better-effect/zf-model';
 import { modelOfMessage } from '@better-effect/zf-model';
 import type { PullRequestPort } from '@better-effect/zf-ports';
 import type { ListedPull } from './airlocks/tracker-decode.ts';
 import { toComment, toReview } from './author-decode.ts';
+import { failedLogOf } from './failed-log.ts';
 import { githubReviewThreads } from './github-review-threads.ts';
 import { BODY_FILE, ghTools, numberAtEnd, recovering, restIDOf, trimmed } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
@@ -70,44 +72,40 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
   } = ghTools(context);
   const pull: PullRequestPort['pull'] = (n) =>
     op<{ errors: TrackerError }>('pull')(async (ctx) => {
-      const base = await ctx.use(
-        decoded('pull', ['api', `${api}/pulls/${String(n)}`], (row) => toPull(row, trust)),
-      );
-      const checks = await ctx.use(
-        pagedRows(
-          'checks',
-          `${api}/commits/${base.headSha}/check-runs?per_page=100`,
-          toChecks,
-          '.check_runs[]',
-        ),
-      );
-      const statuses = await ctx.use(
-        pagedRows(
-          'commit statuses',
-          `${api}/commits/${base.headSha}/status?per_page=100`,
-          toStatuses,
-          '.statuses[]',
-        ),
-      );
-      const reviews = await ctx.use(
-        pagedRows('reviews', `${api}/pulls/${String(n)}/reviews?per_page=100`, (lines) =>
-          decodeAll(lines, (row) => toReview(row, trust)),
-        ),
-      );
-      const reviewComments = await ctx.use(
-        pagedRows('review comments', `${api}/pulls/${String(n)}/comments?per_page=100`, (lines) =>
-          decodeAll(lines, (row) => toComment(row, trust)),
-        ),
-      );
-      const commits = await ctx.use(
-        settle(
-          pagedRows(
-            'commits',
-            `${api}/pulls/${String(n)}/commits?per_page=100`,
-            (lines) => decodeAll(lines, toCommit),
-            '.[] | {message: .commit.message, parents: (.parents | length)}',
+      const [base, reviews, reviewComments, commits] = await ctx.use(
+        all([
+          decoded('pull', ['api', `${api}/pulls/${String(n)}`], (row) => toPull(row, trust)),
+          pagedRows('reviews', `${api}/pulls/${String(n)}/reviews?per_page=100`, (lines) =>
+            decodeAll(lines, (row) => toReview(row, trust)),
           ),
-        ),
+          pagedRows('review comments', `${api}/pulls/${String(n)}/comments?per_page=100`, (lines) =>
+            decodeAll(lines, (row) => toComment(row, trust)),
+          ),
+          settle(
+            pagedRows(
+              'commits',
+              `${api}/pulls/${String(n)}/commits?per_page=100`,
+              (lines) => decodeAll(lines, toCommit),
+              '.[] | {message: .commit.message, parents: (.parents | length)}',
+            ),
+          ),
+        ]),
+      );
+      const [checks, statuses] = await ctx.use(
+        all([
+          pagedRows(
+            'checks',
+            `${api}/commits/${base.headSha}/check-runs?per_page=100`,
+            toChecks,
+            '.check_runs[]',
+          ),
+          pagedRows(
+            'commit statuses',
+            `${api}/commits/${base.headSha}/status?per_page=100`,
+            toStatuses,
+            '.statuses[]',
+          ),
+        ]),
       );
       const newest =
         commits.kind === 'ok' ? commits.value.findLast((commit) => !commit.merge) : undefined;
@@ -201,7 +199,7 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
       const log = await ctx.use(
         read(['run', 'view', String(runID), '-R', repository, '--log-failed']),
       );
-      return log.split('\n').slice(-FAILED_LOG_LINES).join('\n');
+      return failedLogOf(log, FAILED_LOG_LINES);
     });
   const openPull: PullRequestPort['openPull'] = (input) =>
     op<{ errors: TrackerError }>('open-pull')(async (ctx) => {

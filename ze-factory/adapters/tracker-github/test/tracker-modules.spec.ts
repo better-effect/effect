@@ -487,7 +487,7 @@ describe('github tracker modules: unit tests generated from this BDD description
     expect(seen[0]?.write).toBe(false);
     expect(seen[0]?.args.slice(0, 2)).toStrictEqual([
       'api',
-      `${API}/actions/runs?event=merge_group&per_page=100`,
+      `${API}/actions/runs?event=merge_group&per_page=100&created=%3C%3D2026-12-18T10%3A00%3A00Z`,
     ]);
     const jq = seen[0]?.args[3] ?? '';
     expect(jq).toContain('limit(50;');
@@ -495,6 +495,14 @@ describe('github tracker modules: unit tests generated from this BDD description
     expect(jq).toContain('(max_by(.created_at) | .head_branch) as $newest');
     expect(jq).toContain('select(.head_branch == $newest)');
     expect(jq).toContain(`.created_at <= "${removed}"`);
+  });
+
+  it('[ADTG-108] groupRuns starts its page at the removal time, with the time encoded so a plus sign of an offset stays a plus sign (valid, invalid)', async () => {
+    const { run, seen } = scripted([['actions/runs', '']]);
+    await settled(githubMergeQueue(context(run)).groupRuns(9, '2026-12-18T10:00:00+00:00'));
+    expect(seen[0]?.args[1]).toBe(
+      `${API}/actions/runs?event=merge_group&per_page=100&created=%3C%3D2026-12-18T10%3A00%3A00%2B00%3A00`,
+    );
   });
 
   it('[ADTG-40] groupRuns refuses a time that is not a time without a gh call, fails with the class of a failed call, and refuses an unreadable row (invalid)', async () => {
