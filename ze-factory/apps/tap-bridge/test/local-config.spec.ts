@@ -9,6 +9,7 @@ import {
   mcpConfigOf,
   startScript,
   summaryOf,
+  trustKeys,
 } from '../src/model/session-files.ts';
 import { messageOf } from '../src/model/types.ts';
 
@@ -90,20 +91,23 @@ describe('local config and session files: unit tests generated from this BDD des
     expect(isToken('')).toBe(false);
   });
   it('[SF-05] the start script is one short file that holds the long command (valid)', () => {
-    expect(startScript("exec claude 'a long prompt'")).toBe(
-      "#!/bin/sh\nexec claude 'a long prompt'\n",
-    );
+    expect(startScript("claude 'a long prompt'")).toBe("#!/bin/sh\nexec claude 'a long prompt'\n");
   });
 
   it('[SF-06] a terminal runs a session only when its foreground program is the binary (valid, invalid, exceptional)', () => {
-    expect(isSession(['claude', '--model', 'x'], 'claude')).toBe(true);
-    expect(isSession(['/opt/bin/claude'], 'claude')).toBe(true);
+    expect(isSession(['claude', '--model', 'x'], 'claude', '/h/desk-start.sh')).toBe(true);
+    expect(isSession(['/opt/bin/claude'], 'claude', '/h/desk-start.sh')).toBe(true);
     expect(
-      isSession(['node', '/lib/node_modules/@anthropic-ai/claude-code/cli.js'], 'claude'),
+      isSession(
+        ['node', '/lib/node_modules/@anthropic-ai/claude-code/cli.js'],
+        'claude',
+        '/h/desk-start.sh',
+      ),
     ).toBe(true);
-    expect(isSession(['zsh'], 'claude')).toBe(false);
-    expect(isSession(['not-claude'], 'claude')).toBe(false);
-    expect(isSession(undefined, 'claude')).toBe(false);
+    expect(isSession(['/bin/sh', '/h/desk-start.sh'], 'claude', '/h/desk-start.sh')).toBe(true);
+    expect(isSession(['zsh'], 'claude', '/h/desk-start.sh')).toBe(false);
+    expect(isSession(['not-claude'], 'claude', '/h/desk-start.sh')).toBe(false);
+    expect(isSession(undefined, 'claude', '/h/desk-start.sh')).toBe(false);
   });
 
   it('[SF-07] the start summary names both counts, and a count that could not be read is unknown (valid, exceptional)', () => {
@@ -112,5 +116,24 @@ describe('local config and session files: unit tests generated from this BDD des
     expect(text).toContain('Decisions of the models that wait for approval: 3.');
     expect(summaryOf(undefined, 0)).toContain('wait for the owner: unknown.');
     expect(summaryOf(0, 0)).toContain('wait for approval: 0.');
+  });
+  it('[SF-08] the trust dialog with the cursor on No gets down and enter, with the cursor on Yes gets enter, and no dialog gets no key (valid, invalid, exceptional)', () => {
+    const now = [
+      ' Trust this folder?',
+      ' ❯ No, exit',
+      '   Yes, I trust this folder',
+      ' enter to confirm · esc to cancel',
+    ].join('\n');
+    expect(trustKeys(now)).toEqual(['down', 'enter']);
+    const old = [
+      'Do you trust the files in this folder?',
+      '❯ 1. Yes, proceed',
+      '  2. No, exit',
+      'Enter to confirm',
+    ].join('\n');
+    expect(trustKeys(old)).toEqual(['enter']);
+    expect(trustKeys('❯ ')).toBeUndefined();
+    expect(trustKeys('a comment says: Trust this folder? yes')).toBeUndefined();
+    expect(trustKeys(`${old}\n> working\n${now}`)).toEqual(['down', 'enter']);
   });
 });

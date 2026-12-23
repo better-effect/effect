@@ -18,7 +18,6 @@ import {
   QUESTION_LABELS,
   START_SESSION,
   TERMINAL_NAME,
-  TRUST_PATTERN,
   TRUST_TRIES,
   TRUST_WAIT_MS,
   WHERE_LABEL,
@@ -36,6 +35,7 @@ import {
   mcpConfigOf,
   startScript,
   summaryOf,
+  trustKeys,
 } from './model/session-files.ts';
 import { done, EMPTY_STATE, failed } from './model/types.ts';
 import type { BridgeState, ChatLists, ChatPort, Outcome } from './model/types.ts';
@@ -141,12 +141,13 @@ async function startCommand(
 
 async function acceptTrust(host: SessionHost, input: CommandInput): Promise<void> {
   for (let tries = 0; tries < TRUST_TRIES; tries += 1) {
-    await input.sleep(TRUST_WAIT_MS);
     const screen = await host.read(TERMINAL_NAME)({});
-    if (screen.kind === 'ok' && TRUST_PATTERN.test(screen.value)) {
-      await host.keys(TERMINAL_NAME, ['enter'])({});
+    const keys = screen.kind === 'ok' ? trustKeys(screen.value) : undefined;
+    if (keys !== undefined) {
+      await host.keys(TERMINAL_NAME, [...keys])({});
       return;
     }
+    await input.sleep(TRUST_WAIT_MS);
   }
 }
 
@@ -161,7 +162,9 @@ async function ensureSession(
   const desk = path.join(input.home, FILES.desk);
   if (terminals.value.some((terminal) => terminal.name === TERMINAL_NAME)) {
     const foreground = await host.foreground(TERMINAL_NAME)({});
-    if (foreground.kind === 'ok' && isSession(foreground.value, CLAUDE_BINARY)) {
+    const script = path.join(input.home, FILES.start);
+    if (foreground.kind === 'ok' && isSession(foreground.value, CLAUDE_BINARY, script)) {
+      await acceptTrust(host, input);
       return done(undefined);
     }
     input.print('The desk terminal has no Claude session. The bridge starts it again.');

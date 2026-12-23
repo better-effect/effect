@@ -34,7 +34,7 @@ export const DECISION_LABELS: readonly string[] = Object.freeze([
 export const TRUST_TRIES = 5;
 export const TRUST_WAIT_MS = 2000;
 export const TRUST_PATTERN: Readonly<RegExp> = Object.freeze(
-  /Do you trust the files in this folder/u,
+  /Trust this folder\?|Do you trust the files in this folder/u,
 );
 
 export const FILES = Object.freeze({

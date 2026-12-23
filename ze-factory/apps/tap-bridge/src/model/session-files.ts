@@ -1,3 +1,4 @@
+import { TRUST_PATTERN } from '../config.ts';
 import { FIRST_PROMPT } from '../config.ts';
 
 export function mcpConfigOf(url: string, token: string): string {
@@ -19,13 +20,29 @@ export function isToken(text: string): boolean {
 }
 
 export function startScript(line: string): string {
-  return `#!/bin/sh\n${line}\n`;
+  return `#!/bin/sh\nexec ${line}\n`;
 }
 
-export function isSession(foreground: readonly string[] | undefined, binary: string): boolean {
+export function isSession(
+  foreground: readonly string[] | undefined,
+  binary: string,
+  script: string,
+): boolean {
   return (foreground ?? []).some(
-    (word) => word === binary || word.endsWith(`/${binary}`) || word.includes(`${binary}-code`),
+    (word) =>
+      word === binary ||
+      word === script ||
+      word.endsWith(`/${binary}`) ||
+      word.includes(`${binary}-code`),
   );
+}
+
+export function trustKeys(screen: string): readonly string[] | undefined {
+  const last = [...screen.matchAll(new RegExp(TRUST_PATTERN.source, 'gu'))].at(-1);
+  if (last === undefined) return undefined;
+  const dialog = screen.slice(last.index);
+  if (!/enter to confirm/iu.test(dialog)) return undefined;
+  return /❯\s*(?:\d+\.\s*)?No\b/u.test(dialog) ? ['down', 'enter'] : ['enter'];
 }
 
 export function summaryOf(questions: number | undefined, decisions: number | undefined): string {
