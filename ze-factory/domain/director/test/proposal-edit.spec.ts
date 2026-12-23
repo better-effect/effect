@@ -126,7 +126,7 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
     expect(said(b)).toContain(after);
     const proposal = proposalOf(b);
     expect(proposal).toMatchObject({ base, head: after, verified: true });
-    expect(String(proposal && proposal.digest)).toMatch(/^[0-9a-f]{64}$/u);
+    expect(String(proposal?.digest)).toMatch(/^[0-9a-f]{64}$/u);
     expect(b.git.shaPushes).toHaveLength(0);
   });
 
@@ -327,7 +327,7 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
       regular: true,
     }));
     expect(editProblem(many)).toContain('and 2 more');
-    for (const ok of [
+    for (const good of [
       'a.ts',
       'a b.ts',
       'docs/readme.md',
@@ -335,7 +335,7 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
       'my.gitkeep',
       'envs/x',
     ]) {
-      expect(editProblem([{ path: ok, regular: true }])).toBeUndefined();
+      expect(editProblem([{ path: good, regular: true }])).toBeUndefined();
     }
   });
 
