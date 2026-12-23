@@ -1,6 +1,6 @@
-import { DEFAULT_MAX_WORKERS, TEAM_STOP_READ_EVERY_MS } from './constants.ts';
+import { DEFAULT_MAX_WORKERS, TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
-import type { Command, HarnessID, JobName } from './model.ts';
+import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 
 export interface HeavyQueueConfig {
   readonly width: number;
@@ -48,6 +48,7 @@ export const DEFAULT_PLAN_BASE: Command = Object.freeze([
   '{mainClone}',
   '--file',
 ]);
+export const DEFAULT_ROOM_PREPARE_STAGES: readonly WorkState[] = WORK_STATE_NAMES;
 export const DEFAULT_FROZEN_PATHS: readonly string[] = Object.freeze([
   '(^|/)(fixtures|fixture|__snapshots__)/',
   '(^|/)test/',
@@ -217,6 +218,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;
+  readonly roomPrepareStages: readonly WorkState[];
   readonly frozenPaths: readonly string[];
 }
 

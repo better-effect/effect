@@ -18,12 +18,14 @@ import {
   DEFAULT_HEAVY_QUEUE,
   DEFAULT_PLAN_BASE,
   DEFAULT_PERMISSION_PROMPTS,
+  DEFAULT_ROOM_PREPARE_STAGES,
   DEFAULT_PREFLIGHT,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_TRUSTED_LOGINS,
   HEAVY_WIDTH_MAX,
   PERMISSION_GRACE_MAX_SECONDS,
   UsageError,
+  WORK_STATE_NAMES,
   isHarnessID,
 } from '@better-effect/zf-model';
 import type {
@@ -31,6 +33,7 @@ import type {
   DirectorConfig,
   HeavyQueueConfig,
   PermissionPromptsConfig,
+  WorkState,
 } from '@better-effect/zf-model';
 import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
 
@@ -48,6 +51,16 @@ function namesIn(
     names.push(item);
   }
   return names;
+}
+
+function stagesOf(root: unknown, problems: string[]): readonly WorkState[] {
+  const found = namesIn(root, 'roomPrepareStages', DEFAULT_ROOM_PREPARE_STAGES);
+  const known = (found ?? []).flatMap(
+    (name) => WORK_STATE_NAMES.find((state) => state === name) ?? [],
+  );
+  if (known.length === found?.length && new Set(known).size === known.length) return known;
+  problems.push('roomPrepareStages');
+  return DEFAULT_ROOM_PREPARE_STAGES;
 }
 
 function isPattern(source: string): boolean {
@@ -240,6 +253,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),
     planBase: namesOf(root, 'planBase', DEFAULT_PLAN_BASE, problems, (names) => names.length > 0),
+    roomPrepareStages: stagesOf(root, problems),
     frozenPaths: namesOf(
       root,
       'frozenPaths',

@@ -317,6 +317,8 @@ export function prepareContextOf(
     measureMs: tuningOf(c).measureMs,
     limits: tuningOf(c).rounds,
     prepare: tuningOf(c).prepare,
+    roomPrepareStages: c.plan.config.roomPrepareStages,
+    planBase: c.plan.config.planBase,
     record: patchOf(c, input.claimed.slot),
   };
 }
@@ -356,6 +358,8 @@ export function requestContextOf(
     measureMs: tuningOf(c).measureMs,
     limits: tuningOf(c).rounds,
     prepare: tuningOf(c).prepare,
+    roomPrepareStages: c.plan.config.roomPrepareStages,
+    planBase: c.plan.config.planBase,
   };
 }
 

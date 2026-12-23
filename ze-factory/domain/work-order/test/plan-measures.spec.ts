@@ -38,6 +38,7 @@ const BODY = [
   '### packages/a/test/x.spec.ts',
 ].join('\n');
 const BASE_KEY = `pnpm nx run tools-plan-base-check:run --output-style=static --args=--file ${ISSUE_FILE}`;
+const SOURCE_KEY = `node --conditions=@better-effect/source /main/packages/tools/plan-base-check/src/main.ts --guide /main/ai-sdlc/common-knowledge/planning/plan-sections.md --cwd ${SCRATCH} --file ${ISSUE_FILE}`;
 const LINT_KEY = 'pnpm nx run tools:changed-lint --output-style=static';
 const APPEND_KEY =
   'sh -c for f in "$@"; do printf "\\n" >> "$f"; done sh packages/a/src/x.ts packages/a/test/x.spec.ts';
@@ -63,6 +64,7 @@ interface Seed {
   readonly present?: readonly string[];
   readonly restoreFails?: string;
   readonly abortAt?: string;
+  readonly roomPrepareStages?: readonly WorkState[];
 }
 
 interface Bed {
@@ -83,6 +85,7 @@ function bed(seed: Seed = {}): Bed {
   const exec = scriptedExec(seed.codes ?? {}, {
     stdout: {
       [BASE_KEY]: 'plan-base-check: no listed file changed on main since the plan base abc1234.',
+      [SOURCE_KEY]: 'plan-base-check: no listed file changed on main since the plan base abc1234.',
       [LINT_KEY]: 'changed-lint: 2 files, 0 findings',
       ...seed.stdout,
     },
@@ -135,6 +138,7 @@ function bed(seed: Seed = {}): Bed {
     signal: controller.signal,
     now: () => SAMPLE_TIME,
     record: () => recorded(),
+    ...(seed.roomPrepareStages === undefined ? {} : { roomPrepareStages: seed.roomPrepareStages }),
   };
   return { context, git, exec, files, controller };
 }
@@ -149,7 +153,7 @@ const keys = (b: Bed): string[] => b.exec.calls.map((c) => [c.command, ...c.args
 const text = (b: Bed, name: string): string => b.files.texts.get(`${INPUTS}/${name}`) ?? '';
 const added = (b: Bed): number => b.git.calls.filter((c) => c.method === 'addWorktree').length;
 
-describe('plan-measures: unit tests generated from this BDD description: Given a claimed plan or plan-review item with a saved issue body, a fake git, exec and run folder, When the order is prepared, Then the runner makes the scratch worktree at origin/main, runs the plan-base check on the saved body and changed-lint on the existing files of the How section, writes each output with its command line and exit code, lists the files and the worktree in the inputs of the order, records a failed or impossible measurement without stopping the order, restores the files, and stops on an abort', () => {
+describe('plan-measures: unit tests generated from this BDD description: Given a claimed plan or plan-review item with a saved issue body, a fake git, exec and run folder, When the order is prepared, Then the runner makes the scratch worktree at origin/main (and installs and builds it only when the config list roomPrepareStages is absent or names the state; otherwise the plan-base check runs from the main clone, changed-lint is not run, and the files say the room is not installed and not built), runs the plan-base check on the saved body and changed-lint on the existing files of the How section, writes each output with its command line and exit code, lists the files and the worktree in the inputs of the order, records a failed or impossible measurement without stopping the order, restores the files, and stops on an abort', () => {
   it('[ADPM-01] plan: five prepare commands, the base check, the append, changed-lint and the restore, all in the scratch worktree', async () => {
     const { b } = await prepare();
     expect(keys(b)).toStrictEqual([...PREPARE, BASE_KEY, APPEND_KEY, LINT_KEY]);
@@ -335,5 +339,59 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     expect(measured(fast)).toStrictEqual([5000, 5000]);
     const normal = await prepare();
     expect(measured(normal.b)).toStrictEqual([600_000, 600_000]);
+  });
+  it('[ADPM-20] a plan with roomPrepareStages that has no plan: no prepare command, the room is ready, the base check runs from the main clone and changed-lint is not run (valid)', async () => {
+    const { b, out } = await prepare({ roomPrepareStages: ['code-review'] });
+    expect(keys(b)).toStrictEqual([SOURCE_KEY]);
+    expect(b.exec.calls.every((call) => call.cwd === SCRATCH)).toBe(true);
+    expect(added(b)).toBe(1);
+    expect(text(b, 'plan-base-check.txt')).toContain(
+      `$ ${SOURCE_KEY}\ncwd: ${SCRATCH}\nexit code: 0\n`,
+    );
+    expect(text(b, 'changed-lint.txt')).toBe(
+      '$ NX_DAEMON=false pnpm nx run tools:changed-lint --output-style=static\nexit code: none\nnot run: the scratch room is not installed and not built\n',
+    );
+    expect(text(b, 'measurements.md')).toBe(
+      `# Measurements of the agent-director\n\nScratch worktree: \`${SCRATCH}\`, detached at \`origin/main\`, not installed and not built.\n\n- \`inputs/plan-base-check.txt\`: ran, exit code 0\n- \`inputs/changed-lint.txt\`: not run: the scratch room is not installed and not built\n`,
+    );
+    expect(out.kind).toBe('ordered');
+  });
+
+  it('[ADPM-21] plan-review with an empty roomPrepareStages list is not prepared either, and the order is still made (valid)', async () => {
+    const { b, out } = await prepare({ state: 'plan-review', roomPrepareStages: [] });
+    expect(keys(b)).toStrictEqual([SOURCE_KEY]);
+    expect(out.kind).toBe('ordered');
+  });
+
+  it('[ADPM-22] a plan with roomPrepareStages that names plan is prepared as before (valid)', async () => {
+    const { b } = await prepare({ roomPrepareStages: ['plan', 'plan-review'] });
+    expect(keys(b)).toStrictEqual([...PREPARE, BASE_KEY, APPEND_KEY, LINT_KEY]);
+  });
+
+  it('[ADPM-23] with no roomPrepareStages in the context every state is prepared as today (exceptional)', async () => {
+    const { b } = await prepare({ state: 'plan-review' });
+    expect(keys(b).slice(0, PREPARE.length)).toStrictEqual(PREPARE);
+  });
+
+  it('[ADPM-24] an unprepared room whose base check cannot start still gets the file with the error, and the order is made (invalid)', async () => {
+    const { b, out } = await prepare({
+      roomPrepareStages: [],
+      errors: { [SOURCE_KEY]: ['not-installed'] },
+    });
+    expect(text(b, 'plan-base-check.txt')).toContain('exit code: none\n\nnot run: ');
+    expect(out.kind).toBe('ordered');
+  });
+
+  it('[ADPM-25] an abort during the base check of an unprepared room stops the order with no measurement file (exceptional)', async () => {
+    const { b, out } = await prepare({ roomPrepareStages: [], abortAt: SOURCE_KEY });
+    expect(out.kind).toBe('stopped');
+    expect(b.files.texts.has(`${INPUTS}/plan-base-check.txt`)).toBe(false);
+  });
+  it('[ADPM-26] an unprepared room runs the configured planBase command with the main clone filled in, the room as its folder and the saved body last (valid)', async () => {
+    const b = bed({ roomPrepareStages: [] });
+    const claimed = sampleClaimed({ state: 'plan', issue: ISSUE });
+    const planBase = ['node', '{mainClone}/tool.ts', '--cwd', '{mainClone}', '--file'];
+    valueOf(await run(prepareOrder({ ...b.context, planBase }, claimed)));
+    expect(keys(b)).toStrictEqual([`node /main/tool.ts --cwd ${SCRATCH} --file ${ISSUE_FILE}`]);
   });
 });
