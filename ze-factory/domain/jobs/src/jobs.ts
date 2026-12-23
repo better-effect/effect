@@ -16,12 +16,13 @@ import type { JobIntervals, JobMemory, JobPorts, JobTraceState } from './job-kit
 import {
   LEASE_BEAT_MS,
   STANDBY_CHECK_MS,
+  beatReset,
   dropRun,
   leaseMemory,
   leaseSelfOf,
   slotMemory,
 } from './job-lease.ts';
-import type { LeaseSelf } from './job-lease.ts';
+import type { LeaseSelf, LeaseState } from './job-lease.ts';
 import { failPass } from './job-pass.ts';
 import { runJob } from './job-run.ts';
 import { takeLease } from './job-take.ts';
@@ -186,8 +187,7 @@ function loseLease(
     await ctx.use(dropRun(ports, slot));
     const mem = slotMemory(input.memory.lease, slot);
     mem.nextCheckAt = ports.clock.now() + STANDBY_CHECK_MS;
-    mem.unknownSince = undefined;
-    mem.lastBeatAt = undefined;
+    beatReset(mem);
     return 'stop';
   });
 }
@@ -201,9 +201,12 @@ function keepLease(
     const now = ports.clock.now();
     const mem = slotMemory(input.memory.lease, input.self.slot);
     if (mem.lastBeatAt !== undefined && now - mem.lastBeatAt < LEASE_BEAT_MS) return 'go';
-    const beat = await ctx.use(
-      beatLease(ports, { self: input.self, memory: input.memory.lease, now, force: false }),
-    );
+    const waiting = mem.nextBeatAt !== undefined && now < mem.nextBeatAt;
+    const beat: LeaseState = waiting
+      ? { kind: 'unknown' }
+      : await ctx.use(
+          beatLease(ports, { self: input.self, memory: input.memory.lease, now, force: false }),
+        );
     if (beat.kind === 'held') return 'go';
     if (beat.kind === 'lost') return ctx.use(loseLease(ports, { ...input, cause: 'lease-lost' }));
     return now >= Date.parse(leaseUntil)

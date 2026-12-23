@@ -6,11 +6,11 @@ import {
   REF_WAIT_MS,
   STANDBY_CHECK_MS,
   VENDOR_LINE,
+  beatHeld,
   dropRun,
   jobRef,
   leaseEnd,
   leaseRecord,
-  readLeases,
   setRun,
   slotMemory,
   slotOf,
@@ -26,6 +26,7 @@ import type {
   TakeDecision,
 } from './job-lease.ts';
 import { confirmLease, postLease } from './job-post.ts';
+import { openLog, readLeases } from './lease-read.ts';
 import { tried } from '@better-effect/zf-model';
 
 const EXPIRY_GRACE_MS = 1000;
@@ -155,7 +156,7 @@ function publish(ports: LeasePorts, input: CreateInput): Op<LeaseState, StateErr
         run === null ? null : { ...run, claimCommentId: id, leaseUntil },
       ),
     );
-    mem.lastBeatAt = now;
+    beatHeld(mem, now);
     mem.said = undefined;
     ports.log.say(`${self.slot} holds the ${self.job} lease until ${leaseUntil}`);
     ports.log.event({ slot: self.slot, event: 'job-lease-taken', detail: { id, leaseUntil } });
@@ -189,9 +190,8 @@ export function takeLease(ports: LeasePorts, input: TakeInput): Op<LeaseState, S
   return op<{ errors: StateError }>('lease-take')(async (ctx) => {
     const { self, memory, now } = input;
     const mem = slotMemory(memory, self.slot);
-    const open = await ctx.use(tried(ports.tracker.sweepLog()));
-    if (!open.ok || open.value === undefined) return standby(mem, now, 'no-log');
-    const log = open.value.number;
+    const log = await ctx.use(openLog(ports, memory, now));
+    if (log === undefined) return standby(mem, now, 'no-log');
     const read = await ctx.use(tried(readLeases(ports, memory, [log], now)));
     if (!read.ok) return standby(mem, now, 'no-log');
     const ownLeaseID = slotOf(ports.state, self.slot)?.run?.claimCommentId ?? undefined;
