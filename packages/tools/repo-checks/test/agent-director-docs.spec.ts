@@ -630,7 +630,7 @@ describe('agent-director docs: unit tests generated from this BDD description: G
       '`ai-sdlc/responsibilities/backlog/take-a',
     ]);
     expect(steps).toHaveLength(4);
-    expect(read(LIMITS)).toContain('- `triage`: The triage runs every 10 minutes.');
+    expect(read(LIMITS)).toContain('- `triage`: The triage runs every 5 minutes.');
     expect(read('AGENTS.md')).not.toContain(
       'triage-the-backlog.md`.\n- When the prompt asks for a sweep',
     );
@@ -647,13 +647,15 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     expect(take).not.toContain('in one sweep');
     const wip = read('ai-sdlc/common-knowledge/claiming/wip-limits.md');
     expect(wip).toContain('The sweep and the triage take issues into plan.');
-    expect(wip).toContain('the count can pass the limit by at most one pass, 5 issues');
+    expect(wip).toContain(
+      'the count can pass the limit by at most one pass: 20 issues of the triage, or 5 of the sweep',
+    );
     expect(wip).not.toContain('Only the sweep takes issues into plan');
     const intake = read(LIMITS)
       .split('\n')
       .find((entry) => entry.startsWith('- `intake`:'));
     expect(intake).toBe(
-      '- `intake`: At most 20 pickable issues in plan. At least 2 for each active planner. At most 5 new ones in one pass of the sweep or of the triage.',
+      '- `intake`: At most 60 pickable issues in plan. At least 2 for each active planner. The room of one pass is 20 new ones in one pass of the triage, or 2 for each active planner when that is more, and never more than the first limit leaves. A pass of the sweep takes at most 5. An active planner is a worker slot of the run that may take the plan stage.',
     );
   });
 
@@ -675,8 +677,16 @@ describe('agent-director docs: unit tests generated from this BDD description: G
       '`candidates`',
       '`unprioritized`',
       '`intake-input-missing`',
+      '`taken`',
+      '`deferred`',
+      '`intake-taken`',
+      '`job-result-invalid`',
+      '`intake.runnerTakes`',
     ]) {
       expect(doc).toContain(word);
+    }
+    for (const word of ['`taken`', '`deferred`']) {
+      expect(take).toContain(word);
     }
     expect(doc).not.toContain('no prepared list');
     expect(read('ai-sdlc/tasks/triage-the-backlog.md')).not.toContain('intake.json');

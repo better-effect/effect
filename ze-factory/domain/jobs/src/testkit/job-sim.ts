@@ -40,7 +40,11 @@ export const JOB_CONFIG: JobConfig = Object.freeze({
 
 export interface Sim {
   readonly sends: { readonly slot: string; readonly line: string; readonly file: string }[];
-  readonly nudges: { readonly slot: string; readonly nudge: number }[];
+  readonly nudges: {
+    readonly slot: string;
+    readonly nudge: number;
+    readonly problemsFile: string | undefined;
+  }[];
   readonly clears: {
     readonly slot: string;
     readonly proofText: string;
@@ -54,6 +58,7 @@ export interface Sim {
   sendOutcome: SendOutcome | undefined;
   baseFails: boolean;
   clearOutcome: EndOutcome;
+  onNudge: (() => void) | undefined;
   readonly started: Map<string, number>;
 }
 
@@ -73,7 +78,10 @@ export function resultText(runID: string, outcome: 'completed' | 'failed' = 'com
   });
 }
 
-export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): SimRig {
+export function simRig(
+  node: JobNode,
+  over: { readonly passMs?: number; readonly config?: JobConfig } = {},
+): SimRig {
   const core = fakeSessionHost({
     agents: [
       {
@@ -97,6 +105,7 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
     sendOutcome: undefined,
     baseFails: false,
     clearOutcome: 'ended',
+    onNudge: undefined,
     started: new Map<string, number>(),
   };
   const send: JobPorts['send'] = (input) =>
@@ -132,7 +141,12 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
     });
   const nudge: JobPorts['nudge'] = (input) =>
     op<{ errors: StateError }>('sim-nudge')(async (): Promise<SendOutcome> => {
-      sim.nudges.push({ slot: input.slot, nudge: input.nudge });
+      sim.nudges.push({
+        slot: input.slot,
+        nudge: input.nudge,
+        problemsFile: input.problemsFile,
+      });
+      sim.onNudge?.();
       return Promise.resolve({ kind: 'started', beat: true });
     });
   const clear: JobPorts['clear'] = (slot, proofText) =>
@@ -158,7 +172,7 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
       { match: ['node', 'otel.ts'], output: { stdout: '{}' } },
     ]),
     files: node.files,
-    config: JOB_CONFIG,
+    config: over.config ?? JOB_CONFIG,
     core,
     intake: kitPorts(sim.board),
     intervals: { minutes: { sweep: 5, watch: 15, polish: 360, heal: 60, triage: 10 }, missing: [] },

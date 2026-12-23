@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { StateError, JOB_NAMES } from '@better-effect/zf-model';
+import type { IssueSnapshot } from '@better-effect/zf-model';
 import { TEST_REQUEST, jobSessionEnv, jobUnset, sessionEnv } from '@better-effect/zf-sessions';
 import {
   EVENTS_TAIL,
@@ -23,6 +24,7 @@ import {
   fakeExec,
   fakeLog,
   fakeTracker,
+  sampleIssue,
   SAMPLE_ISO,
   SAMPLE_REPOSITORY,
   SAMPLE_SWEEP_LOG,
@@ -111,6 +113,8 @@ function world(
     comments?: ReturnType<typeof comment>[];
     events?: string;
     intake?: IntakePorts;
+    config?: JobConfig;
+    issues?: readonly IssueSnapshot[];
   } = {},
 ): World {
   const clock = fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' });
@@ -125,6 +129,7 @@ function world(
       login: 'octo',
       sweepLog: SAMPLE_SWEEP_LOG,
       comments: { [SAMPLE_SWEEP_LOG]: over.comments ?? [] },
+      ...(over.issues === undefined ? {} : { issues: over.issues }),
     },
     clock,
   );
@@ -140,7 +145,7 @@ function world(
     files,
     tracker,
     state: stateCell(files.state, state),
-    config: CONFIG,
+    config: over.config ?? CONFIG,
     clock,
     log,
     ...(over.intake === undefined ? {} : { intake: over.intake }),
@@ -161,7 +166,7 @@ function isTeamState(candidate: unknown): candidate is TeamState {
   return isRecord(candidate) && candidate['version'] === 1 && isRecord(candidate['reports']);
 }
 
-describe('job-order: unit tests generated from this BDD description: Feature: a job session gets its environment, its inputs, its order and one line, and answers with a small result file. Given a job, an agent id, a run folder and the reports of the team, When the order is made, Then the session reads the same parts word for word, each job line holds the phrase that the telemetry report knows, a result file is checked key by key, and every failed read leaves a partial input and no failure', () => {
+describe('job-order: unit tests generated from this BDD description: Feature: a job session gets its environment, its inputs, its order and one line, and answers with a small result file. Given a job, an agent id, a run folder and the reports of the team, When the order is made, Then the session reads the same parts word for word, each job line holds the phrase that the telemetry report knows, a result file is checked key by key, every failed read leaves a partial input and no failure, the end of the order names the five keys of the result exactly, with the runner take on the runner moves the prioritized candidates to plan before the model starts and the order reports an idle pass when no model work is left', () => {
   it('[JOR-01] jobOrderText holds the six parts, the task file of the job and the paths of the run folder (valid)', () => {
     const text = jobOrderText(INPUT, CONFIG.hostRules);
     for (const part of [
@@ -250,7 +255,7 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     const parsed = parseJson(written[`${RUN_DIR}/inputs/intake.json`] ?? '');
     expect(parsed.kind).toBe('ok');
     expect(parsed.kind === 'ok' ? parsed.value : undefined).toMatchObject({
-      version: 1,
+      version: 2,
       stage: 'plan',
       pickableInPlan: 1,
       room: 5,
@@ -299,6 +304,100 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     ).toStrictEqual({
       why: 'the intake line of the limits file is not valid',
     });
+  });
+
+  it('[JOR-45] the end of the order says exactly five keys, no code fence, counts and not lists, a note that is never empty and never null, and rule 6 gives none as the default note (valid)', () => {
+    const text = jobOrderText(INPUT, []);
+    expect(text).toContain('It has exactly these five keys and no other key:');
+    expect(text).toContain('no code fence');
+    expect(text).toContain('Give counts, not lists of issues');
+    expect(text).toContain('Never empty, never null.');
+    expect(text).toContain(`- runId: exactly ${RUN}.`);
+    expect(text).toContain(
+      '6. Write a note only when your task says so. When it does not, your note is none.',
+    );
+    expect(text).toContain(
+      `Write ${RUN_DIR}/result.json.tmp, then rename it to ${RUN_DIR}/result.json.`,
+    );
+    expect(text.split('\n').filter((line) => /^\d+\. /u.test(line))).toHaveLength(9);
+  });
+
+  it('[JOR-46] with the runner take on, a triage order moves the prioritized candidates to plan, lowers the room, empties the candidate list and writes the taken list (valid)', async () => {
+    const issues = [
+      sampleIssue({ number: 2, labels: ['priority:P1'] }),
+      sampleIssue({ number: 3, labels: ['priority:P2'] }),
+    ];
+    const kit = boardKit([boardIssue(2, ['priority:P1']), boardIssue(3, ['priority:P2'])]);
+    const w = world({
+      intake: kitPorts(kit),
+      issues,
+      config: { ...CONFIG, intake: { runnerTakes: true, skipIdlePass: false } },
+    });
+    const done = await value(
+      writeJobOrder(w.ports, { ...INPUT, job: 'triage', logIssue: SAMPLE_SWEEP_LOG }),
+    );
+    const parsed = parseJson(w.files.runFiles()[`${RUN_DIR}/inputs/intake.json`] ?? '');
+    expect(parsed.kind === 'ok' ? parsed.value : undefined).toMatchObject({
+      version: 2,
+      room: 3,
+      pickableInPlan: 2,
+      candidates: [],
+      taken: [{ number: 2 }, { number: 3 }],
+      deferred: [],
+      skipped: [],
+    });
+    expect(w.tracker.labelsOf(2)).toContain('stage:plan');
+    expect(w.tracker.labelsOf(3)).toContain('stage:plan');
+    expect(done.takenCount).toBe(2);
+    expect(done.idle).toBe(false);
+  });
+
+  it('[JOR-47] with the take off or no intake config, no label is written, the lists are empty and the candidates stay as they were (invalid)', async () => {
+    const issues = [sampleIssue({ number: 2, labels: ['priority:P1'] })];
+    for (const config of [
+      CONFIG,
+      { ...CONFIG, intake: { runnerTakes: false, skipIdlePass: true } },
+    ]) {
+      const kit = boardKit([boardIssue(2, ['priority:P1'])]);
+      const w = world({ intake: kitPorts(kit), issues, config });
+      const done = await value(
+        writeJobOrder(w.ports, { ...INPUT, job: 'triage', logIssue: SAMPLE_SWEEP_LOG }),
+      );
+      const parsed = parseJson(w.files.runFiles()[`${RUN_DIR}/inputs/intake.json`] ?? '');
+      expect(parsed.kind === 'ok' ? parsed.value : undefined).toMatchObject({
+        room: 5,
+        candidates: [{ number: 2 }],
+        taken: [],
+        deferred: [],
+      });
+      expect(w.tracker.calls.filter((call) => call.method === 'addLabel')).toHaveLength(0);
+      expect(done.idle).toBe(false);
+    }
+  });
+
+  it('[JOR-48] the pass is idle when the take is on, the skip is on and nothing is deferred or unprioritized, and not idle with one deferred issue, with a missing input or for a sweep (valid, invalid, exceptional)', async () => {
+    const config = { ...CONFIG, intake: { runnerTakes: true, skipIdlePass: true } };
+    const triage = { ...INPUT, job: 'triage' as const, logIssue: SAMPLE_SWEEP_LOG };
+    const idle = world({
+      intake: kitPorts(boardKit([boardIssue(2, ['priority:P1'])])),
+      issues: [sampleIssue({ number: 2, labels: ['priority:P1'] })],
+      config,
+    });
+    expect((await value(writeJobOrder(idle.ports, triage))).idle).toBe(true);
+    const busy = world({
+      intake: kitPorts(boardKit([boardIssue(2, [])])),
+      issues: [sampleIssue({ number: 2, labels: [] })],
+      config,
+    });
+    expect((await value(writeJobOrder(busy.ports, triage))).idle).toBe(false);
+    const missing = world({ config });
+    expect((await value(writeJobOrder(missing.ports, triage))).idle).toBe(false);
+    const sweep = world({ intake: kitPorts(boardKit()), config });
+    expect(
+      (await value(writeJobOrder(sweep.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }))).idle,
+    ).toBe(false);
+    const named = jobOrderText(triage, [], 'file');
+    expect(named).toContain('the lists taken (already in plan: do not touch them), deferred');
   });
 
   it('[JOR-02] jobLine for each job holds the phrase, the request and the proof (valid)', () => {

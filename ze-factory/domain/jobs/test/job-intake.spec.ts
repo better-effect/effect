@@ -51,7 +51,7 @@ async function read(kit: BoardKit, noLimits = false) {
   return value(readIntake(ports, { now: SAMPLE_TIME, state: sampleState() }));
 }
 
-describe('job intake: unit tests generated from this BDD description: Given the board of the issues, the intake line of the limits file and the slots of the machine, When the runner makes the intake input of a triage pass, Then the pickable issues in plan are counted by the rules of the claim walk and not by the stage label, the room is the smaller of the pass limit and the limit minus the pickable count and never below 0, the candidates are the issues with no stage label that pass the label and dependency rules, sorted by priority and age and cut to 40, a title and a label are one cut line of data, a failed board read makes no file and gives the reason as one line', () => {
+describe('job intake: unit tests generated from this BDD description: Given the board of the issues, the intake line of the limits file and the slots of the machine, When the runner makes the intake input of a triage pass, Then the pickable issues in plan are counted by the rules of the claim walk and not by the stage label, the room is the larger of the pass limit and the planners times their share, cut to the limit minus the pickable count and never below 0, a planner is a slot that may take the plan stage, the candidates are the issues with no stage label that pass the label and dependency rules, sorted by priority, by what they block and by age and cut to 40 or to the room when that is more, a title and a label are one cut line of data, a failed board read makes no file and gives the reason as one line', () => {
   it('[JIN-01] plan holds 99 open issues of which 3 are pickable: pickableInPlan is 3 and room is 5 (valid)', async () => {
     const kit = planBoard();
     const found = await read(kit);
@@ -78,9 +78,9 @@ describe('job intake: unit tests generated from this BDD description: Given the 
       [25, 0],
       [500, 0],
     ];
-    for (const [pickable, room] of table) expect(roomOf(pickable, LIMITS)).toBe(room);
-    expect(roomOf(0, { limit: 0, perPlanner: 2, perPass: 5 })).toBe(0);
-    expect(roomOf(0, { limit: 100, perPlanner: 2, perPass: 3 })).toBe(3);
+    for (const [pickable, room] of table) expect(roomOf(pickable, LIMITS, 0)).toBe(room);
+    expect(roomOf(0, { limit: 0, perPlanner: 2, perPass: 5 }, 0)).toBe(0);
+    expect(roomOf(0, { limit: 100, perPlanner: 2, perPass: 3 }, 0)).toBe(3);
   });
 
   it('[JIN-03] 18 pickable issues in plan give room 2, 25 give room 0 and the file still lists the candidates for the record (valid, exceptional)', () => {
@@ -211,7 +211,7 @@ describe('job intake: unit tests generated from this BDD description: Given the 
     expect(oneLineOf('\n\u0000\t', 5)).toBe('');
   });
 
-  it('[JIN-12] planners are the worker slots that hold a run in plan, and a job slot or a run in another state is no planner (valid, invalid)', () => {
+  it('[JIN-12] planners are the worker slots that may take the plan stage, a job slot is no planner, the predicate can narrow the count, and an empty state gives 0 (valid, invalid, exceptional)', () => {
     const run = (state: 'plan' | 'red' | 'job') => ({ ...sampleRun(), state });
     const state = sampleState({
       slots: [
@@ -222,7 +222,9 @@ describe('job intake: unit tests generated from this BDD description: Given the 
         sampleSlot({ slot: 'a-worker-4', role: 'worker', run: run('plan') }),
       ],
     });
-    expect(plannersOf(state)).toBe(2);
+    expect(plannersOf(state)).toBe(4);
+    expect(plannersOf(state, () => false)).toBe(0);
+    expect(plannersOf(state, (slot) => slot.slot === 'a-worker-2')).toBe(1);
     expect(plannersOf(sampleState({ slots: [] }))).toBe(0);
     expect(build([], 0, 2).planners).toBe(2);
   });
@@ -246,7 +248,63 @@ describe('job intake: unit tests generated from this BDD description: Given the 
     const found = await read(boardKit());
     expect(found).toMatchObject({
       kind: 'file',
-      file: { pickableInPlan: 0, room: 5, candidates: [], unprioritized: [] },
+      file: {
+        version: 2,
+        pickableInPlan: 0,
+        room: 5,
+        candidates: [],
+        unprioritized: [],
+        taken: [],
+        deferred: [],
+        skipped: [],
+      },
+      pool: [],
     });
+  });
+
+  it('[JIN-15] the room is the larger of the pass limit and two for each planner, cut to what the limit leaves (valid)', () => {
+    const limits = { limit: 60, perPlanner: 2, perPass: 20 };
+    expect(roomOf(0, limits, 10)).toBe(20);
+    expect(roomOf(0, limits, 15)).toBe(30);
+    expect(roomOf(50, limits, 15)).toBe(10);
+    expect(roomOf(0, limits, 40)).toBe(60);
+  });
+
+  it('[JIN-16] no planner gives the pass limit, a full plan gives 0, a limit of 0 gives 0 and there is no other ceiling (invalid, exceptional)', () => {
+    const limits = { limit: 60, perPlanner: 2, perPass: 20 };
+    expect(roomOf(0, limits, 0)).toBe(20);
+    expect(roomOf(70, limits, 15)).toBe(0);
+    expect(roomOf(0, { ...limits, limit: 0 }, 15)).toBe(0);
+    expect(roomOf(0, { limit: 100_000, perPlanner: 2, perPass: 20 }, 1000)).toBe(2000);
+  });
+
+  it('[JIN-17] the candidate list holds the room when the room is more than 40, and 40 when the room is less (valid, exceptional)', () => {
+    const issues = many(70, 1, ['priority:P2']);
+    const wide = intakeFileOf({
+      at: AT,
+      issues,
+      pickableInPlan: 0,
+      limits: { limit: 60, perPlanner: 2, perPass: 20 },
+      planners: 30,
+    });
+    expect(wide.room).toBe(60);
+    expect(wide.candidates).toHaveLength(60);
+    expect(wide.candidatesTotal).toBe(70);
+    expect(build(issues).candidates).toHaveLength(CANDIDATE_MAX);
+  });
+
+  it('[JIN-18] of two issues with one priority and one age, the one that blocks more comes first, and the pool keeps the whole sorted list (valid, exceptional)', async () => {
+    const kit = boardKit([
+      boardIssue(1, ['priority:P1'], { blocking: 0 }),
+      boardIssue(2, ['priority:P1'], { blocking: 3 }),
+      boardIssue(3, ['priority:P0'], { blocking: 0 }),
+      ...many(60, 10, ['priority:P3']),
+    ]);
+    const found = await read(kit);
+    expect(found.kind).toBe('file');
+    if (found.kind !== 'file') return;
+    expect(found.file.candidates.slice(0, 3).map((entry) => entry.number)).toStrictEqual([3, 2, 1]);
+    expect(found.pool).toHaveLength(63);
+    expect(found.pool.slice(0, 3).map((issue) => issue.number)).toStrictEqual([3, 2, 1]);
   });
 });

@@ -5,8 +5,8 @@ import { beatLease } from './job-beat.ts';
 import { nextPickAfter, orderFileOf, passLimitMs, recordOf } from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
 import { LEASE_STEP, leaseSelfOf, slotOf } from './job-lease.ts';
-import { jobLine, writeJobOrder } from './job-order.ts';
-import { failPass } from './job-pass.ts';
+import { NO_NOTE, jobLine, writeJobOrder } from './job-order.ts';
+import { endPass, failPass } from './job-pass.ts';
 import { freshTiming, isoOf, runIDOf, tried } from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 
@@ -102,7 +102,7 @@ export function runJob(
       return;
     }
     const issue = slotOf(ports.state, input.slot)?.run?.issue ?? 0;
-    await ctx.use(
+    const written = await ctx.use(
       writeJobOrder(ports, {
         job: self.job,
         agentId: self.agentId,
@@ -115,6 +115,18 @@ export function runJob(
         logIssue: issue,
       }),
     );
+    if (written.idle) {
+      await ctx.use(
+        endPass(ports, {
+          ...input,
+          outcome: 'completed',
+          cause: undefined,
+          summary: `the runner took ${String(written.takenCount)} issues into plan; no model work`,
+          note: NO_NOTE,
+        }),
+      );
+      return;
+    }
     await ctx.use(sendPass(ports, input));
   });
 }

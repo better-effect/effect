@@ -110,7 +110,7 @@ In these moves the route moves the label, but no stage marker records the move. 
 
 - `take-into-plan`: backlog to plan.
   - From: no stage label, and no stage marker in the history.
-  - Entry: the sweep step or the triage step that takes issues into planning.
+  - Entry: the sweep step or the triage step that takes issues into planning, or the runner step of the triage that takes the mechanical candidates.
   - Inputs: the dependencies of the issue, the person wait, the priority label, the kind of the issue.
   - Guards: no open dependency, no person wait. No epic, decision, tracking issue, release work or issue that a person builds. Plan holds fewer pickable issues than <fact>limits:intake</fact>.
   - Event: none. The label alone gives the stage of an item with no stage marker.

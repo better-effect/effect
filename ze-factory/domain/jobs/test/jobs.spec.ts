@@ -6,14 +6,21 @@ import { takeLease } from '../src/job-take.ts';
 import { dueJobs, jobIntervals, jobMemory, passLimitMs, tickJobs } from '../src/jobs.ts';
 import { isoOf } from '@better-effect/zf-model';
 import type { DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
-import { sampleSlot, sampleState, SAMPLE_SHA, SAMPLE_TIME } from '@better-effect/zf-testkit';
+import {
+  sampleIssue,
+  sampleSlot,
+  sampleState,
+  SAMPLE_SHA,
+  SAMPLE_TIME,
+} from '@better-effect/zf-testkit';
 import { boardIssue } from '../src/testkit/job-board.ts';
 import { inMinutes, jobNode, jobSlot, jobWorld, seedLease, value } from '../src/testkit/job-rig.ts';
 import type { JobNode, JobWorld } from '../src/testkit/job-rig.ts';
-import { resultText, simRig } from '../src/testkit/job-sim.ts';
+import { JOB_CONFIG, resultText, simRig } from '../src/testkit/job-sim.ts';
 import type { SimRig } from '../src/testkit/job-sim.ts';
 
 const MINUTE = 60_000;
+const TAKES = { ...JOB_CONFIG, intake: { runnerTakes: true, skipIdlePass: true } };
 const TICK = 15_000;
 
 async function tick(rig: SimRig, retiring: readonly string[] = []): Promise<void> {
@@ -52,7 +59,7 @@ const LIMITS_TEXT = [
   '- `watch`: The watch runs every 15 minutes. The sweep note must be younger than 20 minutes.',
 ].join('\n');
 
-describe('jobs: unit tests generated from this BDD description: Feature: the agent-director runs each single-job slot on its schedule, one pass at a time, in a cleared session. Given job slots, one tracker and a fake clock, When the ticks run, Then a held lease starts a pass at the due time, a pass in progress skips the firing, each pass ends in a result and a clear, a lost or unreadable lease stops the pass, and no job slot means no call at all', () => {
+describe('jobs: unit tests generated from this BDD description: Feature: the agent-director runs each single-job slot on its schedule, one pass at a time, in a cleared session. Given job slots, one tracker and a fake clock, When the ticks run, Then a held lease starts a pass at the due time, a pass in progress skips the firing, each pass ends in a result and a clear, a bad result gets one repair round with a problems file before the pass fails, a triage pass with no model work left after the runner take ends with no send, a lost or unreadable lease stops the pass, and no job slot means no call at all', () => {
   it('[JOB-01] --jobs sweep and no lease: one ref, one lease comment and one pass in the same tick (valid)', async () => {
     const { node, rig } = one('sweep');
     await tick(rig);
@@ -206,14 +213,32 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     expect(rig.sim.sends).toHaveLength(2);
   });
 
-  it('[JOB-11] a result with another run id ends as failed bad-result (invalid)', async () => {
+  it('[JOB-11] a result with another run id gets one repair round with a problems file and one event, and no pass-ended yet (invalid)', async () => {
     const { world, node, rig } = one('sweep', { passMs: 60 * MINUTE });
     await runFor(world, [rig], 30_000);
-    const run = slotOf(node).run;
-    await value(node.files.runs.write(run?.runDir ?? '', 'result.json', resultText('other')));
+    const folder = slotOf(node).run?.runDir ?? '';
+    await value(node.files.runs.write(folder, 'result.json', resultText('other')));
     rig.sim.view = { kind: 'turn-ended' };
     await tick(rig);
+    expect(eventsOf(node, 'pass-ended')).toHaveLength(0);
+    expect(rig.sim.nudges).toHaveLength(1);
+    expect(rig.sim.nudges[0]?.problemsFile).toBe(`${folder}/result-problems.md`);
+    const problems = node.files.runFiles()[`${folder}/result-problems.md`] ?? '';
+    expect(problems).toContain('- runId');
+    expect(problems).toContain('exactly these five keys');
+    expect(eventsOf(node, 'job-result-invalid')[0]?.detail).toStrictEqual({ problems: ['runId'] });
+  });
+
+  it('[JOB-49] the same bad result at the next turn end ends the pass as failed bad-result with no second follow-up (invalid)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: 60 * MINUTE });
+    await runFor(world, [rig], 30_000);
+    const folder = slotOf(node).run?.runDir ?? '';
+    await value(node.files.runs.write(folder, 'result.json', resultText('other')));
+    rig.sim.view = { kind: 'turn-ended' };
+    await tick(rig);
+    await tick(rig);
     expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('bad-result');
+    expect(rig.sim.nudges).toHaveLength(1);
     expect(slotOf(node).failedInRow).toBe(1);
   });
 
@@ -557,6 +582,90 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     const sweep = one('sweep');
     await tick(sweep.rig);
     expect(sweep.rig.sim.board.reads).toBe(0);
+  });
+
+  it('[JOB-44] a triage pass whose runner take leaves no model work ends with no send, the outcome completed and the count in the summary (valid)', async () => {
+    const world = jobWorld({ issues: [sampleIssue({ number: 1, labels: ['priority:P1'] })] });
+    const node = jobNode(world, jobSlot('triage'));
+    const rig = simRig(node, { config: TAKES });
+    rig.sim.board.issues = [boardIssue(1, ['priority:P1'])];
+    await tick(rig);
+    expect(rig.sim.sends).toHaveLength(0);
+    const ended = eventsOf(node, 'pass-ended')[0]?.detail;
+    expect(ended?.['outcome']).toBe('completed');
+    expect(ended?.['cause']).toBeNull();
+    expect(ended?.['summary']).toBe('the runner took 1 issues into plan; no model work');
+    expect(slotOf(node).failedInRow).toBe(0);
+    expect(world.tracker.labelsOf(1)).toContain('stage:plan');
+    expect(rig.sim.clears).toHaveLength(1);
+  });
+
+  it('[JOB-45] the same rig with one issue that has no priority sends the order, and a rig with the take off sends it for a prioritized issue (invalid)', async () => {
+    const world = jobWorld({ issues: [sampleIssue({ number: 1, labels: [] })] });
+    const node = jobNode(world, jobSlot('triage'));
+    const rig = simRig(node, { config: TAKES });
+    rig.sim.board.issues = [boardIssue(1, [])];
+    await tick(rig);
+    expect(rig.sim.sends).toHaveLength(1);
+    expect(eventsOf(node, 'pass-ended')).toHaveLength(0);
+    const off = jobWorld({ issues: [sampleIssue({ number: 1, labels: ['priority:P1'] })] });
+    const offNode = jobNode(off, jobSlot('triage'));
+    const offRig = simRig(offNode, {
+      config: { ...TAKES, intake: { runnerTakes: false, skipIdlePass: true } },
+    });
+    offRig.sim.board.issues = [boardIssue(1, ['priority:P1'])];
+    await tick(offRig);
+    expect(offRig.sim.sends).toHaveLength(1);
+    expect(off.tracker.labelsOf(1)).not.toContain('stage:plan');
+  });
+
+  it('[JOB-46] a bad result and a good result after the repair end the pass as completed with failedInRow 0 (valid)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    rig.sim.result = 'bad';
+    rig.sim.onNudge = () => {
+      rig.sim.result = 'completed';
+    };
+    await runFor(world, [rig], 3 * MINUTE);
+    expect(rig.sim.nudges).toHaveLength(1);
+    expect(rig.sim.nudges[0]?.problemsFile).toContain('result-problems.md');
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['outcome']).toBe('completed');
+    expect(slotOf(node).failedInRow).toBe(0);
+  });
+
+  it('[JOB-47] a pass that used its no-result nudge and then writes a bad result fails bad-result at once with no second follow-up (exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    rig.sim.result = 'missing';
+    rig.sim.onNudge = () => {
+      rig.sim.result = 'bad';
+    };
+    await runFor(world, [rig], 3 * MINUTE);
+    expect(rig.sim.nudges).toHaveLength(1);
+    expect(rig.sim.nudges[0]?.problemsFile).toBeUndefined();
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('bad-result');
+    expect(eventsOf(node, 'job-result-invalid')).toHaveLength(1);
+  });
+
+  it('[JOB-48] the invalid-result event and the problems file hold field names only, never the text of the result (invalid, exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: 60 * MINUTE });
+    await runFor(world, [rig], 30_000);
+    const run = slotOf(node).run;
+    const long = JSON.stringify({
+      version: 1,
+      runId: run?.runId,
+      outcome: 'completed',
+      summary: 'x'.repeat(600),
+      note: 'none',
+    });
+    await value(node.files.runs.write(run?.runDir ?? '', 'result.json', long));
+    rig.sim.view = { kind: 'turn-ended' };
+    await tick(rig);
+    expect(eventsOf(node, 'job-result-invalid')[0]?.detail).toStrictEqual({
+      problems: ['summary'],
+    });
+    expect(JSON.stringify(node.log.events)).not.toContain('xxxxxxxxxx');
+    const problems = node.files.runFiles()[`${run?.runDir ?? ''}/result-problems.md`] ?? '';
+    expect(problems).not.toContain('xxxxxxxxxx');
+    expect(problems).toContain('- summary');
   });
 
   it('[JOB-25] a slow tick never runs twice for one slot (valid)', async () => {

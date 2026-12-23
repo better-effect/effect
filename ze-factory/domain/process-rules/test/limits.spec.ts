@@ -359,10 +359,10 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(broken.missing).toContain('failed-runs');
   });
 
-  it('[ADLI-40] the real limits file gives the triage 10 minutes as 600000 ms next to the sweep of 5 minutes, a text without the line takes 10 minutes and names the key as missing, and TIME_KEYS holds it (valid, exceptional)', () => {
-    expect(limitOf(REAL_FILE, 'triage')).toStrictEqual({ kind: 'valid', value: 600_000 });
+  it('[ADLI-40] the real limits file gives the triage 5 minutes as 300000 ms next to the sweep of 5 minutes, a text without the line takes 10 minutes and names the key as missing, and TIME_KEYS holds it (valid, exceptional)', () => {
+    expect(limitOf(REAL_FILE, 'triage')).toStrictEqual({ kind: 'valid', value: 300_000 });
     const real = limitsOf(REAL_FILE);
-    expect(real.limits.triage).toBe(600_000);
+    expect(real.limits.triage).toBe(300_000);
     expect(real.limits.sweep).toBe(300_000);
     expect(real.missing).not.toContain('triage');
     const bare = limitsOf('');
@@ -387,15 +387,16 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(limitsOf(none).limits.triage).toBe(600_000);
   });
 
-  it('[ADLI-42] the intake line of the real limits file keeps its three numbers and names the pass of the sweep and of the triage (valid)', () => {
+  it('[ADLI-42] the intake line of the real limits file keeps its numbers and names the pass of the triage and the pass of the sweep (valid)', () => {
     const line = REAL_FILE.split('\n').find((entry) => entry.startsWith('- `intake`:')) ?? '';
-    expect(line).toContain('At most 20 pickable issues in plan.');
+    expect(line).toContain('At most 60 pickable issues in plan.');
     expect(line).toContain('At least 2 for each active planner.');
-    expect(line).toContain('At most 5 new ones in one pass of the sweep or of the triage.');
+    expect(line).toContain('20 new ones in one pass of the triage');
+    expect(line).toContain('A pass of the sweep takes at most 5.');
   });
 
-  it('[ADLI-43] the intake line of the real limits file gives 20, 2 and 5 (valid)', () => {
-    expect(intakeOf(REAL_FILE)).toStrictEqual({ limit: 20, perPlanner: 2, perPass: 5 });
+  it('[ADLI-43] the intake line of the real limits file gives 60, 2 and 20 (valid)', () => {
+    expect(intakeOf(REAL_FILE)).toStrictEqual({ limit: 60, perPlanner: 2, perPass: 20 });
   });
 
   it('[ADLI-44] an intake line with a missing part, a word in place of a number or no line gives undefined, and a limit of 0 is valid (invalid, exceptional)', () => {
@@ -420,9 +421,22 @@ describe('limits of the fix program: unit tests generated from this BDD descript
       '- `other`: At most 99 pickable issues in plan. At least 9 for each active planner. At most 9 new ones in one pass.';
     expect(intakeOf(other)).toBeUndefined();
     expect(intakeOf(`${other}\n${REAL_FILE}`)).toStrictEqual({
-      limit: 20,
+      limit: 60,
       perPlanner: 2,
-      perPass: 5,
+      perPass: 20,
+    });
+  });
+
+  it('[ADLI-46] the pass number is the one before the words new ones in one, the sweep sentence does not change it, a word in its place gives undefined and a large number has no ceiling (valid, invalid, exceptional)', () => {
+    const line = (pass: string, limit = '60'): string =>
+      `- \`intake\`: At most ${limit} pickable issues in plan. At least 2 for each active planner. The room of one pass is ${pass} new ones in one pass of the triage. A pass of the sweep takes at most 5.`;
+    expect(intakeOf(line('20'))).toStrictEqual({ limit: 60, perPlanner: 2, perPass: 20 });
+    expect(intakeOf(line('many'))).toBeUndefined();
+    expect(intakeOf(line('0'))).toBeUndefined();
+    expect(intakeOf(line('100000', '100000'))).toStrictEqual({
+      limit: 100_000,
+      perPlanner: 2,
+      perPass: 100_000,
     });
   });
 });

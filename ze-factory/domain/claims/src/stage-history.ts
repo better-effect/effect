@@ -21,6 +21,23 @@ const direct: Readonly<Record<string, string>> = Object.freeze({
   queued: 'merge',
 });
 
+const OTHER_EVENT_KEYS: readonly string[] = Object.freeze([
+  'verdict-approved',
+  'verdict-changes-requested',
+  'not-ready',
+  'queue-ejected',
+  'merge-check-failed',
+  'conflict',
+  'failed-check',
+  'frozen-line-missing',
+  'merge-withdrawn',
+]);
+
+export const STAGE_EVENT_KEYS: readonly string[] = Object.freeze([
+  ...Object.freeze(Object.keys(direct)),
+  ...OTHER_EVENT_KEYS,
+]);
+
 function verdict(
   s: ItemSnapshot,
   m: ItemMarker,

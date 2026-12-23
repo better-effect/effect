@@ -11,6 +11,9 @@ import type { CandidatePorts } from './candidate-ports.ts';
 import { historyStage } from './stage-history.ts';
 
 const RESTORE_TIMEOUT_MS = 30000;
+export const PERSON_BUILT: Readonly<RegExp> = Object.freeze(
+  /\b(?:person|human)[ -](?:built|only)|\b(?:person|human) builds (?:it|this)/iu,
+);
 export const UNSTAGED_EXCLUDED_LABELS: readonly string[] = Object.freeze([
   ...SKIPPED_KINDS,
   'kind:decision',
@@ -57,13 +60,7 @@ function restore(
         holderOf(markersOf(s.issueComments), s.readAt, ports.leaseMs) !== undefined;
       if (claimed()) return undefined;
       const stage = historyStage(s);
-      if (
-        stage === undefined ||
-        /\b(?:person|human)[ -](?:built|only)|\b(?:person|human) builds (?:it|this)/iu.test(
-          s.issue.body,
-        )
-      )
-        return undefined;
+      if (stage === undefined || PERSON_BUILT.test(s.issue.body)) return undefined;
       return stage;
     };
     const stage = readyStage();
