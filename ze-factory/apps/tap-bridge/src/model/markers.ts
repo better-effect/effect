@@ -155,7 +155,10 @@ export function byText(maker: Maker, login: string): string {
 export interface Run {
   readonly maker: Maker;
   readonly issue: number | undefined;
+  readonly stage: string | undefined;
   readonly told: string;
+  readonly cost: string | undefined;
+  readonly time: string | undefined;
 }
 
 const TRACE_START = 'TRACE ';
@@ -195,10 +198,9 @@ function timeOf(value: string | undefined): readonly string[] {
   ];
 }
 
-function factsOf(fields: Readonly<Record<string, string>>): string {
+function usageOf(fields: Readonly<Record<string, string>>): string | undefined {
   const usage = [tokensOf(fields['tokens']), costOf(fields['cost'])];
-  const known = usage.some((fact) => !fact.endsWith('unknown'));
-  return [...(known ? usage : ['cost not reported']), ...timeOf(fields['agent-s'])].join(', ');
+  return usage.some((fact) => !fact.endsWith('unknown')) ? usage.join(', ') : undefined;
 }
 
 function outcomeOf(fields: Readonly<Record<string, string>>): string {
@@ -214,6 +216,9 @@ export function runOf(first: string): Run | undefined {
   return {
     maker: makerOf(first),
     issue: Number.isInteger(issue) && issue > 0 ? issue : undefined,
-    told: `${outcomeOf(fields)} — ${factsOf(fields)}`,
+    stage: fields['stage'],
+    told: outcomeOf(fields),
+    cost: usageOf(fields),
+    time: timeOf(fields['agent-s']).at(0),
   };
 }

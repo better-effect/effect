@@ -14,6 +14,33 @@ export interface RepoEvent {
 export interface StatusText {
   readonly text: string;
   readonly after: number | undefined;
+  readonly used: readonly number[];
+}
+
+export interface RunNote {
+  readonly id: number;
+  readonly number: number;
+  readonly stage: string | undefined;
+  readonly who: string;
+  readonly what: string;
+  readonly cost: string | undefined;
+  readonly time: string | undefined;
+}
+
+export interface Runs {
+  readonly runs: readonly RunNote[];
+  readonly after: number | undefined;
+}
+
+export interface Note {
+  readonly text: string;
+  readonly by: string;
+}
+
+interface Change {
+  readonly head: string;
+  readonly what?: string | undefined;
+  readonly from?: string | undefined;
 }
 
 export interface Runner {
@@ -108,33 +135,34 @@ function stageName(event: RepoEvent | undefined): string | undefined {
   return event?.label?.slice(STAGE_PREFIX.length);
 }
 
-function stageChange(fresh: readonly RepoEvent[], known: readonly RepoEvent[]): readonly string[] {
+function stageChange(fresh: readonly RepoEvent[], known: readonly RepoEvent[]): readonly Change[] {
   const added = stagesOf(fresh, 'labeled').at(-1);
   const now = stageName(added);
   if (added === undefined || now === undefined) return [];
   const left = stagesOf(fresh, 'unlabeled').findLast((event) => stageName(event) !== now);
   const earlier = stagesOf(known, 'labeled').findLast((event) => event.id < added.id);
   const from = stageName(left) ?? stageName(earlier);
-  const doing = STAGE_WORK[now] === undefined ? '' : `: ${STAGE_WORK[now]}`;
-  if (from === undefined || from === now) return [`now in **${now}**${doing}`];
+  const what = STAGE_WORK[now];
+  if (from === undefined || from === now) return [{ head: `now in ${now}`, what }];
   const back = STAGE_ORDER.indexOf(now) < STAGE_ORDER.indexOf(from);
   const bothKnown = STAGE_ORDER.includes(now) && STAGE_ORDER.includes(from);
-  const arrow = back && bothKnown ? `sent back from ${from} to **${now}**` : `${from} → **${now}**`;
-  return [`${arrow}${doing}`];
+  const head = back && bothKnown ? `sent back from ${from} to ${now}` : `${from} → ${now}`;
+  return [{ head, what, from }];
 }
 
-function waitChange(events: readonly RepoEvent[]): readonly string[] {
+function waitChange(events: readonly RepoEvent[]): readonly Change[] {
   const now = events.findLast((event) => (event.label ?? '').startsWith(WAIT_PREFIX));
   if (now === undefined) return [];
   const who = (now.label ?? '').slice(WAIT_PREFIX.length);
-  return [now.event === 'labeled' ? `**waits for the ${who}**` : `no longer waits for the ${who}`];
+  const head = now.event === 'labeled' ? `waits for the ${who}` : `no longer waits for the ${who}`;
+  return [{ head }];
 }
 
-function otherChange(events: readonly RepoEvent[]): readonly string[] {
+function otherChange(events: readonly RepoEvent[]): readonly Change[] {
   const names = events.map((event) => event.event);
   const state = ['merged', 'closed', 'reopened'].find((name) => names.includes(name));
   const decided = labelsOf(events, 'labeled', DECIDED_PREFIX).map((who) => `decided by ${who}`);
-  return [...(state === undefined ? [] : [`**${state}**`]), ...decided];
+  return [...(state === undefined ? [] : [state]), ...decided].map((head) => ({ head }));
 }
 
 function plain(text: string): string {
@@ -144,26 +172,65 @@ function plain(text: string): string {
     .trim();
 }
 
-function statusLine(
+interface Subject {
+  readonly number: number;
+  readonly title: string;
+  readonly pull: boolean;
+}
+
+function headOf(subject: Subject, repository: string, change: string): readonly string[] {
+  const title = plain(subject.title);
+  const short = title.length > TITLE_MAX ? `${title.slice(0, TITLE_MAX)}…` : title;
+  const name = `${subject.pull ? 'PR ' : ''}#${String(subject.number)}`;
+  const link = `${WEB_HOST}/${repository}/issues/${String(subject.number)}`;
+  const head = `**[${name}](${link}) · ${change}**`;
+  return short === '' ? [head] : [`${head}\\`, `*${short}*`];
+}
+
+function item(label: string, value: string | undefined): readonly string[] {
+  return value === undefined || value === '' ? [] : [`- **${label}:** ${value}`];
+}
+
+function costOf(run: RunNote | undefined): readonly string[] {
+  if (run?.cost === undefined) return item('Time', run?.time);
+  return item('Cost', [run.cost, ...(run.time === undefined ? [] : [run.time])].join(', '));
+}
+
+interface Block {
+  readonly text: string;
+  readonly used: number | undefined;
+}
+
+function makerLine(note: Note | undefined, run: RunNote | undefined): string | undefined {
+  return note === undefined || note.by === '' ? run?.who : note.by;
+}
+
+function runOfStage(run: RunNote | undefined, changes: readonly Change[]): RunNote | undefined {
+  const from = changes.find((change) => change.from !== undefined)?.from;
+  return run !== undefined && run.stage === from ? run : undefined;
+}
+
+function statusBlock(
   fresh: readonly RepoEvent[],
   known: readonly RepoEvent[],
   repository: string,
-  note: string | undefined,
-): readonly string[] {
+  more: { readonly note: Note | undefined; readonly run: RunNote | undefined },
+): readonly Block[] {
   const first = fresh[0];
   const changes = [...stageChange(fresh, known), ...waitChange(fresh), ...otherChange(fresh)];
   if (first === undefined || changes.length === 0) return [];
-  const title = plain(first.title);
-  const short = title.length > TITLE_MAX ? `${title.slice(0, TITLE_MAX)}…` : title;
-  const name = `${first.pull ? 'PR ' : ''}#${String(first.number)}`;
-  const link = `${WEB_HOST}/${repository}/issues/${String(first.number)}`;
-  return [
-    `- [**${name}**](${link}) ${changes.join(', ')} — ${short}`,
-    ...(note === undefined ? [] : [`  - ${note}`]),
+  const run = runOfStage(more.run, changes);
+  const lines = [
+    ...headOf(first, repository, changes.map((change) => change.head).join(', ')),
+    ...item('What', changes.find((change) => change.what !== undefined)?.what),
+    ...item('Last note', more.note?.text),
+    ...item('Who', makerLine(more.note, run)),
+    ...costOf(run),
   ];
+  return [{ text: lines.join('\n'), used: run?.id }];
 }
 
-export type Notes = Readonly<Record<number, string>>;
+export type Notes = Readonly<Record<number, Note>>;
 
 interface Said {
   readonly id: number;
@@ -209,12 +276,12 @@ function cut(text: string): string {
 
 export function notesOf(comments: readonly unknown[], events: readonly RepoEvent[] = []): Notes {
   const said = comments.flatMap((comment) => saidOf(comment));
-  const notes: Record<number, string> = {};
+  const notes: Record<number, Note> = {};
   for (const [index, entry] of said.entries()) {
     const told = markerText(entry.first);
     if (told === undefined || notes[entry.number] !== undefined) continue;
     const by = plain(byText(makerFor(said, index, events), entry.login));
-    notes[entry.number] = by === '' ? cut(told) : `${cut(told)} — ${by}`;
+    notes[entry.number] = { text: cut(told), by: by.replace(/^by /u, '') };
   }
   return notes;
 }
@@ -224,21 +291,29 @@ export function statusText(
   after: number | undefined,
   repository: string,
   notes: Notes = {},
+  runs: readonly RunNote[] = [],
 ): StatusText {
   const newest = Math.max(after ?? 0, ...events.map((event) => event.id));
-  if (after === undefined) return { text: '', after: events.length === 0 ? undefined : newest };
+  if (after === undefined) {
+    return { text: '', after: events.length === 0 ? undefined : newest, used: [] };
+  }
   const known = events.filter(watched).toSorted((left, right) => left.id - right.id);
   const fresh = known.filter((event) => event.id > after);
   const numbers = [...new Set(fresh.map((event) => event.number))];
-  const lines = numbers.flatMap((number) =>
-    statusLine(
+  const blocks = numbers.flatMap((number) => {
+    const near = siblingsOf(events, number);
+    return statusBlock(
       fresh.filter((event) => event.number === number),
       known.filter((event) => event.number === number),
       repository,
-      notes[number],
-    ),
-  );
-  return { text: lines.join('\n'), after: newest };
+      { note: notes[number], run: runs.findLast((run) => near.includes(run.number)) },
+    );
+  });
+  return {
+    text: blocks.map((block) => block.text).join('\n\n'),
+    after: newest,
+    used: blocks.flatMap((block) => (block.used === undefined ? [] : [block.used])),
+  };
 }
 
 const FREE = 'free';
@@ -341,24 +416,45 @@ export function runnerText(
   return names.flatMap((name) => changeLine(name, before[name], now[name], repository)).join('\n');
 }
 
-export function runText(
-  comments: readonly unknown[],
-  after: number | undefined,
-  repository: string,
-): StatusText {
+export function runsOf(comments: readonly unknown[], after: number | undefined): Runs {
   const said = comments.flatMap((comment) => saidOf(comment));
   const newest = Math.max(after ?? 0, ...said.map((entry) => entry.id));
-  if (after === undefined) return { text: '', after: said.length === 0 ? undefined : newest };
-  const lines = said
+  if (after === undefined) return { runs: [], after: said.length === 0 ? undefined : newest };
+  const runs = said
     .filter((entry) => entry.id > after)
     .toSorted((left, right) => left.id - right.id)
     .flatMap((entry) => {
       const run = runOf(entry.first);
       if (run === undefined) return [];
-      const number = run.issue ?? entry.number;
-      const link = `[**#${String(number)}**](${WEB_HOST}/${repository}/issues/${String(number)})`;
-      const who = plain(byText(run.maker, entry.login)).replace(/^by /u, '');
-      return [`- ${link} run ended — ${who}: ${plain(run.told)}`];
+      return [
+        {
+          id: entry.id,
+          number: run.issue ?? entry.number,
+          stage: run.stage,
+          who: plain(byText(run.maker, entry.login)).replace(/^by /u, ''),
+          what: plain(run.told),
+          cost: run.cost,
+          time: run.time,
+        },
+      ];
     });
-  return { text: lines.join('\n'), after: newest };
+  return { runs, after: newest };
+}
+
+export function runText(
+  runs: readonly RunNote[],
+  repository: string,
+  events: readonly RepoEvent[] = [],
+): string {
+  return runs
+    .map((run) => {
+      const title = events.find((event) => event.number === run.number)?.title ?? '';
+      return [
+        ...headOf({ number: run.number, title, pull: false }, repository, 'run ended'),
+        ...item('What', run.what),
+        ...item('Who', run.who),
+        ...costOf(run),
+      ].join('\n');
+    })
+    .join('\n\n');
 }

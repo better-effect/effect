@@ -6,6 +6,7 @@ import {
   rosterOf,
   runnerText,
   runText,
+  runsOf,
   sameRoster,
   statusText,
 } from './model/feeds.ts';
@@ -78,15 +79,18 @@ export function feedOf(input: FeedInput): (state: BridgeState) => Promise<Pass> 
     const said = await input.comments();
     const comments = said.kind === 'ok' ? said.value : [];
     const events = eventsOf(read.value);
-    const next = statusText(events, state.events, input.repository, notesOf(comments, events));
-    const runs = runText(comments, state.traces, input.repository);
+    const ran = runsOf(comments, state.traces);
+    const notes = notesOf(comments, events);
+    const next = statusText(events, state.events, input.repository, notes, ran.runs);
+    const alone = ran.runs.filter((run) => !next.used.includes(run.id));
+    const runs = { text: runText(alone, input.repository, events), after: ran.after };
     if (next.after === state.events && runs.after === state.traces) {
       return { state, failure: undefined };
     }
     const text =
       state.events === undefined
         ? `The bridge watches ${input.repository}. Changes show here.`
-        : [next.text, runs.text].filter((part) => part !== '').join('\n');
+        : [next.text, runs.text].filter((part) => part !== '').join('\n\n');
     const name = `${String(next.after)}-${String(runs.after)}`;
     const failure = await posted(input, 'status', text, name);
     return failure === undefined
