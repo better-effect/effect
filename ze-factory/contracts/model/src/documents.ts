@@ -282,6 +282,7 @@ export type ResultRequest =
       readonly kind: 'run-tests';
       readonly specs: readonly string[];
       readonly at?: string;
+      readonly base?: 'origin/main' | 'issue-branch' | 'issue-branch-merged-with-main';
       readonly patch?: string;
     }
   | {

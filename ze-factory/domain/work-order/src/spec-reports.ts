@@ -8,7 +8,7 @@ import type { InputFile } from './inputs.ts';
 import { specProblem } from './run-rules.ts';
 import { scratchOf } from './scratch-request.ts';
 import type { ScratchContext, ScratchTarget } from './scratch-request.ts';
-import { runSpec } from './spec-run.ts';
+import { runSpecs } from './spec-run.ts';
 import type { SpecRun } from './spec-run.ts';
 import { reportOf, UPFRONT_NAMES } from './test-report.ts';
 
@@ -48,21 +48,6 @@ export function earlierRedSha(
     .find((sha): sha is string => sha !== undefined && before(sha));
 }
 
-function runs(
-  context: ScratchContext,
-  place: { readonly tree: string; readonly where: string },
-  specs: readonly string[],
-): Op<readonly SpecRun[] | undefined> {
-  return op('spec-reports-runs')(async (ctx) => {
-    const done: SpecRun[] = [];
-    for (const spec of specs) {
-      done.push(await ctx.use(runSpec(context, place, spec)));
-      if (context.signal.aborted) return undefined;
-    }
-    return done;
-  });
-}
-
 function earlierRuns(
   context: ScratchContext,
   target: ScratchTarget,
@@ -79,7 +64,7 @@ function earlierRuns(
       return { runs: [], why: scratch.failed[0] ?? 'no scratch worktree' };
     }
     const where = `a scratch worktree \`${path}\` at \`${input.sha}\`, the tests commit of the earlier RED READY`;
-    const done = await ctx.use(runs(context, { tree: path, where }, input.specs));
+    const done = await ctx.use(runSpecs(context, { tree: path, where }, input.specs));
     return done === undefined ? undefined : { runs: done, why: undefined };
   });
 }
@@ -118,7 +103,7 @@ function ownRuns(
     const headRead = await ctx.use(attemptGit(context.git.head(tree)));
     const head = headRead.ok ? headRead.value : 'unknown';
     const done = await ctx.use(
-      runs(context, { tree, where: `the worktree of your order, at \`${head}\`` }, specs),
+      runSpecs(context, { tree, where: `the worktree of your order, at \`${head}\`` }, specs),
     );
     if (done === undefined) return undefined;
     const log = await ctx.use(attemptGit(context.git.log(tree, 'origin/main..HEAD')));

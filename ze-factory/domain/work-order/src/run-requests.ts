@@ -7,8 +7,7 @@ import type { Gathered, InputRequest, RequestContext, RequestRun } from './reque
 import { namesOfRound, runTargetProblems, runTestsProblems, targetLogName } from './run-rules.ts';
 import { runTreeOf } from './run-tree.ts';
 import type { RunTree } from './run-tree.ts';
-import { runSpec } from './spec-run.ts';
-import type { SpecRun } from './spec-run.ts';
+import { runSpecs } from './spec-run.ts';
 import { listedProjects, projectsText, runTarget } from './target-run.ts';
 import { reportOf } from './test-report.ts';
 
@@ -37,21 +36,6 @@ function headOf(context: RequestContext, tree: string): Op<string> {
   return op('run-head')(async (ctx) => {
     const head = await ctx.use(attemptGit(context.git.head(tree)));
     return head.ok ? head.value : 'unknown';
-  });
-}
-
-function runSpecs(
-  context: RequestContext,
-  place: { readonly tree: string; readonly where: string },
-  specs: readonly string[],
-): Op<readonly SpecRun[] | undefined> {
-  return op('run-specs')(async (ctx) => {
-    const done: SpecRun[] = [];
-    for (const spec of specs) {
-      done.push(await ctx.use(runSpec(context, place, spec)));
-      if (context.signal.aborted) return undefined;
-    }
-    return done;
   });
 }
 
@@ -133,7 +117,7 @@ export function gatherRun(
         context,
         run,
         request.kind === 'run-tests'
-          ? { at: request.at, patch: request.patch }
+          ? { at: request.at, base: request.base, patch: request.patch }
           : { at: undefined, patch: undefined },
       ),
     );

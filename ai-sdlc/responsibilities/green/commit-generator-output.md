@@ -8,7 +8,7 @@
 
 <do>
 
-- Run the generator.
+- Ask the director to run the generator with a `run-target` request for the target that the plan names, and read its log. Put the files that it writes into the patch of your `change`.
 - Commit its output in its own commit.
 - Name the generator command in the PR body: add the effect `edit-pr-body` with the whole new body in a file of the run folder.
 

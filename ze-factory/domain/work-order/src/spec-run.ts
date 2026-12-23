@@ -133,3 +133,18 @@ export function runSpec(
     return { ...base, code: ran.output.code, note: noteOf(read), read, output };
   });
 }
+
+export function runSpecs(
+  context: SpecContext,
+  place: { readonly tree: string; readonly where: string },
+  specs: readonly string[],
+): Op<readonly SpecRun[] | undefined> {
+  return op('run-specs')(async (ctx) => {
+    const done: SpecRun[] = [];
+    for (const spec of specs) {
+      done.push(await ctx.use(runSpec(context, place, spec)));
+      if (context.signal.aborted) return undefined;
+    }
+    return done;
+  });
+}

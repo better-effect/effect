@@ -24,6 +24,7 @@ import {
   refusalText,
 } from './result-files.ts';
 import type { FactReader, FileFact } from './result-files.ts';
+import { runRequestProblemsOf } from './run-rules.ts';
 import { changeScopeProblems, changeShapeProblems } from './result-change.ts';
 import { isResultFile, resultProblems, withDefaultEffects } from './result-schema.ts';
 
@@ -166,6 +167,8 @@ function noEffectsMessage(result: ResultFile, ctx: ResultContext): string {
 
 function requestProblems(result: ResultFile): readonly ResultProblem[] {
   const count = (result.requests ?? []).length;
+  const own = runRequestProblemsOf(result.requests ?? []);
+  if (own.length > 0) return own;
   if (result.change !== undefined) return changeShapeProblems(result, count);
   if (result.outcome === 'needs-input' && count === 0) {
     return [{ path: '/requests', message: 'needs-input names at least one request' }];
