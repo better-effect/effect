@@ -14,7 +14,7 @@ import type { TrackerPort } from '@better-effect/zf-ports';
 import { bench } from './fake-bench.ts';
 import { searchIssues } from './fake-search.ts';
 import { fakeReviewMethods } from './fake-review-methods.ts';
-import { endedOf } from './fake-tracker-types.ts';
+import { endedOf, ownPull } from './fake-tracker-types.ts';
 import type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker-types.ts';
 import {
   READS,
@@ -136,7 +136,11 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       ),
     openPullOf: (branch) =>
       inv('openPullOf', [branch], () =>
-        ok([...pulls.values()].find((p) => p.branch === branch && p.state === 'open')?.number),
+        ok(
+          [...pulls.values()].find(
+            (p) => p.branch === branch && p.state === 'open' && ownPull(p, seed.repository),
+          )?.number,
+        ),
       ),
     endedPullOf: (branch) =>
       inv('endedPullOf', [branch], () =>

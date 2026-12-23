@@ -57,10 +57,15 @@ export interface FakeTracker extends TrackerPort {
   addComment: (n: number, comment: TrackerComment) => void;
 }
 
+export function ownPull(pull: PullSnapshot, repository: string): boolean {
+  return pull.headRepository.toLowerCase() === repository.toLowerCase();
+}
+
 export function endedOf(list: readonly PullSnapshot[], repository: string): EndedPull | undefined {
-  if (list.some((p) => p.state === 'open' && p.headRepository === repository)) return undefined;
-  const ended = list
-    .filter((p) => p.state !== 'open')
+  const own = list.filter((p) => ownPull(p, repository));
+  if (own.some((p) => p.state === 'open')) return undefined;
+  const ended = own
+    .filter((p) => p.trusted)
     .toSorted((a, b) => b.number - a.number)
     .at(0);
   if (ended === undefined || ended.state === 'open') return undefined;
@@ -69,7 +74,7 @@ export function endedOf(list: readonly PullSnapshot[], repository: string): Ende
     state: ended.state,
     closedAt: ended.closedAt ?? '',
     headRepository: ended.headRepository,
-    crossRepository: ended.headRepository !== repository,
+    crossRepository: false,
     ...(ended.mergedAt === undefined ? {} : { mergedAt: ended.mergedAt }),
   };
 }
