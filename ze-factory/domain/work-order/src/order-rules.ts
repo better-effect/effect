@@ -41,7 +41,7 @@ const RULES_BEFORE_HOST: readonly string[] = Object.freeze([
   'Read each process file from the main clone, not from the worktree. The copy in the worktree can be older: it can name a step that the agent-director does now.',
   COMMIT_RULE,
   STEP_RULE_WRITE,
-  'When you need a read of the tracker that the inputs do not hold: answer with the outcome `needs-input`.',
+  'When you need a read of the tracker that the inputs do not hold: answer with the outcome `needs-input`. Read and search no file under a `.git` folder: its caches hold tracker comments that the inputs leave out on purpose.',
   'Never make a clone, a copy of the repository or a worktree, and never remove a worktree. The agent-director owns the worktrees.',
   'Give a token to no command. A worker session has no token.',
 ]);

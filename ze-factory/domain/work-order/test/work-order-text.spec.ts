@@ -62,6 +62,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).toContain('Never make a clone, a copy of the repository or a worktree');
     expect(text).toContain('never remove a worktree');
     expect(text).toContain('Give a token to no command');
+    expect(text).toContain('Read and search no file under a `.git` folder');
   });
 
   it('[ADWX-12] the rules tell a worker to run no gate and to read the process files from the main clone, because the copy of the worktree can be older (valid)', () => {
