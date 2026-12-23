@@ -49,6 +49,7 @@ export function failed(cause: string): Step {
 export interface RunHow {
   readonly heavy: boolean;
   readonly gate?: string;
+  readonly follows?: boolean;
   readonly env?: Environment;
   readonly cwd?: string;
 }
@@ -75,6 +76,7 @@ export function runOf(g: RunSite, name: string, command: Command, how: RunHow): 
           logFile: log,
           heavy,
           gate,
+          follows: how.follows === true,
           hang: { checkMs: times.hangMinutes * MINUTE_MS },
         }),
       ),

@@ -41,6 +41,7 @@ export function queuedExec(queue: HeavyQueue, owner: QueuedOwner, exec: Exec): E
       issue: owner.issue,
       label: labelOf(input),
       ...(input.gate === undefined ? {} : { gate: input.gate }),
+      ...(input.follows === true ? { follows: true } : {}),
     };
     const cancelled = (): boolean => owner.cancelled() || input.abort?.aborted === true;
     return op<{ errors: ExecError }>('queued-exec')(async (ctx) => {

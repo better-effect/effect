@@ -349,4 +349,53 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     expect((await vocabulary).kind).toBe('ok');
     expect(waits).toStrictEqual([0, 0, 2001]);
   });
+  it('[HVQ-50] a command with the flag follows starts before a plain command that waited first, and a command without the flag keeps its place (valid, invalid)', async () => {
+    const clock = fakeClock();
+    const log = fakeLog();
+    const queue = heavyQueue(
+      { clock, log, lanes: memoryLanes(1), shortLanes: memoryLanes(1), pid: 1, home: '/h' },
+      { width: 1, slowWaitMs: 60_000, pollMs: 1 },
+    );
+    const started: string[] = [];
+    const execOf =
+      (name: string): Exec =>
+      () =>
+        op<{ errors: ExecError }>('slow-exec')(async () => {
+          started.push(name);
+          await clock.sleep(2000);
+          return { code: 0, stdout: 'done', stderr: '' };
+        });
+    const ownerOf = (slot: string): QueuedOwner => ({
+      kind: 'gate',
+      slot,
+      issue: 7,
+      cancelled: () => false,
+      noteWait: () => op('note')(async () => Promise.resolve()),
+    });
+    const gate = { gate: 'preflight' };
+    const first = run(
+      queuedExec(queue, ownerOf('one'), execOf('first'))(input('pnpm', ['p'], gate)),
+    );
+    await clock.advance(0);
+    const plain = run(
+      queuedExec(queue, ownerOf('two'), execOf('plain'))(input('pnpm', ['p'], gate)),
+    );
+    await clock.advance(0);
+    const rerun = run(
+      queuedExec(
+        queue,
+        ownerOf('three'),
+        execOf('rerun'),
+      )(input('node', ['rstest'], { ...gate, heavy: true, follows: true })),
+    );
+    await clock.advance(0);
+    for (let step = 0; step < 8; step += 1) {
+      await clock.advance(1000);
+      await clock.advance(1);
+    }
+    expect((await first).kind).toBe('ok');
+    expect((await plain).kind).toBe('ok');
+    expect((await rerun).kind).toBe('ok');
+    expect(started).toStrictEqual(['first', 'rerun', 'plain']);
+  });
 });

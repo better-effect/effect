@@ -206,4 +206,31 @@ describe('queue state: unit tests generated from this BDD description: Given a p
     expect(hasWaiting(running, 'short')).toBe(false);
     expect(hasWaiting(drop(a.state, a.id), 'short')).toBe(false);
   });
+  it('[HVQ-49] a job that follows an earlier job of its gate goes ahead of the jobs that came before it, so a rerun does not wait behind each new preflight; a plain job of the same slot, a following job of the other group, and a following job of a slot that runs wait (valid, invalid)', () => {
+    const other = added(emptyQueue(), 'two');
+    const third = added(other.state, 'three');
+    const rerun = enqueue(
+      third.state,
+      { kind: 'gate', slot: 'one', issue: 7, label: 'rerun', follows: true },
+      0,
+      'long',
+    );
+    expect(mayStart(rerun.state, rerun.job.id, 1)).toBe(true);
+    expect(mayStart(rerun.state, other.id, 1)).toBe(false);
+    expect(aheadOf(rerun.state, rerun.job.id)).toBe(0);
+    expect(aheadOf(rerun.state, other.id)).toBe(1);
+    expect(aheadOf(rerun.state, third.id)).toBe(2);
+    const plain = added(third.state, 'one', 'again');
+    expect(mayStart(plain.state, plain.id, 1)).toBe(false);
+    const short = enqueue(
+      third.state,
+      { kind: 'gate', slot: 'one', issue: 7, label: 'rerun', follows: true },
+      0,
+      'short',
+    );
+    expect(aheadOf(short.state, other.id)).toBe(0);
+    const busy = start(rerun.state, other.id);
+    expect(mayStart(busy, rerun.job.id, 1)).toBe(false);
+    expect(aheadOf(busy, rerun.job.id)).toBe(1);
+  });
 });

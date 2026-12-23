@@ -11,6 +11,7 @@ export interface HeavyRequest {
   readonly issue: number;
   readonly label: string;
   readonly gate?: string;
+  readonly follows?: boolean;
 }
 export interface HeavyJob extends HeavyRequest {
   readonly id: number;
@@ -29,6 +30,12 @@ export interface Enqueued {
 }
 
 const MS_PER_MINUTE = 60_000;
+
+function inOrder(state: QueueState): readonly HeavyJob[] {
+  const going = state.waiting.filter((job) => job.follows === true);
+  const fresh = state.waiting.filter((job) => job.follows !== true);
+  return [...going, ...fresh];
+}
 
 export function emptyQueue(): QueueState {
   return { waiting: [], running: [], nextID: 1 };
@@ -57,7 +64,7 @@ function startable(state: QueueState, group: HeavyGroup): readonly HeavyJob[] {
     state.running.filter((job) => sameGroup(job, group)).map((job) => job.slot),
   );
   const chosen: HeavyJob[] = [];
-  for (const job of state.waiting) {
+  for (const job of inOrder(state)) {
     if (!sameGroup(job, group) || slots.has(job.slot)) continue;
     slots.add(job.slot);
     chosen.push(job);
@@ -101,8 +108,9 @@ export function waitingSinceOf(state: QueueState, slot: string): number | undefi
 export function aheadOf(state: QueueState, id: number): number {
   const job = state.waiting.find((candidate) => candidate.id === id);
   if (job === undefined) return 0;
-  const before = state.waiting
-    .slice(0, state.waiting.indexOf(job))
+  const ordered = inOrder(state);
+  const before = ordered
+    .slice(0, ordered.indexOf(job))
     .filter((candidate) => sameGroup(candidate, job.group));
   return runningIn(state, job.group) + before.length;
 }

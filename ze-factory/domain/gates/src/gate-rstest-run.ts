@@ -39,7 +39,12 @@ export function rstestRun(g: Gate, input: RstestRun): Op<RstestRead> {
   return op('gate-rstest-run')(async (ctx) => {
     const command = rstestCommand(input.rstest, input.paths, input.config);
     const ran = await ctx.use(
-      runOf(g, input.name, command, { heavy: true, gate: 'preflight', cwd: input.cwd }),
+      runOf(g, input.name, command, {
+        heavy: true,
+        gate: 'preflight',
+        follows: true,
+        cwd: input.cwd,
+      }),
     );
     if (ran.fault !== undefined) return { kind: 'fault', why: ran.fault.message };
     const read = readReport(ran.stdout.split(/\r?\n/u));
