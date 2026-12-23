@@ -4,8 +4,13 @@ import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { PromptError } from '@better-effect/zf-model';
 
+export interface TerminalInput extends NodeJS.ReadableStream {
+  readonly isTTY?: boolean;
+  readonly setRawMode?: (mode: boolean) => unknown;
+}
+
 export interface Streams {
-  readonly input: NodeJS.ReadableStream;
+  readonly input: TerminalInput;
   readonly output: NodeJS.WritableStream;
 }
 

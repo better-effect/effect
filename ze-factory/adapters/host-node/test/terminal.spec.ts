@@ -4,6 +4,11 @@ import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
 import { terminalPrompter } from '../src/airlocks/terminal.ts';
 import { PromptError } from '@better-effect/zf-model';
+import { MENU_HINT, MENU_START, keysOf, menuLines, menuStep } from '../src/menu-keys.ts';
+import type { MenuState } from '../src/menu-keys.ts';
+
+const UP = '\u001B[A';
+const DOWN = '\u001B[B';
 
 function streams(): {
   readonly input: PassThrough;
@@ -60,6 +65,61 @@ describe('terminal: unit tests generated from this BDD description: Given input 
     if (third.kind !== 'failure') return unreachable(`expected a failure, got ${third.kind}`);
     expect(third.error.message).toBe('input ended');
     expect(io.text()).toBe('A? B? C? ');
+    return undefined;
+  });
+
+  it('[ADTM-05] the keys of a menu move the pointer with a wrap, mark and unmark an option, and end the menu (valid)', () => {
+    const press = (keys: string): MenuState => {
+      let state = MENU_START;
+      for (const key of keysOf(keys)) state = menuStep(state, key, 3);
+      return state;
+    };
+    expect(keysOf(`${DOWN}a ${UP}`)).toStrictEqual([DOWN, 'a', ' ', UP]);
+    expect(press(`${DOWN}${DOWN}${DOWN}`).at).toBe(0);
+    expect(press(UP).at).toBe(2);
+    expect(press('jjk').at).toBe(1);
+    expect(press(`${UP} ${DOWN} `).picked).toStrictEqual([0, 2]);
+    expect(press('  ').picked).toStrictEqual([]);
+    expect(press(' \r').end).toBe('done');
+    expect(press('\u0003').end).toBe('stopped');
+    expect(press('\r ').picked).toStrictEqual([]);
+    expect(menuLines('Which?', ['a', 'b'], press(`${DOWN} `))).toStrictEqual([
+      `Which? ${MENU_HINT}`,
+      '  [ ] a',
+      '> [x] b',
+    ]);
+  });
+
+  it('[ADTM-06] a terminal input gets the menu and gives the marked places, the raw mode ends after it, and the next question still reads a line (valid)', async () => {
+    const io = streams();
+    const modes: boolean[] = [];
+    const input = Object.assign(io.input, {
+      isTTY: true,
+      setRawMode: (mode: boolean) => modes.push(mode),
+    });
+    const prompter = terminalPrompter({ input, output: io.output });
+    input.write(`${DOWN} ${DOWN}${DOWN} \r`);
+    const chosen = await runOp(prompter.choose('Which?', ['a', 'b', 'c', 'd']));
+    expect(chosen).toStrictEqual({ kind: 'ok', value: [1, 3] });
+    expect(modes).toStrictEqual([true, false]);
+    expect(io.text()).toContain('  [x] d\n');
+    input.write('go\n');
+    expect(await runOp(prompter.ask('Go?'))).toStrictEqual({ kind: 'ok', value: 'go' });
+    prompter.close();
+  });
+
+  it('[ADTM-07] an input that is no terminal gets no menu, and Ctrl+C in a menu fails with a PromptError (invalid, exceptional)', async () => {
+    const piped = streams();
+    const none = await runOp(terminalPrompter(piped).choose('Which?', ['a']));
+    expect(none).toStrictEqual({ kind: 'ok', value: undefined });
+    expect(piped.text()).toBe('');
+    const io = streams();
+    const input = Object.assign(io.input, { isTTY: true, setRawMode: () => undefined });
+    input.write(' \u0003');
+    const stopped = await runOp(terminalPrompter({ input, output: io.output }).choose('W?', ['a']));
+    if (stopped.kind !== 'failure') return unreachable(`expected a failure, got ${stopped.kind}`);
+    expect(stopped.error).toBeInstanceOf(PromptError);
+    expect(stopped.error.message).toBe('input ended');
     return undefined;
   });
 });

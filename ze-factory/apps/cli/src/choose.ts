@@ -6,19 +6,12 @@ import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
 import { decodeJobLines } from './choose-jobs.ts';
-import type {
-  CheckFailed,
-  StateError,
-  Answer,
-  AnswerLine,
-  JobLine,
-  WorkState,
-} from '@better-effect/zf-model';
+import { ALL_STAGES, askStages } from './choose-stages.ts';
+import type { CheckFailed, StateError, Answer, AnswerLine, JobLine } from '@better-effect/zf-model';
 import {
   isoOf,
   MACHINE_PATTERN,
   PREFIX_PATTERN,
-  WORK_STATE_NAMES,
   answerProblems,
   isAnswer,
 } from '@better-effect/zf-model';
@@ -43,31 +36,13 @@ export const DEFAULT_MACHINE = 'machine';
 export const PREFIX_QUESTION =
   'Prefix of your slots ([a-z][a-z0-9]{0,15}). Choose a prefix that no slot of your other session tool uses on this machine:';
 
-export const ALL_STAGES = 'all';
-export const STAGE_GROUPS: ReadonlyMap<string, readonly string[]> = new Map([
-  ['review', Object.freeze(['plan-review', 'red-review', 'code-review'])],
-  ['implementation', Object.freeze(['red', 'green'])],
-]);
-export const STAGE_OPTIONS: readonly string[] = Object.freeze([
+export {
   ALL_STAGES,
-  ...WORK_STATE_NAMES,
-  'review',
-  'implementation',
-]);
-export const STAGES_EXPECTED = `numbers from 1 to ${String(STAGE_OPTIONS.length)}, or names of the list`;
-export const STAGES_QUESTION =
-  'Which stages may these workers take? (numbers, for example 2 10) [1]:';
-
-function stageOptionLine(option: string, at: number): string {
-  const head = `  ${String(at + 1)}. ${option}`;
-  if (option === ALL_STAGES) return `${head}: every stage`;
-  const group = STAGE_GROUPS.get(option);
-  return group === undefined ? head : `${head}: ${group.join(', ')}`;
-}
-
-export const STAGE_OPTION_LINES: readonly string[] = Object.freeze(
-  STAGE_OPTIONS.map((option, at) => stageOptionLine(option, at)),
-);
+  STAGES_QUESTION,
+  STAGE_OPTION_LINES,
+  askStages,
+  stagesParser,
+} from './choose-stages.ts';
 
 export interface AskInput {
   readonly setup: boolean;
@@ -145,20 +120,6 @@ function countParser(text: string): number | undefined {
   return count !== undefined && Number.isSafeInteger(count) ? count : undefined;
 }
 
-export function stagesParser(text: string): readonly WorkState[] | typeof ALL_STAGES | undefined {
-  const lower = text.toLowerCase();
-  if (lower === '' || lower === ALL_STAGES) return ALL_STAGES;
-  const words = lower
-    .split(/[\s,]+/u)
-    .filter((word) => word !== '')
-    .map((word) => (WHOLE_NUMBER.test(word) ? (STAGE_OPTIONS[Number(word) - 1] ?? word) : word));
-  if (words.includes(ALL_STAGES)) return ALL_STAGES;
-  const named = words.flatMap((word) => STAGE_GROUPS.get(word) ?? [word]);
-  if (named.some((word) => !WORK_STATE_NAMES.some((state) => state === word))) return undefined;
-  const stages = WORK_STATE_NAMES.filter((state) => named.includes(state));
-  return stages.length === WORK_STATE_NAMES.length ? ALL_STAGES : stages;
-}
-
 function yesParser(text: string): boolean | undefined {
   const lower = text.toLowerCase();
   if (YES.includes(lower)) return true;
@@ -202,8 +163,7 @@ function harnessLines(
       );
       const chosen = models[at];
       if (chosen === undefined) break;
-      for (const line of STAGE_OPTION_LINES) prompter.say(line);
-      const stages = await ctx.use(ask(prompter, STAGES_QUESTION, stagesParser, STAGES_EXPECTED));
+      const stages = await ctx.use(askStages(prompter));
       lines.push({
         harness: kind,
         model: chosen.model,

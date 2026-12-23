@@ -8,6 +8,7 @@ import { Declined } from '@better-effect/zf-model';
 import {
   checkLine,
   confirm,
+  GO_AGAIN,
   GO_PROMPT,
   isGo,
   NO_CAP,
@@ -223,6 +224,19 @@ describe('summary: unit tests generated from this BDD description: Given the rep
     expect(found.kind).toBe('failure');
     expect(found.error).toBeInstanceOf(Declined);
     expect(found.said).toStrictEqual([NOTHING_STARTED]);
+  });
+
+  it('[AD-SUM-22] an empty answer to the go question is asked one more time: go then starts, and a second empty answer starts nothing (valid, invalid)', async () => {
+    const started = fakePrompter(['', 'go']);
+    expect((await run(confirm(started))).kind).toBe('ok');
+    expect(started.asked).toStrictEqual([GO_PROMPT, GO_AGAIN]);
+    const twice = fakePrompter(['  ', '', 'go']);
+    expect((await run(confirm(twice))).kind).toBe('failure');
+    expect(twice.asked).toStrictEqual([GO_PROMPT, GO_AGAIN]);
+    expect(twice.said).toStrictEqual([NOTHING_STARTED]);
+    const other = fakePrompter(['no', 'go']);
+    expect((await run(confirm(other))).kind).toBe('failure');
+    expect(other.asked).toStrictEqual([GO_PROMPT]);
   });
 
   it('[AD-SUM-05c] a codex line adds the warning about the config.toml of Codex, a claude line does not (valid)', () => {

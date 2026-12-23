@@ -140,6 +140,7 @@ function entryOf(): Op<number, ContributeExit> {
           trustedLogins,
         ),
       );
+    const prompter = terminalPrompter({ input: stdin, output: stdout });
     const deps: ContributeDeps = {
       env: base,
       cwd: cwd(),
@@ -147,7 +148,7 @@ function entryOf(): Op<number, ContributeExit> {
       now: () => DEFAULT_CLOCK.now(),
       restart: restartOf(base),
       exec,
-      prompter: terminalPrompter({ input: stdin, output: stdout }),
+      prompter,
       files,
       mainCloneOf: mainCloneIn({ exec, env: base }),
       userHome: homedir(),
@@ -162,7 +163,9 @@ function entryOf(): Op<number, ContributeExit> {
       slotsOf,
     };
     try {
-      const end: ContributeEnd = await ctx.use(mapError(contribute(argv.slice(2), deps), toExit));
+      const end: ContributeEnd = await ctx
+        .use(mapError(contribute(argv.slice(2), deps), toExit))
+        .finally(prompter.close);
       if (end.kind === 'done') {
         return end.code === 0 ? 0 : ctx.fail(new ContributeExit({ code: end.code, line: '' }));
       }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
-import { run } from '@better-effect/kernel';
+import { ok, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import type { UsableHarness } from '../src/checks.ts';
 import {
@@ -478,6 +478,53 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     );
     const unknown = JSON.stringify({ ...empty, lines: [{ ...line, states: ['coding'] }] });
     expect(decodeAnswer(unknown).kind).toBe('failure');
+  });
+
+  it('[AD-CHO-31] a prompter with a menu gets the stage menu and no typed stages question: the marks give the stages, no mark gives every stage, and a prompter whose menu gives nothing gets the numbered list (valid)', async () => {
+    const menus: (readonly string[])[] = [];
+    const marks = [[0, 8], [], undefined];
+    const base = fakePrompter(['', 'mbp', '1', '1', 'y', '1', '1', '1', '1', '4 6']);
+    const prompter = {
+      ...base,
+      choose: (_question: string, options: readonly string[]) => async () => {
+        menus.push(options);
+        return Promise.resolve(ok(marks[menus.length - 1]));
+      },
+    };
+    const files = fakeFiles({});
+    const result = await run(
+      readOrAsk(
+        { setup: false, login: 'octo', usable: USABLE, host: 'mbp.local' },
+        { prompter, answers: files.answers, now: () => SAMPLE_TIME },
+      ),
+    );
+    if (result.kind !== 'ok') return unreachable(`expected an answer, got ${result.kind}`);
+    expect(result.value.lines).toStrictEqual([
+      {
+        harness: 'claude',
+        model: 'claude-sonnet-5-5',
+        workers: 1,
+        states: ['plan', 'plan-review', 'red-review', 'code-review'],
+      },
+      { harness: 'claude', model: 'claude-opus-5-5', workers: 1 },
+      { harness: 'codex', model: 'gpt-6-luna', workers: 1, states: ['red', 'green'] },
+    ]);
+    expect(menus[0]).toStrictEqual([
+      'plan',
+      'plan-review',
+      'red',
+      'red-review',
+      'green',
+      'code-review',
+      'merge',
+      'decide',
+      'review: plan-review, red-review, code-review',
+      'implementation: red, green',
+    ]);
+    expect(base.asked.filter((question) => question === STAGES_QUESTION)).toHaveLength(1);
+    expect(base.said).toContain('Stages: plan, plan-review, red-review, code-review');
+    expect(base.said).toContain('Stages: every stage');
+    return undefined;
   });
 
   it('[AD-CHO-13] defaultMachine("Valorkins-MacBook-Pro.local") keeps the start and adds a hash; "1.2.3" gives "machine" (valid)', () => {
