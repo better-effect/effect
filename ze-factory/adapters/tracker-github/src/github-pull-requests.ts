@@ -21,7 +21,11 @@ import {
 
 export const FAILED_LOG_LINES = 400;
 const ENDED_FILTER =
-  '.[] | select(.isCrossRepository == false) | {number, state, closedAt, mergedAt, headRepository: .headRepository.nameWithOwner, author: .author.login, association: .authorAssociation}';
+  '.[] | select(.head.repo.full_name == .base.repo.full_name) | {number, state: (if .merged_at != null then "MERGED" elif .state == "closed" then "CLOSED" else "OPEN" end), closedAt: .closed_at, mergedAt: .merged_at, headRepository: .head.repo.full_name, author: .user.login, association: .author_association}';
+
+function ownerOf(repository: string): string {
+  return repository.split('/')[0] ?? repository;
+}
 
 function endedOf(listed: readonly ListedPull[], repository: string): EndedPull | undefined {
   const own = listed.filter((row) => row.headRepository.toLowerCase() === repository.toLowerCase());
@@ -143,18 +147,8 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
         rows(
           'ended pulls',
           [
-            'pr',
-            'list',
-            '-R',
-            repository,
-            '--head',
-            branch,
-            '--state',
-            'all',
-            '--limit',
-            '100',
-            '--json',
-            'number,state,closedAt,mergedAt,isCrossRepository,headRepository,author,authorAssociation',
+            'api',
+            `${api}/pulls?head=${encodeURIComponent(`${ownerOf(repository)}:${branch}`)}&state=all&per_page=100`,
             '--jq',
             ENDED_FILTER,
           ],

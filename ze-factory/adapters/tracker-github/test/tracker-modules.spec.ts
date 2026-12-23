@@ -346,7 +346,7 @@ describe('github tracker modules: unit tests generated from this BDD description
       row(42, 'MERGED', REPOSITORY, '2026-12-03T10:00:00Z'),
       row(43, 'CLOSED', 'eve/repo', '2026-12-04T10:00:00Z'),
     ].join('\n');
-    const { run, seen } = scripted([['pr list', rows]]);
+    const { run, seen } = scripted([['/pulls?head=', rows]]);
     const found = await githubPullRequests(context(run)).endedPullOf('issue-7')({});
     expect(found).toStrictEqual({
       kind: 'ok',
@@ -360,13 +360,16 @@ describe('github tracker modules: unit tests generated from this BDD description
       },
     });
     const args = seen[0]?.args.join(' ') ?? '';
-    expect(args).toContain('--head issue-7 --state all');
-    expect(args).toContain('isCrossRepository');
-    expect(args).toContain('author,authorAssociation');
-    expect(args).toContain('author: .author.login');
-    expect(args).toContain('select(.isCrossRepository == false)');
+    expect(args).toContain(
+      `/pulls?head=${encodeURIComponent(`${REPOSITORY.split('/')[0] ?? ''}:issue-7`)}&state=all&per_page=100`,
+    );
+    expect(args.startsWith('api ')).toBe(true);
+    expect(args).not.toContain('authorAssociation');
+    expect(args).toContain('association: .author_association');
+    expect(args).toContain('author: .user.login');
+    expect(args).toContain('select(.head.repo.full_name == .base.repo.full_name)');
     expect(seen[0]?.write).toBe(false);
-    const withOpen = scripted([['pr list', `${rows}\n${row(44, 'OPEN', REPOSITORY, null)}`]]);
+    const withOpen = scripted([['/pulls?head=', `${rows}\n${row(44, 'OPEN', REPOSITORY, null)}`]]);
     const blocked = await githubPullRequests(context(withOpen.run)).endedPullOf('issue-7')({});
     expect(blocked).toStrictEqual({ kind: 'ok', value: undefined });
   });
@@ -382,10 +385,12 @@ describe('github tracker modules: unit tests generated from this BDD description
         author,
         association,
       });
-    const mixed = scripted([['pr list', `${row(41, 'octo', 'OWNER')}\n${row(42, 'eve', 'NONE')}`]]);
+    const mixed = scripted([
+      ['/pulls?head=', `${row(41, 'octo', 'OWNER')}\n${row(42, 'eve', 'NONE')}`],
+    ]);
     const kept = await githubPullRequests(context(mixed.run)).endedPullOf('issue-7')({});
     expect(kept.kind === 'ok' ? kept.value?.number : kept.kind).toBe(41);
-    const stranger = scripted([['pr list', row(42, 'eve', 'NONE')]]);
+    const stranger = scripted([['/pulls?head=', row(42, 'eve', 'NONE')]]);
     expect(
       await githubPullRequests(context(stranger.run)).endedPullOf('issue-7')({}),
     ).toStrictEqual({
@@ -400,7 +405,7 @@ describe('github tracker modules: unit tests generated from this BDD description
     expect(bot.kind === 'ok' ? bot.value?.number : bot.kind).toBe(42);
     const noAuthor = scripted([
       [
-        'pr list',
+        '/pulls?head=',
         JSON.stringify({
           number: 43,
           state: 'CLOSED',
@@ -430,19 +435,19 @@ describe('github tracker modules: unit tests generated from this BDD description
       state: 'CLOSED',
       closedAt: '2026-12-01T10:00:00Z',
     });
-    const dropped = scripted([['pr list', `${foreign}\n${unnamed}`]]);
+    const dropped = scripted([['/pulls?head=', `${foreign}\n${unnamed}`]]);
     expect(await githubPullRequests(context(dropped.run)).endedPullOf('issue-7')({})).toStrictEqual(
       {
         kind: 'ok',
         value: undefined,
       },
     );
-    const empty = scripted([['pr list', '']]);
+    const empty = scripted([['/pulls?head=', '']]);
     expect(await githubPullRequests(context(empty.run)).endedPullOf('issue-7')({})).toStrictEqual({
       kind: 'ok',
       value: undefined,
     });
-    const bad = scripted([['pr list', '{"number":"x"}']]);
+    const bad = scripted([['/pulls?head=', '{"number":"x"}']]);
     const failed = await githubPullRequests(context(bad.run)).endedPullOf('issue-7')({});
     expect(failed.kind).toBe('failure');
   });

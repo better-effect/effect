@@ -207,6 +207,26 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'GET',
+    pattern: /^repos\/octo\/repo\/pulls\?head=octo%3A([\w-]+)&state=all&per_page=100$/u,
+    handle: (world, _args, found) =>
+      ok(
+        world.pulls
+          .filter((row) => row.branch === found[1])
+          .map(
+            (row) =>
+              `${JSON.stringify({
+                number: row.number,
+                state: 'OPEN',
+                closedAt: null,
+                mergedAt: null,
+                headRepository: REPOSITORY,
+              })}\n`,
+          )
+          .join(''),
+      ),
+  },
+  {
+    method: 'GET',
     pattern: /^repos\/octo\/repo\/actions\/runs\?/u,
     handle: () => ok(''),
   },
@@ -291,18 +311,6 @@ function issueAnswer(world: World, args: readonly string[]): ExecOutput {
 function listAnswer(world: World, args: readonly string[]): ExecOutput {
   const branch = valueAfter(args, '--head');
   const found = world.pulls.filter((row) => row.branch === branch);
-  if (valueAfter(args, '--state') === 'all') {
-    const lines = found.map((row) =>
-      JSON.stringify({
-        number: row.number,
-        state: 'OPEN',
-        closedAt: null,
-        mergedAt: null,
-        headRepository: REPOSITORY,
-      }),
-    );
-    return ok(lines.map((line) => `${line}\n`).join(''));
-  }
   const first = found.at(0);
   return ok(first === undefined ? 'null\n' : `${String(first.number)}\n`);
 }
