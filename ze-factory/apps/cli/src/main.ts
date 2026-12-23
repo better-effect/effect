@@ -46,6 +46,8 @@ import { reportLines } from './report-run.ts';
 import { restartOf } from './restart-kit.ts';
 import { supervisorEntry } from './supervisor-entry.ts';
 import { roleOf } from './supervisor.ts';
+import { baseRefOf, healer } from './supervisor-heal.ts';
+import { healOpenOf } from './supervisor-heal-open.ts';
 import {
   boardInputOf,
   ContributeExit,
@@ -321,6 +323,17 @@ function mainOptions(): {
   };
 }
 
+function supervisorHeal(): ReturnType<typeof healer> {
+  return healer({
+    open: healOpenOf({ exec: execOf(env), env, cwd: cwd() }),
+    baseRef: baseRefOf(argv.slice(2)),
+    event: (event, detail) => {
+      REPORT_LOG.event({ event, detail });
+    },
+    say: REPORT_LOG.warn,
+  });
+}
+
 if (roleOf(env, argv.slice(2)) === 'supervisor') {
   runMain(
     supervisorEntry({
@@ -328,6 +341,7 @@ if (roleOf(env, argv.slice(2)) === 'supervisor') {
       env,
       target: process,
       clock: DEFAULT_CLOCK,
+      beforeStart: supervisorHeal(),
       event: (event, detail) => {
         REPORT_LOG.event({ event, detail });
       },

@@ -67,6 +67,10 @@ export function nextStep(end: ChildEnd, input: StepInput): Step {
 }
 
 export interface SupervisorPorts {
+  readonly beforeStart?: (info: {
+    readonly restart: number;
+    readonly last: ChildEnd | undefined;
+  }) => Op<void>;
   readonly start: (restart: number) => Op<ChildEnd>;
   readonly sleep: (ms: number) => Op<void>;
   readonly personStopped: () => boolean;
@@ -78,8 +82,17 @@ export function supervise(ports: SupervisorPorts): Op<number> {
     let restart = 0;
     let backoffMs = FIRST_BACKOFF_MS;
     ports.event('supervisor-start', {});
+    let last: ChildEnd | undefined;
     for (;;) {
+      if (ports.beforeStart !== undefined) {
+        await ctx.use(ports.beforeStart({ restart, last }));
+        if (ports.personStopped()) {
+          ports.event('supervisor-end', { code: EXIT.interrupted, signal: null, restart });
+          return EXIT.interrupted;
+        }
+      }
       const end = await ctx.use(ports.start(restart));
+      last = end;
       const step = nextStep(end, { restart, personStopped: ports.personStopped(), backoffMs });
       if (step.kind === 'end') {
         ports.event('supervisor-end', { code: step.code, signal: end.signal, restart });
