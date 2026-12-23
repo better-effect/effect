@@ -150,8 +150,7 @@ function checkRevision(a: ActInput, held: Held, path: string, base: string): Op<
     const moving = () =>
       result.effects.some((e) => e.kind === 'push' || e.kind === 'swap-state-label');
     if (!change && !moving()) return inner.use(strayEdits(a, held, path));
-    const stopping = () => d.stopped(slot) || d.stopping();
-    if (stopping()) return stoppedByPerson();
+    if (d.stopped(slot)) return stoppedByPerson();
     const head = await inner.use(attempt(d.git.head(path)));
     const status = await inner.use(attempt(d.git.status(path)));
     if (head.kind !== 'ok' || status.kind !== 'ok') return stop('patch-requires-clean-worktree');
