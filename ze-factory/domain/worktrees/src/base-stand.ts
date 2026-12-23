@@ -22,6 +22,7 @@ export interface StandInput {
   readonly mayMove?: boolean;
   readonly watched?: readonly string[];
   readonly ignored?: (path: string) => boolean;
+  readonly fetched?: boolean;
 }
 
 function followed(
@@ -68,7 +69,7 @@ function pinned(
 
 export function standOnBase(git: GitPort, input: StandInput): Op<BaseStand, GitError> {
   return op<{ errors: GitError }>('stand-on-base')(async (ctx) => {
-    await ctx.use(git.fetch());
+    if (input.fetched !== true) await ctx.use(git.fetch());
     const dirty = await ctx.use(git.status(input.mainClone));
     return ctx.use(input.follow === true ? followed(git, input, dirty) : pinned(git, input, dirty));
   });

@@ -113,4 +113,13 @@ describe('base stand: unit tests generated from this BDD description: Given a ma
     expect(held.changed).toStrictEqual(['ze-factory/src/b.ts']);
     expect(moves(mixed)).toStrictEqual([]);
   });
+
+  it('[ADBS-11] a stand with fetched on reads the refs without a fetch of its own, and with fetched off it fetches once (valid, invalid)', async () => {
+    const skipped = git();
+    valueOf(await run(standOnBase(skipped, { ...INPUT, fetched: true })));
+    expect(skipped.calls.filter((call) => call.method === 'fetch')).toHaveLength(0);
+    const fetching = git();
+    valueOf(await run(standOnBase(fetching, INPUT)));
+    expect(fetching.calls.filter((call) => call.method === 'fetch')).toHaveLength(1);
+  });
 });
