@@ -1,10 +1,12 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { ok } from '@better-effect/core';
+import { err, ok } from '@better-effect/core';
 import { afterAll, afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { main } from '../src/push-checks.ts';
-import type { Tools } from '../src/push-checks.ts';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
+import { EXIT_SETUP } from '../src/exit-codes.ts';
+import { main, withSqliteRetry } from '../src/push-checks.ts';
+import type { TeedRun, Tools } from '../src/push-checks.ts';
 import type { Captured } from '../src/airlocks/hook-io.ts';
 import {
   commitAll,
@@ -70,22 +72,26 @@ function checkout(): Checkout {
   return { root, environment };
 }
 
-function teedRecorder(results: Readonly<Record<string, readonly Captured[]>> = {}): TeedRecorder {
+function teedRecorder(
+  results: Readonly<Record<string, readonly (Captured | ScriptIoError)[]>> = {},
+): TeedRecorder {
   const teed: string[] = [];
   const plain: string[] = [];
   const served = new Map<string, number>();
+  const teedRunner: TeedRun = async (command, args) => {
+    const line = [command, ...args].join(' ');
+    teed.push(line);
+    const index = served.get(line) ?? 0;
+    served.set(line, index + 1);
+    const next = results[line]?.[index] ?? CLEAN;
+    return await Promise.resolve(next instanceof ScriptIoError ? err(next) : ok(next));
+  };
   const tools: Tools = {
     run: async (command, args) => {
       plain.push([command, ...args].join(' '));
       return await Promise.resolve(ok(EXIT_CLEAN));
     },
-    runTeed: async (command, args) => {
-      const line = [command, ...args].join(' ');
-      teed.push(line);
-      const index = served.get(line) ?? 0;
-      served.set(line, index + 1);
-      return await Promise.resolve(ok(results[line]?.[index] ?? CLEAN));
-    },
+    runNx: withSqliteRetry(teedRunner),
   };
   return { tools, teed, plain };
 }
@@ -168,7 +174,7 @@ describe('[push-checks] a Nx step that hits the SQLite foreign key error runs on
   );
 
   it(
-    '[PXR-06] [regression] a tools set without runTeed runs each step once through run',
+    '[PXR-06] [regression] a tools set without runNx runs each step once through run',
     async () => {
       const commands: string[] = [];
       const tools: Tools = {
@@ -179,6 +185,25 @@ describe('[push-checks] a Nx step that hits the SQLite foreign key error runs on
       };
       expect(await push(tools)).toBe(EXIT_CLEAN);
       expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
+    },
+    GIT_TIMEOUT_MS,
+  );
+
+  it(
+    '[PXR-07] a failure result of the teed runner, on the first run or on the retry, ends the hook with the setup code',
+    async () => {
+      const cannotStart = new ScriptIoError({ message: 'pnpm: spawn pnpm ENOENT' });
+      const first = teedRecorder({ [AFFECTED_COMMAND]: [cannotStart] });
+      expect(await push(first.tools)).toBe(EXIT_SETUP);
+      expect(first.teed).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
+      expect(stderr.join('\n')).toContain('push-checks: pnpm cannot start');
+      stderr = [];
+      const second = teedRecorder({
+        [AFFECTED_COMMAND]: [{ status: 1, output: SQLITE_OUTPUT }, cannotStart],
+      });
+      expect(await push(second.tools)).toBe(EXIT_SETUP);
+      expect(second.teed).toEqual([BUILD_COMMAND, AFFECTED_COMMAND, AFFECTED_COMMAND]);
+      expect(stderr.join('\n')).toContain('push-checks: pnpm cannot start');
     },
     GIT_TIMEOUT_MS,
   );

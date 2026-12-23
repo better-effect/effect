@@ -1,4 +1,5 @@
 import { ok, run } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type { Result } from '@better-effect/core';
 import type { Captured } from './airlocks/hook-io.ts';
 import { runCapturedOp, runInheritedOp } from './airlocks/hook-io.ts';
@@ -78,14 +79,30 @@ export interface Tools {
     cwd: string,
     env?: Environment,
   ) => Promise<Result<number, ScriptIoError>>;
-  readonly runTeed?: (
+  readonly runNx?: (
     command: string,
     args: readonly string[],
     cwd: string,
     env?: Environment,
-  ) => Promise<Result<Captured, ScriptIoError>>;
+  ) => Promise<Result<number, ScriptIoError>>;
   readonly ghToken?: () => Promise<string | undefined>;
 }
+
+export type TeedRun = (
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  env?: Environment,
+) => Promise<Result<Captured, ScriptIoError>>;
+
+export const withSqliteRetry: (
+  runTeed: TeedRun,
+) => (
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  env?: Environment,
+) => Promise<Result<number, ScriptIoError>> = notImplemented;
 
 export function parsePushedRefs(text: string): readonly PushedRef[] {
   const refs: PushedRef[] = [];
