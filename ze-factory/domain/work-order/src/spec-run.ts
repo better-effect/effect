@@ -1,7 +1,13 @@
 import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GRAPH_FILE, readReport, rootsOfGraph, rstestCommand } from '@better-effect/zf-gates';
+import {
+  E2E_CONFIG,
+  GRAPH_FILE,
+  readReport,
+  rootsOfGraph,
+  rstestCommand,
+} from '@better-effect/zf-gates';
 import type { ReportRead } from '@better-effect/zf-gates';
 import type { Environment } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
@@ -63,8 +69,17 @@ export function projectRootOf(context: SpecContext, tree: string, spec: string):
   });
 }
 
-function lineOf(rstest: string, relative: string): string {
-  return rstestCommand(rstest, [relative], undefined)
+const E2E_SUFFIX = '.e2e.spec.ts';
+
+function configOf(context: SpecContext, cwd: string, relative: string): Op<string | undefined> {
+  return op('spec-config')(async (ctx) => {
+    if (!relative.endsWith(E2E_SUFFIX)) return undefined;
+    return (await ctx.use(existsIn(context, `${cwd}/${E2E_CONFIG}`))) ? E2E_CONFIG : undefined;
+  });
+}
+
+function lineOf(rstest: string, relative: string, config: string | undefined): string {
+  return rstestCommand(rstest, [relative], config)
     .map((word) => (word === rstest ? RSTEST_BIN : word))
     .join(' ');
 }
@@ -85,7 +100,8 @@ export function runSpec(
     const relative = root === '' ? spec : spec.slice(root.length + 1);
     const cwd = root === '' ? place.tree : `${place.tree}/${root}`;
     const rstest = `${context.mainClone}/${RSTEST_BIN}`;
-    const line = lineOf(rstest, relative);
+    const config = await ctx.use(configOf(context, cwd, relative));
+    const line = lineOf(rstest, relative, config);
     const base = { spec, where: place.where, cwd, line };
     if (!(await ctx.use(existsIn(context, `${place.tree}/${spec}`)))) {
       return {
@@ -105,7 +121,7 @@ export function runSpec(
         output: '',
       };
     }
-    const [program = 'node', ...args] = rstestCommand(rstest, [relative], undefined);
+    const [program = 'node', ...args] = rstestCommand(rstest, [relative], config);
     const ran = await ctx.use(
       ranOf(
         context.exec({

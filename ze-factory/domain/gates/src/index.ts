@@ -17,4 +17,4 @@ export type { StartDeps, StartFinding, StartInput } from './gate-start-check.ts'
 export { GRAPH_FILE, rootsOfGraph } from './gate-affected.ts';
 export { readReport } from './gate-rstest-report.ts';
 export type { ReportCounts, ReportFailure, ReportRead } from './gate-rstest-report.ts';
-export { rstestCommand } from './gate-rstest-run.ts';
+export { E2E_CONFIG, rstestCommand } from './gate-rstest-run.ts';
