@@ -5,7 +5,7 @@ import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect
 import { timed } from './finish-common.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { madeOf, noteBase, standHealed } from './loop-base.ts';
-import { dropBeat, noteFinished, startBeatFor } from './loop-memory.ts';
+import { dropBeat, noteFinished, pushLedger, startBeatFor } from './loop-memory.ts';
 import { patchSlot } from '@better-effect/zf-state';
 import { stuckCountAfter } from './watch.ts';
 import type { StuckReason } from './watch.ts';
@@ -221,7 +221,7 @@ export function routeFinish(
         await task.use(needsInput(context, memory, slot, result));
         return;
       case 'continued':
-        memory.ledger.push(result.summary);
+        pushLedger(memory, result.summary);
         startBeatOf(context, memory, result.claimed);
         await task.use(prepareClaimed(context, memory, result.claimed));
         return;
