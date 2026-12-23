@@ -119,7 +119,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   'no-detached-work': {
     detachedWork: [
       'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
-      'Use `s.spawn` inside a scope',
+      'Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink',
     ],
   },
   'no-dynamic-span-name': {
