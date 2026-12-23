@@ -375,6 +375,7 @@ const LIVE: ReadStatus = {
   failure: undefined,
   limit: { remaining: 4711, limit: 5000, resetAt: undefined },
   nextAt: NOW + 18 * SECOND_MS,
+  failures: 0,
 };
 
 const TABS: readonly TabName[] = ['overview', 'runners', 'prs', 'runs', 'events', 'diagnostics'];
