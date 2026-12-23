@@ -158,7 +158,6 @@ export function listedScratches(
 
 function stillUsable(context: ScratchContext, listed: ListedScratch): Op<boolean> {
   return op('scratch-still-usable')(async (ctx) => {
-    if (listed.base === 'issue-branch-merged-with-main') return true;
     const status = await ctx.use(attemptGit(context.git.status(listed.path)));
     return status.ok && status.value.length === 0;
   });

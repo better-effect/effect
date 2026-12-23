@@ -39,6 +39,13 @@ function headOf(context: RequestContext, tree: string): Op<string> {
   });
 }
 
+function unpatchedTree(context: RequestContext, path: string, patch: string | undefined): Op<void> {
+  return op('run-tree-unpatch')(async (ctx) => {
+    if (patch === undefined) return;
+    await ctx.use(attemptGit(context.git.applyPatch(path, patch, true)));
+  });
+}
+
 function gatherTests(
   context: RequestContext,
   tree: Extract<RunTree, { kind: 'tree' }>,
@@ -123,10 +130,14 @@ export function gatherRun(
     );
     if (tree.kind === 'stopped') return { files: [], failed: [], stopped: true };
     if (tree.kind === 'refused') return refused(request, name, tree.why);
-    return ctx.use(
+    const gathered = await ctx.use(
       request.kind === 'run-tests'
         ? gatherTests(context, tree, request, slot)
         : gatherTarget(context, tree, request, slot),
     );
+    if (tree.patched && request.kind === 'run-tests') {
+      await ctx.use(unpatchedTree(context, tree.path, request.patch));
+    }
+    return gathered;
   });
 }
