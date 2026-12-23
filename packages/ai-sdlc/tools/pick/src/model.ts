@@ -60,7 +60,6 @@ export const PRIORITY_ORDER: readonly string[] = Object.freeze([
 ]);
 export const DEFAULT_PRIORITY = 'priority:P2';
 export const DEFAULT_LIMIT = 5;
-export const LATE_ROUND = 3;
 export const STALE_HINT = 'free claim ref: delete it, then claim';
 export const OWN_HINT = 'your claim: continue at its step';
 export const VENDOR_PREFIXES: readonly (readonly [string, string])[] = Object.freeze([
@@ -162,10 +161,6 @@ export function vendorOf(model: string): string {
   return found === undefined ? model : found[1];
 }
 
-export function claimRef(state: string, issue: number): string {
-  return `claim/${state}-${String(issue)}`;
-}
-
 export function issueOfPull(pull: PullRequest): number | undefined {
   const closes = CLOSES_PATTERN.exec(pull.body);
   if (closes?.[1] !== undefined) return Number(closes[1]);
@@ -217,9 +212,12 @@ function pullsByIssue(board: Board): ReadonlyMap<number, PullRequest> {
 }
 
 function takes(issue: Issue, state: string | undefined, worker: Worker): state is string {
+  const taken =
+    state !== undefined &&
+    worker.states.some((wanted) => wanted === state || wanted.startsWith(`${state}:`));
   return (
     state !== undefined &&
-    worker.states.includes(state) &&
+    taken &&
     !issue.labels.includes(WAIT_LABEL) &&
     !issue.labels.some((name) => SKIPPED_KINDS.includes(name)) &&
     !represented(issue, worker.vendor) &&
