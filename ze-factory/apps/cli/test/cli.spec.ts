@@ -1117,7 +1117,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(await finished(files.state.holder())).toBeUndefined();
   });
 
-  it('[AD-CLI-46] --report reads the rotated event log first and the current one after it, so a rotation loses no run of the window (valid)', async () => {
+  it('[AD-CLI-46] --report reads the rotated event files from the oldest to the newest and the current one last, so a rotation loses no run of the window (valid)', async () => {
     const home = `${USER_HOME}/.better-effect/agent-director`;
     const endedAt = (runName: string, at: string): string =>
       JSON.stringify({
@@ -1135,12 +1135,13 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         },
       });
     const files = filesOf({
+      [`${home}/events.2.jsonl`]: `${endedAt('octo/mbp/w1@20261218T080000Z', '2026-12-18T08:30:00.000Z')}\n`,
       [`${home}/events.1.jsonl`]: `${endedAt('octo/mbp/w1@20261218T090000Z', '2026-12-18T09:30:00.000Z')}\n`,
       [`${home}/events.jsonl`]: `${endedAt('octo/mbp/w1@20261218T093000Z', '2026-12-18T09:55:00.000Z')}\n`,
     });
     const found = await started([...WITH_CONFIG, '--report'], [], { files });
     expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });
-    expect(found.prompter.said.join('\n')).toMatch(/^red +2 +0 +0 +0 +0 +0 +2$/mu);
+    expect(found.prompter.said.join('\n')).toMatch(/^red +3 +0 +0 +0 +0 +0 +3$/mu);
   });
 
   it('[AD-CLI-47] --status says that no runner runs when the state file is from an earlier start, and says nothing of it when a runner holds the lock or no state file exists (valid)', async () => {

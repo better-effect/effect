@@ -8,6 +8,12 @@ import { listFolder, removePathOf, renamePath, sizeOf } from './airlocks/files-i
 
 export const EVENTS_ROTATE_BYTES = 52_428_800;
 export const EVENTS_ROTATED_FILE = 'events.1.jsonl';
+export const EVENTS_KEEP = 5;
+export const EVENTS_KEEP_MAX = 50;
+
+export function eventsFileOf(index: number): string {
+  return index === 0 ? HOME_FILES.events : `events.${String(index)}.jsonl`;
+}
 
 const TEMP_NAME: Readonly<RegExp> = Object.freeze(
   /^(?:state\.json|answer\.json|stop|director\.lock)\.tmp-(\d+)-[0-9a-f]+$/u,
@@ -17,6 +23,7 @@ export interface TidyInput {
   readonly home: string;
   readonly isAlive: (pid: number) => boolean;
   readonly rotateBytes: number;
+  readonly keep?: number;
 }
 
 function deadTempFiles(names: readonly string[], isAlive: (pid: number) => boolean): string[] {
@@ -28,6 +35,21 @@ function deadTempFiles(names: readonly string[], isAlive: (pid: number) => boole
 
 function quiet(source: Op<void, StateError>): Op<void> {
   return recover(source, { StateError: (): undefined => undefined });
+}
+
+export function rotateEvents(home: string, keep: number): Op<void> {
+  return op('rotate-events')(async (ctx) => {
+    for (let index = Math.max(1, keep) - 1; index >= 0; index -= 1) {
+      await ctx.use(
+        quiet(
+          renamePath(
+            path.join(home, eventsFileOf(index)),
+            path.join(home, eventsFileOf(index + 1)),
+          ),
+        ),
+      );
+    }
+  });
 }
 
 export function tidyHome(input: TidyInput): Op<void> {
@@ -43,8 +65,7 @@ export function tidyHome(input: TidyInput): Op<void> {
       recover(sizeOf(events), { StateError: (): number | undefined => undefined }),
     );
     if (size !== undefined && size > input.rotateBytes) {
-      const rotated = path.join(input.home, EVENTS_ROTATED_FILE);
-      await ctx.use(quiet(renamePath(events, rotated)));
+      await ctx.use(rotateEvents(input.home, input.keep ?? EVENTS_KEEP));
     }
   });
 }

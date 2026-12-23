@@ -16,6 +16,7 @@ import {
   pathIsThere,
   readTextFile,
   removePathOf,
+  sizeOf,
   renamePath,
   writeAtomicFile,
   writeStrayFile,
@@ -23,7 +24,7 @@ import {
 import { freeBytesOf } from './airlocks/disk.ts';
 import { listRunsOf } from './airlocks/run-list.ts';
 import { readSafeFile } from './airlocks/safe-read.ts';
-import { EVENTS_ROTATE_BYTES, tidyHome } from './home-tidy.ts';
+import { EVENTS_KEEP, EVENTS_ROTATE_BYTES, rotateEvents, tidyHome } from './home-tidy.ts';
 import { pidOf } from './pid-text.ts';
 import { takeStale } from './stale-take.ts';
 
@@ -57,6 +58,7 @@ export interface DirectorFilesInput {
   readonly pid: number;
   readonly isAlive: (pid: number) => boolean;
   readonly rotateBytes?: number;
+  readonly keep?: number;
 }
 
 function through<Args extends readonly unknown[], A>(
@@ -155,6 +157,7 @@ function stateStore(input: DirectorFilesInput): StateStore {
               home: input.home,
               isAlive: input.isAlive,
               rotateBytes: input.rotateBytes ?? EVENTS_ROTATE_BYTES,
+              keep: input.keep ?? EVENTS_KEEP,
             }),
           );
         }
@@ -245,6 +248,28 @@ function strayFiles(): StrayFilesPort {
   };
 }
 
+function eventAppender(input: DirectorFilesInput): DirectorFiles['appendEvent'] {
+  const file = path.join(input.home, HOME_FILES.events);
+  const limit = input.rotateBytes ?? EVENTS_ROTATE_BYTES;
+  const count: { bytes: number | undefined } = { bytes: undefined };
+  return (line) =>
+    op<{ errors: StateError }>('append-event')(async (ctx) => {
+      await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));
+      const text = `${line}\n`;
+      const size = Buffer.byteLength(text);
+      count.bytes ??= await ctx.use(
+        recover(sizeOf(file), { StateError: (): number | undefined => undefined }),
+      );
+      const known = count.bytes ?? 0;
+      if (known > 0 && known + size > limit) {
+        await ctx.use(rotateEvents(input.home, input.keep ?? EVENTS_KEEP));
+        count.bytes = 0;
+      }
+      await ctx.use(appendTextFile(file, text));
+      count.bytes = (count.bytes ?? 0) + size;
+    });
+}
+
 export function directorFiles(input: DirectorFilesInput): DirectorFiles {
   return {
     readText: (file) => through('read-file', readTextFile, file),
@@ -261,10 +286,6 @@ export function directorFiles(input: DirectorFilesInput): DirectorFiles {
     state: stateStore(input),
     runs: runFolders(input),
     strays: strayFiles(),
-    appendEvent: (line) =>
-      op<{ errors: StateError }>('append-event')(async (ctx) => {
-        await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));
-        await ctx.use(appendTextFile(path.join(input.home, HOME_FILES.events), `${line}\n`));
-      }),
+    appendEvent: eventAppender(input),
   };
 }
