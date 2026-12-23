@@ -155,7 +155,7 @@ describe('git edit calls: unit tests generated from this BDD description: Given 
   );
 
   it(
-    '[ZGD-11] the named files are removed from the worktree and the index, a glob word is a literal name, a path that no file has is passed over, no path removes nothing, and a folder that is no worktree fails (valid, invalid, exceptional)',
+    '[ZGD-11] the named files are removed from the worktree and the index, a glob word is a literal name, a path that no file has is passed over, a removed file is staged already and a later stage call passes over it, no path removes nothing, and a folder that is no worktree fails (valid, invalid, exceptional)',
     async () => {
       const { tree, port } = build(lab);
       expect((await run(port.removePaths(tree, ['gone.txt', '*.txt', 'absent.txt']))).kind).toBe(
@@ -164,7 +164,15 @@ describe('git edit calls: unit tests generated from this BDD description: Given 
       expect(existsSync(path.join(tree, 'gone.txt'))).toBe(false);
       expect(existsSync(path.join(tree, 'edit.txt'))).toBe(true);
       expect(sh(lab, tree, 'diff', '--cached', '--name-status')).toBe('D\tgone.txt');
-      expect((await run(port.changedPaths(tree))).kind).toBe('ok');
+      const changed = await run(port.changedPaths(tree));
+      const names = changed.kind === 'ok' ? changed.value.map((each) => each.path) : [];
+      expect(names).toStrictEqual(['gone.txt']);
+      writeFileSync(path.join(tree, 'edit.txt'), 'two\n');
+      expect((await run(port.stagePaths(tree, ['edit.txt', 'gone.txt']))).kind).toBe('ok');
+      expect(
+        sh(lab, tree, 'diff', '--cached', '--name-status').split('\n').toSorted(),
+      ).toStrictEqual(['D\tgone.txt', 'M\tedit.txt']);
+      expect((await run(port.stagePaths(tree, ['gone.txt']))).kind).toBe('ok');
       expect((await run(port.removePaths(tree, []))).kind).toBe('ok');
       const stranger = path.join(lab.root, 'stranger-rm');
       sh(lab, lab.root, 'init', '-q', stranger);

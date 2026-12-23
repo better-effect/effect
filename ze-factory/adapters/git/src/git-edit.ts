@@ -21,6 +21,14 @@ export const STAGE_PATH_ARGS: readonly string[] = Object.freeze([
   '--',
 ]);
 
+export const KNOWN_PATH_ARGS: readonly string[] = Object.freeze([
+  '--literal-pathspecs',
+  'ls-files',
+  '-z',
+  '--cached',
+  '--others',
+  '--',
+]);
 export const REMOVE_PATH_ARGS: readonly string[] = Object.freeze([
   '--literal-pathspecs',
   'rm',
@@ -137,7 +145,11 @@ export function editMethods(input: EditInput): EditMethods {
   const stagePaths: GitPort['stagePaths'] = (cwd, paths) =>
     op<{ errors: GitError }>('git-stage-paths')(async (ctx) => {
       if (paths.length === 0) return;
-      await ctx.use(checked(cwd, [...STAGE_PATH_ARGS, ...paths]));
+      const listed = await ctx.use(checked(cwd, [...KNOWN_PATH_ARGS, ...paths]));
+      const known = new Set(listed.split('\0').filter((name) => name !== ''));
+      const present = paths.filter((name) => known.has(name));
+      if (present.length === 0) return;
+      await ctx.use(checked(cwd, [...STAGE_PATH_ARGS, ...present]));
     });
   const removePaths: GitPort['removePaths'] = (cwd, paths) =>
     op<{ errors: GitError }>('git-remove-paths')(async (ctx) => {

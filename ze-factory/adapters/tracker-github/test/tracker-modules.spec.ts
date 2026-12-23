@@ -330,6 +330,27 @@ describe('github tracker modules: unit tests generated from this BDD description
     ]);
   });
 
+  it('[ADTG-60] queuePull with the head that the checks approved merges with that head and reads no new head, so a commit that came later is refused by the tracker (valid, exceptional)', async () => {
+    const { run, seen } = scripted([]);
+    const head = 'c'.repeat(40);
+    expect(await settled(githubMergeQueue(context(run)).queuePull(9, head))).toBe('ok:undefined');
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.args).toContain('--match-head-commit');
+    expect(seen[0]?.args.at(-1)).toBe(head);
+  });
+
+  it('[ADTG-61] openPullOf asks for the cross-repository flag and takes the first pull of the own repository, so a pull of a fork with the same branch name is not taken (valid, invalid)', async () => {
+    const { run, seen } = scripted([['--head', '77\n']]);
+    const found = await githubPullRequests(context(run)).openPullOf('issue-7')({});
+    expect(found).toStrictEqual({ kind: 'ok', value: 77 });
+    const args = seen[0]?.args ?? [];
+    expect(args[args.indexOf('--json') + 1]).toBe('number,isCrossRepository');
+    expect(args.at(-1)).toBe('[.[] | select(.isCrossRepository == false)][0].number');
+    const none = scripted([['--head', 'null\n']]);
+    const absent = await githubPullRequests(context(none.run)).openPullOf('issue-7')({});
+    expect(absent).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
   it('[ADTG-36] endedPullOf asks for the pulls of the branch that are no cross-repository pulls, answers the newest ended one, and answers nothing while an own pull is open (valid, invalid)', async () => {
     const row = (number: number, state: string, repo: string, closed: string | null) =>
       JSON.stringify({

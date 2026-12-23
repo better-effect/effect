@@ -20,6 +20,7 @@ import {
 } from './tracker-decode.ts';
 
 export const FAILED_LOG_LINES = 400;
+export const OPEN_OWN_FILTER = '[.[] | select(.isCrossRepository == false)][0].number';
 const ENDED_FILTER =
   '.[] | select(.head.repo.full_name == .base.repo.full_name) | {number, state: (if .merged_at != null then "MERGED" elif .state == "closed" then "CLOSED" else "OPEN" end), closedAt: .closed_at, mergedAt: .merged_at, headRepository: .head.repo.full_name, author: .user.login, association: .author_association}';
 
@@ -133,9 +134,9 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
             '--state',
             'open',
             '--json',
-            'number',
+            'number,isCrossRepository',
             '--jq',
-            '.[0].number',
+            OPEN_OWN_FILTER,
           ]),
         ),
       );

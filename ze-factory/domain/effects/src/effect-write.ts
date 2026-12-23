@@ -192,9 +192,9 @@ function pullB(job: WriteJob, e: PullB): Out {
     case 'update-branch':
       return withPull(job, (pr) => unit(tracker.updateBranch(pr)));
     case 'queue-pr':
-      return withPull(job, (pr) => unit(tracker.queuePull(pr)));
+      return withPull(job, (pr) => unit(tracker.queuePull(pr, job.prHead)));
     case 'enqueue-pr':
-      return withPull(job, (pr) => unit(tracker.enqueuePull(pr)));
+      return withPull(job, (pr) => unit(tracker.enqueuePull(pr, job.prHead)));
     default:
       return e satisfies never;
   }

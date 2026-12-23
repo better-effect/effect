@@ -67,14 +67,14 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
           ),
         );
       }),
-    queuePull: (pr) =>
+    queuePull: (pr, head) =>
       op<{ errors: TrackerError }>('queue-pull')(async (ctx) => {
-        const sha = await ctx.use(headOf(pr));
+        const sha = head ?? (await ctx.use(headOf(pr)));
         await ctx.use(
           call(['pr', 'merge', String(pr), '-R', repository, '--auto', '--match-head-commit', sha]),
         );
       }),
-    enqueuePull: (pr) =>
+    enqueuePull: (pr, head) =>
       op<{ errors: TrackerError }>('enqueue-pull')(async (ctx) => {
         await ctx.use(call(['pr', 'merge', String(pr), '-R', repository, '--disable-auto']));
         const view = await ctx.use(
@@ -83,7 +83,7 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
         const parsed = parseJson(view);
         const row = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : undefined;
         const id = row === undefined ? undefined : textField(row, 'id');
-        const sha = row === undefined ? undefined : textField(row, 'headRefOid');
+        const sha = head ?? (row === undefined ? undefined : textField(row, 'headRefOid'));
         if (id === undefined || sha === undefined)
           return ctx.fail(unreadable('pull request id', true));
         await ctx.use(
