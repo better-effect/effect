@@ -2,10 +2,10 @@ import type { FollowUp } from '@better-effect/zf-model';
 
 export const LINE_MAX = 2_000;
 export const TEST_REQUEST =
-  'Read the work order and return text only in the run folder. Do not run any commands, builds or tests or change repository files. The director executes and verifies changes.';
+  'Read the work order and return text only in the run folder. Read and search files with your file tools, or with a shell command that only reads. Do not run builds, tests or a command that changes a file, and do not change repository files. The director executes and verifies changes.';
 
 export const CODE_REQUEST =
-  'Read the work order. Edit the files of the worktree with your file tools and write other files only in the run folder. Do not run any commands, builds or tests. Make no commit. The director commits your change and verifies it.';
+  'Read the work order. Edit the files of the worktree with your file tools and write other files only in the run folder. Read and search files with your file tools, or with a shell command that only reads. Do not run builds, tests or a command that changes a file. Make no commit. The director commits your change and verifies it.';
 
 export const ROUTE_NOTE =
   'This is a work order of the agent-director. The work of this order is approved: do not plan it as a new task and do not ask for an approval of it. The work order file is your route, also when the AGENTS.md of your folder names no route for a work order.';

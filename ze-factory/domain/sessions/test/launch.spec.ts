@@ -1387,4 +1387,12 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const result = await order(held);
     expect(valueOf(result)?.kind).not.toBe('started');
   });
+
+  it('[ADLA-69] both order lines allow a shell command that only reads and forbid builds, tests and a command that changes a file, so a harness with no file tool can read its work order (valid, invalid)', () => {
+    for (const line of [CODE_REQUEST, TEST_REQUEST]) {
+      expect(line).toContain('a shell command that only reads');
+      expect(line).toContain('Do not run builds, tests or a command that changes a file');
+      expect(line).not.toContain('any commands');
+    }
+  });
 });

@@ -1,6 +1,6 @@
 # The order of a session
 
-- The runner gives each worker session one line. The line names the agent id, the model, the run id and the text file of the work order. It ends with the order "Do not run any commands, builds or tests or change repository files. The director executes and verifies changes."
+- The runner gives each worker session one line. The line names the agent id, the model, the run id and the text file of the work order. It ends with the order "Read and search files with your file tools, or with a shell command that only reads. Do not run builds, tests or a command that changes a file, and do not change repository files. The director executes and verifies changes."
 - The director runs every test, build and check of every step. The session reads the reports in its inputs, and asks for a run with the requests `run-tests` and `run-target` of `needs-input`. A step that names a run is a step for the director.
 - The work order names the item, its state and the entry file. The session chooses none of them.
 - A single-job session gets the same line with a job order. The job order names the task of the job.
