@@ -28,6 +28,7 @@ function contextOf(
   readonly fake: FakeGit;
   readonly calls: () => number;
   readonly exec: FakeExec;
+  readonly advance: (ms: number) => Promise<void>;
 } {
   const base = testDeps({
     state: { ...sampleState(), startSha: over.startSha ?? SAMPLE_SHA },
@@ -59,6 +60,7 @@ function contextOf(
     fake: base.git,
     calls: () => base.git.calls.filter((call) => call.method === 'revParse').length,
     exec,
+    advance: async (ms) => base.clock.advance(ms),
   };
 }
 
@@ -97,6 +99,30 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
     expect(calls()).toBe(2);
     await valueOf(runner());
     expect(calls()).toBe(2);
+  });
+
+  it('[ADWG-09] the fingerprint is computed again after an hour, and not before (valid)', async () => {
+    const { c, calls, advance } = contextOf();
+    const runner = runnerOf(c);
+    await valueOf(runner());
+    await advance(3_599_000);
+    await valueOf(runner());
+    expect(calls()).toBe(2);
+    await advance(1000);
+    await valueOf(runner());
+    expect(calls()).toBe(4);
+  });
+
+  it('[ADWG-10] a tree that cannot be read at the second computation turns the cache off, and a later hour gives it back (exceptional)', async () => {
+    const { c, fake, advance } = contextOf();
+    const runner = runnerOf(c);
+    const first = await valueOf(runner());
+    expect(first).toBeDefined();
+    fake.failNext('revParse', 'gone');
+    await advance(3_600_000);
+    expect(await valueOf(runner())).toBeUndefined();
+    await advance(3_600_000);
+    expect(await valueOf(runner())).toBe(first);
   });
 
   it('[ADWG-07] a changed Node version or a changed pnpm version gives another fingerprint (valid)', async () => {

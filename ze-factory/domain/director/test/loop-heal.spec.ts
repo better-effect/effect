@@ -8,14 +8,17 @@ import type { BaseStand, HealOutcome } from '@better-effect/zf-worktrees';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import {
   sampleConfig,
+  sampleFlags,
+  sampleKnowledge,
   sampleOrder,
   SAMPLE_MAIN_CLONE,
   SAMPLE_TIME,
   realTables,
 } from '@better-effect/zf-testkit';
 import { cleanAtStartOf, healBase } from '../src/loop-heal.ts';
+import { noteBase } from '../src/loop-base.ts';
 import { newMemory } from '../src/loop-context.ts';
-import type { LoopMemory } from '../src/loop-context.ts';
+import type { LoopContext, LoopMemory } from '../src/loop-context.ts';
 import { runDirector } from '../src/loop.ts';
 import type { DirectorEnd } from '../src/loop.ts';
 import type { Steps } from '../src/steps.ts';
@@ -170,6 +173,72 @@ describe('loop heal: unit tests generated from this BDD description: Given a loo
     memory.tick = 3;
     await heal(parts, memory, OTHER);
     expect(healsOf(parts)).toBe(2);
+  });
+
+  it('[ADLH-15] the same changes are healed again after 24 hours of a failure, and not before (valid, exceptional)', async () => {
+    const { parts, memory } = rigOf({ kind: 'failed', reason: 'empty-patch', folder: FOLDER });
+    memory.tick = 1;
+    await heal(parts, memory, DIRTY);
+    await parts.clock.advance(86_400_000 - 1000);
+    memory.tick = 2;
+    await heal(parts, memory, DIRTY);
+    expect(healsOf(parts)).toBe(1);
+    await parts.clock.advance(1000);
+    memory.tick = 3;
+    await heal(parts, memory, DIRTY);
+    expect(healsOf(parts)).toBe(2);
+    expect(parts.log.warnings).toHaveLength(2);
+  });
+
+  it('[ADLH-16] the newer-agent-director line is said once, and again after 24 hours, for a run that does not follow the base (valid)', async () => {
+    const parts = testDeps({ plan: { flags: sampleFlags({ pinnedBase: true }) } });
+    const memory = newMemory();
+    const context: LoopContext = {
+      deps: { ...parts.deps, steps: () => quietSteps() },
+      plan: parts.plan,
+      core: parts.core,
+      tracker: parts.tracker,
+      git: parts.git,
+      cell: parts.cell,
+      knowledge: sampleKnowledge(),
+      steps: quietSteps(),
+    };
+    const newer: BaseStand = { ...CLEAN, newerSelf: true };
+    await valueOf(parts, noteBase(context, memory, newer));
+    await parts.clock.advance(3_600_000);
+    await valueOf(parts, noteBase(context, memory, newer));
+    expect(parts.log.said).toHaveLength(1);
+    await parts.clock.advance(86_400_000);
+    await valueOf(parts, noteBase(context, memory, newer));
+    expect(parts.log.said).toHaveLength(2);
+    expect(parts.log.said[1]).toContain('newer agent-director');
+  });
+
+  it('[ADLH-17] a clean stand says no newer line, and a following run says none either, because it self-updates (invalid)', async () => {
+    const parts = testDeps();
+    const memory = newMemory();
+    const context: LoopContext = {
+      deps: { ...parts.deps, steps: () => quietSteps() },
+      plan: parts.plan,
+      core: parts.core,
+      tracker: parts.tracker,
+      git: parts.git,
+      cell: parts.cell,
+      knowledge: sampleKnowledge(),
+      steps: quietSteps(),
+    };
+    await valueOf(parts, noteBase(context, memory, { ...CLEAN, newerSelf: true }));
+    expect(parts.log.said).toStrictEqual([]);
+    const pinned = testDeps({ plan: { flags: sampleFlags({ pinnedBase: true }) } });
+    await valueOf(
+      pinned,
+      noteBase(
+        { ...context, plan: pinned.plan, deps: { ...pinned.deps, steps: () => quietSteps() } },
+        newMemory(),
+        CLEAN,
+      ),
+    );
+    expect(pinned.log.said).toStrictEqual([]);
   });
 
   it('[ADLH-09] a status that turned clean before the heal asks for a new base read and logs nothing (valid)', async () => {

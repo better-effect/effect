@@ -4,7 +4,7 @@ import type { BaseStand } from '@better-effect/zf-worktrees';
 import type { MadeResult } from './finish-types.ts';
 import type { BaseRead, LoopContext, LoopMemory } from './loop-context.ts';
 import type { NoModelRoute } from '@better-effect/zf-work-order';
-import { healBase } from './loop-heal.ts';
+import { healBase, REPEAT_MS } from './loop-heal.ts';
 import { followsBase, noteSelfUpdate } from './self-update.ts';
 
 async function readStand(task: Task<BaseRead, never>): Promise<BaseRead> {
@@ -21,8 +21,14 @@ export function noteBase(context: LoopContext, memory: LoopMemory, stand: BaseSt
       context.deps.log.warn('contribute: the main clone has changes; the runs use the last base');
     }
     noteSelfUpdate(context, memory, stand);
-    if (stand.newerSelf && !followsBase(context.plan) && !memory.newerSaid) {
-      memory.newerSaid = true;
+    const now = context.deps.clock.now();
+    const said = memory.newerSaidAt;
+    if (
+      stand.newerSelf &&
+      !followsBase(context.plan) &&
+      (said === undefined || now - said >= REPEAT_MS)
+    ) {
+      memory.newerSaidAt = now;
       context.deps.log.say(
         'contribute: the main branch holds a newer agent-director. Stop this run and start it again.',
       );

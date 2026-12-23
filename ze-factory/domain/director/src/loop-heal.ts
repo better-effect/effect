@@ -13,13 +13,21 @@ export function cleanAtStartOf(git: GitPort, mainClone: string): Op<boolean> {
   });
 }
 
+export const REPEAT_MS = 86_400_000;
+
+function failedBefore(context: HealContext, memory: LoopMemory, dirty: string): boolean {
+  if (memory.healFailedFor !== dirty) return false;
+  const at = memory.healFailedAt;
+  return at !== undefined && context.deps.clock.now() - at < REPEAT_MS;
+}
+
 function mayHeal(context: HealContext, memory: LoopMemory, dirty: string): boolean {
   return (
     context.plan.config.healMainClone &&
     dirty !== '' &&
     memory.cleanAtStart &&
     memory.healTick !== memory.tick &&
-    memory.healFailedFor !== dirty
+    !failedBefore(context, memory, dirty)
   );
 }
 
@@ -43,6 +51,7 @@ export function healBase(context: HealContext, memory: LoopMemory, stand: BaseSt
         return true;
       case 'failed':
         memory.healFailedFor = dirty;
+        memory.healFailedAt = clock.now();
         log.event({
           event: 'main-clone-heal-failed',
           detail: { reason: outcome.reason, folder: outcome.folder ?? null },
