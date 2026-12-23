@@ -902,4 +902,30 @@ describe('factory board runners: unit tests generated from this BDD description:
       'lastAt',
     );
   });
+  it('[FBM-RN1] the rows of an old worker id card are in number order, so worker 10 and worker 21 stand after worker 9 (valid, exceptional)', () => {
+    const comments: readonly BoardComment[] = [10, 2, 21, 9, 1].map((number, at) =>
+      comment(
+        300 + at,
+        400 + at,
+        'viktoriialurie',
+        claimBody(
+          `vl-worker-${String(number)}`,
+          '2026-12-21T21:21:51Z',
+          'in-red',
+          '42a9db6dc',
+          `vl-worker-${String(number)}@20261221T160133Z`,
+        ),
+        '2026-12-21T16:01:33Z',
+        '2026-12-21T18:51:59Z',
+      ),
+    );
+    const card = cardOf(comments, 'viktoriialurie');
+    expect(card?.rows.map((row) => row.slot)).toStrictEqual([
+      'vl-worker-1',
+      'vl-worker-2',
+      'vl-worker-9',
+      'vl-worker-10',
+      'vl-worker-21',
+    ]);
+  });
 });

@@ -1,10 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run } from '@better-effect/kernel';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { CheckFailed } from '@better-effect/zf-model';
 import {
   mayChoose,
   offerOf,
+  offeredModel,
   policyOf,
   repositoryOf,
   vendorPolicyOf,
@@ -184,5 +187,69 @@ describe('models-policy: unit tests generated from this BDD description: Given t
     );
     expect(await run(claude.models.list())).toStrictEqual({ kind: 'ok', value: [] });
     return undefined;
+  });
+  it('[AD-POL-16] the real models.md lists its exact Claude ids and the family words, and the Claude harness lists them all (valid)', async () => {
+    const file = path.resolve(
+      import.meta.dirname,
+      '../../../../ai-sdlc/repository/config/models.md',
+    );
+    const real = policyOf(readFileSync(file, 'utf8'));
+    if (real.kind !== 'ok') return unreachable(`expected a policy, got ${real.kind}`);
+    const { listedIDs } = real.value;
+    for (const word of [
+      'claude-opus-5-5',
+      'claude-fable-5-2',
+      'opus',
+      'sonnet',
+      'haiku',
+      'fable',
+    ]) {
+      expect(listedIDs).toContain(word);
+    }
+    const claude = claudeHarness(
+      probeHost({ listedModels: (pattern) => listedIDs.filter((id) => pattern.test(id)) }),
+    );
+    const claudeIDs = await run(claude.models.list());
+    expect(claudeIDs.kind === 'ok' ? claudeIDs.value : []).toStrictEqual(
+      listedIDs.filter((id) => id !== 'gpt-6-luna'),
+    );
+    return undefined;
+  });
+
+  it('[AD-POL-17] a family name is offered with the vendor Anthropic and the vendor policy finds the vendor of a family name, of an exact id and of a provider path (valid)', () => {
+    const known = policy();
+    for (const family of ['opus', 'sonnet', 'haiku', 'fable']) {
+      expect(mayChoose(KEEP, family, known)).toStrictEqual({ ok: true, vendor: 'Anthropic' });
+      expect(vendorPolicyOf(known).vendorOf(family)).toBe('Anthropic');
+    }
+    expect(vendorPolicyOf(known).vendorOf('claude-opus-5-5')).toBe('Anthropic');
+    expect(vendorPolicyOf(known).vendorOf('anthropic/opus')).toBe('Anthropic');
+    const offer = offerOf(KEEP, ['opus', 'gpt-6-luna', 'gpt-6-sol'], known);
+    expect(offer.kept.map((item) => item.model)).toStrictEqual(['opus', 'gpt-6-luna']);
+  });
+
+  it('[AD-POL-18] an unknown family word and a family word with a wrong case have no vendor (invalid)', () => {
+    const known = policy();
+    for (const word of ['mystery', 'Opus', 'opus5', 'claud']) {
+      expect(vendorPolicyOf(known).vendorOf(word)).toBeUndefined();
+      expect(mayChoose(KEEP, word, known).ok).toBe(false);
+    }
+  });
+
+  it('[AD-POL-19] offeredModel finds a family name for its exact id and an exact id for its family name, and finds nothing for another family (exceptional)', () => {
+    const offer = {
+      kept: [
+        { model: 'opus', vendor: 'Anthropic' },
+        { model: 'claude-haiku-5-5', vendor: 'Anthropic' },
+        { model: 'gpt-6-luna', vendor: 'OpenAI' },
+      ],
+      dropped: [],
+    };
+    expect(offeredModel(offer, 'opus')?.model).toBe('opus');
+    expect(offeredModel(offer, 'claude-opus-5-5')?.model).toBe('opus');
+    expect(offeredModel(offer, 'haiku')?.model).toBe('claude-haiku-5-5');
+    expect(offeredModel(offer, 'sonnet')).toBeUndefined();
+    expect(offeredModel(offer, 'claude-haiku-4-5')).toBeUndefined();
+    expect(offeredModel(offer, 'gpt-6-luna')?.vendor).toBe('OpenAI');
   });
 });

@@ -19,17 +19,14 @@ export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   loadLimit: 0,
   staggerSeconds: 0,
 });
-export const HEAVY_WIDTH_MAX = 8;
 export const DEFAULT_HEAL_MAIN_CLONE = false;
 export const DEFAULT_SANDBOX_WORK_ORDERS = false;
-export const PERMISSION_GRACE_MAX_SECONDS = 3600;
 export interface PermissionPromptsConfig {
   readonly graceSeconds: number;
 }
 export const DEFAULT_PERMISSION_PROMPTS: PermissionPromptsConfig = Object.freeze({
   graceSeconds: 0,
 });
-export const DECIDE_MODELS_MAX = 50;
 export const DECIDE_MODEL_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9._:-]{1,100}$/u);
 export interface DecideConfig {
   readonly excludedModels: readonly string[];
