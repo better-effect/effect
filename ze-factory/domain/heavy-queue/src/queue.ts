@@ -23,6 +23,7 @@ import {
   waitingSinceOf,
 } from './queue-state.ts';
 import { followWindow } from './queue-follow.ts';
+import { DEFAULT_SEQUENCE_GAP_MS, sequences } from './queue-sequence.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
 import type { GuardRule } from './queue-guard.ts';
 import type { HeavyGroup, HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
@@ -52,6 +53,7 @@ export interface HeavyQueueOptions {
   readonly loadLimit?: number;
   readonly staggerMs?: number;
   readonly followWindowMs?: number;
+  readonly sequenceGapMs?: number;
 }
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
@@ -104,6 +106,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   let lastLongStart: number | undefined;
   const held = new Set<number>();
   const windows = followWindow(options.followWindowMs ?? 0);
+  const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
   const claiming = new Map<number, number>();
   const rule: GuardRule = {
     loadLimit: options.loadLimit ?? 0,
@@ -134,7 +137,9 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   });
 
   const admit = (request: HeavyRequest): HeavyJob => {
-    const entered = enqueue(state, request, clock.now(), groupOf(request));
+    const now = clock.now();
+    const since = chains.enter(request.sequence, now);
+    const entered = enqueue(state, request, now, groupOf(request), since);
     state = entered.state;
     emit(entered.job, 'heavy-queued', queuedDetail(entered.job, aheadOf(state, entered.job.id)));
     return entered.job;
@@ -260,6 +265,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
       endedDetail(startedAt - job.queuedAt, now - startedAt, result, job.kind),
     );
     await run(taken.release());
+    chains.touch(job.sequence, clock.now());
     if (result === 'ok') windows.open(job.group, job.slot, clock.now());
     yieldUntil[job.group] = hasWaiting(state, job.group) ? clock.now() + poll : 0;
   };
