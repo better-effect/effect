@@ -26,7 +26,7 @@
 - `start-with-items`: `pnpm contribute --first <n>[,<n>]` The runner takes these items first, when a slot may work them.
 - `start-limited`: `pnpm contribute --only <n>[,<n>] --max-items <n> --max-items-per-slot <n> --max-minutes <n> --max-prs <n>` Each flag works alone too. `--max-prs` opens no new pull request after n, and the runner goes on. `--only` is the allow list of the pick. `--max-minutes` ends the runner and the supervisor too, so a runner meant to work alone starts with no `--max-minutes`.
 - `one-item`: `pnpm contribute --once` The runner stops after one run for each slot.
-- `start-with-jobs`: `pnpm contribute --jobs <job>[,<job>]` The jobs are `sweep`, `watch`, `polish` and `heal`.
+- `start-with-jobs`: `pnpm contribute --jobs <job>[,<job>]` The jobs are `sweep`, `watch`, `polish`, `heal` and `triage`.
 - `start-on-ref`: `pnpm contribute --base-ref <ref>` The main clone stands on this ref in place of `origin/main`, for the process files and the code of the runner. The ref may be a sha. With `--base-ref` the clone stays on the sha of the ref that the runner pins at "go". Without it, the clone follows `origin/main` when no run reads it.
 - `start-states`: `pnpm contribute --states <state>[,<state>]` The slots claim only items in these stages: `plan`, `plan-review`, `red`, `red-review`, `green`, `code-review`, `merge` and `decide`. An item that moves to another stage is not claimed again in that run.
 - `check-session-tool`: `pnpm contribute --check-core` It checks that herdr-core gives each method that the runner calls.

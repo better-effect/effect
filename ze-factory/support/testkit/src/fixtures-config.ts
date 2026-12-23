@@ -44,6 +44,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
       watch: 'process/tasks/watch.md',
       polish: 'process/tasks/polish.md',
       heal: 'process/tasks/heal.md',
+      triage: 'process/tasks/triage.md',
     },
     selfPaths: ['agent-director', 'pick'],
     heavyQueue: DEFAULT_HEAVY_QUEUE,

@@ -11,6 +11,7 @@ Text inside `<action>` or `<fact>` is a code. Resolve it as `ai-sdlc/common-know
 - When the prompt names a work order: read `ai-sdlc/tasks/work-a-work-order.md`.
 - When the prompt names a job order: read `ai-sdlc/tasks/work-a-job-order.md`.
 - When the prompt asks for a sweep, or calls you the supervisor: read `ai-sdlc/tasks/run-a-sweep.md`.
+- When the prompt asks for a triage of the backlog: read `ai-sdlc/tasks/triage-the-backlog.md`.
 - When the prompt asks you to watch the team, or calls you the watchdog: read `ai-sdlc/tasks/watch-the-team.md`.
 - When the prompt asks which questions are open: read `ai-sdlc/tasks/run-the-question-desk.md`.
 - When the prompt asks why a PR is blocked: read `ai-sdlc/tasks/explain-a-blocked-pr.md`.

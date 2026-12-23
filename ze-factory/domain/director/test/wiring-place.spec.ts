@@ -320,7 +320,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
   });
 
   it('[ADPL-10] a job order of every job role gets the same writable set with confine false, and a worker order gets confine true (valid, invalid)', async () => {
-    for (const role of ['sweep', 'watch', 'polish', 'heal'] as const) {
+    for (const role of ['sweep', 'watch', 'polish', 'heal', 'triage'] as const) {
       const job = contextOf(runWith(null), {}, role);
       const place = await valueOf(placeFor(job.c)(SAMPLE_SLOT));
       const worker = contextOf(runWith(null));
@@ -352,7 +352,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     expect(sampleConfig().sandboxWorkOrders).toBe(false);
     const room = contextOf(runWith(null), {}, 'worker', false);
     expect((await valueOf(placeFor(room.c)(SAMPLE_SLOT)))?.confine).toBe(false);
-    for (const role of ['sweep', 'watch', 'polish', 'heal'] as const) {
+    for (const role of ['sweep', 'watch', 'polish', 'heal', 'triage'] as const) {
       const job = contextOf(runWith(null), {}, role, true);
       expect((await valueOf(placeFor(job.c)(SAMPLE_SLOT)))?.confine).toBe(false);
     }

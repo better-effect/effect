@@ -225,4 +225,26 @@ describe('slots: unit tests generated from this BDD description: Given an answer
     expect(failureOf(result).check).toBe('slot-name');
     expect(failureOf(result).message).toContain(`${prefix}-polish`);
   });
+
+  it('[ADSL-J6] a triage choice makes the slot prefix-triage with the role triage after the other jobs, in the order of the job names, and a prefix of 27 characters is refused for it (valid, invalid, exceptional)', () => {
+    const triage: JobChoice = { ...SWEEP, job: 'triage', everyMinutes: 10 };
+    const jobs = jobSlotsOf({
+      login: 'octo',
+      machine: 'mbp',
+      prefix: 'mbp',
+      jobs: [triage, WATCH, SWEEP],
+    });
+    expect(jobs.kind).toBe('ok');
+    if (jobs.kind !== 'ok') return;
+    expect(jobs.value.map((plan) => [plan.slot, plan.role])).toStrictEqual([
+      ['mbp-sweep', 'sweep'],
+      ['mbp-watch', 'watch'],
+      ['mbp-triage', 'triage'],
+    ]);
+    expect(jobs.value[2]?.agentId).toBe('octo/mbp/mbp-triage');
+    const prefix = 'a'.repeat(27);
+    const refused = jobSlotsOf({ login: 'octo', machine: 'mbp', prefix, jobs: [triage] });
+    expect(failureOf(refused).check).toBe('slot-name');
+    expect(failureOf(refused).message).toContain(`${prefix}-triage`);
+  });
 });

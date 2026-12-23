@@ -92,7 +92,13 @@ function saved(over: Partial<Answer> = {}): string {
   return JSON.stringify(sampleAnswer({ machine: 'mbp', prefix: 'mbp', ...over }));
 }
 
-const MINUTES: Readonly<Record<JobName, number>> = { sweep: 5, watch: 15, polish: 360, heal: 60 };
+const MINUTES: Readonly<Record<JobName, number>> = {
+  sweep: 5,
+  watch: 15,
+  polish: 360,
+  heal: 60,
+  triage: 10,
+};
 
 interface JobsAsked {
   readonly result: Result<
@@ -158,6 +164,12 @@ const WATCH_LINE = {
   harness: 'codex',
   model: 'gpt-6-luna',
   everyMinutes: 15,
+} as const;
+const TRIAGE_LINE = {
+  job: 'triage',
+  harness: 'claude',
+  model: 'claude-sonnet-5-5',
+  everyMinutes: 10,
 } as const;
 
 describe('choose: unit tests generated from this BDD description: Given a saved answer or the typed answers, When the contributor answer is read or asked, Then a valid saved answer is used without a question, and a wrong or missing one is asked again within the limits', () => {
@@ -474,7 +486,7 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     const foreign = { ...WATCH_LINE, harness: 'pi' };
     expect(decodeJobLines([SWEEP_LINE, foreign])).toStrictEqual([SWEEP_LINE, foreign]);
     expect(
-      jobChoiceOf(foreign, USABLE, { sweep: 5, watch: 15, polish: 30, heal: 30 }),
+      jobChoiceOf(foreign, USABLE, { sweep: 5, watch: 15, polish: 30, heal: 30, triage: 10 }),
     ).toBeUndefined();
     expect(decodeJobLines([{ ...WATCH_LINE, harness: 'Pi' }])).toStrictEqual([]);
     expect(decodeJobLines([{ ...WATCH_LINE, harness: '' }])).toStrictEqual([]);
@@ -484,5 +496,52 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     const found = await jobsAsked(['claude'], ['sweep']);
     expect(jobFailure(found).message).toBe('the input ended');
     expect(jobFailure(found).fix).toBe('run pnpm contribute --setup in a terminal');
+  });
+
+  it('[AD-CHO-60] --jobs sweep,watch,triage: the triage asks its own harness and model, may run on the vendor of the sweep with no clash, and the saved lines keep the order of the job names (valid)', async () => {
+    const found = await jobsAsked(
+      ['claude', '1', 'codex', '1', 'claude', '1'],
+      ['triage', 'sweep', 'watch'],
+    );
+    const { answer, choices } = jobsOf(found);
+    expect(found.prompter.asked).toStrictEqual([
+      'Harness for the sweep job (claude, codex):',
+      'Which model for the sweep job? (number):',
+      'Harness for the watch job (claude, codex):',
+      'Which model for the watch job? (number):',
+      'Harness for the triage job (claude, codex):',
+      'Which model for the triage job? (number):',
+    ]);
+    expect(found.prompter.said).not.toContain(JOB_VENDOR_SAY);
+    expect(choices.map((choice) => [choice.job, choice.vendor, choice.everyMinutes])).toStrictEqual(
+      [
+        ['sweep', 'Anthropic', 5],
+        ['watch', 'OpenAI', 15],
+        ['triage', 'Anthropic', 10],
+      ],
+    );
+    expect(answer.jobs).toStrictEqual([SWEEP_LINE, WATCH_LINE, TRIAGE_LINE]);
+    expect(found.writes).toHaveLength(1);
+  });
+
+  it('[AD-CHO-61] a saved triage line is used with no question and no write, a saved line whose model no harness offers is asked again, and a triage line is decoded with its minutes (valid, invalid)', async () => {
+    const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [TRIAGE_LINE] });
+    const kept = await jobsAsked([], ['triage'], { answer });
+    expect(kept.prompter.asked).toStrictEqual([]);
+    expect(kept.writes).toHaveLength(0);
+    expect(jobsOf(kept).choices.map((choice) => choice.job)).toStrictEqual(['triage']);
+    const stale = sampleAnswer({
+      machine: 'mbp',
+      prefix: 'mbp',
+      jobs: [{ ...TRIAGE_LINE, model: 'gone' }],
+    });
+    const again = await jobsAsked(['claude', '2'], ['triage'], { answer: stale });
+    expect(again.prompter.asked).toStrictEqual([
+      'Harness for the triage job (claude, codex):',
+      'Which model for the triage job? (number):',
+    ]);
+    expect(jobsOf(again).answer.jobs).toStrictEqual([{ ...TRIAGE_LINE, model: 'claude-opus-5-5' }]);
+    expect(decodeJobLines([TRIAGE_LINE, TRIAGE_LINE])).toStrictEqual([TRIAGE_LINE]);
+    expect(decodeJobLines([{ ...TRIAGE_LINE, everyMinutes: 1.5 }])).toStrictEqual([]);
   });
 });

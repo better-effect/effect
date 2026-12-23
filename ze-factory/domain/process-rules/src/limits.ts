@@ -30,6 +30,7 @@ export type TimeField =
   | 'watch'
   | 'heal'
   | 'polish'
+  | 'triage'
   | 'itemCooldown'
   | 'itemFailureWindow'
   | 'capDrain'
@@ -95,6 +96,7 @@ export const DEFAULT_TIMES: Readonly<Record<TimeField, number>> = Object.freeze(
   watch: 15 * MINUTE_MS,
   heal: HEAL_EVERY_MS,
   polish: POLISH_EVERY_MS,
+  triage: 10 * MINUTE_MS,
   itemCooldown: ITEM_COOLDOWN_MS,
   itemFailureWindow: ITEM_FAILURE_WINDOW_MS,
   capDrain: CAP_DRAIN_MS,
@@ -115,6 +117,7 @@ const KEY_FIELDS: Readonly<Record<string, TimeField>> = Object.freeze({
   watch: 'watch',
   heal: 'heal',
   polish: 'polish',
+  triage: 'triage',
   'item-cooldown': 'itemCooldown',
   'item-failure-window': 'itemFailureWindow',
   'cap-drain': 'capDrain',

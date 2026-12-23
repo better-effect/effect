@@ -11,7 +11,7 @@
 ## Ownership before each write
 
 - The runner checks its ownership before each write on an item. A worker session does no such write.
-- A write needs no ownership when the run holds no claim on the item: the first claim marker, and each step of an observer (the sweep, the watch, the heal pass, the question desk).
+- A write needs no ownership when the run holds no claim on the item: the first claim marker, and each step of an observer (the sweep, the triage, the watch, the heal pass, the question desk).
 
 ## Samples
 

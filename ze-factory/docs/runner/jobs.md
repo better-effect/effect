@@ -4,14 +4,14 @@ Package: `ze-factory/domain/jobs`. It does the job lease, the team state and the
 
 ## The start of a job
 
-- The flag `--jobs <name,name>` of `pnpm contribute` also runs the single-job slots, `sweep`, `watch`, `polish` and `heal`, beside the worker slots (`ze-factory/apps/cli/src/cli-usage.ts`). A job order comes only from the runner, so a pass that a person starts by hand in a session has no `inputs/team-state.json`. The task files of the four jobs tell that person to start the job with the flag, and stop.
+- The flag `--jobs <name,name>` of `pnpm contribute` also runs the single-job slots, `sweep`, `watch`, `polish`, `heal` and `triage`, beside the worker slots (`ze-factory/apps/cli/src/cli-usage.ts`). A job order comes only from the runner, so a pass that a person starts by hand in a session has no `inputs/team-state.json`. The task files of the five jobs tell that person to start the job with the flag, and stop.
 
 ## The team state of a job order
 
 The runner reads the team state before it writes a job order, and it writes it to `inputs/team-state.json` of the run folder. The file holds the state file of the machine, the last events, the output of `worker-report` and `otel-report` for 120 minutes, and the start, end and lease lines of the sweep log of the last 24 hours. A job session reads that file and runs no report and no read of the sweep log.
 
 - The runner makes the report of the worker with `telemetry:workers`. Its rows hold the slots and the runs of this machine, with the verdicts of each run, for example `UNPUSHED`, `UNCOMMITTED`, `DIED`, `HUNG-TOOL` and `HUNG-MODEL`. A row also holds the worktree, the files and the next step of its run. The runner runs the report again for the file of each job order.
-- The runner reads the sweep log and keeps the start and end lines of each runner, and the lease lines of the sweep, the heal and the polish job. A runner with a start line and no end line is live.
+- The runner reads the sweep log and keeps the start and end lines of each runner, and the lease lines of the sweep, the triage, the heal and the polish job. A runner with a start line and no end line is live.
 - A job pass posts a trace on the issue of its lease when it ends. The trace holds the job name as its stage and `round=none`.
 - A pass that does not complete posts its own trace.
 - The completed passes of one job keep one trace comment for each start of the runner. The first completed pass posts it. Each later completed pass edits it.
@@ -22,6 +22,13 @@ The runner reads the team state before it writes a job order, and it writes it t
 - The late usage fill of a pass edits the same comment. It keeps the `passes` line right.
 - The code is `ze-factory/domain/jobs/src/job-trace.ts` and `ze-factory/domain/jobs/src/job-trace-totals.ts`.
 - The start lines name the machine of each slot.
+
+## The triage job
+
+- The triage takes issues into plan. Its task is `ai-sdlc/tasks/triage-the-backlog.md`, and its path is the config key `jobTasks.triage`. It runs every 10 minutes (`limits:triage`, read by `ze-factory/domain/process-rules/src/limits.ts`). It has the lease `claim/job-triage`, the same park rules as every job, and no vendor rule: only the sweep and the watch are a pair (`counterpartOf` in `ze-factory/domain/jobs/src/job-lease.ts`).
+- The task gives an issue a priority, then takes issues into plan. The sweep does the same in its steps 11 and 12. The two jobs hold separate leases, so a sweep and a triage can run at the same time. Each counts the pickable issues in plan right before it takes, and each obeys `limits:intake`. The count can pass the limit by one pass, 5 issues.
+- The runner gives the triage no prepared list. The job order has the one input file `inputs/team-state.json` for every job, and the model reads the open issues itself with the tracker actions of its task. A list of the open issues with no stage label, sorted by priority, needs a read of the board in the job ports, and the tracker port has no such read.
+- The effect rights of a job are not set for each job in the runner. The job order rule 3 lets a job use the tracker actions that its task names, and the triage task names the priority step and the intake step only. The two steps add a priority label, move an issue with no stage to `stage:plan` and comment. The task has no step that closes, merges or deletes.
 
 ## The beat of the start comment
 

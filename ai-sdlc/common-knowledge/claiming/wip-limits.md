@@ -3,7 +3,7 @@
 ## The limit of each stage
 
 - A WIP limit is the most items that one stage, or one group of stages, holds before new work waits. The limits file holds each value. Only a person changes a value, with a change to that file.
-- Plan: the intake limit, <fact>limits:intake</fact> Its value is the first number of the line: the most pickable issues in plan. Only the sweep takes issues into plan, and one sweep runs at a time. So two intakes never compete.
+- Plan: the intake limit, <fact>limits:intake</fact> Its value is the first number of the line: the most pickable issues in plan. The sweep and the triage take issues into plan. Each holds its own lease, so one sweep and one triage run at a time. Each counts the pickable issues in plan right before it takes, and each obeys the same limit. So the count can pass the limit by at most one pass, 5 issues.
 - Plan review: <fact>limits:wip-plan</fact> It counts the issues in plan review.
 - Red review, green, code review and merge share one limit: <fact>limits:wip-code</fact> It counts the issues in the four stages together.
 - Red has no limit of its own. It fills only from approved plans, and the limit of plan review holds the plans before them.

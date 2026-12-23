@@ -47,7 +47,7 @@ A worker id is `<login>/<machine>/<prefix>-worker-<n>`. Agree your prefix with t
 
 ## 7. The single-job slots
 
-`pnpm contribute --jobs sweep,watch` adds the sweep and the watch on this machine. The jobs are `sweep`, `watch`, `polish` and `heal`. One machine at a time runs each job: the others wait and take over when the lease ends. The watch runs on a model of another vendor than the sweep. Run the jobs only when the owner asks for it.
+`pnpm contribute --jobs sweep,watch` adds the sweep and the watch on this machine. The jobs are `sweep`, `watch`, `polish`, `heal` and `triage`. One machine at a time runs each job: the others wait and take over when the lease ends. The watch runs on a model of another vendor than the sweep. Run the jobs only when the owner asks for it.
 
 ## 8. Where things are
 

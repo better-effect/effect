@@ -157,6 +157,7 @@ export function sampleLimits(patch: Partial<Limits> = {}): Limits {
     watch: 900_000,
     heal: HEAL_EVERY_MS,
     polish: POLISH_EVERY_MS,
+    triage: 600_000,
     itemCooldown: ITEM_COOLDOWN_MS,
     itemFailureWindow: ITEM_FAILURE_WINDOW_MS,
     capDrain: CAP_DRAIN_MS,

@@ -1,6 +1,6 @@
 # Observer reports
 
-- An observer reports. It never directs a worker or a session. The observers are the sweep, the watch, the heal pass, the naming pass and the question desk.
+- An observer reports. It never directs a worker or a session. The observers are the sweep, the triage, the watch, the heal pass, the naming pass and the question desk.
 
 ## The sweep assigns nothing
 

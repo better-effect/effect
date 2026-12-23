@@ -31,7 +31,7 @@ const phases = [
   [
     'Operations & recovery',
     'Maintain the queue, monitor sessions and investigate recurring failures.',
-    ['work-a-job-order', 'run-a-sweep', 'watch-the-team', 'heal-the-process'],
+    ['work-a-job-order', 'run-a-sweep', 'triage-the-backlog', 'watch-the-team', 'heal-the-process'],
   ],
   [
     'Process improvement',

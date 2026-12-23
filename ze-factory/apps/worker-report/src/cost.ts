@@ -11,7 +11,7 @@ import type {
   CostView,
 } from './cost-model.ts';
 
-export const TEAM_SLOT = Object.freeze(/^(?:[a-z0-9]+-)?(?:sweep|watch|polish|heal|desk)$/u);
+export const TEAM_SLOT = Object.freeze(/^(?:[a-z0-9]+-)?(?:sweep|watch|polish|heal|triage|desk)$/u);
 export const MARKER_FIELD = '(?<key>[\\w-]+)=(?<value>\\S+)';
 export const COST_DIGITS = 2;
 export const NO_PRICE = 'no-price';

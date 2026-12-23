@@ -29,6 +29,7 @@ export const ROLE_PHRASES: Readonly<Record<string, readonly string[]>> = Object.
   watch: Object.freeze(['watch the team']),
   polish: Object.freeze(['polish the process']),
   heal: Object.freeze(['heal the process']),
+  triage: Object.freeze(['triage the backlog']),
 });
 
 interface OpenTool {

@@ -2,7 +2,7 @@
 
 <when>
 
-- You are a single-job session: a sweep, a watch, a polish or a heal pass.
+- You are a single-job session: a sweep, a triage, a watch, a polish or a heal pass.
 - A call to the tracker, to the remote of version control or of the pick tool did not succeed: a write or a read.
 - Or the breaker of the scope of your next call is open.
 - Not for a refusal by a local hook: that is the result of a check, and your step says how to fix its cause.

@@ -384,6 +384,7 @@ export interface Limits {
   readonly watch: number;
   readonly heal: number;
   readonly polish: number;
+  readonly triage: number;
   readonly itemCooldown: number;
   readonly itemFailureWindow: number;
   readonly capDrain: number;
