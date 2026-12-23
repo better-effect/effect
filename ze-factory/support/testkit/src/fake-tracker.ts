@@ -12,6 +12,7 @@ import type {
 import { isoOf } from '@better-effect/zf-model';
 import type { TrackerPort } from '@better-effect/zf-ports';
 import { bench } from './fake-bench.ts';
+import { searchIssues } from './fake-search.ts';
 import { fakeReviewMethods } from './fake-review-methods.ts';
 import { endedOf } from './fake-tracker-types.ts';
 import type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker-types.ts';
@@ -22,6 +23,7 @@ import {
   ownComment,
   ownReview,
   pullLabelBook,
+  conversationOf,
 } from './fake-tracker-parts.ts';
 
 export type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker-types.ts';
@@ -129,7 +131,9 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
         })),
       ),
     pullComments: (pr) =>
-      inv('pullComments', [pr], () => withPull(pr, false, (pull) => pull.reviewComments)),
+      inv('pullComments', [pr], () =>
+        withPull(pr, false, (pull) => conversationOf(pull.reviewComments, comments.get(pr))),
+      ),
     openPullOf: (branch) =>
       inv('openPullOf', [branch], () =>
         ok([...pulls.values()].find((p) => p.branch === branch && p.state === 'open')?.number),
@@ -356,14 +360,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       inv('sweepLog', [], () =>
         ok(seed.sweepLog === undefined ? undefined : { number: seed.sweepLog }),
       ),
-    search: (query) =>
-      inv('search', [query], () =>
-        ok(
-          [...issues.values()]
-            .filter((i) => i.title.includes(query))
-            .map((i) => ({ number: i.number, title: i.title, state: i.state, labels: i.labels })),
-        ),
-      ),
+    search: (query) => inv('search', [query], () => ok(searchIssues([...issues.values()], query))),
     issuesCreatedBy: (login, since) =>
       inv('issuesCreatedBy', [login, since], () =>
         ok(
