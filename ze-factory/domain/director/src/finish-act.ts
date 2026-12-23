@@ -13,6 +13,7 @@ import { gates } from './finish-gate-stage.ts';
 import { releaseClaim } from './finish-release.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
+import { scratchBasesOf } from './finish-scratch-bases.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { Ending, FinishDeps } from './finish-types.ts';
 import { sessionPushCheck } from '@better-effect/zf-gates';
@@ -122,6 +123,7 @@ function effectDeps(a: ActInput, held: Held): EffectDeps {
   const { d } = a;
   return {
     ...d,
+    scratchBases: (run) => scratchBasesOf(d, run),
     release: (reason) =>
       releaseClaim(d, held.slot.slot, held.run, reason, dirtyHandoff(a.result.effects)),
     beatNow: () => {
@@ -196,6 +198,7 @@ function endOf(
             releaseReason: 'blocked',
             cause: end.cause,
             retry: end.retry,
+            reason: end.detail,
             moved: movedBefore(a.result.effects, end.index),
           }),
         };
@@ -207,6 +210,7 @@ function endOf(
             cause: end.cause,
             retry: end.retry,
             kept: true,
+            reason: end.detail,
             moved: movedBefore(a.result.effects, end.index),
           }),
         };
@@ -222,6 +226,7 @@ function endOf(
             cause: end.cause,
             retry: end.retry,
             stop: end.stop,
+            reason: end.detail,
             noWrite: end.kind === 'failed-no-write',
             keepWorktree: true,
           }),

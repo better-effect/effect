@@ -50,6 +50,7 @@ export interface EffectDeps {
   readonly eligibility: (snapshot: ItemSnapshot, order: WorkOrder) => Eligibility;
   readonly release: (reason: NonNullable<ReleasePlan['reason']>) => Op<ReleaseOutcome, StateError>;
   readonly beatNow: () => Op<unknown>;
+  readonly scratchBases?: (run: RunRecord) => Op<readonly string[]>;
 }
 export type PushPlan =
   | { readonly kind: 'gated'; readonly sha: string }
@@ -76,6 +77,7 @@ export type EffectEnd =
       readonly cause: string;
       readonly retry: string | undefined;
       readonly stop: string | undefined;
+      readonly detail?: string;
     };
 export type EffectOf<K extends ResultEffect['kind']> = ResultEffect & { readonly kind: K };
 export type { FailureClass };

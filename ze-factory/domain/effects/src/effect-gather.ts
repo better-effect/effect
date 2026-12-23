@@ -92,6 +92,12 @@ function unpushedOf(
   });
 }
 
+function scratchBasesOf(d: EffectDeps, i: EffectInput): Op<readonly string[]> {
+  return d.scratchBases === undefined
+    ? op('no-scratch-bases')(async () => Promise.resolve([]))
+    : d.scratchBases(i.run);
+}
+
 export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError> {
   return op<{ errors: TrackerError }>('effect-gather')(async (ctx) => {
     const snapshot = await ctx.use(snapshotOf(d, i));
@@ -103,6 +109,7 @@ export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError
     const runCommits = commits.kind === 'ok' ? commits.value : [];
     const stamped = pushedHeadOf(d, i) ?? (remote.kind === 'ok' ? remote.value : undefined);
     const unpushed = await ctx.use(unpushedOf(d, i, runCommits, stamped));
+    const scratchBases = await ctx.use(scratchBasesOf(d, i));
     const authorKey = AUTHOR_KEY_OF_STATE[i.order.state];
     return {
       snapshot,
@@ -119,7 +126,7 @@ export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError
         runCommits,
         unpushed,
         mainSha: i.order.mainSha,
-        scratchBases: [],
+        scratchBases,
         prHead: snapshot.pull?.headSha,
         prBody: snapshot.pull?.body,
         prDraft: snapshot.pull?.draft,

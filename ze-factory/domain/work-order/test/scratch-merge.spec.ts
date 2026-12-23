@@ -67,10 +67,11 @@ function bed(seed: GitSeed = {}): Bed {
 
 const methods = (b: Bed): readonly string[] => b.git.calls.map((call) => call.method);
 
-describe('scratch merged with main: unit tests generated from this BDD description: Given a review order with an issue branch on the remote, When a scratch worktree with the base issue-branch-merged-with-main is asked, Then the runner makes the merge commit in the object store first and stands a detached, clean worktree on it, with no merge in progress and no merge call in the worktree (ADSM-01), conflicts come from the merge and the tree is not installed (ADSM-02), a missing remote branch keeps the old failure and makes no commit (ADSM-03), a failing merge is a scratch failure that adds no worktree (ADSM-04), and the other bases make no merge commit (ADSM-05)', () => {
+describe('scratch merged with main: unit tests generated from this BDD description: Given a review order with an issue branch on the remote, When a scratch worktree with the base issue-branch-merged-with-main is asked, Then the runner makes the merge commit in the object store first and stands a detached, clean worktree on it, with no merge in progress and no merge call in the worktree (ADSM-01), conflicts come from the merge and the tree is not installed (ADSM-02), a missing remote branch keeps the old failure and makes no commit (ADSM-03), a failing merge is a scratch failure that adds no worktree (ADSM-04), and the other bases make no merge commit (ADSM-05), and a head that git cannot read leaves the sha out of the record of the scratch (ADSM-06)', () => {
   it('[ADSM-01] a clean merge makes one commit, stands the detached worktree on it and calls no merge in the worktree (valid)', async () => {
     const b = bed({
       mergedCommits: { 'origin/issue-12|origin/main': { sha: MERGED, conflicts: [] } },
+      heads: { [PATH]: MERGED },
     });
     const out = valueOf(await run(scratchOf(b.context, TARGET, BASE)));
     expect(b.git.calls.find((call) => call.method === 'mergedCommit')?.args).toStrictEqual([
@@ -82,7 +83,13 @@ describe('scratch merged with main: unit tests generated from this BDD descripti
       { kind: 'detached', path: PATH, commitish: MERGED },
     ]);
     expect(methods(b)).not.toContain('merge');
-    expect(out.info).toStrictEqual({ path: PATH, base: BASE, conflicts: [], prepared: true });
+    expect(out.info).toStrictEqual({
+      path: PATH,
+      base: BASE,
+      conflicts: [],
+      prepared: true,
+      sha: MERGED,
+    });
     expect(b.exec.calls.length).toBeGreaterThan(0);
   });
 
@@ -130,5 +137,32 @@ describe('scratch merged with main: unit tests generated from this BDD descripti
     valueOf(await run(scratchOf(again.context, TARGET, BASE)));
     expect(methods(again).filter((name) => name === 'mergedCommit')).toHaveLength(1);
     expect(methods(again).filter((name) => name === 'addWorktree')).toHaveLength(1);
+  });
+
+  it('[ADSM-06] a head that git cannot read leaves the sha out of the record and the scratch is still made (exceptional)', async () => {
+    const seed = {
+      mergedCommits: { 'origin/issue-12|origin/main': { sha: MERGED, conflicts: ['a.ts'] } },
+    };
+    const probe = bed(seed);
+    valueOf(await run(scratchOf(probe.context, TARGET, BASE)));
+    const heads = methods(probe).filter((name) => name === 'head').length;
+    const b = bed(seed);
+    let asked = 0;
+    const git = {
+      ...b.git,
+      head: (cwd: string) => {
+        asked += 1;
+        if (asked === heads) b.git.failNext('head', 'fatal: cannot read HEAD');
+        return b.git.head(cwd);
+      },
+    };
+    const out = valueOf(await run(scratchOf({ ...b.context, git }, TARGET, BASE)));
+    expect(out.failed).toStrictEqual([]);
+    expect(out.info).toStrictEqual({
+      path: PATH,
+      base: BASE,
+      conflicts: ['a.ts'],
+      prepared: false,
+    });
   });
 });

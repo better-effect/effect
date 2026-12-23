@@ -205,6 +205,10 @@ const checkTestsCarried: FieldCheck = (fields, f) => {
   });
 };
 
+function scratchListOf(f: CheckFacts): string {
+  return f.scratchBases.length === 0 ? 'none' : f.scratchBases.join(', ');
+}
+
 const FIELD_CHECKS: Readonly<Partial<Record<MarkerKey, FieldCheck>>> = Object.freeze({
   'plan-ready': (fields, f) =>
     mismatches(fields, {
@@ -224,7 +228,7 @@ const FIELD_CHECKS: Readonly<Partial<Record<MarkerKey, FieldCheck>>> = Object.fr
   verified: (fields, f) =>
     [f.mainSha, ...f.scratchBases].includes(fields.get('sha') ?? '')
       ? undefined
-      : 'sha= must be the sha of main or of the scratch base',
+      : `sha= must be the sha of main (${f.mainSha}) or of a scratch base (${scratchListOf(f)})`,
   'dispute-accepted': (fields, f) => checkDisputeAnswer(fields, f) ?? checkAcceptedSha(fields, f),
   'dispute-rejected': checkDisputeAnswer,
   'frozen-line-missing': checkFrozen,

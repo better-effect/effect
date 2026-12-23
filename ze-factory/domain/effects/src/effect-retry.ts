@@ -15,7 +15,12 @@ export type Written =
   | { readonly kind: 'lost'; readonly holderState: WorkState | undefined }
   | { readonly kind: 'defect'; readonly cause: string }
   | { readonly kind: 'content-refused'; readonly why: string }
-  | { readonly kind: 'used-up'; readonly cls: FailureClass; readonly attempts: number };
+  | {
+      readonly kind: 'used-up';
+      readonly cls: FailureClass;
+      readonly attempts: number;
+      readonly detail?: string;
+    };
 
 export function retryLine(
   cls: FailureClass,
@@ -39,6 +44,12 @@ function trackerOf(error: WriteFailure): TrackerError {
   return error instanceof TrackerError
     ? error
     : new TrackerError({ message: error.message, class: 'outage', status: undefined, write: true });
+}
+
+const DETAIL_LIMIT = 300;
+
+export function detailOf(error: WriteFailure): string {
+  return (error.message.trim().split('\n')[0] ?? '').slice(0, DETAIL_LIMIT);
 }
 
 const CONTENT_LINE: Readonly<RegExp> = Object.freeze(/^.*\bGH(?:013|001)\b.*$/mu);
@@ -80,7 +91,9 @@ export function writeRetrying(job: WriteJob, action: string): Op<Written, StateE
           return { kind: 'used-up', cls: gate.cls, attempts: count };
         }
       }
-      if (count >= job.d.budgets[cls]) return { kind: 'used-up', cls, attempts: count };
+      if (count >= job.d.budgets[cls]) {
+        return { kind: 'used-up', cls, attempts: count, detail: detailOf(tried.error) };
+      }
       await ctx.sleep(job.d.wait(trackerOf(tried.error), count));
     }
   });

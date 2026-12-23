@@ -9,6 +9,8 @@ import { BODY_FILE } from './gh-tools.ts';
 import type { GhRun } from './gh-tools.ts';
 
 export const MESSAGE_LIMIT = 300;
+const LINE_LIMIT = 200;
+const SEPARATOR = ': ';
 
 export interface RunnerInput {
   readonly command: Command;
@@ -24,8 +26,12 @@ function failure(
   failed: Pick<TrackerError, 'class' | 'status' | 'retryAfterMs'>,
   write: boolean,
 ): TrackerError {
-  const line = detail.trim().split('\n')[0] ?? '';
-  const text = `${program} ${args.join(' ')}: ${line}`.slice(0, MESSAGE_LIMIT);
+  const line = (detail.trim().split('\n')[0] ?? '').slice(0, LINE_LIMIT);
+  const head = `${program} ${args.join(' ')}`.slice(
+    0,
+    MESSAGE_LIMIT - line.length - SEPARATOR.length,
+  );
+  const text = `${head}${SEPARATOR}${line}`;
   return new TrackerError({
     message: text,
     class: failed.class,

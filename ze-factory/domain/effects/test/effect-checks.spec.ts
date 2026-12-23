@@ -179,7 +179,9 @@ describe('effect-checks: unit tests generated from this BDD description: Given a
     expect(
       checkMarkerBody('verified', body(OTHER), factsOf({ scratchBases: [OTHER] })),
     ).toBeUndefined();
-    expect(checkMarkerBody('verified', body(OTHER), factsOf())).toContain('sha=');
+    expect(checkMarkerBody('verified', body(OTHER), factsOf())).toBe(
+      `sha= must be the sha of main (${SAMPLE_SHA}) or of a scratch base (none)`,
+    );
   });
 
   it('[ECK-07] the placeholders {{issue:f1}} and {{url:0}} resolve from the ledger', () => {

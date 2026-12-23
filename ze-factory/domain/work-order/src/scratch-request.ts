@@ -108,6 +108,7 @@ export interface ListedScratch {
   readonly base: string;
   readonly conflicts: readonly string[];
   readonly prepared: boolean;
+  readonly sha?: string;
 }
 
 function listedOf(line: string): ListedScratch | undefined {
@@ -117,7 +118,24 @@ function listedOf(line: string): ListedScratch | undefined {
   if (!isString(path) || !isString(base) || !isArray(conflicts) || typeof prepared !== 'boolean') {
     return undefined;
   }
-  return { path, base, conflicts: conflicts.filter(isString), prepared };
+  const sha = parsed.value['sha'];
+  return {
+    path,
+    base,
+    conflicts: conflicts.filter(isString),
+    prepared,
+    ...(isString(sha) && sha !== '' ? { sha } : {}),
+  };
+}
+
+export function headOfScratch(
+  context: Pick<ScratchContext, 'git'>,
+  path: string,
+): Op<{ readonly sha?: string }> {
+  return op('scratch-head')(async (ctx) => {
+    const head = await ctx.use(attemptGit(context.git.head(path)));
+    return head.ok && head.value !== '' ? { sha: head.value } : {};
+  });
 }
 
 export function listedScratches(
@@ -240,7 +258,8 @@ function preparedScratch(
         stopped: false,
       };
     }
-    const info: ListedScratch = { ...made, prepared: prepared !== undefined };
+    const head = await ctx.use(headOfScratch(context, made.path));
+    const info: ListedScratch = { ...made, prepared: prepared !== undefined, ...head };
     await ctx.use(listScratch(context.files, target.runDir, info));
     return { info, failed: [], stopped: false };
   });

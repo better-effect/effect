@@ -3,6 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { HOOK_FILE } from '@better-effect/zf-worktrees';
 import { serialLock } from '@better-effect/zf-model';
 import {
+  FAKE_SHA,
   fakeGit,
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,
@@ -94,7 +95,7 @@ describe('upfront scratch worktree: unit tests generated from this BDD descripti
     expect(b.exec.calls).toHaveLength(5);
     expect(b.exec.calls.every((call) => call.cwd === FIRST)).toBe(true);
     expect(b.files.texts.get(LIST)).toBe(
-      `${JSON.stringify({ path: FIRST, base: UPFRONT_BASE, conflicts: [], prepared: true })}\n`,
+      `${JSON.stringify({ path: FIRST, base: UPFRONT_BASE, conflicts: [], prepared: true, sha: FAKE_SHA })}\n`,
     );
     expect(out.kind === 'measured' ? out.refs.map((ref) => ref.name) : []).toStrictEqual([
       UPFRONT_INDEX,
