@@ -31,6 +31,17 @@ describe('the state texts of a work order: unit tests generated from this BDD de
     expect(plan).not.toContain('runs the gates');
   });
 
+  it('[WOA-01B] a green order lists the local gates without the preflight and says that CI runs the preflight on the pushed head and a red CI sends the item back to green (valid)', () => {
+    const green = textOf({ state: 'green' });
+    expect(green).toContain(
+      'runs the gates of green: clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary. A failed gate',
+    );
+    expect(green).toContain(
+      'The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
+    );
+    expect(textOf({ state: 'red' })).not.toContain('not in the runner');
+  });
+
   it('[WOA-02] a detached worktree is pushed by the agent-director only when the order allows a push (valid, invalid)', () => {
     const write = textOf({ state: 'red', worktree: WORKTREE, allowedEffects: ['push', 'comment'] });
     expect(write).toContain('detached (the agent-director pushes it to');

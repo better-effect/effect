@@ -35,6 +35,7 @@ import type {
   PermissionPromptsConfig,
   WorkState,
 } from '@better-effect/zf-model';
+import { localGatesOf } from './cli-config-gates.ts';
 import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
 
 function namesIn(
@@ -246,6 +247,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     },
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),
+    ...localGatesOf(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),

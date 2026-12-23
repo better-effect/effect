@@ -1,4 +1,11 @@
 export { attempt } from './attempt.ts';
+export {
+  LOCAL_GATE_NAMES,
+  LOCAL_GATE_STAGES,
+  LOCAL_GATES_REQUIRED,
+  localGatesProblem,
+} from './local-gates.ts';
+export type { LocalGatesConfig, LocalGateStage } from './local-gates.ts';
 export type {
   Blocker,
   Board,

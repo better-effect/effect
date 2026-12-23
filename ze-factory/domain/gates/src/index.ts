@@ -1,4 +1,4 @@
-export { gateEnv } from './gate-parse.ts';
+export { gateEnv, gatesLeftOut } from './gate-parse.ts';
 export { CACHED_GATES, foundPass, withPass } from './gate-pass.ts';
 export type { GatePass, PassKey } from './gate-pass.ts';
 export { MAX_FAILED_RUNS, memoryPassStore } from './gate-pass-memory.ts';

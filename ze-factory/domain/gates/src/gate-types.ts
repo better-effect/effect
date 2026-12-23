@@ -47,6 +47,7 @@ export interface GateInput {
   readonly runDir: string;
   readonly round: number;
   readonly expectedRedFailures: boolean;
+  readonly localGates?: readonly string[];
   readonly repository: string;
   readonly pull:
     | { readonly number: number; readonly branch: string; readonly body: string }

@@ -1,0 +1,44 @@
+export type LocalGateStage = 'red' | 'green';
+
+export interface LocalGatesConfig {
+  readonly red?: readonly string[];
+  readonly green?: readonly string[];
+}
+
+export const LOCAL_GATE_STAGES: readonly LocalGateStage[] = Object.freeze(['red', 'green']);
+
+export const LOCAL_GATE_NAMES: Readonly<Record<LocalGateStage, readonly string[]>> = Object.freeze({
+  red: Object.freeze([
+    'clean-tree',
+    'has-commits',
+    'remote-moved',
+    'red-scope',
+    'clean-room',
+    'vocabulary',
+    'preflight',
+    'red-lint-types',
+  ]),
+  green: Object.freeze([
+    'clean-tree',
+    'has-commits',
+    'remote-moved',
+    'main-merge',
+    'frozen-paths',
+    'clean-room',
+    'vocabulary',
+    'preflight',
+  ]),
+});
+
+export const LOCAL_GATES_REQUIRED: readonly string[] = Object.freeze(['clean-tree', 'has-commits']);
+
+export function localGatesProblem(
+  stage: LocalGateStage,
+  names: readonly string[],
+): string | undefined {
+  const known = LOCAL_GATE_NAMES[stage];
+  const unknown = names.find((name) => !known.includes(name));
+  if (unknown !== undefined) return `${stage} has no gate ${unknown}`;
+  const missing = LOCAL_GATES_REQUIRED.find((name) => !names.includes(name));
+  return missing === undefined ? undefined : `${stage} must keep the gate ${missing}`;
+}

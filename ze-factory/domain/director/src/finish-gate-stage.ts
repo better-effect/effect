@@ -11,7 +11,7 @@ import { dirtyHandoff } from './finish-clean.ts';
 import { planBaseStep, planGateWanted } from './finish-gate-plan.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
-import { GATE_TOOL_FAULT, runGates } from '@better-effect/zf-gates';
+import { GATE_TOOL_FAULT, gatesLeftOut, runGates } from '@better-effect/zf-gates';
 import type { GateDeps, GateResult } from '@better-effect/zf-gates';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 
@@ -203,6 +203,15 @@ function gatesSkipped(a: ActInput, held: Held): boolean {
   );
 }
 
+function gatesLeftOutLogged(a: ActInput, held: Held, state: 'red' | 'green'): void {
+  for (const gate of gatesLeftOut(state, a.d.localGates?.[state])) {
+    a.d.log.event({
+      event: 'gate-skipped',
+      detail: { gate, stage: state, why: 'local-gates', issue: held.run.issue },
+    });
+  }
+}
+
 const codeGates: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-gates')(async (ctx) => {
     const state = gateStateOf(a.order.state);
@@ -210,6 +219,7 @@ const codeGates: Stage = (a, held) =>
     if (state === undefined || gatesSkipped(a, held)) return GO;
     const refused = defectOf(a, held);
     if (refused !== undefined) return refused;
+    gatesLeftOutLogged(a, held, state);
     const pull = await ctx.use(pullOf(a.d, held));
     const runner = await ctx.use(a.d.gating.runner());
     const tally: Tally = { waitedMs: 0 };

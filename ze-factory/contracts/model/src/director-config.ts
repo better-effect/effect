@@ -1,5 +1,6 @@
 import { DEFAULT_MAX_WORKERS, TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
+import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 
 export interface HeavyQueueConfig {
@@ -220,6 +221,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly planBase: Command;
   readonly roomPrepareStages: readonly WorkState[];
   readonly frozenPaths: readonly string[];
+  readonly localGates?: LocalGatesConfig;
 }
 
 export function gitExtrasOf(
