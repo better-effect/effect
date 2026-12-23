@@ -1,13 +1,15 @@
 import path from 'node:path';
+import { readOnlyOf } from '@better-effect/zf-harness-contract';
 import type {
   HarnessBare,
   HarnessHost,
+  HarnessPlace,
   HarnessStartInput,
 } from '@better-effect/zf-harness-contract';
 import { claudeConfigDir } from './settings-path.ts';
 
 export const CLAUDE_BARE_NOTICE =
-  'Claude Code starts with its skills, slash commands, hooks, MCP servers, claude.ai connectors, auto memory and the CLAUDE.md of your home turned off. It still loads the plugins that your user settings enable (their agents and language servers), the permission rules and the env block of your user settings, and the bypass mode that you accepted there. A start with no user settings would ask for that bypass mode again.';
+  'Claude Code starts with its skills, slash commands, hooks, MCP servers, claude.ai connectors, auto memory and the CLAUDE.md of your home turned off. It still loads the plugins that your user settings enable (their agents and language servers), the permission rules and the env block of your user settings, and the bypass mode that you accepted there. A session that only reads and answers may read the main clone with no question. A start with no user settings would ask for that bypass mode again.';
 export const CLAUDE_USER_SOURCES = 'user';
 export const CLAUDE_USER_AND_PROJECT_SOURCES = 'user,project';
 
@@ -21,7 +23,13 @@ function homesOf(host: Home): readonly string[] {
   return [...new Set([claudeConfigDir(host), path.join(host.userHome, '.claude')])];
 }
 
-export function claudeBareSettings(host: Home): string {
+export function claudeReadRules(place: HarnessPlace | undefined): readonly string[] {
+  if (place === undefined || place.textReply !== true || !place.confine) return [];
+  return readOnlyOf(place).map((folder) => `Read(/${folder}/**)`);
+}
+
+export function claudeBareSettings(host: Home, place?: HarnessPlace): string {
+  const rules = claudeReadRules(place);
   return JSON.stringify({
     disableAllHooks: true,
     autoMemoryEnabled: false,
@@ -32,17 +40,17 @@ export function claudeBareSettings(host: Home): string {
       path.join(home, memoryFile()),
       path.join(home, 'rules', '**'),
     ]),
+    ...(rules.length === 0 ? {} : { permissions: { allow: rules } }),
   });
 }
 
 export function claudeBare(host: Home): HarnessBare {
-  const settings = claudeBareSettings(host);
   return {
     args: ({ place }: HarnessStartInput) => [
       '--setting-sources',
       place.textReply === true ? CLAUDE_USER_SOURCES : CLAUDE_USER_AND_PROJECT_SOURCES,
       '--settings',
-      settings,
+      claudeBareSettings(host, place),
       '--disable-slash-commands',
       '--strict-mcp-config',
     ],

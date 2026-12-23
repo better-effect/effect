@@ -3,7 +3,7 @@
   "version": "0.1.0-alpha.0",
   "private": true,
   "description": "The otel-report tool reads the local OpenTelemetry files and prints one row for each agent session: its state, its verdict, its counts and the process files that it read.",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "sideEffects": false,
   "exports": {

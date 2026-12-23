@@ -37,6 +37,17 @@ describe('claude start screens: unit tests generated from this BDD description: 
     );
   });
 
+  it('[CSS-09] the one-time notice about autocompact is a known start screen that names its step, and its title alone is not the screen (valid, invalid)', () => {
+    const notice =
+      '  Autocompact now defaults to 400k tokens\n  ❯ Apply (all models)\n    Keep 1M\n  enter to confirm · esc to close\n';
+    expect(matching(notice, 'start')).toBe('autocompact-notice');
+    expect(matching('● Autocompact now defaults to 400k tokens\n❯ \n', 'start')).toBeUndefined();
+    expect(matching(notice, 'run')).toBeUndefined();
+    expect(SCREENS.find((each) => each.name === 'autocompact-notice')?.step).toBe(
+      'Claude Code shows its one-time notice about autocompact. Do the one-time notice step in ai-sdlc/humans-readme/prerequisites.md.',
+    );
+  });
+
   it('[CSS-03] a start screen is not matched during a run (invalid)', () => {
     expect(matching(TRUST, 'run')).toBeUndefined();
     expect(SCREENS.filter((each) => each.when !== 'start')).toStrictEqual([]);

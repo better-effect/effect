@@ -1,4 +1,4 @@
-export const MENU_HINT = '(up and down: move, space: mark, enter: done)';
+export const MENU_HINT = '(up/down: move, space: mark, enter: done)';
 
 const ESCAPE = '\u001B';
 const ARROW_LENGTH = 3;
@@ -63,13 +63,17 @@ export function menuLines(
   question: string,
   options: readonly string[],
   state: MenuState,
+  columns?: number,
 ): readonly string[] {
-  return [
-    `${question} ${MENU_HINT}`,
+  const lines = [
+    question,
+    MENU_HINT,
     ...options.map((option, at) => {
       const pointer = at === state.at && state.end === 'open' ? '>' : ' ';
       const mark = state.picked.includes(at) ? 'x' : ' ';
       return `${pointer} [${mark}] ${option}`;
     }),
   ];
+  const room = columns === undefined || columns < 2 ? Number.POSITIVE_INFINITY : columns - 1;
+  return lines.map((line) => (line.length > room ? line.slice(0, room) : line));
 }

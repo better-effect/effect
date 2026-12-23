@@ -177,13 +177,59 @@ function harnessLines(
   });
 }
 
+function keptLineText(line: AnswerLine): string {
+  const stages = line.states === undefined ? 'every stage' : line.states.join(', ');
+  return `  ${line.model}  x${String(line.workers)}  stages: ${stages}`;
+}
+
+function keptOrAsked(
+  item: UsableHarness,
+  prompter: Prompter,
+  last: Answer | undefined,
+): Op<readonly AnswerLine[], CheckFailed> {
+  const kind = item.harness.id;
+  return op<{ errors: CheckFailed }>('ask-kept-lines')(async (ctx) => {
+    const kept = (last?.lines ?? []).filter(
+      (line) => line.harness === kind && lineProblem(line, [item]) === undefined,
+    );
+    if (kept.length === 0) return await ctx.use(harnessLines(item, prompter));
+    prompter.say(`Last time on ${kind}:`);
+    for (const line of kept) prompter.say(keptLineText(line));
+    const keep = await ctx.use(
+      ask(
+        prompter,
+        `Keep these lines for ${kind}? (y/n) [y]:`,
+        (text) => (text === '' ? true : yesParser(text)),
+        'y or n',
+      ),
+    );
+    return keep ? kept : await ctx.use(harnessLines(item, prompter));
+  });
+}
+
+function prefixOf(prompter: Prompter, last: Answer | undefined): Op<string, CheckFailed> {
+  const kept = last !== undefined && PREFIX_PATTERN.test(last.prefix) ? last.prefix : undefined;
+  return kept === undefined
+    ? ask(prompter, PREFIX_QUESTION, patternParser(PREFIX_PATTERN), '[a-z][a-z0-9]{0,15}')
+    : ask(
+        prompter,
+        `Prefix of your slots ([a-z][a-z0-9]{0,15}) [${kept}]:`,
+        (text) => (text === '' ? kept : patternParser(PREFIX_PATTERN)(text)),
+        '[a-z][a-z0-9]{0,15}',
+      );
+}
+
 function questions(
   input: AskInput,
   deps: AskDeps,
   jobs: readonly JobLine[],
+  last?: Answer,
 ): Op<Answer, CheckFailed> {
   return op<{ errors: CheckFailed }>('ask-answer')(async (ctx) => {
-    const fallback = defaultMachine(input.host);
+    const fallback =
+      last !== undefined && MACHINE_PATTERN.test(last.machine)
+        ? last.machine
+        : defaultMachine(input.host);
     const machine = await ctx.use(
       ask(
         deps.prompter,
@@ -192,12 +238,10 @@ function questions(
         '[a-z][a-z0-9-]{0,15}',
       ),
     );
-    const prefix = await ctx.use(
-      ask(deps.prompter, PREFIX_QUESTION, patternParser(PREFIX_PATTERN), '[a-z][a-z0-9]{0,15}'),
-    );
+    const prefix = await ctx.use(prefixOf(deps.prompter, last));
     const lines: AnswerLine[] = [];
     for (const item of input.usable) {
-      lines.push(...(await ctx.use(harnessLines(item, deps.prompter))));
+      lines.push(...(await ctx.use(keptOrAsked(item, deps.prompter, last))));
     }
     if (lines.length === 0) {
       return ctx.fail(answerFailure('nothing chosen', 'choose at least one worker'));
@@ -234,7 +278,8 @@ export function readOrAsk(input: AskInput, deps: AskDeps): Op<Answer, CheckFaile
     ) {
       return saved;
     }
-    const answer = await ctx.use(questions(input, deps, savedJobsOf(text, saved)));
+    const last = saved?.login === input.login ? saved : undefined;
+    const answer = await ctx.use(questions(input, deps, savedJobsOf(text, saved), last));
     await ctx.use(deps.answers.write(answer));
     return answer;
   });

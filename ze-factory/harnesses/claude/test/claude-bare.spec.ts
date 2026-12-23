@@ -7,6 +7,7 @@ import {
   CLAUDE_USER_AND_PROJECT_SOURCES,
   CLAUDE_USER_SOURCES,
   claudeBareSettings,
+  claudeReadRules,
 } from '../src/bare.ts';
 
 function hostOf(env: Readonly<Record<string, string | undefined>>, userHome: string): HarnessHost {
@@ -69,6 +70,22 @@ describe('claude bare start: unit tests generated from this BDD description: Giv
     expect(words.filter((word) => word === '--setting-sources')).toHaveLength(1);
     expect(words).toContain('Read,Glob,Grep,Write,Edit');
     expect(words).toContain('--disable-slash-commands');
+  });
+
+  it('[CLB-07] a confined text reply gets one Read rule for each read-only folder of its place, and a work order or an open place gets none (valid, invalid)', () => {
+    const confined: HarnessPlace = {
+      ...REPLY,
+      confine: true,
+      readOnly: ['/main', '/main/.git', '/main', 'relative'],
+    };
+    expect(settingsOf(claude.session.startCommand(input(confined)))['permissions']).toStrictEqual({
+      allow: ['Read(//main/**)', 'Read(//main/.git/**)'],
+    });
+    expect(claudeReadRules({ ...confined, confine: false })).toStrictEqual([]);
+    expect(claudeReadRules({ ...WORK, confine: true, readOnly: ['/main'] })).toStrictEqual([]);
+    expect(claudeReadRules({ ...REPLY, confine: true })).toStrictEqual([]);
+    expect(settingsOf(claude.session.startCommand(input(REPLY)))).not.toHaveProperty('permissions');
+    expect(settingsOf(claude.session.startCommand(input(WORK)))).not.toHaveProperty('permissions');
   });
 
   it('[CLB-03] the CLAUDE.md and the rules of each Claude home are excluded, once for one home (valid, exceptional)', () => {

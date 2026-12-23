@@ -11,7 +11,7 @@ export interface TerminalInput extends NodeJS.ReadableStream {
 
 export interface Streams {
   readonly input: TerminalInput;
-  readonly output: NodeJS.WritableStream;
+  readonly output: NodeJS.WritableStream & { readonly columns?: number };
 }
 
 export interface Lines {

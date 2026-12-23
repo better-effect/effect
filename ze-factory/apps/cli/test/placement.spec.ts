@@ -5,7 +5,7 @@ import { corePort, herdrHost } from '@better-effect/zf-session-host-herdr';
 import { UsageError } from '@better-effect/zf-model';
 import { parseFlags } from '../src/flags.ts';
 import type { Answer } from '@better-effect/zf-model';
-import { ensureSlots, runnerPlacement } from '@better-effect/zf-sessions';
+import { ensureSlots, repositorySpace, runnerPlacement } from '@better-effect/zf-sessions';
 import {
   result,
   scriptedCore,
@@ -252,6 +252,40 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
     expect(report?.reports[0]?.start).toBe('needs-person');
     expect(callsOf(rig.core, 'label')).toHaveLength(0);
     expect(placeCalls(rig)).toHaveLength(0);
+  });
+
+  it('[ADSP-12] with no flag, no variable and no space of the terminal, the space is the name of the repository; a named space wins, and a dry run or a name that is no id gives none (valid, invalid)', async () => {
+    const core = fakeSessionHost({
+      coreId: SERVER,
+      terminals: [{ name: 'term-9', placement: 'sp3' }, { name: 'bare' }],
+    });
+    const space = async (
+      env: Readonly<Record<string, string | undefined>>,
+      repository: string,
+      dryRun = false,
+    ) =>
+      valueOf(
+        await runOp(
+          runnerPlacement({
+            flags: sampleFlags({ dryRun }),
+            env,
+            core,
+            host: herdrHost,
+            repository,
+          }),
+        ),
+      );
+    expect(await space({}, 'better-effect/effect')).toBe('effect');
+    expect(await space({ HC_TERMINAL_ID: 'bare' }, 'better-effect/effect')).toBe('effect');
+    expect(await space({ HC_TERMINAL_ID: 'missing' }, 'better-effect/effect')).toBe('effect');
+    expect(await space({ HC_TERMINAL_ID: 'term-9' }, 'better-effect/effect')).toBe('sp3');
+    expect(await space({ AGENT_DIRECTOR_SPACE: 'named' }, 'better-effect/effect')).toBe('named');
+    expect(await space({}, 'better-effect/effect', true)).toBeUndefined();
+    expect(await space({}, 'owner/')).toBeUndefined();
+    expect(repositorySpace('owner/my repo')).toBeUndefined();
+    expect(repositorySpace('owner/-x')).toBeUndefined();
+    expect(repositorySpace(undefined)).toBeUndefined();
+    expect(repositorySpace('solo')).toBe('solo');
   });
 
   it('[ADSP-11] the line of the space names the id when known and names --space when not (valid, invalid)', () => {

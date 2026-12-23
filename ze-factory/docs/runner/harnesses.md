@@ -44,7 +44,7 @@ A start screen is a screen that a harness shows before its prompt, for example a
 
 The runner never answers a start screen. It ends the order with `start-needs-person`, saves the screen as `start-screen.txt`, logs `start-screen-known` and tells the person the step. The rules are in `ze-factory/docs/runner/sessions.md`.
 
-The Claude plugin lists two start screens: the trust screen and the bypass-mode screen. The code is `CLAUDE_START_SCREENS` in `ze-factory/harnesses/claude/src/claude.ts`.
+The Claude plugin lists three start screens: the trust screen, the bypass-mode screen and the one-time notice about autocompact. For a session that only reads and answers, the plugin puts one `Read` rule for each read-only folder of the place in the settings of the start, so the session reads the main clone with no approval. The code is `claudeReadRules` in `ze-factory/harnesses/claude/src/bare.ts`. The code is `CLAUDE_START_SCREENS` in `ze-factory/harnesses/claude/src/claude.ts`.
 
 ## How to add a harness
 
