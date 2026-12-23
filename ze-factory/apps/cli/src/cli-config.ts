@@ -32,6 +32,7 @@ import type {
   HeavyQueueConfig,
   PermissionPromptsConfig,
 } from '@better-effect/zf-model';
+import { warmStartIn } from './cli-config-warm.ts';
 import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
 
 function namesIn(
@@ -236,6 +237,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
+    warmStart: warmStartIn(root, problems),
     decide: decideOf(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),

@@ -75,6 +75,7 @@
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
+  "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
   "decide": { "excludedModels": ["claude-haiku-5-5"] },
   "trustedLogins": [],
   "preflight": [

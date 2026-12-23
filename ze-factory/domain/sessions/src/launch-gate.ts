@@ -6,19 +6,12 @@ import type { StateError, AgentStatus, RunRecord, SlotRecord } from '@better-eff
 import { answerDialog } from './launch-dialog.ts';
 import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
+import { launchKeyOf, rememberLaunch } from './launch-key.ts';
+import { startOutcomeOf } from './launch-start-outcome.ts';
 import { endSession } from './session-end.ts';
-import {
-  dialogsOf,
-  holdKey,
-  liveCore,
-  parkOf,
-  recordOf,
-  setSummary,
-  startedHere,
-} from './session-kit.ts';
+import { dialogsOf, liveCore, recordOf, startedHere } from './session-kit.ts';
 import { startSession } from './session-start.ts';
 import type { Ownership, SendOutcome } from './launch-types.ts';
-import type { StartResult } from './session-types.ts';
 
 export const MAX_START_TRIES = 2;
 
@@ -67,6 +60,13 @@ function softOf(deps: LaunchDeps, facts: Facts, why: string): SendOutcome {
   return soft(deps, deps.memory, facts.target.key, why);
 }
 
+const warmCheck: Check = (deps, facts) => {
+  const { key } = facts.target;
+  const stored = facts.input.mode.kind === 'order' ? deps.memory.warmOutcomes.get(key) : undefined;
+  deps.memory.warmOutcomes.delete(key);
+  return valueOp<SendOutcome | undefined>(stored);
+};
+
 const ownerCheck: Check = (_deps, facts) => {
   switch (facts.input.ownership) {
     case 'lost':
@@ -80,59 +80,6 @@ const ownerCheck: Check = (_deps, facts) => {
   }
 };
 
-function saveScreen(deps: LaunchDeps, facts: Facts, screen: string): Op<string, StateError> {
-  return op<{ errors: StateError }>('gate-save-start-screen')(async (ctx) => {
-    const { slot } = facts.input;
-    const file = runFile(facts.run, RUN_FILES.startScreen);
-    const saved = await ctx.use(tried(deps.writeText(file, screen)));
-    if (saved.ok) return file;
-    deps.log.event({
-      slot,
-      event: 'start-screen-not-saved',
-      detail: { file, why: saved.error.message },
-    });
-    return '';
-  });
-}
-
-function kept(
-  deps: LaunchDeps,
-  facts: Facts,
-  started: Exclude<StartResult, { readonly start: 'ready' }>,
-): Op<SendOutcome, StateError> {
-  return op<{ errors: StateError }>('gate-start-needs-person')(async (ctx) => {
-    const { slot } = facts.input;
-    const saved = await ctx.use(saveScreen(deps, facts, started.screen ?? ''));
-    const file = runFile(facts.run, RUN_FILES.startScreen);
-    deps.notices.add(holdKey(slot));
-    await ctx.use(parkOf(deps, slot, 'start-screen', started.why));
-    await ctx.use(setSummary(deps, slot, 'needs you'));
-    deps.log.warn(
-      `agent-director: ${slot} waits for you: ${started.why}. The screen is in ${file}`,
-    );
-    deps.log.event({
-      slot,
-      event: 'start-needs-person',
-      detail: { why: started.why, file: saved },
-    });
-    return failed('start-needs-person');
-  });
-}
-
-function exited(
-  deps: LaunchDeps,
-  facts: Facts,
-  started: Exclude<StartResult, { readonly start: 'ready' }>,
-): Op<SendOutcome, StateError> {
-  return op<{ errors: StateError }>('gate-start-exited')(async (ctx) => {
-    const saved = await ctx.use(saveScreen(deps, facts, started.screen ?? ''));
-    deps.log.warn(
-      `agent-director: ${facts.input.slot} harness exited at start: ${started.why}${saved === '' ? '' : `. The screen is in ${saved}`}`,
-    );
-    return failed('start-exited', started.why);
-  });
-}
-
 function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, StateError> {
   return op<{ errors: StateError }>('gate-begin')(async (ctx) => {
     const { record, input } = facts;
@@ -140,6 +87,7 @@ function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, Stat
     const tries = deps.memory.starts.get(facts.target.key) ?? 0;
     if (tries >= deps.times.startTries) return softOf(deps, facts, 'session start tries used');
     deps.memory.starts.set(facts.target.key, tries + 1);
+    deps.memory.launchKeys.delete(input.slot);
     const place = await ctx.use(deps.placeOf(input.slot));
     if (place === undefined) return softOf(deps, facts, 'no folder for the run');
     const started = await ctx.use(
@@ -151,10 +99,20 @@ function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, Stat
         place,
       }),
     );
-    if (started.start === 'ready') return undefined;
-    if (started.exited === true) return ctx.use(exited(deps, facts, started));
-    if ((started.screen?.trim() ?? '') !== '') return ctx.use(kept(deps, facts, started));
-    return softOf(deps, facts, `session: ${started.why}`);
+    const verdict = await ctx.use(
+      startOutcomeOf(deps, { slot: input.slot, run: facts.run }, started),
+    );
+    if (verdict === undefined) {
+      rememberLaunch(deps, {
+        slot: input.slot,
+        harness: record.harness,
+        model: record.model,
+        role: record.role,
+        place,
+      });
+      return undefined;
+    }
+    return verdict.kind === 'soft' ? softOf(deps, facts, verdict.why) : verdict;
   });
 }
 
@@ -196,6 +154,42 @@ function statusCheck(
   }
 }
 
+function launchKeyCheck(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, StateError> {
+  return op<{ errors: StateError }>('gate-launch-key')(
+    async (ctx): Promise<SendOutcome | undefined> => {
+      const { slot, mode } = facts.input;
+      const stored = deps.memory.launchKeys.get(slot);
+      if (stored === undefined || mode.kind !== 'order') return undefined;
+      const place = await ctx.use(deps.placeOf(slot));
+      if (place === undefined) return softOf(deps, facts, 'no folder for the run');
+      const { harness, model, role } = facts.record;
+      const key = launchKeyOf(deps, { slot, harness, model, role, place });
+      const hit = key === stored;
+      deps.log.event({
+        slot,
+        event: hit ? 'session-warm-hit' : 'session-launch-mismatch',
+        detail: { harness },
+      });
+      if (!hit) return ctx.use(reborn(deps, facts));
+      deps.memory.launchKeys.delete(slot);
+      return undefined;
+    },
+  );
+}
+
+function settled(
+  deps: LaunchDeps,
+  facts: Facts,
+  status: AgentStatus,
+): Op<SendOutcome | undefined, StateError> {
+  return op<{ errors: StateError }>('gate-settled')(
+    async (ctx): Promise<SendOutcome | undefined> => {
+      const stopped = await ctx.use(statusCheck(deps, facts, status));
+      return stopped ?? ctx.use(launchKeyCheck(deps, facts));
+    },
+  );
+}
+
 const agentCheck: Check = (deps, facts) =>
   op<{ errors: StateError }>('gate-agent')(async (ctx): Promise<SendOutcome | undefined> => {
     const found = await ctx.use(tried(deps.core.agent(facts.input.slot)));
@@ -215,7 +209,7 @@ const agentCheck: Check = (deps, facts) =>
       if (facts.input.mode.kind === 'follow') return softOf(deps, facts, 'session of another life');
       return ctx.use(reborn(deps, facts));
     }
-    return ctx.use(statusCheck(deps, facts, agent.status));
+    return ctx.use(settled(deps, facts, agent.status));
   });
 
 function orderSession(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, StateError> {
@@ -272,6 +266,7 @@ const screenCheck: Check = (deps, facts) =>
 
 const CHECKS: readonly Check[] = Object.freeze([
   ownerCheck,
+  warmCheck,
   agentCheck,
   sessionCheck,
   fileCheck,

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
-import type { RunRecord, StateError } from '@better-effect/zf-model';
+import type { RunRecord, SlotRecord, StateError } from '@better-effect/zf-model';
 import { editableTreeOf } from '@better-effect/zf-sessions';
 import { runFilesOf } from '@better-effect/zf-state';
 import { gitDirGuardOf, unsafePathWhyOf } from '@better-effect/zf-harness-contract';
@@ -141,7 +141,7 @@ export function replyPlaceOf(facts: ReplyFacts): HarnessPlace {
   };
 }
 
-function gitDirOf(c: WiringContext, folder: string): Op<string | undefined, StateError> {
+export function gitDirOf(c: WiringContext, folder: string): Op<string | undefined, StateError> {
   return op<{ errors: StateError }>('place-git-dir')(async (ctx) => {
     const admin = await ctx.use(attemptGit(c.git.adminDir(folder)));
     return admin.ok ? admin.value : undefined;
@@ -224,7 +224,7 @@ function roomOf(
   return input.role === 'worker' ? slotRoomOf(c, input) : runRoomOf(c, input.runID);
 }
 
-function factsOf(
+export function factsOf(
   c: WiringContext,
   run: RunRecord,
   dirs: {
@@ -255,6 +255,30 @@ function guardDirOf(
   );
 }
 
+interface ReplyAsk {
+  readonly slot: string;
+  readonly record: SlotRecord;
+  readonly run: RunRecord;
+  readonly place: HarnessPlace;
+  readonly planned?: true;
+}
+
+export function replyOrVerdict(c: WiringContext, input: ReplyAsk): HarnessPlace | undefined {
+  const { slot, record, run, place } = input;
+  if (record.role !== 'worker') return place;
+  if (run.orderDigest === undefined && input.planned !== true) return place;
+  const reply = replyPlaceOf({
+    mainClone: c.plan.mainClone,
+    commonDir: c.commonDir,
+    runDir: run.runDir,
+    root: place.root,
+    editable: editableTreeOf(run),
+  });
+  if (unsafePathWhyOf(reply) === undefined) return reply;
+  c.deps.log.event({ slot, event: 'place-refused', detail: { reason: 'Unsafe reply folder' } });
+  return undefined;
+}
+
 export function placeFor(
   c: WiringContext,
 ): (slot: string) => Op<HarnessPlace | undefined, StateError> {
@@ -280,25 +304,7 @@ export function placeFor(
         record.role === 'worker' && c.plan.config.sandboxWorkOrders,
       );
       if (verdict.kind === 'ok') {
-        const launchPlace = (): HarnessPlace | undefined => {
-          if (record.role !== 'worker' || run.orderDigest === undefined) return verdict.place;
-
-          const place = replyPlaceOf({
-            mainClone: c.plan.mainClone,
-            commonDir: c.commonDir,
-            runDir: run.runDir,
-            root: verdict.place.root,
-            editable: editableTreeOf(run),
-          });
-          if (unsafePathWhyOf(place) === undefined) return place;
-          c.deps.log.event({
-            slot,
-            event: 'place-refused',
-            detail: { reason: 'Unsafe reply folder' },
-          });
-          return undefined;
-        };
-        return launchPlace();
+        return replyOrVerdict(c, { slot, record, run, place: verdict.place });
       }
       c.deps.log.event({ slot, event: 'place-refused', detail: { reason: verdict.why } });
       return undefined;

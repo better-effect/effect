@@ -1,6 +1,7 @@
 import { DEFAULT_MAX_WORKERS, TEAM_STOP_READ_EVERY_MS } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { Command, HarnessID, JobName } from './model.ts';
+import type { WarmStartConfig } from './warm-start-config.ts';
 
 export interface HeavyQueueConfig {
   readonly width: number;
@@ -213,6 +214,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly healMainClone: boolean;
   readonly sandboxWorkOrders: boolean;
   readonly permissionPrompts: PermissionPromptsConfig;
+  readonly warmStart: WarmStartConfig;
   readonly decide: DecideConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;

@@ -121,5 +121,6 @@ export function quietSteps(): Steps {
     postHoldEscalation: () => done(true),
     housekeeping: () => done(QUIET_REPORT),
     clearIfUsed: () => done('kept' as const),
+    warmStart: () => done('skipped' as const),
   };
 }

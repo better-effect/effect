@@ -51,5 +51,6 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     postHoldEscalation: hook('postHoldEscalation', set.postHoldEscalation),
     housekeeping: hook('housekeeping', set.housekeeping ?? (() => done(QUIET_REPORT))),
     clearIfUsed: hook('clearIfUsed', set.clearIfUsed ?? (() => done('kept' as const))),
+    warmStart: hook('warmStart', set.warmStart ?? (() => done('skipped' as const))),
   };
 }

@@ -6,3 +6,7 @@ export function editableTreeOf(run: RunRecord): string | undefined {
   if (tree === null || tree.scratch) return undefined;
   return STAGES[run.state]?.code === true ? tree.path : undefined;
 }
+
+export function editsCode(run: RunRecord): boolean {
+  return STAGES[run.state]?.code === true;
+}
