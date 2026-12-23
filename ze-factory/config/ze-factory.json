@@ -72,6 +72,17 @@
     "loadLimit": 0.75,
     "staggerSeconds": 90
   },
+  "localGates": {
+    "green": [
+      "clean-tree",
+      "has-commits",
+      "remote-moved",
+      "main-merge",
+      "frozen-paths",
+      "clean-room",
+      "vocabulary"
+    ]
+  },
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },

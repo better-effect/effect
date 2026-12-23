@@ -135,18 +135,22 @@ function whereLines(order: WorkOrder): readonly string[] {
 const NO_PR_STATES: readonly string[] = Object.freeze(['red', 'green', 'code-review', 'merge']);
 const GATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
   red: 'clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, preflight, red-lint-types',
+  green: 'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary',
+});
+const CI_NOTES: Readonly<Record<string, string>> = Object.freeze({
   green:
-    'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, preflight',
+    ' The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
 });
 
 function followUpLine(order: WorkOrder): string {
   const max = String(order.limits.gateRounds);
   const intake = String(order.limits.inputRounds);
   const names = GATE_NAMES[order.state];
+  const ci = CI_NOTES[order.state] ?? '';
   const file = `A wrong result file has its own budget: at most ${intake} follow-ups in one run, which use up no round of the others.`;
   return names === undefined
     ? `- A refused effect comes back to you as a follow-up, at most ${max} times in one run. ${file}`
-    : `- After your result the agent-director runs the gates of ${order.state}: ${names}. A failed gate or a refused effect comes back to you as a follow-up. These share at most ${max} follow-ups in one run. ${file}`;
+    : `- After your result the agent-director runs the gates of ${order.state}: ${names}. A failed gate or a refused effect comes back to you as a follow-up. These share at most ${max} follow-ups in one run.${ci} ${file}`;
 }
 
 function factLines(order: WorkOrder): readonly string[] {

@@ -16,7 +16,7 @@
   - From: green.
   - Entry: `in-green` "conflict" when no frozen path conflicts, "a verdict that requests changes", and "failed check, not ready, queue ejected, merge check failed or merge withdrawn". `in-green-by-kind-of-plan` "the plan is a test repair without implementation files" and "Otherwise". The task that checks a change in green, at its last step.
   - Inputs: the frozen evidence when the history holds a <fact>tracker.markers:tests-ready</fact> marker. The head of the PR.
-  - Guards: the change is pushed, or an adopted PR already does what the plan says. All spec cases pass, and no stub is left. The preflight passes on the head that the row hands off. No frozen path differs from the frozen commit. The PR is within <fact>limits:pr-size</fact>. Each critical finding has an answer. The PR is ready, not a draft.
+  - Guards: the change is pushed, or an adopted PR already does what the plan says. All spec cases pass, and no stub is left. The local gates pass on the head that the row hands off. The preflight of CI on the pushed head is the heavy gate. A red CI sends the item back to green. No frozen path differs from the frozen commit. The PR is within <fact>limits:pr-size</fact>. Each critical finding has an answer. The PR is ready, not a draft.
   - Event: <fact>tracker.markers:implementation-ready</fact>, with the head sha.
   - To: code review.
   - After: the release comes before the swap, with the reason `handoff`. The worktree is removed.

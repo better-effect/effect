@@ -22,6 +22,7 @@ import type {
   SerialLock,
   RunRecord,
   HarnessID,
+  LocalGatesConfig,
 } from '@better-effect/zf-model';
 import type { EffectDeps } from '@better-effect/zf-effects';
 import type { GateCommands, GatePassStore } from '@better-effect/zf-gates';
@@ -96,6 +97,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'sc
     readonly gate?: RoundGate;
   }) => Op<FollowUp, StateError>;
   readonly usageOf: (input: UsageInput) => Op<Usage>;
+  readonly localGates?: LocalGatesConfig;
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly usageUnknown: Set<string>;
   readonly stopping: () => boolean;

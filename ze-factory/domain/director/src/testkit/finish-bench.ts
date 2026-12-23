@@ -12,6 +12,7 @@ import {
 } from '@better-effect/zf-model';
 import type {
   FollowUp,
+  LocalGatesConfig,
   ResultEffect,
   RoundGate,
   Usage,
@@ -84,6 +85,7 @@ export interface FinishSeed extends BenchSeed {
   readonly patchText?: string;
   readonly pausedRounds?: number;
   readonly continued?: ContinueResult;
+  readonly localGates?: LocalGatesConfig;
 }
 
 export interface FinishBench extends Omit<Bench, 'deps'> {
@@ -235,6 +237,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
   const running = new Set<string>();
   const deps: FinishDeps = {
     ...b.deps,
+    ...(seed.localGates === undefined ? {} : { localGates: seed.localGates }),
     log,
     git: guarded,
     exec,

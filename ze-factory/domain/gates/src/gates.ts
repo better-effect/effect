@@ -25,7 +25,7 @@ import {
   VOCABULARY_COMMAND,
   cleanRoomCount,
   gateEnv,
-  gatesOf,
+  gatesFor,
   sessionPushed,
 } from './gate-parse.ts';
 import type { GateName, RunGateName } from './gate-parse.ts';
@@ -257,7 +257,7 @@ export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> 
     const g: Gate = { d, i, env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied) };
     const notes: string[] = [];
     const progress: Progress = { started: undefined, last: undefined, first: true };
-    for (const name of gatesOf(i.state)) {
+    for (const name of gatesFor(i.state, i.localGates)) {
       const head = await ctx.use(attempt(d.git.head(i.worktree)));
       if (head.kind === 'failed')
         return { kind: 'failed', cause: runnerFaultCause(`git: ${head.error.message}`) };

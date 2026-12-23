@@ -58,6 +58,22 @@ export function gatesOf(state: 'red' | 'green'): readonly RunGateName[] {
       ];
 }
 
+export function gatesFor(
+  state: 'red' | 'green',
+  local: readonly string[] | undefined,
+): readonly RunGateName[] {
+  const all = gatesOf(state);
+  return local === undefined ? all : all.filter((name) => local.includes(name));
+}
+
+export function gatesLeftOut(
+  state: 'red' | 'green',
+  local: readonly string[] | undefined,
+): readonly RunGateName[] {
+  const kept = gatesFor(state, local);
+  return gatesOf(state).filter((name) => !kept.includes(name));
+}
+
 export function parsePreflight(stdout: string): readonly GroupLine[] {
   return stdout.split(/\r?\n/u).flatMap((line): readonly GroupLine[] => {
     const match = /^(\S+)\s+(\d+\.\d)s {2}(ok|FAIL)$/u.exec(line);
