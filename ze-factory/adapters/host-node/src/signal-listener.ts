@@ -26,14 +26,47 @@ export const WATCHED_SIGNALS: readonly SignalName[] = Object.freeze([
   'SIGHUP',
 ]);
 
+interface Watch {
+  readonly arrival: () => Promise<void>;
+  readonly wake: () => void;
+  readonly detach: () => void;
+}
+
+function watching(target: SignalTarget, handlerOf: (name: SignalName) => () => void): Watch {
+  let waiting: (() => void)[] = [];
+  const handlers = new Map<SignalName, () => void>();
+  for (const name of WATCHED_SIGNALS) {
+    const handler = handlerOf(name);
+    handlers.set(name, handler);
+    target.on(name, handler);
+  }
+  return {
+    arrival: async () =>
+      new Promise<void>((resolve) => {
+        waiting.push(resolve);
+      }),
+    wake: () => {
+      const now = waiting;
+      waiting = [];
+      for (const resolve of now) resolve();
+    },
+    detach: () => {
+      for (const [name, handler] of handlers) target.off(name, handler);
+      handlers.clear();
+    },
+  };
+}
+
+function countOf(seen: { sigint: number; sigterm: number }): Signals {
+  return { sigint: seen.sigint, sigterm: seen.sigterm };
+}
+
 export function listenSignals(
   target: SignalTarget = process,
   hooks: SignalHooks = {},
 ): SignalListener {
   const seen = { sigint: 0, sigterm: 0 };
-  let waiting: (() => void)[] = [];
   let hangupSaid = false;
-  const handlers = new Map<SignalName, () => void>();
   const handlerOf =
     (name: SignalName): (() => void) =>
     () => {
@@ -49,29 +82,13 @@ export function listenSignals(
         seen.sigterm += 1;
         hooks.onQuiet?.('SIGTERM');
       }
-      const wake = waiting;
-      waiting = [];
-      for (const resolve of wake) resolve();
+      watch.wake();
       if (hooks.force?.after === seen.sigint + seen.sigterm) {
         hooks.force.run();
       }
     };
-  for (const name of WATCHED_SIGNALS) {
-    const handler = handlerOf(name);
-    handlers.set(name, handler);
-    target.on(name, handler);
-  }
-  return {
-    counts: (): Signals => ({ sigint: seen.sigint, sigterm: seen.sigterm }),
-    arrival: async () =>
-      new Promise<void>((resolve) => {
-        waiting.push(resolve);
-      }),
-    close: () => {
-      for (const [name, handler] of handlers) target.off(name, handler);
-      handlers.clear();
-    },
-  };
+  const watch = watching(target, handlerOf);
+  return { counts: () => countOf(seen), arrival: watch.arrival, close: watch.detach };
 }
 
 export interface SupervisorSignals {
@@ -86,13 +103,6 @@ export function listenSupervisorSignals(
   onTerm: () => void,
 ): SupervisorSignals {
   const seen = { sigint: 0, sigterm: 0 };
-  let waiting: (() => void)[] = [];
-  const handlers = new Map<SignalName, () => void>();
-  const wake = (): void => {
-    const now = waiting;
-    waiting = [];
-    for (const resolve of now) resolve();
-  };
   const handlerOf =
     (name: SignalName): (() => void) =>
     () => {
@@ -103,24 +113,16 @@ export function listenSupervisorSignals(
         seen.sigterm += 1;
         if (seen.sigterm === 1) onTerm();
       }
-      wake();
+      watch.wake();
     };
-  for (const name of WATCHED_SIGNALS) {
-    const handler = handlerOf(name);
-    handlers.set(name, handler);
-    target.on(name, handler);
-  }
+  const watch = watching(target, handlerOf);
   return {
-    counts: (): Signals => ({ sigint: seen.sigint, sigterm: seen.sigterm }),
+    counts: () => countOf(seen),
     personStopped: () => seen.sigint + seen.sigterm > 0,
-    arrival: async () =>
-      new Promise<void>((resolve) => {
-        waiting.push(resolve);
-      }),
+    arrival: watch.arrival,
     close: () => {
-      for (const [name, handler] of handlers) target.off(name, handler);
-      handlers.clear();
-      wake();
+      watch.detach();
+      watch.wake();
     },
   };
 }
