@@ -147,7 +147,7 @@ describe('doc samples in the agent guide', () => {
     });
     expect(classic.problems).toHaveLength(1);
     expect(classic.problems[0]).toMatchObject({ kind: 'type' });
-    expect(classic.problems[0]?.message).toContain('email');
+    expect(classic.problems[0]?.message).toMatch(/^TS2339: [\s\S]*'email'[\s\S]*$/u);
 
     const valibot = runDocSamples({
       pageRoot: pageRootWith({
@@ -164,6 +164,6 @@ describe('doc samples in the agent guide', () => {
     });
     expect(valibot.problems).toHaveLength(1);
     expect(valibot.problems[0]).toMatchObject({ kind: 'type' });
-    expect(valibot.problems[0]?.message).toContain('valibot');
+    expect(valibot.problems[0]?.message).toMatch(/^TS2307: [\s\S]*'valibot'[\s\S]*$/u);
   }, 120_000);
 });
