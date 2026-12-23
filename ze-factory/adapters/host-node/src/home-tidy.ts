@@ -5,6 +5,7 @@ import type { Op } from '@better-effect/kernel';
 import { HOME_FILES } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { listFolder, removePathOf, renamePath, sizeOf } from './airlocks/files-io.ts';
+import { guardIsStale, TAKE_GUARD_SUFFIX } from './stale-take.ts';
 
 export const EVENTS_ROTATE_BYTES = 52_428_800;
 export const EVENTS_ROTATED_FILE = 'events.1.jsonl';
@@ -22,6 +23,7 @@ const TEMP_NAME: Readonly<RegExp> = Object.freeze(
 export interface TidyInput {
   readonly home: string;
   readonly isAlive: (pid: number) => boolean;
+  readonly startOf?: (pid: number) => string | undefined;
   readonly rotateBytes: number;
   readonly keep?: number;
 }
@@ -52,6 +54,12 @@ export function rotateEvents(home: string, keep: number): Op<void> {
   });
 }
 
+function staleGuard(file: string, input: TidyInput): Op<boolean> {
+  return recover(guardIsStale(file, input.isAlive, input.startOf), {
+    StateError: (): boolean => false,
+  });
+}
+
 export function tidyHome(input: TidyInput): Op<void> {
   return op('tidy-home')(async (ctx) => {
     const names = await ctx.use(
@@ -59,6 +67,10 @@ export function tidyHome(input: TidyInput): Op<void> {
     );
     for (const name of deadTempFiles(names, input.isAlive)) {
       await ctx.use(quiet(removePathOf(path.join(input.home, name), false)));
+    }
+    for (const name of names.filter((entry) => entry.endsWith(TAKE_GUARD_SUFFIX))) {
+      const guard = path.join(input.home, name);
+      if (await ctx.use(staleGuard(guard, input))) await ctx.use(quiet(removePathOf(guard, false)));
     }
     const events = path.join(input.home, HOME_FILES.events);
     const size = await ctx.use(

@@ -183,7 +183,7 @@ function stateStore(input: DirectorFilesInput): StateStore {
       const taken =
         text === undefined
           ? 'free'
-          : await ctx.use(takeStale(lockFile, text, input.pid, input.isAlive));
+          : await ctx.use(takeStale(lockFile, text, input.pid, input.isAlive, startOf));
       if (taken === 'free' && (await ctx.use(claim()))) return 'locked';
       return { pid: pidOf(await ctx.use(readTextFile(lockFile))) ?? 0 };
     });
@@ -228,6 +228,7 @@ function stateStore(input: DirectorFilesInput): StateStore {
             tidyHome({
               home: input.home,
               isAlive: input.isAlive,
+              startOf,
               rotateBytes: input.rotateBytes ?? EVENTS_ROTATE_BYTES,
               keep: input.keep ?? EVENTS_KEEP,
             }),
