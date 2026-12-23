@@ -108,7 +108,7 @@ function measureSamples(
         await run(runBaseline(pair, setup.value, failures), {}, { signal });
       },
       async () => {
-        await runOurs(inputs, pair, setup.value, signal, failures);
+        await runOurs(inputs, pair, setup.value, failures);
       },
       signal,
     );
@@ -164,18 +164,16 @@ async function runOurs(
   inputs: MeasureInputs,
   pair: PairName,
   setup: PairSetup,
-  signal: AbortSignal,
   failures: { baseline: BenchError | undefined; ours: BenchError | undefined },
 ): Promise<void> {
   const task = setup.loop
     ? inputs.runtime.op('bench-tiny')(async () => await Promise.resolve(TINY_VALUE))
     : inputs.runtime.op('bench-read')(async ({ signal: taskSignal }) => {
-        // oxlint-disable-next-line @better-effect/no-io-outside-op -- this is the measured core op and forwards its run signal.
         const result = await readBytes(setup.ioFile?.file ?? '', taskSignal);
         return result.kind === 'ok' ? result.value : 0;
       });
   for (let index = 0; index < setup.operations; index += 1) {
-    const result = await inputs.runtime.run(task, {}, { signal });
+    const result = await inputs.runtime.run(task);
     failures.ours ??= checkOk(pair, result, setup.expected);
   }
 }
