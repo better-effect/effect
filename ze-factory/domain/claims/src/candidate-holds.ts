@@ -7,7 +7,12 @@ function holdsOf(state: DirectorState): readonly HoldRecord[] {
 
 export function slotHeld(state: DirectorState, slot: SlotRecord): boolean {
   const holds = holdsOf(state);
-  return runnerHeld(holds) || slotParked(holds, slot.slot) || vendorHeld(holds, slot.vendor);
+  return (
+    runnerHeld(holds) ||
+    slotParked(holds, slot.slot) ||
+    vendorHeld(holds, slot.vendor) ||
+    vendorHeld(holds, slot.harness)
+  );
 }
 
 function probing(holds: readonly HoldRecord[], scope: string): boolean {

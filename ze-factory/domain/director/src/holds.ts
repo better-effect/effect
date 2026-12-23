@@ -21,9 +21,11 @@ import type {
   HoldCause,
   HoldKey,
   HoldPolicy,
+  HoldScope,
   HoldRecord,
   RunEndClass,
   RunnerHoldCause,
+  SlotRecord,
   StateError,
 } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
@@ -36,6 +38,7 @@ import { heldMinutes, holdEvent } from './hold-report.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { FATAL_CLASSES } from './stop-policy.ts';
 import type { ProbeResult } from './steps.ts';
+import type { WatchMemory } from './watch.ts';
 
 const MINUTE_MS = 60_000;
 const SCREEN_CAUSES: readonly HoldCause[] = Object.freeze([
@@ -45,6 +48,8 @@ const SCREEN_CAUSES: readonly HoldCause[] = Object.freeze([
 ]);
 const SCREEN_WAITING: readonly string[] = Object.freeze(['blocked', 'unknown']);
 const FIRST_LINE_MAX = 120;
+const LATER_MS = 15 * MINUTE_MS;
+const SCREEN_WINDOW_MS = 10 * MINUTE_MS;
 const PROBE_RESET: readonly HoldCause[] = Object.freeze(['model-failures', 'job-passes']);
 
 function withStarts(
@@ -176,6 +181,7 @@ function ownProbe(
   if (record.cause === 'state-unwritable') return stateProbe(context);
   if (record.cause === 'team-stop') return teamStopProbe(context, now);
   if (SCREEN_CAUSES.includes(record.cause)) return screenProbe(context, record);
+  if (record.cause === 'harness-screen') return harnessScreenProbe(context, record);
   if (record.cause === 'harness-no-exit') return exitProbe(context, memory, record);
   return context.steps.probeHold({ record, now });
 }
@@ -187,6 +193,15 @@ function probeOne(
   now: number,
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('holds-probe-one')(async (task) => {
+    if (
+      record.cause === 'provider-limited' &&
+      vendorWaiting(context, memory, vendorOfScope(record.scope))
+    ) {
+      await task.use(
+        applyResult(context, record, { kind: 'later', notBefore: now + LATER_MS }, now),
+      );
+      return;
+    }
     if (HALF_OPEN_CAUSES.includes(record.cause)) {
       await task.use(updateHolds(context.cell, (holds) => probeStarted(holds, keyOf(record))));
       await task.use(openSlot(context, record));
@@ -506,19 +521,45 @@ function slotOf(record: HoldRecord): string {
   return record.scope.slice('slot:'.length);
 }
 
-function screenProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult, StateError> {
-  return op<{ errors: StateError }>('holds-screen-probe')(async (task) => {
-    const slot = slotOf(record);
+interface Screen {
+  readonly gone: boolean;
+  readonly line: string;
+}
+
+function screenOf(context: LoopContext, slot: string): Op<Screen | undefined> {
+  return op('holds-screen-read')(async (task) => {
     const read = await task.use(settle(timeout(context.core.read(slot), CHECK_LIMIT_MS)));
-    if (read.kind !== 'ok') return { kind: 'failed', evidence: 'the screen cannot be read' };
+    if (read.kind !== 'ok') return undefined;
     const found = await task.use(settle(timeout(context.core.agent(slot), CHECK_LIMIT_MS)));
     const status = found.kind === 'ok' ? found.value?.status : undefined;
     const waiting = status !== undefined && SCREEN_WAITING.includes(status);
-    if (showsDialog(read.value) || waiting) {
-      return { kind: 'failed', evidence: firstLineOf(read.value) };
-    }
+    return { gone: !showsDialog(read.value) && !waiting, line: firstLineOf(read.value) };
+  });
+}
+
+function screenProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult, StateError> {
+  return op<{ errors: StateError }>('holds-screen-probe')(async (task) => {
+    const slot = slotOf(record);
+    const screen = await task.use(screenOf(context, slot));
+    if (screen === undefined) return { kind: 'failed', evidence: 'the screen cannot be read' };
+    if (!screen.gone) return { kind: 'failed', evidence: screen.line };
     await task.use(unparkSlot(context.cell, { slot, session: 'not-started' }));
     return { kind: 'passed' };
+  });
+}
+
+function harnessScreenProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult> {
+  return op('holds-harness-screen-probe')(async (task) => {
+    const harness = record.scope.slice('vendor:'.length);
+    const state = context.cell.get();
+    const first = holdsOf(state).find((each) => {
+      const owner = state.slots.find((slot) => each.scope === `slot:${slot.slot}`);
+      return each.cause === 'start-screen' && owner?.harness === harness;
+    });
+    if (first === undefined) return { kind: 'passed' };
+    const screen = await task.use(screenOf(context, slotOf(first)));
+    if (screen === undefined) return { kind: 'failed', evidence: 'the screen cannot be read' };
+    return screen.gone ? { kind: 'passed' } : { kind: 'failed', evidence: screen.line };
   });
 }
 
@@ -558,4 +599,83 @@ export function dueNowFor(
       ? { ...record, nextProbeAt: isoOf(now) }
       : record,
   );
+}
+
+function vendorOfScope(scope: string): string {
+  return scope.slice('vendor:'.length);
+}
+
+function vendorWaiting(context: LoopContext, memory: LoopMemory, vendor: string): boolean {
+  return context.cell.get().slots.some((slot) => {
+    if (slot.vendor !== vendor || slot.run === null) return false;
+    return memory.watch.get(slot.run.runId)?.providerSince !== undefined;
+  });
+}
+
+export function providerStep(
+  context: LoopContext,
+  memory: LoopMemory,
+  input: {
+    readonly slot: SlotRecord;
+    readonly before: WatchMemory | undefined;
+    readonly after: WatchMemory;
+  },
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-provider')(async (task) => {
+    const { slot, before, after } = input;
+    const was = before?.providerSince !== undefined;
+    const is = after.providerSince !== undefined;
+    const scope: HoldScope = `vendor:${slot.vendor}`;
+    const now = context.deps.clock.now();
+    if (!was && is) {
+      const evidence = after.providerSaid ?? 'provider-wait';
+      await task.use(startHolds(context, [{ scope, cause: 'provider-limited', evidence }], now));
+      return;
+    }
+    if (was && !is && !vendorWaiting(context, memory, slot.vendor)) {
+      await task.use(liftVendor(context, scope, now));
+    }
+  });
+}
+
+function liftVendor(context: LoopContext, scope: HoldScope, now: number): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-lift-vendor')(async (task) => {
+    const open = holdsOf(context.cell.get()).find(
+      (record) => record.scope === scope && record.cause === 'provider-limited',
+    );
+    if (open === undefined) return;
+    await task.use(updateHolds(context.cell, (holds) => holdLifted(holds, keyOf(open))));
+    holdEvent(context.deps.log, 'hold-lifted', open, { minutes: heldMinutes(open, now) });
+  });
+}
+
+export function harnessScreenStep(context: LoopContext, now: number): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-harness-screen')(async (task) => {
+    const state = context.cell.get();
+    const holds = holdsOf(state);
+    const parked = holds.filter((record) => record.cause === 'start-screen');
+    const harnesses = new Set(
+      state.slots
+        .filter((slot) => parked.some((record) => record.scope === `slot:${slot.slot}`))
+        .map((slot) => slot.harness),
+    );
+    for (const harness of harnesses) {
+      const mine = parked.filter((record) => {
+        const owner = state.slots.find((slot) => record.scope === `slot:${slot.slot}`);
+        return owner?.harness === harness;
+      });
+      const times = mine
+        .map((record) => Date.parse(record.since))
+        .filter((at) => !Number.isNaN(at));
+      const close =
+        times.length >= 2 && Math.max(...times) - Math.min(...times) <= SCREEN_WINDOW_MS;
+      const scope: HoldScope = `vendor:${harness}`;
+      const known = holds.some(
+        (record) => record.scope === scope && record.cause === 'harness-screen',
+      );
+      if (!close || known) continue;
+      const evidence = `${String(mine.length)} slots of ${harness} wait on a start screen`;
+      await task.use(startHolds(context, [{ scope, cause: 'harness-screen', evidence }], now));
+    }
+  });
 }

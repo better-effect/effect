@@ -8,6 +8,7 @@ import {
   RETRY_START_EVERY_MS,
   runnerHeld,
   slotParked,
+  vendorHeld,
 } from '@better-effect/zf-model';
 import type { HoldRecord, StateError, SlotRecord } from '@better-effect/zf-model';
 import { recoveredClaimed } from '@better-effect/zf-claims';
@@ -60,9 +61,12 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
 
 export function launchWork(context: LoopContext, memory: LoopMemory): void {
   const now = context.deps.clock.now();
+  const holds = holdsOf(context.cell.get());
   for (const record of context.cell.get().slots) {
     if (memory.tasks.size >= MAX_WORKERS) return;
     if (!needsTask(record, memory, now)) continue;
+    const idle = record.phase === 'free' && record.session.state === 'not-started';
+    if (idle && vendorHeld(holds, record.harness)) continue;
     if (record.phase === 'free' && record.session.state === 'not-started') {
       memory.lastTry.set(record.slot, now);
     }
