@@ -1,14 +1,15 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_CODES, CORE_LABELS, slotParked, tried } from '@better-effect/zf-model';
+import { CORE_LABELS, slotParked, tried } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
 import { holdsOf, patchSlot } from '@better-effect/zf-state';
 import { showsDialog } from './dialogs.ts';
+import { endHarnessState, transientCode } from './session-harness-exit.ts';
+import type { ExitState } from './session-harness-exit.ts';
 import { shellUp } from './session-occupant.ts';
 import {
   POLL_MS,
-  endHarness,
   holdKey,
   nowIso,
   parkOf,
@@ -69,9 +70,7 @@ function seen(deps: SessionDeps, slot: string): Op<Seen> {
     const found = await ctx.use(tried(deps.core.agent(slot)));
     if (!found.ok) {
       const { code } = found.error;
-      if (code === CORE_CODES.noAnswer || code === CORE_CODES.notInstalled) {
-        return { kind: 'deferred' };
-      }
+      if (transientCode(code)) return { kind: 'deferred' };
       return isNotFound(code)
         ? { kind: 'none' }
         : { kind: 'failed', why: `${deps.core.name}: ${code}` };
@@ -97,15 +96,23 @@ function paneClosed(deps: SessionDeps, slot: string): Op<void> {
   });
 }
 
-function exited(deps: SessionDeps, slot: string, harness: string): Op<boolean> {
-  return op('end-exit-rounds')(async (ctx) => {
+function exited(deps: SessionDeps, slot: string, harness: string): Op<ExitState> {
+  return op('end-exit-rounds')(async (ctx): Promise<ExitState> => {
     const id = deps.harnesses.find((each) => each.id === harness)?.id;
-    if (id === undefined) return false;
+    if (id === undefined) return 'running';
     for (let round = 0; round < deps.times.endRounds; round += 1) {
       if (round > 0) await ctx.use(paneClosed(deps, slot));
-      if (await ctx.use(endHarness(deps, { target: slot, harness: id }))) return true;
+      const state = await ctx.use(endHarnessState(deps, { target: slot, harness: id }));
+      if (state !== 'running') return state;
     }
-    return false;
+    return 'running';
+  });
+}
+
+function deferredEnd(deps: SessionDeps, slot: string): Op<EndOutcome, StateError> {
+  return op<{ errors: StateError }>('end-deferred')(async (): Promise<EndOutcome> => {
+    say(deps, slot, 'session-end-deferred', {});
+    return Promise.resolve('deferred');
   });
 }
 
@@ -174,7 +181,9 @@ function proved(deps: SessionDeps, input: EndInput, how: string): Op<EndOutcome,
 
 function ending(deps: SessionDeps, input: EndInput, harness: string): Op<EndOutcome, StateError> {
   return op<{ errors: StateError }>('end-harness-run')(async (ctx): Promise<EndOutcome> => {
-    if (!(await ctx.use(exited(deps, input.slot, harness)))) {
+    const state = await ctx.use(exited(deps, input.slot, harness));
+    if (state === 'core-error') return ctx.use(deferredEnd(deps, input.slot));
+    if (state === 'running') {
       return ctx.use(failedEnd(deps, input.slot, 'the harness did not exit'));
     }
     return ctx.use(proved(deps, input, 'exit-keys'));
@@ -184,10 +193,7 @@ function ending(deps: SessionDeps, input: EndInput, harness: string): Op<EndOutc
 function decided(deps: SessionDeps, input: EndInput, sight: Seen): Op<EndOutcome, StateError> {
   switch (sight.kind) {
     case 'deferred':
-      return op<{ errors: StateError }>('end-deferred')(async (): Promise<EndOutcome> => {
-        say(deps, input.slot, 'session-end-deferred', {});
-        return Promise.resolve('deferred');
-      });
+      return deferredEnd(deps, input.slot);
     case 'failed':
       return failedEnd(deps, input.slot, sight.why);
     case 'foreign':
