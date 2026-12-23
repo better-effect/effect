@@ -125,6 +125,7 @@ export function gitInputOf(
   parts: { readonly mainClone: string; readonly exec: Exec; readonly env: Environment },
   repository: string,
   times?: GitTimes,
+  defaultBranch?: string,
 ): GitInput {
   return {
     mainClone: parts.mainClone,
@@ -132,6 +133,7 @@ export function gitInputOf(
     env: parts.env,
     network: { kind: 'repository', repository },
     ...(times === undefined ? {} : { times }),
+    ...(defaultBranch === undefined || defaultBranch === '' ? {} : { defaultBranch }),
   };
 }
 
