@@ -46,6 +46,12 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A run waits for the end of the cooldown only while it can keep its lease. When the breaker of the tracker scope that beats use is closed, beat as usual while you wait. When it is open, you cannot beat: wait only when the cooldown ends at least one beat interval before your lease ends (`limits:beat`).
 - When you cannot wait, end the run with no write to the item. The outcome is `failed`: keep the worktree, and let the lease end. The count of your operation stays in the ledger of the host.
 
+## Tracker retry wait
+
+- A failed tracker call waits before the next try. The wait starts at 2 seconds, grows by 5 times for each try (2, 10, 50 and 250 seconds) and stops at the time of the breaker (`trackerWaitMs` in `ze-factory/contracts/model/src/retry-budget.ts`).
+- A reply that names its own wait (`Retry-After` in seconds, or `x-ratelimit-reset` as an epoch time) sets the wait, up to the same ceiling.
+- A 403 whose text names an abuse detection or a secondary rate limit is a rate limit, not a lost permission. It waits and tries again.
+
 ## Outage breaker: a sample of a beat
 
 - During the cooldown, a run wants to beat with a REST edit. It sends no request. It beats with the GraphQL form, because that scope is closed. A pick run in another worktree sends no request either.
