@@ -48,8 +48,26 @@ export const STAGE_GROUPS: ReadonlyMap<string, readonly string[]> = new Map([
   ['review', Object.freeze(['plan-review', 'red-review', 'code-review'])],
   ['implementation', Object.freeze(['red', 'green'])],
 ]);
-export const STAGES_EXPECTED = `all, or stages of ${WORK_STATE_NAMES.join(', ')}, or review for every review, or implementation for red and green`;
-export const STAGES_QUESTION = `Which stages may these workers take? (${STAGES_EXPECTED}) [all]:`;
+export const STAGE_OPTIONS: readonly string[] = Object.freeze([
+  ALL_STAGES,
+  ...WORK_STATE_NAMES,
+  'review',
+  'implementation',
+]);
+export const STAGES_EXPECTED = `numbers from 1 to ${String(STAGE_OPTIONS.length)}, or names of the list`;
+export const STAGES_QUESTION =
+  'Which stages may these workers take? (numbers, for example 2 10) [1]:';
+
+function stageOptionLine(option: string, at: number): string {
+  const head = `  ${String(at + 1)}. ${option}`;
+  if (option === ALL_STAGES) return `${head}: every stage`;
+  const group = STAGE_GROUPS.get(option);
+  return group === undefined ? head : `${head}: ${group.join(', ')}`;
+}
+
+export const STAGE_OPTION_LINES: readonly string[] = Object.freeze(
+  STAGE_OPTIONS.map((option, at) => stageOptionLine(option, at)),
+);
 
 export interface AskInput {
   readonly setup: boolean;
@@ -130,10 +148,12 @@ function countParser(text: string): number | undefined {
 export function stagesParser(text: string): readonly WorkState[] | typeof ALL_STAGES | undefined {
   const lower = text.toLowerCase();
   if (lower === '' || lower === ALL_STAGES) return ALL_STAGES;
-  const named = lower
+  const words = lower
     .split(/[\s,]+/u)
     .filter((word) => word !== '')
-    .flatMap((word) => STAGE_GROUPS.get(word) ?? [word]);
+    .map((word) => (WHOLE_NUMBER.test(word) ? (STAGE_OPTIONS[Number(word) - 1] ?? word) : word));
+  if (words.includes(ALL_STAGES)) return ALL_STAGES;
+  const named = words.flatMap((word) => STAGE_GROUPS.get(word) ?? [word]);
   if (named.some((word) => !WORK_STATE_NAMES.some((state) => state === word))) return undefined;
   const stages = WORK_STATE_NAMES.filter((state) => named.includes(state));
   return stages.length === WORK_STATE_NAMES.length ? ALL_STAGES : stages;
@@ -182,6 +202,7 @@ function harnessLines(
       );
       const chosen = models[at];
       if (chosen === undefined) break;
+      for (const line of STAGE_OPTION_LINES) prompter.say(line);
       const stages = await ctx.use(ask(prompter, STAGES_QUESTION, stagesParser, STAGES_EXPECTED));
       lines.push({
         harness: kind,

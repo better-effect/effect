@@ -205,10 +205,25 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
       'Which model? (number):',
       STAGES_QUESTION,
     ]);
+    const stageList = [
+      '  1. all: every stage',
+      '  2. plan',
+      '  3. plan-review',
+      '  4. red',
+      '  5. red-review',
+      '  6. green',
+      '  7. code-review',
+      '  8. merge',
+      '  9. decide',
+      '  10. review: plan-review, red-review, code-review',
+      '  11. implementation: red, green',
+    ];
     expect(found.prompter.said).toStrictEqual([
       '  1. claude-sonnet-5-5 (Anthropic)',
       '  2. claude-opus-5-5 (Anthropic)',
+      ...stageList,
       '  1. gpt-6-luna (OpenAI)',
+      ...stageList,
     ]);
     expect(decodeAnswer(JSON.stringify(answer))).toStrictEqual({ kind: 'ok', value: answer });
     const stored = await run(found.files.answers.read());
@@ -418,7 +433,7 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
   it('[AD-CHO-30] a stage name that the process does not have is asked again, and a saved line with no stage or an unknown stage is refused (invalid)', async () => {
     const found = await asked(['', 'mbp', '1', '1', 'plan, coding', 'plan', 'n', '0']);
     expect(found.prompter.said).toContain(
-      'contribute: "plan, coding" is not valid. Expected all, or stages of plan, plan-review, red, red-review, green, code-review, merge, decide, or review for every review, or implementation for red and green.',
+      'contribute: "plan, coding" is not valid. Expected numbers from 1 to 11, or names of the list.',
     );
     expect(answerOf(found).lines).toStrictEqual([
       { harness: 'claude', model: 'claude-sonnet-5-5', workers: 1, states: ['plan'] },
@@ -442,6 +457,18 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
       'code-review',
       'merge',
     ]);
+    expect(stagesParser('2 10')).toStrictEqual([
+      'plan',
+      'plan-review',
+      'red-review',
+      'code-review',
+    ]);
+    expect(stagesParser('11')).toStrictEqual(['red', 'green']);
+    expect(stagesParser('9, 2, merge')).toStrictEqual(['plan', 'merge', 'decide']);
+    expect(stagesParser('1')).toBe('all');
+    expect(stagesParser('2 1')).toBe('all');
+    expect(stagesParser('0')).toBeUndefined();
+    expect(stagesParser('12')).toBeUndefined();
     expect(stagesParser('reviews')).toBeUndefined();
     expect(stagesParser('constructor')).toBeUndefined();
     const line = { harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 } as const;
