@@ -3,12 +3,12 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
-import { lockfileOnly } from '@better-effect/zf-worktrees';
+import { repairedOnly, repairedPaths } from '@better-effect/zf-worktrees';
 import { STAGES, WORKFLOWS, isWorkflow, allowedTarget } from '@better-effect/tools-pick';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
-import { DIRTY_TEXT, editProposal, strayEdits } from './proposal-edit.ts';
+import { DIRTY_TEXT, REPAIRED_TEXT, editProposal, strayEdits } from './proposal-edit.ts';
 import {
   commitRecorded,
   headProblem,
@@ -130,8 +130,14 @@ function validTree(
     order.runId === run.runId
   );
 }
-function dirtyVerdict(change: Change | undefined, dirty: boolean): 'clean' | 'follow-up' | 'stop' {
-  if (!dirty) return 'clean';
+type Verdict = 'clean' | 'follow-up' | 'repaired' | 'stop';
+function dirtyVerdict(
+  change: Change | undefined,
+  lines: readonly string[],
+  push: boolean,
+): Verdict {
+  if (lines.length === 0) return 'clean';
+  if (repairedOnly(lines)) return !change && push ? 'repaired' : 'clean';
   if (!change) return 'follow-up';
   return change.patch === undefined ? 'clean' : 'stop';
 }
@@ -149,8 +155,10 @@ function checkRevision(a: ActInput, held: Held, path: string, base: string): Op<
     const head = await inner.use(attempt(d.git.head(path)));
     const status = await inner.use(attempt(d.git.status(path)));
     if (head.kind !== 'ok' || status.kind !== 'ok') return stop('patch-requires-clean-worktree');
-    const verdict = dirtyVerdict(change, status.value.length > 0 && !lockfileOnly(status.value));
+    const pushing = result.effects.some((e) => e.kind === 'push');
+    const verdict = dirtyVerdict(change, status.value, pushing);
     if (verdict === 'follow-up') return inner.use(retry(a, held, DIRTY_TEXT));
+    if (verdict === 'repaired') return inner.use(retry(a, held, REPAIRED_TEXT));
     if (verdict === 'stop') return stop('patch-requires-clean-worktree');
     const expected = () => run.proposal?.head ?? base;
     if (head.value !== expected()) return stop('worktree-changed-outside-director');
@@ -253,6 +261,13 @@ function commitProposal(
           `The diff did not apply cleanly. Check the context and whitespace against ${head}`,
         ),
       );
+    const status = await inner.use(attempt(a.d.git.status(path)));
+    if (status.kind !== 'ok') return stop('director-commit-failed');
+    const repaired = repairedPaths(status.value);
+    if (repaired.length > 0) {
+      const staged = await inner.use(attempt(a.d.git.stagePaths(path, repaired)));
+      if (staged.kind !== 'ok') return stop('director-commit-failed');
+    }
     return inner.use(commitRecorded(a, held, { path, head, change, digestOf: () => digest }));
   });
 }

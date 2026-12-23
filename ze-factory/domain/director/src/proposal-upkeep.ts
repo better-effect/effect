@@ -11,7 +11,10 @@ import {
   LOCKFILE,
   LOCKFILE_ONLY_ARGS,
   LOCKFILE_STEP_MS,
+  SYNC_ARGS,
+  SYNC_STEP_MS,
   prepareEnv,
+  tsconfigPath,
 } from '@better-effect/zf-worktrees';
 import type { Held } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
@@ -26,8 +29,6 @@ export interface UpkeepInput {
   readonly files: readonly string[];
 }
 
-export const SYNC_ARGS: readonly string[] = Object.freeze(['nx', 'sync']);
-export const SYNC_STEP_MS = 5 * 60_000;
 export const NEEDS_PERSON_TEXT =
   'A new external dependency needs a person: remove it from the manifest, or end with outcome blocked.';
 const DONE: Upkeep = Object.freeze({ kind: 'done' });
@@ -39,8 +40,6 @@ const PNPM_PREFIX = 'pnpm-';
 const YAML_SUFFIX = '.yaml';
 const PACKAGE_FILE = 'package.json';
 const PROJECT_FILE = 'project.json';
-const TSCONFIG_PREFIX = 'tsconfig';
-const JSON_SUFFIX = '.json';
 const PROGRAM = 'pnpm';
 
 type Run = (args: readonly string[], limitMs: number) => Op<Ran>;
@@ -51,11 +50,6 @@ export function manifestPath(file: string): boolean {
   return (
     file === name && name.startsWith(PNPM_PREFIX) && name.endsWith(YAML_SUFFIX) && name !== LOCKFILE
   );
-}
-
-export function tsconfigPath(file: string): boolean {
-  const name = path.posix.basename(file);
-  return name.startsWith(TSCONFIG_PREFIX) && name.endsWith(JSON_SUFFIX);
 }
 
 function graphPath(file: string): boolean {

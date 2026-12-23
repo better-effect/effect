@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
 import type { ExecRule } from '@better-effect/zf-testkit';
 import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
+import { tsconfigPath } from '@better-effect/zf-worktrees';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import {
@@ -11,7 +12,6 @@ import {
   changedBy,
   manifestPath,
   printedLines,
-  tsconfigPath,
 } from '../src/proposal-upkeep.ts';
 
 const base = 'b'.repeat(40);
