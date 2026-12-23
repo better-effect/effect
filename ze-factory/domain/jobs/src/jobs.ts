@@ -59,6 +59,7 @@ export function jobMemory(): JobMemory {
     lease: leaseMemory(),
     running: new Set<string>(),
     traces: new Map<string, JobTraceState>(),
+    blocked: new Map<string, number>(),
   };
 }
 
