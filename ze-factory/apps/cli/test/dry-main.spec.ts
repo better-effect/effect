@@ -13,7 +13,6 @@ import { GO_PROMPT } from '../src/summary.ts';
 import { candidateRig, redIssue } from '@better-effect/zf-claims/testkit';
 import { herdrHost } from '@better-effect/zf-session-host-herdr';
 import { world } from './support/check-world.ts';
-import { CheckFailed } from '@better-effect/zf-model';
 import {
   fakeFiles,
   FAKE_PID,
@@ -98,14 +97,15 @@ const RULES = [
   { match: ['bash', 'telemetry.sh', '--check'], output: { stdout: 'OK   logs\n' } },
 ];
 
-function rigOf(replies: readonly string[], head?: string, saved?: string) {
+async function dryMain(
+  args: readonly string[],
+  replies: readonly string[],
+  head?: string,
+  hand = true,
+) {
   const w = world({ coreDouble: true, ...(head === undefined ? {} : { head }) });
   const prompter = fakePrompter(replies);
-  const files = fakeFiles({
-    texts: TEXTS,
-    pid: FAKE_PID,
-    ...(saved === undefined ? {} : { answer: saved }),
-  });
+  const files = fakeFiles({ texts: TEXTS, pid: FAKE_PID });
   const exec = fakeExec([...RULES]);
   const deps: ContributeDeps = {
     env: {},
@@ -133,17 +133,6 @@ function rigOf(replies: readonly string[], head?: string, saved?: string) {
         ),
       ),
   };
-  return { w, prompter, files, exec, deps };
-}
-
-async function dryMain(
-  args: readonly string[],
-  replies: readonly string[],
-  head?: string,
-  hand = true,
-  saved?: string,
-) {
-  const { w, prompter, files, exec, deps } = rigOf(replies, head, saved);
   const found = await run(contribute(args, deps), {}, { clock: w.clock });
   const end: ContributeEnd =
     found.kind === 'ok' ? found.value : unreachable(`contribute gave ${found.kind}`);
@@ -212,60 +201,5 @@ describe('dry-main: unit tests generated from this BDD description: Given the fl
     );
     expect(methodsOf(found.w.git.calls)).toContain('standOn');
     expect(found.end.plan.flags.dryRun).toBe(false);
-  });
-  it('[ADDM-04] a saved answer of 21 workers with a staged Opus line and a staged Sonnet line is shown with its stages, and the dry run gives the red item to the first Sonnet slot that may take it (valid)', async () => {
-    const answer = JSON.stringify({
-      version: 1,
-      login: 'octo',
-      machine: 'mbp',
-      prefix: 'mbp',
-      lines: [
-        {
-          harness: 'claude',
-          model: 'claude-opus-5-5',
-          workers: 10,
-          states: ['plan', 'plan-review', 'red-review', 'code-review'],
-        },
-        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 2, states: ['red', 'green'] },
-        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 9 },
-      ],
-      jobs: [],
-      savedAt: '2026-12-18T10:00:00.000Z',
-    });
-    const found = await dryMain(STUB_DRY, [], 'c'.repeat(40), true, answer);
-    const said = found.prompter.said.join('\n');
-    expect(said).toContain(
-      'claude  claude-opus-5-5  Anthropic  x10  stages: plan, plan-review, red-review, code-review',
-    );
-    expect(said).toContain('claude  claude-sonnet-5-5  Anthropic  x2  stages: red, green');
-    expect(said).toContain('Workers: 21');
-    expect(found.prompter.asked).toStrictEqual([]);
-    const ended = found.ended;
-    const lines = ended?.kind === 'ok' ? ended.value.lines : [];
-    expect(lines.filter((line) => line.includes('has nothing to take'))).toHaveLength(20);
-    expect(lines.filter((line) => line.includes('would take #7 (red)'))).toStrictEqual([
-      'dry run: mbp-worker-11 would take #7 (red) item 7',
-    ]);
-    expect(found.files.written).toStrictEqual([]);
-  });
-
-  it('[ADDM-05] a saved answer with an unknown stage ends the start with a refusal that names the line and asks nothing (invalid)', async () => {
-    const answer = JSON.stringify({
-      version: 1,
-      login: 'octo',
-      machine: 'mbp',
-      prefix: 'mbp',
-      lines: [{ harness: 'claude', model: 'claude-opus-5-5', workers: 2, states: ['plan', 'x'] }],
-      jobs: [],
-      savedAt: '2026-12-18T10:00:00.000Z',
-    });
-    const { w, prompter, deps } = rigOf([], 'c'.repeat(40), answer);
-    const found = await run(contribute(STUB_DRY, deps), {}, { clock: w.clock });
-    expect(found.kind).toBe('failure');
-    const error = found.kind === 'failure' ? found.error : undefined;
-    expect(error instanceof CheckFailed ? error.message : '').toContain(
-      'line 1 (claude claude-opus-5-5): states names x, which is not a stage',
-    );
-    expect(prompter.asked).toStrictEqual([]);
   });
 });

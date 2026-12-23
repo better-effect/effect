@@ -179,34 +179,4 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
     expect(result.kind).toBe('ok');
     expect(seen).toStrictEqual([['octo-bot']]);
   });
-  it('[ADDR-13] a slot of a line with stages takes only an item of those stages, and a slot of a line with other stages has nothing to take (valid, invalid)', async () => {
-    const rig = candidateRig({ issues: [redIssue(7), redIssue(8)], numbers: [7, 8] });
-    const staged = (...states: string[]): StartPlan['answer'] =>
-      sampleAnswer({
-        lines: [
-          { harness: 'claude', model: 'opus', workers: 1, states: ['plan', 'code-review'] },
-          { harness: 'claude', model: 'sonnet', workers: 1, states },
-        ],
-      });
-    const { end } = await dry(rig.ports.source, { answer: staged('red', 'green') });
-    const text = end?.lines.join('\n') ?? '';
-    expect(text).toContain('mbp-worker-1 has nothing to take');
-    expect(text).toContain('mbp-worker-2 would take #7 (red)');
-    const none = await dry(rig.ports.source, { answer: staged('merge') });
-    expect(none.end?.lines.join('\n')).not.toContain('would take');
-  });
-
-  it('[ADDR-14] the run flag --states and the stages of a line work as an intersection, and a line with 21 workers names 21 slots (exceptional)', async () => {
-    const rig = candidateRig({ issues: [redIssue(7)], numbers: [7] });
-    const answer = sampleAnswer({
-      lines: [{ harness: 'claude', model: SAMPLE_MODEL, workers: 21, states: ['red', 'plan'] }],
-    });
-    const flags = sampleFlags({ dryRun: true, states: ['plan'] });
-    const { end } = await dry(rig.ports.source, { answer, flags });
-    const lines = (end?.lines ?? []).filter((line) => line.includes('has nothing to take'));
-    expect(lines).toHaveLength(21);
-    expect(lines.at(-1)).toContain('mbp-worker-21');
-    const open = await dry(rig.ports.source, { answer });
-    expect(open.end?.lines.join('\n')).toContain('mbp-worker-1 would take #7 (red)');
-  });
 });

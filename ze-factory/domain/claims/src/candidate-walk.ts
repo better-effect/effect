@@ -58,13 +58,12 @@ export function workerOf(
   slot: SlotRecord,
   policy?: VendorPolicy,
   noDecision?: readonly string[],
-  lineStates?: readonly string[],
 ): Worker {
   return {
     id: slot.agentId,
     model: slot.model,
     vendor: policy?.vendorOf(slot.model) ?? slot.vendor,
-    states: statesOf(slot.model, noDecision, { line: lineStates }),
+    states: statesOf(slot.model, noDecision),
     sameVendorAllowed: policy?.unknownAuthorsAllowed === true,
     vendorRules: policy?.vendors ?? [],
   };

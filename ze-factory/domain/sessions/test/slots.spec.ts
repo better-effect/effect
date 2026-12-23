@@ -4,7 +4,6 @@ import {
   jobSlotName,
   jobSlotsOf,
   slotName,
-  slotStatesOf,
   slotsOf,
   summaryLines,
   usable,
@@ -247,80 +246,5 @@ describe('slots: unit tests generated from this BDD description: Given an answer
     const refused = jobSlotsOf({ login: 'octo', machine: 'mbp', prefix, jobs: [triage] });
     expect(failureOf(refused).check).toBe('slot-name');
     expect(failureOf(refused).message).toContain(`${prefix}-triage`);
-  });
-});
-
-const OPUS_LINE: AnswerLine = {
-  harness: 'claude',
-  model: 'opus',
-  workers: 10,
-  states: ['plan', 'plan-review', 'red-review', 'code-review'],
-};
-const SONNET_LINE: AnswerLine = {
-  harness: 'claude',
-  model: 'sonnet',
-  workers: 2,
-  states: ['red', 'green'],
-};
-const WIDE_ANSWER = sampleAnswer({
-  lines: [
-    { harness: 'claude', model: 'opus', workers: 9 },
-    { harness: 'codex', model: 'gpt-6-luna', workers: 0 },
-    OPUS_LINE,
-    SONNET_LINE,
-  ],
-});
-
-describe('slots with stages: unit tests generated from this BDD description: Given an answer with a line that limits its workers to a set of stages and 21 workers in all, When the slots are planned, Then the slots carry the stages of their line, numbers run in line order up to 21 with two digits, a line with no stages gives slots with no stages field, and two lines with one model and different stages give separate slots', () => {
-  it('[ADSL-S1] a line with stages gives each of its slots the same stages, and a line with none gives no stages field (valid)', () => {
-    const result = slotsOf(WIDE_ANSWER, vendorOf);
-    expect(result.kind).toBe('ok');
-    if (result.kind !== 'ok') return;
-    expect(result.value).toHaveLength(21);
-    expect(result.value.slice(0, 9).every((plan) => !('states' in plan))).toBe(true);
-    expect(result.value.slice(9, 19).every((plan) => plan.states === OPUS_LINE.states)).toBe(true);
-    expect(result.value.slice(19).map((plan) => plan.states)).toStrictEqual([
-      ['red', 'green'],
-      ['red', 'green'],
-    ]);
-  });
-
-  it('[ADSL-S2] the numbers run in line order and the last slot of 21 workers is worker 21 (valid)', () => {
-    const result = slotsOf(WIDE_ANSWER, vendorOf);
-    expect(result.kind).toBe('ok');
-    const plans = result.kind === 'ok' ? result.value : [];
-    expect(plans.map((plan) => plan.slot)).toStrictEqual(
-      Array.from({ length: 21 }, (_each, at) => slotName('mbp', at + 1)),
-    );
-    expect(plans.at(-1)?.agentId).toBe('octo/mbp/mbp-worker-21');
-    expect(new Set(plans.map((plan) => plan.agentId)).size).toBe(21);
-  });
-
-  it('[ADSL-S3] slotStatesOf maps only the slots of a staged line, with the same numbers as slotsOf (valid)', () => {
-    const found = slotStatesOf(WIDE_ANSWER);
-    expect([...found.keys()]).toStrictEqual(
-      Array.from({ length: 12 }, (_each, at) => slotName('mbp', at + 10)),
-    );
-    expect(found.get('mbp-worker-10')).toStrictEqual(OPUS_LINE.states);
-    expect(found.get('mbp-worker-20')).toStrictEqual(['red', 'green']);
-    expect(found.has('mbp-worker-9')).toBe(false);
-  });
-
-  it('[ADSL-S4] an answer with no stages gives an empty map and a line with 0 workers gives no slot (exceptional)', () => {
-    expect(slotStatesOf(sampleAnswer()).size).toBe(0);
-    expect(slotStatesOf(sampleAnswer({ lines: [{ ...OPUS_LINE, workers: 0 }] })).size).toBe(0);
-  });
-
-  it('[ADSL-S5] a vendor that is missing still refuses a staged line with the check vendor (invalid)', () => {
-    const result = slotsOf(sampleAnswer({ lines: [SONNET_LINE] }), () => undefined);
-    expect(failureOf(result).check).toBe('vendor');
-  });
-
-  it('[ADSL-S6] a prefix that is too long for the two-digit worker names is refused with the check slot-name (exceptional)', () => {
-    const result = slotsOf(
-      sampleAnswer({ prefix: 'a'.repeat(23), lines: [{ ...SONNET_LINE, workers: 12 }] }),
-      vendorOf,
-    );
-    expect(failureOf(result).check).toBe('slot-name');
   });
 });

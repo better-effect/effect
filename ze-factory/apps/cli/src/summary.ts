@@ -2,10 +2,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { orElse } from '@better-effect/core';
 import { constant } from './check-line.ts';
-import { stageWarningsOf, stagesSuffixOf } from './summary-stages.ts';
 import type { CheckLine, MachineReport } from './checks.ts';
 import { Declined, DEFAULT_BASE_REF } from '@better-effect/zf-model';
-import { offeredModel } from '@better-effect/zf-eligibility';
 import { VENDOR_LINE, isLive, jobSlotNameOf, newestLease, twinOf } from '@better-effect/zf-jobs';
 import type { JobLease } from '@better-effect/zf-jobs';
 import type {
@@ -77,9 +75,7 @@ function noticesOf(answer: Answer, notices: readonly HarnessNotice[]): readonly 
 
 function vendorOf(report: MachineReport, harness: string, model: string): string {
   const offered = report.usable.find((item) => item.harness.id === harness);
-  return (
-    (offered === undefined ? undefined : offeredModel(offered.offer, model))?.vendor ?? 'unknown'
-  );
+  return offered?.offer.kept.find((item) => item.model === model)?.vendor ?? 'unknown';
 }
 
 function coreLines(input: SummaryInput): readonly string[] {
@@ -189,14 +185,6 @@ function holdLine(hold: Hold): string {
     : `${head} Your go lifts it.`;
 }
 
-function stateLines(input: SummaryInput): readonly string[] {
-  const { flags } = input;
-  return [
-    ...(flags.states === undefined ? [] : [`States: ${flags.states.join(', ')}`]),
-    ...decideLines(input.noDecision ?? []),
-  ];
-}
-
 export function summaryLines(input: SummaryInput): readonly string[] {
   const { answer, flags, hold } = input;
   const total = answer.lines.reduce((sum, line) => sum + line.workers, 0);
@@ -204,9 +192,8 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     `Login: ${answer.login}  Machine: ${answer.machine}  Prefix: ${answer.prefix}`,
     ...answer.lines.map(
       (line) =>
-        `${line.harness}  ${line.model}  ${vendorOf(input.report, line.harness, line.model)}  x${String(line.workers)}${stagesSuffixOf(line)}`,
+        `${line.harness}  ${line.model}  ${vendorOf(input.report, line.harness, line.model)}  x${String(line.workers)}`,
     ),
-    ...stageWarningsOf(answer, flags, input.noDecision ?? []),
     `Slots: ${input.slots.join(', ')}`,
     `Workers: ${String(total)}`,
     ...(input.jobs === undefined ? [] : jobSummaryLines(input.jobs)),
@@ -219,7 +206,8 @@ export function summaryLines(input: SummaryInput): readonly string[] {
       ? []
       : [`Only: ${flags.only.map((n) => `#${String(n)}`).join(', ')}`]),
     ...noticesOf(answer, input.notices),
-    ...stateLines(input),
+    ...(flags.states === undefined ? [] : [`States: ${flags.states.join(', ')}`]),
+    ...decideLines(input.noDecision ?? []),
     ...capLines(flags),
     `This run writes to ${input.repository} as ${answer.login}.`,
     ...(flags.dryRun ? ['Dry run: nothing is written to the tracker and no session starts.'] : []),

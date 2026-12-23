@@ -189,7 +189,7 @@ function serveSlot(
     const chosen = await ctx.use(
       choose(
         shared.board,
-        workerOf(slot, ports.policy, ports.noDecision, ports.slotStates?.get(slot.slot)),
+        workerOf(slot, ports.policy, ports.noDecision),
         shared.details,
         PICK_LIMIT,
       ),

@@ -7,7 +7,6 @@ export type { CandidateMemory, CandidatePorts } from './candidate-ports.ts';
 export { eligibilityView } from './candidate-snapshot.ts';
 export type { SlotPass } from './slot-pass.ts';
 export { PICK_STATES, statesOf } from './pick-states.ts';
-export type { StateLimits } from './pick-states.ts';
 export { wipOf } from './candidate-walk.ts';
 export { BOARD_LIMIT_MS, claimForFreeSlots } from './candidates.ts';
 export type { BoardRead, BoardSource } from './candidates.ts';

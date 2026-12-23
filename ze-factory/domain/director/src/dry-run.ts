@@ -18,7 +18,7 @@ function workerOfPlan(slot: SlotPlan, plan: StartPlan): Worker {
     id: slot.agentId,
     model: slot.model,
     vendor: slot.vendor,
-    states: statesOf(slot.model, plan.config.decide.excludedModels, { line: slot.states }),
+    states: statesOf(slot.model, plan.config.decide.excludedModels),
     sameVendorAllowed: plan.vendorPolicy.unknownAuthorsAllowed === true,
     vendorRules: plan.vendorPolicy.vendors ?? [],
   };

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { PERMISSION_GRACE_MAX_SECONDS } from '@better-effect/zf-model';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
 
@@ -16,7 +17,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
 
 const PROBLEM = 'the config file has no valid permissionPrompts.graceSeconds';
 
-describe('config key permissionPrompts: unit tests generated from this BDD description: Given the text of a config file with or without the key permissionPrompts, When the start decodes the config, Then a missing key or a missing graceSeconds gives 0, a whole number from 0 up with no upper bound is kept, a value that is no whole number from 0 names permissionPrompts.graceSeconds, a section that is no object names permissionPrompts, and the file of the repository gives 0 (AD-CPP-01 to AD-CPP-06)', () => {
+describe('config key permissionPrompts: unit tests generated from this BDD description: Given the text of a config file with or without the key permissionPrompts, When the start decodes the config, Then a missing key or a missing graceSeconds gives 0, a whole number from 0 to 3600 is kept, a value that is no whole number in that range names permissionPrompts.graceSeconds, a section that is no object names permissionPrompts, and the file of the repository gives 0 (AD-CPP-01 to AD-CPP-06)', () => {
   it('[AD-CPP-01] a config with no permissionPrompts key gives a grace of 0 (valid)', () => {
     const text = JSON.stringify(
       Object.fromEntries(
@@ -30,14 +31,16 @@ describe('config key permissionPrompts: unit tests generated from this BDD descr
     expect(graceOf({ permissionPrompts: {} })).toBe(0);
   });
 
-  it('[AD-CPP-02] a whole number from 0 up is kept, also a large one (valid)', () => {
+  it('[AD-CPP-02] a whole number from 0 up to the bound is kept (valid)', () => {
     expect(graceOf({ permissionPrompts: { graceSeconds: 0 } })).toBe(0);
     expect(graceOf({ permissionPrompts: { graceSeconds: 45 } })).toBe(45);
-    expect(graceOf({ permissionPrompts: { graceSeconds: 100_000 } })).toBe(100_000);
+    expect(graceOf({ permissionPrompts: { graceSeconds: PERMISSION_GRACE_MAX_SECONDS } })).toBe(
+      3600,
+    );
   });
 
-  it('[AD-CPP-03] a negative number and a fraction are refused with the key named (invalid)', () => {
-    for (const value of [-1, 1.5]) {
+  it('[AD-CPP-03] a negative number, a fraction and a number above the bound are refused with the key named (invalid)', () => {
+    for (const value of [-1, 1.5, PERMISSION_GRACE_MAX_SECONDS + 1, 1e9]) {
       expect(messageOf({ permissionPrompts: { graceSeconds: value } })).toBe(PROBLEM);
     }
   });

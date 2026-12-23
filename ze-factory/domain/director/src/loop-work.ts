@@ -64,7 +64,7 @@ export function launchWork(context: LoopContext, memory: LoopMemory): void {
   const { maxWorkers } = context.plan.config;
   const holds = holdsOf(context.cell.get());
   for (const record of context.cell.get().slots) {
-    if (maxWorkers !== undefined && memory.tasks.size >= maxWorkers) return;
+    if (memory.tasks.size >= maxWorkers) return;
     if (!needsTask(record, memory, now)) continue;
     const idle = record.phase === 'free' && record.session.state === 'not-started';
     if (idle && vendorHeld(holds, record.harness)) continue;

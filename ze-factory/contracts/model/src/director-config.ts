@@ -1,4 +1,4 @@
-import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
+import { DEFAULT_MAX_WORKERS, TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
@@ -19,14 +19,17 @@ export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   loadLimit: 0,
   staggerSeconds: 0,
 });
+export const HEAVY_WIDTH_MAX = 8;
 export const DEFAULT_HEAL_MAIN_CLONE = false;
 export const DEFAULT_SANDBOX_WORK_ORDERS = false;
+export const PERMISSION_GRACE_MAX_SECONDS = 3600;
 export interface PermissionPromptsConfig {
   readonly graceSeconds: number;
 }
 export const DEFAULT_PERMISSION_PROMPTS: PermissionPromptsConfig = Object.freeze({
   graceSeconds: 0,
 });
+export const DECIDE_MODELS_MAX = 50;
 export const DECIDE_MODEL_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9._:-]{1,100}$/u);
 export interface DecideConfig {
   readonly excludedModels: readonly string[];
@@ -105,7 +108,7 @@ export interface BaseFollowConfig {
   readonly installOnMove: boolean;
 }
 export interface RunnerTuning {
-  readonly maxWorkers?: number;
+  readonly maxWorkers: number;
   readonly breakers: BreakerConfig;
   readonly retention: RetentionConfig;
   readonly disk: DiskConfig;
@@ -116,8 +119,10 @@ export interface RunnerTuning {
   readonly measureMinutes: number;
   readonly base: BaseFollowConfig;
 }
+export const MAX_WORKERS_CEILING = 16;
 export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
 export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
+  maxWorkers: DEFAULT_MAX_WORKERS,
   breakers: Object.freeze({
     environmentFailures: Object.freeze({ count: 6, windowMinutes: 30 }),
     gateFaultsInRow: 2,

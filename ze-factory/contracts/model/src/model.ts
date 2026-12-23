@@ -25,6 +25,7 @@ export {
   POLISH_EVERY_MS,
   TEAM_STOP_READ_EVERY_MS,
   SWEEP_LOG_WINDOW_MS,
+  DEFAULT_MAX_WORKERS,
   MAX_INPUT_ROUNDS,
   MAX_GATE_ROUNDS,
   MAX_PAUSED_ROUNDS,
@@ -290,7 +291,6 @@ export interface AnswerLine {
   readonly harness: HarnessID;
   readonly model: string;
   readonly workers: number;
-  readonly states?: readonly string[];
 }
 export interface JobLine {
   readonly job: JobName;

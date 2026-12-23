@@ -8,10 +8,6 @@ export function textOrder(a: string, b: string): number {
   return Number(a > b) - Number(a < b);
 }
 
-export function slotOrder(a: string, b: string): number {
-  return a.localeCompare(b, 'en', { numeric: true });
-}
-
 export function timeOf(text: string): number {
   const time = Date.parse(text);
   return Number.isNaN(time) ? 0 : time;

@@ -227,37 +227,4 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     expect(world.log.events.map((event) => event.event)).toContain('job-lease-released');
     expect(world.files.written.at(-1)?.slots[1]?.run).toBeNull();
   });
-  it('[ADE-15] 21 workers on three lines with stages: a plan item goes to a slot of the plan line, a red item to a slot of the red line, and no slot of the merge line takes either (valid)', async () => {
-    const workerOf = (number: number): string | undefined =>
-      /worker=\S*mbp-worker-(\d+)/u.exec(world.comments(number)[0] ?? '')?.[1];
-    const world = e2eWorld({
-      issues: [issue(7), issue(8, ['stage:red'])],
-      workers: 21,
-      plan: {
-        answer: {
-          version: 1,
-          login: 'octo',
-          machine: 'mbp',
-          prefix: 'mbp',
-          lines: [
-            { harness: 'claude', model: 'claude-sonnet-5-5', workers: 10, states: ['plan'] },
-            { harness: 'claude', model: 'claude-sonnet-5-5', workers: 2, states: ['red'] },
-            { harness: 'claude', model: 'claude-sonnet-5-5', workers: 9, states: ['merge'] },
-          ],
-          jobs: [],
-          savedAt: '2026-12-18T10:00:00Z',
-        },
-      },
-    });
-    world.start();
-    const claimed = (): boolean => workerOf(7) !== undefined && workerOf(8) !== undefined;
-    expect(await world.until(claimed, 4000)).toBe(true);
-    expect(Number(workerOf(7))).toBeGreaterThanOrEqual(1);
-    expect(Number(workerOf(7))).toBeLessThanOrEqual(10);
-    expect([11, 12]).toContain(Number(workerOf(8)));
-    expect(world.files.written.at(-1)?.slots).toHaveLength(21);
-    world.signals.send('SIGINT');
-    expect(await world.until(() => ended(world), 4000)).toBe(true);
-    expect(world.failure()).toBeUndefined();
-  });
 });

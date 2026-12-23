@@ -12,7 +12,6 @@
       "source": "https://platform.claude.com/docs/en/about-claude/pricing"
     },
     "claude-opus-5-5": {
-      "aliases": ["opus"],
       "input": 4,
       "cacheWrite": 5,
       "cachedInput": 0.2,
@@ -20,7 +19,6 @@
       "source": "https://platform.claude.com/docs/en/about-claude/pricing"
     },
     "claude-sonnet-5-5": {
-      "aliases": ["sonnet"],
       "input": 2,
       "cacheWrite": 2.5,
       "cachedInput": 0.1,
@@ -28,7 +26,6 @@
       "source": "https://platform.claude.com/docs/en/about-claude/pricing"
     },
     "claude-haiku-5-5": {
-      "aliases": ["haiku"],
       "input": 0.1,
       "cacheWrite": 0.125,
       "cachedInput": 0.01,

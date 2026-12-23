@@ -9,10 +9,7 @@ export const claudeTelemetry: HarnessTelemetry = Object.freeze({
   harness: 'claude',
   vendor: 'anthropic',
   modelVendors: Object.freeze([
-    Object.freeze({
-      pattern: Object.freeze(/^(?:claude|opus$|sonnet$|haiku$)/u),
-      vendor: 'anthropic',
-    }),
+    Object.freeze({ pattern: Object.freeze(/^claude/u), vendor: 'anthropic' }),
   ]),
   provider: undefined,
   services: Object.freeze([CLAUDE_SERVICE]),

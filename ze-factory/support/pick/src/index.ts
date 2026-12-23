@@ -75,13 +75,6 @@ export {
   WORK_STATES,
 } from './model.ts';
 export { vendorRulesFromFile } from './models-file.ts';
-export {
-  CLAUDE_FAMILIES,
-  familyOf,
-  idOfModel,
-  isFamilyName,
-  sameModelOrFamily,
-} from './model-family.ts';
 export { VENDOR_LINE, vendorNamed, vendorOf, vendorRulesOf } from './vendors.ts';
 export type { VendorRule } from './vendors.ts';
 export type {

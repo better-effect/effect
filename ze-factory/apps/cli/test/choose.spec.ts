@@ -180,7 +180,7 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
   });
 
   it('[AD-CHO-02] the questions give two lines on two harnesses, and the answer is written once (valid)', async () => {
-    const found = await asked(TWO_LINES, { maxWorkers: 10 });
+    const found = await asked(TWO_LINES);
     const answer = answerOf(found);
     expect(answer).toStrictEqual({
       version: 1,
@@ -261,11 +261,8 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     });
     const decoded = decodeAnswer(eleven);
     if (decoded.kind !== 'ok') return unreachable('expected a decoded answer');
-    expect(answerProblem(decoded.value, 'octo', USABLE, 10)).toBe('11 workers is out of range');
-    const found = await asked(['', 'mbp', '11', '2', '1', 'no', '0'], {
-      saved: eleven,
-      maxWorkers: 10,
-    });
+    expect(answerProblem(decoded.value, 'octo', USABLE)).toBe('11 workers is out of range');
+    const found = await asked(['', 'mbp', '11', '2', '1', 'no', '0'], { saved: eleven });
     expect(found.prompter.said).toContain(
       'contribute: "11" is not valid. Expected a whole number from 0 to 10.',
     );
@@ -338,13 +335,13 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
   });
 
   it('[AD-CHO-26] 9 workers typed on one harness are accepted, and 11 are refused with the range of 10 (valid)', async () => {
-    const nine = await asked(['', 'mbp', '9', '1', 'n', '1', '1'], { maxWorkers: 10 });
+    const nine = await asked(['', 'mbp', '9', '1', 'n', '1', '1']);
     expect(answerOf(nine).lines).toStrictEqual([
       { harness: 'claude', model: 'claude-sonnet-5-5', workers: 9 },
       { harness: 'codex', model: 'gpt-6-luna', workers: 1 },
     ]);
     expect(nine.prompter.asked).toContain('How many workers on codex? (0 to 1):');
-    const eleven = await asked(['', 'mbp', '11', '10', '1', '0'], { maxWorkers: 10 });
+    const eleven = await asked(['', 'mbp', '11', '10', '1', '0']);
     expect(eleven.prompter.said).toContain(
       'contribute: "11" is not valid. Expected a whole number from 0 to 10.',
     );
@@ -357,14 +354,13 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
       prefix: 'mbp',
       lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 11 }],
     });
-    expect(answerProblem(eleven, 'octo', USABLE, 10)).toBe('11 workers is out of range');
-    expect(answerProblem(eleven, 'octo', USABLE)).toBeUndefined();
+    expect(answerProblem(eleven, 'octo', USABLE)).toBe('11 workers is out of range');
     const ten = sampleAnswer({
       machine: 'mbp',
       prefix: 'mbp',
       lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 10 }],
     });
-    expect(answerProblem(ten, 'octo', USABLE, 10)).toBeUndefined();
+    expect(answerProblem(ten, 'octo', USABLE)).toBeUndefined();
   });
 
   it('[AD-CHO-28] maxWorkers 1 asks the first harness once and nothing for the second (exceptional)', async () => {
@@ -547,170 +543,5 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     expect(jobsOf(again).answer.jobs).toStrictEqual([{ ...TRIAGE_LINE, model: 'claude-opus-5-5' }]);
     expect(decodeJobLines([TRIAGE_LINE, TRIAGE_LINE])).toStrictEqual([TRIAGE_LINE]);
     expect(decodeJobLines([{ ...TRIAGE_LINE, everyMinutes: 1.5 }])).toStrictEqual([]);
-  });
-});
-
-const FAMILIES: UsableHarness = {
-  harness: fakeHarness('claude'),
-  version: '2.1.352',
-  offer: {
-    kept: [
-      { model: 'opus', vendor: 'Anthropic' },
-      { model: 'sonnet', vendor: 'Anthropic' },
-    ],
-    dropped: [],
-  },
-};
-const OPUS_PLAN_REVIEW = {
-  harness: 'claude',
-  model: 'opus',
-  workers: 10,
-  states: ['plan', 'plan-review', 'red-review', 'code-review'],
-} as const;
-const SONNET_CODE = {
-  harness: 'claude',
-  model: 'sonnet',
-  workers: 2,
-  states: ['red', 'green'],
-} as const;
-
-function wide(lines: Answer['lines']): Answer {
-  return sampleAnswer({ machine: 'mbp', prefix: 'mbp', lines });
-}
-
-describe('answer lines with stages and no worker cap: unit tests generated from this BDD description: Given a saved answer whose lines may name stages and a config with no cap or a cap, When the answer is decoded, checked and asked for, Then a line with stages is kept as written, two lines of one model with different stages are valid, a repeated pair and a bad stage list are refused with the line named, 21 and 33 workers pass with no cap, a cap refuses the total above it, a family name offers every exact id of its family, and an exact id that no family offers is refused (AD-CHO-70 to AD-CHO-77)', () => {
-  it('[AD-CHO-70] a saved answer of 21 workers with two staged lines is used with no question, keeps its stages, and passes with no cap and with a cap of 24 (valid)', async () => {
-    const answer = wide([
-      { harness: 'claude', model: 'opus', workers: 9 },
-      OPUS_PLAN_REVIEW,
-      SONNET_CODE,
-    ]);
-    expect(answerProblem(answer, 'octo', [FAMILIES])).toBeUndefined();
-    expect(answerProblem(answer, 'octo', [FAMILIES], 24)).toBeUndefined();
-    const found = await run(
-      readOrAsk(
-        { setup: false, login: 'octo', usable: [FAMILIES], host: 'mbp', maxWorkers: 24 },
-        {
-          prompter: fakePrompter([]),
-          answers: fakeFiles({ answer: JSON.stringify(answer) }).answers,
-          now: () => SAMPLE_TIME,
-        },
-      ),
-    );
-    expect(found).toStrictEqual({ kind: 'ok', value: answer });
-  });
-
-  it('[AD-CHO-71] one model on a line with stages and on a line with none is valid, and so are two lines of one model with different stages (valid)', () => {
-    expect(
-      answerProblem(
-        wide([{ harness: 'claude', model: 'opus', workers: 1 }, OPUS_PLAN_REVIEW]),
-        'octo',
-        [FAMILIES],
-      ),
-    ).toBeUndefined();
-    expect(
-      answerProblem(
-        wide([
-          { ...OPUS_PLAN_REVIEW, states: ['plan'] },
-          { ...OPUS_PLAN_REVIEW, states: ['code-review'] },
-        ]),
-        'octo',
-        [FAMILIES],
-      ),
-    ).toBeUndefined();
-  });
-
-  it('[AD-CHO-72] a line that repeats a harness, a model and a set of stages is refused, also when the stages stand in another order (invalid)', () => {
-    const twice = 'a harness, model and set of stages appear twice';
-    expect(
-      answerProblem(
-        wide([
-          { harness: 'claude', model: 'opus', workers: 1 },
-          { harness: 'claude', model: 'opus', workers: 1 },
-        ]),
-        'octo',
-        [FAMILIES],
-      ),
-    ).toBe(twice);
-    expect(
-      answerProblem(
-        wide([
-          { ...OPUS_PLAN_REVIEW, states: ['plan', 'merge'] },
-          { ...OPUS_PLAN_REVIEW, states: ['merge', 'plan'] },
-        ]),
-        'octo',
-        [FAMILIES],
-      ),
-    ).toBe(twice);
-  });
-
-  it('[AD-CHO-73] an unknown stage, an empty list and a repeated stage refuse the answer and name the line (invalid)', () => {
-    const messageOf = (states: readonly string[]): string => {
-      const text = JSON.stringify(
-        wide([
-          { harness: 'claude', model: 'sonnet', workers: 1 },
-          { harness: 'claude', model: 'opus', workers: 1, states },
-        ]),
-      );
-      const decoded = decodeAnswer(text);
-      return decoded.kind === 'failure' ? decoded.error.message : 'ok';
-    };
-    expect(messageOf(['plan', 'building'])).toBe(
-      'answer.json is not valid: line 2 (claude opus): states names building, which is not a stage; use plan, plan-review, red, red-review, green, code-review, merge, decide',
-    );
-    expect(messageOf([])).toBe(
-      'answer.json is not valid: line 2 (claude opus): states is empty; name at least one stage or drop it',
-    );
-    expect(messageOf(['plan', 'red', 'plan'])).toBe(
-      'answer.json is not valid: line 2 (claude opus): states names plan twice',
-    );
-    expect(messageOf(['plan'])).toBe('ok');
-    const notList = decodeAnswer(
-      JSON.stringify({ ...wide([]), lines: [{ ...SONNET_CODE, states: 'red' }] }),
-    );
-    expect(notList.kind).toBe('failure');
-  });
-
-  it('[AD-CHO-74] a saved answer with a bad stage list is not replaced by the questions, and --setup asks again (exceptional)', async () => {
-    const bad = JSON.stringify(wide([{ ...SONNET_CODE, states: ['red', 'nope'] }]));
-    const found = await asked([], { saved: bad });
-    expect(failureOf(found).message).toBe(
-      'answer.json is not valid: line 1 (claude sonnet): states names nope, which is not a stage; use plan, plan-review, red, red-review, green, code-review, merge, decide',
-    );
-    expect(found.prompter.asked).toStrictEqual([]);
-    const kept = await run(found.files.answers.read());
-    expect(kept.kind === 'ok' ? kept.value : undefined).toBe(bad);
-    const again = await asked(TWO_LINES, { saved: bad, setup: true });
-    expect(answerOf(again).lines).toHaveLength(2);
-  });
-
-  it('[AD-CHO-75] with no cap 33 and 5000 workers are in range, with a cap of 24 the total of 25 is refused and 24 passes (invalid)', () => {
-    const count = (workers: number): Answer =>
-      wide([{ harness: 'claude', model: 'claude-sonnet-5-5', workers }]);
-    expect(answerProblem(count(33), 'octo', USABLE)).toBeUndefined();
-    expect(answerProblem(count(5000), 'octo', USABLE)).toBeUndefined();
-    expect(answerProblem(count(24), 'octo', USABLE, 24)).toBeUndefined();
-    expect(answerProblem(count(25), 'octo', USABLE, 24)).toBe('25 workers is out of range');
-    expect(answerProblem(count(0), 'octo', USABLE)).toBe('0 workers is out of range');
-  });
-
-  it('[AD-CHO-76] the question with no cap takes 33 and says 0 or more, and the question with a cap names the range (valid)', async () => {
-    const open = await asked(['', 'mbp', '33', '1', 'n', '0']);
-    expect(open.prompter.asked).toContain('How many workers on claude? (0 or more):');
-    expect(answerOf(open).lines[0]?.workers).toBe(33);
-    const capped = await asked(['', 'mbp', '25', '24', '1', 'n', '0'], { maxWorkers: 24 });
-    expect(capped.prompter.asked).toContain('How many workers on claude? (0 to 24):');
-    expect(answerOf(capped).lines[0]?.workers).toBe(24);
-  });
-
-  it('[AD-CHO-77] a family name offers its exact ids, and an id of a family that no line of the offer names is refused (valid, invalid)', () => {
-    const line = (model: string): Answer => wide([{ harness: 'claude', model, workers: 1 }]);
-    expect(answerProblem(line('opus'), 'octo', [FAMILIES])).toBeUndefined();
-    expect(answerProblem(line('claude-opus-5-5'), 'octo', [FAMILIES])).toBeUndefined();
-    expect(answerProblem(line('claude-sonnet-9-9'), 'octo', [FAMILIES])).toBeUndefined();
-    expect(answerProblem(line('claude-haiku-5-5'), 'octo', [FAMILIES])).toBe(
-      'claude no longer offers claude-haiku-5-5',
-    );
-    expect(answerProblem(line('fable'), 'octo', [FAMILIES])).toBe('claude no longer offers fable');
   });
 });
