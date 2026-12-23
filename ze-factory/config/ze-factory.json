@@ -69,8 +69,8 @@
     "shortWidth": 3,
     "longGates": ["preflight"],
     "slowWaitMinutes": 10,
-    "loadLimit": 0.75,
-    "staggerSeconds": 90
+    "loadLimit": 0,
+    "staggerSeconds": 15
   },
   "healMainClone": false,
   "sandboxWorkOrders": false,
