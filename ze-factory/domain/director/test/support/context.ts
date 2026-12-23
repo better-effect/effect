@@ -47,6 +47,7 @@ export interface TestOverrides {
   readonly git?: GitSeed;
   readonly plan?: Partial<StartPlan>;
   readonly terminals?: readonly FakeTerminal[];
+  readonly harnesses?: LoopDeps['harnesses'];
 }
 
 export interface TestDeps {
@@ -115,7 +116,7 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
     log,
     host: { pid: FAKE_PID, hostName: state.machine, userHome: '/home/octo' },
     env: {},
-    harnesses: fakeHarnesses({}),
+    harnesses: over.harnesses ?? fakeHarnesses({}),
     steps: () => steps,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
     attempts: () => attempts,

@@ -44,6 +44,7 @@ export interface CheckInput {
   readonly coreDouble: boolean;
   readonly config: DirectorConfig;
   readonly env: Environment;
+  readonly restart?: boolean;
 }
 export interface CheckDeps {
   readonly core: SessionHost;
@@ -60,6 +61,7 @@ export interface MachineReport {
   readonly coreVersion: string | undefined;
   readonly policy: ModelsPolicy | undefined;
   readonly usable: readonly UsableHarness[];
+  readonly leftOut?: readonly string[];
   readonly telemetry: boolean;
   readonly telemetryEnabled?: string | undefined;
 }
@@ -342,6 +344,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
         hostName: deps.host.displayName,
         dryRun: input.dryRun,
         env: input.env,
+        restart: input.restart === true,
       }),
     );
     lines.push(...harnesses.lines);
@@ -364,6 +367,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
       coreVersion,
       policy,
       usable: harnesses.usable,
+      leftOut: harnesses.leftOut,
       telemetry: telemetry.ok,
       telemetryEnabled: telemetry.enabled,
     };

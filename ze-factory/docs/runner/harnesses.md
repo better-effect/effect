@@ -26,6 +26,11 @@ A harness is usable when the runner can prove three things about it:
 
 The self-check of the runner (`ze-factory/apps/cli/src/harness-checks.ts`) uses the same function. A harness with a reason is left out of the runs and gets the line `<id> is not usable yet: <reasons>; left out`. The check fails when no harness is usable. OpenCode is not usable yet: it has no model proof, no status report and no token report.
 
+## A harness command that gets no answer
+
+- A harness command of a check (`--version`, the login status, the model list) that gets no output is asked again, at most 3 tries, with a wait of 0.3 and then 0.6 seconds (`outputOf` in `ze-factory/contracts/harness/src/shared.ts`). An answer with a non-zero exit code is an answer and is not asked again. Three lost answers give no output, and the harness is left out of that start.
+- A restart by the supervisor never ends because of that. A harness that is installed, reports its status and has lines in the saved answer, but whose login or model check fails, keeps its lines. Its check failure is a warning, the runner lists it in `leftOut` of the plan, and its slots start parked with the cause `harness-left-out`. No key and no harness start goes to them. The probe asks the login of the harness again after the wait of a slot park (15 minutes, doubled by each failed probe, at most 4 hours). When the login answers `subscription`, the park lifts and the slot starts as any slot that has not started.
+
 ## Start screens
 
 A start screen is a screen that a harness shows before its prompt, for example a trust screen for a new folder or a bypass-mode screen. The plugin lists each one as `{name, patterns, when, step}`.

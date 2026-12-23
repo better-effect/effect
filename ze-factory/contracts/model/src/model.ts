@@ -363,6 +363,7 @@ export interface StartPlan {
   readonly coreDouble: boolean;
   readonly placement: string | undefined;
   readonly pricesChecked: string;
+  readonly leftOut?: readonly string[];
 }
 export interface HostInfo {
   readonly pid: number;

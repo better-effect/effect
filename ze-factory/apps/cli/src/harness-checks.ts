@@ -24,10 +24,12 @@ export interface HarnessChecksInput {
   readonly hostName: string;
   readonly dryRun: boolean;
   readonly env: Environment;
+  readonly restart?: boolean;
 }
 export interface HarnessChecks {
   readonly lines: readonly CheckLine[];
   readonly usable: readonly UsableHarness[];
+  readonly leftOut: readonly string[];
 }
 
 interface Judged<B> {
@@ -193,7 +195,7 @@ function verifiedLines(
   };
 }
 
-export function harnessChecks(input: HarnessChecksInput): Op<HarnessChecks> {
+function checksOf(input: HarnessChecksInput): Op<HarnessChecks> {
   return op('harness-checks')(async (ctx) => {
     const installed = await ctx.use(
       all(input.harnesses.map(installedProbe), { concurrency: PROBE_CONCURRENCY }),
@@ -206,12 +208,15 @@ export function harnessChecks(input: HarnessChecksInput): Op<HarnessChecks> {
       return {
         lines: [...lines, lineOf('8', 'harnesses', 'FAIL', 'no harness is installed')],
         usable: [],
+        leftOut: [],
       };
     }
     const verified = verifiedLines(found, input);
     lines.push(...verified.lines);
-    if (verified.kept.length === 0) return { lines, usable: [] };
+    if (verified.kept.length === 0) return { lines, usable: [], leftOut: [] };
     const names = verified.kept.map((item) => item.harness);
+    const leftOf = (usable: readonly UsableHarness[]): readonly string[] =>
+      names.map((item) => item.id).filter((id) => !usable.some((each) => each.harness.id === id));
     lines.push(keyLine(names, input.env));
     const logins = await ctx.use(all(names.map(loginProbe), { concurrency: PROBE_CONCURRENCY }));
     lines.push(...logins.map((item) => item.line));
@@ -220,10 +225,11 @@ export function harnessChecks(input: HarnessChecksInput): Op<HarnessChecks> {
       return {
         lines: [...lines, lineOf('10', 'harnesses', 'FAIL', 'no harness has a subscription login')],
         usable: [],
+        leftOut: leftOf([]),
       };
     }
     const { policy } = input;
-    if (policy === undefined) return { lines, usable: [] };
+    if (policy === undefined) return { lines, usable: [], leftOut: leftOf([]) };
     const modelled = await ctx.use(
       all(
         subscribed.map((item) => modelsProbe(item.harness, policy)),
@@ -236,8 +242,26 @@ export function harnessChecks(input: HarnessChecksInput): Op<HarnessChecks> {
       return offer === undefined ? [] : [{ ...item, offer }];
     });
     if (usable.length === 0) {
-      return { lines: [...lines, lineOf('11', 'harnesses', 'FAIL', 'no model to offer')], usable };
+      return {
+        lines: [...lines, lineOf('11', 'harnesses', 'FAIL', 'no model to offer')],
+        usable,
+        leftOut: leftOf(usable),
+      };
     }
-    return { lines, usable };
+    return { lines, usable, leftOut: leftOf(usable) };
   });
+}
+
+function toleratedLine(line: CheckLine): CheckLine {
+  return line.name === 'harnesses' && line.level === 'FAIL'
+    ? { ...line, level: 'WARN', stops: false }
+    : line;
+}
+
+export function harnessChecks(input: HarnessChecksInput): Op<HarnessChecks> {
+  return map(checksOf(input), (checked) =>
+    input.restart === true && checked.leftOut.length > 0
+      ? { ...checked, lines: checked.lines.map(toleratedLine) }
+      : checked,
+  );
 }

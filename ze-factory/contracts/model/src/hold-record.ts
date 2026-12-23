@@ -26,6 +26,7 @@ export const SLOT_PARK_CAUSES = Object.freeze([
   'job-passes',
   'esc-withheld',
   'blocked-dialog',
+  'harness-left-out',
 ] as const);
 
 export type RunnerHoldCause = (typeof RUNNER_HOLD_CAUSES)[number];

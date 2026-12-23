@@ -184,6 +184,7 @@ function ownProbe(
   if (SCREEN_CAUSES.includes(record.cause)) return screenProbe(context, record);
   if (record.cause === 'harness-screen') return harnessScreenProbe(context, record);
   if (record.cause === 'harness-no-exit') return exitProbe(context, memory, record);
+  if (record.cause === 'harness-left-out') return leftOutProbe(context, record);
   return context.steps.probeHold({ record, now });
 }
 
@@ -589,6 +590,24 @@ function screenProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult, 
     const screen = await task.use(screenOf(context, slot));
     if (screen === undefined) return { kind: 'failed', evidence: 'the screen cannot be read' };
     if (!screen.gone) return { kind: 'failed', evidence: screen.line };
+    await task.use(unparkSlot(context.cell, { slot, session: 'not-started' }));
+    return { kind: 'passed' };
+  });
+}
+
+function leftOutProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult, StateError> {
+  return op<{ errors: StateError }>('holds-left-out-probe')(async (task) => {
+    const slot = slotOf(record);
+    const harness = context.cell.get().slots.find((each) => each.slot === slot)?.harness;
+    const plugin = context.deps.harnesses.find((each) => each.id === harness);
+    if (plugin === undefined) return { kind: 'failed', evidence: 'the harness is not known' };
+    const kind = await task.use(settle(plugin.auth.loginKind()));
+    if (kind.kind !== 'ok' || kind.value !== 'subscription') {
+      return {
+        kind: 'failed',
+        evidence: `${plugin.id} login is ${kind.kind === 'ok' ? kind.value : 'not readable'}`,
+      };
+    }
     await task.use(unparkSlot(context.cell, { slot, session: 'not-started' }));
     return { kind: 'passed' };
   });

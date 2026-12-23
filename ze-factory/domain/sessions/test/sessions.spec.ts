@@ -95,11 +95,13 @@ function existing(patch: Partial<RigOptions> = {}, slot = sampleSlot()): Rig {
 interface EnsureOver {
   readonly coreId?: string | undefined;
   readonly jobs?: readonly JobName[];
+  readonly leftOut?: readonly string[];
 }
 
 async function ensure(rig: Rig, answer: Answer, over: EnsureOver = {}) {
   const server = 'coreId' in over ? over.coreId : SERVER;
-  return drive(ensureSlots(rig.deps, { answer, coreId: server })({}), rig.clock);
+  const leftOut = over.leftOut === undefined ? {} : { leftOut: over.leftOut };
+  return drive(ensureSlots(rig.deps, { answer, coreId: server, ...leftOut })({}), rig.clock);
 }
 
 async function ensureStarted(rig: Rig, answer: Answer, over: EnsureOver = {}) {
@@ -1040,6 +1042,27 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     const [record] = rig.cell.get().holds ?? [];
     expect(record).toMatchObject({ scope: `slot:${FIRST}`, cause: 'start-screen' });
     expect(rig.log.events.filter((event) => event.event === 'slot-parked')).toHaveLength(1);
+  });
+
+  it('[ADPK-05] a slot of a harness that the checks left out is parked with its own cause and the harness is not started (valid)', async () => {
+    const rig = dialogRig();
+    const result = await ensure(rig, answerOf(1), { leftOut: ['claude'] });
+    expect(valueOf(result)?.reports[0]?.start).toBe('needs-person');
+    const [record] = rig.cell.get().holds ?? [];
+    expect(record).toMatchObject({ scope: `slot:${FIRST}`, cause: 'harness-left-out' });
+    expect(harnessSends(rig)).toStrictEqual([]);
+    expect(startsOf(rig)).toStrictEqual(['needs-person']);
+  });
+
+  it('[ADPK-06] a harness that is not left out is started as before, and a slot of a left-out harness that works is left alone (invalid)', async () => {
+    const rig = dialogRig();
+    const result = await ensure(rig, answerOf(1), { leftOut: ['codex'] });
+    expect(valueOf(result)?.reports[0]?.start).toBe('ready');
+    expect(rig.cell.get().holds ?? []).toHaveLength(0);
+    const busy = existing({}, sampleSlot({ phase: 'running', run: sampleRun({ issue: 7 }) }));
+    const kept = await ensure(busy, answerOf(1), { leftOut: ['claude'] });
+    expect(valueOf(kept)?.reports[0]?.start).not.toBe('needs-person');
+    expect(busy.cell.get().holds ?? []).toHaveLength(0);
   });
 
   it('[ADPK-02] a start that is not on a screen parks nothing (invalid)', async () => {
