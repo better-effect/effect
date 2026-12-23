@@ -16,6 +16,7 @@ const AI_SDLC_SUITES: readonly string[] = [
   'm2',
   'pick',
   'pick-cache',
+  'pick-categories',
   'pick-gh',
   'process-doc',
   'process-trace',
@@ -213,7 +214,7 @@ function readJSON(file: string): unknown {
 }
 
 describe('[tools-test-groups] the AI SDLC tool suites and commands outside tools', () => {
-  it('[TG-11] the rstest config of packages/ai-sdlc/tools discovers its seven suites', async () => {
+  it('[TG-11] the rstest config of packages/ai-sdlc/tools discovers its eight suites', async () => {
     const aiSdlcConfig = await readAISdlcConfig();
     expect(aiSdlcConfig.exclude).toBeUndefined();
     const found = (aiSdlcConfig.include ?? []).flatMap((pattern) =>

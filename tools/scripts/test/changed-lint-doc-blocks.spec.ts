@@ -18,6 +18,14 @@ import {
 
 const { changed, cleanup, repository, run } = createFixtures();
 
+const SYNC_ENTRY = 'packages/sync/src/index.ts';
+const GATE = 'packages/sync/src/gate.ts';
+const HIDDEN = 'packages/sync/src/hidden.ts';
+const SYNC_ENTRY_TEXT = "export { gate } from './gate.ts';\n";
+const SYNC_DOC_BLOCK = '/** Opens the gate. @see https://better-effect.dev/api/sync/gate */\n';
+const SYNC_DEAD_LINK = /^packages\/sync\/src\/gate\.ts:1:1 @better-effect\/see-link-resolves /;
+const SYNC_NOT_PUBLIC = /^packages\/sync\/src\/hidden\.ts:1:1 @better-effect\/no-comments /;
+
 afterAll(cleanup);
 
 describe('[changed-lint] the full rule set on the changed files', () => {
@@ -65,6 +73,37 @@ describe('[changed-lint] the full rule set on the changed files', () => {
         fixture.environment,
       );
       expectLine(expectFindings(run(fixture), 1), FOREIGN_DOC);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-24] a doc block on a declaration the sync entry re-exports gets no no-comments finding',
+    () => {
+      const fixture = changed({
+        [SYNC_ENTRY]: SYNC_ENTRY_TEXT,
+        [GATE]: `${SYNC_DOC_BLOCK}export const gate = 1;\n`,
+      });
+      const findings = expectFindings(run(fixture), 2);
+      expectLine(findings, SYNC_DEAD_LINK);
+      expect(findings).toHaveLength(1);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-25] [regression] a doc block on a sync declaration the entry does not export is reported',
+    () => {
+      const fixture = repository({
+        [SYNC_ENTRY]: SYNC_ENTRY_TEXT,
+        [GATE]: `${SYNC_DOC_BLOCK}export const gate = 1;\n`,
+      });
+      commitAll(
+        fixture.root,
+        { [HIDDEN]: `${SYNC_DOC_BLOCK}export const hidden = 1;\n` },
+        fixture.environment,
+      );
+      expectLine(expectFindings(run(fixture), 1), SYNC_NOT_PUBLIC);
     },
     PROCESS_TIMEOUT_MS,
   );
