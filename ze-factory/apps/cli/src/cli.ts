@@ -161,6 +161,7 @@ function summaryOf(input: {
   readonly repository: string;
   readonly placement: string | undefined;
   readonly notices: readonly HarnessNotice[];
+  readonly noDecision: readonly string[];
 }): readonly string[] {
   const { summary, saved, ...rest } = input;
   return summaryLines({
@@ -336,6 +337,7 @@ function startPlan(
       repository,
       placement,
       notices: noticesOf(harnesses),
+      noDecision: config.decide.excludedModels,
     })) {
       deps.prompter.say(line);
     }

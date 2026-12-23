@@ -10,6 +10,9 @@ import {
 } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import {
+  DECIDE_MODEL_PATTERN,
+  DECIDE_MODELS_MAX,
+  DEFAULT_DECIDE,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAVY_QUEUE,
@@ -24,6 +27,7 @@ import {
   isHarnessID,
 } from '@better-effect/zf-model';
 import type {
+  DecideConfig,
   DirectorConfig,
   HeavyQueueConfig,
   PermissionPromptsConfig,
@@ -137,6 +141,22 @@ function permissionPromptsOf(root: unknown, problems: string[]): PermissionPromp
   return { graceSeconds: grace ?? DEFAULT_PERMISSION_PROMPTS.graceSeconds };
 }
 
+function decideOf(root: unknown, problems: string[]): DecideConfig {
+  if (!isRecord(root) || !Object.hasOwn(root, 'decide')) return DEFAULT_DECIDE;
+  const section = root['decide'];
+  if (!isRecord(section)) {
+    problems.push('decide');
+    return DEFAULT_DECIDE;
+  }
+  const names = namesIn(section, 'excludedModels', DEFAULT_DECIDE.excludedModels);
+  const valid =
+    names !== undefined &&
+    names.length <= DECIDE_MODELS_MAX &&
+    names.every((name) => DECIDE_MODEL_PATTERN.test(name));
+  if (!valid) problems.push('decide.excludedModels');
+  return { excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels };
+}
+
 export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError> {
   const parsed = parseJson(text);
   if (parsed.kind !== 'ok' || !isRecord(parsed.value)) {
@@ -215,6 +235,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
+    decide: decideOf(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),
     planBase: namesOf(root, 'planBase', DEFAULT_PLAN_BASE, problems, (names) => names.length > 0),

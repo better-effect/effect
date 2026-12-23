@@ -60,6 +60,7 @@ export interface SummaryInput {
   readonly host: Pick<SessionHostProfile, 'displayName' | 'testedVersion' | 'texts'>;
   readonly placement: string | undefined;
   readonly notices: readonly HarnessNotice[];
+  readonly noDecision?: readonly string[];
 }
 
 export function checkLine(line: CheckLine): string {
@@ -113,6 +114,10 @@ function capLines(flags: Flags): readonly string[] {
     ...(flags.allowUnpriced ? ['--allow-unpriced'] : []),
   ];
   return caps.length === 0 ? [NO_CAP] : caps.map((cap) => `Cap: ${cap}`);
+}
+
+function decideLines(models: readonly string[]): readonly string[] {
+  return models.length === 0 ? [] : [`Decide: these models take no decision: ${models.join(', ')}`];
 }
 
 function leaseLine(input: JobSummaryInput, choice: JobChoice): string {
@@ -202,6 +207,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
       : [`Only: ${flags.only.map((n) => `#${String(n)}`).join(', ')}`]),
     ...noticesOf(answer, input.notices),
     ...(flags.states === undefined ? [] : [`States: ${flags.states.join(', ')}`]),
+    ...decideLines(input.noDecision ?? []),
     ...capLines(flags),
     `This run writes to ${input.repository} as ${answer.login}.`,
     ...(flags.dryRun ? ['Dry run: nothing is written to the tracker and no session starts.'] : []),

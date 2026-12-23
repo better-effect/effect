@@ -1,5 +1,6 @@
 import type { DirectorConfig } from '@better-effect/zf-model';
 import {
+  DEFAULT_DECIDE,
   DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_HEAVY_QUEUE,
@@ -49,6 +50,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
     healMainClone: DEFAULT_HEAL_MAIN_CLONE,
     sandboxWorkOrders: DEFAULT_SANDBOX_WORK_ORDERS,
     permissionPrompts: DEFAULT_PERMISSION_PROMPTS,
+    decide: DEFAULT_DECIDE,
     trustedLogins: DEFAULT_TRUSTED_LOGINS,
     preflight: DEFAULT_PREFLIGHT,
     planBase: DEFAULT_PLAN_BASE,

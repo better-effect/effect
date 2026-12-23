@@ -14,6 +14,7 @@ These rules say who may pick an option of a decision issue, what a picker may re
 - The runner lists the candidates of each worker slot in every worker state and in decide.
 - A decision issue in the state approval matches no state of any worker. A decision issue with the label <fact>tracker.labels:waiting-on-a-person</fact> is not pickable. Neither one gives a line.
 - In the stage key of the pick order, decide comes first, before merge. A decision issue has no PR. So every line with an open PR still comes before it.
+- A slot of a model that the runner config key `decide.excludedModels` names gets no line in decide. It keeps its lines in every other state. This changes nothing in the quorum count: the vendor rules and the two-vendor rule stay as they are, and another model of the same vendor still gets the line.
 - Sample: the only open item is decision issue #7 in decide. Its asker vendor is A. A runner slot of vendor B lists every state and decide. Its list holds the one line #7. The runner claims #7 for that slot. When #7 moves to approval, no slot gets a line for it.
 
 ## The asker vendor

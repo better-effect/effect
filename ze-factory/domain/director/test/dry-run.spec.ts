@@ -93,6 +93,30 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
     expect(red.end?.lines.join('\n')).toContain('would take #7 (red)');
   });
 
+  it('[ADDR-11] a decide line goes to a slot whose model is not listed in decide.excludedModels, and the slot of a listed model has nothing to take (valid, invalid)', async () => {
+    const rig = candidateRig({
+      issues: [
+        {
+          ...redIssue(7, ['kind:decision', 'stage:decide']),
+          body: 'The question.\nAsker-vendor: gpt',
+        },
+      ],
+    });
+    const open = await dry(rig.ports.source);
+    expect(open.end?.lines.join('\n')).toContain('would take #7 (decide)');
+    const config = sampleConfig({ decide: { excludedModels: [SAMPLE_MODEL] } });
+    const closed = await dry(rig.ports.source, { config });
+    expect(closed.end?.lines.join('\n')).toContain('mbp-worker-1 has nothing to take');
+    expect(closed.end?.lines.join('\n')).not.toContain('would take');
+  });
+
+  it('[ADDR-12] a listed model still takes a line in another state in a dry run (exceptional)', async () => {
+    const rig = candidateRig({ issues: [redIssue(7)] });
+    const config = sampleConfig({ decide: { excludedModels: [SAMPLE_MODEL] } });
+    const { end } = await dry(rig.ports.source, { config });
+    expect(end?.lines.join('\n')).toContain('would take #7 (red)');
+  });
+
   it('[ADDR-05] --first puts the named item before the others', async () => {
     const rig = candidateRig({ issues: [redIssue(7), redIssue(8)], numbers: [7, 8] });
     const flags = sampleFlags({ dryRun: true, first: [8] });

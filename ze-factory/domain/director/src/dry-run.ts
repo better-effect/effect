@@ -2,7 +2,7 @@ import { choose } from '@better-effect/tools-pick';
 import type { Pick, Worker } from '@better-effect/tools-pick';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { PICK_LIMIT, holdOf, orderLines, PICK_STATES, wipOf } from '@better-effect/zf-claims';
+import { PICK_LIMIT, holdOf, orderLines, statesOf, wipOf } from '@better-effect/zf-claims';
 import type { BoardRead } from '@better-effect/zf-claims';
 import { failLine } from '@better-effect/zf-model';
 import type { StateError, Knowledge, StartPlan } from '@better-effect/zf-model';
@@ -18,8 +18,9 @@ function workerOfPlan(slot: SlotPlan, plan: StartPlan): Worker {
     id: slot.agentId,
     model: slot.model,
     vendor: slot.vendor,
-    states: PICK_STATES,
+    states: statesOf(slot.model, plan.config.decide.excludedModels),
     sameVendorAllowed: plan.vendorPolicy.unknownAuthorsAllowed === true,
+    vendorRules: plan.vendorPolicy.vendors ?? [],
   };
 }
 

@@ -28,7 +28,7 @@ export { readSnapshot } from './candidate-snapshot.ts';
 export type { SnapshotRead } from './candidate-snapshot.ts';
 export { createCandidateMemory } from './candidate-ports.ts';
 export type { BoardRead, BoardSource, CandidateMemory, CandidatePorts } from './candidate-ports.ts';
-export { PICK_STATES } from './candidate-walk.ts';
+export { PICK_STATES } from './pick-states.ts';
 
 function freeSlots(
   ports: CandidatePorts,
@@ -187,7 +187,12 @@ function serveSlot(
   return op<{ errors: StateError }>('candidate-serve-slot')(async (ctx) => {
     beginPass(ports.memory, slot.slot);
     const chosen = await ctx.use(
-      choose(shared.board, workerOf(slot, ports.policy), shared.details, PICK_LIMIT),
+      choose(
+        shared.board,
+        workerOf(slot, ports.policy, ports.noDecision),
+        shared.details,
+        PICK_LIMIT,
+      ),
     );
     if (shared.keepGoing?.() === false) return { kind: 'cut' };
     const picks = chosen.filter((pick) => ports.states?.includes(pick.state) ?? true);

@@ -42,6 +42,7 @@ export type { Cooldown, DirectorFailures, Hold, HoldBy } from './cooldown.ts';
 export type {
   BaseFollowConfig,
   BreakerConfig,
+  DecideConfig,
   DirectorConfig,
   DiskConfig,
   GateTimes,
@@ -91,6 +92,9 @@ export {
 } from './run-class.ts';
 export type { RunEndClass } from './run-class.ts';
 export {
+  DECIDE_MODEL_PATTERN,
+  DECIDE_MODELS_MAX,
+  DEFAULT_DECIDE,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_PERMISSION_PROMPTS,
   DEFAULT_SANDBOX_WORK_ORDERS,
