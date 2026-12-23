@@ -13,8 +13,8 @@ import { lostReasonOf, reopenTerminal } from './session-reopen.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { whereLabel } from './slots.ts';
 import type { SlotChange, SlotPlan } from './slots.ts';
-import { patchSlot } from '@better-effect/zf-state';
-import { tried, valueOp } from '@better-effect/zf-model';
+import { holdsOf, patchSlot } from '@better-effect/zf-state';
+import { slotParked, tried, valueOp } from '@better-effect/zf-model';
 
 export const RECOVER_WHY = 'another life of the session; the recover decides';
 
@@ -98,16 +98,21 @@ export function removed(state: DirectorState, slot: string): DirectorState {
   return { ...state, slots: state.slots.filter((each) => each.slot !== slot) };
 }
 
+function personGo(record: SlotRecord, parked: boolean): boolean {
+  return record.session.state === 'needs-person' && record.run === null && !parked;
+}
+
 function sameAction(
   plan: SlotPlan,
   record: SlotRecord,
   row: HostTerminal,
   agent: Agent,
   coreID: string | undefined,
+  parked: boolean,
 ): Action {
   const restart = (reason: Reason): Action => ({ kind: 'restart', plan, reason });
   if (agent.kind !== plan.harness) return restart('environment-unknown');
-  if (record.session.state === 'needs-person' && record.run === null) return restart('person-go');
+  if (personGo(record, parked)) return restart('person-go');
   if (
     coreID !== undefined &&
     record.session.startedIn === coreID &&
@@ -126,9 +131,10 @@ function agentAction(
   row: HostTerminal,
   agent: Agent,
   coreID: string | undefined,
+  parked: boolean,
 ): Action {
   const { plan } = change;
-  if (change.kind === 'same') return sameAction(plan, change.record, row, agent, coreID);
+  if (change.kind === 'same') return sameAction(plan, change.record, row, agent, coreID, parked);
   return change.record.run === null
     ? { kind: 'restart', plan, reason: 'answer-changed' }
     : { kind: 'reuse', plan, why: undefined };
@@ -236,7 +242,18 @@ function placed(
 ): Op<Action, CoreError | StateError> {
   const { plan } = change;
   if (row?.agent !== undefined && change.kind !== 'new') {
-    return addressed(deps, change.record, row, agentAction(change, row, row.agent, view.coreId));
+    return addressed(
+      deps,
+      change.record,
+      row,
+      agentAction(
+        change,
+        row,
+        row.agent,
+        view.coreId,
+        slotParked(holdsOf(deps.book.get()), plan.slot),
+      ),
+    );
   }
   if (change.kind !== 'new' && change.record.run !== null) {
     return valueOp<Action>({ kind: 'reuse', plan, why: RECOVER_WHY });

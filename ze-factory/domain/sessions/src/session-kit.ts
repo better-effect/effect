@@ -8,9 +8,10 @@ import type {
   HoldPolicy,
   SessionRecord,
   SessionTimes,
+  SlotParkCause,
   SlotRecord,
 } from '@better-effect/zf-model';
-import { CORE_LABELS, isoOf, tried } from '@better-effect/zf-model';
+import { CORE_LABELS, boundedEvidence, isoOf, tried } from '@better-effect/zf-model';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
 import type { Dialog, HarnessPlace, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
@@ -18,7 +19,7 @@ import type { Log } from '@better-effect/zf-ports';
 import type { ShellKind } from './session-env.ts';
 import type { SlotOwner, SlotPlan } from './slots.ts';
 import type { StateCell } from '@better-effect/zf-state';
-import { patchSlot } from '@better-effect/zf-state';
+import { holdsOf, parkSlot, patchSlot } from '@better-effect/zf-state';
 
 export interface SessionPaths {
   readonly mainClone: string;
@@ -89,6 +90,48 @@ export function patchSession(
     ...record,
     session: { ...record.session, ...change },
   }));
+}
+
+export function parkOf(
+  deps: SessionDeps,
+  slot: string,
+  cause: SlotParkCause,
+  evidence: string,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('session-park')(async (ctx) => {
+    const scope = `slot:${slot}`;
+    const held = holdsOf(deps.book.get()).some(
+      (record) => record.scope === scope && record.cause === cause,
+    );
+    if (held) {
+      await ctx.use(patchSession(deps, slot, { state: 'needs-person' }));
+      return;
+    }
+    const bounded = boundedEvidence(evidence);
+    await ctx.use(
+      parkSlot(deps.book, {
+        slot,
+        cause,
+        evidence: bounded,
+        now: deps.clock.now(),
+        policy: deps.parkPolicy,
+      }),
+    );
+    const record = holdsOf(deps.book.get()).find(
+      (each) => each.scope === scope && each.cause === cause,
+    );
+    deps.log.event({
+      slot,
+      event: 'slot-parked',
+      detail: {
+        scope,
+        cause,
+        attempt: record?.attempt ?? 1,
+        nextProbeAt: record?.nextProbeAt ?? '',
+        evidence: bounded,
+      },
+    });
+  });
 }
 
 export function setSummary(deps: SessionDeps, slot: string, value: string): Op<void> {

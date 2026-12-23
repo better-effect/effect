@@ -27,7 +27,8 @@ import type {
   StateError,
 } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
-import { holdsOf, patchSlot, updateHolds } from '@better-effect/zf-state';
+import { holdsOf, patchSlot, unparkSlot, updateHolds } from '@better-effect/zf-state';
+import { showsDialog } from '@better-effect/zf-sessions';
 import type { StateCell } from '@better-effect/zf-state';
 import { breakerHolds, countersCleared } from './breakers.ts';
 import type { HoldStart } from './breakers.ts';
@@ -37,6 +38,13 @@ import { FATAL_CLASSES } from './stop-policy.ts';
 import type { ProbeResult } from './steps.ts';
 
 const MINUTE_MS = 60_000;
+const SCREEN_CAUSES: readonly HoldCause[] = Object.freeze([
+  'start-screen',
+  'blocked-dialog',
+  'esc-withheld',
+]);
+const SCREEN_WAITING: readonly string[] = Object.freeze(['blocked', 'unknown']);
+const FIRST_LINE_MAX = 120;
 
 function withStarts(
   state: DirectorState,
@@ -118,7 +126,8 @@ function applyResult(
     const policy = holdPolicyOf(context.plan.config.breakers, record.scope, record.cause);
     if (result.kind === 'passed') {
       await task.use(updateHolds(context.cell, (holds) => holdLifted(holds, keyOf(record))));
-      holdEvent(log, 'hold-lifted', record, { minutes: heldMinutes(record, now) });
+      const kind = record.scope.startsWith('slot:') ? 'slot-unparked' : 'hold-lifted';
+      holdEvent(log, kind, record, { minutes: heldMinutes(record, now) });
       return;
     }
     if (result.kind === 'later') {
@@ -164,6 +173,8 @@ function ownProbe(
   if (record.cause === 'core-down') return coreProbe(context, memory);
   if (record.cause === 'state-unwritable') return stateProbe(context);
   if (record.cause === 'team-stop') return teamStopProbe(context, now);
+  if (SCREEN_CAUSES.includes(record.cause)) return screenProbe(context, record);
+  if (record.cause === 'harness-no-exit') return exitProbe(context, memory, record);
   return context.steps.probeHold({ record, now });
 }
 
@@ -482,4 +493,67 @@ export function teamStopStep(
       startHolds(context, [{ scope: 'runner', cause: 'team-stop', evidence: line }], now),
     );
   });
+}
+
+function firstLineOf(text: string): string {
+  const line = text.split(/\r?\n/u).find((each) => each.trim() !== '') ?? '';
+  return line.trim().slice(0, FIRST_LINE_MAX);
+}
+
+function slotOf(record: HoldRecord): string {
+  return record.scope.slice('slot:'.length);
+}
+
+function screenProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult, StateError> {
+  return op<{ errors: StateError }>('holds-screen-probe')(async (task) => {
+    const slot = slotOf(record);
+    const read = await task.use(settle(timeout(context.core.read(slot), CHECK_LIMIT_MS)));
+    if (read.kind !== 'ok') return { kind: 'failed', evidence: 'the screen cannot be read' };
+    const found = await task.use(settle(timeout(context.core.agent(slot), CHECK_LIMIT_MS)));
+    const status = found.kind === 'ok' ? found.value?.status : undefined;
+    const waiting = status !== undefined && SCREEN_WAITING.includes(status);
+    if (showsDialog(read.value) || waiting) {
+      return { kind: 'failed', evidence: firstLineOf(read.value) };
+    }
+    await task.use(unparkSlot(context.cell, { slot, session: 'not-started' }));
+    return { kind: 'passed' };
+  });
+}
+
+function exitProbe(
+  context: LoopContext,
+  memory: LoopMemory,
+  record: HoldRecord,
+): Op<ProbeResult, StateError> {
+  return op<{ errors: StateError }>('holds-exit-probe')(async (task) => {
+    const slot = slotOf(record);
+    const ended = await task.use(
+      context.steps.endSession({
+        slot,
+        next: undefined,
+        deadline: undefined,
+        coreId: memory.coreID,
+      }),
+    );
+    if (ended === 'needs-person' || ended === 'deferred') {
+      return { kind: 'failed', evidence: 'the harness does not exit' };
+    }
+    await task.use(unparkSlot(context.cell, { slot, session: 'cleared' }));
+    return { kind: 'passed' };
+  });
+}
+
+export function dueNowFor(
+  holds: readonly HoldRecord[],
+  cause: HoldCause,
+  harness: string,
+  state: DirectorState,
+  now: number,
+): readonly HoldRecord[] {
+  const slots = state.slots.filter((slot) => slot.harness === harness).map((slot) => slot.slot);
+  return holds.map((record) =>
+    record.cause === cause && slots.some((slot) => record.scope === `slot:${slot}`)
+      ? { ...record, nextProbeAt: isoOf(now) }
+      : record,
+  );
 }

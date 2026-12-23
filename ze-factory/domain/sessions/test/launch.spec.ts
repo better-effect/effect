@@ -950,6 +950,9 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const first = await order(held);
     expect(valueOf(first)).toStrictEqual({ kind: 'failed', cause: 'start-needs-person' });
     expect(slotOf(held)?.session.state).toBe('needs-person');
+    expect(held.rig.cell.get().holds).toMatchObject([
+      { scope: `slot:${SAMPLE_SLOT}`, cause: 'start-screen' },
+    ]);
     expect(held.rig.written.get(START_SCREEN_FILE)).toBe(THEME);
     expect(needsYou(held.rig.core).length).toBeGreaterThanOrEqual(1);
     expect(held.rig.deps.notices.has(`hold:${SAMPLE_SLOT}`)).toBe(true);

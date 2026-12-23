@@ -18,6 +18,7 @@ import { releaseStep } from './finish-release-step.ts';
 import { afterRun, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { postTrace } from './finish-post.ts';
+import { holdsOf } from '@better-effect/zf-state';
 import { settleEnd } from './holds.ts';
 import type { CloseInput, FinishDeps, FinishResult } from './finish-types.ts';
 import { endedText, roomPathOf, slotRoomPathOf, unpushedCount } from '@better-effect/zf-worktrees';
@@ -98,9 +99,19 @@ function heldWhy(outcome: 'needs-person' | 'deferred'): string {
     : 'the end of the harness was deferred';
 }
 
+function screenParked(c: CloseInput, slot: string): boolean {
+  return holdsOf(c.d.state.get()).some(
+    (record) => record.scope === `slot:${slot}` && record.cause === 'start-screen',
+  );
+}
+
 function endStep(c: CloseInput, held: Held): Op<Ended, StateError> {
   return op<{ errors: StateError }>('finish-end-session')(async (ctx) => {
     if (held.run.finish.cleared) return { kind: 'free' };
+    if (screenParked(c, held.slot.slot)) {
+      c.d.log.event({ slot: held.slot.slot, event: 'end-skipped-screen' });
+      return { kind: 'free' };
+    }
     const outcome = await ctx.use(
       c.d.endSession(c.slot, `${held.run.runDir}/${RUN_FILES.transcript}`),
     );

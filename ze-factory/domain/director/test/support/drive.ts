@@ -14,7 +14,7 @@ import type { DirectorEnd } from '../../src/loop.ts';
 import { runDirector } from '../../src/loop.ts';
 import type { Steps, WatchMemory, WatchOutcome } from '../../src/steps.ts';
 import { testDeps } from './context.ts';
-import type { TestDeps } from './context.ts';
+import type { TestDeps, TestOverrides } from './context.ts';
 import { done, quietSteps } from './quiet-steps.ts';
 
 const CONFIG = sampleConfig();
@@ -37,11 +37,16 @@ export interface Driven {
   readonly until: (condition: () => boolean, limit?: number) => Promise<boolean>;
 }
 
-export function build(over: Partial<Steps>, state?: DirectorState): TestDeps {
+export function build(
+  over: Partial<Steps>,
+  state?: DirectorState,
+  terminals?: TestOverrides['terminals'],
+): TestDeps {
   return testDeps({
     steps: { ...quietSteps(), ...over },
     texts: TEXTS,
     ...(state === undefined ? {} : { state }),
+    ...(terminals === undefined ? {} : { terminals }),
   });
 }
 

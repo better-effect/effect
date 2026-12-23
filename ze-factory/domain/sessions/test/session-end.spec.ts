@@ -5,6 +5,7 @@ import { CORE_CODES } from '@better-effect/zf-model';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import { endSession } from '../src/session-end.ts';
 import type { EndInput } from '../src/session-types.ts';
+import { parkSlot } from '@better-effect/zf-state';
 import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import type { Rig, RigOptions } from '../src/testkit/session-kit.ts';
 import {
@@ -230,6 +231,24 @@ describe('session end: unit tests generated from this BDD description: Given a s
     expect(rig.cell.get().slots[0]?.session.state).toBe('needs-person');
     expect(callsOf(rig.core, 'label')).toStrictEqual([]);
     expect(rig.deps.notices.has(`hold:${FIRST}`)).toBe(true);
+  });
+
+  it('[ADEN-16] a slot with a park record keeps needs-person when the run ends, with no notice needed (valid)', async () => {
+    const rig = rigOf(
+      usedSlot({
+        session: { state: 'needs-person', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+      }),
+      undefined,
+    );
+    await parkSlot(rig.cell, {
+      slot: FIRST,
+      cause: 'start-screen',
+      evidence: 'seed',
+      now: 1,
+      policy: { baseMs: 900_000, maxMs: 14_400_000 },
+    })({});
+    expect(valueOf(await end(rig))).toBe('ended');
+    expect(rig.cell.get().slots[0]?.session.state).toBe('needs-person');
   });
 
   it('[ADEN-15] a slot with no hold is freed as before and the hold of another slot does not count (exceptional)', async () => {
