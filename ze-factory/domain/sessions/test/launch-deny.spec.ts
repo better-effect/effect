@@ -38,7 +38,8 @@ const CHROME_SCREEN = [
   '',
   FOOTER,
 ].join('\n');
-const SWAPPED_SCREEN = [TITLE, '', ' ❯ 1. Deny', '   2. Allow', '', FOOTER].join('\n');
+const SWAPPED_SCREEN = [TITLE, '', '   1. Deny', ' ❯ 2. Allow', '', FOOTER].join('\n');
+const DENY_MARKED_SCREEN = [TITLE, '', '   1. Allow', ' ❯ 2. Deny', '', FOOTER].join('\n');
 const THREE_SCREEN = [TITLE, '', ' ❯ 1. Allow', '   2. Allow always', '   3. Deny', FOOTER].join(
   '\n',
 );
@@ -132,11 +133,11 @@ function answered(): WrapCore {
   });
 }
 
-describe('launch deny: unit tests generated from this BDD description: Given a running session of a harness that declares a permission prompt that the director may deny, When the screen shows exactly that prompt at its bottom, Then the director sends the deny keys that it reads from the screen once, writes one event prompt-denied, counts the denial in the run and the run goes on (ADLD-01, ADLD-02); a start screen, the trust screen, the bypass warning, an unknown running screen, a prompt higher up in the transcript, a prompt where the deny option is not found exactly once, a harness with no declared prompt and a slot with no run get no key and keep the path of today (ADLD-03 to ADLD-08); the sixth denial in one run, a prompt that stays after the keys and keys that fail fall back to the path of today (ADLD-09 to ADLD-11); with a grace of N seconds the person is told first, the keys go only after N seconds and a prompt that a person answered inside the grace gets no key (ADLD-12 to ADLD-16)', () => {
-  it('[ADLD-01] the Chrome prompt is denied once with the number from the screen then enter, and the run goes on (valid)', async () => {
+describe('launch deny: unit tests generated from this BDD description: Given a running session of a harness that declares a permission prompt that the director may deny, When the screen shows exactly that prompt at its bottom, Then the director sends the deny keys that it reads from the screen once, writes one event prompt-denied, counts the denial in the run and the run goes on (ADLD-01, ADLD-02); a start screen, the trust screen, the bypass warning, an unknown running screen, a prompt higher up in the transcript, a prompt where the deny option is not found exactly once, a harness with no declared prompt and a slot with no run get no key and keep the path of today (ADLD-03 to ADLD-08); the sixth denial in one run, a prompt that stays after the keys and keys that fail fall back to the path of today (ADLD-09 to ADLD-11); with a grace of N seconds the person is told first, the keys go only after N seconds and a prompt that a person answered inside the grace gets no key (ADLD-12 to ADLD-16); the enter is sent only when the screen just read shows the marker on Deny, a select step is followed by a confirm step at the next look, and no enter is sent when the prompt is gone, another screen shows or the same select step repeats (ADLD-17 to ADLD-23)', () => {
+  it('[ADLD-01] the Chrome prompt is denied once with the number from the screen and no enter, and the run goes on (valid)', async () => {
     const held = bed({ wrap: answered() });
     expect(await look(held)).toStrictEqual({ kind: 'denied', prompt: 'claude-in-chrome' });
-    expect(keysOf(held.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['2', 'enter']]]);
+    expect(keysOf(held.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['2']]]);
     const events = eventsOf(held, 'prompt-denied');
     expect(events).toHaveLength(1);
     expect(events[0]).toStrictEqual({
@@ -146,7 +147,7 @@ describe('launch deny: unit tests generated from this BDD description: Given a r
       detail: {
         prompt: 'claude-in-chrome',
         what: 'Claude in Chrome wants to use the browser ctrl+x r to report unwanted prompt',
-        keys: '2 enter',
+        keys: '2',
       },
     });
     expect(answersOf(held)).toBe(1);
@@ -157,10 +158,10 @@ describe('launch deny: unit tests generated from this BDD description: Given a r
   it('[ADLD-02] another order or numbering is read from the screen: the deny number is the one before Deny (valid)', async () => {
     const swapped = bed({ screen: SWAPPED_SCREEN });
     expect(await look(swapped)).toMatchObject({ kind: 'denied' });
-    expect(keysOf(swapped.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['1', 'enter']]]);
+    expect(keysOf(swapped.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['1']]]);
     const three = bed({ screen: THREE_SCREEN });
     expect(await look(three)).toMatchObject({ kind: 'denied' });
-    expect(keysOf(three.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['3', 'enter']]]);
+    expect(keysOf(three.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['3']]]);
   });
 
   it('[ADLD-03] a start screen, the trust screen, the bypass warning and an unknown running screen get no key (invalid)', async () => {
@@ -268,7 +269,7 @@ describe('launch deny: unit tests generated from this BDD description: Given a r
     expect(await look(held)).toMatchObject({ kind: 'waiting-person' });
     await held.rig.clock.advance(30 * SECOND_MS);
     expect(await look(held)).toMatchObject({ kind: 'denied' });
-    expect(keysOf(held.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['2', 'enter']]]);
+    expect(keysOf(held.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['2']]]);
     expect(held.deps.notices.has(`block:${SAMPLE_SLOT}`)).toBe(false);
     expect(held.deps.memory.blockedSince.has(SAMPLE_RUN)).toBe(false);
   });
@@ -300,5 +301,88 @@ describe('launch deny: unit tests generated from this BDD description: Given a r
     expect(await look(held)).toMatchObject({ kind: 'denied' });
     expect(keysOf(held.rig.core)).toHaveLength(2);
     expect(answersOf(held)).toBe(2);
+  });
+
+  it('[ADLD-17] a prompt with the marker on Allow gets only the deny number, never enter (valid)', async () => {
+    const held = bed();
+    expect(await look(held)).toMatchObject({ kind: 'denied' });
+    expect(keysOf(held.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['2']]]);
+  });
+
+  it('[ADLD-18] a prompt with the marker on Deny gets only enter, with one count and the event prompt-denied (valid)', async () => {
+    const held = bed({ screen: DENY_MARKED_SCREEN });
+    expect(await look(held)).toMatchObject({ kind: 'denied' });
+    expect(keysOf(held.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
+    expect(answersOf(held)).toBe(1);
+    expect(eventsOf(held, 'prompt-denied')).toHaveLength(1);
+    expect(eventsOf(held, 'prompt-deny-confirmed')).toStrictEqual([]);
+  });
+
+  it('[ADLD-19] a select step after which the prompt is gone sends no enter at any time (invalid)', async () => {
+    const held = bed();
+    expect(await look(held)).toMatchObject({ kind: 'denied' });
+    held.rig.core.setStatus(SAMPLE_SLOT, 'working');
+    held.rig.core.setScreen(SAMPLE_SLOT, 'working on it');
+    await held.rig.clock.advance(TICK_MS);
+    expect(await look(held)).toStrictEqual({ kind: 'released' });
+    held.rig.core.setStatus(SAMPLE_SLOT, 'blocked');
+    held.rig.core.setScreen(SAMPLE_SLOT, UNKNOWN_SCREEN);
+    await held.rig.clock.advance(TICK_MS);
+    await look(held);
+    expect(keysOf(held.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['2']]]);
+  });
+
+  it('[ADLD-20] a select step followed by the same prompt with the marker on Deny sends enter at once, counts one denial and writes prompt-deny-confirmed (valid)', async () => {
+    const held = bed();
+    expect(await look(held)).toMatchObject({ kind: 'denied' });
+    held.rig.core.setScreen(SAMPLE_SLOT, DENY_MARKED_SCREEN);
+    await held.rig.clock.advance(TICK_MS);
+    expect(await look(held)).toStrictEqual({ kind: 'denied', prompt: 'claude-in-chrome' });
+    expect(keysOf(held.rig.core)).toStrictEqual([
+      [SAMPLE_SLOT, ['2']],
+      [SAMPLE_SLOT, ['enter']],
+    ]);
+    expect(answersOf(held)).toBe(1);
+    expect(eventsOf(held, 'prompt-denied')).toHaveLength(1);
+    const confirmed = eventsOf(held, 'prompt-deny-confirmed');
+    expect(confirmed).toHaveLength(1);
+    expect(confirmed[0]?.detail).toMatchObject({ prompt: 'claude-in-chrome', keys: 'enter' });
+  });
+
+  it('[ADLD-21] a select step followed by a different screen that is no deny prompt sends no key (invalid)', async () => {
+    const held = bed();
+    expect(await look(held)).toMatchObject({ kind: 'denied' });
+    held.rig.core.setScreen(SAMPLE_SLOT, UNKNOWN_SCREEN);
+    await held.rig.clock.advance(TICK_MS);
+    expect(await look(held)).toMatchObject({ kind: 'waiting-person' });
+    held.rig.core.setScreen(SAMPLE_SLOT, TRUST_SCREEN);
+    await held.rig.clock.advance(TICK_MS);
+    expect(await look(held)).toMatchObject({ kind: 'waiting-person' });
+    expect(keysOf(held.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['2']]]);
+  });
+
+  it('[ADLD-22] a select step that repeats with the marker still on Allow waits one look and then falls back, with no enter (exceptional)', async () => {
+    const held = bed();
+    expect(await look(held)).toMatchObject({ kind: 'denied' });
+    await held.rig.clock.advance(TICK_MS);
+    expect(await look(held)).toStrictEqual({ kind: 'still-blocked' });
+    await held.rig.clock.advance(TICK_MS);
+    expect(await look(held)).toMatchObject({ kind: 'waiting-person' });
+    expect(keysOf(held.rig.core)).toStrictEqual([[SAMPLE_SLOT, ['2']]]);
+    expect(answersOf(held)).toBe(1);
+  });
+
+  it('[ADLD-23] the grace applies before the select step only: the confirm step needs no new grace (valid)', async () => {
+    const held = bed({ graceMs: 30 * SECOND_MS });
+    expect(await look(held)).toMatchObject({ kind: 'waiting-person' });
+    await held.rig.clock.advance(30 * SECOND_MS);
+    expect(await look(held)).toMatchObject({ kind: 'denied' });
+    held.rig.core.setScreen(SAMPLE_SLOT, DENY_MARKED_SCREEN);
+    await held.rig.clock.advance(TICK_MS);
+    expect(await look(held)).toMatchObject({ kind: 'denied' });
+    expect(keysOf(held.rig.core)).toStrictEqual([
+      [SAMPLE_SLOT, ['2']],
+      [SAMPLE_SLOT, ['enter']],
+    ]);
   });
 });

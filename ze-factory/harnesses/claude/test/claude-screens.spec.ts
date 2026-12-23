@@ -65,7 +65,7 @@ describe('claude start screens: unit tests generated from this BDD description: 
     expect(claude.auth.placeKeyKind('not json')).toBe('unreadable');
   });
 
-  it('[CSS-07] the Chrome prompt is declared as a deny prompt with the exact texts of the screen and the key enter after the number (valid)', () => {
+  it('[CSS-07] the Chrome prompt is declared as a deny prompt with the exact texts of the screen and enter as the confirm key for a marker that is on Deny (valid)', () => {
     const prompts = claudeHarness(probeHost()).session.denyPrompts;
     expect(prompts.map((each) => each.name)).toStrictEqual(['claude-in-chrome']);
     const [chrome] = prompts;

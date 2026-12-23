@@ -19,13 +19,14 @@ function screenOf(...lines: readonly string[]): string {
   return lines.join('\n');
 }
 
-describe('deny prompts: unit tests generated from this BDD description: Given the screen of a running session and the deny prompts that its harness declares, When the screen is matched, Then only the option list at the very bottom, with its title line, an exactly one allow line, an exactly one deny line, one marked option and the confirm footer, gives the keys, and the key is the number that the screen shows before the deny option, followed by the keys of the plugin (DNP-01 to DNP-12)', () => {
-  it('[DNP-01] the Chrome prompt gives the number before Deny and enter, and the title as the first line (valid)', () => {
+describe('deny prompts: unit tests generated from this BDD description: Given the screen of a running session and the deny prompts that its harness declares, When the screen is matched, Then only the option list at the very bottom, with its title line, an exactly one allow line, an exactly one deny line, one marked option and the confirm footer, gives the keys, and the key is the number that the screen shows before the deny option, with no enter while the marker is not on the deny option, and only the keys of the plugin when the marker is on the deny option (DNP-01 to DNP-14)', () => {
+  it('[DNP-01] the Chrome prompt with the marker on Allow gives only the number before Deny, and the title as the first line (valid)', () => {
     const found = denialFor(
       screenOf('output', TITLE, '', ' ❯ 1. Allow', '   2. Deny', '', FOOTER),
       PROMPTS,
     );
-    expect(found?.keys).toStrictEqual(['2', 'enter']);
+    expect(found?.keys).toStrictEqual(['2']);
+    expect(found?.step).toBe('select');
     expect(found?.what).toBe(
       'Claude in Chrome wants to use the browser ctrl+x r to report unwanted prompt',
     );
@@ -35,10 +36,33 @@ describe('deny prompts: unit tests generated from this BDD description: Given th
   it('[DNP-02] a changed order, changed numbers and the marker on another option are read from the screen (valid)', () => {
     expect(
       denialFor(screenOf(TITLE, '   1. Deny', ' ❯ 2. Allow', FOOTER), PROMPTS)?.keys,
-    ).toStrictEqual(['1', 'enter']);
+    ).toStrictEqual(['1']);
     expect(
       denialFor(screenOf(TITLE, ' › 4. Allow', '   7. Deny', FOOTER), PROMPTS)?.keys,
-    ).toStrictEqual(['7', 'enter']);
+    ).toStrictEqual(['7']);
+  });
+
+  it('[DNP-13] the marker on the Deny option gives only the keys of the plugin, which is enter, and never the number (valid)', () => {
+    const found = denialFor(screenOf(TITLE, '   1. Allow', ' ❯ 2. Deny', FOOTER), PROMPTS);
+    expect(found?.keys).toStrictEqual(['enter']);
+    expect(found?.step).toBe('confirm');
+    const swapped = denialFor(screenOf(TITLE, ' ❯ 1. Deny', '   2. Allow', FOOTER), PROMPTS);
+    expect(swapped?.keys).toStrictEqual(['enter']);
+  });
+
+  it('[DNP-14] enter is in no result whose marker is not on Deny, for any order of the options (invalid)', () => {
+    const screens = [
+      screenOf(TITLE, ' ❯ 1. Allow', '   2. Deny', FOOTER),
+      screenOf(TITLE, '   1. Deny', ' ❯ 2. Allow', FOOTER),
+      screenOf(TITLE, ' ❯ 1. Allow', '   2. Allow always', '   3. Deny', FOOTER),
+      screenOf(TITLE, '   1. Allow', ' ❯ 2. Allow always', '   3. Deny', FOOTER),
+    ];
+    for (const screen of screens) {
+      const found = denialFor(screen, PROMPTS);
+      expect(found?.step).toBe('select');
+      expect(found?.keys).toHaveLength(1);
+      expect(found?.keys).not.toContain('enter');
+    }
   });
 
   it('[DNP-03] a footer a few lines above the bottom is still read, a footer higher up is not (valid, invalid)', () => {
@@ -126,7 +150,7 @@ describe('deny prompts: unit tests generated from this BDD description: Given th
       screenOf(long, ' ❯ 1. Allow', '   2. Deny', FOOTER).replaceAll('\n', '\r\n'),
       PROMPTS,
     );
-    expect(found?.keys).toStrictEqual(['2', 'enter']);
+    expect(found?.keys).toStrictEqual(['2']);
     expect(found?.what).toHaveLength(200);
   });
 });
