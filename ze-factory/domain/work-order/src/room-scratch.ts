@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model';
+import type { StateError, WorkState } from '@better-effect/zf-model';
 import { acquireRoom, roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
-import type { RoomAcquired } from '@better-effect/zf-worktrees';
+import type { RoomAcquired, RoomPrepare } from '@better-effect/zf-worktrees';
 import { MEASURE_BASE } from './measure-kit.ts';
 import type { Scratched } from './request-kinds.ts';
 import { headOfScratch, listScratch, scratchFailure } from './scratch-request.ts';
@@ -35,6 +35,24 @@ function logRoom(
   });
 }
 
+export function wantsPrepare(context: ScratchContext, state: WorkState): boolean {
+  return context.roomPrepareStages?.includes(state) !== false;
+}
+
+function prepareOf(context: ScratchContext, target: ScratchTarget): RoomPrepare | undefined {
+  if (!wantsPrepare(context, target.state)) return undefined;
+  return {
+    exec: context.exec,
+    input: {
+      mainClone: context.mainClone,
+      nxCacheFolder: context.nxCacheFolder,
+      runDir: target.runDir,
+      signal: context.signal,
+      times: context.prepare,
+    },
+  };
+}
+
 function scratchOfRoom(
   got: Extract<RoomAcquired, { kind: 'ready' }>,
   head: { readonly sha?: string },
@@ -55,16 +73,7 @@ export function roomScratchOf(
         fallback: roomPathOf(context.mainClone, context.worktreesFolder, target.runId),
         built: context.builtFiles,
         files: context.files,
-        prepare: {
-          exec: context.exec,
-          input: {
-            mainClone: context.mainClone,
-            nxCacheFolder: context.nxCacheFolder,
-            runDir: target.runDir,
-            signal: context.signal,
-            times: context.prepare,
-          },
-        },
+        prepare: prepareOf(context, target),
       }),
     );
     if (got.kind === 'stopped') return { info: undefined, failed: [], stopped: true };

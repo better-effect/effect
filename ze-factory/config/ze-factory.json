@@ -94,6 +94,7 @@
     "{mainClone}",
     "--file"
   ],
+  "roomPrepareStages": [],
   "frozenPaths": [
     "(^|/)(fixtures|fixture|__snapshots__)/",
     "(^|/)(?<!^packages/)test/",

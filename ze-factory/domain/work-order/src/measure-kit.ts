@@ -1,4 +1,4 @@
-import type { WorkState } from '@better-effect/zf-model';
+import type { Command, WorkState } from '@better-effect/zf-model';
 
 export const MEASURE_STATES: readonly WorkState[] = Object.freeze(['plan', 'plan-review']);
 export const MEASURE_INDEX = 'measurements.md';
@@ -29,6 +29,30 @@ export function baseCheckArgs(file: string): readonly string[] {
     `--args=--file ${file}`,
   ];
 }
+
+export interface SourceCheck {
+  readonly command: Command;
+  readonly mainClone: string;
+  readonly cwd: string;
+  readonly file: string;
+}
+
+export function sourceBaseCheckWords(check: SourceCheck): readonly string[] {
+  return [
+    ...check.command.map((word, at) =>
+      check.command[at - 1] === '--cwd'
+        ? check.cwd
+        : word.replaceAll('{mainClone}', check.mainClone),
+    ),
+    check.file,
+  ];
+}
+
+export function sourceBaseCheckLine(check: SourceCheck): string {
+  return sourceBaseCheckWords(check).join(' ');
+}
+
+export const UNPREPARED_WHY = 'the scratch room is not installed and not built';
 
 export function baseCheckLine(file: string): string {
   return `NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--file ${file}"`;

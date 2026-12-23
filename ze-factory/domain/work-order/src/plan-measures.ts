@@ -2,6 +2,7 @@ import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
+import { DEFAULT_PLAN_BASE } from '@better-effect/zf-model';
 import type { OrderInput, StateError } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import type { Ran } from '@better-effect/zf-ports';
@@ -21,11 +22,14 @@ import {
   notRunText,
   planFilesOf,
   reportText,
+  sourceBaseCheckLine,
+  sourceBaseCheckWords,
+  UNPREPARED_WHY,
 } from './measure-kit.ts';
 import type { MeasureReport } from './measure-kit.ts';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import { input } from './request-kinds.ts';
-import { roomScratchOf } from './room-scratch.ts';
+import { roomScratchOf, wantsPrepare } from './room-scratch.ts';
 import { scratchOf } from './scratch-request.ts';
 import type { ScratchContext, ScratchTarget } from './scratch-request.ts';
 
@@ -82,15 +86,26 @@ function reportOf(line: string, cwd: string, ran: Ran, note?: string): string {
   return reportText(report);
 }
 
-function baseCheck(context: ScratchContext, cwd: string, issueFile: string): Op<Stepped> {
+function baseCheck(
+  context: ScratchContext,
+  place: { readonly cwd: string; readonly prepared: boolean },
+  issueFile: string,
+): Op<Stepped> {
+  const { cwd, prepared } = place;
+  const source = {
+    command: context.planBase ?? DEFAULT_PLAN_BASE,
+    mainClone: context.mainClone,
+    cwd,
+    file: issueFile,
+  };
+  const [program = 'node', ...words] = sourceBaseCheckWords(source);
+  const call = prepared
+    ? { command: 'pnpm', args: baseCheckArgs(issueFile), line: baseCheckLine(issueFile) }
+    : { command: program, args: words, line: sourceBaseCheckLine(source) };
   return op('measure-base-check')(async (ctx) => {
-    const ran = await ctx.use(ranIn(context, cwd, 'pnpm', baseCheckArgs(issueFile)));
+    const ran = await ctx.use(ranIn(context, cwd, call.command, call.args));
     if (context.signal.aborted) return { kind: 'stopped' };
-    return {
-      kind: 'done',
-      text: reportOf(baseCheckLine(issueFile), cwd, ran),
-      status: statusOf(ran),
-    };
+    return { kind: 'done', text: reportOf(call.line, cwd, ran), status: statusOf(ran) };
   });
 }
 
@@ -107,8 +122,20 @@ function existing(context: ScratchContext, cwd: string, paths: readonly string[]
   });
 }
 
-function changedLint(context: ScratchContext, cwd: string, issueText: string): Op<Stepped> {
+function changedLint(
+  context: ScratchContext,
+  place: { readonly cwd: string; readonly prepared: boolean },
+  issueText: string,
+): Op<Stepped> {
+  const { cwd } = place;
   return op('measure-changed-lint')(async (ctx) => {
+    if (!place.prepared) {
+      return {
+        kind: 'done',
+        text: notRunText(LINT_LINE, UNPREPARED_WHY),
+        status: `not run: ${UNPREPARED_WHY}`,
+      };
+    }
     const named = planFilesOf(issueText);
     const paths = await ctx.use(existing(context, cwd, named));
     if (paths.length === 0) {
@@ -145,23 +172,31 @@ function changedLint(context: ScratchContext, cwd: string, issueText: string): O
   });
 }
 
-function indexText(scratch: string | undefined, why: string, rows: readonly string[]): string {
+function builtOf(prepared: boolean): string {
+  return prepared ? 'installed and built' : 'not installed and not built';
+}
+
+function indexText(
+  scratch: { readonly path: string | undefined; readonly prepared: boolean },
+  why: string,
+  rows: readonly string[],
+): string {
   const head =
-    scratch === undefined
+    scratch.path === undefined
       ? `No scratch worktree: ${why}. Ask for one with the request \`scratch-worktree\` when you need it.`
-      : `Scratch worktree: \`${scratch}\`, detached at \`${MEASURE_BASE}\`, installed and built.`;
+      : `Scratch worktree: \`${scratch.path}\`, detached at \`${MEASURE_BASE}\`, ${builtOf(scratch.prepared)}.`;
   return `# Measurements of the agent-director\n\n${head}\n\n${rows.join('\n')}\n`;
 }
 
 function filesOf(
-  scratch: string | undefined,
+  scratch: { readonly path: string | undefined; readonly prepared: boolean },
   why: string,
   steps: { readonly base: Step; readonly lint: Step },
 ): readonly InputFile[] {
   const place =
-    scratch === undefined
+    scratch.path === undefined
       ? `No scratch worktree (${why}).`
-      : `The scratch worktree is \`${scratch}\`, detached at \`${MEASURE_BASE}\`, installed and built.`;
+      : `The scratch worktree is \`${scratch.path}\`, detached at \`${MEASURE_BASE}\`, ${builtOf(scratch.prepared)}.`;
   return [
     input(
       MEASURE_INDEX,
@@ -192,6 +227,14 @@ function skipped(why: string, issueFile: string): { readonly base: Step; readonl
   };
 }
 
+function preparedOf(
+  context: ScratchContext,
+  target: ScratchTarget,
+  info: { readonly prepared: boolean } | undefined,
+): boolean {
+  return info?.prepared === true || wantsPrepare(context, target.state);
+}
+
 export function measureInputs(
   context: ScratchContext,
   target: ScratchTarget,
@@ -208,17 +251,18 @@ export function measureInputs(
     );
     if (scratch.stopped) return { kind: 'stopped' };
     const path = scratch.info?.path;
+    const prepared = preparedOf(context, target, scratch.info);
     const why = scratch.failed[0] ?? 'no scratch worktree';
     let steps = skipped(`no scratch worktree: ${why}`, issueFile);
     if (path !== undefined) {
-      const base = await ctx.use(baseCheck(context, path, issueFile));
+      const base = await ctx.use(baseCheck(context, { cwd: path, prepared }, issueFile));
       if (base.kind === 'stopped') return { kind: 'stopped' };
-      const lint = await ctx.use(changedLint(context, path, issueText));
+      const lint = await ctx.use(changedLint(context, { cwd: path, prepared }, issueText));
       if (lint.kind === 'stopped') return { kind: 'stopped' };
       steps = { base, lint };
     }
     const refs = await ctx.use(
-      writeInputs(context.files, target.runDir, filesOf(path, why, steps)),
+      writeInputs(context.files, target.runDir, filesOf({ path, prepared }, why, steps)),
     );
     return { kind: 'measured', refs };
   });
