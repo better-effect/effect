@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { ChangedPath } from '@better-effect/zf-ports';
-import { RESUMED_FILE, lockfileOnly } from '@better-effect/zf-worktrees';
+import { RESUMED_FILE, repairedOnly } from '@better-effect/zf-worktrees';
 import { patchRun } from './finish-common.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput } from './finish-stage.ts';
@@ -17,6 +17,8 @@ export const MAX_EDIT_PATHS = 100;
 export const NO_CHANGE_TEXT = 'You changed no file of the worktree.';
 export const DIRTY_TEXT =
   'The worktree holds changes. Send `change` with `base` and `message` so that the director commits them, or restore the files.';
+export const REPAIRED_TEXT =
+  'The worktree holds files that the director repaired, the lockfile or tsconfig files. Send `change` with `base` and `message` so that the director commits them with the push, or end with no push.';
 const LISTED_PATHS = 10;
 const REMOVE_DETAIL = 300;
 
@@ -57,7 +59,7 @@ export function strayEdits(a: ActInput, held: Held, path: string): Op<Step, Stat
   return op<{ errors: StateError }>('stray-edits')(async (inner) => {
     if ((a.result.requests ?? []).length > 0) return GO;
     const status = await inner.use(attempt(a.d.git.status(path)));
-    if (status.kind !== 'ok' || status.value.length === 0 || lockfileOnly(status.value)) return GO;
+    if (status.kind !== 'ok' || status.value.length === 0 || repairedOnly(status.value)) return GO;
     return inner.use(retry(a, held, DIRTY_TEXT));
   });
 }

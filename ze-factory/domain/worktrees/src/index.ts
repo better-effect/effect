@@ -8,8 +8,16 @@ export {
   LOCKFILE_ONLY_ARGS,
   LOCKFILE_STEP_MS,
   lockfileMismatch,
-  lockfileOnly,
 } from './lockfile-repair.ts';
+export {
+  SYNC_ARGS,
+  SYNC_MISMATCH,
+  SYNC_STEP_MS,
+  repairedOnly,
+  repairedPaths,
+  syncMismatch,
+  tsconfigPath,
+} from './sync-repair.ts';
 export { SCRATCH_SUBFOLDER, scratchPlan, scratchRootOf, worktreePlan } from './worktree-plan.ts';
 export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
 export { shaBaseOf, shaOfBase } from './scratch-base.ts';

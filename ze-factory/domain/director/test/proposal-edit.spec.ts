@@ -1,6 +1,7 @@
 import { describe, it, expect } from '@rstest/core';
-import { ok } from '@better-effect/kernel';
-import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from '@better-effect/zf-model';
+import { err, ok } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { GitError, MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from '@better-effect/zf-model';
 import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
 import {
   finishBench,
@@ -15,6 +16,7 @@ import {
   DIRTY_TEXT,
   MAX_EDIT_PATHS,
   NO_CHANGE_TEXT,
+  REPAIRED_TEXT,
   removeProblem,
   digestOfEdit,
   editProblem,
@@ -123,7 +125,7 @@ function said(b: FinishBench): string {
   return b.followUps.map((each) => each.lines.join(' ')).join(' | ');
 }
 
-describe('proposal of an edited worktree: unit tests generated from this BDD description: Given a result of a code stage with a change that has a base and a message and no patch, When the director checks the proposal, Then the changed files of the dirty worktree are staged by path, committed with the message, the new head is confirmed and recorded and the gates follow (PRE-01), no changed file, more than 100 files, an unsafe path, a path that is no plain file or a control character in a path is refused with a follow-up that names the paths and no git write runs (PRE-02, PRE-03, PRE-04, PRE-05), a base that is not the head is stale and a verified proposal or the round limit stops a second commit (PRE-06, PRE-07), a failed read of the paths, a failed stage, a failed commit or a head that did not move ends the run with its own cause and leaves the worktree as it is (PRE-08), a replay of a committed change with a clean worktree goes on (PRE-09), a result with no change and a dirty worktree gets a follow-up that tells the model to send change or to restore the files, while a clean worktree, a result with requests and a result of a patch change keep their rules (PRE-10, PRE-11, PRE-12), a tree that holds only the lockfile that the prepare repaired is no dirty tree for a result with no change or with a patch, and it is committed with the change of the model when one comes (PRE-21, PRE-22, PRE-23), and the path rules and the digest are pure (PRE-13, PRE-14), and the configured limit of gate rounds sets the round limit of the proposal: a run under it goes on, a run at it ends with patch-round-limit, and the default of 3 applies when no value is configured (PRE-17, PRE-18, PRE-19)', () => {
+describe('proposal of an edited worktree: unit tests generated from this BDD description: Given a result of a code stage with a change that has a base and a message and no patch, When the director checks the proposal, Then the changed files of the dirty worktree are staged by path, committed with the message, the new head is confirmed and recorded and the gates follow (PRE-01), no changed file, more than 100 files, an unsafe path, a path that is no plain file or a control character in a path is refused with a follow-up that names the paths and no git write runs (PRE-02, PRE-03, PRE-04, PRE-05), a base that is not the head is stale and a verified proposal or the round limit stops a second commit (PRE-06, PRE-07), a failed read of the paths, a failed stage, a failed commit or a head that did not move ends the run with its own cause and leaves the worktree as it is (PRE-08), a replay of a committed change with a clean worktree goes on (PRE-09), a result with no change and a dirty worktree gets a follow-up that tells the model to send change or to restore the files, while a clean worktree, a result with requests and a result of a patch change keep their rules (PRE-10, PRE-11, PRE-12), a tree that holds only the files that the prepare repaired (the root lockfile and tsconfig files) is no dirty tree for a result with no change or with a patch, and it is committed with the change of the model when one comes, also when the change names only ordinary source files (PRE-21, PRE-22, PRE-23, PRE-24), a patch change stages the repaired files by path before its commit and no other path (PRE-26, PRE-27), a result that pushes with no change over repaired files gets a follow-up that tells the model to send a change, while a result with no push does not (PRE-25), and the path rules and the digest are pure (PRE-13, PRE-14), and the configured limit of gate rounds sets the round limit of the proposal: a run under it goes on, a run at it ends with patch-round-limit, and the default of 3 applies when no value is configured (PRE-17, PRE-18, PRE-19)', () => {
   it('[PRE-01] a dirty worktree with a change and no patch is staged by path, committed with the message and recorded with the new head (valid)', async () => {
     const b = committing(
       await started(
@@ -446,6 +448,109 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
     await runFinish(b);
     expect(traceOf(b)).not.toContain('patch-requires-clean-worktree');
     expect(called(b, 'applyPatch')).toBe(true);
+  });
+
+  it('[PRE-24] a change over a tree with a repaired lockfile, a repaired tsconfig file and a source file stages the three paths in one stage and commits once (valid)', async () => {
+    const paths = ['pnpm-lock.yaml', 'packages/x/tsconfig.lib.json', 'packages/x/src/a.ts'];
+    const b = committing(
+      await started(seedOf({ git: { head: base, status: paths.map((each) => ` M ${each}`) } })),
+    );
+    await runFinish(b);
+    expect(argsOf(b, 'stagePaths')[1]).toStrictEqual(paths);
+    expect(b.git.calls.find((c) => c.method === 'stagePaths')?.args[1]).toStrictEqual(paths);
+    expect(b.git.calls.filter((c) => c.method === 'commitStaged')).toHaveLength(1);
+    expect(said(b)).not.toContain(DIRTY_TEXT);
+  });
+
+  it('[PRE-25] a result that pushes with no change over repaired files gets the follow-up to send a change and commits nothing, while the same result with no push and a push over a clean tree do not (invalid, valid, exceptional)', async () => {
+    const repaired = [' M pnpm-lock.yaml', ' M packages/x/tsconfig.json'];
+    const pushing = async (status: readonly string[]): Promise<FinishBench> => {
+      const pushSeed = seedOf({
+        effects: GREEN_HANDOFF,
+        result: { outcome: 'handed-off', releaseReason: 'handoff' },
+        noReleaseReason: false,
+        git: { head: base, status },
+      });
+      const b = finishBench(pushSeed);
+      await prepareFiles(
+        b,
+        { ...pushSeed, resultText: JSON.stringify({ ...b.input.result, verification: 'checked' }) },
+        GREEN_READY_BODIES,
+      );
+      return b;
+    };
+    const over = await pushing(repaired);
+    expect(await runFinish(over)).toMatchObject({ kind: 'follow-up' });
+    expect(said(over)).toContain(REPAIRED_TEXT);
+    expect(said(over)).not.toContain(DIRTY_TEXT);
+    expect(called(over, 'stagePaths')).toBe(false);
+    expect(called(over, 'commitStaged')).toBe(false);
+    const quiet = await started(seedOf({ git: { head: base, status: repaired } }), BLOCKED);
+    await runFinish(quiet);
+    expect(said(quiet)).not.toContain(REPAIRED_TEXT);
+    const clean = await pushing([]);
+    await runFinish(clean);
+    expect(said(clean)).not.toContain(REPAIRED_TEXT);
+  });
+
+  it('[PRE-26] a patch change over repaired files stages exactly those paths after the patch and before the commit (valid)', async () => {
+    const patch = 'diff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-old\n+new\n';
+    const b = committing(
+      await started(
+        seedOf({
+          git: { head: base, status: [' M pnpm-lock.yaml', 'M  packages/x/tsconfig.lib.json'] },
+        }),
+        { ...RESULT_BASE, change: { ...change, patch } },
+      ),
+    );
+    await runFinish(b);
+    const order = b.git.calls.map((c) => c.method);
+    expect(argsOf(b, 'stagePaths')[1]).toStrictEqual([
+      'pnpm-lock.yaml',
+      'packages/x/tsconfig.lib.json',
+    ]);
+    expect(order.indexOf('applyPatch')).toBeLessThan(order.indexOf('stagePaths'));
+    expect(order.indexOf('stagePaths')).toBeLessThan(order.indexOf('commitStaged'));
+  });
+
+  it('[PRE-27] a patch change stages no path of a tree that holds another changed file or a lockfile of a folder, and a failed stage of the repaired files ends the run (invalid, exceptional)', async () => {
+    const patch = 'diff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-old\n+new\n';
+    for (const status of [
+      [' M pnpm-lock.yaml', ' M src/other.ts'],
+      [' M packages/x/pnpm-lock.yaml'],
+      [' M pnpm-lock.yaml', '?? tsconfig.json'],
+    ]) {
+      const b = committing(
+        await started(seedOf({ git: { head: base, status } }), {
+          ...RESULT_BASE,
+          change: { ...change, patch },
+        }),
+      );
+      await runFinish(b);
+      expect(traceOf(b)).toContain('cause: patch-requires-clean-worktree');
+      expect(called(b, 'stagePaths')).toBe(false);
+      expect(called(b, 'commitStaged')).toBe(false);
+    }
+    const failing = committing(
+      await started(seedOf({ git: { head: base, status: [' M pnpm-lock.yaml'] } }), {
+        ...RESULT_BASE,
+        change: { ...change, patch },
+      }),
+    );
+    const refusing = {
+      ...failing,
+      deps: {
+        ...failing.deps,
+        git: {
+          ...failing.deps.git,
+          stagePaths: (): Op<undefined, GitError> => async () =>
+            Promise.resolve(err(new GitError({ message: 'boom', args: [], stderr: '' }))),
+        },
+      },
+    };
+    await runFinish(refusing);
+    expect(traceOf(refusing)).toContain('cause: director-commit-failed');
+    expect(called(refusing, 'commitStaged')).toBe(false);
   });
 
   it('[PRE-13] the path rules refuse an empty list, a long list, odd entries and unsafe names, in this order, and accept plain files (valid, invalid)', () => {
