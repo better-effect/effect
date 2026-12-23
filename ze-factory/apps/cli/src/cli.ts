@@ -224,17 +224,18 @@ function answerOf(
     readonly flags: Flags;
     readonly login: string;
     readonly usable: MachineReport['usable'];
+    readonly leftOut: readonly string[];
     readonly maxWorkers: number;
   },
   deps: ContributeDeps,
   ask: AskDeps,
 ): Op<Answer, CheckFailed | StateError> {
-  const { flags, login, usable, maxWorkers } = input;
+  const { flags, login, usable, maxWorkers, leftOut } = input;
   if (deps.restart <= 0) {
     return readOrAsk({ setup: flags.setup, login, usable, host: deps.host, maxWorkers }, ask);
   }
   return readForRestart(
-    { login, usable },
+    { login, usable, leftOut },
     {
       answers: deps.files.answers,
       now: deps.now,
@@ -242,6 +243,24 @@ function answerOf(
       event: (line) => recover(deps.files.appendEvent(line), { StateError: () => undefined }),
     },
   );
+}
+
+function answerInputOf(input: {
+  readonly flags: Flags;
+  readonly login: string;
+  readonly report: MachineReport;
+  readonly maxWorkers: number;
+}): Parameters<typeof answerOf>[0] {
+  const { flags, login, report, maxWorkers } = input;
+  return { flags, login, usable: report.usable, leftOut: report.leftOut ?? [], maxWorkers };
+}
+
+function restartOf(deps: ContributeDeps): { readonly restart?: true } {
+  return deps.restart > 0 ? { restart: true } : {};
+}
+
+function leftOutOf(report: MachineReport, answer: Answer): readonly string[] {
+  return (report.leftOut ?? []).filter((id) => answer.lines.some((line) => line.harness === id));
 }
 
 function startPlan(
@@ -263,6 +282,7 @@ function startPlan(
           coreDouble: start.double,
           config,
           env: deps.env,
+          restart: deps.restart > 0,
         },
         {
           core,
@@ -281,7 +301,7 @@ function startPlan(
     const { login, policy } = checked;
     const ask = askDepsOf(deps);
     const read = await ctx.use(
-      answerOf({ flags, login, usable: report.usable, maxWorkers: config.maxWorkers }, deps, ask),
+      answerOf(answerInputOf({ flags, login, report, maxWorkers: config.maxWorkers }), deps, ask),
     );
     const tracker = leaseTrackerOf(deps, { flags, config, repository, login, read }, checkTracker);
     const { answer, summary } = await ctx.use(
@@ -337,6 +357,8 @@ function startPlan(
         coreDouble: start.double && isCoreDouble(report.coreVersion),
         placement,
         pricesChecked: priced.checked,
+        leftOut: leftOutOf(report, answer),
+        ...restartOf(deps),
       },
       harnesses,
     };

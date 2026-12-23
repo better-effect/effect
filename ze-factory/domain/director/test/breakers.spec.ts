@@ -7,7 +7,7 @@ import {
   startedHold,
 } from '@better-effect/zf-model';
 import type { Counters, DirectorState } from '@better-effect/zf-model';
-import { SAMPLE_TIME, sampleLimits, sampleState } from '@better-effect/zf-testkit';
+import { SAMPLE_TIME, sampleLimits, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { breakerHolds, countersCleared } from '../src/breakers.ts';
 
 const NOW = SAMPLE_TIME;
@@ -16,6 +16,9 @@ const BREAKERS = DEFAULT_TUNING.breakers;
 
 function holdsFor(counters: Partial<Counters>, now: number = NOW) {
   const state: DirectorState = sampleState({
+    slots: [1, 2, 3, 4].map((index) =>
+      sampleSlot({ slot: `w${String(index)}`, agentId: `octo/mbp/w${String(index)}` }),
+    ),
     counters: { runs: 0, prsOpened: 0, failedAt: [], ...counters },
   });
   return breakerHolds({ state, now, limits: sampleLimits(), breakers: BREAKERS });
@@ -39,7 +42,6 @@ describe('breakers: unit tests generated from this BDD description: Given the co
         scope: 'runner',
         cause: 'failed-runs',
         evidence: '6 model failures in 30 minutes',
-        clears: 'failedAt',
       },
     ]);
   });

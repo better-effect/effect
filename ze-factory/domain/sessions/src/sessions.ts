@@ -3,7 +3,7 @@ import { err, ok, op } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
 import { CORE_LABELS, CheckFailed, tried, valueOp } from '@better-effect/zf-model';
 import type { CoreError, StateError, HarnessID, JobChoice } from '@better-effect/zf-model';
-import { endHarness } from './session-kit.ts';
+import { endHarness, parkOf } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { decide, removed } from './session-place.ts';
 import type { Action, View } from './session-place.ts';
@@ -105,11 +105,30 @@ function restartOf(
   });
 }
 
+const LEFT_OUT_WHY = 'the checks left the harness out at the restart';
+
+function leftOutReport(deps: SessionDeps, plan: SlotPlan): Op<SlotReport, StateError> {
+  return op<{ errors: StateError }>('ensure-left-out')(async (ctx) => {
+    await ctx.use(parkOf(deps, plan.slot, 'harness-left-out', LEFT_OUT_WHY));
+    return reportOf(plan, 'needs-person', LEFT_OUT_WHY);
+  });
+}
+
+function leftOutAction(deps: SessionDeps, action: Action, leftOut: readonly string[]): boolean {
+  if (action.kind === 'blocked' || !leftOut.includes(action.plan.harness)) return false;
+  const record = deps.book.get().slots.find((each) => each.slot === action.plan.slot);
+  return record === undefined || record.run === null;
+}
+
 function started(
   deps: SessionDeps,
   action: Action,
-  coreID: string | undefined,
+  input: { readonly coreID: string | undefined; readonly leftOut: readonly string[] },
 ): Op<SlotReport, StateError> {
+  const coreID = input.coreID;
+  if (action.kind !== 'blocked' && leftOutAction(deps, action, input.leftOut)) {
+    return leftOutReport(deps, action.plan);
+  }
   switch (action.kind) {
     case 'reuse':
       return reuseOf(deps, action, coreID);
@@ -205,7 +224,9 @@ export function ensureSlots(
     }
     const reports = await ctx.use(
       all(
-        actions.map((action) => started(deps, action, input.coreId)),
+        actions.map((action) =>
+          started(deps, action, { coreID: input.coreId, leftOut: input.leftOut ?? [] }),
+        ),
         { concurrency: WORKER_LIMIT },
       ),
     );

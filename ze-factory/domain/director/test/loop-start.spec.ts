@@ -15,9 +15,9 @@ import { startStateOf } from '../src/loop-start.ts';
 const NOW = SAMPLE_TIME + 3_600_000;
 const HOUR = 3_600_000;
 
-function startOf(previous: ReturnType<typeof sampleState>) {
+function startOf(previous: ReturnType<typeof sampleState>, restart = true) {
   return startStateOf({
-    plan: samplePlan(),
+    plan: samplePlan(restart ? { restart: true } : {}),
     now: NOW,
     startSha: 'a',
     failureWindowMs: ITEM_FAILURE_WINDOW_MS,

@@ -32,7 +32,7 @@ import type { Log } from '@better-effect/zf-ports';
 import { holdsOf, patchSlot, unparkSlot, updateHolds } from '@better-effect/zf-state';
 import { showsDialog } from '@better-effect/zf-sessions';
 import type { StateCell } from '@better-effect/zf-state';
-import { breakerHolds, countersCleared } from './breakers.ts';
+import { breakerHolds, countersCleared, failedRunsPassed } from './breakers.ts';
 import type { HoldStart } from './breakers.ts';
 import { escalationPending, heldMinutes, holdEvent } from './hold-report.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
@@ -92,8 +92,36 @@ export function startHolds(
   });
 }
 
+function failedRunsRecord(holds: readonly HoldRecord[]): HoldRecord | undefined {
+  return holds.find((record) => record.scope === 'runner' && record.cause === 'failed-runs');
+}
+
+function failedRunsLift(context: LoopContext, now: number): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-failed-runs-lift')(async (task) => {
+    const state = context.cell.get();
+    const record = failedRunsRecord(holdsOf(state));
+    if (record === undefined || !failedRunsPassed(state, now, context.knowledge.limits)) return;
+    await task.use(updateHolds(context.cell, (holds) => holdLifted(holds, keyOf(record))));
+    holdEvent(context.deps.log, 'hold-lifted', record, {
+      minutes: heldMinutes(record, now),
+      window: true,
+    });
+  });
+}
+
+function failedRunsCleared(cell: StateCell, before: readonly HoldRecord[]): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-failed-runs-clear')(async (task) => {
+    const wasHeld = failedRunsRecord(before) !== undefined;
+    if (!wasHeld || failedRunsRecord(holdsOf(cell.get())) !== undefined) return;
+    await task.use(
+      cell.update((state) => ({ ...state, counters: { ...state.counters, failedAt: [] } })),
+    );
+  });
+}
+
 export function breakerStep(context: LoopContext, now: number): Op<void, StateError> {
   return op<{ errors: StateError }>('holds-breakers')(async (task) => {
+    await task.use(failedRunsLift(context, now));
     const starts = breakerHolds({
       state: context.cell.get(),
       now,
@@ -184,6 +212,7 @@ function ownProbe(
   if (SCREEN_CAUSES.includes(record.cause)) return screenProbe(context, record);
   if (record.cause === 'harness-screen') return harnessScreenProbe(context, record);
   if (record.cause === 'harness-no-exit') return exitProbe(context, memory, record);
+  if (record.cause === 'harness-left-out') return leftOutProbe(context, record);
   return context.steps.probeHold({ record, now });
 }
 
@@ -258,7 +287,9 @@ function probeAll(
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('holds-probe-all')(async (task) => {
     for (const record of quiet) {
+      const before = holdsOf(context.cell.get());
       await task.use(updateHolds(context.cell, (holds) => holdLifted(holds, keyOf(record))));
+      await task.use(failedRunsCleared(context.cell, before));
       holdEvent(context.deps.log, 'hold-lifted', record, {
         minutes: heldMinutes(record, now),
         quiet: true,
@@ -382,6 +413,7 @@ export function settleEnd(
     await task.use(
       updateHolds(ports.state, (holds) => settleHalfOpen(holds, end, now, ports.breakers)),
     );
+    await task.use(failedRunsCleared(ports.state, before));
     const after = holdsOf(ports.state.get());
     for (const record of before) {
       const kept = after.find((each) => sameHold(each, record));
@@ -589,6 +621,24 @@ function screenProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult, 
     const screen = await task.use(screenOf(context, slot));
     if (screen === undefined) return { kind: 'failed', evidence: 'the screen cannot be read' };
     if (!screen.gone) return { kind: 'failed', evidence: screen.line };
+    await task.use(unparkSlot(context.cell, { slot, session: 'not-started' }));
+    return { kind: 'passed' };
+  });
+}
+
+function leftOutProbe(context: LoopContext, record: HoldRecord): Op<ProbeResult, StateError> {
+  return op<{ errors: StateError }>('holds-left-out-probe')(async (task) => {
+    const slot = slotOf(record);
+    const harness = context.cell.get().slots.find((each) => each.slot === slot)?.harness;
+    const plugin = context.deps.harnesses.find((each) => each.id === harness);
+    if (plugin === undefined) return { kind: 'failed', evidence: 'the harness is not known' };
+    const kind = await task.use(settle(plugin.auth.loginKind()));
+    if (kind.kind !== 'ok' || kind.value !== 'subscription') {
+      return {
+        kind: 'failed',
+        evidence: `${plugin.id} login is ${kind.kind === 'ok' ? kind.value : 'not readable'}`,
+      };
+    }
     await task.use(unparkSlot(context.cell, { slot, session: 'not-started' }));
     return { kind: 'passed' };
   });

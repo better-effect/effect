@@ -41,12 +41,14 @@ export function build(
   over: Partial<Steps>,
   state?: DirectorState,
   terminals?: TestOverrides['terminals'],
+  plan?: TestOverrides['plan'],
 ): TestDeps {
   return testDeps({
     steps: { ...quietSteps(), ...over },
     texts: TEXTS,
     ...(state === undefined ? {} : { state }),
     ...(terminals === undefined ? {} : { terminals }),
+    ...(plan === undefined ? {} : { plan }),
   });
 }
 

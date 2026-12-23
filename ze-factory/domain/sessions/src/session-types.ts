@@ -11,6 +11,7 @@ export interface EnsureInput {
   readonly answer: Answer;
   readonly coreId: string | undefined;
   readonly jobs?: readonly JobName[];
+  readonly leftOut?: readonly string[];
 }
 export interface EnsureReport {
   readonly reports: readonly SlotReport[];

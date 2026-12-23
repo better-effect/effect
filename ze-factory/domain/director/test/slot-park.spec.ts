@@ -17,6 +17,7 @@ import { build, drive } from './support/drive.ts';
 import type { Driven } from './support/drive.ts';
 import { stopRig } from './support/stop-rig.ts';
 
+const RESTART = { restart: true };
 const NOW = SAMPLE_TIME;
 const MINUTE = 60_000;
 const BREAKERS = DEFAULT_TUNING.breakers;
@@ -72,7 +73,7 @@ describe('slot park: unit tests generated from this BDD description: Given a slo
 
   it('[ADHD-81] a park at its due time becomes half-open, the slot is cleared and one failure from a new park (valid)', async () => {
     const record = parkOf('model-failures', { nextProbeAt: isoOf(NOW - MINUTE) });
-    const parts = build({}, sampleState({ slots: [PARKED], holds: [record] }));
+    const parts = build({}, sampleState({ slots: [PARKED], holds: [record] }), undefined, RESTART);
     const driven = drive(parts);
     expect(
       await driven.until(() => holdsOf(parts.cell.get()).some((each) => each.probing), 6),
@@ -161,7 +162,7 @@ describe('slot park: unit tests generated from this BDD description: Given a slo
 
   it('[ADHD-86] a parked slot shows parked: and the cause as its label, and a probing record shows the run again (valid)', async () => {
     const record = parkOf('model-failures', { nextProbeAt: isoOf(NOW + 60 * MINUTE) });
-    const parts = build({}, sampleState({ slots: [PARKED], holds: [record] }));
+    const parts = build({}, sampleState({ slots: [PARKED], holds: [record] }), undefined, RESTART);
     const driven = drive(parts);
     await driven.until(() => false, 3);
     const labels = parts.core.calls

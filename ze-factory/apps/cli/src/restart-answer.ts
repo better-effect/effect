@@ -49,7 +49,11 @@ export function eventTextOf(
 }
 
 export function readForRestart(
-  input: { readonly login: string; readonly usable: readonly UsableHarness[] },
+  input: {
+    readonly login: string;
+    readonly usable: readonly UsableHarness[];
+    readonly leftOut?: readonly string[];
+  },
   deps: RestartDeps,
 ): Op<Answer, CheckFailed | StateError> {
   return op<{ errors: CheckFailed | StateError }>('read-for-restart')(async (ctx) => {
@@ -59,8 +63,20 @@ export function readForRestart(
     }
     const decoded = decodeAnswer(text);
     if (decoded.kind !== 'ok') return ctx.fail(decoded.error);
-    const trimmed = answerForRestart(decoded.value, offered(input.usable));
+    const leftOut = input.leftOut ?? [];
+    const allowed = offered(input.usable);
+    const trimmed = answerForRestart(
+      decoded.value,
+      (line) => leftOut.includes(line.harness) || allowed(line),
+    );
     if (trimmed.kind !== 'ok') return ctx.fail(trimmed.error);
+    for (const line of trimmed.value.answer.lines.filter((each) =>
+      leftOut.includes(each.harness),
+    )) {
+      deps.prompter.say(
+        `restart: ${line.harness} is left out by its checks, so its slots wait and are probed`,
+      );
+    }
     for (const line of trimmed.value.dropped) {
       deps.prompter.say(
         `restart: ${line.harness} no longer offers ${line.model}, so its line is dropped`,
@@ -75,7 +91,12 @@ export function readForRestart(
         ),
       );
     }
-    const problem = answerProblem(trimmed.value.answer, input.login, input.usable);
+    const checked = {
+      ...trimmed.value.answer,
+      lines: trimmed.value.answer.lines.filter((line) => !leftOut.includes(line.harness)),
+    };
+    const problem =
+      checked.lines.length === 0 ? undefined : answerProblem(checked, input.login, input.usable);
     return problem === undefined
       ? trimmed.value.answer
       : ctx.fail(answerFailure(`the saved answer does not fit: ${problem}`, RESTART_FIX));

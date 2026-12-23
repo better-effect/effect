@@ -60,12 +60,20 @@ function keptCooldown(
 
 const DROPPED_AT_START: readonly string[] = Object.freeze(['self-update', 'base-move']);
 
+function droppedAtStart(record: HoldRecord, byPerson: boolean): boolean {
+  if (record.scope === 'runner') {
+    return DROPPED_AT_START.includes(record.cause) || (byPerson && record.cause === 'failed-runs');
+  }
+  return byPerson && record.cause === 'model-failures';
+}
+
 function keptHolds(
   previous: readonly HoldRecord[] | undefined,
   now: number,
+  byPerson: boolean,
 ): readonly HoldRecord[] {
   return (previous ?? [])
-    .filter((record) => record.scope !== 'runner' || !DROPPED_AT_START.includes(record.cause))
+    .filter((record) => !droppedAtStart(record, byPerson))
     .map((record) => ({
       ...record,
       probing: false,
@@ -73,8 +81,9 @@ function keptHolds(
     }));
 }
 
-function keptCounters(previous: Counters | undefined): Counters {
-  const base: Counters = { runs: 0, prsOpened: 0, failedAt: previous?.failedAt ?? [] };
+function keptCounters(previous: Counters | undefined, byPerson: boolean): Counters {
+  const failedAt = byPerson ? [] : (previous?.failedAt ?? []);
+  const base: Counters = { runs: 0, prsOpened: 0, failedAt };
   return {
     ...base,
     ...(previous?.gateFaultsInRow === undefined
@@ -113,9 +122,10 @@ function keptCooldowns(kept: DirectorState | undefined, input: StartInput): read
 }
 
 function carriedOf(kept: DirectorState | undefined, input: StartInput): Carried {
-  const holds = keptHolds(kept?.holds, input.now);
+  const byPerson = input.plan.restart !== true;
+  const holds = keptHolds(kept?.holds, input.now, byPerson);
   return {
-    counters: keptCounters(kept?.counters),
+    counters: keptCounters(kept?.counters, byPerson),
     cooldowns: keptCooldowns(kept, input),
     hold: kept?.hold ?? null,
     sweepLog: { issue: kept?.sweepLog.issue ?? 0, startCommentId: null, endCommentId: null },

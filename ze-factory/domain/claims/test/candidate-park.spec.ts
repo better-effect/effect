@@ -83,4 +83,54 @@ describe('claims under holds: unit tests generated from this BDD description: Gi
     const free = probeAllowance(sampleState({ slots: [first, second] }));
     expect([free(first), free(second)]).toStrictEqual([true, true]);
   });
+  it('[CPK-06] a probing failed-runs hold lets a third of the worker slots through, at least one, and counts the runs that work (valid, exceptional)', () => {
+    const slots = Array.from({ length: 9 }, (_, index) =>
+      sampleSlot({ slot: `w${String(index + 1)}`, agentId: `octo/mbp/w${String(index + 1)}` }),
+    );
+    const open = sampleState({ slots, holds: hold('runner', 'failed-runs', true) });
+    const allowed = probeAllowance(open);
+    expect(slots.map((slot) => allowed(slot))).toStrictEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    const [first, ...rest] = slots;
+    const busy = sampleState({
+      slots: [{ ...(first ?? sampleSlot()), run: sampleRun(), phase: 'running' }, ...rest],
+      holds: hold('runner', 'failed-runs', true),
+    });
+    const next = probeAllowance(busy);
+    expect(rest.map((slot) => next(slot))).toStrictEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    const four = sampleState({
+      slots: slots.slice(0, 4),
+      holds: hold('runner', 'failed-runs', true),
+    });
+    const few = probeAllowance(four);
+    expect(slots.slice(0, 4).map((slot) => few(slot))).toStrictEqual([true, false, false, false]);
+  });
+
+  it('[CPK-07] a probing environment hold still lets one slot through, whatever the slot count (invalid)', () => {
+    const slots = Array.from({ length: 9 }, (_, index) =>
+      sampleSlot({ slot: `w${String(index + 1)}`, agentId: `octo/mbp/w${String(index + 1)}` }),
+    );
+    const allowed = probeAllowance(
+      sampleState({ slots, holds: hold('runner', 'environment', true) }),
+    );
+    expect(slots.filter((slot) => allowed(slot))).toHaveLength(1);
+  });
 });

@@ -78,7 +78,12 @@ export function ensureSlotsRetrying(
       if (attempt > 1) await task.use(refreshCoreID(context, memory));
       const ensured = await task.use(
         settle(
-          steps.ensureSlots({ answer: plan.answer, coreId: memory.coreID, jobs: plan.flags.jobs }),
+          steps.ensureSlots({
+            answer: plan.answer,
+            coreId: memory.coreID,
+            jobs: plan.flags.jobs,
+            leftOut: plan.leftOut ?? [],
+          }),
         ),
       );
       if (ensured.kind === 'ok') return { kind: 'ready', report: ensured.value };

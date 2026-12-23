@@ -182,7 +182,7 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     ]);
     expect(RUNNER_HOLD_CAUSES).toHaveLength(14);
     expect(VENDOR_HOLD_CAUSES).toStrictEqual(['provider-limited', 'harness-screen']);
-    expect(SLOT_PARK_CAUSES).toHaveLength(8);
+    expect(SLOT_PARK_CAUSES).toHaveLength(9);
   });
 
   it('[ADHO-12] the evidence loses control characters and tokens, is cut to 300 characters, and an escalation is due after its hours once (valid)', () => {
