@@ -54,10 +54,7 @@ describe('[preflight-config] the preflight groups of this repository', () => {
     const args = repository?.args ?? [];
     const targetIndex = args.indexOf('-t');
     const configured = args[targetIndex + 1]?.split(',') ?? [];
-    const guide = readFileSync(
-      path.join(REPO_ROOT, 'ai-sdlc/repository/setup/build.md'),
-      'utf8',
-    );
+    const guide = readFileSync(path.join(REPO_ROOT, 'ai-sdlc/repository/setup/build.md'), 'utf8');
     const match = /^- `repository-gates`: `pnpm nx run-many -t ([\w,-]+) -p tools`[^\n]*$/m.exec(
       guide,
     );
