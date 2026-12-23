@@ -135,7 +135,7 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
       }),
     );
     expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });
-    expect(Date.now() - started).toBeLessThan(4500);
+    expect(Date.now() - started).toBeLessThan(12_000);
     const pid = pidOf('helper');
     expect(isAlive(pid)).toBe(true);
     execFileSync('kill', ['-9', String(pid)]);

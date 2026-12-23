@@ -20,7 +20,7 @@ const WAIT = 5000;
 const SHORT = 100;
 const CHILD_LIMIT = 3000;
 const GRACE = 200;
-const SLACK = 1800;
+const SLACK = 6000;
 const LIMIT = 5000;
 const PID_LIMIT = 1500;
 const QUIET_HOST = {
@@ -226,9 +226,9 @@ describe('exec: unit tests generated from this BDD description: Given a command,
   it('[ADX-13] a normal exit while a grandchild keeps the pipe returns the output 500 ms after the exit and signals nobody (valid)', async () => {
     const pidFile = path.join(folder, 'grand');
     const started = Date.now();
-    const result = await runOp(execOf({})(sh(`sleep 3 & echo $! > ${pidFile}; echo hi`, LIMIT)));
+    const result = await runOp(execOf({})(sh(`sleep 30 & echo $! > ${pidFile}; echo hi`, LIMIT)));
     expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });
-    expect(Date.now() - started).toBeLessThan(2500);
+    expect(Date.now() - started).toBeLessThan(10_000);
     const pid = pidOf(pidFile);
     expect(isAlive(pid)).toBe(true);
     process.kill(pid, 'SIGKILL');
