@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { holdPolicyOf, isoOf, sameHold, startedHold } from '@better-effect/zf-model';
-import type { BreakerConfig, GitError, HoldRecord, StateError } from '@better-effect/zf-model';
+import { holdPolicyOf, sameHold, startedHold } from '@better-effect/zf-model';
+import type { BreakerConfig, GitError, StateError } from '@better-effect/zf-model';
 import { holdsOf, updateHolds } from '@better-effect/zf-state';
 import type { RunFiles, StateCell } from '@better-effect/zf-state';
 import { LEGACY_SCRATCH_FOLDER, SCRATCH_SUBFOLDER } from '@better-effect/zf-worktrees';
@@ -11,6 +11,7 @@ import { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
 import { recentWorktrees } from './housekeeping.ts';
 import type { Log } from '@better-effect/zf-ports';
 import type { PruneCounts, WorktreeAge } from './housekeeping.ts';
+import { dueNowFor } from './holds.ts';
 import { housekeepingStepOf } from './housekeeping-steps.ts';
 import type { HousekeepingPorts } from './housekeeping-steps.ts';
 import type { WiringContext } from './loop-context.ts';
@@ -83,22 +84,9 @@ export function parksDueNow(
   harness: string,
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('housekeeping-parks-due')(async (task) => {
-    const slots = c.cell
-      .get()
-      .slots.filter((record) => record.vendor === harness)
-      .map((record) => `slot:${record.slot}`);
-    const at = isoOf(c.now());
+    const now = c.now();
     await task.use(
-      updateHolds(c.cell, (holds) => {
-        const due = (record: HoldRecord): boolean =>
-          record.cause === 'start-screen' &&
-          !record.probing &&
-          slots.includes(record.scope) &&
-          record.nextProbeAt !== at;
-        return holds.some(due)
-          ? holds.map((record) => (due(record) ? { ...record, nextProbeAt: at } : record))
-          : holds;
-      }),
+      updateHolds(c.cell, (holds) => dueNowFor(holds, 'start-screen', harness, c.cell.get(), now)),
     );
   });
 }

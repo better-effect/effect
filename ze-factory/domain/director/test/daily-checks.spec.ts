@@ -178,9 +178,9 @@ describe('daily checks: unit tests generated from this BDD description: Given th
     const state = sampleState({
       holds,
       slots: [
-        sampleSlot({ slot: 'mbp-worker-1', vendor: 'grok' }),
-        sampleSlot({ slot: 'mbp-worker-2', vendor: 'codex' }),
-        sampleSlot({ slot: 'mbp-worker-3', vendor: 'grok' }),
+        sampleSlot({ slot: 'mbp-worker-1', harness: 'grok' }),
+        sampleSlot({ slot: 'mbp-worker-2', harness: 'codex' }),
+        sampleSlot({ slot: 'mbp-worker-3', harness: 'grok' }),
       ],
     });
     const cell = stateCell(files.state, state);
@@ -195,5 +195,27 @@ describe('daily checks: unit tests generated from this BDD description: Given th
     await run(runnerHoldOf(holdInput, 'credentials', 'login changed'));
     await run(runnerHoldOf(holdInput, 'credentials', 'login changed again'));
     expect(holdsOf(cell.get()).filter((record) => record.cause === 'credentials')).toHaveLength(1);
+  });
+
+  it('[ADDC-11] a harness with no slot, and a state with no start-screen park, leave every hold as it is (invalid, exceptional)', async () => {
+    const files = fakeFiles();
+    const key = {
+      scope: 'slot:mbp-worker-1' as const,
+      cause: 'start-screen' as const,
+      evidence: 'x',
+      now: 0,
+      policy: { baseMs: 900_000, maxMs: 900_000 },
+    };
+    const state = sampleState({
+      holds: startedHold([], key),
+      slots: [sampleSlot({ slot: 'mbp-worker-1', harness: 'grok' })],
+    });
+    const cell = stateCell(files.state, state);
+    const before = holdsOf(cell.get());
+    await run(parksDueNow({ cell, now: () => 5 * DAY }, 'nobody'));
+    expect(holdsOf(cell.get())).toStrictEqual(before);
+    const empty = stateCell(files.state, sampleState({ holds: [], slots: [] }));
+    await run(parksDueNow({ cell: empty, now: () => 5 * DAY }, 'grok'));
+    expect(holdsOf(empty.get())).toStrictEqual([]);
   });
 });
