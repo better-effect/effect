@@ -25,7 +25,7 @@ export function runMenu(
     };
     const typed = (chunk: Buffer | string): void => {
       for (const key of keysOf(chunk.toString())) state = menuStep(state, key, options.length);
-      output.write(drawn(menuLines(question, options, state), true));
+      output.write(drawn(menuLines(question, options, state, output.columns), true));
       if (state.end === 'done') resolve(state.picked);
       if (state.end === 'stopped') ended();
     };
@@ -33,7 +33,7 @@ export function runMenu(
     input.on('data', typed);
     input.on('end', ended);
     input.resume();
-    output.write(drawn(menuLines(question, options, state), false));
+    output.write(drawn(menuLines(question, options, state, output.columns), false));
     try {
       return await promise;
     } finally {

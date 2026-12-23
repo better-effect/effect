@@ -20,8 +20,7 @@ export const STAGE_OPTIONS: readonly string[] = Object.freeze([
 export const STAGES_EXPECTED = `numbers from 1 to ${String(STAGE_OPTIONS.length)}, or names of the list`;
 export const STAGES_QUESTION =
   'Which stages may these workers take? (numbers, for example 2 10) [1]:';
-export const STAGES_MENU_QUESTION =
-  'Which stages may these workers take? No mark gives every stage.';
+export const STAGES_MENU_QUESTION = 'Stages of these workers? No mark gives every stage.';
 
 const WHOLE_NUMBER: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 

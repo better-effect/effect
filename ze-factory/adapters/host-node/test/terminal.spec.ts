@@ -84,10 +84,31 @@ describe('terminal: unit tests generated from this BDD description: Given input 
     expect(press('\u0003').end).toBe('stopped');
     expect(press('\r ').picked).toStrictEqual([]);
     expect(menuLines('Which?', ['a', 'b'], press(`${DOWN} `))).toStrictEqual([
-      `Which? ${MENU_HINT}`,
+      'Which?',
+      MENU_HINT,
       '  [ ] a',
       '> [x] b',
     ]);
+  });
+
+  it('[ADTM-08] [regression] no line of a menu is as wide as the terminal, so a draw never takes more rows than it has lines (valid)', () => {
+    const long = 'Which stages may these workers take? No mark gives every stage.';
+    const narrow = menuLines(
+      long,
+      ['review: plan-review, red-review, code-review'],
+      MENU_START,
+      20,
+    );
+    expect(narrow).toStrictEqual([
+      'Which stages may th',
+      '(up/down: move, spa',
+      '> [ ] review: plan-',
+    ]);
+    expect(narrow.every((line) => line.length < 20)).toBe(true);
+    expect(menuLines(long, ['a'], MENU_START, 200)[0]).toBe(long);
+    expect(menuLines(long, ['a'], MENU_START)[0]).toBe(long);
+    expect(menuLines(long, ['a'], MENU_START, 0)[0]).toBe(long);
+    expect(MENU_HINT.length).toBeLessThan(60);
   });
 
   it('[ADTM-06] a terminal input gets the menu and gives the marked places, the raw mode ends after it, and the next question still reads a line (valid)', async () => {

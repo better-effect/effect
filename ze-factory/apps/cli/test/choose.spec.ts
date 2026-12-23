@@ -527,6 +527,60 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     return undefined;
   });
 
+  it('[AD-CHO-32] --setup offers the machine, the prefix and the lines of last time: Enter keeps each, and n to the lines asks them again (valid)', async () => {
+    const lines = [
+      { harness: 'claude', model: 'claude-opus-5-5', workers: 3, states: ['plan'] },
+      { harness: 'codex', model: 'gpt-6-luna', workers: 2 },
+    ] as const;
+    const last = saved({ machine: 'dev1', prefix: 'dev', lines });
+    const kept = await asked(['', '', '', 'y'], { saved: last, setup: true });
+    expect(kept.prompter.asked).toStrictEqual([
+      'Machine name ([a-z][a-z0-9-]{0,15}) [dev1]:',
+      'Prefix of your slots ([a-z][a-z0-9]{0,15}) [dev]:',
+      'Keep these lines for claude? (y/n) [y]:',
+      'Keep these lines for codex? (y/n) [y]:',
+    ]);
+    expect(kept.prompter.said).toStrictEqual([
+      'Last time on claude:',
+      '  claude-opus-5-5  x3  stages: plan',
+      'Last time on codex:',
+      '  gpt-6-luna  x2  stages: every stage',
+    ]);
+    expect(answerOf(kept)).toMatchObject({ machine: 'dev1', prefix: 'dev', lines });
+    const changed = await asked(['dev2', '', 'n', '4', '1', '', 'n', ''], {
+      saved: last,
+      setup: true,
+    });
+    expect(answerOf(changed)).toMatchObject({
+      machine: 'dev2',
+      prefix: 'dev',
+      lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 4 }, lines[1]],
+    });
+  });
+
+  it('[AD-CHO-33] a line of last time whose model is gone and an answer of another login are not offered (invalid)', async () => {
+    const gone = saved({
+      lines: [
+        { harness: 'claude', model: 'claude-opus-4', workers: 1 },
+        { harness: 'codex', model: 'gpt-6-luna', workers: 2 },
+      ],
+    });
+    const found = await asked(['', '', '0', ''], { saved: gone, setup: true });
+    expect(found.prompter.asked).toStrictEqual([
+      'Machine name ([a-z][a-z0-9-]{0,15}) [mbp]:',
+      'Prefix of your slots ([a-z][a-z0-9]{0,15}) [mbp]:',
+      'How many workers on claude? (0 or more):',
+      'Keep these lines for codex? (y/n) [y]:',
+    ]);
+    expect(answerOf(found).lines).toStrictEqual([
+      { harness: 'codex', model: 'gpt-6-luna', workers: 2 },
+    ]);
+    const other = await asked(TWO_LINES, { saved: saved({ login: 'someone' }), setup: true });
+    expect(other.prompter.asked[0]).toBe('Machine name ([a-z][a-z0-9-]{0,15}) [mbp-local]:');
+    expect(other.prompter.asked[1]).toBe(PREFIX_QUESTION);
+    expect(other.prompter.asked).not.toContain('Keep these lines for claude? (y/n) [y]:');
+  });
+
   it('[AD-CHO-13] defaultMachine("Valorkins-MacBook-Pro.local") keeps the start and adds a hash; "1.2.3" gives "machine" (valid)', () => {
     expect(defaultMachine('Valorkins-MacBook-Pro.local')).toMatch(/^valorkins-[a-z0-9-]{6}$/u);
     expect(defaultMachine('1.2.3')).toBe('machine');
