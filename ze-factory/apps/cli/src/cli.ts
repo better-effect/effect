@@ -255,6 +255,10 @@ function answerInputOf(input: {
   return { flags, login, usable: report.usable, leftOut: report.leftOut ?? [], maxWorkers };
 }
 
+function restartOf(deps: ContributeDeps): { readonly restart?: true } {
+  return deps.restart > 0 ? { restart: true } : {};
+}
+
 function leftOutOf(report: MachineReport, answer: Answer): readonly string[] {
   return (report.leftOut ?? []).filter((id) => answer.lines.some((line) => line.harness === id));
 }
@@ -354,6 +358,7 @@ function startPlan(
         placement,
         pricesChecked: priced.checked,
         leftOut: leftOutOf(report, answer),
+        ...restartOf(deps),
       },
       harnesses,
     };

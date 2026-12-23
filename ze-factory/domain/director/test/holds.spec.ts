@@ -90,7 +90,17 @@ describe('holds: unit tests generated from this BDD description: Given the holds
     const claimed: number[] = [];
     const parts = build(
       { claimForFreeSlots: claims(claimed) },
-      sampleState({ slots: [sampleSlot()], holds: [record('runner', 'failed-runs')] }),
+      sampleState({
+        slots: [sampleSlot()],
+        holds: [record('runner', 'failed-runs')],
+        counters: {
+          runs: 0,
+          prsOpened: 0,
+          failedAt: [1, 2, 3].map((minutes) => isoOf(NOW - minutes * MINUTE)),
+        },
+      }),
+      undefined,
+      { restart: true },
     );
     const driven = drive(parts);
     expect(await driven.until(() => claimed.length > 0, 8)).toBe(true);

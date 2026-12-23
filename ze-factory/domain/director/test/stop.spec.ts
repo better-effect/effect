@@ -251,6 +251,9 @@ describe('stop: unit tests generated from this BDD description: Given the signal
   it('[ADST-12] six failed runs in 30 minutes give no stop signal, and start the failed-runs hold; five, or six over 31 minutes, start nothing (valid, invalid)', () => {
     const at = (offsets: readonly number[]) => {
       const state = sampleState({
+        slots: [1, 2, 3, 4].map((index) =>
+          sampleSlot({ slot: `w${String(index)}`, agentId: `octo/mbp/w${String(index)}` }),
+        ),
         counters: {
           runs: 0,
           prsOpened: 0,

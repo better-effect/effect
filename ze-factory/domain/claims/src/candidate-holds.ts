@@ -19,17 +19,31 @@ function probing(holds: readonly HoldRecord[], scope: string): boolean {
   return holds.some((record) => record.scope === scope && record.probing);
 }
 
+const RUNNER_PROBE_SHARE = 3;
+
+function runnerAllowance(state: DirectorState, holds: readonly HoldRecord[]): number {
+  const wide = holds.find((record) => record.scope === 'runner' && record.probing);
+  if (wide?.cause !== 'failed-runs') return 1;
+  const workers = state.slots.filter((record) => record.role === 'worker').length;
+  return Math.max(1, Math.floor(workers / RUNNER_PROBE_SHARE));
+}
+
 export function probeAllowance(state: DirectorState): (slot: SlotRecord) => boolean {
   const holds = holdsOf(state);
   const runnerProbe = probing(holds, 'runner');
-  const busy = (match: (record: SlotRecord) => boolean): boolean =>
-    state.slots.some((record) => record.role === 'worker' && record.run !== null && match(record));
+  const allowance = runnerAllowance(state, holds);
+  const busy = (match: (record: SlotRecord) => boolean): number =>
+    state.slots.filter((record) => record.role === 'worker' && record.run !== null && match(record))
+      .length;
   let passed = 0;
   const vendors = new Set<string>();
   return (slot) => {
-    if (runnerProbe && (passed > 0 || busy(() => true))) return false;
+    if (runnerProbe && passed + busy(() => true) >= allowance) return false;
     const vendorProbe = probing(holds, `vendor:${slot.vendor}`);
-    if (vendorProbe && (vendors.has(slot.vendor) || busy((each) => each.vendor === slot.vendor))) {
+    if (
+      vendorProbe &&
+      (vendors.has(slot.vendor) || busy((each) => each.vendor === slot.vendor) > 0)
+    ) {
       return false;
     }
     passed += 1;

@@ -20,22 +20,41 @@ export interface HoldStart extends HoldKey {
 const MINUTE_MS = 60_000;
 const TOP_CAUSES = 3;
 
+const SLOTS_PER_BASE = 4;
+
+function workersOf(state: DirectorState): number {
+  return state.slots.filter((record) => record.role === 'worker').length;
+}
+
+export function failedRunsCountOf(limits: Limits, workers: number): number {
+  const { runnerCount, slotInRow } = limits.failedRuns;
+  return Math.max(slotInRow, Math.ceil((runnerCount * workers) / SLOTS_PER_BASE));
+}
+
+export function failedInWindow(state: DirectorState, now: number, limits: Limits): number {
+  const { runnerWindowMs } = limits.failedRuns;
+  return state.counters.failedAt.filter((at) => withinWindow(at, now, runnerWindowMs)).length;
+}
+
+export function failedRunsPassed(state: DirectorState, now: number, limits: Limits): boolean {
+  return failedInWindow(state, now, limits) < failedRunsCountOf(limits, workersOf(state));
+}
+
 function failedRunsStart(input: {
   readonly state: DirectorState;
   readonly now: number;
   readonly limits: Limits;
 }): HoldStart | undefined {
-  const { runnerCount, runnerWindowMs } = input.limits.failedRuns;
-  const failed = input.state.counters.failedAt.filter((at) =>
-    withinWindow(at, input.now, runnerWindowMs),
+  const { state, now, limits } = input;
+  const held = (state.holds ?? []).some(
+    (record) => record.scope === 'runner' && record.cause === 'failed-runs',
   );
-  if (failed.length < runnerCount) return undefined;
-  const minutes = Math.round(runnerWindowMs / MINUTE_MS);
+  if (held || failedRunsPassed(state, now, limits)) return undefined;
+  const minutes = Math.round(limits.failedRuns.runnerWindowMs / MINUTE_MS);
   return {
     scope: 'runner',
     cause: 'failed-runs',
-    evidence: `${String(failed.length)} model failures in ${String(minutes)} minutes`,
-    clears: 'failedAt',
+    evidence: `${String(failedInWindow(state, now, limits))} model failures in ${String(minutes)} minutes`,
   };
 }
 

@@ -364,6 +364,7 @@ export interface StartPlan {
   readonly placement: string | undefined;
   readonly pricesChecked: string;
   readonly leftOut?: readonly string[];
+  readonly restart?: boolean;
 }
 export interface HostInfo {
   readonly pid: number;
