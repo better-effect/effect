@@ -23,6 +23,7 @@ const LIMITS: Limits = {
   watch: 15 * MINUTE,
   heal: 60 * MINUTE,
   polish: 60 * MINUTE,
+  triage: 10 * MINUTE,
   itemCooldown: 10 * MINUTE,
   itemFailureWindow: 24 * 60 * MINUTE,
   capDrain: 60 * MINUTE,

@@ -357,4 +357,39 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     const broken = limitsOf('- `failed-runs`: 3 failed runs of the crew in a row park a slot.');
     expect(broken.missing).toContain('failed-runs');
   });
+
+  it('[ADLI-40] the real limits file gives the triage 10 minutes as 600000 ms next to the sweep of 5 minutes, a text without the line takes 10 minutes and names the key as missing, and TIME_KEYS holds it (valid, exceptional)', () => {
+    expect(limitOf(REAL_FILE, 'triage')).toStrictEqual({ kind: 'valid', value: 600_000 });
+    const real = limitsOf(REAL_FILE);
+    expect(real.limits.triage).toBe(600_000);
+    expect(real.limits.sweep).toBe(300_000);
+    expect(real.missing).not.toContain('triage');
+    const bare = limitsOf('');
+    expect(bare.limits.triage).toBe(600_000);
+    expect(bare.missing).toContain('triage');
+    expect(TIME_KEYS.find((entry) => entry.key === 'triage')).toStrictEqual({
+      key: 'triage',
+      field: 'triage',
+      fallback: 600_000,
+    });
+  });
+
+  it('[ADLI-41] a triage line with 0 minutes or no number is invalid and names its line, and the line of 2 hours reads as 7200000 ms (invalid, valid)', () => {
+    const zero = '- `triage`: The triage runs every 0 minutes.';
+    expect(limitOf(zero, 'triage')).toStrictEqual({ kind: 'invalid', line: zero });
+    const none = '- `triage`: The triage runs often.';
+    expect(limitOf(none, 'triage')).toStrictEqual({ kind: 'invalid', line: none });
+    expect(limitOf('- `triage`: The triage runs every 2 hours.', 'triage')).toStrictEqual({
+      kind: 'valid',
+      value: 7_200_000,
+    });
+    expect(limitsOf(none).limits.triage).toBe(600_000);
+  });
+
+  it('[ADLI-42] the intake line of the real limits file keeps its three numbers and names the pass of the sweep and of the triage (valid)', () => {
+    const line = REAL_FILE.split('\n').find((entry) => entry.startsWith('- `intake`:')) ?? '';
+    expect(line).toContain('At most 20 pickable issues in plan.');
+    expect(line).toContain('At least 2 for each active planner.');
+    expect(line).toContain('At most 5 new ones in one pass of the sweep or of the triage.');
+  });
 });

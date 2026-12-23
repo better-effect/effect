@@ -60,7 +60,8 @@
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
     "polish": "ai-sdlc/tasks/polish-the-process.md",
-    "heal": "ai-sdlc/tasks/heal-the-process.md"
+    "heal": "ai-sdlc/tasks/heal-the-process.md",
+    "triage": "ai-sdlc/tasks/triage-the-backlog.md"
   },
   "selfPaths": ["ze-factory", "packages/tools/preflight", "tools/config/preflight"],
   "heavyQueue": {

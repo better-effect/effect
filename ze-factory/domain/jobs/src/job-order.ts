@@ -23,6 +23,7 @@ export const JOB_PHRASE: Readonly<Record<JobName, string>> = Object.freeze({
   watch: 'watch the team',
   polish: 'polish the process',
   heal: 'heal the process',
+  triage: 'triage the backlog',
 });
 export const TEAM_STATE_FILE = 'inputs/team-state.json';
 export const EVENTS_TAIL = 50;

@@ -198,6 +198,11 @@ describe('otel-report', () => {
     expect(slotOf('Read AGENTS.md again from the disk. Watch the team.')).toBe('watch');
     expect(slotOf('Polish the process from the traces.')).toBe('polish');
     expect(slotOf('Heal the process.')).toBe('heal');
+    expect(slotOf('Job order a@20261218T100000Z, triage the backlog: read the file.')).toBe(
+      'triage',
+    );
+    expect(slotOf('Triage the backlog of the issues.')).toBe('triage');
+    expect(slotOf('Triage')).toBeUndefined();
     expect(slotOf('Reply with the word ok.')).toBeUndefined();
   });
 

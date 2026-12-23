@@ -241,7 +241,7 @@ describe('factory board totals, jobs and events: unit tests generated from this 
     expect(totalsOf([])).toStrictEqual({ rows: [], byModel: [], stops: [] });
   });
 
-  it('[FBM-17] each job shows the newest live lease as its holder with model, vendor, lease and run, a job with no live lease shows no holder and the lease of its newest lease, a lease line that is not valid is ignored, and the rows keep the order sweep, watch, polish, heal (valid, invalid and exceptional)', () => {
+  it('[FBM-17] each job shows the newest live lease as its holder with model, vendor, lease and run, a job with no live lease shows no holder and the lease of its newest lease, a lease line that is not valid is ignored, and the rows keep the order sweep, watch, polish, heal, triage (valid, invalid and exceptional)', () => {
     const rows = jobsOf([
       lease(1, 'sweep', 'a/mac/hd-sweep', '2026-12-21T19:30:00Z', '2026-12-21T18:00:00Z'),
       lease(
@@ -256,6 +256,7 @@ describe('factory board totals, jobs and events: unit tests generated from this 
       lease(4, 'polish', 'a/mac/hd-polish', '2026-12-21T10:00:00Z', '2026-12-21T09:00:00Z'),
       lease(5, 'polish', 'b/mac/hd-polish', '2026-12-21T14:00:00Z', '2026-12-21T12:00:00Z'),
       lease(6, 'heal', 'c/mac/hd-heal', '2026-12-21T19:00:00Z', '2026-12-21T18:40:00Z'),
+      lease(9, 'triage', 't/mac/hd-triage', '2026-12-21T19:05:00Z', '2026-12-21T18:45:00Z'),
       lease(7, 'nap', 'd/mac/hd-nap', '2026-12-21T19:00:00Z', '2026-12-21T18:40:00Z'),
       comment(8, SWEEP_LOG, 'valorkin', 'a plain comment on the sweep log', '2026-12-21T18:40:00Z'),
     ]);
@@ -279,8 +280,22 @@ describe('factory board totals, jobs and events: unit tests generated from this 
         leaseUntil: '2026-12-21T19:00:00Z',
         url: urlOf(6, SWEEP_LOG),
       },
+      {
+        job: 'triage',
+        holder: 't/mac/hd-triage',
+        model: 'claude-opus-5-5',
+        vendor: 'anthropic',
+        leaseUntil: '2026-12-21T19:05:00Z',
+        url: urlOf(9, SWEEP_LOG),
+      },
     ]);
-    expect(jobsOf([]).map((row) => row.job)).toStrictEqual(['sweep', 'watch', 'polish', 'heal']);
+    expect(jobsOf([]).map((row) => row.job)).toStrictEqual([
+      'sweep',
+      'watch',
+      'polish',
+      'heal',
+      'triage',
+    ]);
   });
 
   it('[FBM-33] a job row carries the url of the comment of its live lease, else the url of the comment of its newest lease, and no url when the job has no lease, and a lease that is not valid gives no url (valid and invalid)', () => {

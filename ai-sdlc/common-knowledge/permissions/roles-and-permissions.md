@@ -5,7 +5,7 @@
 - A role is the work that your order gives you. `AGENTS.md` routes the prompt to one task. A worker of the runner holds the role of the state that its work order names.
 - An author writes an artifact. The planner writes the plan. The test writer writes the tests in red. The implementer writes the code in green. The run that syncs the specs writes its sync PR.
 - A reviewer judges an artifact of other workers: plan review, red review and code review. Code review covers the merge state too.
-- An observer keeps the flow and writes no artifact: the sweep, the watch, the heal pass, the naming pass and the question desk.
+- An observer keeps the flow and writes no artifact: the sweep, the triage, the watch, the heal pass, the naming pass and the question desk.
 - The polish pass writes process changes only. The section "Process changes" below sets its limits.
 - A person is an owner or a collaborator of the repository. A person may do each operation. An operation below that says "a person" is for a person only.
 

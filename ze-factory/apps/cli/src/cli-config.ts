@@ -209,6 +209,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
       watch: text1(jobs, 'watch', 'jobTasks.watch'),
       polish: text1(jobs, 'polish', 'jobTasks.polish'),
       heal: text1(jobs, 'heal', 'jobTasks.heal'),
+      triage: text1(jobs, 'triage', 'jobTasks.triage'),
     },
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),

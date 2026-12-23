@@ -44,6 +44,7 @@ const CONFIG: JobConfig = {
     watch: 'process/tasks/watch.md',
     polish: 'process/tasks/polish.md',
     heal: 'process/tasks/heal.md',
+    triage: 'process/tasks/triage.md',
   },
   workerReport: ['node', 'worker.ts'],
   otelReport: ['node', 'otel.ts'],
@@ -200,8 +201,32 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     );
   });
 
+  it('[JOR-40] the job order of the triage names the triage task file, the job triage and the rules that keep a job to the tracker actions of its task, and the phrase of the triage is its own (valid, invalid)', () => {
+    const input = {
+      ...INPUT,
+      job: 'triage' as const,
+      agentId: 'octo/mbp/mbp-triage',
+      taskFile: CONFIG.jobTasks.triage,
+    };
+    const text = jobOrderText(input, CONFIG.hostRules);
+    expect(text).toContain('You are triage octo/mbp/mbp-triage, model claude-sonnet-5-5.');
+    expect(text).toContain('You run the job triage of the team.');
+    expect(text).toContain('Read /work/effect/process/tasks/triage.md and do its steps in order.');
+    expect(text).toContain('3. You may use the tracker actions that your task names.');
+    expect(text).toContain('5. Do not claim, beat or release an item.');
+    expect(text).not.toContain('sweep.md');
+    expect(JOB_PHRASE.triage).toBe('triage the backlog');
+    expect(JOB_PHRASE.triage).not.toBe(JOB_PHRASE.sweep);
+  });
+
   it('[JOR-02] jobLine for each job holds the phrase, the request and the proof (valid)', () => {
-    const phrases = ['run a sweep', 'watch the team', 'polish the process', 'heal the process'];
+    const phrases = [
+      'run a sweep',
+      'watch the team',
+      'polish the process',
+      'heal the process',
+      'triage the backlog',
+    ];
     for (const [at, job] of JOB_NAMES.entries()) {
       const line = jobLine({ ...INPUT, job, orderFile: `${RUN_DIR}/job-order.md` });
       if ('unsafe' in line) return panic(new Error('the line is unsafe'));

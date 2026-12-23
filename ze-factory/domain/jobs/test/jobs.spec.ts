@@ -5,7 +5,7 @@ import { endPass } from '../src/job-pass.ts';
 import { takeLease } from '../src/job-take.ts';
 import { dueJobs, jobIntervals, jobMemory, passLimitMs, tickJobs } from '../src/jobs.ts';
 import { isoOf } from '@better-effect/zf-model';
-import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
+import type { DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import { sampleSlot, sampleState, SAMPLE_SHA, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import { inMinutes, jobNode, jobSlot, jobWorld, seedLease, value } from '../src/testkit/job-rig.ts';
 import type { JobNode, JobWorld } from '../src/testkit/job-rig.ts';
@@ -26,7 +26,7 @@ async function runFor(world: JobWorld, rigs: readonly SimRig[], ms: number): Pro
   }
 }
 
-function one(job: 'sweep' | 'watch' | 'polish' | 'heal', over: { passMs?: number } = {}) {
+function one(job: JobName, over: { passMs?: number } = {}) {
   const world = jobWorld();
   const node = jobNode(world, jobSlot(job));
   return { world, node, rig: simRig(node, over) };
@@ -114,12 +114,22 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
 
   it('[JOB-05] jobIntervals reads minutes, takes the fallback for a missing key and reads hours as hours (valid)', () => {
     const read = jobIntervals(LIMITS_TEXT);
-    expect(read.minutes).toStrictEqual({ sweep: 5, watch: 15, polish: 360, heal: 60 });
-    expect(read.missing).toStrictEqual(['polish', 'heal']);
+    expect(read.minutes).toStrictEqual({ sweep: 5, watch: 15, polish: 360, heal: 60, triage: 10 });
+    expect(read.missing).toStrictEqual(['polish', 'heal', 'triage']);
     const hours = jobIntervals('- `heal`: The heal runs every 6 hours.');
     expect(hours.minutes.heal).toBe(360);
     expect(jobIntervals('- `heal`: The heal runs often.').missing).toContain('heal');
     expect(jobIntervals('- `heal`: every 0 minutes.').minutes.heal).toBe(60);
+  });
+
+  it('[JOB-40] the triage line of the limits file gives its minutes, a line that names no number or a number of 0 falls back to 10, and a line of 2 hours reads as 120 (valid, invalid, exceptional)', () => {
+    const line = '- `triage`: The triage runs every 10 minutes.';
+    expect(jobIntervals(line).minutes.triage).toBe(10);
+    expect(jobIntervals(line).missing).not.toContain('triage');
+    expect(jobIntervals('- `triage`: The triage runs often.').minutes.triage).toBe(10);
+    expect(jobIntervals('- `triage`: every 0 minutes.').minutes.triage).toBe(10);
+    expect(jobIntervals('- `triage`: every 2 hours.').minutes.triage).toBe(120);
+    expect(jobIntervals('').missing).toContain('triage');
   });
 
   it('[JOB-06] passLimitMs is three intervals and at least 30 minutes (valid)', () => {
@@ -499,6 +509,30 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     await world.clock.advance(TICK);
     await tick(rig);
     expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('session-lost');
+  });
+
+  it('[JOB-41] --jobs triage and no lease: the ref claim/job-triage, one lease comment and one pass that names the triage phrase and the task file of the triage, next pass in 10 minutes (valid)', async () => {
+    const { node, rig } = one('triage');
+    await tick(rig);
+    expect(node.world.tracker.refs()).toStrictEqual([jobRef('triage')]);
+    expect(node.world.tracker.commentsOf(900)).toHaveLength(1);
+    expect(rig.sim.sends).toHaveLength(1);
+    expect(rig.sim.sends[0]?.line).toContain('You are triage octo/mbp/mbp-triage');
+    expect(rig.sim.sends[0]?.line).toContain('triage the backlog');
+    expect(slotOf(node).run?.entry).toBe('process/tasks/triage.md');
+    expect(slotOf(node).nextPickAt).toBe(inMinutes(10));
+  });
+
+  it('[JOB-42] a completed triage pass ends with the outcome completed and a failed one with a failed pass that parks the slot after three in a row (valid, invalid)', async () => {
+    const good = one('triage', { passMs: 2 * MINUTE });
+    await runFor(good.world, [good.rig], 3 * MINUTE);
+    expect(eventsOf(good.node, 'pass-ended')[0]?.detail?.['outcome']).toBe('completed');
+    const bad = one('triage', { passMs: MINUTE });
+    bad.rig.sim.result = 'failed';
+    await runFor(bad.world, [bad.rig], 60 * MINUTE);
+    expect(slotOf(bad.node).session.state).toBe('needs-person');
+    expect(bad.node.cell.get().holds?.[0]?.cause).toBe('job-passes');
+    expect(bad.world.tracker.refs()).toStrictEqual([]);
   });
 
   it('[JOB-25] a slow tick never runs twice for one slot (valid)', async () => {

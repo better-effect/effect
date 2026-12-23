@@ -188,6 +188,7 @@ function blockedProblems(file: string, text: string): readonly string[] {
 
 const JOB_TASKS: readonly string[] = [
   'run-a-sweep',
+  'triage-the-backlog',
   'watch-the-team',
   'heal-the-process',
   'polish-the-process',
@@ -561,7 +562,7 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     ).toStrictEqual(['x.md: the route does not say `inputs/measurements.md`']);
   });
 
-  it('[ADDOC-13] step 1 of each job task stops a pass whose order holds no lease of its job: the four real tasks pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
+  it('[ADDOC-13] step 1 of each job task stops a pass whose order holds no lease of its job: the five real tasks pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
     const found = JOB_TASKS.flatMap((name) =>
       leaseStepProblems(`${name}.md`, read(`ai-sdlc/tasks/${name}.md`)),
     );
@@ -608,5 +609,51 @@ describe('agent-director docs: unit tests generated from this BDD description: G
       order.test('- Ask the director to run the tests of the project with a `run-tests` request.'),
     ).toBe(false);
     expect(order.test('- Read the report of the run of the spec.')).toBe(false);
+  });
+
+  it('[ADDOC-17] the triage of the backlog is a job of the process: AGENTS.md routes the prompt to its task before the generic lines, the task holds the lease step, the priority step and the intake step in this order, and the limits file holds its line (valid, invalid)', () => {
+    const agents = read('AGENTS.md').split('\n');
+    const line = (start: string): number => agents.findIndex((entry) => entry.includes(start));
+    const triage = line('When the prompt asks for a triage of the backlog');
+    expect(triage).toBeGreaterThan(line('When the prompt names a job order'));
+    expect(triage).toBeLessThan(line('When the prompt reports a bug'));
+    expect(triage).toBeLessThan(line('Otherwise:'));
+    expect(agents[triage]).toBe(
+      '- When the prompt asks for a triage of the backlog: read `ai-sdlc/tasks/triage-the-backlog.md`.',
+    );
+    const steps = read('ai-sdlc/tasks/triage-the-backlog.md')
+      .split('\n')
+      .filter((entry) => /^\d+\. /u.test(entry))
+      .map((entry) => entry.replace(/^\d+\. /u, '').slice(0, 40));
+    expect(steps.slice(1, 3)).toStrictEqual([
+      '`ai-sdlc/responsibilities/backlog/give-a',
+      '`ai-sdlc/responsibilities/backlog/take-a',
+    ]);
+    expect(steps).toHaveLength(4);
+    expect(read(LIMITS)).toContain('- `triage`: The triage runs every 10 minutes.');
+    expect(read('AGENTS.md')).not.toContain(
+      'triage-the-backlog.md`.\n- When the prompt asks for a sweep',
+    );
+  });
+
+  it('[ADDOC-18] the two intake responsibilities are true for a sweep and for a triage, the sweep keeps its condition about the mover of every open PR, and the intake limit and the WIP text name both jobs (valid, invalid)', () => {
+    const priority = read('ai-sdlc/responsibilities/backlog/give-an-issue-a-priority.md');
+    expect(priority).toContain('- A sweep, a triage or the watch runs.');
+    const take = read('ai-sdlc/responsibilities/backlog/take-an-issue-into-planning.md');
+    expect(take).toContain(
+      '- A triage runs. Or a sweep runs, and in this pass it named the mover of every open PR.',
+    );
+    expect(take).toContain('- Do not take more in one pass than the limit.');
+    expect(take).not.toContain('in one sweep');
+    const wip = read('ai-sdlc/common-knowledge/claiming/wip-limits.md');
+    expect(wip).toContain('The sweep and the triage take issues into plan.');
+    expect(wip).toContain('the count can pass the limit by at most one pass, 5 issues');
+    expect(wip).not.toContain('Only the sweep takes issues into plan');
+    const intake = read(LIMITS)
+      .split('\n')
+      .find((entry) => entry.startsWith('- `intake`:'));
+    expect(intake).toBe(
+      '- `intake`: At most 20 pickable issues in plan. At least 2 for each active planner. At most 5 new ones in one pass of the sweep or of the triage.',
+    );
   });
 });

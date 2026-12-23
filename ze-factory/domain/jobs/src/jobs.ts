@@ -38,6 +38,7 @@ export const JOB_FALLBACK_MINUTES: Readonly<Record<JobName, number>> = Object.fr
   watch: 15,
   heal: HEAL_EVERY_MS / MINUTE_MS,
   polish: POLISH_EVERY_MS / MINUTE_MS,
+  triage: 10,
 });
 
 type Mode = 'normal' | 'pass-only';
@@ -78,6 +79,7 @@ export function jobIntervals(limitsText: string): JobIntervals {
       watch: read('watch'),
       polish: read('polish'),
       heal: read('heal'),
+      triage: read('triage'),
     },
     missing: JOB_NAMES.filter((job) => jobIntervalOf(limitsText, job) === undefined),
   };

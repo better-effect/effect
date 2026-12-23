@@ -1,6 +1,6 @@
 export const HARNESS_ID_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9-]{0,31}$/u);
 
-export const JOB_NAMES = Object.freeze(['sweep', 'watch', 'polish', 'heal'] as const);
+export const JOB_NAMES = Object.freeze(['sweep', 'watch', 'polish', 'heal', 'triage'] as const);
 
 export const WORK_STATE_NAMES = Object.freeze([
   'plan',

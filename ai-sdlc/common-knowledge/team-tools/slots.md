@@ -2,7 +2,7 @@
 
 - A slot is one place for a worker on one machine. It has an agent id, a harness, a model, a vendor and one lasting terminal.
 - The runner of a machine makes its slots from the choice of its person: the harness, the model and the count of workers. A person makes the choice at the start of the runner.
-- A single-job slot runs the sweep, the watch, the polish or the heal pass. One pass of one job runs at a time over all machines: the runner that holds the lease of the job starts it.
+- A single-job slot runs the sweep, the triage, the watch, the polish or the heal pass. One pass of one job runs at a time over all machines: the runner that holds the lease of the job starts it.
 
 ## The scheduler
 

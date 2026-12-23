@@ -10,11 +10,12 @@
 - `silence`: A session is silent after 15 minutes without activity.
 - `findings`: Stop after ten findings in one review.
 - `dispute-round`: From round 2, a finding that the author disputes, or that repeats, becomes a question for two models.
-- `intake`: At most 20 pickable issues in plan. At least 2 for each active planner. At most 5 new ones in one sweep.
+- `intake`: At most 20 pickable issues in plan. At least 2 for each active planner. At most 5 new ones in one pass of the sweep or of the triage.
 - `re-route`: At most five waiting questions re-routed in one sweep.
 - `naming`: At most ten new questions in one naming pass.
 - `sweep`: The sweep runs every 5 minutes.
 - `watch`: The watch runs every 15 minutes. The sweep note must be younger than 20 minutes. The watch note must be younger than 45 minutes.
+- `triage`: The triage runs every 10 minutes.
 - `heal`: The heal pass runs every 60 minutes.
 - `polish`: The polish pass runs every 360 minutes.
 - `active-run`: An active run is stuck when it is older than 120 minutes and its slot holds no claim with a beat younger than the silence limit.

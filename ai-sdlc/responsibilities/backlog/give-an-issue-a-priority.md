@@ -2,7 +2,7 @@
 
 <when>
 
-- A sweep or the watch runs.
+- A sweep, a triage or the watch runs.
 - An open issue has no priority.
 
 </when>

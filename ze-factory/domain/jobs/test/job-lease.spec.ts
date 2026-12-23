@@ -6,6 +6,7 @@ import {
   REF_WAIT_MS,
   STANDBY_CHECK_MS,
   VENDOR_LINE,
+  counterpartOf,
   isLive,
   jobRef,
   leaseRecord,
@@ -503,6 +504,44 @@ describe('job-lease: unit tests generated from this BDD description: Feature: on
     expect(decide([lease(1, OTHER_WATCH, 'watch', 10)])).toBe('standby');
     expect(decide([lease(1, OTHER, 'sweep', -10)])).toBe('create');
     expect(decide([])).toBe('create');
+  });
+
+  it('[JLS-50] the triage has no counterpart: a live sweep lease and a live watch lease of the same vendor never make it stand by, and its own lease is taken (valid, exceptional)', async () => {
+    expect(counterpartOf('triage')).toBeUndefined();
+    expect(counterpartOf('sweep')).toBe('watch');
+    expect(counterpartOf('watch')).toBe('sweep');
+    const world = jobWorld();
+    seedLease(world, {
+      id: 1,
+      job: 'sweep',
+      holder: OTHER,
+      vendor: 'claude',
+      leaseUntil: inMinutes(25),
+    });
+    seedLease(world, {
+      id: 2,
+      job: 'watch',
+      holder: OTHER_WATCH,
+      vendor: 'claude',
+      leaseUntil: inMinutes(25),
+    });
+    const node = jobNode(world, jobSlot('triage'));
+    expect(await take(node)).toMatchObject({ kind: 'held' });
+    expect(world.tracker.refs()).toContain(jobRef('triage'));
+  });
+
+  it('[JLS-51] a live triage lease of another machine holds the triage: the slot stands by with the why held and creates no ref (invalid)', async () => {
+    const world = jobWorld();
+    seedLease(world, {
+      id: 1,
+      job: 'triage',
+      holder: 'octo/lap/lap-triage',
+      vendor: 'gpt',
+      leaseUntil: inMinutes(25),
+    });
+    const node = jobNode(world, jobSlot('triage'));
+    expect(await take(node)).toStrictEqual({ kind: 'standby', why: 'held' });
+    expect(methods(node, 'createRef')).toBe(0);
   });
 
   it('[JLS-40] a job lease of an outside login whose holder starts with that login does not hold the job (invalid)', async () => {
