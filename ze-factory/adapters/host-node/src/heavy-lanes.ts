@@ -69,6 +69,9 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
   const fileOf = (lane: number): string =>
     path.join(input.folder, `${LANE_FILE_NAMES[input.group ?? 'long']}-${String(lane)}.json`);
 
+  const waitsForLoad = (holder: LaneHolder): boolean =>
+    (input.group ?? 'long') === 'long' && holder.follows !== true;
+
   const startOf = (pid: number): string | undefined => input.startOf?.(pid);
 
   const other = (facts: LaneFacts): boolean => {
@@ -149,7 +152,7 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
   return {
     take: (holder: LaneHolder) =>
       op<{ errors: StateError }>('lanes-take')(async (ctx) => {
-        if ((input.group ?? 'long') === 'long' && input.busy?.() === true) return undefined;
+        if (waitsForLoad(holder) && input.busy?.() === true) return undefined;
         await ctx.use(makeFolder(input.folder, LANE_FOLDER_MODE));
         for (let lane = 0; lane < input.width; lane += 1) {
           const taken = await ctx.use(takeLane(lane, holder));

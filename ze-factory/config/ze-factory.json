@@ -77,7 +77,8 @@
     "longGates": ["preflight"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
-    "staggerSeconds": 15
+    "staggerSeconds": 15,
+    "followWindowSeconds": 20
   },
   "localGates": {
     "green": [

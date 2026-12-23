@@ -22,6 +22,7 @@ import {
   told,
   waitingSinceOf,
 } from './queue-state.ts';
+import { followWindow } from './queue-follow.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
 import type { GuardRule } from './queue-guard.ts';
 import type { HeavyGroup, HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
@@ -50,6 +51,7 @@ export interface HeavyQueueOptions {
   readonly beatMs?: number;
   readonly loadLimit?: number;
   readonly staggerMs?: number;
+  readonly followWindowMs?: number;
 }
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
@@ -101,6 +103,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   let warned = false;
   let lastLongStart: number | undefined;
   const held = new Set<number>();
+  const windows = followWindow(options.followWindowMs ?? 0);
   const claiming = new Map<number, number>();
   const rule: GuardRule = {
     loadLimit: options.loadLimit ?? 0,
@@ -127,6 +130,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     issue: job.issue,
     label: job.label,
     since: now,
+    ...(job.follows === true ? { follows: true } : {}),
   });
 
   const admit = (request: HeavyRequest): HeavyJob => {
@@ -138,6 +142,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
 
   const begin = (job: HeavyJob, taken: LaneTaken, now: number): Turn => {
     state = start(state, job.id);
+    windows.close(job.group, job.slot);
     if (job.group === 'long' && job.follows !== true) lastLongStart = now;
     emit(job, 'heavy-started', startedDetail(now - job.queuedAt, taken.lane));
     return { kind: 'turn', taken };
@@ -191,13 +196,18 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     return true;
   };
 
+  const mayRun = (job: HeavyJob, now: number): boolean => {
+    const own = job.follows === true && windows.owns(job.group, job.slot, now);
+    if (!own && now < yieldUntil[job.group]) return false;
+    const width = widthOf(job.group) - windows.others(job.group, job.slot, now);
+    return mayStart(state, job.id, width);
+  };
+
   const step = (job: HeavyJob, cancelled: () => boolean): Op<Turn | undefined> =>
     op('heavy-step')(async (ctx) => {
       const now = clock.now();
       if (cancelled()) return giveUp(job, now);
-      if (now < yieldUntil[job.group] || !mayStart(state, job.id, widthOf(job.group))) {
-        return undefined;
-      }
+      if (!mayRun(job, now)) return undefined;
       if (holds(job, now)) return undefined;
       return ctx.use(attempt(job, now));
     });
@@ -250,6 +260,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
       endedDetail(startedAt - job.queuedAt, now - startedAt, result, job.kind),
     );
     await run(taken.release());
+    if (result === 'ok') windows.open(job.group, job.slot, clock.now());
     yieldUntil[job.group] = hasWaiting(state, job.group) ? clock.now() + poll : 0;
   };
 
@@ -257,7 +268,10 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     waitingSince: (slot) => waitingSinceOf(state, slot),
     spare: (group) =>
       !hasWaiting(state, group) &&
-      runningIn(state, group) + (group === 'long' ? claiming.size : 0) < widthOf(group) &&
+      runningIn(state, group) +
+        (group === 'long' ? claiming.size : 0) +
+        windows.count(group, clock.now()) <
+        widthOf(group) &&
       loadIsLow(),
     run: <A, E>(
       request: HeavyRequest,
