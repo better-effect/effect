@@ -34,6 +34,7 @@ import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 
 export const HANDOFF_WAIT_MS = 60_000;
 export const RELEASED_REF_WAIT_MS = 60_000;
+export const ORPHAN_REF_WAIT_MS = 600_000;
 export const STAGE_PREFIX = 'stage:';
 export const WAIT_LABEL = 'wait:owner';
 export const POLISH_LABEL = 'kind:process-polish';
@@ -41,7 +42,7 @@ export const DECISION_LABEL = 'kind:decision';
 
 export interface Deferral {
   readonly until: number;
-  readonly why: 'handoff' | 'young-issue' | 'released-ref';
+  readonly why: 'handoff' | 'young-issue' | 'released-ref' | 'orphan-ref';
   readonly claimId: number | undefined;
 }
 
@@ -177,6 +178,25 @@ export function workStateOf(name: string): WorkState | undefined {
   return WORK_STATE_NAMES.find((known) => known === name);
 }
 
+function refWaitOf(
+  input: CheckInput,
+  wait: { readonly why: 'released-ref' | 'orphan-ref'; readonly claimId: number | undefined },
+): LineCheck {
+  const { deferral } = input;
+  if (deferral?.why !== wait.why) {
+    const ms = wait.why === 'orphan-ref' ? ORPHAN_REF_WAIT_MS : RELEASED_REF_WAIT_MS;
+    return {
+      kind: 'defer',
+      deferral: { until: input.now + ms, why: wait.why, claimId: wait.claimId },
+    };
+  }
+  return deferral.until > input.now ? { kind: 'defer', deferral } : refGone(deferral.claimId);
+}
+
+function refGone(seen: number | undefined): LineCheck {
+  return { kind: 'pass', independence: null, ref: 'released', claimId: seen, expired: undefined };
+}
+
 function refCheck(
   input: CheckInput,
   state: WorkState,
@@ -184,33 +204,28 @@ function refCheck(
   independence: Independence | null,
 ): LineCheck {
   const ref = `claim/${state}-${String(input.line.number)}`;
-  const pass = (
-    kind: 'none' | 'expired' | 'released',
-    claimID: number | undefined,
-    expired: ClaimMarker | undefined,
-  ): LineCheck => ({ kind: 'pass', independence, ref: kind, claimId: claimID, expired });
   const sort = sortRef(state, markers, input.now, input.leaseMs);
   const newestClaim = markers
     .filter((marker): marker is ClaimMarker => marker.kind === 'claim' && marker.stage === state)
     .at(-1);
-  if (sort === 'expired') return pass('expired', newestClaim?.id, newestClaim);
-  if (!refIsIn(input.snapshot.claimRefs, ref)) return pass('none', undefined, undefined);
-  if (sort !== 'released') {
+  const passed = (kind: 'none' | 'expired', claim: ClaimMarker | undefined): LineCheck => ({
+    kind: 'pass',
+    independence,
+    ref: kind,
+    claimId: claim?.id,
+    expired: claim,
+  });
+  if (sort === 'expired') return passed('expired', newestClaim);
+  if (!refIsIn(input.snapshot.claimRefs, ref)) return passed('none', undefined);
+  const orphan = sort === 'ambiguous' && newestClaim === undefined;
+  if (sort !== 'released' && !orphan) {
     return { kind: 'skip', code: 'claim-ref', why: `claim ref ${ref} is ${sort}` };
   }
-  if (input.deferral?.why === 'released-ref') {
-    return input.deferral.until > input.now
-      ? { kind: 'defer', deferral: input.deferral }
-      : pass('released', input.deferral.claimId, undefined);
-  }
-  return {
-    kind: 'defer',
-    deferral: {
-      until: input.now + RELEASED_REF_WAIT_MS,
-      why: 'released-ref',
-      claimId: newestClaim?.id,
-    },
-  };
+  const waited = refWaitOf(input, {
+    why: orphan ? 'orphan-ref' : 'released-ref',
+    claimId: newestClaim?.id,
+  });
+  return waited.kind === 'pass' ? { ...waited, independence } : waited;
 }
 
 type Fresh =

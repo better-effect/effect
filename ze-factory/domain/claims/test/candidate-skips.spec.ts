@@ -140,13 +140,6 @@ describe('candidate skips: unit tests generated from this BDD description: Given
         'blocked-decision',
         'blocked on an open decision',
       ],
-      [
-        await checked({
-          snapshot: withIssue(['stage:red'], { claimRefs: ['refs/heads/claim/red-7'] }),
-        }),
-        'claim-ref',
-        'claim ref claim/red-7 is ambiguous',
-      ],
       [await checked({ line: { ...inputOf().line, state: 'bogus' } }), 'unknown', 'unknown state'],
     ];
     for (const [got, code, why] of table) expect(got).toStrictEqual({ kind: 'skip', code, why });
