@@ -1,3 +1,4 @@
+import { taskTextOf } from './gate-task-lines.ts';
 import path from 'node:path';
 import { op, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -314,7 +315,7 @@ export function affectedProblem(g: Gate, ran: Ran): Op<AffectedProblem> {
     if (rerun.fault !== undefined) return { kind: 'fault', why: rerun.fault };
     const why = whyOf({
       report: { ...report, unread: [] },
-      others,
+      others: others.map((task) => taskTextOf(log, task)),
       outside: rerun.still,
       loads,
       expectedRed,

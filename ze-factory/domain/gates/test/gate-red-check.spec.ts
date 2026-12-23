@@ -172,7 +172,9 @@ describe('the red check of the group affected: unit tests generated from this BD
     for (const task of ['schedule:api-report', 'tools:size', 'tools:dist-scan']) {
       const log = [red, taskLog(task, 'boom'), failedTasksFooter(['tools:test', task])].join('\n');
       const { result } = await gate(redRun(log));
-      expect(whyOf(result)).toBe(`the group affected failed in tasks that are no test: ${task}`);
+      expect(whyOf(result)).toBe(
+        `the group affected failed in tasks that are no test: ${task} (the first lines of its output that are no warning: boom)`,
+      );
     }
     for (const task of ['tools:lint', 'tools:typecheck', 'tools:build']) {
       const log = [red, taskLog(task, 'boom'), failedTasksFooter(['tools:test', task])].join('\n');
