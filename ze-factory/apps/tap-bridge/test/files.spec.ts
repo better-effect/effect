@@ -5,7 +5,7 @@ import { describe, expect, it } from '@rstest/core';
 import { channelsCommand, COMMANDS, keyOf, runCommand, stateOf } from '../src/commands.ts';
 import type { CommandInput } from '../src/commands.ts';
 import { FILES } from '../src/config.ts';
-import { messageOf } from '../src/model/types.ts';
+import { failed, messageOf } from '../src/model/types.ts';
 import { spoolPort } from '../src/spool.ts';
 import { saveToken, tokenSource } from '../src/token-source.ts';
 
@@ -32,6 +32,8 @@ function input(home: string): CommandInput & { printed: string[]; logged: string
     log: (line) => logged.push(line),
     sleep: async () => Promise.resolve(),
     running: () => false,
+    ask: async () => Promise.resolve(failed('no terminal to ask')),
+    code: () => 'c0de',
     printed,
     logged,
   };
@@ -58,12 +60,14 @@ describe('files of the bridge: unit tests generated from this BDD description: G
     expect(Object.isFrozen(COMMANDS)).toBe(true);
   });
 
-  it('[FI-04] a command with no config fails and names the file (exceptional)', async () => {
+  it('[FI-04] the channels command with no config fails and names the file, and a run with no config and no terminal fails with no exception (exceptional)', async () => {
     const home = folder();
-    const outcome = await runCommand(input(home));
+    const outcome = await channelsCommand(input(home));
     expect(outcome.kind === 'ok' ? '' : messageOf(outcome)).toBe(
       `no config at ${path.join(home, FILES.config)}`,
     );
+    const run = await runCommand(input(home));
+    expect(run.kind === 'ok' ? '' : messageOf(run)).toBe('no terminal to ask');
   });
 
   it('[FI-05] a command with a config that is not JSON or not complete fails (invalid)', async () => {

@@ -28,7 +28,10 @@ export interface Pass {
   readonly failure: string | undefined;
 }
 
-async function newEntries(chat: ChatPort, after: number): Promise<Outcome<readonly ChatEntry[]>> {
+export async function newEntries(
+  chat: ChatPort,
+  after: number,
+): Promise<Outcome<readonly ChatEntry[]>> {
   const entries: ChatEntry[] = [];
   let cursor = after;
   for (let page = 0; page < MAX_PAGES; page += 1) {

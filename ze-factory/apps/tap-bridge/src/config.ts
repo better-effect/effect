@@ -18,6 +18,7 @@ export const MCP_PROTOCOL = '2025-06-18';
 export const CLIENT_NAME = 'better-effect-chat-bridge';
 export const CALL_TIMEOUT_MS = 30_000;
 export const SIGN_IN_TIMEOUT_MS = 300_000;
+export const PAIR_TRIES = 100;
 export const TRUST_TRIES = 5;
 export const TRUST_WAIT_MS = 2000;
 export const TRUST_PATTERN: Readonly<RegExp> = Object.freeze(

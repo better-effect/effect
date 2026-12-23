@@ -6,6 +6,7 @@ import { isArray, isNumber, isString, propertyOf } from '@better-effect/kernel/g
 import { claudeRemoteCommand } from '@better-effect/zf-harness-claude';
 import { makeDirectory, parseJson } from '@better-effect/tools-io';
 import { execOf, readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
+import { instanceIDOf } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST } from '@better-effect/zf-registry';
 import { launchLine, shellKindOf } from '@better-effect/zf-sessions';
@@ -24,7 +25,8 @@ import { isOwner, localConfigOf } from './model/local-config.ts';
 import type { LocalConfig } from './model/local-config.ts';
 import { firstPromptOf, hookSettingsOf, isToken, mcpConfigOf } from './model/session-files.ts';
 import { done, EMPTY_STATE, failed } from './model/types.ts';
-import type { BridgeState, Outcome } from './model/types.ts';
+import type { BridgeState, ChatPort, Outcome } from './model/types.ts';
+import { readyConfig } from './setup.ts';
 import { signIn } from './sign-in.ts';
 import { spoolPort } from './spool.ts';
 import { saveToken, tokenSource } from './token-source.ts';
@@ -36,6 +38,8 @@ export interface CommandInput {
   readonly log: (line: string) => void;
   readonly sleep: (ms: number) => Promise<void>;
   readonly running: () => boolean;
+  readonly ask: (question: string, secret: boolean) => Promise<Outcome<string>>;
+  readonly code: () => string;
 }
 
 type SessionHost = ReturnType<typeof DEFAULT_SESSION_HOST.connect>;
@@ -135,21 +139,53 @@ async function ensureSession(
   return done(undefined);
 }
 
-async function ownerRuns(input: CommandInput, config: LocalConfig): Promise<Outcome<void>> {
-  const exec = execOf(input.env);
-  const who = await exec({
+async function loginOf(input: CommandInput): Promise<Outcome<string>> {
+  const who = await execOf(input.env)({
     command: 'gh',
     args: ['api', 'user', '--jq', '.login'],
     timeout: GH_TIMEOUT_MS,
   })({});
   if (who.kind !== 'ok') return who;
-  return who.value.code === 0 && isOwner(who.value.stdout, config)
+  const login = who.value.stdout.trim();
+  return who.value.code === 0 && login !== ''
+    ? done(login)
+    : failed('gh names no GitHub login: run gh auth login first');
+}
+
+async function ownerRuns(input: CommandInput, config: LocalConfig): Promise<Outcome<void>> {
+  const login = await loginOf(input);
+  if (login.kind !== 'ok') return login;
+  return isOwner(login.value, config)
     ? done(undefined)
     : failed('only the owner of the repository runs the chat bridge');
 }
 
+function chatOf(home: string, config: LocalConfig): ChatPort {
+  return chatClient({
+    endpoint: config.endpoint,
+    roomId: config.roomId,
+    timelineId: config.timelineId,
+    token: tokenSource(path.join(home, FILES.chatToken)),
+  });
+}
+
+async function setUp(input: CommandInput): Promise<Outcome<LocalConfig>> {
+  return readyConfig({
+    home: input.home,
+    print: input.print,
+    ask: input.ask,
+    code: input.code,
+    sleep: input.sleep,
+    running: input.running,
+    login: async () => loginOf(input),
+    signIn: async (endpoint) => signIn(endpoint, input.print)({}),
+    saveToken,
+    chat: (config) => chatOf(input.home, config),
+  });
+}
+
 export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
-  const config = await configOf(input.home);
+  const config = await setUp(input);
   if (config.kind !== 'ok') return config;
   const owner = await ownerRuns(input, config.value);
   if (owner.kind !== 'ok') return owner;
@@ -159,18 +195,14 @@ export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
     command: DEFAULT_SESSION_HOST.defaultCommand,
     exec: execOf(input.env),
     harnessOf: () => undefined,
+    instance: instanceIDOf(input.home),
   });
   const session = await ensureSession(host, input, command.value);
   if (session.kind !== 'ok') return session;
   const stateFile = path.join(input.home, FILES.state);
   await runBridge(
     {
-      chat: chatClient({
-        endpoint: config.value.endpoint,
-        roomId: config.value.roomId,
-        timelineId: config.value.timelineId,
-        token: tokenSource(path.join(input.home, FILES.chatToken)),
-      }),
+      chat: chatOf(input.home, config.value),
       spool: spoolPort(path.join(input.home, FILES.spool)),
       terminal: { send: async (text) => host.send(TERMINAL_NAME, text)({}) },
       log: { line: input.log },

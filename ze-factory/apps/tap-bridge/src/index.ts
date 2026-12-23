@@ -23,3 +23,7 @@ export type {
   SpoolPort,
   TerminalPort,
 } from './model/types.ts';
+export { answersOf, pairedAuthor, unanswered, withAnswer } from './model/setup.ts';
+export type { Answers } from './model/setup.ts';
+export { readyConfig } from './setup.ts';
+export type { SetupInput } from './setup.ts';
