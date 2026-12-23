@@ -1,7 +1,5 @@
 # AI SDLC
 
-Draft. Not in use yet.
-
 ## How it works
 
 - `AGENTS.md` is a switch on the prompt. It names one task.
@@ -11,11 +9,11 @@ Draft. Not in use yet.
 - A task can name another task as a step.
 - An agent never searches for a document. Each file names the next one.
 - Each worker is an independent unit. It lists its candidates, picks by the pick order, claims, works and releases. No one assigns items.
-- The sweep only collects the state and keeps it in order: branches, claims, states, sessions and notes.
+- The sweep only collects the state and keeps it in order: branches, claims, states and notes. It reports on sessions and starts none.
 - A request that no line of `AGENTS.md` matches goes to the task for an unknown request. The agent plans the missing task and asks a person to approve it. It does not do the work first.
 - Sections are inside tags, such as `<when>` and `<steps>`. Every link is a path in backticks from the root.
 - The process heals itself: `ai-sdlc/tasks/heal-the-process.md`. An agent finds repeated patterns, deadlocks and items in an unknown state. It proposes a change. A person approves it.
-- A tool checks the files: `packages/tools/process-docs`. Its spec is `tools/scripts/test/process-doc.spec.ts`. Every link works. No file is dead. No chain of links leads back to its start.
+- A tool checks the files: `packages/ai-sdlc/tools/process-docs`. Its spec is `packages/ai-sdlc/tools/test/process-doc.spec.ts`. Every link works. No file is dead. No chain of links leads back to its start.
 
 ## Words
 
@@ -30,7 +28,8 @@ Draft. Not in use yet.
 - `ai-sdlc/routes/`
 - `ai-sdlc/responsibilities/`
 - `ai-sdlc/common-knowledge/`: rules in general words. A rule names a tool action, such as <action>tracker:queue-pr</action>. It holds no command.
-- `ai-sdlc/setup/`: one file for each tool. It says which implementation the team uses and gives the command of each action.
+- `ai-sdlc/repository/`: the level of this repository: `knowledge/` (its rules, one file for each topic), `config/` (the repository, the models, the slots), `setup/` (the actions of its own tools), `responsibilities/` (its own steps) and `steps/` (one task for each stage). The core names it only at the extension points of `ai-sdlc/common-knowledge/places/repository-values.md`.
+- `ai-sdlc/setup/`: one file for each tool that any repository can use. It says which implementation the team uses and gives the command of each action.
 - `ai-sdlc/humans-readme/`: pages for people. Agents do not load them.
 - `ai-sdlc/inbox/`: what is not placed or not decided yet. Agents do not load it.
 

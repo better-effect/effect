@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { settleSync } from '@better-effect/kernel';
 import { ManifestError, buildManifest, renderLlms } from '../llms.ts';
 import type { ApiManifest } from '../llms.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
@@ -95,9 +96,9 @@ function mainRoot(declarations: readonly string[] = MAIN_DECLARATIONS): string {
   });
 }
 
-function expectManifestFailure(run: () => unknown, message: string): void {
-  expect(run).toThrow(ManifestError);
-  expect(run).toThrow(expect.objectContaining({ name: 'ManifestError', message }));
+function errorOf(run: () => unknown): unknown {
+  const settled = settleSync(run);
+  return settled.kind === 'defect' ? settled.defect : undefined;
 }
 
 describe('llms manifest', () => {
@@ -141,7 +142,7 @@ describe('llms manifest', () => {
     const root = createFixtureRoot({
       gamma: {
         files: { 'src/index.ts': ONE },
-        packageJson: {
+        manifest: {
           name: '@better-effect/gamma',
           private: true,
           exports: { '.': './src/index.ts' },
@@ -178,16 +179,20 @@ describe('llms manifest', () => {
   for (const [label, version, found] of BAD_VERSIONS) {
     it(`[LL-03] one release has one valid version (valid and invalid): alpha ${label}`, () => {
       const root = alphaAt(version);
-      expectManifestFailure(
-        () => buildManifest(root),
-        `@better-effect/alpha: package.json has no valid release version (found ${found}); write MAJOR.MINOR.PATCH with an optional -prerelease, for example 0.1.0-alpha.3`,
-      );
+      const thrown = errorOf(() => buildManifest(root));
+      expect(thrown).toBeInstanceOf(ManifestError);
+      expect(thrown).toMatchObject({
+        name: 'ManifestError',
+        message: `@better-effect/alpha: package.json has no valid release version (found ${found}); write MAJOR.MINOR.PATCH with an optional -prerelease, for example 0.1.0-alpha.3`,
+      });
     });
   }
 
   it('[LL-03] one release has one valid version (valid and invalid): two versions', () => {
     const root = clashRoot();
-    expectManifestFailure(() => buildManifest(root), VERSION_CLASH);
+    const thrown = errorOf(() => buildManifest(root));
+    expect(thrown).toBeInstanceOf(ManifestError);
+    expect(thrown).toMatchObject({ message: VERSION_CLASH });
   });
 
   it('[LL-04] llms.txt lists every package and export with no heading in its body (valid)', () => {

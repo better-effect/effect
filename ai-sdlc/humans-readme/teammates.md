@@ -19,38 +19,38 @@ You do not run a supervisor or a watchdog. Those run once, on the owner's machin
 
 ## 3. Your worker ids
 
-A worker id is `<login>/<machine>/<activity>-<slot>` (`docs/process.md`, "The team"). Several people may share one GitHub account, so start every slot with your own prefix, agreed with the owner in #731 (for example `sp-` or `vl-`). Examples: `valorkin/sp-laptop/sp-green-1`, `valorkin/vl-desk/vl-plan-review-1`. Number your slots from 1 per activity. Unprefixed slots such as `code-review-2` … `code-review-6` and `plan-review-1` … `plan-review-5` belong to the owner's machine. Every running session has its own id. Never start a second session with an id that runs (row W08). A subagent has no id and never claims.
+A worker id is `<login>/<machine>/<activity>-<slot>` (`docs/process.md`, "The team"). Several people may share one GitHub account, so start every slot with your own prefix, agreed with the owner in the sweep log, the open issue with the label `kind:sweep-log` (`ai-sdlc/repository/config/slots.md`). Example: `<login>/<machine>/<prefix>-green-<n>`. Number your slots from 1 per activity. Unprefixed slots belong to the owner's machine; their names are in `ai-sdlc/repository/config/slots.md`. Every running session has its own id. Never start a second session with an id that runs (row W08). A subagent has no id and never claims.
 
 ## 4. Which activities you run
 
 - **Planning**
   - Runbook: `planning.md`
-  - Model: `claude-opus-5-5`
+  - Model: the plan model (`ai-sdlc/repository/config/models.md`)
   - Vendor: Claude
 - **Plan review**
   - Runbook: `plan-review.md`
-  - Model: `gpt-6-luna`
+  - Model: the review model (`ai-sdlc/repository/config/models.md`)
   - Vendor: Codex
 - **RED**
   - Runbook: `red.md`
-  - Model: `claude-sonnet-5-5`
+  - Model: the author model (`ai-sdlc/repository/config/models.md`)
   - Vendor: Claude
 - **GREEN**
   - Runbook: `green.md`
-  - Model: `claude-sonnet-5-5`
+  - Model: the author model (`ai-sdlc/repository/config/models.md`)
   - Vendor: Claude
 - **RED review**
   - Runbook: `red-review.md`
-  - Model: `gpt-6-luna`
+  - Model: the review model (`ai-sdlc/repository/config/models.md`)
   - Vendor: Codex
 - **Code review**
   - Runbook: `code-review.md`
-  - Model: `gpt-6-luna`
+  - Model: the review model (`ai-sdlc/repository/config/models.md`)
   - Vendor: Codex
 
 Leave supervisor, watchdog, sync and owner desk to the owner's machine.
 
-**Vendor rule.** A reviewer is never the same vendor as the author (`AGENTS.md`, section 7). Claude writes plans, RED and GREEN. Codex reviews them, with `gpt-6-luna` at reasoning effort `high` as the only GPT model ([#1843](https://github.com/better-effect/effect/issues/1843)), and every review stage is Codex only, except a plan an OpenAI model wrote: a Claude plan reviewer takes it ([#2113](https://github.com/better-effect/effect/issues/2113)). The team uses no Gemini. A code reviewer adds an approved, merge-ready PR to the merge queue. There is no merge lock. If Codex is down, do not review with Claude. Leave the review stage alone.
+**Vendor rule.** A reviewer is never the same vendor as the author (`AGENTS.md`, section 7). Claude writes plans, RED and GREEN. Codex reviews them, with the review model (`ai-sdlc/repository/config/models.md`) at reasoning effort `high` as the only GPT model, and every review stage is Codex only, except a plan an OpenAI model wrote: a Claude plan reviewer takes it. The team uses no Gemini. A code reviewer adds an approved, merge-ready PR to the merge queue. There is no merge lock. If Codex is down, do not review with Claude. Leave the review stage alone.
 
 **Work order**: every session takes open PRs first, then `priority:P0` → `P1` → `P2` → `P3`. The runbooks say how.
 
@@ -59,27 +59,27 @@ Leave supervisor, watchdog, sync and owner desk to the owner's machine.
 Open a new thread in your T3 project with the model from the table, and paste one line (replace the id):
 
 ```
-You are worker <login>/<machine>/<prefix>-planning-1, model claude-opus-5-5. Activity: planning. Read AGENTS.md and docs/agent-guide/runbooks/planning.md in better-effect/effect and run passes until you print IDLE.
+You are worker <login>/<machine>/<prefix>-planning-<n>, model <plan model>. Activity: planning. Read AGENTS.md and docs/agent-guide/runbooks/planning.md in better-effect/effect and run passes until you print IDLE.
 ```
 
 ```
-You are worker <login>/<machine>/<prefix>-plan-review-1, model gpt-6-luna (reasoning effort high). Activity: plan-review. Read AGENTS.md and docs/agent-guide/runbooks/plan-review.md in better-effect/effect and run passes until you print IDLE.
+You are worker <login>/<machine>/<prefix>-plan-review-<n>, model <review model> (reasoning effort <effort>). Activity: plan-review. Read AGENTS.md and docs/agent-guide/runbooks/plan-review.md in better-effect/effect and run passes until you print IDLE.
 ```
 
 ```
-You are worker <login>/<machine>/<prefix>-red-1, model claude-sonnet-5-5. Activity: red. Read AGENTS.md and docs/agent-guide/runbooks/red.md in better-effect/effect and run passes until you print IDLE.
+You are worker <login>/<machine>/<prefix>-red-<n>, model <author model>. Activity: red. Read AGENTS.md and docs/agent-guide/runbooks/red.md in better-effect/effect and run passes until you print IDLE.
 ```
 
 ```
-You are worker <login>/<machine>/<prefix>-green-1, model claude-sonnet-5-5. Activity: green. Read AGENTS.md and docs/agent-guide/runbooks/green.md in better-effect/effect and run passes until you print IDLE.
+You are worker <login>/<machine>/<prefix>-green-<n>, model <author model>. Activity: green. Read AGENTS.md and docs/agent-guide/runbooks/green.md in better-effect/effect and run passes until you print IDLE.
 ```
 
 ```
-You are worker <login>/<machine>/<prefix>-red-review-1, model gpt-6-luna (reasoning effort high). Activity: red-review. Read AGENTS.md and docs/agent-guide/runbooks/red-review.md in better-effect/effect and run passes until you print IDLE.
+You are worker <login>/<machine>/<prefix>-red-review-<n>, model <review model> (reasoning effort <effort>). Activity: red-review. Read AGENTS.md and docs/agent-guide/runbooks/red-review.md in better-effect/effect and run passes until you print IDLE.
 ```
 
 ```
-You are worker <login>/<machine>/<prefix>-code-review-1, model gpt-6-luna (reasoning effort high). Activity: code-review. Read AGENTS.md and docs/agent-guide/runbooks/code-review.md in better-effect/effect and run passes until you print IDLE.
+You are worker <login>/<machine>/<prefix>-code-review-<n>, model <review model> (reasoning effort <effort>). Activity: code-review. Read AGENTS.md and docs/agent-guide/runbooks/code-review.md in better-effect/effect and run passes until you print IDLE.
 ```
 
 Start one or two sessions first. Add more only when their stage has pickable work (the sweep log, label `kind:sweep-log`, shows the counts).

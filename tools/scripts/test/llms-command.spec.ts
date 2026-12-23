@@ -9,7 +9,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { unreachable } from '@better-effect/core';
+import { panic } from '@better-effect/kernel';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { buildManifest, main, renderLlms } from '../llms.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
@@ -63,13 +64,9 @@ afterEach(() => {
   rs.restoreAllMocks();
 });
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 function readRecord(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  if (!isRecord(parsed)) return unreachable(`${file} is not a JSON object`);
+  if (!isRecord(parsed)) return panic(new TypeError(`${file} is not a JSON object`));
   return parsed;
 }
 
@@ -115,13 +112,13 @@ function valueRoot(limit = 10): string {
 function captureConsole(): { readonly out: () => string[]; readonly all: () => string } {
   const out: string[] = [];
   const all: string[] = [];
-  rs.spyOn(console, 'log').mockImplementation((...parts: unknown[]) => {
-    out.push(parts.join(' '));
-    all.push(parts.join(' '));
-  });
-  rs.spyOn(console, 'error').mockImplementation((...parts: unknown[]) => {
-    all.push(parts.join(' '));
-  });
+  const capture = (method: 'log' | 'error', targets: readonly string[][]): void => {
+    rs.spyOn(console, method).mockImplementation((...parts: unknown[]) => {
+      for (const target of targets) target.push(parts.join(' '));
+    });
+  };
+  capture('log', [out, all]);
+  capture('error', [all]);
   return { out: () => out.join('\n').split('\n'), all: () => all.join('\n') };
 }
 

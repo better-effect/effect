@@ -38,6 +38,12 @@ const KERNEL_HELPER = 'packages/kernel/test/support/classifying-airlock.ts';
 
 const HELPER_SOURCE = 'export const classifyingAirlock = 0;\n';
 
+const COMPANION_PACKAGE = JSON.stringify({
+  name: 'fixture',
+  dependencies: { '@better-effect/core': '1.0.0' },
+  'better-effect': { companions: { [AIRLOCK_RULE]: [KERNEL_HELPER] } },
+});
+
 const HELPER_CHANGED = 'export const classifyingAirlock = 1;\n';
 
 const SPEC_BASE = JSON.stringify({ extends: './tsconfig.json' });
@@ -66,6 +72,7 @@ const AIRLOCK_AND_LATE = [
 const AIRLOCK_FIXED = 'export const subject = 1;\n';
 
 const AIRLOCK_FILES: Readonly<Record<string, string>> = {
+  'package.json': COMPANION_PACKAGE,
   [AIRLOCK_FILE]: AIRLOCK_SOURCE,
   [SPEC_CONFIG]: SPEC_BASE,
   [KERNEL_HELPER]: HELPER_SOURCE,

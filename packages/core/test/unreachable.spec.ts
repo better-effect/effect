@@ -23,7 +23,10 @@ describe('core/unreachable', () => {
   });
 
   it('[DL-122] [DV-03] inside an op the throw is a defect and run does not reject', async () => {
-    const broken = op('broken')(async () => unreachable('x'));
+    const broken = op('broken')(async () => {
+      await Promise.resolve();
+      return unreachable('x');
+    });
     const outcome = await run(broken);
     expect(outcome.kind).toBe('defect');
     const defect = outcome.kind === 'defect' ? outcome.defect : undefined;

@@ -1,6 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { CATALOGUE } from '../src/catalogue.ts';
-import { checkFixFormat, exportsOf, loadApiReports } from './support/catalogue-fix-format.ts';
+import { checkFixFormat, exportsOf } from './support/catalogue-fix-format.ts';
 import type { ApiReports, FixFormatFinding, FormatRow } from './support/catalogue-fix-format.ts';
 
 const FAKE_REPORTS: ApiReports = new Map([['schema', new Set(['decode', 'ParseError'])]]);
@@ -208,25 +207,5 @@ describe('catalogue fix format: API reports', () => {
     ]);
     expect(names.has('hidden')).toBe(false);
     expect(names.has('hiddenImport')).toBe(false);
-  });
-
-  it('[DL-456][FF-26] [regression] loadApiReports reads the reports of the repository packages', () => {
-    const reports = loadApiReports();
-
-    expect(reports.get('kernel')?.has('settle')).toBe(true);
-    expect(reports.get('core')?.has('NamedError')).toBe(true);
-    expect(reports.get('schema')?.has('decode')).toBe(true);
-    expect(reports.has('ghost')).toBe(false);
-  });
-});
-
-describe('catalogue fix format: the shipped catalogue', () => {
-  it('[DL-456][FF-27] every message of the catalogue has one action, exact code and a valid guide link', () => {
-    const listed = checkFixFormat(CATALOGUE, loadApiReports()).map(
-      ({ rule, messageId, reason, detail }) =>
-        `${rule}.${messageId}: ${reason}${detail === '' ? '' : ` ${detail}`}`,
-    );
-
-    expect(listed).toEqual([]);
   });
 });

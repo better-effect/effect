@@ -9,7 +9,7 @@ import {
   fixtureGit,
   isolatedGitEnvironment,
   writeTree,
-} from './support/isolated-git.ts';
+} from '@better-effect/tools-test-support/isolated-git';
 import { SOURCE_CONDITION } from './support/changed-lint.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');

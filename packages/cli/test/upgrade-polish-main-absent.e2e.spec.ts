@@ -8,6 +8,7 @@ import {
   rig,
   unknownOption,
 } from './support/upgrade-polish-main-fixtures.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -17,9 +18,9 @@ describe('upgrade --polish on the real pipeline', () => {
     async () => {
       const dir = await fixture();
       const run = rig(dir, [], { env: { PATH: PATH_FOLDER } });
-      expect(await main(['upgrade', '--polish=gemini', '--no-install', '--no-bench'], run.io)).toBe(
-        ExitCode.USAGE,
-      );
+      expect(
+        await valueOfOp(main(['upgrade', '--polish=gemini', '--no-install', '--no-bench'], run.io)),
+      ).toBe(ExitCode.USAGE);
       expect(run.events).toStrictEqual([{ kind: 'err', text: unknownOption('--polish=gemini') }]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -30,9 +31,9 @@ describe('upgrade --polish on the real pipeline', () => {
     async () => {
       const dir = await fixture();
       const run = rig(dir, []);
-      expect(await main(['upgrade', '--polish', '--no-install', '--no-bench'], run.io)).toBe(
-        ExitCode.USAGE,
-      );
+      expect(
+        await valueOfOp(main(['upgrade', '--polish', '--no-install', '--no-bench'], run.io)),
+      ).toBe(ExitCode.USAGE);
       expect(run.events).toStrictEqual([{ kind: 'err', text: unknownOption('--polish') }]);
     },
     PIPELINE_TEST_TIMEOUT_MS,

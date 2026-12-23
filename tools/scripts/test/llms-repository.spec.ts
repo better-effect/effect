@@ -3,13 +3,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { unreachable } from '@better-effect/core';
+import { panic } from '@better-effect/kernel';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
+import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import ts from 'typescript';
-import { SOURCE_CONDITION, publicEntries } from '../lint-api.ts';
+import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { ApiEntry } from '../lint-api.ts';
 import { buildManifest, renderLlms } from '../llms.ts';
 import type { ApiManifest, ManifestExport } from '../llms.ts';
+import { entriesOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -76,13 +78,9 @@ const EXAMPLE: ApiManifest = {
 
 afterEach(removeFixtureRoots);
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 function readRecord(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  if (!isRecord(parsed)) return unreachable(`${file} is not a JSON object`);
+  if (!isRecord(parsed)) return panic(new TypeError(`${file} is not a JSON object`));
   return parsed;
 }
 
@@ -114,15 +112,9 @@ function valuesOf(manifest: ApiManifest): Readonly<Record<string, unknown>> {
 }
 
 function checkerNames(entries: readonly ApiEntry[]): ReadonlyMap<string, readonly string[]> {
-  const read = ts.readConfigFile(path.join(REPO_ROOT, 'tsconfig.base.json'), (file) =>
-    ts.sys.readFile(file),
-  );
-  const config: unknown = read.config;
-  const raw = isRecord(config) ? config['compilerOptions'] : undefined;
-  const { options } = ts.convertCompilerOptionsFromJson(raw, REPO_ROOT);
-  const program = ts.createProgram(
+  const program = programOf(
     entries.map((entry) => entry.file),
-    options,
+    baseCompilerOptions(REPO_ROOT) ?? {},
   );
   const checker = program.getTypeChecker();
   return new Map(
@@ -170,7 +162,7 @@ function differingValues(entry: ApiEntry, listed: readonly ManifestExport[]): re
 describe('llms on the repository', () => {
   it('[LL-09] on the repository the manifest lists the whole public surface with the shipped values (valid) [CC-15]', () => {
     const manifest = buildManifest(REPO_ROOT);
-    const entries = publicEntries(REPO_ROOT);
+    const entries = entriesOk(REPO_ROOT);
     expect(manifest.packages.map((found) => found.name)).toEqual(
       [...new Set(entries.map((entry) => entry.packageName))].toSorted(),
     );

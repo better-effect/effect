@@ -14,6 +14,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -107,7 +108,9 @@ async function projectWith(files: Readonly<Record<string, string>>): Promise<str
 }
 
 async function codemodOf(dir: string, files: readonly string[]): Promise<CodemodResult> {
-  const result = await runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts);
+  const result = await valueOfOp(
+    runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts),
+  );
   expect(result.errors).toStrictEqual([]);
   return result;
 }
@@ -160,9 +163,9 @@ describe('the report accounts for a site fixed in any pass', () => {
       importStyle: 'packages',
       allowNodeMismatch: false,
       nodeVersion: 'v24.0.0',
-      stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
+      stages: { codemod: async (opts, p) => valueOfOp(runCodemod({ ...opts, plugin }, p)) },
     };
-    await upgrade(options, ports);
+    await valueOfOp(upgrade(options, ports));
     const report = reportOf(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
     expect(report.summary.sites).toBe(6);
     expect(report.summary.byOutcome['fallback']).toBe(1);

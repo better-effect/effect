@@ -1,14 +1,15 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { parseJson, readText } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const ENTRY_PATTERN = /^(\S+)(?: (\S+(?: or newer)?)(?: (.*))?)?$/u;
 const SPEC_PATTERN = /^(\d+(?:\.\d+)*?)(\.x)?( or newer)?$/u;
 const VERSION_PATTERN = /^\d+(?:\.\d+)*$/u;
 const CATALOG_LINE = /^ {2}(?:'([^']+)'|([^\s:']+)): +(?:'([^']+)'|(\S+))\s*$/u;
-const TOOLCHAIN_FILE = 'ai-sdlc/setup/toolchain.md';
+const TOOLCHAIN_FILE = 'ai-sdlc/repository/setup/toolchain.md';
 const MISSING_SECTION = 'toolchain.md has no toolchain heading';
 const UNVERSIONED: ReadonlySet<string> = new Set(['@oxlint/plugins']);
 
@@ -23,10 +24,6 @@ interface Source {
 }
 
 type SourceList = (workspace: Workspace) => readonly Source[];
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function textAt(value: unknown, ...keys: readonly string[]): string | undefined {
   let current = value;

@@ -16,7 +16,7 @@
 
 <do-not>
 
-- Do not start, wake, restart or stop a session. The list of slots starts the workers. Only `restart-a-stuck-slot.md` restarts a slot.
+- Do not start, wake, message or stop a session. The scheduler starts the workers. Only `ai-sdlc/responsibilities/sessions/stop-a-stuck-run.md` stops a run.
 - Do not free the claim. A worker takes it over.
 
 </do-not>
@@ -29,7 +29,7 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/team-tools/sessions.md`
+- `ai-sdlc/common-knowledge/staffing/observer-reports.md`
 - `ai-sdlc/common-knowledge/team-tools/slots.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/limits.md`

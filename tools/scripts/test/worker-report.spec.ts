@@ -1,10 +1,27 @@
-import { describe, expect, it } from '@rstest/core';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from '@rstest/core';
+import { op, run as runOp } from '@better-effect/kernel';
 import type { SessionTelemetry } from '../../../packages/tools/otel-report/src/index.ts';
+import { PickError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
+import type { GhFailure } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
+import {
+  claims,
+  pullsByIssue,
+} from '../../../packages/tools/worker-report/src/airlocks/tracker.ts';
+import type { GhRead } from '../../../packages/tools/worker-report/src/airlocks/tracker.ts';
+import {
+  readTracker,
+  workerReport,
+} from '../../../packages/tools/worker-report/src/worker-report.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 import {
   claimOf,
   detailOfRow,
   diagnose,
   directoryIn,
+  EXIT_FAILURE,
   EXIT_USAGE,
   faultText,
   isAlive,
@@ -22,9 +39,15 @@ import {
   slotRunsOfRows,
   tableOfRows,
   textOfRows,
+  USAGE,
   DEFAULT_DIAGNOSIS_LIMITS,
 } from '../../../packages/tools/worker-report/src/index.ts';
-import type { Claim, Facts, Worktree } from '../../../packages/tools/worker-report/src/index.ts';
+import type {
+  Claim,
+  Environment,
+  Facts,
+  Worktree,
+} from '../../../packages/tools/worker-report/src/index.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;
@@ -90,7 +113,51 @@ function kinds(given: Facts): readonly string[] {
   return diagnose(given).flatMap((row) => row.verdicts.map((verdict) => verdict.kind));
 }
 
+const REPOSITORY = 'org/repo';
+const REFS_PATH = `repos/${REPOSITORY}/git/matching-refs/heads/claim`;
+const PULLS_PATH = `repos/${REPOSITORY}/pulls?state=open&per_page=100`;
+const commentsPath = (issue: number): string =>
+  `repos/${REPOSITORY}/issues/${String(issue)}/comments?per_page=100`;
+const LEASE = 'lease-until=2026-12-14T10:10:00Z';
+
+function claimBody(stage: string, worker: string): string {
+  return JSON.stringify(`CLAIM stage=${stage} worker=${worker} model=m ${LEASE}`);
+}
+
+function unreadable(): ReturnType<GhRead> {
+  return op<{ errors: GhFailure }>('read')(async (ctx) =>
+    Promise.resolve(ctx.fail(new PickError({ message: 'gh failed' }))),
+  );
+}
+
+function answering(answers: Readonly<Record<string, string | undefined>>): {
+  readonly read: GhRead;
+  readonly paths: string[];
+} {
+  const paths: string[] = [];
+  const read: GhRead = (args) => {
+    const requested = args[2] ?? '';
+    paths.push(requested);
+    const answer = answers[requested];
+    return answer === undefined ? unreadable() : op('read')(async () => Promise.resolve(answer));
+  };
+  return { read, paths };
+}
+
+const TRACKER_ANSWERS: Readonly<Record<string, string>> = {
+  [REFS_PATH]: 'refs/heads/claim/green-12\nrefs/heads/claim/red-7\nrefs/heads/other/branch',
+  [commentsPath(12)]: claimBody('green', 'worker-13'),
+  [commentsPath(7)]: claimBody('red', 'worker-5'),
+  [PULLS_PATH]: '30 issue-12\n31 feature-x\n32 issue-7',
+};
+
 describe('worker-report', () => {
+  const folders: string[] = [];
+
+  afterEach(() => {
+    for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+  });
+
   it('[WR-01] joins a session to its worker, issue, branch, PR and worktree through the claim', () => {
     const [row] = diagnose(facts());
     expect(row).toMatchObject({
@@ -378,7 +445,7 @@ describe('worker-report', () => {
     ).toContain('commits not pushed: 1');
   });
 
-  it('[WR-15] parses the options and refuses a bad flag', () => {
+  it('[WR-15] parses the options and refuses a bad flag', async () => {
     expect(parseOptions(['--self'])).toMatchObject({ self: true, tracker: true });
     expect(
       parseOptions(['--window', '30', '--issue', '12', '--no-tracker', '--runs', 'r.json']),
@@ -390,6 +457,96 @@ describe('worker-report', () => {
     });
     expect(parseOptions(['--window', '0'])).toBeUndefined();
     expect(parseOptions(['--issue', 'x'])).toBeUndefined();
-    expect(run(['--nope'], { env: {}, cwd: '/', now: NOW }).code).toBe(EXIT_USAGE);
+    expect(valueOf(await runOp(run(['--nope'], { env: {}, cwd: '/', now: NOW }))).code).toBe(
+      EXIT_USAGE,
+    );
+  });
+
+  it('[WR-18] reads the claims of a repository through one read, the refs first and then the comments of each claim ref in order', async () => {
+    const both = answering(TRACKER_ANSWERS);
+    const found = valueOf(await runOp(claims(REPOSITORY, both.read)));
+    expect(found).toStrictEqual([
+      claim({ issue: 12, stage: 'green', worker: 'worker-13' }),
+      claim({ issue: 7, stage: 'red', worker: 'worker-5' }),
+    ]);
+    expect(both.paths).toStrictEqual([REFS_PATH, commentsPath(12), commentsPath(7)]);
+
+    const skipped = answering({ ...TRACKER_ANSWERS, [commentsPath(7)]: undefined });
+    expect(valueOf(await runOp(claims(REPOSITORY, skipped.read)))).toStrictEqual([
+      claim({ issue: 12, stage: 'green', worker: 'worker-13' }),
+    ]);
+
+    const noRefs = answering({ ...TRACKER_ANSWERS, [REFS_PATH]: undefined });
+    expect(messageOf(await runOp(claims(REPOSITORY, noRefs.read)))).toBe(
+      'the claim refs cannot be read',
+    );
+    expect(noRefs.paths).toStrictEqual([REFS_PATH]);
+  });
+
+  it('[WR-19] maps the issue of each branch named issue-<n> to its open pull, skips any other branch, and gives an empty map when the read fails', async () => {
+    const listed = answering(TRACKER_ANSWERS);
+    expect(valueOf(await runOp(pullsByIssue(REPOSITORY, listed.read)))).toStrictEqual(
+      new Map([
+        [12, 30],
+        [7, 32],
+      ]),
+    );
+    expect(listed.paths).toStrictEqual([PULLS_PATH]);
+    const failed = answering({ ...TRACKER_ANSWERS, [PULLS_PATH]: undefined });
+    expect(valueOf(await runOp(pullsByIssue(REPOSITORY, failed.read)))).toStrictEqual(new Map());
+  });
+
+  it('[WR-20] reads nothing from GitHub for --no-tracker, for a usage error and for --self', async () => {
+    let calls = 0;
+    const counting: GhRead = () => {
+      calls += 1;
+      return unreadable();
+    };
+    const options = parseOptions(['--no-tracker', '--repo', REPOSITORY]);
+    expect(options).toBeDefined();
+    if (options === undefined) return;
+    expect(valueOf(await runOp(readTracker(options, counting)))).toStrictEqual({
+      claims: undefined,
+      pulls: new Map(),
+    });
+    const environment: Environment = { env: {}, cwd: '/', now: NOW, read: counting };
+    expect(valueOf(await runOp(workerReport(['--nope'], environment)))).toStrictEqual({
+      code: EXIT_USAGE,
+      text: USAGE,
+    });
+    const folder = mkdtempSync(path.join(tmpdir(), 'worker-report-'));
+    folders.push(folder);
+    expect(
+      valueOf(await runOp(workerReport(['--self'], { ...environment, cwd: folder }))),
+    ).toStrictEqual({ code: EXIT_FAILURE, text: 'worker-report: not in a git worktree' });
+    expect(calls).toBe(0);
+  });
+
+  it('[WR-21] reads the refs, then the comments, then the pulls, and still gives the pulls when the refs cannot be read', async () => {
+    const options = parseOptions(['--repo', REPOSITORY]);
+    expect(options).toBeDefined();
+    if (options === undefined) return;
+    const both = answering(TRACKER_ANSWERS);
+    expect(valueOf(await runOp(readTracker(options, both.read)))).toStrictEqual({
+      claims: [
+        claim({ issue: 12, stage: 'green', worker: 'worker-13' }),
+        claim({ issue: 7, stage: 'red', worker: 'worker-5' }),
+      ],
+      pulls: new Map([
+        [12, 30],
+        [7, 32],
+      ]),
+    });
+    expect(both.paths).toStrictEqual([REFS_PATH, commentsPath(12), commentsPath(7), PULLS_PATH]);
+
+    const noRefs = answering({ ...TRACKER_ANSWERS, [REFS_PATH]: undefined });
+    expect(valueOf(await runOp(readTracker(options, noRefs.read)))).toStrictEqual({
+      claims: undefined,
+      pulls: new Map([
+        [12, 30],
+        [7, 32],
+      ]),
+    });
+    expect(noRefs.paths).toStrictEqual([REFS_PATH, PULLS_PATH]);
   });
 });

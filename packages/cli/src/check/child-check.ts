@@ -1,8 +1,11 @@
-import { NamedError, panic, settleSync } from '@better-effect/core';
-import { entryPath } from '../airlocks/process.ts';
+import { NamedError, op, panic, settleSync } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
+import { entryPath, executablePath } from '../process-info.ts';
 import type { check } from '../check.ts';
+import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset, CheckResult } from '../types.ts';
-import { EFFECT_PRESETS } from './presets.ts';
+import { FINDING_PREFIX, lintedRules } from './lint.ts';
+import { EFFECT_PRESETS, detectPresets, scopeOf } from './presets.ts';
 
 export const CHILD_CHECK_OUTPUT_LIMIT: number = 64 * 1024 * 1024;
 
@@ -50,11 +53,10 @@ function isPresets(value: unknown): value is readonly CheckPreset[] {
 
 interface ChildReport {
   readonly findings: readonly CheckFinding[];
-  readonly presets?: readonly CheckPreset[];
+  readonly presets: readonly CheckPreset[];
 }
 
 function reportOf(value: unknown): ChildReport | undefined {
-  if (isFindings(value)) return { findings: value };
   if (typeof value !== 'object' || value === null) return undefined;
   const findings: unknown = Reflect.get(value, 'findings');
   const presets: unknown = Reflect.get(value, 'presets');
@@ -66,28 +68,51 @@ function resultOf({ findings, presets }: ChildReport): CheckResult {
     findings,
     warnings: [],
     clean: findings.length === 0,
-    ...(presets === undefined ? {} : { presets }),
+    presets,
     progress: { files: 0, filesWithEffect: 0 },
     exitCode: findings.length === 0 ? 0 : 1,
   };
 }
 
-export const childCheck: typeof check = async (project, _options, ports) => {
-  const entry = entryPath();
-  if (entry === undefined) return failed(0, UNKNOWN_ENTRY_DETAIL);
-  const args = [entry, 'check', '--format=json'];
-  const output = await ports.exec.run(process.execPath, args, project.cwd, {
-    maxBuffer: CHILD_CHECK_OUTPUT_LIMIT,
+function samePresets(left: readonly CheckPreset[], right: readonly CheckPreset[]): boolean {
+  return left.length === right.length && left.every((preset, index) => preset === right[index]);
+}
+
+const scopedReport = (
+  report: ChildReport,
+  cwd: string,
+  files: readonly string[] | undefined,
+  ports: Ports,
+): Op<ChildReport> =>
+  op('scopedReport')(async (ctx): Promise<ChildReport> => {
+    if (files === undefined || files.length === 0) return report;
+    const { presets } = await ctx.use(detectPresets(cwd, ports, scopeOf(cwd, files)));
+    if (samePresets(presets, report.presets)) return report;
+    const linted = await lintedRules(presets);
+    const findings = report.findings.filter(
+      (finding) => !finding.rule.startsWith(FINDING_PREFIX) || linted.has(finding.rule),
+    );
+    return { presets, findings };
   });
-  const detail = output.stderr.trim();
-  if (output.code !== 0 && output.code !== 1) return failed(output.code, detail);
-  const parsed = settleSync(() => {
-    const value: unknown = JSON.parse(output.stdout);
-    return value;
+
+export const childCheck: typeof check = (project, options, ports) =>
+  op('childCheck')(async (ctx): Promise<CheckResult> => {
+    const { files } = options;
+    const entry = entryPath();
+    if (entry === undefined) return failed(0, UNKNOWN_ENTRY_DETAIL);
+    const args = [entry, 'check', '--format=json'];
+    const output = await ports.exec.run(executablePath(), args, project.cwd, {
+      maxBuffer: CHILD_CHECK_OUTPUT_LIMIT,
+    });
+    const detail = output.stderr.trim();
+    if (output.code !== 0 && output.code !== 1) return failed(output.code, detail);
+    const parsed = settleSync(() => {
+      const value: unknown = JSON.parse(output.stdout);
+      return value;
+    });
+    const report = parsed.kind === 'ok' ? reportOf(parsed.value) : undefined;
+    if (report === undefined) {
+      return failed(output.code, detail === '' ? NOT_FINDINGS_DETAIL : detail);
+    }
+    return resultOf(await ctx.use(scopedReport(report, project.cwd, files, ports)));
   });
-  const report = parsed.kind === 'ok' ? reportOf(parsed.value) : undefined;
-  if (report === undefined) {
-    return failed(output.code, detail === '' ? NOT_FINDINGS_DETAIL : detail);
-  }
-  return resultOf(report);
-};

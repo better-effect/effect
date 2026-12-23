@@ -1,6 +1,6 @@
 # A gate fails only in files that match origin/main
 
-. Do these steps before "ask a question":
+When a gate fails only in files that match `origin/main`, do these steps before "ask a question":
 
 1. Run <action>vcs:fetch</action> and <action>vcs:merge-main</action>. Never rebase.
 2. Run the full local preflight again.

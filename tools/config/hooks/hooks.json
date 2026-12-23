@@ -1,0 +1,12 @@
+{
+  "lintScope": {
+    "pattern": "^(?:packages/[^/]+/.+|tools/(?:scripts|lint-local|lint-fixtures/(?:test|clean))/.+|tools/rstest\\.config)\\.ts$",
+    "flags": "s"
+  },
+  "binFolder": "node_modules/.bin",
+  "base": "origin/main",
+  "pushTargets": "lint,typecheck",
+  "buildProject": "lint",
+  "redScopeScript": "tools/scripts/check-red-scope.ts",
+  "oxlintConfig": "tools/config/hooks/oxlint.json"
+}

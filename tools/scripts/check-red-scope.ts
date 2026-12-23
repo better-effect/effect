@@ -3,8 +3,8 @@ import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { settleSync } from '@better-effect/kernel';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
-import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
-import { getJson } from './airlocks/github-io.ts';
+import { git, SHORT_SHA_LENGTH } from '@better-effect/tools-io/git';
+import { getJson } from '@better-effect/tools-io/github-io';
 import { isFrozenPath, nulPaths } from './frozen-diff.ts';
 import { EXIT_ERROR, knowsCommit, mergeBase, refuse, runAsEntry } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
@@ -34,7 +34,7 @@ const UNSPECIFIED_VALUES = new Set(['', 'set', 'unset', 'unspecified']);
 const USAGE =
   'usage: node --conditions=@better-effect/source tools/scripts/check-red-scope.ts [<red-sha>]';
 const HINT =
-  'A stub belongs in tools/scripts/*.ts, packages/*/src or packages/tools/*/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.';
+  'A stub belongs in tools/scripts/*.ts, packages/*/src, packages/tools/*/src or packages/ai-sdlc/tools/*/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.';
 const NOT_CHECKED = 'no RED-SHA line: RED scope is not checked';
 const OUTSIDE_HEADING = 'RED scope (Q42, Q43): files outside RED scope since ';
 const IN_SCOPE_HEADING = 'RED scope (Q42, Q43): all files changed since ';
