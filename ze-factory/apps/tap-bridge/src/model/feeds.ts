@@ -32,6 +32,35 @@ const TITLE_MAX = 90;
 const STAGE_PREFIX = 'stage:';
 const WAIT_PREFIX = 'wait:';
 const DECIDED_PREFIX = 'decided-by:';
+const NOTE_MAX = 140;
+const RESULT_LINE: Readonly<RegExp> = Object.freeze(/^[A-Z][A-Z0-9]+\b/u);
+const BOOKKEEPING: readonly string[] = Object.freeze([
+  'CLAIM',
+  'RELEASED',
+  'TRACE',
+  'CONTRIBUTE',
+  'HEARTBEAT',
+]);
+const STAGE_ORDER: readonly string[] = Object.freeze([
+  'plan',
+  'plan-review',
+  'red',
+  'red-review',
+  'green',
+  'code-review',
+  'merge',
+]);
+const STAGE_WORK: Readonly<Record<string, string>> = Object.freeze({
+  plan: 'a worker writes the plan',
+  'plan-review': 'a reviewer checks the plan',
+  red: 'a worker writes the failing tests',
+  'red-review': 'a reviewer checks the tests',
+  green: 'a worker writes the code',
+  'code-review': 'a reviewer checks the code',
+  merge: 'it waits for the merge',
+  approval: 'it waits for the approval of the owner',
+  decide: 'it waits for a decision',
+});
 const WEB_HOST = 'https://github.com';
 
 export function eventsOf(values: readonly unknown[]): readonly RepoEvent[] {
@@ -69,11 +98,29 @@ function labelsOf(events: readonly RepoEvent[], name: string, prefix: string): r
     .map((event) => (event.label ?? '').slice(prefix.length));
 }
 
-function stageChange(events: readonly RepoEvent[]): readonly string[] {
-  const added = labelsOf(events, 'labeled', STAGE_PREFIX).at(-1);
-  const removed = labelsOf(events, 'unlabeled', STAGE_PREFIX).filter((name) => name !== added);
-  if (added === undefined) return removed.length === 0 ? [] : [`left ${removed.join(', ')}`];
-  return [`${removed.join(', ')}${removed.length === 0 ? '' : ' '}→ **${added}**`];
+function stagesOf(events: readonly RepoEvent[], name: string): readonly RepoEvent[] {
+  return events.filter(
+    (event) => event.event === name && (event.label ?? '').startsWith(STAGE_PREFIX),
+  );
+}
+
+function stageName(event: RepoEvent | undefined): string | undefined {
+  return event?.label?.slice(STAGE_PREFIX.length);
+}
+
+function stageChange(fresh: readonly RepoEvent[], known: readonly RepoEvent[]): readonly string[] {
+  const added = stagesOf(fresh, 'labeled').at(-1);
+  const now = stageName(added);
+  if (added === undefined || now === undefined) return [];
+  const left = stagesOf(fresh, 'unlabeled').findLast((event) => stageName(event) !== now);
+  const earlier = stagesOf(known, 'labeled').findLast((event) => event.id < added.id);
+  const from = stageName(left) ?? stageName(earlier);
+  const doing = STAGE_WORK[now] === undefined ? '' : `: ${STAGE_WORK[now]}`;
+  if (from === undefined || from === now) return [`now in **${now}**${doing}`];
+  const back = STAGE_ORDER.indexOf(now) < STAGE_ORDER.indexOf(from);
+  const bothKnown = STAGE_ORDER.includes(now) && STAGE_ORDER.includes(from);
+  const arrow = back && bothKnown ? `sent back from ${from} to **${now}**` : `${from} → **${now}**`;
+  return [`${arrow}${doing}`];
 }
 
 function waitChange(events: readonly RepoEvent[]): readonly string[] {
@@ -97,32 +144,63 @@ function plain(text: string): string {
     .trim();
 }
 
-function statusLine(events: readonly RepoEvent[], repository: string): readonly string[] {
-  const first = events[0];
-  const changes = [...stageChange(events), ...waitChange(events), ...otherChange(events)];
+function statusLine(
+  fresh: readonly RepoEvent[],
+  known: readonly RepoEvent[],
+  repository: string,
+  note: string | undefined,
+): readonly string[] {
+  const first = fresh[0];
+  const changes = [...stageChange(fresh, known), ...waitChange(fresh), ...otherChange(fresh)];
   if (first === undefined || changes.length === 0) return [];
   const title = plain(first.title);
   const short = title.length > TITLE_MAX ? `${title.slice(0, TITLE_MAX)}…` : title;
   const name = `${first.pull ? 'PR ' : ''}#${String(first.number)}`;
   const link = `${WEB_HOST}/${repository}/issues/${String(first.number)}`;
-  return [`- [**${name}**](${link}) ${changes.join(', ')} — ${short}`];
+  return [
+    `- [**${name}**](${link}) ${changes.join(', ')} — ${short}`,
+    ...(note === undefined ? [] : [`  - last marker: ${note}`]),
+  ];
+}
+
+export type Notes = Readonly<Record<number, string>>;
+
+function noteOf(comment: unknown): readonly [number, string] | undefined {
+  const place = propertyOf(comment, 'issue_url', isString) ?? '';
+  const number = Number(place.slice(place.lastIndexOf('/') + 1));
+  const first = (propertyOf(comment, 'body', isString) ?? '').split('\n')[0] ?? '';
+  const line = plain(first.replace(/^#+\s*/u, ''));
+  const kept = RESULT_LINE.test(line) && !BOOKKEEPING.some((word) => line.startsWith(word));
+  if (!Number.isInteger(number) || number < 1 || !kept) return undefined;
+  return [number, line.length > NOTE_MAX ? `${line.slice(0, NOTE_MAX)}…` : line];
+}
+
+export function notesOf(comments: readonly unknown[]): Notes {
+  const notes: Record<number, string> = {};
+  for (const comment of comments) {
+    const note = noteOf(comment);
+    if (note !== undefined) notes[note[0]] ??= note[1];
+  }
+  return notes;
 }
 
 export function statusText(
   events: readonly RepoEvent[],
   after: number | undefined,
   repository: string,
+  notes: Notes = {},
 ): StatusText {
   const newest = Math.max(after ?? 0, ...events.map((event) => event.id));
   if (after === undefined) return { text: '', after: events.length === 0 ? undefined : newest };
-  const fresh = events
-    .filter((event) => event.id > after && watched(event))
-    .toSorted((left, right) => left.id - right.id);
+  const known = events.filter(watched).toSorted((left, right) => left.id - right.id);
+  const fresh = known.filter((event) => event.id > after);
   const numbers = [...new Set(fresh.map((event) => event.number))];
   const lines = numbers.flatMap((number) =>
     statusLine(
       fresh.filter((event) => event.number === number),
+      known.filter((event) => event.number === number),
       repository,
+      notes[number],
     ),
   );
   return { text: lines.join('\n'), after: newest };

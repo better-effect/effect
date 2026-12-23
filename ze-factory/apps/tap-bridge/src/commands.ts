@@ -439,20 +439,20 @@ async function works(
   return ran.kind === 'ok' && ran.value.code === 0;
 }
 
-async function eventsOfRepository(
+async function listOfRepository(
   input: CommandInput,
-  repository: string,
+  route: string,
 ): Promise<Outcome<readonly unknown[]>> {
   const read = await execOf(input.env)({
     command: 'gh',
-    args: ['api', `repos/${repository}/issues/events?per_page=100`],
+    args: ['api', route],
     timeout: GH_TIMEOUT_MS,
   })({});
   if (read.kind !== 'ok') return read;
-  if (read.value.code !== 0) return failed('gh could not read the events of the repository');
+  if (read.value.code !== 0) return failed('gh could not read the changes of the repository');
   const parsed = parseJson(read.value.stdout);
   if (parsed.kind !== 'ok') return parsed;
-  return isArray(parsed.value) ? done(parsed.value) : failed('gh gave no list of events');
+  return isArray(parsed.value) ? done(parsed.value) : failed('gh gave no list');
 }
 
 async function feedFor(
@@ -478,7 +478,13 @@ async function feedFor(
   );
   return feedOf({
     repository: config.repository,
-    events: async () => eventsOfRepository(input, config.repository),
+    events: async () =>
+      listOfRepository(input, `repos/${config.repository}/issues/events?per_page=100`),
+    comments: async () =>
+      listOfRepository(
+        input,
+        `repos/${config.repository}/issues/comments?sort=created&direction=desc&per_page=100`,
+      ),
     rows: async () => {
       const listed = await host.terminals()({});
       if (listed.kind !== 'ok') return listed;

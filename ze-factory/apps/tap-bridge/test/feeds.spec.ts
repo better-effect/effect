@@ -2,7 +2,14 @@ import { describe, expect, it } from '@rstest/core';
 import { feedOf, roomsOf } from '../src/feeds.ts';
 import type { FeedInput } from '../src/feeds.ts';
 import { RUNNERS_MS, STATUS_MS } from '../src/config.ts';
-import { eventsOf, rosterOf, runnerText, sameRoster, statusText } from '../src/model/feeds.ts';
+import {
+  eventsOf,
+  notesOf,
+  rosterOf,
+  runnerText,
+  sameRoster,
+  statusText,
+} from '../src/model/feeds.ts';
 import type { RosterRow } from '../src/model/feeds.ts';
 import { done, failed } from '../src/model/types.ts';
 import type { ChatLists, Outcome } from '../src/model/types.ts';
@@ -30,18 +37,23 @@ interface World {
   readonly input: FeedInput;
   readonly posts: { role: string; text: string; key: string }[];
   readonly clock: { now: number };
-  readonly feeds: { events: Outcome<readonly unknown[]>; rows: Outcome<readonly RosterRow[]> };
+  readonly feeds: {
+    events: Outcome<readonly unknown[]>;
+    comments: Outcome<readonly unknown[]>;
+    rows: Outcome<readonly RosterRow[]>;
+  };
   readonly fail: { post: boolean };
 }
 
 function world(): World {
   const posts: World['posts'] = [];
   const clock = { now: 1000 };
-  const feeds: World['feeds'] = { events: done([]), rows: done([]) };
+  const feeds: World['feeds'] = { events: done([]), comments: done([]), rows: done([]) };
   const fail = { post: false };
   const input: FeedInput = {
     repository: REPOSITORY,
     events: async () => Promise.resolve(feeds.events),
+    comments: async () => Promise.resolve(feeds.comments),
     rows: async () => Promise.resolve(feeds.rows),
     post: async (role, text, key) => {
       if (fail.post) return Promise.resolve(failed('offline'));
@@ -92,7 +104,7 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     ]);
     expect(statusText(events, 6, REPOSITORY)).toEqual({
       text: [
-        '- [**#107**](https://github.com/owner/name/issues/107) red → **green** — title 7',
+        '- [**#107**](https://github.com/owner/name/issues/107) red → **green**: a worker writes the code — title 7',
         '- [**#108**](https://github.com/owner/name/issues/108) no longer waits for the owner — title 8',
         '- [**PR #109**](https://github.com/owner/name/issues/109) **merged** — title 9',
       ].join('\n'),
@@ -218,5 +230,72 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     expect(await roomsOf(chat, 'r-none')).toEqual(done({ status: undefined, runners: undefined }));
     const broken = lists({ 'list_workspaces:{}': failed('401') });
     expect((await roomsOf(broken, 'r-desk')).kind).toBe('failure');
+  });
+
+  it('[FD-11] a stage change names where the issue came from, also from an older event, and says what happens now (valid)', () => {
+    const at = (id: number, name: string, label: string): unknown => ({
+      id,
+      event: name,
+      label: { name: label },
+      issue: { number: 7, title: 't' },
+    });
+    const older = [at(1, 'labeled', 'stage:plan'), at(2, 'labeled', 'stage:plan-review')];
+    const forward = statusText(eventsOf(older), 1, REPOSITORY).text;
+    expect(forward).toContain('plan → **plan-review**: a reviewer checks the plan — t');
+    const back = statusText(eventsOf([...older, at(3, 'labeled', 'stage:plan')]), 2, REPOSITORY);
+    expect(back.text).toContain('sent back from plan-review to **plan**: a worker writes the plan');
+  });
+
+  it('[FD-12] a stage with no known start says only where the issue is now, and a removed stage alone gives no line (invalid, exceptional)', () => {
+    const now = statusText(eventsOf([event(5, 'labeled', 'stage:approval')]), 1, REPOSITORY);
+    expect(now.text).toContain('now in **approval**: it waits for the approval of the owner');
+    const other = statusText(eventsOf([event(6, 'labeled', 'stage:new-one')]), 1, REPOSITORY);
+    expect(other.text).toContain('now in **new-one** — title 6');
+    const left = statusText(eventsOf([event(7, 'unlabeled', 'stage:plan')]), 1, REPOSITORY);
+    expect(left).toEqual({ text: '', after: 7 });
+  });
+
+  it('[FD-13] the last marker of an issue is its newest comment that starts with a marker word, with no claim, release or trace (valid, invalid, exceptional)', () => {
+    const said = (number: number, body: string): unknown => ({
+      issue_url: `https://api.github.com/repos/owner/name/issues/${String(number)}`,
+      body,
+    });
+    const notes = notesOf([
+      said(105, 'TRACE worker=w1'),
+      said(105, 'CLAIM stage=plan-review worker=w1'),
+      said(105, 'PLAN READY round=4 planner=w2\nmore text'),
+      said(105, 'VERDICT: APPROVED'),
+      said(106, 'thanks, looks good'),
+      said(108, '## Q485: Which cases?'),
+      said(107, `PLAN GAP: ${'x'.repeat(300)}`),
+      { body: 'VERDICT: no issue' },
+      'x',
+    ]);
+    expect(notes[105]).toBe('PLAN READY round=4 planner=w2');
+    expect(notes[106]).toBeUndefined();
+    expect(notes[108]).toBe('Q485: Which cases?');
+    expect(notes[107]).toHaveLength(141);
+    const told = statusText(eventsOf([event(5, 'labeled', 'stage:red')]), 1, REPOSITORY, notes);
+    expect(told.text.split('\n')[1]).toBe('  - last marker: PLAN READY round=4 planner=w2');
+  });
+
+  it('[FD-14] the feed adds the last marker to a status line, and a failed read of the comments keeps the line (valid, exceptional)', async () => {
+    const run = world();
+    run.feeds.events = done([event(5, 'closed')]);
+    const feed = feedOf(run.input);
+    const first = await feed({ after: 1, own: [] });
+    run.feeds.events = done([event(6, 'labeled', 'stage:red'), event(5, 'closed')]);
+    run.feeds.comments = done([
+      { issue_url: 'https://api.github.com/repos/owner/name/issues/106', body: 'PLAN READY' },
+    ]);
+    run.clock.now += STATUS_MS;
+    const second = await feed(first.state);
+    expect(run.posts.at(-1)?.text).toContain('  - last marker: PLAN READY');
+    run.feeds.events = done([event(7, 'labeled', 'stage:green')]);
+    run.feeds.comments = failed('no network');
+    run.clock.now += STATUS_MS;
+    await feed(second.state);
+    expect(run.posts.at(-1)?.text).toContain('now in **green**');
+    expect(run.posts.at(-1)?.text).not.toContain('last marker');
   });
 });

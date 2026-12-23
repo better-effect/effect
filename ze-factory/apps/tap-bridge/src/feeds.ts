@@ -1,6 +1,6 @@
 import { CHANNELS_TOOL, POST_MAX, RUNNERS_MS, STATUS_MS, WORKSPACES_TOOL } from './config.ts';
 import type { Pass } from './bridge.ts';
-import { eventsOf, rosterOf, runnerText, sameRoster, statusText } from './model/feeds.ts';
+import { eventsOf, notesOf, rosterOf, runnerText, sameRoster, statusText } from './model/feeds.ts';
 import type { Roster, RosterRow } from './model/feeds.ts';
 import { blocksOf } from './model/forward.ts';
 import { namedOf, roleChannels } from './model/setup.ts';
@@ -15,6 +15,7 @@ export interface FeedRooms {
 export interface FeedInput {
   readonly repository: string;
   readonly events: () => Promise<Outcome<readonly unknown[]>>;
+  readonly comments: () => Promise<Outcome<readonly unknown[]>>;
   readonly rows: () => Promise<Outcome<readonly RosterRow[]>>;
   readonly post: (role: keyof FeedRooms, text: string, key: string) => Promise<Outcome<void>>;
   readonly now: () => number;
@@ -60,6 +61,17 @@ export function feedOf(input: FeedInput): (state: BridgeState) => Promise<Pass> 
   let last: Roster | undefined;
   let count = 0;
 
+  const noted = async (
+    events: ReturnType<typeof eventsOf>,
+    after: number | undefined,
+    plainText: string,
+  ): Promise<string> => {
+    if (plainText === '') return plainText;
+    const comments = await input.comments();
+    if (comments.kind !== 'ok') return plainText;
+    return statusText(events, after, input.repository, notesOf(comments.value)).text;
+  };
+
   const status = async (state: BridgeState): Promise<Pass> => {
     if (input.now() < statusDue) return { state, failure: undefined };
     statusDue = input.now() + STATUS_MS;
@@ -68,7 +80,9 @@ export function feedOf(input: FeedInput): (state: BridgeState) => Promise<Pass> 
     const first = state.events === undefined;
     const next = statusText(eventsOf(read.value), state.events, input.repository);
     if (next.after === state.events) return { state, failure: undefined };
-    const text = first ? `The bridge watches ${input.repository}. Changes show here.` : next.text;
+    const text = first
+      ? `The bridge watches ${input.repository}. Changes show here.`
+      : await noted(eventsOf(read.value), state.events, next.text);
     const failure = await posted(input, 'status', text, String(next.after));
     return failure === undefined
       ? { state: { ...state, events: next.after }, failure: undefined }
