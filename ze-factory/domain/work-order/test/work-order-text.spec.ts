@@ -4,8 +4,9 @@ import { BODY_MAX } from '../src/result-files.ts';
 import { DATA_RULE } from '../src/order-rules.ts';
 import { rowRules } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
-import { renderFollowUp } from '../src/follow-up-text.ts';
+import { gateExitsText, renderFollowUp } from '../src/follow-up-text.ts';
 import {
+  CODE_FIRST_RULE,
   GATES_RULE,
   READ_TEST_RULE,
   mainCloneRuleOf,
@@ -40,7 +41,7 @@ function orderWith(patch: Parameters<typeof sampleOrder>[0] = {}): string {
   );
 }
 
-describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on', () => {
+describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on, and an order of a code stage tells the model to edit the files of the worktree and to send change with base and message with no patch (ADWX-70, ADWX-71), and its gate follow-up names the edit exit (ADWX-72)', () => {
   it('[ADWX-01] the six headings stand in the order of the template', () => {
     const text = orderWith();
     const at = HEADINGS.map((heading) => text.indexOf(heading));
@@ -611,6 +612,30 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(part.indexOf('check-result')).toBeLessThan(part.indexOf('- `version` 1'));
   });
 
+  it('[ADWX-51] the answer part lists the requests run-tests and run-target; a review or read order has no check-result command in its answer part and a write order keeps it (valid, invalid)', () => {
+    const write = orderWith({});
+    const part = write.slice(write.indexOf('## How you answer'));
+    expect(part).toContain('`run-tests` with `specs`');
+    expect(part).toContain('`run-target` with `target`');
+    for (const patch of [{ worktree: null }, { allowedEffects: ['comment'] }] as const) {
+      const text = orderWith(patch);
+      const answer = text.slice(text.indexOf('## How you answer'));
+      expect(answer).not.toContain('check-result');
+      expect(answer).toContain('checks the file at the intake');
+    }
+    expect(part).toContain('check-result');
+  });
+
+  it('[ADWX-52] an order with a test report input tells the model to read it and to ask the director for other runs (valid)', () => {
+    const text = orderWith({
+      worktree: null,
+      inputs: [{ name: 'test-report.md', path: '/run/inputs/test-report.md', what: 'the report' }],
+    });
+    expect(text).toContain('The director ran the specs and the gates of this stage.');
+    expect(text).toContain('a request `run-tests` or `run-target`');
+    expect(orderWith({ worktree: null, inputs: [] })).not.toContain('The director ran the specs');
+  });
+
   it('[ADWX-26B] an order with no push effect says nothing of a push, a sha of RED READY or commits that are not pushed (invalid)', () => {
     const text = orderWith({ allowedEffects: ['comment'] });
     const part = text.slice(text.indexOf('## How you answer'));
@@ -639,5 +664,70 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).toContain(
       'A run with commits that are not pushed and no `push` before the marker is refused.',
     );
+  });
+
+  const CODE_BASE = 'e'.repeat(40);
+  const codeOrder = (
+    state: 'red' | 'green' | 'plan',
+    over: Parameters<typeof sampleOrder>[0] = {},
+  ) =>
+    sampleOrder({
+      state,
+      workflow: { name: 'Features', expedited: false },
+      worktree: {
+        path: WORKTREE,
+        branch: 'issue-3562',
+        detached: false,
+        baseSha: CODE_BASE,
+      },
+      rules: orderRulesOf(WORKTREE, [HOST_RULE], 'write', state !== 'plan'),
+      ...over,
+    });
+
+  it('[ADWX-70] an order of a red or green stage tells the model to edit the worktree and to send change with base and message, with an example, and asks for no diff text (valid)', () => {
+    for (const state of ['red', 'green'] as const) {
+      const text = renderOrder(codeOrder(state));
+      expect(text).toContain('edit the files of the worktree with your file tools');
+      expect(text).toContain(`Set \`change.base\` to the head that this order names`);
+      expect(text).toContain('Send no patch.');
+      expect(text).toContain('- `change`, only with `needs-input`, no effects and no requests:');
+      expect(text).toContain(
+        `{"outcome":"needs-input","effects":[],"change":{"base":"${CODE_BASE}","message":"Add the parser for the plan file"}}`,
+      );
+      expect(text).toContain(`1. ${CODE_FIRST_RULE}`);
+      expect(text).not.toContain('unified diff');
+      expect(text).not.toContain('diff --git');
+      expect(text).not.toContain('change.patch');
+      expect(text).not.toContain(WRITE_FIRST_RULE);
+    }
+  });
+
+  it('[ADWX-71] an order of a plan stage, an order with no workflow and an order with no worktree have no change lines (invalid, exceptional)', () => {
+    expect(renderOrder(codeOrder('plan'))).not.toContain('Example of a change');
+    expect(renderOrder(codeOrder('plan'))).not.toContain('edit the files of the worktree');
+    const { workflow, ...unflowed } = codeOrder('green');
+    expect(workflow).toBeDefined();
+    expect(renderOrder(unflowed)).not.toContain('Example of a change');
+    const bare = renderOrder(codeOrder('green', { worktree: null, rules: READ_ONLY_RULES }));
+    expect(bare).not.toContain('Example of a change');
+  });
+
+  it('[ADWX-72] the gate follow-up of a code stage names the edit exit, and the one of another stage keeps the old exit (valid, invalid)', () => {
+    const cause = {
+      kind: 'gate',
+      gate: 'clean-room',
+      round: 1,
+      effectsDone: 0,
+      findings: [],
+    } as const;
+    const code = renderFollowUp(codeOrder('green'), 2, cause);
+    expect(code).toContain(
+      'Your exits: edit the files of the worktree and send `change` again, with the head that the director named as `base`, or end with `blocked` and a cause that starts with `gate not mine: clean-room:`',
+    );
+    expect(code).not.toContain('change the tree and commit');
+    expect(renderFollowUp(codeOrder('plan'), 2, cause)).toContain(
+      'Your exits: change the tree and commit',
+    );
+    expect(gateExitsText('plan-base', true)).toBe(gateExitsText('plan-base'));
   });
 });

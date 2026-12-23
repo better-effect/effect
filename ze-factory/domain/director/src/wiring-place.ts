@@ -3,6 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
 import type { RunRecord, StateError } from '@better-effect/zf-model';
+import { editableTreeOf } from '@better-effect/zf-sessions';
 import { runFilesOf } from '@better-effect/zf-state';
 import { gitDirGuardOf, unsafePathWhyOf } from '@better-effect/zf-harness-contract';
 import type { HarnessPlace } from '@better-effect/zf-harness-contract';
@@ -116,6 +117,28 @@ export function placeOfFacts(
   return why === undefined
     ? placeWith({ root, writable, confine, guard })
     : { kind: 'refused', why };
+}
+
+export interface ReplyFacts {
+  readonly mainClone: string;
+  readonly commonDir: string;
+  readonly runDir: string;
+  readonly root: string;
+  readonly editable: string | undefined;
+}
+
+export function replyPlaceOf(facts: ReplyFacts): HarnessPlace {
+  const { runDir, editable } = facts;
+  return {
+    root: runDir,
+    writable: editable === undefined ? [runDir] : [runDir, editable],
+    readOnly:
+      editable === undefined
+        ? [facts.mainClone, facts.commonDir, facts.root]
+        : [facts.mainClone, facts.commonDir, path.join(editable, '.git')],
+    confine: true,
+    textReply: true,
+  };
 }
 
 function gitDirOf(c: WiringContext, folder: string): Op<string | undefined, StateError> {
@@ -260,13 +283,13 @@ export function placeFor(
         const launchPlace = (): HarnessPlace | undefined => {
           if (record.role !== 'worker' || run.orderDigest === undefined) return verdict.place;
 
-          const place: HarnessPlace = {
-            root: run.runDir,
-            writable: [run.runDir],
-            readOnly: [c.plan.mainClone, c.commonDir, verdict.place.root],
-            confine: true,
-            textReply: true,
-          };
+          const place = replyPlaceOf({
+            mainClone: c.plan.mainClone,
+            commonDir: c.commonDir,
+            runDir: run.runDir,
+            root: verdict.place.root,
+            editable: editableTreeOf(run),
+          });
           if (unsafePathWhyOf(place) === undefined) return place;
           c.deps.log.event({
             slot,

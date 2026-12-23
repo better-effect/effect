@@ -576,4 +576,37 @@ describe('agent-director docs: unit tests generated from this BDD description: G
       'x.md: the task has no step 1',
     ]);
   });
+
+  it('[ADDOC-16] no step of a responsibility, a route, a task or a command file tells a worker model to run the spec, the tests or a pnpm command: the director runs every command, and the steps say read the report or ask with run-tests or run-target (valid, invalid)', () => {
+    const order: Readonly<RegExp> =
+      /(?:^|[-.:] |\. )(?:Run|Rerun) (?:the|each|that|this|your) (?:specs?|tests?|test suites?)\b|\b[Rr]un `pnpm/u;
+    const folders = [
+      RESPONSIBILITIES,
+      ROUTES,
+      'ai-sdlc/tasks',
+      'ai-sdlc/common-knowledge/commands',
+    ];
+    const filesOf = (folder: string): readonly string[] =>
+      readdirSync(path.join(REPO_ROOT, folder), { withFileTypes: true }).flatMap((entry) => {
+        if (entry.isDirectory()) {
+          return filesOf(`${folder}/${entry.name}`);
+        }
+        return entry.name.endsWith('.md') ? [`${folder}/${entry.name}`] : [];
+      });
+    const found = folders.flatMap(filesOf).flatMap((file) =>
+      read(file)
+        .split('\n')
+        .flatMap((line, at) => (order.test(line) ? [`${file}:${String(at + 1)}`] : [])),
+    );
+    expect(found).toStrictEqual([]);
+    expect(order.test('- Run the spec. This step is an explicit request to run the tests.')).toBe(
+      true,
+    );
+    expect(order.test('- Run the tests of the project.')).toBe(true);
+    expect(order.test('Then run `pnpm nx run x:test`.')).toBe(true);
+    expect(
+      order.test('- Ask the director to run the tests of the project with a `run-tests` request.'),
+    ).toBe(false);
+    expect(order.test('- Read the report of the run of the spec.')).toBe(false);
+  });
 });

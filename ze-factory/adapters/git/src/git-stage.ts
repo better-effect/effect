@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
-import type { Op, SyncResult } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { readText } from '@better-effect/tools-io';
 import type { GitError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
@@ -19,7 +19,7 @@ import {
   removeStageFolder,
   removeStaleStages,
 } from './airlocks/stage-files.ts';
-import { gitFailure, trimmed } from './git-call.ts';
+import { gitFailure, settled, trimmed } from './git-call.ts';
 import type { GitOut, GitRaw } from './git-call.ts';
 import { linesOf } from './git-parse.ts';
 import type { AdminTools } from './git-admin.ts';
@@ -65,10 +65,6 @@ export interface StageInput {
 interface Opened {
   readonly cwd: string;
   readonly words: readonly string[];
-}
-
-function settled<A>(result: SyncResult<A, GitError>): Op<A, GitError> {
-  return async () => Promise.resolve(result);
 }
 
 function attributeWords(emptyTree: string): readonly string[] {

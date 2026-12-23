@@ -1,3 +1,5 @@
+import type { ResultRequest } from '@better-effect/zf-model';
+
 export const RUN_TARGETS: readonly string[] = Object.freeze(['test', 'typecheck', 'lint', 'build']);
 export const MAX_RUN_SPECS = 10;
 export const PATCH_MAX = 262_144;
@@ -37,6 +39,7 @@ export function targetProblem(target: string): string | undefined {
 export interface RunTestsFields {
   readonly specs: readonly string[];
   readonly at?: string | undefined;
+  readonly base?: string | undefined;
   readonly patch?: string | undefined;
 }
 
@@ -54,6 +57,9 @@ export function runTestsProblems(request: RunTestsFields): readonly string[] {
     ...request.specs.map(specProblem),
     request.at === undefined ? undefined : atProblem(request.at),
     request.patch === '' ? 'the patch is empty' : undefined,
+    request.at !== undefined && request.base !== undefined
+      ? 'at and base go not together'
+      : undefined,
   ];
   const own = found.filter((item): item is string => item !== undefined);
   return own.length === 0 ? [] : [`${own.join('; ')}. ${RUN_TESTS_ALLOWED}`];
@@ -86,4 +92,17 @@ export function targetLogName(
   target: string,
 ): string {
   return `target-runs/r${String(round)}-${String(ordinal)}-${project}-${target}.log`;
+}
+
+function problemsOfRequest(request: ResultRequest): readonly string[] {
+  if (request.kind === 'run-tests') return runTestsProblems(request);
+  return request.kind === 'run-target' ? runTargetProblems(request) : [];
+}
+
+export function runRequestProblemsOf(
+  requests: readonly ResultRequest[],
+): readonly { readonly path: string; readonly message: string }[] {
+  return requests.flatMap((request, index) =>
+    problemsOfRequest(request).map((message) => ({ path: `/requests/${String(index)}`, message })),
+  );
 }

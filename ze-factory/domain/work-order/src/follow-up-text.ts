@@ -1,3 +1,4 @@
+import { STAGES } from '@better-effect/tools-pick';
 import type { GateFinding, OrderInput, WorkOrder } from '@better-effect/zf-model';
 import { DATA_RULE } from './order-rules.ts';
 
@@ -93,8 +94,11 @@ function findingPart(found: GateFinding): readonly string[] {
   return [`- ${found.what}${end}${logs}`, ...exit];
 }
 
-export function gateExitsText(gate: string): string {
+export function gateExitsText(gate: string, editing = false): string {
   if (gate === PLAN_BASE_GATE) return PLAN_BASE_EXITS;
+  if (editing) {
+    return `Your exits: edit the files of the worktree and send \`change\` again, with the head that the director named as \`base\`, or end with \`blocked\` and a cause that starts with \`gate not mine: ${gate}:\`, with the record of a blocked case. A result with no new change gets the same failure back at once, with no gate run.`;
+  }
   return `Your exits: change the tree and commit, or end with \`blocked\` and a cause that starts with \`gate not mine: ${gate}:\`, with the record of a blocked case. A result with no new commit gets the same failure back at once, with no gate run.`;
 }
 
@@ -108,7 +112,7 @@ function gatePart(
     `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}).`,
     ...shown.flatMap(findingPart),
     ...(more > 0 ? [`and ${String(more)} more findings: read the logs`] : []),
-    gateExitsText(cause.gate),
+    gateExitsText(cause.gate, STAGES[order.state]?.code === true),
     gateEffectsText(cause.effectsDone),
   ];
 }

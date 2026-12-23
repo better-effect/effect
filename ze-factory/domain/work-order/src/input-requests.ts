@@ -278,7 +278,7 @@ interface All {
 function answerAll(
   context: RequestContext,
   run: RequestRun,
-  input: { readonly requests: readonly InputRequest[]; readonly round: number },
+  given: { readonly requests: readonly InputRequest[]; readonly round: number },
 ): Op<All | { readonly kind: 'stopped' }, StateError> {
   return op<{ errors: StateError }>('answer-all')(async (ctx) => {
     const list: InputFile[] = [];
@@ -287,13 +287,13 @@ function answerAll(
     let searches = 0;
     let runs = 0;
     let scratch: Scratched | undefined;
-    for (const request of input.requests) {
+    for (const request of given.requests) {
       askedList.push(askedOf(request));
       if (request.kind === 'search') searches += 1;
       if (isRunRequest(request)) runs += 1;
       const step = await ctx.use(
         answerOne(context, run, request, {
-          round: input.round,
+          round: given.round,
           ordinal: request.kind === 'search' ? searches : runs,
         }),
       );

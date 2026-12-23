@@ -6,6 +6,7 @@ import type { HarnessFactory } from '../src/contract.ts';
 import type { HarnessPlace, HarnessStartInput, SandboxSupport } from '../src/contract.ts';
 import {
   addDirsOf,
+  extraDirsOf,
   foldersOf,
   gitDirGuardOf,
   readOnlyOf,
@@ -75,7 +76,7 @@ const CONFINING: HarnessFactory = withStart('writes-confined', ({ model, place }
   ...(place.confine ? ['-c', quotedRules(place, false, true)] : []),
 ]);
 
-describe('kit place cases: unit tests generated from this BDD description: Given the contract kit and a plugin that builds its start command from a place with a root and writable folders, When the kit cases 23, 24, 25 and 26 run, Then a plugin that names the root and each writable folder as whole words passes (HCK-17), a plugin that splits a path with a space or names a path that is not the root or a writable folder fails case 23 with the path (HCK-18), a confining plugin that leaves a writable folder out or gives the same command for another writable set fails case 24 (HCK-19), and a plugin that names a path for an empty writable set or a relative path fails case 25 (HCK-20); a plugin that keeps a confining word, a writable folder or the same command for a place that is not confined fails case 26 (HCK-22), and the place helpers keep absolute paths only, without repeats (HCK-21); a plugin may carry a writable folder as a quoted string inside one config word, and a bare path joined into a word still fails (HCK-23); a confining plugin names each read-only path as a read rule and never as a write rule (HCK-24), a free plugin never names it (HCK-25), a quoted path counts only as a key of an inline table (HCK-26), and the helpers of the read-only list, the git directory guard and the unsafe path check give exact values (HCK-27)', () => {
+describe('kit place cases: unit tests generated from this BDD description: Given the contract kit and a plugin that builds its start command from a place with a root and writable folders, When the kit cases 23, 24, 25 and 26 run, Then a plugin that names the root and each writable folder as whole words passes (HCK-17), a plugin that splits a path with a space or names a path that is not the root or a writable folder fails case 23 with the path (HCK-18), a confining plugin that leaves a writable folder out or gives the same command for another writable set fails case 24 (HCK-19), and a plugin that names a path for an empty writable set or a relative path fails case 25 (HCK-20); a plugin that keeps a confining word, a writable folder or the same command for a place that is not confined fails case 26 (HCK-22), and the place helpers keep absolute paths only, without repeats (HCK-21), and the extra folders word each writable folder but the root (HCK-28); a plugin may carry a writable folder as a quoted string inside one config word, and a bare path joined into a word still fails (HCK-23); a confining plugin names each read-only path as a read rule and never as a write rule (HCK-24), a free plugin never names it (HCK-25), a quoted path counts only as a key of an inline table (HCK-26), and the helpers of the read-only list, the git directory guard and the unsafe path check give exact values (HCK-27)', () => {
   it('[HCK-17] a plugin that names the root and each writable folder as whole words passes the three place cases, and a plugin with no sandbox that ignores the place passes too (valid)', async () => {
     expect(await failures(CONFINING)).toStrictEqual({});
     expect(await failures(withStart('none', ({ model }) => ['-m', model]))).toStrictEqual({});
@@ -342,5 +343,17 @@ describe('kit place cases: unit tests generated from this BDD description: Given
     expect(rootWordsOf({ root: 'kit/root', writable: [], confine: true }, '--cwd')).toStrictEqual(
       [],
     );
+  });
+
+  it('[HCK-28] the extra folders are the writable folders that are not the root, as add-dir words, and a place that is not confined or has only the root has none (valid, invalid, exceptional)', () => {
+    const place: HarnessPlace = {
+      root: '/kit/run',
+      writable: ['/kit/run', '/kit/tree', 'relative/dir', '/kit/tree', SPACED],
+      confine: true,
+    };
+    expect(extraDirsOf(place)).toStrictEqual(['--add-dir', '/kit/tree', '--add-dir', SPACED]);
+    expect(extraDirsOf({ ...place, confine: false })).toStrictEqual([]);
+    expect(extraDirsOf({ ...place, writable: ['/kit/run'] })).toStrictEqual([]);
+    expect(extraDirsOf({ ...place, writable: [] })).toStrictEqual([]);
   });
 });

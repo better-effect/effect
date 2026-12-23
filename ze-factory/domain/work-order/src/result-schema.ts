@@ -41,7 +41,7 @@ export const RESULT_SCHEMA = Object.freeze(
       change: {
         type: 'object',
         additionalProperties: false,
-        required: ['base', 'message', 'patch'],
+        required: ['base', 'message'],
         properties: {
           base: { type: 'string', pattern: '^[a-f0-9]{40}$' },
           message: { type: 'string', maxLength: 200 },
@@ -211,6 +211,7 @@ export const RESULT_SCHEMA = Object.freeze(
               kind: { const: 'run-tests' },
               specs: { type: 'array', maxItems: 10, items: text(FILE_MAX) },
               at: text(40),
+              base: { enum: ['origin/main', 'issue-branch', 'issue-branch-merged-with-main'] },
               patch: text(262144),
             },
             ['specs'],

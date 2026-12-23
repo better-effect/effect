@@ -12,7 +12,7 @@ import { packageText, removeWorkspaces, workspaceWith } from './support/ze-facto
 afterEach(removeWorkspaces);
 
 describe('ze-factory layers: unit tests generated from this BDD description: Given the package.json files and the director sources under ze-factory, When the domain order, the harness and adapter siblings and the director imports are checked, Then each domain package depends only on earlier domain packages, no harness or adapter depends on one of its own group, and the director depends on no adapter, harness or app and imports no node I/O module (ZFL-01, ZFL-02, ZFL-03, ZFL-04, ZFL-05), and no contracts package lists a support, domain, adapters, apps, harnesses or tools package under dependencies (ZFL-06, ZFL-07, ZFL-08)', () => {
-  it('[ZFL-01] the dependencies of every domain package name only domain packages earlier in the order heavy-queue, process-rules, state, run-report, eligibility, claims, worktrees, work-order, effects, gates, sessions, jobs, director (valid)', () => {
+  it('[ZFL-01] the dependencies of every domain package name only domain packages earlier in the order heavy-queue, process-rules, state, run-report, eligibility, claims, worktrees, gates, work-order, effects, sessions, jobs, director (valid)', () => {
     expect(readPackages().filter((found) => found.group === 'domain')).toHaveLength(13);
     expect(domainOrderProblems()).toStrictEqual([]);
   });

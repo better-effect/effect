@@ -31,7 +31,7 @@ async function ask(exec: Exec): Promise<ExecOutput | undefined> {
   return result.kind === 'ok' ? result.value : panic(new Error(`no value: ${result.kind}`));
 }
 
-describe('harness output retry: unit tests generated from this BDD description: Given a harness command whose answer can be lost, When the check asks for its output, Then a lost answer is asked again up to three times with a growing wait, an answer at any try is returned, a binary that is not installed is asked once because it cannot come back within the wait, and three lost answers give no output', () => {
+describe('harness output retry: unit tests generated from this BDD description: Given a harness command whose answer can be lost, When the check asks for its output, Then a lost answer is asked again up to three times with a growing wait, an answer at any try is returned, and three lost answers give no output', () => {
   it('[HOR-01] one lost answer is asked again and the second answer is returned (valid)', async () => {
     const fake = execOf([undefined, GOOD]);
     expect(await ask(fake.exec)).toStrictEqual(GOOD);
@@ -50,19 +50,19 @@ describe('harness output retry: unit tests generated from this BDD description: 
     expect(fake.calls()).toBe(OUTPUT_TRIES);
   });
 
-  it('[HOR-04] an answer with a non-zero exit code is an answer and is not asked again (exceptional)', async () => {
-    const bad: ExecOutput = { code: 1, stdout: '', stderr: 'not logged in' };
-    const fake = execOf([bad, GOOD]);
-    expect(await ask(fake.exec)).toStrictEqual(bad);
-    expect(fake.calls()).toBe(1);
-  });
-
-  it('[HOR-05] a binary that is not installed is asked once with no wait, and a timeout is asked again (exceptional)', async () => {
+  it('[HOR-05] a program that is not installed is asked once, and a timeout is asked again (exceptional)', async () => {
     const absent = execOf([], 'not-installed');
     expect(await ask(absent.exec)).toBeUndefined();
     expect(absent.calls()).toBe(1);
     const slow = execOf([undefined, GOOD], 'timeout');
     expect(await ask(slow.exec)).toStrictEqual(GOOD);
     expect(slow.calls()).toBe(2);
+  });
+
+  it('[HOR-04] an answer with a non-zero exit code is an answer and is not asked again (exceptional)', async () => {
+    const bad: ExecOutput = { code: 1, stdout: '', stderr: 'not logged in' };
+    const fake = execOf([bad, GOOD]);
+    expect(await ask(fake.exec)).toStrictEqual(bad);
+    expect(fake.calls()).toBe(1);
   });
 });

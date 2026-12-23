@@ -14,11 +14,11 @@
 
 <do>
 
-- Check that the new case of the first commit fails for the right reason. Run it in a scratch worktree (ask for one with the outcome `needs-input` and the request `scratch-worktree` with the base `issue-branch`) detached at that commit, not by a reset of your review worktree.
-- Check that every case passes at the last commit.
+- Check that the new case of the first commit fails for the right reason. Ask for a run at that commit with a `run-tests` request and `at` set to it: the director runs the spec in a scratch worktree detached at that commit and writes the report.
+- Check in `inputs/test-report.md` that every case passes at the last commit.
 - Check that the fix is the planned one.
 - Or check that the one commit has the evidence that the plan names.
-- The runner ran the changed-lint check on the last commit before the push. Do not run it again.
+- The runner ran the changed-lint check on the last commit before the push. Read its log in `inputs/gate-logs/`.
 
 </do>
 

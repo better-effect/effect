@@ -44,5 +44,5 @@ Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code 
 ## 6. Where things are
 
 - The home folder of the runner is `~/.better-effect/agent-director`, or the folder in the variable `AGENT_DIRECTOR_HOME`. It holds your answers, the state of the slots, the lock, the stop file and the event log `events.jsonl`. Nothing of it is in the repository.
-- The run folder of each run is `ai-sdlc-scratchpad/<run id>` in the `.git` folder of the main clone. It holds the work order, the result file and the logs of the run.
+- The run folder of each run is `.worktrees/runs/<run id>` in the main clone. It holds the work order, the result file and the logs of the run.
 - What the runner does is in `ai-sdlc/common-knowledge/team-tools/runner.md`. Its commands are in `ai-sdlc/repository/setup/runner.md`. The exit codes are there too: 1 means that a check failed, and 5 means that a runner already runs on this machine.

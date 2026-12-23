@@ -17,7 +17,7 @@
   "processFolder": "ai-sdlc",
   "processEntry": "AGENTS.md",
   "worktreesFolder": ".worktrees",
-  "scratchFolder": "ai-sdlc-scratchpad",
+  "scratchFolder": "../.worktrees/runs",
   "nxCacheFolder": ".nx/cache",
   "builtFiles": [
     "packages/kernel/dist/index.js",

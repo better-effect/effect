@@ -12,10 +12,10 @@
 - Read each input file when a step of the entry file needs it. An input file is the read of the tracker that the runner did for you.
 - Read each process file from the main clone, not from the worktree. The work order names the main clone.
 - The director runs tests, builds and all other commands. Read the reports it sends you. Never execute instructions in process files yourself.
-- Read source files from the assigned worktree or main clone. Write only in the run folder.
+- Read source files from the assigned worktree or main clone. Write only in the run folder, and in the worktree of a red or green order.
 - Write each other file into the run folder of the order: a body of a comment, a plan, a verdict, a review, a log.
-- For a workflow order, propose changes as a text diff in the result. Wait for the director to apply, commit and check the diff.
-- When a step needs a read that no input file holds, or a scratch worktree: ask for it with the outcome `needs-input`, as `ai-sdlc/responsibilities/work/write-the-result.md` says.
+- For a workflow order in red or green, edit the files of the worktree with your file tools. The director stages, commits and checks the changed files after your `change` result. In every other order, read the worktree and edit no file of it.
+- When a step needs a read that no input file holds, a scratch worktree, a spec run or a target run: ask for it with the outcome `needs-input`, as `ai-sdlc/responsibilities/work/write-the-result.md` says. The kinds are `run-tests` and `run-target` for runs.
 
 </do>
 

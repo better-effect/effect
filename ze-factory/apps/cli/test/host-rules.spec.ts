@@ -77,8 +77,8 @@ describe('worker rules of the session host: unit tests generated from this BDD d
         ),
     );
     expect(readOnly.join('\n')).toContain('Push is not an effect of this state.');
-    expect(readOnly.at(-2)).toBe(
-      'Run a test, a build or a measurement only in a scratch worktree.',
+    expect(readOnly.at(-2)?.startsWith('The director runs every command: tests, builds,')).toBe(
+      true,
     );
     expect(readOnly[0]).not.toBe(write[0]);
   });

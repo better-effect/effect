@@ -16,7 +16,12 @@ import type { Claimed } from '@better-effect/zf-claims';
 import { prepareOrder } from '../src/work-order.ts';
 import { nextFollowUpIndex, writeFollowUp } from '../src/order-write.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
-import { orderRulesOf, WRITE_FIRST_RULE, READ_ONLY_FIRST_RULE } from '../src/order-rules.ts';
+import {
+  CODE_FIRST_RULE,
+  orderRulesOf,
+  WRITE_FIRST_RULE,
+  READ_ONLY_FIRST_RULE,
+} from '../src/order-rules.ts';
 import { parseWorkOrder } from '../src/work-order-schema.ts';
 import {
   realTables,
@@ -53,7 +58,7 @@ import type { MemoryFolder } from '@better-effect/zf-state/testkit';
 
 const HOST_RULE = 'Do not touch a terminal of the session host that you did not open.';
 const RED_WORKTREE = '/main/.worktrees/red-12';
-const ORDER_RULES = orderRulesOf(RED_WORKTREE, [HOST_RULE]);
+const ORDER_RULES = orderRulesOf(RED_WORKTREE, [HOST_RULE], 'write', true);
 const READ_ONLY_RULES = orderRulesOf(null, [HOST_RULE]);
 
 const APPROVED = (sha: string, stage: string): string =>
@@ -567,7 +572,7 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(out.kind === 'ordered' ? out.order.facts.frozenSha : '').toBe('abc1234');
   });
 
-  it('[ADWO-31] the rules follow the kind of the order: a read-only plan order and a plan-review order get the read-only first rule, a red order with a worktree gets the work-in-the-worktree rule', async () => {
+  it('[ADWO-31] the rules follow the kind of the order: a read-only plan order and a plan-review order get the read-only first rule, a red or green order with a worktree gets the edit-the-worktree rule', async () => {
     const rulesOf = async (state: WorkState): Promise<readonly string[]> => {
       const { out } = await prepare({ state });
       return out.kind === 'ordered' ? out.order.rules : [];
@@ -575,6 +580,8 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(await rulesOf('plan')).toStrictEqual(READ_ONLY_RULES);
     expect(await rulesOf('plan-review')).toStrictEqual(READ_ONLY_RULES);
     expect(await rulesOf('red')).toStrictEqual(ORDER_RULES);
+    expect((await rulesOf('green'))[0]).toBe(CODE_FIRST_RULE);
+    expect((await rulesOf('red'))[0]).toBe(CODE_FIRST_RULE);
     const { b } = await prepare({ state: 'plan' });
     const text = b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`) ?? '';
     expect(text.split('\n')).toContain(`1. ${READ_ONLY_FIRST_RULE}`);

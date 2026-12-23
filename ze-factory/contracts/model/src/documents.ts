@@ -282,6 +282,7 @@ export type ResultRequest =
       readonly kind: 'run-tests';
       readonly specs: readonly string[];
       readonly at?: string;
+      readonly base?: 'origin/main' | 'issue-branch' | 'issue-branch-merged-with-main';
       readonly patch?: string;
     }
   | {
@@ -295,7 +296,7 @@ export interface OffPath {
   readonly missing: string;
 }
 export interface ResultFile {
-  readonly change?: { readonly base: string; readonly patch: string; readonly message: string };
+  readonly change?: { readonly base: string; readonly patch?: string; readonly message: string };
   readonly verification?: string;
   readonly version: 1;
   readonly runId: string;

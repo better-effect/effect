@@ -26,6 +26,7 @@ import {
   parentsOfCommit,
 } from './git-merge-check.ts';
 import { pushShaOf } from './git-push.ts';
+import { editMethods } from './git-edit.ts';
 import { stageMethods } from './git-stage.ts';
 import { ignoredOf, isMissingFile, linesOf, processesOf, worktreesOf } from './git-parse.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
@@ -314,6 +315,7 @@ export function gitPort(input: GitInput): GitPort {
       guard: refuseWith,
       diffWords: diffArgsOf(true, []),
     }),
+    ...editMethods({ checked }),
     configFindings,
     pushSha: pushShaOf({
       mainClone,
