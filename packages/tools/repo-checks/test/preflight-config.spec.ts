@@ -47,4 +47,25 @@ describe('[preflight-config] the preflight groups of this repository', () => {
     const manifest = readFileSync(path.join(REPO_ROOT, ROOT_MANIFEST), 'utf8');
     expect(manifest).toContain('"preflight": "nx run tools-preflight:run"');
   });
+
+  it('[PF-19] the repository group runs generated-paths and every target of the action repository-gates', () => {
+    const repository = settings()?.groups.find((group) => group.name === 'repository');
+    expect(repository).toBeDefined();
+    const args = repository?.args ?? [];
+    const targetIndex = args.indexOf('-t');
+    const configured = args[targetIndex + 1]?.split(',') ?? [];
+    const guide = readFileSync(
+      path.join(REPO_ROOT, 'ai-sdlc/repository/setup/build.md'),
+      'utf8',
+    );
+    const match = guide.match(
+      /^- `repository-gates`: `pnpm nx run-many -t ([\w,-]+) -p tools`[^\n]*$/m,
+    );
+    expect(match).not.toBeNull();
+    const documented = match?.[1]?.split(',') ?? [];
+    const message = `configured: ${configured.join(',')}; documented: ${documented.join(',')}`;
+    expect(configured, message).toEqual(
+      expect.arrayContaining([...documented, 'generated-paths', 'lint-api', 'docs-samples']),
+    );
+  });
 });

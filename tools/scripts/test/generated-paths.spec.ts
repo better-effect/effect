@@ -380,4 +380,24 @@ describe('generated-paths', () => {
     expect(missing).toContain(project);
     expect(missing).toContain('tool:nx');
   });
+
+  it('[GP-18] the local preflight action repository-gates lists generated-paths and nothing else new', () => {
+    const guide = textOf(REPO_ROOT, 'ai-sdlc/repository/setup/build.md');
+    const match = guide.match(
+      /^- `repository-gates`: `pnpm nx run-many -t ([\w,-]+) -p tools`[^\n]*$/m,
+    );
+    expect(match).not.toBeNull();
+    const line = match?.[0] ?? '';
+    const list = match?.[1] ?? '';
+    expect(list.split(',')).toContain('generated-paths');
+    expect(list.split(',')).toEqual([
+      'format-check',
+      'boundaries',
+      'clean-room',
+      'changed-lint',
+      'pr-size',
+      'generated-paths',
+    ]);
+    expect(line).not.toContain('--skip-nx-cache');
+  });
 });
