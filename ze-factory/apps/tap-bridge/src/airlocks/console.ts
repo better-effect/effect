@@ -14,7 +14,11 @@ const BORDER = Object.freeze({
 export function askLine(question: string, secret: boolean): Op<string, BridgeError> {
   return airlock(BORDER)(async (signal) => {
     if (!stdin.isTTY) {
-      return Promise.reject(new BridgeError({ message: `no terminal to ask: ${question.trim()}` }));
+      return Promise.reject(
+        new BridgeError({
+          message: `this command must ask you something, and it has no terminal. Open a terminal window and run it there. It wanted to ask: ${question.trim()}`,
+        }),
+      );
     }
     const silent = new Writable({
       write: (_chunk, _encoding, callback) => {

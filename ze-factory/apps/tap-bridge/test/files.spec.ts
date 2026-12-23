@@ -60,14 +60,18 @@ describe('files of the bridge: unit tests generated from this BDD description: G
     expect(Object.isFrozen(COMMANDS)).toBe(true);
   });
 
-  it('[FI-04] the channels command with no config fails and names the file, and a run with no config and no terminal fails with no exception (exceptional)', async () => {
+  it('[FI-04] the channels command with no config fails and names the file, and a run on a machine with none of the programs prints the checks and stops (exceptional)', async () => {
     const home = folder();
     const outcome = await channelsCommand(input(home));
     expect(outcome.kind === 'ok' ? '' : messageOf(outcome)).toBe(
       `no config at ${path.join(home, FILES.config)}`,
     );
-    const run = await runCommand(input(home));
-    expect(run.kind === 'ok' ? '' : messageOf(run)).toBe('no terminal to ask');
+    const run = { ...input(home), env: { PATH: home } };
+    const outcome2 = await runCommand(run);
+    expect(outcome2.kind === 'ok' ? '' : messageOf(outcome2)).toBe(
+      'the machine is not ready: do the steps above',
+    );
+    expect(run.printed.at(-1)).toContain('RESULT: 4 of 4 checks are MISSING');
   });
 
   it('[FI-05] a command with a config that is not JSON or not complete fails (invalid)', async () => {

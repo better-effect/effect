@@ -27,3 +27,7 @@ export { answersOf, pairedAuthor, unanswered, withAnswer } from './model/setup.t
 export type { Answers } from './model/setup.ts';
 export { readyConfig } from './setup.ts';
 export type { SetupInput } from './setup.ts';
+export { allOk, reportOf, stepOf } from './model/guide.ts';
+export type { Check } from './model/guide.ts';
+export { checksOf, preflight } from './preflight.ts';
+export type { PreflightInput } from './preflight.ts';

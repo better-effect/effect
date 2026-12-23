@@ -6,22 +6,11 @@ export type Answers = Readonly<Record<string, string>>;
 export const ASKED: readonly string[] = Object.freeze(['endpoint', 'roomId', 'repository']);
 
 export const QUESTIONS: Answers = Object.freeze({
-  endpoint: 'The https address of the MCP endpoint of the chat: ',
-  roomId: 'The id of the channel for the question desk: ',
-  repository: 'The repository of the team, as owner/name: ',
-  githubToken: 'The fine-grained GitHub token (the input is hidden): ',
+  endpoint: 'Address of the chat (https://...): ',
+  roomId: 'Id of the channel: ',
+  repository: 'Repository (owner/name): ',
+  githubToken: 'GitHub token (hidden): ',
 });
-
-export const TOKEN_HELP: readonly string[] = Object.freeze([
-  'The session needs a fine-grained GitHub token for one repository:',
-  'Issues read and write, Contents read, and no other permission.',
-  'Make it at https://github.com/settings/personal-access-tokens/new',
-]);
-
-export const PAIR_HELP: readonly string[] = Object.freeze([
-  'Post this code in the channel, as yourself, as one message with no other text:',
-  'The bridge then takes orders only from the member who posted it.',
-]);
 
 export function answersOf(value: unknown): Answers {
   if (!isRecord(value)) return {};

@@ -20,10 +20,10 @@ const TOKEN: ChatToken = {
   resource: 'https://chat.example/mcp',
 };
 const ANSWERS: Readonly<Record<string, string>> = {
-  'The https address of the MCP endpoint of the chat: ': 'https://chat.example/mcp',
-  'The id of the channel for the question desk: ': 'room-1',
-  'The repository of the team, as owner/name: ': 'better-effect/effect',
-  'The fine-grained GitHub token (the input is hidden): ': GITHUB_TOKEN,
+  'Address of the chat (https://...): ': 'https://chat.example/mcp',
+  'Id of the channel: ': 'room-1',
+  'Repository (owner/name): ': 'better-effect/effect',
+  'GitHub token (hidden): ': GITHUB_TOKEN,
 };
 
 interface World {
@@ -105,7 +105,8 @@ describe('one-command setup: unit tests generated from this BDD description: Giv
       ownerId: 'user-owner',
     });
     expect(readFileSync(path.join(run.home, FILES.githubToken), 'utf8').trim()).toBe(GITHUB_TOKEN);
-    expect(run.printed).toContain(`    ${CODE}`);
+    expect(run.printed).toContain(`  THE CODE: ${CODE}`);
+    expect(run.printed.filter((line) => line.startsWith('STEP: '))).toHaveLength(6);
   });
 
   it('[SU-02] the config and the GitHub token are files for the owner only (valid)', async () => {
@@ -149,8 +150,8 @@ describe('one-command setup: unit tests generated from this BDD description: Giv
     const config = await readyConfig(run.input);
     expect(config.kind).toBe('ok');
     expect(run.questions.map((asked) => asked.question)).toEqual([
-      'The id of the channel for the question desk: ',
-      'The fine-grained GitHub token (the input is hidden): ',
+      'Id of the channel: ',
+      'GitHub token (hidden): ',
     ]);
     expect(run.signIns).toEqual([]);
   });
@@ -171,7 +172,7 @@ describe('one-command setup: unit tests generated from this BDD description: Giv
     const run = world({
       answers: {
         ...ANSWERS,
-        'The https address of the MCP endpoint of the chat: ': 'http://x/mcp',
+        'Address of the chat (https://...): ': 'http://x/mcp',
       },
     });
     const config = await readyConfig(run.input);
@@ -184,7 +185,7 @@ describe('one-command setup: unit tests generated from this BDD description: Giv
 
   it('[SU-07] an answer that is no GitHub token is refused and no token file is written (invalid)', async () => {
     const run = world({
-      answers: { ...ANSWERS, 'The fine-grained GitHub token (the input is hidden): ': 'nope' },
+      answers: { ...ANSWERS, 'GitHub token (hidden): ': 'nope' },
     });
     const config = await readyConfig(run.input);
     expect(config.kind === 'ok' ? '' : messageOf(config)).toBe('that is not a GitHub token');

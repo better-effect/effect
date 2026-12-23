@@ -21,11 +21,13 @@ import {
   WHERE_LABEL,
 } from './config.ts';
 import { channelPlan } from './model/channels.ts';
+import { stepOf } from './model/guide.ts';
 import { isOwner, localConfigOf } from './model/local-config.ts';
 import type { LocalConfig } from './model/local-config.ts';
 import { firstPromptOf, hookSettingsOf, isToken, mcpConfigOf } from './model/session-files.ts';
 import { done, EMPTY_STATE, failed } from './model/types.ts';
 import type { BridgeState, ChatPort, Outcome } from './model/types.ts';
+import { preflight } from './preflight.ts';
 import { readyConfig } from './setup.ts';
 import { signIn } from './sign-in.ts';
 import { spoolPort } from './spool.ts';
@@ -184,22 +186,39 @@ async function setUp(input: CommandInput): Promise<Outcome<LocalConfig>> {
   });
 }
 
+async function works(
+  input: CommandInput,
+  command: string,
+  args: readonly string[],
+): Promise<boolean> {
+  const ran = await execOf(input.env)({ command, args: [...args], timeout: GH_TIMEOUT_MS })({});
+  return ran.kind === 'ok' && ran.value.code === 0;
+}
+
 export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
-  const config = await setUp(input);
-  if (config.kind !== 'ok') return config;
-  const owner = await ownerRuns(input, config.value);
-  if (owner.kind !== 'ok') return owner;
-  const command = await startCommand(input.home, config.value);
-  if (command.kind !== 'ok') return command;
   const host = DEFAULT_SESSION_HOST.connect({
     command: DEFAULT_SESSION_HOST.defaultCommand,
     exec: execOf(input.env),
     harnessOf: () => undefined,
     instance: instanceIDOf(input.home),
   });
+  const ready = await preflight({
+    print: input.print,
+    works: async (command, args) => works(input, command, args),
+    hostWorks: async () => (await host.terminals()({})).kind === 'ok',
+    hostFix: [DEFAULT_SESSION_HOST.texts.installFix, DEFAULT_SESSION_HOST.texts.startFix],
+  });
+  if (ready.kind !== 'ok') return ready;
+  const config = await setUp(input);
+  if (config.kind !== 'ok') return config;
+  const owner = await ownerRuns(input, config.value);
+  if (owner.kind !== 'ok') return owner;
+  const command = await startCommand(input.home, config.value);
+  if (command.kind !== 'ok') return command;
   const session = await ensureSession(host, input, command.value);
   if (session.kind !== 'ok') return session;
   const stateFile = path.join(input.home, FILES.state);
+  for (const line of stepOf('ready')) input.print(line);
   await runBridge(
     {
       chat: chatOf(input.home, config.value),

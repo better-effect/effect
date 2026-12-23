@@ -4,6 +4,7 @@ import { makeDirectory, parseJson } from '@better-effect/tools-io';
 import { readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
 import { newEntries } from './bridge.ts';
 import { FILES, PAIR_TRIES, POLL_MS } from './config.ts';
+import { stepOf } from './model/guide.ts';
 import { localConfigOf } from './model/local-config.ts';
 import type { LocalConfig } from './model/local-config.ts';
 import type { ChatToken } from './model/oauth.ts';
@@ -12,9 +13,7 @@ import {
   answersOf,
   ASKED,
   pairedAuthor,
-  PAIR_HELP,
   QUESTIONS,
-  TOKEN_HELP,
   unanswered,
   withAnswer,
 } from './model/setup.ts';
@@ -48,6 +47,7 @@ async function stored(file: string): Promise<Outcome<Answers>> {
 async function asked(input: SetupInput, start: Answers): Promise<Outcome<Answers>> {
   let answers = start;
   for (const key of unanswered(answers, ASKED)) {
+    for (const line of stepOf(key)) input.print(line);
     const answer = await input.ask(QUESTIONS[key] ?? `${key}: `, false);
     if (answer.kind !== 'ok') return answer;
     answers = withAnswer(answers, key, answer.value);
@@ -65,8 +65,8 @@ async function tokenReady(input: SetupInput, repository: string): Promise<Outcom
   const text = await readTextFile(file)({});
   if (text.kind !== 'ok') return text;
   if (isToken((text.value ?? '').trim())) return done(undefined);
-  for (const line of TOKEN_HELP) input.print(line);
-  input.print(`The repository is ${repository}.`);
+  for (const line of stepOf('githubToken')) input.print(line);
+  input.print(`  The repository of the team is ${repository}.`);
   const answer = await input.ask(QUESTIONS['githubToken'] ?? '', true);
   if (answer.kind !== 'ok') return answer;
   if (!isToken(answer.value)) return failed('that is not a GitHub token');
@@ -78,6 +78,7 @@ async function signedIn(input: SetupInput, endpoint: string): Promise<Outcome<vo
   const text = await readTextFile(file)({});
   if (text.kind !== 'ok') return text;
   if (text.value !== undefined) return done(undefined);
+  for (const line of stepOf('signIn')) input.print(line);
   const token = await input.signIn(endpoint);
   return token.kind === 'ok' ? input.saveToken(file, token.value) : token;
 }
@@ -88,9 +89,8 @@ async function paired(input: SetupInput, config: LocalConfig): Promise<Outcome<s
   if (old.kind !== 'ok') return old;
   let cursor = Math.max(0, ...old.value.map((entry) => entry.seq));
   const code = input.code();
-  input.print(PAIR_HELP[0] ?? '');
-  input.print(`    ${code}`);
-  input.print(PAIR_HELP[1] ?? '');
+  for (const line of stepOf('pair')) input.print(line);
+  input.print(`  THE CODE: ${code}`);
   for (let tries = 0; tries < PAIR_TRIES && input.running(); tries += 1) {
     await input.sleep(POLL_MS);
     const fresh = await newEntries(chat, cursor);
