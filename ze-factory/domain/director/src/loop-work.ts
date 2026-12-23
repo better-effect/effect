@@ -18,6 +18,7 @@ import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { prepareClaimed, recordOf, startBeatOf } from './loop-finish.ts';
 import { countOf } from './loop-run.ts';
 import { slotTask } from './loop-slot.ts';
+import { finishWaitOver } from './finish-retry.ts';
 import { noteStartTiming } from './start-timing.ts';
 import { coreHealthOf } from './watch.ts';
 
@@ -52,8 +53,9 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
       return drivenInPeace(record.phase, memory);
     case 'launched':
     case 'running':
-    case 'finishing':
       return true;
+    case 'finishing':
+      return finishWaitOver(memory, record.slot, now);
     default:
       return record.phase satisfies never;
   }
