@@ -16,6 +16,8 @@ import { namedOf, roleChannels } from './model/setup.ts';
 import { done, messageOf } from './model/types.ts';
 import type { BridgeState, ChatLists, Outcome } from './model/types.ts';
 
+const BLOCK_GAP = '\n\n';
+
 export interface FeedRooms {
   readonly status: string | undefined;
   readonly runners: string | undefined;
@@ -57,7 +59,9 @@ async function posted(
   text: string,
   name: string,
 ): Promise<string | undefined> {
-  for (const [index, part] of blocksOf(text, POST_MAX).entries()) {
+  const blocks = role === 'status' ? text.split(BLOCK_GAP) : [text];
+  const parts = blocks.flatMap((block) => blocksOf(block, POST_MAX));
+  for (const [index, part] of parts.entries()) {
     const sent = await input.post(role, part, input.keyOf(`${role}-${name}`, index));
     if (sent.kind !== 'ok') return `${role}: ${messageOf(sent)}`;
   }

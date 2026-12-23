@@ -238,6 +238,22 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     });
   });
 
+  it('[FD-21] each changed issue is its own message of the status channel, each with its own key, and the first roster stays one message (valid, exceptional)', async () => {
+    const run = world();
+    run.feeds.events = done([event(5, 'closed')]);
+    run.feeds.rows = done([row('w1'), row('w2')]);
+    const feed = feedOf(run.input);
+    const first = await feed({ after: 1, own: [] });
+    expect(run.posts.filter((post) => post.role === 'runners')).toHaveLength(1);
+    run.posts.length = 0;
+    run.feeds.events = done([event(7, 'reopened'), event(6, 'closed'), event(5, 'closed')]);
+    run.clock.now += STATUS_MS;
+    await feed(first.state);
+    const told = run.posts.filter((post) => post.role === 'status');
+    expect(told.map((post) => post.text.split('\n').at(-1))).toEqual(['*title 6*', '*title 7*']);
+    expect(new Set(told.map((post) => post.key)).size).toBe(2);
+  });
+
   it('[FD-09] a failed read or a failed post is the failure of the feed and keeps the state for the next try (exceptional)', async () => {
     const run = world();
     run.feeds.events = failed('no network');
