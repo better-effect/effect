@@ -1,7 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
-  APPROVED_HINT,
   AUTHOR_STATES,
   BLOCKED_REASON,
   candidates,
@@ -18,7 +17,13 @@ import {
 import { vendorOf } from './vendors.ts';
 import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
-import { approvedOpen, verdictAfter, withdrawnAfter } from './approved-open.ts';
+import {
+  AUTHOR_MARKERS,
+  approvedHint,
+  approvedOpen,
+  verdictAfter,
+  withdrawnAfter,
+} from './approved-open.ts';
 import { markerOf, newest } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
@@ -32,13 +37,6 @@ interface Read {
   readonly markers: readonly Marker[];
   readonly claim: string;
 }
-
-const AUTHOR_MARKERS: ReadonlyMap<string, readonly [string, string]> = new Map([
-  ['plan-review', ['PLAN READY', 'planner']],
-  ['red-review', ['RED READY', 'worker']],
-  ['code-review', ['GREEN READY', 'worker']],
-  ['merge', ['GREEN READY', 'worker']],
-]);
 
 const LEASE_CAP_FACTOR = 2;
 
@@ -283,7 +281,7 @@ function workerReason(
 }
 function hintOf(candidate: Candidate, markers: readonly Marker[], claim: string): string {
   if (claim === 'stale') return STALE_HINT;
-  return approvedOpen(candidate, markers) ? APPROVED_HINT : '';
+  return approvedHint(candidate, markers);
 }
 function readinessReason(candidate: Candidate): string {
   if (!candidate.pull) return 'Review requires an open PR';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
-import { APPROVED_HINT } from '@better-effect/tools-pick';
+import { APPROVED_HINT, UNMOVED_HINT } from '@better-effect/tools-pick';
 import type { Pick } from '@better-effect/tools-pick';
 import { checkLine } from '../src/candidate-check.ts';
 import type { CheckInput, LineCheck } from '../src/candidate-check.ts';
@@ -106,7 +106,7 @@ async function checked(input: CheckInput): Promise<LineCheck> {
   return result.value;
 }
 
-describe('candidate of an approved code review: unit tests generated from this BDD description: Given an item in code review whose newest verdict is APPROVED on its head, When checkLine reads the item on fresh data for a worker, Then a reviewer of another vendor passes, so that a run takes the item and the route moves it on; the author and a worker of the vendor of the author are refused as before; a verdict that requests changes is refused for everybody; and Given the cooldown that each end of a run with a waiting hand-off sets, Then cheapSkip skips the approved line until the cooldown ends, so that no slot claims the same waiting item again and again', () => {
+describe('candidate of an approved code review: unit tests generated from this BDD description: Given an item in code review, plan review or red review whose newest verdict is APPROVED (in code review on its head; in the two other stages while the label did not move), When checkLine reads the item on fresh data for a worker, Then a reviewer of another vendor passes, so that a run takes the item and the route moves it on; the author and a worker of the vendor of the author are refused as before; a verdict that requests changes is refused for everybody; and Given the cooldown that each end of a run with a waiting hand-off sets, Then cheapSkip skips the approved line until the cooldown ends, so that no slot claims the same waiting item again and again', () => {
   it('[ADCA-99] a reviewer of another vendor passes the fresh check of an item with an approved verdict (valid)', async () => {
     const result = await checked(inputOf('VERDICT: APPROVED', OTHER, 'gpt-6-luna'));
     expect(result.kind).toBe('pass');
@@ -163,5 +163,61 @@ describe('candidate of an approved code review: unit tests generated from this B
         WINDOW,
       ),
     ).toBeUndefined();
+  });
+
+  it('[ADCA-103] plan review and red review with an approved verdict pass the fresh check for a reviewer of another vendor, and are refused for the author and for a worker of the vendor of the author (valid, invalid)', async () => {
+    const readyOf = {
+      'plan-review': `PLAN READY round=1 planner=${AUTHOR} model=claude-opus-5-5`,
+      'red-review': `RED READY round=1 worker=${AUTHOR} model=claude-opus-5-5 sha=${HEAD}`,
+    } as const;
+    for (const stage of ['plan-review', 'red-review'] as const) {
+      const comments = [
+        comment(1, '2026-12-18T09:00:10Z', readyOf[stage]),
+        comment(
+          2,
+          '2026-12-18T09:10:10Z',
+          `VERDICT: APPROVED\nstage=${stage} reviewer=${OTHER} sha=${HEAD}`,
+        ),
+      ];
+      const base = inputOf('VERDICT: APPROVED', OTHER, 'gpt-6-luna');
+      const input = (workerID: string, model: string): CheckInput => ({
+        ...base,
+        line: { ...lineOf(UNMOVED_HINT), state: stage, pull: undefined },
+        snapshot: sampleSnapshot({
+          issue: redIssue(7, [`stage:${stage}`]),
+          issueComments: comments,
+        }),
+        worker: {
+          agentId: workerID,
+          model,
+          vendor: model.startsWith('gpt-') ? 'OpenAI' : 'Anthropic',
+        },
+      });
+      expect((await checked(input(OTHER, 'gpt-6-luna'))).kind).toBe('pass');
+      expect((await checked(input(AUTHOR, 'claude-opus-5-5'))).kind).toBe('skip');
+      expect((await checked(input('octo/mbp/worker-third', 'claude-sonnet-5-5'))).kind).toBe(
+        'skip',
+      );
+    }
+  });
+
+  it('[ADCA-104] a line of plan review or red review that carries the unmoved hint is skipped while the cooldown of the unmoved end runs, and is free after it (valid, exceptional)', () => {
+    const running: Cooldown = {
+      issue: 7,
+      until: isoOf(SAMPLE_TIME + 1_800_000),
+      why: 'handed-off',
+      failures: 0,
+    };
+    const slot = sampleSlot();
+    for (const state of ['plan-review', 'red-review']) {
+      const line = { ...lineOf(UNMOVED_HINT), state, pull: undefined };
+      const held = sampleState({ cooldowns: [running], slots: [slot] });
+      expect(cheapSkip(line, slot, held, new Set(), WINDOW)?.code).toBe('cooldown');
+      const ended = sampleState({
+        cooldowns: [{ ...running, until: isoOf(SAMPLE_TIME - 1000) }],
+        slots: [slot],
+      });
+      expect(cheapSkip(line, slot, ended, new Set(), WINDOW)).toBeUndefined();
+    }
   });
 });

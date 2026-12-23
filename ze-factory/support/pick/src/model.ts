@@ -54,6 +54,7 @@ export const LATE_ROUND = 3;
 export const STALE_HINT = 'free claim ref: delete it, then claim';
 export const OWN_HINT = 'your claim: continue at its step';
 export const APPROVED_HINT = 'approved: move to merge when the checks pass';
+export const UNMOVED_HINT = 'approved: the label did not move';
 const CLOSES_LINE: Readonly<RegExp> = Object.freeze(/^closes #([1-9]\d*)[ \t]*$/iu);
 export const DEFAULT_LEASE_MS = 1_800_000;
 export interface Issue {

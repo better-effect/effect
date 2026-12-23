@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { APPROVED_HINT, choose } from '../src/index.ts';
+import { APPROVED_HINT, UNMOVED_HINT, choose } from '../src/index.ts';
 import type { Board, Comment, Details, Issue, Pick, PullRequest, Worker } from '../src/index.ts';
 import { valueOf } from './support/results.ts';
 
@@ -97,7 +97,7 @@ async function seen(
   };
 }
 
-describe('pick approved verdict: unit tests generated from this BDD description: Given an item in code review whose newest verdict after the latest author marker is APPROVED, When the pick lists the item, Then it stays a candidate with the hint that names the move to merge, so that a run takes it and the route decides; a verdict of CHANGES_REQUESTED, an approved verdict of plan review or red review, an approved verdict of a waiver run, and every review rule that bars the worker still end the listing as before; a newer author marker, a newer MERGE WITHDRAWN marker and an untrusted verdict give no approved hint; and a PR with a check that still runs is not listed, so that no slot takes the same waiting item again and again', () => {
+describe('pick approved verdict: unit tests generated from this BDD description: Given an item in code review whose newest verdict after the latest author marker is APPROVED, When the pick lists the item, Then it stays a candidate with the hint that names the move to merge, so that a run takes it and the route decides; a verdict of CHANGES_REQUESTED, an approved verdict of a waiver run, and every review rule that bars the worker still end the listing as before; and Given an item in plan review or red review whose newest verdict after the author marker is APPROVED while the stage label stays, Then it stays a candidate with the hint that the label did not move, so that the repair line of the route runs and writes no second verdict, while a verdict that asks for changes still ends the listing; a newer author marker, a newer MERGE WITHDRAWN marker and an untrusted verdict give no approved hint; and a PR with a check that still runs is not listed, so that no slot takes the same waiting item again and again', () => {
   it('[PK-105] an approved verdict after the latest ready marker keeps the item a candidate and gives the approved hint (valid)', async () => {
     const { picks } = await seen([ready(-30 * MIN), approved(-10 * MIN)]);
     expect(picks.map((pick) => pick.number)).toStrictEqual([1]);
@@ -136,17 +136,67 @@ describe('pick approved verdict: unit tests generated from this BDD description:
     expect((await seen(comments)).picks.map((pick) => pick.hint)).toStrictEqual(['']);
   });
 
-  it('[PK-111] an approved verdict of plan review or red review still ends the listing, because the reviewer swaps the label in the same result (invalid)', async () => {
+  it('[PK-111] an approved verdict of plan review or red review keeps the item a candidate with the hint that the label did not move, so that the repair line of the route runs (valid)', async () => {
     const plan = [
       at(-30 * MIN, 'PLAN READY round=1 planner=author-1 model=claude-opus-5-5'),
       at(-10 * MIN, 'VERDICT: APPROVED\nstage=plan-review reviewer=other sha=abc'),
     ];
-    expect((await seen(plan, { stage: 'plan-review' })).picks).toStrictEqual([]);
+    const planPicks = (await seen(plan, { stage: 'plan-review' })).picks;
+    expect(planPicks.map((pick) => pick.hint)).toStrictEqual([UNMOVED_HINT]);
     const red = [
       at(-30 * MIN, 'RED READY round=1 worker=author-1 model=claude-opus-5-5 sha=abc'),
       at(-10 * MIN, 'VERDICT: APPROVED\nstage=red-review reviewer=other sha=abc'),
     ];
-    expect((await seen(red, { stage: 'red-review' })).picks).toStrictEqual([]);
+    const redPicks = (await seen(red, { stage: 'red-review' })).picks;
+    expect(redPicks.map((pick) => pick.hint)).toStrictEqual([UNMOVED_HINT]);
+  });
+
+  it('[PK-117] a verdict that asks for changes in plan review or red review still ends the listing, and a newer author marker, a waived verdict and a newer withdrawal give no unmoved hint (invalid, exceptional)', async () => {
+    const planReady = at(-30 * MIN, 'PLAN READY round=1 planner=author-1 model=claude-opus-5-5');
+    const planVerdict = (extra: string): Comment =>
+      at(-10 * MIN, `VERDICT: ${extra}\nstage=plan-review reviewer=other sha=abc`);
+    const plan = { stage: 'plan-review' };
+    expect((await seen([planReady, planVerdict('CHANGES_REQUESTED')], plan)).picks).toStrictEqual(
+      [],
+    );
+    const newer = at(-5 * MIN, 'PLAN READY round=2 planner=author-1 model=claude-opus-5-5');
+    const reopened = await seen([planReady, planVerdict('APPROVED'), newer], plan);
+    expect(reopened.picks.map((pick) => pick.hint)).toStrictEqual(['']);
+    const waived = at(
+      -10 * MIN,
+      'VERDICT: APPROVED\nstage=plan-review reviewer=other independence=waived sha=abc',
+    );
+    const waiver = { ...REVIEWER, sameVendorAllowed: true };
+    expect((await seen([planReady, waived], { ...plan, worker: waiver })).picks).toStrictEqual([]);
+    expect((await seen([planReady, waived], plan)).picks.map((pick) => pick.hint)).toStrictEqual([
+      '',
+    ]);
+    const stopped = at(-5 * MIN, 'MERGE WITHDRAWN sha=abc');
+    expect(
+      (await seen([planReady, planVerdict('APPROVED'), stopped], plan)).picks.map(
+        (pick) => pick.hint,
+      ),
+    ).toStrictEqual(['']);
+  });
+
+  it('[PK-118] the independence rules hold for the repair of plan review and red review: the author and a worker of the vendor of the author are barred (invalid)', async () => {
+    const ruled: Worker = { ...REVIEWER, vendorRules: [{ prefix: 'gpt', vendor: 'OpenAI' }] };
+    const verdict = at(-10 * MIN, 'VERDICT: APPROVED\nstage=plan-review reviewer=other sha=abc');
+    const planBy = (planner: string, model: string): Comment =>
+      at(-30 * MIN, `PLAN READY round=1 planner=${planner} model=${model}`);
+    const plan = { stage: 'plan-review', worker: ruled };
+    expect(
+      (await seen([planBy('worker-1', 'claude-opus-5-5'), verdict], plan)).picks,
+    ).toStrictEqual([]);
+    expect((await seen([planBy('author-1', 'gpt-6-sol'), verdict], plan)).picks).toStrictEqual([]);
+    expect((await seen([planBy('author-1', 'claude-opus-5-5'), verdict], plan)).picks).toHaveLength(
+      1,
+    );
+    const redVerdict = at(-10 * MIN, 'VERDICT: APPROVED\nstage=red-review reviewer=other sha=abc');
+    const redBy = at(-30 * MIN, 'RED READY round=1 worker=worker-1 model=claude-opus-5-5 sha=abc');
+    expect(
+      (await seen([redBy, redVerdict], { stage: 'red-review', worker: ruled })).picks,
+    ).toStrictEqual([]);
   });
 
   it('[PK-112] the author of the change, a worker of the vendor of the author, and a repeat reviewer of a late round may not take the approve step (invalid)', async () => {

@@ -1,9 +1,20 @@
+import { APPROVED_HINT, UNMOVED_HINT } from './model.ts';
+import type { Candidate } from './model.ts';
 import { newest } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
-import type { Candidate } from './model.ts';
 
-const REVIEW_STATE = 'code-review';
-const READY_WORD = 'GREEN READY';
+export const AUTHOR_MARKERS: ReadonlyMap<string, readonly [string, string]> = new Map([
+  ['plan-review', ['PLAN READY', 'planner']],
+  ['red-review', ['RED READY', 'worker']],
+  ['code-review', ['GREEN READY', 'worker']],
+  ['merge', ['GREEN READY', 'worker']],
+]);
+
+const REVIEW_STATES: readonly string[] = Object.freeze([
+  'plan-review',
+  'red-review',
+  'code-review',
+]);
 
 export function verdictAfter(markers: readonly Marker[], readyWord: string): Marker | undefined {
   const ready = newest(markers, readyWord);
@@ -19,8 +30,14 @@ export function withdrawnAfter(markers: readonly Marker[], verdict: Marker): boo
 }
 
 export function approvedOpen(candidate: Candidate, markers: readonly Marker[]): boolean {
-  if (candidate.state !== REVIEW_STATE) return false;
-  const verdict = verdictAfter(markers, READY_WORD);
+  if (!REVIEW_STATES.includes(candidate.state)) return false;
+  const readyWord = AUTHOR_MARKERS.get(candidate.state)?.[0];
+  const verdict = readyWord === undefined ? undefined : verdictAfter(markers, readyWord);
   if (verdict === undefined || !verdict.approved) return false;
   return verdict.fields.get('independence') !== 'waived' && !withdrawnAfter(markers, verdict);
+}
+
+export function approvedHint(candidate: Candidate, markers: readonly Marker[]): string {
+  if (!approvedOpen(candidate, markers)) return '';
+  return candidate.state === 'code-review' ? APPROVED_HINT : UNMOVED_HINT;
 }

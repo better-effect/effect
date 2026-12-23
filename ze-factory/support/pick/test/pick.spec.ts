@@ -583,7 +583,7 @@ describe('pick', () => {
     expect(numbers(await chosen(board(issues), LUNA, details(comments)))).toStrictEqual([2]);
   });
 
-  it('[PK-19] skips a review whose newest verdict, on the issue or its PR, is newer than its ready marker, but never a merge', async () => {
+  it('[PK-19] skips a review whose newest verdict that asks for changes, on the issue or its PR, is newer than its ready marker, but never a merge, and keeps a review with an approved verdict so that the repair line runs', async () => {
     const issues = [
       issue(1, ['stage:plan-review']),
       issue(2, ['stage:red-review']),
@@ -644,7 +644,7 @@ describe('pick', () => {
       numbers(await chosen(board(issues, pulls), LUNA, both)).toSorted(
         (left, right) => left - right,
       ),
-    ).toStrictEqual([3, 4]);
+    ).toStrictEqual([1, 3, 4]);
   });
 
   it('[PK-20][regression] keeps the last occurrence of a repeated flag', () => {

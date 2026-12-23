@@ -406,4 +406,34 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
       skipWhyOf(only(state), { now: NOW + 5 * HOUR, ms: ITEM_FAILURE_WINDOW_MS }),
     ).toBeUndefined();
   });
+
+  it('[FST-24] an end of a plan review or red review run that moved no label sets the item cooldown, so the repair of a lost swap is not taken again at once, and a moved label sets none (valid, invalid)', () => {
+    for (const stage of ['plan-review', 'red-review']) {
+      const unmoved = after(
+        start(),
+        { outcome: 'handed-off', released: 'handoff', made: false, cause: undefined, stage },
+        NOW,
+      );
+      expect(only(unmoved)).toMatchObject({ until: isoOf(NOW + 1_800_000), failures: 0 });
+      const blocked = after(
+        start(),
+        { outcome: 'blocked', released: 'blocked', made: false, cause: undefined, stage },
+        NOW,
+      );
+      expect(only(blocked).until).toBe(isoOf(NOW + 1_800_000));
+      const moved = after(
+        start(),
+        {
+          outcome: 'handed-off',
+          released: 'handoff',
+          made: false,
+          cause: undefined,
+          moved: true,
+          stage,
+        },
+        NOW,
+      );
+      expect(moved.cooldowns).toStrictEqual([]);
+    }
+  });
 });
