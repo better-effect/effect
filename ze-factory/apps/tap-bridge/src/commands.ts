@@ -460,7 +460,7 @@ async function rowsOf(host: SessionHost): Promise<Outcome<readonly RosterRow[]>>
   const listed = await host.terminals()({});
   if (listed.kind !== 'ok') return listed;
   const rows: RosterRow[] = [];
-  for (const row of listed.value.filter((found) => found.name !== TERMINAL_NAME)) {
+  for (const row of listed.value.filter((found) => found.ours && found.name !== TERMINAL_NAME)) {
     const read = row.ended === undefined ? await host.terminalLabels(row.address)({}) : undefined;
     const labels = read?.kind === 'ok' ? read.value : {};
     rows.push({
