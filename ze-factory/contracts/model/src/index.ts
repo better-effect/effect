@@ -48,6 +48,7 @@ export type {
   GitExtras,
   GitTimes,
   HeavyQueueConfig,
+  PermissionPromptsConfig,
   RetentionConfig,
   RunnerTuning,
   SessionTimes,
@@ -91,6 +92,7 @@ export {
 export type { RunEndClass } from './run-class.ts';
 export {
   DEFAULT_HEAL_MAIN_CLONE,
+  DEFAULT_PERMISSION_PROMPTS,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,
   DEFAULT_FROZEN_PATHS,
@@ -101,6 +103,7 @@ export {
   DEFAULT_TUNING,
   HEAVY_WIDTH_MAX,
   MAX_WORKERS_CEILING,
+  PERMISSION_GRACE_MAX_SECONDS,
   gateTimesOf,
   gitExtrasOf,
   holdPolicyOf,

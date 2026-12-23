@@ -20,6 +20,14 @@ export interface Dialog {
   readonly when: DialogWhen;
   readonly step: string;
 }
+export interface DenyPrompt {
+  readonly name: string;
+  readonly patterns: readonly RegExp[];
+  readonly allow: Readonly<RegExp>;
+  readonly deny: Readonly<RegExp>;
+  readonly footer: Readonly<RegExp>;
+  readonly after: readonly string[];
+}
 export interface ModelProof {
   readonly line: Readonly<RegExp>;
   readonly prefixes: readonly string[];
@@ -70,6 +78,7 @@ export interface HarnessPlugin {
     readonly startEnv: (model: string, textReply?: boolean) => Readonly<Record<string, string>>;
     readonly dialogs: readonly Dialog[];
     readonly exitKeys: readonly (readonly string[])[];
+    readonly denyPrompts: readonly DenyPrompt[];
     readonly reportsStatus: boolean;
     readonly sandbox: SandboxSupport;
     readonly startNotice: string | undefined;

@@ -72,6 +72,7 @@
   },
   "healMainClone": false,
   "sandboxWorkOrders": false,
+  "permissionPrompts": { "graceSeconds": 0 },
   "trustedLogins": [],
   "preflight": [
     "node",

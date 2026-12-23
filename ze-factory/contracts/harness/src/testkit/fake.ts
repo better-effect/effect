@@ -2,6 +2,7 @@ import { ok } from '@better-effect/kernel';
 import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import { NO_DENIED } from '@better-effect/zf-model';
 import type {
+  DenyPrompt,
   Dialog,
   HarnessPlace,
   HarnessPlugin,
@@ -20,6 +21,7 @@ export interface FakeSeed {
   readonly verified?: boolean;
   readonly modelProof?: RegExp;
   readonly dialogs?: readonly Dialog[];
+  readonly denyPrompts?: readonly DenyPrompt[];
   readonly denied?: DeniedVariables;
   readonly placeKeyFiles?: (root: string) => readonly string[];
   readonly placeKeyKind?: (text: string) => PlaceKeyKind;
@@ -206,6 +208,7 @@ export function fakeHarness(id: HarnessID, seed: FakeSeed = {}): HarnessPlugin {
       ],
       startEnv: constants.startEnv,
       dialogs: seed.dialogs ?? constants.dialogs,
+      denyPrompts: seed.denyPrompts ?? [],
       exitKeys: constants.exitKeys,
       reportsStatus: seed.verified ?? true,
       sandbox: constants.sandbox,

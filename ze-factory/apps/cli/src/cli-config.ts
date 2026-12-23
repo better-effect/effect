@@ -14,14 +14,20 @@ import {
   DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAVY_QUEUE,
   DEFAULT_PLAN_BASE,
+  DEFAULT_PERMISSION_PROMPTS,
   DEFAULT_PREFLIGHT,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_TRUSTED_LOGINS,
   HEAVY_WIDTH_MAX,
+  PERMISSION_GRACE_MAX_SECONDS,
   UsageError,
   isHarnessID,
 } from '@better-effect/zf-model';
-import type { DirectorConfig, HeavyQueueConfig } from '@better-effect/zf-model';
+import type {
+  DirectorConfig,
+  HeavyQueueConfig,
+  PermissionPromptsConfig,
+} from '@better-effect/zf-model';
 import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
 
 function namesIn(
@@ -111,6 +117,26 @@ function sandboxOf(root: unknown, problems: string[]): boolean {
   return found ?? DEFAULT_SANDBOX_WORK_ORDERS;
 }
 
+function permissionPromptsOf(root: unknown, problems: string[]): PermissionPromptsConfig {
+  if (!isRecord(root) || !Object.hasOwn(root, 'permissionPrompts')) {
+    return DEFAULT_PERMISSION_PROMPTS;
+  }
+  const section = root['permissionPrompts'];
+  if (!isRecord(section)) {
+    problems.push('permissionPrompts');
+    return DEFAULT_PERMISSION_PROMPTS;
+  }
+  const grace = wholeIn(
+    section,
+    'graceSeconds',
+    DEFAULT_PERMISSION_PROMPTS.graceSeconds,
+    PERMISSION_GRACE_MAX_SECONDS,
+    0,
+  );
+  if (grace === undefined) problems.push('permissionPrompts.graceSeconds');
+  return { graceSeconds: grace ?? DEFAULT_PERMISSION_PROMPTS.graceSeconds };
+}
+
 export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError> {
   const parsed = parseJson(text);
   if (parsed.kind !== 'ok' || !isRecord(parsed.value)) {
@@ -187,6 +213,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     heavyQueue: heavyQueueOf(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
+    permissionPrompts: permissionPromptsOf(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),
     planBase: namesOf(root, 'planBase', DEFAULT_PLAN_BASE, problems, (names) => names.length > 0),
