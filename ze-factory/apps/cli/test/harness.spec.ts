@@ -8,6 +8,7 @@ import {
   probeHost,
 } from '@better-effect/zf-harness-contract/testkit';
 import type { FakeHarnessID } from '@better-effect/zf-harness-contract/testkit';
+import type { HarnessStartInput as BareInput } from '@better-effect/zf-harness-contract';
 import { StateError } from '@better-effect/zf-model';
 import type { ExecInput } from '@better-effect/zf-ports';
 import { claudeHarness, claudeLoginKind } from '@better-effect/zf-harness-claude';
@@ -34,6 +35,13 @@ import {
 } from '@better-effect/zf-harness-opencode';
 import { fakeExec } from '@better-effect/zf-testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
+
+const bareOf = (
+  harness: {
+    readonly session: { readonly bare: { readonly args: (input: BareInput) => readonly string[] } };
+  },
+  input: BareInput,
+): readonly string[] => harness.session.bare.args(input);
 
 const CODEX_SELECT = 'default_permissions="zf-work-order"';
 const CODEX_OPEN = 'permissions.zf-work-order={extends=":workspace", network={enabled=true}';
@@ -309,13 +317,12 @@ describe('harness: unit tests generated from this BDD description: Given the com
     ) {
       return unreachable('expected four harnesses');
     }
-    expect(
-      claude.session.startCommand({
-        model: 'claude-sonnet-5-5',
-        slot: 'mbp-worker-1',
-        place: { root: '/r', writable: [], confine: true },
-      }),
-    ).toStrictEqual([
+    const claudeInput = {
+      model: 'claude-sonnet-5-5',
+      slot: 'mbp-worker-1',
+      place: { root: '/r', writable: [], confine: true },
+    };
+    expect(claude.session.startCommand(claudeInput)).toStrictEqual([
       'claude',
       '--model',
       'claude-sonnet-5-5',
@@ -323,14 +330,14 @@ describe('harness: unit tests generated from this BDD description: Given the com
       'bypassPermissions',
       '-n',
       'mbp-worker-1',
+      ...bareOf(claude, claudeInput),
     ]);
-    expect(
-      codex.session.startCommand({
-        model: 'gpt-6-luna',
-        slot: 's',
-        place: { root: '/r', writable: [], confine: true },
-      }),
-    ).toStrictEqual([
+    const codexInput = {
+      model: 'gpt-6-luna',
+      slot: 's',
+      place: { root: '/r', writable: [], confine: true },
+    };
+    expect(codex.session.startCommand(codexInput)).toStrictEqual([
       'codex',
       '--no-daemon',
       '-m',
@@ -348,6 +355,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       `${CODEX_OPEN}}`,
       '--ask-for-approval',
       'never',
+      ...bareOf(codex, codexInput),
     ]);
     expect(
       opencode.session.startCommand({
@@ -365,11 +373,11 @@ describe('harness: unit tests generated from this BDD description: Given the com
         slot: 's',
         place: { root: '/r', writable: [], confine: true },
       }),
-    ).toStrictEqual(['grok', '-m', 'grok-4.7', '--always-approve', '--cwd', '/r']);
+    ).toStrictEqual(['grok', '-m', 'grok-4.7', '--always-approve', '--cwd', '/r', '--no-memory']);
     expect([claude, codex, grok].map((harness) => harness.session.startEnv('m'))).toStrictEqual([
       {},
       {},
-      {},
+      grok.session.bare.env,
     ]);
     expect(claude.session.exitKeys).toStrictEqual([['ctrl+c', 'ctrl+c']]);
     expect(codex.session.exitKeys).toStrictEqual([['ctrl+c', 'ctrl+c']]);
@@ -413,6 +421,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       '-n',
       's',
       ...folders,
+      ...bareOf(claude, input),
     ]);
     expect(codex.session.startCommand(input)).toStrictEqual([
       'codex',
@@ -432,6 +441,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       `${CODEX_OPEN}, filesystem={"/work/tree a"="write", "/work/run"="write", "/main/.git/objects"="write"}}`,
       '--ask-for-approval',
       'never',
+      ...bareOf(codex, input),
     ]);
     expect(grok.session.startCommand(input)).toStrictEqual([
       'grok',
@@ -440,6 +450,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       '--always-approve',
       '--cwd',
       '/work/tree a',
+      '--no-memory',
     ]);
     expect(opencode.session.startCommand(input)).toStrictEqual([
       'opencode',
@@ -469,9 +480,14 @@ describe('harness: unit tests generated from this BDD description: Given the com
     const place = { root: 'tree', writable: ['run', '/work/run', '/work/run'], confine: true };
     const input = { model: 'm', slot: 's', place };
     const tail = ['--add-dir', '/work/run'];
-    expect(claude.session.startCommand(input).slice(-2)).toStrictEqual(tail);
-    expect(claude.session.startCommand(input)).not.toContain('run');
-    expect(codex.session.startCommand(input).slice(-6)).toStrictEqual([
+    const claudeBare = bareOf(claude, input);
+    const claudeWords = claude.session.startCommand(input);
+    expect(claudeWords.slice(-2 - claudeBare.length, -claudeBare.length)).toStrictEqual(tail);
+    expect(claudeWords).not.toContain('run');
+    const codexBare = bareOf(codex, input);
+    expect(
+      codex.session.startCommand(input).slice(-6 - codexBare.length, -codexBare.length),
+    ).toStrictEqual([
       '-c',
       CODEX_SELECT,
       '-c',
@@ -480,7 +496,13 @@ describe('harness: unit tests generated from this BDD description: Given the com
       'never',
     ]);
     expect(codex.session.startCommand(input)).not.toContain('-C');
-    expect(grok.session.startCommand(input)).toStrictEqual(['grok', '-m', 'm', '--always-approve']);
+    expect(grok.session.startCommand(input)).toStrictEqual([
+      'grok',
+      '-m',
+      'm',
+      '--always-approve',
+      '--no-memory',
+    ]);
     expect(grok.session.startCommand(input)).not.toContain('--cwd');
     expect(opencode.session.startCommand(input)).toStrictEqual([
       'opencode',
@@ -493,7 +515,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
         slot: 's',
         place: { root: '/r', writable: [], confine: true },
       }),
-    ).toStrictEqual(['grok', '-m', 'm', '--always-approve', '--cwd', '/r']);
+    ).toStrictEqual(['grok', '-m', 'm', '--always-approve', '--cwd', '/r', '--no-memory']);
     return undefined;
   });
 
@@ -521,6 +543,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       'bypassPermissions',
       '-n',
       's',
+      ...bareOf(claude, input),
     ]);
     expect(codex.session.startCommand(input)).toStrictEqual([
       'codex',
@@ -535,6 +558,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       '-C',
       '/work/room a',
       '--dangerously-bypass-approvals-and-sandbox',
+      ...bareOf(codex, input),
     ]);
     expect(grok.session.startCommand(input)).toStrictEqual([
       'grok',
@@ -543,6 +567,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       '--always-approve',
       '--cwd',
       '/work/room a',
+      '--no-memory',
     ]);
     expect(opencode.session.startCommand(input)).toStrictEqual([
       'opencode',
@@ -846,9 +871,11 @@ it('restricts workflow sessions while preserving separate job launches', () => {
   }
   const claudeWords = claude.session.startCommand(input);
   expect(claudeWords[claudeWords.indexOf('--setting-sources') + 1]).toBe('user');
-  expect(
-    claude.session.startCommand({ ...input, place: { ...input.place, textReply: false } }),
-  ).not.toContain('--setting-sources');
+  const codeWords = claude.session.startCommand({
+    ...input,
+    place: { ...input.place, textReply: false },
+  });
+  expect(codeWords[codeWords.indexOf('--setting-sources') + 1]).toBe('user,project');
   const words = codex.session.startCommand(input).join(' ');
   expect(words).toContain('network={enabled=false}');
   expect(words).toContain('"/repo"="read"');

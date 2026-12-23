@@ -14,6 +14,7 @@ import {
 } from '@better-effect/zf-harness-contract';
 import { grokTarget, grokTelemetry } from './otel/index.ts';
 import { GROK_BINARY } from './binary.ts';
+import { grokBare } from './bare.ts';
 
 export const GROK_DOCS = 'https://grok.com/product/build';
 export const GROK_KEY_VARIABLES: readonly string[] = Object.freeze(['XAI_API_KEY', 'GROK_API_KEY']);
@@ -86,6 +87,7 @@ export const grokHarness: HarnessFactory = (host) =>
       ...rootWordsOf(place, '--cwd'),
     ],
     startEnv: noEnv,
+    bare: grokBare,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     sandbox: 'none',

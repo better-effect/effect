@@ -142,8 +142,8 @@ describe('final review codex launch: unit tests generated from this BDD descript
     expect(new Set(CODEX_DISABLED_FEATURES).size).toBe(CODEX_DISABLED_FEATURES.length);
   });
 
-  it('[FCX-02] each disabled feature is a --disable pair and the sandbox words stay last', () => {
-    const args = codexHarness(
+  it('[FCX-02] each disabled feature is a --disable pair and the sandbox words come right before the bare words', () => {
+    const codex = codexHarness(
       probeHost({
         exec: () => async () =>
           Promise.resolve({
@@ -151,16 +151,23 @@ describe('final review codex launch: unit tests generated from this BDD descript
             error: new ExecError({ message: 'x', command: [], reason: 'failed' }),
           }),
       }),
-    ).session.startCommand({
+    );
+    const input = {
       model: 'm',
       slot: 's',
       place: { root: '/r', writable: [], confine: true },
-    });
+    };
+    const args = codex.session.startCommand(input);
     for (const feature of CODEX_DISABLED_FEATURES) {
       expect(args[args.indexOf(feature) - 1]).toBe('--disable');
     }
-    expect(args.slice(-2)).toStrictEqual(['--ask-for-approval', 'never']);
+    const bare = codex.session.bare.args(input);
+    expect(args.slice(-2 - bare.length, -bare.length)).toStrictEqual([
+      '--ask-for-approval',
+      'never',
+    ]);
+    expect(args.slice(-bare.length)).toStrictEqual(bare);
     expect(args).not.toContain('--sandbox');
-    expect(args.filter((arg) => arg === '-c')).toHaveLength(4);
+    expect(args.filter((arg) => arg === '-c')).toHaveLength(6);
   });
 });
