@@ -23,7 +23,7 @@ import type {
 } from '@better-effect/zf-ports';
 import { withBudget } from '@better-effect/zf-model';
 import type { StateCell } from '@better-effect/zf-state';
-import type { Claimed } from './claim-types.ts';
+import type { Claimed, MainHeadMemory } from './claim-types.ts';
 
 export const CLAIM_STEP = 'claim-an-item';
 export const CLAIM_WAIT_MS = 2000;
@@ -39,6 +39,7 @@ export interface ClaimPorts {
   readonly retry: RetryBudget;
   readonly leaseMs: number;
   readonly waitOf: (failure: TrackerError, attempt: number) => number;
+  readonly memory?: { readonly mainHead: MainHeadMemory };
 }
 
 export type Got<A> =
