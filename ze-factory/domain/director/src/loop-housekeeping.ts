@@ -2,6 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import { messageOf } from '@better-effect/zf-model';
 import { HOUSEKEEPING_EVERY_MS } from './housekeeping.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
+import { noteStartTiming } from './start-timing.ts';
 
 export function launchHousekeeping(context: LoopContext, memory: LoopMemory): void {
   if (memory.housekeepingTask !== undefined || memory.signal.kind !== 'none') return;
@@ -19,6 +20,7 @@ export function launchHousekeeping(context: LoopContext, memory: LoopMemory): vo
           detail: { problem: messageOf(done).slice(0, 300) },
         });
       }
+      noteStartTiming(context, memory, 'first-cleanup', { ok: done.kind === 'ok' });
       memory.housekeepingTask = undefined;
     }),
   );

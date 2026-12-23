@@ -160,6 +160,7 @@ export interface Steps {
     readonly now: number;
     readonly exclude: readonly string[];
     readonly keepGoing?: () => boolean;
+    readonly onClaimed?: (claimed: Claimed) => void;
   }) => Op<ClaimTick, StateError>;
   startBeat: (input: {
     readonly claimed: Claimed;

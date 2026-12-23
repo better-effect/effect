@@ -12,12 +12,13 @@ import {
 import type { HoldRecord, StateError, SlotRecord } from '@better-effect/zf-model';
 import { recoveredClaimed } from '@better-effect/zf-claims';
 import { holdsOf } from '@better-effect/zf-state';
-import type { ClaimTick } from '@better-effect/zf-claims';
+import type { Claimed, ClaimTick } from '@better-effect/zf-claims';
 import { problemOf, stateBroken } from './loop-contain.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { prepareClaimed, recordOf, startBeatOf } from './loop-finish.ts';
 import { countOf } from './loop-run.ts';
 import { slotTask } from './loop-slot.ts';
+import { noteStartTiming } from './start-timing.ts';
 import { coreHealthOf } from './watch.ts';
 
 const HEALTH_MISSED = 1;
@@ -82,17 +83,27 @@ function resumedStep(context: LoopContext, memory: LoopMemory, names: readonly s
   }
 }
 
-function claimedStep(context: LoopContext, memory: LoopMemory, picked: ClaimTick): void {
+function startClaimed(context: LoopContext, memory: LoopMemory, claimed: Claimed): void {
+  if (memory.tasks.has(claimed.slot)) return;
+  noteStartTiming(context, memory, 'first-claim', { slot: claimed.slot, issue: claimed.issue });
+  startBeatOf(context, memory, claimed);
+  if (memory.signal.kind === 'none') {
+    memory.start(claimed.slot, prepareClaimed(context, memory, claimed));
+  }
+}
+
+function claimedStep(
+  context: LoopContext,
+  memory: LoopMemory,
+  picked: ClaimTick,
+  early: ReadonlySet<string>,
+): void {
   memory.fatal = picked.fatal ?? memory.fatal;
   if (picked.boardFailure !== undefined) {
     context.deps.log.warn(`contribute: the board could not be read (${picked.boardFailure})`);
   }
   for (const claimed of picked.claimed) {
-    if (memory.tasks.has(claimed.slot)) continue;
-    startBeatOf(context, memory, claimed);
-    if (memory.signal.kind === 'none') {
-      memory.start(claimed.slot, prepareClaimed(context, memory, claimed));
-    }
+    if (!early.has(claimed.slot)) startClaimed(context, memory, claimed);
   }
   resumedStep(context, memory, picked.resumed);
 }
@@ -118,6 +129,7 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
   if (memory.signal.kind !== 'none' || state.hold !== null) return;
   if (runnerHeld(holdsOf(state))) return;
   const startedAt = context.deps.clock.now();
+  const early = new Set<string>();
   memory.claimTask = memory.spawn(
     op('loop-claim')(async (task) => {
       const keepGoing = (): boolean =>
@@ -130,10 +142,14 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
             now: startedAt,
             exclude: [...memory.retiring, ...memory.tasks.keys()],
             keepGoing,
+            onClaimed: (claimed) => {
+              early.add(claimed.slot);
+              startClaimed(context, memory, claimed);
+            },
           }),
         ),
       );
-      if (result.kind === 'ok') claimedStep(context, memory, result.value);
+      if (result.kind === 'ok') claimedStep(context, memory, result.value, early);
       else claimFailed(context, memory, result);
       memory.claimTask = undefined;
     }),
