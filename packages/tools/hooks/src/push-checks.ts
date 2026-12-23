@@ -1,6 +1,7 @@
 import { ok, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { runCapturedOp, runInheritedOp } from './airlocks/hook-io.ts';
+import type { Captured } from './airlocks/hook-io.ts';
+import { runCapturedOp, runInheritedOp, runTeedOp } from './airlocks/hook-io.ts';
 import { EXIT_CLEAN, EXIT_SETUP } from './exit-codes.ts';
 import type { HookSettings } from './settings.ts';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
@@ -77,7 +78,46 @@ export interface Tools {
     cwd: string,
     env?: Environment,
   ) => Promise<Result<number, ScriptIoError>>;
+  readonly runNx?: (
+    command: string,
+    args: readonly string[],
+    cwd: string,
+    env?: Environment,
+  ) => Promise<Result<number, ScriptIoError>>;
   readonly ghToken?: () => Promise<string | undefined>;
+}
+
+export type TeedRun = (
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  env?: Environment,
+) => Promise<Result<Captured, ScriptIoError>>;
+
+const NX_SQLITE_FAILURE = 'FOREIGN KEY constraint failed';
+
+function report(message: string): void {
+  console.error(`${REPORT_PREFIX} ${message}`);
+}
+
+export function withSqliteRetry(
+  runTeed: TeedRun,
+): (
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  env?: Environment,
+) => Promise<Result<number, ScriptIoError>> {
+  return async (command, args, cwd, env) => {
+    const first = await runTeed(command, args, cwd, env);
+    if (first.kind !== 'ok') return first;
+    if (first.value.status === EXIT_CLEAN || !first.value.output.includes(NX_SQLITE_FAILURE)) {
+      return ok(first.value.status);
+    }
+    report(`${command} hit the Nx SQLite foreign key error and runs once more`);
+    const second = await runTeed(command, args, cwd, env);
+    return second.kind === 'ok' ? ok(second.value.status) : second;
+  };
 }
 
 export function parsePushedRefs(text: string): readonly PushedRef[] {
@@ -134,15 +174,14 @@ export async function resolveBase(
 }
 
 export function defaultTools(): Tools {
+  const teedRun: TeedRun = async (command, args, cwd, env) =>
+    run(runTeedOp(command, args, env === undefined ? { cwd } : { cwd, env }));
   return {
     run: async (command, args, cwd, env) =>
       run(runInheritedOp(command, args, env === undefined ? { cwd } : { cwd, env })),
+    runNx: withSqliteRetry(teedRun),
     ghToken: async () => ghAuthToken(process.cwd()),
   };
-}
-
-function report(message: string): void {
-  console.error(`${REPORT_PREFIX} ${message}`);
 }
 
 async function redScopeStep(
@@ -169,7 +208,8 @@ async function redScopeStep(
 }
 
 async function step(tools: Tools, root: string, args: readonly string[]): Promise<number> {
-  const ended = await tools.run(PACKAGE_RUNNER, args, root);
+  const runner = tools.runNx ?? tools.run;
+  const ended = await runner(PACKAGE_RUNNER, args, root);
   if (ended.kind === 'ok') return ended.value;
   const detail = ended.kind === 'failure' ? ended.error.message : ended.kind;
   report(`${PACKAGE_RUNNER} cannot start (run: pnpm install): ${detail}`);
