@@ -41,9 +41,18 @@ export const STEPS: Guide = Object.freeze({
     'STEP: pick the workspace',
     '  The bridge member is in more than one workspace. Pick the one of the team.',
   ]),
+  channels: Object.freeze([
+    'STEP: the channels',
+    '  The bridge looks for three channels: one that ends with -desk, one with -status, one with -runners.',
+    '  It makes each channel that it does not find. You do nothing here.',
+  ]),
   channel: Object.freeze([
-    'STEP: pick the channel',
-    '  This is the one channel where the questions show and where you answer.',
+    'STEP: pick the desk channel',
+    '  More than one channel ends with -desk. Pick the one where you answer the questions.',
+  ]),
+  section: Object.freeze([
+    '  NOTE: the bridge cannot put a channel into a section of the sidebar.',
+    '  In the chat app, drag each new channel into the section of the repository. One time.',
   ]),
   signIn: Object.freeze([
     'STEP: sign in to the chat',

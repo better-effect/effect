@@ -26,10 +26,12 @@ export type {
 export {
   addressOf,
   answersOf,
+  channelName,
   choiceOf,
   menuOf,
   namedOf,
   pairedAuthor,
+  roleChannels,
   unanswered,
   withAnswer,
 } from './model/setup.ts';

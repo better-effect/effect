@@ -11,7 +11,7 @@ import {
   POST_TOOL,
   READ_TOOL,
 } from './config.ts';
-import { listOf, pageOf, postedOf, rpcResult } from './model/chat-decode.ts';
+import { listOf, madeOf, pageOf, postedOf, rpcResult } from './model/chat-decode.ts';
 import { done, failed } from './model/types.ts';
 import type { ChatLists, ChatPort, Outcome } from './model/types.ts';
 
@@ -101,6 +101,10 @@ export function chatClient(input: ChatInput): ChatPort & ChatLists {
     list: async (tool, args) => {
       const result = await call(tool, args);
       return result.kind === 'ok' ? listOf(result.value, parseJson) : result;
+    },
+    make: async (tool, args) => {
+      const result = await call(tool, args);
+      return result.kind === 'ok' ? madeOf(result.value, parseJson) : result;
     },
     read: async (after) => {
       const result = await call(READ_TOOL, { ...place, after, limit: PAGE_LIMIT });

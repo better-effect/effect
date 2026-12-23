@@ -31,6 +31,20 @@ export function namedOf(values: readonly unknown[], key: string): readonly Named
   });
 }
 
+export const ROLES: readonly string[] = Object.freeze(['desk', 'status', 'runners']);
+const NAME_MAX = 40;
+
+export function roleChannels(items: readonly Named[], role: string): readonly Named[] {
+  return items.filter((item) => item.name === role || item.name.endsWith(`-${role}`));
+}
+
+export function channelName(repository: string, role: string): string {
+  const owner = (repository.split('/')[0] ?? '').toLowerCase();
+  const slug = owner.replaceAll(/[^a-z0-9]+/gu, '-').replaceAll(/^-+|-+$/gu, '');
+  const prefix = slug.slice(0, NAME_MAX - role.length - 1).replace(/-+$/u, '');
+  return prefix === '' ? role : `${prefix}-${role}`;
+}
+
 export function menuOf(items: readonly Named[]): readonly string[] {
   return items.map(
     (item, index) =>

@@ -45,6 +45,7 @@ export interface ChatPort {
 
 export interface ChatLists {
   readonly list: (tool: string, args: unknown) => Promise<Outcome<readonly unknown[]>>;
+  readonly make: (tool: string, args: unknown) => Promise<Outcome<unknown>>;
 }
 
 export interface BridgeState {

@@ -2,7 +2,8 @@ import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { CHANNELS_TOOL, FILES, WORKSPACES_TOOL } from '../src/config.ts';
+import { isString, propertyOf } from '@better-effect/kernel/guards';
+import { CHANNELS_TOOL, CREATE_TOOL, FILES, WORKSPACES_TOOL } from '../src/config.ts';
 import type { ChatToken } from '../src/model/oauth.ts';
 import {
   addressOf,
@@ -11,6 +12,8 @@ import {
   menuOf,
   namedOf,
   pairedAuthor,
+  roleChannels,
+  channelName,
   unanswered,
   withAnswer,
 } from '../src/model/setup.ts';
@@ -52,6 +55,7 @@ interface World {
   readonly printed: string[];
   readonly signIns: string[];
   readonly listCalls: { tool: string; args: unknown }[];
+  readonly makeCalls: { tool: string; args: unknown }[];
 }
 
 interface Setup {
@@ -63,6 +67,7 @@ interface Setup {
   readonly noTerminal?: boolean;
   readonly workspaces?: Outcome<readonly unknown[]>;
   readonly channels?: Outcome<readonly unknown[]>;
+  readonly make?: (args: unknown) => Outcome<unknown>;
 }
 
 function message(seq: number, author: string | undefined, text: string): ChatEntry {
@@ -79,6 +84,7 @@ function world(setup: Setup): World {
   const printed: string[] = [];
   const signIns: string[] = [];
   const listCalls: { tool: string; args: unknown }[] = [];
+  const makeCalls: { tool: string; args: unknown }[] = [];
   const pages = [...(setup.pages ?? [page([]), page([message(4, 'user-owner', CODE)])])];
   const answers = new Map(
     Object.entries({
@@ -114,6 +120,13 @@ function world(setup: Setup): World {
     chat: () => ({
       read: async () => Promise.resolve(pages.shift() ?? page([])),
       post: async () => Promise.resolve(failed('the setup posts nothing')),
+      make: async (tool, args) => {
+        makeCalls.push({ tool, args });
+        const name = propertyOf(args, 'name', isString) ?? '';
+        return Promise.resolve(
+          setup.make === undefined ? done({ roomId: `room-${name}`, name }) : setup.make(args),
+        );
+      },
       list: async (tool, args) => {
         listCalls.push({ tool, args });
         return Promise.resolve(
@@ -124,7 +137,7 @@ function world(setup: Setup): World {
       },
     }),
   };
-  return { input, home, questions, printed, signIns, listCalls };
+  return { input, home, questions, printed, signIns, listCalls, makeCalls };
 }
 
 function savedConfig(home: string): unknown {
@@ -136,21 +149,26 @@ async function failureOf(setup: Setup): Promise<string> {
   return config.kind === 'ok' ? '' : messageOf(config);
 }
 
-describe('one-command setup: unit tests generated from this BDD description: Given a home folder of the bridge that is empty, half filled or complete, When the owner runs the bridge, Then the bridge asks one time for the pasted address, asks for no GitHub token, reads the repository and the login itself, signs in to the chat, lets the owner pick the channel from a numbered list, pins the member who posted the pairing code as the owner, and a wrong answer or a missing terminal is a failure that leaves no broken config', () => {
-  it('[SU-01] an empty home asks for the address and the channel number, asks for no GitHub token, and saves the config (valid)', async () => {
+describe('one-command setup: unit tests generated from this BDD description: Given a home folder of the bridge that is empty, half filled or complete, When the owner runs the bridge, Then the bridge asks one time for the pasted address, asks for no GitHub token, reads the repository and the login itself, signs in to the chat, finds the three channels by their names and makes the missing ones, pins the member who posted the pairing code as the owner, and a wrong answer or a missing terminal is a failure that leaves no broken config', () => {
+  it('[SU-01] an empty home asks only for the address, finds the desk channel by its name, makes the missing channel, and saves the config (valid)', async () => {
     const run = world({});
     const config = await readyConfig(run.input);
     expect(config.kind).toBe('ok');
-    expect(run.questions).toEqual([
-      { question: PASTE, secret: false },
-      { question: NUMBER, secret: false },
-    ]);
+    expect(run.questions).toEqual([{ question: PASTE, secret: false }]);
     expect(run.signIns).toEqual([ADDRESS]);
     expect(savedConfig(run.home)).toEqual(COMPLETE);
     expect(existsSync(path.join(run.home, FILES.githubToken))).toBe(false);
     expect(run.printed).toContain(`  THE CODE: ${CODE}`);
-    expect(run.printed).toContain('  1. be-desk');
-    expect(run.printed).toContain('  2. be-status   (the bridge member is not in it yet)');
+    expect(run.printed).toContain('  desk: FOUND be-desk');
+    expect(run.printed).toContain('  status: FOUND be-status');
+    expect(run.printed).toContain('  runners: MADE the channel better-effect-runners');
+    expect(run.printed.some((line) => line.includes('drag each new channel'))).toBe(true);
+    expect(run.makeCalls).toEqual([
+      {
+        tool: CREATE_TOOL,
+        args: { workspaceId: 'w-1', name: 'better-effect-runners', visibility: 'public' },
+      },
+    ]);
     expect(run.listCalls).toEqual([
       { tool: WORKSPACES_TOOL, args: {} },
       { tool: CHANNELS_TOOL, args: { workspaceId: 'w-1' } },
@@ -195,7 +213,7 @@ describe('one-command setup: unit tests generated from this BDD description: Giv
   it('[SU-05] with two workspaces the owner picks one, and a wrong number is asked again (valid, invalid)', async () => {
     const run = world({
       workspaces: done([...WORKSPACES, { workspaceId: 'w-2', name: 'Other' }]),
-      answers: { [NUMBER]: ['9', 'two', '2', '1'] },
+      answers: { [NUMBER]: ['9', 'two', '2'] },
     });
     const config = await readyConfig(run.input);
     expect(config.kind === 'ok' ? config.value.roomId : '').toBe('room-1');
@@ -254,17 +272,58 @@ describe('one-command setup: unit tests generated from this BDD description: Giv
     expect(broken.kind === 'ok' ? '' : messageOf(broken)).toBe('gh is gone');
   });
 
-  it('[SU-10] a channel that the bridge member is not in, three wrong numbers, and an empty list are failures that pin no channel (invalid, exceptional)', async () => {
-    expect(await failureOf({ answers: { [NUMBER]: ['2'] } })).toContain(
-      'the bridge member is not in the channel be-status',
-    );
-    expect(await failureOf({ answers: { [NUMBER]: ['0', 'x', ''] } })).toBe(
-      'no number of the list was typed',
-    );
+  it('[SU-10] a workspace with no channel gets all three, and the new desk is the channel of the bridge (valid)', async () => {
+    const run = world({ channels: done([]) });
+    const config = await readyConfig(run.input);
+    expect(config.kind === 'ok' ? config.value.roomId : '').toBe('room-better-effect-desk');
+    expect(run.makeCalls.map((call) => propertyOf(call.args, 'name', isString))).toEqual([
+      'better-effect-desk',
+      'better-effect-status',
+      'better-effect-runners',
+    ]);
+    expect(run.questions).toEqual([{ question: PASTE, secret: false }]);
+  });
+
+  it('[SU-16] when the chat refuses an open channel the bridge makes it with the default of the chat, and with two desks the owner picks one (exceptional, valid)', async () => {
+    const closed = world({
+      channels: done([]),
+      make: (args) =>
+        propertyOf(args, 'visibility', isString) === undefined
+          ? done({ roomId: 'room-made', name: 'made' })
+          : failed('no such visibility'),
+    });
+    const made = await readyConfig(closed.input);
+    expect(made.kind === 'ok' ? made.value.roomId : '').toBe('room-made');
+    expect(closed.makeCalls).toHaveLength(6);
+    const two = world({
+      channels: done([...CHANNELS, { roomId: 'room-9', name: 'old-desk', joined: true }]),
+      answers: { [NUMBER]: ['2'] },
+    });
+    const picked = await readyConfig(two.input);
+    expect(picked.kind === 'ok' ? picked.value.roomId : '').toBe('room-9');
+    expect(two.printed).toContain('STEP: pick the desk channel');
+  });
+
+  it('[SU-17] a desk that the bridge member is not in, three wrong numbers, no workspace, an unread list and a refused channel are failures that pin no channel (invalid, exceptional)', async () => {
+    expect(
+      await failureOf({ channels: done([{ roomId: 'room-1', name: 'be-desk', joined: false }]) }),
+    ).toContain('the bridge member is not in the channel be-desk');
+    expect(
+      await failureOf({
+        channels: done([...CHANNELS, { roomId: 'room-9', name: 'old-desk', joined: true }]),
+        answers: { [NUMBER]: ['0', 'x', ''] },
+      }),
+    ).toBe('no number of the list was typed');
     expect(await failureOf({ workspaces: done([]) })).toBe(
-      'the chat shows the bridge member no workspaceId',
+      'the chat shows the bridge member no workspace',
     );
     expect(await failureOf({ channels: failed('offline') })).toBe('offline');
+    expect(await failureOf({ channels: done([]), make: () => failed('name taken') })).toBe(
+      'name taken',
+    );
+    expect(await failureOf({ channels: done([]), make: () => done({}) })).toBe(
+      'the chat made no channel better-effect-desk',
+    );
   });
 
   it('[SU-11] with no terminal, no GitHub login or a failed sign-in the setup fails with the cause (exceptional)', async () => {
@@ -305,6 +364,18 @@ describe('one-command setup: unit tests generated from this BDD description: Giv
       { id: 'w', name: 'w', joined: true },
     ]);
     expect(menuOf([{ id: 'r', name: 'n', joined: true }])).toEqual(['  1. n']);
+    const items = namedOf(
+      [
+        { roomId: 'a', name: 'be-desk' },
+        { roomId: 'b', name: 'desk' },
+        { roomId: 'c', name: 'desktop' },
+      ],
+      'roomId',
+    );
+    expect(roleChannels(items, 'desk').map((item) => item.id)).toEqual(['a', 'b']);
+    expect(channelName('Better_Effect/effect', 'desk')).toBe('better-effect-desk');
+    expect(channelName('/effect', 'desk')).toBe('desk');
+    expect(channelName(`${'a'.repeat(60)}/x`, 'runners')).toHaveLength(40);
   });
 
   it('[SU-15] the setup model keeps only filled text answers and finds the first poster of the code (valid, invalid)', () => {

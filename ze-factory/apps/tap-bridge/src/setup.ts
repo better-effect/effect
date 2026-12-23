@@ -6,7 +6,9 @@ import { newEntries } from './bridge.ts';
 import {
   CHANNELS_TOOL,
   CHOICE_TRIES,
+  CREATE_TOOL,
   FILES,
+  OPEN_CHANNEL,
   PAIR_TRIES,
   POLL_MS,
   WORKSPACES_TOOL,
@@ -18,11 +20,14 @@ import type { ChatToken } from './model/oauth.ts';
 import {
   addressOf,
   answersOf,
+  channelName,
   choiceOf,
   menuOf,
   namedOf,
   pairedAuthor,
   QUESTIONS,
+  roleChannels,
+  ROLES,
   unanswered,
   withAnswer,
 } from './model/setup.ts';
@@ -131,31 +136,72 @@ async function listed(
   key: string,
 ): Promise<Outcome<readonly Named[]>> {
   const found = await lists.list(tool, args);
-  if (found.kind !== 'ok') return found;
-  const items = namedOf(found.value, key);
-  return items.length === 0 ? failed(`the chat shows the bridge member no ${key}`) : done(items);
+  return found.kind === 'ok' ? done(namedOf(found.value, key)) : found;
 }
 
-async function roomOf(input: SetupInput, config: LocalConfig): Promise<Outcome<string>> {
-  const lists = input.chat(config);
-  const workspaces = await listed(lists, WORKSPACES_TOOL, {}, 'workspaceId');
-  if (workspaces.kind !== 'ok') return workspaces;
-  const workspace = await chosen(input, 'workspace', workspaces.value);
-  if (workspace.kind !== 'ok') return workspace;
-  const channels = await listed(
-    lists,
-    CHANNELS_TOOL,
-    { workspaceId: workspace.value.id },
-    'roomId',
-  );
+async function created(lists: ChatLists, workspace: string, name: string): Promise<Outcome<Named>> {
+  const place = { workspaceId: workspace, name };
+  const open = await lists.make(CREATE_TOOL, { ...place, visibility: OPEN_CHANNEL });
+  const made = open.kind === 'ok' ? open : await lists.make(CREATE_TOOL, place);
+  if (made.kind !== 'ok') return made;
+  const channel = namedOf([made.value], 'roomId').at(0);
+  return channel === undefined ? failed(`the chat made no channel ${name}`) : done(channel);
+}
+
+interface Roles {
+  readonly desk: readonly Named[];
+  readonly madeAny: boolean;
+}
+
+async function ensured(
+  input: SetupInput,
+  lists: ChatLists,
+  workspace: string,
+  repository: string,
+): Promise<Outcome<Roles>> {
+  const channels = await listed(lists, CHANNELS_TOOL, { workspaceId: workspace }, 'roomId');
   if (channels.kind !== 'ok') return channels;
-  const channel = await chosen(input, 'channel', channels.value);
+  for (const line of stepOf('channels')) input.print(line);
+  let desk: readonly Named[] = [];
+  let madeAny = false;
+  for (const role of ROLES) {
+    let found = roleChannels(channels.value, role);
+    if (found.length === 0) {
+      const made = await created(lists, workspace, channelName(repository, role));
+      if (made.kind !== 'ok') return made;
+      found = [made.value];
+      madeAny = true;
+      input.print(`  ${role}: MADE the channel ${made.value.name}`);
+    } else {
+      input.print(`  ${role}: FOUND ${found.map((item) => item.name).join(', ')}`);
+    }
+    if (role === ROLES[0]) desk = found;
+  }
+  return done({ desk, madeAny });
+}
+
+async function deskOf(input: SetupInput, roles: Roles): Promise<Outcome<string>> {
+  if (roles.madeAny) for (const line of stepOf('section').slice(1)) input.print(line);
+  const only = roles.desk.length === 1 ? roles.desk[0] : undefined;
+  const channel = only === undefined ? await chosen(input, 'channel', roles.desk) : done(only);
   if (channel.kind !== 'ok') return channel;
   return channel.value.joined
     ? done(channel.value.id)
     : failed(
         `the bridge member is not in the channel ${channel.value.name}: add that member to the channel in the chat app, then run again`,
       );
+}
+
+async function roomOf(input: SetupInput, config: LocalConfig): Promise<Outcome<string>> {
+  const lists = input.chat(config);
+  const workspaces = await listed(lists, WORKSPACES_TOOL, {}, 'workspaceId');
+  if (workspaces.kind !== 'ok') return workspaces;
+  if (workspaces.value.length === 0) return failed('the chat shows the bridge member no workspace');
+  const workspace = await chosen(input, 'workspace', workspaces.value);
+  if (workspace.kind !== 'ok') return workspace;
+  const roles = await ensured(input, lists, workspace.value.id, config.repository);
+  if (roles.kind !== 'ok') return roles;
+  return deskOf(input, roles.value);
 }
 
 async function paired(input: SetupInput, config: LocalConfig): Promise<Outcome<string>> {

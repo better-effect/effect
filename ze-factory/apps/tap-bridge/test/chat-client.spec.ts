@@ -174,6 +174,8 @@ describe('chat client: unit tests generated from this BDD description: Given the
     const listed = await chatClient(run.input).list('list_workspaces', {});
     expect(listed).toEqual({ kind: 'ok', value: [{ workspaceId: 'w-1', name: 'Team' }] });
     expect(propertyOf(run.calls[1]?.params, 'name', isKnown)).toBe('list_workspaces');
+    const made = await chatClient(run.input).make('create_channel', { name: 'x' });
+    expect(made.kind).toBe('ok');
     const odd = fake((call) => ({
       status: 200,
       result: call.method === 'initialize' ? {} : tool(PAGE),

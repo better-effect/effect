@@ -49,6 +49,11 @@ export function pageOf(result: unknown, parse: TextParser): Outcome<ChatPage> {
   });
 }
 
+export function madeOf(result: unknown, parse: TextParser): Outcome<unknown> {
+  const text = toolText(result);
+  return text.kind === 'ok' ? parse(text.value) : text;
+}
+
 export function listOf(result: unknown, parse: TextParser): Outcome<readonly unknown[]> {
   const text = toolText(result);
   if (text.kind !== 'ok') return text;
