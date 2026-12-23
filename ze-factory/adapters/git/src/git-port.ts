@@ -28,9 +28,10 @@ import {
 import { pushShaOf } from './git-push.ts';
 import { editMethods } from './git-edit.ts';
 import { stageMethods } from './git-stage.ts';
-import { ignoredOf, isMissingFile, linesOf, processesOf, worktreesOf } from './git-parse.ts';
+import { ignoredOf, isMissingFile, linesOf, worktreesOf } from './git-parse.ts';
+import { processesInOf } from './git-processes.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
-import type { Exec, ExecOutput, GitPort, LocalBranch, ProcessEntry } from '@better-effect/zf-ports';
+import type { Exec, GitPort, LocalBranch } from '@better-effect/zf-ports';
 
 import {
   OPERATION_MARKS,
@@ -60,10 +61,6 @@ export interface GitInput {
   readonly lsof?: Command;
   readonly ps?: Command;
   readonly times?: GitTimes;
-}
-
-function lsofFound(output: ExecOutput): boolean {
-  return output.stdout.trim() !== '' || output.stderr.trim() === '';
 }
 
 export function mainCloneOf(input: {
@@ -216,32 +213,12 @@ export function gitPort(input: GitInput): GitPort {
     });
   const readMark: GitPort['readWorktreeMark'] = (folder) => markLine(folder, 0);
   const readInstance: GitPort['readWorktreeInstance'] = (folder) => markLine(folder, 1);
-  const argsOf = (entry: ProcessEntry): Op<ProcessEntry | undefined, GitError> =>
-    op<{ errors: GitError }>('git-process-args')(async (ctx) => {
-      const reader = rawOf(input.exec, input.ps ?? ['ps']);
-      const output = await ctx.use(
-        reader({ args: ['-o', 'args=', '-p', String(entry.pid)], cwd: mainClone }),
-      );
-      const line = trimmed(output.stdout);
-      if (output.code === 0 && line !== '') return { pid: entry.pid, command: line };
-      return output.code === 1 && line === '' ? undefined : entry;
-    });
-  const processesIn: GitPort['processesIn'] = (folder) =>
-    op<{ errors: GitError }>('git-processes-in')(async (ctx) => {
-      const lister = rawOf(input.exec, input.lsof ?? ['lsof']);
-      const call = { args: ['-d', 'cwd'], cwd: mainClone };
-      const output = await ctx.use(lister(call));
-      const listed = output.code === 0 || (output.code === 1 && lsofFound(output));
-      if (!listed) {
-        return ctx.fail(gitFailure(call.args, output.stderr, `lsof exit ${String(output.code)}`));
-      }
-      const found: ProcessEntry[] = [];
-      for (const entry of processesOf(output.stdout, folder)) {
-        const line = await ctx.use(argsOf(entry));
-        if (line !== undefined) found.push(line);
-      }
-      return found;
-    });
+  const processesIn = processesInOf({
+    mainClone,
+    exec: input.exec,
+    ...(input.lsof === undefined ? {} : { lsof: input.lsof }),
+    ...(input.ps === undefined ? {} : { ps: input.ps }),
+  });
   const readGitFile: GitPort['readGitFile'] = (folder, name) =>
     op<{ errors: GitError }>('git-read-git-file')(async (ctx) => {
       const read = readText(await ctx.use(gitFileOf(folder, name)));
