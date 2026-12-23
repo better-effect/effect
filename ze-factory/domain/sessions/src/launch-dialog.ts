@@ -8,7 +8,7 @@ import type { LaunchDeps } from './launch-kit.ts';
 import { patchRun } from './launch-kit.ts';
 import { parkOf, recordOf, setSummary } from './session-kit.ts';
 import type { DialogOutcome } from './launch-types.ts';
-import { tried } from '@better-effect/zf-model';
+import { tried, valueOp } from '@better-effect/zf-model';
 
 export const MAX_DENIALS = 5;
 export const STILL_MS = 60_000;
@@ -63,13 +63,16 @@ function handle(deps: LaunchDeps, slot: string, screen: string): Op<DialogOutcom
   });
 }
 
-type Look = 'new' | 'wait' | 'fallback';
+type Look = 'new' | 'confirm' | 'wait' | 'fallback';
 
-function lookAfterSend(deps: LaunchDeps, key: string): Look {
+function lookAfterSend(deps: LaunchDeps, key: string, denial: Denial): Look {
   const seen = deps.memory.denials.get(key);
   const now = deps.clock.now();
   if (seen === undefined || now - seen.seenAt >= STILL_MS) return 'new';
-  deps.memory.denials.set(key, { seenAt: now, waited: true });
+  if (seen.step === 'select' && denial.step === 'confirm') {
+    return seen.name === denial.prompt.name && seen.what === denial.what ? 'confirm' : 'new';
+  }
+  deps.memory.denials.set(key, { ...seen, seenAt: now, waited: true });
   return seen.waited ? 'fallback' : 'wait';
 }
 
@@ -77,22 +80,31 @@ function sendDenial(
   deps: LaunchDeps,
   slot: string,
   key: string,
-  denial: Denial,
+  input: { readonly denial: Denial; readonly confirming: boolean },
 ): Op<DialogOutcome | undefined, StateError> {
+  const { denial, confirming } = input;
   return op<{ errors: StateError }>('dialog-deny-send')(
     async (ctx): Promise<DialogOutcome | undefined> => {
       const sent = await ctx.use(tried(deps.core.keys(slot, denial.keys)));
       if (!sent.ok) return undefined;
-      await ctx.use(
-        patchRun(deps, slot, (run) => ({ ...run, dialogAnswers: run.dialogAnswers + 1 })),
-      );
-      deps.memory.denials.set(key, { seenAt: deps.clock.now(), waited: false });
+      if (!confirming) {
+        await ctx.use(
+          patchRun(deps, slot, (run) => ({ ...run, dialogAnswers: run.dialogAnswers + 1 })),
+        );
+      }
+      deps.memory.denials.set(key, {
+        seenAt: deps.clock.now(),
+        waited: false,
+        step: denial.step,
+        name: denial.prompt.name,
+        what: denial.what,
+      });
       deps.memory.blockedSince.delete(key);
       deps.notices.delete(noticeOf(slot));
       deps.log.event({
         slot,
         ...(key === slot ? {} : { runId: key }),
-        event: 'prompt-denied',
+        event: confirming ? 'prompt-deny-confirmed' : 'prompt-denied',
         detail: { prompt: denial.prompt.name, what: denial.what, keys: denial.keys.join(' ') },
       });
       return { kind: 'denied', prompt: denial.prompt.name };
@@ -116,9 +128,28 @@ function denyAfterGrace(
         await ctx.use(tellPerson(deps, slot, screen));
         return { kind: 'waiting-person', since };
       }
-      return ctx.use(sendDenial(deps, slot, key, denial));
+      return ctx.use(sendDenial(deps, slot, key, { denial, confirming: false }));
     },
   );
+}
+
+function denyByLook(
+  deps: LaunchDeps,
+  slot: string,
+  key: string,
+  input: {
+    readonly denial: Denial;
+    readonly look: Look;
+    readonly screen: string;
+    readonly count: number;
+  },
+): Op<DialogOutcome | undefined, StateError> {
+  const { denial, look, screen, count } = input;
+  if (look === 'wait') return valueOp<DialogOutcome | undefined>({ kind: 'still-blocked' });
+  if (look === 'confirm') return sendDenial(deps, slot, key, { denial, confirming: true });
+  if (look === 'fallback' || count >= MAX_DENIALS)
+    return valueOp<DialogOutcome | undefined>(undefined);
+  return denyAfterGrace(deps, slot, key, denial, screen);
 }
 
 function denyPrompt(
@@ -133,10 +164,9 @@ function denyPrompt(
       if (record?.run === null || record === undefined) return undefined;
       const denial = denialFor(screen, deps.harnessOf(record.harness)?.session.denyPrompts ?? []);
       if (denial === undefined) return undefined;
-      const look = lookAfterSend(deps, key);
-      if (look === 'wait') return { kind: 'still-blocked' };
-      if (look === 'fallback' || record.run.dialogAnswers >= MAX_DENIALS) return undefined;
-      return ctx.use(denyAfterGrace(deps, slot, key, denial, screen));
+      const look = lookAfterSend(deps, key, denial);
+      const count = record.run.dialogAnswers;
+      return ctx.use(denyByLook(deps, slot, key, { denial, look, screen, count }));
     },
   );
 }

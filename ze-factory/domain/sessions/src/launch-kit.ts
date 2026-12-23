@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Dialog } from '@better-effect/zf-harness-contract';
+import type { DenyStep } from './deny-prompts.ts';
 import type {
   StateError,
   DirectorState,
@@ -39,6 +40,9 @@ export interface LaunchMemory {
 export interface DenialMemory {
   readonly seenAt: number;
   readonly waited: boolean;
+  readonly step: DenyStep;
+  readonly name: string;
+  readonly what: string;
 }
 export interface LaunchDeps extends SessionDeps {
   readonly exists: (path: string) => Op<boolean>;

@@ -8,10 +8,16 @@ export const MIN_OPTIONS = 2;
 const OPTION: Readonly<RegExp> = Object.freeze(/^\s*([❯›])?\s*(\d+)\.\s+(.*?)\s*$/u);
 const ONE_DIGIT: Readonly<RegExp> = Object.freeze(/^[1-9]$/u);
 
+export type DenyStep = 'select' | 'confirm';
 export interface Denial {
   readonly prompt: DenyPrompt;
+  readonly step: DenyStep;
   readonly keys: readonly string[];
   readonly what: string;
+}
+interface Pressed {
+  readonly step: DenyStep;
+  readonly keys: readonly string[];
 }
 
 interface Option {
@@ -57,12 +63,15 @@ function onlyOne(options: readonly Option[], pattern: Readonly<RegExp>): Option 
   return hits.length === 1 ? hits[0] : undefined;
 }
 
-function keysOf(prompt: DenyPrompt, options: readonly Option[]): readonly string[] | undefined {
+function keysOf(prompt: DenyPrompt, options: readonly Option[]): Pressed | undefined {
   const allow = onlyOne(options, prompt.allow);
   const deny = onlyOne(options, prompt.deny);
   if (allow === undefined || deny === undefined || allow === deny) return undefined;
-  if (options.filter((option) => option.marked).length !== 1) return undefined;
-  return ONE_DIGIT.test(deny.number) ? [deny.number, ...prompt.after] : undefined;
+  const marked = options.filter((option) => option.marked);
+  if (marked.length !== 1 || !ONE_DIGIT.test(deny.number)) return undefined;
+  return marked[0] === deny
+    ? { step: 'confirm', keys: [...prompt.after] }
+    : { step: 'select', keys: [deny.number] };
 }
 
 function whatOf(line: string): string {
@@ -75,10 +84,10 @@ function denialOf(lines: readonly string[], prompt: DenyPrompt): Denial | undefi
   if (block === undefined) return undefined;
   const region = lines.slice(block.titleAt, footer + 1).join('\n');
   if (!prompt.patterns.every((pattern) => freshOf(pattern).test(region))) return undefined;
-  const keys = keysOf(prompt, block.options);
-  return keys === undefined
+  const pressed = keysOf(prompt, block.options);
+  return pressed === undefined
     ? undefined
-    : { prompt, keys, what: whatOf(lines[block.titleAt] ?? '') };
+    : { prompt, ...pressed, what: whatOf(lines[block.titleAt] ?? '') };
 }
 
 export function denialFor(screen: string, prompts: readonly DenyPrompt[]): Denial | undefined {
