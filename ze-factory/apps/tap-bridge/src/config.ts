@@ -32,6 +32,8 @@ export const DECISION_LABELS: readonly string[] = Object.freeze([
   'stage:approval',
 ]);
 export const READY_WAIT_MS = 10_000;
+export const STATUS_MS = 30_000;
+export const RUNNERS_MS = 10_000;
 export const TOOL_SERVER = 'github';
 export const READ_TOOLS: readonly string[] = Object.freeze([
   'get_me',

@@ -7,8 +7,8 @@ export function mcpConfigOf(url: string, token: string): string {
 }
 
 export function hookSettingsOf(command: string): string {
-  const stop = [{ hooks: [{ type: 'command', command }] }];
-  return `${JSON.stringify({ hooks: { Stop: stop } }, null, 2)}\n`;
+  const run = [{ hooks: [{ type: 'command', command }] }];
+  return `${JSON.stringify({ hooks: { Stop: run, PostToolUse: run } }, null, 2)}\n`;
 }
 
 export function firstPromptOf(repository: string): string {

@@ -5,7 +5,7 @@ import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
 import { writeAtomicFile } from '@better-effect/zf-host-node';
 import { standardInput } from './airlocks/http.ts';
-import { hookEventOf, spoolName } from './model/hook.ts';
+import { hookEventOf, slimEvent, spoolName } from './model/hook.ts';
 
 function entryOf(folder: string): Op<void> {
   return op('chat-bridge-hook')(async () => {
@@ -14,7 +14,7 @@ function entryOf(folder: string): Op<void> {
     const event = hookEventOf(text.value, parseJson);
     if (event.kind !== 'ok') return;
     const file = path.join(folder, spoolName(DEFAULT_CLOCK.now(), event.value.session));
-    await writeAtomicFile(file, text.value, pid)({});
+    await writeAtomicFile(file, slimEvent(event.value), pid)({});
   });
 }
 

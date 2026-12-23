@@ -77,11 +77,10 @@ describe('local config and session files: unit tests generated from this BDD des
     });
   });
 
-  it('[SF-02] the settings file holds one Stop hook with the command (valid)', () => {
+  it('[SF-02] the settings file runs the command at the end of a turn and after each tool call (valid)', () => {
     const parsed: unknown = JSON.parse(hookSettingsOf('node hook.ts /spool'));
-    expect(parsed).toEqual({
-      hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node hook.ts /spool' }] }] },
-    });
+    const run = [{ hooks: [{ type: 'command', command: 'node hook.ts /spool' }] }];
+    expect(parsed).toEqual({ hooks: { Stop: run, PostToolUse: run } });
   });
 
   it('[SF-03] the first prompt names the repository and the rules of the session (valid)', () => {

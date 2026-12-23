@@ -25,6 +25,7 @@ interface Setup {
   readonly askedAgent?: boolean;
   readonly failSave?: boolean;
   readonly passes?: number;
+  readonly feed?: BridgeDeps['feed'];
 }
 
 function message(seq: number, author: string, text: string): ChatEntry {
@@ -88,6 +89,7 @@ function world(setup: Setup): World {
       left -= 1;
       return left >= 0;
     },
+    feed: setup.feed,
   };
   return { deps, sent, posted, removed, saved, lines, waits };
 }
@@ -199,5 +201,47 @@ describe('bridge loop: unit tests generated from this BDD description: Given a c
     expect(run.waits).toEqual([POLL_MS, FAILURE_WAIT_MS]);
     expect(run.lines).toEqual(['read: timeout']);
     expect(state).toEqual({ after: 5, own: [] });
+  });
+
+  it('[BR-13] a reply from a transcript saves the session and the next line, and the next list starts there (valid)', async () => {
+    const asked: unknown[] = [];
+    const run = world({
+      replies: done([{ id: 'r1.json', session: 's', text: 'hello', next: 12 }]),
+    });
+    const spool = {
+      ...run.deps.spool,
+      list: async (seen?: BridgeState['seen']) => {
+        asked.push(seen);
+        return run.deps.spool.list();
+      },
+    };
+    const start = { after: 5, own: [], seen: { session: 's', line: 3 } };
+    const pass = await passOnce({ ...run.deps, spool }, start);
+    expect(asked).toEqual([{ session: 's', line: 3 }]);
+    expect(pass.state.seen).toEqual({ session: 's', line: 12 });
+    expect(run.saved.at(-1)?.seen).toEqual({ session: 's', line: 12 });
+  });
+
+  it('[BR-14] the feed runs after a good pass, its new state is saved and its failure is the failure of the pass (valid, invalid)', async () => {
+    const run = world({
+      feed: async (state) =>
+        Promise.resolve({ state: { ...state, events: 9 }, failure: 'status: x' }),
+    });
+    const pass = await passOnce(run.deps, { after: 5, own: [] });
+    expect(pass).toEqual({ state: { after: 5, own: [], events: 9 }, failure: 'status: x' });
+    expect(run.saved).toEqual([{ after: 5, own: [], events: 9 }]);
+  });
+
+  it('[BR-15] the feed does not run after a failed read of the chat (exceptional)', async () => {
+    let ran = 0;
+    const run = world({
+      pages: [failed('timeout')],
+      feed: async (state) => {
+        ran += 1;
+        return Promise.resolve({ state, failure: undefined });
+      },
+    });
+    await passOnce(run.deps, { after: 5, own: [] });
+    expect(ran).toBe(0);
   });
 });

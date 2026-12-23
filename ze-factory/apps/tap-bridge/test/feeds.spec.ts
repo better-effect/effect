@@ -1,0 +1,219 @@
+import { describe, expect, it } from '@rstest/core';
+import { feedOf, roomsOf } from '../src/feeds.ts';
+import type { FeedInput } from '../src/feeds.ts';
+import { RUNNERS_MS, STATUS_MS } from '../src/config.ts';
+import { eventsOf, rosterOf, runnerText, sameRoster, statusText } from '../src/model/feeds.ts';
+import type { RosterRow } from '../src/model/feeds.ts';
+import { done, failed } from '../src/model/types.ts';
+import type { ChatLists, Outcome } from '../src/model/types.ts';
+
+const REPOSITORY = 'owner/name';
+
+function event(id: number, name: string, label?: string, pull = false): unknown {
+  return {
+    id,
+    event: name,
+    ...(label === undefined ? {} : { label: { name: label } }),
+    issue: {
+      number: id + 100,
+      title: `title ${String(id)}`,
+      ...(pull ? { pull_request: {} } : {}),
+    },
+  };
+}
+
+function row(name: string, kind?: string, ended = false): RosterRow {
+  return { name, kind, ended };
+}
+
+interface World {
+  readonly input: FeedInput;
+  readonly posts: { role: string; text: string; key: string }[];
+  readonly clock: { now: number };
+  readonly feeds: { events: Outcome<readonly unknown[]>; rows: Outcome<readonly RosterRow[]> };
+  readonly fail: { post: boolean };
+}
+
+function world(): World {
+  const posts: World['posts'] = [];
+  const clock = { now: 1000 };
+  const feeds: World['feeds'] = { events: done([]), rows: done([]) };
+  const fail = { post: false };
+  const input: FeedInput = {
+    repository: REPOSITORY,
+    events: async () => Promise.resolve(feeds.events),
+    rows: async () => Promise.resolve(feeds.rows),
+    post: async (role, text, key) => {
+      if (fail.post) return Promise.resolve(failed('offline'));
+      posts.push({ role, text, key });
+      return Promise.resolve(done(undefined));
+    },
+    now: () => clock.now,
+    keyOf: (reply, part) => `${reply}#${String(part)}`,
+    code: 'c1',
+  };
+  return { input, posts, clock, feeds, fail };
+}
+
+function lists(pages: Readonly<Record<string, Outcome<readonly unknown[]>>>): ChatLists {
+  return {
+    list: async (tool, args) =>
+      Promise.resolve(pages[`${tool}:${JSON.stringify(args)}`] ?? done([])),
+    make: async () => Promise.resolve(failed('not used')),
+  };
+}
+
+describe('channel feeds: unit tests generated from this BDD description: Given the events of the repository and the terminals of this computer, When the bridge makes a pass, Then the status channel gets one line for each change of a stage, a wait or a state, the runners channel gets one line for each terminal or model that connects or disconnects, the first pass tells where each feed starts, and a failed read or a failed post is told and tried again', () => {
+  it('[FD-01] the events of the tracker are decoded, and an entry with no id, name or issue is dropped (valid, invalid)', () => {
+    const events = eventsOf([event(1, 'labeled', 'stage:red', true), { id: 2 }, 'x', undefined]);
+    expect(events).toEqual([
+      { id: 1, event: 'labeled', label: 'stage:red', number: 101, title: 'title 1', pull: true },
+    ]);
+  });
+
+  it('[FD-02] the first read gives no line and the newest id, and no event at all gives no id (valid, exceptional)', () => {
+    const events = eventsOf([event(7, 'closed'), event(5, 'labeled', 'stage:red')]);
+    expect(statusText(events, undefined, REPOSITORY)).toEqual({ text: '', after: 7 });
+    expect(statusText([], undefined, REPOSITORY)).toEqual({ text: '', after: undefined });
+  });
+
+  it('[FD-03] the newer changes of one issue are one line with a link, oldest issue first (valid)', () => {
+    const events = eventsOf([
+      event(9, 'merged', undefined, true),
+      event(8, 'unlabeled', 'wait:owner'),
+      event(7, 'labeled', 'stage:green'),
+      event(6, 'closed'),
+      {
+        id: 10,
+        event: 'unlabeled',
+        label: { name: 'stage:red' },
+        issue: { number: 107, title: 'title 7' },
+      },
+    ]);
+    expect(statusText(events, 6, REPOSITORY)).toEqual({
+      text: [
+        'issue #107 +stage:green −stage:red · title 7',
+        'https://github.com/owner/name/issues/107',
+        'issue #108 −wait:owner · title 8',
+        'https://github.com/owner/name/issues/108',
+        'PR #109 merged · title 9',
+        'https://github.com/owner/name/issues/109',
+      ].join('\n'),
+      after: 10,
+    });
+  });
+
+  it('[FD-04] another label, another event and a long title give no line or a cut title (invalid, exceptional)', () => {
+    const long = { id: 4, event: 'reopened', issue: { number: 1, title: 't'.repeat(200) } };
+    const events = eventsOf([event(2, 'labeled', 'bug'), event(3, 'assigned'), long]);
+    const told = statusText(events, 1, REPOSITORY);
+    expect(told.text.split('\n')).toHaveLength(2);
+    expect(told.text.split('\n')[0]).toBe(`issue #1 reopened · ${'t'.repeat(90)}…`);
+    expect(told.after).toBe(4);
+  });
+
+  it('[FD-05] the first roster is a summary, and a later one names each change (valid)', () => {
+    const before = rosterOf([row('w1'), row('w2', 'codex'), row('w3', 'claude'), row('w4')]);
+    expect(runnerText(undefined, before)).toBe(
+      'Terminals on this computer: 4.\nWith a model: w2 (codex), w3 (claude).',
+    );
+    const now = rosterOf([
+      row('w1', 'grok'),
+      row('w2'),
+      row('w3', 'codex'),
+      row('w5'),
+      row('w6', 'x'),
+    ]);
+    expect(runnerText(before, now).split('\n')).toEqual([
+      'w1: grok started',
+      'w2: codex stopped',
+      'w3: claude → codex',
+      'w4: disconnected',
+      'w5: connected',
+      'w6: connected with x',
+    ]);
+  });
+
+  it('[FD-06] an ended terminal is not in the roster, an empty roster has no model, and equal rosters give no line (invalid, exceptional)', () => {
+    const roster = rosterOf([row('w1', 'codex', true), row('w2')]);
+    expect(roster).toEqual({ w2: '' });
+    expect(runnerText(undefined, {})).toBe('Terminals on this computer: 0.\nWith a model: none.');
+    expect(runnerText(roster, { w2: '' })).toBe('');
+    expect(sameRoster(roster, { w2: '' })).toBe(true);
+    expect(sameRoster(roster, { w2: 'x' })).toBe(false);
+    expect(sameRoster(roster, { w2: '', w3: '' })).toBe(false);
+  });
+
+  it('[FD-07] the first pass posts where each feed starts and keeps the newest event (valid)', async () => {
+    const run = world();
+    run.feeds.events = done([event(5, 'closed')]);
+    run.feeds.rows = done([row('w1', 'codex')]);
+    const pass = await feedOf(run.input)({ after: 1, own: [] });
+    expect(pass).toEqual({ state: { after: 1, own: [], events: 5 }, failure: undefined });
+    expect(run.posts).toEqual([
+      {
+        role: 'status',
+        text: 'The bridge watches owner/name. Changes show here.',
+        key: 'status-5#0',
+      },
+      {
+        role: 'runners',
+        text: 'Terminals on this computer: 1.\nWith a model: w1 (codex).',
+        key: 'runners-c1-1#0',
+      },
+    ]);
+  });
+
+  it('[FD-08] a feed waits its own time, then posts the new lines; a roster change is told only when two reads agree (valid)', async () => {
+    const run = world();
+    run.feeds.events = done([event(5, 'closed')]);
+    const feed = feedOf(run.input);
+    const first = await feed({ after: 1, own: [] });
+    run.posts.length = 0;
+    run.feeds.events = done([event(6, 'labeled', 'stage:red'), event(5, 'closed')]);
+    run.feeds.rows = done([row('w1', 'codex')]);
+    expect((await feed(first.state)).state).toBe(first.state);
+    expect(run.posts).toEqual([]);
+    run.clock.now += Math.max(STATUS_MS, RUNNERS_MS);
+    const second = await feed(first.state);
+    expect(second.state.events).toBe(6);
+    expect(run.posts.map((post) => post.role)).toEqual(['status']);
+    run.clock.now += RUNNERS_MS;
+    await feed(second.state);
+    expect(run.posts.at(-1)).toMatchObject({ role: 'runners', text: 'w1: connected with codex' });
+  });
+
+  it('[FD-09] a failed read or a failed post is the failure of the feed and keeps the state for the next try (exceptional)', async () => {
+    const run = world();
+    run.feeds.events = failed('no network');
+    run.feeds.rows = failed('no host');
+    const start = { after: 1, own: [] };
+    expect(await feedOf(run.input)(start)).toEqual({ state: start, failure: 'status: no network' });
+    run.feeds.events = done([event(5, 'closed')]);
+    run.feeds.rows = done([]);
+    run.fail.post = true;
+    const feed = feedOf(run.input);
+    expect(await feed(start)).toEqual({ state: start, failure: 'status: offline' });
+    run.fail.post = false;
+    run.clock.now += Math.max(STATUS_MS, RUNNERS_MS);
+    expect((await feed(start)).state.events).toBe(5);
+    expect(run.posts.map((post) => post.role)).toEqual(['status', 'runners']);
+  });
+
+  it('[FD-10] the rooms of the feeds are the status and runners channels of the workspace that holds the desk (valid, invalid, exceptional)', async () => {
+    const channels = [
+      { roomId: 'r-desk', name: 'o-desk' },
+      { roomId: 'r-status', name: 'o-status' },
+      { roomId: 'r-run', name: 'o-runners' },
+    ];
+    const chat = lists({
+      'list_workspaces:{}': done([{ workspaceId: 'w0' }, { workspaceId: 'w1' }]),
+      'list_channels:{"workspaceId":"w0"}': done([{ roomId: 'other', name: 'x-status' }]),
+      'list_channels:{"workspaceId":"w1"}': done(channels),
+    });
+    expect(await roomsOf(chat, 'r-desk')).toEqual(done({ status: 'r-status', runners: 'r-run' }));
+    expect(await roomsOf(chat, 'r-none')).toEqual(done({ status: undefined, runners: undefined }));
+    const broken = lists({ 'list_workspaces:{}': failed('401') });
+    expect((await roomsOf(broken, 'r-desk')).kind).toBe('failure');
+  });
+});

@@ -1,4 +1,4 @@
-import { isArray, isString, propertyOf } from '@better-effect/kernel/guards';
+import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { done, failed } from './types.ts';
 import type { Outcome } from './types.ts';
 import type { TextParser } from './chat-decode.ts';
@@ -27,24 +27,84 @@ export function hookEventOf(text: string, parse: TextParser): Outcome<HookEvent>
   });
 }
 
-function textOf(line: string, parse: TextParser): string | undefined {
-  const parsed = parse(line);
-  if (parsed.kind !== 'ok' || propertyOf(parsed.value, 'type', isString) !== 'assistant') {
-    return undefined;
-  }
-  const message = propertyOf(parsed.value, 'message', (value): value is object => value !== null);
-  const content = propertyOf(message, 'content', isArray) ?? [];
-  const texts = content.flatMap((part) =>
-    propertyOf(part, 'type', isString) === 'text' ? (propertyOf(part, 'text', isString) ?? []) : [],
-  );
-  return texts.length === 0 ? undefined : texts.join('\n');
-}
-
-export function lastReplyOf(transcript: string, parse: TextParser): string | undefined {
-  const lines = transcript.split('\n').filter((line) => line.trim() !== '');
-  return lines.flatMap((line) => textOf(line, parse) ?? []).at(-1);
-}
-
 export function spoolName(now: number, session: string): string {
   return `${String(now).padStart(15, '0')}-${session}.json`;
+}
+
+export interface Turn {
+  readonly text: string;
+  readonly next: number;
+}
+
+interface Shown {
+  readonly call: boolean;
+  readonly text: string;
+}
+
+const CALL_MAX = 160;
+const PLACE_KEYS: readonly string[] = Object.freeze(['owner', 'repo']);
+const SERVER_PREFIX: Readonly<RegExp> = Object.freeze(/^mcp__[^_]+(?:_[^_]+)*__/u);
+
+function callLine(part: unknown): string {
+  const name = (propertyOf(part, 'name', isString) ?? 'tool').replace(SERVER_PREFIX, '');
+  const input = propertyOf(part, 'input', isRecord) ?? {};
+  const kept = Object.entries(input).filter(([key]) => !PLACE_KEYS.includes(key));
+  const shown = kept.length === 0 ? '' : ` ${JSON.stringify(Object.fromEntries(kept))}`;
+  const line = `→ ${name}${shown}`;
+  return line.length > CALL_MAX ? `${line.slice(0, CALL_MAX - 1)}…` : line;
+}
+
+function shownOf(part: unknown): readonly Shown[] {
+  const type = propertyOf(part, 'type', isString);
+  const text = (propertyOf(part, 'text', isString) ?? '').trim();
+  if (type === 'text') return text === '' ? [] : [{ call: false, text }];
+  return type === 'tool_use' ? [{ call: true, text: callLine(part) }] : [];
+}
+
+function contentOf(value: unknown): unknown {
+  const message = propertyOf(value, 'message', isRecord);
+  return message?.['content'];
+}
+
+function isPrompt(value: unknown): boolean {
+  if (propertyOf(value, 'type', isString) !== 'user') return false;
+  const content = contentOf(value);
+  if (isString(content)) return true;
+  return isArray(content) && content.some((part) => propertyOf(part, 'type', isString) === 'text');
+}
+
+function joined(items: readonly Shown[]): string {
+  return items
+    .map((item, index) => {
+      const before = items[index - 1];
+      if (before === undefined) return item.text;
+      return `${before.call && item.call ? '\n' : '\n\n'}${item.text}`;
+    })
+    .join('');
+}
+
+export function turnOf(transcript: string, parse: TextParser, from: number | undefined): Turn {
+  const lines = transcript.split('\n');
+  const whole = lines.length - 1;
+  const values = lines.slice(0, whole).map((line) => {
+    const parsed = parse(line);
+    return parsed.kind === 'ok' ? parsed.value : undefined;
+  });
+  const prompt = values.findLastIndex((value) => isPrompt(value));
+  const start = from === undefined || from > whole ? prompt + 1 : from;
+  const items = values.slice(start).flatMap((value) => {
+    if (propertyOf(value, 'type', isString) !== 'assistant') return [];
+    if (propertyOf(value, 'isSidechain', (side): side is true => side === true)) return [];
+    const content = contentOf(value);
+    return isArray(content) ? content.flatMap((part) => shownOf(part)) : [];
+  });
+  return { text: joined(items), next: whole };
+}
+
+export function slimEvent(event: HookEvent): string {
+  return JSON.stringify({
+    session_id: event.session,
+    last_assistant_message: event.reply,
+    transcript_path: event.transcript,
+  });
 }

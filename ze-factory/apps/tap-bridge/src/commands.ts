@@ -2,16 +2,19 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { execPath, pid } from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { isArray, isNumber, isString, propertyOf } from '@better-effect/kernel/guards';
+import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { CLAUDE_BINARY, claudeRemoteCommand } from '@better-effect/zf-harness-claude';
 import { makeDirectory, parseJson } from '@better-effect/tools-io';
 import { execOf, readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
 import { instanceIDOf } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST } from '@better-effect/zf-registry';
+import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import { launchLine, shellKindOf } from '@better-effect/zf-sessions';
 import { runBridge } from './bridge.ts';
+import type { BridgeDeps } from './bridge.ts';
 import { chatClient } from './chat-client.ts';
+import { feedOf, roomsOf } from './feeds.ts';
 import {
   DECISION_LABELS,
   FILES,
@@ -78,7 +81,16 @@ export function keyOf(reply: string, part: number): string {
 
 export function stateOf(value: unknown): BridgeState {
   const own = propertyOf(value, 'own', isArray) ?? [];
-  return { after: propertyOf(value, 'after', isNumber), own: own.filter(isString) };
+  const seen = propertyOf(value, 'seen', isRecord);
+  const session = propertyOf(seen, 'session', isString);
+  const line = propertyOf(seen, 'line', isNumber);
+  const events = propertyOf(value, 'events', isNumber);
+  return {
+    after: propertyOf(value, 'after', isNumber),
+    own: own.filter(isString),
+    ...(session === undefined || line === undefined ? {} : { seen: { session, line } }),
+    ...(events === undefined ? {} : { events }),
+  };
 }
 
 async function configOf(home: string): Promise<Outcome<LocalConfig>> {
@@ -340,6 +352,67 @@ async function works(
   return ran.kind === 'ok' && ran.value.code === 0;
 }
 
+async function eventsOfRepository(
+  input: CommandInput,
+  repository: string,
+): Promise<Outcome<readonly unknown[]>> {
+  const read = await execOf(input.env)({
+    command: 'gh',
+    args: ['api', `repos/${repository}/issues/events?per_page=100`],
+    timeout: GH_TIMEOUT_MS,
+  })({});
+  if (read.kind !== 'ok') return read;
+  if (read.value.code !== 0) return failed('gh could not read the events of the repository');
+  const parsed = parseJson(read.value.stdout);
+  if (parsed.kind !== 'ok') return parsed;
+  return isArray(parsed.value) ? done(parsed.value) : failed('gh gave no list of events');
+}
+
+async function feedFor(
+  input: CommandInput,
+  host: SessionHost,
+  config: LocalConfig,
+): Promise<BridgeDeps['feed']> {
+  const rooms = await roomsOf(chatOf(input.home, config), config.roomId);
+  if (rooms.kind !== 'ok') {
+    input.log('the status and runners channels were not read: the bridge feeds the desk only');
+    return undefined;
+  }
+  const chats = {
+    status: rooms.value.status,
+    runners: rooms.value.runners,
+  };
+  const ports = Object.fromEntries(
+    Object.entries(chats).flatMap(([role, room]) =>
+      room === undefined
+        ? []
+        : [[role, chatOf(input.home, { ...config, roomId: room, timelineId: undefined })]],
+    ),
+  );
+  return feedOf({
+    repository: config.repository,
+    events: async () => eventsOfRepository(input, config.repository),
+    rows: async () => {
+      const listed = await host.terminals()({});
+      if (listed.kind !== 'ok') return listed;
+      return done(
+        listed.value.map((row) => ({
+          name: row.name,
+          kind: row.agent?.kind,
+          ended: row.ended !== undefined,
+        })),
+      );
+    },
+    post: async (role, text, key) => {
+      const sent = await ports[role]?.post(text, key);
+      return sent === undefined || sent.kind === 'ok' ? done(undefined) : sent;
+    },
+    now: () => DEFAULT_CLOCK.now(),
+    keyOf,
+    code: input.code(),
+  });
+}
+
 export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
   const host = DEFAULT_SESSION_HOST.connect({
     command: DEFAULT_SESSION_HOST.defaultCommand,
@@ -382,6 +455,7 @@ export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
       save: async (state) => writeAtomicFile(stateFile, `${JSON.stringify(state)}\n`, pid)({}),
       wait: input.sleep,
       running: input.running,
+      feed: await feedFor(input, host, config.value),
     },
     await savedState(stateFile),
   );

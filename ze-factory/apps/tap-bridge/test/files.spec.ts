@@ -53,6 +53,16 @@ describe('files of the bridge: unit tests generated from this BDD description: G
     expect(stateOf({ after: 7, own: ['m1', 3, 'm2'] })).toEqual({ after: 7, own: ['m1', 'm2'] });
     expect(stateOf({ after: '7' })).toEqual({ after: undefined, own: [] });
     expect(stateOf(undefined)).toEqual({ after: undefined, own: [] });
+    expect(stateOf({ own: [], seen: { session: 's', line: 4 }, events: 9 })).toEqual({
+      after: undefined,
+      own: [],
+      seen: { session: 's', line: 4 },
+      events: 9,
+    });
+    expect(stateOf({ own: [], seen: { session: 's' }, events: 'x' })).toEqual({
+      after: undefined,
+      own: [],
+    });
   });
 
   it('[FI-03] the commands are run, sign-in and channels (valid)', () => {
@@ -126,21 +136,54 @@ describe('files of the bridge: unit tests generated from this BDD description: G
     expect(readdirSync(spool).toSorted()).toEqual([`0000000000002-${SESSION}.json`, 'notes.txt']);
   });
 
-  it('[FI-09] a spool file with no reply takes the reply from the transcript, and a broken file is an empty reply (valid, invalid)', async () => {
+  it('[FI-09] a spool file with a transcript gives the turn from the known line and the next line, and a broken file is an empty reply (valid, invalid)', async () => {
     const spool = folder();
     const transcript = path.join(folder(), 'session.jsonl');
-    const line = { type: 'assistant', message: { content: [{ type: 'text', text: 'from file' }] } };
-    writeFileSync(transcript, `${JSON.stringify(line)}\n`);
+    const said = (text: string): string =>
+      JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+    writeFileSync(transcript, `${said('old')}\n${said('from file')}\n`);
+    const event = JSON.stringify({ session_id: SESSION, transcript_path: transcript });
+    writeFileSync(path.join(spool, 'a.json'), event);
+    writeFileSync(path.join(spool, 'b.json'), event);
+    writeFileSync(path.join(spool, 'c.json'), 'not json');
+    const listed = await spoolPort(spool).list({ session: SESSION, line: 1 });
+    expect(
+      listed.kind === 'ok' ? listed.value.map((reply) => [reply.text, reply.next]) : [],
+    ).toEqual([
+      ['from file', 2],
+      ['', 2],
+      ['', undefined],
+    ]);
+  });
+
+  it('[FI-11] a Stop event adds its last reply when the transcript does not hold it yet, and a missing transcript is an empty reply (valid, exceptional)', async () => {
+    const spool = folder();
+    const transcript = path.join(folder(), 'session.jsonl');
+    const said = JSON.stringify({
+      type: 'assistant',
+      message: { content: [{ type: 'text', text: 'first' }] },
+    });
+    writeFileSync(transcript, `${said}\n`);
+    const event = { session_id: SESSION, transcript_path: transcript };
     writeFileSync(
       path.join(spool, 'a.json'),
-      JSON.stringify({ session_id: SESSION, transcript_path: transcript }),
+      JSON.stringify({ ...event, last_assistant_message: 'last' }),
     );
-    writeFileSync(path.join(spool, 'b.json'), 'not json');
+    writeFileSync(
+      path.join(spool, 'b.json'),
+      JSON.stringify({ ...event, last_assistant_message: 'first' }),
+    );
     const listed = await spoolPort(spool).list();
     expect(listed.kind === 'ok' ? listed.value.map((reply) => reply.text) : []).toEqual([
-      'from file',
-      '',
+      'first\n\nlast',
+      'first',
     ]);
+    writeFileSync(
+      path.join(spool, 'a.json'),
+      JSON.stringify({ session_id: SESSION, transcript_path: path.join(spool, 'sub', 'x.jsonl') }),
+    );
+    const again = await spoolPort(spool).list();
+    expect(again.kind === 'ok' ? again.value[0] : undefined).toMatchObject({ text: '', next: 0 });
   });
 
   it('[FI-10] the spool never removes a file outside its folder, and a missing folder is not an exception (exceptional)', async () => {

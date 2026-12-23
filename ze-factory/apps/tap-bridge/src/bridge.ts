@@ -21,6 +21,7 @@ export interface BridgeDeps {
   readonly save: (state: BridgeState) => Promise<Outcome<void>>;
   readonly wait: (ms: number) => Promise<void>;
   readonly running: () => boolean;
+  readonly feed?: ((state: BridgeState) => Promise<Pass>) | undefined;
 }
 
 export interface Pass {
@@ -74,7 +75,7 @@ async function inbound(deps: BridgeDeps, state: BridgeState): Promise<Pass> {
 }
 
 async function outbound(deps: BridgeDeps, start: BridgeState): Promise<Pass> {
-  const listed = await deps.spool.list();
+  const listed = await deps.spool.list(start.seen);
   if (listed.kind !== 'ok') return { state: start, failure: `spool: ${messageOf(listed)}` };
   let state = start;
   for (const reply of listed.value) {
@@ -84,6 +85,9 @@ async function outbound(deps: BridgeDeps, start: BridgeState): Promise<Pass> {
       if (posted.kind !== 'ok') return { state, failure: `post: ${messageOf(posted)}` };
       if (posted.value.askedAgent) deps.log.line('the chat started its own agent on a bridge line');
       state = withOwn(state, posted.value.messageId);
+    }
+    if (reply.next !== undefined) {
+      state = { ...state, seen: { session: reply.session, line: reply.next } };
     }
     const removed = await deps.spool.remove(reply.id);
     if (removed.kind !== 'ok') return { state, failure: `spool: ${messageOf(removed)}` };
@@ -101,7 +105,13 @@ export async function passOnce(deps: BridgeDeps, state: BridgeState): Promise<Pa
     const kept = await deps.save(incoming.state);
     if (kept.kind !== 'ok') return { state: incoming.state, failure: `state: ${messageOf(kept)}` };
   }
-  return incoming;
+  if (incoming.failure !== undefined || deps.feed === undefined) return incoming;
+  const fed = await deps.feed(incoming.state);
+  if (fed.state !== incoming.state) {
+    const kept = await deps.save(fed.state);
+    if (kept.kind !== 'ok') return { state: fed.state, failure: `state: ${messageOf(kept)}` };
+  }
+  return fed;
 }
 
 export async function runBridge(deps: BridgeDeps, start: BridgeState): Promise<BridgeState> {

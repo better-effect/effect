@@ -51,6 +51,13 @@ export interface ChatLists {
 export interface BridgeState {
   readonly after: number | undefined;
   readonly own: readonly string[];
+  readonly seen?: Seen;
+  readonly events?: number | undefined;
+}
+
+export interface Seen {
+  readonly session: string;
+  readonly line: number;
 }
 
 export const EMPTY_STATE: BridgeState = Object.freeze({ after: undefined, own: Object.freeze([]) });
@@ -59,10 +66,11 @@ export interface Reply {
   readonly id: string;
   readonly session: string;
   readonly text: string;
+  readonly next?: number;
 }
 
 export interface SpoolPort {
-  readonly list: () => Promise<Outcome<readonly Reply[]>>;
+  readonly list: (seen?: Seen) => Promise<Outcome<readonly Reply[]>>;
   readonly remove: (id: string) => Promise<Outcome<void>>;
 }
 

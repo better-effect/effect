@@ -5,7 +5,7 @@ export { channelPlan, LINE_BLUEPRINT, subscriptionsOf } from './model/channels.t
 export type { Condition, Subscription } from './model/channels.ts';
 export { forwardOf, partsOf, primed, terminalText, withOwn } from './model/forward.ts';
 export type { Forwarded } from './model/forward.ts';
-export { hookEventOf, lastReplyOf, spoolName } from './model/hook.ts';
+export { hookEventOf, slimEvent, spoolName, turnOf } from './model/hook.ts';
 export type { HookEvent } from './model/hook.ts';
 export { isOwner, localConfigOf } from './model/local-config.ts';
 export type { LocalConfig } from './model/local-config.ts';

@@ -1,0 +1,99 @@
+import { CHANNELS_TOOL, POST_MAX, RUNNERS_MS, STATUS_MS, WORKSPACES_TOOL } from './config.ts';
+import type { Pass } from './bridge.ts';
+import { eventsOf, rosterOf, runnerText, sameRoster, statusText } from './model/feeds.ts';
+import type { Roster, RosterRow } from './model/feeds.ts';
+import { partsOf } from './model/forward.ts';
+import { namedOf, roleChannels } from './model/setup.ts';
+import { done, messageOf } from './model/types.ts';
+import type { BridgeState, ChatLists, Outcome } from './model/types.ts';
+
+export interface FeedRooms {
+  readonly status: string | undefined;
+  readonly runners: string | undefined;
+}
+
+export interface FeedInput {
+  readonly repository: string;
+  readonly events: () => Promise<Outcome<readonly unknown[]>>;
+  readonly rows: () => Promise<Outcome<readonly RosterRow[]>>;
+  readonly post: (role: keyof FeedRooms, text: string, key: string) => Promise<Outcome<void>>;
+  readonly now: () => number;
+  readonly keyOf: (reply: string, part: number) => string;
+  readonly code: string;
+}
+
+const NO_ROOMS: FeedRooms = Object.freeze({ status: undefined, runners: undefined });
+
+export async function roomsOf(lists: ChatLists, desk: string): Promise<Outcome<FeedRooms>> {
+  const workspaces = await lists.list(WORKSPACES_TOOL, {});
+  if (workspaces.kind !== 'ok') return workspaces;
+  for (const workspace of namedOf(workspaces.value, 'workspaceId')) {
+    const listed = await lists.list(CHANNELS_TOOL, { workspaceId: workspace.id });
+    if (listed.kind !== 'ok') return listed;
+    const channels = namedOf(listed.value, 'roomId');
+    if (!channels.some((channel) => channel.id === desk)) continue;
+    return done({
+      status: roleChannels(channels, 'status').at(0)?.id,
+      runners: roleChannels(channels, 'runners').at(0)?.id,
+    });
+  }
+  return done(NO_ROOMS);
+}
+
+async function posted(
+  input: FeedInput,
+  role: keyof FeedRooms,
+  text: string,
+  name: string,
+): Promise<string | undefined> {
+  for (const [index, part] of partsOf(text, POST_MAX).entries()) {
+    const sent = await input.post(role, part, input.keyOf(`${role}-${name}`, index));
+    if (sent.kind !== 'ok') return `${role}: ${messageOf(sent)}`;
+  }
+  return undefined;
+}
+
+export function feedOf(input: FeedInput): (state: BridgeState) => Promise<Pass> {
+  let statusDue = 0;
+  let runnersDue = 0;
+  let told: Roster | undefined;
+  let last: Roster | undefined;
+  let count = 0;
+
+  const status = async (state: BridgeState): Promise<Pass> => {
+    if (input.now() < statusDue) return { state, failure: undefined };
+    statusDue = input.now() + STATUS_MS;
+    const read = await input.events();
+    if (read.kind !== 'ok') return { state, failure: `status: ${messageOf(read)}` };
+    const first = state.events === undefined;
+    const next = statusText(eventsOf(read.value), state.events, input.repository);
+    if (next.after === state.events) return { state, failure: undefined };
+    const text = first ? `The bridge watches ${input.repository}. Changes show here.` : next.text;
+    const failure = await posted(input, 'status', text, String(next.after));
+    return failure === undefined
+      ? { state: { ...state, events: next.after }, failure: undefined }
+      : { state, failure };
+  };
+
+  const runners = async (): Promise<string | undefined> => {
+    if (input.now() < runnersDue) return undefined;
+    runnersDue = input.now() + RUNNERS_MS;
+    const read = await input.rows();
+    if (read.kind !== 'ok') return `runners: ${messageOf(read)}`;
+    const now = rosterOf(read.value);
+    const steady = told === undefined || (last !== undefined && sameRoster(last, now));
+    last = now;
+    if (!steady) return undefined;
+    const text = runnerText(told, now);
+    count += 1;
+    const failure = await posted(input, 'runners', text, `${input.code}-${String(count)}`);
+    if (failure === undefined) told = now;
+    return failure;
+  };
+
+  return async (state) => {
+    const seen = await status(state);
+    const failure = await runners();
+    return { state: seen.state, failure: seen.failure ?? failure };
+  };
+}
