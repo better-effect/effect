@@ -27,6 +27,9 @@
       "path": "../../contracts/harness/tsconfig.lib.json"
     },
     {
+      "path": "../../support/pick/tsconfig.lib.json"
+    },
+    {
       "path": "../../../packages/kernel/tsconfig.lib.json"
     },
     {

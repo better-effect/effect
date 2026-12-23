@@ -14,7 +14,7 @@ export function changeScopeProblems(
         {
           path: '/change',
           message:
-            'Only test and implementation authors may propose a patch before publishing effects.',
+            'Only test and implementation authors may send a change before publishing effects.',
         },
       ]
     : [];
@@ -29,7 +29,19 @@ export function changeShapeProblems(
     : [
         {
           path: '/change',
-          message: 'A patch goes alone with needs-input, no effects and no other requests.',
+          message: 'A change goes alone with needs-input, no effects and no other requests.',
         },
       ];
+}
+
+export function changeBodyProblems(result: ResultFile): readonly ChangeProblem[] {
+  return result.change?.patch === ''
+    ? [
+        {
+          path: '/change/patch',
+          message:
+            'An empty patch is no change. Leave the patch out to have the director commit the files that you changed in the worktree.',
+        },
+      ]
+    : [];
 }

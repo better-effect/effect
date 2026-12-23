@@ -14,7 +14,7 @@ function tableWordOf(words: readonly string[]): string {
   return words[at + 2] ?? '';
 }
 
-describe('codex sandbox words: unit tests generated from this BDD description: Given the place of a session, When the plugin builds the words of the Codex sandbox, Then a confined place starts in its root with a named permission profile that extends the workspace profile, turns the network on, lists each writable folder as a write rule and then each read-only path as a read rule, with no --sandbox word and no --add-dir word (CXB-01), a place with no writable folder and no read-only path lists no filesystem rule (CXB-02), a free place starts with the bypass word only (CXB-03), a relative root and a relative or repeated path are dropped (CXB-04), a path with a space, a quote or a backslash is written as an escaped string (CXB-05), a path in both lists is a read rule only (CXB-06), the select word and the table name the same profile (CXB-07), a writable folder with an unsafe character is dropped (CXB-08), and an unsafe read-only path drops each writable folder that holds it so nothing stays writable without its guard (CXB-09)', () => {
+describe('codex sandbox words: unit tests generated from this BDD description: Given the place of a session, When the plugin builds the words of the Codex sandbox, Then a confined place starts in its root with a named permission profile that extends the workspace profile, turns the network on, lists each writable folder as a write rule and then each read-only path as a read rule, with no --sandbox word and no --add-dir word (CXB-01), a place with no writable folder and no read-only path lists no filesystem rule (CXB-02), a free place starts with the bypass word only (CXB-03), a relative root and a relative or repeated path are dropped (CXB-04), a path with a space, a quote or a backslash is written as an escaped string (CXB-05), a path in both lists is a read rule only (CXB-06), the select word and the table name the same profile (CXB-07), a writable folder with an unsafe character is dropped (CXB-08), and an unsafe read-only path drops each writable folder that holds it so nothing stays writable without its guard (CXB-09), and a text reply place with an editable worktree lists the worktree as a write rule beside the run folder, keeps the main clone, the common git directory and the .git file of the worktree as read rules, turns the network off, and writes the worktree only for a place that lists it as writable (CXB-10)', () => {
   it('[CXB-01] a confined place gives the root, the profile select word, the profile table with the write rules and then the read rules, and the approval word, and no --sandbox and no --add-dir (valid)', () => {
     const words = codexSandboxWords({
       root: '/work/tree',
@@ -130,5 +130,28 @@ describe('codex sandbox words: unit tests generated from this BDD description: G
       }),
     );
     expect(word).toBe(`${OPEN}, filesystem={"/work/run"="write", "/work/run/frozen"="read"}}`);
+  });
+
+  it('[CXB-10] a text reply place makes the worktree a write rule and keeps its .git file, the main clone and the common git directory read rules, the network off (valid, invalid)', () => {
+    const place = {
+      root: '/run/one',
+      writable: ['/run/one', '/main/.worktrees/wt-1'],
+      readOnly: ['/main', '/main/.git', '/main/.worktrees/wt-1/.git'],
+      confine: true,
+      textReply: true,
+    };
+    const closed = `permissions.${CODEX_PROFILE}={extends=":workspace", network={enabled=false}`;
+    expect(tableWordOf(codexSandboxWords(place))).toBe(
+      `${closed}, filesystem={"/run/one"="write", "/main/.worktrees/wt-1"="write", "/main"="read", "/main/.git"="read", "/main/.worktrees/wt-1/.git"="read"}}`,
+    );
+    const readOnlyTree = {
+      ...place,
+      writable: ['/run/one'],
+      readOnly: ['/main', '/main/.git', '/main/.worktrees/wt-1'],
+    };
+    const words = tableWordOf(codexSandboxWords(readOnlyTree));
+    expect(words).toContain('"/main/.worktrees/wt-1"="read"');
+    expect(words).not.toContain('"/main/.worktrees/wt-1"="write"');
+    expect(codexSandboxWords(place)).not.toContain('--dangerously-bypass-approvals-and-sandbox');
   });
 });

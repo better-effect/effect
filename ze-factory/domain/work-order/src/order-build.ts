@@ -1,4 +1,4 @@
-import { workflowOf } from '@better-effect/tools-pick';
+import { STAGES, workflowOf } from '@better-effect/tools-pick';
 import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
 import type {
   ItemSnapshot,
@@ -172,6 +172,7 @@ export function orderOf(parts: OrderParts): WorkOrder {
       worktree?.record.path ?? null,
       context.hostRules,
       orderKindOf({ worktree: worktree ?? null, allowedEffects: allowedEffectsOf(claimed.state) }),
+      STAGES[claimed.state]?.code === true,
     ),
   };
 }

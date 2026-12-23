@@ -14,7 +14,7 @@ import {
   unsafeOf,
 } from '../src/launch.ts';
 import type { LaunchDeps } from '../src/launch.ts';
-import { ROUTE_NOTE, TEST_REQUEST } from '../src/launch-lines.ts';
+import { CODE_REQUEST, ROUTE_NOTE, TEST_REQUEST } from '../src/launch-lines.ts';
 import type { Ownership } from '../src/launch-types.ts';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import {
@@ -299,7 +299,7 @@ function orderPrompts(core: FakeSessionHost): readonly (readonly unknown[])[] {
   );
 }
 
-describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, no key goes into a dialog that is not on the closed list, and a harness that exits at once with text on the screen ends the order as start-exited with its first line, with no second start and the slot free, while an exit with no text uses the second try (ADLA-46 to ADLA-48). Given a send, Then the text of an earlier order on the screen proves nothing (ADLA-58), a not_found answer writes nothing and waits (ADLA-59), and a blocked answer goes to the dialog path with no key (ADLA-60)', () => {
+describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, no key goes into a dialog that is not on the closed list, and a harness that exits at once with text on the screen ends the order as start-exited with its first line, with no second start and the slot free, while an exit with no text uses the second try (ADLA-46 to ADLA-48). Given a send, Then the text of an earlier order on the screen proves nothing (ADLA-58), a not_found answer writes nothing and waits (ADLA-59), and a blocked answer goes to the dialog path with no key (ADLA-60). Given an order of a code stage with a real worktree, Then the line says that the files of the worktree are edited with the file tools and that the director commits, and it holds no unsafe character (ADLA-63), and an order of another stage or of a scratch worktree keeps the text only line (ADLA-64)', () => {
   it('[ADLA-01] an idle, cleared session gets the order and the turn starts', async () => {
     const held = bed();
     const result = await order(held);
@@ -1284,5 +1284,50 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       kind: 'failed',
       cause: 'session-not-ready',
     });
+  });
+
+  it('[ADLA-63] an order of a code stage with a real worktree gets the line that lets the model edit the worktree, with no unsafe character (valid)', async () => {
+    const tree = {
+      path: '/main/.worktrees/issue-3562',
+      name: 'issue-3562',
+      branch: 'issue-3562',
+      detached: false,
+      scratch: false,
+      madeByThisRun: true,
+    } as const;
+    const held = bed({ run: { state: 'green', worktree: tree } });
+    expect(valueOf(await order(held))).toStrictEqual({ kind: 'started', beat: true });
+    const line = String(orderPrompts(held.rig.core)[0]?.[1]);
+    expect(line.endsWith(CODE_REQUEST)).toBe(true);
+    expect(line).not.toContain('return text only');
+    expect(unsafeOf(CODE_REQUEST)).toStrictEqual([]);
+    const made = orderLine({
+      agentId: SAMPLE_AGENT,
+      model: SAMPLE_MODEL,
+      runId: SAMPLE_RUN,
+      workOrder: ORDER_FILE,
+      editsTree: true,
+    });
+    expect('line' in made && made.line.endsWith(CODE_REQUEST)).toBe(true);
+  });
+
+  it('[ADLA-64] an order of a plan stage, of a code stage with a scratch worktree or with no worktree keeps the text only line (invalid, exceptional)', async () => {
+    const tree = {
+      path: '/main/.worktrees/issue-3562',
+      name: 'issue-3562',
+      branch: 'issue-3562',
+      detached: false,
+      scratch: false,
+      madeByThisRun: true,
+    } as const;
+    for (const run of [
+      { state: 'plan', worktree: tree },
+      { state: 'green', worktree: { ...tree, scratch: true } },
+      { state: 'green', worktree: null },
+    ] as const) {
+      const held = bed({ run });
+      expect(valueOf(await order(held))).toStrictEqual({ kind: 'started', beat: true });
+      expect(String(orderPrompts(held.rig.core)[0]?.[1]).endsWith(TEST_REQUEST)).toBe(true);
+    }
   });
 });

@@ -6,6 +6,7 @@ import type { HarnessFactory } from '@better-effect/zf-harness-contract';
 import {
   anyLineProof,
   EXIT_TWICE,
+  extraDirsOf,
   noEnv,
   outputOf,
   plainText,
@@ -73,6 +74,7 @@ export const grokHarness: HarnessFactory = (host) =>
         ? ['--tools', 'Read,Glob,Grep,Write,Edit', '--permission-mode', 'acceptEdits']
         : ['--always-approve']),
       ...rootWordsOf(place, '--cwd'),
+      ...(place.textReply === true ? extraDirsOf(place) : []),
     ],
     startEnv: noEnv,
     exitKeys: EXIT_TWICE,

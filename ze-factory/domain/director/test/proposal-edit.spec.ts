@@ -1,0 +1,353 @@
+import { describe, it, expect } from '@rstest/core';
+import { ok } from '@better-effect/kernel';
+import { MAX_GATE_ROUNDS } from '@better-effect/zf-model';
+import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
+import {
+  finishBench,
+  GREEN_HANDOFF,
+  GREEN_READY_BODIES,
+  prepareFiles,
+  runFinish,
+  WORKTREE,
+} from '../src/testkit/finish-bench.ts';
+import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
+import {
+  DIRTY_TEXT,
+  MAX_EDIT_PATHS,
+  NO_CHANGE_TEXT,
+  digestOfEdit,
+  editProblem,
+} from '../src/proposal-edit.ts';
+
+const base = 'b'.repeat(40);
+const after = 'c'.repeat(40);
+const change = { base, message: 'Edit the parser' };
+const RULES = [
+  { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
+  {
+    match: ['pnpm', 'preflight'],
+    output: {
+      stdout: ['build-lint', 'affected', 'repository', 'no-stubs']
+        .map((s) => `${s}  1.0s  ok`)
+        .join('\n'),
+    },
+  },
+  { match: ['pnpm', 'nx'] },
+];
+
+function seedOf(patch: Partial<FinishSeed> = {}): FinishSeed {
+  return {
+    state: 'green',
+    orderPatch: { workflow: { name: 'Features', expedited: false } },
+    git: { head: base, status: [' M src/a.ts'] },
+    effects: [],
+    noReleaseReason: true,
+    result: { outcome: 'needs-input', change },
+    rules: RULES,
+    ...patch,
+  };
+}
+
+const RESULT_BASE = finishBench(seedOf()).input.result;
+const BLOCKED = {
+  ...RESULT_BASE,
+  change: undefined,
+  outcome: 'blocked',
+  releaseReason: 'blocked',
+  cause: 'environment: the tool cannot start',
+};
+
+async function started(seed: FinishSeed, result?: unknown): Promise<FinishBench> {
+  const b = finishBench(seed);
+  await prepareFiles(b, {
+    ...seed,
+    resultText: JSON.stringify(result ?? { ...b.input.result, change }),
+  });
+  return b;
+}
+
+function committing(b: FinishBench, head = after): FinishBench {
+  const moved = () => b.git.calls.some((c) => c.method === 'commitStaged');
+  return {
+    ...b,
+    deps: {
+      ...b.deps,
+      git: {
+        ...b.deps.git,
+        status: (cwd: string) =>
+          moved() ? async () => Promise.resolve(ok([])) : b.deps.git.status(cwd),
+        head: () => async () => Promise.resolve(ok(moved() ? head : base)),
+        countCommits: (cwd: string, range: string) =>
+          range.includes('..origin/issue-')
+            ? async () => Promise.resolve(ok(0))
+            : b.deps.git.countCommits(cwd, range),
+      },
+    },
+  };
+}
+
+function traceOf(b: FinishBench): string {
+  return (
+    b.tracker
+      .commentsOf(SAMPLE_ISSUE)
+      .map((comment) => comment.body)
+      .find((body) => body.startsWith('TRACE')) ?? ''
+  );
+}
+
+function argsOf(b: FinishBench, method: string): readonly unknown[] {
+  return b.git.calls.find((c) => c.method === method)?.args ?? [];
+}
+
+function proposalOf(b: FinishBench) {
+  return b.cell.get().slots[0]?.run?.proposal;
+}
+
+function called(b: FinishBench, method: string): boolean {
+  return b.git.calls.some((c) => c.method === method);
+}
+
+function said(b: FinishBench): string {
+  return b.followUps.map((each) => each.lines.join(' ')).join(' | ');
+}
+
+describe('proposal of an edited worktree: unit tests generated from this BDD description: Given a result of a code stage with a change that has a base and a message and no patch, When the director checks the proposal, Then the changed files of the dirty worktree are staged by path, committed with the message, the new head is confirmed and recorded and the gates follow (PRE-01), no changed file, more than 100 files, an unsafe path, a path that is no plain file or a control character in a path is refused with a follow-up that names the paths and no git write runs (PRE-02, PRE-03, PRE-04, PRE-05), a base that is not the head is stale and a verified proposal or the round limit stops a second commit (PRE-06, PRE-07), a failed read of the paths, a failed stage, a failed commit or a head that did not move ends the run with its own cause and leaves the worktree as it is (PRE-08), a replay of a committed change with a clean worktree goes on (PRE-09), a result with no change and a dirty worktree gets a follow-up that tells the model to send change or to restore the files, while a clean worktree, a result with requests and a result of a patch change keep their rules (PRE-10, PRE-11, PRE-12), and the path rules and the digest are pure (PRE-13, PRE-14)', () => {
+  it('[PRE-01] a dirty worktree with a change and no patch is staged by path, committed with the message and recorded with the new head (valid)', async () => {
+    const b = committing(
+      await started(
+        seedOf({ git: { head: base, status: [' M src/a.ts', '?? src/b.ts', ' D src/c.ts'] } }),
+      ),
+    );
+    const end = await runFinish(b);
+    expect(end).toMatchObject({ kind: 'follow-up' });
+    expect(called(b, 'applyPatch')).toBe(false);
+    expect(argsOf(b, 'stagePaths')[1]).toStrictEqual(['src/a.ts', 'src/b.ts', 'src/c.ts']);
+    expect(argsOf(b, 'commitStaged')[1]).toBe(change.message);
+    expect(said(b)).toContain(after);
+    const proposal = proposalOf(b);
+    expect(proposal).toMatchObject({ base, head: after, verified: true });
+    expect(String(proposal && proposal.digest)).toMatch(/^[0-9a-f]{64}$/u);
+    expect(b.git.shaPushes).toHaveLength(0);
+  });
+
+  it('[PRE-02] a change over a clean worktree is refused with the text that no file changed, and nothing is staged (invalid)', async () => {
+    const b = committing(await started(seedOf({ git: { head: base, status: [] } })));
+    await runFinish(b);
+    expect(said(b)).toContain(NO_CHANGE_TEXT);
+    expect(called(b, 'stagePaths')).toBe(false);
+    expect(called(b, 'commitStaged')).toBe(false);
+  });
+
+  it('[PRE-03] more than 100 changed files are refused with their count (invalid)', async () => {
+    const lines = Array.from({ length: MAX_EDIT_PATHS + 1 }, (_, i) => ` M src/f${String(i)}.ts`);
+    const b = committing(await started(seedOf({ git: { head: base, status: lines } })));
+    await runFinish(b);
+    expect(said(b)).toContain('You changed 101 files');
+    expect(called(b, 'stagePaths')).toBe(false);
+    const edge = Array.from({ length: MAX_EDIT_PATHS }, (_, i) => ` M src/f${String(i)}.ts`);
+    const fits = committing(await started(seedOf({ git: { head: base, status: edge } })));
+    await runFinish(fits);
+    expect(called(fits, 'stagePaths')).toBe(true);
+  });
+
+  it('[PRE-04] a path under .husky, .git, node_modules, .env or with a dot segment is refused by name and nothing is staged (invalid)', async () => {
+    for (const bad of [
+      '.husky/pre-commit',
+      '.github/workflows/x.yml',
+      'node_modules/x/index.js',
+      '.env.local',
+      'src/../x.ts',
+      'src/./x.ts',
+      'src//x.ts',
+    ]) {
+      const b = committing(
+        await started(seedOf({ git: { head: base, status: [' M src/a.ts', `?? ${bad}`] } })),
+      );
+      await runFinish(b);
+      expect(said(b)).toContain(
+        `The director commits no file with these paths: ${JSON.stringify(bad)}`,
+      );
+      expect(called(b, 'stagePaths')).toBe(false);
+      expect(called(b, 'commitStaged')).toBe(false);
+    }
+  });
+
+  it('[PRE-05] a link, a nested repository, a submodule or a changed mode is refused by name, and so is a control character in a path (invalid, exceptional)', async () => {
+    const odd = await started(
+      seedOf({
+        git: {
+          head: base,
+          changedPaths: {
+            [WORKTREE]: [
+              { path: 'src/a.ts', regular: true },
+              { path: 'link', regular: false },
+              { path: 'nested/', regular: false },
+            ],
+          },
+        },
+      }),
+    );
+    await runFinish(committing(odd));
+    expect(said(odd)).toContain('These entries are a link');
+    expect(said(odd)).toContain('"link", "nested/"');
+    expect(called(odd, 'stagePaths')).toBe(false);
+    const control = committing(
+      await started(seedOf({ git: { head: base, status: [' M src/a\tb.ts'] } })),
+    );
+    await runFinish(control);
+    expect(said(control)).toContain('The director commits no file with these paths');
+    expect(called(control, 'stagePaths')).toBe(false);
+  });
+
+  it('[PRE-06] a base that is not the head is stale with the new wording and nothing is staged (invalid)', async () => {
+    const stale = { ...change, base: 'a'.repeat(40) };
+    const b = committing(await started(seedOf(), { ...RESULT_BASE, change: stale }));
+    await runFinish(b);
+    expect(said(b)).toContain(`Stale change. Read the updated files and use base ${base}`);
+    expect(called(b, 'stagePaths')).toBe(false);
+    const bad = committing(
+      await started(seedOf(), {
+        ...RESULT_BASE,
+        change: { ...change, message: 'one\ntwo' },
+      }),
+    );
+    await runFinish(bad);
+    expect(said(bad)).toContain('Invalid base or commit subject.');
+    expect(called(bad, 'stagePaths')).toBe(false);
+  });
+
+  it('[PRE-07] a verified proposal gets a follow-up and the round limit ends the run before any stage (invalid, exceptional)', async () => {
+    const verified = await started(
+      seedOf({ run: { proposal: { base, head: base, digest: 'd', verified: true } } }),
+    );
+    await runFinish(committing(verified));
+    expect(said(verified)).toContain('The director already verified');
+    expect(called(verified, 'stagePaths')).toBe(false);
+    const limit = await started(seedOf({ run: { gateRounds: MAX_GATE_ROUNDS } }));
+    expect(await runFinish(committing(limit))).toMatchObject({ kind: 'finished' });
+    expect(traceOf(limit)).toContain('cause: patch-round-limit');
+    expect(called(limit, 'stagePaths')).toBe(false);
+  });
+
+  it('[PRE-08] a failed read, stage or commit and a head that did not move end the run with their own cause (exceptional)', async () => {
+    const methods = ['changedPaths', 'stagePaths', 'commitStaged'] as const;
+    for (const method of methods) {
+      const b = committing(await started(seedOf()));
+      b.git.failNext(method, 'boom');
+      expect(await runFinish(b)).toMatchObject({
+        kind: 'finished',
+        summary: { outcome: 'failed' },
+      });
+      expect(traceOf(b)).toContain('cause: director-commit-failed');
+      expect(called(b, 'restorePaths')).toBe(false);
+    }
+    const still = await started(seedOf());
+    await runFinish(still);
+    expect(traceOf(still)).toContain('cause: director-commit-unconfirmed');
+  });
+
+  it('[PRE-09] a replay of a committed change with a clean worktree goes on and commits nothing again (valid, exceptional)', async () => {
+    const seed = seedOf({
+      git: { head: after, status: [] },
+      run: { proposal: { base, head: after, digest: 'd', verified: false } },
+    });
+    const b = await started(seed);
+    const before = called(b, 'commitStaged');
+    await runFinish(b);
+    expect(before).toBe(false);
+    expect(called(b, 'commitStaged')).toBe(false);
+    expect(said(b)).not.toContain('Stale change');
+    const moved = await started(seedOf({ git: { head: after, status: [] } }));
+    await runFinish(moved);
+    expect(traceOf(moved)).toContain('cause: worktree-changed-outside-director');
+    expect(called(moved, 'commitStaged')).toBe(false);
+  });
+
+  it('[PRE-10] a result with no change over a dirty worktree gets the follow-up that tells to send change or to restore the files, also with a push effect (invalid)', async () => {
+    const plain = await started(seedOf(), BLOCKED);
+    expect(await runFinish(plain)).toMatchObject({ kind: 'follow-up' });
+    expect(said(plain)).toContain(DIRTY_TEXT);
+    const pushSeed = seedOf({
+      effects: GREEN_HANDOFF,
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+      noReleaseReason: false,
+    });
+    const pushing = finishBench(pushSeed);
+    await prepareFiles(
+      pushing,
+      {
+        ...pushSeed,
+        resultText: JSON.stringify({ ...pushing.input.result, verification: 'checked' }),
+      },
+      GREEN_READY_BODIES,
+    );
+    await runFinish(pushing);
+    expect(said(pushing)).toContain(DIRTY_TEXT);
+    expect(called(pushing, 'commitStaged')).toBe(false);
+  });
+
+  it('[PRE-11] a result with no change over a clean worktree, or with requests over a dirty one, has no follow-up of this kind (valid)', async () => {
+    const clean = await started(seedOf({ git: { head: base, status: [] } }), BLOCKED);
+    expect(await runFinish(clean)).toMatchObject({ kind: 'finished' });
+    expect(said(clean)).toBe('');
+    const asking = await started(seedOf(), {
+      ...RESULT_BASE,
+      change: undefined,
+      requests: [{ kind: 'issue', number: 7 }],
+    });
+    await runFinish(asking);
+    expect(said(asking)).not.toContain(DIRTY_TEXT);
+  });
+
+  it('[PRE-12] a change with a patch over a dirty worktree still ends the run as before (invalid)', async () => {
+    const patch = 'diff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-old\n+new\n';
+    const b = await started(seedOf(), {
+      ...RESULT_BASE,
+      change: { ...change, patch },
+    });
+    expect(await runFinish(b)).toMatchObject({ kind: 'finished' });
+    expect(traceOf(b)).toContain('cause: patch-requires-clean-worktree');
+    expect(called(b, 'applyPatch')).toBe(false);
+    expect(called(b, 'stagePaths')).toBe(false);
+  });
+
+  it('[PRE-13] the path rules refuse an empty list, a long list, odd entries and unsafe names, in this order, and accept plain files (valid, invalid)', () => {
+    const plain = [{ path: 'src/a.ts', regular: true }];
+    expect(editProblem(plain)).toBeUndefined();
+    expect(editProblem([])).toBe(NO_CHANGE_TEXT);
+    expect(
+      editProblem(
+        Array.from({ length: 101 }, (_, i) => ({ path: `f${String(i)}`, regular: true })),
+      ),
+    ).toContain('101 files');
+    expect(editProblem([{ path: '.husky/x', regular: false }])).toContain('plain files only');
+    expect(editProblem([{ path: '.husky/x', regular: true }])).toContain('.husky/x');
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      path: `.env${String(i)}`,
+      regular: true,
+    }));
+    expect(editProblem(many)).toContain('and 2 more');
+    for (const ok of [
+      'a.ts',
+      'a b.ts',
+      'docs/readme.md',
+      'src/.eslintrc.cjs',
+      'my.gitkeep',
+      'envs/x',
+    ]) {
+      expect(editProblem([{ path: ok, regular: true }])).toBeUndefined();
+    }
+  });
+
+  it('[PRE-14] the digest of an edit is the same for any order of the paths and changes with the head or a path (valid, invalid)', () => {
+    const one = [
+      { path: 'a', regular: true },
+      { path: 'b', regular: true },
+    ];
+    const two = one.toReversed();
+    expect(digestOfEdit(one, after)).toBe(digestOfEdit(two, after));
+    expect(digestOfEdit(one, after)).not.toBe(digestOfEdit(one, base));
+    expect(digestOfEdit(one, after)).not.toBe(digestOfEdit([{ path: 'a', regular: true }], after));
+    expect(digestOfEdit(one, after)).toMatch(/^[0-9a-f]{64}$/u);
+  });
+});

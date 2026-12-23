@@ -1,0 +1,113 @@
+import { createHash } from 'node:crypto';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { attempt } from '@better-effect/zf-model';
+import type { StateError } from '@better-effect/zf-model';
+import type { ChangedPath } from '@better-effect/zf-ports';
+import { GO } from './finish-stage.ts';
+import type { ActInput } from './finish-stage.ts';
+import type { Held, Step } from './finish-common.ts';
+import { commitRecorded, headProblem, retry, stop, unsafeSegment } from './proposal-common.ts';
+import type { Change } from './proposal-common.ts';
+
+export const MAX_EDIT_PATHS = 100;
+export const NO_CHANGE_TEXT = 'You changed no file of the worktree.';
+export const DIRTY_TEXT =
+  'The worktree holds changes. Send `change` with `base` and `message` so that the director commits them, or restore the files.';
+const LISTED_PATHS = 10;
+
+function named(paths: readonly string[]): string {
+  const shown = paths.slice(0, LISTED_PATHS).map((each) => JSON.stringify(each));
+  const more =
+    paths.length > LISTED_PATHS ? ` and ${String(paths.length - LISTED_PATHS)} more` : '';
+  return `${shown.join(', ')}${more}`;
+}
+
+function unsafePath(file: string): boolean {
+  return /\p{Cc}/u.test(file) || file.split('/').some(unsafeSegment);
+}
+
+export function editProblem(paths: readonly ChangedPath[]): string | undefined {
+  if (paths.length === 0) return NO_CHANGE_TEXT;
+  if (paths.length > MAX_EDIT_PATHS) {
+    return `You changed ${String(paths.length)} files. The director commits at most ${String(MAX_EDIT_PATHS)} files. Restore the files that this task does not need.`;
+  }
+  const odd = paths.filter((each) => !each.regular).map((each) => each.path);
+  if (odd.length > 0) {
+    return `The director commits plain files only. These entries are a link, a folder with its own repository, a submodule, a file with a new mode or an unmerged file: ${named(odd)}. Restore them.`;
+  }
+  const unsafe = paths.map((each) => each.path).filter(unsafePath);
+  return unsafe.length === 0
+    ? undefined
+    : `The director commits no file with these paths: ${named(unsafe)}. Restore them.`;
+}
+
+export function digestOfEdit(paths: readonly ChangedPath[], head: string): string {
+  const names = paths.map((each) => each.path).toSorted();
+  return createHash('sha256')
+    .update(`${names.join('\0')}\0${head}`)
+    .digest('hex');
+}
+
+export function strayEdits(a: ActInput, held: Held, path: string): Op<Step, StateError> {
+  return op<{ errors: StateError }>('stray-edits')(async (inner) => {
+    if ((a.result.requests ?? []).length > 0) return GO;
+    const status = await inner.use(attempt(a.d.git.status(path)));
+    if (status.kind !== 'ok' || status.value.length === 0) return GO;
+    return inner.use(retry(a, held, DIRTY_TEXT));
+  });
+}
+
+interface EditInput {
+  readonly path: string;
+  readonly head: string;
+  readonly change: Change;
+}
+
+function replayed(held: Held, input: EditInput): boolean {
+  const { proposal } = held.run;
+  return proposal?.base === input.change.base && proposal.head === input.head;
+}
+
+function staleOrReplay(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
+  return op<{ errors: StateError }>('edit-stale')(async (inner) => {
+    if (replayed(held, input)) {
+      const found = await inner.use(attempt(a.d.git.changedPaths(input.path)));
+      if (found.kind === 'ok' && found.value.length === 0) return GO;
+    }
+    return inner.use(
+      retry(a, held, `Stale change. Read the updated files and use base ${input.head}`),
+    );
+  });
+}
+
+export function editProposal(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
+  return op<{ errors: StateError }>('edit-proposal')(async (inner) => {
+    const { d } = a;
+    const { path, head, change } = input;
+    const invalid = headProblem(change);
+    if (invalid !== undefined) return inner.use(retry(a, held, invalid));
+    if (change.base !== head) return inner.use(staleOrReplay(a, held, input));
+    const found = await inner.use(attempt(d.git.changedPaths(path)));
+    if (found.kind !== 'ok') return stop('director-commit-failed');
+    const problem = editProblem(found.value);
+    if (problem !== undefined) return inner.use(retry(a, held, problem));
+    const staged = await inner.use(
+      attempt(
+        d.git.stagePaths(
+          path,
+          found.value.map((each) => each.path),
+        ),
+      ),
+    );
+    if (staged.kind !== 'ok') return stop('director-commit-failed');
+    return inner.use(
+      commitRecorded(a, held, {
+        path,
+        head,
+        change,
+        digestOf: (after) => digestOfEdit(found.value, after),
+      }),
+    );
+  });
+}

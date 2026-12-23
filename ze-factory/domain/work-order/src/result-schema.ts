@@ -41,7 +41,7 @@ export const RESULT_SCHEMA = Object.freeze(
       change: {
         type: 'object',
         additionalProperties: false,
-        required: ['base', 'message', 'patch'],
+        required: ['base', 'message'],
         properties: {
           base: { type: 'string', pattern: '^[a-f0-9]{40}$' },
           message: { type: 'string', maxLength: 200 },

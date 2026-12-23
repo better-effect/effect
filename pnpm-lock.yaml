@@ -1427,6 +1427,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../support/pick
       '@better-effect/zf-harness-contract':
         specifier: workspace:*
         version: link:../../contracts/harness

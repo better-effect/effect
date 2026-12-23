@@ -10,7 +10,8 @@ export {
 export { answerDialog } from './launch-dialog.ts';
 export { launchMemory } from './launch-kit.ts';
 export type { LaunchDeps } from './launch-kit.ts';
-export { TEST_REQUEST, unsafeOf } from './launch-lines.ts';
+export { CODE_REQUEST, TEST_REQUEST, unsafeOf } from './launch-lines.ts';
+export { editableTreeOf } from './editable-tree.ts';
 export type { Line } from './launch-lines.ts';
 export type {
   DialogOutcome,

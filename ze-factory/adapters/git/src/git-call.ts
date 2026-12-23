@@ -1,5 +1,5 @@
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
+import type { Op, SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { REPOSITORY_LOCAL_VARIABLES } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
@@ -101,6 +101,10 @@ export function optionalOf(
         ? undefined
         : ctx.fail(gitFailure(call.args, output.stderr, `exit ${String(output.code)}`));
     });
+}
+
+export function settled<A>(result: SyncResult<A, GitError>): Op<A, GitError> {
+  return async () => Promise.resolve(result);
 }
 
 export function trimmed(output: string): string {

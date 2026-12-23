@@ -9,6 +9,7 @@ import type {
   FollowUp,
 } from '@better-effect/zf-model';
 import { RUN_FILES } from '@better-effect/zf-model';
+import { editableTreeOf } from './editable-tree.ts';
 import { followUpLine, orderLine } from './launch-lines.ts';
 import type { Line } from './launch-lines.ts';
 import type { SessionDeps } from './session-kit.ts';
@@ -111,6 +112,7 @@ export function lineOf(record: SlotRecord, run: RunRecord, mode: Mode): Line {
         model: record.model,
         runId: run.runId,
         workOrder: runFile(run, RUN_FILES.orderText),
+        editsTree: editableTreeOf(run) !== undefined,
       })
     : followUpLine(mode.followUp);
 }
