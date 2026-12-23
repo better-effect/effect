@@ -8,17 +8,22 @@ import type {
   GitError,
   GitTimes,
   HarnessID,
+  RetentionConfig,
+  StartPlan,
 } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
-import type { Exec } from '@better-effect/zf-ports';
+import type { Exec, TrackerPort } from '@better-effect/zf-ports';
 import { instanceHomeOf } from '@better-effect/zf-director';
+import type { DailyReport } from '@better-effect/zf-director';
 import { withOwnLogin } from '@better-effect/tools-pick';
-import { mainCloneOf } from '@better-effect/zf-git';
+import { gitPort, mainCloneOf } from '@better-effect/zf-git';
 import type { GitInput } from '@better-effect/zf-git';
 import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
 import type { BoardInput, TrackerInput } from '@better-effect/zf-tracker-github';
 import { deniedOfFactories } from './cli-harnesses.ts';
-import type { ContributeError } from './cli.ts';
+import type { ContributeDeps, ContributeError } from './cli.ts';
+import { dailyChecksOf } from './daily-checks-of.ts';
+import type { PriceSource } from './cli-types.ts';
 
 export const NO_SCRATCH = 'scratch';
 
@@ -152,4 +157,50 @@ export function hostInputOf(
   home: string,
 ): HostConnectInput {
   return { ...parts, instance: instanceIDOf(instanceHomeOf(home)) };
+}
+
+const BYTES_PER_MB = 1_048_576;
+
+export function retentionOf(retention: Pick<RetentionConfig, 'eventsRotateMb' | 'eventsKeep'>): {
+  readonly rotateBytes: number;
+  readonly keep: number;
+} {
+  return { rotateBytes: retention.eventsRotateMb * BYTES_PER_MB, keep: retention.eventsKeep };
+}
+
+export function gitMakerOf(parts: {
+  readonly exec: Exec;
+  readonly env: Environment;
+}): ContributeDeps['git'] {
+  return (clone, repository, extras) =>
+    gitPort(
+      gitInputOf(
+        { mainClone: clone, exec: parts.exec, env: parts.env },
+        repository,
+        extras?.times,
+        extras?.defaultBranch,
+      ),
+    );
+}
+
+export interface DailyWiringInput {
+  readonly plan: StartPlan;
+  readonly plugins: readonly HarnessPlugin[];
+  readonly prices: PriceSource;
+  readonly now: () => number;
+  readonly exec: Exec;
+  readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
+}
+
+export function dailyChecksFor(input: DailyWiringInput): () => Op<DailyReport> {
+  const { plan } = input;
+  return dailyChecksOf({
+    plugins: input.plugins,
+    prices: input.prices,
+    now: input.now,
+    exec: input.exec,
+    config: plan.config,
+    mainClone: plan.mainClone,
+    tracker: withLogin(input.tracker, plan.login)(plan.repository, plan.config.trustedLogins),
+  });
 }

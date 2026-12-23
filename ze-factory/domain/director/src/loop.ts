@@ -1,7 +1,13 @@
 import path from 'node:path';
 import { op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { KILL_GRACE_MS, failLine, messageOf, serialLock } from '@better-effect/zf-model';
+import {
+  KILL_GRACE_MS,
+  failLine,
+  gitExtrasOf,
+  messageOf,
+  serialLock,
+} from '@better-effect/zf-model';
 import type {
   StateError,
   CheckFailed,
@@ -70,7 +76,11 @@ function begin(
   memory: LoopMemory,
 ): Op<{ readonly context: LoopContext; readonly previous: DirectorState | undefined }, StateError> {
   return op<{ errors: StateError }>('loop-begin')(async (task) => {
-    const git = deps.git(plan.mainClone, plan.repository);
+    const git = deps.git(
+      plan.mainClone,
+      plan.repository,
+      gitExtrasOf(plan.config, plan.defaultBranch),
+    );
     const previous = await task.use(deps.files.state.read());
     noteReplaced(plan, deps, previous);
     memory.previousStart =

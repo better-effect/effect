@@ -10,7 +10,7 @@ import {
   SAMPLE_REPOSITORY,
 } from '@better-effect/zf-testkit';
 import type { ExecRule, FakeFiles, FakePrompter } from '@better-effect/zf-testkit';
-import type { Command } from '@better-effect/zf-model';
+import type { Command, GitExtras } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { contribute } from '../../src/cli.ts';
 import type { ContributeDeps, ContributeEnd, PriceSource } from '../../src/cli.ts';
@@ -56,6 +56,7 @@ export interface Started {
   readonly commands: readonly Command[];
   readonly repositories: readonly string[];
   readonly trusted: readonly (readonly string[])[];
+  readonly extras: readonly (GitExtras | undefined)[];
 }
 
 export const USER_HOME = '/home/octo';
@@ -90,6 +91,12 @@ export function gateOf(over: {
   return over.gatePrograms === undefined ? {} : { gatePrograms: over.gatePrograms };
 }
 
+function readerOf(over: {
+  readonly defaultBranch?: ContributeDeps['defaultBranch'];
+}): Pick<ContributeDeps, 'defaultBranch'> | Record<string, never> {
+  return over.defaultBranch === undefined ? {} : { defaultBranch: over.defaultBranch };
+}
+
 function settingsOf(settings: string | undefined): Readonly<Record<string, string>> {
   return settings === undefined ? {} : { [`${USER_HOME}/.claude/settings.json`]: settings };
 }
@@ -108,6 +115,7 @@ export async function started(
     readonly cwd?: string;
     readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
     readonly restart?: number;
+    readonly defaultBranch?: ContributeDeps['defaultBranch'];
   } = {},
 ): Promise<Started> {
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';
@@ -117,6 +125,7 @@ export async function started(
   const commands: Command[] = [];
   const repositories: string[] = [];
   const trusted: (readonly string[])[] = [];
+  const extras: (GitExtras | undefined)[] = [];
   const deps: ContributeDeps = {
     env: over.env ?? {},
     cwd: cwdOf(over),
@@ -129,7 +138,11 @@ export async function started(
     mainCloneOf: mainCloneFor(over),
     userHome: USER_HOME,
     harnesses: HARNESSES,
-    git: () => over.git?.(w.git) ?? w.git,
+    git: (_clone, _repository, given) => {
+      extras.push(given);
+      return over.git?.(w.git) ?? w.git;
+    },
+    ...readerOf(over),
     sessionHost: herdrHost,
     core: (command) => {
       commands.push(command);
@@ -152,5 +165,5 @@ export async function started(
       ),
   };
   const result = await run(contribute(args, deps), {}, { clock: w.clock });
-  return { result, prompter, files, w, commands, repositories, trusted };
+  return { result, prompter, files, w, commands, repositories, trusted, extras };
 }

@@ -45,6 +45,7 @@ export type {
   DirectorConfig,
   DiskConfig,
   GateTimes,
+  GitExtras,
   GitTimes,
   HeavyQueueConfig,
   RetentionConfig,
@@ -101,6 +102,7 @@ export {
   HEAVY_WIDTH_MAX,
   MAX_WORKERS_CEILING,
   gateTimesOf,
+  gitExtrasOf,
   holdPolicyOf,
 } from './director-config.ts';
 export {

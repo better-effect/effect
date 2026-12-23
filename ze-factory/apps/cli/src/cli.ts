@@ -15,8 +15,9 @@ import { DONE } from './cli-types.ts';
 import type { ContributeDeps, ContributeEnd, ContributeError } from './cli-types.ts';
 import type { DirectorFiles, TrackerPort } from '@better-effect/zf-ports';
 import { readJobs } from './cli-jobs.ts';
+import { branchPart, startBranchOf } from './default-branch.ts';
 import { USAGE } from './cli-usage.ts';
-import { CheckFailed, DirectorRunning, homeOf } from '@better-effect/zf-model';
+import { CheckFailed, DirectorRunning, gitExtrasOf, homeOf } from '@better-effect/zf-model';
 import type {
   Declined,
   StateError,
@@ -270,6 +271,7 @@ function startPlan(
   return op<{ errors: CheckFailed | Declined | StateError }>('start-plan')(async (ctx) => {
     const { flags, config, mainClone, command } = start;
     const repository = await ctx.use(repositoryOfClone(mainClone, config, deps.files));
+    const defaultBranch = await ctx.use(startBranchOf(deps, repository));
     const core = deps.core(command);
     const checkTracker = deps.tracker(repository, config.trustedLogins);
     const report = await ctx.use(
@@ -288,7 +290,7 @@ function startPlan(
           core,
           host: deps.sessionHost,
           tracker: checkTracker,
-          git: deps.git(mainClone, repository),
+          git: deps.git(mainClone, repository, gitExtrasOf(config, defaultBranch)),
           exec: deps.exec,
           harnesses: (listedIDs) => pluginsOf(sourceOf(deps), listedIDs, start.factories),
           ...gateStartOf(deps),
@@ -359,6 +361,7 @@ function startPlan(
         pricesChecked: priced.checked,
         leftOut: leftOutOf(report, answer),
         ...restartOf(deps),
+        ...branchPart(defaultBranch),
       },
       harnesses,
     };

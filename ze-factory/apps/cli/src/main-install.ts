@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { tried } from '@better-effect/zf-model';
+import { gitExtrasOf, tried } from '@better-effect/zf-model';
 import type { Declined } from '@better-effect/zf-model';
 import type { Exec, GitPort, Prompter } from '@better-effect/zf-ports';
 import { ranOf } from '@better-effect/zf-ports';
@@ -135,7 +135,7 @@ export function moveInputOf(
   return {
     dryRun: flags.dryRun,
     prompter: deps.prompter,
-    git: deps.git(mainClone, repository),
+    git: deps.git(mainClone, repository, gitExtrasOf(config, undefined)),
     exec: deps.exec,
     mainClone,
     baseRef: flags.baseRef,

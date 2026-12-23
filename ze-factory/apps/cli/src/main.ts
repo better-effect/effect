@@ -8,7 +8,6 @@ import type { Op } from '@better-effect/kernel';
 import { otelEntry, telemetryReader } from '@better-effect/tools-otel-report';
 import { stepsOf } from '@better-effect/zf-director';
 import { programFoundOf } from '@better-effect/zf-gates';
-import { gitPort } from '@better-effect/zf-git';
 import {
   attemptLedger,
   endLiveExecGroups,
@@ -40,6 +39,7 @@ import {
 import { programLookup } from './cli-harnesses.ts';
 import { moveAfterDrain } from './main-install.ts';
 import { contribute } from './cli.ts';
+import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { runPlan } from './contribute-run.ts';
 import { reportLines } from './report-run.ts';
@@ -49,12 +49,14 @@ import { roleOf } from './supervisor.ts';
 import {
   boardInputOf,
   ContributeExit,
-  gitInputOf,
+  dailyChecksFor,
+  gitMakerOf,
   mainCloneIn,
   hostInputOf,
   NO_SCRATCH,
   phaseOne,
   reportOf,
+  retentionOf,
   toExit,
   withLogin,
   trackerInputOf,
@@ -98,7 +100,11 @@ function entryOf(): Op<number, ContributeExit> {
         op('in-cwd')(async () => Promise.resolve(cwd())),
       ),
     );
-    const filesFor = (scratchFolder: string, commonDir: string): ReturnType<typeof directorFiles> =>
+    const filesFor = (
+      scratchFolder: string,
+      commonDir: string,
+      retention?: Parameters<typeof retentionOf>[0],
+    ): ReturnType<typeof directorFiles> =>
       directorFiles({
         home,
         commonDir,
@@ -106,21 +112,25 @@ function entryOf(): Op<number, ContributeExit> {
         pid: process.pid,
         isAlive,
         startOf: startOfPid,
+        ...(retention === undefined ? {} : retentionOf(retention)),
       });
     const files = filesFor(NO_SCRATCH, path.join(mainClone, '.git'));
     const core: ContributeDeps['core'] = (command) =>
       DEFAULT_SESSION_HOST.connect(
         hostInputOf({ command, exec, harnessOf: programLookup(plugins) }, home),
       );
-    const git: ContributeDeps['git'] = (clone, repository) =>
-      gitPort(gitInputOf({ mainClone: clone, exec, env: base }, repository));
+    const git = gitMakerOf({ exec, env: base });
+    const prices: ContributeDeps['prices'] = {
+      file: DEFAULT_PRICES,
+      read: () => readPrices(DEFAULT_PRICES),
+    };
     const tracker: ContributeDeps['tracker'] = (repository, trustedLogins) =>
       trackerPort(
         trackerInputOf(
           {
             home,
             exec: counter.wrap(exec),
-            remoteRefs: gitPort(gitInputOf({ mainClone, exec, env: base }, repository)).remoteRefs,
+            remoteRefs: git(mainClone, repository).remoteRefs,
           },
           repository,
           trustedLogins,
@@ -143,7 +153,8 @@ function entryOf(): Op<number, ContributeExit> {
       core,
       tracker,
       gatePrograms: programFoundOf(base['PATH'], (file) => files.exists(file)),
-      prices: { file: DEFAULT_PRICES, read: () => readPrices(DEFAULT_PRICES) },
+      prices,
+      defaultBranch: (repository) => readDefaultBranch(exec, repository),
       slotsOf,
     };
     try {
@@ -164,6 +175,7 @@ function entryOf(): Op<number, ContributeExit> {
       const loopFiles = filesFor(
         end.plan.config.scratchFolder,
         path.join(end.plan.mainClone, '.git'),
+        end.plan.config.retention,
       );
       const log = makeLog({
         append: loopFiles.appendEvent,
@@ -225,6 +237,14 @@ function entryOf(): Op<number, ContributeExit> {
               token: ghAuthToken(base),
               programFound: programFoundOf(base['PATH'], (file) => loopFiles.exists(file)),
               ghCalls: counter.calls,
+              dailyChecks: dailyChecksFor({
+                plan: end.plan,
+                plugins: end.harnesses,
+                prices,
+                now: () => DEFAULT_CLOCK.now(),
+                exec,
+                tracker,
+              }),
             }),
             toExit,
           ),
