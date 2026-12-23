@@ -3,7 +3,7 @@
   "version": "0.1.0-alpha.0",
   "private": true,
   "description": "The OTel setup of the runner: it turns on the telemetry of each registered harness and of T3 Code, checks it, and turns it off again.",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "sideEffects": false,
   "exports": {

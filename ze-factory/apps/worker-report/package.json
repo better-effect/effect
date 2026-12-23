@@ -3,7 +3,7 @@
   "version": "0.1.0-alpha.0",
   "private": true,
   "description": "The worker-report tool joins each agent session to its worker, issue, worktree and runs, and names the fault: hung, died, files not committed, commits not pushed.",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "sideEffects": false,
   "exports": {
