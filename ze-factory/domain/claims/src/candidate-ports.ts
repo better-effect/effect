@@ -8,6 +8,11 @@ import type { SlotPass } from './slot-pass.ts';
 
 export type { BoardRead, BoardSource } from '@better-effect/zf-ports';
 
+export interface StageFailure {
+  readonly count: number;
+  readonly nextTryAt: number;
+}
+
 export interface CandidateMemory {
   readonly deferrals: Map<number, Deferral>;
   readonly said: Set<string>;
@@ -15,7 +20,7 @@ export interface CandidateMemory {
   readonly tally: Map<string, Map<SkipCode, number>>;
   readonly passes: Map<string, SlotPass>;
   readonly stageSeen: Set<string>;
-  readonly stageFailed: Map<string, number>;
+  readonly stageFailed: Map<string, StageFailure>;
   readonly rebuild: { at: number };
   readonly own: { untrusted: boolean };
 }

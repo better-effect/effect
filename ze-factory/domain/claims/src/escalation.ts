@@ -1,12 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { REVIEW_STATES } from '@better-effect/tools-pick';
-import type {
-  ItemMarker,
-  ParsedMarker,
-  ReleasedMarker,
-  TraceMarker,
-} from '@better-effect/zf-process-rules';
+import type { ItemMarker, ParsedMarker, TraceMarker } from '@better-effect/zf-process-rules';
 import { limitCountOf } from '@better-effect/zf-process-rules';
 import { tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
@@ -100,18 +95,10 @@ function traceCounted(marker: TraceMarker, state: string): readonly Counted[] {
   return [{ at: Date.parse(marker.createdAt), key: marker.run, text }];
 }
 
-function releasedCounted(marker: ReleasedMarker, state: string): readonly Counted[] {
-  if (marker.reason !== 'lease-expired' || marker.stage !== state) return [];
-  const run = marker.run ?? `released-${String(marker.id)}`;
-  const text = `- ${marker.createdAt} run=${run} lease-expired class=lease-expired`;
-  return [{ at: Date.parse(marker.createdAt), key: run, text }];
-}
-
 function countedOf(markers: readonly ParsedMarker[], state: string): readonly Counted[] {
-  return markers.flatMap((marker): readonly Counted[] => {
-    if (marker.kind === 'trace') return traceCounted(marker, state);
-    return marker.kind === 'released' ? releasedCounted(marker, state) : [];
-  });
+  return markers.flatMap((marker): readonly Counted[] =>
+    marker.kind === 'trace' ? traceCounted(marker, state) : [],
+  );
 }
 
 function failedRunsCheck(input: EscalationInput, since: number): EscalateCheck | undefined {
@@ -124,7 +111,7 @@ function failedRunsCheck(input: EscalationInput, since: number): EscalateCheck |
   const head = `${ESCALATION_HEAD} stage=${input.state} runs=${String(unique.length)} window=${String(days)}d`;
   return {
     kind: 'escalate',
-    why: `${String(unique.length)} failed or expired runs in ${input.state}`,
+    why: `${String(unique.length)} failed runs in ${input.state}`,
     stage: input.state,
     count: unique.length,
     lines: [head, ...unique.slice(-CAUSE_LINES).map((each) => each.text)],
