@@ -68,6 +68,10 @@ Another harness that shows such a prompt stops the same way. Answer it once by h
 
 A place whose project settings (`.claude/settings.json` or `.claude/settings.local.json`) set an API key or an `apiKeyHelper` stops the Claude start too. Remove the key from that file.
 
+## Disk steps for a person who ran an older runner
+
+1. **Old scratch worktrees with a merge in progress.** An older runner kept each scratch worktree of the base `issue-branch-merged-with-main` after its order, because a merge was in progress in it. The runner never removes such a worktree. Once, look at `git worktree list`. For each worktree under `<main clone>/.worktrees/scratch/` that holds `MERGE_HEAD`, read the files first. Then run `git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C <path> merge --abort` and `git worktree remove <path>` (add `--force` only after you saved the work you need). The runner of today makes no such worktree.
+
 ## Still to do (each is its own issue)
 
 Order matters. A required check that never reports blocks every merge, so the workflow comes before the rule that requires it. Do not require a new check in the ruleset before its workflow has run green once.

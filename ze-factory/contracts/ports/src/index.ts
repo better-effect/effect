@@ -25,6 +25,7 @@ export type {
   LocalBranch,
   MergeCheck,
   MergeMode,
+  MergedCommit,
   ProcessEntry,
   ShaPush,
   WorktreeAdd,

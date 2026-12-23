@@ -78,3 +78,40 @@ export function branchCountOf(out: GitOut, mainClone: string): GitPort['branchCo
       return { all: all.length, merged: merged.length };
     });
 }
+
+export function mergedCommitOf(input: {
+  readonly mainClone: string;
+  readonly raw: GitRaw;
+  readonly out: GitOut;
+  readonly guard: (cwd: string) => Op<void, GitError>;
+}): GitPort['mergedCommit'] {
+  return (ours, theirs, message) =>
+    op<{ errors: GitError }>('git-merged-commit')(async (ctx) => {
+      const fault = refsFault([ours, theirs]);
+      if (fault !== undefined) return ctx.fail(fault);
+      await ctx.use(input.guard(input.mainClone));
+      const args = ['merge-tree', '--write-tree', '--name-only', '--no-messages', ours, theirs];
+      const output = await ctx.use(input.raw({ args, cwd: input.mainClone }));
+      const lines = output.stdout.split('\n');
+      const tree = trimmed(lines[0] ?? '');
+      if (!TREE_ID.test(tree) || output.code > 1) {
+        return ctx.fail(
+          new GitError({
+            message: 'merge-check-failed',
+            args,
+            stderr: gitFailure(args, output.stderr, `exit ${String(output.code)}`).message,
+          }),
+        );
+      }
+      const made = await ctx.use(
+        input.out({
+          args: ['commit-tree', tree, '-p', ours, '-p', theirs, '-m', message],
+          cwd: input.mainClone,
+        }),
+      );
+      return {
+        sha: trimmed(made),
+        conflicts: output.code === 1 ? linesOf(lines.slice(1).join('\n')) : [],
+      };
+    });
+}

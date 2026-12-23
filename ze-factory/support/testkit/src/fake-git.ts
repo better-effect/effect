@@ -10,6 +10,7 @@ import type {
   LocalBranch,
   MergeCheck,
   MergeMode,
+  MergedCommit,
   ProcessEntry,
   ShaPush,
   WorktreeAdd,
@@ -59,6 +60,7 @@ export interface GitSeed {
   readonly admins?: Readonly<Record<string, string | null>>;
   readonly gitFiles?: Readonly<Record<string, string>>;
   readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
+  readonly mergedCommits?: Readonly<Record<string, MergedCommit>>;
   readonly branchCounts?: Readonly<Record<string, BranchCount>>;
   readonly commitLists?: Readonly<Record<string, readonly string[]>>;
   readonly configFindings?: Readonly<Record<string, readonly ConfigFinding[]>>;
@@ -281,6 +283,10 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     mergeCheck: (ours, theirs) =>
       inv('mergeCheck', [ours, theirs], () =>
         ok(seed.mergeChecks?.[`${ours}|${theirs}`] ?? { kind: 'clean', tree: FAKE_TREE }),
+      ),
+    mergedCommit: (ours, theirs, message) =>
+      inv('mergedCommit', [ours, theirs, message], () =>
+        ok(seed.mergedCommits?.[`${ours}|${theirs}`] ?? { sha: FAKE_SHA, conflicts: [] }),
       ),
     branchCount: (pattern, mergedInto) =>
       inv('branchCount', [pattern, mergedInto], () =>

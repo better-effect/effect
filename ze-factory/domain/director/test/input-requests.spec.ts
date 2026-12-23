@@ -282,8 +282,9 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     const b = bed({
       git: {
         remote: { 'issue-12': 'b'.repeat(40) },
-        merge: 'conflict',
-        status: ['UU a.ts', 'M  b.ts', 'AA c.ts'],
+        mergedCommits: {
+          'origin/issue-12|origin/main': { sha: 'd'.repeat(40), conflicts: ['a.ts', 'c.ts'] },
+        },
       },
     });
     const out = followUp(
