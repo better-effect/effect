@@ -163,7 +163,7 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(/(\d+) days/u.exec(line)?.[1]).toBe('7');
   });
 
-  it('[ADLI-25] the limits carry the failed-runs, failed-passes, input-rounds, gate-rounds and prepare-step values of today, whatever the text says (valid, exceptional)', () => {
+  it('[ADLI-25] the limits carry the failed-runs, failed-passes, input-rounds, gate-rounds and prepare-step values of today: the real file gives input-rounds 12 and gate-rounds 6, an empty text or a bad line gives the defaults 5 and 3 (valid, exceptional)', () => {
     const expected = {
       failedRuns: { slotInRow: 3, runnerCount: 6, runnerWindowMs: 1_800_000 },
       failedPasses: 3,
@@ -178,7 +178,13 @@ describe('limits of the fix program: unit tests generated from this BDD descript
       },
       prepareAttempts: 3,
     };
-    for (const text of [REAL_FILE, '', '- `failed-runs`: nonsense']) {
+    const real = { ...expected, inputRounds: 12, gateRounds: 6 };
+    const cases: readonly (readonly [string, typeof expected])[] = [
+      [REAL_FILE, real],
+      ['', expected],
+      ['- `failed-runs`: nonsense', expected],
+    ];
+    for (const [text, wanted] of cases) {
       const { limits } = limitsOf(text);
       expect({
         failedRuns: limits.failedRuns,
@@ -187,18 +193,18 @@ describe('limits of the fix program: unit tests generated from this BDD descript
         gateRounds: limits.gateRounds,
         prepareStepMs: limits.prepareStepMs,
         prepareAttempts: limits.prepareAttempts,
-      }).toStrictEqual(expected);
+      }).toStrictEqual(wanted);
     }
   });
 
-  it('[ADLI-26] the real limits file gives failed-runs 3 in a row and 6 in 30 minutes, failed-passes 3, input-rounds 5 and gate-rounds 3 (valid)', () => {
+  it('[ADLI-26] the real limits file gives failed-runs 3 in a row and 6 in 30 minutes, failed-passes 3, input-rounds 12 and gate-rounds 6 (valid)', () => {
     const { limits, missing } = limitsOf(REAL_FILE);
     expect(limits.failedRuns).toStrictEqual({
       slotInRow: 3,
       runnerCount: 6,
       runnerWindowMs: 1_800_000,
     });
-    expect([limits.failedPasses, limits.inputRounds, limits.gateRounds]).toStrictEqual([3, 5, 3]);
+    expect([limits.failedPasses, limits.inputRounds, limits.gateRounds]).toStrictEqual([3, 12, 6]);
     expect(missing).toStrictEqual([]);
   });
 

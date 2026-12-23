@@ -17,6 +17,7 @@ import {
   groupLogFileOf,
   parsePreflight,
   preflightVerdict,
+  uncolored,
 } from './gate-parse.ts';
 import type { FailedTask, GroupLine } from './gate-parse.ts';
 import {
@@ -27,6 +28,7 @@ import {
   findingOf,
   findingsFollowUp,
 } from './gate-findings.ts';
+import { taskLinesOf } from './gate-task-lines.ts';
 import { redProof } from './gate-red-proof.ts';
 import { affectedProblem } from './gate-affected.ts';
 import type { Step } from './gate-types.ts';
@@ -54,9 +56,23 @@ function othersWhy(others: number): string {
   return `changed-lint and ${String(others)} other ${others === 1 ? 'task' : 'tasks'} failed`;
 }
 
-function lintWhy(others: number, setup: boolean): string {
-  if (others > 0) return othersWhy(others);
-  return setup ? LINT_COULD_NOT_RUN : LINT_NOT_ZERO;
+function lintWhy(input: {
+  readonly others: number;
+  readonly setup: boolean;
+  readonly lines: readonly string[];
+}): string {
+  if (input.setup) return LINT_COULD_NOT_RUN;
+  const base = input.others > 0 ? othersWhy(input.others) : LINT_NOT_ZERO;
+  return input.lines.length === 0 ? base : `${base}: ${input.lines.join(' | ')}`;
+}
+
+function lintLinesOf(lint: FailedTask | undefined, texts: readonly string[]): readonly string[] {
+  if (lint === undefined) return [];
+  for (const text of texts) {
+    const lines = taskLinesOf(uncolored(text), lint.name);
+    if (lines.length > 0) return lines;
+  }
+  return [];
 }
 
 const SIZE_VERDICT: Readonly<RegExp> = Object.freeze(
@@ -118,7 +134,11 @@ function lintFound(
     const full = input.lint?.fullLog;
     const fullText = full === undefined ? '' : ((await ctx.use(readOf(g, full))) ?? '');
     const others = input.tasks.filter((task) => task !== input.lint).length;
-    const why = lintWhy(others, `${input.text}\n${fullText}`.includes(NOT_LINTED));
+    const why = lintWhy({
+      others,
+      setup: `${input.text}\n${fullText}`.includes(NOT_LINTED),
+      lines: lintLinesOf(input.lint, [fullText, input.text]),
+    });
     return findingOf(why, [...input.logs, ...(full === undefined ? [] : [full])]);
   });
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from '@rstest/core';
 import { ok } from '@better-effect/kernel';
-import { MAX_GATE_ROUNDS } from '@better-effect/zf-model';
+import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from '@better-effect/zf-model';
 import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
 import {
   finishBench,
@@ -87,6 +87,13 @@ function committing(b: FinishBench, head = after): FinishBench {
   };
 }
 
+function limited(b: FinishBench, gateRounds: number): FinishBench {
+  return {
+    ...b,
+    deps: { ...b.deps, rounds: { inputRounds: MAX_INPUT_ROUNDS, gateRounds } },
+  };
+}
+
 function traceOf(b: FinishBench): string {
   return (
     b.tracker
@@ -116,7 +123,7 @@ function said(b: FinishBench): string {
   return b.followUps.map((each) => each.lines.join(' ')).join(' | ');
 }
 
-describe('proposal of an edited worktree: unit tests generated from this BDD description: Given a result of a code stage with a change that has a base and a message and no patch, When the director checks the proposal, Then the changed files of the dirty worktree are staged by path, committed with the message, the new head is confirmed and recorded and the gates follow (PRE-01), no changed file, more than 100 files, an unsafe path, a path that is no plain file or a control character in a path is refused with a follow-up that names the paths and no git write runs (PRE-02, PRE-03, PRE-04, PRE-05), a base that is not the head is stale and a verified proposal or the round limit stops a second commit (PRE-06, PRE-07), a failed read of the paths, a failed stage, a failed commit or a head that did not move ends the run with its own cause and leaves the worktree as it is (PRE-08), a replay of a committed change with a clean worktree goes on (PRE-09), a result with no change and a dirty worktree gets a follow-up that tells the model to send change or to restore the files, while a clean worktree, a result with requests and a result of a patch change keep their rules (PRE-10, PRE-11, PRE-12), and the path rules and the digest are pure (PRE-13, PRE-14)', () => {
+describe('proposal of an edited worktree: unit tests generated from this BDD description: Given a result of a code stage with a change that has a base and a message and no patch, When the director checks the proposal, Then the changed files of the dirty worktree are staged by path, committed with the message, the new head is confirmed and recorded and the gates follow (PRE-01), no changed file, more than 100 files, an unsafe path, a path that is no plain file or a control character in a path is refused with a follow-up that names the paths and no git write runs (PRE-02, PRE-03, PRE-04, PRE-05), a base that is not the head is stale and a verified proposal or the round limit stops a second commit (PRE-06, PRE-07), a failed read of the paths, a failed stage, a failed commit or a head that did not move ends the run with its own cause and leaves the worktree as it is (PRE-08), a replay of a committed change with a clean worktree goes on (PRE-09), a result with no change and a dirty worktree gets a follow-up that tells the model to send change or to restore the files, while a clean worktree, a result with requests and a result of a patch change keep their rules (PRE-10, PRE-11, PRE-12), and the path rules and the digest are pure (PRE-13, PRE-14), and the configured limit of gate rounds sets the round limit of the proposal: a run under it goes on, a run at it ends with patch-round-limit, and the default of 3 applies when no value is configured (PRE-17, PRE-18, PRE-19)', () => {
   it('[PRE-01] a dirty worktree with a change and no patch is staged by path, committed with the message and recorded with the new head (valid)', async () => {
     const b = committing(
       await started(
@@ -279,6 +286,35 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
     expect(await runFinish(committing(limit))).toMatchObject({ kind: 'finished' });
     expect(traceOf(limit)).toContain('cause: patch-round-limit');
     expect(called(limit, 'stagePaths')).toBe(false);
+  });
+
+  it('[PRE-17] with a configured limit of 6 a run that did 3 rounds goes on to the stage of the change (valid)', async () => {
+    const b = limited(committing(await started(seedOf({ run: { gateRounds: 3 } }))), 6);
+    await runFinish(b);
+    expect(traceOf(b)).not.toContain('patch-round-limit');
+    expect(called(b, 'stagePaths')).toBe(true);
+  });
+
+  it('[PRE-18] with a configured limit of 6 the run that did 5 rounds goes on and the run that did 6 ends with patch-round-limit (invalid)', async () => {
+    const last = limited(committing(await started(seedOf({ run: { gateRounds: 5 } }))), 6);
+    await runFinish(last);
+    expect(traceOf(last)).not.toContain('patch-round-limit');
+    expect(called(last, 'stagePaths')).toBe(true);
+    const over = limited(committing(await started(seedOf({ run: { gateRounds: 6 } }))), 6);
+    expect(await runFinish(over)).toMatchObject({ kind: 'finished' });
+    expect(traceOf(over)).toContain('cause: patch-round-limit');
+    expect(called(over, 'stagePaths')).toBe(false);
+  });
+
+  it('[PRE-19] with no configured value the default of 3 applies: the third round ends the run and the second goes on (exceptional)', async () => {
+    const second = committing(await started(seedOf({ run: { gateRounds: MAX_GATE_ROUNDS - 1 } })));
+    await runFinish(second);
+    expect(traceOf(second)).not.toContain('patch-round-limit');
+    expect(called(second, 'stagePaths')).toBe(true);
+    const third = committing(await started(seedOf({ run: { gateRounds: MAX_GATE_ROUNDS } })));
+    await runFinish(third);
+    expect(traceOf(third)).toContain('cause: patch-round-limit');
+    expect(called(third, 'stagePaths')).toBe(false);
   });
 
   it('[PRE-08] a failed read, stage or commit and a head that did not move end the run with their own cause (exceptional)', async () => {

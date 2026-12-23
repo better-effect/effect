@@ -512,6 +512,72 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     }
   });
 
+  it('[GAT-14I] the full log of the failed changed-lint task holds finding lines: the follow-up names the first lines of the task output after the text, also with other failed tasks and with colors (valid)', async () => {
+    const finding =
+      "packages/test/src/fake-random.ts:7:28 @typescript-eslint/no-unused-vars '_options' is defined but never used.";
+    const full = [
+      '> nx run tools:changed-lint',
+      '',
+      '> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main',
+      '',
+      finding,
+      'changed-lint: 6 files, 1 findings',
+      'Warning: command "node ..." exited with non-zero status code',
+    ].join('\n');
+    const shown = `${finding} | changed-lint: 6 files, 1 findings`;
+    const size = 'the task tools:pr-size failed';
+    const cases: readonly (readonly [string, string])[] = [
+      [
+        '✖ nx run tools:changed-lint\n  full log: /full.txt',
+        `changed-lint did not report 0 findings: ${shown}`,
+      ],
+      [
+        '\u001b[31m✖\u001b[39m \u001b[2mnx run\u001b[22m tools:changed-lint\n  full log: /full.txt\n✖ nx run tools:pr-size\n  full log: /b',
+        `changed-lint and 1 other task failed: ${shown}; ${size}`,
+      ],
+    ];
+    for (const [log, why] of cases) {
+      const { result } = await gate({
+        rules: [{ match: ['pnpm', 'preflight'], output: { stdout: failedRepository() } }],
+        files: { [LINT_FILE]: log, '/full.txt': full, '/b': 'size output' },
+      });
+      expect(whyOf(result)).toBe(why);
+    }
+  });
+
+  it('[GAT-14J] the repository log holds the task output but the task has no full log: the lines come from the repository log, and a log with no line of the task keeps the plain text (invalid)', async () => {
+    const inline = '> nx run tools:changed-lint\n\na.ts:1:1 no-var Unexpected var.\nNX   Failed';
+    const plain = [
+      '✖ nx run tools:changed-lint\n  full log: /full.txt',
+      'Failed tasks:\n\n- tools:changed-lint\n',
+      'changed-lint: 4 files, 3 findings',
+    ];
+    const withInline = await gate({
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: failedRepository() } }],
+      files: { [LINT_FILE]: `${inline}\nFailed tasks:\n\n- tools:changed-lint\n` },
+    });
+    expect(whyOf(withInline.result)).toBe(
+      'changed-lint did not report 0 findings: a.ts:1:1 no-var Unexpected var.',
+    );
+    for (const log of plain) {
+      const { result } = await gate({
+        rules: [{ match: ['pnpm', 'preflight'], output: { stdout: failedRepository() } }],
+        files: { [LINT_FILE]: log, '/full.txt': '> nx run tools:changed-lint\n\nWarning: only' },
+      });
+      expect(whyOf(result)).toBe('changed-lint did not report 0 findings');
+    }
+  });
+
+  it('[GAT-14K] the full log of the changed-lint task cannot be read: the follow-up keeps the plain text and the path of the log (exceptional)', async () => {
+    const { result } = await gate({
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: failedRepository() } }],
+      files: { [LINT_FILE]: '✖ nx run tools:changed-lint\n  full log: /gone.txt' },
+      missing: ['/gone.txt'],
+    });
+    expect(whyOf(result)).toBe('changed-lint did not report 0 findings');
+    expect(logsOf(result)).toContain('/gone.txt');
+  });
+
   it('[GAT-14F] the repository group fails for another reason, or its log is missing, or changed-lint is only in the list of the passed tasks or printed "0 files": the follow-up names the group, not changed-lint (invalid, exceptional)', async () => {
     const stdout = failedRepository();
     const cases: readonly (readonly [string, string])[] = [

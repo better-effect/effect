@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, MAX_GATE_ROUNDS } from '@better-effect/zf-model';
+import { attempt } from '@better-effect/zf-model';
 import type { ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
 import { STAGES, WORKFLOWS, isWorkflow, allowedTarget } from '@better-effect/tools-pick';
 import { GO } from './finish-stage.ts';
@@ -192,7 +192,7 @@ function checkProposal(
           }. Send the handoff with the push effect.`,
         ),
       );
-    if (run.effectsDone !== 0 || run.gateRounds >= MAX_GATE_ROUNDS)
+    if (run.effectsDone !== 0 || run.gateRounds >= a.d.rounds.gateRounds)
       return stop('patch-round-limit');
     const { patch } = change;
     if (patch === undefined) return inner.use(editProposal(a, held, { path, head, change }));
