@@ -15,7 +15,6 @@ import {
   sampleIssue,
   sampleOrder,
   SAMPLE_REPOSITORY,
-  SAMPLE_RUN,
   SAMPLE_RUN_DIR,
   SAMPLE_TIME,
   scriptedExec,
@@ -286,8 +285,9 @@ describe('run requests: unit tests generated from this BDD description: Given a 
   it('[ADRR-14] base names the base of a scratch worktree: the specs run there, and at with base is refused (valid, invalid)', async () => {
     const b = bed();
     await answer(b, [{ kind: 'run-tests', specs: [SPEC], base: 'issue-branch-merged-with-main' }]);
-    expect(JSON.stringify(adds(b))).toContain('origin/issue-12');
-    expect(b.git.calls.some((call) => call.method === 'merge')).toBe(true);
+    expect(b.git.calls.some((call) => call.method === 'mergedCommit')).toBe(true);
+    expect(b.git.calls.some((call) => call.method === 'merge')).toBe(false);
+    expect(adds(b)).toHaveLength(1);
     expect(text(b, 'test-report-r1.md')).toContain('a scratch worktree');
     const both = bed();
     await answer(both, [{ kind: 'run-tests', specs: [SPEC], base: 'issue-branch', at: SHA }]);
@@ -296,8 +296,13 @@ describe('run requests: unit tests generated from this BDD description: Given a 
   });
 
   it('[ADRR-15] a merge of main that stops with conflicts refuses the run and names the files (exceptional)', async () => {
-    const scratch = `/main/.worktrees/scratch/${SAMPLE_RUN.replaceAll('/', '-')}/red-review-12-scratch`;
-    const b = bed({ git: { merge: 'conflict', statuses: { [scratch]: ['UU packages/a.ts'] } } });
+    const b = bed({
+      git: {
+        mergedCommits: {
+          'origin/issue-12|origin/main': { sha: 'd'.repeat(40), conflicts: ['packages/a.ts'] },
+        },
+      },
+    });
     await answer(b, [{ kind: 'run-tests', specs: [SPEC], base: 'issue-branch-merged-with-main' }]);
     expect(text(b, 'test-report-r1.md')).toContain('conflicts in: packages/a.ts');
     expect(b.exec.calls.filter((call) => call.command === 'node')).toHaveLength(0);
