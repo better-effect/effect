@@ -36,6 +36,7 @@ interface Probe {
   readonly log: ReturnType<typeof fakeLog>;
   readonly pruned: number[];
   readonly counted: number[];
+  readonly held: string[];
 }
 
 function failing<A>(message: string): Op<A, GitError> {
@@ -48,6 +49,7 @@ function probeOf(over: Partial<HousekeepingPorts> = {}): Probe {
   const log = fakeLog();
   const pruned: number[] = [];
   const counted: number[] = [];
+  const held: string[] = [];
   const ports: HousekeepingPorts = {
     log,
     now: () => 0,
@@ -61,9 +63,14 @@ function probeOf(over: Partial<HousekeepingPorts> = {}): Probe {
       return done({ all: 40, merged: 31 });
     },
     freeBytes: () => done<number | undefined>(37 * GB + 5),
+    minFreeGb: 20,
+    holdDiskLow: (evidence) => {
+      held.push(evidence);
+      return done(undefined);
+    },
     ...over,
   };
-  return { ports, log, pruned, counted };
+  return { ports, log, pruned, counted, held };
 }
 
 function contextOf(
@@ -147,6 +154,7 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
         event: 'housekeeping',
         detail: {
           full: true,
+          diskLow: false,
           runFoldersRemoved: 3,
           worktreesRemoved: 2,
           scratchRemoved: 1,

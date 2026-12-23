@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { messageOf } from '@better-effect/zf-model';
 import type { GitError, JSONValue, StateError } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
-import { bytesToGb, fullDue } from './housekeeping.ts';
+import { GB, bytesToGb, fullDue } from './housekeeping.ts';
 import type { BranchCounts, HousekeepingReport, PruneCounts } from './housekeeping.ts';
 
 export interface HousekeepingPorts {
@@ -13,6 +13,8 @@ export interface HousekeepingPorts {
   readonly prune: (now: number) => Op<PruneCounts, StateError | GitError>;
   readonly branches: () => Op<BranchCounts, GitError>;
   readonly freeBytes: () => Op<number | undefined>;
+  readonly minFreeGb: number;
+  readonly holdDiskLow: (evidence: string) => Op<void, StateError>;
 }
 export interface HousekeepingMemory {
   fullAt: number | undefined;
@@ -20,7 +22,7 @@ export interface HousekeepingMemory {
 
 type Tally = {
   -readonly [
-    Key in keyof Omit<HousekeepingReport, 'failed' | 'ms' | 'full'>
+    Key in keyof Omit<HousekeepingReport, 'failed' | 'ms' | 'full' | 'diskLow'>
   ]: HousekeepingReport[Key];
 };
 
@@ -42,10 +44,14 @@ function guarded<A, E>(
   });
 }
 
-function freeStep(ports: HousekeepingPorts, tally: Tally, failed: string[]): Op<void> {
+function diskStep(ports: HousekeepingPorts, tally: Tally, failed: string[]): Op<boolean> {
   return op('housekeeping-disk')(async (task) => {
     const free = await task.use(guarded(ports, failed, 'disk', ports.freeBytes()));
     tally.freeGb = free === undefined ? undefined : bytesToGb(free);
+    if (free === undefined || free >= ports.minFreeGb * GB) return false;
+    const evidence = `${String(tally.freeGb)} GB free, need ${String(ports.minFreeGb)}`;
+    await task.use(guarded(ports, failed, 'disk-hold', ports.holdDiskLow(evidence)));
+    return true;
   });
 }
 
@@ -74,7 +80,7 @@ export function housekeepingStepOf(
   return (input) =>
     op('housekeeping')(async (task) => {
       const started = ports.now();
-      const full = fullDue(memory.fullAt, input.now);
+      const due = fullDue(memory.fullAt, input.now);
       const failed: string[] = [];
       const tally: Tally = {
         runFoldersRemoved: 0,
@@ -83,12 +89,17 @@ export function housekeepingStepOf(
         branches: undefined,
         freeGb: undefined,
       };
-      if (full) {
-        memory.fullAt = input.now;
-        await task.use(fullSteps(ports, tally, failed, input.now));
-      }
-      await task.use(freeStep(ports, tally, failed));
-      const report: HousekeepingReport = { full, ...tally, failed, ms: ports.now() - started };
+      const low = await task.use(diskStep(ports, tally, failed));
+      if (due) memory.fullAt = input.now;
+      const full = due || low;
+      if (full) await task.use(fullSteps(ports, tally, failed, input.now));
+      const report: HousekeepingReport = {
+        full,
+        diskLow: low,
+        ...tally,
+        failed,
+        ms: ports.now() - started,
+      };
       ports.log.event({ event: 'housekeeping', detail: eventOf(report) });
       return report;
     });
@@ -97,6 +108,7 @@ export function housekeepingStepOf(
 function eventOf(report: HousekeepingReport): Readonly<Record<string, JSONValue>> {
   return {
     full: report.full,
+    diskLow: report.diskLow,
     runFoldersRemoved: report.runFoldersRemoved,
     worktreesRemoved: report.worktreesRemoved,
     scratchRemoved: report.scratchRemoved,

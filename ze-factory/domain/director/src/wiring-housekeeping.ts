@@ -1,11 +1,14 @@
 import path from 'node:path';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { GitError, StateError } from '@better-effect/zf-model';
-import type { RunFiles } from '@better-effect/zf-state';
+import { holdPolicyOf, sameHold, startedHold } from '@better-effect/zf-model';
+import type { BreakerConfig, GitError, StateError } from '@better-effect/zf-model';
+import { holdsOf, updateHolds } from '@better-effect/zf-state';
+import type { RunFiles, StateCell } from '@better-effect/zf-state';
 import { LEGACY_SCRATCH_FOLDER, SCRATCH_SUBFOLDER } from '@better-effect/zf-worktrees';
 import { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
 import { recentWorktrees } from './housekeeping.ts';
+import type { Log } from '@better-effect/zf-ports';
 import type { PruneCounts, WorktreeAge } from './housekeeping.ts';
 import { housekeepingStepOf } from './housekeeping-steps.ts';
 import type { HousekeepingPorts } from './housekeeping-steps.ts';
@@ -43,6 +46,29 @@ function pruneOf(
   });
 }
 
+export interface DiskHoldInput {
+  readonly cell: StateCell;
+  readonly breakers: BreakerConfig;
+  readonly now: () => number;
+  readonly log: Log;
+}
+
+export function diskHoldOf(input: DiskHoldInput, evidence: string): Op<void, StateError> {
+  return op<{ errors: StateError }>('housekeeping-disk-hold')(async (task) => {
+    const key = { scope: 'runner', cause: 'disk-low' } as const;
+    if (holdsOf(input.cell.get()).some((record) => sameHold(record, key))) return;
+    const policy = holdPolicyOf(input.breakers, key.scope, key.cause);
+    const now = input.now();
+    await task.use(
+      updateHolds(input.cell, (holds) => startedHold(holds, { ...key, evidence, now, policy })),
+    );
+    input.log.event({
+      event: 'hold-start',
+      detail: { scope: key.scope, cause: key.cause, evidence },
+    });
+  });
+}
+
 export function housekeepingPortsOf(c: WiringContext, files: RunFiles): HousekeepingPorts {
   return {
     log: c.deps.log,
@@ -60,6 +86,17 @@ export function housekeepingPortsOf(c: WiringContext, files: RunFiles): Housekee
     prune: (now) => pruneOf(c, files, now),
     branches: () => c.git.branchCount('*', c.plan.flags.baseRef),
     freeBytes: () => c.deps.files.freeBytes(c.plan.mainClone),
+    minFreeGb: c.plan.config.disk.minFreeGb,
+    holdDiskLow: (evidence) =>
+      diskHoldOf(
+        {
+          cell: c.cell,
+          breakers: c.plan.config.breakers,
+          now: () => c.deps.clock.now(),
+          log: c.deps.log,
+        },
+        evidence,
+      ),
   };
 }
 

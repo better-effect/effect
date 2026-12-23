@@ -2,6 +2,7 @@ export const HOUSEKEEPING_EVERY_MS = 600_000;
 export const HOUSEKEEPING_FULL_MS = 3_600_000;
 export const NEW_WORKTREE_MS = 3_600_000;
 export const DAY_MS = 86_400_000;
+export const GB = 2 ** 30;
 
 export interface PruneCounts {
   readonly worktrees: number;
@@ -13,6 +14,7 @@ export interface BranchCounts {
 }
 export interface HousekeepingReport {
   readonly full: boolean;
+  readonly diskLow: boolean;
   readonly runFoldersRemoved: number;
   readonly worktreesRemoved: number;
   readonly scratchRemoved: number;
@@ -60,5 +62,5 @@ export function recentWorktrees(
 }
 
 export function bytesToGb(bytes: number): number {
-  return Math.floor(bytes / 2 ** 30);
+  return Math.floor(bytes / GB);
 }

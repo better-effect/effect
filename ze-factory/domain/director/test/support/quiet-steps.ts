@@ -13,6 +13,7 @@ export const NO_SIGNAL: StopSignal = Object.freeze({
 
 export const QUIET_REPORT: HousekeepingReport = Object.freeze({
   full: false,
+  diskLow: false,
   runFoldersRemoved: 0,
   worktreesRemoved: 0,
   scratchRemoved: 0,
