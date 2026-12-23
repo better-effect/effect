@@ -100,4 +100,17 @@ describe('base stand: unit tests generated from this BDD description: Given a ma
     expect(stand.mainSha).toBe(OLD);
     expect(stand.behind).toBe(false);
   });
+
+  it('[ADBS-10] follow and an ignored predicate: ignored paths are no newer self, the clone moves, and a mix keeps only the other paths', async () => {
+    const ignored = (path: string): boolean => path.endsWith('.md');
+    const docs = git({ changed: ['ze-factory/docs/a.md'] });
+    const moved = valueOf(await run(standOnBase(docs, { ...INPUT, ignored })));
+    expect(moved.newerSelf).toBe(false);
+    expect(moves(docs)).toStrictEqual(['"origin/main"']);
+    const mixed = git({ changed: ['ze-factory/docs/a.md', 'ze-factory/src/b.ts'] });
+    const held = valueOf(await run(standOnBase(mixed, { ...INPUT, ignored })));
+    expect(held.newerSelf).toBe(true);
+    expect(held.changed).toStrictEqual(['ze-factory/src/b.ts']);
+    expect(moves(mixed)).toStrictEqual([]);
+  });
 });

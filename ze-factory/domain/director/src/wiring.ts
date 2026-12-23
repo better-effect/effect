@@ -26,7 +26,7 @@ import {
 } from '@better-effect/zf-work-order';
 import { followOf } from './base-follow.ts';
 import { selfUpdateSignal } from './self-update.ts';
-import { watchedPaths } from './watched-paths.ts';
+import { ignoredChange, watchedPaths } from './watched-paths.ts';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
@@ -145,7 +145,7 @@ export function stepsOf(c: WiringContext): Steps {
         baseRef: c.plan.flags.baseRef,
         startSha: input.startSha,
         selfPaths: c.plan.config.selfPaths,
-        ...followOf(c, watchedPaths(c.plan.config)),
+        ...followOf(c, watchedPaths(c.plan.config), (path) => ignoredChange(c.plan.config, path)),
       }),
     );
   const heal: Steps['healMainClone'] = (input) =>

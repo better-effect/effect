@@ -21,6 +21,7 @@ export interface StandInput {
   readonly follow?: boolean;
   readonly mayMove?: boolean;
   readonly watched?: readonly string[];
+  readonly ignored?: (path: string) => boolean;
 }
 
 function followed(
@@ -33,7 +34,9 @@ function followed(
     const target = await ctx.use(git.revParse(input.baseRef));
     const watched = input.watched ?? input.selfPaths;
     if (target === undefined) return { mainSha: head, dirty, newerSelf: false, behind: false };
-    const changed = await ctx.use(git.changedFiles(input.startSha, target, watched));
+    const found = await ctx.use(git.changedFiles(input.startSha, target, watched));
+    const { ignored } = input;
+    const changed = ignored === undefined ? found : found.filter((path) => !ignored(path));
     const newerSelf = changed.length > 0;
     const shown = changed.slice(0, CHANGED_SHOWN);
     if (head === target || dirty.length > 0) {
