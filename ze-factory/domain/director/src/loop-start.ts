@@ -87,9 +87,16 @@ function keptCounters(previous: Counters | undefined): Counters {
   };
 }
 
+function keptRun(run: SlotRecord['run']): SlotRecord['run'] {
+  const branch = run?.worktree?.branch ?? '';
+  if (run === null || (run.targetBranch ?? '') !== '' || branch === '') return run;
+  return { ...run, targetBranch: branch };
+}
+
 function keptSlots(slots: readonly SlotRecord[] | undefined): readonly SlotRecord[] {
   return (slots ?? []).map((slot) => ({
     ...slot,
+    run: keptRun(slot.run),
     failedInRow: 0,
     stuckInRow: 0,
     runsDone: slot.run === null ? 0 : 1,
