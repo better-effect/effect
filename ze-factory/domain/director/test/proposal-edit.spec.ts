@@ -288,6 +288,14 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
     expect(called(limit, 'stagePaths')).toBe(false);
   });
 
+  it('[PRE-20] a change that arrives while the director stops ends the run as stopped by a person, with no stage and no failed run for the item (exceptional)', async () => {
+    const b = committing(await started(seedOf({ stoppedFlag: true })));
+    expect(await runFinish(b)).toMatchObject({ kind: 'finished' });
+    expect(traceOf(b)).toContain('cause: stopped-by-a-person');
+    expect(traceOf(b)).not.toContain('director-stopping');
+    expect(called(b, 'stagePaths')).toBe(false);
+  });
+
   it('[PRE-17] with a configured limit of 6 a run that did 3 rounds goes on to the stage of the change (valid)', async () => {
     const b = limited(committing(await started(seedOf({ run: { gateRounds: 3 } }))), 6);
     await runFinish(b);

@@ -8,7 +8,14 @@ import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
 import { DIRTY_TEXT, editProposal, strayEdits } from './proposal-edit.ts';
-import { commitRecorded, headProblem, retry, stop, unsafeSegment } from './proposal-common.ts';
+import {
+  commitRecorded,
+  headProblem,
+  retry,
+  stop,
+  stoppedByPerson,
+  unsafeSegment,
+} from './proposal-common.ts';
 import type { Change } from './proposal-common.ts';
 
 export function orderDigest(order: WorkOrder): string {
@@ -137,7 +144,7 @@ function checkRevision(a: ActInput, held: Held, path: string, base: string): Op<
       result.effects.some((e) => e.kind === 'push' || e.kind === 'swap-state-label');
     if (!change && !moving()) return inner.use(strayEdits(a, held, path));
     const stopping = () => d.stopped(slot) || d.stopping();
-    if (stopping()) return stop('director-stopping');
+    if (stopping()) return stoppedByPerson();
     const head = await inner.use(attempt(d.git.head(path)));
     const status = await inner.use(attempt(d.git.status(path)));
     if (head.kind !== 'ok' || status.kind !== 'ok') return stop('patch-requires-clean-worktree');

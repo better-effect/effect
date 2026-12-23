@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model';
+import { STOP_CAUSE, attempt } from '@better-effect/zf-model';
 import type { ResultFile, StateError } from '@better-effect/zf-model';
 import { GO } from './finish-stage.ts';
 import type { ActInput } from './finish-stage.ts';
@@ -32,6 +32,18 @@ export function stop(cause: string): Step {
   return {
     kind: 'ending',
     ending: endingOf({ outcome: 'failed', releaseReason: 'stopped', cause, keepWorktree: true }),
+  };
+}
+
+export function stoppedByPerson(): Step {
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome: 'stopped',
+      releaseReason: 'stopped',
+      cause: STOP_CAUSE,
+      keepWorktree: true,
+    }),
   };
 }
 
