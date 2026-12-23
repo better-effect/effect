@@ -18,7 +18,8 @@ import {
 import { instanceOf } from '../src/wiring-leftovers.ts';
 import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
-import { placeFor, placeOfFacts } from '../src/wiring-place.ts';
+import { editableTreeOf } from '@better-effect/zf-sessions';
+import { placeFor, placeOfFacts, replyPlaceOf } from '../src/wiring-place.ts';
 import type { PlaceFacts } from '../src/wiring-place.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 
@@ -90,7 +91,7 @@ const OWN_TREE = {
   madeByThisRun: true,
 } as const;
 
-describe('wiring place: unit tests generated from this BDD description: Given a slot with a run, When the director builds the place of the harness, Then the root is the worktree of the run or a room that the director makes for an order with no worktree, the writable set is exactly the worktree, the run folder, the objects, refs and logs of the common git directory, the own git directory that the main clone lists for the worktree, the nx cache and the scratch root, or for a room the run folder, the nx cache and the scratch root, and the place is refused with a log event when a path is relative, when the git directory cannot be read or is not the one that the main clone lists, when a confined place has no git directory to guard, when the writable set holds the main clone or the common git directory, or when the room cannot be made, and the flag confine is true only for a worker order when the config sandboxWorkOrders is true', () => {
+describe('wiring place: unit tests generated from this BDD description: Given a slot with a run, When the director builds the place of the harness, Then the root is the worktree of the run or a room that the director makes for an order with no worktree, the writable set is exactly the worktree, the run folder, the objects, refs and logs of the common git directory, the own git directory that the main clone lists for the worktree, the nx cache and the scratch root, or for a room the run folder, the nx cache and the scratch root, and the place is refused with a log event when a path is relative, when the git directory cannot be read or is not the one that the main clone lists, when a confined place has no git directory to guard, when the writable set holds the main clone or the common git directory, or when the room cannot be made, and the flag confine is true only for a worker order when the config sandboxWorkOrders is true, and a worker order with a work order digest gets the text reply place, in which the worktree of a red or green run is writable and no longer read only, with its .git file read only, while every other text reply order keeps the worktree read only (ADPL-25 to ADPL-29)', () => {
   it('[ADPL-01] a worktree order gets the exact writable set of the worktree, never the main clone and never the whole common git directory (valid)', async () => {
     const { c } = contextOf(runWith(OWN_TREE));
     const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
@@ -493,5 +494,78 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     expect(
       forged.base.git.calls.some((call) => call.method === 'adminDir' && call.args[0] === room),
     ).toBe(true);
+  });
+
+  it('[ADPL-25] a worker order of a code stage with a real worktree gets the worktree as writable and its .git file as read only (valid)', async () => {
+    for (const state of ['red', 'green'] as const) {
+      const { c } = contextOf(sampleRun({ state, worktree: OWN_TREE, orderDigest: 'digest' }));
+      const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
+      expect(place).toStrictEqual({
+        root: sampleRun().runDir,
+        writable: [sampleRun().runDir, TREE],
+        readOnly: [SAMPLE_MAIN_CLONE, COMMON_DIR, `${TREE}/.git`],
+        confine: true,
+        textReply: true,
+      });
+    }
+  });
+
+  it('[ADPL-26] a worker order of another stage keeps the worktree read only and writes only the run folder (invalid)', async () => {
+    for (const state of ['plan', 'plan-review', 'code-review'] as const) {
+      const { c } = contextOf(sampleRun({ state, worktree: OWN_TREE, orderDigest: 'digest' }));
+      const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
+      expect(place?.writable).toStrictEqual([sampleRun().runDir]);
+      expect(place?.readOnly).toStrictEqual([SAMPLE_MAIN_CLONE, COMMON_DIR, TREE]);
+      expect(place?.textReply).toBe(true);
+    }
+  });
+
+  it('[ADPL-27] a code stage with a scratch worktree or with no worktree keeps everything read only (invalid, exceptional)', async () => {
+    const scratch = { ...OWN_TREE, scratch: true };
+    expect(editableTreeOf(sampleRun({ state: 'green', worktree: scratch }))).toBeUndefined();
+    expect(editableTreeOf(sampleRun({ state: 'green', worktree: null }))).toBeUndefined();
+    expect(editableTreeOf(sampleRun({ state: 'red', worktree: OWN_TREE }))).toBe(TREE);
+    const { c } = contextOf(
+      sampleRun({ state: 'green', worktree: scratch, orderDigest: 'digest' }),
+    );
+    const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
+    expect(place?.writable).toStrictEqual([sampleRun().runDir]);
+    expect(place?.readOnly).toContain(scratch.path);
+  });
+
+  it('[ADPL-28] a job order of a code stage gets no text reply place, and a worker order with no work order digest gets the usual place (invalid, valid)', async () => {
+    const job = contextOf(
+      sampleRun({ state: 'green', worktree: OWN_TREE, orderDigest: 'digest' }),
+      {},
+      'sweep',
+    );
+    expect((await valueOf(placeFor(job.c)(SAMPLE_SLOT)))?.textReply).toBeUndefined();
+    const plain = contextOf(sampleRun({ state: 'green', worktree: OWN_TREE }));
+    const place = await valueOf(placeFor(plain.c)(SAMPLE_SLOT));
+    expect(place?.textReply).toBeUndefined();
+    expect(place?.root).toBe(TREE);
+  });
+
+  it('[ADPL-29] replyPlaceOf lists the editable tree after the run folder and drops it from the read only list, and with no editable tree lists the root there (valid)', () => {
+    const facts = {
+      mainClone: SAMPLE_MAIN_CLONE,
+      commonDir: COMMON_DIR,
+      runDir: '/run',
+      root: TREE,
+    };
+    expect(replyPlaceOf({ ...facts, editable: TREE })).toStrictEqual({
+      root: '/run',
+      writable: ['/run', TREE],
+      readOnly: [SAMPLE_MAIN_CLONE, COMMON_DIR, `${TREE}/.git`],
+      confine: true,
+      textReply: true,
+    });
+    expect(replyPlaceOf({ ...facts, editable: undefined })).toStrictEqual({
+      root: '/run',
+      writable: ['/run'],
+      readOnly: [SAMPLE_MAIN_CLONE, COMMON_DIR, TREE],
+      confine: true,
+      textReply: true,
+    });
   });
 });
