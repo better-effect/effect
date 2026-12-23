@@ -1,4 +1,4 @@
-import { FORWARD_MAX, OWN_KEPT } from '../config.ts';
+import { FORWARD_MAX, MENTION, OWN_KEPT } from '../config.ts';
 import type { BridgeState, ChatEntry } from './types.ts';
 
 export interface Forwarded {
@@ -33,7 +33,7 @@ export function terminalText(text: string): string {
   for (const char of text) {
     if (isSafe(char.codePointAt(0) ?? 0)) kept.push(char);
   }
-  const cleaned = kept.join('').trim();
+  const cleaned = kept.join('').trim().replace(MENTION, '').trim();
   return cleaned.length > FORWARD_MAX ? cleaned.slice(0, FORWARD_MAX) : cleaned;
 }
 

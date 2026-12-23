@@ -1,7 +1,15 @@
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_GITHUB_MCP, DEFAULT_MODEL } from '../src/config.ts';
 import { isOwner, localConfigOf } from '../src/model/local-config.ts';
-import { firstPromptOf, hookSettingsOf, isToken, mcpConfigOf } from '../src/model/session-files.ts';
+import {
+  firstPromptOf,
+  hookSettingsOf,
+  isSession,
+  isToken,
+  mcpConfigOf,
+  startScript,
+  summaryOf,
+} from '../src/model/session-files.ts';
 import { messageOf } from '../src/model/types.ts';
 
 const GOOD = {
@@ -80,5 +88,29 @@ describe('local config and session files: unit tests generated from this BDD des
     expect(isToken('short')).toBe(false);
     expect(isToken('github_pat_11ABCDEFG0123456789" x')).toBe(false);
     expect(isToken('')).toBe(false);
+  });
+  it('[SF-05] the start script is one short file that holds the long command (valid)', () => {
+    expect(startScript("exec claude 'a long prompt'")).toBe(
+      "#!/bin/sh\nexec claude 'a long prompt'\n",
+    );
+  });
+
+  it('[SF-06] a terminal runs a session only when its foreground program is the binary (valid, invalid, exceptional)', () => {
+    expect(isSession(['claude', '--model', 'x'], 'claude')).toBe(true);
+    expect(isSession(['/opt/bin/claude'], 'claude')).toBe(true);
+    expect(
+      isSession(['node', '/lib/node_modules/@anthropic-ai/claude-code/cli.js'], 'claude'),
+    ).toBe(true);
+    expect(isSession(['zsh'], 'claude')).toBe(false);
+    expect(isSession(['not-claude'], 'claude')).toBe(false);
+    expect(isSession(undefined, 'claude')).toBe(false);
+  });
+
+  it('[SF-07] the start summary names both counts, and a count that could not be read is unknown (valid, exceptional)', () => {
+    const text = summaryOf(48, 3);
+    expect(text).toContain('Open questions that wait for the owner: 48.');
+    expect(text).toContain('Decisions of the models that wait for approval: 3.');
+    expect(summaryOf(undefined, 0)).toContain('wait for the owner: unknown.');
+    expect(summaryOf(0, 0)).toContain('wait for approval: 0.');
   });
 });

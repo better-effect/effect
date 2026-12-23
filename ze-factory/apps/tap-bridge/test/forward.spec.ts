@@ -96,4 +96,12 @@ describe('forward filter: unit tests generated from this BDD description: Given 
     expect(partsOf('   ', 3)).toEqual([]);
     expect(partsOf('abc', 0)).toEqual([]);
   });
+  it('[FW-14] a leading @director is taken off the text, and the word inside a sentence stays (valid, invalid)', () => {
+    expect(terminalText('@director hi')).toBe('hi');
+    expect(terminalText('@Director: option B')).toBe('option B');
+    expect(terminalText('ask @director later')).toBe('ask @director later');
+    expect(terminalText('@directory listing')).toBe('@directory listing');
+    const result = forwardOf([entry(11, OWNER, '@director')], STATE, OWNER);
+    expect(result.texts).toEqual([]);
+  });
 });

@@ -24,6 +24,13 @@ export const CLIENT_NAME = 'better-effect-chat-bridge';
 export const CALL_TIMEOUT_MS = 30_000;
 export const SIGN_IN_TIMEOUT_MS = 300_000;
 export const PAIR_TRIES = 100;
+export const START_SESSION = 'bridge-start';
+export const MENTION: Readonly<RegExp> = Object.freeze(/^@director\b[\s,:]*/iu);
+export const QUESTION_LABELS: readonly string[] = Object.freeze(['wait:owner']);
+export const DECISION_LABELS: readonly string[] = Object.freeze([
+  'decided-by:models',
+  'stage:approval',
+]);
 export const TRUST_TRIES = 5;
 export const TRUST_WAIT_MS = 2000;
 export const TRUST_PATTERN: Readonly<RegExp> = Object.freeze(
@@ -39,6 +46,7 @@ export const FILES = Object.freeze({
   state: 'state.json',
   spool: 'spool',
   desk: 'desk',
+  start: 'desk-start.sh',
   blueprint: 'event-line.json',
 } as const);
 

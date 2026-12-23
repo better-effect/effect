@@ -3,7 +3,7 @@ import path from 'node:path';
 import { execPath, pid } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { isArray, isNumber, isString, propertyOf } from '@better-effect/kernel/guards';
-import { claudeRemoteCommand } from '@better-effect/zf-harness-claude';
+import { CLAUDE_BINARY, claudeRemoteCommand } from '@better-effect/zf-harness-claude';
 import { makeDirectory, parseJson } from '@better-effect/tools-io';
 import { execOf, readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
 import { instanceIDOf } from '@better-effect/zf-model';
@@ -13,7 +13,10 @@ import { launchLine, shellKindOf } from '@better-effect/zf-sessions';
 import { runBridge } from './bridge.ts';
 import { chatClient } from './chat-client.ts';
 import {
+  DECISION_LABELS,
   FILES,
+  QUESTION_LABELS,
+  START_SESSION,
   TERMINAL_NAME,
   TRUST_PATTERN,
   TRUST_TRIES,
@@ -24,7 +27,16 @@ import { channelPlan } from './model/channels.ts';
 import { stepOf } from './model/guide.ts';
 import { isOwner, localConfigOf } from './model/local-config.ts';
 import type { LocalConfig } from './model/local-config.ts';
-import { firstPromptOf, hookSettingsOf, isToken, mcpConfigOf } from './model/session-files.ts';
+import { spoolName } from './model/hook.ts';
+import {
+  firstPromptOf,
+  hookSettingsOf,
+  isSession,
+  isToken,
+  mcpConfigOf,
+  startScript,
+  summaryOf,
+} from './model/session-files.ts';
 import { done, EMPTY_STATE, failed } from './model/types.ts';
 import type { BridgeState, ChatLists, ChatPort, Outcome } from './model/types.ts';
 import { preflight } from './preflight.ts';
@@ -120,9 +132,11 @@ async function startCommand(
   if (wroteHook.kind !== 'ok') return wroteHook;
   const prompt = firstPromptOf(config.repository);
   const start = claudeRemoteCommand({ model: config.model, mcpConfig: mcp, settings, prompt });
-  return start.kind === 'ok'
-    ? done(start.command)
-    : failed(`the start profile has no ${start.missing}`);
+  if (start.kind !== 'ok') return failed(`the start profile has no ${start.missing}`);
+  const script = path.join(home, FILES.start);
+  const body = startScript(launchLine(start.command, path.join(home, FILES.desk), 'posix'));
+  const wroteStart = await writeAtomicFile(script, body, pid)({});
+  return wroteStart.kind === 'ok' ? done(['/bin/sh', script]) : wroteStart;
 }
 
 async function acceptTrust(host: SessionHost, input: CommandInput): Promise<void> {
@@ -143,16 +157,66 @@ async function ensureSession(
 ): Promise<Outcome<void>> {
   const terminals = await host.terminals()({});
   if (terminals.kind !== 'ok') return terminals;
-  if (terminals.value.some((terminal) => terminal.name === TERMINAL_NAME)) return done(undefined);
   const shell = input.env['SHELL'] ?? DEFAULT_SHELL;
   const desk = path.join(input.home, FILES.desk);
-  const opened = await host.open({ name: TERMINAL_NAME, cwd: desk, shell, where: WHERE_LABEL })({});
-  if (opened.kind !== 'ok') return opened;
+  if (terminals.value.some((terminal) => terminal.name === TERMINAL_NAME)) {
+    const foreground = await host.foreground(TERMINAL_NAME)({});
+    if (foreground.kind === 'ok' && isSession(foreground.value, CLAUDE_BINARY)) {
+      return done(undefined);
+    }
+    input.print('The desk terminal has no Claude session. The bridge starts it again.');
+    await host.keys(TERMINAL_NAME, ['ctrl+c'])({});
+  } else {
+    const opened = await host.open({ name: TERMINAL_NAME, cwd: desk, shell, where: WHERE_LABEL })(
+      {},
+    );
+    if (opened.kind !== 'ok') return opened;
+  }
   const line = launchLine(command, desk, shellKindOf(shell) ?? 'posix');
   const started = await host.send(TERMINAL_NAME, line)({});
   if (started.kind !== 'ok') return started;
   await acceptTrust(host, input);
   return done(undefined);
+}
+
+async function countOf(
+  input: CommandInput,
+  repository: string,
+  labels: readonly string[],
+): Promise<number | undefined> {
+  const listed = await execOf(input.env)({
+    command: 'gh',
+    args: [
+      'issue',
+      'list',
+      '-R',
+      repository,
+      '--state',
+      'open',
+      '--limit',
+      '500',
+      ...labels.flatMap((label) => ['--label', label]),
+      '--json',
+      'number',
+      '--jq',
+      'length',
+    ],
+    timeout: GH_TIMEOUT_MS,
+  })({});
+  if (listed.kind !== 'ok' || listed.value.code !== 0) return undefined;
+  const count = Number(listed.value.stdout.trim());
+  return Number.isInteger(count) ? count : undefined;
+}
+
+async function announce(input: CommandInput, config: LocalConfig): Promise<void> {
+  const questions = await countOf(input, config.repository, QUESTION_LABELS);
+  const decisions = await countOf(input, config.repository, DECISION_LABELS);
+  const text = summaryOf(questions, decisions);
+  for (const line of ['', ...text.split('\n')]) input.print(line);
+  const session = `${START_SESSION}-${input.code()}`;
+  const file = path.join(input.home, FILES.spool, spoolName(0, session));
+  const event = { session_id: session, last_assistant_message: text };
+  await writeAtomicFile(file, JSON.stringify(event), pid)({});
 }
 
 async function loginOf(input: CommandInput): Promise<Outcome<string>> {
@@ -253,6 +317,7 @@ export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
   const session = await ensureSession(host, input, command.value);
   if (session.kind !== 'ok') return session;
   const stateFile = path.join(input.home, FILES.state);
+  await announce(input, config.value);
   for (const line of stepOf('ready')) input.print(line);
   await runBridge(
     {
