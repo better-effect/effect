@@ -22,6 +22,8 @@ import { groupFacts, removedAtOf } from './queue-group.ts';
 import type { GroupFacts } from './queue-group.ts';
 import { historyText, threadsText, wantsHistory, wantsThreads } from './thread-inputs.ts';
 
+export const LOG_CONCURRENCY = 4;
+
 export interface CollectInput {
   readonly state: WorkState;
   readonly snapshot: ItemSnapshot;
@@ -73,12 +75,15 @@ function checkLogs(
   input: CollectInput,
 ): Op<Map<number, string>> {
   return op('check-logs')(async (ctx) => {
-    const logs = new Map<number, string>();
-    if (input.state === 'decide') return logs;
-    for (const run of failedRuns(input.snapshot.pull?.checks ?? [])) {
-      logs.set(run, await ctx.use(readLog(tracker, run)));
-    }
-    return logs;
+    if (input.state === 'decide') return new Map<number, string>();
+    const runs = failedRuns(input.snapshot.pull?.checks ?? []);
+    const texts = await ctx.use(
+      all(
+        runs.map((run) => readLog(tracker, run)),
+        { concurrency: LOG_CONCURRENCY },
+      ),
+    );
+    return new Map(runs.map((run, at) => [run, texts[at] ?? ''] as const));
   });
 }
 
@@ -101,8 +106,9 @@ function readLogs(
   input: CollectInput,
 ): Op<LogFacts> {
   return op('read-logs')(async (ctx) => {
-    const failedLogs = await ctx.use(checkLogs(tracker, input));
-    const group = await ctx.use(groupOf(tracker, input));
+    const { failedLogs, group } = await ctx.use(
+      all({ failedLogs: checkLogs(tracker, input), group: groupOf(tracker, input) }),
+    );
     for (const [run, text] of group?.logs ?? []) {
       if (!failedLogs.has(run)) failedLogs.set(run, text);
     }
