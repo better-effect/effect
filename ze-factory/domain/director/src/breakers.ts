@@ -1,0 +1,124 @@
+import { environmentHoldCauseOf } from '@better-effect/zf-model';
+import { withinWindow } from './finish-state.ts';
+import type {
+  BreakerConfig,
+  Counters,
+  DirectorState,
+  HoldKey,
+  Limits,
+  RunnerHoldCause,
+} from '@better-effect/zf-model';
+
+export type CounterClear = 'failedAt' | 'environmentEnds' | 'gateFaults';
+
+export interface HoldStart extends HoldKey {
+  readonly evidence: string;
+  readonly notBefore?: number;
+  readonly clears?: CounterClear;
+}
+
+const MINUTE_MS = 60_000;
+const TOP_CAUSES = 3;
+
+function failedRunsStart(input: {
+  readonly state: DirectorState;
+  readonly now: number;
+  readonly limits: Limits;
+}): HoldStart | undefined {
+  const { runnerCount, runnerWindowMs } = input.limits.failedRuns;
+  const failed = input.state.counters.failedAt.filter((at) =>
+    withinWindow(at, input.now, runnerWindowMs),
+  );
+  if (failed.length < runnerCount) return undefined;
+  const minutes = Math.round(runnerWindowMs / MINUTE_MS);
+  return {
+    scope: 'runner',
+    cause: 'failed-runs',
+    evidence: `${String(failed.length)} model failures in ${String(minutes)} minutes`,
+    clears: 'failedAt',
+  };
+}
+
+function countedBy<A, K extends string>(
+  items: readonly A[],
+  keyOf: (item: A) => K,
+): ReadonlyMap<K, number> {
+  const counts = new Map<K, number>();
+  for (const item of items) counts.set(keyOf(item), (counts.get(keyOf(item)) ?? 0) + 1);
+  return counts;
+}
+
+function topOf<K extends string>(
+  counts: ReadonlyMap<K, number>,
+): readonly (readonly [K, number])[] {
+  return [...counts.entries()].toSorted((a, b) => {
+    const diff = b[1] - a[1];
+    return diff === 0 ? a[0].localeCompare(b[0]) : diff;
+  });
+}
+
+function environmentStart(input: {
+  readonly counters: Counters;
+  readonly now: number;
+  readonly breakers: BreakerConfig;
+}): HoldStart | undefined {
+  const { count, windowMinutes } = input.breakers.environmentFailures;
+  const recent = (input.counters.environmentEnds ?? []).filter((end) =>
+    withinWindow(end.at, input.now, windowMinutes * MINUTE_MS),
+  );
+  if (recent.length < count) return undefined;
+  const byHold = topOf(countedBy(recent, (end) => environmentHoldCauseOf(end.cause)));
+  const byCause = topOf(countedBy(recent, (end) => end.cause));
+  const cause: RunnerHoldCause = byHold[0]?.[0] ?? 'environment';
+  const named = byCause
+    .slice(0, TOP_CAUSES)
+    .map(([text, times]) => `${text} x${String(times)}`)
+    .join(', ');
+  return {
+    scope: 'runner',
+    cause,
+    evidence: `${String(recent.length)} environment ends in ${String(windowMinutes)} minutes: ${named}`,
+    clears: 'environmentEnds',
+  };
+}
+
+function gateToolsStart(counters: Counters, breakers: BreakerConfig): HoldStart | undefined {
+  const faults = counters.gateFaultsInRow ?? 0;
+  if (faults < breakers.gateFaultsInRow) return undefined;
+  return {
+    scope: 'runner',
+    cause: 'gate-tools',
+    evidence: `${String(faults)} runs of different items in a row ended as gate-tool-fault`,
+    clears: 'gateFaults',
+  };
+}
+
+export function breakerHolds(input: {
+  readonly state: DirectorState;
+  readonly now: number;
+  readonly limits: Limits;
+  readonly breakers: BreakerConfig;
+}): readonly HoldStart[] {
+  const { state, now, limits, breakers } = input;
+  const found = [
+    failedRunsStart({ state, now, limits }),
+    environmentStart({ counters: state.counters, now, breakers }),
+    gateToolsStart(state.counters, breakers),
+  ];
+  return found.filter((start) => start !== undefined);
+}
+
+export function countersCleared(counters: Counters, starts: readonly HoldStart[]): Counters {
+  const clears = (what: CounterClear): boolean => starts.some((start) => start.clears === what);
+  const { environmentEnds, gateFaultsInRow, ...rest } = counters;
+  return {
+    ...rest,
+    failedAt: clears('failedAt') ? [] : counters.failedAt,
+    ...(environmentEnds === undefined
+      ? {}
+      : { environmentEnds: clears('environmentEnds') ? [] : environmentEnds }),
+    ...(gateFaultsInRow === undefined
+      ? {}
+      : { gateFaultsInRow: clears('gateFaults') ? 0 : gateFaultsInRow }),
+  };
+}

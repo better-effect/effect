@@ -29,6 +29,7 @@ import type {
 } from '@better-effect/zf-testkit';
 import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
+import type { FakeTerminal } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { heavyQueue, memoryLanes } from '@better-effect/zf-heavy-queue';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
@@ -45,6 +46,7 @@ export interface TestOverrides {
   readonly special?: Readonly<Record<string, 'link' | 'fifo'>>;
   readonly git?: GitSeed;
   readonly plan?: Partial<StartPlan>;
+  readonly terminals?: readonly FakeTerminal[];
 }
 
 export interface TestDeps {
@@ -84,7 +86,10 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
     repository: state.repository,
     ...over.plan,
   });
-  const core = fakeSessionHost(state.coreId === null ? {} : { coreId: state.coreId });
+  const core = fakeSessionHost({
+    ...(state.coreId === null ? {} : { coreId: state.coreId }),
+    ...(over.terminals === undefined ? {} : { terminals: over.terminals }),
+  });
   const tracker = fakeTracker(
     { repository: state.repository, login: state.login, sweepLog: state.sweepLog.issue },
     clock,
@@ -100,7 +105,7 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
   const signals = fakeSignals();
   const exec = fakeExec([]);
   const steps = fakeSteps(over.steps ?? {});
-  const cell = stateCell(files.state, state);
+  const cell = stateCell(files.state, state, { keepOnFailure: true });
   const attempts = memoryAttempts();
   const deps: LoopDeps = {
     clock,

@@ -6,6 +6,8 @@ import type { Deferral, LineCheck } from './candidate-check.ts';
 import { cheapSkip, holdOf } from './candidate-order.ts';
 import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
+import { prefetchSnapshots } from './candidate-prefetch.ts';
+import type { Prefetched } from './candidate-prefetch.ts';
 import { readSnapshot } from './candidate-snapshot.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
@@ -281,8 +283,9 @@ function unreadWalk(
 ): LineWalk {
   const { read } = input;
   const failure = read.error.class;
-  if (failure === 'credentials-lost' || failure === 'permission-denied') {
-    return { kind: 'fatal', fatal: failure };
+  if (failure === 'credentials-lost') return { kind: 'fatal', fatal: failure };
+  if (failure === 'permission-denied') {
+    return skipped(ports, input.slot, input.line, skipOf('unknown', 'permission-denied'));
   }
   if (failure === 'outage' || failure === 'rate-limited') return { kind: 'outage', failure };
   return skipped(
@@ -296,14 +299,21 @@ function unreadWalk(
 function tryLine(
   ports: CandidatePorts,
   shared: Shared,
-  input: { readonly slot: SlotRecord; readonly line: Pick; readonly runID: string },
+  input: {
+    readonly slot: SlotRecord;
+    readonly line: Pick;
+    readonly runID: string;
+    readonly prefetched: Prefetched;
+  },
 ): Op<LineWalk, StateError> {
   return op<{ errors: StateError }>('candidate-try-line')(async (ctx) => {
     const { slot, line } = input;
     if (shared.keepGoing?.() === false) return { kind: 'cut' };
     if (ports.memory.own.untrusted) return { kind: 'stop' };
     shared.reserved.add(line.number);
-    const read = await ctx.use(readSnapshot(ports, { issue: line.number, pull: line.pull }));
+    const read =
+      input.prefetched.get(line.number) ??
+      (await ctx.use(readSnapshot(ports, { issue: line.number, pull: line.pull })));
     if (read.kind === 'failed') return unreadWalk(ports, { slot, line, read });
     const blocking =
       shared.board.issues.find((issue) => issue.number === line.number)?.blocking ?? 0;
@@ -328,6 +338,21 @@ function tryLine(
   });
 }
 
+function readable(
+  ports: CandidatePorts,
+  shared: Shared,
+  input: { readonly slot: SlotRecord; readonly lines: readonly Pick[] },
+): readonly Pick[] {
+  if (ports.memory.own.untrusted) return [];
+  const window = { now: shared.now, ms: ports.limits.itemFailureWindow };
+  const state = ports.state.get();
+  return input.lines.filter(
+    (line) =>
+      cheapSkip(line, input.slot, state, shared.reserved, window) === undefined &&
+      holdOf(line, shared.board, shared.wip).kind === 'free',
+  );
+}
+
 export function walkLines(
   ports: CandidatePorts,
   shared: Shared,
@@ -336,6 +361,7 @@ export function walkLines(
   return op<{ errors: StateError }>('candidate-walk-lines')(async (ctx) => {
     const { slot, runID } = input;
     const heldLines: Pick[] = [];
+    const prefetched = await ctx.use(prefetchSnapshots(ports, readable(ports, shared, input)));
     const visit = async (line: Pick, held: boolean): Promise<LineWalk> => {
       const cheap = cheapSkip(line, slot, ports.state.get(), shared.reserved, {
         now: shared.now,
@@ -348,7 +374,7 @@ export function walkLines(
         heldLines.push(line);
         return { kind: 'next' };
       }
-      return ctx.use(tryLine(ports, shared, { slot, line, runID }));
+      return ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
     };
     for (const line of input.lines) {
       const walked = await visit(line, false);

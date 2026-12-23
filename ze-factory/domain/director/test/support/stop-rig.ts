@@ -124,6 +124,7 @@ export function stopRig(seed: StopSeed = {}): StopRig {
     memory,
     breakers: DEFAULT_TUNING.breakers,
     slotInRow: 3,
+    markerHeads: ['CLAIM', 'RELEASED'],
   };
   const runs: RunControls = {
     abortOf: (slot): Abortable => ({

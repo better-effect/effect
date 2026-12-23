@@ -45,6 +45,7 @@ export interface FakeSessionHost extends SessionHost {
   setScreen: (name: string, text: string) => void;
   setForeground: (name: string, programs: readonly string[] | undefined) => void;
   setInstanceID: (id: string | undefined) => void;
+  setAnswers: (answers: boolean) => void;
   failNext: (method: keyof SessionHost, code: string) => void;
   failAll: (code: string | undefined) => void;
   addForeign: (name: string, address?: string) => void;
@@ -120,6 +121,7 @@ export function fakeSessionHost(seed: SessionHostSeed = {}): FakeSessionHost {
   let broken: string | undefined;
   const entries = new Map<string, Entry>();
   let instanceID = seed.coreId;
+  let answering = true;
   let count = 0;
   const nextAddress = (): string => {
     count += 1;
@@ -255,6 +257,9 @@ export function fakeSessionHost(seed: SessionHostSeed = {}): FakeSessionHost {
     setInstanceID: (id) => {
       instanceID = id;
     },
+    setAnswers: (answers) => {
+      answering = answers;
+    },
     failAll: (code) => {
       broken = code;
     },
@@ -284,7 +289,7 @@ export function fakeSessionHost(seed: SessionHostSeed = {}): FakeSessionHost {
       return entry === undefined ? undefined : JSON.stringify(entry);
     },
     version: () => call('version', [], () => ok(seed.version ?? VERSION)),
-    answers: () => call('answers', [], () => ok(true)),
+    answers: () => call('answers', [], () => ok(answering)),
     instanceID: () => call('instanceID', [], () => ok(instanceID)),
     gaps: () => call('gaps', [], () => ok(seed.gaps ?? [])),
     terminals: () => call('terminals', [], () => ok([...entries.values()].map(rowOf))),

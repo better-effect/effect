@@ -1,6 +1,6 @@
 import { NO_STOP } from './loop-context.ts';
 import { stopOrderOf } from '@better-effect/zf-process-rules';
-import { GATE_FAULT_LIMIT, isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
+import { isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
 import type {
   DirectorState,
   EndReason,
@@ -21,8 +21,6 @@ export const RELEASE_BUDGET_MS = 120_000;
 export const RELEASE_REPEAT_MS = 10_000;
 export const SIGNAL_POLL_MS = 250;
 export const HURRY_STEP_MS = 5_000;
-export const FAILED_WINDOW_MS = 1_800_000;
-export const FAILED_LIMIT = 6;
 export const SLOT_FAILED_LIMIT = 3;
 export const FATAL_CLASSES: readonly string[] = Object.freeze([
   'credentials-lost',
@@ -64,9 +62,6 @@ export function stopKind(input: StopKindInput): StopSignal {
     input.previous,
     signalOf(input.signals.sigint + input.signals.sigterm),
     fileSignal(input.stopFile),
-    input.teamStop === undefined
-      ? undefined
-      : { kind: 'drain', by: 'sweep-log', reason: 'drain', why: input.teamStop },
     input.onceDone
       ? { kind: 'drain', by: undefined, reason: 'once', why: 'every slot did its run' }
       : undefined,
@@ -100,10 +95,6 @@ function capSignal(
   return { kind: 'drain', by: 'cap', reason: 'cap', why, cap: { flag, current, configured } };
 }
 
-function breakerSignal(why: string): StopSignal {
-  return { kind: 'drain', by: 'breaker', reason: 'breaker', why };
-}
-
 const PREPARING: readonly SlotPhase[] = Object.freeze(['claimed', 'ordered', 'launched']);
 
 function itemCap(state: DirectorState): StopSignal | undefined {
@@ -125,9 +116,8 @@ function itemCap(state: DirectorState): StopSignal | undefined {
 export function capsReached(input: {
   readonly state: DirectorState;
   readonly now: number;
-  readonly fatal: string | undefined;
 }): StopSignal | undefined {
-  const { state, now, fatal } = input;
+  const { state, now } = input;
   const minutes = state.caps.maxMinutes;
   if (minutes !== null && now - Date.parse(state.startedAt) >= minutes * MINUTE_MS) {
     return capSignal(
@@ -136,23 +126,48 @@ export function capsReached(input: {
       minutes,
     );
   }
-  const failed = state.counters.failedAt.filter((at) => now - Date.parse(at) <= FAILED_WINDOW_MS);
-  if (failed.length >= FAILED_LIMIT) {
-    return breakerSignal(`${String(failed.length)} failed runs in 30 minutes`);
-  }
-  if (fatal !== undefined && FATAL_CLASSES.includes(fatal)) return breakerSignal(fatal);
-  const faults = state.counters.gateFaultsInRow ?? 0;
-  if (faults >= GATE_FAULT_LIMIT) {
-    return breakerSignal(`${String(faults)} runs in a row ended as gate-tool-fault`);
-  }
   return itemCap(state);
+}
+
+export function markerHeadsOf(texts: ReadonlyMap<string, string>): readonly string[] {
+  const heads = new Set<string>();
+  for (const [key, text] of texts) {
+    heads.add(key.toUpperCase());
+    const found = /`([A-Z][A-Z0-9-]+)\b/u.exec(text)?.[1];
+    if (found !== undefined) heads.add(found);
+  }
+  return [...heads];
+}
+
+function unfenced(body: string): string {
+  let inside = false;
+  const lines: string[] = [];
+  for (const line of body.split(/\r?\n/u)) {
+    if (line.trimStart().startsWith('```')) {
+      inside = !inside;
+      lines.push('');
+    } else {
+      lines.push(inside ? '' : line);
+    }
+  }
+  return lines.join('\n');
+}
+
+function isMarkerBody(body: string, heads: readonly string[]): boolean {
+  return body
+    .split(/\r?\n/u)
+    .some((line) => heads.some((head) => line === head || line.startsWith(`${head} `)));
 }
 
 export function teamStopLine(
   comments: readonly { readonly body: string; readonly trusted: boolean }[],
   prefix: string,
+  heads: readonly string[] = [],
 ): string | undefined {
-  return stopOrderOf(comments, prefix);
+  const plain = comments
+    .filter((comment) => !isMarkerBody(comment.body, heads))
+    .map((comment) => ({ ...comment, body: unfenced(comment.body) }));
+  return stopOrderOf(plain, prefix);
 }
 
 export function mayLiftHold(input: {
@@ -171,8 +186,8 @@ export function holdFor(by: HoldBy, now: number): Hold {
   return { at: isoOf(now), by };
 }
 
-export function slotTripped(slot: SlotRecord): boolean {
-  return slot.role === 'worker' && slot.failedInRow >= SLOT_FAILED_LIMIT;
+export function slotTripped(slot: SlotRecord, limit: number): boolean {
+  return slot.role === 'worker' && slot.failedInRow >= limit;
 }
 
 export function exitCodeOf(reason: EndReason): 0 | 4 | 75 {
@@ -218,14 +233,18 @@ export function endLineInputOf(
   ledger: readonly RunSummary[],
   live: readonly LiveClaim[],
   usageUnknown: number,
+  counts?: ReadonlyMap<string, number>,
 ): EndLineInput {
-  const outcomes = new Map<string, number>();
-  for (const run of ledger) outcomes.set(run.outcome, (outcomes.get(run.outcome) ?? 0) + 1);
+  const made = new Map<string, number>();
+  for (const run of ledger) made.set(run.outcome, (made.get(run.outcome) ?? 0) + 1);
+  const outcomes = counts ?? made;
   return { reason, outcomes, liveClaims: live.map((claim) => claim.issue), usageUnknown };
 }
 
+export const RUN_TABLE_LINES = 50;
+
 export function runTable(ledger: readonly RunSummary[]): readonly string[] {
-  return ledger.map((run) => {
+  return ledger.slice(-RUN_TABLE_LINES).map((run) => {
     const tokens = run.tokens === undefined ? 'unknown' : String(run.tokens);
     return `${run.slot}  #${String(run.issue)}  ${run.state}  ${run.outcome}  ${String(run.minutes)} min  ${tokens} tokens`;
   });

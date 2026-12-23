@@ -48,6 +48,9 @@ describe('stop keys: unit tests generated from this BDD description: Given a sto
     expect(keysOf(r)).toStrictEqual([]);
     expect(r.cell.get().slots[0]?.session.state).toBe('needs-person');
     expect(r.log.events.some((entry) => entry.event === 'esc-withheld')).toBe(true);
+    expect(r.cell.get().holds).toMatchObject([
+      { scope: 'slot:mbp-worker-1', cause: 'esc-withheld', evidence: 'dialog' },
+    ]);
   });
 
   it('[ADSK-03] a blocked agent gets no key and its session needs a person (invalid)', async () => {
@@ -59,6 +62,7 @@ describe('stop keys: unit tests generated from this BDD description: Given a sto
     await value(pressEscape(r.ports, slot));
     expect(keysOf(r)).toStrictEqual([]);
     expect(r.cell.get().slots[0]?.session.state).toBe('needs-person');
+    expect(r.cell.get().holds?.[0]).toMatchObject({ cause: 'esc-withheld', evidence: 'blocked' });
   });
 
   it('[ADSK-04] a working agent whose screen cannot be read gets no key (exceptional)', async () => {

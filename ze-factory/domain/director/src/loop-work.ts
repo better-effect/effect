@@ -5,9 +5,13 @@ import {
   TELEMETRY_EVERY_MS,
   messageOf,
   RETRY_START_EVERY_MS,
+  runnerHeld,
+  slotParked,
+  vendorHeld,
 } from '@better-effect/zf-model';
-import type { StateError, SlotRecord } from '@better-effect/zf-model';
+import type { HoldRecord, StateError, SlotRecord } from '@better-effect/zf-model';
 import { recoveredClaimed } from '@better-effect/zf-claims';
+import { holdsOf } from '@better-effect/zf-state';
 import type { ClaimTick } from '@better-effect/zf-claims';
 import { problemOf, stateBroken } from './loop-contain.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
@@ -57,9 +61,12 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
 export function launchWork(context: LoopContext, memory: LoopMemory): void {
   const now = context.deps.clock.now();
   const { maxWorkers } = context.plan.config;
+  const holds = holdsOf(context.cell.get());
   for (const record of context.cell.get().slots) {
     if (memory.tasks.size >= maxWorkers) return;
     if (!needsTask(record, memory, now)) continue;
+    const idle = record.phase === 'free' && record.session.state === 'not-started';
+    if (idle && vendorHeld(holds, record.harness)) continue;
     if (record.phase === 'free' && record.session.state === 'not-started') {
       memory.lastTry.set(record.slot, now);
     }
@@ -67,8 +74,16 @@ export function launchWork(context: LoopContext, memory: LoopMemory): void {
   }
 }
 
+function resumedStep(context: LoopContext, memory: LoopMemory, names: readonly string[]): void {
+  for (const name of names) {
+    const record = recordOf(context, name);
+    if (record?.run === undefined || record.run === null || memory.beats.has(name)) continue;
+    startBeatOf(context, memory, recoveredClaimed(record, record.run));
+  }
+}
+
 function claimedStep(context: LoopContext, memory: LoopMemory, picked: ClaimTick): void {
-  memory.fatal = picked.fatal;
+  memory.fatal = picked.fatal ?? memory.fatal;
   if (picked.boardFailure !== undefined) {
     context.deps.log.warn(`contribute: the board could not be read (${picked.boardFailure})`);
   }
@@ -79,33 +94,29 @@ function claimedStep(context: LoopContext, memory: LoopMemory, picked: ClaimTick
       memory.start(claimed.slot, prepareClaimed(context, memory, claimed));
     }
   }
-  for (const name of picked.resumed) {
-    const record = recordOf(context, name);
-    if (record?.run === undefined || record.run === null || memory.beats.has(name)) continue;
-    startBeatOf(context, memory, recoveredClaimed(record, record.run));
-  }
+  resumedStep(context, memory, picked.resumed);
 }
 
 function claimFailed(
   context: LoopContext,
   memory: LoopMemory,
   result: Result<ClaimTick, StateError>,
-): Op<void> {
-  return op('loop-claim-failed')(async (task) => {
-    const problem = problemOf(result);
-    if (problem === undefined) return;
-    if (await task.use(stateBroken(context))) {
-      memory.fault = `claim: ${problem}`;
-      return;
-    }
-    context.deps.log.warn(`contribute: the claim step failed: ${problem}`);
-    context.deps.log.event({ event: 'claim-tick-failed', detail: { problem } });
-  });
+): void {
+  const problem = problemOf(result);
+  if (problem === undefined) return;
+  if (stateBroken(context)) {
+    memory.fault = `claim: ${problem}`;
+    return;
+  }
+  context.deps.log.warn(`contribute: the claim step failed: ${problem}`);
+  context.deps.log.event({ event: 'claim-tick-failed', detail: { problem } });
 }
 
 export function launchClaim(context: LoopContext, memory: LoopMemory): void {
   if (memory.claimTask !== undefined) return;
-  if (memory.signal.kind !== 'none' || context.cell.get().hold !== null) return;
+  const state = context.cell.get();
+  if (memory.signal.kind !== 'none' || state.hold !== null) return;
+  if (runnerHeld(holdsOf(state))) return;
   const startedAt = context.deps.clock.now();
   memory.claimTask = memory.spawn(
     op('loop-claim')(async (task) => {
@@ -123,7 +134,7 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
         ),
       );
       if (result.kind === 'ok') claimedStep(context, memory, result.value);
-      else await task.use(claimFailed(context, memory, result));
+      else claimFailed(context, memory, result);
       memory.claimTask = undefined;
     }),
   );
@@ -162,33 +173,50 @@ export function launchTelemetry(context: LoopContext, memory: LoopMemory): void 
   );
 }
 
-export function healthStep(context: LoopContext, memory: LoopMemory): Op<boolean> {
+function timeNow(context: LoopContext): number {
+  const { clock } = context.deps;
+  return clock.monotonic === undefined ? clock.now() : clock.monotonic();
+}
+
+export function healthStep(context: LoopContext, memory: LoopMemory): Op<string | undefined> {
   return op('loop-health')(async (task) => {
     const missed = Math.max(0, ...[...memory.watch.values()].map((watch) => watch.missedTicks));
     memory.missedTicks = missed;
     if (missed < HEALTH_MISSED) {
       memory.coreDownSince = undefined;
-      return false;
+      return undefined;
     }
-    const now = context.deps.clock.now();
+    const now = timeNow(context);
     const asked = await task.use(settle(context.core.answers()));
-    const coreRuns = asked.kind === 'ok' ? asked.value : undefined;
-    if (coreRuns === false && memory.coreDownSince === undefined) memory.coreDownSince = now;
-    if (coreRuns === true) memory.coreDownSince = undefined;
+    const coreRuns = asked.kind === 'ok' ? asked.value : false;
+    if (!coreRuns && memory.coreDownSince === undefined) memory.coreDownSince = now;
+    if (coreRuns) memory.coreDownSince = undefined;
+    const coreDownMs = context.plan.config.breakers.coreDownSeconds * 1000;
     const health = coreHealthOf({
       missedTicks: missed,
       coreRuns,
       coreDownSince: memory.coreDownSince,
+      coreDownMs,
       now,
     });
     if (health.kind === 'silent' && health.first) {
       context.deps.log.event({ event: 'core-silent', detail: { missedTicks: missed } });
     }
-    return health.kind === 'core-down';
+    if (health.kind !== 'core-down') return undefined;
+    const seconds = Math.floor((now - (memory.coreDownSince ?? now)) / 1000);
+    return `${context.core.name} does not answer: ${String(missed)} missed ticks, ${String(seconds)} s down`;
   });
 }
 
-function summaryOf(record: SlotRecord): string {
+function summaryOf(record: SlotRecord, holds: readonly HoldRecord[]): string {
+  if (slotParked(holds, record.slot)) {
+    const cause = holds.find((each) => each.scope === `slot:${record.slot}`)?.cause;
+    return `parked: ${cause ?? 'wait'}`;
+  }
+  const wide = holds.find(
+    (each) => each.scope === 'runner' || each.scope === `vendor:${record.harness}`,
+  );
+  if (wide !== undefined) return `held: ${wide.cause}`;
   return record.run === null
     ? record.phase
     : `#${String(record.run.issue)} ${record.run.state} ${record.phase}`;
@@ -196,9 +224,10 @@ function summaryOf(record: SlotRecord): string {
 
 export function refreshSummaries(context: LoopContext, memory: LoopMemory): Op<void> {
   return op('loop-tokens')(async (task) => {
+    const holds = holdsOf(context.cell.get());
     for (const record of context.cell.get().slots) {
       const place = record.terminal;
-      const summary = summaryOf(record);
+      const summary = summaryOf(record, holds);
       if (place === null || memory.shown.get(record.slot) === summary) continue;
       memory.shown.set(record.slot, summary);
       await task.use(settle(context.core.label(record.slot, { [CORE_LABELS.summary]: summary })));

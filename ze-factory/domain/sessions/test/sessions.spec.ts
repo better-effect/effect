@@ -14,7 +14,9 @@ import {
   sampleSlot,
   sampleState,
   SAMPLE_SWEEP_LOG,
+  SAMPLE_TIME,
 } from '@better-effect/zf-testkit';
+import { parkSlot } from '@better-effect/zf-state';
 import type { Rig, RigOptions, WrapCore } from '../src/testkit/session-kit.ts';
 import {
   callsOf,
@@ -276,6 +278,9 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
       `the place sets an API key in ${file}`,
     ]);
     expect(harnessSends(rig)).toStrictEqual([]);
+    expect(rig.cell.get().holds).toMatchObject([
+      { scope: `slot:${FIRST}`, cause: 'start-screen', evidence: 'settings file' },
+    ]);
   });
 
   it('[ADSE-61] a project settings file with only hooks and a place with no settings file both start (valid)', async () => {
@@ -448,7 +453,10 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     expect(report?.why).toBe('unknown start dialog: 2. Light');
     expect(callsOf(rig.core, 'keys')).toHaveLength(0);
     expect(rig.log.warnings).toStrictEqual([`agent-director: ${FIRST} waits for you: 2. Light`]);
-    expect(startsOf(rig)).toStrictEqual(['not-started']);
+    expect(startsOf(rig)).toStrictEqual(['needs-person']);
+    expect(rig.cell.get().holds).toMatchObject([
+      { scope: `slot:${FIRST}`, cause: 'start-screen', evidence: '2. Light', probing: false },
+    ]);
     expect(callsOf(rig.core, 'label')).toContainEqual([FIRST, { 'ad-summary': 'needs you' }]);
   });
 
@@ -1004,6 +1012,9 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
       why: 'the old harness did not exit',
     });
     expect(startsOf(rig)).toStrictEqual(['needs-person']);
+    expect(rig.cell.get().holds).toMatchObject([
+      { scope: `slot:${FIRST}`, cause: 'harness-no-exit' },
+    ]);
   });
 
   it('[ADSE-56] a slot of needs-person with a run keeps needs-person at a restart: its harness is not ended, no key is sent and the state is not set to cleared (invalid, exceptional)', async () => {
@@ -1019,5 +1030,47 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
       expect(callsOf(rig.core, 'keys')).toStrictEqual([]);
       expect(startsOf(rig)).toStrictEqual(['needs-person']);
     }
+  });
+
+  it('[ADPK-01] a known trust screen at the start parks the slot with the name and the step and sends no key (valid)', async () => {
+    const rig = dialogRig({ wrap: blockedAtStart(TRUST) });
+    const result = await ensureStarted(rig, answerOf(1));
+    expect(valueOf(result)?.reports[0]?.start).toBe('needs-person');
+    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
+    const [record] = rig.cell.get().holds ?? [];
+    expect(record).toMatchObject({ scope: `slot:${FIRST}`, cause: 'start-screen' });
+    expect(rig.log.events.filter((event) => event.event === 'slot-parked')).toHaveLength(1);
+  });
+
+  it('[ADPK-02] a start that is not on a screen parks nothing (invalid)', async () => {
+    const rig = dialogRig();
+    const result = await ensureStarted(rig, answerOf(1));
+    expect(valueOf(result)?.reports[0]?.start).toBe('ready');
+    expect(rig.cell.get().holds ?? []).toHaveLength(0);
+  });
+
+  it('[ADPK-03] a parked slot with no run is not restarted at a go of a person, it waits for its probe (valid)', async () => {
+    const parked = sampleSlot({
+      session: { state: 'needs-person', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+    });
+    const rig = existing({}, parked);
+    await parkSlot(rig.cell, {
+      slot: FIRST,
+      cause: 'start-screen',
+      evidence: 'seed',
+      now: SAMPLE_TIME,
+      policy: { baseMs: 900_000, maxMs: 14_400_000 },
+    })({});
+    const result = await ensure(rig, answerOf(1));
+    expect(valueOf(result)?.reports[0]?.start).not.toBe('ready');
+    expect(rig.log.events.some((event) => event.event === 'session-restarted')).toBe(false);
+    expect(startsOf(rig)).toStrictEqual(['needs-person']);
+  });
+
+  it('[ADPK-04] a second park of the same slot and cause with the same evidence keeps one record (exceptional)', async () => {
+    const rig = dialogRig({ wrap: blockedAtStart('Choose a theme\n 1. Dark\n 2. Light') });
+    await ensureStarted(rig, answerOf(1));
+    await ensureStarted(rig, answerOf(1));
+    expect(rig.cell.get().holds ?? []).toHaveLength(1);
   });
 });

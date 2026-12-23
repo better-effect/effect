@@ -9,6 +9,8 @@ import type { FinishInput, FinishOutcome } from './steps.ts';
 export interface StopMemory {
   lastTeamReadAt: number | undefined;
   teamStop: string | undefined;
+  teamReadSince: string | undefined;
+  teamFullAt: number | undefined;
   lastStatusAt: number | undefined;
   announced: boolean;
   readonly tripped: Set<string>;
@@ -24,12 +26,15 @@ export interface StopPorts extends PendingPorts {
   readonly memory: StopMemory;
   readonly breakers: BreakerConfig;
   readonly slotInRow: number;
+  readonly markerHeads: readonly string[];
 }
 
 export function createStopMemory(): StopMemory {
   return {
     lastTeamReadAt: undefined,
     teamStop: undefined,
+    teamReadSince: undefined,
+    teamFullAt: undefined,
     lastStatusAt: undefined,
     announced: false,
     tripped: new Set(),

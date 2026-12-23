@@ -81,7 +81,7 @@ describe('item escalation: unit tests generated from this BDD description: Given
     expect(posted(r)).toHaveLength(1);
   });
 
-  it('[ADES-02] 2 failed traces and 1 lease-expired release count as 3 (valid)', async () => {
+  it('[ADES-02] 2 failed traces and 1 lease-expired release count as 2 and escalate nothing (invalid)', async () => {
     const released = `RELEASED stage=red worker=${AGENT} lease-until=none reason=lease-expired run=r3`;
     const r = rigOf({
       comments: {
@@ -92,7 +92,24 @@ describe('item escalation: unit tests generated from this BDD description: Given
       },
     });
     await tick(r);
-    expect(posted(r)[0]?.split('\n')[0]).toBe('NEEDS-HUMAN escalation stage=red runs=3 window=7d');
+    expect(posted(r)).toStrictEqual([]);
+    expect(r.tracker.labelsOf(7)).not.toContain('wait:owner');
+  });
+
+  it('[ADES-16] three lease-expired releases alone never escalate an item, and a third failed trace does (exceptional)', async () => {
+    const released = (run: string): string =>
+      `RELEASED stage=red worker=${AGENT} lease-until=none reason=lease-expired run=${run}`;
+    const expired = [1, 2, 3].map((n) =>
+      comment(40 + n, isoOf(SAMPLE_TIME - n * DAY), released(`x${String(n)}`)),
+    );
+    const only = rigOf({ comments: { 7: expired } });
+    await tick(only);
+    expect(posted(only)).toStrictEqual([]);
+    const mixed = rigOf({ comments: { 7: [...expired, ...(traces(THREE)[7] ?? [])] } });
+    await tick(mixed);
+    expect(posted(mixed)[0]?.split('\n')[0]).toBe(
+      'NEEDS-HUMAN escalation stage=red runs=3 window=7d',
+    );
   });
 
   it('[ADES-03] outage and rate-limited traces do not count (invalid)', async () => {

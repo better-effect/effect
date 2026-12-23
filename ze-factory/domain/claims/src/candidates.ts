@@ -5,6 +5,7 @@ import type { Op } from '@better-effect/kernel';
 import { GhRateLimitError, choose } from '@better-effect/tools-pick';
 import type { Pick } from '@better-effect/tools-pick';
 import { PICK_LIMIT, isFree, missingFirst, orderLines, slotReady } from './candidate-order.ts';
+import { slotHeld, probeAllowance } from './candidate-holds.ts';
 import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { noteOnce } from './candidate-skip.ts';
@@ -36,16 +37,18 @@ function freeSlots(
   return op<{ errors: StateError }>('candidate-free-slots')(async (ctx) => {
     const state = ports.state.get();
     const free: SlotRecord[] = [];
+    const allowed = probeAllowance(state);
     for (const slot of state.slots) {
-      if (input.exclude.includes(slot.slot) || !slotReady(slot)) continue;
+      if (input.exclude.includes(slot.slot) || !slotReady(slot) || slotHeld(state, slot)) continue;
       const probe = await ctx.use(probeFreeSlot(ports, slot.slot));
       if (probe.kind === 'gone') await ctx.use(markTerminalGone(ports, slot));
       if (probe.kind !== 'seen') continue;
-      if (
-        isFree(slot, probe.agent, state, { now: input.now, once: ports.once, shell: probe.shell })
-      ) {
-        free.push(slot);
-      }
+      const open = isFree(slot, probe.agent, state, {
+        now: input.now,
+        once: ports.once,
+        shell: probe.shell,
+      });
+      if (open && allowed(slot)) free.push(slot);
     }
     return free;
   });

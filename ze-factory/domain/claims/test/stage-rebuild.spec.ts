@@ -10,7 +10,9 @@ import type { TrackerError } from '@better-effect/zf-model';
 import { sampleIssue } from '@better-effect/zf-testkit';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import {
-  STAGE_FAIL_LIMIT,
+  STAGE_RETRY_BASE_MS,
+  STAGE_RETRY_MAX_MS,
+  stageRetryMs,
   STAGE_REBUILD_CAP,
   STAGE_REBUILD_LIMIT_MS,
   rebuildStageViews,
@@ -30,7 +32,7 @@ import {
   seven,
 } from './support/stage-rebuild-world.ts';
 
-describe('stage rebuild: unit tests generated from this BDD description: Given the board of open issues and open PRs, When the claim tick rebuilds the stage label of each open PR, Then each PR that starts with Closes #<n> and differs from the stage label of its issue is repaired from fresh reads, at most five in one tick and at most one in a tick that claimed (so a busy runner never starves the rebuild), each change is checked once, a failed repair is tried again in the next tick, a PR that matches, has no Closes line or has no open issue costs no call, the PR is read before the issue, a pass stops at its first failed copy and at its time limit, a PR that failed twice is skipped until it changes, and a rebuild that throws never changes the result of the tick', () => {
+describe('stage rebuild: unit tests generated from this BDD description: Given the board of open issues and open PRs, When the claim tick rebuilds the stage label of each open PR, Then each PR that starts with Closes #<n> and differs from the stage label of its issue is repaired from fresh reads, at most five in one tick and at most one in a tick that claimed (so a busy runner never starves the rebuild), each change is checked once, a failed repair is tried again in the next tick, a PR that matches, has no Closes line or has no open issue costs no call, the PR is read before the issue, a pass stops at its first failed copy and at its time limit, a PR that failed waits with a doubling backoff until its wait ends or it changes, and a rebuild that throws never changes the result of the tick', () => {
   it('[ADSR-01] a PR with no label and an issue with stage:red gets stage:red, and its key is seen (valid)', async () => {
     const r = rebuildRig([redIssue(7)], [pullSnapshot(61, 7)], { 61: [] });
     await rebuild(r, boardOf([redIssue(7)], [boardPull(61, 7)]));
@@ -98,6 +100,7 @@ describe('stage rebuild: unit tests generated from this BDD description: Given t
     expect(r.tracker.pullLabelsOf(61)).toStrictEqual([]);
     expect(r.memory.stageSeen.size).toBe(0);
     expect(r.log.events.map((event) => event.event)).toStrictEqual(['stage-copy-failed']);
+    await r.clock.advance(STAGE_RETRY_BASE_MS);
     await rebuild(r, board);
     expect(r.tracker.pullLabelsOf(61)).toStrictEqual(['stage:red']);
     expect(r.memory.stageSeen.size).toBe(1);
@@ -211,7 +214,7 @@ describe('stage rebuild: unit tests generated from this BDD description: Given t
     expect(failed?.detail).toStrictEqual({ message: 'boom' });
   });
 
-  it('[ADSR-15] five PRs that always fail are skipped after two failures each, so a sixth PR is repaired on a later tick (exceptional)', async () => {
+  it('[ADSR-15] five PRs that always fail wait for their backoff, so a sixth PR is repaired on a later tick (exceptional)', async () => {
     const issues = [11, 12, 13, 14, 15, 16].map((n) => redIssue(n));
     const pulls = [61, 62, 63, 64, 65, 66].map((n) => pullSnapshot(n, n - 50));
     const r = rebuildRig(issues, pulls, {});
@@ -234,11 +237,11 @@ describe('stage rebuild: unit tests generated from this BDD description: Given t
       passes += 1;
     }
     expect(r.tracker.pullLabelsOf(66)).toStrictEqual(['stage:red']);
-    expect(passes).toBe(STAGE_FAIL_LIMIT * 5 + 1);
-    expect(tried.filter((pr) => pr === 61)).toHaveLength(STAGE_FAIL_LIMIT);
+    expect(passes).toBe(6);
+    expect(tried.filter((pr) => pr === 61)).toHaveLength(1);
   });
 
-  it('[ADSR-16] a PR that failed twice is tried again when its updated_at changes (valid)', async () => {
+  it('[ADSR-16] a PR that failed waits, and is tried at once when its updated_at changes (valid)', async () => {
     const r = rebuildRig([redIssue(7)], [pullSnapshot(61, 7)], { 61: [] });
     let tried = 0;
     const failing = portsWith(r, {
@@ -249,10 +252,73 @@ describe('stage rebuild: unit tests generated from this BDD description: Given t
     });
     const board = boardOf([redIssue(7)], [boardPull(61, 7)]);
     for (let pass = 0; pass < 4; pass += 1) await rebuildStageViews(failing, board)({});
-    expect(tried).toBe(STAGE_FAIL_LIMIT);
+    expect(tried).toBe(1);
     const changed = boardOf([redIssue(7)], [boardPull(61, 7, { updatedAt: 'p2' })]);
     await rebuild(r, changed);
     expect(r.tracker.pullLabelsOf(61)).toStrictEqual(['stage:red']);
+  });
+
+  it('[ADSR-36] the wait after a failure is 10 minutes, doubles and stops at 6 hours (valid)', () => {
+    expect(stageRetryMs(1)).toBe(STAGE_RETRY_BASE_MS);
+    expect(stageRetryMs(2)).toBe(2 * STAGE_RETRY_BASE_MS);
+    expect(stageRetryMs(3)).toBe(4 * STAGE_RETRY_BASE_MS);
+    expect(stageRetryMs(7)).toBe(STAGE_RETRY_MAX_MS);
+    expect(stageRetryMs(40)).toBe(STAGE_RETRY_MAX_MS);
+    expect(stageRetryMs(0)).toBe(STAGE_RETRY_BASE_MS);
+  });
+
+  it('[ADSR-37] a PR that failed is tried again after its wait, and a fresh failure doubles the wait (valid)', async () => {
+    const r = rebuildRig([redIssue(7)], [pullSnapshot(61, 7)], { 61: [] });
+    let tried = 0;
+    const failing = portsWith(r, {
+      labelPull: () => {
+        tried += 1;
+        return async () => Promise.resolve(err(OUTAGE));
+      },
+    });
+    const board = boardOf([redIssue(7)], [boardPull(61, 7)]);
+    await rebuildStageViews(failing, board)({});
+    await r.clock.advance(STAGE_RETRY_BASE_MS - 1);
+    await rebuildStageViews(failing, board)({});
+    expect(tried).toBe(1);
+    await r.clock.advance(1);
+    await rebuildStageViews(failing, board)({});
+    expect(tried).toBe(2);
+    await r.clock.advance(STAGE_RETRY_BASE_MS);
+    await rebuildStageViews(failing, board)({});
+    expect(tried).toBe(2);
+    await r.clock.advance(STAGE_RETRY_BASE_MS);
+    await rebuildStageViews(failing, board)({});
+    expect(tried).toBe(3);
+  });
+
+  it('[ADSR-38] a PR that was repaired after a wait leaves no failure in the memory (valid)', async () => {
+    const r = rebuildRig([redIssue(7)], [pullSnapshot(61, 7)], { 61: [] });
+    let broken = true;
+    const flaky = portsWith(r, {
+      labelPull: (pr, change) =>
+        broken ? async () => Promise.resolve(err(OUTAGE)) : r.tracker.labelPull(pr, change),
+    });
+    const board = boardOf([redIssue(7)], [boardPull(61, 7)]);
+    await rebuildStageViews(flaky, board)({});
+    expect(r.memory.stageFailed.size).toBe(1);
+    broken = false;
+    await r.clock.advance(STAGE_RETRY_BASE_MS);
+    await rebuildStageViews(flaky, board)({});
+    expect(r.tracker.pullLabelsOf(61)).toStrictEqual(['stage:red']);
+    expect(r.memory.stageFailed.size).toBe(0);
+    expect(r.memory.stageSeen.size).toBe(1);
+  });
+
+  it('[ADSR-39] the failure memory drops a key that is not on the board, so it stays as small as the board (exceptional)', async () => {
+    const r = rebuildRig([redIssue(7)], [pullSnapshot(61, 7)], { 61: [] });
+    const failing = portsWith(r, {
+      labelPull: () => async () => Promise.resolve(err(OUTAGE)),
+    });
+    await rebuildStageViews(failing, boardOf([redIssue(7)], [boardPull(61, 7)]))({});
+    expect(r.memory.stageFailed.size).toBe(1);
+    await rebuildStageViews(failing, boardOf([], []))({});
+    expect(r.memory.stageFailed.size).toBe(0);
   });
 
   it('[ADSR-30] the rebuild copies no stage label to an outside PR with Closes #n on line 1 and another branch (invalid)', async () => {

@@ -313,14 +313,80 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     expect(slotOf(node).session.state).toBe('needs-person');
     expect(
       rig.sim.core.calls.filter(
-        (call) => call.method === 'label' && JSON.stringify(call.args).includes('needs you'),
+        (call) =>
+          call.method === 'label' && JSON.stringify(call.args).includes('parked: job-passes'),
       ),
     ).toHaveLength(1);
+    expect(node.cell.get().holds).toMatchObject([
+      { scope: `slot:${slotOf(node).slot}`, cause: 'job-passes', attempt: 1, probing: false },
+    ]);
     expect(slotOf(node).run).toBeNull();
     expect(world.tracker.refs()).toStrictEqual([]);
     const created = calls(node, 'createRef');
     await runFor(world, [rig], 10 * MINUTE);
     expect(calls(node, 'createRef')).toBe(created);
+  });
+
+  it('[JPK-04] the first park of a job slot waits about the base of the job park policy, 60 minutes (valid)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    rig.sim.result = 'failed';
+    await runFor(world, [rig], 20 * MINUTE);
+    const record = node.cell.get().holds?.[0];
+    const wait = Date.parse(record?.nextProbeAt ?? '') - world.clock.now();
+    expect(wait).toBeGreaterThan(30 * MINUTE);
+    expect(wait).toBeLessThan(90 * MINUTE);
+  });
+
+  it('[JPK-05] a failed probe pass parks the slot again with attempt 2 and a longer wait (invalid)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    rig.sim.result = 'failed';
+    await runFor(world, [rig], 20 * MINUTE);
+    await value(
+      node.cell.update((state) => ({
+        ...state,
+        holds: (state.holds ?? []).map((each) => ({ ...each, probing: true })),
+        slots: state.slots.map((slot) => ({
+          ...slot,
+          failedInRow: 2,
+          session: { ...slot.session, state: 'cleared' as const },
+        })),
+      })),
+    );
+    await runFor(world, [rig], 5 * MINUTE);
+    expect(node.cell.get().holds).toMatchObject([
+      { cause: 'job-passes', attempt: 2, probing: false },
+    ]);
+    expect(slotOf(node).session.state).toBe('needs-person');
+  });
+
+  it('[JPK-06] a good probe pass lifts the park and logs slot-unparked (valid)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    rig.sim.result = 'failed';
+    await runFor(world, [rig], 20 * MINUTE);
+    rig.sim.result = 'completed';
+    await value(
+      node.cell.update((state) => ({
+        ...state,
+        holds: (state.holds ?? []).map((each) => ({ ...each, probing: true })),
+        slots: state.slots.map((slot) => ({
+          ...slot,
+          failedInRow: 2,
+          session: { ...slot.session, state: 'cleared' as const },
+        })),
+      })),
+    );
+    await runFor(world, [rig], 5 * MINUTE);
+    expect(node.cell.get().holds ?? []).toHaveLength(0);
+    expect(eventsOf(node, 'slot-unparked')).toHaveLength(1);
+    expect(slotOf(node).failedInRow).toBe(0);
+  });
+
+  it('[JPK-07] a good pass of a slot with no park changes no hold and logs no unpark (exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    await runFor(world, [rig], 8 * MINUTE);
+    expect(eventsOf(node, 'pass-ended').length).toBeGreaterThan(0);
+    expect(node.cell.get().holds ?? []).toHaveLength(0);
+    expect(eventsOf(node, 'slot-unparked')).toHaveLength(0);
   });
 
   it('[JOB-35] the pass that trips the slot ends the harness and the room through the clear port while the run record is still held, and the slot stays needs-person (exceptional)', async () => {
@@ -340,6 +406,7 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     await runFor(world, [rig], 20 * MINUTE);
     expect(rig.sim.clears.at(-1)?.runHeld).toBe(true);
     expect(slotOf(node).session.state).toBe('needs-person');
+    expect(node.cell.get().holds?.[0]?.cause).toBe('job-passes');
     expect(slotOf(node).run).toBeNull();
     expect(world.tracker.refs()).toStrictEqual([]);
   });

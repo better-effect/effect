@@ -1,7 +1,7 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { HEAL_EVERY_MS, POLISH_EVERY_MS, JOB_NAMES } from '@better-effect/zf-model';
+import { HEAL_EVERY_MS, POLISH_EVERY_MS, JOB_NAMES, runnerHeld } from '@better-effect/zf-model';
 import type { StateError, DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import { beatLease, releaseLease } from './job-beat.ts';
 import {
@@ -96,7 +96,7 @@ export function dueJobs(
   now: number,
   unsure: ReadonlySet<string>,
 ): readonly string[] {
-  if (state.hold !== null) return [];
+  if (state.hold !== null || runnerHeld(state.holds ?? [])) return [];
   return state.slots
     .filter(
       (slot) =>
@@ -164,7 +164,9 @@ function guardOf(
       ports.log.event({ slot: record.slot, event: 'job-retired' });
       return 'stop';
     }
-    return ports.state.get().hold === null ? 'normal' : ctx.use(drainGuard(ports, staged, record));
+    const state = ports.state.get();
+    const held = state.hold !== null || runnerHeld(state.holds ?? []);
+    return held ? ctx.use(drainGuard(ports, staged, record)) : 'normal';
   });
 }
 

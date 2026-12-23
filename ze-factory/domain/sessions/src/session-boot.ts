@@ -12,12 +12,13 @@ import {
   HARNESS_APPEAR_MS,
   POLL_MS,
   dialogsOf,
+  parkOf,
   setSummary,
   unregisteredWhy,
   WHY_MAX,
 } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
-import type { HarnessID } from '@better-effect/zf-model';
+import type { HarnessID, StateError } from '@better-effect/zf-model';
 import type { StartResult } from './session-types.ts';
 
 export interface BootInput {
@@ -70,11 +71,16 @@ export function envProven(deps: SessionDeps, slot: string, nonce: string): Op<En
   });
 }
 
-function waitingFor(deps: SessionDeps, input: BootInput, screen: string): Op<StartResult> {
-  return op('start-waits-for-person')(async (ctx) => {
+function waitingFor(
+  deps: SessionDeps,
+  input: BootInput,
+  screen: string,
+): Op<StartResult, StateError> {
+  return op<{ errors: StateError }>('start-waits-for-person')(async (ctx) => {
     const line = lastLine(screen);
     deps.log.warn(`agent-director: ${input.slot} waits for you: ${line}`);
     await ctx.use(setSummary(deps, input.slot, 'needs you'));
+    await ctx.use(parkOf(deps, input.slot, 'start-screen', line));
     deps.log.event({
       slot: input.slot,
       event: 'blocked-unknown',
@@ -89,10 +95,11 @@ function knownScreen(
   input: BootInput,
   screen: Dialog,
   text: string,
-): Op<StartResult> {
-  return op('start-known-screen')(async (ctx) => {
+): Op<StartResult, StateError> {
+  return op<{ errors: StateError }>('start-known-screen')(async (ctx) => {
     deps.log.warn(`agent-director: ${input.slot} waits for you: ${screen.name}: ${screen.step}`);
     await ctx.use(setSummary(deps, input.slot, 'needs you'));
+    await ctx.use(parkOf(deps, input.slot, 'start-screen', `${screen.name}: ${screen.step}`));
     deps.log.event({
       slot: input.slot,
       event: 'start-screen-known',
@@ -102,8 +109,8 @@ function knownScreen(
   });
 }
 
-export function startDialogs(deps: SessionDeps, input: BootInput): Op<Mid> {
-  return op('start-dialogs')(async (ctx) => {
+export function startDialogs(deps: SessionDeps, input: BootInput): Op<Mid, StateError> {
+  return op<{ errors: StateError }>('start-dialogs')(async (ctx) => {
     const read = await ctx.use(tried(deps.core.read(input.slot)));
     if (!read.ok) return stop(notStarted(coreWhy(deps, read.error.code)));
     const screen = matchDialog(read.value, dialogsOf(deps, input.harness), 'start');
@@ -171,8 +178,8 @@ function checkAgent(
   input: BootInput,
   from: number,
   watch: Watch,
-): Op<Mid | undefined> {
-  return op('start-check-agent')(async (ctx): Promise<Mid | undefined> => {
+): Op<Mid | undefined, StateError> {
+  return op<{ errors: StateError }>('start-check-agent')(async (ctx): Promise<Mid | undefined> => {
     const found = await ctx.use(tried(deps.core.agent(input.slot)));
     if (!found.ok) return stop(notStarted(coreWhy(deps, found.error.code)));
     const status = found.value?.status;
@@ -192,8 +199,8 @@ function checkAgent(
   });
 }
 
-export function booted(deps: SessionDeps, input: BootInput): Op<Mid> {
-  return op('start-agent')(async (ctx) => {
+export function booted(deps: SessionDeps, input: BootInput): Op<Mid, StateError> {
+  return op<{ errors: StateError }>('start-agent')(async (ctx) => {
     const sent = await ctx.use(typed(deps, input));
     if (!sent.go) return sent;
     const from = deps.clock.now();

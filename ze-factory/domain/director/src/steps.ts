@@ -19,6 +19,7 @@ import type {
   EndReason,
   Hold,
   HoldBy,
+  HoldRecord,
   Outcome,
   StopKind,
 } from '@better-effect/zf-model';
@@ -59,6 +60,10 @@ export interface StopKindInput {
   readonly onceDone: boolean;
   readonly previous: StopSignal;
 }
+export type ProbeResult =
+  | { readonly kind: 'passed' }
+  | { readonly kind: 'failed'; readonly evidence: string }
+  | { readonly kind: 'later'; readonly notBefore: number };
 export interface Abortable {
   readonly abort: (reason?: unknown) => void;
 }
@@ -83,6 +88,17 @@ export interface StopNowReport {
   readonly exit: 130 | undefined;
   readonly live: readonly LiveClaim[];
 }
+export interface EndAllInput {
+  readonly reason: EndReason;
+  readonly ledger: readonly RunSummary[];
+  readonly live: readonly LiveClaim[];
+  readonly runs: RunControls;
+  readonly usageUnknown: number;
+  readonly counts?: ReadonlyMap<string, number>;
+  readonly hurry?: boolean;
+  readonly cap?: NonNullable<EndLineInput['cap']>;
+}
+
 export interface EndReport {
   readonly exit: 0 | 4 | 75 | 130;
   readonly endPosted: boolean;
@@ -148,12 +164,14 @@ export interface Steps {
     readonly claimed: Claimed;
     readonly onEnd: (end: BeatEnd) => void;
   }) => BeatHandle;
-  readTeamStop: (input: { readonly now: number }) => Op<string | undefined>;
+  readTeamStop: (input: {
+    readonly now: number;
+    readonly full?: boolean;
+  }) => Op<string | undefined>;
   stopKind: (input: StopKindInput) => StopSignal;
   capsReached: (input: {
     readonly state: DirectorState;
     readonly now: number;
-    readonly fatal: string | undefined;
   }) => StopSignal | undefined;
   applyStop: (input: { readonly signal: StopSignal }) => Op<void, StateError>;
   checkBreakers: (input: { readonly now: number }) => Op<readonly string[], StateError>;
@@ -166,15 +184,7 @@ export interface Steps {
     readonly runs: RunControls;
     readonly signalsAtStart: number;
   }) => Op<StopNowReport, StateError>;
-  endAll: (input: {
-    readonly reason: EndReason;
-    readonly ledger: readonly RunSummary[];
-    readonly live: readonly LiveClaim[];
-    readonly runs: RunControls;
-    readonly usageUnknown: number;
-    readonly hurry?: boolean;
-    readonly cap?: NonNullable<EndLineInput['cap']>;
-  }) => Op<EndReport>;
+  endAll: (input: EndAllInput) => Op<EndReport>;
   standOnBase: (input: { readonly startSha: string }) => Op<BaseStand, GitError>;
   healMainClone: (input: { readonly now: number }) => Op<HealOutcome>;
   prepareOrder: (input: PrepareInput) => Op<OrderOutcome, StateError>;
@@ -186,4 +196,6 @@ export interface Steps {
   finishRun: (input: FinishRequest) => Op<FinishResult, StateError>;
   tickJobs: (input: { readonly retiring: readonly string[] }) => Op<void, StateError>;
   selfUpdateDue: (input: { readonly now: number }) => Op<StopSignal | undefined>;
+  probeHold: (input: { readonly record: HoldRecord; readonly now: number }) => Op<ProbeResult>;
+  postHoldEscalation: (input: { readonly record: HoldRecord; readonly now: number }) => Op<boolean>;
 }

@@ -45,6 +45,7 @@ import {
   watchContextOf,
 } from './wiring-deps.ts';
 import { finishDepsOf } from './wiring-finish.ts';
+import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
 import { endAllRetiringRooms, pruneAtStart, startPruneOf } from './wiring-leftovers.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
@@ -178,5 +179,7 @@ export function stepsOf(c: WiringContext): Steps {
     finishRun: (input) => finishRun(finish, input),
     tickJobs: tickJobsOf(jobPorts),
     selfUpdateDue: () => valueOp(selfUpdateSignal(c.plan, c.cell.get())),
+    probeHold: probeHoldOf(c),
+    postHoldEscalation: postHoldEscalationOf(c),
   };
 }

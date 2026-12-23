@@ -17,6 +17,7 @@ import { recoveredClaimed } from '@better-effect/zf-claims';
 import { patchSlot } from '@better-effect/zf-state';
 import { rowFor } from './loop-telemetry.ts';
 import { STUCK_REASONS } from './watch.ts';
+import { providerStep } from './holds.ts';
 import type { WatchMemory, StuckReason } from './watch.ts';
 import type { WatchOutcome } from './steps.ts';
 
@@ -124,15 +125,21 @@ function watchRun(context: LoopContext, memory: LoopMemory, record: SlotRecord):
     const run = record.run;
     if (run === null) return;
     const now = context.deps.clock.now();
+    const before = memory.watch.get(run.runId);
     const outcome = await task.use(
       context.steps.watchSlot({
         slot: record.slot,
-        memory: memory.watch.get(run.runId),
+        memory: before,
         telemetry: rowFor(memory.telemetry, record.agentId, now),
         now,
       }),
     );
     await task.use(onOutcome(context, memory, record, run, outcome));
+    if (outcome.kind !== 'end') {
+      await task.use(
+        providerStep(context, memory, { slot: record, before, after: outcome.memory }),
+      );
+    }
   });
 }
 

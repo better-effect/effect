@@ -5,6 +5,7 @@ import { skipOf, skipWhyOf } from '@better-effect/zf-model';
 import type { Cooldown, FailureWindow } from '@better-effect/zf-model';
 import type { DirectorState, Skip, SlotRecord } from '@better-effect/zf-model';
 import type { LimitRead } from '@better-effect/zf-process-rules';
+import { slotHeld } from './candidate-holds.ts';
 
 export { PICK_LIMIT } from '@better-effect/tools-pick';
 export const NOT_COUNTED: readonly string[] = Object.freeze([
@@ -148,7 +149,7 @@ export function isFree(
   state: DirectorState,
   input: { readonly now: number; readonly once: boolean; readonly shell: boolean },
 ): boolean {
-  if (!ready(slot, agent, input.shell)) return false;
+  if (!ready(slot, agent, input.shell) || slotHeld(state, slot)) return false;
   if (slot.nextPickAt !== null && Date.parse(slot.nextPickAt) > input.now) return false;
   const perSlot = input.once ? 1 : state.caps.maxItemsPerSlot;
   if (perSlot !== null && slot.runsDone >= perSlot) return false;

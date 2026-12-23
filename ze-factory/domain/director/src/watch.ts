@@ -2,9 +2,7 @@ import type { TelemetryRow, AgentStatus, Limits, RunRecord } from '@better-effec
 import { MAX_NUDGES, TICK_MS, startedAtOf } from '@better-effect/zf-model';
 
 export const IDLE_GRACE_MS = 60_000;
-export const STUCK_LIMIT = 3;
 export const MISSED_TICKS_LIMIT = 5;
-export const CORE_DOWN_MS = 120_000;
 export const PROVIDER_VERDICTS: readonly string[] = Object.freeze([
   'provider-errors',
   'provider-stopped',
@@ -359,10 +357,11 @@ export function coreHealthOf(input: {
   readonly missedTicks: number;
   readonly coreRuns: boolean | undefined;
   readonly coreDownSince: number | undefined;
+  readonly coreDownMs: number;
   readonly now: number;
 }): CoreHealth {
-  const { missedTicks, coreRuns, coreDownSince, now } = input;
-  if (coreRuns === false && coreDownSince !== undefined && now - coreDownSince >= CORE_DOWN_MS) {
+  const { missedTicks, coreRuns, coreDownSince, coreDownMs, now } = input;
+  if (coreRuns === false && coreDownSince !== undefined && now - coreDownSince >= coreDownMs) {
     return { kind: 'core-down' };
   }
   if (missedTicks >= MISSED_TICKS_LIMIT) {

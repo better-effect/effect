@@ -239,7 +239,6 @@ describe('agent-director final review routes: unit tests generated from this BDD
           slots: [sampleSlot({ phase })],
         }),
         now: SAMPLE_TIME,
-        fatal: undefined,
       });
     expect(at('claimed')).toBeUndefined();
     expect(at('ordered')).toBeUndefined();

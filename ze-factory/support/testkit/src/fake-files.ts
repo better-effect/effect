@@ -23,6 +23,7 @@ export interface FakeFiles extends DirectorFiles {
   readonly movedStrays: readonly string[];
   runFiles: () => Readonly<Record<string, string>>;
   failNextWrite: () => void;
+  failAllWrites: (on: boolean) => void;
   failNextCopy: () => void;
 }
 
@@ -67,6 +68,7 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
   let stop = seed.stop;
   let lockPid = seed.lockPid;
   let failWrite = false;
+  let failEvery = false;
   let failCopy = false;
   const movedStrays: string[] = [];
   const strays = new Map<string, string>(Object.entries(seed.strayFiles ?? {}));
@@ -82,6 +84,9 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
     runFiles: () => Object.fromEntries(runs),
     failNextWrite: () => {
       failWrite = true;
+    },
+    failAllWrites: (on) => {
+      failEvery = on;
     },
     failNextCopy: () => {
       failCopy = true;
@@ -115,7 +120,7 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
       read: () => wrap(() => ok(state)),
       write: (next) =>
         wrap(() => {
-          if (failWrite) {
+          if (failWrite || failEvery) {
             failWrite = false;
             return err(fault('state.json', 'fake state write failed'));
           }
