@@ -25,6 +25,7 @@ function worldOf(): World {
   mkdirSync(admin, { recursive: true });
   mkdirSync(tree, { recursive: true });
   writeFileSync(path.join(admin, 'gitdir'), `${path.join(tree, '.git')}\n`);
+  writeFileSync(path.join(tree, '.git'), `gitdir: ${admin}\n`);
   return {
     root,
     main,
@@ -94,6 +95,21 @@ describe('git admin folder: unit tests generated from this BDD description: Give
     tools.forget(world.tree);
     await adminOf(tools, world.tree);
     expect(world.calls).toHaveLength(2);
+  });
+
+  it('[GADM-05] a git file of the folder that changed since the check is never trusted: the next ask runs git again, also within 30 seconds, and a folder with no readable git file is checked at every ask (invalid)', async () => {
+    const world = worldNow();
+    const tools = toolsOf(world);
+    await adminOf(tools, world.tree);
+    writeFileSync(path.join(world.tree, '.git'), `gitdir: ${path.join(world.root, 'forged')}\n`);
+    world.answer.stdout = `${path.join(world.root, 'forged')}\n`;
+    expect(await adminOf(tools, world.tree)).toBe('none');
+    expect(world.calls).toHaveLength(2);
+    rmSync(path.join(world.tree, '.git'));
+    world.answer.stdout = `${world.admin}\n`;
+    await adminOf(tools, world.tree);
+    await adminOf(tools, world.tree);
+    expect(world.calls).toHaveLength(4);
   });
 
   it('[GADM-03] a folder that the main clone does not list gives nothing and runs no git (invalid)', async () => {
