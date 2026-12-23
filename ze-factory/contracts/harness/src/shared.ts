@@ -3,7 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
-import { NO_DENIED } from '@better-effect/zf-model';
+import { CHECK_LIMIT_MS, NO_DENIED } from '@better-effect/zf-model';
 import { NO_BARE } from './contract.ts';
 import type {
   DenyPrompt,
@@ -17,7 +17,7 @@ import type {
 } from './contract.ts';
 import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
 
-export const HARNESS_COMMAND_LIMIT_MS = 25_000;
+export const HARNESS_COMMAND_LIMIT_MS = CHECK_LIMIT_MS - 2000;
 export const ESCAPE_CODE = 27;
 export const VERSION_PATTERN: Readonly<RegExp> = Object.freeze(/\d+\.\d+\.\d+/u);
 
@@ -44,7 +44,7 @@ function onceOf(exec: Exec, command: string, args: readonly string[]): Op<Once> 
   }));
   return orElse(asked, (error) =>
     op('harness-output-lost')(async (): Promise<Once> =>
-      Promise.resolve({ kind: 'lost', again: error.reason !== 'not-installed' }),
+      Promise.resolve({ kind: 'lost', again: error.reason === 'failed' }),
     ),
   );
 }
