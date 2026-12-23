@@ -46,6 +46,18 @@ function resolvedAt(context: RequestContext, branch: string, at: string): Op<str
   });
 }
 
+const SHORTEST_SHA = 7;
+
+function atOrderHead(context: RequestContext, order: WorkOrder, place: Place): Op<boolean> {
+  return op('run-tree-at-head')(async (ctx) => {
+    const { at, patch } = place;
+    if (order.worktree === null || patch !== undefined || at === undefined) return false;
+    if (at.length < SHORTEST_SHA) return false;
+    const head = await ctx.use(attemptGit(context.git.head(order.worktree.path)));
+    return head.ok && head.value.startsWith(at);
+  });
+}
+
 function choiceOf(
   context: RequestContext,
   order: WorkOrder,
@@ -55,6 +67,9 @@ function choiceOf(
   const defaultBase: ScratchBase = order.pull === null ? 'origin/main' : 'issue-branch';
   return op('run-tree-choice')(async (ctx) => {
     if (place.at !== undefined) {
+      if (await ctx.use(atOrderHead(context, order, place))) {
+        return { kind: 'order', path: order.worktree?.path ?? '' };
+      }
       const sha = await ctx.use(resolvedAt(context, target.branch, place.at));
       return sha === undefined
         ? { kind: 'refused', why: `${place.at} is no commit of the branch ${target.branch}` }

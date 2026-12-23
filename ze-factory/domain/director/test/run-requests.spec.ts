@@ -192,6 +192,17 @@ describe('run requests: unit tests generated from this BDD description: Given a 
     expect(b.exec.calls).toHaveLength(0);
   });
 
+  it('[ADRR-16] at names the head of the worktree of the order, which no remote branch holds yet: the specs run in that worktree and no scratch worktree is made; a shorter word than 7 characters is refused (valid, invalid)', async () => {
+    const b = bed();
+    await answer(b, [{ kind: 'run-tests', specs: [SPEC], at: 'a'.repeat(40) }]);
+    expect(adds(b)).toHaveLength(0);
+    expect(b.exec.calls.filter((call) => call.command === 'node')).toHaveLength(1);
+    expect(text(b, 'test-report-r1.md')).not.toContain('refused');
+    const short = bed();
+    await answer(short, [{ kind: 'run-tests', specs: [SPEC], at: 'a'.repeat(6) }]);
+    expect(text(short, 'test-report-r1.md')).toContain('refused');
+  });
+
   it('[ADRR-06] a spec path with .., an absolute path, an option word, a non-spec file and 11 specs are refused with the allowed text and no run (invalid, exceptional)', async () => {
     for (const bad of ['../a.spec.ts', '/etc/a.spec.ts', '--help', 'src/a.ts']) {
       const b = bed();
