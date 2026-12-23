@@ -1,10 +1,12 @@
 import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
+import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
 import { BODY_MAX } from './result-files.ts';
 import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
 import { RESUMED_FILE } from '@better-effect/zf-worktrees';
-import { DATA_RULE } from './order-rules.ts';
+import { DATA_RULE, orderKindOf } from './order-rules.ts';
+import { TEST_REPORT_FILE } from './test-report.ts';
 import { threadLines } from './thread-lines.ts';
 
 interface SwapExample {
@@ -219,11 +221,27 @@ function bodyLines(): readonly string[] {
   ];
 }
 
+const REPORT_NAMES: readonly string[] = Object.freeze([TEST_REPORT_FILE, GATE_LOG_INDEX]);
+
 function measureLines(order: WorkOrder): readonly string[] {
-  if (measured(order) === undefined) return [];
+  const reported = order.inputs.some((item) => REPORT_NAMES.includes(item.name));
+  if (measured(order) === undefined && !reported) return [];
   return [
     '',
-    'The director ran these measurements. Read the supplied reports. Ask for missing inputs instead of running checks.',
+    reported
+      ? 'The director ran the specs and the gates of this stage. Read the supplied reports. For a run that they lack, end with `needs-input` and a request `run-tests` or `run-target`: the director runs it and sends a report. Run no command yourself.'
+      : 'The director ran these measurements. Read the supplied reports. Ask for missing inputs instead of running checks.',
+  ];
+}
+
+function checkLines(order: WorkOrder): readonly string[] {
+  if (orderKindOf(order) !== 'write') {
+    return [
+      'The agent-director checks the file at the intake: it prints each schema problem and each effect rule problem back to you in a follow-up. Run no command to check it.',
+    ];
+  }
+  return [
+    `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good. It does not check marker fields, targets, the push or the gates: the agent-director does.`,
   ];
 }
 
@@ -232,7 +250,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     '## How you answer',
     '',
     `Write \`${order.runDir}/result.json.tmp\`, rename it to \`${order.resultFile}\`, then end your turn. The schema is \`${order.resultSchema}\`.`,
-    `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good. It does not check marker fields, targets, the push or the gates: the agent-director does.`,
+    ...checkLines(order),
     '',
     `- \`version\` 1, \`runId\` \`${order.runId}\`.`,
     '- `outcome` with `releaseReason`: `completed` with `done`; `handed-off` with `handoff` or `waiting`; `blocked` with `blocked`; `failed` with `stopped`; `paused` and `needs-input` with none.',

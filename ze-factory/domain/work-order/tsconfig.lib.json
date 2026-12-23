@@ -24,6 +24,9 @@
       "path": "../../contracts/model/tsconfig.lib.json"
     },
     {
+      "path": "../gates/tsconfig.lib.json"
+    },
+    {
       "path": "../claims/tsconfig.lib.json"
     },
     {

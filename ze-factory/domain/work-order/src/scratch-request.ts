@@ -11,6 +11,7 @@ import {
   takenNamesOf,
   scratchPlan,
   scratchRootOf,
+  shaOfBase,
 } from '@better-effect/zf-worktrees';
 import { input, SCRATCH_NOTE, askedOf } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext, Scratched } from './request-kinds.ts';
@@ -72,6 +73,11 @@ function preflight(
 ): Op<string | undefined> {
   return op('scratch-preflight')(async (ctx) => {
     if (base === 'origin/main') return undefined;
+    const sha = shaOfBase(base);
+    if (sha !== undefined) {
+      const found = await ctx.use(attemptGit(context.git.revParse(sha, context.mainClone)));
+      return found.ok && found.value !== undefined ? undefined : `no commit ${sha}`;
+    }
     const remote = await ctx.use(attemptGit(context.git.remoteHead(branch)));
     return remote.ok && remote.value !== undefined ? undefined : `no remote branch ${branch}`;
   });

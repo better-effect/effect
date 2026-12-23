@@ -24,6 +24,8 @@ import type {
   Scratched,
 } from './request-kinds.ts';
 import { markersOf } from '@better-effect/zf-process-rules';
+import { gatherRun, isRunRequest } from './run-requests.ts';
+import type { RunRequest } from './run-requests.ts';
 import { scratchGathered, scratchOf, scratchTargetOf } from './scratch-request.ts';
 import type { ScratchRequest } from './scratch-request.ts';
 import { checkStateOf, readSnapshot } from './snapshot.ts';
@@ -216,7 +218,7 @@ type OtherRequest = Extract<InputRequest, { kind: 'search' | 'failed-log' }>;
 function gatherFor(
   context: RequestContext,
   run: RequestRun,
-  request: Exclude<InputRequest, ScratchRequest>,
+  request: Exclude<InputRequest, ScratchRequest | RunRequest>,
   names: readonly string[],
   round: number,
 ): Op<Gathered> {
@@ -235,6 +237,75 @@ function gatherFor(
   }
 }
 
+interface Step {
+  readonly kind: 'gathered';
+  readonly gathered: Gathered;
+  readonly scratch: Scratched | undefined;
+}
+
+function answerOne(
+  context: RequestContext,
+  run: RequestRun,
+  request: InputRequest,
+  slot: { readonly round: number; readonly ordinal: number },
+): Op<Step | { readonly kind: 'stopped' }, StateError> {
+  return op<{ errors: StateError }>('answer-one')(async (ctx) => {
+    if (request.kind === 'scratch-worktree') {
+      const scratch = await ctx.use(scratchOf(context, scratchTargetOf(run.order), request.base));
+      if (scratch.stopped) return { kind: 'stopped' };
+      return { kind: 'gathered', gathered: scratchGathered(request, scratch), scratch };
+    }
+    if (isRunRequest(request)) {
+      const ran = await ctx.use(gatherRun(context, run, request, slot));
+      return ran.stopped
+        ? { kind: 'stopped' }
+        : { kind: 'gathered', gathered: ran, scratch: undefined };
+    }
+    const names = requestFilesOf(request, slot.round, slot.ordinal);
+    const gathered = await ctx.use(gatherFor(context, run, request, names, slot.round));
+    return { kind: 'gathered', gathered, scratch: undefined };
+  });
+}
+
+interface All {
+  readonly kind: 'all';
+  readonly list: readonly InputFile[];
+  readonly failed: readonly { readonly asked: string; readonly file: string }[];
+  readonly askedList: readonly string[];
+  readonly scratch: Scratched | undefined;
+}
+
+function answerAll(
+  context: RequestContext,
+  run: RequestRun,
+  input: { readonly requests: readonly InputRequest[]; readonly round: number },
+): Op<All | { readonly kind: 'stopped' }, StateError> {
+  return op<{ errors: StateError }>('answer-all')(async (ctx) => {
+    const list: InputFile[] = [];
+    const failed: { asked: string; file: string }[] = [];
+    const askedList: string[] = [];
+    let searches = 0;
+    let runs = 0;
+    let scratch: Scratched | undefined;
+    for (const request of input.requests) {
+      askedList.push(askedOf(request));
+      if (request.kind === 'search') searches += 1;
+      if (isRunRequest(request)) runs += 1;
+      const step = await ctx.use(
+        answerOne(context, run, request, {
+          round: input.round,
+          ordinal: request.kind === 'search' ? searches : runs,
+        }),
+      );
+      if (step.kind === 'stopped') return { kind: 'stopped' };
+      list.push(...step.gathered.files);
+      failed.push(...step.gathered.failed);
+      scratch = step.scratch ?? scratch;
+    }
+    return { kind: 'all', list, failed, askedList, scratch };
+  });
+}
+
 export function answerRequests(
   context: RequestContext,
   run: RequestRun,
@@ -250,27 +321,9 @@ export function answerRequests(
       };
     }
     await ctx.use(context.record({ rounds: round }));
-    const list: InputFile[] = [];
-    const failed: { asked: string; file: string }[] = [];
-    const askedList: string[] = [];
-    let searches = 0;
-    let scratch: Scratched | undefined;
-    for (const request of requests) {
-      askedList.push(askedOf(request));
-      if (request.kind === 'scratch-worktree') {
-        scratch = await ctx.use(scratchOf(context, scratchTargetOf(run.order), request.base));
-        if (scratch.stopped) return { kind: 'stopped' };
-        const gathered = scratchGathered(request, scratch);
-        list.push(...gathered.files);
-        failed.push(...gathered.failed);
-        continue;
-      }
-      searches += request.kind === 'search' ? 1 : 0;
-      const names = requestFilesOf(request, round, searches);
-      const gathered = await ctx.use(gatherFor(context, run, request, names, round));
-      list.push(...gathered.files);
-      failed.push(...gathered.failed);
-    }
+    const all = await ctx.use(answerAll(context, run, { requests, round }));
+    if (all.kind === 'stopped') return { kind: 'stopped' };
+    const { list, failed, askedList, scratch } = all;
     const written = await ctx.use(
       recover(
         map(writeInputs(context.files, run.order.runDir, list), (refs) => ({

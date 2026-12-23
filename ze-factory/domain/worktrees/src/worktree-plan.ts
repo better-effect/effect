@@ -9,6 +9,10 @@ import type {
 import type { ResumeFacts } from './leftover-text.ts';
 import type { StandingOf } from './standing.ts';
 import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
+import { shaOfBase } from './scratch-base.ts';
+import type { ScratchBase } from './scratch-base.ts';
+
+export type { ScratchBase } from './scratch-base.ts';
 
 export interface Continued {
   readonly path: string;
@@ -89,7 +93,6 @@ export type WorktreeMade =
       readonly detail: string;
       readonly record: WorktreeRecord | undefined;
     };
-export type ScratchBase = 'origin/main' | 'issue-branch' | 'issue-branch-merged-with-main';
 export interface LeftoverOptions {
   readonly owner: string;
   readonly instance: string;
@@ -295,7 +298,8 @@ export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
 export function scratchPlan(input: ScratchInput): WorktreePlan {
   const name = nameOf(`${input.state}-${String(input.issue)}-scratch`, input.taken);
   if (name === undefined) return { kind: 'no-name' };
-  const commitish = input.base === 'origin/main' ? MAIN_REF : `origin/${input.branch}`;
+  const sha = shaOfBase(input.base);
+  const commitish = sha ?? (input.base === 'origin/main' ? MAIN_REF : `origin/${input.branch}`);
   return {
     kind: 'add',
     row: 10,

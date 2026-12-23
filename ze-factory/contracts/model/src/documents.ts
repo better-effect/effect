@@ -277,6 +277,17 @@ export type ResultRequest =
   | {
       readonly kind: 'scratch-worktree';
       readonly base: 'origin/main' | 'issue-branch' | 'issue-branch-merged-with-main';
+    }
+  | {
+      readonly kind: 'run-tests';
+      readonly specs: readonly string[];
+      readonly at?: string;
+      readonly patch?: string;
+    }
+  | {
+      readonly kind: 'run-target';
+      readonly target: 'test' | 'typecheck' | 'lint' | 'build';
+      readonly project: string;
     };
 export interface OffPath {
   readonly kind: 'guess' | 'search' | 'stop';

@@ -517,9 +517,9 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(orderWith({ allowedEffects: ['comment'] })).not.toContain('Example of a swap effect');
   });
 
-  it('[ADWX-23] rule 1 follows the kind of the order: a read-only order changes no file of the repository and uses a scratch worktree only for measurements, a write order works in its worktree', () => {
+  it('[ADWX-23] rule 1 follows the kind of the order: a read-only order changes no file of the repository and uses a scratch worktree only to read, a write order works in its worktree', () => {
     expect(READ_ONLY_FIRST_RULE).toBe(
-      'Change no file of the repository. Use a scratch worktree only for measurements: the one that `inputs/measurements.md` names, or the one that the agent-director makes for your `scratch-worktree` request. Write other files only in the run folder.',
+      'Change no file of the repository. A scratch worktree is for reading: the one that `inputs/measurements.md` names, or the one that the agent-director makes for your `scratch-worktree` request. Write other files only in the run folder.',
     );
     expect(WRITE_FIRST_RULE).toBe(
       'Read the worktree without editing it. Return code changes as text in the run folder.',

@@ -14,7 +14,8 @@ import { collectInputs } from './inputs-collect.ts';
 import { INPUTS_FOLDER, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import { MEASURE_STATES } from './measure-kit.ts';
-import { UPFRONT_STATES, upfrontInputs } from './upfront-scratch.ts';
+import { REPORT_STATES, reportedInputs } from './order-reports.ts';
+import type { ReportFacts } from './order-reports.ts';
 import { measureInputs } from './plan-measures.ts';
 import type { Measured } from './plan-measures.ts';
 import type { ScratchTarget } from './scratch-request.ts';
@@ -256,7 +257,7 @@ function measuredOf(
   context: PrepareContext,
   claimed: Claimed,
   branch: string,
-  list: readonly InputFile[],
+  facts: ReportFacts,
 ): Op<Measured | { readonly kind: 'unwritable'; readonly detail: string }> {
   const target: ScratchTarget = {
     slot: claimed.slot,
@@ -266,15 +267,15 @@ function measuredOf(
     runId: claimed.runId,
     runDir: claimed.runDir,
   };
-  if (UPFRONT_STATES.includes(claimed.state)) {
-    return recover(upfrontInputs(context, target), { StateError: unwritableInput });
+  if (REPORT_STATES.includes(claimed.state)) {
+    return recover(reportedInputs(context, target, facts), { StateError: unwritableInput });
   }
   if (!MEASURE_STATES.includes(claimed.state)) {
     return op('measure-none')(async () =>
       Promise.resolve<Measured>({ kind: 'measured', refs: [] }),
     );
   }
-  return recover(measureInputs(context, target, list), { StateError: unwritableInput });
+  return recover(measureInputs(context, target, facts.list), { StateError: unwritableInput });
 }
 
 type Inputs =
@@ -307,7 +308,9 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
     if (!written.ok) {
       return { kind: 'end', end: failed('run-folder-unwritable', written.detail, record) };
     }
-    const measured = await ctx.use(measuredOf(context, claimed, input.branch, list));
+    const measured = await ctx.use(
+      measuredOf(context, claimed, input.branch, { tree: record?.path, list, markers }),
+    );
     if (measured.kind === 'stopped')
       return { kind: 'end', end: { kind: 'stopped', worktree: record } };
     if (measured.kind === 'unwritable') {

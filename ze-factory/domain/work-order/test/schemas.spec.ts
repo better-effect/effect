@@ -69,6 +69,8 @@ const REQUESTS: Readonly<Record<ResultRequest['kind'], ResultRequest>> = Object.
   search: { kind: 'search', query: 'label:x' },
   'failed-log': { kind: 'failed-log', run: 3 },
   'scratch-worktree': { kind: 'scratch-worktree', base: 'issue-branch' },
+  'run-tests': { kind: 'run-tests', specs: ['packages/kernel/test/a.spec.ts'], at: 'abcdef1' },
+  'run-target': { kind: 'run-target', target: 'lint', project: 'kernel' },
 });
 
 const TWO_MATCHES = Object.freeze({

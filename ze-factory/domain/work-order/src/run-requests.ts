@@ -1,0 +1,148 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { attemptGit } from '@better-effect/zf-model';
+import type { StateError } from '@better-effect/zf-model';
+import { askedOf, input } from './request-kinds.ts';
+import type { Gathered, InputRequest, RequestContext, RequestRun } from './request-kinds.ts';
+import { namesOfRound, runTargetProblems, runTestsProblems, targetLogName } from './run-rules.ts';
+import { runTreeOf } from './run-tree.ts';
+import type { RunTree } from './run-tree.ts';
+import { runSpec } from './spec-run.ts';
+import type { SpecRun } from './spec-run.ts';
+import { listedProjects, projectsText, runTarget } from './target-run.ts';
+import { reportOf } from './test-report.ts';
+
+export type RunRequest = Extract<InputRequest, { kind: 'run-tests' | 'run-target' }>;
+export type RunGathered = Gathered & { readonly stopped: boolean };
+export interface RunSlot {
+  readonly round: number;
+  readonly ordinal: number;
+}
+
+export function isRunRequest(request: InputRequest): request is RunRequest {
+  return request.kind === 'run-tests' || request.kind === 'run-target';
+}
+
+function refused(request: RunRequest, name: string, why: string): RunGathered {
+  return {
+    files: [
+      input(name, `The refusal of the request \`${askedOf(request)}\`.`, `refused: ${why}\n`),
+    ],
+    failed: [{ asked: askedOf(request), file: name }],
+    stopped: false,
+  };
+}
+
+function headOf(context: RequestContext, tree: string): Op<string> {
+  return op('run-head')(async (ctx) => {
+    const head = await ctx.use(attemptGit(context.git.head(tree)));
+    return head.ok ? head.value : 'unknown';
+  });
+}
+
+function runSpecs(
+  context: RequestContext,
+  place: { readonly tree: string; readonly where: string },
+  specs: readonly string[],
+): Op<readonly SpecRun[] | undefined> {
+  return op('run-specs')(async (ctx) => {
+    const done: SpecRun[] = [];
+    for (const spec of specs) {
+      done.push(await ctx.use(runSpec(context, place, spec)));
+      if (context.signal.aborted) return undefined;
+    }
+    return done;
+  });
+}
+
+function gatherTests(
+  context: RequestContext,
+  tree: Extract<RunTree, { kind: 'tree' }>,
+  request: Extract<RunRequest, { kind: 'run-tests' }>,
+  slot: RunSlot,
+): Op<RunGathered> {
+  const names = namesOfRound(slot.round, slot.ordinal);
+  return op('gather-run-tests')(async (ctx) => {
+    const head = await ctx.use(headOf(context, tree.path));
+    const patch = tree.patched ? ', with the patch of your request applied' : '';
+    const where = `${tree.label}, at \`${head}\`${patch}`;
+    const runs = await ctx.use(runSpecs(context, { tree: tree.path, where }, request.specs));
+    if (runs === undefined) return { files: [], failed: [], stopped: true };
+    const lines = [`You asked for: ${askedOf(request)}. Each spec ran once, on its own.`];
+    return { files: reportOf(names, lines, runs), failed: [], stopped: false };
+  });
+}
+
+function gatherTarget(
+  context: RequestContext,
+  tree: Extract<RunTree, { kind: 'tree' }>,
+  request: Extract<RunRequest, { kind: 'run-target' }>,
+  slot: RunSlot,
+): Op<RunGathered> {
+  const name = targetLogName(slot.round, slot.ordinal, request.project, request.target);
+  return op('gather-run-target')(async (ctx) => {
+    const projects = await ctx.use(listedProjects(context, tree.path));
+    if (projects === undefined) {
+      return refused(
+        request,
+        name,
+        'the list of Nx projects cannot be read, so the project is not checked',
+      );
+    }
+    if (!projects.includes(request.project)) {
+      return refused(
+        request,
+        name,
+        `Nx has no project ${request.project}. The projects are: ${projectsText(projects)}.`,
+      );
+    }
+    const head = await ctx.use(headOf(context, tree.path));
+    const where = `${tree.label}, at \`${head}\``;
+    const ran = await ctx.use(runTarget(context, { tree: tree.path, where }, request));
+    if (context.signal.aborted) return { files: [], failed: [], stopped: true };
+    return {
+      files: [
+        input(
+          name,
+          `The run of \`${ran.line}\`: its command line, its exit code and the end of its output.`,
+          ran.text,
+        ),
+      ],
+      failed: [],
+      stopped: false,
+    };
+  });
+}
+
+export function gatherRun(
+  context: RequestContext,
+  run: RequestRun,
+  request: RunRequest,
+  slot: RunSlot,
+): Op<RunGathered, StateError> {
+  const name =
+    request.kind === 'run-tests'
+      ? namesOfRound(slot.round, slot.ordinal).report
+      : targetLogName(slot.round, slot.ordinal, request.project, request.target);
+  return op<{ errors: StateError }>('gather-run')(async (ctx) => {
+    const problems =
+      request.kind === 'run-tests' ? runTestsProblems(request) : runTargetProblems(request);
+    if (problems.length > 0) return refused(request, name, problems.join(' '));
+    const tree = await ctx.use(
+      runTreeOf(
+        context,
+        run,
+        request.kind === 'run-tests'
+          ? { at: request.at, patch: request.patch }
+          : { at: undefined, patch: undefined },
+      ),
+    );
+    if (tree.kind === 'stopped') return { files: [], failed: [], stopped: true };
+    if (tree.kind === 'refused') return refused(request, name, tree.why);
+    return ctx.use(
+      request.kind === 'run-tests'
+        ? gatherTests(context, tree, request, slot)
+        : gatherTarget(context, tree, request, slot),
+    );
+  });
+}
