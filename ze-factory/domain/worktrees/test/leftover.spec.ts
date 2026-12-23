@@ -817,3 +817,146 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     expect(isOwnedMark('', OLD_RUN)).toBe(false);
   });
 });
+
+interface Watched {
+  readonly lock: SerialLock;
+  readonly inside: string[];
+}
+
+function watchedLock(git: { readonly calls: readonly { readonly method: string }[] }): Watched {
+  const inside: string[] = [];
+  const lock: SerialLock = {
+    run: <A, E>(work: Op<A, E>): Op<A, E> =>
+      op<{ errors: E }>('watched-lock')(async (ctx) => {
+        const from = git.calls.length;
+        try {
+          return await ctx.use(work);
+        } finally {
+          inside.push(...git.calls.slice(from).map((call) => call.method));
+        }
+      }),
+  };
+  return { lock, inside };
+}
+
+const SLOW_CALLS = ['processesIn', 'status', 'ignored', 'log', 'countCommits'];
+
+describe('start prune with the cheap checks first: unit tests generated from this BDD description: Given owned leftovers of ended runs, some with unpushed commits, some with changes and some empty, When the start prune of the cleanup pass examines them, Then a leftover that holds unpushed commits is decided after the head and the commit counts alone, with no process scan, no status and no ignored list, a leftover with changes is decided after the status, the process scan runs only for a leftover that holds nothing and only right before its removal, a process in an empty leftover keeps it, a read that fails keeps it, and with the light lock the fresh checks run outside the lock and only the owner, the operation state, the head and the plain remove run inside it, so a head that moved or a run that went live between the checks keeps the leftover (ADWT-109 to ADWT-115)', () => {
+  it('[ADWT-109] a leftover with unpushed commits is kept after the head and the counts: no process scan, no status, no ignored list (valid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 2 }]);
+    await run(pruneLeftovers(git, scopeOf(), { root: ROOT, keep: new Set() }));
+    expect(methods(git)).not.toContain('processesIn');
+    expect(methods(git)).not.toContain('status');
+    expect(methods(git)).not.toContain('ignored');
+    expect(methods(git)).not.toContain('removeWorktree');
+  });
+
+  it('[ADWT-110] a leftover with changes is kept after the status: no process scan and no ignored list (valid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0, dirty: ['?? x'] }]);
+    await run(pruneLeftovers(git, scopeOf(), { root: ROOT, keep: new Set() }));
+    expect(methods(git)).toContain('status');
+    expect(methods(git)).not.toContain('processesIn');
+    expect(methods(git)).not.toContain('ignored');
+    expect(methods(git)).not.toContain('removeWorktree');
+  });
+
+  it('[ADWT-111] an empty leftover is scanned for processes before its removal, and a process in it keeps it (invalid)', async () => {
+    const free = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    const gone = valueOf(
+      await run(pruneLeftovers(free, scopeOf(), { root: ROOT, keep: new Set() })),
+    );
+    expect(gone.map((each) => each.name)).toStrictEqual(['red-12']);
+    expect(methods(free)).toContain('processesIn');
+    const busy = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }], {
+      processes: { [PATH]: [{ pid: 9, command: 'node build.js' }] },
+    });
+    const kept = valueOf(
+      await run(pruneLeftovers(busy, scopeOf(), { root: ROOT, keep: new Set() })),
+    );
+    expect(kept).toStrictEqual([]);
+    expect(methods(busy)).not.toContain('removeWorktree');
+  });
+
+  it('[ADWT-112] with the light lock the status, the ignored list and the process scan run outside the lock, and the plain remove runs inside it (valid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    const watched = watchedLock(git);
+    const gone = valueOf(
+      await run(
+        pruneLeftovers(git, scopeOf({ lock: watched.lock, lockLight: true }), {
+          root: ROOT,
+          keep: new Set(),
+        }),
+      ),
+    );
+    expect(gone.map((each) => each.name)).toStrictEqual(['red-12']);
+    for (const slow of SLOW_CALLS) expect(watched.inside).not.toContain(slow);
+    expect(watched.inside).toContain('head');
+    expect(watched.inside).toContain('removeWorktree');
+    expect(
+      git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([[PATH, false]]);
+  });
+
+  it('[ADWT-113] without the light lock the full checks still run inside the lock, as the claim path needs (valid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    const watched = watchedLock(git);
+    await run(
+      pruneLeftovers(git, scopeOf({ lock: watched.lock }), { root: ROOT, keep: new Set() }),
+    );
+    expect(watched.inside).toContain('status');
+    expect(watched.inside).toContain('processesIn');
+    expect(watched.inside).toContain('removeWorktree');
+  });
+
+  it('[ADWT-114] with the light lock a head that moved between the fresh checks and the lock keeps the leftover, and so does a run that went live (invalid)', async () => {
+    const moved = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    let heads = 0;
+    const racing: GitPort = {
+      ...moved,
+      head: (cwd) => {
+        heads += 1;
+        return heads >= 3 ? given('f'.repeat(40)) : moved.head(cwd);
+      },
+    };
+    const watched = watchedLock(moved);
+    const kept = valueOf(
+      await run(
+        pruneLeftovers(racing, scopeOf({ lock: watched.lock, lockLight: true }), {
+          root: ROOT,
+          keep: new Set(),
+        }),
+      ),
+    );
+    expect(kept).toStrictEqual([]);
+    expect(methods(moved)).not.toContain('removeWorktree');
+    const idle = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    let asked = 0;
+    const live = valueOf(
+      await run(
+        pruneLeftovers(
+          idle,
+          scopeOf({
+            lockLight: true,
+            standing: (runID) => {
+              asked += 1;
+              return standing({}, asked >= 3 ? 'live' : 'ended')(runID);
+            },
+          }),
+          { root: ROOT, keep: new Set() },
+        ),
+      ),
+    );
+    expect(live).toStrictEqual([]);
+    expect(methods(idle)).not.toContain('removeWorktree');
+  });
+
+  it('[ADWT-115] a status that fails keeps the leftover and removes nothing, with the cheap path and with the light lock (exceptional)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    git.failNext('status', 'fatal: cannot read status');
+    const gone = valueOf(
+      await run(pruneLeftovers(git, scopeOf({ lockLight: true }), { root: ROOT, keep: new Set() })),
+    );
+    expect(gone).toStrictEqual([]);
+    expect(methods(git)).not.toContain('removeWorktree');
+  });
+});

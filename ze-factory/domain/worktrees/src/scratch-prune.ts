@@ -2,7 +2,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
-import { inspectedCandidate, ownedIdle, remoteHas, removeEmpty } from './leftover.ts';
+import { inspectedCandidate, remoteHas, removeEmpty } from './leftover.ts';
+import { idleOf, ownedEnded } from './leftover-owner.ts';
 import type { Candidate, LeftoverScope, PruneInput } from './leftover.ts';
 import { operationReason } from './operation.ts';
 import { saveThenRemoveScratch } from './scratch-save.ts';
@@ -109,6 +110,7 @@ function endOf(
   return op('prune-scratch-end')(async (ctx) => {
     if (work.ignored.length > 0) return kept(entry, `${String(work.ignored.length)} ignored files`);
     if (work.own > 0) return kept(entry, 'commits are not pushed', 'kept-unpushed');
+    if ((await ctx.use(idleOf(git, scope, entry, found.mark))) === undefined) return undefined;
     if (work.dirty.length > 0) return ctx.use(dirtyEnd(git, scope, input, found));
     const gone = await ctx.use(removeEmpty(git, scope, found));
     return gone === undefined
@@ -131,7 +133,7 @@ function pruneScratch(
   entry: WorktreeEntry,
 ): Op<ScratchPruneEnd | undefined> {
   return op('prune-one-scratch')(async (ctx) => {
-    const mark = await ctx.use(ownedIdle(git, scope, entry));
+    const mark = await ctx.use(ownedEnded(git, scope, entry));
     if (mark === undefined) return undefined;
     const busy = await ctx.use(operationReason(git, entry.path));
     if (busy !== undefined) return kept(entry, busy);
@@ -139,7 +141,9 @@ function pruneScratch(
     const remote = await ctx.use(remoteHas(git, scope, branch));
     if (remote === undefined)
       return kept(entry, 'the remote branch could not be read', 'kept-unread');
-    const found = await ctx.use(inspectedCandidate(git, { entry, branch, remote, mark }));
+    const found = await ctx.use(
+      inspectedCandidate(git, { entry, branch, remote, mark, quick: 'commits' }),
+    );
     if (found === undefined) return kept(entry, 'it could not be inspected', 'kept-unread');
     return ctx.use(endOf(git, scope, input, found));
   });

@@ -47,7 +47,7 @@ function removes(git: ReturnType<typeof fakeGit>): readonly unknown[] {
   return git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args);
 }
 
-describe('room prune at start: unit tests generated from this BDD description: Given the worktrees of the main clone with rooms under the scratch folder of the worktrees folder, When the runner prunes leftover rooms at start, Then a room is removed with a plain remove only when its mark names a run of this machine and login, its instance is this runner, the run has ended, no process works in it, it is clean, it holds no ignored work and no commit of its own, and a room of a live or unknown run, of another runner, of another owner, with a process, with changes, or with a failed check stays, while a worktree of an issue is never touched by this prune (ADRP-01)', () => {
+describe('room prune at start: unit tests generated from this BDD description: Given the worktrees of the main clone with rooms under the scratch folder of the worktrees folder, When the runner prunes leftover rooms at start, Then a room is removed with a plain remove only when its mark names a run of this machine and login, its instance is this runner, the run has ended, no process works in it, it is clean, it holds no ignored work and no commit of its own, and a room of a live or unknown run, of another runner, of another owner, with a process, with changes, or with a failed check stays, while a worktree of an issue is never touched by this prune (ADRP-01), and the cheap checks come first: a room that is not owned or that holds a commit of its own is decided with no process scan, no status and no ignored list, and the process scan comes last, right before the removal (ADRP-08 to ADRP-09)', () => {
   it('[ADRP-01] an owned room of an ended run with no process, no change and no own commit is removed with a plain remove (valid)', async () => {
     const git = world();
     const pruned = valueOf(await run(pruneRooms(git, scopeOf(), { root: ROOT, keep: new Set() })));
@@ -134,5 +134,25 @@ describe('room prune at start: unit tests generated from this BDD description: G
     expect(
       valueOf(await run(pruneRooms(git, scopeOf(), { root: ROOT, keep: new Set() }))),
     ).toStrictEqual([]);
+  });
+
+  it('[ADRP-08] a room with an own commit is kept after the commit count alone: no process scan, no status, no ignored list (valid)', async () => {
+    const git = world({ ranges: { [`${ROOM} origin/main..HEAD`]: 1 } });
+    const pruned = valueOf(await run(pruneRooms(git, scopeOf(), { root: ROOT, keep: new Set() })));
+    expect(pruned).toStrictEqual([]);
+    const methods = git.calls.map((call) => call.method);
+    for (const slow of ['processesIn', 'status', 'ignored']) expect(methods).not.toContain(slow);
+  });
+
+  it('[ADRP-09] a room that is not owned is decided with no process scan, and a clean owned room is scanned last before it is removed (invalid, valid)', async () => {
+    const foreign = world({ marks: { [ROOM]: FOREIGN_RUN } });
+    await run(pruneRooms(foreign, scopeOf(), { root: ROOT, keep: new Set() }));
+    expect(foreign.calls.map((call) => call.method)).not.toContain('processesIn');
+    const clean = world();
+    await run(pruneRooms(clean, scopeOf(), { root: ROOT, keep: new Set() }));
+    const order = clean.calls.map((call) => call.method);
+    expect(order.filter((method) => method === 'processesIn')).toHaveLength(1);
+    expect(order.indexOf('processesIn')).toBeGreaterThan(order.indexOf('status'));
+    expect(order.indexOf('processesIn')).toBeLessThan(order.indexOf('removeWorktree'));
   });
 });

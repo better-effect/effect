@@ -38,15 +38,19 @@ export interface StartPruneInput {
   readonly sinkOf: (runID: string) => PatchSink;
   readonly extraKeep?: ReadonlySet<string>;
   readonly note?: TidyNoter;
+  readonly lockLight?: boolean;
+}
+
+export function liveWorktreePaths(state: DirectorState): ReadonlySet<string> {
+  return new Set(
+    state.slots.flatMap((slot) => (slot.run?.worktree ? [slot.run.worktree.path] : [])),
+  );
 }
 
 export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
   return op('prune-leftovers-at-start')(async (ctx) => {
     const { state } = input;
-    const keep = new Set([
-      ...state.slots.flatMap((slot) => (slot.run?.worktree ? [slot.run.worktree.path] : [])),
-      ...(input.extraKeep ?? []),
-    ]);
+    const keep = new Set([...liveWorktreePaths(state), ...(input.extraKeep ?? [])]);
     const remoteBranches = await ctx.use(remoteIssueBranches(input.git));
     const scope = {
       owner: `${state.login}/${state.machine}/`,
@@ -54,6 +58,7 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
       standing: input.standing,
       lock: input.lock,
       ...(input.note === undefined ? {} : { note: input.note }),
+      ...(input.lockLight === true ? { lockLight: true } : {}),
       ...(remoteBranches === undefined ? {} : { remoteBranches }),
     };
     const issues = await ctx.use(pruneLeftovers(input.git, scope, { root: input.root, keep }));

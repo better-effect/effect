@@ -75,6 +75,6 @@ What a new start resets:
 - The job looks in `scratchFolder` and in each folder of `earlierScratchFolders` (config key, folders below `.git`; the repository lists `ai-sdlc-scratchpad`, where the runs before the move to `.worktrees/runs` have their run folders).
 - A run folder goes when it is older than `retention.runFolderDays` (14). A folder whose `ending.json` names the outcome `failed` or `blocked` goes after `retention.failedRunFolderDays` (30). The age is the newest change time of the files in the folder. A garbled `ending.json` counts as not failed.
 - The job never removes the run folder of a run that the state holds. It never removes a run folder that holds a `scratch-worktrees` folder with a `.git` entry inside. That legacy scratch worktree belongs to a person.
-- A removal is logged as the event `run-folder-removed` with the folder, the mark `failed` and the age in days. One `housekeeping` event ends each pass.
+- A removal is logged as the event `run-folder-removed` with the folder, the mark `failed` and the age in days. One `housekeeping` event ends each pass. Its `steps` field gives the milliseconds of each step that ran.
 - The job deletes no branch. It counts the local branches and the branches merged into the base ref, and logs the two numbers.
 - The keys are in the table of `ze-factory/docs/runner/README.md`.

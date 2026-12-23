@@ -65,16 +65,40 @@ function idleVerdict(git: GitPort, entry: WorktreeEntry, mark: string): Op<Verdi
   });
 }
 
+function marked(scope: OwnerScope, entry: WorktreeEntry, verdict: Verdict): string | undefined {
+  if ('mark' in verdict) return verdict.mark;
+  noteTidy(scope, { path: entry.path, outcome: verdict.outcome, why: verdict.why });
+  return undefined;
+}
+
+export function ownedEnded(
+  git: GitPort,
+  scope: OwnerScope,
+  entry: WorktreeEntry,
+): Op<string | undefined> {
+  return op('owned-ended-worktree')(async (ctx) =>
+    marked(scope, entry, await ctx.use(verdictOf(git, scope, entry))),
+  );
+}
+
+export function idleOf(
+  git: GitPort,
+  scope: OwnerScope,
+  entry: WorktreeEntry,
+  mark: string,
+): Op<string | undefined> {
+  return op('idle-worktree')(async (ctx) =>
+    marked(scope, entry, await ctx.use(idleVerdict(git, entry, mark))),
+  );
+}
+
 export function ownedIdle(
   git: GitPort,
   scope: OwnerScope,
   entry: WorktreeEntry,
 ): Op<string | undefined> {
   return op('owned-idle-worktree')(async (ctx) => {
-    const ended = await ctx.use(verdictOf(git, scope, entry));
-    const verdict = 'mark' in ended ? await ctx.use(idleVerdict(git, entry, ended.mark)) : ended;
-    if ('mark' in verdict) return verdict.mark;
-    noteTidy(scope, { path: entry.path, outcome: verdict.outcome, why: verdict.why });
-    return undefined;
+    const mark = await ctx.use(ownedEnded(git, scope, entry));
+    return mark === undefined ? undefined : ctx.use(idleOf(git, scope, entry, mark));
   });
 }

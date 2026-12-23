@@ -21,6 +21,7 @@ export const QUIET_REPORT: HousekeepingReport = Object.freeze({
   freeGb: undefined,
   failed: [],
   ms: 0,
+  steps: Object.freeze({}),
 });
 
 export function done<A>(value: A): Op<A> {

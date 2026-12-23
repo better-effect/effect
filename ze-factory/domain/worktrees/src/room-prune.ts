@@ -2,7 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
-import { ownedIdle } from './leftover.ts';
+import { ownedEnded } from './leftover-owner.ts';
 import type { LeftoverScope, PruneInput } from './leftover.ts';
 import { ROOM_FOLDER, removeRoom } from './room.ts';
 import { noteTidy } from './tidy-note.ts';
@@ -33,7 +33,7 @@ function pruneRoom(
   entry: WorktreeEntry,
 ): Op<Pruned | undefined> {
   return op('prune-one-room')(async (ctx) => {
-    const mark = await ctx.use(ownedIdle(git, scope, entry));
+    const mark = await ctx.use(ownedEnded(git, scope, entry));
     if (mark === undefined) return undefined;
     const removed = await ctx.use(
       settle(removeRoom(git, scope.lock, entry.path, { runID: mark, instance: scope.instance })),

@@ -19,7 +19,8 @@ import { housekeepingStepOf } from './housekeeping-steps.ts';
 import type { HousekeepingPorts } from './housekeeping-steps.ts';
 import type { WiringContext } from './loop-context.ts';
 import type { Steps } from './steps.ts';
-import { startPruneOf } from './wiring-leftovers.ts';
+import { fingerprintOf } from './cleanup-fingerprint.ts';
+import { liveWorktreePaths, startPruneOf } from './wiring-leftovers.ts';
 import { tidyPass } from './worktree-tidy.ts';
 import { newCleanupMemory, worktreeCleanupOf } from './worktree-cleanup.ts';
 import type { CleanupPorts, TidyInput } from './worktree-cleanup.ts';
@@ -31,7 +32,7 @@ function tidyOf(
 ): Op<PruneCounts, StateError | GitError> {
   const { mainClone, config } = c.plan;
   return tidyPass(
-    { ...startPruneOf(c, files), note: input.note },
+    { ...startPruneOf(c, files), note: input.note, lockLight: true },
     {
       slice: input.slice,
       skip: input.skip,
@@ -62,6 +63,12 @@ export function cleanupPortsOf(c: WiringContext, files: RunFiles): CleanupPorts 
     tidy: (input) => tidyOf(c, files, input),
     writeList: (text) => c.deps.files.runs.write(home, HOME_FILES.keptWorktrees, text),
     listFile: path.join(home, HOME_FILES.keptWorktrees),
+    fingerprint: (entry) =>
+      fingerprintOf(
+        { git: c.git, modifiedAt: (dir, name) => c.deps.files.runs.modifiedAt(dir, name) },
+        entry,
+      ),
+    live: () => liveWorktreePaths(c.cell.get()),
   };
 }
 

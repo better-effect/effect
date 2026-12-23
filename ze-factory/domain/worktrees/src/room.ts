@@ -152,9 +152,9 @@ function verdictOfRoom(git: GitPort, path: string, owner: RoomOwner): Op<Verdict
   return op('check-room-before-removal')(async (ctx) => {
     for (const check of [
       ownerOfRoom(git, path, owner),
-      processesOfRoom(git, path),
-      changesOfRoom(git, path),
       commitsOfRoom(git, path),
+      changesOfRoom(git, path),
+      processesOfRoom(git, path),
     ]) {
       const verdict = await ctx.use(check);
       if (!verdict.ok) return verdict;

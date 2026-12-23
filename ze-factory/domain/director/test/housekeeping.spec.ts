@@ -75,6 +75,17 @@ function probeOf(over: Partial<HousekeepingPorts> = {}): Probe {
   return { ports, log, pruned, counted, held };
 }
 
+function taking<A>(clock: { at: number }, ms: number, value: A): Op<A> {
+  return op('taking')(async () => {
+    clock.at += ms;
+    return Promise.resolve(value);
+  });
+}
+
+function detailOf(probe: Probe): Readonly<Record<string, unknown>> {
+  return probe.log.events.find((event) => event.event === 'housekeeping')?.detail ?? {};
+}
+
 function contextOf(
   steps: Partial<Steps>,
   now?: number,
@@ -104,7 +115,7 @@ async function settleTasks(): Promise<void> {
   for (let count = 0; count < 6; count += 1) await Promise.resolve();
 }
 
-describe('housekeeping job: unit tests generated from this BDD description: Given the loop of a running director with a housekeeping step, When the loop ticks for hours, Then the first pass comes ten minutes after the start, a pass runs every ten minutes and never while a pass runs or the runner drains, the full pass (prune, branch count) runs once an hour, the disk is read in every pass, one housekeeping event holds the counts, a failing step is logged and the others still run, and a worktree made in the last hour or a scratch worktree newer than the keep days is never removed', () => {
+describe('housekeeping job: unit tests generated from this BDD description: Given the loop of a running director with a housekeeping step, When the loop ticks for hours, Then the first pass comes ten minutes after the start, a pass runs every ten minutes and never while a pass runs or the runner drains, the full pass (prune, branch count) runs once an hour, the disk is read in every pass, one housekeeping event holds the counts, a failing step is logged and the others still run, and a worktree made in the last hour or a scratch worktree newer than the keep days is never removed, and the event names the milliseconds of each step that ran, so a slow pass names its step, and a step that throws ends the pass with the event still written and the step times in it (ADHK-36 to ADHK-39)', () => {
   it('[ADHK-01] the first pass comes at the first call and the next one ten minutes later (valid)', async () => {
     const times: number[] = [];
     const { context, advance } = contextOf({
@@ -163,6 +174,7 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
           freeGb: 37,
           failed: [],
           ms: 0,
+          steps: { disk: 0, cleanup: 0, runFolders: 0, branches: 0, daily: 0 },
         },
       },
     ]);
@@ -303,5 +315,85 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
     expect(
       git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
     ).toStrictEqual([[at('green-2'), false]]);
+  });
+
+  it('[ADHK-36] the event gives the milliseconds of each step that ran and the sum is inside the total (valid)', async () => {
+    const clock = { at: 0 };
+    const probe = probeOf({
+      now: () => clock.at,
+      freeBytes: () => taking(clock, 5, 37 * GB),
+      cleanup: () => taking(clock, 560_000, NO_CLEANUP),
+      runFolders: () => taking(clock, 7, 0),
+      branches: () => taking(clock, 11, { all: 1, merged: 1 }),
+    });
+    const step = housekeepingStepOf(probe.ports, { fullAt: undefined });
+    await run(step({ now: 0 }));
+    expect(detailOf(probe)).toMatchObject({
+      ms: 560_023,
+      steps: { disk: 5, cleanup: 560_000, runFolders: 7, branches: 11 },
+    });
+  });
+
+  it('[ADHK-37] a light pass names only the disk and the cleanup step (valid)', async () => {
+    const probe = probeOf();
+    const step = housekeepingStepOf(probe.ports, { fullAt: 0, dailyAt: 0 });
+    await run(step({ now: 60_000 }));
+    expect(detailOf(probe)['full']).toBe(false);
+    expect(detailOf(probe)['steps']).toStrictEqual({ disk: 0, cleanup: 0 });
+  });
+
+  it('[ADHK-38] a step that throws ends the pass: the next steps do not run, and the event is still written with the step times (exceptional)', async () => {
+    const clock = { at: 0 };
+    const ran: string[] = [];
+    const probe = probeOf({
+      now: () => clock.at,
+      cleanup: () =>
+        op('cleanup-throws')(async () => {
+          clock.at += 900;
+          return Promise.reject(new Error('lsof hung'));
+        }),
+      branches: () =>
+        op('branches-ran')(async () => {
+          ran.push('branches');
+          return Promise.resolve({ all: 1, merged: 1 });
+        }),
+    });
+    const step = housekeepingStepOf(probe.ports, { fullAt: undefined });
+    const result = await run(step({ now: 0 }));
+    expect(result.kind).toBe('ok');
+    expect(ran).toStrictEqual([]);
+    expect(probe.log.events.map((event) => event.event)).toStrictEqual([
+      'housekeeping-step-failed',
+      'housekeeping',
+    ]);
+    expect(detailOf(probe)).toMatchObject({
+      failed: ['worktree-cleanup'],
+      ms: 900,
+      steps: { disk: 0, cleanup: 900 },
+    });
+  });
+
+  it('[ADHK-39] a step that fails with a typed error keeps the time it took and the next steps still run (invalid)', async () => {
+    const clock = { at: 0 };
+    const ran: string[] = [];
+    const probe = probeOf({
+      now: () => clock.at,
+      cleanup: () =>
+        op<{ errors: GitError }>('cleanup-fails')(async (task) => {
+          clock.at += 40;
+          return Promise.resolve(
+            task.fail(new GitError({ message: 'git broke', args: ['x'], stderr: '' })),
+          );
+        }),
+      branches: () =>
+        op('branches-ran')(async () => {
+          ran.push('branches');
+          return Promise.resolve({ all: 1, merged: 1 });
+        }),
+    });
+    const step = housekeepingStepOf(probe.ports, { fullAt: undefined });
+    await run(step({ now: 0 }));
+    expect(ran).toStrictEqual(['branches']);
+    expect(detailOf(probe)).toMatchObject({ failed: ['worktree-cleanup'], steps: { cleanup: 40 } });
   });
 });

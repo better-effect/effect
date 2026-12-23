@@ -85,21 +85,25 @@ The rows of this step belong to the work order package. See `ze-factory/docs/run
 
 ## W6 The end of a scratch worktree
 
-| Scenario                                           | Kind | Handled by             | End state                                                        | Test id                                                  |
-| -------------------------------------------------- | ---- | ---------------------- | ---------------------------------------------------------------- | -------------------------------------------------------- |
-| Dirty detached scratch                             | V    | `scratch-save.ts`      | patch proved, forced remove                                      | FIN-70, ADSS-01, ADSP-02                                 |
-| Forced removal only for a proved patch             | S    | `scratch-save.ts`      | none                                                             | FIN-72, FIN-73                                           |
-| Scratch with a rebase, merge or bisect in progress | S    | `operation.ts`         | kept for good, never aborted                                     | FIN-79, ADSP-10                                          |
-| Scratch merged with main                           | V    | `scratch-request.ts`   | clean detached worktree on a merge commit, no merge in progress  | ADSM-01, ADSM-02, ZGM-06, ZGM-07                         |
-| Merge with main fails or the branch is gone        | X    | `scratch-request.ts`   | scratch failure, no worktree is added                            | ADSM-03, ADSM-04, ZGM-08                                 |
-| Prune of leftovers and old scratch in each pass    | V    | `worktree-cleanup.ts`  | the start rules on a bounded slice; the event `worktree-cleanup` | ADHK-08, ADHK-16, ADHK-17, ADLS-01, ADWC-01 to ADWC-08   |
-| A run folder in an earlier root                    | V    | `standing.ts`          | the run counts as ended; its worktree goes by the same rules     | ADWT-94, ADWT-95                                         |
-| The cleanup alone, by hand                         | V    | `cleanup-mode.ts`      | `--cleanup` lists, `--cleanup --apply` removes                   | ADCF-01 to ADCF-07, ADCU-01 to ADCU-06                   |
-| The start does not wait for the cleanup            | V    | `loop-housekeeping.ts` | first claim and prepare run while the first pass runs            | ADPA-01 to ADPA-05                                       |
-| Count of local branches                            | V    | `git-merge-check.ts`   | two numbers are logged; no branch is deleted                     | ZGB-01, ZGB-02, ZGB-03                                   |
-| Forced removal fails after the patch               | X    | `scratch-save.ts`      | kept, the reason names the patch                                 | ADSS-09                                                  |
-| Git error during one scratch                       | X    | `scratch-prune.ts`     | kept with the reason, the others go on                           | ADSP-08                                                  |
-| `reset --hard`, `clean`, branch delete, stash      | S    | no code runs them      | none                                                             | the scan of `ze-factory` in `packages/tools/repo-checks` |
+| Scenario                                           | Kind | Handled by              | End state                                                                     | Test id                                                  |
+| -------------------------------------------------- | ---- | ----------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Dirty detached scratch                             | V    | `scratch-save.ts`       | patch proved, forced remove                                                   | FIN-70, ADSS-01, ADSP-02                                 |
+| Forced removal only for a proved patch             | S    | `scratch-save.ts`       | none                                                                          | FIN-72, FIN-73                                           |
+| Scratch with a rebase, merge or bisect in progress | S    | `operation.ts`          | kept for good, never aborted                                                  | FIN-79, ADSP-10                                          |
+| Scratch merged with main                           | V    | `scratch-request.ts`    | clean detached worktree on a merge commit, no merge in progress               | ADSM-01, ADSM-02, ZGM-06, ZGM-07                         |
+| Merge with main fails or the branch is gone        | X    | `scratch-request.ts`    | scratch failure, no worktree is added                                         | ADSM-03, ADSM-04, ZGM-08                                 |
+| Prune of leftovers and old scratch in each pass    | V    | `worktree-cleanup.ts`   | the start rules on a bounded slice; the event `worktree-cleanup`              | ADHK-08, ADHK-16, ADHK-17, ADLS-01, ADWC-01 to ADWC-08   |
+| Kept worktree with the same fingerprint            | V    | `worktree-cleanup.ts`   | not looked at again for six hours; no per-worktree call                       | ADWC-09 to ADWC-16, ADCK-01 to ADCK-04                   |
+| Cheap checks first, the process scan last          | V    | `leftover.ts`           | a worktree with commits or changes is decided before the process scan         | ADWT-109 to ADWT-111, ADRP-08, ADRP-09, ADSP-14, ADSP-15 |
+| The fresh checks of a removal run outside the lock | V    | `leftover-remove.ts`    | only the owner, the operation state, the head and the plain remove run inside | ADWT-112 to ADWT-115, ADSP-16                            |
+| Step times in the housekeeping event               | V    | `housekeeping-steps.ts` | `steps` names the milliseconds of each step                                   | ADHK-36 to ADHK-39                                       |
+| A run folder in an earlier root                    | V    | `standing.ts`           | the run counts as ended; its worktree goes by the same rules                  | ADWT-94, ADWT-95                                         |
+| The cleanup alone, by hand                         | V    | `cleanup-mode.ts`       | `--cleanup` lists, `--cleanup --apply` removes                                | ADCF-01 to ADCF-07, ADCU-01 to ADCU-06                   |
+| The start does not wait for the cleanup            | V    | `loop-housekeeping.ts`  | first claim and prepare run while the first pass runs                         | ADPA-01 to ADPA-05                                       |
+| Count of local branches                            | V    | `git-merge-check.ts`    | two numbers are logged; no branch is deleted                                  | ZGB-01, ZGB-02, ZGB-03                                   |
+| Forced removal fails after the patch               | X    | `scratch-save.ts`       | kept, the reason names the patch                                              | ADSS-09                                                  |
+| Git error during one scratch                       | X    | `scratch-prune.ts`      | kept with the reason, the others go on                                        | ADSP-08                                                  |
+| `reset --hard`, `clean`, branch delete, stash      | S    | no code runs them       | none                                                                          | the scan of `ze-factory` in `packages/tools/repo-checks` |
 
 ## W7 The start
 

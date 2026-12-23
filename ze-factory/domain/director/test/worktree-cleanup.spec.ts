@@ -5,7 +5,7 @@ import { GitError, StateError } from '@better-effect/zf-model';
 import type { WorktreeEntry } from '@better-effect/zf-ports';
 import { fakeLog } from '@better-effect/zf-testkit';
 import type { TidyOutcome } from '@better-effect/zf-worktrees';
-import { DAY_MS } from '../src/housekeeping.ts';
+import { CLEANUP_KEPT_RECHECK_MS, DAY_MS } from '../src/housekeeping.ts';
 import { newCleanupMemory, worktreeCleanupOf } from '../src/worktree-cleanup.ts';
 import type { CleanupPorts, TidyInput } from '../src/worktree-cleanup.ts';
 import { done } from './support/quiet-steps.ts';
@@ -26,6 +26,8 @@ interface Rig {
   readonly log: ReturnType<typeof fakeLog>;
   readonly tidied: TidyInput[];
   readonly written: string[];
+  readonly printed: string[];
+  readonly prints: Map<string, string | undefined>;
 }
 
 function rigOf(
@@ -36,6 +38,8 @@ function rigOf(
   const log = fakeLog();
   const tidied: TidyInput[] = [];
   const written: string[] = [];
+  const printed: string[] = [];
+  const prints = new Map<string, string | undefined>();
   const entries = [...paths.map((path) => ({ ...entryOf('x'), path })), entryOf('docs')];
   const ports: CleanupPorts = {
     log,
@@ -62,9 +66,14 @@ function rigOf(
       return done(undefined);
     },
     listFile: LIST_FILE,
+    fingerprint: (entry) => {
+      printed.push(entry.path);
+      return done(prints.has(entry.path) ? prints.get(entry.path) : `print ${entry.path}`);
+    },
+    live: () => new Set<string>(),
     ...patch,
   };
-  return { ports, log, tidied, written };
+  return { ports, log, tidied, written, printed, prints };
 }
 
 function failingGit(message: string): Op<never, GitError> {
@@ -77,7 +86,7 @@ function detailOf(rig: Rig, at = 0): Readonly<Record<string, unknown>> {
   return rig.log.events.filter((event) => event.event === 'worktree-cleanup')[at]?.detail ?? {};
 }
 
-describe('worktree cleanup: unit tests generated from this BDD description: Given the worktrees of the director in one clone and a bound for one pass, When the cleanup pass runs at the start and then on a period, Then it examines at most the bound and goes on after the cursor in the next pass, one event holds the counts by outcome (removed, kept-dirty, kept-unpushed, kept-not-owned, kept-in-use, kept-unread), the worktrees that only a person can decide on are listed in one file that changes only when the list changes, a line in the contribute log says how many there are and where the list is, once a day and only after one full round, and a git error while it lists the worktrees changes nothing (ADWC-01 to ADWC-08)', () => {
+describe('worktree cleanup: unit tests generated from this BDD description: Given the worktrees of the director in one clone and a bound for one pass, When the cleanup pass runs at the start and then on a period, Then it examines at most the bound and goes on after the cursor in the next pass, one event holds the counts by outcome (removed, kept-dirty, kept-unpushed, kept-not-owned, kept-in-use, kept-unread), the worktrees that only a person can decide on are listed in one file that changes only when the list changes, a line in the contribute log says how many there are and where the list is, once a day and only after one full round, and a git error while it lists the worktrees changes nothing (ADWC-01 to ADWC-08), and a worktree that only a person can decide on and whose fingerprint (the head, the times of its git files) is the same is not examined again for six hours, so a second pass over unchanged kept worktrees makes no per-worktree call, a changed fingerprint, a fingerprint that cannot be read, an outcome that is not a person outcome and a note older than six hours are examined in full, a worktree of a live slot is skipped before any call, the examined ones are the next ones that are not remembered so that worktrees beyond the first bound are reached, and a remembered worktree is always in the skip set so that no stale note can lead to a removal (ADWC-09 to ADWC-16)', () => {
   it('[ADWC-01] a pass removes the owned, ended, clean and pushed worktree and the event counts it (valid)', async () => {
     const [first = '', second = ''] = pathsOf(2);
     const rig = rigOf([first, second], { [first]: 'removed', [second]: 'kept-in-use' });
@@ -224,5 +233,129 @@ describe('worktree cleanup: unit tests generated from this BDD description: Give
     present = [a];
     await run(step({ now: 1, limit: 25 }));
     expect(detailOf(rig, 1)).toMatchObject({ candidates: 1, needPerson: 1 });
+  });
+
+  it('[ADWC-09] a second pass over unchanged kept worktrees makes no per-worktree call and counts them as remembered (valid)', async () => {
+    const [a = '', b = '', c = ''] = pathsOf(3);
+    const rig = rigOf([a, b, c], {
+      [a]: 'kept-dirty',
+      [b]: 'kept-unpushed',
+      [c]: 'kept-not-owned',
+    });
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 25 }));
+    await run(step({ now: 10 * 60_000, limit: 25 }));
+    expect(rig.tidied).toHaveLength(1);
+    expect(detailOf(rig, 1)).toMatchObject({
+      candidates: 3,
+      examined: 0,
+      removed: 0,
+      remembered: 3,
+      needPerson: 3,
+    });
+  });
+
+  it('[ADWC-10] a worktree whose fingerprint changed is examined again and the unchanged ones are not (valid)', async () => {
+    const [a = '', b = ''] = pathsOf(2);
+    const rig = rigOf([a, b], { [a]: 'kept-dirty', [b]: 'kept-unpushed' });
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 25 }));
+    rig.prints.set(b, 'moved');
+    await run(step({ now: 60_000, limit: 25 }));
+    expect(rig.tidied).toHaveLength(2);
+    expect(rig.tidied[1]?.slice).toStrictEqual([b]);
+    expect(rig.tidied[1]?.skip).toStrictEqual(new Set([a]));
+    expect(detailOf(rig, 1)).toMatchObject({ examined: 1, remembered: 1 });
+  });
+
+  it('[ADWC-11] with 36 candidates and a bound of 25 the second pass reaches candidate 26 and later, and the third pass has nothing left to examine (valid)', async () => {
+    const paths = pathsOf(36);
+    const outcomes = Object.fromEntries(paths.map((path) => [path, 'kept-unpushed' as const]));
+    const rig = rigOf(paths, outcomes);
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    for (let pass = 0; pass < 3; pass += 1) await run(step({ now: pass * 60_000, limit: 25 }));
+    expect(rig.tidied).toHaveLength(2);
+    expect(rig.tidied[0]?.slice).toHaveLength(25);
+    expect(rig.tidied[1]?.slice).toStrictEqual(paths.slice(25));
+    expect(detailOf(rig, 2)).toMatchObject({ candidates: 36, examined: 0, remembered: 36 });
+    expect(detailOf(rig, 2)).toMatchObject({ needPerson: 36 });
+  });
+
+  it('[ADWC-12] a worktree of a live slot is skipped before any fingerprint or tidy call and stays in the skip set (valid)', async () => {
+    const [a = '', b = ''] = pathsOf(2);
+    const rig = rigOf([a, b], {}, { live: () => new Set([a]) });
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 25 }));
+    expect(rig.tidied[0]?.slice).toStrictEqual([b]);
+    expect(rig.tidied[0]?.skip).toStrictEqual(new Set([a]));
+    expect(rig.printed).not.toContain(a);
+    expect(detailOf(rig)).toMatchObject({ candidates: 2, examined: 1, live: 1 });
+  });
+
+  it('[ADWC-13] a kept note older than six hours, and a clock that went back, never skip the examination (invalid)', async () => {
+    const [a = ''] = pathsOf(1);
+    const rig = rigOf([a], { [a]: 'kept-unpushed' });
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    const start = 1_000_000;
+    await run(step({ now: start, limit: 25 }));
+    await run(step({ now: start + CLEANUP_KEPT_RECHECK_MS - 1, limit: 25 }));
+    expect(rig.tidied).toHaveLength(1);
+    await run(step({ now: start + CLEANUP_KEPT_RECHECK_MS, limit: 25 }));
+    expect(rig.tidied).toHaveLength(2);
+    await run(step({ now: start - 1, limit: 25 }));
+    expect(rig.tidied).toHaveLength(3);
+  });
+
+  it('[ADWC-14] an outcome that is not for a person (in use, unread, removed) is never remembered, and a remembered worktree is never in the slice of a pass that removes (invalid)', async () => {
+    const [a = '', b = '', c = '', d = ''] = pathsOf(4);
+    const rig = rigOf([a, b, c, d], {
+      [a]: 'kept-in-use',
+      [b]: 'kept-unread',
+      [c]: 'removed',
+      [d]: 'kept-dirty',
+    });
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 25 }));
+    await run(step({ now: 60_000, limit: 25 }));
+    expect(rig.tidied[1]?.slice).toStrictEqual([a, b, c]);
+    expect(rig.tidied[1]?.skip).toStrictEqual(new Set([d]));
+  });
+
+  it('[ADWC-15] a fingerprint that cannot be read or fails gives a full examination in every pass (exceptional)', async () => {
+    const [a = '', b = ''] = pathsOf(2);
+    const rig = rigOf([a, b], { [a]: 'kept-dirty', [b]: 'kept-dirty' });
+    rig.prints.set(a, undefined);
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 25 }));
+    await run(step({ now: 60_000, limit: 25 }));
+    expect(rig.tidied[1]?.slice).toStrictEqual([a]);
+    const broken = rigOf(
+      [a],
+      { [a]: 'kept-dirty' },
+      { fingerprint: () => op('stat-fails')(async () => Promise.reject(new Error('stat failed'))) },
+    );
+    const again = worktreeCleanupOf(broken.ports, newCleanupMemory());
+    await run(again({ now: 0, limit: 25 }));
+    const second = await run(again({ now: 60_000, limit: 25 }));
+    expect(second.kind).toBe('ok');
+    expect(broken.tidied).toHaveLength(2);
+  });
+
+  it('[ADWC-16] a pass whose tidy fails remembers nothing, and the next pass examines the same worktrees (exceptional)', async () => {
+    const [a = ''] = pathsOf(1);
+    let fail = true;
+    const rig = rigOf([a], { [a]: 'kept-dirty' }, {});
+    const inner = rig.ports.tidy;
+    const ports: CleanupPorts = {
+      ...rig.ports,
+      tidy: (input) => (fail ? failingGit('worktree list broke') : inner(input)),
+    };
+    const step = worktreeCleanupOf(ports, newCleanupMemory());
+    const broken = await run(step({ now: 0, limit: 25 }));
+    expect(broken.kind).toBe('failure');
+    fail = false;
+    await run(step({ now: 60_000, limit: 25 }));
+    expect(rig.tidied).toHaveLength(1);
+    expect(rig.tidied[0]?.slice).toStrictEqual([a]);
   });
 });

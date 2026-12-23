@@ -1,6 +1,7 @@
 export const HOUSEKEEPING_EVERY_MS = 600_000;
 export const HOUSEKEEPING_FULL_MS = 3_600_000;
 export const NEW_WORKTREE_MS = 3_600_000;
+export const CLEANUP_KEPT_RECHECK_MS = 21_600_000;
 export const DAY_MS = 86_400_000;
 export const GB = 2 ** 30;
 
@@ -22,6 +23,7 @@ export interface HousekeepingReport {
   readonly freeGb: number | undefined;
   readonly failed: readonly string[];
   readonly ms: number;
+  readonly steps: Readonly<Record<string, number>>;
 }
 export interface WorktreeAge {
   readonly path: string;

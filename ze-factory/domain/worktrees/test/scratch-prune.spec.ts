@@ -84,7 +84,7 @@ async function pruned(
   return valueOf(await run(pruneScratches(git, scope, saves.input)));
 }
 
-describe('scratch prune at start: unit tests generated from this BDD description: Given the detached scratch worktrees of earlier runs in the scratch folder of the worktrees folder, directly in the worktrees folder or in the old scratch folder of a run, When the runner prunes at start, Then a scratch worktree whose mark names a run of this machine and login, whose instance is this runner, whose run has ended and in which no process works is removed with a plain remove when it holds nothing, and when it holds only changes the changes are saved as a patch first, read back and only then the worktree is removed with force, and any ignored work file, any commit that is not pushed, a failed check or a patch that is not saved keeps it with a reason, and a worktree of another runner, another owner, a live run, a branch or a room is never touched.', () => {
+describe('scratch prune at start: unit tests generated from this BDD description: Given the detached scratch worktrees of earlier runs in the scratch folder of the worktrees folder, directly in the worktrees folder or in the old scratch folder of a run, When the runner prunes at start, Then a scratch worktree whose mark names a run of this machine and login, whose instance is this runner, whose run has ended and in which no process works is removed with a plain remove when it holds nothing, and when it holds only changes the changes are saved as a patch first, read back and only then the worktree is removed with force, and any ignored work file, any commit that is not pushed, a failed check or a patch that is not saved keeps it with a reason, and a worktree of another runner, another owner, a live run, a branch or a room is never touched., and the cheap checks come first: a scratch with commits that are not pushed is decided with no process scan, no status and no ignored list, a scratch that holds changes or nothing is scanned for processes before it is saved or removed, and a clean scratch is removed with the plain remove under the light lock, with the checks outside the lock (ADSP-14 to ADSP-16)', () => {
   it('[ADSP-01] a clean owned scratch of an ended run is removed with a plain remove and no patch is asked (valid)', async () => {
     const git = world();
     const saves = inputOf();
@@ -341,5 +341,49 @@ describe('scratch prune at start: unit tests generated from this BDD description
     failing.failNext('nestedGitPaths', 'broken');
     expect(await pruned(failing, inputOf())).toStrictEqual([]);
     expect(removes(failing)).toStrictEqual([]);
+  });
+
+  it('[ADSP-14] a scratch with commits that are not pushed is kept after the head and the counts: no process scan, no status, no ignored list (valid)', async () => {
+    const git = world({ ranges: { [`${SCRATCH} origin/main..HEAD`]: 2 } });
+    const ends = await pruned(git, inputOf());
+    expect(ends.map((end) => end.kind)).toStrictEqual(['kept']);
+    const methods = git.calls.map((call) => call.method);
+    for (const slow of ['processesIn', 'status', 'ignored']) expect(methods).not.toContain(slow);
+  });
+
+  it('[ADSP-15] a scratch with changes and a process in it is neither saved nor removed, and one with no process is saved first (invalid)', async () => {
+    const busy = world({
+      statuses: { [SCRATCH]: ['?? x.txt'] },
+      processes: { [SCRATCH]: [{ pid: 9, command: 'node build.js' }] },
+    });
+    const saves = inputOf();
+    expect(await pruned(busy, saves)).toStrictEqual([]);
+    expect(saves.asked).toStrictEqual([]);
+    expect(removes(busy)).toStrictEqual([]);
+    const free = world({ statuses: { [SCRATCH]: ['?? x.txt'] } });
+    const again = inputOf();
+    expect((await pruned(free, again)).map((end) => end.kind)).toStrictEqual(['removed']);
+    expect(again.asked).toHaveLength(1);
+  });
+
+  it('[ADSP-16] a clean scratch under the light lock is checked outside the lock and removed with the plain remove inside it (valid)', async () => {
+    const git = world();
+    const inside: string[] = [];
+    const lock = {
+      run: <A, E>(work: Op<A, E>): Op<A, E> =>
+        op<{ errors: E }>('watched-lock')(async (ctx) => {
+          const from = git.calls.length;
+          try {
+            return await ctx.use(work);
+          } finally {
+            inside.push(...git.calls.slice(from).map((call) => call.method));
+          }
+        }),
+    };
+    const ends = await pruned(git, inputOf(), scopeOf({ lock, lockLight: true }));
+    expect(ends.map((end) => end.kind)).toStrictEqual(['removed']);
+    expect(removes(git)).toStrictEqual([[SCRATCH, false]]);
+    for (const slow of ['processesIn', 'status', 'ignored']) expect(inside).not.toContain(slow);
+    expect(inside).toContain('removeWorktree');
   });
 });
