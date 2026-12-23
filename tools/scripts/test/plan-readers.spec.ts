@@ -51,7 +51,9 @@ function diskSources(issue: string): Sources {
   return {
     readText: (file) =>
       op<{ errors: PlanReadersError }>('read-text')(async (ctx) => {
-        if (!existsSync(file)) return ctx.fail(new PlanReadersError({ message: `cannot read ${file}` }));
+        if (!existsSync(file)) {
+          return ctx.fail(new PlanReadersError({ message: `cannot read ${file}` }));
+        }
         return Promise.resolve(readFileSync(file, 'utf8'));
       }),
     trackedPaths: (root) =>
@@ -80,7 +82,7 @@ function planFile(text: string): string {
 function planText(headings: readonly string[], readerLines: readonly string[] = []): string {
   const blocks = headings.map((heading) => `### ${heading}\n\n- Who: someone\n`);
   const readers = readerLines.length === 0 ? [] : [`### Readers\n\n${readerLines.join('\n')}\n`];
-  return ['## 🛠️ How (one PR closes this PR\'s issue)\n', ...blocks, ...readers].join('\n');
+  return ['## 🛠️ How (one PR closes its issue)\n', ...blocks, ...readers].join('\n');
 }
 
 function mentions(outcome: Outcome, text: string): boolean {
@@ -97,7 +99,8 @@ function baseFiles(): Record<string, string> {
       name: '@better-effect/a',
       exports: { '.': { '@better-effect/source': './src/index.ts' } },
     }),
-    [CHANGED]: 'export const alpha = 1;\nexport function provideValue(): number {\n  return 2;\n}\nexport const hidden = 3;\n',
+    [CHANGED]:
+      'export const alpha = 1;\nexport function provideValue(): number {\n  return 2;\n}\nexport const hidden = 3;\n',
     [INDEX]: "export { alpha, provideValue } from './changed.ts';\n",
     [DIRECT_SPEC]: "import { alpha } from '../src/changed.ts';\nalpha;\n",
   };
@@ -109,7 +112,9 @@ describe('plan-readers', () => {
     const outcome = await outcomeOf(['--plan', planFile(planText([CHANGED]))], root);
     expect(outcome.code).toBe(1);
     expect(
-      outcome.lines.some((line) => line.includes(DIRECT_SPEC) && line.includes('imports ../src/changed.ts')),
+      outcome.lines.some(
+        (line) => line.includes(DIRECT_SPEC) && line.includes('imports ../src/changed.ts'),
+      ),
     ).toBe(true);
   });
 
@@ -136,7 +141,10 @@ describe('plan-readers', () => {
 
   it('[PLR-04] Given a plan whose readers are all listed, when the tool runs, then it exits 0 and prints one line', async () => {
     const root = repository(baseFiles());
-    const outcome = await outcomeOf(['--plan', planFile(planText([CHANGED, INDEX, DIRECT_SPEC]))], root);
+    const outcome = await outcomeOf(
+      ['--plan', planFile(planText([CHANGED, INDEX, DIRECT_SPEC]))],
+      root,
+    );
     expect(outcome.code).toBe(0);
     expect(outcome.lines).toHaveLength(1);
   });
@@ -305,7 +313,7 @@ describe('plan-readers', () => {
     ];
     for (const [heading, expected] of rows) {
       const plan = parsePlan(planText([heading]), tracked);
-      expect([...plan.listed].sort()).toEqual([...expected].sort());
+      expect(plan.listed.toSorted()).toEqual(expected.toSorted());
       expect(plan.unparsed).toEqual([]);
     }
   });
@@ -335,7 +343,7 @@ describe('plan-readers', () => {
       '',
     ].join('\n');
     const plan = parsePlan(text, new Set());
-    expect([...plan.staysGreen].sort()).toEqual([
+    expect(plan.staysGreen.toSorted()).toEqual([
       'packages/a/test/glob/*.spec.ts',
       'packages/a/test/one.spec.ts',
       'packages/a/test/two.spec.ts',
@@ -367,7 +375,9 @@ describe('plan-readers', () => {
     const specs: Record<string, string> = {};
     for (let index = 1; index <= 20; index += 1) {
       const name = `packages/c/test/s${String(index).padStart(2, '0')}.spec.ts`;
-      const used = index <= 2 ? 'oneValue' : index <= 10 ? 'twoValue' : 'nothing';
+      let used = 'nothing';
+      if (index <= 2) used = 'oneValue';
+      else if (index <= 10) used = 'twoValue';
       specs[name] = `import * as Pkg from '../src/index.ts';\nPkg.${used};\n`;
     }
     const root = repository({
@@ -388,9 +398,8 @@ describe('plan-readers', () => {
     expect(mentions(outcome, 'packages/c/test/s01.spec.ts')).toBe(true);
     expect(mentions(outcome, 'packages/c/test/s02.spec.ts')).toBe(true);
     for (let index = 3; index <= 20; index += 1) {
-      expect(mentions(outcome, `packages/c/test/s${String(index).padStart(2, '0')}.spec.ts`)).toBe(
-        false,
-      );
+      const name = `packages/c/test/s${String(index).padStart(2, '0')}.spec.ts`;
+      expect(mentions(outcome, name)).toBe(false);
     }
   });
 
@@ -401,7 +410,10 @@ describe('plan-readers', () => {
         "import * as Core from '../src/index.ts';\nCore.provide(value);\n",
     });
     const index = valueOf(await runOp(readRepository(root, diskSources(''))));
-    expect([...index.words.keys()].sort()).toEqual([DIRECT_SPEC, 'packages/a/test/space.spec.ts']);
+    expect([...index.words.keys()].toSorted()).toEqual([
+      DIRECT_SPEC,
+      'packages/a/test/space.spec.ts',
+    ]);
     expect(index.words.has(CHANGED)).toBe(false);
     const words = index.words.get('packages/a/test/space.spec.ts');
     expect(words?.has('Core')).toBe(true);
