@@ -2,7 +2,7 @@ import { CHANNELS_TOOL, POST_MAX, RUNNERS_MS, STATUS_MS, WORKSPACES_TOOL } from 
 import type { Pass } from './bridge.ts';
 import { eventsOf, rosterOf, runnerText, sameRoster, statusText } from './model/feeds.ts';
 import type { Roster, RosterRow } from './model/feeds.ts';
-import { partsOf } from './model/forward.ts';
+import { blocksOf } from './model/forward.ts';
 import { namedOf, roleChannels } from './model/setup.ts';
 import { done, messageOf } from './model/types.ts';
 import type { BridgeState, ChatLists, Outcome } from './model/types.ts';
@@ -46,7 +46,7 @@ async function posted(
   text: string,
   name: string,
 ): Promise<string | undefined> {
-  for (const [index, part] of partsOf(text, POST_MAX).entries()) {
+  for (const [index, part] of blocksOf(text, POST_MAX).entries()) {
     const sent = await input.post(role, part, input.keyOf(`${role}-${name}`, index));
     if (sent.kind !== 'ok') return `${role}: ${messageOf(sent)}`;
   }

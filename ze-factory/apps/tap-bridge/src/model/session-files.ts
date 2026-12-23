@@ -49,9 +49,11 @@ export function summaryOf(questions: number | undefined, decisions: number | und
   const count = (value: number | undefined): string =>
     value === undefined ? 'unknown' : String(value);
   return [
-    'The chat bridge started.',
-    `Open questions that wait for the owner: ${count(questions)}.`,
-    `Decisions of the models that wait for approval: ${count(decisions)}.`,
+    '**The chat bridge started.**',
+    '',
+    `- Open questions that wait for the owner: **${count(questions)}**`,
+    `- Decisions of the models that wait for approval: **${count(decisions)}**`,
+    '',
     'Type here to answer. The session shows one question in one message.',
   ].join('\n');
 }

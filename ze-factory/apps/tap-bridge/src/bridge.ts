@@ -1,5 +1,5 @@
 import { FAILURE_WAIT_MS, MAX_PAGES, POLL_MS, POST_MAX } from './config.ts';
-import { forwardOf, partsOf, primed, withOwn } from './model/forward.ts';
+import { blocksOf, forwardOf, primed, withOwn } from './model/forward.ts';
 import type {
   BridgeLog,
   BridgeState,
@@ -79,7 +79,7 @@ async function outbound(deps: BridgeDeps, start: BridgeState): Promise<Pass> {
   if (listed.kind !== 'ok') return { state: start, failure: `spool: ${messageOf(listed)}` };
   let state = start;
   for (const reply of listed.value) {
-    const parts = partsOf(reply.text, POST_MAX);
+    const parts = blocksOf(reply.text, POST_MAX);
     for (const [index, part] of parts.entries()) {
       const posted = await deps.chat.post(part, deps.keyOf(reply.id, index));
       if (posted.kind !== 'ok') return { state, failure: `post: ${messageOf(posted)}` };

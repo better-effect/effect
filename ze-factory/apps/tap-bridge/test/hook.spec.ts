@@ -59,7 +59,7 @@ describe('session hooks: unit tests generated from this BDD description: Given t
       '',
     ].join('\n');
     expect(turnOf(transcript, parseJson, undefined)).toEqual({
-      text: 'I read the issue.\n\n→ issue_read {"issue_number":7}\n→ get_me\n\nQuestion 1',
+      text: 'I read the issue.\n\n- `issue_read {"issue_number":7}`\n- `get_me`\n\nQuestion 1',
       next: 9,
     });
   });
@@ -88,8 +88,8 @@ describe('session hooks: unit tests generated from this BDD description: Given t
     const half = line('assistant', [{ type: 'text', text: 'half' }]);
     const turn = turnOf(['{broken', side, long, half].join('\n'), parseJson, undefined);
     expect(turn.next).toBe(3);
-    expect(turn.text.startsWith('→ x {"q":"aaa')).toBe(true);
-    expect(turn.text).toHaveLength(160);
+    expect(turn.text.startsWith('- `x {"q":"aaa')).toBe(true);
+    expect(turn.text).toHaveLength(164);
     expect(turnOf('', parseJson, undefined)).toEqual({ text: '', next: 0 });
   });
 

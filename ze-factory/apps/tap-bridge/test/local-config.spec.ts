@@ -118,10 +118,10 @@ describe('local config and session files: unit tests generated from this BDD des
 
   it('[SF-07] the start summary names both counts, and a count that could not be read is unknown (valid, exceptional)', () => {
     const text = summaryOf(48, 3);
-    expect(text).toContain('Open questions that wait for the owner: 48.');
-    expect(text).toContain('Decisions of the models that wait for approval: 3.');
-    expect(summaryOf(undefined, 0)).toContain('wait for the owner: unknown.');
-    expect(summaryOf(0, 0)).toContain('wait for approval: 0.');
+    expect(text).toContain('Open questions that wait for the owner: **48**');
+    expect(text).toContain('Decisions of the models that wait for approval: **3**');
+    expect(summaryOf(undefined, 0)).toContain('wait for the owner: **unknown**');
+    expect(summaryOf(0, 0)).toContain('wait for approval: **0**');
   });
   it('[SF-08] the trust dialog with the cursor on No gets down and enter, with the cursor on Yes gets enter, and no dialog gets no key (valid, invalid, exceptional)', () => {
     const now = [

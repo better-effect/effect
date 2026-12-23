@@ -92,30 +92,30 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     ]);
     expect(statusText(events, 6, REPOSITORY)).toEqual({
       text: [
-        'issue #107 +stage:green −stage:red · title 7',
-        'https://github.com/owner/name/issues/107',
-        'issue #108 −wait:owner · title 8',
-        'https://github.com/owner/name/issues/108',
-        'PR #109 merged · title 9',
-        'https://github.com/owner/name/issues/109',
+        '- [**#107**](https://github.com/owner/name/issues/107) red → **green** — title 7',
+        '- [**#108**](https://github.com/owner/name/issues/108) no longer waits for the owner — title 8',
+        '- [**PR #109**](https://github.com/owner/name/issues/109) **merged** — title 9',
       ].join('\n'),
       after: 10,
     });
   });
 
-  it('[FD-04] another label, another event and a long title give no line or a cut title (invalid, exceptional)', () => {
+  it('[FD-04] another label and another event give no line, a long title is cut and its markdown signs are taken out (invalid, exceptional)', () => {
     const long = { id: 4, event: 'reopened', issue: { number: 1, title: 't'.repeat(200) } };
     const events = eventsOf([event(2, 'labeled', 'bug'), event(3, 'assigned'), long]);
     const told = statusText(events, 1, REPOSITORY);
-    expect(told.text.split('\n')).toHaveLength(2);
-    expect(told.text.split('\n')[0]).toBe(`issue #1 reopened · ${'t'.repeat(90)}…`);
+    expect(told.text).toBe(
+      `- [**#1**](https://github.com/owner/name/issues/1) **reopened** — ${'t'.repeat(90)}…`,
+    );
     expect(told.after).toBe(4);
+    const marked = { id: 5, event: 'closed', issue: { number: 2, title: 'a [b](c) `d` *e*' } };
+    expect(statusText(eventsOf([marked]), 1, REPOSITORY).text.endsWith('— a b (c) d e')).toBe(true);
   });
 
   it('[FD-05] the first roster is a summary, and a later one names each change (valid)', () => {
     const before = rosterOf([row('w1'), row('w2', 'codex'), row('w3', 'claude'), row('w4')]);
     expect(runnerText(undefined, before)).toBe(
-      'Terminals on this computer: 4.\nWith a model: w2 (codex), w3 (claude).',
+      '**Terminals on this computer: 4. With a model: 2.**\n\n- `w2` runs codex\n- `w3` runs claude',
     );
     const now = rosterOf([
       row('w1', 'grok'),
@@ -125,19 +125,19 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
       row('w6', 'x'),
     ]);
     expect(runnerText(before, now).split('\n')).toEqual([
-      'w1: grok started',
-      'w2: codex stopped',
-      'w3: claude → codex',
-      'w4: disconnected',
-      'w5: connected',
-      'w6: connected with x',
+      '- `w1` grok **started**',
+      '- `w2` codex **stopped**',
+      '- `w3` claude → **codex**',
+      '- `w4` **disconnected**',
+      '- `w5` **connected**',
+      '- `w6` **connected** with x',
     ]);
   });
 
   it('[FD-06] an ended terminal is not in the roster, an empty roster has no model, and equal rosters give no line (invalid, exceptional)', () => {
     const roster = rosterOf([row('w1', 'codex', true), row('w2')]);
     expect(roster).toEqual({ w2: '' });
-    expect(runnerText(undefined, {})).toBe('Terminals on this computer: 0.\nWith a model: none.');
+    expect(runnerText(undefined, {})).toBe('**Terminals on this computer: 0. With a model: 0.**');
     expect(runnerText(roster, { w2: '' })).toBe('');
     expect(sameRoster(roster, { w2: '' })).toBe(true);
     expect(sameRoster(roster, { w2: 'x' })).toBe(false);
@@ -158,7 +158,7 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
       },
       {
         role: 'runners',
-        text: 'Terminals on this computer: 1.\nWith a model: w1 (codex).',
+        text: '**Terminals on this computer: 1. With a model: 1.**\n\n- `w1` runs codex',
         key: 'runners-c1-1#0',
       },
     ]);
@@ -180,7 +180,10 @@ describe('channel feeds: unit tests generated from this BDD description: Given t
     expect(run.posts.map((post) => post.role)).toEqual(['status']);
     run.clock.now += RUNNERS_MS;
     await feed(second.state);
-    expect(run.posts.at(-1)).toMatchObject({ role: 'runners', text: 'w1: connected with codex' });
+    expect(run.posts.at(-1)).toMatchObject({
+      role: 'runners',
+      text: '- `w1` **connected** with codex',
+    });
   });
 
   it('[FD-09] a failed read or a failed post is the failure of the feed and keeps the state for the next try (exceptional)', async () => {

@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
 import { FORWARD_MAX, OWN_KEPT } from '../src/config.ts';
-import { forwardOf, partsOf, primed, terminalText, withOwn } from '../src/model/forward.ts';
+import {
+  blocksOf,
+  forwardOf,
+  partsOf,
+  primed,
+  terminalText,
+  withOwn,
+} from '../src/model/forward.ts';
 import type { BridgeState, ChatEntry } from '../src/model/types.ts';
 
 const OWNER = 'user-owner';
@@ -103,5 +110,12 @@ describe('forward filter: unit tests generated from this BDD description: Given 
     expect(terminalText('@directory listing')).toBe('@directory listing');
     const result = forwardOf([entry(11, OWNER, '@director')], STATE, OWNER);
     expect(result.texts).toEqual([]);
+  });
+
+  it('[FW-15] a long text is cut at the ends of its lines, a line that is too long is cut inside, and an empty text has no block (valid, invalid, exceptional)', () => {
+    expect(blocksOf('aaa\nbbb\nccc', 7)).toEqual(['aaa\nbbb', 'ccc']);
+    expect(blocksOf('short', 100)).toEqual(['short']);
+    expect(blocksOf('aa\nbbbbbbbb\ncc', 4)).toEqual(['aa', 'bbbb', 'bbbb', 'cc']);
+    expect(blocksOf('  \n ', 4)).toEqual([]);
   });
 });

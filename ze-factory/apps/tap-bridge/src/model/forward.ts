@@ -74,3 +74,19 @@ export function partsOf(text: string, size: number): readonly string[] {
     trimmed.slice(index * size, (index + 1) * size),
   );
 }
+
+export function blocksOf(text: string, size: number): readonly string[] {
+  const blocks: string[] = [];
+  let current = '';
+  for (const line of text.trim().split('\n')) {
+    const next = current === '' ? line : `${current}\n${line}`;
+    if (next.length <= size) {
+      current = next;
+      continue;
+    }
+    blocks.push(...partsOf(current, size));
+    current = line.length <= size ? line : '';
+    if (line.length > size) blocks.push(...partsOf(line, size));
+  }
+  return [...blocks, ...partsOf(current, size)];
+}

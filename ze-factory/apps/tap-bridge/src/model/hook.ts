@@ -50,8 +50,8 @@ function callLine(part: unknown): string {
   const input = propertyOf(part, 'input', isRecord) ?? {};
   const kept = Object.entries(input).filter(([key]) => !PLACE_KEYS.includes(key));
   const shown = kept.length === 0 ? '' : ` ${JSON.stringify(Object.fromEntries(kept))}`;
-  const line = `→ ${name}${shown}`;
-  return line.length > CALL_MAX ? `${line.slice(0, CALL_MAX - 1)}…` : line;
+  const line = `${name}${shown}`.replaceAll('`', "'");
+  return `- \`${line.length > CALL_MAX ? `${line.slice(0, CALL_MAX - 1)}…` : line}\``;
 }
 
 function shownOf(part: unknown): readonly Shown[] {
