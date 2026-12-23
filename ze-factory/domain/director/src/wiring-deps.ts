@@ -28,6 +28,7 @@ import type { RunFiles } from '@better-effect/zf-state';
 import { checkSlotNames, postEndLine } from '@better-effect/zf-jobs';
 import type { SweepDeps } from '@better-effect/zf-jobs';
 import { createStopMemory } from './stop.ts';
+import { markerHeadsOf } from './stop-policy.ts';
 import type { StopPorts } from './stop.ts';
 import type { TelemetryReader, AttemptLedger } from '@better-effect/zf-ports';
 import type { WatchContext } from './watch-slot.ts';
@@ -208,6 +209,7 @@ export function stopPortsOf(
     memory: stopMemory,
     breakers: c.plan.config.breakers,
     slotInRow: c.knowledge.limits.failedRuns.slotInRow,
+    markerHeads: markerHeadsOf(c.knowledge.markerTexts),
   };
 }
 

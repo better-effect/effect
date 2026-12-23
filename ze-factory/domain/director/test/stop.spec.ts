@@ -171,8 +171,8 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(kind({ previous, stopFile: 'drain' })).toBe(previous);
   });
 
-  it('[ADST-06] a team stop line drains with the cause sweep-log, and a done --once drains with the reason once and no hold cause', () => {
-    expect(kind({ teamStop: 'STOP CONTRIBUTE' })).toMatchObject({ kind: 'drain', by: 'sweep-log' });
+  it('[ADST-06] a team stop line drains nothing, it is a hold of the claims, and a done --once drains with the reason once and no hold cause', () => {
+    expect(kind({ teamStop: 'STOP CONTRIBUTE' })).toMatchObject({ kind: 'none' });
     expect(kind({ onceDone: true })).toMatchObject({
       kind: 'drain',
       by: undefined,

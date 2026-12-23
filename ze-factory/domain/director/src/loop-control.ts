@@ -6,7 +6,7 @@ import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
 import { capDrainBound } from './loop-cap-drain.ts';
 import { abortTasks, controlsOf, countOf, finishAll } from './loop-run.ts';
 import type { StopSignal } from './steps.ts';
-import { breakerStep, fatalStep } from './holds.ts';
+import { breakerStep, fatalStep, teamStopStep } from './holds.ts';
 import { drainingLine, onceDone } from './stop-policy.ts';
 
 const RANK: Readonly<Record<StopSignal['kind'], number>> = Object.freeze({
@@ -120,6 +120,7 @@ export function controlStep(
       previous: memory.signal,
     });
     const capped = steps.capsReached({ state: context.cell.get(), now });
+    await task.use(contained(context, 'team-stop', () => teamStopStep(context, teamStop, now)));
     await task.use(contained(context, 'breakers', () => breakerStep(context, now)));
     await task.use(contained(context, 'fatal', () => fatalStep(context, memory, now)));
     const update = await task.use(

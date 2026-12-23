@@ -62,9 +62,6 @@ export function stopKind(input: StopKindInput): StopSignal {
     input.previous,
     signalOf(input.signals.sigint + input.signals.sigterm),
     fileSignal(input.stopFile),
-    input.teamStop === undefined
-      ? undefined
-      : { kind: 'drain', by: 'sweep-log', reason: 'drain', why: input.teamStop },
     input.onceDone
       ? { kind: 'drain', by: undefined, reason: 'once', why: 'every slot did its run' }
       : undefined,
@@ -123,11 +120,45 @@ export function capsReached(input: {
   return itemCap(state);
 }
 
+export function markerHeadsOf(texts: ReadonlyMap<string, string>): readonly string[] {
+  const heads = new Set<string>();
+  for (const [key, text] of texts) {
+    heads.add(key.toUpperCase());
+    const found = /`([A-Z][A-Z0-9-]+)\b/u.exec(text)?.[1];
+    if (found !== undefined) heads.add(found);
+  }
+  return [...heads];
+}
+
+function unfenced(body: string): string {
+  let inside = false;
+  const lines: string[] = [];
+  for (const line of body.split(/\r?\n/u)) {
+    if (line.trimStart().startsWith('```')) {
+      inside = !inside;
+      lines.push('');
+    } else {
+      lines.push(inside ? '' : line);
+    }
+  }
+  return lines.join('\n');
+}
+
+function isMarkerBody(body: string, heads: readonly string[]): boolean {
+  return body
+    .split(/\r?\n/u)
+    .some((line) => heads.some((head) => line === head || line.startsWith(`${head} `)));
+}
+
 export function teamStopLine(
   comments: readonly { readonly body: string; readonly trusted: boolean }[],
   prefix: string,
+  heads: readonly string[] = [],
 ): string | undefined {
-  return stopOrderOf(comments, prefix);
+  const plain = comments
+    .filter((comment) => !isMarkerBody(comment.body, heads))
+    .map((comment) => ({ ...comment, body: unfenced(comment.body) }));
+  return stopOrderOf(plain, prefix);
 }
 
 export function mayLiftHold(input: {

@@ -152,7 +152,10 @@ export interface Steps {
     readonly claimed: Claimed;
     readonly onEnd: (end: BeatEnd) => void;
   }) => BeatHandle;
-  readTeamStop: (input: { readonly now: number }) => Op<string | undefined>;
+  readTeamStop: (input: {
+    readonly now: number;
+    readonly full?: boolean;
+  }) => Op<string | undefined>;
   stopKind: (input: StopKindInput) => StopSignal;
   capsReached: (input: {
     readonly state: DirectorState;

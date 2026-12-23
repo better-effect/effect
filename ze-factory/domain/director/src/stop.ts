@@ -1,7 +1,12 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { CORE_LABELS, TEAM_STOP_READ_EVERY_MS, isoOf } from '@better-effect/zf-model';
-import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
+import type {
+  StateError,
+  DirectorState,
+  SlotRecord,
+  TrackerComment,
+} from '@better-effect/zf-model';
 import type { IssueTrackerPort, StopFilePort } from '@better-effect/zf-ports';
 import { resolvePending } from '@better-effect/zf-claims';
 import { finishStopped } from './stop-release.ts';
@@ -57,30 +62,73 @@ function byAge(
   return age === 0 ? a.id - b.id : age;
 }
 
+const FULL_READ_EVERY_MS = 3_600_000;
+
+function newestUpdate(
+  comments: readonly { readonly updatedAt: string }[],
+  old: string | undefined,
+) {
+  let newest = old;
+  for (const comment of comments) {
+    if (newest === undefined || comment.updatedAt > newest) newest = comment.updatedAt;
+  }
+  return newest;
+}
+
+function fullDue(memory: StopMemory, now: number): boolean {
+  const { teamReadSince, teamFullAt } = memory;
+  return (
+    teamReadSince === undefined ||
+    teamFullAt === undefined ||
+    now - teamFullAt >= FULL_READ_EVERY_MS
+  );
+}
+
+interface TeamPorts {
+  readonly tracker: IssueTrackerPort;
+  readonly state: StateCell;
+  readonly clock: Clock;
+  readonly memory: StopMemory;
+  readonly markerHeads: readonly string[];
+}
+
+function fetchTeam(
+  ports: TeamPorts,
+  whole: boolean,
+): Op<{ readonly body: string; readonly comments: readonly TrackerComment[] } | undefined> {
+  return op('stop-fetch-team')(async (ctx) => {
+    const { issue } = ports.state.get().sweepLog;
+    const read = await ctx.use(settle(ports.tracker.issue(issue)));
+    if (read.kind !== 'ok') return undefined;
+    const since = whole ? undefined : ports.memory.teamReadSince;
+    const listed = await ctx.use(settle(ports.tracker.comments(issue, since)));
+    return listed.kind === 'ok' ? { body: read.value.body, comments: listed.value } : undefined;
+  });
+}
+
 export function readTeamStop(
-  ports: {
-    readonly tracker: IssueTrackerPort;
-    readonly state: StateCell;
-    readonly clock: Clock;
-    readonly memory: StopMemory;
-  },
-  input: { readonly now: number },
+  ports: TeamPorts,
+  input: { readonly now: number; readonly full?: boolean },
 ): Op<string | undefined> {
   return op('stop-read-team-stop')(async (ctx) => {
     const { memory } = ports;
     const last = memory.lastTeamReadAt;
-    if (last !== undefined && input.now - last < TEAM_STOP_READ_EVERY_MS) return memory.teamStop;
-    const state = ports.state.get();
-    const read = await ctx.use(settle(ports.tracker.issue(state.sweepLog.issue)));
-    if (read.kind !== 'ok') return memory.teamStop;
-    const listed = await ctx.use(settle(ports.tracker.comments(state.sweepLog.issue)));
-    if (listed.kind !== 'ok') return memory.teamStop;
+    const forced = input.full === true;
+    if (!forced && last !== undefined && input.now - last < TEAM_STOP_READ_EVERY_MS) {
+      return memory.teamStop;
+    }
+    const whole = forced || fullDue(memory, input.now);
+    const fetched = await ctx.use(fetchTeam(ports, whole));
+    if (fetched === undefined) return memory.teamStop;
     memory.lastTeamReadAt = input.now;
-    const oldestFirst = listed.value.toSorted(byAge);
-    memory.teamStop = teamStopLine(
-      [{ body: read.value.body, trusted: true }, ...oldestFirst],
-      state.prefix,
+    memory.teamReadSince = newestUpdate(fetched.comments, whole ? undefined : memory.teamReadSince);
+    const found = teamStopLine(
+      [{ body: fetched.body, trusted: true }, ...fetched.comments.toSorted(byAge)],
+      ports.state.get().prefix,
+      ports.markerHeads,
     );
+    if (whole) memory.teamFullAt = input.now;
+    memory.teamStop = whole ? found : (found ?? memory.teamStop);
     return memory.teamStop;
   });
 }

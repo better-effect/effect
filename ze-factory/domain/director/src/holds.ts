@@ -145,6 +145,7 @@ function ownProbe(
 ): Op<ProbeResult, unknown> {
   if (record.cause === 'core-down') return coreProbe(context, memory);
   if (record.cause === 'state-unwritable') return stateProbe(context);
+  if (record.cause === 'team-stop') return teamStopProbe(context, now);
   return context.steps.probeHold({ record, now });
 }
 
@@ -431,5 +432,29 @@ export function faultStep(context: LoopContext, memory: LoopMemory): Op<void, St
         detail: { step: fault.slice(0, 300), inRow: 0 },
       });
     }
+  });
+}
+
+function teamStopProbe(context: LoopContext, now: number): Op<ProbeResult> {
+  return op('holds-team-stop-probe')(async (task) => {
+    const line = await task.use(context.steps.readTeamStop({ now, full: true }));
+    return line === undefined ? { kind: 'passed' } : { kind: 'failed', evidence: line };
+  });
+}
+
+export function teamStopStep(
+  context: LoopContext,
+  line: string | undefined,
+  now: number,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-team-stop')(async (task) => {
+    if (line === undefined) return;
+    const held = holdsOf(context.cell.get()).some(
+      (record) => record.scope === 'runner' && record.cause === 'team-stop',
+    );
+    if (held) return;
+    await task.use(
+      startHolds(context, [{ scope: 'runner', cause: 'team-stop', evidence: line }], now),
+    );
   });
 }
