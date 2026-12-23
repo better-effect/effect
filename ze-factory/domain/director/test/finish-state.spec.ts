@@ -292,4 +292,78 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(person.cooldowns).toStrictEqual([]);
     expect(person.counters).toStrictEqual(start().counters);
   });
+
+  it('[FST-19] a completed end that moved a stage wakes every other free worker slot (valid)', () => {
+    const later = isoOf(NOW + HOUR);
+    const state = sampleState({
+      slots: [
+        sampleSlot({ slot: SLOT, run: sampleRun({ issue: SAMPLE_ISSUE }) }),
+        sampleSlot({ slot: 'mbp-worker-2', phase: 'free', run: null, nextPickAt: later }),
+        sampleSlot({ slot: 'mbp-worker-3', phase: 'free', run: null, nextPickAt: null }),
+      ],
+    });
+    const end: AfterEnd = {
+      outcome: 'handed-off',
+      released: 'handoff',
+      made: false,
+      cause: undefined,
+      kept: false,
+      moved: true,
+      stage: 'red',
+    };
+    const next = afterRun(state, SLOT, end, NOW, 1_800_000, 1, ITEM_FAILURE_WINDOW_MS, END_WINDOWS);
+    expect(next.slots.map((slot) => slot.nextPickAt)).toStrictEqual([null, isoOf(NOW), isoOf(NOW)]);
+  });
+
+  it('[FST-20] a failed end, and an end that moved nothing, wake nothing (invalid)', () => {
+    const later = isoOf(NOW + HOUR);
+    const state = sampleState({
+      slots: [
+        sampleSlot({ slot: SLOT, run: sampleRun({ issue: SAMPLE_ISSUE }) }),
+        sampleSlot({ slot: 'mbp-worker-2', phase: 'free', run: null, nextPickAt: later }),
+      ],
+    });
+    const base: AfterEnd = {
+      outcome: 'completed',
+      released: 'done',
+      made: false,
+      cause: undefined,
+      kept: false,
+      moved: false,
+      stage: 'red',
+    };
+    const args = [NOW, 1_800_000, 1, ITEM_FAILURE_WINDOW_MS, END_WINDOWS] as const;
+    const unmoved = afterRun(state, SLOT, base, ...args);
+    const failed = afterRun(state, SLOT, { ...base, moved: true, outcome: 'failed' }, ...args);
+    expect(unmoved.slots[1]?.nextPickAt).toBe(later);
+    expect(failed.slots[1]?.nextPickAt).toBe(later);
+  });
+
+  it('[FST-21] a slot with a run, a retired job slot and an already due slot are not touched (exceptional)', () => {
+    const due = isoOf(NOW - HOUR);
+    const state = sampleState({
+      slots: [
+        sampleSlot({ slot: SLOT, run: sampleRun({ issue: SAMPLE_ISSUE }) }),
+        sampleSlot({
+          slot: 'mbp-worker-2',
+          phase: 'running',
+          run: sampleRun({ issue: 9 }),
+          nextPickAt: isoOf(NOW + HOUR),
+        }),
+        sampleSlot({ slot: 'mbp-worker-3', phase: 'free', run: null, nextPickAt: due }),
+      ],
+    });
+    const end: AfterEnd = {
+      outcome: 'completed',
+      released: 'done',
+      made: false,
+      cause: undefined,
+      kept: false,
+      moved: true,
+      stage: 'red',
+    };
+    const next = afterRun(state, SLOT, end, NOW, 1_800_000, 1, ITEM_FAILURE_WINDOW_MS, END_WINDOWS);
+    expect(next.slots[1]?.nextPickAt).toBe(isoOf(NOW + HOUR));
+    expect(next.slots[2]?.nextPickAt).toBe(due);
+  });
 });

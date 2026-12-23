@@ -5,6 +5,7 @@ import type {
   Outcome,
   ReleaseReason,
   RunEndClass,
+  SlotRecord,
 } from '@better-effect/zf-model';
 import {
   CAP_DRAIN_CAUSE,
@@ -262,6 +263,19 @@ function countersAfter(
   return gateFaultsAfter(base, end, issue);
 }
 
+const WAKING: readonly string[] = Object.freeze(['completed', 'handed-off']);
+
+function wakesOthers(end: AfterEnd): boolean {
+  return end.moved && WAKING.includes(end.outcome);
+}
+
+function woken(item: SlotRecord, now: number, wake: boolean): SlotRecord {
+  if (!wake) return item;
+  const idle = item.role === 'worker' && item.phase === 'free' && item.run === null;
+  const later = item.nextPickAt === null || Date.parse(item.nextPickAt) > now;
+  return idle && later ? { ...item, nextPickAt: isoOf(now) } : item;
+}
+
 export function afterRun(
   state: DirectorState,
   slot: string,
@@ -288,7 +302,7 @@ export function afterRun(
             failedInRow: slotFailureOf(end, item.failedInRow),
             nextPickAt: end.kept ? isoOf(now + breakerMs) : item.nextPickAt,
           }
-        : item,
+        : woken(item, now, wakesOthers(end)),
     ),
   };
 }
