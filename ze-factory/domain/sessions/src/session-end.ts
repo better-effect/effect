@@ -4,8 +4,10 @@ import { CORE_CODES, CORE_LABELS, slotParked, tried } from '@better-effect/zf-mo
 import type { StateError } from '@better-effect/zf-model';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
 import { holdsOf, patchSlot } from '@better-effect/zf-state';
+import { showsDialog } from './dialogs.ts';
 import { shellUp } from './session-occupant.ts';
 import {
+  POLL_MS,
   endHarness,
   holdKey,
   nowIso,
@@ -21,6 +23,7 @@ import type { EndInput, EndOutcome } from './session-types.ts';
 import { whereLabel } from './slots.ts';
 
 export const END_ROUNDS = 2;
+const CLOSE_PANE: readonly string[] = Object.freeze(['esc']);
 
 type Seen =
   | { readonly kind: 'agent'; readonly harness: string }
@@ -81,11 +84,25 @@ function seen(deps: SessionDeps, slot: string): Op<Seen> {
   });
 }
 
+function paneClosed(deps: SessionDeps, slot: string): Op<void> {
+  return op('end-close-pane')(async (ctx) => {
+    const found = await ctx.use(tried(deps.core.agent(slot)));
+    if (!found.ok || found.value === undefined || found.value.status === 'blocked') return;
+    const screen = await ctx.use(tried(deps.core.read(slot)));
+    if (!screen.ok || showsDialog(screen.value)) return;
+    const sent = await ctx.use(tried(deps.core.keys(slot, CLOSE_PANE)));
+    if (!sent.ok) return;
+    say(deps, slot, 'session-end-pane-closed', {});
+    await deps.clock.sleep(POLL_MS, { signal: ctx.signal });
+  });
+}
+
 function exited(deps: SessionDeps, slot: string, harness: string): Op<boolean> {
   return op('end-exit-rounds')(async (ctx) => {
     const id = deps.harnesses.find((each) => each.id === harness)?.id;
     if (id === undefined) return false;
     for (let round = 0; round < deps.times.endRounds; round += 1) {
+      if (round > 0) await ctx.use(paneClosed(deps, slot));
       if (await ctx.use(endHarness(deps, { target: slot, harness: id }))) return true;
     }
     return false;

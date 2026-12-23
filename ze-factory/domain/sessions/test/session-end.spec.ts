@@ -366,4 +366,78 @@ describe('session end: unit tests generated from this BDD description: Given a s
     expect(counted(two)).toBeGreaterThan(0);
     expect(counted(three)).toBeGreaterThan(counted(two));
   });
+
+  it('[ADEN-37] a harness with an open side pane ignores the first exit keys, gets one Esc that closes the pane, and exits on the second round (valid)', async () => {
+    const pressed: (readonly string[])[] = [];
+    let open = true;
+    const rig = rigOf(usedSlot(), agentOf({}, 'codex'), {
+      wrap: (base) => ({
+        ...base,
+        keys: (target, group) => {
+          pressed.push(group);
+          if (group.includes('esc')) open = false;
+          return open || group.includes('esc')
+            ? async () => Promise.resolve(ok(undefined))
+            : base.keys(target, group);
+        },
+      }),
+    });
+    rig.core.setScreen(FIRST, 'a long answer\nesc close · c copy path · p show path');
+    const result = await end(rig);
+    expect(valueOf(result)).toBe('ended');
+    expect(pressed).toStrictEqual([['ctrl+c', 'ctrl+c'], ['esc'], ['ctrl+c', 'ctrl+c']]);
+    expect(eventNames(rig)).toContain('session-end-pane-closed');
+    expect(rig.cell.get().slots[0]?.session.state).toBe('cleared');
+  });
+
+  it('[ADEN-38] a harness that shows an approval dialog or is blocked gets no Esc between the rounds, and the slot needs a person (invalid)', async () => {
+    const stuckWith = (pressed: (readonly string[])[]): Partial<RigOptions> => ({
+      wrap: (base) => ({
+        ...base,
+        keys: (_target, group) => {
+          pressed.push(group);
+          return async () => Promise.resolve(ok(undefined));
+        },
+      }),
+    });
+    const atDialog: (readonly string[])[] = [];
+    const dialog = rigOf(usedSlot(), agentOf(), stuckWith(atDialog));
+    dialog.core.setScreen(FIRST, 'Do you want to proceed?\n❯ 1. Yes\n  2. No');
+    expect(valueOf(await end(dialog))).toBe('needs-person');
+    expect(atDialog.flat()).not.toContain('esc');
+    const atBlocked: (readonly string[])[] = [];
+    const blocked = rigOf(usedSlot(), agentOf({ status: 'blocked' }), stuckWith(atBlocked));
+    expect(valueOf(await end(blocked))).toBe('needs-person');
+    expect(atBlocked.flat()).not.toContain('esc');
+    expect(eventNames(blocked)).not.toContain('session-end-pane-closed');
+  });
+
+  it('[ADEN-39] a screen read that fails between the rounds sends no Esc, and a harness that stays after the Esc needs a person (exceptional)', async () => {
+    const pressed: (readonly string[])[] = [];
+    const unread = rigOf(usedSlot(), agentOf(), {
+      wrap: (base) => ({
+        ...base,
+        read: () => failing(CORE_CODES.noAnswer),
+        keys: (_target, group) => {
+          pressed.push(group);
+          return async () => Promise.resolve(ok(undefined));
+        },
+      }),
+    });
+    expect(valueOf(await end(unread))).toBe('needs-person');
+    expect(pressed.flat()).not.toContain('esc');
+    const kept: (readonly string[])[] = [];
+    const stays = rigOf(usedSlot(), agentOf(), {
+      wrap: (base) => ({
+        ...base,
+        keys: (_target, group) => {
+          kept.push(group);
+          return async () => Promise.resolve(ok(undefined));
+        },
+      }),
+    });
+    expect(valueOf(await end(stays))).toBe('needs-person');
+    expect(kept.filter((group) => group.includes('esc'))).toHaveLength(1);
+    expect(stays.cell.get().slots[0]?.session.state).toBe('needs-person');
+  });
 });
