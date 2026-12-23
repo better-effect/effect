@@ -8,14 +8,18 @@ This is the one order of the pick list. Every other file that sorts candidates l
 - A PR has the effective priority of the issue that it closes.
 - Nothing else changes the effective priority. Time does not raise it. A skip does not raise it. The priority of an issue that it blocks does not raise it: a P2 blocker of a P0 issue sorts as P2. To move it up, raise its label.
 
+## A conflict first
+
+- A ready PR (not a draft) that conflicts with the main branch comes before every other line. It blocks its own merge and often the merges after it. Among such lines, the keys below decide. A line of a claim of your own slot still comes first ("Use the list").
+
 ## The keys
 
-Compare two lines key by key, in this order. The first key in which they differ decides. The later keys do not count. This is the order of <action>pick:next</action>.
+Compare the other lines key by key, in this order. The first key in which they differ decides. The later keys do not count. This is the order of <action>pick:next</action>.
 
 1. Open PR: a line whose issue has an open PR comes before a line without one.
 2. Held: a line that is not held comes before a held line. A line is held when it is new work and the stages after it are full. New work is a plan or a RED with no open PR and an effective priority below P0. A new plan is held while plan review holds as many issues as <fact>limits:wip-plan</fact> or more. A new RED is held while the four code stages hold as many issues as <fact>limits:wip-code</fact> or more. The WIP limits file says how to count. A hotfix or a P0 line is never held. A held line is still listed when no other line is free.
 3. Effective priority: the higher priority comes first.
-4. Stage: the stage closest to done comes first. The order is merge, code review, green, red review, red, plan review, plan.
+4. Stage: the stage closest to done comes first. The order is decide, merge, code review, green, red review, red, plan review, plan.
 5. Blocking: the issue that blocks more issues in the tracker comes first.
 6. Age: the issue with the earlier creation time comes first.
 
@@ -35,7 +39,7 @@ Compare two lines key by key, in this order. The first key in which they differ 
 
 ## Explain an order
 
-- To explain why one line comes before another, name the first key in which they differ, with the value of each line. Example: `#12 before #40: open PR before no open PR`. Do not name a later key.
+- To explain why one line comes before another, name the first key in which they differ, with the value of each line. Example: `#<a> before #<b>: open PR before no open PR`. Do not name a later key.
 
 ## Use the list
 
@@ -44,6 +48,6 @@ Compare two lines key by key, in this order. The first key in which they differ 
 
 <setup>
 
-- `ai-sdlc/setup/pick.md`
+- `ai-sdlc/repository/setup/pick.md`
 
 </setup>

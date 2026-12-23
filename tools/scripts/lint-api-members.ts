@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import type { PublicApi } from './lint-api-model.ts';
+import type { PublicApi } from './lint-api-types.ts';
 import { isHidden } from './lint-api-symbols.ts';
 import type { EntryExport } from './lint-api-symbols.ts';
 import { DEPENDENCY_SEGMENT } from './lint-api/bytes-walk.ts';

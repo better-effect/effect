@@ -12,6 +12,7 @@
 - Approved, and one of those stands open: set the status to pending.
 - Changes requested: set the status to failure.
 - Replace any earlier status on that commit.
+- After a success: re-run the CI jobs of that commit with <action>tracker:rerun-verdict</action>. A status starts no CI run, so the `Verdict` job stays red, and the PR cannot enter the merge queue, until it runs again.
 
 </do>
 

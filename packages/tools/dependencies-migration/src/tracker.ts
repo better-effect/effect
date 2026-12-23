@@ -1,68 +1,77 @@
-import { causeOf, err, ok } from '@better-effect/kernel';
-import type { SyncResult } from '@better-effect/kernel';
-import { errorMessage, isRecord } from '@better-effect/kernel/guards';
+import { map, orElse } from '@better-effect/core';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
+import { retry } from '@better-effect/schedule';
 import { parseJson } from '@better-effect/tools-io';
-import { gh, PickError } from '@better-effect/tools-pick';
-import { pause } from './airlocks/gh.ts';
+import { ghCall, PickError } from '@better-effect/tools-pick';
+import type { GhFailure } from '@better-effect/tools-pick';
 import type { Link, OpenIssue } from './migration.ts';
 
 export const PAGE = 'per_page=100';
 export const OPEN_ISSUE_FIELDS =
   '.[] | select(.pull_request == null) | {number, body: (.body // "")}';
 export const NUMBER_FIELDS = '.[].number';
-export const RATE_LIMIT_TEXT = 'rate limit';
-export const RATE_LIMIT_WAIT = 60;
-export const POST_WAIT = 1;
+export const RATE_LIMIT_WAIT = 60_000;
+export const POST_WAIT = 1_000;
 export const POST_TRIES = 3;
-
-type Step<A> = SyncResult<A, PickError>;
 
 function lines(output: string): readonly string[] {
   return output.split('\n').filter((line) => line.trim() !== '');
 }
 
-export function openIssues(repository: string): Step<readonly OpenIssue[]> {
-  const out = gh([
-    'api',
-    '--paginate',
-    `repos/${repository}/issues?state=open&${PAGE}`,
-    '--jq',
-    OPEN_ISSUE_FIELDS,
-  ]);
-  if (out.kind !== 'ok') return out;
-  const found: OpenIssue[] = [];
-  for (const line of lines(out.value)) {
-    const parsed = parseJson(line);
-    if (parsed.kind !== 'ok')
-      return err(new PickError({ message: `unreadable gh output: ${line}` }));
-    const row = parsed.value;
-    if (!isRecord(row)) continue;
-    const number = row['number'];
-    const body = row['body'];
-    if (typeof number === 'number')
-      found.push({ number, body: typeof body === 'string' ? body : '' });
-  }
-  return ok(found);
+export function openIssues(repository: string): Op<readonly OpenIssue[], GhFailure> {
+  return op<{ errors: GhFailure }>('open-issues')(async (ctx) => {
+    const out = await ctx.use(
+      ghCall([
+        'api',
+        '--paginate',
+        `repos/${repository}/issues?state=open&${PAGE}`,
+        '--jq',
+        OPEN_ISSUE_FIELDS,
+      ]),
+    );
+    const found: OpenIssue[] = [];
+    for (const line of lines(out)) {
+      const parsed = parseJson(line);
+      if (parsed.kind !== 'ok') {
+        return ctx.fail(new PickError({ message: `unreadable gh output: ${line}` }));
+      }
+      const row = parsed.value;
+      if (!isRecord(row)) continue;
+      const number = row['number'];
+      const body = row['body'];
+      if (typeof number === 'number')
+        found.push({ number, body: typeof body === 'string' ? body : '' });
+    }
+    return found;
+  });
 }
 
-export function existingBlockers(repository: string, issue: number): ReadonlySet<number> {
-  const out = gh([
-    'api',
-    '--paginate',
-    `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
-    '--jq',
-    NUMBER_FIELDS,
-  ]);
-  return new Set(out.kind === 'ok' ? lines(out.value).map(Number) : []);
+export function existingBlockers(repository: string, issue: number): Op<ReadonlySet<number>> {
+  return orElse(
+    map(
+      ghCall([
+        'api',
+        '--paginate',
+        `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
+        '--jq',
+        NUMBER_FIELDS,
+      ]),
+      (out): ReadonlySet<number> => new Set(lines(out).map(Number)),
+    ),
+    () => op('no-blockers')(async () => Promise.resolve<ReadonlySet<number>>(new Set())),
+  );
 }
 
-export function issueId(repository: string, issue: number): Step<string> {
-  const out = gh(['api', `repos/${repository}/issues/${String(issue)}`, '--jq', '.id']);
-  return out.kind === 'ok' ? ok(out.value.trim()) : out;
+export function issueId(repository: string, issue: number): Op<string, GhFailure> {
+  return map(ghCall(['api', `repos/${repository}/issues/${String(issue)}`, '--jq', '.id']), (out) =>
+    out.trim(),
+  );
 }
 
-function postLink(repository: string, link: Link, id: string): Step<string> {
-  return gh([
+function postLink(repository: string, link: Link, id: string): Op<string, GhFailure> {
+  return ghCall([
     'api',
     '-X',
     'POST',
@@ -75,11 +84,10 @@ function postLink(repository: string, link: Link, id: string): Step<string> {
 }
 
 export interface Tracker {
-  readonly openIssues: (repository: string) => Step<readonly OpenIssue[]>;
-  readonly existingBlockers: (repository: string, issue: number) => ReadonlySet<number>;
-  readonly issueId: (repository: string, issue: number) => Step<string>;
-  readonly post: (repository: string, link: Link, id: string) => Step<string>;
-  readonly pause: (seconds: number) => void;
+  readonly openIssues: (repository: string) => Op<readonly OpenIssue[], GhFailure>;
+  readonly existingBlockers: (repository: string, issue: number) => Op<ReadonlySet<number>>;
+  readonly issueId: (repository: string, issue: number) => Op<string, GhFailure>;
+  readonly post: (repository: string, link: Link, id: string) => Op<string, GhFailure>;
 }
 
 export const TRACKER: Tracker = Object.freeze({
@@ -87,9 +95,6 @@ export const TRACKER: Tracker = Object.freeze({
   existingBlockers,
   issueId,
   post: postLink,
-  pause: (seconds: number) => {
-    pause(seconds);
-  },
 });
 
 export function addLink(
@@ -97,16 +102,16 @@ export function addLink(
   repository: string,
   link: Link,
   id: string,
-): Step<string> {
-  let last: Step<string> = err(new PickError({ message: 'not tried' }));
-  for (let attempt = 0; attempt < POST_TRIES; attempt += 1) {
-    last = tracker.post(repository, link, id);
-    if (last.kind === 'ok') {
-      tracker.pause(POST_WAIT);
-      return last;
-    }
-    if (!errorMessage(causeOf(last)).includes(RATE_LIMIT_TEXT)) return last;
-    tracker.pause(RATE_LIMIT_WAIT);
-  }
-  return last;
+): Op<string, GhFailure> {
+  return op<{ errors: GhFailure }>('add-link')(async (ctx) => {
+    const posted = await ctx.use(
+      retry(tracker.post(repository, link, id), {
+        times: POST_TRIES - 1,
+        delay: RATE_LIMIT_WAIT,
+        retryOnError: 'GhRateLimitError',
+      }),
+    );
+    await ctx.sleep(POST_WAIT);
+    return posted;
+  });
 }

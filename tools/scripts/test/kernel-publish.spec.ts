@@ -2,11 +2,11 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { parseJson, readText, runCommand } from '../airlocks/script-io.ts';
+import { parseJson, readText, runCommand } from '@better-effect/tools-io/script-io';
 import { field } from '../api-report-settings.ts';
 import { listPublishable } from '../pack-offline.ts';
-import { checkPackages } from '../package-check.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { checkPackages } from '../../../packages/tools/package-check/src/index.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES_ROOT = path.join(REPOSITORY_ROOT, 'packages');

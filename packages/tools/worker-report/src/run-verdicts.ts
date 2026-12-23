@@ -11,6 +11,8 @@ export const LIVE_STATUSES: readonly string[] = Object.freeze([
 export const BROKEN_STATUSES: readonly string[] = Object.freeze(['failed', 'interrupted']);
 export const DONE_STATUS = 'completed';
 export const CUT_MARK = '…';
+const WAIT_WORDS: readonly string[] = Object.freeze(['sleep', 'wait']);
+const COMMAND_WORD = Object.freeze(/"(?:command|bash_command|cmd)":\[?"(?<word>[\w.-]+)/u);
 
 function isLimited(runs: SlotRuns, now: number): boolean {
   if ((runs.snoozedUntil ?? 0) > now) return true;
@@ -75,12 +77,27 @@ export function isEndedEarly(
   return short && sameRun && session.counts.toolCalls <= limits.endedEarlyTools;
 }
 
+function waitWordOf(detail: string): string | undefined {
+  return COMMAND_WORD.exec(detail)?.groups?.['word'];
+}
+
+function isWaitName(name: string): boolean {
+  return name === 'sleep' || name === 'wait' || name.endsWith('_wait');
+}
+
+function isWait(name: string, detail: string): boolean {
+  if (isWaitName(name)) return true;
+  const word = waitWordOf(detail);
+  return word !== undefined && WAIT_WORDS.includes(word);
+}
+
 export function loopOf(session: SessionTelemetry, limits: DiagnosisLimits): Verdict | undefined {
   const tools = session.slow.slowestTools;
   const [first] = tools;
   if (first === undefined || tools.length < limits.looping) return undefined;
   if (session.counts.toolCalls < limits.loopingCalls) return undefined;
   if (first.detail === '' || first.detail.endsWith(CUT_MARK)) return undefined;
+  if (isWait(first.name, first.detail)) return undefined;
   const same = tools.every((tool) => tool.name === first.name && tool.detail === first.detail);
   return same ? { kind: 'looping', tool: first.name, repeats: tools.length } : undefined;
 }

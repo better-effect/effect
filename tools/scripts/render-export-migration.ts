@@ -19,7 +19,7 @@ import {
   text,
 } from './render-export-parse.ts';
 import type { ExportRow, Group, GuideLink, ModuleDoc } from './render-export-parse.ts';
-import { isUnknownList } from './unknown-list.ts';
+import { isUnknownList } from '@better-effect/tools-io/unknown-list';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export { GUIDE_FILE, idsIn, OUT_DIR, parseBundle, splitRow } from './render-export-parse.ts';

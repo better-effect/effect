@@ -12,7 +12,7 @@ import {
   renderPackage,
   renderUpgrade,
 } from '../api-map.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 let root = '';
 const write = (file: string, content: string): string => {

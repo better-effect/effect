@@ -6,7 +6,7 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { main } from '../export-drift-report.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { isolateGit, restoreEnvironment } from './support/export-drift-environment.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');

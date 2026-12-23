@@ -4,7 +4,7 @@ import { main } from '../export-paths.ts';
 import { findingsOf } from '../export-paths-model.ts';
 import type { MappingFacts } from '../export-paths-model.ts';
 import type { ExportRow, ModuleDoc } from '../render-export-parse.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 

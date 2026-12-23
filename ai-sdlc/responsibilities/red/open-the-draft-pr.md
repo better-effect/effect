@@ -6,6 +6,17 @@
 
 </when>
 
+<contract>
+
+- changes:
+  - pull-request: a draft PR of the issue, or the adopted PR as a draft.
+  - push: the test commit, to the branch of an adopted PR.
+  - pr-body-line: the body lines, in an adopted PR.
+  - dependency: on the issue of the other open process PR.
+- retry: read-back: the PRs of the work branch, the remote head before a push, the PR body before a line, and the dependencies of the issue.
+
+</contract>
+
 <do>
 
 - When the change is to a process doc and another open PR changes one: open no PR. Make your issue depend on the other one, and hand off.

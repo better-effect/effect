@@ -8,6 +8,7 @@ export const PUBLIC_ENTRIES: readonly string[] = Object.freeze([
   'packages/kernel/src/index.ts',
   'packages/kernel/src/internal/index.ts',
   'packages/schema/src/index.ts',
+  'packages/sync/src/index.ts',
 ]);
 
 export const NO_PUBLIC_EXPORTS: PublicExports = Object.freeze({});

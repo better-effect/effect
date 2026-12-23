@@ -3,7 +3,7 @@ import path from 'node:path';
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { ApiMapError } from './api-map-error.ts';
-import { readBytes } from './airlocks/script-io.ts';
+import { readBytes } from '@better-effect/tools-io/script-io';
 
 export const REGENERATE_COMMAND = 'pnpm nx run tools:api-map';
 export const PAGE_SUFFIX = '.md';

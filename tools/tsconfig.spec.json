@@ -35,7 +35,12 @@
     "../packages/tools/entry/src/**/*.ts",
     "../packages/tools/io/src/**/*.ts",
     "../packages/tools/global-changes/src/**/*.ts",
-    "../packages/tools/lint-parity/src/**/*.ts"
+    "../packages/tools/lint-parity/src/**/*.ts",
+    "../packages/tools/package-check/src/**/*.ts",
+    "../packages/tools/repo-checks/test/support/ci-workflow-test-support.ts",
+    "../packages/tools/repo-checks/test/support/nx-input-coverage.ts",
+    "../packages/lint/test/support/effective-rules.ts",
+    "../packages/lint/test/support/catalogue-constants.ts"
   ],
   "references": [{ "path": "./tsconfig.lib.json" }]
 }

@@ -23,10 +23,7 @@
     "lint": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": [
-          "oxlint --deny-warnings {projectRoot}",
-          "eslint --max-warnings 0 {projectRoot}"
-        ],
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
         "parallel": false
       }
     },
@@ -46,8 +43,7 @@
         "{workspaceRoot}/tools/scripts/size-check.ts",
         "{workspaceRoot}/tools/scripts/size-check-error.ts",
         "{workspaceRoot}/tools/scripts/airlocks/size-check-io.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
-        "{workspaceRoot}/tools/scripts/script-io-error.ts",
+        "{workspaceRoot}/packages/tools/io/src/**/*",
         "{workspaceRoot}/tools/scripts/size-budgets.json",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]

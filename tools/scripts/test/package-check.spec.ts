@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 import {
   ADD_EXPORTS,
   ADD_PUBLISH,

@@ -5,6 +5,7 @@ import { attempt } from '../src/airlocks/attempt.ts';
 import { measureBundles, ownRslibScript } from '../src/bench/bundle.ts';
 import { BenchError } from '../src/bench/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const ROOT = '/p';
 const SIDE = { path: ROOT, gitSha: 'aaa111' };
@@ -23,7 +24,7 @@ describe('bench bundling with the CLI rslib', () => {
 
   it('[T-1282] a project without its own rslib is built with the CLI rslib', async () => {
     const world = fakeWorld({ files: { [`${ROOT}/dist/app.mjs`]: OUTPUT } });
-    await measureBundles(SIDE, entries, world.ports, { rslibScript: OWN });
+    await valueOfOp(measureBundles(SIDE, entries, world.ports, { rslibScript: OWN }));
     expect(world.execCalls).toHaveLength(2);
     for (const call of world.execCalls) {
       expect(call.command).toBe('node');
@@ -42,7 +43,7 @@ describe('bench bundling with the CLI rslib', () => {
         [`${ROOT}/dist/app.mjs`]: OUTPUT,
       },
     });
-    await measureBundles(SIDE, entries, world.ports, { rslibScript: OWN });
+    await valueOfOp(measureBundles(SIDE, entries, world.ports, { rslibScript: OWN }));
     expect(world.execCalls[0]).toStrictEqual({
       command: 'pnpm',
       args: ['exec', 'rslib', 'build'],
@@ -55,10 +56,12 @@ describe('bench bundling with the CLI rslib', () => {
       files: { [`${ROOT}/dist/app.mjs`]: OUTPUT },
       exec: () => ({ code: 1, stdout: '', stderr: 'boom' }),
     });
-    const error = await failureOf(measureBundles(SIDE, entries, world.ports, { rslibScript: OWN }));
+    const error = await failureOf(
+      valueOfOp(measureBundles(SIDE, entries, world.ports, { rslibScript: OWN })),
+    );
     expect(error?.code).toBe('build/failed');
     expect(error?.exitCode).toBe(7);
-    expect(error?.message).toContain('boom');
+    expect(error?.message).toBe('the build exited with code 1: boom');
   });
 
   it("[T-1282] the CLI's rslib script exists", async () => {

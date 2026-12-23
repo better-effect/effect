@@ -27,7 +27,7 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/sources.md`
+- `ai-sdlc/repository/knowledge/sources.md`
 - `ai-sdlc/common-knowledge/places/decision-log.md`
 
 </knowledge>

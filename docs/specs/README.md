@@ -1,6 +1,6 @@
 # Specs
 
-The API specs (`api-sources/`: `.d.ts`, examples and type tests), the behaviour spec and ledger, and `out-of-scope.json`.
+The API specs (`api-sources/`: `.d.ts`, examples and type tests), and the behaviour spec and ledger.
 
 This folder is the master (owner decision DL-270, 4 Dec 2026): code lives only in GitHub, and Drive keeps prose. The sync activity never writes here.
 

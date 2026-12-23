@@ -17,11 +17,12 @@ import { panic, settleSync } from '@better-effect/kernel';
 import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { ApiEntry } from '../lint-api.ts';
 import { ManifestError, buildManifest, main, renderLlms } from '../llms.ts';
-import { baseCompilerOptions, programOf } from '../typescript-source.ts';
+import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
 import type { ApiManifest, ManifestExport } from '../llms.ts';
 import { entriesOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import type { FixturePackage } from './support/lint-api-root.ts';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const GUIDE = 'docs/agent-guide/llms-migration.txt';
@@ -139,10 +140,6 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
   rs.restoreAllMocks();
 });
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
 
 function readRecord(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
@@ -320,7 +317,7 @@ describe('llms manifest', () => {
     const root = createFixtureRoot({
       gamma: {
         files: { 'src/index.ts': ONE },
-        packageJson: {
+        manifest: {
           name: '@better-effect/gamma',
           private: true,
           exports: { '.': './src/index.ts' },

@@ -13,7 +13,6 @@ export interface CatalogueRow {
     readonly engine: RuleEngine;
     readonly presets: readonly PresetName[];
     readonly host: readonly LintHost[];
-    readonly internal: readonly InternalSetting[];
     readonly requires?: readonly CompilerFlagNeed[];
     readonly messages: Readonly<Record<string, CatalogueMessage>>;
     readonly status: 'built' | 'backlog';

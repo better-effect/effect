@@ -1,7 +1,7 @@
 import ts from 'typescript';
 import { entryExports, isHidden, relativeFile } from '../lint-api-symbols.ts';
 import type { EntryExport } from '../lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
+import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 
 export const SYNC_TWIN_NAMING_RULE = 'sync-twin-naming';
 

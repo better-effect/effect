@@ -11,7 +11,8 @@
 
 - Check the question against the list of what models never decide.
 - When the question is on that list: stop here. A person decides it.
-- File one decision issue. Give the question, the ranked options, your vendor and the items that wait for it.
+- Set the class of the decision. When it is not reversible, the question is on that list.
+- File one decision issue. Give the question, the options with their ids and evidence in neutral words, the class and the rollback path, your vendor and the items that wait for it.
 - Put the decision issue in the state "decide".
 - Add the decision issue as a dependency of each item that waits for it.
 - Push your work in progress.
@@ -21,6 +22,7 @@
 <do-not>
 
 - Do not pick an option yourself.
+- Do not rank the options or mark the one that you prefer.
 - Do not wait for the picks. Take another item.
 - Do not work around the question.
 
@@ -37,6 +39,7 @@
 
 - `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`
 - `ai-sdlc/common-knowledge/decisions/model-decisions.md`
+- `ai-sdlc/common-knowledge/decisions/decision-policy.md`
 - `ai-sdlc/common-knowledge/questions/question-format.md`
 - `ai-sdlc/common-knowledge/places/decision-log.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
