@@ -60,6 +60,11 @@ function softOf(deps: LaunchDeps, facts: Facts, why: string): SendOutcome {
   return soft(deps, deps.memory, facts.target.key, why);
 }
 
+function startSoft(deps: LaunchDeps, facts: Facts, why: string): SendOutcome {
+  deps.memory.startWhy.set(facts.target.key, why);
+  return softOf(deps, facts, why);
+}
+
 const warmCheck: Check = (deps, facts) => {
   const { key } = facts.target;
   const stored = facts.input.mode.kind === 'order' ? deps.memory.warmOutcomes.get(key) : undefined;
@@ -85,11 +90,16 @@ function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, Stat
     const { record, input } = facts;
     if (record.terminal === null) return softOf(deps, facts, 'no terminal for the slot');
     const tries = deps.memory.starts.get(facts.target.key) ?? 0;
-    if (tries >= deps.times.startTries) return softOf(deps, facts, 'session start tries used');
+    if (tries >= deps.times.startTries) {
+      return failed(
+        'session-not-ready',
+        deps.memory.startWhy.get(facts.target.key) ?? 'session start tries used',
+      );
+    }
     deps.memory.starts.set(facts.target.key, tries + 1);
     deps.memory.launchKeys.delete(input.slot);
     const place = await ctx.use(deps.placeOf(input.slot));
-    if (place === undefined) return softOf(deps, facts, 'no folder for the run');
+    if (place === undefined) return startSoft(deps, facts, 'no folder for the run');
     const started = await ctx.use(
       startSession(deps, {
         slot: input.slot,
@@ -112,7 +122,7 @@ function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, Stat
       });
       return undefined;
     }
-    return verdict.kind === 'soft' ? softOf(deps, facts, verdict.why) : verdict;
+    return verdict.kind === 'soft' ? startSoft(deps, facts, verdict.why) : verdict;
   });
 }
 
