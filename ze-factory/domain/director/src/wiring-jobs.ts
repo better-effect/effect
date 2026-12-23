@@ -2,7 +2,7 @@ import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { gapUsage, valueOp } from '@better-effect/zf-model';
-import type { StateError, Usage } from '@better-effect/zf-model';
+import type { FollowUp, StateError, Usage } from '@better-effect/zf-model';
 import { jobIntervals, jobMemory, tickJobs } from '@better-effect/zf-jobs';
 import type { JobMemory, JobPorts, JobUsageInput, PassView } from '@better-effect/zf-jobs';
 import { homeOf } from '@better-effect/zf-model';
@@ -100,6 +100,12 @@ function jobUsageOf(c: WiringContext, input: JobUsageInput): Op<Usage> {
   });
 }
 
+export function jobFollowUpOf(input: Parameters<JobPorts['nudge']>[0]): FollowUp {
+  return input.problemsFile === undefined
+    ? { kind: 'nudge', runId: input.runId, nudge: input.nudge, resultFile: input.resultFile }
+    : { kind: 'refused', runId: input.runId, round: input.nudge, file: input.problemsFile };
+}
+
 export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
   const intervals = jobIntervals(c.knowledge.limitsText);
   return {
@@ -117,11 +123,13 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
       workerReport: ['node', c.deps.tools.worker],
       otelReport: ['node', c.deps.tools.otel],
       hostRules: c.core.workerRules,
+      ...(c.plan.config.intake === undefined ? {} : { intake: c.plan.config.intake }),
     },
     core: c.core,
     intake: {
       board: c.deps.board(c.plan.repository, c.plan.config.trustedLogins).board,
       limits: intakeOf(c.knowledge.limitsText),
+      mayPlan: (slot) => slot.role === 'worker' && (c.plan.flags.states?.includes('plan') ?? true),
     },
     intervals,
     parkPolicy: tuningOf(c).jobPark,
@@ -138,12 +146,7 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
         slot: input.slot,
         ownership: 'own',
         coreId: c.memory.coreID,
-        followUp: {
-          kind: 'nudge',
-          runId: input.runId,
-          nudge: input.nudge,
-          resultFile: input.resultFile,
-        },
+        followUp: jobFollowUpOf(input),
       }),
     observe: (slot) =>
       map(

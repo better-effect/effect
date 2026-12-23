@@ -260,7 +260,7 @@ export function intakeOf(text: string): IntakeLimits | undefined {
   const body = bodyOfKey(text, 'intake');
   const limit = wholeIn(body, /At most (\d+) pickable issues in plan/u);
   const perPlanner = positiveIn(body, /At least (\d+) for each active planner/u);
-  const perPass = positiveIn(body, /At most (\d+) new ones in one /u);
+  const perPass = positiveIn(body, /(\d+) new ones in one /u);
   if (limit === undefined || perPlanner === undefined || perPass === undefined) return undefined;
   return { limit, perPlanner, perPass };
 }

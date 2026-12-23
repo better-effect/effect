@@ -36,6 +36,7 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import { localGatesOf } from './cli-config-gates.ts';
+import { intakeConfigOf } from './cli-config-intake.ts';
 import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
 
 function namesIn(
@@ -252,6 +253,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
     decide: decideOf(root, problems),
+    intake: intakeConfigOf(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),
     planBase: namesOf(root, 'planBase', DEFAULT_PLAN_BASE, problems, (names) => names.length > 0),

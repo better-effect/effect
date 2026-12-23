@@ -19,6 +19,7 @@ export const MINUTE_MS = 60_000;
 export const MIN_PASS_MS = 1_800_000;
 export const DRAIN_PASS_MS = 1_800_000;
 export const MAX_JOB_NUDGES = 1;
+export const RESULT_PROBLEMS_FILE = 'result-problems.md';
 export const JOB_FAILED_LIMIT = 3;
 export const JOB_CONCURRENCY = 4;
 export const PASS_FACTOR = 3;
@@ -59,6 +60,7 @@ export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
     readonly runId: string;
     readonly nudge: number;
     readonly resultFile: string;
+    readonly problemsFile?: string;
   }) => Op<SendOutcome, StateError>;
   readonly observe: (slot: string) => Op<PassView, StateError>;
   readonly clear: (slot: string, proofText: string) => Op<EndOutcome, StateError>;

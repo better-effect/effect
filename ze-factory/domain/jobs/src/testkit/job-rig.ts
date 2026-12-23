@@ -1,6 +1,12 @@
 import { ok, panic, fakeClock } from '@better-effect/kernel';
 import type { FakeClock, Op } from '@better-effect/kernel';
-import type { TrackerComment, DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
+import type {
+  IssueSnapshot,
+  TrackerComment,
+  DirectorState,
+  JobName,
+  SlotRecord,
+} from '@better-effect/zf-model';
 import { leaseMemory } from '../job-lease.ts';
 import type { LeaseMemory, LeasePorts, LeaseSelf } from '../job-lease.ts';
 import { jobLeaseLine } from '@better-effect/zf-process-rules';
@@ -44,10 +50,17 @@ export interface JobNode {
   readonly tracker: TrackerPort;
 }
 
-export function jobWorld(over: { readonly now?: number } = {}): JobWorld {
+export function jobWorld(
+  over: { readonly now?: number; readonly issues?: readonly IssueSnapshot[] } = {},
+): JobWorld {
   const clock = fakeClock({ now: over.now ?? SAMPLE_TIME, sleep: 'virtual' });
   const tracker = fakeTracker(
-    { repository: SAMPLE_REPOSITORY, login: 'octo', sweepLog: SAMPLE_SWEEP_LOG },
+    {
+      repository: SAMPLE_REPOSITORY,
+      login: 'octo',
+      sweepLog: SAMPLE_SWEEP_LOG,
+      ...(over.issues === undefined ? {} : { issues: over.issues }),
+    },
     clock,
   );
   return { clock, tracker, openLog: { number: SAMPLE_SWEEP_LOG } };

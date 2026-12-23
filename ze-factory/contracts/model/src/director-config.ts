@@ -1,3 +1,4 @@
+import type { IntakeConfig } from './intake-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
@@ -213,6 +214,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly sandboxWorkOrders: boolean;
   readonly permissionPrompts: PermissionPromptsConfig;
   readonly decide: DecideConfig;
+  readonly intake?: IntakeConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;

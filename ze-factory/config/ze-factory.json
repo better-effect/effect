@@ -140,5 +140,6 @@
   "sessions": { "notReadySeconds": 300, "startSeconds": 120, "startTries": 2, "endRounds": 2 },
   "tracker": { "callSeconds": 60 },
   "measureMinutes": 10,
-  "base": { "follow": true, "maxLagHours": 12, "installOnMove": true }
+  "base": { "follow": true, "maxLagHours": 12, "installOnMove": true },
+  "intake": { "runnerTakes": true, "skipIdlePass": true }
 }

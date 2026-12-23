@@ -1,11 +1,19 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { RUN_FILES, tried } from '@better-effect/zf-model';
-import type { StateError, RunRecord } from '@better-effect/zf-model';
-import { MAX_JOB_NUDGES, passLimitMs, passStartOf, recordOf } from './job-kit.ts';
+import type { ResultInvalid, StateError, RunRecord } from '@better-effect/zf-model';
+import {
+  MAX_JOB_NUDGES,
+  RESULT_PROBLEMS_FILE,
+  passLimitMs,
+  passStartOf,
+  recordOf,
+} from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
+import { oneLineOf } from './intake-text.ts';
 import { parseJobResult } from './job-order.ts';
+import { resultRules } from './job-order-text.ts';
 import { endPass, failPass } from './job-pass.ts';
 import { sendPass } from './job-run.ts';
 import { patchSlot } from '@better-effect/zf-state';
@@ -23,12 +31,13 @@ export function escPass(ports: JobPorts, slot: string): Op<void> {
   });
 }
 
-function nudgeOnce(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, StateError> {
-  return op<{ errors: StateError }>('job-nudge')(async (ctx) => {
-    if (run.nudges >= MAX_JOB_NUDGES) {
-      await ctx.use(failPass(ports, { ...input, cause: 'no-result' }));
-      return;
-    }
+function sendNudge(
+  ports: JobPorts,
+  input: PassInput,
+  facts: { readonly run: RunRecord; readonly problemsFile?: string },
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-send-nudge')(async (ctx) => {
+    const { run, problemsFile } = facts;
     await ctx.use(
       patchSlot(ports.state, input.slot, (held) => ({
         ...held,
@@ -41,7 +50,64 @@ function nudgeOnce(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, 
         runId: run.runId,
         nudge: run.nudges + 1,
         resultFile: `${run.runDir}/${RUN_FILES.result}`,
+        ...(problemsFile === undefined ? {} : { problemsFile }),
       }),
+    );
+  });
+}
+
+function nudgeOnce(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-nudge')(async (ctx) => {
+    if (run.nudges >= MAX_JOB_NUDGES) {
+      await ctx.use(failPass(ports, { ...input, cause: 'no-result' }));
+      return;
+    }
+    await ctx.use(sendNudge(ports, input, { run }));
+  });
+}
+
+export const PROBLEMS_SHOWN = 5;
+export const PROBLEM_MAX = 200;
+export const INVALID_EVENT = 'job-result-invalid';
+
+function problemsText(problems: readonly string[], runID: string): string {
+  return [
+    '# Your result file is not valid',
+    '',
+    'The runner read result.json and found these problems:',
+    ...problems.map((problem) => `- ${problem}`),
+    '',
+    'Write the file again, then end the turn.',
+    ...resultRules(runID),
+    '',
+  ].join('\n');
+}
+
+function repairResult(
+  ports: JobPorts,
+  input: PassInput,
+  facts: { readonly run: RunRecord; readonly error: ResultInvalid },
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-repair-result')(async (ctx) => {
+    const { run, error } = facts;
+    const problems = error.problems
+      .slice(0, PROBLEMS_SHOWN)
+      .map((problem) => oneLineOf(problem, PROBLEM_MAX));
+    ports.log.event({
+      slot: input.slot,
+      runId: run.runId,
+      event: INVALID_EVENT,
+      detail: { problems },
+    });
+    if (run.nudges >= MAX_JOB_NUDGES) {
+      await ctx.use(failPass(ports, { ...input, cause: 'bad-result' }));
+      return;
+    }
+    await ctx.use(
+      ports.files.runs.write(run.runDir, RESULT_PROBLEMS_FILE, problemsText(problems, run.runId)),
+    );
+    await ctx.use(
+      sendNudge(ports, input, { run, problemsFile: `${run.runDir}/${RESULT_PROBLEMS_FILE}` }),
     );
   });
 }
@@ -56,7 +122,7 @@ function endTurn(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, St
     const text = await ctx.use(ports.files.runs.read(run.runDir, RUN_FILES.result));
     const parsed = parseJobResult(text ?? '', run.runId);
     if (parsed.kind !== 'ok') {
-      await ctx.use(failPass(ports, { ...input, cause: 'bad-result' }));
+      await ctx.use(repairResult(ports, input, { run, error: parsed.error }));
       return;
     }
     const { outcome, summary, note } = parsed.value;
