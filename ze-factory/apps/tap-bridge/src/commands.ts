@@ -211,10 +211,17 @@ function wordOf(value: string | undefined): string | undefined {
 async function spaceOf(host: SessionHost, input: CommandInput): Promise<string | undefined> {
   const { variables } = DEFAULT_SESSION_HOST;
   const named = wordOf(input.env[variables.placement]);
+  if (named !== undefined) return named;
   const terminal = wordOf(input.env[variables.terminal]);
-  if (named !== undefined || terminal === undefined) return named;
-  const read = await host.placementOf(terminal)({});
-  return read.kind === 'ok' ? wordOf(read.value) : undefined;
+  const read = terminal === undefined ? undefined : await host.placementOf(terminal)({});
+  const own = read?.kind === 'ok' ? wordOf(read.value) : undefined;
+  if (own !== undefined) return own;
+  const listed = await host.terminals()({});
+  if (listed.kind !== 'ok') return undefined;
+  return listed.value
+    .filter((row) => row.ended === undefined && row.name !== TERMINAL_NAME)
+    .flatMap((row) => wordOf(row.placement) ?? [])
+    .at(0);
 }
 
 async function shown(
@@ -249,7 +256,7 @@ export async function closeSession(
   leave: boolean,
 ): Promise<boolean> {
   for (let tries = 0; tries < CLOSE_TRIES && (await inSession(host, home)); tries += 1) {
-    await host.keys(TERMINAL_NAME, ['ctrl+c'])({});
+    await host.keys(TERMINAL_NAME, ['ctrl+c', 'ctrl+c'])({});
     await wait(CLOSE_STEP_MS);
   }
   if (await inSession(host, home)) return false;

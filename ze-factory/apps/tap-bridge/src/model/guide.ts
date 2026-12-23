@@ -56,7 +56,7 @@ export const STEPS: Guide = Object.freeze({
   ]),
   window: Object.freeze([
     'NOTE: the desk terminal will not show as a tab in the herdr app.',
-    '  Cause: this command does not run in a terminal of the herdr app, so the bridge knows no space to put it in.',
+    '  Cause: this command does not run in a terminal of the herdr app, and no other terminal is in a space of the app.',
     '  To see it as a tab: stop the bridge with Ctrl+C. Open a terminal inside the herdr app. Run pnpm chat-bridge there.',
     '  To see it right now with no restart, type: hc attach tap-desk',
   ]),

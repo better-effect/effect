@@ -239,11 +239,11 @@ describe('files of the bridge: unit tests generated from this BDD description: G
     expect((await tokenSource(file).current()).kind).toBe('failure');
   });
 
-  it('[FI-12] closing the desk session presses the stop key until the session is gone, then leaves the shell when asked (valid)', async () => {
+  it('[FI-12] closing the desk session presses the stop key twice at once until the session is gone, then leaves the shell when asked (valid)', async () => {
     const pressed: string[] = [];
     const typed: string[] = [];
     const waits: number[] = [];
-    const programs = [['claude'], ['claude'], ['zsh'], ['zsh']];
+    const programs = [['claude'], ['zsh'], ['zsh']];
     const host = {
       foreground: () => op('fake-foreground')(async () => Promise.resolve(programs.shift())),
       keys: (_name: string, keys: readonly string[]) =>
@@ -264,7 +264,7 @@ describe('files of the bridge: unit tests generated from this BDD description: G
     expect(await closeSession(host, '/home', wait, true)).toBe(true);
     expect(pressed).toEqual(['ctrl+c', 'ctrl+c']);
     expect(typed).toEqual(['exit']);
-    expect(waits).toHaveLength(2);
+    expect(waits).toHaveLength(1);
   });
 
   it('[FI-13] a terminal with no session gets no key, a kept shell gets no exit, and a session that never stops is told (invalid, exceptional)', async () => {
@@ -287,7 +287,7 @@ describe('files of the bridge: unit tests generated from this BDD description: G
     expect(await closeSession(hostOf('zsh'), '/home', wait, false)).toBe(true);
     expect([pressed, typed]).toEqual([[], []]);
     expect(await closeSession(hostOf('claude'), '/home', wait, true)).toBe(false);
-    expect(pressed).toHaveLength(5);
+    expect(pressed).toHaveLength(10);
     expect(typed).toEqual([]);
   });
 });
