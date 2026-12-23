@@ -26,7 +26,6 @@ export {
 export {
   ADD_DIR,
   addDirsOf,
-  extraDirsOf,
   foldersOf,
   gitDirGuardOf,
   isSafePath,

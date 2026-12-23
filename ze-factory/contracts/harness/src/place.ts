@@ -15,14 +15,6 @@ export function addDirsOf(place: HarnessPlace): readonly string[] {
   return place.confine ? foldersOf(place).flatMap((folder) => [ADD_DIR, folder]) : [];
 }
 
-export function extraDirsOf(place: HarnessPlace): readonly string[] {
-  return place.confine
-    ? foldersOf(place)
-        .filter((folder) => folder !== place.root)
-        .flatMap((folder) => [ADD_DIR, folder])
-    : [];
-}
-
 export function rootWordsOf(place: HarnessPlace, flag?: string): readonly string[] {
   const root = rootOf(place);
   if (root === undefined) return [];

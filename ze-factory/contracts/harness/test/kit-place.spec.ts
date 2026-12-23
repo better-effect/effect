@@ -6,7 +6,6 @@ import type { HarnessFactory } from '../src/contract.ts';
 import type { HarnessPlace, HarnessStartInput, SandboxSupport } from '../src/contract.ts';
 import {
   addDirsOf,
-  extraDirsOf,
   foldersOf,
   gitDirGuardOf,
   readOnlyOf,
@@ -343,17 +342,5 @@ describe('kit place cases: unit tests generated from this BDD description: Given
     expect(rootWordsOf({ root: 'kit/root', writable: [], confine: true }, '--cwd')).toStrictEqual(
       [],
     );
-  });
-
-  it('[HCK-28] the extra folders are the writable folders that are not the root, as add-dir words, and a place that is not confined or has only the root has none (valid, invalid, exceptional)', () => {
-    const place: HarnessPlace = {
-      root: '/kit/run',
-      writable: ['/kit/run', '/kit/tree', 'relative/dir', '/kit/tree', SPACED],
-      confine: true,
-    };
-    expect(extraDirsOf(place)).toStrictEqual(['--add-dir', '/kit/tree', '--add-dir', SPACED]);
-    expect(extraDirsOf({ ...place, confine: false })).toStrictEqual([]);
-    expect(extraDirsOf({ ...place, writable: ['/kit/run'] })).toStrictEqual([]);
-    expect(extraDirsOf({ ...place, writable: [] })).toStrictEqual([]);
   });
 });
