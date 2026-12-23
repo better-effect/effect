@@ -5,7 +5,7 @@ import type { GhFailure } from './gh-support.ts';
 import { choose } from './choose.ts';
 import { DEFAULT_LIMIT, vendorOf, WORK_STATES } from './model.ts';
 import { validStage } from './categories.ts';
-import type { Board, Details, Pick, Worker } from './model.ts';
+import type { Board, Pick, Sources, Worker } from './model.ts';
 import { DEFAULT_REPOSITORY, trackerSources } from './tracker.ts';
 
 export const EXIT_PASS = 0;
@@ -22,12 +22,6 @@ export interface Options {
   readonly limit: number;
   readonly repository: string;
   readonly fresh?: boolean;
-}
-
-export interface Sources {
-  readonly board: (repository: string, fresh?: boolean) => Op<Board, GhFailure>;
-  readonly details: (repository: string, fresh?: boolean) => Details;
-  readonly summary?: () => string;
 }
 
 export interface Outcome {
