@@ -19,9 +19,11 @@ export interface AdminInput {
   readonly mainClone: string;
   readonly raw: GitRaw;
   readonly out: GitOut;
+  readonly now?: () => number;
 }
 
 export const WORKTREES_FOLDER = 'worktrees';
+export const ADMIN_CHECK_MS = 30_000;
 export const POINTER_FILE = 'gitdir';
 
 function realOr(target: string): string {
@@ -56,6 +58,8 @@ export function listedAdminOf(common: string, folder: string): string | undefine
 export function adminTools(input: AdminInput): AdminTools {
   const { mainClone, raw, out } = input;
   const known = new Map<string, string>();
+  const checked = new Map<string, { readonly admin: string; readonly at: number }>();
+  const now = input.now ?? Date.now;
   const cached: { common: string | undefined } = { common: undefined };
   const commonOf = (): Op<string, GitError> =>
     op<{ errors: GitError }>('git-common-of')(async (ctx) => {
@@ -71,6 +75,8 @@ export function adminTools(input: AdminInput): AdminTools {
       const real = realOr(folder);
       const remembered = known.get(real);
       if (remembered !== undefined) return remembered;
+      const recent = checked.get(real);
+      if (recent !== undefined && now() - recent.at < ADMIN_CHECK_MS) return recent.admin;
       const common = await ctx.use(commonOf());
       if (real === realOr(mainClone)) return common;
       const pointed = pointersTo(common, real);
@@ -80,7 +86,9 @@ export function adminTools(input: AdminInput): AdminTools {
       );
       if (printed.code !== 0) return undefined;
       const own = realOr(trimmed(printed.stdout));
-      return pointed.find((dir) => realOr(dir) === own);
+      const admin = pointed.find((dir) => realOr(dir) === own);
+      if (admin !== undefined) checked.set(real, { admin, at: now() });
+      return admin;
     });
   const adminFor = (folder: string): Op<string, GitError> =>
     op<{ errors: GitError }>('git-admin-for')(async (ctx) => {
@@ -105,6 +113,7 @@ export function adminTools(input: AdminInput): AdminTools {
       known.set(realOr(folder), admin);
     },
     forget: (folder) => {
+      checked.delete(realOr(folder));
       known.delete(realOr(folder));
     },
     adminOf,

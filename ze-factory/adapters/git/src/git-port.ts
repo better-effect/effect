@@ -369,6 +369,7 @@ export function gitPort(input: GitInput): GitPort {
         const own = await ctx.use(settle(tools.pinOf(folder)));
         if (own.kind === 'ok') await ctx.use(refuseWith(mainClone, own.value, folder));
         await ctx.use(checkedInMain(['worktree', 'remove', ...(force ? ['--force'] : []), folder]));
+        tools.forget(folder);
       }),
     countCommits: (cwd, range) =>
       map(out({ args: ['rev-list', '--count', range], cwd }), (count) => Number(trimmed(count))),
