@@ -75,7 +75,7 @@
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
-  "decide": { "excludedModels": ["claude-haiku-5-5"] },
+  "decide": { "excludedModels": ["claude-haiku-5-5"], "questionsToQuorum": true },
   "trustedLogins": [],
   "preflight": [
     "node",

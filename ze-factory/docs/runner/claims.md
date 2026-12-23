@@ -289,7 +289,7 @@ Each run ends with exactly one outcome. The outcome sets the release, the worktr
 
 - One rule maps a pull request to an issue, for the pick tool and for the stage rebuild: the head of the PR is a branch of this repository (a PR from a fork maps to no issue and gets no stage label), line 1 of the body is `Closes #<n>`, and the branch is `issue-<n>` or the author is trusted. With two open PRs for one issue, the PR on the branch `issue-<n>` wins, else the lowest PR number. The code is `issueOfPull` and `pullsByIssue` in `ze-factory/support/pick/src/model.ts`.
 - The pick tool reads the vendor of a model from the line `Find the vendor by the start of the model id` of the models file, not from a list of its own. Its flag `--models <file>` names the file, and the Nx target `tools-pick:run` passes it. The runner reads the models file once at its start. A change of the file during a run takes effect at the next start.
-- A decision issue that blocks an item does not block it for a model: a blocker with the label `kind:decision`, `stage:approval` or `decided-by:models` (`MODEL_DECISION_LABELS` in `ze-factory/support/pick/src/model.ts`) is a decision, and the line stays in the list.
+- A decision issue that blocks an item does not block it for a model: a blocker with all three labels `kind:decision`, `stage:approval` and `decided-by:models` (`MODEL_DECISION_LABELS` in `ze-factory/support/pick/src/model.ts`) is a decision, and the line stays in the list.
 
 ## Escalation of an item
 

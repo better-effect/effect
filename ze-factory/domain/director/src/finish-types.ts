@@ -107,6 +107,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'sc
   readonly gating: GateRuntime;
   readonly running: Set<string>;
   readonly mainClone: string;
+  readonly questionsToQuorum?: boolean;
   readonly worktreesFolder: string;
   readonly cooldownMs: number;
   readonly failureWindowMs: number;

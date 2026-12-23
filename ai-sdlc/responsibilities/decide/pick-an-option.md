@@ -13,8 +13,8 @@
 - Read the body, the labels and the dependencies of the issue in the inputs of your work order.
 - Find the asker vendor in the body. When it is unknown, add no pick and go to the step that escalates an unreachable quorum.
 - Your vendor is the asker vendor: post no pick. The outcome is `failed` with the reason `stopped`. Go back to your task. The runner ends a run with no model when a <fact>tracker.labels:picked-by</fact> label names your vendor, so you never get that order.
-- Check the class of the decision. When it is not reversible, the question is on the list of what models never decide.
-- Check the body for a preference mark. When you find one, post no pick. Ask a person: add the effect `comment` with the marker <fact>tracker.markers:question</fact> that says that the body holds a preference mark, and the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>. Name no option. The outcome is `blocked` with the release reason `blocked`. A decide run holds no effect `edit-issue-body`: a person removes the mark and the label.
+- Check the question against the list of what models never decide.
+- Read the line `Asker-prefers:` and any preference mark as one input. Weigh it with the evidence. Post your pick.
 - Make your shown order from your run id. Weigh the options in that order.
 - Search the decision log and the model decisions for the topic.
 - Pick one option by its id. Give the reason in one short paragraph, the evidence, the assumptions and the confidence. Check each evidence item.
@@ -36,7 +36,6 @@
 <then>
 
 - The question is on the list of what models never decide: `ai-sdlc/responsibilities/decide/send-a-decision-to-a-person.md`.
-- The body holds a preference mark: go back to your task.
 - Your post failed and its budget is used up: the outcome is `failed` with the release reason `stopped`. Go back to your task.
 - The asker vendor is unknown: `ai-sdlc/responsibilities/decide/escalate-an-unreachable-quorum.md`.
 - An older pick of your vendor is on the issue, so your pick is void: the outcome is `handed-off` with the release reason `waiting` and no new effect. Go back to your task.

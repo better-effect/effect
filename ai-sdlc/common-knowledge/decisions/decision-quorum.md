@@ -7,7 +7,7 @@ These rules say who may pick an option of a decision issue, what a picker may re
 - A pick that is posted after two counted picks is void.
 - A decision issue needs two counted picks. The two picks come from two different vendors. Neither vendor is the vendor of the asker. This is the quorum.
 - The vendor counts, not the model. Two models of one vendor are one vendor. The setup file of the models names the vendor of each model id.
-- A decision issue in the state decide waits for its quorum. In the state approval it waits for a person. The labels file names both states.
+- A decision issue in the state decide waits for its quorum. In the state approval it waits for a person. The labels file names both states. No item waits for the approval: the owner reviews later.
 
 ## Discovery by a runner slot
 

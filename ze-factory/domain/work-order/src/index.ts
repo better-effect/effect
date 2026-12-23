@@ -16,6 +16,15 @@ export {
 export type { FileFact } from './result-files.ts';
 export { listedScratches } from './scratch-request.ts';
 export type { ListedScratch } from './scratch-request.ts';
+export {
+  NEVER_IDS,
+  QUORUM_BODY_FILE,
+  QUORUM_ISSUE_ID,
+  neverLineOf,
+  questionOf,
+  quorumRewriteOf,
+} from './question-to-quorum.ts';
+export type { QuestionAt, QuorumInput, QuorumKeep, QuorumRewrite } from './question-to-quorum.ts';
 export { REQUIRED_INPUTS, ROUTE_LINES, VERDICT_CHECK } from './route.ts';
 export type { NoModelRoute } from './route.ts';
 export { parseWorkOrder } from './work-order-schema.ts';

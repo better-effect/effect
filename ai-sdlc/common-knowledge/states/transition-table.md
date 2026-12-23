@@ -133,14 +133,14 @@ In these moves the route moves the label, but no stage marker records the move. 
 - `agreed-pick`: decide to approval.
   - From: decide.
   - Entry: `by-state` "the issue is in decide".
-  - Guards: after its own post, two counted picks of two vendors name the same option, and its own pick is the newer of the two (the decision quorum file). A void pick does not count. The class of the decision is reversible.
+  - Guards: after its own post, two counted picks of two vendors name the same option, and its own pick is the newer of the two (the decision quorum file). A void pick does not count. The question is not on the list of what models never decide.
   - Event: <fact>tracker.markers:pick</fact>, then <fact>tracker.markers:decided-by-models</fact>.
   - To: approval.
   - After: each item that waits for it reads the decision as decided at once. The dependency stays until a person closes the decision issue. The decision issue stays open.
 - `picks-differ`: decide to decide, waiting on a person.
   - From: decide.
   - Entry: `by-state` "the issue is in decide".
-  - Guards: after its own post, two counted picks name two options, and its own pick is the newer. Or the question is on the list of what models never decide, also when two counted picks agree on a class that is not reversible. A void pick or an unreachable quorum never gives this row.
+  - Guards: after its own post, two counted picks name two options, and its own pick is the newer. Or the question is on the list of what models never decide, also when two counted picks agree on it. A void pick or an unreachable quorum never gives this row.
   - Event: <fact>tracker.markers:models-disagree</fact>.
   - To: decide.
   - After: the issue holds <fact>tracker.labels:waiting-on-a-person</fact>. The items that wait for it keep their dependency.

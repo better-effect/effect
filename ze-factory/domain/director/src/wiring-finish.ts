@@ -126,6 +126,7 @@ export function finishDepsOf(
     gating: gatingOf(c),
     running: c.memory.finishing,
     mainClone: c.plan.mainClone,
+    questionsToQuorum: c.plan.config.decide.questionsToQuorum,
     worktreesFolder: c.plan.config.worktreesFolder,
     cooldownMs: limits.itemCooldown,
     failureWindowMs: limits.itemFailureWindow,
