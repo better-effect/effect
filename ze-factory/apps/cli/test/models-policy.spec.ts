@@ -197,7 +197,7 @@ describe('models-policy: unit tests generated from this BDD description: Given t
     if (real.kind !== 'ok') return unreachable(`expected a policy, got ${real.kind}`);
     const { listedIDs } = real.value;
     for (const word of [
-      'claude-opus-5-5',
+      'claude-opus-5-6',
       'claude-fable-5-2',
       'opus',
       'sonnet',

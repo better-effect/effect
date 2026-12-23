@@ -132,8 +132,8 @@ describe('shipped prices: unit tests generated from this BDD description: Given 
   });
   it('[PRC-F1] a family name is priced like the newest exact id of its family, and an exact id keeps its own row (valid)', () => {
     const table = shipped();
-    expect(priceOf(table, 'opus')).toBe(priceOf(table, 'claude-opus-5-5'));
-    expect(priceOf(table, 'sonnet')).toBe(priceOf(table, 'claude-sonnet-5-5'));
+    expect(priceOf(table, 'opus')).toBe(priceOf(table, 'claude-opus-5-6'));
+    expect(priceOf(table, 'sonnet')).toBe(priceOf(table, 'claude-sonnet-5-6'));
     expect(priceOf(table, 'haiku')).toBe(priceOf(table, 'claude-haiku-5-5'));
     expect(priceOf(table, 'fable')).toBe(priceOf(table, 'claude-fable-5-2'));
     expect(priceOf(table, 'opus')?.output).toBe(20);
