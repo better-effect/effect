@@ -1,8 +1,14 @@
-import { fakeClock, run } from '@better-effect/kernel';
+import { fakeClock, op, run } from '@better-effect/kernel';
+import type { TrackerError } from '@better-effect/zf-model';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { collectInputs } from '../src/inputs-collect.ts';
-import { linkedIssuesText, linkedRefsOf, LINKED_LIMIT } from '../src/linked-issues.ts';
+import {
+  linkedIssuesText,
+  linkedRefsOf,
+  LINKED_CONCURRENCY,
+  LINKED_LIMIT,
+} from '../src/linked-issues.ts';
 import {
   fakeGit,
   fakeTracker,
@@ -290,6 +296,47 @@ describe('linked-issues: unit tests generated from this BDD description: Given a
     const rows = rowsOf(valueOf(await run(linkedIssuesText(tracker, MARKER_TEXTS, snapshot))));
     expect(rows.map((row) => field(row, 'title'))).toStrictEqual([
       `${'T'.repeat(300)}\n[cut: 100 more characters]`,
+    ]);
+  });
+
+  it('[ADLI-16] the issues are read side by side, at most four at once, and the rows stay in the order of the references (valid)', async () => {
+    const numbers = Array.from({ length: 10 }, (_, at) => 40 + at);
+    const tracker = trackerWith(
+      numbers.map((number) => sampleIssue({ number, title: `issue ${String(number)}` })),
+    );
+    const live = { now: 0, peak: 0 };
+    const slow = {
+      ...tracker,
+      issue: (number: number) =>
+        op<{ errors: TrackerError }>('slow-issue')(async (ctx) => {
+          live.now += 1;
+          live.peak = Math.max(live.peak, live.now);
+          await ctx.sleep(5);
+          live.now -= 1;
+          return ctx.use(tracker.issue(number));
+        }),
+    };
+    const body = numbers.map((number) => `#${String(number)}`).join(' ');
+    const snapshot = sampleSnapshot({ issue: sampleIssue({ number: OWN, body }) });
+    const rows = rowsOf(valueOf(await run(linkedIssuesText(slow, MARKER_TEXTS, snapshot))));
+    expect(rows.map((row) => field(row, 'number'))).toStrictEqual(numbers);
+    expect(live.peak).toBeGreaterThan(1);
+    expect(live.peak).toBeLessThanOrEqual(LINKED_CONCURRENCY);
+  });
+
+  it('[ADLI-17] one issue that fails among parallel reads is recorded alone and the rest are kept (exceptional)', async () => {
+    const tracker = trackerWith([
+      sampleIssue({ number: 41, title: 'a' }),
+      sampleIssue({ number: 43, title: 'c' }),
+    ]);
+    const snapshot = sampleSnapshot({ issue: sampleIssue({ number: OWN, body: '#41 #42 #43' }) });
+    const rows = rowsOf(valueOf(await run(linkedIssuesText(tracker, MARKER_TEXTS, snapshot))));
+    expect(
+      rows.map((row) => [field(row, 'number'), field(row, 'error') === undefined]),
+    ).toStrictEqual([
+      [41, true],
+      [42, false],
+      [43, true],
     ]);
   });
 });
