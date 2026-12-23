@@ -10,9 +10,12 @@ import {
   GH_RATE_LIMIT_RETRIES,
   ghCall,
   ghCallWithRetry,
+  GH_TRANSIENT_DELAYS,
+  GH_TRANSIENT_JITTER,
   GhRateLimitError,
   PickError,
 } from '../src/index.ts';
+import { classify, SECONDARY_RETRY_AFTER } from '../src/gh-support.ts';
 
 const COUNT = "require('node:fs').appendFileSync(process.argv[1], 'x\\n');";
 const RATE_LIMITED = 'gh: HTTP 403: API rate limit exceeded';
@@ -76,9 +79,9 @@ describe('pick gh call', () => {
     counter,
   ];
 
-  const failsThenAnswers = (failures: number): readonly string[] => [
+  const failsThenAnswers = (failures: number, message = RATE_LIMITED): readonly string[] => [
     '-e',
-    `${COUNT}const lines=require('node:fs').readFileSync(process.argv[1],'utf8').split('\\n').length-1;if(lines<=${String(failures)}){process.stderr.write(${JSON.stringify(RATE_LIMITED)});process.exit(1);}process.stdout.write('answer');`,
+    `${COUNT}const lines=require('node:fs').readFileSync(process.argv[1],'utf8').split('\\n').length-1;if(lines<=${String(failures)}){process.stderr.write(${JSON.stringify(message)});process.exit(1);}process.stdout.write('answer');`,
     counter,
   ];
 
@@ -171,5 +174,84 @@ describe('pick gh call', () => {
     );
     expect(failure).toBeInstanceOf(GhRateLimitError);
     expect(failure).toMatchObject({ transient: true });
+  });
+
+  it('[PKG-14] marks HTTP 5xx, a reset, a timeout and an early end of the answer as transient, and a refusal, a kill by the limit and other text as not (valid, invalid, exceptional)', () => {
+    const transientTexts = [
+      'gh: HTTP 502: Bad Gateway',
+      'gh: HTTP 503: Service Unavailable',
+      'gh: HTTP 504: Gateway Timeout',
+      'read tcp: ECONNRESET',
+      'connect ETIMEDOUT 140.82.0.1:443',
+      'unexpected EOF',
+    ];
+    for (const message of transientTexts) {
+      const failure = classify(['api', 'x'], { stderr: message });
+      expect(failure).toBeInstanceOf(PickError);
+      expect(failure).toMatchObject({ transient: true });
+    }
+    for (const message of [
+      'gh: HTTP 404: Not Found',
+      'gh: HTTP 401: Bad credentials',
+      'connection reset',
+    ]) {
+      expect(classify(['api', 'x'], { stderr: message })).not.toMatchObject({ transient: true });
+    }
+    const killed = classify(['api', 'x'], { killed: true, stderr: 'HTTP 502' }, LIMIT);
+    expect(killed).toBeInstanceOf(PickError);
+    expect(killed).not.toMatchObject({ transient: true });
+    expect(classify(['api', 'x'], undefined)).toBeInstanceOf(PickError);
+  });
+
+  it('[PKG-15] retries a transient failure twice with a jittered wait of 2 s and 6 s, then gives the failure, and answers when a retry succeeds (valid, exceptional)', async () => {
+    const { clock, waits } = recordingClock();
+    const answered = await runOp(
+      ghCallWithRetry(failsThenAnswers(1, 'gh: HTTP 502: Bad Gateway'), {
+        command: process.execPath,
+      }),
+      {},
+      { clock },
+    );
+    expect(answered).toStrictEqual(ok('answer'));
+    expect(runs()).toBe(2);
+    expect(waits).toHaveLength(1);
+
+    rmSync(counter, { force: true });
+    waits.length = 0;
+    const exhausted = await runOp(
+      ghCallWithRetry(failsWith('gh: HTTP 503: Service Unavailable'), {
+        command: process.execPath,
+      }),
+      {},
+      { clock },
+    );
+    expect(errorOf(exhausted)).toBeInstanceOf(PickError);
+    expect(errorOf(exhausted)).toMatchObject({ transient: true });
+    expect(runs()).toBe(GH_TRANSIENT_DELAYS.length + 1);
+    expect(waits).toHaveLength(GH_TRANSIENT_DELAYS.length);
+    for (const [index, base] of GH_TRANSIENT_DELAYS.entries()) {
+      const waited = waits[index] ?? 0;
+      expect(waited).toBeGreaterThanOrEqual(base);
+      expect(waited).toBeLessThan(base + GH_TRANSIENT_JITTER);
+    }
+  });
+
+  it('[PKG-16] does not retry a secondary rate limit in place, and gives it with the wait that GitHub asks for (invalid)', async () => {
+    const { clock, waits } = recordingClock();
+    const refused = await runOp(
+      ghCallWithRetry(failsWith('gh: You have exceeded a secondary rate limit (HTTP 403)'), {
+        command: process.execPath,
+      }),
+      {},
+      { clock },
+    );
+    const failure = errorOf(refused);
+    expect(failure).toBeInstanceOf(GhRateLimitError);
+    expect(failure).toMatchObject({ secondary: true, retryAfter: SECONDARY_RETRY_AFTER });
+    expect(runs()).toBe(1);
+    expect(waits).toStrictEqual([]);
+    expect(
+      errorOf(await runOp(ghCall(failsWith(RATE_LIMITED), { command: process.execPath }))),
+    ).not.toMatchObject({ secondary: true });
   });
 });
