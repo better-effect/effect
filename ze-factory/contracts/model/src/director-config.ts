@@ -4,6 +4,7 @@ import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
+import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 
 export interface HeavyQueueConfig {
@@ -217,6 +218,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly permissionPrompts: PermissionPromptsConfig;
   readonly warmStart: WarmStartConfig;
   readonly decide: DecideConfig;
+  readonly finishTail?: FinishTailConfig;
   readonly intake?: IntakeConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly trustedLogins: readonly string[];

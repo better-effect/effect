@@ -74,6 +74,8 @@ export type {
 } from './director-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
+export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
+export type { FinishTailConfig } from './finish-tail-config.ts';
 export {
   EVIDENCE_MAX,
   HALF_OPEN_CAUSES,

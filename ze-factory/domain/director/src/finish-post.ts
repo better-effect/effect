@@ -14,7 +14,7 @@ import type { WorktreeEnd } from './finish-worktree.ts';
 
 export const TRACE_UNPOSTED_FILE = 'trace-unposted.md';
 
-function traceText(
+export function traceTextOf(
   c: CloseInput,
   held: Held,
   input: {
@@ -50,54 +50,107 @@ function traceText(
     });
 }
 
-type Presence = 'present' | 'absent' | 'unreadable';
+export type PostDeps = Pick<
+  FinishDeps,
+  | 'tracker'
+  | 'budgets'
+  | 'wait'
+  | 'files'
+  | 'log'
+  | 'clock'
+  | 'later'
+  | 'usageUnknown'
+  | 'stopping'
+  | 'usageOf'
+  | 'pricesChecked'
+>;
 
-function presenceOf(d: FinishDeps, held: Held, budgeted: boolean): Op<Presence> {
+export type Presence = 'present' | 'absent' | 'unreadable';
+
+export interface TraceOf {
+  readonly issue: number;
+  readonly runId: string;
+}
+
+export function presenceOf(d: PostDeps, of: TraceOf, budgeted: boolean): Op<Presence> {
   return op('finish-has-trace')(async (ctx) => {
-    const read = () => d.tracker.comments(held.run.issue);
+    const read = () => d.tracker.comments(of.issue);
     const comments = await ctx.use(
       attempt(budgeted ? withBudget(read, { budgets: d.budgets, wait: d.wait }) : read()),
     );
     if (comments.kind === 'failed') return 'unreadable';
     const found = comments.value.some((comment) => {
       const marker = parseMarker(comment);
-      return marker?.kind === 'trace' && marker.run === held.run.runId;
+      return marker?.kind === 'trace' && marker.run === of.runId;
     });
     return found ? 'present' : 'absent';
   });
 }
 
-function keepUnposted(c: CloseInput, held: Held, why: string, text: string): Op<void> {
+export function keepUnposted(
+  d: PostDeps,
+  at: { readonly slot: string; readonly runId: string; readonly runDir: string },
+  why: string,
+  text: string,
+): Op<void> {
   return op('finish-trace-unposted')(async (ctx) => {
-    await ctx.use(attempt(c.d.files.write(held.run.runDir, TRACE_UNPOSTED_FILE, text)));
-    c.d.log.event({
-      slot: c.slot,
-      runId: held.run.runId,
+    await ctx.use(attempt(d.files.write(at.runDir, TRACE_UNPOSTED_FILE, text)));
+    d.log.event({
+      slot: at.slot,
+      runId: at.runId,
       event: 'trace-unposted',
-      detail: { runId: held.run.runId, why },
+      detail: { runId: at.runId, why },
     });
   });
 }
 
-function postedOf(
-  c: CloseInput,
-  held: Held,
-  input: {
-    readonly commentId: number;
-    readonly endedAt: number;
-    readonly body: LateTrace['rebuild'];
-    readonly usage: Usage;
-  },
-): PostedTrace {
+export function tracePostedEvent(d: PostDeps, slot: string, runID: string): void {
+  d.log.event({ slot, runId: runID, event: 'trace-posted', detail: { runId: runID } });
+}
+
+export interface PostInput {
+  readonly slot: string;
+  readonly held: Held;
+  readonly made: boolean;
+  readonly noWrite: boolean;
+  readonly endedAt: number;
+  readonly body: LateTrace['rebuild'];
+  readonly usage: Usage;
+}
+
+export type Posted = 'posted' | 'present' | 'kept';
+
+function postedOf(d: PostDeps, p: PostInput, commentID: number): PostedTrace {
   return {
-    slot: c.slot,
-    runId: held.run.runId,
-    commentId: input.commentId,
-    endedAt: input.endedAt,
-    usage: input.usage,
-    read: () => usageOfEnding(c.d, held, { made: c.ending.made, endedAt: input.endedAt }),
-    rebuild: input.body,
+    slot: p.slot,
+    runId: p.held.run.runId,
+    commentId: commentID,
+    endedAt: p.endedAt,
+    usage: p.usage,
+    read: () => usageOfEnding(d, p.held, { made: p.made, endedAt: p.endedAt }),
+    rebuild: p.body,
   };
+}
+
+export function postBody(d: PostDeps, p: PostInput): Op<Posted> {
+  return op('finish-post-body')(async (ctx) => {
+    const { held } = p;
+    const of = { issue: held.run.issue, runId: held.run.runId };
+    const presence = await ctx.use(presenceOf(d, of, !p.noWrite));
+    if (presence === 'present') return 'present';
+    const at = { slot: p.slot, runId: held.run.runId, runDir: held.run.runDir };
+    if (presence === 'unreadable') {
+      await ctx.use(keepUnposted(d, at, 'presence-unreadable', p.body(p.usage)));
+      return 'kept';
+    }
+    const posted = await ctx.use(attempt(d.tracker.postComment(held.run.issue, p.body(p.usage))));
+    if (posted.kind === 'failed') {
+      await ctx.use(keepUnposted(d, at, posted.error.class, p.body(p.usage)));
+      return 'kept';
+    }
+    await ctx.use(afterPosted(d, postedOf(d, p, posted.value.id)));
+    return 'posted';
+  });
 }
 
 export function postTrace(
@@ -110,31 +163,23 @@ export function postTrace(
     const endedAt = d.clock.now();
     const usage = await ctx.use(usageOfEnding(d, held, { made: c.ending.made, endedAt }));
     if (held.run.finish.tracePosted) return usage;
-    const presence = await ctx.use(presenceOf(d, held, !c.ending.noWrite));
-    if (presence !== 'present') {
-      const body = traceText(c, held, { ...input, endedAt });
-      if (presence === 'unreadable') {
-        await ctx.use(keepUnposted(c, held, 'presence-unreadable', body(usage)));
-        return usage;
-      }
-      const posted = await ctx.use(attempt(d.tracker.postComment(held.run.issue, body(usage))));
-      if (posted.kind === 'failed') {
-        await ctx.use(keepUnposted(c, held, posted.error.class, body(usage)));
-        return usage;
-      }
-      await ctx.use(
-        afterPosted(d, postedOf(c, held, { commentId: posted.value.id, endedAt, body, usage })),
-      );
-    }
+    const body = traceTextOf(c, held, { ...input, endedAt });
+    const posted = await ctx.use(
+      postBody(d, {
+        slot: c.slot,
+        held,
+        made: c.ending.made,
+        noWrite: c.ending.noWrite,
+        endedAt,
+        body,
+        usage,
+      }),
+    );
+    if (posted === 'kept') return usage;
     await ctx.use(
       patchRun(d, c.slot, (run) => ({ ...run, finish: { ...run.finish, tracePosted: true } })),
     );
-    d.log.event({
-      slot: c.slot,
-      runId: held.run.runId,
-      event: 'trace-posted',
-      detail: { runId: held.run.runId },
-    });
+    tracePostedEvent(d, c.slot, held.run.runId);
     return usage;
   });
 }

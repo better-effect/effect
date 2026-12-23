@@ -36,6 +36,7 @@ import type {
 import { localGatesOf } from './cli-config-gates.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { warmStartIn } from './cli-config-warm.ts';
+import { finishTailIn } from './cli-config-tail.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
 import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
 
@@ -249,6 +250,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     permissionPrompts: permissionPromptsOf(root, problems),
     warmStart: warmStartIn(root, problems),
     decide: decideOf(root, problems),
+    ...finishTailIn(root, problems),
     intake: intakeConfigOf(root, problems),
     ...prepareAheadIn(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),

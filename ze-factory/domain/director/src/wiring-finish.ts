@@ -5,6 +5,7 @@ import { eligibilityView } from '@better-effect/zf-claims';
 import type { WorkOrder, Usage } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
 import {
+  DEFAULT_FINISH_TAIL,
   gapUsage,
   MAX_PAUSED_ROUNDS,
   noSessionUsage,
@@ -107,8 +108,9 @@ export function finishDepsOf(
     followUp: gateFollowUp(c),
     usageOf: (request) => usageOfRun(c, request),
     later: (key, work) => {
-      c.memory.start(key, work);
+      if (!c.memory.tasks.has(key)) c.memory.start(key, work);
     },
+    detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
     usageUnknown: c.memory.usageUnknown,
     stopping: () => c.memory.signal.kind !== 'none',
     pricesChecked: c.plan.pricesChecked,

@@ -105,6 +105,7 @@
   "permissionPrompts": { "graceSeconds": 0 },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
+  "finishTail": { "detach": true },
   "trustedLogins": [],
   "preflight": [
     "node",
