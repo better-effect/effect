@@ -104,5 +104,6 @@ export function quietSteps(): Steps {
     tickJobs: () => done(undefined),
     selfUpdateDue: () => done(undefined),
     probeHold: () => done({ kind: 'passed' }),
+    postHoldEscalation: () => done(true),
   };
 }

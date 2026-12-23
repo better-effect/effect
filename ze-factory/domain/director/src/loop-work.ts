@@ -213,6 +213,10 @@ function summaryOf(record: SlotRecord, holds: readonly HoldRecord[]): string {
     const cause = holds.find((each) => each.scope === `slot:${record.slot}`)?.cause;
     return `parked: ${cause ?? 'wait'}`;
   }
+  const wide = holds.find(
+    (each) => each.scope === 'runner' || each.scope === `vendor:${record.harness}`,
+  );
+  if (wide !== undefined) return `held: ${wide.cause}`;
   return record.run === null
     ? record.phase
     : `#${String(record.run.issue)} ${record.run.state} ${record.phase}`;

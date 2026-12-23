@@ -2,6 +2,9 @@ import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import { beatStartLine, followSweepLog, postStartLine } from '@better-effect/zf-jobs';
 import type { SweepDeps } from '@better-effect/zf-jobs';
+import { holdsOf } from '@better-effect/zf-state';
+import type { StartLineFields } from '@better-effect/zf-process-rules';
+import { startNotesOf } from './hold-report.ts';
 import type { WiringContext } from './loop-context.ts';
 import { slotLinesOf } from './start-beat.ts';
 import type { SlotFacts } from './start-beat.ts';
@@ -22,6 +25,19 @@ function factsOf(c: WiringContext, now: number): SlotFacts {
   };
 }
 
+function fieldsOf(c: WiringContext): StartLineFields | undefined {
+  const { fields } = c.memory.startBeat;
+  if (fields === undefined) return undefined;
+  const { memory } = c;
+  const notes = startNotesOf({
+    holds: holdsOf(c.cell.get()),
+    dirty: memory.dirtySaid,
+    newerSelf: memory.newerSaid,
+    healFailed: memory.healFailedFor,
+  });
+  return { ...fields, notes };
+}
+
 export function startBeatStepsOf(
   c: WiringContext,
   sweep: SweepDeps,
@@ -31,7 +47,7 @@ export function startBeatStepsOf(
   return {
     followSweepLog: (input) =>
       followSweepLog(sweep, {
-        fields: c.memory.startBeat.fields,
+        fields: fieldsOf(c),
         lines: linesOf(input.now),
         now: input.now,
       }),
@@ -51,7 +67,7 @@ export function startBeatStepsOf(
         );
         const beaten = await ctx.use(
           beatStartLine(sweep, {
-            fields: c.memory.startBeat.fields,
+            fields: fieldsOf(c),
             lines,
             now: input.now,
             gone: c.memory.startBeat.gone,

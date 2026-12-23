@@ -34,13 +34,14 @@ import { showsDialog } from '@better-effect/zf-sessions';
 import type { StateCell } from '@better-effect/zf-state';
 import { breakerHolds, countersCleared } from './breakers.ts';
 import type { HoldStart } from './breakers.ts';
-import { heldMinutes, holdEvent } from './hold-report.ts';
+import { escalationPending, heldMinutes, holdEvent } from './hold-report.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { FATAL_CLASSES } from './stop-policy.ts';
 import type { ProbeResult } from './steps.ts';
 import type { WatchMemory } from './watch.ts';
 
 const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
 const SCREEN_CAUSES: readonly HoldCause[] = Object.freeze([
   'start-screen',
   'blocked-dialog',
@@ -267,6 +268,40 @@ function probeAll(
   });
 }
 
+function escalateMsOf(context: LoopContext): number {
+  return context.plan.config.breakers.holdEscalateHours * HOUR_MS;
+}
+
+function escalateOne(context: LoopContext, record: HoldRecord, now: number): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-escalate')(async (task) => {
+    const posted = await task.use(settle(context.steps.postHoldEscalation({ record, now })));
+    if (posted.kind !== 'ok' || !posted.value) {
+      context.deps.log.event({
+        event: 'hold-escalation-unposted',
+        detail: { scope: record.scope, cause: record.cause },
+      });
+      return;
+    }
+    const stamp = isoOf(now);
+    await task.use(
+      updateHolds(context.cell, (holds) =>
+        holds.map((each) => (sameHold(each, record) ? { ...each, escalatedAt: stamp } : each)),
+      ),
+    );
+    holdEvent(context.deps.log, 'hold-escalated', record, { minutes: heldMinutes(record, now) });
+  });
+}
+
+function escalateAll(
+  context: LoopContext,
+  pending: readonly HoldRecord[],
+  now: number,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-escalate-all')(async (task) => {
+    for (const record of pending) await task.use(escalateOne(context, record, now));
+  });
+}
+
 export function launchHoldProbes(context: LoopContext, memory: LoopMemory): void {
   if (memory.holdTask !== undefined || memory.signal.kind === 'now') return;
   const now = context.deps.clock.now();
@@ -274,10 +309,21 @@ export function launchHoldProbes(context: LoopContext, memory: LoopMemory): void
   const { breakers } = context.plan.config;
   const due = dueHolds(holdsOf(state), now, policyOf(breakers));
   const quiet = quietHolds(state, now, breakers);
+  const pending = due.filter((record) => escalationPending(record, now, escalateMsOf(context)));
   if (due.length === 0 && quiet.length === 0) return;
   memory.holdTask = memory.spawn(
     op('loop-holds')(async (task) => {
-      const probed = await task.use(settle(probeAll(context, memory, due, quiet, now)));
+      const probed = await task.use(
+        settle(
+          op<{ errors: StateError }>('loop-holds-work')(async (inner) => {
+            await inner.use(probeAll(context, memory, due, quiet, now));
+            const still = holdsOf(context.cell.get()).filter((record) =>
+              pending.some((each) => sameHold(each, record)),
+            );
+            await inner.use(escalateAll(context, still, now));
+          }),
+        ),
+      );
       if (probed.kind === 'failure' || probed.kind === 'defect') {
         context.deps.log.warn(`contribute: a hold probe step failed: ${messageOf(probed)}`);
       }

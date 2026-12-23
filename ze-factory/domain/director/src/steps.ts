@@ -193,4 +193,5 @@ export interface Steps {
   tickJobs: (input: { readonly retiring: readonly string[] }) => Op<void, StateError>;
   selfUpdateDue: (input: { readonly now: number }) => Op<StopSignal | undefined>;
   probeHold: (input: { readonly record: HoldRecord; readonly now: number }) => Op<ProbeResult>;
+  postHoldEscalation: (input: { readonly record: HoldRecord; readonly now: number }) => Op<boolean>;
 }

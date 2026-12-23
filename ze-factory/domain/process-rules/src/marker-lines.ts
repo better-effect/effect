@@ -28,6 +28,7 @@ export interface StartLineFields {
   readonly prefix: string;
   readonly slots: readonly StartSlot[];
   readonly beat?: string;
+  readonly notes?: readonly string[];
   readonly slotLines?: readonly ParsedSlotLine[];
 }
 
@@ -90,7 +91,9 @@ function slotEntry(slot: StartSlot): string {
 export function startLine(fields: StartLineFields): string {
   const slots = fields.slots.map(slotEntry).join(',');
   const head = `${START_WORDS} ${fields.at} start=${fields.startId} login=${fields.login} machine=${fields.machine} prefix=${fields.prefix} slots=${slots}`;
-  return fields.beat === undefined ? head : `${head} beat=${fields.beat}`;
+  const beaten = fields.beat === undefined ? head : `${head} beat=${fields.beat}`;
+  const notes = fields.notes ?? [];
+  return notes.length === 0 ? beaten : `${beaten} ${notes.join(' ')}`;
 }
 
 export function startComment(fields: StartLineFields, lines: readonly SlotLine[]): string {
