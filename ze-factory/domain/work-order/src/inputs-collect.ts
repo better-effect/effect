@@ -15,6 +15,7 @@ import { failedRuns, inputFilesOf } from './inputs.ts';
 import type { DiffRead, InputFile, TransitionRowView } from './inputs.ts';
 import { linkedIssuesText } from './linked-issues.ts';
 import { nextQuestionText } from './next-question.ts';
+import type { QuestionCache } from './next-question.ts';
 import { readBranch } from './branch-inputs.ts';
 import type { BranchFacts } from './branch-inputs.ts';
 import { groupFacts, removedAtOf } from './queue-group.ts';
@@ -31,6 +32,7 @@ export interface CollectInput {
   readonly mainClone: string;
   readonly branch: string;
   readonly questionQueue: number;
+  readonly questionCache?: QuestionCache;
 }
 
 function readLog(tracker: PullRequestPort, run: number): Op<string> {
@@ -139,7 +141,7 @@ export function collectInputs(
           logs: readLogs(tracker, input),
           diff: diffAndBranch(git, input),
           linked: linkedIssuesText(tracker, input.markerTexts, input.snapshot),
-          nextQuestion: nextQuestionText(tracker, input.questionQueue),
+          nextQuestion: nextQuestionText(tracker, input.questionQueue, input.questionCache),
           threads: wantsThreads(input.state, pull) ? threadsText(tracker, pull) : none,
           history: wantsHistory(input.state)
             ? historyText(tracker, input.snapshot.issue.number)

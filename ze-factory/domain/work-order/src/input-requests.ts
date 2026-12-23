@@ -3,6 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError, Read } from '@better-effect/zf-model';
 import { collectInputs } from './inputs-collect.ts';
+import { questionCacheOf } from './next-question.ts';
 import { decideCommentFiles, issueText, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import { cutJSONList, LIST_NOTE, logTail, shortened } from './input-cut.ts';
@@ -200,6 +201,7 @@ function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<
               mainClone: context.mainClone,
               branch: order.pull?.branch ?? `issue-${String(order.issue.number)}`,
               questionQueue: context.questionQueue,
+              ...questionCacheOf(context),
             }),
           );
     return { files, failed: [] };

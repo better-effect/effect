@@ -1,4 +1,4 @@
-import type { Command, WorkOrder, WorkState } from '@better-effect/zf-model';
+import type { Command, OrderSpeedConfig, WorkOrder, WorkState } from '@better-effect/zf-model';
 import type { PrepareTimes } from '@better-effect/zf-worktrees';
 
 export interface OrderTuning {
@@ -7,4 +7,5 @@ export interface OrderTuning {
   readonly prepare?: PrepareTimes;
   readonly roomPrepareStages?: readonly WorkState[];
   readonly planBase?: Command;
+  readonly orderSpeed?: OrderSpeedConfig;
 }

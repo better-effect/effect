@@ -37,6 +37,7 @@ export type ScratchContext = Pick<
   | 'prepare'
   | 'roomPrepareStages'
   | 'planBase'
+  | 'orderSpeed'
 > & { readonly log?: Log };
 export interface ScratchTarget {
   readonly slot?: string;

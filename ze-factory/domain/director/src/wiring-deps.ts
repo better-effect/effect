@@ -329,6 +329,7 @@ export function prepareContextOf(
     prepare: tuningOf(c).prepare,
     roomPrepareStages: c.plan.config.roomPrepareStages,
     planBase: c.plan.config.planBase,
+    ...(c.plan.config.orderSpeed === undefined ? {} : { orderSpeed: c.plan.config.orderSpeed }),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
   };
@@ -371,6 +372,7 @@ export function requestContextOf(
     prepare: tuningOf(c).prepare,
     roomPrepareStages: c.plan.config.roomPrepareStages,
     planBase: c.plan.config.planBase,
+    ...(c.plan.config.orderSpeed === undefined ? {} : { orderSpeed: c.plan.config.orderSpeed }),
   };
 }
 

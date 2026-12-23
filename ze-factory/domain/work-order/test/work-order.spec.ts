@@ -1192,4 +1192,48 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     expect(b.exec.calls).toHaveLength(0);
     expect(b.files.texts.has(ORDER_FILE)).toBe(true);
   });
+
+  it('[ADWO-113] with orderSpeed.upfrontScratch off a red review makes no second tree, keeps the test report and names no scratch input (valid)', async () => {
+    const b = bed({ state: 'red-review', remote: true });
+    const context: PrepareContext = {
+      ...b.context,
+      orderSpeed: { nextQuestionCacheMs: 0, upfrontScratch: false },
+    };
+    const out = valueOf(await run(prepareOrder(context, b.claimed)));
+    const names = out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : [];
+    expect(names).toContain('test-report.md');
+    expect(names).not.toContain('scratch-worktree.md');
+    expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(1);
+  });
+
+  it('[ADWO-114] with orderSpeed.upfrontScratch on, or no orderSpeed at all, the scratch is made up front as before (regression)', async () => {
+    const b = bed({ state: 'red-review', remote: true });
+    const context: PrepareContext = {
+      ...b.context,
+      orderSpeed: { nextQuestionCacheMs: 0, upfrontScratch: true },
+    };
+    const out = valueOf(await run(prepareOrder(context, b.claimed)));
+    expect(out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : []).toContain(
+      'scratch-worktree.md',
+    );
+    expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(2);
+  });
+
+  it('[ADWO-115] with orderSpeed.nextQuestionCacheMs the second order of the same tracker reads no question number and gets the next free one (valid)', async () => {
+    const first = bed({ state: 'plan' });
+    const second = bed({ state: 'plan' });
+    const speed = { nextQuestionCacheMs: 60_000, upfrontScratch: true };
+    const numbers: unknown[] = [];
+    for (const one of [first, second]) {
+      const context: PrepareContext = { ...one.context, tracker: first.tracker, orderSpeed: speed };
+      await run(prepareOrder(context, one.claimed));
+      const text = one.files.texts.get(`${SAMPLE_RUN_DIR}/inputs/next-question.json`) ?? '{}';
+      numbers.push(JSON.parse(text));
+    }
+    expect(first.tracker.calls.filter((call) => call.method === 'newestQuestion')).toHaveLength(1);
+    expect(numbers).toStrictEqual([
+      { newest: 0, next: 1 },
+      { newest: 0, next: 2 },
+    ]);
+  });
 });
