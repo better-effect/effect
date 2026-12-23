@@ -89,8 +89,8 @@ export function parseChanged(output: string): ChangedParse {
   for (let at = 0; at < records.length; at += 1) {
     const record = records[at] ?? '';
     if (record.startsWith('2 ')) {
-      const path = record.split(' ').slice(RENAMED_FIELDS).join(' ');
-      entries.push({ kind: 'decided', path, regular: false });
+      const renamed = record.split(' ').slice(RENAMED_FIELDS).join(' ');
+      entries.push({ kind: 'decided', path: renamed, regular: false });
       at += 1;
       continue;
     }
