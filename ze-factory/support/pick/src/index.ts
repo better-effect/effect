@@ -102,15 +102,14 @@ export {
   USAGE,
 } from './pick.ts';
 export type { Options, Outcome, Sources } from './pick.ts';
+export { DEFAULT_REPOSITORY, loadBoard, trackerDetails, trackerSources } from './tracker.ts';
+
 export {
-  DEFAULT_REPOSITORY,
   GH_RATE_LIMIT_DELAY,
   GH_RATE_LIMIT_RETRIES,
+  GH_TRANSIENT_DELAYS,
+  GH_TRANSIENT_JITTER,
   ghCallWithRetry,
-  loadBoard,
-  trackerDetails,
-  trackerSources,
-} from './tracker.ts';
-
+} from './gh-retry.ts';
 export { pickReport } from './report.ts';
 export type { PickReportRow } from './report.ts';

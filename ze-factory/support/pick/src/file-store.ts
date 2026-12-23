@@ -4,6 +4,7 @@ import { isRecord } from '@better-effect/kernel/guards';
 import {
   createDirectory,
   git,
+  listEntries,
   movePath,
   makeDirectory,
   parseJson,
@@ -71,6 +72,19 @@ export function fileStore(folder: string): Store {
     },
     unlock: (key) => {
       removePath(lockFolder(folder, key), true);
+    },
+    forget: (prefix) => {
+      const listed = listEntries(folder);
+      if (listed.kind !== 'ok') return;
+      const start = encodeURIComponent(prefix);
+      for (const entry of listed.value) {
+        if (
+          entry.kind === 'file' &&
+          entry.name.startsWith(start) &&
+          entry.name.endsWith(JSON_SUFFIX)
+        )
+          removePath(path.join(folder, entry.name));
+      }
     },
   };
 }
