@@ -211,6 +211,7 @@ export const RESULT_SCHEMA = Object.freeze(
               kind: { const: 'run-tests' },
               specs: { type: 'array', maxItems: 10, items: text(FILE_MAX) },
               at: text(40),
+              base: { enum: ['origin/main', 'issue-branch', 'issue-branch-merged-with-main'] },
               patch: text(262144),
             },
             ['specs'],

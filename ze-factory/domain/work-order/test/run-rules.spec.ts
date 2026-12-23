@@ -83,6 +83,10 @@ describe('rules of the requests run-tests and run-target: unit tests generated f
     expect(runTestsProblems({ specs: ['a.spec.ts'], patch: '' })[0]).toContain(
       'the patch is empty',
     );
+    expect(runTestsProblems({ specs: ['a.spec.ts'], base: 'main' })).toStrictEqual([]);
+    expect(runTestsProblems({ specs: ['a.spec.ts'], at: 'abcdef1', base: 'main' })[0]).toContain(
+      'at and base go not together',
+    );
     expect(runTargetProblems({ target: 'lint', project: 'kernel' })).toStrictEqual([]);
     expect(runTargetProblems({ target: 'e2e', project: 'Bad' })[0]).toContain(
       '`run-target` names one',

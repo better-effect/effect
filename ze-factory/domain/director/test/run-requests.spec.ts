@@ -15,12 +15,13 @@ import {
   sampleIssue,
   sampleOrder,
   SAMPLE_REPOSITORY,
+  SAMPLE_RUN,
   SAMPLE_RUN_DIR,
   SAMPLE_TIME,
   scriptedExec,
   stopper,
 } from '@better-effect/zf-testkit';
-import type { FakeGit, ScriptedExec, Stopper } from '@better-effect/zf-testkit';
+import type { FakeGit, GitSeed, ScriptedExec, Stopper } from '@better-effect/zf-testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { MARKER_TEXTS, valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
@@ -42,6 +43,7 @@ const REPORT = [
 const PATCH = 'diff --git a/x b/x\n';
 
 interface Seed {
+  readonly git?: GitSeed;
   readonly stdout?: Readonly<Record<string, string>>;
   readonly codes?: Readonly<Record<string, readonly number[]>>;
   readonly rounds?: number;
@@ -73,6 +75,7 @@ function bed(seed: Seed = {}): Bed {
     remote: { 'issue-12': 'b'.repeat(40), [SHA]: SHA, [SHA.slice(0, 12)]: SHA },
     commitLists: { [`/main|origin/issue-12|origin/main|false`]: [SHA] },
     heads: { [TREE]: 'a'.repeat(40) },
+    ...seed.git,
   });
   const files = memoryFolder({
     [`${TREE}/${SPEC}`]: 'spec',
@@ -134,7 +137,7 @@ const text = (b: Bed, name: string): string => b.files.texts.get(`${INPUTS}/${na
 const adds = (b: Bed): unknown[] =>
   b.git.calls.filter((call) => call.method === 'addWorktree').map((call) => call.args);
 
-describe('run requests: unit tests generated from this BDD description: Given a red review order, fakes for git, exec and the run folder, and the requests run-tests and run-target, When answerRequests answers them, Then a spec runs in the worktree of the order and its report and log are written and named in the follow-up (ADRR-01), a patch is applied in a scratch worktree and a patch that does not apply is refused (ADRR-02, ADRR-03), a commit at is run in a scratch worktree of that commit and a commit that is not on the branch is refused (ADRR-04, ADRR-05), a bad spec path is refused with no run (ADRR-06), a target of a listed project runs and an unknown, unlisted or badly named project is refused (ADRR-07, ADRR-08, ADRR-09), two requests of one round get their own files (ADRR-10), a round counts as an input round and the sixth is refused (ADRR-11), an order with no worktree runs in a scratch worktree (ADRR-12), and a stop ends as stopped (ADRR-13)', () => {
+describe('run requests: unit tests generated from this BDD description: Given a red review order, fakes for git, exec and the run folder, and the requests run-tests and run-target, When answerRequests answers them, Then a spec runs in the worktree of the order and its report and log are written and named in the follow-up (ADRR-01), a patch is applied in a scratch worktree and a patch that does not apply is refused (ADRR-02, ADRR-03), a commit at is run in a scratch worktree of that commit and a commit that is not on the branch is refused (ADRR-04, ADRR-05), a bad spec path is refused with no run (ADRR-06), a target of a listed project runs and an unknown, unlisted or badly named project is refused (ADRR-07, ADRR-08, ADRR-09), two requests of one round get their own files (ADRR-10), a round counts as an input round and the sixth is refused (ADRR-11), an order with no worktree runs in a scratch worktree (ADRR-12), a stop ends as stopped (ADRR-13), a base runs the specs in a scratch worktree of that base and a merge with conflicts refuses the run (ADRR-14, ADRR-15)', () => {
   it('[ADRR-01] a run-tests request runs the spec in the worktree of the order and names the report and the log in the follow-up (valid)', async () => {
     const b = bed();
     const out = await answer(b, [{ kind: 'run-tests', specs: [SPEC] }]);
@@ -278,5 +281,25 @@ describe('run requests: unit tests generated from this BDD description: Given a 
     const b = bed({ abort: true });
     const out = await answer(b, [{ kind: 'run-tests', specs: [SPEC] }]);
     expect(out).toStrictEqual({ kind: 'stopped' });
+  });
+
+  it('[ADRR-14] base names the base of a scratch worktree: the specs run there, and at with base is refused (valid, invalid)', async () => {
+    const b = bed();
+    await answer(b, [{ kind: 'run-tests', specs: [SPEC], base: 'issue-branch-merged-with-main' }]);
+    expect(JSON.stringify(adds(b))).toContain('origin/issue-12');
+    expect(b.git.calls.some((call) => call.method === 'merge')).toBe(true);
+    expect(text(b, 'test-report-r1.md')).toContain('a scratch worktree');
+    const both = bed();
+    await answer(both, [{ kind: 'run-tests', specs: [SPEC], base: 'issue-branch', at: SHA }]);
+    expect(text(both, 'test-report-r1.md')).toContain('at and base go not together');
+    expect(both.exec.calls).toHaveLength(0);
+  });
+
+  it('[ADRR-15] a merge of main that stops with conflicts refuses the run and names the files (exceptional)', async () => {
+    const scratch = `/main/.worktrees/scratch/${SAMPLE_RUN.replaceAll('/', '-')}/red-review-12-scratch`;
+    const b = bed({ git: { merge: 'conflict', statuses: { [scratch]: ['UU packages/a.ts'] } } });
+    await answer(b, [{ kind: 'run-tests', specs: [SPEC], base: 'issue-branch-merged-with-main' }]);
+    expect(text(b, 'test-report-r1.md')).toContain('conflicts in: packages/a.ts');
+    expect(b.exec.calls.filter((call) => call.command === 'node')).toHaveLength(0);
   });
 });

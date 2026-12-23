@@ -20,6 +20,7 @@ export type RunTree =
 
 interface Place {
   readonly at: string | undefined;
+  readonly base?: ScratchBase | undefined;
   readonly patch: string | undefined;
 }
 
@@ -59,6 +60,7 @@ function choiceOf(
         ? { kind: 'refused', why: `${place.at} is no commit of the branch ${target.branch}` }
         : { kind: 'scratch', base: shaBaseOf(sha), named: sha };
     }
+    if (place.base !== undefined) return { kind: 'scratch', base: place.base, named: place.base };
     if (place.patch === undefined && order.worktree !== null) {
       return { kind: 'order', path: order.worktree.path };
     }
@@ -88,6 +90,13 @@ function scratchTree(
     const path = scratch.info?.path;
     if (path === undefined) {
       return { kind: 'refused', why: `no scratch worktree: ${scratch.failed[0] ?? 'unknown'}` };
+    }
+    const stopped = scratch.info?.conflicts ?? [];
+    if (stopped.length > 0) {
+      return {
+        kind: 'refused',
+        why: `the merge of main stopped with conflicts in: ${stopped.join(', ')}. Report the conflict; the specs do not run on a conflicted tree`,
+      };
     }
     const label = `a scratch worktree \`${path}\` at \`${choice.named}\``;
     if (patch === undefined) return { kind: 'tree', path, label, patched: false };

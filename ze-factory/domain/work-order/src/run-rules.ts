@@ -39,6 +39,7 @@ export function targetProblem(target: string): string | undefined {
 export interface RunTestsFields {
   readonly specs: readonly string[];
   readonly at?: string | undefined;
+  readonly base?: string | undefined;
   readonly patch?: string | undefined;
 }
 
@@ -56,6 +57,9 @@ export function runTestsProblems(request: RunTestsFields): readonly string[] {
     ...request.specs.map(specProblem),
     request.at === undefined ? undefined : atProblem(request.at),
     request.patch === '' ? 'the patch is empty' : undefined,
+    request.at !== undefined && request.base !== undefined
+      ? 'at and base go not together'
+      : undefined,
   ];
   const own = found.filter((item): item is string => item !== undefined);
   return own.length === 0 ? [] : [`${own.join('; ')}. ${RUN_TESTS_ALLOWED}`];
