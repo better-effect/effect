@@ -236,7 +236,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const both = flagsOf(['--status', '--stop']);
     if (both.kind !== 'failure') return unreachable('expected a failure');
     expect(both.error.message).toBe(
-      'choose one of --help, --stop, --status, --check-core, --report',
+      'choose one of --help, --stop, --status, --check-core, --report, --cleanup',
     );
     expect(flagsOf(['--help', '--status']).kind).toBe('failure');
     return undefined;

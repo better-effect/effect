@@ -232,6 +232,11 @@ function outageTick(
   });
 }
 
+function announced(shared: Shared, claimed: Claimed): Claimed {
+  shared.onClaimed?.(claimed);
+  return claimed;
+}
+
 function serveSlots(
   ports: CandidatePorts,
   shared: Shared,
@@ -252,7 +257,7 @@ function serveSlots(
         return { claimed, idle, resumed: [], boardFailure: undefined, fatal: walked.fatal };
       }
       if (walked.kind === 'cut') break;
-      if (walked.kind === 'claimed') claimed.push(walked.claimed);
+      if (walked.kind === 'claimed') claimed.push(announced(shared, walked.claimed));
       if (walked.kind === 'none') idle.push(slot.slot);
     }
     return { claimed, idle, resumed: [], boardFailure: undefined, fatal: undefined };
@@ -263,6 +268,7 @@ interface TickInput {
   readonly now: number;
   readonly exclude: readonly string[];
   readonly keepGoing?: () => boolean;
+  readonly onClaimed?: (claimed: Claimed) => void;
 }
 
 function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateError> {
@@ -283,6 +289,7 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
       ...(input.keepGoing === undefined ? {} : { keepGoing: input.keepGoing }),
+      ...(input.onClaimed === undefined ? {} : { onClaimed: input.onClaimed }),
     };
     const tick = await ctx.use(serveSlots(ports, shared, free));
     if (tick.fatal === undefined && tick.boardFailure === undefined) {

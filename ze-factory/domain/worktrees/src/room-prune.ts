@@ -5,17 +5,26 @@ import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { ownedIdle } from './leftover.ts';
 import type { LeftoverScope, PruneInput } from './leftover.ts';
 import { ROOM_FOLDER, removeRoom } from './room.ts';
+import { noteTidy } from './tidy-note.ts';
+import type { TidyOutcome } from './tidy-note.ts';
 import { SCRATCH_SUBFOLDER } from './worktree-plan.ts';
 import type { Pruned } from './worktree-plan.ts';
 
 const NO_WORK = 'it holds no commit and no change of its own';
 const ROOM_DEPTH = 2;
 
-function isRoomPath(root: string, path: string): boolean {
+export function isRoomPath(root: string, path: string): boolean {
   const prefix = `${root}/${SCRATCH_SUBFOLDER}/`;
   if (!path.startsWith(prefix)) return false;
   const parts = path.slice(prefix.length).split('/');
   return parts.length === ROOM_DEPTH && parts[0] !== '' && parts[1] === ROOM_FOLDER;
+}
+
+function outcomeOfRoom(reason: string): TidyOutcome {
+  if (reason.includes('commits that')) return 'kept-unpushed';
+  return reason.includes('changed paths') || reason.includes('ignored work')
+    ? 'kept-dirty'
+    : 'kept-in-use';
 }
 
 function pruneRoom(
@@ -29,9 +38,12 @@ function pruneRoom(
     const removed = await ctx.use(
       settle(removeRoom(git, scope.lock, entry.path, { runID: mark, instance: scope.instance })),
     );
-    return removed.kind === 'ok' && removed.value.kind === 'removed'
-      ? { path: entry.path, name: ROOM_FOLDER, why: NO_WORK }
-      : undefined;
+    if (removed.kind === 'ok' && removed.value.kind === 'removed') {
+      return { path: entry.path, name: ROOM_FOLDER, why: NO_WORK };
+    }
+    const why = removed.kind === 'ok' && removed.value.kind === 'kept' ? removed.value.reason : '';
+    noteTidy(scope, { path: entry.path, outcome: outcomeOfRoom(why), why });
+    return undefined;
   });
 }
 

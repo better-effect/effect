@@ -12,7 +12,8 @@ import {
 } from '@better-effect/zf-testkit';
 import type { RunStanding } from '@better-effect/zf-worktrees';
 import { fullDue, recentWorktrees } from '../src/housekeeping.ts';
-import type { PruneCounts } from '../src/housekeeping.ts';
+import { NO_CLEANUP } from '../src/worktree-cleanup.ts';
+import type { CleanupReport } from '../src/worktree-cleanup.ts';
 import { housekeepingStepOf } from '../src/housekeeping-steps.ts';
 import type { HousekeepingPorts } from '../src/housekeeping-steps.ts';
 import { newMemory } from '../src/loop-context.ts';
@@ -54,9 +55,9 @@ function probeOf(over: Partial<HousekeepingPorts> = {}): Probe {
     log,
     now: () => 0,
     runFolders: () => done(3),
-    prune: (now) => {
-      pruned.push(now);
-      return done<PruneCounts>({ worktrees: 2, scratch: 1 });
+    cleanup: (input) => {
+      pruned.push(input.now);
+      return done<CleanupReport>({ ...NO_CLEANUP, removedWorktrees: 2, removedScratch: 1 });
     },
     branches: () => {
       counted.push(1);
@@ -104,7 +105,7 @@ async function settleTasks(): Promise<void> {
 }
 
 describe('housekeeping job: unit tests generated from this BDD description: Given the loop of a running director with a housekeeping step, When the loop ticks for hours, Then the first pass comes ten minutes after the start, a pass runs every ten minutes and never while a pass runs or the runner drains, the full pass (prune, branch count) runs once an hour, the disk is read in every pass, one housekeeping event holds the counts, a failing step is logged and the others still run, and a worktree made in the last hour or a scratch worktree newer than the keep days is never removed', () => {
-  it('[ADHK-01] the first pass comes ten minutes after the start and the next one ten minutes later (valid)', async () => {
+  it('[ADHK-01] the first pass comes at the first call and the next one ten minutes later (valid)', async () => {
     const times: number[] = [];
     const { context, advance } = contextOf({
       housekeeping: (input) => {
@@ -116,16 +117,15 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
     spawning(memory);
     const start = context.deps.clock.now();
     launchHousekeeping(context, memory);
+    await settleTasks();
     await advance(10 * MINUTE - 1);
     launchHousekeeping(context, memory);
-    expect(times).toStrictEqual([]);
+    await settleTasks();
+    expect(times).toStrictEqual([start]);
     await advance(1);
     launchHousekeeping(context, memory);
     await settleTasks();
-    await advance(10 * MINUTE);
-    launchHousekeeping(context, memory);
-    await settleTasks();
-    expect(times).toStrictEqual([start + 10 * MINUTE, start + 20 * MINUTE]);
+    expect(times).toStrictEqual([start, start + 10 * MINUTE]);
   });
 
   it('[ADHK-02] the full pass runs at the first call and then once an hour, the light pass reads only the disk (valid)', async () => {
@@ -139,7 +139,7 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
       each.kind === 'ok' ? each.value.full : undefined,
     );
     expect(fulls).toStrictEqual([true, false, false, true]);
-    expect(probe.pruned).toStrictEqual([10 * MINUTE, 70 * MINUTE]);
+    expect(probe.pruned).toStrictEqual([10 * MINUTE, 20 * MINUTE, 69 * MINUTE, 70 * MINUTE]);
     expect(probe.counted).toHaveLength(2);
     expect(fullDue(undefined, 0)).toBe(true);
     expect(fullDue(0, HOUR - 1)).toBe(false);
@@ -178,7 +178,6 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
     });
     const memory = newMemory();
     spawning(memory);
-    launchHousekeeping(context, memory);
     await advance(HOUR);
     memory.signal = { kind: 'drain', by: undefined, reason: 'self-update', why: 'newer' };
     launchHousekeeping(context, memory);
@@ -190,10 +189,12 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
   });
 
   it('[ADHK-05] a failing step is logged and the next steps still run (exceptional)', async () => {
-    const probe = probeOf({ prune: () => failing('git broke') });
+    const probe = probeOf({ cleanup: () => failing('git broke') });
     const step = housekeepingStepOf(probe.ports, { fullAt: undefined });
     const result = await run(step({ now: 0 }));
-    expect(result.kind === 'ok' ? result.value.failed : undefined).toStrictEqual(['prune']);
+    expect(result.kind === 'ok' ? result.value.failed : undefined).toStrictEqual([
+      'worktree-cleanup',
+    ]);
     expect(result.kind === 'ok' ? result.value.branches : undefined).toStrictEqual({
       all: 40,
       merged: 31,
@@ -201,7 +202,7 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
     expect(result.kind === 'ok' ? result.value.freeGb : undefined).toBe(37);
     expect(probe.log.events[0]).toStrictEqual({
       event: 'housekeeping-step-failed',
-      detail: { step: 'prune', problem: 'git broke' },
+      detail: { step: 'worktree-cleanup', problem: 'git broke' },
     });
     expect(probe.log.events[1]?.event).toBe('housekeeping');
   });

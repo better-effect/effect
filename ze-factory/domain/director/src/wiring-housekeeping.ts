@@ -1,51 +1,68 @@
 import path from 'node:path';
-import { op, settle } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { holdPolicyOf, sameHold, startedHold } from '@better-effect/zf-model';
+import { HOME_FILES, holdPolicyOf, homeOf, sameHold, startedHold } from '@better-effect/zf-model';
 import type { BreakerConfig, GitError, StateError } from '@better-effect/zf-model';
 import { holdsOf, updateHolds } from '@better-effect/zf-state';
 import type { RunFiles, StateCell } from '@better-effect/zf-state';
-import { LEGACY_SCRATCH_FOLDER, SCRATCH_SUBFOLDER } from '@better-effect/zf-worktrees';
+import {
+  LEGACY_SCRATCH_FOLDER,
+  SCRATCH_SUBFOLDER,
+  isTidyCandidate,
+} from '@better-effect/zf-worktrees';
 import { dailyChecksStepOf } from './daily-checks.ts';
 import { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
-import { recentWorktrees } from './housekeeping.ts';
 import type { Log } from '@better-effect/zf-ports';
-import type { PruneCounts, WorktreeAge } from './housekeeping.ts';
+import type { PruneCounts } from './housekeeping.ts';
 import { dueNowFor } from './holds.ts';
 import { housekeepingStepOf } from './housekeeping-steps.ts';
 import type { HousekeepingPorts } from './housekeeping-steps.ts';
 import type { WiringContext } from './loop-context.ts';
 import type { Steps } from './steps.ts';
-import { pruneAtStart, startPruneOf } from './wiring-leftovers.ts';
+import { startPruneOf } from './wiring-leftovers.ts';
+import { tidyPass } from './worktree-tidy.ts';
+import { newCleanupMemory, worktreeCleanupOf } from './worktree-cleanup.ts';
+import type { CleanupPorts, TidyInput } from './worktree-cleanup.ts';
 
-function ageOf(c: WiringContext, entryPath: string): Op<WorktreeAge> {
-  return op('housekeeping-age')(async (task) => {
-    const read = await task.use(settle(c.deps.files.runs.modifiedAt(entryPath, '')));
-    return { path: entryPath, changedAt: read.kind === 'ok' ? read.value : undefined };
-  });
-}
-
-function pruneOf(
+function tidyOf(
   c: WiringContext,
   files: RunFiles,
-  now: number,
+  input: TidyInput,
 ): Op<PruneCounts, StateError | GitError> {
-  return op<{ errors: StateError | GitError }>('housekeeping-prune')(async (task) => {
-    const { mainClone, config } = c.plan;
-    const entries = await task.use(c.git.worktrees());
-    const ages: WorktreeAge[] = [];
-    for (const entry of entries) ages.push(await task.use(ageOf(c, entry.path)));
-    const extraKeep = recentWorktrees(ages, {
-      roots: [
-        `${mainClone}/${config.worktreesFolder}`,
-        path.join(c.commonDir, config.scratchFolder),
-      ],
-      scratchMarks: [`/${SCRATCH_SUBFOLDER}/`, `/${LEGACY_SCRATCH_FOLDER}/`],
-      now,
-      scratchKeepDays: config.retention.scratchKeepDays,
-    });
-    return task.use(pruneAtStart({ ...startPruneOf(c, files), extraKeep }));
-  });
+  const { mainClone, config } = c.plan;
+  return tidyPass(
+    { ...startPruneOf(c, files), note: input.note },
+    {
+      slice: input.slice,
+      skip: input.skip,
+      recent: {
+        roots: [
+          `${mainClone}/${config.worktreesFolder}`,
+          path.join(c.commonDir, config.scratchFolder),
+        ],
+        scratchMarks: [`/${SCRATCH_SUBFOLDER}/`, `/${LEGACY_SCRATCH_FOLDER}/`],
+        scratchKeepDays: config.retention.scratchKeepDays,
+        modifiedAt: (entry) => c.deps.files.runs.modifiedAt(entry, ''),
+        now: input.now,
+      },
+    },
+  );
+}
+
+export function cleanupPortsOf(c: WiringContext, files: RunFiles): CleanupPorts {
+  const shape = {
+    root: `${c.plan.mainClone}/${c.plan.config.worktreesFolder}`,
+    legacyRoot: path.join(c.commonDir, c.plan.config.scratchFolder),
+  };
+  const home = homeOf(c.deps.env, c.deps.host.userHome);
+  return {
+    log: c.deps.log,
+    entries: () => c.git.worktrees(),
+    isCandidate: (entry) => isTidyCandidate(shape, entry),
+    tidy: (input) => tidyOf(c, files, input),
+    writeList: (text) => c.deps.files.runs.write(home, HOME_FILES.keptWorktrees, text),
+    listFile: path.join(home, HOME_FILES.keptWorktrees),
+  };
 }
 
 export interface RunnerHoldInput {
@@ -112,21 +129,33 @@ function dailyOf(c: WiringContext): HousekeepingPorts['daily'] {
   return step;
 }
 
+function runFoldersOf(c: WiringContext, now: number): Op<number, StateError> {
+  return op<{ errors: StateError }>('housekeeping-run-folders-all')(async (task) => {
+    const { config } = c.plan;
+    let removed = 0;
+    for (const folder of [config.scratchFolder, ...config.earlierScratchFolders]) {
+      removed += await task.use(
+        removeOldRunFolders({
+          runs: c.deps.files.runs,
+          root: path.join(c.commonDir, folder),
+          live: liveRunDirs(c.cell.get()),
+          now,
+          days: config.retention.runFolderDays,
+          failedDays: config.retention.failedRunFolderDays,
+          log: c.deps.log,
+        }),
+      );
+    }
+    return removed;
+  });
+}
+
 export function housekeepingPortsOf(c: WiringContext, files: RunFiles): HousekeepingPorts {
   return {
     log: c.deps.log,
     now: () => c.deps.clock.now(),
-    runFolders: (now) =>
-      removeOldRunFolders({
-        runs: c.deps.files.runs,
-        root: path.join(c.commonDir, c.plan.config.scratchFolder),
-        live: liveRunDirs(c.cell.get()),
-        now,
-        days: c.plan.config.retention.runFolderDays,
-        failedDays: c.plan.config.retention.failedRunFolderDays,
-        log: c.deps.log,
-      }),
-    prune: (now) => pruneOf(c, files, now),
+    runFolders: (now) => runFoldersOf(c, now),
+    cleanup: worktreeCleanupOf(cleanupPortsOf(c, files), newCleanupMemory()),
     branches: () => c.git.branchCount('*', c.plan.flags.baseRef),
     freeBytes: () => c.deps.files.freeBytes(c.plan.mainClone),
     minFreeGb: c.plan.config.disk.minFreeGb,

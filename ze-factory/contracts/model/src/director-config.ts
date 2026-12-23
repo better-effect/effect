@@ -183,6 +183,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly processEntry: string;
   readonly worktreesFolder: string;
   readonly scratchFolder: string;
+  readonly earlierScratchFolders: readonly string[];
   readonly nxCacheFolder: string;
   readonly builtFiles: readonly string[];
   readonly limitsFile: string;

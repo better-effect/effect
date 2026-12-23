@@ -177,17 +177,25 @@ describe('scratch prune at start: unit tests generated from this BDD description
       {
         git: { ignored: { [SCRATCH]: ['ai-plans/note.md'] }, statuses: { [SCRATCH]: ['?? x'] } },
         reason: '1 ignored files',
+        outcome: 'kept-dirty',
       },
       {
         git: { ranges: { [`${SCRATCH} origin/main..HEAD`]: 2 } },
         reason: 'commits are not pushed',
+        outcome: 'kept-unpushed',
       },
     ];
     for (const item of cases) {
       const git = world(item.git);
       const saves = inputOf();
       expect(await pruned(git, saves)).toStrictEqual([
-        { kind: 'kept', path: SCRATCH, name: 'red-12-scratch', reason: item.reason },
+        {
+          kind: 'kept',
+          path: SCRATCH,
+          name: 'red-12-scratch',
+          reason: item.reason,
+          outcome: item.outcome,
+        },
       ]);
       expect(removes(git)).toStrictEqual([]);
       expect(saves.asked).toStrictEqual([]);
@@ -210,6 +218,7 @@ describe('scratch prune at start: unit tests generated from this BDD description
         path: SCRATCH,
         name: 'red-12-scratch',
         reason: `no place for the patch of ${SCRATCH} is known`,
+        outcome: 'kept-dirty',
       },
     ]);
     expect(removes(unsaved)).toStrictEqual([]);
@@ -243,12 +252,19 @@ describe('scratch prune at start: unit tests generated from this BDD description
         path: SCRATCH,
         name: 'red-12-scratch',
         reason: 'the remote branch could not be read',
+        outcome: 'kept-unread',
       },
     ]);
     const inspect = world();
     inspect.failNext('status', 'index broken');
     expect(await pruned(inspect, inputOf())).toStrictEqual([
-      { kind: 'kept', path: SCRATCH, name: 'red-12-scratch', reason: 'it could not be inspected' },
+      {
+        kind: 'kept',
+        path: SCRATCH,
+        name: 'red-12-scratch',
+        reason: 'it could not be inspected',
+        outcome: 'kept-unread',
+      },
     ]);
     const listing = world();
     listing.failNext('worktrees', 'fatal: no repository');
@@ -274,6 +290,7 @@ describe('scratch prune at start: unit tests generated from this BDD description
             path: SCRATCH,
             name: 'red-12-scratch',
             reason: `an operation is in progress in it (${operation})`,
+            outcome: 'kept-dirty',
           },
         ]);
         expect(removes(git)).toStrictEqual([]);
@@ -294,6 +311,7 @@ describe('scratch prune at start: unit tests generated from this BDD description
         path: SCRATCH,
         name: 'red-12-scratch',
         reason: `${SCRATCH} holds a nested repository or worktree that a patch cannot hold`,
+        outcome: 'kept-dirty',
       },
     ]);
     expect(removes(git)).toStrictEqual([]);
@@ -309,6 +327,7 @@ describe('scratch prune at start: unit tests generated from this BDD description
         path: SCRATCH,
         name: 'red-12-scratch',
         reason: 'its operation state cannot be read: fatal: not a git repository',
+        outcome: 'kept-dirty',
       },
     ]);
     expect(removes(git)).toStrictEqual([]);

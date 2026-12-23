@@ -43,6 +43,7 @@ export interface Shared {
   readonly wip: Wip;
   readonly reserved: Set<number>;
   readonly keepGoing?: () => boolean;
+  readonly onClaimed?: (claimed: Claimed) => void;
 }
 
 export type SlotWalk =

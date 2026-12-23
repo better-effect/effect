@@ -70,8 +70,9 @@ What a new start resets:
 
 ## Retention
 
-- A housekeeping job runs every 10 minutes while the runner does not drain. The first pass comes 10 minutes after the start.
+- A housekeeping job runs every 10 minutes while the runner does not drain. The first pass starts at the first tick of the loop and runs beside the claims.
 - Once an hour the job removes the run folders past their retention. A run folder is a folder under `<main clone>/.git/<scratchFolder>/` that holds a `run-id` file, at most four levels below that root.
+- The job looks in `scratchFolder` and in each folder of `earlierScratchFolders` (config key, folders below `.git`; the repository lists `ai-sdlc-scratchpad`, where the runs before the move to `.worktrees/runs` have their run folders).
 - A run folder goes when it is older than `retention.runFolderDays` (14). A folder whose `ending.json` names the outcome `failed` or `blocked` goes after `retention.failedRunFolderDays` (30). The age is the newest change time of the files in the folder. A garbled `ending.json` counts as not failed.
 - The job never removes the run folder of a run that the state holds. It never removes a run folder that holds a `scratch-worktrees` folder with a `.git` entry inside. That legacy scratch worktree belongs to a person.
 - A removal is logged as the event `run-folder-removed` with the folder, the mark `failed` and the age in days. One `housekeeping` event ends each pass.

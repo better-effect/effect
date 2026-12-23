@@ -84,6 +84,7 @@ export const HOME_FILES = Object.freeze({
   events: 'events.jsonl',
   stop: 'stop',
   bodies: 'bodies',
+  keptWorktrees: 'kept-worktrees.txt',
 } as const);
 export const RUN_FILES = Object.freeze({
   order: 'work-order.json',

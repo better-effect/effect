@@ -14,6 +14,7 @@ export interface StandingInput {
   readonly files: RunFiles;
   readonly commonDir: string;
   readonly scratchFolder: string;
+  readonly earlierFolders?: readonly string[];
 }
 
 function endedFor(text: string | undefined, runID: string): boolean {
@@ -26,12 +27,15 @@ export function runStandingOf(input: StandingInput): StandingOf {
       const state = input.state();
       if (state === undefined) return 'unknown';
       if (state.slots.some((slot) => slot.run?.runId === runID)) return 'live';
-      const folder = runFolderOf(input.commonDir, input.scratchFolder, runID);
-      const text = await ctx.use(
-        recover(input.files.readText(`${folder}/${RUN_FILES.ended}`), {
-          StateError: (): undefined => undefined,
-        }),
-      );
-      return endedFor(text, runID) ? 'ended' : 'unknown';
+      for (const root of [input.scratchFolder, ...(input.earlierFolders ?? [])]) {
+        const folder = runFolderOf(input.commonDir, root, runID);
+        const text = await ctx.use(
+          recover(input.files.readText(`${folder}/${RUN_FILES.ended}`), {
+            StateError: (): undefined => undefined,
+          }),
+        );
+        if (endedFor(text, runID)) return 'ended';
+      }
+      return 'unknown';
     });
 }

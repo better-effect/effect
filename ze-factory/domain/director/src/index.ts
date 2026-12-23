@@ -10,3 +10,8 @@ export { stepsOf } from './wiring.ts';
 export { instanceHomeOf } from './wiring-leftovers.ts';
 export { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
 export { PRICE_OLD_DAYS } from './daily-checks.ts';
+export { cleanupRun, dryGitOf } from './cleanup-run.ts';
+export type { CleanupRunInput } from './cleanup-run.ts';
+export type { StartPruneInput } from './wiring-leftovers.ts';
+export type { RecentRule } from './worktree-tidy.ts';
+export { sinkFactoryOf } from './wiring-scratch-patch.ts';

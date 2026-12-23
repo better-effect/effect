@@ -1,0 +1,228 @@
+import { op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { GitError, StateError } from '@better-effect/zf-model';
+import type { WorktreeEntry } from '@better-effect/zf-ports';
+import { fakeLog } from '@better-effect/zf-testkit';
+import type { TidyOutcome } from '@better-effect/zf-worktrees';
+import { DAY_MS } from '../src/housekeeping.ts';
+import { newCleanupMemory, worktreeCleanupOf } from '../src/worktree-cleanup.ts';
+import type { CleanupPorts, TidyInput } from '../src/worktree-cleanup.ts';
+import { done } from './support/quiet-steps.ts';
+
+const ROOT = '/main/.worktrees';
+const LIST_FILE = '/home/kept-worktrees.txt';
+
+function entryOf(name: string): WorktreeEntry {
+  return { path: `${ROOT}/${name}`, head: 'a'.repeat(40), branch: undefined };
+}
+
+function pathsOf(count: number): readonly string[] {
+  return Array.from({ length: count }, (_, at) => `${ROOT}/red-${String(1000 + at)}`);
+}
+
+interface Rig {
+  readonly ports: CleanupPorts;
+  readonly log: ReturnType<typeof fakeLog>;
+  readonly tidied: TidyInput[];
+  readonly written: string[];
+}
+
+function rigOf(
+  paths: readonly string[],
+  outcomes: Readonly<Record<string, TidyOutcome>> = {},
+  patch: Partial<CleanupPorts> = {},
+): Rig {
+  const log = fakeLog();
+  const tidied: TidyInput[] = [];
+  const written: string[] = [];
+  const entries = [...paths.map((path) => ({ ...entryOf('x'), path })), entryOf('docs')];
+  const ports: CleanupPorts = {
+    log,
+    entries: () => done<readonly WorktreeEntry[]>(entries),
+    isCandidate: (entry) => entry.path.startsWith(`${ROOT}/red-`),
+    tidy: (input) => {
+      tidied.push(input);
+      let removed = 0;
+      for (const path of input.slice) {
+        const outcome = outcomes[path];
+        if (outcome === undefined) continue;
+        if (outcome === 'removed') removed += 1;
+        input.note({
+          path,
+          name: path.slice(path.lastIndexOf('/') + 1),
+          outcome,
+          why: `why ${outcome}`,
+        });
+      }
+      return done({ worktrees: removed, scratch: 0 });
+    },
+    writeList: (text) => {
+      written.push(text);
+      return done(undefined);
+    },
+    listFile: LIST_FILE,
+    ...patch,
+  };
+  return { ports, log, tidied, written };
+}
+
+function failingGit(message: string): Op<never, GitError> {
+  return op<{ errors: GitError }>('boom')(async (task) =>
+    Promise.resolve(task.fail(new GitError({ message, args: ['worktree'], stderr: '' }))),
+  );
+}
+
+function detailOf(rig: Rig, at = 0): Readonly<Record<string, unknown>> {
+  return rig.log.events.filter((event) => event.event === 'worktree-cleanup')[at]?.detail ?? {};
+}
+
+describe('worktree cleanup: unit tests generated from this BDD description: Given the worktrees of the director in one clone and a bound for one pass, When the cleanup pass runs at the start and then on a period, Then it examines at most the bound and goes on after the cursor in the next pass, one event holds the counts by outcome (removed, kept-dirty, kept-unpushed, kept-not-owned, kept-in-use, kept-unread), the worktrees that only a person can decide on are listed in one file that changes only when the list changes, a line in the contribute log says how many there are and where the list is, once a day and only after one full round, and a git error while it lists the worktrees changes nothing (ADWC-01 to ADWC-08)', () => {
+  it('[ADWC-01] a pass removes the owned, ended, clean and pushed worktree and the event counts it (valid)', async () => {
+    const [first = '', second = ''] = pathsOf(2);
+    const rig = rigOf([first, second], { [first]: 'removed', [second]: 'kept-in-use' });
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    const report = await run(step({ now: 0, limit: 25 }));
+    expect(report.kind === 'ok' ? report.value.removed : undefined).toBe(1);
+    expect(detailOf(rig)).toMatchObject({
+      candidates: 2,
+      examined: 2,
+      removed: 1,
+      keptInUse: 1,
+      keptDirty: 0,
+      keptUnpushed: 0,
+      keptNotOwned: 0,
+      needPerson: 0,
+    });
+    expect(rig.log.events.filter((event) => event.event === 'worktree-cleanup')).toHaveLength(1);
+  });
+
+  it('[ADWC-02] dirty, unpushed, not owned and in-use worktrees are each counted with the right outcome, and a worktree with no note is in use (invalid)', async () => {
+    const [a = '', b = '', c = '', d = '', e = ''] = pathsOf(5);
+    const rig = rigOf([a, b, c, d, e], {
+      [a]: 'kept-dirty',
+      [b]: 'kept-unpushed',
+      [c]: 'kept-not-owned',
+      [d]: 'kept-unread',
+    });
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 25 }));
+    expect(detailOf(rig)).toMatchObject({
+      examined: 5,
+      removed: 0,
+      keptDirty: 1,
+      keptUnpushed: 1,
+      keptNotOwned: 1,
+      keptUnread: 1,
+      keptInUse: 1,
+      needPerson: 3,
+    });
+  });
+
+  it('[ADWC-03] the list file names the worktrees that only a person can decide on with the reason, leaves out the ones in use, and is written again only when it changes (valid)', async () => {
+    const [a = '', b = '', c = ''] = pathsOf(3);
+    const rig = rigOf([a, b, c], { [a]: 'kept-dirty', [b]: 'kept-not-owned', [c]: 'kept-in-use' });
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 25 }));
+    await run(step({ now: 1, limit: 25 }));
+    expect(rig.written).toHaveLength(1);
+    expect(rig.written[0]).toContain('worktrees that only a person can decide on: 2');
+    expect(rig.written[0]).toContain(`kept-dirty\t${a}\twhy kept-dirty`);
+    expect(rig.written[0]).toContain(`kept-not-owned\t${b}\twhy kept-not-owned`);
+    expect(rig.written[0]).not.toContain(c);
+  });
+
+  it('[ADWC-04] the pass bound holds: a pass looks at no more than the limit and the next pass goes on after it, so a round covers every worktree once (valid)', async () => {
+    const paths = pathsOf(60);
+    const rig = rigOf(paths);
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    for (let pass = 0; pass < 3; pass += 1) await run(step({ now: pass, limit: 25 }));
+    const slices = rig.tidied.map((input) => input.slice.length);
+    expect(slices).toStrictEqual([25, 25, 25]);
+    expect(rig.tidied[0]?.skip.size).toBe(35);
+    expect(rig.tidied[0]?.slice[0]).toBe(paths[0]);
+    expect(rig.tidied[1]?.slice[0]).toBe(paths[25]);
+    expect(rig.tidied[2]?.slice[0]).toBe(paths[50]);
+    expect(rig.tidied[2]?.slice).toContain(paths[0]);
+    const seen = new Set(rig.tidied.flatMap((input) => [...input.slice]));
+    expect(seen.size).toBe(60);
+  });
+
+  it('[ADWC-05] the log line comes once a day, only after a full round, names the count and the list file (valid)', async () => {
+    const [a = '', b = ''] = pathsOf(2);
+    const rig = rigOf([a, b], { [a]: 'kept-dirty', [b]: 'kept-unpushed' });
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 25 }));
+    await run(step({ now: 10 * 60_000, limit: 25 }));
+    expect(rig.log.said).toHaveLength(1);
+    expect(rig.log.said[0]).toContain(
+      '2 worktrees hold work or an owner that only a person can decide on',
+    );
+    expect(rig.log.said[0]).toContain('1 with changes, 1 with commits on no remote branch');
+    expect(rig.log.said[0]).toContain(LIST_FILE);
+    await run(step({ now: DAY_MS + 1, limit: 25 }));
+    expect(rig.log.said).toHaveLength(2);
+  });
+
+  it('[ADWC-06] no line is said before the round covered the whole list, and none when nothing needs a person (invalid)', async () => {
+    const many = pathsOf(60);
+    const [first = ''] = many;
+    const partial = rigOf(many, { [first]: 'kept-dirty' });
+    const step = worktreeCleanupOf(partial.ports, newCleanupMemory());
+    await run(step({ now: 0, limit: 25 }));
+    expect(partial.log.said).toStrictEqual([]);
+    const quiet = rigOf(pathsOf(2), {});
+    await run(worktreeCleanupOf(quiet.ports, newCleanupMemory())({ now: 0, limit: 25 }));
+    expect(quiet.log.said).toStrictEqual([]);
+  });
+
+  it('[ADWC-07] a git error while it lists the worktrees changes nothing and fails the pass, and the next pass works (exceptional)', async () => {
+    const [a = ''] = pathsOf(1);
+    let fail = true;
+    const rig = rigOf(
+      [a],
+      { [a]: 'kept-dirty' },
+      {
+        entries: () => (fail ? failingGit('fatal: no list') : done([{ ...entryOf('x'), path: a }])),
+      },
+    );
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    const broken = await run(step({ now: 0, limit: 25 }));
+    expect(broken.kind).toBe('failure');
+    expect(rig.tidied).toStrictEqual([]);
+    expect(rig.written).toStrictEqual([]);
+    expect(rig.log.events).toStrictEqual([]);
+    fail = false;
+    const again = await run(step({ now: 1, limit: 25 }));
+    expect(again.kind).toBe('ok');
+    expect(rig.written).toHaveLength(1);
+  });
+
+  it('[ADWC-08] a list file that cannot be written is logged and the event and the next pass still happen, and a worktree that is gone leaves the list (exceptional)', async () => {
+    const [a = '', b = ''] = pathsOf(2);
+    let present = [a, b];
+    const rig = rigOf(
+      [a, b],
+      { [a]: 'kept-dirty', [b]: 'kept-dirty' },
+      {
+        entries: () => done(present.map((path) => ({ ...entryOf('x'), path }))),
+        writeList: () =>
+          op<{ errors: StateError }>('write-fails')(async (task) =>
+            Promise.resolve(
+              task.fail(new StateError({ message: 'disk full', file: LIST_FILE, problems: [] })),
+            ),
+          ),
+      },
+    );
+    const step = worktreeCleanupOf(rig.ports, newCleanupMemory());
+    const first = await run(step({ now: 0, limit: 25 }));
+    expect(first.kind).toBe('ok');
+    expect(rig.log.events.map((event) => event.event)).toStrictEqual([
+      'worktree-list-failed',
+      'worktree-cleanup',
+    ]);
+    present = [a];
+    await run(step({ now: 1, limit: 25 }));
+    expect(detailOf(rig, 1)).toMatchObject({ candidates: 1, needPerson: 1 });
+  });
+});

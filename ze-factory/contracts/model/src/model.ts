@@ -321,6 +321,8 @@ export interface Flags {
   readonly stop: 'drain' | 'now' | undefined;
   readonly checkCore: boolean;
   readonly report: boolean;
+  readonly cleanup: boolean;
+  readonly apply: boolean;
   readonly sinceHours: number | undefined;
   readonly first: readonly number[];
   readonly only: readonly number[] | undefined;

@@ -185,6 +185,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     processEntry: text1(root, 'processEntry', 'processEntry'),
     worktreesFolder: text1(root, 'worktreesFolder', 'worktreesFolder'),
     scratchFolder: text1(root, 'scratchFolder', 'scratchFolder'),
+    earlierScratchFolders: namesOf(root, 'earlierScratchFolders', [], problems, () => true),
     nxCacheFolder: text1(root, 'nxCacheFolder', 'nxCacheFolder'),
     limitsFile: text1(root, 'limitsFile', 'limitsFile'),
     markersFile: text1(root, 'markersFile', 'markersFile'),

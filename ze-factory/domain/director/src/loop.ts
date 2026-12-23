@@ -275,6 +275,7 @@ export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, St
     }
     if (known.kind !== 'ok') return endOf(4, 'error', [failLine(messageOf(known), '')]);
     const memory = newMemory();
+    memory.startedAt = deps.clock.now();
     const started = await task.use(begin(plan, deps, known.value, memory));
     const early = await task.use(setup(started.context, memory, started.previous));
     if (early !== undefined) return early;

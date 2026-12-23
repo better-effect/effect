@@ -11,6 +11,7 @@ export const USAGE: string = Object.freeze(
     '  --stop [now]                 ask the running agent-director to drain, or to stop now',
     '  --check-core                 check the herdr-core contract and print each method or field that is missing',
     '  --report [--since <hours>]   print the report of the runs of the last hours (default 24) from the event log and the run folders; start nothing',
+    '  --cleanup [--apply]          list the worktrees of the director that the cleanup would remove and those it keeps, with the reason; with --apply remove the ones that are owned, ended, clean and pushed (needs no running director)',
     '  --first <n,n>                work the listed items first',
     '  --only <n,n>                 work only the listed items',
     '  --states <name,name>         claim only the listed stages: plan, plan-review, red, red-review, green, code-review, merge, decide',
