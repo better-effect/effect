@@ -54,3 +54,13 @@ What a new start resets:
 - At the lock, a log that is larger than 50 MB (`EVENTS_ROTATE_BYTES`) is renamed to `events.1.jsonl`. The runner keeps one rotated file. The two files hold at most about 100 MB.
 - `pnpm contribute --report` reads `events.1.jsonl` first and then `events.jsonl`, so a rotation loses no run of the window. A line that cannot be read is counted as unreadable and does not stop the report. The report is in `ze-factory/docs/runner/report.md`.
 - A secret never goes into the log, the state file or a comment.
+
+## Retention
+
+- A housekeeping job runs every 10 minutes while the runner does not drain. The first pass comes 10 minutes after the start.
+- Once an hour the job removes the run folders past their retention. A run folder is a folder under `<main clone>/.git/<scratchFolder>/` that holds a `run-id` file, at most four levels below that root.
+- A run folder goes when it is older than `retention.runFolderDays` (14). A folder whose `ending.json` names the outcome `failed` or `blocked` goes after `retention.failedRunFolderDays` (30). The age is the newest change time of the files in the folder. A garbled `ending.json` counts as not failed.
+- The job never removes the run folder of a run that the state holds. It never removes a run folder that holds a `scratch-worktrees` folder with a `.git` entry inside. That legacy scratch worktree belongs to a person.
+- A removal is logged as the event `run-folder-removed` with the folder, the mark `failed` and the age in days. One `housekeeping` event ends each pass.
+- The job deletes no branch. It counts the local branches and the branches merged into the base ref, and logs the two numbers.
+- The keys are in the table of `ze-factory/docs/runner/README.md`.

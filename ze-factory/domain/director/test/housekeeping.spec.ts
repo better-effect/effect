@@ -51,6 +51,7 @@ function probeOf(over: Partial<HousekeepingPorts> = {}): Probe {
   const ports: HousekeepingPorts = {
     log,
     now: () => 0,
+    runFolders: () => done(3),
     prune: (now) => {
       pruned.push(now);
       return done<PruneCounts>({ worktrees: 2, scratch: 1 });
@@ -146,7 +147,7 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
         event: 'housekeeping',
         detail: {
           full: true,
-          runFoldersRemoved: 0,
+          runFoldersRemoved: 3,
           worktreesRemoved: 2,
           scratchRemoved: 1,
           branches: { all: 40, merged: 31 },
@@ -240,7 +241,7 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
     expect([...keep]).toStrictEqual([`${ROOT}/red-1`]);
   });
 
-  it('[ADHK-10] a scratch worktree is kept for the keep days and goes after them (valid)', () => {
+  it('[ADHK-16] a scratch worktree is kept for the keep days and goes after them (valid)', () => {
     const now = 100 * DAY;
     const keep = recentWorktrees(
       [
@@ -252,7 +253,7 @@ describe('housekeeping job: unit tests generated from this BDD description: Give
     expect([...keep]).toStrictEqual([`${ROOT}/scratch/run-a/mbp-scratch-1`]);
   });
 
-  it('[ADHK-11] the prune with the recent keep removes the old leftover and leaves the recent one, and counts the removals (valid)', async () => {
+  it('[ADHK-17] the prune with the recent keep removes the old leftover and leaves the recent one, and counts the removals (valid)', async () => {
     const at = (name: string): string => `${ROOT}/${name}`;
     const git = fakeGit({
       worktrees: ['red-1', 'green-2'].map((name) => ({

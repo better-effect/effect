@@ -9,6 +9,7 @@ import type { BranchCounts, HousekeepingReport, PruneCounts } from './housekeepi
 export interface HousekeepingPorts {
   readonly log: Log;
   readonly now: () => number;
+  readonly runFolders: (now: number) => Op<number, StateError>;
   readonly prune: (now: number) => Op<PruneCounts, StateError | GitError>;
   readonly branches: () => Op<BranchCounts, GitError>;
   readonly freeBytes: () => Op<number | undefined>;
@@ -55,6 +56,8 @@ function fullSteps(
   now: number,
 ): Op<void> {
   return op('housekeeping-full')(async (task) => {
+    const folders = await task.use(guarded(ports, failed, 'run-folders', ports.runFolders(now)));
+    tally.runFoldersRemoved = folders ?? 0;
     const pruned = await task.use(guarded(ports, failed, 'prune', ports.prune(now)));
     if (pruned !== undefined) {
       tally.worktreesRemoved = pruned.worktrees;

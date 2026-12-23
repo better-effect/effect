@@ -7,6 +7,7 @@ export type { Exec, ExecInput, ExecOutput } from './exec.ts';
 export type {
   AnswerFile,
   DirectorFiles,
+  RunFolderInfo,
   RunFolderPort,
   SafeRead,
   SafeRefusal,

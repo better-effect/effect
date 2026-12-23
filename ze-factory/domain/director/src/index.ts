@@ -7,3 +7,4 @@ export { runDirector } from './loop.ts';
 export { capsReached } from './stop-policy.ts';
 export { stepsOf } from './wiring.ts';
 export { instanceHomeOf } from './wiring-leftovers.ts';
+export { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';

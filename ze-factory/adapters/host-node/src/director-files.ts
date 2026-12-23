@@ -21,6 +21,7 @@ import {
   writeStrayFile,
 } from './airlocks/files-io.ts';
 import { freeBytesOf } from './airlocks/disk.ts';
+import { listRunsOf } from './airlocks/run-list.ts';
 import { readSafeFile } from './airlocks/safe-read.ts';
 import { EVENTS_ROTATE_BYTES, tidyHome } from './home-tidy.ts';
 import { pidOf } from './pid-text.ts';
@@ -221,6 +222,7 @@ function runFolders(input: DirectorFilesInput): RunFolderPort {
     list: (dir) => through('run-folder-list', listFolder, dir),
     newestChange: (dir, ignore) => through('run-folder-newest', newestChangeOf, dir, ignore ?? []),
     modifiedAt: (dir, name) => through('run-folder-modified', modifiedAtOf, path.join(dir, name)),
+    listRuns: (root) => through('run-folder-list-runs', listRunsOf, root),
   };
 }
 
