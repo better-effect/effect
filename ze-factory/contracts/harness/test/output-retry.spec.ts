@@ -7,14 +7,17 @@ import { OUTPUT_TRIES, outputOf } from '../src/shared.ts';
 
 const GOOD: ExecOutput = { code: 0, stdout: 'You are logged in with grok.com.\n', stderr: '' };
 
-function execOf(answers: readonly (ExecOutput | undefined)[]): { exec: Exec; calls: () => number } {
+function execOf(
+  answers: readonly (ExecOutput | undefined)[],
+  reason: ExecError['reason'] = 'failed',
+): { exec: Exec; calls: () => number } {
   let calls = 0;
   const exec: Exec = (): Op<ExecOutput, ExecError> =>
     op<{ errors: ExecError }>('fake-exec')(async (ctx) => {
       const answer = answers[calls];
       calls += 1;
       return Promise.resolve(
-        answer ?? ctx.fail(new ExecError({ message: 'lost', command: ['grok'], reason: 'failed' })),
+        answer ?? ctx.fail(new ExecError({ message: 'lost', command: ['grok'], reason })),
       );
     });
   return { exec, calls: () => calls };
@@ -28,7 +31,7 @@ async function ask(exec: Exec): Promise<ExecOutput | undefined> {
   return result.kind === 'ok' ? result.value : panic(new Error(`no value: ${result.kind}`));
 }
 
-describe('harness output retry: unit tests generated from this BDD description: Given a harness command whose answer can be lost, When the check asks for its output, Then a lost answer is asked again up to three times with a growing wait, an answer at any try is returned, and three lost answers give no output', () => {
+describe('harness output retry: unit tests generated from this BDD description: Given a harness command whose answer can be lost, When the check asks for its output, Then a lost answer is asked again up to three times with a growing wait, an answer at any try is returned, a binary that is not installed is asked once because it cannot come back within the wait, and three lost answers give no output', () => {
   it('[HOR-01] one lost answer is asked again and the second answer is returned (valid)', async () => {
     const fake = execOf([undefined, GOOD]);
     expect(await ask(fake.exec)).toStrictEqual(GOOD);
@@ -52,5 +55,14 @@ describe('harness output retry: unit tests generated from this BDD description: 
     const fake = execOf([bad, GOOD]);
     expect(await ask(fake.exec)).toStrictEqual(bad);
     expect(fake.calls()).toBe(1);
+  });
+
+  it('[HOR-05] a binary that is not installed is asked once with no wait, and a timeout is asked again (exceptional)', async () => {
+    const absent = execOf([], 'not-installed');
+    expect(await ask(absent.exec)).toBeUndefined();
+    expect(absent.calls()).toBe(1);
+    const slow = execOf([undefined, GOOD], 'timeout');
+    expect(await ask(slow.exec)).toStrictEqual(GOOD);
+    expect(slow.calls()).toBe(2);
   });
 });

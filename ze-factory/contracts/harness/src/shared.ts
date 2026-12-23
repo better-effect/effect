@@ -30,9 +30,17 @@ export function plainText(text: string): string {
 export const OUTPUT_TRIES = 3;
 export const OUTPUT_WAIT_MS = 300;
 
-function onceOf(exec: Exec, command: string, args: readonly string[]): Op<ExecOutput | undefined> {
-  return orElse(exec({ command, args, timeout: HARNESS_COMMAND_LIMIT_MS }), () =>
-    op('harness-output-lost')(async () => Promise.resolve(undefined)),
+const ABSENT = 'absent';
+
+function onceOf(
+  exec: Exec,
+  command: string,
+  args: readonly string[],
+): Op<ExecOutput | typeof ABSENT | undefined> {
+  return orElse(exec({ command, args, timeout: HARNESS_COMMAND_LIMIT_MS }), (error) =>
+    op('harness-output-lost')(async () =>
+      Promise.resolve(error.reason === 'not-installed' ? ABSENT : undefined),
+    ),
   );
 }
 
@@ -44,6 +52,7 @@ export function outputOf(
   return op('harness-output')(async (ctx) => {
     for (let attempt = 1; attempt <= OUTPUT_TRIES; attempt += 1) {
       const output = await ctx.use(onceOf(exec, command, args));
+      if (output === ABSENT) return undefined;
       if (output !== undefined) return output;
       if (attempt < OUTPUT_TRIES) await ctx.sleep(OUTPUT_WAIT_MS * 2 ** (attempt - 1));
     }
