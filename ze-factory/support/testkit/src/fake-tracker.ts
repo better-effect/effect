@@ -15,7 +15,7 @@ import { bench } from './fake-bench.ts';
 import { refBook } from './fake-ref-book.ts';
 import { searchIssues } from './fake-search.ts';
 import { fakeReviewMethods } from './fake-review-methods.ts';
-import { endedOf, ownPull } from './fake-tracker-types.ts';
+import { endedOf } from './fake-tracker-types.ts';
 import type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker-types.ts';
 import {
   READS,
@@ -137,11 +137,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       ),
     openPullOf: (branch) =>
       inv('openPullOf', [branch], () =>
-        ok(
-          [...pulls.values()].find(
-            (p) => p.branch === branch && p.state === 'open' && ownPull(p, seed.repository),
-          )?.number,
-        ),
+        ok([...pulls.values()].find((p) => p.branch === branch && p.state === 'open')?.number),
       ),
     endedPullOf: (branch) =>
       inv('endedPullOf', [branch], () =>
