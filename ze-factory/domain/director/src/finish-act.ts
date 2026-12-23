@@ -198,6 +198,7 @@ function endOf(
             releaseReason: 'blocked',
             cause: end.cause,
             retry: end.retry,
+            reason: end.detail,
             moved: movedBefore(a.result.effects, end.index),
           }),
         };
@@ -209,6 +210,7 @@ function endOf(
             cause: end.cause,
             retry: end.retry,
             kept: true,
+            reason: end.detail,
             moved: movedBefore(a.result.effects, end.index),
           }),
         };
@@ -224,6 +226,7 @@ function endOf(
             cause: end.cause,
             retry: end.retry,
             stop: end.stop,
+            reason: end.detail,
             noWrite: end.kind === 'failed-no-write',
             keepWorktree: true,
           }),

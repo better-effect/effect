@@ -42,3 +42,18 @@ export function appendLedger(
     await ctx.use(files.write(runDir, LEDGER_FILE, joined(before ?? '', entry)));
   });
 }
+
+export function dropIntent(
+  files: RunFolderPort,
+  runDir: string,
+  index: number,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('drop-ledger-intent')(async (ctx) => {
+    const kept = ledgerOf(await ctx.use(textOf(files, runDir))).filter(
+      (entry) => !(entry.index === index && entry.phase === 'intent'),
+    );
+    await ctx.use(
+      files.write(runDir, LEDGER_FILE, kept.map((entry) => `${JSON.stringify(entry)}\n`).join('')),
+    );
+  });
+}

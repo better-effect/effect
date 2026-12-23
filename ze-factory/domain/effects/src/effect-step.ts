@@ -11,7 +11,7 @@ import type { ThreadRead } from './effect-thread.ts';
 import { extrasOf } from './effect-extras.ts';
 import type { Gathered } from './effect-gather.ts';
 import { entryFor, patchSlot } from '@better-effect/zf-state';
-import { appendLedger } from './ledger-safe.ts';
+import { appendLedger, dropIntent } from './ledger-safe.ts';
 import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
 import { ownershipGate, readOwner } from './effect-own.ts';
 import { guardOf } from './effect-guard.ts';
@@ -104,6 +104,7 @@ export function invalidEnd(
   run: RunRecord,
   index: number,
   why: string,
+  detail?: string,
 ): Op<EffectEnd> {
   return op('effect-invalid-transition')(async (ctx) => {
     const owner = await ctx.use(attempt(readOwner(d.tracker, run)));
@@ -116,6 +117,7 @@ export function invalidEnd(
       cause: 'invalid-transition',
       retry: undefined,
       stop: `stop in transitions: ${why}`,
+      ...detailed(detail),
     };
   });
 }
@@ -180,21 +182,47 @@ export function checkStep(
   });
 }
 
-function usedUp(s: Step, cls: FailureClass, k: number): Op<EffectEnd> {
-  const budget = s.d.budgets[cls];
-  const retry = retryLine(cls, s.effect.kind, k, budget);
-  return op('effect-used-up')(async (ctx) => {
+function detailed(detail: string | undefined): { readonly detail?: string } {
+  return detail === undefined || detail === '' ? {} : { detail };
+}
+
+function refusedWrite(s: Step, detail: string | undefined): Op<EffectEnd, StateError> {
+  return op<{ errors: StateError }>('effect-refused-write')(async (ctx) => {
+    await ctx.use(dropIntent(s.d.files, s.i.run.runDir, s.index));
+    await ctx.use(
+      s.d.attempts.clear(s.i.order.issue.number, `${s.effect.kind}-${String(s.index)}`),
+    );
+    const text = detail === undefined || detail === '' ? 'no text' : detail;
+    return {
+      kind: 'refused',
+      index: s.index,
+      why: `the tracker refused the new issue and nothing was written (${text}). Send this effect again with a change that the tracker accepts, for example only labels that exist in the repository`,
+    };
+  });
+}
+
+function usedUp(
+  s: Step,
+  used: { readonly cls: FailureClass; readonly attempts: number; readonly detail?: string },
+): Op<EffectEnd, StateError> {
+  const { cls, detail } = used;
+  const retry = retryLine(cls, s.effect.kind, used.attempts, s.d.budgets[cls]);
+  const more = detailed(detail);
+  return op<{ errors: StateError }>('effect-used-up')(async (ctx) => {
     if (BLOCKED.includes(cls))
-      return { kind: 'blocked', index: s.index, cause: cls, retry, stop: undefined };
+      return { kind: 'blocked', index: s.index, cause: cls, retry, stop: undefined, ...more };
     if (cls === 'rate-limited')
-      return { kind: 'kept', index: s.index, cause: cls, retry, stop: undefined };
+      return { kind: 'kept', index: s.index, cause: cls, retry, stop: undefined, ...more };
+    if (cls === 'invalid-transition' && s.effect.kind === 'file-issue') {
+      return ctx.use(refusedWrite(s, detail));
+    }
     if (cls === 'invalid-transition')
-      return ctx.use(invalidEnd(s.d, s.run, s.index, `${s.effect.kind} was refused`));
-    if (cls === 'stale') return failedEnd(s.index, cls, retry);
+      return ctx.use(invalidEnd(s.d, s.run, s.index, `${s.effect.kind} was refused`, detail));
+    if (cls === 'stale') return { ...failedEnd(s.index, cls, retry), ...more };
     const gate = await ctx.use(ownershipGate(s.d, s.run));
     return gate.kind === 'verified'
-      ? { kind: 'blocked', index: s.index, cause: cls, retry, stop: undefined }
-      : { kind: 'failed-no-write', index: s.index, cause: cls, retry, stop: undefined };
+      ? { kind: 'blocked', index: s.index, cause: cls, retry, stop: undefined, ...more }
+      : { kind: 'failed-no-write', index: s.index, cause: cls, retry, stop: undefined, ...more };
   });
 }
 
@@ -249,7 +277,7 @@ function writeStep(
     }
     if (done.kind === 'defect') return failedEnd(index, done.cause);
     if (done.kind === 'content-refused') return ctx.use(contentBlocked(s, done.why));
-    if (done.kind === 'used-up') return ctx.use(usedUp(s, done.cls, done.attempts));
+    if (done.kind === 'used-up') return ctx.use(usedUp(s, done));
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {
         index,

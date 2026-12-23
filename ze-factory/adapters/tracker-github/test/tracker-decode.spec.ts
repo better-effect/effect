@@ -16,7 +16,13 @@ function execAnswering(stderr: string): Exec {
   return () => op('answering-exec')(async () => Promise.resolve(answer(stderr)));
 }
 
-async function failureOf(stderr: string): Promise<TrackerError | undefined> {
+async function failureOf(
+  stderr: string,
+  call: { readonly args: readonly string[]; readonly write: boolean } = {
+    args: ['api', 'x'],
+    write: false,
+  },
+): Promise<TrackerError | undefined> {
   const gh = runnerOf({
     command: ['gh'],
     bodyFolder: '/tmp/none',
@@ -24,14 +30,14 @@ async function failureOf(stderr: string): Promise<TrackerError | undefined> {
     timeout: 1000,
   });
   const result: Result<string, TrackerError> = await run(
-    gh(['api', 'x'], { write: false }),
+    gh(call.args, { write: call.write }),
     {},
     { clock: fakeClock({ now: NOW, sleep: 'virtual' }) },
   );
   return result.kind === 'failure' ? result.error : undefined;
 }
 
-describe('tracker decode: unit tests generated from this BDD description: Given the text of a failed gh call, When the class and the retry time are read, Then an abuse detection 403 is rate-limited, a plain 403 is permission-denied, a retry-after or a rate limit reset in the text gives the wait in milliseconds, and no number gives none', () => {
+describe('tracker decode: unit tests generated from this BDD description: Given the text of a failed gh call, When the class and the retry time are read, Then an abuse detection 403 is rate-limited, a plain 403 is permission-denied, a retry-after or a rate limit reset in the text gives the wait in milliseconds, and no number gives none (ADTG-41 to ADTG-45). Given a write whose text says that a label was not found, Then the class is invalid-transition, a read with the same text stays unrecognized, an unknown write error stays ambiguous-write, and the message of the error keeps the text of gh when the arguments are long (ADTG-46 to ADTG-49)', () => {
   it('[ADTG-41] a 403 that names the abuse detection or a secondary rate limit is rate-limited (valid)', () => {
     expect(
       classOf(answer('gh: You have triggered an abuse detection mechanism (HTTP 403)'), false),
@@ -67,5 +73,40 @@ describe('tracker decode: unit tests generated from this BDD description: Given 
     expect([limited?.class, limited?.retryAfterMs]).toStrictEqual(['rate-limited', 12_000]);
     const plain = await failureOf('gh: not allowed (HTTP 403)');
     expect([plain?.class, plain?.retryAfterMs]).toStrictEqual(['permission-denied', undefined]);
+  });
+
+  it('[ADTG-46] a write that says a label was not found is a definite refusal, invalid-transition (valid)', () => {
+    expect(classOf(answer("could not add label: 'scope:ai-sdlc' not found"), true)).toBe(
+      'invalid-transition',
+    );
+    expect(classOf(answer("gh: Could not add label: 'a' not found"), true)).toBe(
+      'invalid-transition',
+    );
+  });
+
+  it('[ADTG-47] the same text on a read stays unrecognized (invalid)', () => {
+    expect(classOf(answer("could not add label: 'scope:ai-sdlc' not found"), false)).toBe(
+      'unrecognized',
+    );
+  });
+
+  it('[ADTG-48] an unknown write error and a label text that does not say not found stay ambiguous-write (exceptional)', () => {
+    expect(classOf(answer('something went wrong'), true)).toBe('ambiguous-write');
+    expect(classOf(answer("could not add label: 'a' is archived"), true)).toBe('ambiguous-write');
+    expect(classOf(answer(''), true)).toBe('ambiguous-write');
+  });
+
+  it('[ADTG-49] the message of a failed write keeps the first line of gh when the arguments are long, and stays within 300 characters (valid, exceptional)', async () => {
+    const title = 'a very long title '.repeat(30);
+    const failed = await failureOf("could not add label: 'scope:ai-sdlc' not found\nsecond line", {
+      args: ['issue', 'create', '--title', title, '--label', 'priority:P2,scope:ai-sdlc'],
+      write: true,
+    });
+    expect(failed?.class).toBe('invalid-transition');
+    expect(failed?.message.length).toBeLessThanOrEqual(300);
+    expect(failed?.message.endsWith(": could not add label: 'scope:ai-sdlc' not found")).toBe(true);
+    expect(failed?.message).not.toContain('second line');
+    const wide = await failureOf('x'.repeat(900), { args: ['api', 'y'], write: true });
+    expect(wide?.message.length).toBeLessThanOrEqual(300);
   });
 });

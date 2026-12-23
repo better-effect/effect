@@ -77,6 +77,7 @@ export type EffectEnd =
       readonly cause: string;
       readonly retry: string | undefined;
       readonly stop: string | undefined;
+      readonly detail?: string;
     };
 export type EffectOf<K extends ResultEffect['kind']> = ResultEffect & { readonly kind: K };
 export type { FailureClass };
