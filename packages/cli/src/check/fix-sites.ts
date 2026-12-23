@@ -6,7 +6,7 @@ import type { Linter, Scope, SourceCode } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { listSourceFiles } from '../project.ts';
 import type { CheckFinding } from '../types.ts';
-import type { FixContext, FixSite } from './fix.ts';
+import type { FileEdit, FixContext, FixSite } from './fix.ts';
 import { isInScope } from './fix-agent-scope.ts';
 
 export const REQUIRE_AWAIT_RULE = '@typescript-eslint/require-await';
@@ -73,6 +73,12 @@ export interface TextEdit {
   readonly start: number;
   readonly end: number;
   readonly text: string;
+}
+
+export interface FixPlanRecord<Plan> {
+  readonly line: number;
+  readonly column: number;
+  readonly plan: Plan;
 }
 
 export interface SiteLinter {
@@ -163,6 +169,34 @@ export async function lintSiteFile(
   return result === undefined || result.messages.some((message) => message.fatal === true)
     ? []
     : result.messages;
+}
+
+export async function editFileOf<Plan>(
+  context: FixContext,
+  eslint: ESLint,
+  records: FixPlanRecord<Plan>[],
+  file: string,
+  rule: string,
+  planFor: (
+    records: readonly FixPlanRecord<Plan>[],
+    message: { readonly line: number; readonly column: number },
+  ) => Plan | undefined,
+  siteOf: (file: string, line: number, plan: Plan) => FixSite,
+  editsOf: (plan: Plan) => readonly TextEdit[],
+): Promise<FileEdit | undefined> {
+  const text = await context.read(file);
+  if (text === undefined) return undefined;
+  records.length = 0;
+  const messages = await lintSiteFile(eslint, context.cwd, file, text);
+  const edits: TextEdit[] = [];
+  for (const message of messages) {
+    if (message.ruleId !== rule) continue;
+    const plan = planFor(records, message);
+    if (plan === undefined) continue;
+    context.site(siteOf(file, message.line, plan));
+    edits.push(...editsOf(plan));
+  }
+  return edits.length === 0 ? undefined : { file, text: applyEdits(text, edits) };
 }
 
 export function hasCommentIn(sourceCode: SourceCode, start: number, end: number): boolean {

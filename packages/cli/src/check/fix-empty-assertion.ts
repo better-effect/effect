@@ -1,7 +1,7 @@
 import { causeOf, panic, run } from '@better-effect/core';
-import type { ESLint, Rule, Scope, SourceCode } from 'eslint';
+import type { Rule, Scope, SourceCode } from 'eslint';
 import { plugin as typescriptPlugin } from 'typescript-eslint';
-import type { FileEdit, FixContext, FixGenerator, FixSite } from './fix.ts';
+import type { FileEdit, FixGenerator, FixSite } from './fix.ts';
 import {
   EMPTY_ASSERTION_RULE,
   LEFT_EMPTY_MUTABLE,
@@ -9,14 +9,13 @@ import {
   LEFT_EMPTY_POSITION,
   LEFT_EMPTY_UNSAFE_HOIST,
   SOURCE_FILE_PATTERNS,
-  applyEdits,
+  editFileOf,
   hasCommentIn,
-  lintSiteFile,
   resolveVariable,
   siteLinter,
   sourceFilesOf,
 } from './fix-sites.ts';
-import type { TextEdit } from './fix-sites.ts';
+import type { FixPlanRecord, TextEdit } from './fix-sites.ts';
 
 type Range = readonly [number, number];
 
@@ -59,11 +58,7 @@ type Plan =
   | { readonly kind: 'rewrite'; readonly edits: readonly TextEdit[] }
   | { readonly kind: 'left'; readonly suggestion: string };
 
-interface RecordOfSite {
-  readonly line: number;
-  readonly column: number;
-  readonly plan: Plan;
-}
+type RecordOfSite = FixPlanRecord<Plan>;
 
 interface StatementLocation {
   readonly statement: Node;
@@ -357,27 +352,6 @@ function siteOf(file: string, line: number, plan: Plan): FixSite {
     : { ...base, outcome: 'left', suggestion: plan.suggestion };
 }
 
-async function editOf(
-  context: FixContext,
-  eslint: ESLint,
-  records: RecordOfSite[],
-  file: string,
-): Promise<FileEdit | undefined> {
-  const text = await context.read(file);
-  if (text === undefined) return undefined;
-  records.length = 0;
-  const messages = await lintSiteFile(eslint, context.cwd, file, text);
-  const edits: TextEdit[] = [];
-  for (const message of messages) {
-    if (message.ruleId !== EMPTY_ASSERTION_RULE) continue;
-    const plan = planFor(records, message);
-    if (plan === undefined) continue;
-    context.site(siteOf(file, message.line, plan));
-    if (plan.kind === 'rewrite') edits.push(...plan.edits);
-  }
-  return edits.length === 0 ? undefined : { file, text: applyEdits(text, edits) };
-}
-
 export const emptyAssertionFixes: FixGenerator = Object.freeze<FixGenerator>({
   id: 'empty-assertion',
   generate: async (context) => {
@@ -400,7 +374,16 @@ export const emptyAssertionFixes: FixGenerator = Object.freeze<FixGenerator>({
     });
     const edits: FileEdit[] = [];
     for (const file of files) {
-      const edit = await editOf(context, eslint, records, file);
+      const edit = await editFileOf(
+        context,
+        eslint,
+        records,
+        file,
+        EMPTY_ASSERTION_RULE,
+        planFor,
+        siteOf,
+        (plan) => (plan.kind === 'rewrite' ? plan.edits : []),
+      );
       if (edit !== undefined) edits.push(edit);
     }
     return edits;

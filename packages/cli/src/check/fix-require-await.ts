@@ -1,20 +1,19 @@
 import { causeOf, panic, run } from '@better-effect/core';
-import type { AST, ESLint, Rule, Scope, SourceCode } from 'eslint';
+import type { AST, Rule, Scope, SourceCode } from 'eslint';
 import { plugin as typescriptPlugin } from 'typescript-eslint';
-import type { FileEdit, FixContext, FixGenerator, FixSite } from './fix.ts';
+import type { FileEdit, FixGenerator, FixSite } from './fix.ts';
 import {
   LEFT_NOT_ALLOW_LISTED,
   LEFT_NOT_AN_ARROW,
   LEFT_NOT_A_SINGLE_RETURN,
   REQUIRE_AWAIT_RULE,
-  applyEdits,
+  editFileOf,
   hasCommentIn,
-  lintSiteFile,
   resolveVariable,
   siteLinter,
   testFilesOf,
 } from './fix-sites.ts';
-import type { TextEdit } from './fix-sites.ts';
+import type { FixPlanRecord, TextEdit } from './fix-sites.ts';
 
 type EsNode = Parameters<SourceCode['getScope']>[0];
 
@@ -26,11 +25,7 @@ type ArrowPlan =
   | { readonly kind: 'rewrite'; readonly edit: TextEdit }
   | { readonly kind: 'left'; readonly suggestion: string };
 
-interface ArrowRecord {
-  readonly line: number;
-  readonly column: number;
-  readonly plan: ArrowPlan;
-}
+type ArrowRecord = FixPlanRecord<ArrowPlan>;
 
 const TYPESCRIPT_PLUGIN = '@typescript-eslint';
 
@@ -147,26 +142,6 @@ function siteOf(file: string, line: number, plan: ArrowPlan): FixSite {
     : { ...base, outcome: 'left', suggestion: plan.suggestion };
 }
 
-async function editOf(
-  context: FixContext,
-  eslint: ESLint,
-  records: ArrowRecord[],
-  file: string,
-): Promise<FileEdit | undefined> {
-  const text = await context.read(file);
-  if (text === undefined) return undefined;
-  records.length = 0;
-  const messages = await lintSiteFile(eslint, context.cwd, file, text);
-  const edits: TextEdit[] = [];
-  for (const message of messages) {
-    if (message.ruleId !== REQUIRE_AWAIT_RULE) continue;
-    const plan = planFor(records, message);
-    context.site(siteOf(file, message.line, plan));
-    if (plan.kind === 'rewrite') edits.push(plan.edit);
-  }
-  return edits.length === 0 ? undefined : { file, text: applyEdits(text, edits) };
-}
-
 export const requireAwaitFixes: FixGenerator = Object.freeze<FixGenerator>({
   id: 'require-await',
   generate: async (context) => {
@@ -185,7 +160,16 @@ export const requireAwaitFixes: FixGenerator = Object.freeze<FixGenerator>({
     });
     const edits: FileEdit[] = [];
     for (const file of files) {
-      const edit = await editOf(context, eslint, records, file);
+      const edit = await editFileOf(
+        context,
+        eslint,
+        records,
+        file,
+        REQUIRE_AWAIT_RULE,
+        planFor,
+        siteOf,
+        (plan) => (plan.kind === 'rewrite' ? [plan.edit] : []),
+      );
       if (edit !== undefined) edits.push(edit);
     }
     return edits;
