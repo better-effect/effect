@@ -58,8 +58,8 @@ describe('[preflight-config] the preflight groups of this repository', () => {
       path.join(REPO_ROOT, 'ai-sdlc/repository/setup/build.md'),
       'utf8',
     );
-    const match = guide.match(
-      /^- `repository-gates`: `pnpm nx run-many -t ([\w,-]+) -p tools`[^\n]*$/m,
+    const match = /^- `repository-gates`: `pnpm nx run-many -t ([\w,-]+) -p tools`[^\n]*$/m.exec(
+      guide,
     );
     expect(match).not.toBeNull();
     const documented = match?.[1]?.split(',') ?? [];

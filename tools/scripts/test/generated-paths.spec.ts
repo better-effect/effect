@@ -383,8 +383,8 @@ describe('generated-paths', () => {
 
   it('[GP-18] the local preflight action repository-gates lists generated-paths and nothing else new', () => {
     const guide = textOf(REPO_ROOT, 'ai-sdlc/repository/setup/build.md');
-    const match = guide.match(
-      /^- `repository-gates`: `pnpm nx run-many -t ([\w,-]+) -p tools`[^\n]*$/m,
+    const match = /^- `repository-gates`: `pnpm nx run-many -t ([\w,-]+) -p tools`[^\n]*$/m.exec(
+      guide,
     );
     expect(match).not.toBeNull();
     const line = match?.[0] ?? '';
