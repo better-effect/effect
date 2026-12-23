@@ -56,16 +56,16 @@ export interface ApiManifest {
 
 export class ManifestError extends NamedError('ManifestError')<{ readonly message: string }> {}
 
-type JsonCompatibleValue =
+type DataValue =
   | null
   | boolean
   | number
   | string
-  | readonly JsonCompatibleValue[]
-  | { readonly [key: string]: JsonCompatibleValue };
+  | readonly DataValue[]
+  | { readonly [key: string]: DataValue };
 
 const NOT_STATIC: unique symbol = Symbol('not static');
-type Static = JsonCompatibleValue | typeof NOT_STATIC;
+type Static = DataValue | typeof NOT_STATIC;
 
 interface Context {
   readonly program: ts.Program;
@@ -78,12 +78,12 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-// oxlint-disable-next-line local/no-guard-copy -- narrows a JsonValue to a JSON object type
-function isJsonRecord(value: JsonCompatibleValue): value is Readonly<Record<string, JsonCompatibleValue>> {
+// oxlint-disable-next-line local/no-guard-copy -- narrows a data value to an object type
+function isObjectValue(value: DataValue): value is Readonly<Record<string, DataValue>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isJsonList(value: JsonCompatibleValue): value is readonly JsonCompatibleValue[] {
+function isArrayValue(value: DataValue): value is readonly DataValue[] {
   return isArray(value);
 }
 
@@ -145,13 +145,13 @@ function readLiteral(node: ts.Expression): Static {
 }
 
 function readElements(context: Context, elements: readonly ts.Expression[]): Static {
-  const items: JsonCompatibleValue[] = [];
+  const items: DataValue[] = [];
   for (const element of elements) {
     const spread = ts.isSpreadElement(element);
     const value = readStatic(context, spread ? element.expression : element);
     if (value === NOT_STATIC) return NOT_STATIC;
     if (!spread) items.push(value);
-    else if (isJsonList(value)) items.push(...value);
+    else if (isArrayValue(value)) items.push(...value);
     else return NOT_STATIC;
   }
   return items;
@@ -174,7 +174,7 @@ function readMember(context: Context, member: ts.ObjectLiteralElementLike): Stat
 }
 
 function readObject(context: Context, node: ts.ObjectLiteralExpression): Static {
-  const entries: [string, JsonCompatibleValue][] = [];
+  const entries: [string, DataValue][] = [];
   for (const member of node.properties) {
     const key = ts.isSpreadAssignment(member) ? undefined : propertyName(member.name);
     const value = key === undefined ? NOT_STATIC : readMember(context, member);
@@ -199,7 +199,7 @@ function readDeclaration(context: Context, symbol: ts.Symbol | undefined): Stati
 
 function readProperty(context: Context, node: ts.PropertyAccessExpression): Static {
   const owner = readStatic(context, node.expression);
-  if (owner === NOT_STATIC || !isJsonRecord(owner)) return NOT_STATIC;
+  if (owner === NOT_STATIC || !isObjectValue(owner)) return NOT_STATIC;
   const found = Object.entries(owner).find(([key]) => key === node.name.text);
   return found === undefined ? NOT_STATIC : found[1];
 }
