@@ -48,6 +48,7 @@ export {
   acquireRoom,
   retireRooms,
   slotRoomPathOf,
+  isCarriedHow,
   isSlotRoomPath,
   ROOM_PREPARED_FILE,
 } from './room-reuse.ts';

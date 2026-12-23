@@ -4,20 +4,12 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
 import type { SerialLock, StateError } from '@better-effect/zf-model';
-import type { Exec, GitPort, WorktreeEntry } from '@better-effect/zf-ports';
+import type { Exec, GitPort } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { prepareWorktree } from './prepare.ts';
 import type { PrepareInput } from './prepare.ts';
-import {
-  ROOM_FOLDER,
-  ROOM_PASSED,
-  changesOfRoom,
-  makeRoom,
-  ownerOfRoom,
-  processesOfRoom,
-  removeRoom,
-} from './room.ts';
-import type { RoomVerdict } from './room.ts';
+import { ROOM_FOLDER, makeRoom, ownerOfRoom, removeRoom } from './room.ts';
+import { carriedState, movedToMain } from './room-move.ts';
 import { MAIN_REF, SCRATCH_SUBFOLDER, scratchRootOf } from './worktree-plan.ts';
 
 export const SLOT_ROOM_PREFIX = 'slot-';
@@ -42,7 +34,7 @@ export interface RoomKept {
   readonly path: string;
   readonly reason: string;
 }
-export type RoomHow = 'made' | 'reused' | 'same-run';
+export type RoomHow = 'made' | 'reused' | 'moved' | 'same-run';
 export type RoomAcquired =
   | {
       readonly kind: 'ready';
@@ -73,6 +65,10 @@ type Placed =
     }
   | { readonly kind: 'failed'; readonly detail: string; readonly kept: readonly RoomKept[] };
 
+export function isCarriedHow(how: RoomHow): boolean {
+  return how === 'reused' || how === 'moved';
+}
+
 export function slotRoomPathOf(mainClone: string, worktreesFolder: string, slot: string): string {
   return `${scratchRootOf(mainClone, worktreesFolder, `${SLOT_ROOM_PREFIX}${slot}`)}/${ROOM_FOLDER}`;
 }
@@ -82,49 +78,6 @@ export function isSlotRoomPath(root: string, path: string): boolean {
   if (!path.startsWith(prefix)) return false;
   const parts = path.slice(`${root}/${SCRATCH_SUBFOLDER}/`.length).split('/');
   return parts.length === SLOT_ROOM_DEPTH && parts[1] === ROOM_FOLDER;
-}
-
-function refused(reason: string): RoomVerdict {
-  return { ok: false, reason };
-}
-
-function instanceOfRoom(git: GitPort, path: string, instance: string): Op<RoomVerdict> {
-  return op('check-room-instance')(async (ctx) => {
-    const read = await ctx.use(attemptGit(git.readWorktreeInstance(path)));
-    if (!read.ok) return refused(`the instance of the room ${path} cannot be read: ${read.detail}`);
-    return read.value === instance
-      ? ROOM_PASSED
-      : refused(`the room ${path} belongs to another runner`);
-  });
-}
-
-function atMain(entry: WorktreeEntry, main: string): RoomVerdict {
-  if (entry.branch !== undefined) {
-    return refused(`the room ${entry.path} is on the branch ${entry.branch}, not detached`);
-  }
-  return entry.head === main
-    ? ROOM_PASSED
-    : refused(`the room ${entry.path} is at ${entry.head}, ${MAIN_REF} is at ${main}`);
-}
-
-function carriedVerdict(
-  git: GitPort,
-  input: { readonly entry: WorktreeEntry; readonly main: string; readonly instance: string },
-): Op<RoomVerdict> {
-  const { entry } = input;
-  return op('check-room-carried')(async (ctx) => {
-    const base = atMain(entry, input.main);
-    if (!base.ok) return base;
-    for (const check of [
-      instanceOfRoom(git, entry.path, input.instance),
-      processesOfRoom(git, entry.path),
-      changesOfRoom(git, entry.path),
-    ]) {
-      const verdict = await ctx.use(check);
-      if (!verdict.ok) return verdict;
-    }
-    return ROOM_PASSED;
-  });
 }
 
 function madeAt(
@@ -175,6 +128,22 @@ function remarked(git: GitPort, lock: SerialLock, ask: RoomAsk): Op<Placed, Stat
   });
 }
 
+function movedOrRetired(
+  git: GitPort,
+  lock: SerialLock,
+  input: { readonly ask: RoomAsk; readonly main: string },
+): Op<Placed, StateError> {
+  const { ask, main } = input;
+  return op<{ errors: StateError }>('room-moved-or-retired')(async (ctx) => {
+    const moved = await ctx.use(
+      movedToMain(git, lock, { path: ask.path, main, runID: ask.runID, instance: ask.instance }),
+    );
+    return moved
+      ? { kind: 'placed', path: ask.path, how: 'moved', kept: [] }
+      : ctx.use(retired(git, lock, ask));
+  });
+}
+
 function placeRoom(
   git: GitPort,
   lock: SerialLock,
@@ -188,8 +157,11 @@ function placeRoom(
     if (entry === undefined) return ctx.use(madeAt(git, lock, { ask, path: ask.path, kept: [] }));
     const own = await ctx.use(ownerOfRoom(git, ask.path, ask));
     if (own.ok) return { kind: 'placed', path: ask.path, how: 'same-run', kept: [] };
-    const carried = await ctx.use(carriedVerdict(git, { entry, main, instance: ask.instance }));
-    return ctx.use(carried.ok ? remarked(git, lock, ask) : retired(git, lock, ask));
+    const carried = await ctx.use(carriedState(git, { entry, main, instance: ask.instance }));
+    if (carried.kind === 'refused') return ctx.use(retired(git, lock, ask));
+    return ctx.use(
+      carried.kind === 'at-main' ? remarked(git, lock, ask) : movedOrRetired(git, lock, input),
+    );
   });
 }
 

@@ -9,6 +9,7 @@ import { gitDirGuardOf, unsafePathWhyOf } from '@better-effect/zf-harness-contra
 import type { HarnessPlace } from '@better-effect/zf-harness-contract';
 import {
   acquireRoom,
+  isCarriedHow,
   makeRoom,
   roomPathOf,
   scratchRootOf,
@@ -190,7 +191,7 @@ function slotRoomOf(c: WiringContext, input: SlotRoomAsk): Op<string | undefined
         detail: {
           path: got.path,
           how: got.how,
-          reused: got.how === 'reused',
+          reused: isCarriedHow(got.how),
           prepared: got.prepared,
         },
       });

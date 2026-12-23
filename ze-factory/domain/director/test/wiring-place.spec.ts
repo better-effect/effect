@@ -244,6 +244,26 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     });
   });
 
+  it('[ADPL-30] a worker order after a merge uses the kept room of the slot at an older main again: a checkout of main in place, no add, no remove, and an event that says moved and reused (valid)', async () => {
+    const { c, base } = contextOf(runWith(null));
+    const room = slotRoomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, SAMPLE_SLOT);
+    await valueOf(
+      base.git.addWorktree({ kind: 'detached', path: room, commitish: 'b'.repeat(40) }),
+    );
+    await valueOf(base.git.markWorktree(room, 'older-run', instanceOf(c)));
+    const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
+    expect(place?.root).toBe(room);
+    expect(base.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(1);
+    expect(base.git.calls.filter((call) => call.method === 'removeWorktree')).toHaveLength(0);
+    expect(base.git.calls.filter((call) => call.method === 'checkoutDetached')).toHaveLength(1);
+    expect(base.log.events.find((event) => event.event === 'room-ready')?.detail).toStrictEqual({
+      path: room,
+      how: 'moved',
+      reused: true,
+      prepared: false,
+    });
+  });
+
   it('[ADPL-16] a kept room of the slot that holds a change is not reused: the order gets the room of its own run and a room-kept event names the reason (invalid)', async () => {
     const sample = sampleRun();
     const slotRoom = slotRoomPathOf(SAMPLE_MAIN_CLONE, '.worktrees', SAMPLE_SLOT);

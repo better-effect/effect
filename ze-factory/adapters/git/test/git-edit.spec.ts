@@ -11,8 +11,19 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
 import { gitPort } from '../src/index.ts';
+import { DETACH_ARGS } from '../src/git-edit.ts';
 import { parseChanged, regularModes } from '../src/git-edit.ts';
-import { LAB_TEST_MS, commit, dropLab, makeLab, realExec, repo, sh } from './support/real-git.ts';
+import {
+  LAB_TEST_MS,
+  commit,
+  dropLab,
+  makeLab,
+  markersOf,
+  realExec,
+  repo,
+  script,
+  sh,
+} from './support/real-git.ts';
 import type { Lab } from './support/real-git.ts';
 
 function build(lab: Lab): {
@@ -31,7 +42,7 @@ function build(lab: Lab): {
   return { main, tree, port };
 }
 
-describe('git edit calls: unit tests generated from this BDD description: Given a worktree of a real repository in which a model edited files, When the runner reads the changed paths and stages exactly those paths, Then an edit, an added file, a deleted file and a rename are listed sorted as regular paths with a rename as a delete and an add (ZGD-01), a clean worktree lists nothing (ZGD-02), a symlink, an executable new file, a mode change, a nested repository and a gitlink are listed as not regular (ZGD-03), a path with a space, a dash or a line break is listed whole (ZGD-04), only the named paths are staged with their deletions and a glob word is a literal name (ZGD-05), no path stages nothing (ZGD-06), a folder that is not a worktree of the main clone fails (ZGD-07), a filter in the local config refuses the call before git runs it (ZGD-08), the status parser keeps the rename, unmerged and unknown records apart (ZGD-09), and the mode rule accepts a plain file, a kept executable and a delete only (ZGD-10)', () => {
+describe('git edit calls: unit tests generated from this BDD description: Given a worktree of a real repository in which a model edited files, When the runner reads the changed paths and stages exactly those paths, Then an edit, an added file, a deleted file and a rename are listed sorted as regular paths with a rename as a delete and an add (ZGD-01), a clean worktree lists nothing (ZGD-02), a symlink, an executable new file, a mode change, a nested repository and a gitlink are listed as not regular (ZGD-03), a path with a space, a dash or a line break is listed whole (ZGD-04), only the named paths are staged with their deletions and a glob word is a literal name (ZGD-05), no path stages nothing (ZGD-06), a folder that is not a worktree of the main clone fails (ZGD-07), a filter in the local config refuses the call before git runs it (ZGD-08), the status parser keeps the rename, unmerged and unknown records apart (ZGD-09), the mode rule accepts a plain file, a kept executable and a delete only (ZGD-10), a clean worktree moves to a full sha with a detached checkout that touches no other worktree (ZGD-11), a word that is no full sha is refused and a checkout that would overwrite a changed file fails and leaves the file and the head (ZGD-12), and a hook of the local config does not run, a folder that the main clone does not list fails and the call has no reset, clean, stash or force word (ZGD-13)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -244,4 +255,68 @@ describe('git edit calls: unit tests generated from this BDD description: Given 
     expect(regularModes('160000', '160000', '160000')).toBe(false);
     expect(regularModes('000000', '000000', '000000')).toBe(false);
   });
+
+  it(
+    '[ZGD-11] a clean worktree on a branch moves to a full sha with a detached checkout, and the main clone and its branch stay where they were (valid)',
+    async () => {
+      const { main, tree, port } = build(lab);
+      const older = sh(lab, main, 'rev-parse', 'HEAD~2');
+      const mainHead = sh(lab, main, 'rev-parse', 'HEAD');
+      const moved = await run(port.checkoutDetached(tree, older));
+      expect(moved.kind).toBe('ok');
+      expect(sh(lab, tree, 'rev-parse', 'HEAD')).toBe(older);
+      expect(sh(lab, tree, 'branch', '--show-current')).toBe('');
+      expect(sh(lab, main, 'rev-parse', 'HEAD')).toBe(mainHead);
+      expect(sh(lab, main, 'rev-parse', 'refs/heads/work')).toBe(mainHead);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGD-12] a word that is no full sha is refused before git runs, and a checkout that would overwrite a changed file fails and leaves the file and the head (invalid)',
+    async () => {
+      const { main, tree, port } = build(lab);
+      const head = sh(lab, tree, 'rev-parse', 'HEAD');
+      for (const word of ['main', '--force', 'HEAD~1', head.slice(0, 7), '']) {
+        const refused = await run(port.checkoutDetached(tree, word));
+        expect(refused.kind).toBe('failure');
+        expect(refused.kind === 'failure' ? refused.error.message : '').toContain(
+          'git-checkout-sha-refused',
+        );
+      }
+      writeFileSync(path.join(tree, 'edit.txt'), 'local\n');
+      const older = sh(lab, main, 'rev-parse', 'HEAD~3');
+      const failed = await run(port.checkoutDetached(tree, older));
+      expect(failed.kind).toBe('failure');
+      expect(sh(lab, tree, 'rev-parse', 'HEAD')).toBe(head);
+      expect(sh(lab, tree, 'show', ':edit.txt')).toBe('one');
+      expect(sh(lab, tree, 'branch', '--show-current')).toBe('work');
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGD-13] a post-checkout hook of the local config does not run, a folder that the main clone does not list fails, and the call has no reset, clean, stash or force word (exceptional)',
+    async () => {
+      const { main, tree, port } = build(lab);
+      const hooks = path.join(lab.root, 'hooks');
+      mkdirSync(hooks);
+      const hook = script(lab, 'post-checkout');
+      writeFileSync(path.join(hooks, 'post-checkout'), `#!/bin/sh\n. '${hook}'\n`, {
+        mode: 0o755,
+      });
+      sh(lab, main, 'config', 'core.hooksPath', hooks);
+      const older = sh(lab, main, 'rev-parse', 'HEAD~1');
+      expect((await run(port.checkoutDetached(tree, older))).kind).toBe('ok');
+      expect(markersOf(lab)).toStrictEqual([]);
+      const stranger = path.join(lab.root, 'stranger');
+      sh(lab, lab.root, 'init', '-q', stranger);
+      expect((await run(port.checkoutDetached(stranger, older))).kind).toBe('failure');
+      const words = DETACH_ARGS.join(' ');
+      for (const word of ['reset', 'clean', 'stash', '--force', '-f']) {
+        expect(words.split(' ')).not.toContain(word);
+      }
+    },
+    LAB_TEST_MS,
+  );
 });

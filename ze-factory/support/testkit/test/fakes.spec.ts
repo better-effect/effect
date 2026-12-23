@@ -220,6 +220,10 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     await value(git.pushSha({ sha: 'c'.repeat(40), branch: 'issue-1' }));
     expect(git.shaPushes).toStrictEqual([{ sha: 'c'.repeat(40), branch: 'issue-1' }]);
     expect(await value(git.standOn('origin/main'))).toBe('c'.repeat(40));
+    await value(git.checkoutDetached('/w/a', 'd'.repeat(40)));
+    expect((await value(git.worktrees())).map((tree) => tree.head)).toStrictEqual(['d'.repeat(40)]);
+    expect((await go(git.checkoutDetached('/w/none', 'd'.repeat(40)))).kind).toBe('failure');
+    expect((await go(git.checkoutDetached('/w/a', 'main'))).kind).toBe('failure');
     expect(await value(git.revParse('origin/none'))).toBeUndefined();
     git.failNext('fetch', 'cannot lock ref');
     expect((await go(git.fetch())).kind).toBe('failure');
