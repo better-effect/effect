@@ -152,6 +152,7 @@ export interface LoopMemory {
   tick: number;
   signal: StopSignal;
   capDrainSince: number | undefined;
+  selfDrainSince: number | undefined;
   fatal: string | undefined;
   fault: string | undefined;
   lastTry: Map<string, number>;
@@ -239,6 +240,7 @@ export function newMemory(): LoopMemory {
     tick: 0,
     signal: NO_STOP,
     capDrainSince: undefined,
+    selfDrainSince: undefined,
     fatal: undefined,
     fault: undefined,
     lastTry: new Map(),
