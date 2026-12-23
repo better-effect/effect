@@ -1,3 +1,5 @@
+import { idOfModel } from './model-family.ts';
+
 export interface VendorRule {
   readonly prefix: string;
   readonly vendor: string;
@@ -17,7 +19,7 @@ export function vendorRulesOf(modelsText: string): readonly VendorRule[] {
 
 function ruleOf(model: string, rules: readonly VendorRule[]): VendorRule | undefined {
   const slash = model.indexOf('/');
-  const bare = slash === -1 ? model : model.slice(slash + 1);
+  const bare = idOfModel(slash === -1 ? model : model.slice(slash + 1));
   return rules.find((rule) => bare.startsWith(rule.prefix));
 }
 

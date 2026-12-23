@@ -10,6 +10,7 @@ const MODELS_FILE = path.resolve(
 );
 const VENDOR_PREFIXES: readonly string[] = ['claude-', 'gpt-', 'grok-', 'deepseek-', 'glm-'];
 const UNPRICED_ON_PURPOSE: readonly string[] = [];
+const FAMILIES: readonly string[] = ['opus', 'sonnet', 'haiku', 'fable'];
 
 function shipped(): PriceTable {
   const read = readPrices(DEFAULT_PRICES);
@@ -22,7 +23,9 @@ function modelsOfFile(): readonly string[] {
   return [
     ...new Set(
       named.filter(
-        (id) => /\d/u.test(id) && VENDOR_PREFIXES.some((prefix) => id.startsWith(prefix)),
+        (id) =>
+          FAMILIES.includes(id) ||
+          (/\d/u.test(id) && VENDOR_PREFIXES.some((prefix) => id.startsWith(prefix))),
       ),
     ),
   ];
@@ -46,6 +49,7 @@ describe('shipped prices: unit tests generated from this BDD description: Given 
   it('[PRC-11] holds a row for each model that the models file names and for grok-4.7, except the ones left out on purpose (valid)', () => {
     const wanted = [...modelsOfFile(), 'grok-4.7'];
     expect(wanted).toContain('claude-opus-5-5');
+    expect(wanted).toContain('opus');
     expect(wanted).toContain('gpt-6-luna');
     const missing = wanted.filter(
       (model) => priceOf(shipped(), model) === undefined && !UNPRICED_ON_PURPOSE.includes(model),
@@ -124,5 +128,26 @@ describe('shipped prices: unit tests generated from this BDD description: Given 
         ]);
       }
     }
+  });
+  it('[PRC-F1] a family name is priced like the newest exact id of its family, and an exact id keeps its own row (valid)', () => {
+    const table = shipped();
+    expect(priceOf(table, 'opus')).toBe(priceOf(table, 'claude-opus-5-5'));
+    expect(priceOf(table, 'sonnet')).toBe(priceOf(table, 'claude-sonnet-5-5'));
+    expect(priceOf(table, 'haiku')).toBe(priceOf(table, 'claude-haiku-5-5'));
+    expect(priceOf(table, 'fable')).toBe(priceOf(table, 'claude-fable-5-2'));
+    expect(priceOf(table, 'opus')?.output).toBe(20);
+    expect(priceOf(table, 'claude-opus-5-5[1m]')?.output).toBe(20);
+  });
+
+  it('[PRC-F2] an unknown family word and a word with another case have no price, and the cost of a family name is the cost of its row (invalid, exceptional)', () => {
+    const table = shipped();
+    for (const word of ['Fable', 'Opus', 'opus-5', 'claude-opus']) {
+      expect(priceOf(table, word)).toBeUndefined();
+    }
+    const counts = { tokensIn: 1_000_000, tokensCached: 0, tokensOut: 0 };
+    expect(usageCost(table, { model: 'opus', ...counts })).toBe(
+      usageCost(table, { model: 'claude-opus-5-5', ...counts }),
+    );
+    expect(usageCost(table, { model: 'opus', ...counts })).toBe(4);
   });
 });

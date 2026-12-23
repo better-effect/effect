@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { sameModelOrFamily } from '@better-effect/tools-pick';
 import type { UnpricedUse, Usage, Limits } from '@better-effect/zf-model';
 import { gapUsage, reportedUsage, startedAtOf, TELEMETRY_STALE_MS } from '@better-effect/zf-model';
 import { plainModelOf } from '@better-effect/zf-pricing';
@@ -278,7 +279,7 @@ export function readTelemetry(
 function ownUnpriced(cell: TelemetryReading, model: string | undefined): boolean {
   if (model === undefined) return false;
   const own = plainModelOf(model);
-  return cell.unpriced.some((use) => plainModelOf(use.model) === own);
+  return cell.unpriced.some((use) => sameModelOrFamily(plainModelOf(use.model), own));
 }
 
 function usageOfCell(cell: TelemetryCell | undefined, run: TelemetryRun): Usage {

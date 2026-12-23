@@ -113,7 +113,6 @@ export {
 export type { RunEndClass } from './run-class.ts';
 export {
   DECIDE_MODEL_PATTERN,
-  DECIDE_MODELS_MAX,
   DEFAULT_DECIDE,
   DEFAULT_QUESTIONS_TO_QUORUM,
   DEFAULT_HEAL_MAIN_CLONE,
@@ -127,8 +126,6 @@ export {
   DEFAULT_TRUSTED_LOGINS,
   DEFAULT_GATE_TIMES,
   DEFAULT_TUNING,
-  HEAVY_WIDTH_MAX,
-  PERMISSION_GRACE_MAX_SECONDS,
   gateTimesOf,
   gitExtrasOf,
   holdPolicyOf,
