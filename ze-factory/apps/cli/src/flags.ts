@@ -11,7 +11,8 @@ export const POSITIVE: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/u);
 export const NON_NEGATIVE: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 export const SPACE_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u);
 export const REF_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
-export const EXCLUSIVE_MESSAGE = 'choose one of --help, --stop, --status, --check-core, --report';
+export const EXCLUSIVE_MESSAGE =
+  'choose one of --help, --stop, --status, --check-core, --report, --cleanup';
 
 type Parsed<A> = OpResult<A, UsageError>;
 
@@ -148,6 +149,8 @@ function baseOf(raw: Raw): Flags {
     stop: undefined,
     checkCore: raw['check-core'] === true,
     report: raw['report'] === true,
+    cleanup: raw['cleanup'] === true,
+    apply: raw['apply'] === true,
     sinceHours: undefined,
     first: [],
     only: undefined,
@@ -165,9 +168,14 @@ function baseOf(raw: Raw): Flags {
 }
 
 function modesOf(flags: Flags): number {
-  return [flags.help, flags.stop !== undefined, flags.status, flags.checkCore, flags.report].filter(
-    Boolean,
-  ).length;
+  return [
+    flags.help,
+    flags.stop !== undefined,
+    flags.status,
+    flags.checkCore,
+    flags.report,
+    flags.cleanup,
+  ].filter(Boolean).length;
 }
 
 function setRunFlag(flags: Flags): string | undefined {
@@ -196,6 +204,7 @@ function modeRefusal(flags: Flags): string | undefined {
     flags.stop !== undefined ? '--stop' : undefined,
     flags.status ? '--status' : undefined,
     flags.report ? '--report' : undefined,
+    flags.cleanup ? '--cleanup' : undefined,
     flags.checkCore ? '--check-core' : undefined,
   ].find((name) => name !== undefined);
   if (mode === undefined) return undefined;
@@ -226,6 +235,8 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         stop: { type: 'boolean' },
         'check-core': { type: 'boolean' },
         report: { type: 'boolean' },
+        cleanup: { type: 'boolean' },
+        apply: { type: 'boolean' },
         since: { type: 'string' },
         first: { type: 'string' },
         only: { type: 'string' },
@@ -252,6 +263,7 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
   }
   const flags: Flags = { ...baseOf(values), ...merged };
   if (modesOf(flags) > 1) return usage(EXCLUSIVE_MESSAGE);
+  if (flags.apply && !flags.cleanup) return usage('--apply needs --cleanup');
   const refused = modeRefusal(flags) ?? firstRefusal(flags);
   return refused === undefined ? ok(flags) : usage(refused);
 }

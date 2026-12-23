@@ -6,6 +6,7 @@ import type { DirectorConfig, Flags, StateError } from '@better-effect/zf-model'
 import { decodeConfig } from './cli-config.ts';
 import { DONE } from './cli-types.ts';
 import type { ContributeDeps, ContributeEnd } from './cli-types.ts';
+import { cleanupMode } from './cleanup-mode.ts';
 import { reportLines, sinceOf } from './report-run.ts';
 import { statusLines } from './summary.ts';
 
@@ -75,6 +76,7 @@ export function earlyRun(
 ): Op<ContributeEnd | undefined, StateError> {
   return op<{ errors: StateError }>('early-run')(async (ctx) => {
     if (flags.report) return ctx.use(reportRun(flags, deps));
+    if (flags.cleanup) return ctx.use(cleanupMode(flags, deps, readConfig(flags, deps)));
     if (flags.stop !== undefined) return ctx.use(stopRun(flags, deps));
     return flags.status ? ctx.use(statusRun(deps)) : undefined;
   });
