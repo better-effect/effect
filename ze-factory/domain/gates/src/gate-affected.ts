@@ -7,6 +7,7 @@ import { attempt } from '@better-effect/zf-model';
 import type { Gate, Ran } from './gate-run.ts';
 import { PREFLIGHT_LOG_DIR, failedTasksOf, groupLogOf } from './gate-parse.ts';
 import { rerunVerdict } from './gate-rstest-report.ts';
+import { notRunProblem } from './gate-not-run.ts';
 import { E2E_CONFIG, rstestRun } from './gate-rstest-run.ts';
 import { failureReportOf, targetOf } from './gate-spec-parse.ts';
 import { redRead, stubFromTouched } from './gate-red-cases.ts';
@@ -320,7 +321,10 @@ export function affectedProblem(g: Gate, ran: Ran): Op<AffectedProblem> {
       loads,
       expectedRed,
     });
-    if (why === undefined) return noneOf(red, notes);
+    if (why === undefined) {
+      const left = await ctx.use(notRunProblem(g, report, expectedRed));
+      return left ?? noneOf(red, notes);
+    }
     return ctx.use(
       problemOf(g, { why, still: rerun.still, clean: others.length + loads.length === 0 }),
     );
