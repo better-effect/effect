@@ -80,6 +80,16 @@
     "staggerSeconds": 15
   },
   "localGates": {
+    "red": [
+      "clean-tree",
+      "has-commits",
+      "remote-moved",
+      "red-scope",
+      "clean-room",
+      "vocabulary",
+      "red-proof",
+      "red-lint-types"
+    ],
     "green": [
       "clean-tree",
       "has-commits",

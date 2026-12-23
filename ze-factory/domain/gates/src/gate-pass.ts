@@ -32,8 +32,11 @@ export interface PassConfigInput {
 export const CACHED_GATES: readonly GateName[] = Object.freeze([
   'vocabulary',
   'preflight',
+  'red-proof',
   'red-lint-types',
 ]);
+export const RED_PROOF_KEY: Command = Object.freeze(['red-proof', 'rstest', 'changed-specs']);
+const STATE_GATES: readonly GateName[] = Object.freeze(['preflight', 'red-proof']);
 export const MAX_PASSES = 300;
 export const PASS_MAX_AGE_MS = 1_209_600_000;
 
@@ -52,12 +55,17 @@ export function modulesHashOf(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
+function commandOf(gate: GateName, input: PassConfigInput): Command | undefined {
+  if (gate === 'preflight') return input.commands.preflight;
+  return gate === 'red-proof' ? RED_PROOF_KEY : GATE_COMMANDS[gate];
+}
+
 export function passConfigOf(gate: GateName, input: PassConfigInput): string | undefined {
-  const command = gate === 'preflight' ? input.commands.preflight : GATE_COMMANDS[gate];
+  const command = commandOf(gate, input);
   if (command === undefined || !CACHED_GATES.includes(gate)) return undefined;
   return configHashOf(
     command,
-    gate === 'preflight'
+    STATE_GATES.includes(gate)
       ? { state: input.state, expectedRedFailures: input.expectedRedFailures }
       : {},
   );
