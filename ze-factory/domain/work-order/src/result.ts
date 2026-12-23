@@ -24,7 +24,7 @@ import {
   refusalText,
 } from './result-files.ts';
 import type { FactReader, FileFact } from './result-files.ts';
-import { changeScopeProblems, changeShapeProblems } from './result-change.ts';
+import { changeBodyProblems, changeScopeProblems, changeShapeProblems } from './result-change.ts';
 import { isResultFile, resultProblems, withDefaultEffects } from './result-schema.ts';
 
 export interface ResultProblem {
@@ -121,6 +121,7 @@ function headProblems(result: ResultFile, ctx: ResultContext): readonly ResultPr
   }
   problems.push(...releaseProblems(result));
   problems.push(...changeScopeProblems(result, ctx));
+  problems.push(...changeBodyProblems(result));
   if (CAUSE_OUTCOMES.includes(result.outcome) && (result.cause ?? '').trim() === '') {
     problems.push({ path: '/cause', message: `${result.outcome} needs a cause` });
   }

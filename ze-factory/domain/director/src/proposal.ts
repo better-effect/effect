@@ -6,8 +6,10 @@ import type { ResultFile, StateError, WorkOrder } from '@better-effect/zf-model'
 import { STAGES, WORKFLOWS, isWorkflow, allowedTarget } from '@better-effect/tools-pick';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
-import { endingOf, patchRun, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
+import { DIRTY_TEXT, editProposal, strayEdits } from './proposal-edit.ts';
+import { commitRecorded, headProblem, retry, stop, unsafeSegment } from './proposal-common.ts';
+import type { Change } from './proposal-common.ts';
 
 export function orderDigest(order: WorkOrder): string {
   return createHash('sha256').update(JSON.stringify(order)).digest('hex');
@@ -16,19 +18,7 @@ export function orderDigest(order: WorkOrder): string {
 function partProblem(part: string, seen: Set<string>): string | undefined {
   const lines = part.split('\n');
   const file = /^a\/([a-zA-Z0-9_@./+[\]()-]+) b\/\1$/u.exec(lines.shift() ?? '')?.[1];
-  if (
-    file === undefined ||
-    file
-      .split('/')
-      .some(
-        (s) =>
-          s.length === 0 ||
-          s === '.' ||
-          s === '..' ||
-          /^(?:\.git.*|\.husky|node_modules|\.env.*)$/iu.test(s),
-      ) ||
-    seen.has(file)
-  )
+  if (file === undefined || file.split('/').some(unsafeSegment) || seen.has(file))
     return 'Unsafe or repeated patch path.';
   seen.add(file);
   return hunkProblem(lines, file);
@@ -50,14 +40,7 @@ function hunkProblem(lines: string[], file: string): string | undefined {
     return 'Unexpected patch header or malformed hunk.';
   return undefined;
 }
-export function patchProblem(change: NonNullable<ResultFile['change']>): string | undefined {
-  const { patch, message, base } = change;
-  const invalidMessage = () =>
-    !/^[a-f0-9]{40}$/u.test(base) ||
-    message.trim().length === 0 ||
-    message.length > 200 ||
-    /[\r\n\0]/u.test(message);
-  if (invalidMessage()) return 'Invalid base or commit subject.';
+function patchShapeProblem(patch: string): string | undefined {
   if (!patch.endsWith('\n') || patch.includes('\0') || Buffer.byteLength(patch) > 262144)
     return 'Send a text diff ending in a newline, at most 256 KiB.';
   const parts = patch.split(/^diff --git /mu);
@@ -69,6 +52,9 @@ export function patchProblem(change: NonNullable<ResultFile['change']>): string 
     if (problem !== undefined) return problem;
   }
   return undefined;
+}
+export function patchProblem(change: Change): string | undefined {
+  return headProblem(change) ?? patchShapeProblem(change.patch ?? '');
 }
 
 export function reviewProblem(order: WorkOrder, result: ResultFile): string | undefined {
@@ -96,21 +82,6 @@ export function reviewProblem(order: WorkOrder, result: ResultFile): string | un
     if (reason !== undefined) return reason;
   }
   return undefined;
-}
-
-function retry(a: ActInput, held: Held, why: string): Op<Step, StateError> {
-  return roundOrFail(a.d, held.slot.slot, held.run, {
-    cause: 'result-invalid',
-    lines: [why],
-    files: [],
-    effectsDone: held.run.effectsDone,
-  });
-}
-function stop(cause: string): Step {
-  return {
-    kind: 'ending',
-    ending: endingOf({ outcome: 'failed', releaseReason: 'stopped', cause, keepWorktree: true }),
-  };
 }
 
 function codeStage(state: string): boolean {
@@ -151,6 +122,11 @@ function validTree(
     order.runId === run.runId
   );
 }
+function dirtyVerdict(change: Change | undefined, dirty: boolean): 'clean' | 'follow-up' | 'stop' {
+  if (!dirty) return 'clean';
+  if (!change) return 'follow-up';
+  return change.patch === undefined ? 'clean' : 'stop';
+}
 function checkRevision(a: ActInput, held: Held, path: string, base: string): Op<Step, StateError> {
   return op<{ errors: StateError }>('check-revision')(async (inner) => {
     const { d, result } = a;
@@ -159,13 +135,15 @@ function checkRevision(a: ActInput, held: Held, path: string, base: string): Op<
     const change = result.change;
     const moving = () =>
       result.effects.some((e) => e.kind === 'push' || e.kind === 'swap-state-label');
-    if (!change && !moving()) return GO;
+    if (!change && !moving()) return inner.use(strayEdits(a, held, path));
     const stopping = () => d.stopped(slot) || d.stopping();
     if (stopping()) return stop('director-stopping');
     const head = await inner.use(attempt(d.git.head(path)));
     const status = await inner.use(attempt(d.git.status(path)));
-    if (head.kind !== 'ok' || status.kind !== 'ok' || status.value.length > 0)
-      return stop('patch-requires-clean-worktree');
+    if (head.kind !== 'ok' || status.kind !== 'ok') return stop('patch-requires-clean-worktree');
+    const verdict = dirtyVerdict(change, status.value.length > 0);
+    if (verdict === 'follow-up') return inner.use(retry(a, held, DIRTY_TEXT));
+    if (verdict === 'stop') return stop('patch-requires-clean-worktree');
     const expected = () => run.proposal?.head ?? base;
     if (head.value !== expected()) return stop('worktree-changed-outside-director');
 
@@ -195,7 +173,6 @@ function handoff(a: ActInput, held: Held, path: string, head: string): Op<Step, 
     return inner.use(checkProposal(a, held, path, head, change));
   });
 }
-type Change = NonNullable<ResultFile['change']>;
 function checkProposal(
   a: ActInput,
   held: Held,
@@ -217,7 +194,25 @@ function checkProposal(
       );
     if (run.effectsDone !== 0 || run.gateRounds >= MAX_GATE_ROUNDS)
       return stop('patch-round-limit');
-    const digest = createHash('sha256').update(change.patch).digest('hex');
+    const { patch } = change;
+    if (patch === undefined) return inner.use(editProposal(a, held, { path, head, change }));
+    return inner.use(patchProposal(a, held, { path, head, change, patch }));
+  });
+}
+function patchProposal(
+  a: ActInput,
+  held: Held,
+  input: {
+    readonly path: string;
+    readonly head: string;
+    readonly change: Change;
+    readonly patch: string;
+  },
+): Op<Step, StateError> {
+  return op<{ errors: StateError }>('patch-proposal')(async (inner) => {
+    const { run } = held;
+    const { path, head, change, patch } = input;
+    const digest = createHash('sha256').update(patch).digest('hex');
     const invalid = patchProblem(change);
     if (invalid !== undefined) return inner.use(retry(a, held, invalid));
     if (change.base !== head) {
@@ -225,21 +220,23 @@ function checkProposal(
       return inner.use(retry(a, held, `Stale patch. Read the updated files and use base ${head}`));
     }
 
-    return inner.use(commitProposal(a, held, path, head, change, digest));
+    return inner.use(commitProposal(a, held, { path, head, change, patch, digest }));
   });
 }
 function commitProposal(
   a: ActInput,
   held: Held,
-  path: string,
-  head: string,
-  change: Change,
-  digest: string,
+  input: {
+    readonly path: string;
+    readonly head: string;
+    readonly change: Change;
+    readonly patch: string;
+    readonly digest: string;
+  },
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('commit-proposal')(async (inner) => {
-    const { d } = a;
-    const slot = held.slot.slot;
-    const applied = await inner.use(attempt(d.git.applyPatch(path, change.patch)));
+    const { path, head, change, patch, digest } = input;
+    const applied = await inner.use(attempt(a.d.git.applyPatch(path, patch)));
     if (applied.kind !== 'ok')
       return inner.use(
         retry(
@@ -248,22 +245,6 @@ function commitProposal(
           `The diff did not apply cleanly. Check the context and whitespace against ${head}`,
         ),
       );
-    const commit = await inner.use(attempt(d.git.commitStaged(path, change.message)));
-    if (commit.kind !== 'ok') return stop('director-commit-failed');
-    const after = await inner.use(attempt(d.git.head(path)));
-    if (after.kind !== 'ok' || after.value === head) return stop('director-commit-unconfirmed');
-    await inner.use(
-      patchRun(d, slot, (r) => ({
-        ...r,
-        proposal: {
-          base: change.base,
-          head: after.value,
-          digest,
-          verified: false,
-        },
-      })),
-    );
-
-    return GO;
+    return inner.use(commitRecorded(a, held, { path, head, change, digestOf: () => digest }));
   });
 }

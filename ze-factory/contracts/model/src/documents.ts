@@ -295,7 +295,7 @@ export interface OffPath {
   readonly missing: string;
 }
 export interface ResultFile {
-  readonly change?: { readonly base: string; readonly patch: string; readonly message: string };
+  readonly change?: { readonly base: string; readonly patch?: string; readonly message: string };
   readonly verification?: string;
   readonly version: 1;
   readonly runId: string;
