@@ -179,3 +179,15 @@ export function removeStaleStages(common: string, maxAgeMs: number): SyncResult<
     return stale.length;
   });
 }
+
+export type FileForm = 'regular' | 'executable' | 'other' | 'missing';
+const EXECUTE_BITS = 0o111;
+
+export function formOf(file: string): SyncResult<FileForm, GitError> {
+  return attempt('file-form', () => {
+    const found = lstatSync(file, { throwIfNoEntry: false });
+    if (found === undefined) return 'missing';
+    if (!found.isFile()) return 'other';
+    return (found.mode & EXECUTE_BITS) === 0 ? 'regular' : 'executable';
+  });
+}
