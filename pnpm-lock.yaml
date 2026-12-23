@@ -1077,6 +1077,33 @@ importers:
         specifier: workspace:*
         version: link:../../support/testkit
 
+  ze-factory/apps/tap-bridge:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
+      '@better-effect/zf-harness-claude':
+        specifier: workspace:*
+        version: link:../../harnesses/claude
+      '@better-effect/zf-host-node':
+        specifier: workspace:*
+        version: link:../../adapters/host-node
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-registry':
+        specifier: workspace:*
+        version: link:../registry
+      '@better-effect/zf-sessions':
+        specifier: workspace:*
+        version: link:../../domain/sessions
+
   ze-factory/apps/worker-report:
     dependencies:
       '@better-effect/core':

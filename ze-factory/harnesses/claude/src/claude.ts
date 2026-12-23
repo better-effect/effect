@@ -112,6 +112,60 @@ function login(exec: Exec, settings: Op<string | undefined, StateError>): Op<Log
   });
 }
 
+export interface RemoteStart {
+  readonly model: string;
+  readonly mcpConfig: string;
+  readonly settings: string;
+  readonly allowedTools?: readonly string[];
+  readonly prompt?: string;
+  readonly resume?: string | undefined;
+}
+
+export type RemoteMissing = 'model' | 'mcp-config' | 'settings' | 'allowed-tools' | 'resume';
+
+const TOOL_NAME: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9_-]+$/u);
+const SESSION_NAME: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/u);
+
+export type RemoteCommand =
+  | { readonly kind: 'ok'; readonly command: readonly string[] }
+  | { readonly kind: 'failure'; readonly missing: RemoteMissing };
+
+function remoteMissing(input: RemoteStart): RemoteMissing | undefined {
+  if (!CLAUDE_MODEL_ID.test(input.model)) return 'model';
+  if (input.mcpConfig.trim() === '') return 'mcp-config';
+  if (input.settings.trim() === '') return 'settings';
+  if (!(input.allowedTools ?? []).every((name) => TOOL_NAME.test(name))) return 'allowed-tools';
+  return input.resume !== undefined && !SESSION_NAME.test(input.resume) ? 'resume' : undefined;
+}
+
+export function claudeRemoteCommand(input: RemoteStart): RemoteCommand {
+  const missing = remoteMissing(input);
+  if (missing !== undefined) return { kind: 'failure', missing };
+  const allowed = input.allowedTools ?? [];
+  const prompt = (input.prompt ?? '').trim();
+  return {
+    kind: 'ok',
+    command: [
+      CLAUDE_BINARY,
+      '--model',
+      input.model,
+      '--restricted',
+      '--tools',
+      '',
+      '--strict-mcp-config',
+      '--mcp-config',
+      input.mcpConfig,
+      '--settings',
+      input.settings,
+      '--permission-mode',
+      'dontAsk',
+      ...(allowed.length === 0 ? [] : ['--allowedTools', allowed.join(',')]),
+      ...(input.resume === undefined ? [] : ['--resume', input.resume]),
+      ...(prompt === '' ? [] : ['--', prompt]),
+    ],
+  };
+}
+
 export const claudeHarness: HarnessFactory = (host) =>
   pluginOf({
     id: 'claude',
