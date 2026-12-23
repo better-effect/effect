@@ -240,4 +240,22 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
       `RED READY round=1 worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${SAMPLE_SHA}`,
     ]);
   });
+  it('[UPF-18] a hand-off from red to red-review of an item with no PR and no open-pr effect is refused before the first write, with the text that names the effect to add (invalid)', async () => {
+    const effects: readonly ResultEffect[] = [
+      { kind: 'push' },
+      { kind: 'comment', on: 'issue', marker: 'tests-ready', bodyFile: 'bodies/ready.md' },
+      { kind: 'swap-state-label', from: 'red', to: 'red-review', row: 'red-handoff' },
+    ];
+    const bench = seedBench({
+      state: 'red',
+      labels: ['stage:red'],
+      effects,
+      run: { head: 'none' },
+    });
+    const ready = `RED READY round=1 worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${SAMPLE_SHA}`;
+    const end = await runBench(bench, { 'bodies/ready.md': ready });
+    expect(end).toMatchObject({ kind: 'refused', index: 2 });
+    expect(end.kind === 'refused' ? end.why : '').toContain('add the effect `open-pr`');
+    expect(writes(bench)).toStrictEqual([]);
+  });
 });

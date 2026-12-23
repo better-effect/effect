@@ -34,6 +34,7 @@ function causeOf(run: RunRecord, input: RoundFollowUp): FollowUpCause {
     round: run.gateRounds,
     findings,
     effectsDone: input.effectsDone,
+    head: run.proposal?.head,
   };
 }
 

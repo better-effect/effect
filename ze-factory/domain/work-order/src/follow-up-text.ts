@@ -28,6 +28,7 @@ export type FollowUpCause =
       readonly gate: string;
       readonly round: number;
       readonly findings: readonly GateFinding[];
+      readonly head?: string | undefined;
     }
   | {
       readonly kind: 'refused';
@@ -113,6 +114,11 @@ function gatePart(
     ...shown.flatMap(findingPart),
     ...(more > 0 ? [`and ${String(more)} more findings: read the logs`] : []),
     gateExitsText(cause.gate, STAGES[order.state]?.code === true),
+    ...(cause.head === undefined
+      ? []
+      : [
+          `The director committed your change. The head of the worktree is now \`${cause.head}\`: use it as \`base\` of the next \`change\`.`,
+        ]),
     gateEffectsText(cause.effectsDone),
   ];
 }

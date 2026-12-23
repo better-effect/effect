@@ -6,9 +6,14 @@ import { writeRoundFollowUp } from '../src/follow-up-write.ts';
 
 async function written(
   input: Parameters<typeof writeRoundFollowUp>[3],
+  head?: string,
 ): Promise<{ readonly kind: string; readonly text: string }> {
   const files = fakeFiles({});
-  const record = sampleRun({ gateRounds: 1, runDir: SAMPLE_RUN_DIR });
+  const record = sampleRun({
+    gateRounds: 1,
+    runDir: SAMPLE_RUN_DIR,
+    ...(head === undefined ? {} : { proposal: { base: 'b', head, digest: 'd', verified: false } }),
+  });
   const result = await run(
     writeRoundFollowUp(runFilesOf(files.runs), sampleOrder(), record, input),
   );
@@ -52,5 +57,13 @@ describe('the round follow-up writer: unit tests generated from this BDD descrip
       effectsDone: 0,
     });
     expect(gate.text).toContain('- The gate lint failed: x. Logs: `/l.log`.');
+  });
+  it('[FUW-03] a gate follow-up of a run whose change the director committed names the new head as the base of the next change, and a run with no such commit has no such line (valid, invalid)', async () => {
+    const input = { kind: 'gate' as const, lines: ['x'], files: [], effectsDone: 0 };
+    const committed = await written(input, 'c'.repeat(40));
+    expect(committed.text).toContain(
+      `The head of the worktree is now \`${'c'.repeat(40)}\`: use it as \`base\` of the next \`change\`.`,
+    );
+    expect((await written(input)).text).not.toContain('The head of the worktree is now');
   });
 });

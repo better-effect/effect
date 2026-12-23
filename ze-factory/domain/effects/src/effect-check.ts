@@ -234,11 +234,21 @@ function checkPull(
   return pull === undefined ? refuse('the item has no pull request') : refuse(test(pull));
 }
 
+export const NO_PULL_WHY =
+  'a hand-off to red-review needs the draft PR, and the item has none: add the effect `open-pr` with `draft` true after the effect `push` and before this swap (`ai-sdlc/responsibilities/red/open-the-draft-pr.md`)';
+
+function noPullWhy(e: EffectOf<'swap-state-label'>, env: CheckEnv): Verdict {
+  const needed = e.row === 'red-handoff' && e.to === 'red-review' && env.state === 'red';
+  const opened = env.before.some((effect) => effect.kind === 'open-pr');
+  return needed && env.g.snapshot.pull === undefined && !opened ? refuse(NO_PULL_WHY) : undefined;
+}
+
 const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   comment: (e, env) => (e.kind === 'comment' ? checkComment(e, env) : undefined),
   'swap-state-label': (e, env) =>
     e.kind === 'swap-state-label'
-      ? fromRow(checkSwap(e, env.state, env.table, swapFactsOf(env.g, postedKeys(env.before))))
+      ? (noPullWhy(e, env) ??
+        fromRow(checkSwap(e, env.state, env.table, swapFactsOf(env.g, postedKeys(env.before)))))
       : undefined,
   'add-label': (e, env) =>
     e.kind === 'add-label' ? refuse(checkLabel('add-label', e.label, env.g.facts)) : undefined,
@@ -311,7 +321,7 @@ function checkEarlyStatic(effect: ResultEffect, env: CheckEnv): Verdict {
   if (effect.kind === 'comment') return checkComment(effect, env, false);
   if (effect.kind === 'swap-state-label') {
     const row = swapStart(effect, env.state, env.table, swapFactsOf(env.g, []));
-    return 'kind' in row ? fromRow(row) : undefined;
+    return noPullWhy(effect, env) ?? ('kind' in row ? fromRow(row) : undefined);
   }
   if (effect.kind === 'close-issue') return refuse(checkCloseComment(effect, verdictIndex(env)));
   return EARLY_KINDS.includes(effect.kind) ? checkEffect(effect, env) : undefined;

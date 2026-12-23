@@ -127,6 +127,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A check that needs the state after an earlier effect of the same result waits for that effect. For example a marker that names the new head, or a swap that needs the verdict marker that the same result posts. The runner checks it right before its write, as it did before.
 - A check that reads the labels of the item sees the labels as the earlier effects of the same result leave them. The runner adds each earlier `add-label` and removes each earlier `remove-label` in its own copy of the labels, and writes nothing. A label effect that is done is already in the labels of the item.
 - A status after a verdict comment of the same result is checked at once: the round and the kind of the verdict are known from the list.
+- A swap with the row `red-handoff` needs the draft PR. When the item has no PR and no effect `open-pr` stands before the swap, the runner refuses the result before the first write, with the text that names the effect to add. Why. In a red run of #3607 the result had `push`, the ready marker and the swap, but no `open-pr`. The item went to `stage:red-review` with a branch and no PR, and each red-review order failed with `worktree-add-failed`, because a red-review worktree needs the head of a pull request.
 - A placeholder `{{url:N}}` or `{{issue:name}}` that names an earlier effect of the list waits for the receipt of that effect. A placeholder that names no earlier effect refuses the result before the first write.
 
 ## What the runner sets itself
