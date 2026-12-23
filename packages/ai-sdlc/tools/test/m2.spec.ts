@@ -48,4 +48,21 @@ describe('[m2] the legacy commands after the move', () => {
     expect(cli(TRACE_MAIN, [])).toStrictEqual(usage);
     expect(cli(TRACE_MAIN, ['logs', 'extra'])).toStrictEqual(usage);
   });
+
+  it(
+    '[M2-04] pick with an unknown flag prints only the usage line when both color variables are set',
+    () => {
+      const env: NodeJS.ProcessEnv = { ...process.env, FORCE_COLOR: '1', NO_COLOR: '1' };
+      const ended = spawnSync(
+        execPath,
+        [SOURCE_CONDITION, PICK_MAIN, '--worker', 'w1', '--bogus'],
+        { cwd: PROJECT, encoding: 'utf8', env },
+      );
+      expect({ status: ended.status, stdout: ended.stdout, stderr: ended.stderr }).toStrictEqual({
+        status: EXIT_USAGE,
+        stdout: '',
+        stderr: `${PICK_USAGE}\n`,
+      });
+    },
+  );
 });
