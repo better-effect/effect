@@ -180,13 +180,13 @@ describe('user preset tiers', () => {
     }
   });
 
-  it('[TN-10][regression] the oxlint files and OXLINT_PRESET_FILES are unchanged (exceptional: adopt and the type-checked tiers have no oxlint file)', () => {
-    expect(OXLINT_PRESET_FILES).toEqual(['recommended', 'migrate-from-effect']);
+  it('[TN-10] the oxlint files and OXLINT_PRESET_FILES hold recommended, strict and migrate-from-effect (exceptional: adopt and the type-checked tiers have no oxlint file)', () => {
+    expect(OXLINT_PRESET_FILES).toEqual(['recommended', 'strict', 'migrate-from-effect']);
     for (const name of OXLINT_PRESET_FILES) {
       const shipped = readFileSync(path.join(PACKAGE_ROOT, `presets/oxlint/${name}.json`), 'utf8');
       expect(shipped, name).toBe(renderOxlintPreset(name));
     }
-    for (const name of ['adopt', 'strict', 'recommended-type-checked', 'strict-type-checked']) {
+    for (const name of ['adopt', 'recommended-type-checked', 'strict-type-checked']) {
       expect(existsSync(path.join(PACKAGE_ROOT, `presets/oxlint/${name}.json`)), name).toBe(false);
     }
   });

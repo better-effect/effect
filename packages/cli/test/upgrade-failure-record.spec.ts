@@ -108,7 +108,7 @@ describe('upgrade failure record', () => {
     ]);
   });
 
-  it('[UF-997-3] [regression] a stage that throws outranks the type errors that repair reported', async () => {
+  it('[UF-997-3] a stage that throws outranks the type errors that repair reported', async () => {
     const w = formatterWorld([], []);
     const stages = stagesWith({
       repair: async () => Promise.resolve(repairWithTypeError()),
@@ -116,7 +116,7 @@ describe('upgrade failure record', () => {
     });
     const code = await valueOfOp(upgrade({ ...FAKE_BASE, stages }, w.ports));
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(storedStages(w)).toStrictEqual([...THROUGH_DEPS, 'repair', 'check']);
+    expect(storedStages(w)).toStrictEqual([...THROUGH_DEPS, 'lintConfig', 'repair', 'check']);
   });
 
   it('[UF-997-4] [regression] a stage that throws removes the before worktree once', async () => {

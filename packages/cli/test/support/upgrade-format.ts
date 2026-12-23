@@ -69,6 +69,7 @@ export function fakeStages(
     generate: async () => Promise.resolve(choices.generated),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
     applyDependencies: async () => Promise.resolve(choices.install),
+    lintConfig: async () => Promise.resolve({ outcomes: [], changedFiles: [], notes: [] }),
     repair: async () => Promise.resolve(repairResult()),
     check: async () => {
       log.push('check');

@@ -137,6 +137,10 @@ function fakes(choices: FakeChoices = {}): Fakes {
         installOutput: '',
         exitCode: choices.installCode ?? 0,
       }),
+    lintConfig: async () => {
+      step('lintConfig');
+      return Promise.resolve({ outcomes: [], changedFiles: [], notes: [] });
+    },
     repair: async () => {
       step('repair');
       const remaining = choices.remaining ?? 0;
@@ -199,7 +203,7 @@ function readReport(text: string): ReportView {
   return isReportView(parsed) ? parsed : unreachable('report.json is not a migration report');
 }
 
-function worldJson(w: FakeWorld, relative: string): unknown {
+function worldJSON(w: FakeWorld, relative: string): unknown {
   const parsed: unknown = JSON.parse(w.files.get(`${CWD}/${relative}`) ?? '{}');
   return parsed;
 }
@@ -271,7 +275,15 @@ describe('[upgrade]', () => {
     const w = world();
     const f = fakes();
     expect(await valueOfOp(upgrade({ ...BASE, stages: f.stages }, w.ports))).toBe(0);
-    expect(f.log).toStrictEqual(['codemod', 'compose', 'generate', 'deps', 'repair', 'check']);
+    expect(f.log).toStrictEqual([
+      'codemod',
+      'compose',
+      'generate',
+      'deps',
+      'lintConfig',
+      'repair',
+      'check',
+    ]);
     for (const name of ['report.json', 'report.md', 'upgrade.json']) {
       expect(w.files.has(`${CWD}/be-migration/${name}`)).toBe(true);
     }
@@ -295,8 +307,8 @@ describe('[upgrade]', () => {
     expectBeforeInstalledAndRemoved(w, call);
     const stored = record(w);
     expect(stored.harness?.exitCode).toBe(0);
-    const reportJson = worldJson(w, 'be-migration/report.json');
-    expect(fieldOf(reportJson, 'harness')).toBeDefined();
+    const reportJSON = worldJSON(w, 'be-migration/report.json');
+    expect(fieldOf(reportJSON, 'harness')).toBeDefined();
   });
 
   it('[upgrade] --no-bench skips both harness sides', async () => {
@@ -305,8 +317,8 @@ describe('[upgrade]', () => {
     await valueOfOp(upgrade({ ...BASE, bench: false, stages: f.stages }, w.ports));
     expect(f.harnessCalls).toStrictEqual([]);
     expect(w.execCalls.some((c) => c.args.includes('worktree'))).toBe(false);
-    const reportJson = worldJson(w, 'be-migration/report.json');
-    expect(reportJson).not.toHaveProperty('harness');
+    const reportJSON = worldJSON(w, 'be-migration/report.json');
+    expect(reportJSON).not.toHaveProperty('harness');
     expect(record(w).harness).toBeUndefined();
   });
 
@@ -453,9 +465,9 @@ describe('[upgrade]', () => {
       applyDependencies: valuedOp(applyDependencies),
     };
     expect(await valueOfOp(upgrade({ ...BASE, install: false, stages }, w.ports))).toBe(0);
-    const manifest = worldJson(w, 'package.json');
+    const manifest = worldJSON(w, 'package.json');
     expect(dependenciesOf(manifest)['effect']).toBe('3.0.0');
-    const report = worldJson(w, 'be-migration/report.json');
+    const report = worldJSON(w, 'be-migration/report.json');
     expect(removedNamesOf(report)).not.toContain('effect');
   });
 
@@ -475,7 +487,7 @@ describe('[upgrade]', () => {
       applyDependencies: valuedOp(applyDependencies),
     };
     await valueOfOp(upgrade({ ...BASE, install: false, stages }, w.ports));
-    const manifest = worldJson(w, 'package.json');
+    const manifest = worldJSON(w, 'package.json');
     expect(dependenciesOf(manifest)['effect']).toBe('3.0.0');
   });
 
@@ -491,7 +503,7 @@ describe('[upgrade]', () => {
       applyDependencies: valuedOp(applyDependencies),
     };
     expect(await valueOfOp(upgrade({ ...BASE, install: false, stages }, w.ports))).toBe(0);
-    const manifest = worldJson(w, 'package.json');
+    const manifest = worldJSON(w, 'package.json');
     expect(dependenciesOf(manifest)['effect']).toBeUndefined();
   });
 

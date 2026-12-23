@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
@@ -6,6 +7,7 @@ import type { CatalogueRow } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import {
+  OXLINT_PRESET_FILES,
   PLUGIN_PREFIX,
   borrowed,
   buildPresets,
@@ -275,6 +277,21 @@ describe('[presets] generated presets', () => {
       for (const [id, level] of Object.entries(generated)) {
         expect(json[id], `${name}: ${id}`).toBe(typed.has(id) ? undefined : level);
       }
+    }
+  });
+
+  it('[OXP-01] OXLINT_PRESET_FILES lists strict and every shipped oxlint file equals its render', () => {
+    expect(OXLINT_PRESET_FILES).toEqual(['recommended', 'strict', 'migrate-from-effect']);
+    const folder = path.join(PACKAGE_ROOT, 'presets/oxlint');
+    expect(readdirSync(folder).toSorted()).toEqual([
+      'migrate-from-effect.json',
+      'recommended.json',
+      'strict.json',
+    ]);
+    for (const name of OXLINT_PRESET_FILES) {
+      expect(readFileSync(path.join(folder, `${name}.json`), 'utf8'), name).toBe(
+        renderOxlintPreset(name),
+      );
     }
   });
 

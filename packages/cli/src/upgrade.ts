@@ -11,6 +11,7 @@ import { generateModules } from './generate.ts';
 import { runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
 import { runInit } from './init/stage.ts';
+import { applyLintConfig } from './lint-config/index.ts';
 import { runPolish } from './polish.ts';
 import type { HarnessName, PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
 import type { Ports } from './ports.ts';
@@ -38,6 +39,7 @@ export interface UpgradeStages {
   readonly generate: typeof generateModules;
   readonly planDependencies: typeof planDependencies;
   readonly applyDependencies: Promised<typeof applyDependencies>;
+  readonly lintConfig: Promised<typeof applyLintConfig>;
   readonly repair: Promised<typeof repairLoop>;
   readonly check: Promised<typeof check>;
   readonly polish: Promised<typeof runPolish>;
@@ -61,6 +63,7 @@ export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
   generate: generateModules,
   planDependencies,
   applyDependencies: Object.freeze(promised(applyDependencies)),
+  lintConfig: Object.freeze(promised(applyLintConfig)),
   repair: Object.freeze(promised(repairLoop)),
   check: Object.freeze(promised(check)),
   polish: Object.freeze(promised(runPolish)),
