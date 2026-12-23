@@ -120,6 +120,14 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - The supervisor writes the events `supervisor-start`, `supervisor-restart` (`restart`, `code`, `signal`, `waitMs`) and `supervisor-end` to the event log, and one line to the console at each restart.
 - A mode flag (`--stop`, `--status`, `--report`, `--check-core`, `--dry-run`, `--help`) runs once with no supervisor.
 
+## Base and self-update
+
+- With `--base-ref` the main clone stays on the sha that the runner pinned at "go". That run never follows `origin/main`.
+- Without `--base-ref` the clone follows `origin/main` (the setting `base.follow`). The runner fetches and looks at the clone on the first tick and then every 10 minutes.
+- The clone moves only when no run reads it. A reader is a slot in the phase `finishing`, a job slot that is not free, or a worker slot with no worktree in the phase `ordered`, `launched` or `running`. The clone never moves when it has changed files. It never moves with `git reset --hard` or `git clean`.
+- A clone that is behind for more than `base.maxLagHours` (12) hours starts the hold `base-move` on the runner. The claims wait. The event `hold-started` and one warning line say so. The clone moves as soon as no run reads it, and the hold ends with the event `hold-lifted`. A probe never lifts this hold.
+- A move that changes `pnpm-lock.yaml` at "go" runs `pnpm install --frozen-lockfile --prefer-offline` once in the main clone (the setting `base.installOnMove`). A failed install is one WARN line with the fix, and the start goes on.
+
 ## Exit codes
 
 | Code | Meaning                                                                                                                       |
@@ -152,6 +160,10 @@ The first column is the step of a run. A test id names the case that holds the r
 | start     | a second runner on another home                                 | valid       | separate locks, shared lanes             | both run                                                                 | doc                           |
 | start     | the state file is invalid before go                             | invalid     | `director-files.ts`                      | exit 4 with the fix line                                                 | ADF-18                        |
 | start     | `--dry-run` while a runner runs                                 | valid       | `cli.ts` lock                            | exit 5                                                                   | AD-CLI-50                     |
+| state     | the main clone is behind `origin/main` and a run reads it       | valid       | `base-step.ts`                           | the clone stays; after 12 hours the hold `base-move` holds the claims    | ADBS-03, ADBF-06              |
+| state     | the main clone is behind and no run reads it                    | valid       | `base-stand.ts`                          | the clone moves to `origin/main`                                         | ADBS-01, ADBF-05              |
+| start     | a run with `--base-ref`                                         | valid       | `flags.ts`, `base-stand.ts`              | the clone stays on its sha; the loop never follows                       | ADBS-02, ADBF-10              |
+| start     | the move at go changed `pnpm-lock.yaml`                         | valid       | `main-install.ts`                        | one `pnpm install` in the main clone; a failure is a WARN line           | AD-RST-11, AD-RST-13          |
 | state     | unknown fields or not JSON                                      | invalid     | `director-files.ts`                      | exit 4 with the fix line                                                 | ADF-18                        |
 | state     | a crash in the middle of a write                                | exceptional | temp file and rename; tidy at the lock   | a whole file; dead temp files removed at the next lock                   | ADF-19                        |
 | state     | power loss after the rename                                     | exceptional | `director-files.ts`                      | fsync before the rename; an empty file falls back to `state.json.bak`    | ADSF-02, ADSF-05              |

@@ -29,7 +29,7 @@ import type {
 } from '@better-effect/zf-model';
 import { parseFlags } from './flags.ts';
 import { runningLine, savedStateOf } from './start-state.ts';
-import { confirmAndMove } from './go-move.ts';
+import { moveAndInstall } from './main-install.ts';
 import { readForRestart } from './restart-answer.ts';
 import { maxMinutesWarning, silentPrompter } from './restart-kit.ts';
 import { noticesOf, pluginsOf, selectFactories } from './cli-harnesses.ts';
@@ -315,13 +315,15 @@ function startPlan(
       deps.prompter.say(line);
     }
     await ctx.use(
-      confirmAndMove({
+      moveAndInstall({
         dryRun: flags.dryRun,
         prompter: deps.prompter,
         git: deps.git(mainClone, repository),
+        exec: deps.exec,
         mainClone,
         baseRef: flags.baseRef,
         restart: deps.restart > 0,
+        installOnMove: config.base.installOnMove,
       }),
     );
     return {

@@ -114,12 +114,17 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         jobs: ['sweep', 'heal'],
         hostCommand: ['node', 'stub.ts'],
         baseRef: 'origin/issue-3562',
+        pinnedBase: true,
         config: 'x.json',
         maxItems: 3,
         maxItemsPerSlot: 2,
         maxMinutes: 90,
         maxPrs: 0,
       }),
+    });
+    expect(flagsOf(['--base-ref', DEFAULT_BASE_REF])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ pinnedBase: true }),
     });
     expect(flagsOf(['--stop'])).toStrictEqual({
       kind: 'ok',

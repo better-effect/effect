@@ -117,11 +117,12 @@ describe('loop alive seams: unit tests generated from this BDD description: Give
     expect(answer.kind === 'ok' ? answer.value : 'failed').toBeUndefined();
   });
 
-  it('[ADAL-05] keepCurrent changes nothing in the memory until T3 replaces it (alive-stub) (valid)', () => {
+  it('[ADAL-05] keepCurrent in a run pinned with --base-ref and with no START line waiting changes nothing in the memory (valid)', () => {
     const wiring = wiringOf();
+    const pinned = { ...wiring.plan, flags: { ...wiring.plan.flags, pinnedBase: true } };
     const memory = newMemory();
     const before = seamsOf(memory);
-    keepCurrent(loopContextOf(wiring), memory);
+    keepCurrent(loopContextOf({ ...wiring, plan: pinned }), memory);
     expect(seamsOf(memory)).toStrictEqual(before);
     expect(memory.signal.kind).toBe('none');
   });
