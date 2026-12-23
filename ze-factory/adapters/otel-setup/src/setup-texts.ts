@@ -47,11 +47,10 @@ exporters:
     path: ${base}/metrics.jsonl
     flush_interval: 5s
     rotation: { max_megabytes: 100, max_days: 7, max_backups: 10 }
-  # Traces are the largest signal: up to 20 GB, after the filter of the short spans.
   file/traces:
     path: ${base}/traces.jsonl
     flush_interval: 1s
-    rotation: { max_megabytes: 100, max_days: 7, max_backups: 200 }
+    rotation: { max_megabytes: 100, max_days: 7, max_backups: 30 }
 service:
   telemetry:
     metrics:

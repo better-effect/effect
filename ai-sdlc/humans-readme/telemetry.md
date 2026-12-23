@@ -31,7 +31,7 @@ OpenCode reports no tokens. Its traces hold `tokens=unknown usage=harness-report
 
 - The collector listens on `127.0.0.1:4317` (gRPC) and `127.0.0.1:4318` (HTTP) only.
 - It writes JSON lines to `~/.better-effect/otel/logs.jsonl`, `metrics.jsonl` and `traces.jsonl`.
-- It rotates each file at 100 MB and keeps files for 7 days. Traces keep up to 20 GB; logs and metrics keep up to 2 GB and 1 GB.
+- It rotates each file at 100 MB and keeps files for 7 days. Traces keep up to 3 GB (30 files of 100 MB); logs and metrics keep up to 2 GB and 1 GB. A collector that was set up with an older config keeps 200 trace files (20 GB) until you run `pnpm setup-otel` once more.
 - The collector drops each span shorter than 100 ms, unless its status is an error. `BE_OTEL_MIN_SPAN_NANOS` changes that limit when you run the setup.
 - Nothing leaves the machine. No cloud account is used.
 
