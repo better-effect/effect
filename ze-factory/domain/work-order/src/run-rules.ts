@@ -1,3 +1,5 @@
+import type { ResultRequest } from '@better-effect/zf-model';
+
 export const RUN_TARGETS: readonly string[] = Object.freeze(['test', 'typecheck', 'lint', 'build']);
 export const MAX_RUN_SPECS = 10;
 export const PATCH_MAX = 262_144;
@@ -86,4 +88,17 @@ export function targetLogName(
   target: string,
 ): string {
   return `target-runs/r${String(round)}-${String(ordinal)}-${project}-${target}.log`;
+}
+
+function problemsOfRequest(request: ResultRequest): readonly string[] {
+  if (request.kind === 'run-tests') return runTestsProblems(request);
+  return request.kind === 'run-target' ? runTargetProblems(request) : [];
+}
+
+export function runRequestProblemsOf(
+  requests: readonly ResultRequest[],
+): readonly { readonly path: string; readonly message: string }[] {
+  return requests.flatMap((request, index) =>
+    problemsOfRequest(request).map((message) => ({ path: `/requests/${String(index)}`, message })),
+  );
 }

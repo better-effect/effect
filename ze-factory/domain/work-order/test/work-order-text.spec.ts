@@ -611,6 +611,30 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(part.indexOf('check-result')).toBeLessThan(part.indexOf('- `version` 1'));
   });
 
+  it('[ADWX-51] the answer part lists the requests run-tests and run-target; a review or read order has no check-result command in its answer part and a write order keeps it (valid, invalid)', () => {
+    const write = orderWith({});
+    const part = write.slice(write.indexOf('## How you answer'));
+    expect(part).toContain('`run-tests` with `specs`');
+    expect(part).toContain('`run-target` with `target`');
+    for (const patch of [{ worktree: null }, { allowedEffects: ['comment'] }] as const) {
+      const text = orderWith(patch);
+      const answer = text.slice(text.indexOf('## How you answer'));
+      expect(answer).not.toContain('check-result');
+      expect(answer).toContain('checks the file at the intake');
+    }
+    expect(part).toContain('check-result');
+  });
+
+  it('[ADWX-52] an order with a test report input tells the model to read it and to ask the director for other runs (valid)', () => {
+    const text = orderWith({
+      worktree: null,
+      inputs: [{ name: 'test-report.md', path: '/run/inputs/test-report.md', what: 'the report' }],
+    });
+    expect(text).toContain('The director ran the specs and the gates of this stage.');
+    expect(text).toContain('a request `run-tests` or `run-target`');
+    expect(orderWith({ worktree: null, inputs: [] })).not.toContain('The director ran the specs');
+  });
+
   it('[ADWX-26B] an order with no push effect says nothing of a push, a sha of RED READY or commits that are not pushed (invalid)', () => {
     const text = orderWith({ allowedEffects: ['comment'] });
     const part = text.slice(text.indexOf('## How you answer'));
