@@ -6,19 +6,12 @@ import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
 import { decodeJobLines } from './choose-jobs.ts';
-import type {
-  CheckFailed,
-  StateError,
-  Answer,
-  AnswerLine,
-  JobLine,
-  WorkState,
-} from '@better-effect/zf-model';
+import { ALL_STAGES, askStages } from './choose-stages.ts';
+import type { CheckFailed, StateError, Answer, AnswerLine, JobLine } from '@better-effect/zf-model';
 import {
   isoOf,
   MACHINE_PATTERN,
   PREFIX_PATTERN,
-  WORK_STATE_NAMES,
   answerProblems,
   isAnswer,
 } from '@better-effect/zf-model';
@@ -44,9 +37,13 @@ export const DEFAULT_MACHINE = 'machine';
 export const PREFIX_QUESTION =
   'Prefix of your slots ([a-z][a-z0-9]{0,15}). Choose a prefix that no slot of your other session tool uses on this machine:';
 
-export const ALL_STAGES = 'all';
-export const STAGES_EXPECTED = `all, or stages of ${WORK_STATE_NAMES.join(', ')}`;
-export const STAGES_QUESTION = `Which stages may these workers take? (${STAGES_EXPECTED}) [all]:`;
+export {
+  ALL_STAGES,
+  STAGES_QUESTION,
+  STAGE_OPTION_LINES,
+  askStages,
+  stagesParser,
+} from './choose-stages.ts';
 
 export interface AskInput {
   readonly setup: boolean;
@@ -124,15 +121,6 @@ function countParser(text: string): number | undefined {
   return count !== undefined && Number.isSafeInteger(count) ? count : undefined;
 }
 
-export function stagesParser(text: string): readonly WorkState[] | typeof ALL_STAGES | undefined {
-  const lower = text.toLowerCase();
-  if (lower === '' || lower === ALL_STAGES) return ALL_STAGES;
-  const named = lower.split(/[\s,]+/u).filter((word) => word !== '');
-  if (named.some((word) => !WORK_STATE_NAMES.some((state) => state === word))) return undefined;
-  const stages = WORK_STATE_NAMES.filter((state) => named.includes(state));
-  return stages.length === WORK_STATE_NAMES.length ? ALL_STAGES : stages;
-}
-
 function yesParser(text: string): boolean | undefined {
   const lower = text.toLowerCase();
   if (YES.includes(lower)) return true;
@@ -176,7 +164,7 @@ function harnessLines(
       );
       const chosen = models[at];
       if (chosen === undefined) break;
-      const stages = await ctx.use(ask(prompter, STAGES_QUESTION, stagesParser, STAGES_EXPECTED));
+      const stages = await ctx.use(askStages(prompter));
       lines.push({
         harness: kind,
         model: chosen.model,

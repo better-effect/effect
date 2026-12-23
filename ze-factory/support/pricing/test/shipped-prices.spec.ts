@@ -48,7 +48,8 @@ describe('shipped prices: unit tests generated from this BDD description: Given 
 
   it('[PRC-11] holds a row for each model that the models file names and for grok-4.7, except the ones left out on purpose (valid)', () => {
     const wanted = [...modelsOfFile(), 'grok-4.7'];
-    expect(wanted).toContain('claude-opus-5-5');
+    expect(wanted).toContain('claude-opus-5-6');
+    expect(wanted).toContain('claude-sonnet-5-6');
     expect(wanted).toContain('opus');
     expect(wanted).toContain('gpt-6-luna');
     const missing = wanted.filter(

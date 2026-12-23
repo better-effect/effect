@@ -21,6 +21,7 @@ import type { Prompter } from '@better-effect/zf-ports';
 import type { SessionHostProfile } from '@better-effect/zf-session-host-contract';
 
 export const GO_PROMPT = 'Type go to start. Any other answer starts nothing.';
+export const GO_AGAIN = 'The answer was empty. Type go to start:';
 export const NOTHING_STARTED = 'Nothing started.';
 export const NO_CAP = 'no cap: the run goes on until a person stops it';
 export const LEVEL_WIDTH = 4;
@@ -235,7 +236,11 @@ export function isGo(text: string): boolean {
 
 export function confirm(prompter: Prompter): Op<void, Declined> {
   return op<{ errors: Declined }>('confirm')(async (ctx) => {
-    const reply = await ctx.use(orElse(prompter.ask(GO_PROMPT), () => constant('no-input', '')));
+    const first = await ctx.use(orElse(prompter.ask(GO_PROMPT), () => constant('no-input', 'no')));
+    const reply =
+      first.trim() === ''
+        ? await ctx.use(orElse(prompter.ask(GO_AGAIN), () => constant('no-input', '')))
+        : first;
     if (isGo(reply)) return undefined;
     prompter.say(NOTHING_STARTED);
     return ctx.fail(new Declined({ message: 'not confirmed' }));
