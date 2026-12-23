@@ -65,7 +65,7 @@ function sourceFiles(globs: readonly string[]): readonly string[] {
 }
 
 describe('doc samples in the agent guide', () => {
-  it('[DX-35] the cheat sheet names the zod version pinned by the schema package', () => {
+  it('[DX-42] the cheat sheet names the zod version pinned by the schema package', () => {
     const manifest: unknown = JSON.parse(
       readFileSync(path.join(WORKSPACE, 'packages/schema/package.json'), 'utf8'),
     );

@@ -98,8 +98,8 @@ describe('doc sample run: the whole gate over fixture pages', () => {
     '[DX-19] a block that type-checks and exits 0 gives no problem; this case runs the sample for real, so it fails if the scratch folder sits under node_modules',
     () => {
       const report = sharedReport();
-      expect(report.pages).toBe(14);
-      expect(report.samples).toBe(13);
+      expect(report.pages).toBe(15);
+      expect(report.samples).toBe(14);
       expect(problemsOf(report, `${DOCS}/ok.md`)).toStrictEqual([]);
       expect(problemsOf(report, `${DOCS}/ok-twin.md`)).toStrictEqual([]);
       expect(report.problems.map(({ file }) => file).toSorted()).toStrictEqual(
