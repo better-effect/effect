@@ -319,6 +319,7 @@ describe('factory board state and filter: unit tests generated from this BDD des
         'valorkin',
         claimBody(worker, '2026-12-21T19:21:48Z'),
         '2026-12-21T17:32:53Z',
+        '2026-12-21T18:40:00Z',
       );
     const released = comment(
       204,
@@ -366,6 +367,7 @@ describe('factory board state and filter: unit tests generated from this BDD des
           run: 'valorkin/mac/hd-worker-1@20261221T173253Z',
           id: 100,
           createdAt: '2026-12-21T17:32:53Z',
+          editedAt: '2026-12-21T18:51:48Z',
         },
       },
     ]);

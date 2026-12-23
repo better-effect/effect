@@ -71,6 +71,8 @@ export interface GitPort {
   readGitFile: (cwd: string, name: string) => Op<string | undefined, GitError>;
   writeGitFile: (cwd: string, name: string, text: string) => Op<void, GitError>;
   restorePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
+  applyPatch: (cwd: string, patch: string) => Op<void, GitError>;
+  commitStaged: (cwd: string, message: string) => Op<void, GitError>;
   head: (cwd: string) => Op<string, GitError>;
   standOn: (ref: string) => Op<string, GitError>;
   revParse: (ref: string, cwd?: string) => Op<string | undefined, GitError>;

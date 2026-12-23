@@ -12,7 +12,7 @@ export function processIndex(root: string): SyncResult<readonly ProcessEntry[], 
       JSON.parse(
         readFileSync(new URL('../../../../config/ze-factory.json', import.meta.url), 'utf8'),
       ),
-    (err) => new BoardError({ message: errorMessage(err) }),
+    (cause) => new BoardError({ message: errorMessage(cause) }),
   );
   if (parsed.kind !== 'ok') return parsed;
   const config = parsed.value;

@@ -173,8 +173,8 @@ export interface ReadWorkspace {
   readonly queue: (worker: string, model: string, preview: boolean) => Promise<Queue | undefined>;
 }
 
-export function matchesKind(row: WorkRow, kind: WorkKind): boolean {
-  const title = row.issue?.title ?? row.pulls[0]?.title ?? '';
-  const labels = row.issue?.labels ?? [];
-  return kindMatch(kind, title, labels, row.issue?.mentionsDebt === true);
+export function matchesKind(entry: WorkRow, kind: WorkKind): boolean {
+  const title = entry.issue?.title ?? entry.pulls[0]?.title ?? '';
+  const labels = entry.issue?.labels ?? [];
+  return kindMatch(kind, title, labels, entry.issue?.mentionsDebt === true);
 }

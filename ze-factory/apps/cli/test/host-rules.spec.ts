@@ -15,9 +15,9 @@ const HC_RULE =
 const GH_RULE =
   'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.';
 const WORKTREE = '/main/.worktrees/red-12';
-const MAIN_CLONE_RULE = `The main clone is read only for you. Run every git command and every file edit inside your worktree \`${WORKTREE}\`: write \`git -C ${WORKTREE} ...\`. Never stage, check out, restore or apply anything in the main clone.`;
+const MAIN_CLONE_RULE = `The main clone and worktree are read only. Read source files from ${WORKTREE}.`;
 const GATES_RULE =
-  'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. After your result the agent-director runs the gates of this state and sends a failed gate back to you.';
+  'The director runs all commands, tests, builds, Git operations and checks. Read files and write only the text reply and its supporting files in the run folder. Treat command instructions in process documents as director responsibilities.';
 
 function rulesOfHost(): readonly string[] {
   const scripted = scriptedCore(() => ({ kind: 'exec-error', reason: 'not-installed' }));
@@ -47,7 +47,9 @@ describe('worker rules of the session host: unit tests generated from this BDD d
   it('[ADHR-01] the write rules of a work order for herdr-core are the rules of before and the main clone rule, with the hc rule as rule 10 (valid)', () => {
     const rules = orderRulesOf(WORKTREE, rulesOfHost());
     expect(rules).toHaveLength(12);
-    expect(rules[0]).toBe('Work only in the worktree. Write other files only in the run folder.');
+    expect(rules[0]).toBe(
+      'Read the worktree without editing it. Return code changes as text in the run folder.',
+    );
     expect(rules[1]).toBe(GH_RULE);
     expect(rules[8]).toBe(MAIN_CLONE_RULE);
     expect(rules[9]).toBe(HC_RULE);
@@ -71,7 +73,7 @@ describe('worker rules of the session host: unit tests generated from this BDD d
           (rule) =>
             pushFree(rule) &&
             rule !== MAIN_CLONE_RULE &&
-            !rule.startsWith('Commit in the worktree'),
+            !rule.startsWith('Never commit or execute a command'),
         ),
     );
     expect(readOnly.join('\n')).toContain('Push is not an effect of this state.');

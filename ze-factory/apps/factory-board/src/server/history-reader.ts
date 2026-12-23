@@ -410,7 +410,7 @@ async function load(n: number): Promise<RecordItem | undefined> {
   const decoded = decodePage(result.value);
   return decoded.kind === 'ok' ? historyItem(decoded.value) : undefined;
 }
-export function historyReader() {
+export function historyReader(): (n: number) => Promise<History | undefined> {
   const cache = new Map<number, { until: number; read: Promise<RecordItem | undefined> }>();
   async function read(n: number) {
     const now = Date.now();

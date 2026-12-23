@@ -176,14 +176,6 @@ export function askerVendor(body: string, rules: readonly VendorRule[]): string 
   return named.size === 1 ? only : undefined;
 }
 
-function askerNamed(body: string): string | undefined {
-  const named = new Set<string>();
-  for (const found of body.matchAll(/^Asker-vendor:[ \t]*(\S.*?)[ \t]*\r?$/gmu))
-    named.add((found[1] ?? '').toLowerCase());
-  const [only] = named;
-  return named.size === 1 ? only : undefined;
-}
-
 function represented(issue: Issue, vendor: string): boolean {
   const label = `${PICKED_BY_PREFIX}${vendor}`.toLowerCase();
   return issue.labels.some((name) => name.toLowerCase() === label);
@@ -227,6 +219,7 @@ export interface PickTrace {
   readonly skip: (issue: number, reason: string) => void;
   readonly conflict: (issue: number) => void;
 }
+const ASKER_LINE: Readonly<RegExp> = Object.freeze(/^Asker-vendor:[ \t]*\S/mu);
 function profileExclusion(
   issue: Issue,
   state: string,
@@ -234,7 +227,7 @@ function profileExclusion(
 ): string | undefined {
   if (!worker) {
     if (!WORK_STATES.includes(state) && state !== DECIDE_STATE) return 'Outside picker stages';
-    if (state === DECIDE_STATE && askerNamed(issue.body) === undefined)
+    if (state === DECIDE_STATE && !ASKER_LINE.test(issue.body))
       return 'Missing or ambiguous asker vendor';
     return undefined;
   }
@@ -252,7 +245,7 @@ export function exclusion(
   if (issue.labels.includes(WAIT_LABEL)) return 'Waiting for owner';
   if (issue.labels.some((name) => SKIPPED_KINDS.includes(name)))
     return 'Tracking, epic or process polish';
-  if (issue.labels.filter((l) => l.startsWith(STAGE_PREFIX)).length > 1)
+  if (worker === undefined && issue.labels.filter((l) => l.startsWith(STAGE_PREFIX)).length > 1)
     return 'Conflicting stage labels';
   const route = workflowOf(issue);
   const outside = () => !WORKFLOWS[route].stages.includes(state) || state === 'approval';

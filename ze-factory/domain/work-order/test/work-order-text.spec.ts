@@ -533,7 +533,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
         (rule) =>
           pushFree(rule) &&
           rule !== mainCloneRuleOf(WORKTREE) &&
-          !rule.startsWith('Commit in the worktree'),
+          !rule.startsWith('Never commit or execute a command'),
       ),
     );
     const readOnly = orderWith({ worktree: null }).split('\n');

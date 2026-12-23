@@ -1195,6 +1195,7 @@ describe('trusted authors in the pick: unit tests generated from this BDD descri
       `${repository}/board-issues`,
       `${repository}/board-pulls-v3`,
       `${repository}/board-claims`,
+      `${repository}/board-heads`,
     ]);
     const read = trackerDetails(repository, stub.cache, 'token', loaded, TRUST);
     expect(valueOf(await runOp(read.comments(9, undefined)))).toStrictEqual([

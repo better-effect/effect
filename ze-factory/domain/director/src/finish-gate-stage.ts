@@ -199,7 +199,7 @@ function gatesSkipped(a: ActInput, held: Held): boolean {
     a.r.from === 'made' ||
     gateStateOf(a.order.state) === undefined ||
     (!local && at < held.run.effectsDone) ||
-    !GATED_OUTCOMES.includes(a.result.outcome)
+    (!local && !GATED_OUTCOMES.includes(a.result.outcome))
   );
 }
 
