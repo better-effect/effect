@@ -337,4 +337,18 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(limits.failedRuns.slotInRow).toBe(3);
     expect(missing).toContain('failed-runs');
   });
+
+  it('[ADLI-39] a failed-runs line that counts the failed runs of the model and scales with the worker slots gives the same numbers (valid, exceptional)', () => {
+    const text =
+      '- `failed-runs`: 3 failed run of the model in a row park a slot. 8 failed runs of the model in 20 minutes for each 4 worker slots (rounded up, and never below 3), over all slots of a runner, hold the runner.';
+    const { limits, missing } = limitsOf(text);
+    expect(limits.failedRuns).toStrictEqual({
+      slotInRow: 3,
+      runnerCount: 8,
+      runnerWindowMs: 1_200_000,
+    });
+    expect(missing).not.toContain('failed-runs');
+    const broken = limitsOf('- `failed-runs`: 3 failed runs of the crew in a row park a slot.');
+    expect(broken.missing).toContain('failed-runs');
+  });
 });

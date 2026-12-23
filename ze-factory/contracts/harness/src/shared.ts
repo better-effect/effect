@@ -30,13 +30,14 @@ export function plainText(text: string): string {
 export const OUTPUT_TRIES = 3;
 export const OUTPUT_WAIT_MS = 300;
 
-const ABSENT = 'absent';
+type Absent = 'absent';
+const ABSENT: Absent = 'absent';
 
 function onceOf(
   exec: Exec,
   command: string,
   args: readonly string[],
-): Op<ExecOutput | typeof ABSENT | undefined> {
+): Op<ExecOutput | Absent | undefined> {
   return orElse(exec({ command, args, timeout: HARNESS_COMMAND_LIMIT_MS }), (error) =>
     op('harness-output-lost')(async () =>
       Promise.resolve(error.reason === 'not-installed' ? ABSENT : undefined),

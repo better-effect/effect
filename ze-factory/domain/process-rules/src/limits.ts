@@ -214,9 +214,9 @@ function roundsOf(text: string, key: string): number | undefined {
 
 function failedRunsOf(text: string): Limits['failedRuns'] | undefined {
   const body = bodyOfKey(text, 'failed-runs');
-  const inRow = positiveIn(body, /(\d+) failed runs? in a row/u);
-  const count = positiveIn(body, /(\d+) failed runs? in \d+ minutes?/u);
-  const minutes = positiveIn(body, /\d+ failed runs? in (\d+) minutes?/u);
+  const inRow = positiveIn(body, /(\d+) failed runs?(?: of the model)? in a row/u);
+  const count = positiveIn(body, /(\d+) failed runs?(?: of the model)? in \d+ minutes?/u);
+  const minutes = positiveIn(body, /\d+ failed runs?(?: of the model)? in (\d+) minutes?/u);
   if (inRow === undefined || count === undefined || minutes === undefined) return undefined;
   return { slotInRow: inRow, runnerCount: count, runnerWindowMs: minutes * MINUTE_MS };
 }
