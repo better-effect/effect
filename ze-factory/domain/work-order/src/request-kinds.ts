@@ -74,6 +74,7 @@ export interface Scratched {
         readonly base: string;
         readonly conflicts: readonly string[];
         readonly prepared: boolean;
+        readonly sha?: string;
       }
     | undefined;
   readonly failed: readonly string[];

@@ -176,20 +176,28 @@ function builtOf(prepared: boolean): string {
   return prepared ? 'installed and built' : 'not installed and not built';
 }
 
-function indexText(
-  scratch: { readonly path: string | undefined; readonly prepared: boolean },
-  why: string,
-  rows: readonly string[],
-): string {
+interface ScratchFacts {
+  readonly path: string | undefined;
+  readonly prepared: boolean;
+  readonly sha?: string | undefined;
+}
+
+function baseLineOf(sha: string | undefined): string {
+  return sha === undefined
+    ? ''
+    : ` The commit of \`${MEASURE_BASE}\` is \`${sha}\`: write this sha in the \`Base:\` line of a plan.`;
+}
+
+function indexText(scratch: ScratchFacts, why: string, rows: readonly string[]): string {
   const head =
     scratch.path === undefined
       ? `No scratch worktree: ${why}. Ask for one with the request \`scratch-worktree\` when you need it.`
-      : `Scratch worktree: \`${scratch.path}\`, detached at \`${MEASURE_BASE}\`, ${builtOf(scratch.prepared)}.`;
+      : `Scratch worktree: \`${scratch.path}\`, detached at \`${MEASURE_BASE}\`, ${builtOf(scratch.prepared)}.${baseLineOf(scratch.sha)}`;
   return `# Measurements of the agent-director\n\n${head}\n\n${rows.join('\n')}\n`;
 }
 
 function filesOf(
-  scratch: { readonly path: string | undefined; readonly prepared: boolean },
+  scratch: ScratchFacts,
   why: string,
   steps: { readonly base: Step; readonly lint: Step },
 ): readonly InputFile[] {
@@ -262,7 +270,11 @@ export function measureInputs(
       steps = { base, lint };
     }
     const refs = await ctx.use(
-      writeInputs(context.files, target.runDir, filesOf({ path, prepared }, why, steps)),
+      writeInputs(
+        context.files,
+        target.runDir,
+        filesOf({ path, prepared, sha: scratch.info?.sha }, why, steps),
+      ),
     );
     return { kind: 'measured', refs };
   });
