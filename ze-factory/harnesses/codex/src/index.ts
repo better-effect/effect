@@ -1,1 +1,2 @@
-export { CODEX_DISABLED_FEATURES, codexHarness, codexLoginKind, codexModels } from './codex.ts';
+export { codexHarness, codexLoginKind, codexModels } from './codex.ts';
+export { CODEX_DISABLED_FEATURES } from './features.ts';

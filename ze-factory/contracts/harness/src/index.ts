@@ -7,6 +7,7 @@ export {
   unusableReasons,
 } from './contract.ts';
 export type {
+  BareFound,
   DeniedVariables,
   DenyPrompt,
   Dialog,

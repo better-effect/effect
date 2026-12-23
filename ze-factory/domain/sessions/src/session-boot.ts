@@ -5,6 +5,7 @@ import { bottomOf, lastLine, matchDialog } from './dialogs.ts';
 import type { Dialog, HarnessPlace } from '@better-effect/zf-harness-contract';
 import { ENV_MARK, launchLine } from './session-env.ts';
 import { outputAfter, startExitReason } from './session-exit.ts';
+import { bareWords } from './session-bare.ts';
 import { idleShell } from './session-occupant.ts';
 import {
   DIALOG_PROBE_MS,
@@ -45,7 +46,11 @@ export function coreWhy(deps: Pick<SessionDeps, 'core'>, code: string): string {
   return `${deps.core.name}: ${code}`;
 }
 
-export function harnessLine(deps: SessionDeps, input: BootInput): string | undefined {
+export function harnessLine(
+  deps: SessionDeps,
+  input: BootInput,
+  extra: readonly string[] = [],
+): string | undefined {
   const harness = deps.harnessOf(input.harness);
   if (harness === undefined) return undefined;
   const command = harness.session.startCommand({
@@ -53,7 +58,7 @@ export function harnessLine(deps: SessionDeps, input: BootInput): string | undef
     slot: input.slot,
     place: input.place,
   });
-  return launchLine(command, input.place.root, deps.shell);
+  return launchLine([...command, ...extra], input.place.root, deps.shell);
 }
 
 export function envProven(deps: SessionDeps, slot: string, nonce: string): Op<EnvProof> {
@@ -128,9 +133,9 @@ function showsKnownDialog(deps: SessionDeps, input: BootInput): Op<boolean> {
   });
 }
 
-function typed(deps: SessionDeps, input: BootInput): Op<Mid> {
+function typed(deps: SessionDeps, input: BootInput, extra: readonly string[]): Op<Mid> {
   return op('start-send-harness')(async (ctx) => {
-    const line = harnessLine(deps, input);
+    const line = harnessLine(deps, input, extra);
     if (line === undefined) return stop(notStarted(unregisteredWhy(input.harness)));
     const sent = await ctx.use(tried(deps.core.send(input.slot, line)));
     if (!sent.ok) {
@@ -157,9 +162,13 @@ function dialogProbe(deps: SessionDeps, input: BootInput, watch: Watch): Op<bool
   });
 }
 
-function exitedWithText(deps: SessionDeps, input: BootInput): Op<StartResult | undefined> {
+function exitedWithText(
+  deps: SessionDeps,
+  input: BootInput,
+  extra: readonly string[],
+): Op<StartResult | undefined> {
   return op('start-exited-with-text')(async (ctx): Promise<StartResult | undefined> => {
-    const line = harnessLine(deps, input);
+    const line = harnessLine(deps, input, extra);
     if (line === undefined) return undefined;
     const shell = await ctx.use(idleShell(deps, input.slot));
     if (!shell.ok) return undefined;
@@ -178,13 +187,14 @@ function checkAgent(
   input: BootInput,
   from: number,
   watch: Watch,
+  extra: readonly string[],
 ): Op<Mid | undefined, StateError> {
   return op<{ errors: StateError }>('start-check-agent')(async (ctx): Promise<Mid | undefined> => {
     const found = await ctx.use(tried(deps.core.agent(input.slot)));
     if (!found.ok) return stop(notStarted(coreWhy(deps, found.error.code)));
     const status = found.value?.status;
     if (status === undefined) {
-      const exited = await ctx.use(exitedWithText(deps, input));
+      const exited = await ctx.use(exitedWithText(deps, input, extra));
       if (exited !== undefined) return stop(exited);
       return deps.clock.now() - from >= HARNESS_APPEAR_MS
         ? stop(notStarted('the harness exited at start'))
@@ -201,12 +211,13 @@ function checkAgent(
 
 export function booted(deps: SessionDeps, input: BootInput): Op<Mid, StateError> {
   return op<{ errors: StateError }>('start-agent')(async (ctx) => {
-    const sent = await ctx.use(typed(deps, input));
+    const extra = await ctx.use(bareWords(deps, input));
+    const sent = await ctx.use(typed(deps, input, extra));
     if (!sent.go) return sent;
     const from = deps.clock.now();
     const watch: Watch = { unknownSince: undefined };
     while (deps.clock.now() - from < deps.times.startSeconds * 1000) {
-      const decided = await ctx.use(checkAgent(deps, input, from, watch));
+      const decided = await ctx.use(checkAgent(deps, input, from, watch, extra));
       if (decided !== undefined) return decided;
       await deps.clock.sleep(POLL_MS, { signal: ctx.signal });
     }

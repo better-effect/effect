@@ -52,10 +52,16 @@ export interface HarnessStartInput {
   readonly slot: string;
   readonly place: HarnessPlace;
 }
+export interface BareFound {
+  readonly words: readonly string[];
+  readonly counts: Readonly<Record<string, number>>;
+  readonly failed: string | undefined;
+}
 export interface HarnessBare {
   readonly args: (input: HarnessStartInput) => readonly string[];
   readonly env: Readonly<Record<string, string>>;
   readonly kept: string | undefined;
+  readonly discover?: (input: HarnessStartInput) => Op<BareFound>;
 }
 export const NO_BARE: HarnessBare = Object.freeze({
   args: (): readonly string[] => [],

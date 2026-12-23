@@ -38,7 +38,7 @@ const BARE: HarnessBare = {
   kept: 'Pi keeps its own home',
 };
 
-describe('harness bare part: unit tests generated from this BDD description: Given a plugin seed with and without a bare part, When the plugin builds its start command, its start environment and its start notice, Then the bare words follow the start words and the bare variables join the start environment (HCB-01), a plugin with no bare part starts as before and states no notice (HCB-02), an own start notice wins over the bare notice (HCB-03), a bare variable wins over a start variable of the same name (HCB-04), the kit case names a key variable in the bare part, a missing notice and a command that does not end with the bare words (HCB-05), and the fake harnesses carry the empty bare part (HCB-06)', () => {
+describe('harness bare part: unit tests generated from this BDD description: Given a plugin seed with and without a bare part, When the plugin builds its start command, its start environment and its start notice, Then the bare words follow the start words and the bare variables join the start environment (HCB-01), a plugin with no bare part starts as before and states no notice (HCB-02), an own start notice wins over the bare notice (HCB-03), a bare variable wins over a start variable of the same name (HCB-04), the kit case names a key variable in the bare part, a missing notice and a command that does not end with the bare words (HCB-05), and the fake harnesses carry the empty bare part (HCB-06), and a discovery member of the bare part is carried through and never runs while the start command is built (HCB-07)', () => {
   it('[HCB-01] the bare words follow the start words and the bare variables join the start environment (valid)', () => {
     const plugin = pluginOf(seedOf({ bare: BARE, startEnv: () => ({ OWN: '1' }) }));
     expect(plugin.session.startCommand(INPUT)).toStrictEqual([
@@ -106,5 +106,29 @@ describe('harness bare part: unit tests generated from this BDD description: Giv
     for (const id of ['claude', 'codex', 'opencode', 'grok'] as const) {
       expect(fakeHarness(id).session.bare).toBe(NO_BARE);
     }
+  });
+
+  it('[HCB-07] a discovery member of the bare part is carried through and never runs while the start command is built (valid, exceptional)', () => {
+    const calls: string[] = [];
+    const discovering: HarnessBare = {
+      ...BARE,
+      discover: () =>
+        op('bare-discover')(async () => {
+          calls.push('run');
+          return Promise.resolve({ words: ['-c', 'x'], counts: {}, failed: undefined });
+        }),
+    };
+    const plugin = pluginOf(seedOf({ bare: discovering }));
+    expect(plugin.session.bare.discover).toBe(discovering.discover);
+    expect(plugin.session.startCommand(INPUT)).toStrictEqual([
+      'pi',
+      '-m',
+      'm',
+      '--quiet',
+      '--no-skills',
+    ]);
+    expect(calls).toStrictEqual([]);
+    expect(bareCaseOf(plugin)).toBeUndefined();
+    expect(pluginOf(seedOf({ bare: BARE })).session.bare.discover).toBeUndefined();
   });
 });

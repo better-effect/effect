@@ -16,7 +16,8 @@ import {
 import { codexTarget, codexTelemetry } from './otel/index.ts';
 import { CODEX_BINARY } from './binary.ts';
 import { codexSandboxWords } from './codex-sandbox.ts';
-import { codexBare } from './bare.ts';
+import { codexBareOf } from './bare.ts';
+import { CODEX_DISABLED_FEATURES } from './features.ts';
 
 export const CODEX_DOCS = 'https://developers.openai.com/codex/cli';
 export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -26,18 +27,6 @@ export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
 ]);
 export const CODEX_EFFORT = 'model_reasoning_effort=high';
 export const CODEX_NO_UPDATE_CHECK = 'check_for_update_on_startup=false';
-export const CODEX_DISABLED_FEATURES: readonly string[] = Object.freeze([
-  'apps',
-  'plugins',
-  'remote_plugin',
-  'plugin_sharing',
-  'browser_use',
-  'browser_use_external',
-  'browser_use_full_cdp_access',
-  'computer_use',
-  'in_app_browser',
-]);
-
 const CHATGPT_LOGIN = 'Logged in using ChatGPT';
 const KEY_LOGIN: Readonly<RegExp> = Object.freeze(/API key/iu);
 const NOT_LOGGED_IN: Readonly<RegExp> = Object.freeze(/Not logged in/iu);
@@ -102,7 +91,7 @@ export const codexHarness: HarnessFactory = (host) =>
       ...codexSandboxWords(place),
     ],
     startEnv: noEnv,
-    bare: codexBare,
+    bare: codexBareOf(host),
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     sandbox: 'writes-confined',
