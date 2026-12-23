@@ -229,16 +229,27 @@ export function twinOf(
     : undefined;
 }
 
+function ownedLease(
+  lease: JobLease,
+  input: { readonly ownLeaseID: number | undefined; readonly orphanUntil?: string | undefined },
+): boolean {
+  return (
+    lease.id === input.ownLeaseID ||
+    (input.orphanUntil !== undefined && lease.leaseUntil === input.orphanUntil)
+  );
+}
+
 export function takeDecision(input: {
   readonly leases: readonly JobLease[];
   readonly self: LeaseSelf;
   readonly now: number;
   readonly ownLeaseID: number | undefined;
+  readonly orphanUntil?: string | undefined;
 }): TakeDecision {
   const { leases, self, now } = input;
   const newest = newestLease(leases, self.job);
   if (newest !== undefined && isLive(newest, now)) {
-    return newest.holder === self.agentId && newest.id === input.ownLeaseID
+    return newest.holder === self.agentId && ownedLease(newest, input)
       ? { kind: 'adopt', lease: newest }
       : { kind: 'standby', why: 'held', lease: newest };
   }

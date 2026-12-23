@@ -39,6 +39,7 @@ interface TakeInput {
   readonly self: LeaseSelf;
   readonly memory: LeaseMemory;
   readonly now: number;
+  readonly orphanUntil?: string | undefined;
 }
 interface CreateInput extends TakeInput {
   readonly mem: SlotLeaseMemory;
@@ -141,6 +142,12 @@ function publish(ports: LeasePorts, input: CreateInput): Op<LeaseState, StateErr
       await ctx.use(undo(ports, input, undefined));
       return standby(mem, now, 'failed');
     }
+    const leaseUntil = leaseEnd(now);
+    await ctx.use(
+      setRun(ports, self.slot, (run) =>
+        run === null ? null : { ...run, claimCommentId: id, leaseUntil },
+      ),
+    );
     const verdict = await ctx.use(confirmLease(ports, memory, { self, id, issue: log, now }));
     if (verdict === 'held' || verdict === 'vendor') {
       await ctx.use(undo(ports, input, id));
@@ -150,12 +157,6 @@ function publish(ports: LeasePorts, input: CreateInput): Op<LeaseState, StateErr
       await ctx.use(undo(ports, input, id));
       return standby(mem, now, 'failed');
     }
-    const leaseUntil = leaseEnd(now);
-    await ctx.use(
-      setRun(ports, self.slot, (run) =>
-        run === null ? null : { ...run, claimCommentId: id, leaseUntil },
-      ),
-    );
     beatHeld(mem, now);
     mem.said = undefined;
     ports.log.say(`${self.slot} holds the ${self.job} lease until ${leaseUntil}`);
@@ -195,7 +196,13 @@ export function takeLease(ports: LeasePorts, input: TakeInput): Op<LeaseState, S
     const read = await ctx.use(tried(readLeases(ports, memory, [log], now)));
     if (!read.ok) return standby(mem, now, 'no-log');
     const ownLeaseID = slotOf(ports.state, self.slot)?.run?.claimCommentId ?? undefined;
-    const decision = takeDecision({ leases: read.value, self, now, ownLeaseID });
+    const decision = takeDecision({
+      leases: read.value,
+      self,
+      now,
+      ownLeaseID,
+      orphanUntil: input.orphanUntil,
+    });
     if (decision.kind === 'standby') {
       saySandby(ports, self, mem, decision);
       return standby(mem, now, decision.why, waitFor(decision, now));

@@ -28,7 +28,6 @@ export const BLOCKED_PASS_MS = 600_000;
 export const MAX_JOB_NUDGES = 1;
 export const RESULT_PROBLEMS_FILE = 'result-problems.md';
 export const JOB_FAILED_LIMIT = 3;
-export const JOB_CONCURRENCY = 4;
 export const PASS_FACTOR = 3;
 export const MAX_INTERVAL_MINUTES = 1440;
 
