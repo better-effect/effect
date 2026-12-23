@@ -175,9 +175,9 @@ export function environmentCooldownMs(count: number): number {
   return Math.min(ENVIRONMENT_COOLDOWN_BASE_MS * 2 ** doublings, ENVIRONMENT_COOLDOWN_MAX_MS);
 }
 
-function cooldownLengthOf(end: AfterEnd, counted: Counted, times: Times): number {
+function cooldownLengthOf(end: AfterEnd, tally: Counted, times: Times): number {
   return endClassOf(end) === 'environment'
-    ? environmentCooldownMs(counted.director?.count ?? 1)
+    ? environmentCooldownMs(tally.director?.count ?? 1)
     : times.cooldownMs;
 }
 
