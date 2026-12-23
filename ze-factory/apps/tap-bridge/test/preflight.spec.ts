@@ -86,15 +86,7 @@ describe('machine checks and guide: unit tests generated from this BDD descripti
   });
 
   it('[PF-06] each step of the guide starts with an empty line and a STEP title, and an unknown step is one empty line (valid, exceptional)', () => {
-    for (const key of [
-      'endpoint',
-      'repository',
-      'workspace',
-      'channel',
-      'githubToken',
-      'signIn',
-      'pair',
-    ]) {
+    for (const key of ['endpoint', 'repository', 'workspace', 'channel', 'signIn', 'pair']) {
       const lines = stepOf(key);
       expect(lines[0]).toBe('');
       expect(lines[1]?.startsWith('STEP: ')).toBe(true);

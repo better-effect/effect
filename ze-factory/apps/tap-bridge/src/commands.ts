@@ -80,15 +80,29 @@ async function savedState(file: string): Promise<BridgeState> {
   return parsed.kind === 'ok' ? stateOf(parsed.value) : EMPTY_STATE;
 }
 
+export async function githubSecret(
+  home: string,
+  fromLogin: () => Promise<Outcome<string>>,
+): Promise<Outcome<string>> {
+  const text = await readTextFile(path.join(home, FILES.githubToken))({});
+  if (text.kind !== 'ok') return text;
+  const kept = (text.value ?? '').trim();
+  if (isToken(kept)) return done(kept);
+  const signed = await fromLogin();
+  if (signed.kind !== 'ok') return signed;
+  return isToken(signed.value.trim())
+    ? done(signed.value.trim())
+    : failed('gh gave no GitHub token: run gh auth login, then run again');
+}
+
 async function startCommand(
   home: string,
   config: LocalConfig,
+  fromLogin: () => Promise<Outcome<string>>,
 ): Promise<Outcome<readonly string[]>> {
-  const tokenFile = path.join(home, FILES.githubToken);
-  const token = await readTextFile(tokenFile)({});
+  const token = await githubSecret(home, fromLogin);
   if (token.kind !== 'ok') return token;
-  const secret = (token.value ?? '').trim();
-  if (!isToken(secret)) return failed(`no GitHub token at ${tokenFile}`);
+  const secret = token.value;
   const hook = fileURLToPath(new URL('hook-main.ts', import.meta.url));
   const hookLine = launchLine(
     [execPath, '--conditions=@better-effect/source', hook, path.join(home, FILES.spool)],
@@ -152,6 +166,16 @@ async function loginOf(input: CommandInput): Promise<Outcome<string>> {
   return who.value.code === 0 && login !== ''
     ? done(login)
     : failed('gh names no GitHub login: run gh auth login first');
+}
+
+async function loginToken(input: CommandInput): Promise<Outcome<string>> {
+  const told = await execOf(input.env)({
+    command: 'gh',
+    args: ['auth', 'token'],
+    timeout: GH_TIMEOUT_MS,
+  })({});
+  if (told.kind !== 'ok') return told;
+  return done(told.value.code === 0 ? told.value.stdout.trim() : '');
 }
 
 async function repositoryOf(input: CommandInput): Promise<Outcome<string>> {
@@ -224,7 +248,7 @@ export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
   if (config.kind !== 'ok') return config;
   const owner = await ownerRuns(input, config.value);
   if (owner.kind !== 'ok') return owner;
-  const command = await startCommand(input.home, config.value);
+  const command = await startCommand(input.home, config.value, async () => loginToken(input));
   if (command.kind !== 'ok') return command;
   const session = await ensureSession(host, input, command.value);
   if (session.kind !== 'ok') return session;

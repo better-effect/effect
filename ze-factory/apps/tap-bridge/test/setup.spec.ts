@@ -16,6 +16,7 @@ import {
 } from '../src/model/setup.ts';
 import { done, failed, messageOf } from '../src/model/types.ts';
 import type { ChatEntry, ChatPage, Outcome } from '../src/model/types.ts';
+import { githubSecret } from '../src/commands.ts';
 import { readyConfig } from '../src/setup.ts';
 import type { SetupInput } from '../src/setup.ts';
 
@@ -23,7 +24,6 @@ const CODE = 'a1b2c3d4e5f6';
 const GITHUB_TOKEN = 'github_pat_11ABCDEFG0123456789_abcdef';
 const ADDRESS = 'https://chat.example/mcp';
 const PASTE = 'Paste the address here: ';
-const SECRET = 'Paste the token here (hidden): ';
 const NUMBER = 'Type the number. Press Enter: ';
 const TOKEN: ChatToken = {
   accessToken: 'a1',
@@ -83,7 +83,6 @@ function world(setup: Setup): World {
   const answers = new Map(
     Object.entries({
       [PASTE]: [ADDRESS],
-      [SECRET]: [GITHUB_TOKEN],
       [NUMBER]: ['1'],
       ...setup.answers,
     }).map(([question, given]) => [question, [...given]]),
@@ -137,19 +136,18 @@ async function failureOf(setup: Setup): Promise<string> {
   return config.kind === 'ok' ? '' : messageOf(config);
 }
 
-describe('one-command setup: unit tests generated from this BDD description: Given a home folder of the bridge that is empty, half filled or complete, When the owner runs the bridge, Then the bridge asks one time for the pasted address and the GitHub token, reads the repository and the login itself, signs in to the chat, lets the owner pick the channel from a numbered list, pins the member who posted the pairing code as the owner, and a wrong answer or a missing terminal is a failure that leaves no broken config', () => {
-  it('[SU-01] an empty home asks for the address, the token and the channel number, and saves the config (valid)', async () => {
+describe('one-command setup: unit tests generated from this BDD description: Given a home folder of the bridge that is empty, half filled or complete, When the owner runs the bridge, Then the bridge asks one time for the pasted address, asks for no GitHub token, reads the repository and the login itself, signs in to the chat, lets the owner pick the channel from a numbered list, pins the member who posted the pairing code as the owner, and a wrong answer or a missing terminal is a failure that leaves no broken config', () => {
+  it('[SU-01] an empty home asks for the address and the channel number, asks for no GitHub token, and saves the config (valid)', async () => {
     const run = world({});
     const config = await readyConfig(run.input);
     expect(config.kind).toBe('ok');
     expect(run.questions).toEqual([
       { question: PASTE, secret: false },
-      { question: SECRET, secret: true },
       { question: NUMBER, secret: false },
     ]);
     expect(run.signIns).toEqual([ADDRESS]);
     expect(savedConfig(run.home)).toEqual(COMPLETE);
-    expect(readFileSync(path.join(run.home, FILES.githubToken), 'utf8').trim()).toBe(GITHUB_TOKEN);
+    expect(existsSync(path.join(run.home, FILES.githubToken))).toBe(false);
     expect(run.printed).toContain(`  THE CODE: ${CODE}`);
     expect(run.printed).toContain('  1. be-desk');
     expect(run.printed).toContain('  2. be-status   (the bridge member is not in it yet)');
@@ -171,12 +169,12 @@ describe('one-command setup: unit tests generated from this BDD description: Giv
     expect(again.questions.map((asked) => asked.question)).not.toContain(PASTE);
   });
 
-  it('[SU-03] the config and the GitHub token are files for the owner only (valid)', async () => {
+  it('[SU-03] the config is a file for the owner only (valid)', async () => {
     const run = world({});
     await readyConfig(run.input);
     const PRIVATE = 0o600;
     const OTHERS = 0o077;
-    for (const name of [FILES.config, FILES.githubToken]) {
+    for (const name of [FILES.config]) {
       expect(statSync(path.join(run.home, name)).mode & OTHERS).toBe(0);
       expect(statSync(path.join(run.home, name)).mode & PRIVATE).toBe(PRIVATE);
     }
@@ -213,6 +211,7 @@ describe('one-command setup: unit tests generated from this BDD description: Giv
     const config = await readyConfig(run.input);
     expect(config.kind === 'ok' ? config.value.repository : '').toBe('better-effect/effect');
     expect(run.questions[1]?.question).toBe('Repository (owner/name): ');
+    expect(run.questions.every((asked) => !asked.secret)).toBe(true);
   });
 
   it('[SU-07] a message of another text, of an earlier time or with no author does not pair (invalid)', async () => {
@@ -235,11 +234,24 @@ describe('one-command setup: unit tests generated from this BDD description: Giv
     expect(run.signIns).toEqual([]);
   });
 
-  it('[SU-09] an answer that is no GitHub token is refused and no token file is written (invalid)', async () => {
-    const run = world({ answers: { [SECRET]: ['nope'] } });
-    const config = await readyConfig(run.input);
-    expect(config.kind === 'ok' ? '' : messageOf(config)).toBe('that is not a GitHub token');
-    expect(existsSync(path.join(run.home, FILES.githubToken))).toBe(false);
+  it('[SU-09] the GitHub token is the file of the home when it holds one, else the token of the gh sign-in, and no token is a failure (valid, exceptional)', async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'chat-bridge-secret-'));
+    const signed = async (): Promise<Outcome<string>> => Promise.resolve(done(`${GITHUB_TOKEN}\n`));
+    expect(await githubSecret(home, signed)).toEqual({ kind: 'ok', value: GITHUB_TOKEN });
+    writeFileSync(path.join(home, FILES.githubToken), 'gho_0123456789abcdefghijABCDEFGHIJ\n');
+    expect(await githubSecret(home, signed)).toEqual({
+      kind: 'ok',
+      value: 'gho_0123456789abcdefghijABCDEFGHIJ',
+    });
+    const none = await githubSecret(
+      mkdtempSync(path.join(tmpdir(), 'chat-bridge-secret-')),
+      async () => Promise.resolve(done('')),
+    );
+    expect(none.kind === 'ok' ? '' : messageOf(none)).toContain('gh gave no GitHub token');
+    const broken = await githubSecret(home.replace('secret', 'absent'), async () =>
+      Promise.resolve(failed('gh is gone')),
+    );
+    expect(broken.kind === 'ok' ? '' : messageOf(broken)).toBe('gh is gone');
   });
 
   it('[SU-10] a channel that the bridge member is not in, three wrong numbers, and an empty list are failures that pin no channel (invalid, exceptional)', async () => {

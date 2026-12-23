@@ -45,15 +45,6 @@ export const STEPS: Guide = Object.freeze({
     'STEP: pick the channel',
     '  This is the one channel where the questions show and where you answer.',
   ]),
-  githubToken: Object.freeze([
-    'STEP: the GitHub token',
-    '  What it is: a password that lets the session read and write issues of one repository. Nothing more.',
-    '  1. Open https://github.com/settings/personal-access-tokens/new in a browser.',
-    '  2. Repository access: pick "Only select repositories". Pick the repository of the team.',
-    '  3. Permissions: set Issues to "Read and write". Set Contents to "Read-only". Leave the rest.',
-    '  4. Press "Generate token". Copy the token. It starts with github_pat_',
-    '  5. Paste it below. Press Enter. You will see nothing while you paste. That is correct.',
-  ]),
   signIn: Object.freeze([
     'STEP: sign in to the chat',
     '  1. A long address shows below. Copy all of it into a browser.',

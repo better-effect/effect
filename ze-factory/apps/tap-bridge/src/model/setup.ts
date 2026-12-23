@@ -6,7 +6,6 @@ export type Answers = Readonly<Record<string, string>>;
 export const QUESTIONS: Answers = Object.freeze({
   endpoint: 'Paste the address here: ',
   repository: 'Repository (owner/name): ',
-  githubToken: 'Paste the token here (hidden): ',
   choice: 'Type the number. Press Enter: ',
 });
 

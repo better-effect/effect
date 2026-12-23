@@ -15,7 +15,6 @@ import { stepOf } from './model/guide.ts';
 import { localConfigOf } from './model/local-config.ts';
 import type { LocalConfig } from './model/local-config.ts';
 import type { ChatToken } from './model/oauth.ts';
-import { isToken } from './model/session-files.ts';
 import {
   addressOf,
   answersOf,
@@ -95,19 +94,6 @@ async function asked(input: SetupInput, start: Answers): Promise<Outcome<Answers
   if (address.kind !== 'ok') return address;
   const place = await placed(input, address.value);
   return place.kind === 'ok' ? owned(input, place.value) : place;
-}
-
-async function tokenReady(input: SetupInput, repository: string): Promise<Outcome<void>> {
-  const file = path.join(input.home, FILES.githubToken);
-  const text = await readTextFile(file)({});
-  if (text.kind !== 'ok') return text;
-  if (isToken((text.value ?? '').trim())) return done(undefined);
-  for (const line of stepOf('githubToken')) input.print(line);
-  input.print(`  The repository of the team is ${repository}.`);
-  const answer = await input.ask(QUESTIONS['githubToken'] ?? '', true);
-  if (answer.kind !== 'ok') return answer;
-  if (!isToken(answer.value)) return failed('that is not a GitHub token');
-  return writeAtomicFile(file, `${answer.value}\n`, pid)({});
 }
 
 async function signedIn(input: SetupInput, endpoint: string): Promise<Outcome<void>> {
@@ -230,8 +216,6 @@ export async function readyConfig(input: SetupInput): Promise<Outcome<LocalConfi
   if (draft.kind !== 'ok') return draft;
   const config = draftConfig(draft.value);
   if (config.kind !== 'ok') return config;
-  const token = await tokenReady(input, config.value.repository);
-  if (token.kind !== 'ok') return token;
   const signed = await signedIn(input, config.value.endpoint);
   if (signed.kind !== 'ok') return signed;
   const roomed = await filled(file, draft.value, 'roomId', async (now) => roomOf(input, now));
