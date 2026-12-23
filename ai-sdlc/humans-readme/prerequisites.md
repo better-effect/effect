@@ -55,7 +55,7 @@ The runner `pnpm contribute` starts each session in herdr-core, a program that k
 
 ## One-time steps for Claude Code
 
-The runner never answers a trust prompt, an accept prompt or a permission prompt of a harness. Do these two steps once, by hand, before the first run on a machine.
+The runner never answers a trust prompt or an accept prompt of a harness, and it never allows a permission prompt. In a running session it only denies the permission prompts that a plugin lists (`ze-factory/docs/runner/sessions.md`, section "Permission prompts in a running session"). Do these two steps once, by hand, before the first run on a machine.
 
 1. **Trust.** Run `mkdir -p <main clone>/.worktrees`. Then run `cd <main clone>/.worktrees` and `claude`. Claude Code asks "Do you trust the files in this folder?". Choose yes. Type `/exit`. Every place of the runner is a folder under `.worktrees`.
 2. **Bypass mode.** In the same folder run `claude --permission-mode bypassPermissions`. Claude Code shows "Bypass Permissions mode". Choose "Yes, I accept". Type `/exit`.

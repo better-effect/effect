@@ -5,6 +5,7 @@ import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-mo
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { NO_DENIED } from '@better-effect/zf-model';
 import type {
+  DenyPrompt,
   Dialog,
   HarnessPlugin,
   HarnessStartInput,
@@ -87,6 +88,7 @@ export interface PluginSeed {
   readonly startArgs: (input: HarnessStartInput) => readonly string[];
   readonly startEnv: (model: string, textReply?: boolean) => Readonly<Record<string, string>>;
   readonly dialogs?: readonly Dialog[];
+  readonly denyPrompts?: readonly DenyPrompt[];
   readonly exitKeys: readonly (readonly string[])[];
   readonly reportsStatus?: boolean;
   readonly sandbox: SandboxSupport;
@@ -127,6 +129,7 @@ export function pluginOf(seed: PluginSeed): HarnessPlugin {
       startCommand: (input) => [seed.binary, ...seed.startArgs(input)],
       startEnv: seed.startEnv,
       dialogs: seed.dialogs ?? [],
+      denyPrompts: seed.denyPrompts ?? [],
       exitKeys: seed.exitKeys,
       reportsStatus: seed.reportsStatus ?? false,
       sandbox: seed.sandbox,

@@ -1,11 +1,17 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { denialFor } from './deny-prompts.ts';
+import type { Denial } from './deny-prompts.ts';
 import { bottomOf, lastLine, showsDialog } from './dialogs.ts';
 import type { StateError } from '@better-effect/zf-model';
 import type { LaunchDeps } from './launch-kit.ts';
+import { patchRun } from './launch-kit.ts';
 import { parkOf, recordOf, setSummary } from './session-kit.ts';
 import type { DialogOutcome } from './launch-types.ts';
 import { tried } from '@better-effect/zf-model';
+
+export const MAX_DENIALS = 5;
+export const STILL_MS = 60_000;
 
 function noticeOf(slot: string): string {
   return `block:${slot}`;
@@ -13,6 +19,7 @@ function noticeOf(slot: string): string {
 
 function release(deps: LaunchDeps, key: string, slot: string): DialogOutcome {
   deps.memory.blockedSince.delete(key);
+  deps.memory.denials.delete(key);
   deps.notices.delete(noticeOf(slot));
   return { kind: 'released' };
 }
@@ -56,6 +63,84 @@ function handle(deps: LaunchDeps, slot: string, screen: string): Op<DialogOutcom
   });
 }
 
+type Look = 'new' | 'wait' | 'fallback';
+
+function lookAfterSend(deps: LaunchDeps, key: string): Look {
+  const seen = deps.memory.denials.get(key);
+  const now = deps.clock.now();
+  if (seen === undefined || now - seen.seenAt >= STILL_MS) return 'new';
+  deps.memory.denials.set(key, { seenAt: now, waited: true });
+  return seen.waited ? 'fallback' : 'wait';
+}
+
+function sendDenial(
+  deps: LaunchDeps,
+  slot: string,
+  key: string,
+  denial: Denial,
+): Op<DialogOutcome | undefined, StateError> {
+  return op<{ errors: StateError }>('dialog-deny-send')(
+    async (ctx): Promise<DialogOutcome | undefined> => {
+      const sent = await ctx.use(tried(deps.core.keys(slot, denial.keys)));
+      if (!sent.ok) return undefined;
+      await ctx.use(
+        patchRun(deps, slot, (run) => ({ ...run, dialogAnswers: run.dialogAnswers + 1 })),
+      );
+      deps.memory.denials.set(key, { seenAt: deps.clock.now(), waited: false });
+      deps.memory.blockedSince.delete(key);
+      deps.notices.delete(noticeOf(slot));
+      deps.log.event({
+        slot,
+        ...(key === slot ? {} : { runId: key }),
+        event: 'prompt-denied',
+        detail: { prompt: denial.prompt.name, what: denial.what, keys: denial.keys.join(' ') },
+      });
+      return { kind: 'denied', prompt: denial.prompt.name };
+    },
+  );
+}
+
+function denyAfterGrace(
+  deps: LaunchDeps,
+  slot: string,
+  key: string,
+  denial: Denial,
+  screen: string,
+): Op<DialogOutcome | undefined, StateError> {
+  return op<{ errors: StateError }>('dialog-deny')(
+    async (ctx): Promise<DialogOutcome | undefined> => {
+      const now = deps.clock.now();
+      const since = deps.memory.blockedSince.get(key) ?? now;
+      deps.memory.blockedSince.set(key, since);
+      if (now - since < (deps.denyGraceMs ?? 0)) {
+        await ctx.use(tellPerson(deps, slot, screen));
+        return { kind: 'waiting-person', since };
+      }
+      return ctx.use(sendDenial(deps, slot, key, denial));
+    },
+  );
+}
+
+function denyPrompt(
+  deps: LaunchDeps,
+  slot: string,
+  key: string,
+  screen: string,
+): Op<DialogOutcome | undefined, StateError> {
+  return op<{ errors: StateError }>('dialog-deny-prompt')(
+    async (ctx): Promise<DialogOutcome | undefined> => {
+      const record = recordOf(deps, slot);
+      if (record?.run === null || record === undefined) return undefined;
+      const denial = denialFor(screen, deps.harnessOf(record.harness)?.session.denyPrompts ?? []);
+      if (denial === undefined) return undefined;
+      const look = lookAfterSend(deps, key);
+      if (look === 'wait') return { kind: 'still-blocked' };
+      if (look === 'fallback' || record.run.dialogAnswers >= MAX_DENIALS) return undefined;
+      return ctx.use(denyAfterGrace(deps, slot, key, denial, screen));
+    },
+  );
+}
+
 export function answerDialog(
   deps: LaunchDeps,
   input: { readonly slot: string },
@@ -71,6 +156,7 @@ export function answerDialog(
     if (found.value.status !== 'blocked' && !showsDialog(screen)) {
       return release(deps, key, slot);
     }
-    return ctx.use(handle(deps, slot, screen));
+    const denied = await ctx.use(denyPrompt(deps, slot, key, screen));
+    return denied ?? (await ctx.use(handle(deps, slot, screen)));
   });
 }

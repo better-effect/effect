@@ -6,7 +6,7 @@ import { parseJson } from '@better-effect/tools-io';
 import type { StateError, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import { tried } from '@better-effect/zf-model';
-import type { Dialog, HarnessFactory } from '@better-effect/zf-harness-contract';
+import type { DenyPrompt, Dialog, HarnessFactory } from '@better-effect/zf-harness-contract';
 import {
   anyLineProof,
   EXIT_TWICE,
@@ -53,6 +53,17 @@ export const CLAUDE_START_SCREENS: readonly Dialog[] = Object.freeze([
     when: 'start',
     step: 'Claude Code asks to accept the bypass mode. Do the one-time bypass step in ai-sdlc/humans-readme/prerequisites.md.',
   } satisfies Dialog),
+]);
+
+export const CLAUDE_DENY_PROMPTS: readonly DenyPrompt[] = Object.freeze([
+  Object.freeze({
+    name: 'claude-in-chrome',
+    patterns: Object.freeze([/Claude in Chrome wants to use the browser/u]),
+    allow: Object.freeze(/^Allow$/u),
+    deny: Object.freeze(/^Deny$/u),
+    footer: Object.freeze(/^enter to confirm · esc to cancel$/u),
+    after: Object.freeze(['enter']),
+  } satisfies DenyPrompt),
 ]);
 
 export function claudeLoginKind(stdout: string): LoginKind {
@@ -132,6 +143,7 @@ export const claudeHarness: HarnessFactory = (host) =>
     ],
     startEnv: noEnv,
     dialogs: CLAUDE_START_SCREENS,
+    denyPrompts: CLAUDE_DENY_PROMPTS,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     sandbox: 'none',

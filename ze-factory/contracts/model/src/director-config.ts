@@ -21,6 +21,13 @@ export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
 export const HEAVY_WIDTH_MAX = 8;
 export const DEFAULT_HEAL_MAIN_CLONE = false;
 export const DEFAULT_SANDBOX_WORK_ORDERS = false;
+export const PERMISSION_GRACE_MAX_SECONDS = 3600;
+export interface PermissionPromptsConfig {
+  readonly graceSeconds: number;
+}
+export const DEFAULT_PERMISSION_PROMPTS: PermissionPromptsConfig = Object.freeze({
+  graceSeconds: 0,
+});
 export const DEFAULT_TRUSTED_LOGINS: readonly string[] = Object.freeze([]);
 export const DEFAULT_PREFLIGHT: Command = Object.freeze(['pnpm', 'preflight']);
 export const DEFAULT_PLAN_BASE: Command = Object.freeze([
@@ -196,6 +203,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly heavyQueue: HeavyQueueConfig;
   readonly healMainClone: boolean;
   readonly sandboxWorkOrders: boolean;
+  readonly permissionPrompts: PermissionPromptsConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;

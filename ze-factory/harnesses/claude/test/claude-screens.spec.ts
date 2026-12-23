@@ -64,4 +64,29 @@ describe('claude start screens: unit tests generated from this BDD description: 
     expect(claude.auth.placeKeyKind('{"apiKeyHelper":"/bin/key"}')).toBe('key');
     expect(claude.auth.placeKeyKind('not json')).toBe('unreadable');
   });
+
+  it('[CSS-07] the Chrome prompt is declared as a deny prompt with the exact texts of the screen and the key enter after the number (valid)', () => {
+    const prompts = claudeHarness(probeHost()).session.denyPrompts;
+    expect(prompts.map((each) => each.name)).toStrictEqual(['claude-in-chrome']);
+    const [chrome] = prompts;
+    expect(chrome?.patterns.map((each) => each.source)).toStrictEqual([
+      'Claude in Chrome wants to use the browser',
+    ]);
+    expect(chrome?.allow.test('Allow')).toBe(true);
+    expect(chrome?.deny.test('Deny')).toBe(true);
+    expect(chrome?.footer.test('enter to confirm · esc to cancel')).toBe(true);
+    expect(chrome?.after).toStrictEqual(['enter']);
+  });
+
+  it('[CSS-08] no start screen is a deny prompt, and a deny prompt names no allow text as its deny text (invalid)', () => {
+    const prompts = claudeHarness(probeHost()).session.denyPrompts;
+    const names = SCREENS.map((each) => each.name);
+    for (const prompt of prompts) {
+      expect(names).not.toContain(prompt.name);
+      expect(prompt.deny.test('Allow')).toBe(false);
+      expect(prompt.allow.test('Deny')).toBe(false);
+      expect(prompt.deny.test('Yes, I accept')).toBe(false);
+      expect(prompt.footer.test('Enter to confirm · Esc to cancel')).toBe(false);
+    }
+  });
 });

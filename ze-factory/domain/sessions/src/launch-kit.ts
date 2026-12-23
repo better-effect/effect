@@ -34,11 +34,17 @@ export interface LaunchMemory {
   readonly blockedSince: Map<string, number>;
   readonly followSends: Map<string, number>;
   readonly starts: Map<string, number>;
+  readonly denials: Map<string, DenialMemory>;
+}
+export interface DenialMemory {
+  readonly seenAt: number;
+  readonly waited: boolean;
 }
 export interface LaunchDeps extends SessionDeps {
   readonly exists: (path: string) => Op<boolean>;
   readonly memory: LaunchMemory;
   readonly silenceMs: number;
+  readonly denyGraceMs?: number;
   readonly dialogs?: readonly Dialog[];
 }
 
@@ -48,6 +54,7 @@ export function launchMemory(): LaunchMemory {
     blockedSince: new Map<string, number>(),
     followSends: new Map<string, number>(),
     starts: new Map<string, number>(),
+    denials: new Map<string, DenialMemory>(),
   };
 }
 

@@ -219,6 +219,7 @@ export function launchDepsOf(c: WiringContext, session: SessionDeps): LaunchDeps
     exists: (file) => c.deps.files.exists(file),
     memory: launchMemory(),
     silenceMs: c.knowledge.limits.silence,
+    denyGraceMs: c.plan.config.permissionPrompts.graceSeconds * 1000,
   };
 }
 
