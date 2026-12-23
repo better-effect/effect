@@ -418,7 +418,7 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
   it('[AD-CHO-30] a stage name that the process does not have is asked again, and a saved line with no stage or an unknown stage is refused (invalid)', async () => {
     const found = await asked(['', 'mbp', '1', '1', 'plan, coding', 'plan', 'n', '0']);
     expect(found.prompter.said).toContain(
-      'contribute: "plan, coding" is not valid. Expected all, or stages of plan, plan-review, red, red-review, green, code-review, merge, decide.',
+      'contribute: "plan, coding" is not valid. Expected all, or stages of plan, plan-review, red, red-review, green, code-review, merge, decide, or review for every review, or implementation for red and green.',
     );
     expect(answerOf(found).lines).toStrictEqual([
       { harness: 'claude', model: 'claude-sonnet-5-5', workers: 1, states: ['plan'] },
@@ -429,6 +429,21 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
       'all',
     );
     expect(stagesParser('plan,,')).toStrictEqual(['plan']);
+    expect(stagesParser('plan,review')).toStrictEqual([
+      'plan',
+      'plan-review',
+      'red-review',
+      'code-review',
+    ]);
+    expect(stagesParser('Implementation')).toStrictEqual(['red', 'green']);
+    expect(stagesParser('review, code-review, merge')).toStrictEqual([
+      'plan-review',
+      'red-review',
+      'code-review',
+      'merge',
+    ]);
+    expect(stagesParser('reviews')).toBeUndefined();
+    expect(stagesParser('constructor')).toBeUndefined();
     const line = { harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 } as const;
     const empty = sampleAnswer({ machine: 'mbp', prefix: 'mbp', lines: [{ ...line, states: [] }] });
     expect(answerProblem(empty, 'octo', USABLE)).toBe(

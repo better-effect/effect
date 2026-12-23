@@ -44,7 +44,11 @@ export const PREFIX_QUESTION =
   'Prefix of your slots ([a-z][a-z0-9]{0,15}). Choose a prefix that no slot of your other session tool uses on this machine:';
 
 export const ALL_STAGES = 'all';
-export const STAGES_EXPECTED = `all, or stages of ${WORK_STATE_NAMES.join(', ')}`;
+export const STAGE_GROUPS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['review', Object.freeze(['plan-review', 'red-review', 'code-review'])],
+  ['implementation', Object.freeze(['red', 'green'])],
+]);
+export const STAGES_EXPECTED = `all, or stages of ${WORK_STATE_NAMES.join(', ')}, or review for every review, or implementation for red and green`;
 export const STAGES_QUESTION = `Which stages may these workers take? (${STAGES_EXPECTED}) [all]:`;
 
 export interface AskInput {
@@ -126,7 +130,10 @@ function countParser(text: string): number | undefined {
 export function stagesParser(text: string): readonly WorkState[] | typeof ALL_STAGES | undefined {
   const lower = text.toLowerCase();
   if (lower === '' || lower === ALL_STAGES) return ALL_STAGES;
-  const named = lower.split(/[\s,]+/u).filter((word) => word !== '');
+  const named = lower
+    .split(/[\s,]+/u)
+    .filter((word) => word !== '')
+    .flatMap((word) => STAGE_GROUPS.get(word) ?? [word]);
   if (named.some((word) => !WORK_STATE_NAMES.some((state) => state === word))) return undefined;
   const stages = WORK_STATE_NAMES.filter((state) => named.includes(state));
   return stages.length === WORK_STATE_NAMES.length ? ALL_STAGES : stages;
