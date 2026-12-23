@@ -42,7 +42,7 @@ function rigOf(): Rig {
     issues: [sampleIssue({ number: ISSUE, labels: ['stage:red'] })],
     pulls: [samplePull(5)],
   });
-  return { ...r, ports: { ...r.ports, memory: createCandidateMemory() } };
+  return { ...r, ports: { ...r.ports, mainHead: createCandidateMemory().mainHead } };
 }
 
 function headCalls(r: Rig): number {
@@ -198,7 +198,7 @@ describe('claim reads: unit tests generated from this BDD description: Given a c
     expect(ownMarkerIsUntrusted({ ok: false, error: down }, 9)).toBe(false);
   });
 
-  it('[ADCT-12] with no memory in the ports every claim reads the head of main (valid)', async () => {
+  it('[ADCT-12] with no mainHead memory in the ports every claim reads the head of main (valid)', async () => {
     const r = rig({ issues: [sampleIssue({ number: ISSUE, labels: ['stage:red'] })] });
     await mainHeadOf(r.ports)({});
     await mainHeadOf(r.ports)({});

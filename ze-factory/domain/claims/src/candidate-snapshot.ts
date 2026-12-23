@@ -141,12 +141,12 @@ function reviewRow(review: TrackerReview): BoardRow {
 }
 
 function commentsOf(s: ItemSnapshot): readonly Comment[] {
-  const all = [
+  const rows = [
     ...s.issueComments.map(commentRow),
     ...s.pullComments.map(commentRow),
     ...(s.pull?.reviews ?? []).map(reviewRow),
   ];
-  return all.toSorted(byAge).map((each) => ({
+  return rows.toSorted(byAge).map((each) => ({
     createdAt: each.createdAt,
     body: each.body,
     trusted: each.trusted,

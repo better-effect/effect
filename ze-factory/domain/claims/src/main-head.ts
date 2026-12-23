@@ -10,7 +10,7 @@ export function mainHeadOf(ports: ClaimPorts): Op<string | undefined> {
       const head = await ctx.use(settle(ports.git.remoteHead('main')));
       return head.kind === 'ok' ? head.value : undefined;
     };
-    const kept = ports.memory?.mainHead;
+    const kept = ports.mainHead;
     if (kept === undefined) return read();
     const now = ports.clock.now();
     if (kept.read !== undefined && now - kept.at < MAIN_HEAD_FRESH_MS) return kept.read;

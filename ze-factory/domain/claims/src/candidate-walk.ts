@@ -171,7 +171,9 @@ function passed(
         );
       }
     }
-    const result = await ctx.use(claimItem(ports, claimInput));
+    const result = await ctx.use(
+      claimItem({ ...ports, mainHead: ports.memory.mainHead }, claimInput),
+    );
     return ctx.use(afterClaim(ports, slot, line, result));
   });
 }

@@ -39,7 +39,7 @@ export interface ClaimPorts {
   readonly retry: RetryBudget;
   readonly leaseMs: number;
   readonly waitOf: (failure: TrackerError, attempt: number) => number;
-  readonly memory?: { readonly mainHead: MainHeadMemory };
+  readonly mainHead?: MainHeadMemory;
 }
 
 export type Got<A> =

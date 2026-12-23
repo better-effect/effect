@@ -1,4 +1,4 @@
-import { op, settle } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { claimRef } from '@better-effect/tools-pick';
 import { CLAIM_STEP, giveBackRef, markersOf, tried } from './claim-io.ts';
@@ -267,20 +267,10 @@ export function continuePaused(
       checked(ports, input, started, (fresh) => pausedVerdictOf(ports, { ...input, old }, fresh)),
     );
     if (!isFresh(found)) return found;
-    const sha = await ctx.use(settle(ports.git.remoteHead('main')));
+    const sha = await ctx.use(mainHeadOf(ports));
     const progress = { step: old.step ?? CLAIM_STEP, head: old.head };
     const continues = { runId: old.run ?? 'none', step: progress.step, head: old.head ?? 'none' };
-    return ctx.use(
-      finishClaim(
-        ports,
-        input,
-        started,
-        found,
-        progress,
-        continues,
-        sha.kind === 'ok' ? sha.value : undefined,
-      ),
-    );
+    return ctx.use(finishClaim(ports, input, started, found, progress, continues, sha));
   });
 }
 
