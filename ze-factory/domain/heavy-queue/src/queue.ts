@@ -218,12 +218,12 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     });
 
   const withBeat = <A, E>(taken: LaneTaken, work: Op<A, E>): Op<A, E> => {
-    const held = scope<Result<A, E>, E>(async (s) => {
+    const beaten = scope<Result<A, E>, E>(async (s) => {
       s.spawn(beatLoop(taken));
       return s.spawn(work).done;
     });
     return async (given, ctx) => {
-      const outer = await held(given, ctx);
+      const outer = await beaten(given, ctx);
       return outer.kind === 'ok' ? outer.value : outer;
     };
   };

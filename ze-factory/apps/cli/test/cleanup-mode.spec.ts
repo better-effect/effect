@@ -85,8 +85,8 @@ describe('cleanup flag: unit tests generated from this BDD description: Given pn
     expect(parseFlags(['--apply']).kind).toBe('failure');
     expect(parseFlags(['--cleanup', '--report']).kind).toBe('failure');
     expect(parseFlags(['--cleanup', '--stop']).kind).toBe('failure');
-    const run = parseFlags(['--cleanup', '--dry-run']);
-    expect(run.kind === 'failure' ? run.error.message : '').toBe(
+    const parsed = parseFlags(['--cleanup', '--dry-run']);
+    expect(parsed.kind === 'failure' ? parsed.error.message : '').toBe(
       '--cleanup takes no run flag: --dry-run',
     );
   });

@@ -16,6 +16,7 @@ const PICK = path.join(SUPPORT, 'pick');
 const PROCESS_DOCS = path.join(SUPPORT, 'process-docs');
 const PICK_SUITES: readonly string[] = [
   'pick',
+  'pick-approved',
   'pick-board',
   'pick-cache',
   'pick-decisions',

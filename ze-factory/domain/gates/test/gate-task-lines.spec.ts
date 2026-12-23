@@ -6,7 +6,7 @@ const LOG = [
   'lint line',
   '> nx run kernel:api-report',
   '',
-  '> node tools/scripts/api-report.ts kernel',
+  '> node packages/tools/api-report/src/main.ts kernel',
   'warning: a.d.ts:2: ae-undocumented Missing documentation for "A".',
   'run-main.d.ts:3: ae-undocumented Missing documentation for "MainSignal".',
   `run-main.d.ts:4: ${'x'.repeat(300)}`,

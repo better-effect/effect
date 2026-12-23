@@ -54,8 +54,8 @@ async function tick(
   return result.value;
 }
 
-function takenBy(tick: ClaimTick): readonly (readonly [string, number, string])[] {
-  return tick.claimed.map((claimed) => [claimed.slot, claimed.issue, claimed.state]);
+function takenBy(ticked: ClaimTick): readonly (readonly [string, number, string])[] {
+  return ticked.claimed.map((claimed) => [claimed.slot, claimed.issue, claimed.state]);
 }
 
 function reads(r: CandidateRig): number {

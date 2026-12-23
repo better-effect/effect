@@ -518,7 +518,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     const full = [
       '> nx run tools:changed-lint',
       '',
-      '> node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main',
+      '> node --conditions=@better-effect/source packages/tools/changed-lint/src/main.ts --base origin/main',
       '',
       finding,
       'changed-lint: 6 files, 1 findings',

@@ -33,7 +33,7 @@ export function approvedOpen(candidate: Candidate, markers: readonly Marker[]): 
   if (!REVIEW_STATES.includes(candidate.state)) return false;
   const readyWord = AUTHOR_MARKERS.get(candidate.state)?.[0];
   const verdict = readyWord === undefined ? undefined : verdictAfter(markers, readyWord);
-  if (verdict === undefined || !verdict.approved) return false;
+  if (verdict?.approved !== true) return false;
   return verdict.fields.get('independence') !== 'waived' && !withdrawnAfter(markers, verdict);
 }
 

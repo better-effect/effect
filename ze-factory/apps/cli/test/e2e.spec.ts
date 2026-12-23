@@ -222,7 +222,7 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     expect(await world.until(() => ended(world), 2000)).toBe(true);
     expect(world.failure()).toBeUndefined();
     const missing = world.log.events.filter((event) => event.event === 'limit-missing');
-    expect(missing.filter((event) => event.slot !== undefined)).toHaveLength(4);
+    expect(missing.filter((event) => event.slot !== undefined)).toHaveLength(5);
     expect(missing).toContainEqual({ event: 'limit-missing', detail: { key: 'prepare-step' } });
     expect(world.log.events.map((event) => event.event)).toContain('job-lease-released');
     expect(world.files.written.at(-1)?.slots[1]?.run).toBeNull();
