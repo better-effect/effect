@@ -8,6 +8,7 @@ import { airlockFixes } from './fix-airlock.ts';
 import { requireAwaitFixes } from './fix-require-await.ts';
 import { lintFixes } from './lint.ts';
 import { missingNamedErrorGenerator } from './named-error-generator.ts';
+import { emptyAssertionFixes } from './fix-empty-assertion.ts';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
 export interface FileEdit {
@@ -62,6 +63,7 @@ export const FIX_GENERATORS: readonly FixGenerator[] = Object.freeze([
   requireAwaitFixes,
   airlockFixes,
   missingNamedErrorGenerator,
+  emptyAssertionFixes,
 ]);
 
 export const CONFIRM_ANSWERS: readonly string[] = Object.freeze(['y', 'yes']);

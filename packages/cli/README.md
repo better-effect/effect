@@ -72,3 +72,9 @@ Everything else is left for the agent: a call, an imported, `let` or global iden
 The rule is `@better-effect/airlock-at-edges`. A call `airlock({ classify })` or `airlock({ classify: <function> })`, with `airlock` imported from `@better-effect/core`, `@better-effect/kernel` or the source of those packages, becomes `classifyingAirlock(<function>)`. The file gains an import of the `classifyingAirlock` test helper of the kernel package, and the `airlock` import is removed when nothing else uses it.
 
 The helper must be reachable: the file is a test file of the kernel package, or of a package whose `tsconfig.spec.json` references `../kernel/tsconfig.spec.json`. A call with other options, an argument that is not an object literal with one `classify` property, or a file that cannot reach the helper is left for the agent.
+
+The rule is `@typescript-eslint/consistent-type-assertions` for empty array assertions. A variable initializer moves the asserted type to the variable, and a readonly object property uses a named constant before its statement.
+
+Variable initializers accept `T[]`, `readonly T[]`, `Array<T>` and `ReadonlyArray<T>`; property hoists require a readonly array type.
+
+Other empty array assertions are left for the agent, including mutable properties, values in other positions, unsafe hoists and non-array types. Non-empty arrays and other assertions are not sites.
