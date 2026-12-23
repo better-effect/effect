@@ -1,3 +1,4 @@
+export { answerStatesProblem, lineKeyOf } from './answer-lines.ts';
 export { attempt } from './attempt.ts';
 export {
   LOCAL_GATE_NAMES,
@@ -100,7 +101,6 @@ export {
 export type { RunEndClass } from './run-class.ts';
 export {
   DECIDE_MODEL_PATTERN,
-  DECIDE_MODELS_MAX,
   DEFAULT_DECIDE,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_PERMISSION_PROMPTS,
@@ -113,9 +113,6 @@ export {
   DEFAULT_TRUSTED_LOGINS,
   DEFAULT_GATE_TIMES,
   DEFAULT_TUNING,
-  HEAVY_WIDTH_MAX,
-  MAX_WORKERS_CEILING,
-  PERMISSION_GRACE_MAX_SECONDS,
   gateTimesOf,
   gitExtrasOf,
   holdPolicyOf,
@@ -146,7 +143,6 @@ export {
   MAX_INPUT_ROUNDS,
   MAX_NUDGES,
   MAX_PAUSED_ROUNDS,
-  DEFAULT_MAX_WORKERS,
   NO_PUSH_URL,
   PICK_WAIT_MS,
   POLISH_EVERY_MS,

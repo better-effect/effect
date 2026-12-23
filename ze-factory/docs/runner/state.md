@@ -5,7 +5,7 @@ This file says what the runner keeps on disk between ticks and between starts. P
 ## The home folder
 
 - The home folder is `~/.better-effect/agent-director`, or the folder that `AGENT_DIRECTOR_HOME` names. Nothing of it is in the repository.
-- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop` and `answer.json`. The folder and each file are private to the user.
+- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop` and `answer.json`. The folder and each file are private to the user. A line of `answer.json` is `{"harness", "model", "workers"}` with the optional list `states` of stage names. A Claude model is a family name (`opus`, `sonnet`, `haiku`) or an exact model id. The runner passes the word to `--model` as written, and the Claude CLI maps a family name to the newest model of the family.
 - One runner runs for each home folder. Two runners on one machine use two home folders.
 - Each line that names a home folder for the person (`--stop`, `--status`, the refusal of a second runner) names the folder that is in use.
 

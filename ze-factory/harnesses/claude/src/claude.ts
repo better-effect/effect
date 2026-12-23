@@ -29,7 +29,9 @@ export const CLAUDE_KEY_VARIABLES: readonly string[] = Object.freeze([
   'CLAUDE_CODE_USE_FOUNDRY',
 ]);
 
-export const CLAUDE_MODEL_ID: Readonly<RegExp> = Object.freeze(/^claude-[a-z0-9-]+$/u);
+export const CLAUDE_MODEL_ID: Readonly<RegExp> = Object.freeze(
+  /^(?:claude-[a-z0-9-]+|opus|sonnet|haiku)$/u,
+);
 export const CLAUDE_DENIED: DeniedVariables = Object.freeze({
   names: Object.freeze([
     'CLAUDECODE',

@@ -86,7 +86,7 @@
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
-  "decide": { "excludedModels": ["claude-haiku-5-5"] },
+  "decide": { "excludedModels": ["haiku"] },
   "trustedLogins": [],
   "preflight": [
     "node",
@@ -113,7 +113,6 @@
     "\\.feature\\.md$",
     "^tools/lint-fixtures/"
   ],
-  "maxWorkers": 10,
   "breakers": {
     "environmentFailures": { "count": 6, "windowMinutes": 30 },
     "gateFaultsInRow": 2,

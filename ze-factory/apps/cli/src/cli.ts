@@ -227,7 +227,7 @@ function answerOf(
     readonly login: string;
     readonly usable: MachineReport['usable'];
     readonly leftOut: readonly string[];
-    readonly maxWorkers: number;
+    readonly maxWorkers: number | undefined;
   },
   deps: ContributeDeps,
   ask: AskDeps,
@@ -251,7 +251,7 @@ function answerInputOf(input: {
   readonly flags: Flags;
   readonly login: string;
   readonly report: MachineReport;
-  readonly maxWorkers: number;
+  readonly maxWorkers: number | undefined;
 }): Parameters<typeof answerOf>[0] {
   const { flags, login, report, maxWorkers } = input;
   return { flags, login, usable: report.usable, leftOut: report.leftOut ?? [], maxWorkers };

@@ -1,6 +1,6 @@
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
@@ -10,12 +10,14 @@ import type { CheckFailed, StateError, Answer, AnswerLine, JobLine } from '@bett
 import {
   isoOf,
   MACHINE_PATTERN,
-  DEFAULT_MAX_WORKERS,
   PREFIX_PATTERN,
   answerProblems,
+  answerStatesProblem,
   isAnswer,
+  lineKeyOf,
 } from '@better-effect/zf-model';
 import type { Prompter } from '@better-effect/zf-ports';
+import { offeredModel } from '@better-effect/zf-eligibility';
 
 export { ANSWER_CHECK, MAX_WRONG_ANSWERS, SETUP_FIX } from './ask-kit.ts';
 export type { AskDeps } from './ask-kit.ts';
@@ -41,7 +43,7 @@ export interface AskInput {
   readonly login: string;
   readonly usable: readonly UsableHarness[];
   readonly host: string;
-  readonly maxWorkers?: number;
+  readonly maxWorkers?: number | undefined;
 }
 const WHOLE_NUMBER: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 const YES: readonly string[] = Object.freeze(['y', 'yes']);
@@ -50,7 +52,12 @@ const NO: readonly string[] = Object.freeze(['n', 'no']);
 export function decodeAnswer(text: string): OpResult<Answer, CheckFailed> {
   const parsed = parseJson(text);
   if (parsed.kind !== 'ok') return err(answerFailure('answer.json is not JSON', SETUP_FIX));
-  if (isAnswer(parsed.value)) return ok(parsed.value);
+  if (isAnswer(parsed.value)) {
+    const refused = answerStatesProblem(parsed.value);
+    return refused === undefined
+      ? ok(parsed.value)
+      : err(answerFailure(`answer.json is not valid: ${refused}`, SETUP_FIX));
+  }
   return err(
     answerFailure(
       `answer.json is not valid: ${answerProblems(parsed.value).join('; ')}`,
@@ -80,14 +87,16 @@ export function defaultMachine(host: string): string {
 function lineProblem(
   line: AnswerLine,
   usable: readonly UsableHarness[],
-  maxWorkers: number,
+  maxWorkers: number | undefined,
 ): string | undefined {
   const found = usable.find((item) => item.harness.id === line.harness);
   if (found === undefined) return `${line.harness} is not usable on this machine`;
-  if (!found.offer.kept.some((item) => item.model === line.model)) {
+  if (offeredModel(found.offer, line.model) === undefined) {
     return `${line.harness} no longer offers ${line.model}`;
   }
-  return Number.isInteger(line.workers) && line.workers >= 1 && line.workers <= maxWorkers
+  return Number.isInteger(line.workers) &&
+    line.workers >= 1 &&
+    line.workers <= (maxWorkers ?? Number.POSITIVE_INFINITY)
     ? undefined
     : `${String(line.workers)} workers is out of range`;
 }
@@ -96,15 +105,16 @@ export function answerProblem(
   answer: Answer,
   login: string,
   usable: readonly UsableHarness[],
-  maxWorkers: number = DEFAULT_MAX_WORKERS,
+  maxWorkers?: number,
 ): string | undefined {
   if (answer.login !== login) return `the saved answer is for ${answer.login}, not ${login}`;
   if (!MACHINE_PATTERN.test(answer.machine)) return 'the machine name is not valid';
   if (!PREFIX_PATTERN.test(answer.prefix)) return 'the prefix is not valid';
-  const keys = answer.lines.map((line) => `${line.harness} ${line.model}`);
-  if (new Set(keys).size !== keys.length) return 'a harness and model appear twice';
+  const keys = answer.lines.map((line) => lineKeyOf(line));
+  if (new Set(keys).size !== keys.length) return 'a harness, model and set of stages appear twice';
   const total = answer.lines.reduce((sum, line) => sum + line.workers, 0);
-  if (total < 1 || total > maxWorkers) return `${String(total)} workers is out of range`;
+  if (total < 1 || total > (maxWorkers ?? Number.POSITIVE_INFINITY))
+    return `${String(total)} workers is out of range`;
   return answer.lines
     .map((line) => lineProblem(line, usable, maxWorkers))
     .find((text) => text !== undefined);
@@ -119,6 +129,10 @@ function countParser(most: number): (text: string) => number | undefined {
     const count = WHOLE_NUMBER.test(text) ? Number(text) : undefined;
     return count !== undefined && count <= most ? count : undefined;
   };
+}
+
+function rangeOf(left: number): string {
+  return Number.isFinite(left) ? `0 to ${String(left)}` : '0 or more';
 }
 
 function yesParser(text: string): boolean | undefined {
@@ -147,9 +161,9 @@ function harnessLines(
       const count = await ctx.use(
         ask(
           prompter,
-          `How many workers on ${kind}? (0 to ${String(left)}):`,
+          `How many workers on ${kind}? (${rangeOf(left)}):`,
           countParser(left),
-          `a whole number from 0 to ${String(left)}`,
+          `a whole number ${Number.isFinite(left) ? 'from' : 'of'} ${rangeOf(left)}`,
         ),
       );
       if (count === 0) break;
@@ -192,7 +206,7 @@ function questions(
     const prefix = await ctx.use(
       ask(deps.prompter, PREFIX_QUESTION, patternParser(PREFIX_PATTERN), '[a-z][a-z0-9]{0,15}'),
     );
-    const maxWorkers = input.maxWorkers ?? DEFAULT_MAX_WORKERS;
+    const maxWorkers = input.maxWorkers ?? Number.POSITIVE_INFINITY;
     const lines: AnswerLine[] = [];
     for (const item of input.usable) {
       const total = lines.reduce((sum, line) => sum + line.workers, 0);
@@ -222,18 +236,28 @@ function savedJobsOf(text: string | undefined, saved: Answer | undefined): reado
     : [];
 }
 
+function namesStates(text: string | undefined): boolean {
+  const parsed = text === undefined ? undefined : parseJson(text);
+  const lines = parsed?.kind === 'ok' && isRecord(parsed.value) ? parsed.value['lines'] : undefined;
+  return isArray(lines) && lines.some((line) => isRecord(line) && 'states' in line);
+}
+
+function fits(saved: Answer | undefined, input: AskInput): saved is Answer {
+  return (
+    saved !== undefined &&
+    answerProblem(saved, input.login, input.usable, input.maxWorkers) === undefined
+  );
+}
+
 export function readOrAsk(input: AskInput, deps: AskDeps): Op<Answer, CheckFailed | StateError> {
   return op<{ errors: CheckFailed | StateError }>('read-or-ask')(async (ctx) => {
     const text = await ctx.use(deps.answers.read());
     const decoded = text === undefined ? undefined : decodeAnswer(text);
     const saved = decoded?.kind === 'ok' ? decoded.value : undefined;
-    if (
-      !input.setup &&
-      saved !== undefined &&
-      answerProblem(saved, input.login, input.usable, input.maxWorkers) === undefined
-    ) {
-      return saved;
+    if (!input.setup && decoded?.kind === 'failure' && namesStates(text)) {
+      return ctx.fail(decoded.error);
     }
+    if (!input.setup && fits(saved, input)) return saved;
     const answer = await ctx.use(questions(input, deps, savedJobsOf(text, saved)));
     await ctx.use(deps.answers.write(answer));
     return answer;

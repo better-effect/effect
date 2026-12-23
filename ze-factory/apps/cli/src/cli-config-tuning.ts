@@ -1,5 +1,5 @@
 import { isBoolean, isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
-import { DEFAULT_GATE_TIMES, DEFAULT_TUNING, MAX_WORKERS_CEILING } from '@better-effect/zf-model';
+import { DEFAULT_GATE_TIMES, DEFAULT_TUNING } from '@better-effect/zf-model';
 import type {
   BaseFollowConfig,
   BreakerConfig,
@@ -12,26 +12,15 @@ import type {
   TrackerTimes,
 } from '@better-effect/zf-model';
 
-const MINUTES_MAX = 10_080;
-const HOURS_MAX = 720;
-const SECONDS_MAX = 86_400;
-const DAYS_MAX = 3650;
-const KEEP_MAX = 50;
-const GB_MAX = 10_000;
-const MB_MAX = 100_000;
-const COUNT_MAX = 1000;
-const TRIES_MAX = 100;
-
 export function wholeIn(
   source: unknown,
   key: string,
   fallback: number,
-  max: number,
   min = 1,
 ): number | undefined {
   if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
   const found = propertyOf(source, key, isNumber);
-  const valid = found !== undefined && Number.isInteger(found) && found >= min && found <= max;
+  const valid = found !== undefined && Number.isInteger(found) && found >= min;
   return valid ? found : undefined;
 }
 
@@ -42,7 +31,8 @@ export function fractionIn(source: unknown, key: string, fallback: number): numb
 }
 
 interface Section {
-  readonly whole: (key: string, fallback: number, max: number) => number;
+  readonly whole: (key: string, fallback: number) => number;
+  readonly optionalWhole: (key: string) => number | undefined;
   readonly flag: (key: string, fallback: boolean) => boolean;
   readonly part: (key: string) => Section;
 }
@@ -50,10 +40,16 @@ interface Section {
 function sectionOf(source: unknown, path: string, problems: string[]): Section {
   const named = (key: string): string => (path === '' ? key : `${path}.${key}`);
   return {
-    whole: (key, fallback, max) => {
-      const found = wholeIn(source, key, fallback, max);
+    whole: (key, fallback) => {
+      const found = wholeIn(source, key, fallback);
       if (found === undefined) problems.push(named(key));
       return found ?? fallback;
+    },
+    optionalWhole: (key) => {
+      if (!isRecord(source) || !Object.hasOwn(source, key)) return undefined;
+      const found = wholeIn(source, key, 1);
+      if (found === undefined) problems.push(named(key));
+      return found;
     },
     flag: (key, fallback) => {
       if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
@@ -74,78 +70,74 @@ function breakersOf(at: Section): BreakerConfig {
   const failures = at.part('environmentFailures');
   return {
     environmentFailures: {
-      count: failures.whole('count', was.environmentFailures.count, COUNT_MAX),
-      windowMinutes: failures.whole(
-        'windowMinutes',
-        was.environmentFailures.windowMinutes,
-        MINUTES_MAX,
-      ),
+      count: failures.whole('count', was.environmentFailures.count),
+      windowMinutes: failures.whole('windowMinutes', was.environmentFailures.windowMinutes),
     },
-    gateFaultsInRow: at.whole('gateFaultsInRow', was.gateFaultsInRow, TRIES_MAX),
-    coreDownSeconds: at.whole('coreDownSeconds', was.coreDownSeconds, SECONDS_MAX),
-    holdBaseSeconds: at.whole('holdBaseSeconds', was.holdBaseSeconds, SECONDS_MAX),
-    holdMaxMinutes: at.whole('holdMaxMinutes', was.holdMaxMinutes, MINUTES_MAX),
-    vendorBaseMinutes: at.whole('vendorBaseMinutes', was.vendorBaseMinutes, MINUTES_MAX),
-    vendorMaxMinutes: at.whole('vendorMaxMinutes', was.vendorMaxMinutes, MINUTES_MAX),
-    slotParkBaseMinutes: at.whole('slotParkBaseMinutes', was.slotParkBaseMinutes, MINUTES_MAX),
-    slotParkMaxHours: at.whole('slotParkMaxHours', was.slotParkMaxHours, HOURS_MAX),
-    jobParkBaseMinutes: at.whole('jobParkBaseMinutes', was.jobParkBaseMinutes, MINUTES_MAX),
-    holdEscalateHours: at.whole('holdEscalateHours', was.holdEscalateHours, HOURS_MAX),
-    probeQuietMinutes: at.whole('probeQuietMinutes', was.probeQuietMinutes, MINUTES_MAX),
+    gateFaultsInRow: at.whole('gateFaultsInRow', was.gateFaultsInRow),
+    coreDownSeconds: at.whole('coreDownSeconds', was.coreDownSeconds),
+    holdBaseSeconds: at.whole('holdBaseSeconds', was.holdBaseSeconds),
+    holdMaxMinutes: at.whole('holdMaxMinutes', was.holdMaxMinutes),
+    vendorBaseMinutes: at.whole('vendorBaseMinutes', was.vendorBaseMinutes),
+    vendorMaxMinutes: at.whole('vendorMaxMinutes', was.vendorMaxMinutes),
+    slotParkBaseMinutes: at.whole('slotParkBaseMinutes', was.slotParkBaseMinutes),
+    slotParkMaxHours: at.whole('slotParkMaxHours', was.slotParkMaxHours),
+    jobParkBaseMinutes: at.whole('jobParkBaseMinutes', was.jobParkBaseMinutes),
+    holdEscalateHours: at.whole('holdEscalateHours', was.holdEscalateHours),
+    probeQuietMinutes: at.whole('probeQuietMinutes', was.probeQuietMinutes),
   };
 }
 
 function retentionOf(at: Section): RetentionConfig {
   const was = DEFAULT_TUNING.retention;
   return {
-    runFolderDays: at.whole('runFolderDays', was.runFolderDays, DAYS_MAX),
-    failedRunFolderDays: at.whole('failedRunFolderDays', was.failedRunFolderDays, DAYS_MAX),
-    scratchKeepDays: at.whole('scratchKeepDays', was.scratchKeepDays, DAYS_MAX),
-    eventsRotateMb: at.whole('eventsRotateMb', was.eventsRotateMb, MB_MAX),
-    eventsKeep: at.whole('eventsKeep', was.eventsKeep, KEEP_MAX),
+    runFolderDays: at.whole('runFolderDays', was.runFolderDays),
+    failedRunFolderDays: at.whole('failedRunFolderDays', was.failedRunFolderDays),
+    scratchKeepDays: at.whole('scratchKeepDays', was.scratchKeepDays),
+    eventsRotateMb: at.whole('eventsRotateMb', was.eventsRotateMb),
+    eventsKeep: at.whole('eventsKeep', was.eventsKeep),
   };
 }
 
 function gitOf(at: Section): GitTimes {
   const was = DEFAULT_TUNING.git;
   return {
-    callSeconds: at.whole('callSeconds', was.callSeconds, SECONDS_MAX),
-    fetchSeconds: at.whole('fetchSeconds', was.fetchSeconds, SECONDS_MAX),
-    pushMinutes: at.whole('pushMinutes', was.pushMinutes, MINUTES_MAX),
+    callSeconds: at.whole('callSeconds', was.callSeconds),
+    fetchSeconds: at.whole('fetchSeconds', was.fetchSeconds),
+    pushMinutes: at.whole('pushMinutes', was.pushMinutes),
   };
 }
 
 function sessionsOf(at: Section): SessionTimes {
   const was = DEFAULT_TUNING.sessions;
   return {
-    notReadySeconds: at.whole('notReadySeconds', was.notReadySeconds, SECONDS_MAX),
-    startSeconds: at.whole('startSeconds', was.startSeconds, SECONDS_MAX),
-    startTries: at.whole('startTries', was.startTries, TRIES_MAX),
-    endRounds: at.whole('endRounds', was.endRounds, TRIES_MAX),
+    notReadySeconds: at.whole('notReadySeconds', was.notReadySeconds),
+    startSeconds: at.whole('startSeconds', was.startSeconds),
+    startTries: at.whole('startTries', was.startTries),
+    endRounds: at.whole('endRounds', was.endRounds),
   };
 }
 
 function diskOf(at: Section): DiskConfig {
-  return { minFreeGb: at.whole('minFreeGb', DEFAULT_TUNING.disk.minFreeGb, GB_MAX) };
+  return { minFreeGb: at.whole('minFreeGb', DEFAULT_TUNING.disk.minFreeGb) };
 }
 
 function trackerOf(at: Section): TrackerTimes {
-  return { callSeconds: at.whole('callSeconds', DEFAULT_TUNING.tracker.callSeconds, SECONDS_MAX) };
+  return { callSeconds: at.whole('callSeconds', DEFAULT_TUNING.tracker.callSeconds) };
 }
 
 function baseOf(at: Section): BaseFollowConfig {
   const was = DEFAULT_TUNING.base;
   return {
     follow: at.flag('follow', was.follow),
-    maxLagHours: at.whole('maxLagHours', was.maxLagHours, HOURS_MAX),
+    maxLagHours: at.whole('maxLagHours', was.maxLagHours),
     installOnMove: at.flag('installOnMove', was.installOnMove),
   };
 }
 
 function gateOf(at: Section): GateTimes {
   return {
-    limitMinutes: at.whole('limitMinutes', DEFAULT_GATE_TIMES.limitMinutes, MINUTES_MAX),
-    hangMinutes: at.whole('hangMinutes', DEFAULT_GATE_TIMES.hangMinutes, MINUTES_MAX),
+    limitMinutes: at.whole('limitMinutes', DEFAULT_GATE_TIMES.limitMinutes),
+    hangMinutes: at.whole('hangMinutes', DEFAULT_GATE_TIMES.hangMinutes),
   };
 }
 
@@ -156,8 +148,9 @@ function gatesOf(source: unknown, at: Section): Readonly<Record<string, GateTime
 
 export function tuningIn(root: Record<string, unknown>, problems: string[]): RunnerTuning {
   const top = sectionOf(root, '', problems);
+  const cap = top.optionalWhole('maxWorkers');
   return {
-    maxWorkers: top.whole('maxWorkers', DEFAULT_TUNING.maxWorkers, MAX_WORKERS_CEILING),
+    ...(cap === undefined ? {} : { maxWorkers: cap }),
     breakers: breakersOf(top.part('breakers')),
     retention: retentionOf(top.part('retention')),
     disk: diskOf(top.part('disk')),
@@ -165,7 +158,7 @@ export function tuningIn(root: Record<string, unknown>, problems: string[]): Run
     gates: gatesOf(root['gates'], top.part('gates')),
     sessions: sessionsOf(top.part('sessions')),
     tracker: trackerOf(top.part('tracker')),
-    measureMinutes: top.whole('measureMinutes', DEFAULT_TUNING.measureMinutes, MINUTES_MAX),
+    measureMinutes: top.whole('measureMinutes', DEFAULT_TUNING.measureMinutes),
     base: baseOf(top.part('base')),
   };
 }

@@ -18,6 +18,7 @@ const PURE_VALUES: readonly string[] = [
   'isModelDecision',
   'issueOfPull',
   'pullsByIssue',
+  'sameModelOrFamily',
   'vendorOf',
 ];
 const importFromPick = (): RegExp =>

@@ -26,6 +26,7 @@ export interface SlotPlan {
   readonly harness: HarnessID;
   readonly model: string;
   readonly vendor: string;
+  readonly states?: readonly string[];
 }
 export type SlotChange =
   | { readonly kind: 'new'; readonly plan: SlotPlan }
@@ -48,6 +49,18 @@ export function whereLabel(slot: string, model: string, extra?: string): string 
 
 function failed(check: string, message: string): CheckFailed {
   return new CheckFailed({ message, check, fix: SETUP_FIX });
+}
+
+export function slotStatesOf(answer: Answer): ReadonlyMap<string, readonly string[]> {
+  const found = new Map<string, readonly string[]>();
+  let count = 0;
+  for (const line of answer.lines) {
+    for (let each = 0; each < line.workers; each += 1) {
+      count += 1;
+      if (line.states !== undefined) found.set(slotName(answer.prefix, count), line.states);
+    }
+  }
+  return found;
 }
 
 export function slotsOf(
@@ -75,6 +88,7 @@ export function slotsOf(
         harness: line.harness,
         model: line.model,
         vendor,
+        ...(line.states === undefined ? {} : { states: line.states }),
       });
     }
   }
