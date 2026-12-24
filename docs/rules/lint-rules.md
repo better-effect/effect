@@ -563,8 +563,8 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
-- A boolean property starts with `is`, or an initialism is written as a word (`Json`, `Id`)
-  - Fix: Name the state without `is` (`closed`, not `isClosed`), and write the initialism in capitals (`toJSON`, `userID`)
+- A boolean property starts with `is`, or an initialism is written as a word (`Json`, `Url`)
+  - Fix: Name the state without `is` (`closed`, not `isClosed`), and write the initialism in capitals (`toJSON`, `baseURL`)
 
 ## no-ambient-clock
 
