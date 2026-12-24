@@ -87,17 +87,14 @@ export function changedSet({
   const publicExportsTakers = declaringOf(PUBLIC_EXPORTS_OPTION);
   const pagePathsTakers = declaringOf(PAGE_PATHS_OPTION);
   const entryOf = (id: string, entry: Linter.RuleEntry): Linter.RuleEntry =>
-    withOptions(
-      entry,
-      {
-        ...(givenPublicExports !== undefined && publicExportsTakers.has(id)
-          ? { [PUBLIC_EXPORTS_OPTION]: givenPublicExports }
-          : {}),
-        ...(givenPagePaths !== undefined && pagePathsTakers.has(id)
-          ? { [PAGE_PATHS_OPTION]: givenPagePaths }
-          : {}),
-      },
-    );
+    withOptions(entry, {
+      ...(givenPublicExports !== undefined && publicExportsTakers.has(id)
+        ? { [PUBLIC_EXPORTS_OPTION]: givenPublicExports }
+        : {}),
+      ...(givenPagePaths !== undefined && pagePathsTakers.has(id)
+        ? { [PAGE_PATHS_OPTION]: givenPagePaths }
+        : {}),
+    });
   return [
     { plugins: { [OURS]: ours, [LOCAL]: local }, linterOptions: { noInlineConfig: false } },
     ...blocks.map(({ files, rules }) => ({
