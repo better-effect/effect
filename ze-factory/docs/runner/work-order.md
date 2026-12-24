@@ -6,7 +6,7 @@ The scenarios of the work order, with the kind, the end state and the test id, s
 
 ## Measurements before the order in plan and plan review
 
-- In plan and plan review, the runner makes a scratch worktree at `origin/main` before the order. It installs and builds there, and runs the plan-base check (`build:plan-base-check`) on the saved body of the issue, and the changed-lint check on the files of the plan.
+- In plan and plan review, the runner makes a scratch worktree at `origin/main` before the order. It installs and builds there, and runs the plan-base check (`build:plan-base-check`) on the saved body of the issue, and the changed-lint check on the files of the plan. With the config list `roomPrepareStages` of the repository, the room is not installed at that time, so the check does not run. `inputs/changed-lint.txt` then says so and gives the `run-target` request that measures it (`LINT_ASK` in `ze-factory/domain/work-order/src/measure-kit.ts`). Before that request existed, the check ran for none of the 332 plan and plan review orders of the 12 hours before 2026-12-24T10:17Z, and no request could run it. 3 plans came back because the count was missing.
 - It writes the results into `inputs/`. `inputs/measurements.md` names the worktree. The model reads these files first and runs a measurement again only after it changes the plan text.
 
 ## Reports before the session in red review, code review and green
