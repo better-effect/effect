@@ -35,6 +35,7 @@ function endOf(
     if (!inTime()) return { path, kind: 'left' };
     const own = await ctx.use(attemptGit(git.readWorktreeInstance(path)));
     if (!own.ok || own.value !== instance) return undefined;
+    if (!inTime()) return { path, kind: 'left' };
     const mark = await ctx.use(attemptGit(git.readWorktreeMark(path)));
     const removed = await ctx.use(
       removeRoomInTime(git, lock, {

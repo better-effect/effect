@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, run } from '@better-effect/kernel';
+import { fakeClock, op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { serialLock } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
 import { fakeGit } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { RETIRE_PARALLEL, retireRooms } from '../src/room-retire.ts';
@@ -42,7 +44,45 @@ function removals(git: ReturnType<typeof fakeGit>): readonly unknown[] {
   return git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args);
 }
 
-describe('retire of the slot rooms: unit tests generated from this BDD description: Given a runner that ends and the rooms that its slots kept, When the runner retires the rooms, Then only the rooms of its own slots with its own instance mark are read and removed with the plain remove, a few rooms are checked at the same time, each end is told at once, a room with a change is kept with its reason, no check and no removal starts after the time limit and those rooms are left, and a list or an instance that cannot be read removes nothing (ADRT-01 to ADRT-06)', () => {
+const LIMIT = 1000;
+const CHECK_CALLS = [
+  'readWorktreeInstance',
+  'readWorktreeMark',
+  'readWorktreeMark',
+  'readWorktreeInstance',
+  'countCommits',
+  'status',
+  'indexTags',
+  'ignored',
+  'processesIn',
+] as const;
+
+function crossingGit(
+  git: ReturnType<typeof fakeGit>,
+  clock: ReturnType<typeof fakeClock>,
+  crossing: number,
+): GitPort {
+  let done = 0;
+  const timed = <A, E>(work: Op<A, E>): Op<A, E> =>
+    op<{ errors: E }>('timed-git-call')(async (ctx) => {
+      const value = await ctx.use(work);
+      done += 1;
+      if (done === crossing) await clock.advance(LIMIT);
+      return value;
+    });
+  return {
+    ...git,
+    readWorktreeInstance: (path) => timed(git.readWorktreeInstance(path)),
+    readWorktreeMark: (path) => timed(git.readWorktreeMark(path)),
+    countCommits: (cwd, range) => timed(git.countCommits(cwd, range)),
+    status: (cwd) => timed(git.status(cwd)),
+    indexTags: (cwd) => timed(git.indexTags(cwd)),
+    ignored: (cwd) => timed(git.ignored(cwd)),
+    processesIn: (path) => timed(git.processesIn(path)),
+  };
+}
+
+describe('retire of the slot rooms: unit tests generated from this BDD description: Given a runner that ends and the rooms that its slots kept, When the runner retires the rooms, Then only the rooms of its own slots with its own instance mark are read and removed with the plain remove, a few rooms are checked at the same time, each end is told at once, a room with a change is kept with its reason, no check and no removal starts after the time limit and those rooms are left, and a list or an instance that cannot be read removes nothing (ADRT-01 to ADRT-07)', () => {
   it('[ADRT-01] every clean room of the slots is removed with the plain remove, and the number found and each end are told (valid)', async () => {
     const git = gitWith(SLOTS);
     const told: (number | RoomEnd)[] = [];
@@ -146,5 +186,21 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
     unread.failNext('readWorktreeInstance', 'cannot read instance');
     expect(valueOf(await run(retireRooms(unread, serialLock(), inputOf())))).toStrictEqual([]);
     expect([...removals(broken), ...removals(unread)]).toStrictEqual([]);
+  });
+
+  it('[ADRT-07] the git call that crosses the time limit is the last one, whichever call it is, and the room is left (exceptional)', async () => {
+    for (const [at, last] of CHECK_CALLS.entries()) {
+      const clock = fakeClock();
+      const git = gitWith(['hd-worker-1']);
+      const slow = crossingGit(git, clock, at + 1);
+      const inTime = (): boolean => clock.now() < LIMIT;
+      const ends = valueOf(await run(retireRooms(slow, serialLock(), inputOf({ inTime }))));
+      expect(ends).toStrictEqual([{ path: FIRST, kind: 'left' }]);
+      expect(git.calls.map((call) => call.method)).toStrictEqual([
+        'worktrees',
+        ...CHECK_CALLS.slice(0, at + 1),
+      ]);
+      expect(git.calls.at(-1)?.method).toBe(last);
+    }
   });
 });
