@@ -152,6 +152,7 @@ describe('self update as a resume: unit tests generated from this BDD descriptio
     const handle: ReturnType<Steps['startBeat']> = {
       beatNow: () => done(beaten),
       ownership: () => 'verified',
+      hold: (work) => work,
       stop: () => undefined,
     };
     const world = worldOf(
