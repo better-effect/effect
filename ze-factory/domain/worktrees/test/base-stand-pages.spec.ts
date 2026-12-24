@@ -47,7 +47,7 @@ describe('base stand over the process pages: unit tests generated from this BDD 
     ).toBe(true);
   });
 
-  it('[ADBQ-02] follow with a worker that reads the process pages: the clone moves when the move changes no page, and a reader of the whole clone still stops it (valid, invalid)', async () => {
+  it('[ADBQ-02] [regression] follow with a worker that reads the process pages: the clone moves when the move changes no page, and a reader of the whole clone still stops it (valid, invalid)', async () => {
     const free = git({ head: MID });
     expect(valueOf(await run(standOnBase(free, { ...INPUT, pages: PAGES }))).mainSha).toBe(NEW);
     expect(moves(free)).toStrictEqual(['"origin/main"']);
