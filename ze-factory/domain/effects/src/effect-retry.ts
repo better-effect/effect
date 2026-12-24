@@ -82,7 +82,9 @@ function ownerLost(job: WriteJob, count: number): Op<Written | undefined> {
   });
 }
 
-function swapMoved(job: WriteJob, count: number): Op<Written | undefined> {
+type AfterWait = Written | 'add-target' | undefined;
+
+function swapMoved(job: WriteJob, count: number): Op<AfterWait> {
   return op('retry-swap-labels')(async (ctx) => {
     const { d, effect, i } = job;
     if (effect.kind !== 'swap-state-label') return undefined;
@@ -100,6 +102,7 @@ function swapMoved(job: WriteJob, count: number): Op<Written | undefined> {
     const { labels } = read.value;
     if (labels.includes(`${STAGE}${effect.from}`)) return undefined;
     if (labels.includes(`${STAGE}${effect.to}`)) return { kind: 'ok', receipt: {} };
+    if (!labels.some((label) => label.startsWith(STAGE))) return 'add-target';
     return {
       kind: 'used-up',
       cls: 'invalid-transition',
@@ -109,35 +112,52 @@ function swapMoved(job: WriteJob, count: number): Op<Written | undefined> {
   });
 }
 
-function changedInWait(job: WriteJob, count: number): Op<Written | undefined> {
+function targetLabel(job: WriteJob): Op<Receipt, WriteFailure> {
+  return op<{ errors: WriteFailure }>('write-target-label')(async (ctx) => {
+    const { effect, d, i } = job;
+    if (effect.kind !== 'swap-state-label') return {};
+    await ctx.use(d.tracker.addLabel(i.order.issue.number, `${STAGE}${effect.to}`));
+    return {};
+  });
+}
+
+function changedInWait(job: WriteJob, count: number): Op<AfterWait> {
   return op('retry-after-wait')(
     async (ctx) => (await ctx.use(ownerLost(job, count))) ?? ctx.use(swapMoved(job, count)),
   );
 }
 
+function afterLostAnswer(job: WriteJob, count: number): Op<Written | undefined> {
+  return op('retry-lost-answer')(async (ctx) => {
+    const back = await ctx.use(attempt(readBack(job)));
+    return back.kind === 'ok' && back.value !== undefined
+      ? { kind: 'ok', receipt: back.value }
+      : ctx.use(ownerLost(job, count));
+  });
+}
+
 export function writeRetrying(job: WriteJob, action: string): Op<Written, StateError> {
   const issue = job.i.order.issue.number;
   return op<{ errors: StateError }>('write-retrying')(async (ctx) => {
+    let write = writeEffect;
     for (;;) {
       const count = await ctx.use(job.d.attempts.count(issue, action));
-      const tried = await ctx.use(attempt(writeEffect(job)));
+      const tried = await ctx.use(attempt(write(job)));
       if (tried.kind === 'ok') return { kind: 'ok', receipt: tried.value };
       const early = earlyEnd(tried.error);
       if (early !== undefined) return early;
       const cls = classOf(tried.error);
       if (cls === 'ambiguous-write') {
-        const back = await ctx.use(attempt(readBack(job)));
-        if (back.kind === 'ok' && back.value !== undefined)
-          return { kind: 'ok', receipt: back.value };
-        const lost = await ctx.use(ownerLost(job, count));
-        if (lost !== undefined) return lost;
+        const settled = await ctx.use(afterLostAnswer(job, count));
+        if (settled !== undefined) return settled;
       }
       if (count >= job.d.budgets[cls]) {
         return { kind: 'used-up', cls, attempts: count, detail: detailOf(tried.error) };
       }
       await ctx.sleep(job.d.wait(trackerOf(tried.error), count));
       const changed = await ctx.use(changedInWait(job, count));
-      if (changed !== undefined) return changed;
+      if (changed !== undefined && changed !== 'add-target') return changed;
+      write = changed === 'add-target' ? targetLabel : writeEffect;
     }
   });
 }

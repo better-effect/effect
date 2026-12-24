@@ -43,7 +43,7 @@ function swapBench(): Bench {
   return seedBench(reviewSeed(SWAP_RESULT));
 }
 
-describe('the check after a retry wait: unit tests generated from this BDD description: Given a write that failed and waits for its next try, When the wait ends, Then the owner is read again for each failure class (RAW-01 to RAW-04), and a swap reads the stage labels again: it goes on when the source label is there (RAW-05), it is done when the first try landed (RAW-06), it stops with no second write when the source label is gone (RAW-07), and it stops when the labels cannot be read (RAW-08)', () => {
+describe('the check after a retry wait: unit tests generated from this BDD description: Given a write that failed and waits for its next try, When the wait ends, Then the owner is read again for each failure class (RAW-01 to RAW-04), and a swap reads the stage labels again: it goes on when the source label is there (RAW-05), it is done when the first try landed (RAW-06), it stops with no second write when the source label is gone (RAW-07), it stops when the labels cannot be read (RAW-08), and it adds only the target label when no stage label is left, because the tracker removes and adds in two calls (RAW-09 and RAW-10)', () => {
   const classes: readonly (readonly [string, FailureClass])[] = [
     ['RAW-01', 'rate-limited'],
     ['RAW-02', 'outage'],
@@ -104,8 +104,42 @@ describe('the check after a retry wait: unit tests generated from this BDD descr
       for (let n = 0; n < 3; n += 1) seeded.tracker.failNext('issue', 'outage');
     });
     bench.tracker.failNext('swapLabel', 'outage');
-    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'blocked', cause: 'outage' });
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'kept', cause: 'outage' });
     expect(countOf(bench, 'swapLabel')).toBe(1);
     expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:code-review']);
+  });
+
+  it('[RAW-09] a swap whose remove landed and whose add did not is finished with one add and no second swap (exceptional)', async () => {
+    const seeded = swapBench();
+    const bench = duringWait(seeded, () => {
+      seeded.tracker.setLabels(ISSUE, ['priority:P1']);
+    });
+    bench.tracker.failNext('swapLabel', 'outage');
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 4 });
+    expect(countOf(bench, 'swapLabel')).toBe(1);
+    expect(countOf(bench, 'addLabel')).toBe(1);
+    expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['priority:P1', 'stage:green']);
+  });
+
+  it('[RAW-10] the add of a half swap is tried again within the count of the swap, and it stops when a person sets a stage in that wait (exceptional)', async () => {
+    const half = (): Bench => {
+      const seeded = swapBench();
+      const bench = duringWait(seeded, () => {
+        seeded.tracker.setLabels(ISSUE, []);
+      });
+      bench.tracker.failNext('swapLabel', 'outage');
+      bench.tracker.failNext('addLabel', 'outage');
+      return bench;
+    };
+    const again = half();
+    expect(await runBench(again, BODIES)).toMatchObject({ kind: 'done', effectsDone: 4 });
+    expect(countOf(again, 'addLabel')).toBe(2);
+    expect(again.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:green']);
+    const moved = half();
+    moved.tracker.before('addLabel', () => {
+      moved.tracker.setLabels(ISSUE, ['stage:plan']);
+    });
+    expect(await runBench(moved, BODIES)).toMatchObject({ kind: 'failed' });
+    expect(moved.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
   });
 });
