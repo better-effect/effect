@@ -142,6 +142,7 @@ describe('branch inputs: unit tests generated from this BDD description: Given t
       files: [],
     });
     expect(text).toContain('No remote branch `issue-12`: nothing is pushed.');
+    expect(text).toContain(`origin/main: ${BASE}`);
     expect(text).not.toContain('Ahead of');
   });
 
@@ -159,9 +160,9 @@ describe('branch inputs: unit tests generated from this BDD description: Given t
   });
 
   it('[BRI-08] a read that failed puts its reason into branch.md (invalid)', () => {
-    expect(branchText({ ...FACTS, error: 'fatal: bad object' })).toContain(
-      'not readable: fatal: bad object',
-    );
+    const text = branchText({ ...FACTS, error: 'fatal: bad object' });
+    expect(text).toContain('not readable: fatal: bad object');
+    expect(text).toContain(`origin/main: ${BASE}`);
   });
 
   it('[BRI-09] a plan run through the real collect path gets pull.json and branch.md with the counts of the git port (valid)', async () => {
@@ -181,6 +182,19 @@ describe('branch inputs: unit tests generated from this BDD description: Given t
     expect(decide.map((item) => item.name)).not.toContain(BRANCH_FILE);
     const bare = valueOf(await collect('plan', fakeGit()));
     expect(bare.find((item) => item.name === BRANCH_FILE)?.text).toContain('nothing is pushed');
+  });
+
+  it('[BRI-13] a code run with no remote branch still gets the sha of origin/main, and a sha that cannot be read is written as unknown (valid, exceptional)', async () => {
+    const seen = valueOf(await collect('green', fakeGit({ remote: { 'origin/main': BASE } })));
+    const text = seen.find((item) => item.name === BRANCH_FILE)?.text ?? '';
+    expect(text).toContain('nothing is pushed');
+    expect(text).toContain(`origin/main: ${BASE}`);
+    const lost = fakeGit();
+    lost.failNext('revParse', 'fatal: bad ref');
+    const unknown = valueOf(await collect('green', lost));
+    expect(unknown.find((item) => item.name === BRANCH_FILE)?.text).toContain(
+      'origin/main: unknown',
+    );
   });
 
   it('[BRI-11] a git port that fails on the commit count still gives an order, with the reason in branch.md (exceptional)', async () => {
