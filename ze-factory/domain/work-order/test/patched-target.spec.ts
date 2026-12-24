@@ -136,9 +136,14 @@ const runs = (b: Bed): readonly (string | undefined)[] =>
   b.exec.calls.filter((call) => call.args.includes('kernel:test')).map((call) => call.cwd);
 const patches = (b: Bed): readonly (readonly unknown[])[] =>
   b.git.calls.filter((call) => call.method === 'applyPatch').map((call) => call.args);
+const SHARED_CACHE = '/main/.nx/cache';
+const cachesOf = (b: Bed, word: string): readonly (string | undefined)[] =>
+  b.exec.calls
+    .filter((call) => call.args.includes(word))
+    .map((call) => call.env?.['NX_CACHE_DIRECTORY']);
 const LOG = targetLogName(1, 1, 'kernel', 'test');
 
-describe('patched target: unit tests generated from this BDD description: Given a plan order whose slot room stands at origin/main, When the model asks for a run-target request with a patch, Then the director runs the target with the patch in a scratch worktree of its own at the sha of origin/main and takes the patch out (PTG-01), lists that worktree as not prepared so the next request installs and builds it again (PTG-02), a request with no patch still runs in the slot room (PTG-03), a patch that does not apply runs nothing and says why (PTG-04), a sha of origin/main that cannot be read is refused (PTG-05), another base stays as it is (PTG-06), a path that the run did not list changes no record (PTG-07), and the patch of a measurement goes in with no whitespace check (PTG-08)', () => {
+describe('patched target: unit tests generated from this BDD description: Given a plan order whose slot room stands at origin/main, When the model asks for a run-target request with a patch, Then the director runs the target with the patch in a scratch worktree of its own at the sha of origin/main and takes the patch out (PTG-01), lists that worktree as not prepared so the next request installs and builds it again (PTG-02), a request with no patch still runs in the slot room (PTG-03), a patch that does not apply runs nothing and says why (PTG-04), a sha of origin/main that cannot be read is refused (PTG-05), another base stays as it is (PTG-06), a path that the run did not list changes no record (PTG-07), the patch of a measurement goes in with no whitespace check (PTG-08), the patched target writes to an Nx cache of its own in the scratch worktree and not to the cache that the gates read (PTG-09), and a target with no patch and each install keep the shared cache (PTG-10)', () => {
   it('[PTG-01] the patched target runs outside the slot room, and the patch is applied and then taken out (valid)', async () => {
     const b = bed();
     await roomMade(b);
@@ -215,5 +220,22 @@ describe('patched target: unit tests generated from this BDD description: Given 
     expect(LINT_ASK).toContain('one new empty line at the end of each listed file');
     await answer(b, [PATCHED]);
     expect(patches(b)[0]?.slice(1)).toStrictEqual([PATCH, false, 'nowarn']);
+  });
+
+  it('[PTG-09] the patched target gets an Nx cache folder inside its scratch worktree and never the shared one (valid)', async () => {
+    const b = bed();
+    await roomMade(b);
+    await answer(b, [PATCHED]);
+    const [tree = ROOM] = runs(b);
+    expect(cachesOf(b, 'kernel:test')).toStrictEqual([`${tree}/.nx/patched-cache`]);
+    expect(tree).not.toBe('/main');
+  });
+
+  it('[PTG-10] a target with no patch and the install of a patched tree keep the shared cache, because neither runs patched code (valid)', async () => {
+    const b = bed();
+    await roomMade(b);
+    await answer(b, [{ ...TARGET, base: 'origin/main' }, PATCHED]);
+    expect(cachesOf(b, 'kernel:test')[0]).toBe(SHARED_CACHE);
+    expect(new Set(cachesOf(b, 'install'))).toStrictEqual(new Set([SHARED_CACHE]));
   });
 });

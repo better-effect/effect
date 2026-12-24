@@ -93,7 +93,9 @@ function gatherTarget(
     const head = await ctx.use(headOf(context, tree.path));
     const patch = tree.patched ? ', with the patch of your request applied' : '';
     const where = `${tree.label}, at \`${head}\`${patch}`;
-    const ran = await ctx.use(runTarget(context, { tree: tree.path, where }, request));
+    const ran = await ctx.use(
+      runTarget(context, { tree: tree.path, where, patched: tree.patched }, request),
+    );
     if (context.signal.aborted) return { files: [], failed: [], stopped: true };
     return {
       files: [
