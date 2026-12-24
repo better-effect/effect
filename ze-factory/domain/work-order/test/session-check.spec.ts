@@ -223,7 +223,7 @@ describe('session check run: unit tests generated from this BDD description: Giv
       { target: 'changed-lint' },
     ];
     for (const status of [
-      ' M tools/scripts/changed-lint.ts\0',
+      ` M ${['tools', 'scripts', 'changed-lint.ts'].join('/')}\0`,
       ' M tools/lint-local/local.plugin.ts\0',
       '',
     ]) {

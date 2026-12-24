@@ -72,7 +72,6 @@ export interface HandoffFolder {
   readonly why: string;
 }
 
-/* The run folder of a hand-off run, when it is on this machine. With no folder, `why` tells the cause. */
 export function handoffFolder(site: GateLogSite, run: string): Op<HandoffFolder> {
   return op('handoff-folder')(async (ctx) => {
     const folder = runFolderOf(site, run);
