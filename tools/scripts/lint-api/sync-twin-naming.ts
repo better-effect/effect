@@ -3,6 +3,7 @@ import { isOwnDeclaration, isPublicDeclaration, publicMembers } from '../lint-ap
 import { publicEntryExports, relativeFile } from '../lint-api-symbols.ts';
 import type { EntryExport } from '../lint-api-symbols.ts';
 import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
+import { isExempt, mirroredDeclarations } from './mirrors-tag.ts';
 
 export const SYNC_TWIN_NAMING_RULE = 'sync-twin-naming';
 
@@ -340,7 +341,7 @@ function reportedEntry(
   return entryWithoutBase(exported, callable);
 }
 
-function check(api: PublicApi): readonly ApiFinding[] {
+function breachesOf(api: PublicApi): readonly ApiFinding[] {
   const checker = api.program.getTypeChecker();
   const exported = exportedCallables(api);
   return publicCallables(api).flatMap((callable) => {
@@ -351,6 +352,17 @@ function check(api: PublicApi): readonly ApiFinding[] {
     const binding = { packageName, subpath, exportName };
     return [{ rule: SYNC_TWIN_NAMING_RULE, ...binding, file, line, name, message }];
   });
+}
+
+function check(api: PublicApi): readonly ApiFinding[] {
+  const mirrored = mirroredDeclarations(api);
+  const kept = new Map<string, ApiFinding>();
+  for (const finding of breachesOf(api)) {
+    const { packageName, exportName, file, line, name, message } = finding;
+    const key = JSON.stringify([packageName, exportName, file, line, name, message]);
+    if (!kept.has(key) && !isExempt(finding, mirrored)) kept.set(key, finding);
+  }
+  return [...kept.values()];
 }
 
 export const syncTwinNaming: ApiRule = { id: SYNC_TWIN_NAMING_RULE, check };

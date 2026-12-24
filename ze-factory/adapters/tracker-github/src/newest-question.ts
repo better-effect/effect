@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import { toComment } from './author-decode.ts';
+import { oneFirst } from './first-scan.ts';
 import type { GhTools } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
 import { decodeAll } from './tracker-decode.ts';
@@ -79,7 +80,7 @@ export function newestQuestionOf(
       );
       return highest(comments.filter((comment) => comment.trusted).map((comment) => comment.body));
     });
-  return (queue) =>
+  const newest = (queue: number): Op<number, TrackerError> =>
     op<{ errors: TrackerError }>('newest-question')(async (ctx) => {
       const now = ctx.now();
       const known = seen?.queue === queue ? seen : undefined;
@@ -100,4 +101,5 @@ export function newestQuestionOf(
       };
       return Math.max(sourcesMax, commentsMax);
     });
+  return oneFirst({ known: (queue) => seen?.queue === queue, read: newest });
 }

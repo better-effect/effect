@@ -173,7 +173,6 @@ describe('limits of the fix program: unit tests generated from this BDD descript
       prepareStepMs: {
         install: 1_200_000,
         'build-lint': 1_800_000,
-        'build-core': 1_800_000,
         'sync-website': 600_000,
         hooks: 300_000,
       },
@@ -259,12 +258,11 @@ describe('limits of the fix program: unit tests generated from this BDD descript
 
   it('[ADLI-31] the prepare-step line gives each step time and the number of attempts (valid)', () => {
     const text =
-      '- `prepare-step`: One attempt of a prepare step ends after its time: install 25 minutes, build-lint 35 minutes, build-core 31 minutes, sync-website 12 minutes, hooks 6 minutes. A step has at most 4 attempts.';
+      '- `prepare-step`: One attempt of a prepare step ends after its time: install 25 minutes, build-lint 35 minutes, sync-website 12 minutes, hooks 6 minutes. A step has at most 4 attempts.';
     const { limits, missing } = limitsOf(text);
     expect(limits.prepareStepMs).toStrictEqual({
       install: 1_500_000,
       'build-lint': 2_100_000,
-      'build-core': 1_860_000,
       'sync-website': 720_000,
       hooks: 360_000,
     });
@@ -274,9 +272,9 @@ describe('limits of the fix program: unit tests generated from this BDD descript
 
   it('[ADLI-32] a prepare-step line that lacks one step or the attempts keeps every default and names the key (invalid)', () => {
     const noHooks =
-      '- `prepare-step`: install 25 minutes, build-lint 35 minutes, build-core 31 minutes, sync-website 12 minutes. A step has at most 4 attempts.';
+      '- `prepare-step`: install 25 minutes, build-lint 35 minutes, sync-website 12 minutes. A step has at most 4 attempts.';
     const noAttempts =
-      '- `prepare-step`: install 25 minutes, build-lint 35 minutes, build-core 31 minutes, sync-website 12 minutes, hooks 6 minutes.';
+      '- `prepare-step`: install 25 minutes, build-lint 35 minutes, sync-website 12 minutes, hooks 6 minutes.';
     for (const text of [noHooks, noAttempts]) {
       const { limits, missing } = limitsOf(text);
       expect(limits.prepareStepMs['install']).toBe(1_200_000);
@@ -314,12 +312,11 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(PICK_WAIT_MS).toBe(120_000);
   });
 
-  it('[ADLI-36] the real prepare-step line gives the five times and 3 attempts (valid)', () => {
+  it('[ADLI-36] the real prepare-step line gives the four times and 3 attempts (valid)', () => {
     const { limits } = limitsOf(REAL_FILE);
     expect(limits.prepareStepMs).toStrictEqual({
       install: 1_200_000,
       'build-lint': 1_800_000,
-      'build-core': 1_800_000,
       'sync-website': 600_000,
       hooks: 300_000,
     });
