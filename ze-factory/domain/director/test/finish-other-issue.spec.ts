@@ -48,7 +48,7 @@ function seedOf(): FinishSeed {
 }
 
 describe('finish evidence is scoped to the issue being moved', () => {
-  it('[MOI-01] a trusted approval on another issue does not move this issue, while the same approval here does', async () => {
+  it('[MOI-01] [regression] a trusted approval on another issue does not move this issue, while the same approval here does', async () => {
     const other = finishBench(seedOf());
     other.tracker.addComment(OTHER_ISSUE, approval);
     await prepareFiles(other, seedOf());
