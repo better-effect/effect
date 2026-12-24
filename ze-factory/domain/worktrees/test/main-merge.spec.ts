@@ -3,8 +3,9 @@ import { panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { fakeGit } from '@better-effect/zf-testkit';
 import type { FakeGit } from '@better-effect/zf-testkit';
-import { mergeCleanMain } from '../src/main-merge.ts';
+import { headIsOnlyMainMerge, mergeCleanMain } from '../src/main-merge.ts';
 import type { MergedMain } from '../src/main-merge.ts';
+import { holdsWork, inspectWork } from '../src/leftover-work.ts';
 import { catchUpOf } from '../src/worktree.ts';
 
 const PATH = '/main/.worktrees/green-12';
@@ -89,5 +90,62 @@ describe('clean merge of main: unit tests generated from this BDD description: G
       catchUpRefused: BASE,
     });
     expect(methods(git)).not.toContain('mergedCommit');
+  });
+});
+
+const PUSHED = 'c'.repeat(40);
+const MAIN = 'd'.repeat(40);
+const ASK = Object.freeze({ path: PATH, branch: 'issue-12', remote: true });
+
+function mergedGit(over: Parameters<typeof fakeGit>[0] = {}): FakeGit {
+  return fakeGit({
+    head: MERGED,
+    parents: { [MERGED]: [PUSHED, MAIN], [HEAD]: [MERGED] },
+    ...over,
+    ranges: {
+      [`${PATH} origin/main..HEAD`]: 3,
+      [`${PATH} origin/issue-12..HEAD`]: 5,
+      ...over.ranges,
+    },
+  });
+}
+
+describe('a head that is only the merge of main: unit tests generated from this BDD description: Given a worktree whose head the runner merged with main, When its work is read, Then the merge commit alone is no work, and a changed file, a commit on top, an unpushed commit below, a resolved conflict or a failed git call keeps the count', () => {
+  it('[ADMM-08] the merge of the pushed head and main with a clean tree holds no work, in the full and the quick read (valid)', async () => {
+    expect(await valueOf(headIsOnlyMainMerge(mergedGit(), ASK))).toBe(true);
+    for (const quick of [{}, { quick: 'work' }, { quick: 'commits' }] as const) {
+      const work = await valueOf(inspectWork(mergedGit(), { ...ASK, ...quick }));
+      expect(work.kind === 'read' && holdsWork(work)).toBe(false);
+    }
+  });
+
+  it('[ADMM-09] a changed file, a commit on top and an unpushed commit below the merge are work (invalid)', async () => {
+    const cases = [
+      mergedGit({ status: [' M a.ts'] }),
+      mergedGit({ head: HEAD }),
+      mergedGit({ ranges: { [`${PATH} origin/issue-12..${PUSHED}`]: 1 } }),
+    ];
+    for (const git of cases) {
+      const work = await valueOf(inspectWork(git, ASK));
+      expect(work).toMatchObject({ kind: 'read', own: 5 });
+    }
+  });
+
+  it('[ADMM-10] a merge of another branch, a resolved conflict and a tree that differs from the clean merge are work (invalid)', async () => {
+    const conflict = { kind: 'conflict', tree: 'e'.repeat(40), files: ['a.ts'] } as const;
+    const cases = [
+      mergedGit({ ranges: { [`${PATH} origin/main..${MAIN}`]: 1 } }),
+      mergedGit({ mergeChecks: { [`${PUSHED}|${MAIN}`]: conflict } }),
+      mergedGit({ diff: 'a.ts\n' }),
+    ];
+    for (const git of cases) expect(await valueOf(headIsOnlyMainMerge(git, ASK))).toBe(false);
+  });
+
+  it('[ADMM-11] each git call that fails counts the commits as work (exceptional)', async () => {
+    for (const method of ['head', 'parentsOf', 'countCommits', 'mergeCheck', 'diff'] as const) {
+      const git = mergedGit();
+      git.failNext(method, 'fatal: broken');
+      expect(await valueOf(headIsOnlyMainMerge(git, ASK))).toBe(false);
+    }
   });
 });

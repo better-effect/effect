@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { panic, run } from '@better-effect/kernel';
 import { gitPort } from '@better-effect/zf-git';
 import { execOf } from '@better-effect/zf-host-node';
-import { catchUpOf } from '@better-effect/zf-worktrees';
+import { catchUpOf, headIsOnlyMainMerge } from '@better-effect/zf-worktrees';
 import type { CaughtUp } from '@better-effect/zf-worktrees';
 
 const ENVIRONMENT = Object.freeze({
@@ -60,7 +60,7 @@ async function caughtUp(w: World): Promise<CaughtUp> {
   return result.kind === 'ok' ? result.value : panic(new Error(`ended as ${result.kind}`));
 }
 
-describe('the clean merge of main on a real repository: unit tests generated from this BDD description: Given a worktree with a commit of its own and a newer main, When the runner catches it up through the real git port, Then a clean merge moves the branch to a merge commit with both parents (MMR-01), and a conflict leaves the head, the index and the files as they were (MMR-02)', () => {
+describe('the clean merge of main on a real repository: unit tests generated from this BDD description: Given a worktree with a commit of its own and a newer main, When the runner catches it up through the real git port, Then a clean merge moves the branch to a merge commit with both parents (MMR-01), a conflict leaves the head, the index and the files as they were (MMR-02), and the merge commit alone is no work when its first parent is pushed (MMR-03)', () => {
   let root = '';
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'zf-main-merge-')));
@@ -86,6 +86,22 @@ describe('the clean merge of main on a real repository: unit tests generated fro
       ]);
       expect(sh(w.tree, 'status', '--porcelain')).toBe('');
       expect(sh(w.tree, 'ls-files')).toBe('a.ts\nb.ts');
+    },
+    CASE_MS,
+  );
+
+  it(
+    '[MMR-03] the merge commit alone is no work once its first parent is pushed, and a commit on top is work (valid, invalid)',
+    async () => {
+      const w = world(root, { file: 'b.ts', text: 'b\n' });
+      await caughtUp(w);
+      const git = gitPort({ mainClone: w.main, exec: execOf(ENVIRONMENT) });
+      const only = async () => run(headIsOnlyMainMerge(git, { path: w.tree, branch: 'issue-1' }));
+      expect(await only()).toMatchObject({ kind: 'ok', value: false });
+      sh(w.main, 'update-ref', 'refs/remotes/origin/issue-1', w.own);
+      expect(await only()).toMatchObject({ kind: 'ok', value: true });
+      commitFile(w.tree, 'c.ts', 'c\n');
+      expect(await only()).toMatchObject({ kind: 'ok', value: false });
     },
     CASE_MS,
   );

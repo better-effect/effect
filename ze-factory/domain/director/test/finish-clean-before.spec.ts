@@ -323,13 +323,36 @@ describe('finish clean before the first effect: unit tests generated from this B
     expect(writesOf(bench)).toStrictEqual([]);
   });
 
-  it('[FCB-15] a missed label swap of red whose head did not move is accepted with no push and no follow-up (valid)', async () => {
+  it('[FCB-31] a missed label swap of red whose head did not move is accepted with no push and no follow-up (valid)', async () => {
     const seed = { ...handoffSeed(), rules: [], comments: VERDICTS.slice(0, 1) };
     const { bench, end } = await finished(seed);
     expect(end).toMatchObject({ kind: 'finished' });
     expect(bench.followUps).toStrictEqual([]);
     expect(bench.git.shaPushes).toHaveLength(0);
     expect(bench.tracker.labelsOf(ISSUE)).toContain('stage:red-review');
+  });
+
+  it('[FCB-32] a head that is only the clean merge of main passes the self-check with no push, and a commit on top does not (valid, invalid)', async () => {
+    const [head, pushed] = ['b'.repeat(40), 'c'.repeat(40)];
+    for (const [parents, kind] of [
+      [[pushed, MAIN], 'finished'],
+      [[pushed], 'follow-up'],
+    ] as const) {
+      const { end } = await finished({
+        ...handoffSeed(),
+        rules: [{ match: SELF, output: { code: 1, stdout: UNPUSHED } }],
+        comments: VERDICTS.slice(0, 1),
+        git: {
+          head,
+          parents: { [head]: parents },
+          ranges: {
+            [`${WORKTREE} origin/issue-3562..${pushed}`]: 0,
+            [`${WORKTREE} origin/main..${MAIN}`]: 0,
+          },
+        },
+      });
+      expect(end.kind).toBe(kind);
+    }
   });
 
   it('[FCB-14] a hand-off that is no plan gap keeps the rule: a green hand-off forward with files not committed is refused (exceptional)', async () => {
