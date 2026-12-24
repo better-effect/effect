@@ -22,6 +22,7 @@ import { readBranch } from './branch-inputs.ts';
 import type { BranchFacts, RemoteHead } from './branch-inputs.ts';
 import { groupFacts, removedAtOf } from './queue-group.ts';
 import type { GroupFacts } from './queue-group.ts';
+import { planChangesText, wantsPlanChanges } from './plan-changes.ts';
 import { historyText, threadsText, wantsHistory, wantsThreads } from './thread-inputs.ts';
 
 export const LOG_CONCURRENCY = 4;
@@ -172,6 +173,9 @@ export function collectInputs(
           history: wantsHistory(input.state)
             ? historyText(tracker, input.snapshot.issue.number)
             : none,
+          planChanges: wantsPlanChanges(input.state)
+            ? planChangesText(git, input.mainClone, input.snapshot.issue.body)
+            : none,
         },
         { concurrency: COLLECT_CONCURRENCY },
       ),
@@ -187,6 +191,7 @@ export function collectInputs(
       nextQuestion: read.nextQuestion,
       threads: read.threads,
       history: read.history,
+      planChanges: read.planChanges,
     });
   });
 }

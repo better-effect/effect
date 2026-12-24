@@ -9,6 +9,7 @@ import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { claimParallelOf } from '../src/claim-parallel.ts';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import type { Shared, SlotWalk } from '../src/candidate-walk.ts';
+import { flowStateOf } from '../src/flow-cap.ts';
 import type { Claimed, ClaimTick } from '../src/claim-types.ts';
 import { tickReads } from '../src/tick-reads.ts';
 import { servePool } from '../src/serve-pool.ts';
@@ -41,6 +42,7 @@ async function sharedOf(extra: Partial<Shared> = {}): Promise<Shared> {
     board: read.value.board,
     details: read.value.details,
     wip: { 'wip-plan': { kind: 'valid', value: 1 }, 'wip-code': { kind: 'valid', value: 1 } },
+    flow: flowStateOf(read.value.board),
     reserved: new Set(),
     reads: tickReads(),
     ...extra,
