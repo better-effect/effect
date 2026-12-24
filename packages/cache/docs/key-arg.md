@@ -1,6 +1,6 @@
 # KeyArg
 
-No summary yet.
+A key parameter that can be left out when the key type includes `undefined`.
 
 ```dts
 export type KeyArg<K> = undefined extends K ? [

@@ -1,6 +1,6 @@
 # DefaultKey
 
-No summary yet.
+The key that `memo` uses when no `key` function is given: the first argument of the call.
 
 ```dts
 export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly [
