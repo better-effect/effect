@@ -48,7 +48,7 @@ const HOOKED: Readonly<Record<string, string>> = {
   ...preparedFiles(RUN_ROOM),
 };
 const PREPARED = { [`${SLOT_ROOM}::${ROOM_PREPARED_FILE}`]: `${MAIN}\n${HASH}\n` };
-const FIVE = 5;
+const FOUR = 4;
 
 function gitWith(patch: Parameters<typeof fakeGit>[0] = {}): ReturnType<typeof fakeGit> {
   return fakeGit({
@@ -113,7 +113,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     expect(isSlotRoomPath(ROOT, '/main/.worktrees/red-12')).toBe(false);
   });
 
-  it('[ADRU-02] a missing room is made at the slot path, prepared with the five commands and marked with the sha it was prepared at (valid)', async () => {
+  it('[ADRU-02] a missing room is made at the slot path, prepared with the four commands and marked with the sha it was prepared at (valid)', async () => {
     const git = gitWith();
     const files = memoryFolder(HOOKED);
     const exec = scriptedExec();
@@ -125,7 +125,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
       prepared: true,
       kept: [],
     });
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
     expect(exec.calls.every((call) => call.cwd === SLOT_ROOM)).toBe(true);
     expect(await markerOf(git)).toBe(`${MAIN}\n${HASH}\n`);
   });
@@ -189,7 +189,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     expect(git.calls.filter((call) => call.method === 'markWorktree')).toStrictEqual([
       { method: 'markWorktree', args: [SLOT_ROOM, RUN, INSTANCE] },
     ]);
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
     expect(exec.calls.every((call) => call.cwd === SLOT_ROOM)).toBe(true);
     expect(await markerOf(git)).toBe(`${MAIN}\n${HASH}\n`);
   });
@@ -272,7 +272,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     const exec = scriptedExec();
     const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
     expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'reused', prepared: true });
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
     expect(methods(git)).not.toContain('addWorktree');
     expect(await markerOf(git)).toBe(`${MAIN}\n${HASH}\n`);
   });
@@ -284,7 +284,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     const files = memoryFolder(HOOKED);
     const exec = scriptedExec();
     valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
     expect(await markerOf(git)).toBe(`${MAIN}\n${HASH}\n`);
   });
 
@@ -430,7 +430,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     const files = memoryFolder({ ...HOOKED, [`${SLOT_ROOM}/.nx/room-prepared`]: `${MAIN}\n` });
     const exec = scriptedExec();
     valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
   });
 
   it('[ADRU-23] a changed module list is prepared again in place with no failure, and the marker holds the new hash (invalid)', async () => {
@@ -439,7 +439,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     const exec = scriptedExec();
     const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
     expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'reused', prepared: true });
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
     const fresh = createHash('sha256').update('layout: other').digest('hex');
     expect(await markerOf(git)).toBe(`${MAIN}\n${fresh}\n`);
   });
@@ -453,7 +453,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
         await run(acquireRoom(git, serialLock(), askOf(memoryFolder(seeded), exec))),
       );
       expect(got, entry).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'reused' });
-      expect(exec.calls, entry).toHaveLength(FIVE);
+      expect(exec.calls, entry).toHaveLength(FOUR);
     }
   });
 
@@ -469,7 +469,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     unread.failNext('readGitFile', 'cannot read');
     const exec = scriptedExec();
     valueOf(await run(acquireRoom(unread, serialLock(), askOf(memoryFolder(HOOKED), exec))));
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
   });
 
   it('[ADRU-26] a marker that cannot be written leaves the room ready and not prepared, and the next order prepares it again (exceptional)', async () => {
@@ -499,7 +499,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     });
     const exec = scriptedExec();
     valueOf(await run(acquireRoom(forged, serialLock(), askOf(memoryFolder(HOOKED), exec))));
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
     expect(await markerOf(forged)).toBe(`${MOVED}\n${HASH}\n`);
     const honest = carriedGit({ heads: { [SLOT_ROOM]: MOVED, [RUN_ROOM]: MOVED } });
     const quiet = scriptedExec();
@@ -544,7 +544,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
       how: 'moved',
       prepared: true,
     });
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
     expect(await markerOf(unmarked)).toBe(`${MAIN}\n${HASH}\n`);
     const bare = carriedGit({ worktrees: behind, gitFiles: {} });
     expect(valueOf(await run(acquireRoom(bare, serialLock(), askOf(files))))).toStrictEqual({
@@ -624,7 +624,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
       { method: 'removeWorktree', args: [SLOT_ROOM, false] },
     ]);
     expect(methods(git)).toContain('addWorktree');
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
   });
 
   it('[ADRU-36] a mark that fails after the checkout falls back to the plain remove and a new room (exceptional)', async () => {

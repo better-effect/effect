@@ -10,6 +10,7 @@ export interface RunSite {
   readonly d: GateDeps;
   readonly i: Pick<GateInput, 'runDir' | 'round' | 'worktree'>;
   readonly env: Environment;
+  readonly ownEnv: Environment;
 }
 export interface RoundFacts {
   mainFetched: boolean;
@@ -76,6 +77,7 @@ export function runOf(g: RunSite, name: string, command: Command, how: RunHow): 
           args,
           cwd,
           env: { ...g.env, ...env },
+          ownEnv: { ...g.ownEnv, ...env },
           timeout: times.limitMinutes * MINUTE_MS,
           logFile: log,
           heavy,

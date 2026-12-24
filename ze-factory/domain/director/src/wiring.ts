@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import { endAll, stopNow, applyStop, checkBreakers, drain, readTeamStop } from './stop.ts';
 import { capsReached, mayLiftHold, stopKind } from './stop-policy.ts';
-import { claimForFreeSlots, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
-import { StateError, RUN_FILES, homeOf, valueOp } from '@better-effect/zf-model';
+import { claimForFreeSlots, holdAll, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
+import { StateError, homeOf, valueOp } from '@better-effect/zf-model';
 import { finishRun } from './finish.ts';
 import {
   answerDialog,
@@ -18,12 +18,7 @@ import type { SweepDeps } from '@better-effect/zf-jobs';
 import { postEndLine } from '@better-effect/zf-jobs';
 import { startBeatStepsOf } from './wiring-start-beat.ts';
 import { healMainClone } from '@better-effect/zf-worktrees';
-import {
-  prepareOrder,
-  answerRequests,
-  parseWorkOrder,
-  RUNNER_FILE_MAX,
-} from '@better-effect/zf-work-order';
+import { prepareOrder, answerRequests } from '@better-effect/zf-work-order';
 import { standStepOf } from './wiring-stand.ts';
 import { selfUpdateSignal } from './self-update.ts';
 import { watchSlot } from './watch-slot.ts';
@@ -46,12 +41,13 @@ import {
   watchContextOf,
 } from './wiring-deps.ts';
 import { housekeepingOf } from './wiring-housekeeping.ts';
-import { finishDepsOf } from './wiring-finish.ts';
+import { finishDepsOf, orderOfRun } from './wiring-finish.ts';
 import { recoverTailsOf } from './wiring-tail.ts';
 import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
 import { endAllRetiringRooms } from './wiring-leftovers.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
 import { prepareAheadStepOf } from './wiring-ahead.ts';
+import { sessionChecksOf } from './session-checks.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
 
@@ -111,6 +107,7 @@ function watchStepOf(c: WiringContext): Steps['watchSlot'] {
         worktree: run.worktree?.path,
         runDir: run.runDir,
         telemetry: input.telemetry,
+        ...(input.finishWaits === undefined ? {} : { finishWaits: input.finishWaits }),
       };
       return ctx.use(
         watchSlot(
@@ -163,6 +160,7 @@ export function stepsOf(c: WiringContext): Steps {
     sendOrder: (input) => sendOrder(launch, input),
     sendFollowUp: (input) => sendFollowUp(launch, input),
     answerDialog: (input) => answerDialog(launch, input),
+    holdAll: () => holdAll(recover),
     recoverAll: (input) => recoverAll(recover, input),
     recoverTails: recoverTailsOf(c, finish),
     claimForFreeSlots: (input) => claimForFreeSlots(candidates, input),
@@ -186,10 +184,7 @@ export function stepsOf(c: WiringContext): Steps {
         if (record === undefined || run === null || run === undefined) {
           return ctx.fail(refused(input.slot, 'no run'));
         }
-        const read = await ctx.use(
-          runFilesFor(c).readSafe(`${run.runDir}/${RUN_FILES.order}`, RUNNER_FILE_MAX),
-        );
-        const order = read.kind === 'text' ? parseWorkOrder(read.text) : undefined;
+        const order = await ctx.use(orderOfRun(c, run));
         if (order === undefined) return ctx.fail(refused(input.slot, 'no work order'));
         const signal = { aborted: false };
         return ctx.use(
@@ -216,5 +211,6 @@ export function stepsOf(c: WiringContext): Steps {
     clearIfUsed: (input) => clearIfUsed(c, session, input),
     warmStart: (input) => warmStartOf(c, launch, input),
     ...(prepareAhead === undefined ? {} : { prepareAhead }),
+    ...sessionChecksOf(c),
   };
 }

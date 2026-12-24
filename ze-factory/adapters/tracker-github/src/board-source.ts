@@ -1,3 +1,4 @@
+import { mapError } from '@better-effect/core';
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
@@ -5,11 +6,13 @@ import {
   fileStore,
   loadBoard,
   openCache,
+  PickError,
   readAuthToken,
   tokenOf,
   trackerDetails,
 } from '@better-effect/tools-pick';
 import type { AuthorTrust, Board, Cache, Details, GhFailure } from '@better-effect/tools-pick';
+import type { TrackerError } from '@better-effect/zf-model';
 import type { BoardSource } from '@better-effect/zf-ports';
 
 export interface BoardClient {
@@ -44,6 +47,13 @@ export interface BoardInput {
   readonly repository: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly trustedLogins: readonly string[];
+  readonly token?: () => Op<string, TrackerError>;
+}
+
+function tokenRead(input: BoardInput, client: BoardClient): Op<string, PickError> {
+  const { token } = input;
+  if (token === undefined) return tokenOf(input.env, client.readAuth);
+  return mapError(token(), (error) => new PickError({ message: error.message }));
 }
 
 export function pickBoardSource(
@@ -56,7 +66,7 @@ export function pickBoardSource(
   return {
     board: (now) =>
       op<{ errors: GhFailure }>('pick-board')(async (ctx) => {
-        const current = token ?? (await ctx.use(tokenOf(input.env, client.readAuth)));
+        const current = token ?? (await ctx.use(tokenRead(input, client)));
         token = current;
         cache ??= client.openCache();
         const open = cache;

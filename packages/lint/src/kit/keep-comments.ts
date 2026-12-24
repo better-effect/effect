@@ -1,6 +1,7 @@
 import type { Context, Diagnostic, Fix, FixFn, Rule, SourceCode } from '@oxlint/plugins';
 import { asRecord, isNode, isRecord, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { aboveDirectives, nextLineDirectives } from './directive-stack.ts';
 import { commentsIn } from './replacement-comments.ts';
 import type { ReadComments } from './replacement-comments.ts';
 import { separateWords } from './separate-words.ts';
@@ -11,9 +12,6 @@ const SENSITIVE_DIRECTIVE = Object.freeze(
   /^[\s*/]*(?:(?:eslint|oxlint|rslint)-(?:disable|enable)|@ts-expect-error|@ts-ignore)/u,
 );
 const SAME_LINE_DIRECTIVE = Object.freeze(/^[\s*/]*(?:eslint|oxlint|rslint)-disable-line/u);
-const NEXT_LINE_DIRECTIVE = Object.freeze(
-  /^[\s*/]*(?:(?:eslint|oxlint|rslint)-disable-next-line|@ts-expect-error|@ts-ignore)/u,
-);
 const HEADER_DIRECTIVE = Object.freeze(
   /^(?:\/\/\/?\s*@ts-(?:no)?check(?=[\s:]|$)|\/\/\/\s*<(?:reference|amd-dependency|amd-module)\s|\/\*[\s\S]*?@jsx(?:frag|importsource|runtime)?(?![\w-]))/iu,
 );
@@ -238,23 +236,15 @@ function anchorOf(file: File, from: number): number {
   return held === undefined ? from : Math.min(rangeOf(held)[0], from);
 }
 
-function aboveDirectives(file: File, point: number): number | undefined {
-  const directive = file.remarks.find(
-    ({ span, value }) =>
-      span[1] <= point &&
-      NEXT_LINE_DIRECTIVE.test(value) &&
-      breaksBetween(file, span[1], point) === 1,
-  );
-  if (directive === undefined) return point;
-  if (file.text.slice(directive.span[1], point).trim() !== '') return undefined;
-  return aboveDirectives(file, directive.span[0]);
-}
-
 const sharesLine = (file: File, [start, end]: Span, point: number): boolean =>
   breaksBetween(file, Math.min(end, point), Math.max(start, point)) === 0;
 
-function lineSafePoint(file: File, anchor: number): number | undefined {
-  const point = aboveDirectives(file, anchor);
+function lineSafePoint(
+  file: File,
+  directives: ReturnType<typeof nextLineDirectives>,
+  anchor: number,
+): number | undefined {
+  const point = aboveDirectives(file.source, directives, anchor);
   if (point === undefined) return undefined;
   const governed = file.remarks.some(
     ({ span, value }) => SAME_LINE_DIRECTIVE.test(value) && sharesLine(file, span, point),
@@ -276,8 +266,9 @@ function insertionsOf(
     appended(anchored, anchorOf(file, from), `${spelling(file, remark)}${separator}`);
   }
   const placed = new Map<number, string>();
+  const directives = nextLineDirectives(file.source, file.remarks);
   for (const [anchor, text] of anchored) {
-    const point = LINE_BREAK.test(text) ? lineSafePoint(file, anchor) : anchor;
+    const point = LINE_BREAK.test(text) ? lineSafePoint(file, directives, anchor) : anchor;
     if (point === undefined) return undefined;
     appended(placed, point, text);
   }

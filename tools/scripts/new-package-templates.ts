@@ -7,7 +7,7 @@ const ARRAY_PATTERN = new RegExp(
   'gm',
 );
 
-export function toJson(value: unknown, compact = true): string {
+export function toJSON(value: unknown, compact = true): string {
   const raw = JSON.stringify(value, null, 2);
   if (!compact) {
     return `${raw}\n`;
@@ -21,13 +21,18 @@ export function toJson(value: unknown, compact = true): string {
   return `${text}\n`;
 }
 
-export const TSCONFIG = toJson({
+export const TSCONFIG = toJSON({
   files: [],
   include: [],
   references: [{ path: './tsconfig.lib.json' }, { path: './tsconfig.spec.json' }],
 });
 
-export const TSCONFIG_SPEC = toJson({
+export const TSCONFIG_DTS = toJSON({
+  extends: './tsconfig.lib.json',
+  compilerOptions: { composite: false, tsBuildInfoFile: null, customConditions: [] },
+});
+
+export const TSCONFIG_SPEC = toJSON({
   extends: '../../tsconfig.base.json',
   compilerOptions: {
     rootDir: '.',
@@ -42,13 +47,14 @@ export const TSCONFIG_SPEC = toJson({
 });
 
 export const RSLIB_CONFIG = `import { defineConfig } from '@rslib/core';
+// workaround: #917
 import loweredUsing from '../../tools/rslib/lowered-using.json' with { type: 'json' };
 
 export default defineConfig({
   lib: [{ format: 'esm', bundle: false, syntax: 'es2022', dts: { bundle: false } }],
   source: {
     entry: { index: ['./src/**/*.ts'] },
-    tsconfigPath: './tsconfig.lib.json',
+    tsconfigPath: './tsconfig.dts.json',
     define: loweredUsing,
   },
   output: { target: 'node', distPath: { root: './dist' }, cleanDistPath: true },
@@ -71,6 +77,7 @@ export function kitRslibConfig(peers: readonly string[]): string {
     .map((peer) => `      ${peer}: ['./src/${peer}.ts'],`)
     .join('\n');
   return `import { defineConfig } from '@rslib/core';
+// workaround: #917
 import loweredUsing from '../../tools/rslib/lowered-using.json' with { type: 'json' };
 
 export default defineConfig({
@@ -79,7 +86,7 @@ export default defineConfig({
     entry: {
 ${entries}
     },
-    tsconfigPath: './tsconfig.lib.json',
+    tsconfigPath: './tsconfig.dts.json',
     define: loweredUsing,
   },
   output: { target: 'node', distPath: { root: './dist' }, cleanDistPath: true },

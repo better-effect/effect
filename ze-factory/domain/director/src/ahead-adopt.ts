@@ -50,6 +50,7 @@ function takeReady(
         instance: ports.instance,
         runId: ask.runId,
         preparedSha: input.sha,
+        ...(ask.holdHead === undefined ? {} : { holdHead: ask.holdHead }),
         record: ask.record,
       }),
     );

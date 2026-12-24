@@ -245,7 +245,9 @@ export class Renderer {
     const leaf = this.effectLeafOf(used, args);
     const first = args[0];
     if (leaf !== undefined && first !== undefined) return leaf(first, parent);
-    const memo = this.cacheGetMemo(used, args) ?? generatorMemoRead(call, this.env.bindings);
+    const memo =
+      this.cacheGetMemo(used, args) ??
+      generatorMemoRead(call, this.env.bindings, this.env.memoNames);
     if (memo !== undefined) return this.memoCall(memo, call);
     return this.cacheFlatMap(call) ?? this.plainCall(call, callee);
   }
