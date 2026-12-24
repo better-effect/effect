@@ -55,7 +55,7 @@ function markerOf(folder: string): string {
 }
 
 export function longSleep(folder: string): readonly [string, string, string] {
-  return ['sleep', '600', markerOf(folder)];
+  return ['sleep', '90', markerOf(folder)];
 }
 
 function commandOf(pid: number): string {
