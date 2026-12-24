@@ -115,6 +115,7 @@ export type { PatchSink, ScratchSaveInput, ScratchSaved } from './scratch-save.t
 export { operationReason } from './operation.ts';
 export { isTidyCandidate, sliceFrom } from './tidy-slice.ts';
 export type { TidyShape, TidySlice } from './tidy-slice.ts';
+export type { AsidePrune } from './leftover-aside-prune.ts';
 export { noteTidy } from './tidy-note.ts';
 export type { TidyNote, TidyNoter, TidyOutcome } from './tidy-note.ts';
 export { headIsOnlyMainMerge } from './main-merge.ts';

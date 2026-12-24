@@ -13,6 +13,7 @@ import { sameSha, attemptGit } from '@better-effect/zf-model';
 import { NETWORK_WAITS_MS, retryGit, tryGitAgain } from './git-retry.ts';
 import { tryMerge } from './main-merge.ts';
 import type { MergedMain } from './main-merge.ts';
+import { asideAt, setAside } from './leftover-aside.ts';
 import { divergedRemoteOf } from './leftover-diverged.ts';
 import { readLeftovers, resumedAfterMerges } from './leftover.ts';
 import type { LeftoverRead } from './leftover.ts';
@@ -56,6 +57,7 @@ function continuedOf(git: GitPort, input: FactsInput): Op<Continued | undefined,
       if (!nameMatches(input.state, input.issue, name)) continue;
       const mark = await ctx.use(git.readWorktreeMark(tree.path));
       if (mark !== input.continues.runId) continue;
+      if ((await ctx.use(asideAt(git, tree.path))) !== undefined) continue;
       const busy = await ctx.use(git.processesIn(tree.path));
       if (busy.length === 0) {
         return { path: tree.path, name, branch: tree.branch };
@@ -206,6 +208,7 @@ function reuseOrFresh(
     const why = await ctx.use(remoteRefused(git, plan));
     if (why === undefined) return ctx.use(reuseWorktree(git, input, plan));
     if (plan.fallback === undefined) return failed('worktree-add-failed', why, undefined);
+    await ctx.use(setAside(git, plan.path, why));
     const made = await ctx.use(makeWorktree(git, lock, { ...input, plan: plan.fallback }));
     return made.kind === 'made'
       ? { ...made, aside: { path: plan.path, name: plan.name, why } }

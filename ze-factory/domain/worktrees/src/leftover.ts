@@ -5,6 +5,9 @@ import type { WorkState } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { candidateOf, inspectedCandidate, nameOf } from './leftover-candidate.ts';
 import type { Candidate } from './leftover-candidate.ts';
+import { asideAt } from './leftover-aside.ts';
+import { pruneAside } from './leftover-aside-prune.ts';
+import type { AsidePrune } from './leftover-aside-prune.ts';
 import { chosenLeftover } from './leftover-diverged.ts';
 import { removeEmpty } from './leftover-remove.ts';
 import type { RemoveScope } from './leftover-remove.ts';
@@ -38,6 +41,7 @@ export interface PruneInput {
   readonly root: string;
   readonly keep: ReadonlySet<string>;
   readonly kept?: Pruned[];
+  readonly aside?: AsidePrune;
 }
 export interface LeftoverRead {
   readonly resumed: Resumed | undefined;
@@ -97,6 +101,7 @@ function foundOf(
       const name = nameOf(entry.path);
       if (entry.path !== `${target.root}/${name}`) continue;
       if (!nameFits(target.state, target.issue, name)) continue;
+      if ((await ctx.use(asideAt(git, entry.path))) !== undefined) continue;
       const candidate = await ctx.use(
         candidateOf(git, scope, {
           entry,
@@ -223,19 +228,34 @@ function readLeftover(
   });
 }
 
+function pruneWork(
+  git: GitPort,
+  scope: LeftoverScope,
+  found: Candidate,
+  aside: AsidePrune | undefined,
+): Op<Pruned | undefined> {
+  return op('prune-leftover-with-work')(async (ctx) => {
+    const { path } = found.entry;
+    const end =
+      aside === undefined ? undefined : await ctx.use(pruneAside(git, scope, aside, found));
+    if (end?.kind === 'removed') return { path, name: found.name, why: end.why };
+    if (end?.kind === 'kept') noteTidy(scope, { path, outcome: 'kept-dirty', why: end.why });
+    else noteWork(scope, found);
+    return undefined;
+  });
+}
+
 function pruneOne(
   git: GitPort,
   scope: LeftoverScope,
   entry: WorktreeEntry,
-  kept?: Pruned[],
+  input: Pick<PruneInput, 'kept' | 'aside'>,
 ): Op<Pruned | undefined> {
+  const { kept, aside } = input;
   return op('prune-one-leftover')(async (ctx) => {
     const candidate = await ctx.use(readLeftover(git, scope, entry, kept));
     if (candidate === undefined) return undefined;
-    if (holdsWork(candidate.work)) {
-      noteWork(scope, candidate);
-      return undefined;
-    }
+    if (holdsWork(candidate.work)) return ctx.use(pruneWork(git, scope, candidate, aside));
     if ((await ctx.use(idleOf(git, scope, entry, candidate.mark))) === undefined) return undefined;
     const gone = await ctx.use(removeEmpty(git, scope, candidate, kept));
     if (gone === undefined) {
@@ -257,7 +277,7 @@ export function pruneLeftovers(
       const name = nameOf(entry.path);
       if (issueOfName(name) === undefined || entry.path !== `${input.root}/${name}`) continue;
       if (input.keep.has(entry.path)) continue;
-      const gone = await ctx.use(pruneOne(git, scope, entry, input.kept));
+      const gone = await ctx.use(pruneOne(git, scope, entry, input));
       if (gone !== undefined) pruned.push(gone);
     }
     return pruned;

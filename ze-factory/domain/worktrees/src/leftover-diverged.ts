@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit, startedAtOf } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
+import { setAside } from './leftover-aside.ts';
 import type { Candidate } from './leftover-candidate.ts';
 import type { Pruned, Resumed } from './worktree-plan.ts';
 
@@ -62,6 +63,7 @@ export function chosenLeftover(
     for (const candidate of newestFirst) {
       const why = await ctx.use(asideWhyOf(git, candidate, at));
       if (why === undefined) return candidate;
+      await ctx.use(setAside(git, candidate.entry.path, why));
       input.kept.push({ path: candidate.entry.path, name: candidate.name, why });
     }
     return undefined;

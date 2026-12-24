@@ -240,7 +240,7 @@ describe('diverged leftover: unit tests generated from this BDD description: Giv
         },
       ],
     });
-    expect(git.calls).toStrictEqual([]);
+    expect(git.calls.map((call) => call.method)).toStrictEqual(['writeGitFile']);
     expect((await chosen(git, [candidateOf({ behind: 0 })], true)).name).toBe('red-12');
   });
 });
