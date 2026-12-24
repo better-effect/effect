@@ -158,13 +158,13 @@ function runBaseline(
       return;
     }
     if (setup.ioFile !== undefined) {
-      for (let index = 0; index < setup.operations; index += 1) {
-        const value = await readBytes(setup.ioFile.file, taskSignal);
-        const failure = errorOf(value);
-        if (failure !== undefined) failures.baseline ??= failure;
-        else if (value.kind === 'ok')
-          failures.baseline ??= checkValue(pair, value.value, setup.expected);
-      }
+      const sample = await runFileCall(async () => {
+        for (let index = 0; index < setup.operations; index += 1) {
+          const value = await readBytes(setup.ioFile.file, taskSignal);
+          failures.baseline ??= checkValue(pair, value, setup.expected);
+        }
+      });
+      failures.baseline ??= errorOf(sample);
     }
   });
 }

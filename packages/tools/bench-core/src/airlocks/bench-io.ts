@@ -299,17 +299,12 @@ export async function makeIoFile(
 export async function readBytes(
   file: string,
   signal: AbortSignal,
-): Promise<Result<number, BenchError>> {
-  const result = await runOp(door(async () => (await readFile(file, { signal })).byteLength));
-  if (result.kind === 'ok') return ok(result.value);
-  return err(errorOf(result) ?? new BenchError({ message: 'could not read the benchmark file' }));
+): Promise<number> {
+  return (await readFile(file, { signal })).byteLength;
 }
 
 export function readBytesOp(makeOp: CoreRuntime['op'], file: string): Op<number> {
-  return makeOp('bench-read')(async ({ signal }) => {
-    const result = await readBytes(file, signal);
-    return result.kind === 'ok' ? result.value : 0;
-  });
+  return makeOp('bench-read')(async ({ signal }) => await readBytes(file, signal));
 }
 
 export async function removeIoDirectory(directory: string): Promise<Result<void, BenchError>> {
