@@ -61,7 +61,7 @@ describe('the generators key of the config: unit tests generated from this BDD d
       'tools/config/lint/scopes.ts',
       'packages/lint/src/lint.plugin.ts',
       'packages/tools/lint-config/src/discover.ts',
-      'tools/scripts/changed-lint-public.ts',
+      'tools/any-folder/changed-lint-public.ts',
       'pnpm-workspace.yaml',
       'packages/tools/new-tool/package.json',
       'ze-factory/domain/new-domain/package.json',

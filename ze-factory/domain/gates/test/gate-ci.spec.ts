@@ -86,7 +86,7 @@ describe('gates of the CI jobs: unit tests generated from this BDD description: 
 
   it('[GCI-04] a format error of RED names the file (invalid)', async () => {
     const stdout = logOf(['tools:format-check'], {
-      'tools:format-check': 'tools/scripts/test/plan-readers.spec.ts (4ms)',
+      'tools:format-check': 'packages/a/test/plan-readers.spec.ts (4ms)',
     });
     const { result } = await gate({ input: RED, rules: failing(RED_REPOSITORY_COMMAND, stdout) });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'red-repository' });
