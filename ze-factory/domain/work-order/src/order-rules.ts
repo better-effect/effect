@@ -46,16 +46,8 @@ const RULES_BEFORE_HOST: readonly string[] = Object.freeze([
   'Give a token to no command. A worker session has no token.',
 ]);
 
-const RESULT_RULE =
-  'Write `result.json.tmp`. Run `pnpm check-result <path of result.json.tmp>`: it runs the schema and effect rules of the intake with no network and writes nothing. Fix each problem it names. When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check: the agent-director checks the result at the intake and sends each problem back. This is no reason to end as blocked. Then rename it to `result.json`. Then end the turn.';
-const RESULT_RULE_CHECKED =
-  'Write `result.json.tmp`, rename it to `result.json`, then end the turn. The agent-director checks the result at the intake and sends each problem back.';
-
-const RESULT_FOR: Readonly<Record<OrderKind, string>> = Object.freeze({
-  write: RESULT_RULE,
-  review: RESULT_RULE_CHECKED,
-  read: RESULT_RULE_CHECKED,
-});
+export const RESULT_RULE =
+  'Write each body file, then `result.json` in one write as the last file, then end the turn. The agent-director checks the result at the intake and sends each problem back.';
 
 const FIRST_RULE: Readonly<Record<OrderKind, string>> = Object.freeze({
   write: WRITE_FIRST_RULE,
@@ -113,6 +105,6 @@ export function orderRulesOf(
       : [editing ? codeTreeRuleOf(worktreePath) : mainCloneRuleOf(worktreePath)]),
     ...hostRules,
     editing ? CODE_GATES_RULE : TEST_RULE[kind],
-    RESULT_FOR[kind],
+    RESULT_RULE,
   ]);
 }

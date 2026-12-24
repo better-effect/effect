@@ -1,6 +1,7 @@
 import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { attemptGit } from '@better-effect/zf-model';
 import type { ItemSnapshot, OrderInput, QueueState, StateError } from '@better-effect/zf-model';
 import { collectInputs } from './inputs-collect.ts';
 import { questionCacheOf } from './next-question.ts';
@@ -21,7 +22,7 @@ import { treeOf } from './tree-prepare.ts';
 import type { Collect, Tree } from './tree-prepare.ts';
 import { routeInputOf, routeOf } from './route.ts';
 import type { RouteResult } from './route.ts';
-import { markersOf, stageSinceOf } from '@better-effect/zf-process-rules';
+import { markerLookup, markersOf, stageSinceOf } from '@better-effect/zf-process-rules';
 import type { Marker } from '@better-effect/zf-process-rules';
 import { unknownCheckWords } from './snapshot.ts';
 import type { Claimed } from '@better-effect/zf-claims';
@@ -159,6 +160,7 @@ function collectOf(context: PrepareContext, input: Collecting): Collect {
     markers: input.markers,
     markerTexts: context.markerTexts,
     rows: context.rows,
+    codes: markerLookup(context.markerRows ?? new Map()),
     mainClone: context.mainClone,
     branch: input.branch,
     questionQueue: context.questionQueue,
@@ -197,7 +199,9 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
   return op<{ errors: StateError }>('finish-order')(async (ctx) => {
     const ready = await ctx.use(inputsOf(context, input));
     if (ready.kind === 'end') return ready.end;
+    const main = await ctx.use(attemptGit(context.git.revParse('origin/main', context.mainClone)));
     const order = orderOf({
+      originMain: main.ok ? main.value : undefined,
       context,
       claimed,
       snapshot,

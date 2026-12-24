@@ -323,7 +323,7 @@ const APPROVALS: Readonly<Partial<Record<WorkState, string>>> = Object.freeze({
   'plan-review':
     'To approve: the marker `verdict-approved` with the first line `VERDICT: APPROVED`, and the swap to `red` with the row `plan-approve` (to `green` with the row `plan-approve-no-red` when the plan lists no RED files).',
   'red-review':
-    'To approve: the marker `verdict-approved` with the first line `VERDICT: APPROVED`, then `edit-pr-body` with the line `RED-SHA: <sha>`, then the swap to `green` with the row `tests-approve`.',
+    'To approve: the marker `verdict-approved` with the first line `VERDICT: APPROVED`, then `edit-pr-body` with the whole body of `inputs/pr.json` where line 2 is `RED-SHA: <the sha of your verdict>`, then the swap to `green` with the row `tests-approve`.',
   'code-review':
     'To approve: the marker `verdict-approved` with the first line `VERDICT: APPROVED`, then `verdict-status` with the state `success`, then `rerun-verdict`, then the swap to `merge` with the row `code-approve` and the release reason `waiting`.',
   merge:

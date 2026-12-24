@@ -67,6 +67,8 @@ export type {
   ReleasedMarker,
   TraceMarker,
 } from './markers.ts';
+export { codeText, docCodesOf, markerLookup, resolveCodes, spanOf } from './doc-codes.ts';
+export type { CodeLookup, CodeTag, DocCode } from './doc-codes.ts';
 export { STAGE_MARKER_KEYS, endedSinceOf, stageSinceOf } from './stage-since.ts';
 export { runRecordLines } from './run-record.ts';
 export type { RunRecordFacts, RunRecordLines } from './run-record.ts';

@@ -130,9 +130,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
     expect(text).toContain('- Stage label: `state:plan`');
     expect(text).toContain('- Failed checks: none. Checks that still run: 0');
-    expect(text).toContain(
-      '`/work/effect/.git/scratch/octo/mbp/mbp-worker-1@20261218T100000Z/inputs/issue.md`',
-    );
+    expect(text).toContain('- `inputs/issue.md`: the issue body');
   });
 
   it('[ADWX-06] a null newest marker prints none and no text holds null or undefined', () => {
@@ -416,25 +414,28 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     });
     expect(text).toContain('No effect is done');
   });
-  it('[ADWX-13] the answer part names the marker keys of the state, the relative body file and one example comment effect', () => {
-    const lines = orderWith({ state: 'plan' }).split('\n');
+  it('[ADWX-13] the answer part names the relative body file and prints the text of each marker of the state, a key with no text says so (valid, invalid)', () => {
+    const text = orderWith({
+      state: 'plan',
+      markerRows: [{ key: 'plan-ready', text: '`PLAN READY round=<r>`.' }],
+    });
+    const lines = text.split('\n');
     expect(lines).toContain(
-      '- A `comment` effect has `on`, `marker` and `bodyFile`. `marker` is a key from this list, never the text of a marker: criterion-reworded, naming-handled, naming-handled-none, needs-a-person, none, plan-files-added, plan-ready, question, settled, verified. The key `none` is for a comment that starts with no marker word.',
+      '- A `comment` effect has `on`, `marker` and `bodyFile`. `marker` is a key of the list "The markers of this state", never the text of a marker.',
     );
+    expect(lines).toContain('- `plan-ready`: `PLAN READY round=<r>`.');
+    expect(lines).toContain('- `none`: a comment that starts with no marker word.');
     expect(lines).toContain(
-      '- `bodyFile` is a path relative to the run folder, for example `bodies/settled.md`. The first line of that file is the text that `ai-sdlc/common-knowledge/tracker/markers.md` gives for the key.',
+      '- `verified`: this order holds no text. Read the row of the key in the markers file.',
     );
-    expect(lines).toContain(
-      '- Example of a comment effect: `{"kind":"comment","on":"issue","marker":"settled","bodyFile":"bodies/settled.md"}`. The file `bodies/settled.md` starts with the line `SETTLED by DL-27: answer-plan-findings` and holds the text of the comment below it.',
-    );
+    expect(text).not.toContain('tracker/markers.md');
   });
 
   it('[ADWX-14] the marker keys follow the state: a review state lists the verdict keys and no ready key', () => {
-    const line = orderWith({ state: 'plan-review' })
-      .split('\n')
-      .find((each) => each.startsWith('- A `comment` effect has'));
-    expect(line).toContain('verdict-approved, verdict-changes-requested');
-    expect(line).not.toContain('plan-ready');
+    const text = orderWith({ state: 'plan-review' });
+    expect(text).toContain('- `verdict-approved`: ');
+    expect(text).toContain('- `verdict-changes-requested`: ');
+    expect(text).not.toContain('- `plan-ready`: ');
   });
 
   it('[ADWX-15] every state but decide says that a needs-input result holds no effect, and decide says the pick instead', () => {
@@ -603,35 +604,57 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
   });
 
-  it('[ADWX-50] the answer part gives the check command with the main clone and the run folder of the order, and says what it does not check (valid)', () => {
-    const order = sampleOrder();
-    const text = orderWith({});
-    const part = text.slice(text.indexOf('## How you answer'));
-    expect(part).toContain(
-      `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good.`,
-    );
-    expect(part).toContain(
-      'It does not check marker fields, targets, the push or the gates: the agent-director does.',
-    );
-    expect(part).toContain(
-      'When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check',
-    );
-    expect(part).toContain('This is no reason to end as blocked.');
-    expect(part.indexOf('check-result')).toBeLessThan(part.indexOf('- `version` 1'));
+  it('[ADWX-50] the answer part of every kind tells the model to write the result in one write as the last file, with no temporary file, no rename, no check command and no schema file (valid)', () => {
+    for (const patch of [{}, { worktree: null }, { allowedEffects: ['comment'] }] as const) {
+      const text = orderWith(patch);
+      expect(text).toContain(
+        `Write each body file first. Then write \`${sampleOrder().resultFile}\` in one write, as the last file. Then end your turn. The agent-director checks the file at the intake`,
+      );
+      for (const gone of ['result.json.tmp', 'rename', 'check-result', 'result.schema.json']) {
+        expect(text).not.toContain(gone);
+      }
+    }
   });
 
-  it('[ADWX-51] the answer part lists the requests run-tests and run-target; a review or read order has no check-result command in its answer part and a write order keeps it (valid, invalid)', () => {
+  it('[ADWX-51] the answer part lists the requests run-tests and run-target (valid)', () => {
     const write = orderWith({});
     const part = write.slice(write.indexOf('## How you answer'));
     expect(part).toContain('`run-tests` with `specs`');
     expect(part).toContain('`run-target` with `target`');
-    for (const patch of [{ worktree: null }, { allowedEffects: ['comment'] }] as const) {
-      const text = orderWith(patch);
-      const answer = text.slice(text.indexOf('## How you answer'));
-      expect(answer).not.toContain('check-result');
-      expect(answer).toContain('checks the file at the intake');
-    }
-    expect(part).toContain('check-result');
+  });
+
+  it('[ADWX-53] the facts name the sha of origin/main, and the sha of the main clone when it stands elsewhere; an order with no such field has no line (valid, invalid)', () => {
+    const order = sampleOrder();
+    expect(orderWith({ originMain: order.mainSha }).split('\n')).toContain(
+      `- \`origin/main\`: \`${order.mainSha}\``,
+    );
+    expect(orderWith({ originMain: 'f'.repeat(40) })).toContain(
+      `- \`origin/main\`: \`${'f'.repeat(40)}\`. The main clone stands on \`${order.mainSha}\``,
+    );
+    expect(orderWith()).not.toContain('- `origin/main`: ');
+  });
+
+  it('[ADWX-54] an input shows its path in the run folder and its size, and a path outside the run folder stays whole (valid, exceptional)', () => {
+    const text = orderWith({
+      runDir: '/run',
+      inputs: [
+        { name: 'a.md', path: '/run/inputs/a.md', what: 'the a', bytes: 12 },
+        { name: 'b.md', path: '/elsewhere/b.md', what: 'the b' },
+      ],
+    });
+    expect(text).toContain('Each path is relative to the run folder `/run`.');
+    expect(text).toContain('- `inputs/a.md` (12 bytes): the a');
+    expect(text).toContain('- `/elsewhere/b.md`: the b');
+  });
+
+  it('[ADWX-55] a review order says that the director writes the independence and the author model, so that the model leaves both fields out (valid)', () => {
+    const base = sampleOrder();
+    const text = orderWith({
+      state: 'code-review',
+      facts: { ...base.facts, independence: 'cross-vendor' },
+    });
+    expect(text).toContain('leave both fields out');
+    expect(text).not.toMatch(/^stage=.*(?:independence|author-model)=/mu);
   });
 
   it('[ADWX-52] an order with a test report input tells the model to read it and to ask the director for other runs (valid)', () => {

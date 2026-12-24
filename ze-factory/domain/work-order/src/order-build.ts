@@ -24,6 +24,7 @@ import type {
   PullRequestPort,
 } from '@better-effect/zf-ports';
 import { failedChecksOf } from './failed-checks.ts';
+import { markerRowsOf } from './marker-lines.ts';
 import { RUNNING_EXCLUDED, STAGE_PREFIX } from './route.ts';
 import {
   frozenOf,
@@ -62,6 +63,7 @@ export interface PrepareContext extends OrderTuning {
   readonly hostRules: readonly string[];
   readonly base: BaseStand;
   readonly markerTexts: readonly MarkerText[];
+  readonly markerRows?: ReadonlyMap<string, string>;
   readonly rows: readonly TransitionRowView[];
   readonly slot: { readonly agentId: string; readonly model: string; readonly vendor: string };
   readonly lock: SerialLock;
@@ -83,6 +85,7 @@ export interface OrderParts {
   readonly entry: OrderEntry;
   readonly worktree: MadeTree | undefined;
   readonly inputs: readonly OrderInput[];
+  readonly originMain?: string | undefined;
 }
 
 const REVIEW_STATES: readonly WorkState[] = Object.freeze([
@@ -134,6 +137,17 @@ function factsOf(parts: OrderParts): OrderFacts {
   };
 }
 
+type Supplied = Pick<WorkOrder, 'originMain' | 'markerRows'>;
+
+function suppliedOf(parts: OrderParts): Supplied {
+  const { originMain, context, claimed } = parts;
+  const { markerRows } = context;
+  return {
+    ...(originMain === undefined ? {} : { originMain }),
+    ...(markerRows === undefined ? {} : { markerRows: markerRowsOf(claimed, markerRows) }),
+  };
+}
+
 export function orderOf(parts: OrderParts): WorkOrder {
   const { context, claimed, snapshot, markers, worktree } = parts;
   const { pull } = snapshot;
@@ -149,6 +163,7 @@ export function orderOf(parts: OrderParts): WorkOrder {
     repository: context.repository,
     mainClone: context.mainClone,
     mainSha: context.base.mainSha,
+    ...suppliedOf(parts),
     issue: { number: snapshot.issue.number, title: snapshot.issue.title, url: snapshot.issue.url },
     state: claimed.state,
     round: roundOf(claimed.state, markers),

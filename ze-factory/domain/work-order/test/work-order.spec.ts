@@ -235,6 +235,7 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
       },
     ]);
     expect(METHODS(b)).toContain('markWorktree');
+    expect(out.kind === 'ordered' ? out.order.originMain : '').toMatch(/^[0-9a-f]{40}$/u);
     expect(b.exec.calls).toHaveLength(5);
     expect(b.records).toStrictEqual(['red-12']);
     expect(out.kind === 'ordered' ? [out.step, out.order.entry] : []).toStrictEqual([

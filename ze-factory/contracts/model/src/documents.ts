@@ -133,10 +133,15 @@ export interface OrderFacts {
   readonly blockers: readonly OrderBlocker[];
   readonly continues: Continuation | null;
 }
+export interface OrderMarkerRow {
+  readonly key: string;
+  readonly text: string;
+}
 export interface OrderInput {
   readonly name: string;
   readonly path: string;
   readonly what: string;
+  readonly bytes?: number;
 }
 export interface GateFinding {
   readonly what: string;
@@ -188,6 +193,8 @@ export interface WorkOrder {
   readonly repository: string;
   readonly mainClone: string;
   readonly mainSha: string;
+  readonly originMain?: string;
+  readonly markerRows?: readonly OrderMarkerRow[];
   readonly issue: { readonly number: number; readonly title: string; readonly url: string };
   readonly state: WorkState;
   readonly round: number | null;

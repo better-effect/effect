@@ -12,6 +12,8 @@ import {
   writeInputs,
 } from '../src/inputs.ts';
 import type { InputFacts, TransitionRowView } from '../src/inputs.ts';
+import { markerLookup } from '@better-effect/zf-process-rules';
+import type { CodeLookup } from '@better-effect/zf-process-rules';
 import type { GitPort, TrackerPort } from '@better-effect/zf-ports';
 import { fakeGit, fakeTracker, SAMPLE_REPOSITORY, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import {
@@ -186,7 +188,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
     );
   });
 
-  it('[ADIN-05] writeInputs writes under the run folder and gives absolute paths back', async () => {
+  it('[ADIN-05] writeInputs writes under the run folder and gives absolute paths and sizes back', async () => {
     const files = memoryFolder();
     const refs = valueOf(
       await run(
@@ -197,8 +199,8 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       ),
     );
     expect(refs).toStrictEqual([
-      { name: 'issue.md', path: '/run/inputs/issue.md', what: 'the issue' },
-      { name: 'failed-logs/1.log', path: '/run/inputs/failed-logs/1.log', what: 'log' },
+      { name: 'issue.md', path: '/run/inputs/issue.md', bytes: 1, what: 'the issue' },
+      { name: 'failed-logs/1.log', path: '/run/inputs/failed-logs/1.log', bytes: 1, what: 'log' },
     ]);
     expect(files.texts.get('/run/inputs/issue.md')).toBe('T');
   });
@@ -577,6 +579,56 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       ),
     ).find((item) => item.name === 'failed-logs/123.log');
     expect(wide?.text).toBe(`${'z'.repeat(2000)} [cut]\nend`);
+  });
+
+  it('[ADIN-29] issue-comments.json leaves out the TRACE, CLAIM and RELEASED comments of a trusted author and says how many, and keeps a comment that only quotes one (valid, invalid)', () => {
+    const snapshot = itemOf({
+      issueComments: [
+        comment(1, 'CLAIM stage=red worker=octo/a/b'),
+        comment(2, 'TRACE worker=octo/a/b'),
+        comment(3, 'RELEASED stage=red worker=octo/a/b'),
+        comment(4, 'A finding\nTRACE worker=octo/a/b'),
+        comment(5, 'TRACED the cause to the parser'),
+      ],
+    });
+    const list = decideCommentFiles(snapshot, markersFor(snapshot));
+    const all = list.find((item) => item.name === 'issue-comments.json');
+    expect(all?.text).toContain('"totalCount": 2');
+    expect(all?.text).toContain('A finding');
+    expect(all?.text).toContain('TRACED the cause');
+    expect(all?.text).not.toContain('RELEASED stage');
+    expect(all?.what).toContain('3 comments of the runner (TRACE, CLAIM, RELEASED) are left out');
+    expect(list.find((item) => item.name === 'claim-markers.txt')?.text).toContain(
+      'RELEASED stage',
+    );
+    const none = decideCommentFiles(itemOf({ issueComments: [comment(4, 'text')] }), []);
+    expect(none[0]?.what).not.toContain('left out');
+  });
+
+  it('[ADIN-30] transitions.md resolves each marker code with the texts of the markers file and keeps a code with no text (valid, invalid)', () => {
+    const rows = [
+      {
+        key: 'a',
+        file: 'f',
+        from: ['green'],
+        to: 'plan',
+        event: '<fact>tracker.markers:conflict</fact> or <fact>tracker.markers:none-such</fact>',
+      },
+    ];
+    const text = (codes: CodeLookup | undefined): string =>
+      inputFilesOf({
+        state: 'green',
+        snapshot: itemOf({}),
+        queue: undefined,
+        markers: [],
+        rows,
+        codes,
+        failedLogs: new Map(),
+        diff: undefined,
+      }).find((item) => item.name === 'transitions.md')?.text ?? '';
+    const known = text(markerLookup(new Map([['conflict', '`MERGE CONFLICT`.']])));
+    expect(known).toContain('on `MERGE CONFLICT` or <fact>tracker.markers:none-such</fact>');
+    expect(text(undefined)).toContain('<fact>tracker.markers:conflict</fact>');
   });
 
   it('[ADIN-20] a marker comment of an untrusted author is not in markers.txt or claim-markers.txt, and issue-comments.json shows it with trusted false (invalid)', () => {

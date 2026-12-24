@@ -9,7 +9,7 @@ import type {
   MergeQueuePort,
   PullRequestPort,
 } from '@better-effect/zf-ports';
-import type { Marker, MarkerText } from '@better-effect/zf-process-rules';
+import type { CodeLookup, Marker, MarkerText } from '@better-effect/zf-process-rules';
 import { logTail } from './input-cut.ts';
 import { failedRuns, inputFilesOf } from './inputs.ts';
 import type { DiffRead, InputFile, TransitionRowView } from './inputs.ts';
@@ -31,6 +31,7 @@ export interface CollectInput {
   readonly markers: readonly Marker[];
   readonly markerTexts: readonly MarkerText[];
   readonly rows: readonly TransitionRowView[];
+  readonly codes?: CodeLookup | undefined;
   readonly mainClone: string;
   readonly branch: string;
   readonly questionQueue: number;

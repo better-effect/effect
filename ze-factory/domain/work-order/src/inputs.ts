@@ -13,10 +13,19 @@ import type {
 import { LINKED_FILE, LINKED_WHAT } from './linked-issues.ts';
 import type { GroupFacts } from './queue-group.ts';
 import { loggedFailures } from './failed-checks.ts';
-import type { Marker } from '@better-effect/zf-process-rules';
+import { resolveCodes } from '@better-effect/zf-process-rules';
+import type { CodeLookup, Marker } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checkStateOf } from './snapshot.ts';
-import { cutJSONList, cutNote, cutTail, LIST_NOTE, shortened } from './input-cut.ts';
+import {
+  byteLength,
+  cutJSONList,
+  cutNote,
+  cutTail,
+  LIST_NOTE,
+  shortened,
+  workComments,
+} from './input-cut.ts';
 import { INPUT_FILE_LIMIT } from './input-bounds.ts';
 import { HISTORY_FILE, HISTORY_WHAT, THREADS_FILE, THREADS_WHAT } from './thread-inputs.ts';
 import { NEXT_QUESTION_FILE, NEXT_QUESTION_WHAT } from './next-question.ts';
@@ -49,6 +58,7 @@ export interface InputFacts {
   readonly queue: QueueState | undefined;
   readonly markers: readonly Marker[];
   readonly rows: readonly TransitionRowView[];
+  readonly codes?: CodeLookup | undefined;
   readonly failedLogs: ReadonlyMap<number, string>;
   readonly diff: DiffRead | undefined;
   readonly group?: GroupFacts | undefined;
@@ -108,7 +118,8 @@ export function decideCommentFiles(
   snapshot: ItemSnapshot,
   markers: readonly Marker[],
 ): readonly InputFile[] {
-  const comments = snapshot.issueComments.map((c) => ({
+  const work = workComments(snapshot.issueComments);
+  const comments = work.kept.map((c) => ({
     id: c.id,
     url: c.url,
     author: c.author,
@@ -128,7 +139,7 @@ export function decideCommentFiles(
   return [
     file(
       'issue-comments.json',
-      ISSUE_COMMENTS_WHAT,
+      `${ISSUE_COMMENTS_WHAT}${work.note}`,
       json(cutJSONList('comments', comments, shortened).value),
     ),
     file(
@@ -199,12 +210,18 @@ function diffFiles(diff: DiffRead | undefined): readonly InputFile[] {
     : [file('files-changed.txt', what, `not readable: ${diff.text}\n`)];
 }
 
-function transitionsFile(state: WorkState, rows: readonly TransitionRowView[]): InputFile {
+function transitionsFile(
+  state: WorkState,
+  rows: readonly TransitionRowView[],
+  codes: CodeLookup = () => undefined,
+): InputFile {
   const own = rows.filter((row) => row.from.includes(state));
-  const body = own.map(
-    (row) =>
+  const body = own.map((row) =>
+    resolveCodes(
       row.text ??
-      `- ${row.key}: ${row.from.join(', ')} to ${row.to}${row.event === undefined ? '' : ` on ${row.event}`}`,
+        `- ${row.key}: ${row.from.join(', ')} to ${row.to}${row.event === undefined ? '' : ` on ${row.event}`}`,
+      codes,
+    ),
   );
   return file(
     'transitions.md',
@@ -223,7 +240,7 @@ function branchFiles(facts: InputFacts): readonly InputFile[] {
 export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
   const { state, snapshot } = facts;
   const deps = file('dependencies.json', 'The blockers of the issue.', json(snapshot.blockers));
-  const transitions = transitionsFile(state, facts.rows);
+  const transitions = transitionsFile(state, facts.rows, facts.codes);
   const linked = facts.linked === undefined ? [] : [file(LINKED_FILE, LINKED_WHAT, facts.linked)];
   const history =
     facts.history === undefined ? [] : [file(HISTORY_FILE, HISTORY_WHAT, facts.history)];
@@ -291,6 +308,7 @@ export function writeInputs(
       refs.push({
         name: item.name,
         path,
+        bytes: byteLength(cut.text),
         what: cut.truncated ? `${item.what}${cutNote(cut.left)}` : item.what,
       });
     }

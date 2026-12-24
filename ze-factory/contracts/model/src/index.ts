@@ -208,6 +208,7 @@ export type {
   OrderEntry,
   OrderFacts,
   OrderInput,
+  OrderMarkerRow,
   PullCheck,
   PullSnapshot,
   GroupRun,

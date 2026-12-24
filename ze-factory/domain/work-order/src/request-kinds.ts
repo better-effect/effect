@@ -36,6 +36,7 @@ export interface RequestContext extends OrderTuning {
   readonly builtFiles: readonly string[];
   readonly questionQueue: number;
   readonly markerTexts: readonly MarkerText[];
+  readonly markerRows?: ReadonlyMap<string, string>;
   readonly rows: readonly TransitionRowView[];
   readonly signal: StopSignal;
   readonly now: () => number;

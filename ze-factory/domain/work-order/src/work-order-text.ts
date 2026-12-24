@@ -5,13 +5,19 @@ import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
 import { evidenceLines, exampleLines, swapExampleOf } from './result-example.ts';
 import { BODY_MAX } from './result-files.ts';
-import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
+import { routeSteps } from '@better-effect/zf-process-rules';
 import { PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
-import { DATA_RULE, orderKindOf } from './order-rules.ts';
+import { DATA_RULE } from './order-rules.ts';
+import { markerLines } from './marker-lines.ts';
 import { TEST_REPORT_FILE } from './test-report.ts';
 import { threadLines } from './thread-lines.ts';
 
 const NONE = 'none';
+
+function inRunFolder(order: WorkOrder, path: string): string {
+  const folder = `${order.runDir}/`;
+  return path.startsWith(folder) ? path.slice(folder.length) : path;
+}
 
 function oneLine(text: string): string {
   return text.replaceAll(/\s+/gu, ' ').replaceAll('`', "'").trim();
@@ -32,6 +38,11 @@ function whoLines(order: WorkOrder): readonly string[] {
     `You are worker ${order.agentId}, model ${order.model}, vendor ${order.vendor}. This is run ${order.runId} on issue #${String(order.issue.number)} "${titleLine(order.issue.title)}" (${order.issue.url}) of ${order.repository}, state \`${order.state}\`, round ${round}.`,
     'The agent-director claimed this item for you and beats the claim while you work. It posts nothing that your result file does not ask for.',
   ];
+}
+
+function inputLine(order: WorkOrder, input: OrderInput): string {
+  const size = input.bytes === undefined ? '' : ` (${String(input.bytes)} bytes)`;
+  return `- \`${inRunFolder(order, input.path)}\`${size}: ${input.what}`;
 }
 
 function measured(order: WorkOrder): OrderInput | undefined {
@@ -131,6 +142,14 @@ function followUpLine(order: WorkOrder): string {
     : `- After your result the agent-director runs the gates of ${order.state}: ${names}. A failed gate or a refused effect comes back to you as a follow-up. These share at most ${max} follow-ups in one run.${ci} ${file}`;
 }
 
+function mainLine(order: WorkOrder): readonly string[] {
+  const { originMain } = order;
+  if (originMain === undefined) return [];
+  const clone =
+    originMain === order.mainSha ? '' : `. The main clone stands on \`${order.mainSha}\``;
+  return [`- \`origin/main\`: \`${originMain}\`${clone}`];
+}
+
 function factLines(order: WorkOrder): readonly string[] {
   const { facts } = order;
   const marker = facts.newestMarker;
@@ -143,6 +162,7 @@ function factLines(order: WorkOrder): readonly string[] {
     .join(', ');
   const lines = [
     `- Stage label: \`${facts.stageLabel}\``,
+    ...mainLine(order),
     `- ${newest}`,
     `- Merge state: ${facts.mergeState ?? NONE}`,
     `- Failed checks: ${failedChecksText(facts.failedChecks)}. Checks that still run: ${String(facts.runningChecks)}`,
@@ -150,7 +170,7 @@ function factLines(order: WorkOrder): readonly string[] {
   ];
   if (facts.independence !== null) {
     lines.push(
-      `- Independence of your review: ${facts.independence}. Write it as it stands into the third line of your verdict. The agent-director already judged who may review this item, with the caps of this run. Do not judge the vendor rule again, and do not refuse this review for its independence.`,
+      `- Independence of your review: ${facts.independence}. The agent-director writes it into the third line of your verdict, with \`author-model=\`: leave both fields out. A \`granted\` review names the link of the grant in the text of the verdict. The agent-director already judged who may review this item, with the caps of this run. Do not judge the vendor rule again, and do not refuse this review for its independence.`,
     );
   }
   if (facts.independence === 'waived') {
@@ -165,11 +185,10 @@ function factLines(order: WorkOrder): readonly string[] {
   return lines;
 }
 
-function commentLines(order: WorkOrder): readonly string[] {
+function commentLines(): readonly string[] {
   return [
-    `- A \`comment\` effect has \`on\`, \`marker\` and \`bodyFile\`. \`marker\` is a key from this list, never the text of a marker: ${allowedMarkersOf(order.state).join(', ')}. The key \`none\` is for a comment that starts with no marker word.`,
-    '- `bodyFile` is a path relative to the run folder, for example `bodies/settled.md`. The first line of that file is the text that `ai-sdlc/common-knowledge/tracker/markers.md` gives for the key.',
-    '- Example of a comment effect: `{"kind":"comment","on":"issue","marker":"settled","bodyFile":"bodies/settled.md"}`. The file `bodies/settled.md` starts with the line `SETTLED by DL-27: answer-plan-findings` and holds the text of the comment below it.',
+    `- A \`comment\` effect has \`on\`, \`marker\` and \`bodyFile\`. \`marker\` is a key of the list "The markers of this state", never the text of a marker.`,
+    '- `bodyFile` is a path relative to the run folder, for example `bodies/settled.md`. The first line of that file is the text of the key in the list below. The text of the comment stands below it.',
   ];
 }
 
@@ -216,17 +235,6 @@ function measureLines(order: WorkOrder): readonly string[] {
   ];
 }
 
-function checkLines(order: WorkOrder): readonly string[] {
-  if (orderKindOf(order) !== 'write') {
-    return [
-      'The agent-director checks the file at the intake: it prints each schema problem and each effect rule problem back to you in a follow-up. Run no command to check it.',
-    ];
-  }
-  return [
-    `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good. It does not check marker fields, targets, the push or the gates: the agent-director does. When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check: the agent-director checks the result at the intake and sends each problem back. This is no reason to end as blocked.`,
-  ];
-}
-
 function changeLines(order: WorkOrder): readonly string[] {
   const base = order.worktree?.baseSha;
   if (order.workflow === undefined || STAGES[order.state]?.code !== true || base === undefined) {
@@ -242,15 +250,14 @@ function answerLines(order: WorkOrder): readonly string[] {
   const lines = [
     '## How you answer',
     '',
-    `Write \`${order.runDir}/result.json.tmp\`, rename it to \`${order.resultFile}\`, then end your turn. The schema is \`${order.resultSchema}\`.`,
-    ...checkLines(order),
+    `Write each body file first. Then write \`${order.resultFile}\` in one write, as the last file. Then end your turn. The agent-director checks the file at the intake and sends each problem back in a follow-up. Run no command to check it.`,
     '',
     `- \`version\` 1, \`runId\` \`${order.runId}\`.`,
     '- `outcome` with `releaseReason`: `completed` with `done`; `handed-off` with `handoff` or `waiting`; `blocked` with `blocked`; `failed` with `stopped`; `paused` and `needs-input` with none.',
     '- `step`: the responsibility file that you worked in last, without `.md`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.',
     ...evidenceLines(order),
     `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. Never \`claim\`, \`released\` or \`trace\`.`,
-    ...commentLines(order),
+    ...commentLines(),
     ...swapLines(order),
     ...threadLines(order),
     ...directorLines(order),
@@ -274,7 +281,7 @@ function answerLines(order: WorkOrder): readonly string[] {
       `- Your first result has the outcome \`needs-input\` and exactly: one \`comment\` with the marker \`pick\`, one \`add-label\` \`picked-by:${order.vendor}\`, one request \`issue ${String(order.issue.number)}\`. The agent-director posts your pick, then gives you the comments of the issue. Your second result ends the run.`,
     );
   }
-  lines.push(followUpLine(order), ...exampleLines(order));
+  lines.push(followUpLine(order), ...markerLines(order), ...exampleLines(order));
   return lines;
 }
 
@@ -312,7 +319,13 @@ export function renderOrder(order: WorkOrder): string {
       '',
       ...(order.inputs.length === 0
         ? [NONE]
-        : [...order.inputs.map((input) => `- \`${input.path}\`: ${input.what}`), '', DATA_RULE]),
+        : [
+            `Each path is relative to the run folder \`${order.runDir}\`.`,
+            '',
+            ...order.inputs.map((input) => inputLine(order, input)),
+            '',
+            DATA_RULE,
+          ]),
       ...measureLines(order),
     ],
     ['', '## Rules', '', ...order.rules.map((rule, at) => `${String(at + 1)}. ${rule}`)],

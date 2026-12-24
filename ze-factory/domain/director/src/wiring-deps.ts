@@ -312,6 +312,7 @@ export function prepareContextOf(
     hostRules: c.core.workerRules,
     base: input.base,
     markerTexts: markerPrefixesOf(c.knowledge.markerTexts),
+    markerRows: c.knowledge.markerTexts,
     rows: c.knowledge.transitions,
     slot: {
       agentId: record?.agentId ?? '',
@@ -365,6 +366,7 @@ export function requestContextOf(
     builtFiles: c.plan.config.builtFiles,
     questionQueue: c.plan.config.questionQueue,
     markerTexts: markerPrefixesOf(c.knowledge.markerTexts),
+    markerRows: c.knowledge.markerTexts,
     rows: c.knowledge.transitions,
     signal,
     now: () => c.deps.clock.now(),

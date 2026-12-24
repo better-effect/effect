@@ -43,6 +43,27 @@ export function logTail(text: string): string {
     .join('\n');
 }
 
+const RUNNER_COMMENT: Readonly<RegExp> = Object.freeze(/^(?:TRACE|CLAIM|RELEASED) /u);
+
+export interface WorkComments<T> {
+  readonly kept: readonly T[];
+  readonly note: string;
+}
+
+export function workComments<T extends { readonly body: string; readonly trusted: boolean }>(
+  comments: readonly T[],
+): WorkComments<T> {
+  const kept = comments.filter((item) => !(item.trusted && RUNNER_COMMENT.test(item.body)));
+  const left = comments.length - kept.length;
+  return {
+    kept,
+    note:
+      left === 0
+        ? ''
+        : ` ${String(left)} comments of the runner (TRACE, CLAIM, RELEASED) are left out: they hold no work of the item.`,
+  };
+}
+
 export function shortened<T extends { readonly body: string }>(item: T): T {
   return { ...item, body: cutText(item.body, ITEM_BODY_CUT) };
 }
