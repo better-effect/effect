@@ -28,6 +28,9 @@ The text of the work order is in [work-order.md](work-order.md). Kind: V is a va
 | follow-up     | gate follow-up after effects of an earlier round        | I    | `gateEffectsText`                  | the first `<n>` effects are done and come first again           | ADWX-29B, GPD-05B |
 | follow-up     | refused follow-up                                       | I    | `refusedPart`, `effectsText`       | names the refused effect and the done effects                   | ADWX-11           |
 | follow-up     | gate follow-up with 25 findings                         | X    | `gatePart`                         | 20 shown and the count of the rest                              | ADWX-29           |
+| reports       | plan review or red review, patched plan run here        | V    | `planProofInputs`                  | `inputs/plan-proof.md` and `inputs/plan-proof.patch`            | ADPP-01..ADPP-04  |
+| reports       | no plan run, no patch, or a patch that is too large     | X    | `planProofInputs`                  | `plan-proof.md` says `none:` and why                            | ADPP-05, ADPP-06  |
+| requests      | `patch` names `inputs/plan-proof.patch`                 | V    | `namedPatch`                       | the text of that input is applied                               | ADPP-08, ADRR-17  |
 | reports       | red review with changed specs                           | V    | `specReports`, `runSpecs`          | `inputs/test-report.md` and one log per spec                    | ADSR-01, ADOR-01  |
 | reports       | red review after a GREEN commit                         | V    | `earlierRedSha`, `earlierRuns`     | a second section at the earlier RED READY commit                | ADSR-06, ADSR-08  |
 | reports       | spec missing, no rstest, failed run or timeout          | X    | `runSpec`                          | a note in the report, the order goes on                         | ADSR-04, ADSR-05  |
@@ -37,7 +40,7 @@ The text of the work order is in [work-order.md](work-order.md). Kind: V is a va
 | reports       | code review with a frozen commit                        | V    | `frozenDiffInput`                  | `inputs/frozen-diff.md` with the changed frozen paths and patch | ADFD-01, ADFD-02  |
 | reports       | code review with no frozen commit or a bad sha          | I    | `frozenDiffInput`                  | the file says why, no git call                                  | ADFD-03, ADFD-04  |
 | reports       | frozen commit or branch not local, or a git read fails  | X    | `frozenDiffInput`                  | the file says which commit is missing or why                    | ADFD-05, ADFD-06  |
-| rules         | review or read order says who runs commands             | V    | `REVIEW_TEST_RULE`                 | the director runs every command, no `check-result`              | ORK-05, ORK-06    |
+| rules         | review or read order says who runs commands             | V    | `REVIEW_TEST_RULE`                 | the director runs every command, one result rule for each kind  | ORK-05, ORK-06    |
 | requests      | `run-tests` with specs, `at`, `base` or `patch`         | V    | `gatherRun`, `runTreeOf`           | `test-report-r<n>.md` and the logs                              | ADRR-01, ADRR-14  |
 | requests      | `run-target` of an existing project                     | V    | `runTarget`                        | `target-runs/r<n>-<k>-<project>-<target>.log`                   | ADRR-07           |
 | requests      | path, commit, target or project that is not allowed     | I    | `runRequestProblemsOf`             | refused at the intake, follow-up with the allowed text          | RRU-02..RRU-06    |

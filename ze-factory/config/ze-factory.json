@@ -98,7 +98,17 @@
       "main-merge",
       "frozen-paths",
       "clean-room",
-      "vocabulary"
+      "vocabulary",
+      "lint-types"
+    ]
+  },
+  "sessionChecks": {
+    "enabled": false,
+    "width": 2,
+    "command": [
+      "node",
+      "--conditions=@better-effect/source",
+      "{mainClone}/ze-factory/apps/session-check/src/main.ts"
     ]
   },
   "healMainClone": false,

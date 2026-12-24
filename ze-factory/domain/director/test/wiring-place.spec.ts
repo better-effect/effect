@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { serialLock } from '@better-effect/zf-model';
+import { homeOf, jobFolderOf, jobsRootOf, serialLock } from '@better-effect/zf-model';
 import type { RunRecord, SlotRole } from '@better-effect/zf-model';
 import { roomPathOf, scratchRootOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
 import type { GitSeed } from '@better-effect/zf-testkit';
@@ -40,6 +40,7 @@ const FACTS: PlaceFacts = {
   nxCache: `${SAMPLE_MAIN_CLONE}/.nx/cache`,
   runDir: `${COMMON_DIR}/scratch/run-1`,
   scratchRoot: `${COMMON_DIR}/scratch/run-1.d`,
+  jobsRoot: '/home/octo/.better-effect/agent-director/jobs',
   worktree: TREE,
   gitDir: GIT_DIR,
 };
@@ -91,7 +92,7 @@ const OWN_TREE = {
   madeByThisRun: true,
 } as const;
 
-describe('wiring place: unit tests generated from this BDD description: Given a slot with a run, When the director builds the place of the harness, Then the root is the worktree of the run or a room that the director makes for an order with no worktree, the writable set is exactly the worktree, the run folder, the objects, refs and logs of the common git directory, the own git directory that the main clone lists for the worktree, the nx cache and the scratch root, or for a room the run folder, the nx cache and the scratch root, and the place is refused with a log event when a path is relative, when the git directory cannot be read or is not the one that the main clone lists, when a confined place has no git directory to guard, when the writable set holds the main clone or the common git directory, or when the room cannot be made, and the flag confine is true only for a worker order when the config sandboxWorkOrders is true, and a worker order with a work order digest gets the text reply place, in which the worktree of a red or green run is writable and no longer read only, with its .git file read only, while every other text reply order keeps the worktree read only (ADPL-25 to ADPL-29)', () => {
+describe('wiring place: unit tests generated from this BDD description: Given a slot with a run, When the director builds the place of the harness, Then the root is the worktree of the run or a room that the director makes for an order with no worktree, the writable set is exactly the worktree, the run folder, the objects, refs and logs of the common git directory, the own git directory that the main clone lists for the worktree, the nx cache and the scratch root, or for a room the run folder, the nx cache and the scratch root, and the place is refused with a log event when a path is relative, when the git directory cannot be read or is not the one that the main clone lists, when a confined place has no git directory to guard, when the writable set holds the main clone or the common git directory, or when the room cannot be made, and the flag confine is true only for a worker order when the config sandboxWorkOrders is true, and a worker order with a work order digest gets the text reply place, in which the worktree of a red or green run is writable and no longer read only, with its .git file read only, while every other text reply order keeps the worktree read only (ADPL-25 to ADPL-29), and the private job folder of the runner is below no writable folder, else the place is refused (ADPL-37, ADPL-38)', () => {
   it('[ADPL-01] a worktree order gets the exact writable set of the worktree, never the main clone and never the whole common git directory (valid)', async () => {
     const { c } = contextOf(runWith(OWN_TREE));
     const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
@@ -587,5 +588,39 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
       confine: true,
       textReply: true,
     });
+  });
+
+  it('[ADPL-37] the private job folder of the run is below no writable folder of a session, for a worktree order, a room order, a text reply and an order with no write limit (valid)', async () => {
+    const digest = 'd'.repeat(64);
+    const under = (folder: string, target: string): boolean =>
+      `${path.resolve(target)}/`.startsWith(`${path.resolve(folder)}/`);
+    for (const record of [
+      runWith(OWN_TREE),
+      runWith(null),
+      sampleRun({ worktree: OWN_TREE, orderDigest: digest }),
+    ]) {
+      for (const confine of [true, false]) {
+        const { c } = contextOf(record, {}, 'worker', confine);
+        const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
+        const jobs = jobFolderOf(homeOf(c.deps.env, c.deps.host.userHome), record.runId);
+        const roots = place === undefined ? [] : [place.root, ...place.writable];
+        expect(roots).toContain(record.runDir);
+        expect(roots.filter((folder) => under(folder, jobs))).toStrictEqual([]);
+      }
+    }
+  });
+
+  it('[ADPL-38] a writable folder that holds the private job folder, is it, or is inside it refuses the place, also when the home of the runner is inside the worktree (invalid)', () => {
+    const jobsRoot = jobsRootOf(`${TREE}/home`);
+    expect(placeOfFacts({ ...FACTS, jobsRoot }, undefined)).toStrictEqual({
+      kind: 'refused',
+      why: `the writable folder ${TREE} shares files with the private job folder ${jobsRoot}`,
+    });
+    for (const runDir of [FACTS.jobsRoot, `${FACTS.jobsRoot}/octo/mbp/w@1`]) {
+      expect(placeOfFacts({ ...FACTS, runDir }, undefined).kind).toBe('refused');
+    }
+    expect(placeOfFacts({ ...FACTS, runDir: `${FACTS.jobsRoot}-other` }, undefined).kind).toBe(
+      'ok',
+    );
   });
 });

@@ -28,7 +28,9 @@ export function readConfig(
       return ctx.fail(new UsageError({ message: `the config file ${file} does not exist` }));
     }
     const config = decodeConfig(text);
-    return config.kind === 'ok' ? config.value : ctx.fail(config.error);
+    if (config.kind !== 'ok') return ctx.fail(config.error);
+    deps.useLogin?.(config.value.github);
+    return config.value;
   });
 }
 

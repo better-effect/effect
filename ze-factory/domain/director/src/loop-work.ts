@@ -21,6 +21,7 @@ import { slotTask } from './loop-slot.ts';
 import { finishWaitOver } from './finish-retry.ts';
 import { noteStartTiming } from './start-timing.ts';
 import { coreHealthOf } from './watch.ts';
+import type { CoreHealth } from './watch.ts';
 
 const HEALTH_MISSED = 1;
 export const CLAIM_TICK_LIMIT_MS = 300_000;
@@ -195,18 +196,27 @@ function timeNow(context: LoopContext): number {
 }
 
 export function missedOf(state: DirectorState, memory: LoopMemory): number {
-  const live = new Set(state.slots.flatMap((slot) => (slot.run === null ? [] : [slot.run.runId])));
+  const live = new Map(
+    state.slots.flatMap((slot) => (slot.run === null ? [] : [[slot.run.runId, slot.phase]])),
+  );
   let missed = 0;
   for (const [runID, watch] of memory.watch) {
-    if (live.has(runID)) missed = Math.max(missed, watch.missedTicks);
-    else memory.watch.delete(runID);
+    const phase = live.get(runID);
+    if (phase === undefined) memory.watch.delete(runID);
+    else if (phase === 'running') missed = Math.max(missed, watch.missedTicks);
   }
   return missed;
+}
+
+function noteSilence(context: LoopContext, health: CoreHealth, missed: number): void {
+  if (health.kind !== 'silent' || !health.first) return;
+  context.deps.log.event({ event: 'core-silent', detail: { missedTicks: missed } });
 }
 
 export function healthStep(context: LoopContext, memory: LoopMemory): Op<string | undefined> {
   return op('loop-health')(async (task) => {
     const missed = missedOf(context.cell.get(), memory);
+    const moved = missed !== memory.missedTicks;
     memory.missedTicks = missed;
     if (missed < HEALTH_MISSED) {
       memory.coreDownSince = undefined;
@@ -225,9 +235,7 @@ export function healthStep(context: LoopContext, memory: LoopMemory): Op<string 
       coreDownMs,
       now,
     });
-    if (health.kind === 'silent' && health.first) {
-      context.deps.log.event({ event: 'core-silent', detail: { missedTicks: missed } });
-    }
+    if (moved) noteSilence(context, health, missed);
     if (health.kind !== 'core-down') return undefined;
     const seconds = Math.floor((now - (memory.coreDownSince ?? now)) / 1000);
     return `${context.core.name} does not answer: ${String(missed)} missed ticks, ${String(seconds)} s down`;

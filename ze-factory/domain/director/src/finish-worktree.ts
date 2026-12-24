@@ -10,6 +10,7 @@ import { runnerFileOf } from './finish-common.ts';
 import { patchSinkOf } from './scratch-patch-sink.ts';
 import {
   ROOM_FOLDER,
+  headIsOnlyMainMerge,
   hiddenReason,
   inspectWork,
   isBuildDaemon,
@@ -57,7 +58,11 @@ function unpushedReason(d: FinishDeps, run: RunRecord, path: string): Op<string 
     if (head.kind !== 'ok' || remote.kind !== 'ok' || !commits.ok) {
       return 'the commits could not be counted';
     }
-    return commits.count > 0 && remote.value !== head.value ? 'commits are not pushed' : undefined;
+    if (commits.count === 0 || remote.value === head.value) return undefined;
+    const branch = branchOf(run);
+    return (await ctx.use(headIsOnlyMainMerge(d.git, { path, branch })))
+      ? undefined
+      : 'commits are not pushed';
   });
 }
 

@@ -21,12 +21,12 @@ import {
   handleOf,
   keep,
   recordingRelease,
-  started,
   twoResources,
   usingBlock,
   withGates,
 } from './support/resource.ts';
 import type { Handle } from './support/resource.ts';
+import { started } from './support/started.ts';
 
 function reachable(outcome: Result<unknown, unknown>): unknown[] {
   const seen: unknown[] = [];
@@ -327,7 +327,7 @@ describe('core/resource', () => {
     expect(laterError.message).toBe('eb');
   });
 
-  it('[B-Scope-coreconc03-01] nothing is disposed twice when a cleanup of an earlier resource throws', async () => {
+  it('[B-Scope-coreconc03-01] nothing is disposed twice when the cleanup of the later resource throws', async () => {
     const log: string[] = [];
     const laterBroke = new Error('b-broke');
     let laterRuns = 0;

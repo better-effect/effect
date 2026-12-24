@@ -22,10 +22,7 @@ import type { World, WorldOverrides } from './check-world.ts';
 export const HC_VARIABLE = herdrHost.variables.command;
 export const CONFIG_FILE = '/cfg/agent-director.json';
 export const CODEX_MODELS = JSON.stringify({
-  models: [
-    { slug: 'gpt-6-luna', visibility: 'list' },
-    { slug: 'gpt-6-sol', visibility: 'list' },
-  ],
+  models: [{ slug: 'gpt-6-luna', visibility: 'list' }],
 });
 export const HARNESS_RULES: readonly ExecRule[] = [
   { match: ['claude', '--version'], output: { stdout: '2.1.352 (Claude Code)\n' } },
@@ -93,8 +90,12 @@ export function gateOf(over: {
 
 function readerOf(over: {
   readonly defaultBranch?: ContributeDeps['defaultBranch'];
-}): Pick<ContributeDeps, 'defaultBranch'> | Record<string, never> {
-  return over.defaultBranch === undefined ? {} : { defaultBranch: over.defaultBranch };
+  readonly useLogin?: ContributeDeps['useLogin'];
+}): Pick<ContributeDeps, 'defaultBranch' | 'useLogin'> {
+  return {
+    ...(over.defaultBranch === undefined ? {} : { defaultBranch: over.defaultBranch }),
+    ...(over.useLogin === undefined ? {} : { useLogin: over.useLogin }),
+  };
 }
 
 function settingsOf(settings: string | undefined): Readonly<Record<string, string>> {
@@ -128,6 +129,7 @@ export async function started(
     readonly userHome?: string;
     readonly exec?: ContributeDeps['exec'];
     readonly defaultBranch?: ContributeDeps['defaultBranch'];
+    readonly useLogin?: ContributeDeps['useLogin'];
   } = {},
 ): Promise<Started> {
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';

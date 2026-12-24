@@ -1,7 +1,8 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
+import { asRecord, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { createCoreImports, isFunctionNode, isOpBuild, opContextAt } from '../kit/core-ops.ts';
+import { floatingOwnedCall, isImportedOpBuild } from '../kit/core-callee.ts';
+import { createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -29,16 +30,6 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
     createOnce: (context) => {
       const core = createCoreImports(context);
 
-      const isContextUse = (call: NodeRecord): boolean => {
-        const access = opContextAt(call, core.names());
-        const callee = call['callee'];
-        return (
-          access !== undefined &&
-          isRecord(callee) &&
-          context.sourceCode.getText(asNode(callee)) === access.text
-        );
-      };
-
       const isDeferredCallback = (fn: NodeRecord): boolean => {
         const owner = parentOf(fn);
         const callee = owner?.['callee'];
@@ -63,7 +54,8 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
       };
 
       const isRunOrContextUse = (call: NodeRecord): boolean =>
-        core.isImported(call['callee'], 'run') || isContextUse(call);
+        core.isImported(call['callee'], 'run') ||
+        floatingOwnedCall(context.sourceCode, call, core.names()) === 'use';
 
       const isDetached = (call: NodeRecord): boolean => {
         const parent = parentOf(call);
@@ -71,7 +63,8 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
           const voided = parent?.['type'] === 'UnaryExpression' && parent['operator'] === 'void';
           return voided || inDeferredCallback(call);
         }
-        if (!isOpBuild(call, core.names()) || !inDeferredCallback(call)) return false;
+        if (!isImportedOpBuild(context.sourceCode, call, core.names())) return false;
+        if (!inDeferredCallback(call)) return false;
         return !(parent?.['type'] === 'CallExpression' && isRunOrContextUse(parent));
       };
 
