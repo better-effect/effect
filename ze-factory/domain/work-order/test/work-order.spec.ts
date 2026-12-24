@@ -223,8 +223,8 @@ async function prepare(
 const METHODS = (b: Bed): string[] => b.git.calls.map((call) => call.method);
 const ORDER_FILE = `${SAMPLE_RUN_DIR}/work-order.json`;
 
-describe('work-order: unit tests generated from this BDD description: Given a claimed item of one of the eight states and fakes for the tracker, git, exec and the run folder, When prepareOrder runs, Then the worktree is made and marked, the five commands run, the inputs and the order are written and the order passes the schema, a line with no model work returns its result with no worktree and no file, the rules of a read-only order and of a write order differ in rule 1, a failure keeps what was made, and a follow-up moves the old result aside', () => {
-  it('[ADWO-01] red with no branch: a new branch from origin/main, marked, five commands, the red route', async () => {
+describe('work-order: unit tests generated from this BDD description: Given a claimed item of one of the eight states and fakes for the tracker, git, exec and the run folder, When prepareOrder runs, Then the worktree is made and marked, the four commands run, the inputs and the order are written and the order passes the schema, a line with no model work returns its result with no worktree and no file, the rules of a read-only order and of a write order differ in rule 1, a failure keeps what was made, and a follow-up moves the old result aside', () => {
+  it('[ADWO-01] red with no branch: a new branch from origin/main, marked, four commands, the red route', async () => {
     const { b, out } = await prepare({ state: 'red' });
     expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
       {
@@ -235,7 +235,7 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
       },
     ]);
     expect(METHODS(b)).toContain('markWorktree');
-    expect(b.exec.calls).toHaveLength(5);
+    expect(b.exec.calls).toHaveLength(4);
     expect(b.records).toStrictEqual(['red-12']);
     expect(out.kind === 'ordered' ? [out.step, out.order.entry] : []).toStrictEqual([
       'in-red',
@@ -485,7 +485,7 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
   });
 
   it('[ADWO-19B] a build of the prepare that fails on a file of the branch gives the order with the fault as its first input and no prepare-failed, and a fault on no file of the branch still fails (valid, invalid)', async () => {
-    const build = 'pnpm nx run-many -t build -p lint';
+    const build = 'pnpm nx run-many -t build -p lint,core';
     const line =
       'test/guards.spec.ts(12,7): error TS2353: Object literal may only specify known properties';
     const holder: { files?: MemoryFolder } = {};
@@ -644,7 +644,7 @@ function leftoverGit(patch: {
 }
 
 describe('work-order leftover worktree: unit tests generated from this BDD description: Given a worktree that an earlier run of this runner left for the same item and state, When prepareOrder runs, Then a leftover with work is reused and the order and an input file tell the worker that it holds work of an earlier run, a leftover with no work is removed and logged and the worktree is made fresh with the base name, a worktree of another person is left alone, and a git error while it is inspected gives a fresh worktree with the next suffix', () => {
-  it('[ADWO-70] a leftover with a commit is reused: no add, the five commands run in it, the input file comes first, and the order text tells the worker to continue (valid)', async () => {
+  it('[ADWO-70] a leftover with a commit is reused: no add, the four commands run in it, the input file comes first, and the order text tells the worker to continue (valid)', async () => {
     const { b, out } = await prepare({
       state: 'red',
       git: leftoverGit({ mark: LEFTOVER_RUN, commits: 1 }),
@@ -652,7 +652,7 @@ describe('work-order leftover worktree: unit tests generated from this BDD descr
     expect(METHODS(b)).not.toContain('addWorktree');
     expect(METHODS(b)).not.toContain('removeWorktree');
     expect(b.records).toStrictEqual(['red-12']);
-    expect(b.exec.calls).toHaveLength(5);
+    expect(b.exec.calls).toHaveLength(4);
     expect(b.exec.calls.every((call) => call.cwd === LEFTOVER)).toBe(true);
     expect(out.kind === 'ordered' ? out.order.inputs[0]?.name : '').toBe('resumed-worktree.md');
     expect(out.kind === 'ordered' ? out.order.worktree?.path : '').toBe(LEFTOVER);
@@ -978,7 +978,7 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     });
   });
 
-  it('[ADWO-100] the limits and the prepare times of the context reach the order and the five commands (valid)', async () => {
+  it('[ADWO-100] the limits and the prepare times of the context reach the order and the four commands (valid)', async () => {
     const b = bed({ state: 'red' });
     const context: PrepareContext = {
       ...b.context,
@@ -991,7 +991,7 @@ describe('work-order tree facts: unit tests generated from this BDD description:
       gateRounds: 4,
     });
     expect(b.exec.calls.map((call) => call.timeout)).toStrictEqual([
-      60_000, 1_800_000, 1_800_000, 600_000, 300_000,
+      60_000, 1_800_000, 600_000, 300_000,
     ]);
   });
 
@@ -1078,7 +1078,7 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     };
     const out = valueOf(await run(prepareOrder(context, b.claimed)));
     expect(out.kind).toBe('ordered');
-    expect(b.exec.calls).toHaveLength(5);
+    expect(b.exec.calls).toHaveLength(4);
     expect(b.exec.calls.every((call) => call.cwd === RED_WORKTREE)).toBe(true);
     expect(METHODS(b)).not.toContain('addWorktree');
   });
@@ -1093,7 +1093,7 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     const out = valueOf(await run(prepareOrder(context, b.claimed)));
     expect(out.kind).toBe('ordered');
     expect(METHODS(b)).toStrictEqual(METHODS(plain.b));
-    expect(b.exec.calls).toHaveLength(5);
+    expect(b.exec.calls).toHaveLength(4);
   });
 
   it('[ADWO-106] an adopt port that fails after the mark ends the order as worktree-add-failed with its record and adds no second tree (exceptional)', async () => {
@@ -1145,7 +1145,7 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     const { b, out } = await prepare({ state: 'red' });
     expect(out.kind).toBe('ordered');
     expect('adopt' in b.context).toBe(false);
-    expect(b.exec.calls).toHaveLength(5);
+    expect(b.exec.calls).toHaveLength(4);
   });
 });
 
