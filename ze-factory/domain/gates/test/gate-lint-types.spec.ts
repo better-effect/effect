@@ -1,4 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
+import { op } from '@better-effect/kernel';
+import { ExecError } from '@better-effect/zf-model';
+import type { Exec } from '@better-effect/zf-ports';
 import { SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
 import { gatesFor, gatesLeftOut } from '../src/gate-parse.ts';
@@ -29,7 +32,7 @@ function failing(match: readonly string[], task: string, line: string): ExecRule
   return { match: [...match], output: { code: 1, stdout: failedLog(task, line) } };
 }
 
-describe('lint-types gate: unit tests generated from this BDD description: Given a green run whose list of local gates names lint-types, When the runner runs the gates, Then the format check, changed-lint, the lint and the type check run as short heavy jobs in two commands, a failure of either command is one follow-up with the failed tasks and the logs of both, a tool that gives no verdict is a fault of the runner, a pass is reused for the same head, and a run without the list leaves the gate to the preflight (GLT-01 to GLT-08)', () => {
+describe('lint-types gate: unit tests generated from this BDD description: Given a green run whose list of local gates names lint-types, When the runner runs the gates, Then the format check, changed-lint, the lint and the type check run as short heavy jobs in two commands, a failure of either command is one follow-up with the failed tasks and the logs of both, a tool that gives no verdict is a fault of the runner, a pass is reused for the same head, and a run without the list leaves the gate to the preflight a command over the time limit leaves the verdict to CI and keeps no pass, and a hung command is a fault of the runner (GLT-01 to GLT-10)', () => {
   it('[GLT-01] a green list with lint-types runs it after the vocabulary and before the preflight, and red and a run with no list do not have it (valid)', () => {
     expect(gatesFor('green', ['preflight', 'lint-types', 'vocabulary'])).toStrictEqual([
       'vocabulary',
@@ -88,18 +91,16 @@ describe('lint-types gate: unit tests generated from this BDD description: Given
     expect(result.kind === 'failed' ? result.cause : '').toContain('gate-tool-fault: lint-types');
   });
 
-  it('[GLT-06] a finding of one command wins over a time limit of the other, so the model can go on (exceptional)', async () => {
-    const late = await gate({ input: INPUT, rules: [{ match: AFFECTED, error: 'timeout' }] });
-    expect(late.result.kind === 'failed' ? late.result.cause : '').toContain('lint-types');
-    const both = await gate({
+  it('[GLT-06] a finding of one command wins over the time limit of the other, so the model can go on (exceptional)', async () => {
+    const { result } = await gate({
       input: INPUT,
       rules: [
         failing(REPOSITORY, 'tools:format-check', 'a.ts (4ms)'),
         { match: AFFECTED, error: 'timeout' },
       ],
     });
-    expect(both.result.kind).toBe('follow-up');
-    expect(logsOf(both.result)).toStrictEqual([REPOSITORY_LOG]);
+    expect(result.kind).toBe('follow-up');
+    expect(logsOf(result)).toStrictEqual([REPOSITORY_LOG]);
   });
 
   it('[GLT-07] the second run on the same head reuses the pass and starts no command (valid)', async () => {
@@ -121,5 +122,45 @@ describe('lint-types gate: unit tests generated from this BDD description: Given
     const result = await again({ ...made, input: { ...made.input, stopped } });
     expect(result).toStrictEqual({ kind: 'failed', cause: 'stopped-by-a-person' });
     expect(commands).toBe(1);
+  });
+
+  it('[GLT-09] a command over the time limit leaves the verdict to CI: the round passes with a note and one event, and no pass is kept (exceptional)', async () => {
+    const made = setup({
+      runner: RUNNER,
+      input: INPUT,
+      rules: [{ match: AFFECTED, error: 'timeout' }],
+    });
+    const first = await again(made);
+    expect(first.kind === 'pass' ? first.notes.join('; ') : '').toContain('so CI decides');
+    expect(made.log.events.filter((event) => event.event === 'gate-over-limit')).toStrictEqual([
+      {
+        slot: made.input.slot,
+        event: 'gate-over-limit',
+        detail: {
+          issue: made.input.issue,
+          gate: 'lint-types',
+          logs: ['lint-types'],
+          limitMinutes: 120,
+        },
+      },
+    ]);
+    const ran = made.exec.calls.length;
+    expect((await again(made)).kind).toBe('pass');
+    expect(made.exec.calls.slice(ran).map((call) => call.gate)).toStrictEqual([
+      'lint-types',
+      'lint-types',
+    ]);
+  });
+
+  it('[GLT-10] a command that hung stays a fault of the runner, because a hang is no large change (exceptional)', async () => {
+    const made = setup({ input: INPUT });
+    const exec: Exec = (input) =>
+      op<{ errors: ExecError }>('hanging-exec')(async (ctx) => {
+        if (input.args[1] !== 'affected') return ctx.use(made.exec(input));
+        const message = 'pnpm: hung: no process of its tree changed in 300000 ms';
+        return ctx.fail(new ExecError({ message, command: [input.command], reason: 'timeout' }));
+      });
+    const result = await again({ ...made, deps: { ...made.deps, exec } });
+    expect(result.kind === 'failed' ? result.cause : '').toContain('gate-tool-fault: lint-types');
   });
 });

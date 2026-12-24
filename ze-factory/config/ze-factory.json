@@ -173,7 +173,10 @@
   },
   "disk": { "minFreeGb": 20 },
   "git": { "callSeconds": 60, "fetchSeconds": 120, "pushMinutes": 30 },
-  "gates": { "preflight": { "limitMinutes": 120, "hangMinutes": 15 } },
+  "gates": {
+    "preflight": { "limitMinutes": 120, "hangMinutes": 15 },
+    "lint-types": { "limitMinutes": 10, "hangMinutes": 5 }
+  },
   "sessions": {
     "notReadySeconds": 300,
     "startSeconds": 120,
