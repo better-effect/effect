@@ -91,7 +91,7 @@ const reported = (
 
 const pinned = (id: Behaviour, entry: InvalidCase, what: string): InvalidCase => ({
   ...entry,
-  name: `[${id}][regression] ${BEHAVIOURS[id]} (invalid), ${what}`,
+  name: `[${id}][regression] ${what} (invalid)`,
 });
 
 const outside = (line: number, column: number, borders: string = DEFAULT_BORDERS) =>
@@ -222,7 +222,7 @@ const places: readonly InvalidCase[] = [
       lines(NAMESPACE, 'const { unwrap: open } = be;', 'export const delay = open(check(1));'),
       [outside(3, 22)],
     ),
-    'a namespace object pattern',
+    'unwrap destructured from a core namespace import is reported outside an edge',
   ),
   reported(
     'UE-06',
@@ -242,7 +242,7 @@ const places: readonly InvalidCase[] = [
   pinned(
     'UE-08',
     reported('UE-08', FILE, AIRLOCK_CALL, [AIRLOCK_AT]),
-    'inside an airlock callback',
+    'unwrap inside an airlock callback is reported with no suggestion',
   ),
 ];
 
