@@ -93,6 +93,7 @@ export interface Setup {
   readonly runner?: string | undefined;
   readonly tweak?: (git: FakeGit) => GitPort;
   readonly passes?: GatePassStore;
+  readonly mainSides?: GateDeps['mainSides'];
 }
 
 export interface Made {
@@ -139,6 +140,7 @@ export function setup(s: Setup = {}): Made {
     runner: s.runner,
     now: () => NOW,
     log,
+    ...(s.mainSides === undefined ? {} : { mainSides: s.mainSides }),
     remoteWaitsMs: [0, 0, 0],
     times: () => DEFAULT_GATE_TIMES,
   };
