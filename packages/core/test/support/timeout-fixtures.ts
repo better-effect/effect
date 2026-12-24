@@ -1,22 +1,15 @@
 import { expect } from '@rstest/core';
 import { op } from '../../../kernel/src/op.ts';
-import { run } from '../../../kernel/src/run.ts';
 import { TimeoutLimitError } from '../../../kernel/src/named-error.ts';
 import type { Result } from '../../../kernel/src/result.ts';
-import type { Op, RunContext } from '../../../kernel/src/types.ts';
+import type { Op } from '../../../kernel/src/types.ts';
 import { deferred } from '../../../kernel/test/support/deferred.ts';
 import type { Deferred } from '../../../kernel/test/support/deferred.ts';
 import { recordRejection } from '../../../kernel/test/support/native-concurrency.ts';
-import { early, flushAll, untilAborted } from '../../../kernel/test/support/ops.ts';
-import { settledProbe } from '../../../kernel/test/support/unhandled.ts';
+import { untilAborted } from '../../../kernel/test/support/ops.ts';
 
 export const SPEC_TIMEOUT_MS = 3000;
 export const TEN_TURNS = 10;
-
-export interface StartedRun<Value, Failure> {
-  readonly pending: Promise<Result<Value, Failure>>;
-  readonly probe: { readonly isDone: () => boolean };
-}
 
 export async function withGate(body: (gate: Deferred<undefined>) => Promise<void>): Promise<void> {
   const gate = deferred<undefined>();
@@ -25,15 +18,6 @@ export async function withGate(body: (gate: Deferred<undefined>) => Promise<void
   } finally {
     gate.resolve(undefined);
   }
-}
-
-export async function started<Value, Failure>(
-  target: Op<Value, Failure>,
-  ctx?: RunContext,
-): Promise<StartedRun<Value, Failure>> {
-  const pending = early(run(target, {}, ctx));
-  await flushAll();
-  return { pending, probe: settledProbe(pending) };
 }
 
 export function watching(ms: number, reasons: unknown[]): Op<void> {
