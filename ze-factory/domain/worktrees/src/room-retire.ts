@@ -44,6 +44,7 @@ function endOf(
     if (!inTime()) return { path, kind: 'left' };
     const own = await ctx.use(attemptGit(git.readWorktreeInstance(path)));
     if (!own.ok) return keptUnread(path, 'instance', own.detail);
+    if (own.value === undefined) return keptUnread(path, 'instance', 'the room names no instance');
     if (own.value !== instance) return undefined;
     if (!inTime()) return { path, kind: 'left' };
     const mark = await ctx.use(attemptGit(git.readWorktreeMark(path)));

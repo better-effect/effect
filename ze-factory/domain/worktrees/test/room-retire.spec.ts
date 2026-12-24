@@ -204,6 +204,20 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
     expect([...removals(broken), ...removals(unread)]).toStrictEqual([]);
   });
 
+  it('[ADRT-53] a room that names no instance is kept with the reason, and a room of another instance is skipped with no end (invalid)', async () => {
+    const unnamed = gitWith(['hd-worker-1'], { instances: {} });
+    expect(valueOf(await run(retireRooms(unnamed, serialLock(), inputOf())))).toStrictEqual([
+      {
+        path: FIRST,
+        kind: 'kept',
+        reason: `the instance of the room ${FIRST} cannot be read: the room names no instance`,
+      },
+    ]);
+    const foreign = gitWith(['hd-worker-1'], { instances: { [FIRST]: 'inst-b' } });
+    expect(valueOf(await run(retireRooms(foreign, serialLock(), inputOf())))).toStrictEqual([]);
+    expect([...removals(unnamed), ...removals(foreign)]).toStrictEqual([]);
+  });
+
   it.each([
     {
       by: 'a newer run',
