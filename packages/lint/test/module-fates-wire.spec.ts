@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { MAPPING, MODULE_FATES } from '../src/mapping.ts';
+import { fateOf, MAPPING, MODULE_FATES } from '../src/mapping.ts';
 import { migrateImportsRule } from '../src/rules/migrate-imports.ts';
 import { moduleFate } from '../src/rules/migrate-imports/support.ts';
 import { reportedDiagnostics } from './support/options.ts';
@@ -27,8 +27,9 @@ const UNMAPPED_EFFECT_MEMBER = [
 const RUNTIME_REWRITE =
   '`ManagedRuntime.unknownMember` has no automatic migration. Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`';
 
-const GENERAL_REWRITE =
-  '`Effect.unknownMember` has no automatic migration. Fix: Rewrite `Effect.unknownMember` by hand; see `#generators`';
+const EFFECT_TARGET = fateOf('Effect')?.target;
+
+const GENERAL_REWRITE = `\`Effect.unknownMember\` has no automatic migration. Fix: Rewrite \`Effect.unknownMember\` by hand. Replacement: ${String(EFFECT_TARGET)}; see \`#generators\``;
 
 function importMessages(source: string): readonly string[] {
   return reportedDiagnostics('migrate-imports', migrateImportsRule, source, 'src/runtime.js').map(
@@ -69,7 +70,8 @@ describe('the ManagedRuntime module fate', () => {
     expect(importMessages(MAPPED_RUNTIME_MEMBER)).toStrictEqual([]);
   });
 
-  it('[MF-06] an unmapped member of another module keeps the general hand rewrite', () => {
+  it('[MF-06] an unmapped member of another module is told the replacement of its module', () => {
+    expect(EFFECT_TARGET).toBeDefined();
     expect(importMessages(UNMAPPED_EFFECT_MEMBER)).toStrictEqual([GENERAL_REWRITE]);
   });
 });

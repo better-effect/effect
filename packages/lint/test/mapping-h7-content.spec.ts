@@ -131,6 +131,6 @@ describe('mapping H7 content', () => {
     const runtime = MODULE_FATES.find((fate) => fate.module === 'Runtime');
     expect(runtime?.target).toContain('process-main recipe');
     expect(runtime?.target).toContain('airlocks/main.ts');
-    expect(entryOf('Effect', 'forkDetach').replacement).toContain('`waitUntil` in recipes');
+    expect(entryOf('Effect', 'forkDetach').replacement).toContain('`waitUntil(sub)`');
   });
 });
