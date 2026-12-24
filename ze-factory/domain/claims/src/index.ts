@@ -27,6 +27,7 @@ export { blankRun } from './claim-start.ts';
 export type { BeatEnd, BeatHandle, ClaimTick, Claimed, RecoverAction } from './claim-types.ts';
 export { continueOutcome, continueRun, refusal } from './continue-run.ts';
 export type { ContinueResult } from './continue-run.ts';
-export { recoverAll, recoveredClaimed, resolvePending } from './recover.ts';
+export { HOLD_DEADLINE_MS, holdAll } from './hold-all.ts';
+export { finishBeats, recoverAll, recoveredClaimed, resolvePending } from './recover.ts';
 export type { PendingPorts, RecoverPorts } from './recover.ts';
 export { isUncountedCause } from '@better-effect/zf-model';

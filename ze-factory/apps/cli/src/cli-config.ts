@@ -33,32 +33,21 @@ import type {
   PermissionPromptsConfig,
   WorkState,
 } from '@better-effect/zf-model';
+import { namesIn } from './cli-config-names.ts';
 import { localGatesOf } from './cli-config-gates.ts';
 import { followWindowIn } from './cli-config-follow.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { warmStartIn } from './cli-config-warm.ts';
+import { detachedJobsIn } from './cli-config-detached.ts';
 import { finishTailIn } from './cli-config-tail.ts';
+import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
+import { sessionChecksIn } from './cli-config-session-checks.ts';
 import { ghBudgetIn } from './cli-config-gh-budget.ts';
+import { githubIn } from './cli-config-github.ts';
 import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
-
-function namesIn(
-  source: unknown,
-  key: string,
-  fallback: readonly string[],
-): readonly string[] | undefined {
-  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
-  const found = source[key];
-  if (!isArray(found)) return undefined;
-  const names: string[] = [];
-  for (const item of found) {
-    if (!isString(item) || item === '') return undefined;
-    names.push(item);
-  }
-  return names;
-}
 
 function stagesOf(root: unknown, problems: string[]): readonly WorkState[] {
   const found = namesIn(root, 'roomPrepareStages', DEFAULT_ROOM_PREPARE_STAGES);
@@ -250,17 +239,21 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),
+    ...generatorsIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
     warmStart: warmStartIn(root, problems),
     decide: decideOf(root, problems),
     ...finishTailIn(root, problems),
+    ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
     ...prepareAheadIn(root, problems),
     ...startChecksIn(root, problems),
     ...orderSpeedIn(root, problems),
+    ...sessionChecksIn(root, problems),
     ...ghBudgetIn(root, problems),
+    ...githubIn(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),
     planBase: namesOf(root, 'planBase', DEFAULT_PLAN_BASE, problems, (names) => names.length > 0),

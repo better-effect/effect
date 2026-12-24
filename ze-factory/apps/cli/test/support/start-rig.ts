@@ -22,10 +22,7 @@ import type { World, WorldOverrides } from './check-world.ts';
 export const HC_VARIABLE = herdrHost.variables.command;
 export const CONFIG_FILE = '/cfg/agent-director.json';
 export const CODEX_MODELS = JSON.stringify({
-  models: [
-    { slug: 'gpt-6-luna', visibility: 'list' },
-    { slug: 'gpt-6-sol', visibility: 'list' },
-  ],
+  models: [{ slug: 'gpt-6-luna', visibility: 'list' }],
 });
 export const HARNESS_RULES: readonly ExecRule[] = [
   { match: ['claude', '--version'], output: { stdout: '2.1.352 (Claude Code)\n' } },
@@ -93,8 +90,18 @@ export function gateOf(over: {
 
 function readerOf(over: {
   readonly defaultBranch?: ContributeDeps['defaultBranch'];
-}): Pick<ContributeDeps, 'defaultBranch'> | Record<string, never> {
-  return over.defaultBranch === undefined ? {} : { defaultBranch: over.defaultBranch };
+  readonly useLogin?: ContributeDeps['useLogin'];
+}): Pick<ContributeDeps, 'defaultBranch' | 'useLogin'> {
+  return {
+    ...(over.defaultBranch === undefined ? {} : { defaultBranch: over.defaultBranch }),
+    ...(over.useLogin === undefined ? {} : { useLogin: over.useLogin }),
+  };
+}
+
+function wakeOf(over: {
+  readonly wake?: ContributeDeps['wake'];
+}): Pick<ContributeDeps, 'wake'> | Record<string, never> {
+  return over.wake === undefined ? {} : { wake: over.wake };
 }
 
 function settingsOf(settings: string | undefined): Readonly<Record<string, string>> {
@@ -115,7 +122,9 @@ export async function started(
     readonly cwd?: string;
     readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
     readonly restart?: number;
+    readonly wake?: ContributeDeps['wake'];
     readonly defaultBranch?: ContributeDeps['defaultBranch'];
+    readonly useLogin?: ContributeDeps['useLogin'];
   } = {},
 ): Promise<Started> {
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';
@@ -132,6 +141,7 @@ export async function started(
     host: 'mbp.local',
     now: () => w.clock.now(),
     restart: over.restart ?? 0,
+    ...wakeOf(over),
     exec: fakeExec([...HARNESS_RULES]),
     prompter,
     files,
