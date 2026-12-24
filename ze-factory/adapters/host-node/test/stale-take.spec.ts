@@ -130,6 +130,17 @@ describe('stale take: unit tests generated from this BDD description: Given a fi
     expect(readFileSync(guardFile(), 'utf8')).toBe(`7001 ${START}`);
   });
 
+  it('[ADF-108] [regression] a guard whose start is a date of the old form is kept for its live pid when the reader now gives start ticks, and a guard with other start ticks is a reused pid (exceptional, invalid)', async () => {
+    writeFileSync(file, '999999');
+    writeFileSync(guardFile(), `7001 ${START}`);
+    const ticks = (): string => 'proc:4695948:boot-a';
+    expect(valueOf(await runOp(takeStale(file, '999999', PID, alive, ticks)))).toBe('held');
+    expect(readFileSync(guardFile(), 'utf8')).toBe(`7001 ${START}`);
+    writeFileSync(guardFile(), '7001 proc:4695000:boot-a');
+    expect(valueOf(await runOp(takeStale(file, '999999', PID, alive, ticks)))).toBe('held');
+    expect(existsSync(guardFile())).toBe(false);
+  });
+
   it('[ADF-105] a guard older than the guard limit is removed although its pid is alive with the same start time (exceptional)', async () => {
     writeFileSync(file, '999999');
     writeFileSync(guardFile(), `7001 ${START}`);

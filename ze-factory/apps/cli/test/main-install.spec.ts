@@ -1,8 +1,15 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
-import { fakeExec, fakeGit, fakePrompter } from '@better-effect/zf-testkit';
+import { watchedPaths } from '@better-effect/zf-director';
+import {
+  fakeExec,
+  fakeGit,
+  fakePrompter,
+  sampleConfig,
+  sampleFlags,
+} from '@better-effect/zf-testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
-import { moveAfterDrain, moveAndInstall } from '../src/main-install.ts';
+import { moveAfterDrain, moveAndInstall, moveInputOf } from '../src/main-install.ts';
 import type { MoveInput } from '../src/main-install.ts';
 
 const OLD = 'a'.repeat(40);
@@ -96,5 +103,34 @@ describe('main install: unit tests generated from this BDD description: Given a 
     await run(moveAfterDrain({ ...drained.input, say: drained.prompter.say }));
     expect(drained.exec.calls).toHaveLength(1);
     expect(drained.git.calls.filter((call) => call.method === 'standOn')).toHaveLength(1);
+  });
+
+  it('[AD-RST-17] [regression] the move input watches the paths of the runner for a pinned base and for a base that is not followed too, so a start with --base-ref notices other code (valid, invalid)', () => {
+    const { input } = rig([], []);
+    const deps = { prompter: input.prompter, git: () => input.git, exec: input.exec, restart: 0 };
+    const config = sampleConfig();
+    const watched = watchedPaths(config);
+    expect(watched.length).toBeGreaterThan(0);
+    const pinned = moveInputOf(
+      deps,
+      {
+        flags: sampleFlags({ baseRef: 'origin/issue-1', pinnedBase: true }),
+        config,
+        mainClone: '/main',
+      },
+      'a/b',
+    );
+    expect(pinned.selfWatch).toStrictEqual(watched);
+    expect(pinned.baseRef).toBe('origin/issue-1');
+    const still = sampleConfig({ base: { ...config.base, follow: false } });
+    const unfollowed = moveInputOf(
+      deps,
+      { flags: sampleFlags(), config: still, mainClone: '/main' },
+      'a/b',
+    );
+    expect(unfollowed.selfWatch).toStrictEqual(watchedPaths(still));
+    expect(
+      moveInputOf(deps, { flags: sampleFlags(), config, mainClone: '/main' }, 'a/b').selfWatch,
+    ).toStrictEqual(watched);
   });
 });

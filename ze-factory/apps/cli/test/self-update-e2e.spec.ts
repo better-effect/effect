@@ -24,7 +24,7 @@ function codeOf(found: Started): number | string {
   return end.kind === 'done' ? end.code : end.kind;
 }
 
-describe('self update end to end: unit tests generated from this BDD description: Given a runner that stands on old code and a main branch that holds newer agent-director files, When the start moves the clone at go, Then the start ends with code 75 so that the supervisor starts it again after 2 seconds, the restart finds the clone current, asks nothing and goes, and a run pinned with --base-ref or a start with no newer file goes on at once', () => {
+describe('self update end to end: unit tests generated from this BDD description: Given a runner that stands on old code and a main branch that holds newer agent-director files, When the start moves the clone at go, Then the start ends with code 75 so that the supervisor starts it again after 2 seconds, the restart finds the clone current, asks nothing and goes, a run pinned with --base-ref ends with 75 the same way, and a start with no newer file goes on at once', () => {
   it('[ADSU-08] the move at go that changes self paths ends with 75, then the restart asks nothing and goes (valid)', async () => {
     const first = await started(STUB_RUN, [...REPLIES, 'go'], {
       files: filesOf(),
@@ -49,11 +49,29 @@ describe('self update end to end: unit tests generated from this BDD description
     expect(again.prompter.said).not.toContain(GO_PROMPT);
   });
 
-  it('[ADSU-09] a run pinned with --base-ref goes on at once even when the move changes self paths (invalid)', async () => {
+  it('[ADSU-09] [regression] a run pinned with --base-ref whose move at go changes self paths ends with 75 too, because the code in memory is older than the files, and the restart goes (valid)', async () => {
     const pinned = await started([...STUB_RUN, '--base-ref', 'origin/main'], [...REPLIES, 'go'], {
       files: filesOf(),
       world: BEHIND,
       git: changing(['ze-factory/apps/cli/src/main.ts']),
+    });
+    expect(codeOf(pinned)).toBe(75);
+    expect(pinned.prompter.said).toContain(NEWER_CODE_LINE);
+    await run(pinned.files.state.unlock());
+    const again = await started([...STUB_RUN, '--base-ref', 'origin/main'], [], {
+      files: pinned.files,
+      restart: 1,
+      git: changing(['ze-factory/apps/cli/src/main.ts']),
+    });
+    expect(codeOf(again)).toBe('go');
+    expect(again.prompter.asked).toStrictEqual([]);
+  });
+
+  it('[ADSU-11] a run pinned with --base-ref whose move changes no watched path goes on at once (invalid)', async () => {
+    const pinned = await started([...STUB_RUN, '--base-ref', 'origin/main'], [...REPLIES, 'go'], {
+      files: filesOf(),
+      world: BEHIND,
+      git: changing([]),
     });
     expect(codeOf(pinned)).toBe('go');
     expect(pinned.prompter.said).not.toContain(NEWER_CODE_LINE);

@@ -190,7 +190,7 @@ function mendOf(input: HealInput, target: HealTarget, state: HealState): Op<void
   });
 }
 
-export function healer(input: HealInput): (info: BeforeStart) => Op<void> {
+export function healer(input: HealInput): (info: BeforeStart) => Op<string | undefined> {
   const state: HealState = {
     startHead: undefined,
     lastGood: undefined,
@@ -202,11 +202,12 @@ export function healer(input: HealInput): (info: BeforeStart) => Op<void> {
   return (info) =>
     op('supervisor-heal')(async (ctx) => {
       const target = await ctx.use(input.open());
-      if (target === undefined) return;
+      if (target === undefined) return undefined;
       if (info.last !== undefined) {
         account(state, info.last, limits);
         if (info.last.livedMs < limits.fastMs) await ctx.use(mendOf(input, target, state));
       }
       state.startHead = await ctx.use(headOf(target));
+      return state.startHead;
     });
 }

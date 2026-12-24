@@ -14,6 +14,7 @@ import {
   removePathOf,
   writeAtomicFile,
 } from './airlocks/files-io.ts';
+import { sameStart } from './pid-text.ts';
 import { takeStale } from './stale-take.ts';
 
 export const LANE_FOLDER_MODE = 0o700;
@@ -93,8 +94,7 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
 
   const other = (facts: LaneFacts): boolean => {
     if (facts.start === undefined) return false;
-    const now = startOf(facts.pid);
-    return now !== undefined && now !== facts.start;
+    return !sameStart(facts.start, startOf(facts.pid));
   };
 
   const stale = (text: string): boolean => {

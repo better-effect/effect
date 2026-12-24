@@ -15,7 +15,7 @@ export const INSTALL_LIMIT_MS = 20 * 60_000;
 export const INSTALL_FIX = 'run pnpm install --frozen-lockfile in the main clone';
 
 export const NEWER_CODE_LINE =
-  'The main clone moved to newer code or newer process files. The runner ends so that the supervisor starts it on the new code.';
+  'The main clone moved to other code or other process files. The runner ends so that the supervisor starts it on the new code.';
 
 export interface MovedClone {
   readonly before: string | undefined;
@@ -131,7 +131,6 @@ export function moveInputOf(
   repository: string,
 ): MoveInput {
   const { flags, config, mainClone } = start;
-  const follows = config.base.follow && flags.pinnedBase !== true;
   return {
     dryRun: flags.dryRun,
     prompter: deps.prompter,
@@ -141,6 +140,6 @@ export function moveInputOf(
     baseRef: flags.baseRef,
     restart: deps.restart > 0,
     installOnMove: config.base.installOnMove,
-    ...(follows ? { selfWatch: watchedPaths(config) } : {}),
+    selfWatch: watchedPaths(config),
   };
 }
