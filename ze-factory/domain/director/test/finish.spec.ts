@@ -765,9 +765,9 @@ describe('finish: invalid input and refusals', () => {
     expect(bench.beatLog).toContain('stop');
   });
 
-  it('[FIN-19] ownership unknown for the whole budget and past the lease: no write but the one TRACE that is tried, the slot is freed', async () => {
+  it('[FIN-19] ownership unknown (unrecognized) for the whole budget and past the lease: no write but the one TRACE that is tried, the slot is freed', async () => {
     const bench = await started(completedSeed({ run: { leaseUntil: '2026-12-18T09:00:00Z' } }));
-    for (let n = 0; n < 3; n += 1) bench.tracker.failNext('comments', 'outage');
+    for (let n = 0; n < 2; n += 1) bench.tracker.failNext('comments', 'unrecognized');
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
     expect(mutating(bench)).toStrictEqual(['postComment']);
