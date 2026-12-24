@@ -4,6 +4,7 @@ import type { StateError } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
 import { countOf } from './loop-run.ts';
 import type { StopSignal } from './steps.ts';
+import { wakeTick } from './stop-seams.ts';
 import { resumeEnd } from './stop-resume-end.ts';
 
 type Tick = Op<DirectorEnd | undefined, StateError>;
@@ -64,7 +65,10 @@ function stopReader(context: LoopContext, memory: LoopMemory, asked: Asked): Op<
       }
       await Promise.race([arrival, closed]);
       const count = countOf(context.deps);
-      if (count > seen) context.deps.log.event({ event: 'signal-arrived', detail: { count } });
+      if (count > seen) {
+        context.deps.log.event({ event: 'signal-arrived', detail: { count } });
+        wakeTick(memory);
+      }
       seen = count;
     }
   });

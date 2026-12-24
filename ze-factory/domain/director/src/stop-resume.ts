@@ -6,6 +6,7 @@ import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
 import { writeResume } from './resume-file.ts';
 import type { LiveClaim, StopSignal } from './steps.ts';
+import { keepJobs } from './stop-seams.ts';
 
 export const RESUME_DEADLINE_MS = 10_000;
 export const RESUME_WRITE_MS = 1_500;
@@ -82,6 +83,7 @@ function extended(context: LoopContext, memory: LoopMemory): Op<number> {
 
 function halted(context: LoopContext, memory: LoopMemory): Op<number | undefined> {
   return op('resume-stop-halted')(async (task) => {
+    keepJobs(context.deps, 'resume');
     const tasks = abortAll(memory);
     const work = all({ tasks: settledTasks(tasks), beaten: extended(context, memory) });
     const done = await task.use(settle(timeout(work, RESUME_DEADLINE_MS - RESUME_WRITE_MS)));

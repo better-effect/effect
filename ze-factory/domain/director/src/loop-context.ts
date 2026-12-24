@@ -51,6 +51,7 @@ import { newAheadMemory } from './ahead-state.ts';
 import { newGhNote } from './gh-note.ts';
 import type { GhNoteMemory } from './gh-note.ts';
 import type { AheadMemory } from './ahead-state.ts';
+import type { StopSeams, TickWake } from './stop-seams.ts';
 
 export interface ToolEntries {
   readonly otel: string;
@@ -85,7 +86,7 @@ export interface WiringContext {
   readonly commonDir: string;
 }
 
-export interface LoopDeps {
+export interface LoopDeps extends StopSeams {
   readonly clock: Clock;
   readonly exec: Exec;
   readonly files: DirectorFiles;
@@ -208,6 +209,7 @@ export interface LoopMemory {
   timed: Set<string>;
   housekeepingFailedSaid: boolean;
   tailsRecovered: boolean;
+  readonly wake?: TickWake;
   recoveredAt: number | undefined;
   resuming: boolean;
   ending: boolean;
