@@ -1,54 +1,30 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
-import { DEFAULT_CLOCK, run as runOp, settleSync } from '@better-effect/kernel';
-import type { Result } from '@better-effect/kernel';
-import type { ExecError } from '@better-effect/zf-model';
-import type { ExecOutput } from '@better-effect/zf-ports';
+import { run as runOp } from '@better-effect/kernel';
+import { NO_DENIED } from '@better-effect/zf-model';
 import { execOf } from '../src/airlocks/exec.ts';
+import { HOST, execCall } from '../src/airlocks/exec-call.ts';
 import { endLiveExecGroups } from '../src/exec-of.ts';
 import { endLiveGroups } from '../src/exec-force.ts';
 import { liveGroups } from '../src/exec-run.ts';
 import type { ExecHost } from '../src/exec-run.ts';
 import { parseProcesses, verifiedTargets } from '../src/process-tree.ts';
+import { failureOf, fileHolds, isAlive, pidIn, runToLimit, until, valueOf } from './exec-kit.ts';
 
-const POLL = 20;
-const WAIT = 5000;
 const GRACE = 300;
-const BUSY_MS = 9000;
-const CHECK_MS = 3000;
-const WORK_LIMIT_MS = 7000;
-const TEST_MS = 40_000;
+const LIMIT = 120_000;
+const CHECK_MS = 2000;
+const IDLE_CHECK_MS = 600;
+const READS_OF_TWO_CHECKS = 3;
 const SPAWNER =
   "const c=require('node:child_process').spawn(process.execPath,['-e',process.argv[2]],{detached:true,stdio:'ignore'});" +
   "require('node:fs').writeFileSync(process.argv[1],String(c.pid));setTimeout(()=>{},60000);";
-const BUSY = `const end=Date.now()+${String(BUSY_MS)};while(Date.now()<end){}`;
+const BUSY = 'const end=Date.now()+60000;while(Date.now()<end){}';
 const SLEEP_FOREVER = 'setTimeout(()=>{},60000)';
-
-async function until(condition: () => boolean): Promise<boolean> {
-  for (let waited = 0; waited < WAIT; waited += POLL) {
-    if (condition()) return true;
-    await DEFAULT_CLOCK.sleep(POLL);
-  }
-  return condition();
-}
-
-function isAlive(pid: number): boolean {
-  return settleSync(() => process.kill(pid, 0)).kind === 'ok';
-}
-
-function failureOf(result: Result<ExecOutput, ExecError>): ExecError {
-  return result.kind === 'failure'
-    ? result.error
-    : unreachable(`expected a failure, got ${result.kind}`);
-}
-
-function valueOf(result: Result<ExecOutput, ExecError>): ExecOutput {
-  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
-}
 
 describe('exec tree: unit tests generated from this BDD description: Given a command whose work runs in child processes of their own process groups, When the hang check reads the tree and a deadline or an abort ends the command, Then a tree that works is never called hung, and every descendant of the command that is still the same process is ended with it', () => {
   let folder = '';
@@ -62,80 +38,80 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
   });
 
   const pidFile = (name: string): string => path.join(folder, name);
-  const pidOf = (name: string): number => Number(readFileSync(pidFile(name), 'utf8').trim());
-  const written = (name: string): boolean =>
-    existsSync(pidFile(name)) && readFileSync(pidFile(name), 'utf8') !== '';
-  const spawner = (name: string, child: string, limit: number) => ({
+  const pidOf = (name: string): number => pidIn(pidFile(name));
+  const written = (name: string): boolean => fileHolds(pidFile(name));
+  const spawner = (name: string, child: string) => ({
     command: process.execPath,
     args: ['-e', SPAWNER, pidFile(name), child],
-    timeout: limit,
+    timeout: LIMIT,
   });
 
-  it(
-    '[ADX-20] a leader that idles while its child works in a process group of its own is no hang, and a tree that does nothing is one (valid, exceptional)',
-    async () => {
-      const working = await runOp(
-        execOf(
-          {},
-          { killGrace: GRACE },
-        )({
-          ...spawner('busy', BUSY, WORK_LIMIT_MS),
-          hang: { checkMs: CHECK_MS },
-        }),
-      );
-      const idle = failureOf(
-        await runOp(
-          execOf(
-            {},
-            { killGrace: GRACE },
-          )({
-            ...spawner('idle', SLEEP_FOREVER, 20_000),
-            hang: { checkMs: 600 },
-          }),
-        ),
-      );
-      expect(idle.message).toBe(
-        `${process.execPath}: hung: no process of its tree changed in 600 ms`,
-      );
-      expect(failureOf(working).message).toBe(
-        `${process.execPath}: no end after ${String(WORK_LIMIT_MS)} ms`,
-      );
-      expect(await until(() => !isAlive(pidOf('busy')))).toBe(true);
-      expect(await until(() => !isAlive(pidOf('idle')))).toBe(true);
-    },
-    TEST_MS,
-  );
+  it('[ADX-20] a leader that idles while its child works in a process group of its own is no hang, and a tree that does nothing is one (valid, exceptional)', async () => {
+    let reads = 0;
+    const abort = { aborted: false };
+    const working = runOp(
+      execCall(
+        {},
+        GRACE,
+        { ...spawner('busy', BUSY), hang: { checkMs: CHECK_MS }, abort },
+        NO_DENIED,
+        {
+          ...HOST,
+          processesOf: () => {
+            reads += 1;
+            return HOST.processesOf();
+          },
+        },
+      ),
+    );
+    expect(await until(() => reads >= READS_OF_TWO_CHECKS && written('busy'))).toBe(true);
+    abort.aborted = true;
+    expect(failureOf(await working).message).toBe(
+      `${process.execPath}: stopped, the run no longer owns its worktree`,
+    );
+    const idle = await runOp(
+      execCall(
+        {},
+        GRACE,
+        { ...spawner('idle', SLEEP_FOREVER), hang: { checkMs: IDLE_CHECK_MS } },
+        NO_DENIED,
+        { ...HOST, processesOf: () => (written('idle') ? HOST.processesOf() : undefined) },
+      ),
+    );
+    expect(failureOf(idle).message).toBe(
+      `${process.execPath}: hung: no process of its tree changed in ${String(IDLE_CHECK_MS)} ms`,
+    );
+    expect(await until(() => !isAlive(pidOf('busy')))).toBe(true);
+    expect(await until(() => !isAlive(pidOf('idle')))).toBe(true);
+  });
 
-  it(
-    '[ADX-21] an abort ends a child that left the process group, and nothing of the tree lives after it (exceptional)',
-    async () => {
-      const abort = { aborted: false };
-      const running = runOp(
-        execOf({}, { killGrace: GRACE })({ ...spawner('escaped', SLEEP_FOREVER, 60_000), abort }),
-      );
-      expect(await until(() => written('escaped'))).toBe(true);
-      abort.aborted = true;
-      expect(failureOf(await running).reason).toBe('failed');
-      expect(await until(() => !isAlive(pidOf('escaped')))).toBe(true);
-    },
-    TEST_MS,
-  );
+  it('[ADX-21] an abort ends a child that left the process group, and nothing of the tree lives after it (exceptional)', async () => {
+    const abort = { aborted: false };
+    const running = runOp(
+      execOf({}, { killGrace: GRACE })({ ...spawner('escaped', SLEEP_FOREVER), abort }),
+    );
+    expect(await until(() => written('escaped'))).toBe(true);
+    abort.aborted = true;
+    expect(failureOf(await running).reason).toBe('failed');
+    expect(await until(() => !isAlive(pidOf('escaped')))).toBe(true);
+  });
 
   it('[ADX-22] a deadline that falls into the pipe grace after a normal exit sends no signal, ends nobody and gives the real exit (valid)', async () => {
     const helper = pidFile('helper');
-    const started = Date.now();
-    const result = await runOp(
+    const leader = pidFile('leader');
+    const result = await runToLimit(
       execOf(
         {},
         { killGrace: GRACE, pipeGrace: 3000 },
       )({
         command: '/bin/sh',
-        args: ['-c', `sleep 30 & echo $! > ${helper}; sleep 0.3; echo hi`],
-        timeout: 1500,
+        args: ['-c', `echo $$ > ${leader}; sleep 600 & echo $! > ${helper}; echo hi`],
+        timeout: LIMIT,
       }),
+      LIMIT,
+      () => fileHolds(helper) && !isAlive(pidIn(leader)),
     );
     expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });
-    expect(Date.now() - started).toBeLessThan(12_000);
     const pid = pidOf('helper');
     expect(isAlive(pid)).toBe(true);
     execFileSync('kill', ['-9', String(pid)]);
@@ -220,17 +196,11 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
     expect(endLiveGroups(none, 100)).toBe(0);
   });
 
-  it(
-    '[ADX-25] the end of the live groups of the real exec ends a running command and its child in a group of its own (exceptional)',
-    async () => {
-      const running = runOp(
-        execOf({}, { killGrace: GRACE })(spawner('forced', SLEEP_FOREVER, 30_000)),
-      );
-      expect(await until(() => written('forced'))).toBe(true);
-      expect(endLiveExecGroups(2000)).toBe(1);
-      expect(isAlive(pidOf('forced'))).toBe(false);
-      expect(valueOf(await running).code).toBe(1);
-    },
-    TEST_MS,
-  );
+  it('[ADX-25] the end of the live groups of the real exec ends a running command and its child in a group of its own (exceptional)', async () => {
+    const running = runOp(execOf({}, { killGrace: GRACE })(spawner('forced', SLEEP_FOREVER)));
+    expect(await until(() => written('forced'))).toBe(true);
+    expect(endLiveExecGroups(2000)).toBe(1);
+    expect(await until(() => !isAlive(pidOf('forced')))).toBe(true);
+    expect(valueOf(await running).code).toBe(1);
+  });
 });

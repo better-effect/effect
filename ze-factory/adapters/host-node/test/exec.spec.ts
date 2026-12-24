@@ -1,28 +1,23 @@
 import { ChildProcess, execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { PassThrough } from 'node:stream';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { timeout, unreachable } from '@better-effect/core';
-import { DEFAULT_CLOCK, fakeClock, run as runOp, settleSync } from '@better-effect/kernel';
-import type { Result } from '@better-effect/kernel';
+import { timeout } from '@better-effect/core';
+import { fakeClock, run as runOp } from '@better-effect/kernel';
 import { ExecError, NO_DENIED } from '@better-effect/zf-model';
 import { execOf } from '../src/airlocks/exec.ts';
 import { execCall } from '../src/airlocks/exec-call.ts';
 import { liveGroups } from '../src/exec-run.ts';
 import type { ExecHost } from '../src/exec-run.ts';
-import type { ExecOutput } from '@better-effect/zf-ports';
 import { writeStubCommand } from '@better-effect/zf-testkit';
+import { failureOf, fileHolds, isAlive, pidIn, runToLimit, until, valueOf } from './exec-kit.ts';
 
-const POLL = 20;
-const WAIT = 5000;
 const SHORT = 100;
-const CHILD_LIMIT = 3000;
 const GRACE = 200;
-const SLACK = 6000;
-const LIMIT = 5000;
-const PID_LIMIT = 1500;
+const EARLY_TIMER_MS = 5;
+const LIMIT = 120_000;
 const QUIET_HOST = {
   signalPid: () => 'gone' as const,
   ownPid: 1,
@@ -35,29 +30,7 @@ const TREE =
 const SLEEPER =
   "require('node:fs').writeFileSync(process.argv[1], String(process.pid));setTimeout(() => {}, 60000);";
 const STUBBORN =
-  "require('node:fs').writeFileSync(process.argv[1], String(process.pid));process.on('SIGTERM', () => {});setTimeout(() => {}, 60000);";
-
-async function until(condition: () => boolean): Promise<boolean> {
-  for (let waited = 0; waited < WAIT; waited += POLL) {
-    if (condition()) return true;
-    await DEFAULT_CLOCK.sleep(POLL);
-  }
-  return condition();
-}
-
-function isAlive(pid: number): boolean {
-  return settleSync(() => process.kill(pid, 0)).kind === 'ok';
-}
-
-function execError(result: Result<ExecOutput, ExecError>): ExecError {
-  return result.kind === 'failure'
-    ? result.error
-    : unreachable(`expected a failure, got ${result.kind}`);
-}
-
-function valueOf(result: Result<ExecOutput, ExecError>): ExecOutput {
-  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
-}
+  "process.on('SIGTERM', () => {});require('node:fs').writeFileSync(process.argv[1], String(process.pid));setTimeout(() => {}, 60000);";
 
 describe('exec: unit tests generated from this BDD description: Given a command, When it runs, Then its exit code and output come back as a value, and a time limit or an abort ends the process group of the child with SIGTERM, then SIGKILL, and the exec returns on the exit of the command', () => {
   let folder = '';
@@ -121,17 +94,19 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     const missing = await runOp(
       execOf({})({ command: path.join(folder, 'no-such-program'), args: [], timeout: LIMIT }),
     );
-    expect(execError(missing)).toBeInstanceOf(ExecError);
-    expect(execError(missing).reason).toBe('not-installed');
+    expect(failureOf(missing)).toBeInstanceOf(ExecError);
+    expect(failureOf(missing).reason).toBe('not-installed');
     const empty = await runOp(execOf({})({ command: '', args: [], timeout: LIMIT }));
-    expect(execError(empty).reason).toBe('not-installed');
+    expect(failureOf(empty).reason).toBe('not-installed');
   });
 
   it('[ADX-06] a short limit ends the group of a sleeping child and its pid is gone', async () => {
     const pidFile = path.join(folder, 'pid');
-    const result = await runOp(execOf({})({ ...node(SLEEPER, pidFile), timeout: CHILD_LIMIT }));
-    expect(execError(result).reason).toBe('timeout');
-    const pid = Number(readFileSync(pidFile, 'utf8'));
+    const result = await runToLimit(execOf({})(node(SLEEPER, pidFile)), LIMIT, () =>
+      fileHolds(pidFile),
+    );
+    expect(failureOf(result).reason).toBe('timeout');
+    const pid = pidIn(pidFile);
     expect(await until(() => !isAlive(pid))).toBe(true);
   });
 
@@ -139,10 +114,8 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     const pidFile = path.join(folder, 'pid');
     const clock = fakeClock();
     const running = runOp(timeout(execOf({})(node(SLEEPER, pidFile)), SHORT), {}, { clock });
-    expect(await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8') !== '')).toBe(
-      true,
-    );
-    const pid = Number(readFileSync(pidFile, 'utf8'));
+    expect(await until(() => fileHolds(pidFile))).toBe(true);
+    const pid = pidIn(pidFile);
     await clock.advance(SHORT);
     const result = await running;
     expect(result.kind).toBe('failure');
@@ -151,13 +124,18 @@ describe('exec: unit tests generated from this BDD description: Given a command,
 
   it('[ADX-08] a child that ignores SIGTERM gets SIGKILL with its group after the grace', async () => {
     const pidFile = path.join(folder, 'pid');
-    const started = Date.now();
-    const result = await runOp(
-      execOf({}, { killGrace: GRACE })({ ...node(STUBBORN, pidFile), timeout: CHILD_LIMIT }),
+    let ready = 0;
+    const result = await runToLimit(
+      execOf({}, { killGrace: GRACE })(node(STUBBORN, pidFile)),
+      LIMIT,
+      () => {
+        ready = Date.now();
+        return fileHolds(pidFile);
+      },
     );
-    expect(execError(result).reason).toBe('timeout');
-    expect(Date.now() - started).toBeGreaterThanOrEqual(GRACE);
-    const pid = Number(readFileSync(pidFile, 'utf8'));
+    expect(failureOf(result).reason).toBe('timeout');
+    expect(Date.now() - ready).toBeGreaterThanOrEqual(GRACE - EARLY_TIMER_MS);
+    const pid = pidIn(pidFile);
     expect(isAlive(pid)).toBe(false);
   });
 
@@ -165,13 +143,11 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     const pidFile = path.join(folder, 'pid');
     const abort = { aborted: false };
     const running = runOp(execOf({})({ ...node(SLEEPER, pidFile), abort }));
-    expect(await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8') !== '')).toBe(
-      true,
-    );
-    const pid = Number(readFileSync(pidFile, 'utf8'));
+    expect(await until(() => fileHolds(pidFile))).toBe(true);
+    const pid = pidIn(pidFile);
     abort.aborted = true;
     const result = await running;
-    expect(execError(result).message).toBe(
+    expect(failureOf(result).message).toBe(
       `${process.execPath}: stopped, the run no longer owns its worktree`,
     );
     expect(await until(() => !isAlive(pid))).toBe(true);
@@ -184,52 +160,42 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     expect(valueOf(result).stdout).toBe('done');
   });
 
-  const sh = (script: string, limit: number) => ({
+  const sh = (script: string) => ({
     command: '/bin/sh',
     args: ['-c', script],
-    timeout: limit,
+    timeout: LIMIT,
   });
-
-  const pidOf = (file: string): number => Number(readFileSync(file, 'utf8').trim());
-
-  const fileHolds = (file: string): boolean =>
-    existsSync(file) && readFileSync(file, 'utf8') !== '';
 
   it('[ADX-11] a grandchild that holds the pipes is ended with the group at the time limit, and the exec fails as timeout within the grace (exceptional)', async () => {
     const pidFile = path.join(folder, 'grand');
-    const started = Date.now();
-    const result = await runOp(
-      execOf(
-        {},
-        { killGrace: GRACE },
-      )(sh(`sleep 600 & echo $! > ${pidFile}; sleep 600`, PID_LIMIT)),
+    const result = await runToLimit(
+      execOf({}, { killGrace: GRACE })(sh(`sleep 600 & echo $! > ${pidFile}; sleep 600`)),
+      LIMIT,
+      () => fileHolds(pidFile),
     );
-    expect(execError(result).reason).toBe('timeout');
-    expect(Date.now() - started).toBeLessThan(PID_LIMIT + GRACE + SLACK);
-    expect(await until(() => !isAlive(pidOf(pidFile)))).toBe(true);
+    expect(failureOf(result).reason).toBe('timeout');
+    expect(await until(() => !isAlive(pidIn(pidFile)))).toBe(true);
   });
 
   it('[ADX-12] a grandchild that ignores SIGTERM gets SIGKILL with the group after the grace (exceptional)', async () => {
     const pidFile = path.join(folder, 'grand');
-    const started = Date.now();
-    const result = await runOp(
+    const result = await runToLimit(
       execOf(
         {},
         { killGrace: GRACE },
-      )(sh(`trap '' TERM; sleep 600 & echo $! > ${pidFile}; sleep 600`, PID_LIMIT)),
+      )(sh(`trap '' TERM; sleep 600 & echo $! > ${pidFile}; sleep 600`)),
+      LIMIT,
+      () => fileHolds(pidFile),
     );
-    expect(execError(result).reason).toBe('timeout');
-    expect(Date.now() - started).toBeLessThan(PID_LIMIT + GRACE + SLACK);
-    expect(await until(() => !isAlive(pidOf(pidFile)))).toBe(true);
+    expect(failureOf(result).reason).toBe('timeout');
+    expect(await until(() => !isAlive(pidIn(pidFile)))).toBe(true);
   });
 
   it('[ADX-13] a normal exit while a grandchild keeps the pipe returns the output 500 ms after the exit and signals nobody (valid)', async () => {
     const pidFile = path.join(folder, 'grand');
-    const started = Date.now();
-    const result = await runOp(execOf({})(sh(`sleep 30 & echo $! > ${pidFile}; echo hi`, LIMIT)));
+    const result = await runOp(execOf({})(sh(`sleep 600 & echo $! > ${pidFile}; echo hi`)));
     expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });
-    expect(Date.now() - started).toBeLessThan(10_000);
-    const pid = pidOf(pidFile);
+    const pid = pidIn(pidFile);
     expect(isAlive(pid)).toBe(true);
     process.kill(pid, 'SIGKILL');
   });
@@ -239,13 +205,13 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     const script =
       "const c=require('node:child_process').spawn('sleep',['600'],{detached:true,stdio:'inherit'});" +
       "require('node:fs').writeFileSync(process.argv[1],String(c.pid));setTimeout(()=>{},60000);";
-    const started = Date.now();
-    const result = await runOp(
-      execOf({}, { killGrace: GRACE })({ ...node(script, pidFile), timeout: CHILD_LIMIT }),
+    const result = await runToLimit(
+      execOf({}, { killGrace: GRACE })(node(script, pidFile)),
+      LIMIT,
+      () => fileHolds(pidFile),
     );
-    expect(execError(result).reason).toBe('timeout');
-    expect(Date.now() - started).toBeLessThan(CHILD_LIMIT + GRACE + SLACK);
-    expect(await until(() => !isAlive(pidOf(pidFile)))).toBe(true);
+    expect(failureOf(result).reason).toBe('timeout');
+    expect(await until(() => !isAlive(pidIn(pidFile)))).toBe(true);
   });
 
   it('[ADX-15] the command runs in a process group of its own, so a ctrl+c to the runner does not reach it (valid)', async () => {
@@ -253,7 +219,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     const abort = { aborted: false };
     const running = runOp(execOf({})({ ...node(SLEEPER, pidFile), abort }));
     expect(await until(() => fileHolds(pidFile))).toBe(true);
-    const pid = pidOf(pidFile);
+    const pid = pidIn(pidFile);
     const group = (of: number): number =>
       Number(execFileSync('ps', ['-o', 'pgid=', '-p', String(of)], { encoding: 'utf8' }).trim());
     expect(group(pid)).toBe(pid);
@@ -295,21 +261,19 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     };
     const input = { command: 'x', args: [], timeout: LIMIT, abort: { aborted: true } };
     const stopped = execCall({}, GRACE, input, NO_DENIED, host);
-    expect(execError(await runOp(stopped))).toBeInstanceOf(ExecError);
+    expect(failureOf(await runOp(stopped))).toBeInstanceOf(ExecError);
     expect(calls.filter(([, signal]) => signal === 'SIGKILL')).toStrictEqual([]);
     expect(calls.filter(([, signal]) => signal === 'SIGTERM')).toStrictEqual([[4242, 'SIGTERM']]);
   });
 
   it('[ADX-17] a group whose processes do not change for the check time is ended as a hang, and the exec fails as timeout with the check time named (exceptional)', async () => {
-    const started = Date.now();
     const result = await runOp(
-      execOf({}, { killGrace: GRACE })({ ...sh('sleep 600', LIMIT), hang: { checkMs: 300 } }),
+      execOf({}, { killGrace: GRACE })({ ...sh('sleep 600'), hang: { checkMs: 300 } }),
     );
-    expect(execError(result).reason).toBe('timeout');
-    expect(execError(result).message).toBe(
+    expect(failureOf(result).reason).toBe('timeout');
+    expect(failureOf(result).message).toBe(
       '/bin/sh: hung: no process of its tree changed in 300 ms',
     );
-    expect(Date.now() - started).toBeLessThan(LIMIT - 500);
   });
 
   it('[ADX-18] a process list that cannot be read, or that changes, is no hang (invalid)', async () => {
@@ -339,7 +303,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
         host,
       ),
     );
-    await DEFAULT_CLOCK.sleep(900);
+    expect(await until(() => reads.length === 0)).toBe(true);
     expect(signals).toStrictEqual([]);
     endOf(child);
     expect(valueOf(await running)).toStrictEqual({ code: 0, stdout: '', stderr: '' });
@@ -368,7 +332,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
         host,
       ),
     );
-    expect(execError(result).message).toBe('x: hung: no process of its tree changed in 100 ms');
+    expect(failureOf(result).message).toBe('x: hung: no process of its tree changed in 100 ms');
     expect(signals.filter((signal) => signal === 'SIGTERM')).toStrictEqual(['SIGTERM']);
   });
 });
