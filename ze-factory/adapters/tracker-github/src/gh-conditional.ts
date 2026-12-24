@@ -31,7 +31,7 @@ export type Settled =
 function includable(args: readonly string[], shape: ReadShape): boolean | undefined {
   if (shape.write) return undefined;
   const call = apiCallOf(args);
-  if (call === undefined || call.method !== 'GET' || call.path === 'graphql') return undefined;
+  if (call?.method !== 'GET' || call.path === 'graphql') return undefined;
   if (call.paged && shape.pageRows === undefined) return undefined;
   return call.paged;
 }
@@ -46,12 +46,12 @@ export function prepare(
     return { args, key: undefined, kept: undefined, paged: false, pageRows: undefined };
   }
   const key = args.join(KEY_JOIN);
-  const kept = memory.get(key);
-  const header = kept === undefined ? [] : ['-H', `If-None-Match: ${kept.etag}`];
+  const found = memory.get(key);
+  const header = found === undefined ? [] : ['-H', `If-None-Match: ${found.etag}`];
   return {
     args: ['api', '-i', ...header, ...args.slice(1)],
     key,
-    kept,
+    kept: found,
     paged,
     pageRows: shape.pageRows,
   };
@@ -62,7 +62,7 @@ function fewRows(body: string, pageRows: number | undefined): boolean {
   return body.split('\n').filter((line) => line.trim() !== '').length < pageRows;
 }
 
-function kept(prepared: Prepared, answer: GhAnswer, output: ExecOutput): Kept | undefined {
+function keptOf(prepared: Prepared, answer: GhAnswer, output: ExecOutput): Kept | undefined {
   const [first] = answer.heads;
   if (answer.heads.length !== 1 || first?.status !== FINE || output.code !== 0) return undefined;
   const etag = etagOf(first);
@@ -89,7 +89,7 @@ export function settleAnswer(
   if (answer.heads[0]?.status === NOT_MODIFIED && prepared.kept !== undefined) {
     return { kind: 'hit', body: prepared.kept.body, rate };
   }
-  const fresh = kept(prepared, answer, output);
+  const fresh = keptOf(prepared, answer, output);
   if (fresh === undefined) memory.forget(key);
   else memory.keep(key, fresh);
   return { kind: 'answer', output: { ...output, stdout: answer.body }, rate };
