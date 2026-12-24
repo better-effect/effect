@@ -1,7 +1,10 @@
-import { GH_EMPTY_FOLDER, guardedEnv, NO_DENIED } from '@better-effect/zf-model';
+import { GH_EMPTY_FOLDER, guardedEnv, NO_DENIED, withoutDenied } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment } from '@better-effect/zf-model';
+import { CI_GATE_COMMANDS, withCiGates } from './gate-ci-names.ts';
+import type { CiGateName } from './gate-ci-names.ts';
 
 export type RunGateName =
+  | CiGateName
   | 'clean-tree'
   | 'has-commits'
   | 'remote-moved'
@@ -10,6 +13,7 @@ export type RunGateName =
   | 'preflight'
   | 'red-proof'
   | 'red-lint-types'
+  | 'lint-types'
   | 'clean-room'
   | 'red-scope'
   | 'vocabulary';
@@ -55,6 +59,7 @@ export function gatesOf(state: 'red' | 'green'): readonly RunGateName[] {
         'frozen-paths',
         'clean-room',
         'vocabulary',
+        'lint-types',
         'preflight',
       ];
 }
@@ -71,7 +76,7 @@ export function gatesFor(
 ): readonly RunGateName[] {
   return local === undefined
     ? gatesOf(state)
-    : listedGatesOf(state).filter((name) => local.includes(name));
+    : withCiGates(state, listedGatesOf(state)).filter((name) => local.includes(name));
 }
 
 export function gatesLeftOut(
@@ -159,9 +164,30 @@ export const RED_LINT_TYPES_COMMAND: readonly string[] = Object.freeze([
   'lint,typecheck,build',
   '--base=origin/main',
 ]);
+export const LINT_TYPES_AFFECTED_COMMAND: readonly string[] = Object.freeze([
+  'pnpm',
+  'nx',
+  'affected',
+  '-t',
+  'lint,typecheck',
+  '--base=origin/main',
+  '--output-style=static',
+]);
+export const LINT_TYPES_REPOSITORY_COMMAND: readonly string[] = Object.freeze([
+  'pnpm',
+  'nx',
+  'run-many',
+  '-t',
+  'format-check,changed-lint',
+  '-p',
+  'tools',
+  '--output-style=static',
+]);
 export const GATE_COMMANDS: Readonly<Partial<Record<GateName, readonly string[]>>> = Object.freeze({
+  ...CI_GATE_COMMANDS,
   vocabulary: VOCABULARY_COMMAND,
   'red-lint-types': RED_LINT_TYPES_COMMAND,
+  'lint-types': Object.freeze([...LINT_TYPES_REPOSITORY_COMMAND, ...LINT_TYPES_AFFECTED_COMMAND]),
 });
 
 export const GATE_LIMIT_MS = 7_200_000;
@@ -184,19 +210,23 @@ export function changedLintPassed(log: string): boolean {
   return counts.length > 0 && counts.every((count) => count === 0);
 }
 
+export function gateOwnEnv(mainClone: string, cacheFolder = '.nx/cache'): Environment {
+  return {
+    ...guardedEnv({}, `${mainClone}/${cacheFolder}/${GH_EMPTY_FOLDER}`),
+    AI_AGENT: 'agent-director',
+    NX_CACHE_DIRECTORY: `${mainClone}/${cacheFolder}`,
+    NX_DAEMON: 'false',
+    NX_NO_CLOUD: 'true',
+  };
+}
+
 export function gateEnv(
   base: Environment,
   mainClone: string,
   cacheFolder = '.nx/cache',
   denied: DeniedVariables = NO_DENIED,
 ): Environment {
-  return {
-    ...guardedEnv(base, `${mainClone}/${cacheFolder}/${GH_EMPTY_FOLDER}`, denied),
-    AI_AGENT: 'agent-director',
-    NX_CACHE_DIRECTORY: `${mainClone}/${cacheFolder}`,
-    NX_DAEMON: 'false',
-    NX_NO_CLOUD: 'true',
-  };
+  return { ...withoutDenied(base, denied), ...gateOwnEnv(mainClone, cacheFolder) };
 }
 
 export function sessionPushed(input: {
