@@ -1,10 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { err, fakeClock, ok, run } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model';
+import { ExecError, isUnsent } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { githubClaimRefs } from '../src/github-claim-refs.ts';
 import { githubIssues } from '../src/github-issues.ts';
@@ -412,6 +412,46 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     expect(await made).toMatchObject({
       kind: 'failure',
       error: { refused: 'lane', partSent: true },
+    });
+  });
+
+  it('[TLN-27] a call that this machine cannot start is unsent and no rate limit, for a missing gh and for a body file that cannot be written, and a gh that fails to run is not (valid, invalid, exceptional)', async () => {
+    const lost = (reason: ExecError['reason']): ExecError =>
+      new ExecError({ message: 'spawn gh', command: ['gh'], reason });
+    const errorOf = async (rig: Rig, options: GhRunOptions): Promise<unknown> => {
+      const made = await run(rig.run(POST, options), {}, { clock: rig.clock });
+      return made.kind === 'failure' ? made.error : undefined;
+    };
+    const local = { class: 'unrecognized', refused: 'local' };
+    const rig = rigOf(folder);
+    rig.fails.push(lost('not-installed'));
+    const missing = await errorOf(rig, { write: true });
+    expect(missing).toMatchObject(local);
+    expect(isUnsent(missing)).toBe(true);
+    const file = path.join(folder, 'plain');
+    writeFileSync(file, '');
+    const blockedRig = rigOf(file);
+    const unwritten = await errorOf(blockedRig, { write: true, body: 'x' });
+    expect(unwritten).toMatchObject(local);
+    expect(isUnsent(unwritten)).toBe(true);
+    expect(blockedRig.spawns).toHaveLength(0);
+    const broken = rigOf(folder);
+    broken.fails.push(lost('failed'));
+    const unclear = await errorOf(broken, { write: true });
+    expect(unclear).toMatchObject({ class: 'ambiguous-write' });
+    expect(isUnsent(unclear)).toBe(false);
+  });
+
+  it('[TLN-28] a gh that is gone at the second send of one write is part sent (exceptional)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(blocked(1));
+    const made = run(rig.run(POST, { write: true }), {}, { clock: rig.clock });
+    await rig.clock.advance(0);
+    rig.fails.push(new ExecError({ message: 'no gh', command: ['gh'], reason: 'not-installed' }));
+    await rig.clock.advance(1000);
+    expect(await made).toMatchObject({
+      kind: 'failure',
+      error: { refused: 'local', partSent: true },
     });
   });
 

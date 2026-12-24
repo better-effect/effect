@@ -257,5 +257,6 @@ describe('hold probes: unit tests generated from this BDD description: Given a h
       notBefore: NOW + 900_000,
     });
     expect(await of(limited(undefined, 5000))).toMatchObject({ kind: 'failed' });
+    expect(await of(limited('local'))).toMatchObject({ kind: 'failed' });
   });
 });

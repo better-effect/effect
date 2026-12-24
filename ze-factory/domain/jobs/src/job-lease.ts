@@ -125,7 +125,7 @@ export function beatHeld(mem: SlotLeaseMemory, now: number): void {
   mem.nextBeatAt = undefined;
 }
 
-export function beatUnknown(mem: SlotLeaseMemory, now: number, unsent = false): void {
+export function beatUnknown(mem: SlotLeaseMemory, now: number, unsent: boolean): void {
   mem.unknownSince ??= now;
   mem.nextBeatAt = now + Math.min(LEASE_BEAT_MS, UNKNOWN_BACKOFF_MS * 2 ** mem.unknownCount);
   if (!unsent) mem.unknownCount = Math.min(mem.unknownCount + 1, MAX_UNKNOWN_COUNT);

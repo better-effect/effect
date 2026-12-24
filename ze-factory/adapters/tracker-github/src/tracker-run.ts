@@ -2,7 +2,7 @@ import { asResult, ok, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { makeDirectory, removePath, writeFile } from '@better-effect/tools-io';
-import { partSentOf, TrackerError } from '@better-effect/zf-model';
+import { afterSent, TrackerError } from '@better-effect/zf-model';
 import type { ExecError, Command } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { classOf, retryAfterMsOf, statusOf } from './tracker-decode.ts';
@@ -131,10 +131,17 @@ function outcomeOf(
   };
 }
 
+function unsentError(gate: Gate, turn: Turn, detail: string): TrackerError {
+  turn.notSent();
+  const { input, args, options } = gate;
+  const found = { class: 'unrecognized', status: undefined, refused: 'local' } as const;
+  return failure(input.command[0] ?? '', args, detail, found, options.write);
+}
+
 function spawned(
   gate: Gate,
   memory: EtagMemory | undefined,
-  notSent: () => void,
+  turn: Turn,
 ): Op<Settled | Outcome, TrackerError> {
   return op<{ errors: TrackerError }>('tracker-spawn')(async (ctx) => {
     const { input, args, options } = gate;
@@ -145,11 +152,7 @@ function spawned(
       file === undefined || options.body === undefined
         ? undefined
         : prepared(input.bodyFolder, file, options.body);
-    if (blocked !== undefined) {
-      notSent();
-      const found = { class: 'unrecognized', status: undefined } as const;
-      return ctx.fail(failure(program, args, blocked, found, options.write));
-    }
+    if (blocked !== undefined) return ctx.fail(unsentError(gate, turn, blocked));
     const call: Prepared = prepare(args, options, memory);
     try {
       const result = await ctx.use(
@@ -163,7 +166,9 @@ function spawned(
       );
       const done = settled(result);
       if (done.kind === 'failure') {
-        if (done.error.reason === 'not-installed') notSent();
+        if (done.error.reason === 'not-installed') {
+          return ctx.fail(unsentError(gate, turn, done.error.message));
+        }
         return outcomeOf(done, options.write, ctx.now());
       }
       return settleAnswer(call, done.value, memory);
@@ -248,11 +253,13 @@ function observed(
   if (rate !== undefined) pace?.observe(rate, now, args);
 }
 
-type Admitted =
-  | { readonly kind: 'go'; readonly notSent: () => void }
-  | { readonly kind: 'blocked'; readonly error: TrackerError };
+interface Turn {
+  readonly kind: 'go';
+  readonly notSent: () => void;
+}
+type Admitted = Turn | { readonly kind: 'blocked'; readonly error: TrackerError };
 
-const FREE: Admitted = Object.freeze({ kind: 'go', notSent: () => undefined });
+const FREE: Turn = Object.freeze({ kind: 'go', notSent: () => undefined });
 
 function admitted(gate: Gate, deadline: number): Op<Admitted> {
   return op('tracker-admitted')(async (ctx) => {
@@ -317,11 +324,11 @@ function limitedWait(
 function onceTried(
   gate: Gate,
   memory: EtagMemory | undefined,
-  notSent: () => void,
+  turn: Turn,
 ): Op<Tried, TrackerError> {
   return op<{ errors: TrackerError }>('tracker-once')(async (ctx) => {
     const { input, args, options } = gate;
-    const answer = await ctx.use(spawned(gate, memory, notSent));
+    const answer = await ctx.use(spawned(gate, memory, turn));
     observed(input.pace, answer, ctx.now(), args);
     if (answer.kind === 'hit') return { kind: 'done', stdout: answer.body };
     const partial = partialOf(answer, options);
@@ -340,6 +347,17 @@ function onceTried(
   });
 }
 
+function sentInTurn(
+  gate: Gate,
+  memory: EtagMemory | undefined,
+  deadline: number,
+): Op<Tried, TrackerError> {
+  return op<{ errors: TrackerError }>('tracker-in-turn')(async (ctx) => {
+    const turn = await ctx.use(admitted(gate, deadline));
+    return turn.kind === 'blocked' ? ctx.fail(turn.error) : ctx.use(onceTried(gate, memory, turn));
+  });
+}
+
 export function runnerOf(input: RunnerInput): GhRun {
   const pause = newPause();
   const entries = input.conditional?.entries;
@@ -351,10 +369,8 @@ export function runnerOf(input: RunnerInput): GhRun {
       const longest = options.priority === 'may' ? MAY_WRITE_WAIT_MAX_MS : WRITE_WAIT_MAX_MS;
       const deadline = ctx.now() + longest;
       for (let tries = 1; ; tries += 1) {
-        const turn = await ctx.use(admitted(gate, deadline));
-        if (turn.kind === 'blocked')
-          return ctx.fail(tries > 1 ? partSentOf(turn.error) : turn.error);
-        const tried = await ctx.use(onceTried(gate, memory, turn.notSent));
+        const once = sentInTurn(gate, memory, deadline);
+        const tried = await ctx.use(tries > 1 ? afterSent(once) : once);
         if (tried.kind === 'done') {
           if (options.write) input.lane?.passed(ctx.now());
           return tried.stdout;

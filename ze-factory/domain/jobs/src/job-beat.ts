@@ -38,7 +38,7 @@ export interface BeatInput {
   readonly force: boolean;
 }
 
-function unknown(ports: LeasePorts, input: BeatInput, unsent = false): LeaseState {
+function unknown(ports: LeasePorts, input: BeatInput, unsent: boolean): LeaseState {
   beatUnknown(slotMemory(input.memory, input.self.slot), input.now, unsent);
   ports.log.event({ slot: input.self.slot, event: 'lease-unknown' });
   return { kind: 'unknown' };
@@ -51,15 +51,16 @@ function moveLease(
 ): Op<LeaseState, StateError> {
   return op<{ errors: StateError }>('lease-move')(async (ctx) => {
     const { self, memory, now } = input;
-    const id = await ctx.use(
+    const posted = await ctx.use(
       postLease(ports, memory, { self, issue: moved.log, now, run: moved.run }),
     );
-    if (id === undefined) return unknown(ports, input);
+    if (posted.kind === 'failed') return unknown(ports, input, posted.unsent);
+    const { id } = posted;
     const verdict = await ctx.use(confirmLease(ports, memory, { self, id, issue: moved.log, now }));
     if (verdict !== 'mine') {
       await ctx.use(tried(ports.tracker.deleteComment(id)));
       return verdict === 'unread'
-        ? unknown(ports, input)
+        ? unknown(ports, input, false)
         : { kind: 'lost', why: `another holder on the new log (${verdict})` };
     }
     await ctx.use(
@@ -103,16 +104,18 @@ function keepRef(ports: LeasePorts, self: LeaseSelf): Op<boolean> {
 
 type Seen =
   | { readonly kind: 'seen'; readonly log: number; readonly newest: JobLease | undefined }
-  | { readonly kind: 'unread' };
+  | { readonly kind: 'unread'; readonly unsent: boolean };
 
 function seeOwn(ports: LeasePorts, input: BeatInput, rec: RunRecord): Op<Seen> {
   return op('lease-see')(async (ctx): Promise<Seen> => {
-    const log = await ctx.use(openLog(ports, input.memory, input.now));
-    if (log === undefined) return { kind: 'unread' };
+    const open = await ctx.use(tried(openLog(ports, input.memory, input.now)));
+    if (!open.ok) return { kind: 'unread', unsent: isUnsent(open.error) };
+    const log = open.value;
+    if (log === undefined) return { kind: 'unread', unsent: false };
     const read = await ctx.use(tried(readLeases(ports, input.memory, [log, rec.issue], input.now)));
     return read.ok
       ? { kind: 'seen', log, newest: newestLease(read.value, input.self.job) }
-      : { kind: 'unread' };
+      : { kind: 'unread', unsent: isUnsent(read.error) };
   });
 }
 
@@ -160,7 +163,7 @@ export function beatLease(ports: LeasePorts, input: BeatInput): Op<LeaseState, S
       return { kind: 'held', leaseUntil: rec.leaseUntil };
     }
     const seen = await ctx.use(seeOwn(ports, input, rec));
-    if (seen.kind === 'unread') return unknown(ports, input);
+    if (seen.kind === 'unread') return unknown(ports, input, seen.unsent);
     const own = ownedBy(seen, rec);
     if (own === undefined) {
       return { kind: 'lost', why: `another holder: ${seen.newest?.holder ?? 'none'}` };

@@ -41,6 +41,7 @@ function failed(evidence: string): ProbeResult {
 
 function unsentWait(error: unknown): number | undefined {
   if (!(error instanceof TrackerError) || !isUnsent(error)) return undefined;
+  if (error.refused === 'local') return undefined;
   return error.retryAfterMs ?? UNKNOWN_CAUSE_WAIT_MS;
 }
 

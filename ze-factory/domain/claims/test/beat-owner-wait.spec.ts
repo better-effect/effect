@@ -246,4 +246,50 @@ describe('beat owner wait: unit tests generated from this BDD description: Given
     expect(await handle.beatNow()({})).toMatchObject({ value: { kind: 'beaten' } });
     handle.stop();
   });
+
+  it('[OWB-08] a lease edit whose answer was lost counts one failure, also when the read after it was never sent (exceptional)', async () => {
+    const r = seeded();
+    const paused = new TrackerError({
+      message: 'paused',
+      class: 'rate-limited',
+      status: undefined,
+      write: false,
+      refused: 'paused',
+    });
+    let sent = false;
+    const tracker: BeatInput['tracker'] = {
+      ...r.tracker,
+      editComment: (id, body) => {
+        sent = true;
+        r.tracker.failNext('editComment', 'ambiguous-write');
+        return r.tracker.editComment(id, body);
+      },
+      comments: (issue) =>
+        sent
+          ? async () => Promise.resolve({ kind: 'failure', error: paused })
+          : r.tracker.comments(issue),
+    };
+    const handle = startBeat(inputOf(r, [], { tracker }));
+    expect(await handle.beatNow()({})).toMatchObject({ value: { kind: 'unknown', failures: 1 } });
+    handle.stop();
+  });
+
+  it('[OWB-09] a beat on a machine with no gh ends the run at the lease margin and does not wait on (exceptional)', async () => {
+    const r = seeded();
+    const ends: BeatEnd[] = [];
+    await leaseNearEnd(r);
+    const error = new TrackerError({
+      message: 'spawn gh',
+      class: 'unrecognized',
+      status: undefined,
+      write: false,
+      refused: 'local',
+    });
+    const comments: BeatInput['tracker']['comments'] = () => async () =>
+      Promise.resolve({ kind: 'failure', error });
+    const handle = startBeat(inputOf(r, ends, { tracker: { ...r.tracker, comments } }));
+    await handle.beatNow()({});
+    expect(ends.map((end) => end.kind)).toStrictEqual(['ownership-unknown']);
+    handle.stop();
+  });
 });

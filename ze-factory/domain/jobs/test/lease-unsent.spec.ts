@@ -33,7 +33,7 @@ function inputOf(node: JobNode) {
   return { self: node.self, memory: node.memory, now: node.world.clock.now(), force: true };
 }
 
-describe('job lease calls that were never sent: unit tests generated from this BDD description: Given a job slot whose write the lane refuses before it is sent, When the refused call is the delete of a busy ref, Then no delete is remembered (LUN-01); When it is the edit of a beat, Then the backoff does not grow, and a refusal of GitHub grows it (LUN-02); When it is the create of a missing ref, Then the ref check is not remembered and the next beat makes the ref (LUN-03)', () => {
+describe('job lease calls that were never sent: unit tests generated from this BDD description: Given a job slot whose write the lane refuses before it is sent, When the refused call is the delete of a busy ref, Then no delete is remembered (LUN-01); When it is the edit of a beat, Then the backoff does not grow, and a refusal of GitHub grows it (LUN-02); When it is the create of a missing ref, Then the ref check is not remembered and the next beat makes the ref (LUN-03); When it is a read before the beat or the marker on a new log, Then the backoff does not grow (LUN-04)', () => {
   it('[LUN-01] a refused delete of a busy ref is not remembered as done, a sent one is (valid, exceptional)', async () => {
     const node = sweepNode();
     await value(node.world.tracker.createRef(REF, SAMPLE_SHA));
@@ -76,5 +76,26 @@ describe('job lease calls that were never sent: unit tests generated from this B
     await node.world.clock.advance(LEASE_BEAT_MS);
     await value(beatLease(node.ports, inputOf(node)));
     expect(node.world.tracker.refs()).toContain(REF);
+  });
+
+  it('[LUN-04] a refused read of the log, a refused read of the leases and a refused marker on a new log grow no backoff, and a rate limit of GitHub does (valid, exceptional)', async () => {
+    for (const method of ['sweepLog', 'comments', 'postComment'] as const) {
+      for (const [refused, count] of [
+        ['paused', 0],
+        [undefined, 3],
+      ] as const) {
+        const node = sweepNode();
+        await value(takeLease(node.ports, inputOf(node)));
+        await node.world.clock.advance(LEASE_BEAT_MS);
+        if (method === 'postComment') node.world.openLog = { number: 901 };
+        const held = portsWith(node, { [method]: () => failing(refused) });
+        for (let each = 0; each < 3; each += 1) {
+          node.memory.log = undefined;
+          node.memory.reads.clear();
+          expect(await value(beatLease(held, inputOf(node)))).toStrictEqual({ kind: 'unknown' });
+        }
+        expect(slotMemory(node.memory, node.self.slot).unknownCount).toBe(count);
+      }
+    }
   });
 });

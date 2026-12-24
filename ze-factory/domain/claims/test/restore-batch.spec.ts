@@ -2,7 +2,8 @@ import { describe, expect, it } from '@rstest/core';
 import { op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Board } from '@better-effect/tools-pick';
-import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
+import { TrackerError } from '@better-effect/zf-model';
+import type { TrackerComment } from '@better-effect/zf-model';
 import { restoreMissingStages } from '../src/restore-stage.ts';
 import { hasStageHistory } from '../src/stage-history.ts';
 import { comment } from '../src/testkit/claim-rig.ts';
@@ -112,5 +113,27 @@ describe('restore of missing stages: unit tests generated from this BDD descript
     expect(hasStageHistory([of('SETTLED by the quorum')])).toBe(true);
     expect(hasStageHistory([of('hello there'), of('see #9')])).toBe(false);
     expect(hasStageHistory([])).toBe(false);
+  });
+
+  it('[ADRQ-20] a restore that was never sent is not remembered as checked, for a refused read and a refused label, and an outage is (valid, invalid, exceptional)', async () => {
+    for (const [refused, left] of [
+      ['paused', 0],
+      [undefined, 1],
+    ] as const) {
+      const error = new TrackerError({
+        message: 'limit',
+        class: 'permission-denied',
+        status: undefined,
+        write: true,
+        refused,
+      });
+      const fail: Op<never, TrackerError> = async () => Promise.resolve({ kind: 'failure', error });
+      for (const patch of [{ comments: () => fail }, { addLabel: () => fail }]) {
+        const m = metered([7], { 7: PLAN_READY });
+        const ports = { ...m.r.ports, tracker: { ...m.r.ports.tracker, ...patch } };
+        await restored({ ...m, r: { ...m.r, ports } });
+        expect(m.r.memory.issueStageChecks.size).toBe(left);
+      }
+    }
   });
 });

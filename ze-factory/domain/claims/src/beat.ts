@@ -13,6 +13,7 @@ import {
   isoOf,
   isUnsent,
   leaseUntilOf,
+  partSentOf,
   withStep,
 } from '@better-effect/zf-model';
 import { heldOf } from '@better-effect/zf-ports';
@@ -178,7 +179,7 @@ function editLease(
     if (edited.ok) return undefined;
     if (edited.error.class !== 'ambiguous-write') return edited.error;
     const read = await ctx.use(tried(ONE, () => input.tracker.comments(input.issue)));
-    if (!read.ok) return read.error;
+    if (!read.ok) return partSentOf(read.error);
     const landed = read.value.some(
       (comment) =>
         comment.id === input.claimCommentId && comment.body.includes(`lease-until=${leaseUntil}`),

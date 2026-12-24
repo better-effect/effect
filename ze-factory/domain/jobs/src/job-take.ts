@@ -145,11 +145,14 @@ function undo(ports: LeasePorts, input: CreateInput, id: number | undefined): Op
 function publish(ports: LeasePorts, input: CreateInput): Op<LeaseState, StateError> {
   return op<{ errors: StateError }>('lease-publish')(async (ctx) => {
     const { self, mem, memory, now, log } = input;
-    const id = await ctx.use(postLease(ports, memory, { self, issue: log, now, run: undefined }));
-    if (id === undefined) {
+    const posted = await ctx.use(
+      postLease(ports, memory, { self, issue: log, now, run: undefined }),
+    );
+    if (posted.kind === 'failed') {
       await ctx.use(undo(ports, input, undefined));
       return standby(mem, now, 'failed');
     }
+    const { id } = posted;
     const leaseUntil = leaseEnd(now);
     await ctx.use(
       setRun(ports, self.slot, (run) =>
@@ -199,7 +202,8 @@ export function takeLease(ports: LeasePorts, input: TakeInput): Op<LeaseState, S
   return op<{ errors: StateError }>('lease-take')(async (ctx) => {
     const { self, memory, now } = input;
     const mem = slotMemory(memory, self.slot);
-    const log = await ctx.use(openLog(ports, memory, now));
+    const open = await ctx.use(tried(openLog(ports, memory, now)));
+    const log = open.ok ? open.value : undefined;
     if (log === undefined) return standby(mem, now, 'no-log');
     const read = await ctx.use(tried(readLeases(ports, memory, [log], now)));
     if (!read.ok) return standby(mem, now, 'no-log');

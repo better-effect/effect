@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { fakeClock, ok, op } from '@better-effect/kernel';
-import type { PullSnapshot, TrackerError } from '@better-effect/zf-model';
+import { TrackerError } from '@better-effect/zf-model';
+import type { PullSnapshot } from '@better-effect/zf-model';
 import type { StageCopyTracker } from '../src/stage-copy.ts';
 import {
   SAMPLE_ISSUE,
@@ -344,6 +345,23 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
     tracker.failNext('pullLabels', 'outage');
     expect(valueOf(await copyStageLogged({ tracker, log }, INPUT)({}))).toBeUndefined();
     expect(names(tracker)).not.toContain('labelPull');
+    expect(log.events.map((event) => event.event)).toStrictEqual(['stage-copy-failed']);
+  });
+
+  it('[PRSV-74] a copy that was never sent answers unsent and is logged (exceptional)', async () => {
+    const { tracker, log } = world({ issueLabels: ['stage:green'], pullLabels: ['stage:red'] });
+    const error = new TrackerError({
+      message: 'low',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+      refused: 'budget-low',
+    });
+    const held = {
+      ...tracker,
+      labelPull: () => async () => Promise.resolve({ kind: 'failure', error } as const),
+    };
+    expect(valueOf(await copyStageLogged({ tracker: held, log }, INPUT)({}))).toBe('unsent');
     expect(log.events.map((event) => event.event)).toStrictEqual(['stage-copy-failed']);
   });
 });

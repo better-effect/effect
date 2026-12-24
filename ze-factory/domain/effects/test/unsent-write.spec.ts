@@ -103,7 +103,7 @@ async function openByOther(bench: Bench): Promise<void> {
   expect(made.kind).toBe('ok');
 }
 
-describe('writes that were never sent: unit tests generated from this BDD description: Given an effect whose write the lane, a pause or a low budget refuses before it is sent, When the finish waits and applies the effects again, Then no intent and no attempt of that call is left, so a pull request that a person opened meanwhile is refused and not taken as the own one (UWR-01, UWR-02), a write whose answer was lost keeps its intent (UWR-03), an earlier intent stays when a later try is refused (UWR-04), the full budget is left for the first real send and sent attempts still count (UWR-05, UWR-06), an effect that was sent in part counts as sent (UWR-07, UWR-11), only the newest intent of the index is dropped (UWR-08), and the create of a missing claim ref is tried again when it was refused (UWR-09), and with no other PR the run opens its own (UWR-10)', () => {
+describe('writes that were never sent: unit tests generated from this BDD description: Given an effect whose write the lane, a pause or a low budget refuses before it is sent, When the finish waits and applies the effects again, Then no intent and no attempt of that call is left, so a pull request that a person opened meanwhile is refused and not taken as the own one (UWR-01, UWR-02), a write whose answer was lost keeps its intent (UWR-03), an earlier intent stays when a later try is refused (UWR-04), the full budget is left for the first real send and sent attempts still count (UWR-05, UWR-06), an effect that was sent in part counts as sent (UWR-07, UWR-11), only the newest intent of the index is dropped (UWR-08), and the create of a missing claim ref is tried again when it was refused (UWR-09), and with no other PR the run opens its own (UWR-10); a machine that has no gh leaves no trace either, but ends the run as blocked (UWR-12)', () => {
   it('[UWR-01] a refused open-pr leaves no intent, and a PR that a person opens during the wait is refused and not recorded (exceptional)', async () => {
     for (const refused of ['lane', 'paused', 'budget-low'] as const) {
       const bench = await redBench();
@@ -232,5 +232,15 @@ describe('writes that were never sent: unit tests generated from this BDD descri
     await ended(bench, failing(bench, 'openPull', [failure('lane')]));
     expect(await runBench(bench)).toMatchObject({ kind: 'done', effectsDone: 1 });
     expect(bench.cell.get().counters.prsOpened).toBe(1);
+  });
+
+  it('[UWR-12] an open-pr that this machine could not start leaves no trace and ends the run as blocked, not as a wait (exceptional)', async () => {
+    const bench = await redBench();
+    const deps = failing(bench, 'openPull', [failure('local', 'unrecognized')]);
+    expect(await ended(bench, deps)).toMatchObject({ kind: 'blocked', cause: 'unrecognized' });
+    expect(intentsOf(bench)).toBe(0);
+    expect(bench.attempts.counts()).toStrictEqual({});
+    await openByOther(bench);
+    expect(await ended(bench, bench.deps)).toMatchObject({ kind: 'refused', index: 0 });
   });
 });

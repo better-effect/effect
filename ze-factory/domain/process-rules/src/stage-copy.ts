@@ -3,7 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { closesLineOf } from '@better-effect/tools-pick/model';
 import type { TrackerError } from '@better-effect/zf-model';
-import { attempt } from '@better-effect/zf-model';
+import { attempt, isUnsent } from '@better-effect/zf-model';
 import { sharedOf } from '@better-effect/zf-ports';
 import type { IssueTrackerPort, Log, PullLabels, PullRequestPort } from '@better-effect/zf-ports';
 
@@ -93,7 +93,7 @@ function where(input: StageCopyInput): { readonly slot?: string; readonly runId?
 export function copyStageLogged(
   ports: { readonly tracker: StageCopyTracker; readonly log: Log },
   input: StageCopyInput,
-): Op<StageCopyEnd | undefined> {
+): Op<StageCopyEnd | 'unsent' | undefined> {
   return op('copy-stage-logged')(async (ctx) => {
     const { log } = ports;
     const base = { issue: input.issue, pull: input.pull, source: input.source };
@@ -105,7 +105,7 @@ export function copyStageLogged(
         event: 'stage-copy-failed',
         detail: { ...base, class: failureClass, message },
       });
-      return undefined;
+      return isUnsent(got.error) ? 'unsent' : undefined;
     }
     const end = got.value;
     if (end.kind === 'copied') {
