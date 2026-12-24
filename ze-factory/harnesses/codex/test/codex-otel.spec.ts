@@ -146,7 +146,7 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     const bare = memorySetup({ [CONFIG]: SEED });
     await run(codexTarget.check(bare.setup));
     expect(bare.lines).toStrictEqual([
-      `FAIL Codex (${CONFIG}: our block missing or 0 [otel] tables)`,
+      `FAIL Codex (${CONFIG}: our block or its [otel] table is missing)`,
     ]);
     expect(bare.setup.report.failed).toBe(true);
   });

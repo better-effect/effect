@@ -1,11 +1,13 @@
 import {
   hasBlockStart,
-  holdsBlock,
-  linesOf,
+  holdsToml,
+  isOwned,
+  isTableHead,
+  parseToml,
   splitBlock,
   trimmed,
 } from '@better-effect/zf-harness-contract/otel';
-import type { Vars } from '@better-effect/zf-harness-contract/otel';
+import type { OwnedKeys, Vars } from '@better-effect/zf-harness-contract/otel';
 
 export const GROK_ENV: Vars = Object.freeze({
   GROK_EXTERNAL_OTEL: '1',
@@ -24,30 +26,17 @@ telemetry.otel_endpoint = "http://127.0.0.1:4318"
 telemetry.otel_protocol = "http/protobuf"
 # <<< ${BLOCK_NAME}`;
 
-const TELEMETRY_TABLE: Readonly<RegExp> = Object.freeze(/^\s*\[+\s*telemetry\s*[\].]/u);
-const TELEMETRY_DOTTED: Readonly<RegExp> = Object.freeze(/^\s*telemetry\s*\./u);
-const TABLE_HEAD: Readonly<RegExp> = Object.freeze(/^\s*\[/u);
-const OWN_HEAD: Readonly<RegExp> = Object.freeze(/^\s*\[\s*telemetry\s*\]\s*$/u);
-const ROOT_KEY: Readonly<RegExp> = Object.freeze(/^[^#\s]/u);
-const DOTTED_PREFIX = 'telemetry.';
-const SPACES: Readonly<RegExp> = Object.freeze(/\s+/u);
+export const TELEMETRY_OWNED: OwnedKeys = Object.freeze(
+  ['enabled', 'metrics_exporter', 'logs_exporter', 'endpoint', 'protocol'].map((name) => ({
+    path: ['telemetry', `otel_${name}`],
+  })),
+);
 const LEADING_NEWLINES: Readonly<RegExp> = Object.freeze(/^\n+/u);
 
-function foreignKeys(inside: readonly string[]): readonly string[] {
-  const own = (line: string): boolean => line.startsWith(DOTTED_PREFIX);
-  const at = inside.findIndex((line) => ROOT_KEY.test(line) && !own(line));
-  return at === -1 || inside.some((line) => TABLE_HEAD.test(line))
-    ? []
-    : inside.slice(at).filter((line) => !own(line));
-}
-
-function ownTelemetry([head = '']: readonly string[]): boolean {
-  return !TABLE_HEAD.test(head) || TELEMETRY_TABLE.test(head);
-}
-
 function outsideBlock(text: string): readonly string[] {
-  const { inside, outside } = splitBlock(text, BLOCK_NAME, ownTelemetry);
-  return [...foreignKeys(inside), ...outside];
+  const rootKeys = ([head = '']: readonly string[]): boolean => !isTableHead(head);
+  const { inside, outside } = splitBlock(text, BLOCK_NAME, rootKeys);
+  return [...inside.filter((line) => !isOwned([line], TELEMETRY_OWNED)), ...outside];
 }
 
 export function hasGrokBlock(text: string): boolean {
@@ -55,41 +44,12 @@ export function hasGrokBlock(text: string): boolean {
 }
 
 export function hasTelemetryTable(text: string): boolean {
-  return outsideBlock(text).some(
-    (line) => TELEMETRY_TABLE.test(line) || TELEMETRY_DOTTED.test(line),
-  );
-}
-
-function compact(line: string): string {
-  return line.split(SPACES).join('');
-}
-
-function wantedKeys(): readonly string[] {
-  return linesOf(GROK_BLOCK)
-    .filter((line) => line.startsWith(DOTTED_PREFIX))
-    .map((line) => compact(line.slice(DOTTED_PREFIX.length)));
-}
-
-function ownTableLines(text: string): readonly string[] {
-  const kept: string[] = [];
-  let inTable = false;
-  for (const line of outsideBlock(text)) {
-    if (OWN_HEAD.test(line)) inTable = true;
-    else if (TABLE_HEAD.test(line)) inTable = false;
-    else if (inTable) kept.push(compact(line));
-  }
-  return kept;
-}
-
-export function ownTableHasOtel(text: string): boolean {
-  const own = ownTableLines(text);
-  return wantedKeys().every((wanted) => own.includes(wanted));
+  const parsed = parseToml(withoutGrokBlock(text));
+  return parsed.kind === 'ok' && parsed.value['telemetry'] !== undefined;
 }
 
 export function grokTelemetryKept(text: string): boolean {
-  return hasGrokBlock(text)
-    ? holdsBlock(text, GROK_BLOCK) && !hasTelemetryTable(text)
-    : ownTableHasOtel(text);
+  return holdsToml(text, GROK_BLOCK);
 }
 
 export function withoutGrokBlock(text: string): string {

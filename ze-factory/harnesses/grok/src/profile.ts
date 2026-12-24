@@ -9,19 +9,19 @@ import type {
   ProfilePrepareInput,
 } from '@better-effect/zf-harness-contract';
 import {
-  definitionsOf,
   extrasBlock,
   extrasOf,
-  isUnder,
   joinedParts,
   notIsolated,
   parseLine,
+  rewriteProblem,
+  rewriteToml,
   step,
   readMarked,
   tomlText,
   withoutExtras,
 } from '@better-effect/zf-harness-contract/otel';
-import type { SetupError } from '@better-effect/zf-harness-contract/otel';
+import type { OwnedKeys, SetupError } from '@better-effect/zf-harness-contract/otel';
 import { grokBare } from './bare.ts';
 import { GROK_BINARY } from './binary.ts';
 import { grokTelemetryKept } from './otel/setup-grok.ts';
@@ -29,9 +29,12 @@ import { GROK_AUTH_VARIABLE, GROK_HOME_VARIABLE, grokAuthFileOf } from './home.t
 
 export const GROK_PROFILE_NOTICE =
   'Grok starts in a profile home that the director owns. Nothing of your ~/.grok loads except the login, which the profile points at. Grok reads ~/.agents/skills and the plugins that ~/.claude/settings.json enables in every home, so the start of the director lists them once and turns each one off in the profile. One that you add later loads until the next start of the director. It still loads the permission rules of the ~/.claude settings files, and the skills and the config of the repo.';
-const OWN_TABLE = 'config.toml of the profile has its own skills or plugins settings';
-const EXTRA_KEYS: readonly string[] = Object.freeze(['skills.ignore', 'plugins.disabled']);
-const EXTRA_TABLES: readonly string[] = Object.freeze(['skills', 'plugins']);
+const OWN_TABLE =
+  'config.toml of the profile is left as it is: it is no valid TOML, or its own settings clash with the list of the director (for example its own skills or plugins settings)';
+const OWNED: OwnedKeys = Object.freeze([
+  Object.freeze({ path: Object.freeze(['skills', 'ignore']) }),
+  Object.freeze({ path: Object.freeze(['plugins', 'disabled']) }),
+]);
 
 export interface GrokExtras {
   readonly skillFolders: readonly string[];
@@ -98,21 +101,6 @@ function listedExtras(host: ProfileHost): Op<GrokListed | undefined> {
   });
 }
 
-function ownTable(table: readonly string[]): boolean {
-  return definitionsOf(table.join('\n')).every(({ kind, path: name }) =>
-    (kind === 'key' ? EXTRA_KEYS : EXTRA_TABLES).includes(name),
-  );
-}
-
-function hasOwnExtras(rest: string): boolean {
-  return definitionsOf(rest).some(
-    ({ kind, scope, path: name }) =>
-      EXTRA_TABLES.includes(name) ||
-      EXTRA_KEYS.some((key) => isUnder(name, key)) ||
-      (kind === 'key' && scope === '' && EXTRA_TABLES.some((table) => isUnder(name, table))),
-  );
-}
-
 function prepare(
   host: ProfileHost,
   input: ProfilePrepareInput,
@@ -121,19 +109,20 @@ function prepare(
     const { system, env } = input.setup;
     const file = path.join(env[GROK_HOME_VARIABLE] ?? '', 'config.toml');
     const before = await ctx.use(step(readMarked(system, file)));
-    const rest = withoutExtras(before, ownTable);
-    if (hasOwnExtras(rest)) return OWN_TABLE;
-    const open = joinedParts([rest]);
-    if (open !== before) await ctx.use(step(system.writeText(file, open)));
+    const rest = withoutExtras(before, OWNED);
+    const probe = grokConfigText(rest, { skillFolders: [], plugins: [] });
+    if (rewriteProblem({ before, after: probe, owned: OWNED }) !== undefined) return OWN_TABLE;
+    const open = { file, before, after: joinedParts([rest]), owned: OWNED };
+    if (!(await ctx.use(rewriteToml(system, open)))) return OWN_TABLE;
     const extras = await ctx.use(listedExtras(host));
     const after = await ctx.use(step(readMarked(system, file)));
-    const kept = withoutExtras(after, ownTable);
-    if (hasOwnExtras(kept)) return OWN_TABLE;
+    const kept = withoutExtras(after, OWNED);
     const next =
       extras === undefined
-        ? joinedParts([kept, extrasOf(before, ownTable)])
+        ? joinedParts([kept, extrasOf(before, OWNED)])
         : grokConfigText(kept, extras);
-    if (next !== after) await ctx.use(step(system.writeText(file, next)));
+    const rewrite = { file, before: after, after: next, owned: OWNED };
+    if (!(await ctx.use(rewriteToml(system, rewrite)))) return OWN_TABLE;
     return extras === undefined
       ? 'grok inspect gave no list of skills and plugins'
       : notIsolated(extras.dropped);

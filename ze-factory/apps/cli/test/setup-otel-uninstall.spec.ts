@@ -212,4 +212,24 @@ describe('[setup-otel-uninstall] uninstall removes key by key and gives back the
     },
     TIMEOUT,
   );
+
+  it(
+    '[SOU-05] a Codex config that is no valid TOML stays as it is, the uninstall says so and keeps the record, and the next one after the correction ends it',
+    () => {
+      setup([]);
+      const { codex } = files();
+      const good = readFileSync(codex, 'utf8');
+      const broken = good.replace('model = "a"', 'model = "a');
+      write(codex, broken);
+      const refused = setup(['--uninstall']);
+      expect(refused).toContain('is left as it is: it is no valid TOML (line 1)');
+      expect(refused).toContain('Not each setting was removed');
+      expect(readFileSync(codex, 'utf8')).toBe(broken);
+      expect(readFileSync(path.join(base, 'prior-codex-otel.toml'), 'utf8')).toContain('[otel]');
+      write(codex, good);
+      expect(setup(['--uninstall'])).toContain('The settings were removed key by key');
+      expect(readFileSync(codex, 'utf8').trim()).toBe(CODEX.trim());
+    },
+    TIMEOUT,
+  );
 });

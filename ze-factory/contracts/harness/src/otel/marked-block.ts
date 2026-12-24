@@ -2,6 +2,8 @@ import { err, ok } from '@better-effect/kernel';
 import { SetupError } from './errors.ts';
 import { linesOf } from './setup-files.ts';
 import type { Answer, SetupSystem } from './target.ts';
+import { isOwned } from './toml-guard.ts';
+import type { OwnedKeys } from './toml-guard.ts';
 
 const EXTRAS_NAME = 'agent-director extras off';
 export const EXTRAS_START = `# >>> ${EXTRAS_NAME}`;
@@ -37,7 +39,7 @@ export function hasBlockStart(text: string, name: string): boolean {
   });
 }
 
-export type OwnTable = (table: readonly string[]) => boolean;
+type OwnTable = (table: readonly string[]) => boolean;
 
 export function splitBlock(text: string, name: string, ownTable: OwnTable): BlockSplit {
   const inside: string[] = [];
@@ -88,12 +90,16 @@ export function readMarked(system: SetupSystem, file: string): Answer<string> {
   return problem === undefined ? read : refused(`${problem}. Correct the marker lines`);
 }
 
-export function withoutExtras(text: string, ownTable: OwnTable): string {
-  return splitBlock(text, EXTRAS_NAME, ownTable).outside.join('\n').trimEnd();
+function extrasSplit(text: string, owned: OwnedKeys): BlockSplit {
+  return splitBlock(text, EXTRAS_NAME, (table) => isOwned(table, owned));
 }
 
-export function extrasOf(text: string, ownTable: OwnTable): string {
-  return extrasBlock(splitBlock(text, EXTRAS_NAME, ownTable).inside);
+export function withoutExtras(text: string, owned: OwnedKeys): string {
+  return extrasSplit(text, owned).outside.join('\n').trimEnd();
+}
+
+export function extrasOf(text: string, owned: OwnedKeys): string {
+  return extrasBlock(extrasSplit(text, owned).inside);
 }
 
 export function extrasBlock(lines: readonly string[]): string {
@@ -103,22 +109,6 @@ export function extrasBlock(lines: readonly string[]): string {
 export function joinedParts(parts: readonly string[]): string {
   const kept = parts.filter((part) => part !== '');
   return kept.length === 0 ? '' : `${kept.join('\n\n')}\n`;
-}
-
-function scopedLines(text: string): readonly string[] {
-  let table = '';
-  return linesOf(text)
-    .filter((line) => !line.startsWith('#'))
-    .map((line) => {
-      if (!TABLE_HEAD.test(line)) return `${table}\n${line}`;
-      table = line.replace(/#.*$/u, '').replaceAll(/\s/gu, '');
-      return table;
-    });
-}
-
-export function holdsBlock(text: string, block: string): boolean {
-  const lines = scopedLines(text);
-  return scopedLines(block).every((line) => lines.includes(line));
 }
 
 export function notIsolated(dropped: number): string | undefined {

@@ -5,7 +5,9 @@ import {
   fileIs,
   hasTool,
   installedTarget,
+  parseToml,
   PRIVATE_FILE,
+  rewriteRefusal,
   rememberAbsent,
   restoreText,
   step,
@@ -14,19 +16,11 @@ import {
   writeIfChanged,
 } from '@better-effect/zf-harness-contract/otel';
 import type { OtelSetup, OtelTarget, SetupError } from '@better-effect/zf-harness-contract/otel';
-import {
-  CODEX_BLOCK,
-  hasBlock,
-  hasOtelKey,
-  otelOnly,
-  otelTableCount,
-  withoutOtel,
-} from './setup-codex.ts';
+import { CODEX_BLOCK, hasBlock, OTEL_OWNED, otelOnly, withoutOtel } from './setup-codex.ts';
 import { CODEX_BINARY } from '../binary.ts';
 
 const NAME = 'Codex';
 const PRIOR_FILE = 'prior-codex-otel.toml';
-const OWN_KEY = 'has an own otel key above the first table: move it into an [otel] table';
 
 function configFile(setup: OtelSetup): string {
   const folder = setup.env['CODEX_HOME'] ?? path.join(setup.paths.home, '.codex');
@@ -46,12 +40,11 @@ function check(setup: OtelSetup): Op<void, SetupError> {
     const file = configFile(setup);
     await yieldNow();
     const text = valueOf(setup.system.readText(file)) ?? '';
-    const tables = otelTableCount(text);
-    if (hasOtelKey(text)) setup.report.fail(`${NAME} (${file} ${OWN_KEY})`);
-    else if (hasBlock(text) && tables === 1)
+    const parsed = parseToml(text);
+    if (parsed.kind === 'failure') setup.report.fail(`${NAME} (${file}: ${parsed.error.message})`);
+    else if (hasBlock(text) && parsed.kind === 'ok' && parsed.value['otel'] !== undefined)
       setup.report.pass(`${NAME} (${file}, one [otel] table)`);
-    else
-      setup.report.fail(`${NAME} (${file}: our block missing or ${String(tables)} [otel] tables)`);
+    else setup.report.fail(`${NAME} (${file}: our block or its [otel] table is missing)`);
   });
 }
 
@@ -60,8 +53,12 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
     const { system } = setup;
     const file = configFile(setup);
     const current = valueOf(system.readText(file));
-    if (hasOtelKey(current ?? '')) {
-      setup.report.fail(`${NAME} (${file} ${OWN_KEY})`);
+    const rest = withoutOtel(current ?? '');
+    const next = rest === '' ? CODEX_BLOCK : `${rest}\n\n${CODEX_BLOCK}`;
+    const rewrite = { file, before: current ?? '', after: next, owned: OTEL_OWNED };
+    const refusal = rewriteRefusal(NAME, rewrite);
+    if (refusal !== undefined) {
+      setup.report.fail(refusal);
       return;
     }
     if (
@@ -71,8 +68,6 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
     )
       await ctx.use(step(system.writeText(priorFile(setup), otelOnly(current), PRIVATE_FILE)));
     await ctx.use(rememberAbsent(setup, file));
-    const rest = current === undefined ? '' : withoutOtel(current);
-    const next = rest === '' ? CODEX_BLOCK : `${rest}\n\n${CODEX_BLOCK}`;
     await ctx.use(writeIfChanged(setup, file, next, `${NAME} [otel]`));
   });
 }
@@ -86,6 +81,12 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
       const prior = trimmed(valueOf(system.readText(priorFile(setup))) ?? '');
       const rest = withoutOtel(current);
       const next = prior === '' ? rest : `${rest}\n\n${prior}`;
+      const rewrite = { file, before: current, after: next, owned: OTEL_OWNED };
+      const refusal = rewriteRefusal(NAME, rewrite);
+      if (refusal !== undefined) {
+        setup.report.fail(refusal);
+        return;
+      }
       await ctx.use(restoreText(setup, file, next, `removed ${NAME} [otel]`));
     }
     await ctx.use(step(system.removePath(priorFile(setup))));

@@ -82,8 +82,12 @@ function uninstall(setup: Setup, order: SetupOrder): Op<void, SetupError> {
     const { paths, report } = setup;
     await ctx.use(removeCollector(setup));
     for (const target of order.check) await ctx.use(target.disable(setup));
-    await ctx.use(step(removePath(paths.prior)));
     report.say('');
+    if (report.failed) {
+      report.say('Not each setting was removed: correct each FAIL line and run the command again.');
+      return;
+    }
+    await ctx.use(step(removePath(paths.prior)));
     report.say(
       'The settings were removed key by key, and each value from before the install came back.',
     );

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { ok, run, unreachable } from '@better-effect/kernel';
 import { inProfile } from '@better-effect/zf-harness-contract';
 import type { HarnessHost, HarnessPlugin } from '@better-effect/zf-harness-contract';
-import { EXTRAS_END, EXTRAS_START } from '@better-effect/zf-harness-contract/otel';
+import { EXTRAS_END, EXTRAS_START, parseToml } from '@better-effect/zf-harness-contract/otel';
 import { memorySetup } from '@better-effect/zf-harness-contract/testkit';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { codexHarness } from '../src/codex.ts';
@@ -49,7 +49,7 @@ async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, str
   return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
 }
 
-describe('codex profile: unit tests generated from this BDD description: Given a Codex plugin inside and outside a profile home of the director, When it starts and when the director prepares the profile, Then a start in the profile names the profile home and has no listing step (CDP-01), a plugin outside a profile starts as before (CDP-02), the login pointer is a link to the auth file of the person and never to the profile itself (CDP-03), the login test runs with the profile home (CDP-04), the prepare step runs one listing, turns the skills off in config.toml and keeps what Codex wrote there (CDP-05), a second prepare gives the same text (CDP-06), a failed listing keeps the earlier config and names the reason (CDP-07), more than 200 skills are all turned off (CDP-08), a refused path is named as an isolation that is not complete (CDP-09), and the kept test sees a removed or changed telemetry line but not a table that Codex added (CDP-10), and a block with no closing marker leaves the file as it is (CDP-11), and a table that Codex wrote before the last marker or during a failed listing stays (CDP-12), only the entries of the director leave the block (CDP-13), and an own skills or otel definition that would clash leaves the file as it is (CDP-14)', () => {
+describe('codex profile: unit tests generated from this BDD description: Given a Codex plugin inside and outside a profile home of the director, When it starts and when the director prepares the profile, Then a start in the profile names the profile home and has no listing step (CDP-01), a plugin outside a profile starts as before (CDP-02), the login pointer is a link to the auth file of the person and never to the profile itself (CDP-03), the login test runs with the profile home (CDP-04), the prepare step runs one listing, turns the skills off in config.toml and keeps what Codex wrote there (CDP-05), a second prepare gives the same text (CDP-06), a failed listing keeps the earlier config and names the reason (CDP-07), more than 200 skills are all turned off (CDP-08), a refused path is named as an isolation that is not complete (CDP-09), and the kept test sees a removed or changed telemetry line but not a table that Codex added (CDP-10), and a block with no closing marker leaves the file as it is (CDP-11), and a table that Codex wrote before the last marker or during a failed listing stays (CDP-12), only the entries of the director leave the block (CDP-13), and an own skills or otel definition that would clash leaves the file as it is (CDP-14), and a config that the director cannot rewrite without a loss stays as it is at the start, at the telemetry install and at its removal (CDP-15), while each valid TOML shape survives a rewrite (CDP-16)', () => {
   it('[CDP-01] a start in the profile has the home variable, the static words and no listing step (valid)', () => {
     const { plugin, calls } = rig();
     expect(plugin.session.startEnv('m')).toStrictEqual({ CODEX_HOME: FOLDER });
@@ -141,6 +141,7 @@ describe('codex profile: unit tests generated from this BDD description: Given a
     expect(kept(inside)).toBe(true);
     expect(kept(CODEX_BLOCK.replace('4318', '9999'))).toBe(false);
     expect(kept(CODEX_BLOCK.replace('[otel]', '[otel]\n[other]'))).toBe(false);
+    expect(kept(`${CODEX_BLOCK}\na = "x`)).toBe(false);
     expect(kept('')).toBe(false);
   });
 
@@ -208,6 +209,69 @@ describe('codex profile: unit tests generated from this BDD description: Given a
       await run(rig().outside.telemetry.enable(setup));
       expect(files.get(CONFIG)).toBe(otel);
       expect(lines.join('\n')).toContain('FAIL Codex');
+    }
+  });
+
+  it('[CDP-15] a config that cannot be rewritten without a loss stays, with a warning or a FAIL line (invalid, exceptional)', async () => {
+    const whole = profileConfigText('', [SKILL]);
+    const extrasLast = `${CODEX_BLOCK}\n\n${whole.slice(0, whole.indexOf(CODEX_BLOCK))}`;
+    for (const text of [`${extrasLast.trimEnd()}\nnote = "x"\n`, 'a = 1\na = 2\n', 'a = "x\n']) {
+      const { plugin, calls } = rig({ stdout: promptOf([]) });
+      const kept = await prepared(plugin, { [CONFIG]: text });
+      expect(kept.problem).toContain('is left as it is');
+      expect(kept.text).toBe(text);
+      expect(calls).toStrictEqual([]);
+    }
+    const after = `[mine]\na = 1\n\n${CODEX_BLOCK}\nnote = "x"\n`;
+    const { telemetry } = rig().outside;
+    for (const text of [after, `${CODEX_BLOCK}\na = "x\n`]) {
+      for (const change of [telemetry.enable, telemetry.disable]) {
+        const { setup, files, lines } = memorySetup(
+          { [CONFIG]: text },
+          { env: { CODEX_HOME: FOLDER } },
+        );
+        const { size } = files;
+        await run(change(setup));
+        expect(files.get(CONFIG)).toBe(text);
+        expect(files.size).toBe(size);
+        expect(lines.join('\n')).toContain(`FAIL Codex (${CONFIG} is left as it is`);
+      }
+    }
+  });
+
+  it('[CDP-16] a quoted header, CRLF, multi-line values, inline tables and dotted keys survive (valid, exceptional)', async () => {
+    const own = [
+      'a.b = { c = [1, 2] }',
+      'text = """',
+      '[otel]',
+      '"""',
+      '["x y"]',
+      'list = [',
+      '  "one",',
+      ']',
+      '',
+    ];
+    const { telemetry } = rig().outside;
+    for (const end of ['\n', '\r\n']) {
+      const plain = own.filter((line) => line !== '[otel]').join(end);
+      const text = `${plain}["otel"]${end}environment = "mine"${end}`;
+      const { setup, files, lines } = memorySetup(
+        { [CONFIG]: text },
+        { env: { CODEX_HOME: FOLDER } },
+      );
+      await run(telemetry.enable(setup));
+      const enabled = files.get(CONFIG) ?? '';
+      expect(lines.join('\n')).not.toContain('FAIL');
+      expect(enabled).toContain(plain.trimEnd());
+      expect(enabled).not.toContain('["otel"]');
+      const again = await prepared(rig({ stdout: '[]' }).plugin, { [CONFIG]: enabled });
+      expect(again.problem).toBeUndefined();
+      await run(telemetry.disable(setup));
+      expect(parseToml(files.get(CONFIG) ?? '')).toStrictEqual(parseToml(text));
+      const marked = memorySetup({ [CONFIG]: own.join(end) }, { env: { CODEX_HOME: FOLDER } });
+      await run(telemetry.enable(marked.setup));
+      expect(marked.files.get(CONFIG)).toBe(own.join(end));
+      expect(marked.setup.report.failed).toBe(true);
     }
   });
 });

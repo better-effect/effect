@@ -19,7 +19,6 @@ export {
   extrasBlock,
   extrasOf,
   hasBlockStart,
-  holdsBlock,
   joinedParts,
   isTableHead,
   markerProblem,
@@ -28,9 +27,16 @@ export {
   notIsolated,
   withoutExtras,
 } from './marked-block.ts';
-export type { OwnTable } from './marked-block.ts';
-export { definitionsOf, isUnder, tomlText } from './toml-lines.ts';
-export type { TomlDefinition } from './toml-lines.ts';
+export {
+  holdsToml,
+  isOwned,
+  parseToml,
+  rewriteProblem,
+  rewriteRefusal,
+  rewriteToml,
+  tomlText,
+} from './toml-guard.ts';
+export type { OwnedKey, OwnedKeys, TomlRewrite } from './toml-guard.ts';
 export {
   fileIs,
   hasTool,

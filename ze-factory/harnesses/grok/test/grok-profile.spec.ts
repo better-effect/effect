@@ -3,7 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { ok, run, unreachable } from '@better-effect/kernel';
 import { inProfile } from '@better-effect/zf-harness-contract';
 import type { HarnessHost, HarnessPlugin } from '@better-effect/zf-harness-contract';
-import { EXTRAS_END } from '@better-effect/zf-harness-contract/otel';
+import { EXTRAS_END, parseToml } from '@better-effect/zf-harness-contract/otel';
 import { memorySessions, memorySetup } from '@better-effect/zf-harness-contract/testkit';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { GROK_BARE_ENV } from '../src/bare.ts';
@@ -63,7 +63,7 @@ async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, str
   return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
 }
 
-describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, leaves what belongs to the repo and names an item with no name as an isolation that is not complete (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), sessions are found in the profile and in the home of the person (GKP-07), and the kept test sees a removed or changed telemetry line (GKP-08), and a block with no closing marker leaves the file as it is (GKP-09), and a failed listing keeps the earlier list and a table that Grok put into the block (GKP-10), and a root key that Grok put into the telemetry block stays (GKP-11), an own dotted, inline or bracket definition of skills or plugins leaves the file as it is (GKP-12), a subtable that Grok put into the block stays (GKP-13), and each path is escaped (GKP-14)', () => {
+describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, leaves what belongs to the repo and names an item with no name as an isolation that is not complete (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), sessions are found in the profile and in the home of the person (GKP-07), and the kept test sees a removed or changed telemetry line (GKP-08), and a block with no closing marker leaves the file as it is (GKP-09), and a failed listing keeps the earlier list and a table that Grok put into the block (GKP-10), and a root key that Grok put into the telemetry block stays (GKP-11), an own dotted, inline or bracket definition of skills or plugins leaves the file as it is (GKP-12), a subtable that Grok put into the block stays (GKP-13), and each path is escaped (GKP-14), and a config that the director cannot rewrite without a loss stays as it is (GKP-15), while an indented key and each valid TOML shape in the telemetry block survive (GKP-16)', () => {
   it('[GKP-01] a start in the profile has the home variable and the pointer to the login, and no key (valid)', () => {
     const { plugin, calls } = rig();
     expect(plugin.session.startEnv('m')).toStrictEqual({
@@ -169,6 +169,7 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     expect(kept(GROK_BLOCK.replace('4318', '9999'))).toBe(false);
     expect(kept(`[ui]\n${GROK_BLOCK}`)).toBe(false);
     expect(kept(`${GROK_BLOCK}\n\n[telemetry]\ntrace_upload = false`)).toBe(false);
+    expect(kept(`${GROK_BLOCK}\na = "x`)).toBe(false);
     expect(kept('')).toBe(false);
   });
 
@@ -230,5 +231,48 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     const extras = grokExtrasOf('{"skills":[],"plugins":[]}', '/a"b\\c');
     if (extras === undefined) return unreachable('the listing is empty');
     expect(grokConfigText('', extras)).toContain(String.raw`ignore = ["/a\"b\\c/.agents/skills"]`);
+  });
+
+  it('[GKP-15] a config that cannot be rewritten without a loss stays, with a warning or a FAIL line (invalid, exceptional)', async () => {
+    for (const text of [`${grokConfigText('', EXTRAS)}paths = []\n`, 'a = 1\na = 2\n']) {
+      const { plugin, calls } = rig({ stdout: REPORT });
+      const kept = await prepared(plugin, { [CONFIG]: text });
+      expect(kept.problem).toContain('is left as it is');
+      expect(kept.text).toBe(text);
+      expect(calls).toStrictEqual([]);
+    }
+    const { telemetry } = rig().outside;
+    const inString = `${GROK_BLOCK}\ntext = """\n${GROK_BLOCK}\n"""\n`;
+    for (const text of [`${GROK_BLOCK}\na = "x\n`, inString]) {
+      for (const change of [telemetry.enable, telemetry.disable]) {
+        const { setup, files, lines } = memorySetup(
+          { [CONFIG]: text },
+          { env: { GROK_HOME: FOLDER } },
+        );
+        await run(change(setup));
+        expect([...files]).toStrictEqual([[CONFIG, text]]);
+        expect(lines.join('\n')).toContain(`FAIL Grok (${CONFIG} is left as it is`);
+      }
+    }
+  });
+
+  it('[GKP-16] an indented, dotted, inline or multi-line key in the telemetry block survives, also with CRLF (valid, exceptional)', async () => {
+    const own =
+      '  model = "grok"\n"a b".c = { d = 1 }\nlist = [\n  "x",\n]\ntext = """\none\ntwo"""';
+    const end = '# <<< better-effect otel grok';
+    const { telemetry } = rig().outside;
+    for (const line of ['\n', '\r\n']) {
+      const text = `${GROK_BLOCK.replace(end, `${own}\n${end}`)}\n`.replaceAll('\n', line);
+      const { setup, files, lines } = memorySetup(
+        { [CONFIG]: text },
+        { env: { GROK_HOME: FOLDER } },
+      );
+      await run(telemetry.enable(setup));
+      expect(parseToml(files.get(CONFIG) ?? '')).toStrictEqual(parseToml(text));
+      await run(telemetry.disable(setup));
+      expect(files.get(CONFIG)).toContain(own.replaceAll('\n', line));
+      expect(files.get(CONFIG)).not.toContain('telemetry');
+      expect(lines.join('\n')).not.toContain('FAIL');
+    }
   });
 });

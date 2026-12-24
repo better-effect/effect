@@ -7,24 +7,23 @@ import type {
   ProfilePrepareInput,
 } from '@better-effect/zf-harness-contract';
 import {
-  definitionsOf,
   extrasBlock,
   extrasOf,
   harnessHomeOf,
-  holdsBlock,
-  isUnder,
   joinedParts,
   notIsolated,
+  rewriteProblem,
+  rewriteToml,
   step,
   readMarked,
   tomlText,
   withoutExtras,
 } from '@better-effect/zf-harness-contract/otel';
-import type { SetupError } from '@better-effect/zf-harness-contract/otel';
+import type { OwnedKeys, SetupError } from '@better-effect/zf-harness-contract/otel';
 import { codexPromptWords, codexSkillsRead } from './bare-discovery.ts';
 import { codexBareWords } from './bare.ts';
 import { CODEX_BINARY } from './binary.ts';
-import { CODEX_BLOCK, withoutOtel } from './otel/setup-codex.ts';
+import { CODEX_BLOCK, codexTelemetryKept, OTEL_OWNED, withoutOtel } from './otel/setup-codex.ts';
 
 export const CODEX_HOME_VARIABLE = 'CODEX_HOME';
 export const CODEX_AUTH_FILE = 'auth.json';
@@ -32,29 +31,20 @@ export const CODEX_PROFILE_NOTICE =
   'Codex starts in a profile home that the director owns. Nothing of your ~/.codex loads except the login, which the profile points at: no skill, plugin, hook, MCP server, memory, AGENTS.md or notify command. Codex reads ~/.agents/skills in every home, so the start of the director lists those skills once and turns each one off in the profile. A skill that you add there later loads until the next start of the director. It still loads the skills and the .codex config of the repo.';
 
 const OWN_SKILLS =
-  'config.toml of the profile has its own skills.config that is no [[skills.config]] list';
-const OWN_ENTRY: ReadonlySet<string> = new Set(['skills.config.path', 'skills.config.enabled']);
+  'config.toml of the profile is left as it is: it is no valid TOML, or its own settings clash with the list of the director (for example its own skills.config that is no [[skills.config]] list)';
+const SKILLS_OWNED: OwnedKeys = Object.freeze([
+  Object.freeze({
+    path: Object.freeze(['skills', 'config']),
+    entryKeys: Object.freeze(['path', 'enabled']),
+  }),
+]);
+const OWNED: OwnedKeys = Object.freeze([...OTEL_OWNED, ...SKILLS_OWNED]);
+const PROBE_SKILL = '/probe/SKILL.md';
 
 type ProfileHost = Pick<HarnessHost, 'exec' | 'userHome' | 'env'>;
 
-function ownTable(table: readonly string[]): boolean {
-  return definitionsOf(table.join('\n')).every((found) =>
-    found.kind === 'list' ? found.path === 'skills.config' : OWN_ENTRY.has(found.path),
-  );
-}
-
-function hasSkillsConflict(text: string): boolean {
-  return definitionsOf(withoutExtras(text, ownTable)).some(({ kind, scope, path: name }) => {
-    if (kind === 'list') return name === 'skills';
-    if (kind === 'table') return name === 'skills.config';
-    return (
-      !isUnder(scope, 'skills.config') && (name === 'skills' || isUnder(name, 'skills.config'))
-    );
-  });
-}
-
 function configText(current: string, extras: string): string {
-  return joinedParts([withoutExtras(withoutOtel(current), ownTable), extras, CODEX_BLOCK]);
+  return joinedParts([withoutExtras(withoutOtel(current), SKILLS_OWNED), extras, CODEX_BLOCK]);
 }
 
 export function profileConfigText(current: string, files: readonly string[]): string {
@@ -72,17 +62,18 @@ function prepare(
     const { system, env } = input.setup;
     const file = path.join(env[CODEX_HOME_VARIABLE] ?? '', 'config.toml');
     const before = await ctx.use(step(readMarked(system, file)));
-    if (hasSkillsConflict(before)) return OWN_SKILLS;
-    const open = profileConfigText(before, []);
-    if (open !== before) await ctx.use(step(system.writeText(file, open)));
+    const probe = profileConfigText(before, [PROBE_SKILL]);
+    if (rewriteProblem({ before, after: probe, owned: OWNED }) !== undefined) return OWN_SKILLS;
+    const open = { file, before, after: profileConfigText(before, []), owned: OWNED };
+    if (!(await ctx.use(rewriteToml(system, open)))) return OWN_SKILLS;
     const words = codexPromptWords(codexBareWords(), []);
     const read = await ctx.use(codexSkillsRead(host, words, input.cwd, Number.POSITIVE_INFINITY));
     const after = await ctx.use(step(readMarked(system, file)));
-    if (hasSkillsConflict(after)) return OWN_SKILLS;
     const next = read.ok
       ? profileConfigText(after, read.skills.items)
-      : configText(after, extrasOf(before, ownTable));
-    if (next !== after) await ctx.use(step(system.writeText(file, next)));
+      : configText(after, extrasOf(before, SKILLS_OWNED));
+    const rewrite = { file, before: after, after: next, owned: OWNED };
+    if (!(await ctx.use(rewriteToml(system, rewrite)))) return OWN_SKILLS;
     if (!read.ok) return `the skills of ~/.agents/skills are not listed: ${read.why}`;
     return notIsolated(read.skills.dropped);
   });
@@ -99,7 +90,7 @@ export function codexProfile(host: ProfileHost): HarnessProfile {
     pointer: { kind: 'link', name: CODEX_AUTH_FILE, file: path.join(home, CODEX_AUTH_FILE) },
     bare: { args: codexBareWords, env: {}, kept: CODEX_PROFILE_NOTICE },
     login: [CODEX_BINARY, 'login'],
-    telemetryKept: (text) => holdsBlock(text, CODEX_BLOCK),
+    telemetryKept: codexTelemetryKept,
     prepare: (input) => prepare(host, input),
   };
 }

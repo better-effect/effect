@@ -4,6 +4,8 @@ import type { Op } from '@better-effect/kernel';
 import {
   hasTool,
   installedTarget,
+  parseToml,
+  rewriteRefusal,
   rememberAbsent,
   restoreText,
   valueOf,
@@ -11,9 +13,10 @@ import {
 } from '@better-effect/zf-harness-contract/otel';
 import type { OtelSetup, OtelTarget, SetupError } from '@better-effect/zf-harness-contract/otel';
 import {
+  grokTelemetryKept,
   hasGrokBlock,
   hasTelemetryTable,
-  ownTableHasOtel,
+  TELEMETRY_OWNED,
   withGrokBlock,
   withoutGrokBlock,
 } from './setup-grok.ts';
@@ -40,8 +43,10 @@ function check(setup: OtelSetup): Op<void, SetupError> {
     const file = configFile(setup);
     await yieldNow();
     const text = valueOf(setup.system.readText(file)) ?? '';
-    if (hasGrokBlock(text)) report.pass(`${NAME} (${file}, otel block in the config)`);
-    else if (ownTableHasOtel(text))
+    const parsed = parseToml(text);
+    if (parsed.kind === 'failure') report.fail(`${NAME} (${file}: ${parsed.error.message})`);
+    else if (hasGrokBlock(text)) report.pass(`${NAME} (${file}, otel block in the config)`);
+    else if (grokTelemetryKept(text))
       report.pass(`${NAME} (${file}, otel keys in its own [telemetry] table)`);
     else if (hasTelemetryTable(text))
       report.fail(`${NAME} (${file} has its own [telemetry] table: set the otel_* keys by hand)`);
@@ -54,13 +59,19 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
     const { report } = setup;
     const file = configFile(setup);
     const current = valueOf(setup.system.readText(file)) ?? '';
-    if (!hasGrokBlock(current) && ownTableHasOtel(current)) {
+    if (!hasGrokBlock(current) && grokTelemetryKept(current)) {
       report.pass(`${NAME} (${file}, otel keys in its own [telemetry] table)`);
       return;
     }
     const next = withGrokBlock(current);
     if (next === undefined) {
       report.fail(`${NAME} (${file} has its own [telemetry] table: set the otel_* keys by hand)`);
+      return;
+    }
+    const rewrite = { file, before: current, after: next, owned: TELEMETRY_OWNED };
+    const refusal = rewriteRefusal(NAME, rewrite);
+    if (refusal !== undefined) {
+      report.fail(refusal);
       return;
     }
     await ctx.use(rememberAbsent(setup, file));
@@ -73,7 +84,14 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
     const file = configFile(setup);
     const current = valueOf(setup.system.readText(file));
     if (current === undefined || !hasGrokBlock(current)) return;
-    await ctx.use(restoreText(setup, file, withoutGrokBlock(current), `removed ${NAME} otel keys`));
+    const next = withoutGrokBlock(current);
+    const rewrite = { file, before: current, after: next, owned: TELEMETRY_OWNED };
+    const refusal = rewriteRefusal(NAME, rewrite);
+    if (refusal !== undefined) {
+      setup.report.fail(refusal);
+      return;
+    }
+    await ctx.use(restoreText(setup, file, next, `removed ${NAME} otel keys`));
   });
 }
 

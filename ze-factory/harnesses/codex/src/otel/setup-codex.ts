@@ -1,11 +1,11 @@
 import {
-  definitionsOf,
   hasBlockStart,
+  holdsToml,
+  isOwned,
   isTableHead,
-  isUnder,
-  linesOf,
   splitBlock,
 } from '@better-effect/zf-harness-contract/otel';
+import type { OwnedKeys } from '@better-effect/zf-harness-contract/otel';
 
 const BLOCK_NAME = 'better-effect otel';
 export const CODEX_BLOCK = `# >>> better-effect otel (pnpm setup-otel)
@@ -15,23 +15,9 @@ log_user_prompt = true
 exporter = { otlp-http = { endpoint = "http://127.0.0.1:4318/v1/logs", protocol = "binary" } }
 # <<< better-effect otel`;
 
-const TABLE_OPEN: Readonly<RegExp> = Object.freeze(/^\s*\[+\s*/);
-const OTEL_TABLE: Readonly<RegExp> = Object.freeze(/^otel(\s*[\].]|"?\.)/);
-const OTEL_CLOSED: Readonly<RegExp> = Object.freeze(/^otel\s*\]/);
-const OTEL_HEADER: Readonly<RegExp> = Object.freeze(/^\s*\[otel[\].]/);
-
-function isOtelHeader(line: string): boolean {
-  const header = line.replace(TABLE_OPEN, '');
-  return OTEL_TABLE.test(header) || OTEL_CLOSED.test(header);
-}
-
-function ownOtel([head = '']: readonly string[]): boolean {
-  return !isTableHead(head) || isOtelHeader(head);
-}
-
-export function hasOtelKey(text: string): boolean {
-  return definitionsOf(text).some((found) => found.scope === '' && isUnder(found.path, 'otel'));
-}
+export const OTEL_OWNED: OwnedKeys = Object.freeze([
+  Object.freeze({ path: Object.freeze(['otel']) }),
+]);
 
 function otelSplit(text: string): {
   readonly rest: readonly string[];
@@ -40,8 +26,8 @@ function otelSplit(text: string): {
   const rest: string[] = [];
   const otel: string[] = [];
   let inOtel = false;
-  for (const line of splitBlock(text, BLOCK_NAME, ownOtel).outside) {
-    if (isTableHead(line)) inOtel = isOtelHeader(line);
+  for (const line of splitBlock(text, BLOCK_NAME, (table) => isOwned(table, OTEL_OWNED)).outside) {
+    if (isTableHead(line)) inOtel = isOwned([line], OTEL_OWNED);
     (inOtel ? otel : rest).push(line);
   }
   return { rest, otel };
@@ -66,6 +52,6 @@ export function hasBlock(text: string): boolean {
   return hasBlockStart(text, BLOCK_NAME);
 }
 
-export function otelTableCount(text: string): number {
-  return linesOf(text).filter((line) => OTEL_HEADER.test(line)).length;
+export function codexTelemetryKept(text: string): boolean {
+  return holdsToml(text, CODEX_BLOCK);
 }
