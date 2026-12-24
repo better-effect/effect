@@ -7,7 +7,7 @@ const MISSING_RULES_MESSAGE = 'The rules page has no source: docs/rules/lint-rul
 
 const entry =
   (await getEntry('rules', 'lint-rules')) ??
-  (await Promise.reject(new AstroError(MISSING_RULES_MESSAGE)));
+  (await Promise.reject<never>(new AstroError(MISSING_RULES_MESSAGE)));
 const { Content, headings } = await render(entry);
 ---
 
