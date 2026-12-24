@@ -9,6 +9,7 @@ import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 import type { OrderSpeedConfig } from './order-speed-config.ts';
 import type { SessionChecksConfig } from './session-check.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
+import type { DetachedJobsConfig } from './detached-jobs-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 
@@ -239,6 +240,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly warmStart: WarmStartConfig;
   readonly decide: DecideConfig;
   readonly finishTail?: FinishTailConfig;
+  readonly detachedJobs?: DetachedJobsConfig;
   readonly intake?: IntakeConfig;
   readonly startChecks?: StartChecksConfig;
   readonly ghBudget?: GhBudgetConfig;

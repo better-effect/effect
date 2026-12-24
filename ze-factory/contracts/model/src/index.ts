@@ -104,6 +104,8 @@ export type { GhBudgetConfig } from './gh-budget-config.ts';
 export type { GithubConfig } from './github-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
+export { DEFAULT_DETACHED_JOBS } from './detached-jobs-config.ts';
+export type { DetachedJobsConfig } from './detached-jobs-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {

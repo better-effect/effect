@@ -13,6 +13,7 @@ import {
   endLiveExecGroups,
   execOf,
   FORCE_END_MS,
+  detachedJobs,
   directorFiles,
   guardedConsole,
   FORCE_AFTER,
@@ -219,6 +220,12 @@ function entryOf(): Op<number, ContributeExit> {
           else CONSOLE.err(text);
         }
       };
+      const jobs = detachedJobs({
+        base,
+        denied: phase.value.denied,
+        plain: exec,
+        home,
+      });
       const startedAt = DEFAULT_CLOCK.now();
       const machineBusy = loadGate({
         load: () => loadavg()[0] ?? 0,
@@ -239,6 +246,7 @@ function entryOf(): Op<number, ContributeExit> {
               harnesses: end.harnesses,
               steps: stepsOf,
               tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
+              jobs,
               attempts: attemptLedger,
               lanes: (width, group) =>
                 fileLanes({
@@ -311,6 +319,7 @@ function entryOf(): Op<number, ContributeExit> {
         await ctx.use(log.flush());
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
+        await ctx.use(jobs.close());
         signals.close();
       }
     } finally {

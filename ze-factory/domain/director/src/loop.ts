@@ -34,6 +34,7 @@ import { cleanAtStartOf } from './loop-heal.ts';
 import { launchAhead } from './loop-ahead.ts';
 import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
+import { adoptAtStart } from './loop-jobs.ts';
 import { sameStart, startStateOf } from './loop-start.ts';
 import { countOf, nextTick, spawnerOf } from './loop-run.ts';
 import { coreDownStep, coreIsHeld, faultStep, launchHoldProbes } from './holds.ts';
@@ -128,6 +129,7 @@ function begin(
       memory,
       commonDir: common.kind === 'ok' ? common.value : path.join(plan.mainClone, '.git'),
     };
+    await task.use(adoptAtStart(wiring));
     const context: LoopContext = {
       deps,
       plan,

@@ -38,6 +38,7 @@ import { localGatesOf } from './cli-config-gates.ts';
 import { followWindowIn } from './cli-config-follow.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { warmStartIn } from './cli-config-warm.ts';
+import { detachedJobsIn } from './cli-config-detached.ts';
 import { finishTailIn } from './cli-config-tail.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
@@ -243,6 +244,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     warmStart: warmStartIn(root, problems),
     decide: decideOf(root, problems),
     ...finishTailIn(root, problems),
+    ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
     ...prepareAheadIn(root, problems),
     ...startChecksIn(root, problems),

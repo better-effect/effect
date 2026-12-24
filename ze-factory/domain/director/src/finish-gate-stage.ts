@@ -10,10 +10,10 @@ import { gateInputOf, gateStateOf, pullOf } from './finish-gate-input.ts';
 import { dirtyHandoff } from './finish-clean.ts';
 import { planBaseStep, planGateWanted } from './finish-gate-plan.ts';
 import { GO } from './finish-stage.ts';
+import { runExecOf } from './loop-jobs.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { GATE_TOOL_FAULT, gatesLeftOut, runGates } from '@better-effect/zf-gates';
 import type { GateDeps, GateResult } from '@better-effect/zf-gates';
-import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { isChangeHandoff } from '@better-effect/zf-work-order';
 import { handoffVerified } from './change-handoff.ts';
 
@@ -54,7 +54,7 @@ function gateDepsOf(
   const slot = held.slot.slot;
   const { runner, tally } = input;
   return {
-    exec: queuedExec(
+    exec: runExecOf(
       d.gating.queue,
       {
         kind: 'gate',
@@ -68,6 +68,7 @@ function gateDepsOf(
         },
       },
       d.exec,
+      { jobs: d.gating.jobs, run: held.run },
     ),
     git: d.git,
     readText: d.readText,

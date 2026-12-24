@@ -29,6 +29,7 @@ import type {
   DirectorFiles,
   Exec,
   GitPort,
+  HeavyJobs,
   HeavyLanes,
   LaneGroup,
   Log,
@@ -107,6 +108,7 @@ export interface LoopDeps {
   readonly board: (repository: string, trustedLogins: readonly string[]) => BoardSource;
   readonly attempts: AttemptLedgerOf;
   readonly lanes: (width: number, group: LaneGroup) => HeavyLanes;
+  readonly jobs?: HeavyJobs;
   readonly telemetry: TelemetryReaderOf;
   readonly token: () => Op<string, TrackerError>;
   readonly programFound?: (program: string) => Op<boolean>;
