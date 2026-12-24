@@ -168,7 +168,7 @@
       "files": [
         "packages/*/src/**/*.ts",
         "packages/tools/*/src/**/*.ts",
-        "packages/ai-sdlc/tools/*/src/**/*.ts"
+        "ze-factory/*/*/src/**/*.ts"
       ],
       "rules": {
         "@better-effect/core-mcwa-only": "error",
@@ -180,12 +180,7 @@
       }
     },
     {
-      "files": [
-        "packages/cli/**",
-        "packages/lint/**",
-        "packages/tools/**",
-        "packages/ai-sdlc/tools/**"
-      ],
+      "files": ["packages/cli/**", "packages/lint/**", "packages/tools/**", "ze-factory/**"],
       "rules": {
         "@better-effect/core-mcwa-only": "off",
         "@better-effect/no-runtime-sniffing": "off"
@@ -212,8 +207,6 @@
     },
     {
       "files": [
-        "packages/ai-sdlc/tools/pick/src/**/*.ts",
-        "packages/ai-sdlc/tools/process-docs/src/**/*.ts",
         "packages/cache/src/**/*.ts",
         "packages/cli/src/**/*.ts",
         "packages/core/src/**/*.ts",
@@ -235,21 +228,55 @@
         "packages/tools/io/src/**/*.ts",
         "packages/tools/lint-config/src/**/*.ts",
         "packages/tools/lint-parity/src/**/*.ts",
-        "packages/tools/otel-report/src/**/*.ts",
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
         "packages/tools/preflight/src/**/*.ts",
         "packages/tools/queue-verdict/src/**/*.ts",
         "packages/tools/release-version/src/**/*.ts",
         "packages/tools/test-support/src/**/*.ts",
-        "packages/tools/worker-report/src/**/*.ts",
-        "packages/wire/src/**/*.ts"
+        "packages/wire/src/**/*.ts",
+        "ze-factory/adapters/git/src/**/*.ts",
+        "ze-factory/adapters/host-node/src/**/*.ts",
+        "ze-factory/adapters/otel-setup/src/**/*.ts",
+        "ze-factory/adapters/session-host-herdr/src/**/*.ts",
+        "ze-factory/adapters/telemetry/src/**/*.ts",
+        "ze-factory/adapters/tracker-github/src/**/*.ts",
+        "ze-factory/apps/cli/src/**/*.ts",
+        "ze-factory/apps/factory-board/src/**/*.ts",
+        "ze-factory/apps/registry/src/**/*.ts",
+        "ze-factory/apps/tap-bridge/src/**/*.ts",
+        "ze-factory/apps/worker-report/src/**/*.ts",
+        "ze-factory/contracts/harness/src/**/*.ts",
+        "ze-factory/contracts/model/src/**/*.ts",
+        "ze-factory/contracts/ports/src/**/*.ts",
+        "ze-factory/contracts/session-host/src/**/*.ts",
+        "ze-factory/domain/claims/src/**/*.ts",
+        "ze-factory/domain/director/src/**/*.ts",
+        "ze-factory/domain/effects/src/**/*.ts",
+        "ze-factory/domain/eligibility/src/**/*.ts",
+        "ze-factory/domain/gates/src/**/*.ts",
+        "ze-factory/domain/heavy-queue/src/**/*.ts",
+        "ze-factory/domain/jobs/src/**/*.ts",
+        "ze-factory/domain/process-rules/src/**/*.ts",
+        "ze-factory/domain/run-report/src/**/*.ts",
+        "ze-factory/domain/sessions/src/**/*.ts",
+        "ze-factory/domain/state/src/**/*.ts",
+        "ze-factory/domain/work-order/src/**/*.ts",
+        "ze-factory/domain/worktrees/src/**/*.ts",
+        "ze-factory/harnesses/claude/src/**/*.ts",
+        "ze-factory/harnesses/codex/src/**/*.ts",
+        "ze-factory/harnesses/grok/src/**/*.ts",
+        "ze-factory/harnesses/opencode/src/**/*.ts",
+        "ze-factory/support/pick/src/**/*.ts",
+        "ze-factory/support/pricing/src/**/*.ts",
+        "ze-factory/support/process-docs/src/**/*.ts",
+        "ze-factory/support/testkit/src/**/*.ts"
       ],
       "rules": {
         "@better-effect/no-repo-paths": [
           "error",
           {
-            "folders": ["ai-plans", "ai-sdlc", "apps", "docs", "packages", "tools"],
+            "folders": ["ai-plans", "ai-sdlc", "apps", "docs", "packages", "tools", "ze-factory"],
             "files": ["AGENTS.md", "CLAUDE.md", "nx.json", "pnpm-workspace.yaml"]
           }
         ]
@@ -262,7 +289,7 @@
       }
     },
     {
-      "files": ["packages/*/src/**/*.ts", "tools/**/*.ts", "packages/ai-sdlc/tools/**/*.ts"],
+      "files": ["packages/*/src/**/*.ts", "tools/**/*.ts", "ze-factory/**/*.ts"],
       "rules": {
         "local/no-file-wide-disable": "error"
       }

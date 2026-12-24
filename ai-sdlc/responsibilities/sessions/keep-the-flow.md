@@ -16,7 +16,7 @@
 <do-not>
 
 - Do not write code, review or merge.
-- Do not start, wake or message a session. Only `ai-sdlc/responsibilities/sessions/stop-a-stuck-run.md` stops a run.
+- Do not start, wake or message a session. Only the runner of a machine stops a run of its slots.
 
 </do-not>
 

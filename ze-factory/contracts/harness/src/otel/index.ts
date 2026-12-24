@@ -1,0 +1,64 @@
+export { OtelReportError, SetupError } from './errors.ts';
+export { amount, baseEvent, blank, EVENT_NAME, text } from './event-kit.ts';
+export type { EventKind, SessionEvent, SessionKey, UsageEvent } from './events.ts';
+export { attributesOf, listOf, millisOfNanos, scalarOf, serviceOf } from './otlp.ts';
+export type { Attributes, LogRecord } from './otlp.ts';
+export { parseLine } from './parse-line.ts';
+export { directoryIn, headDirectory, HEAD_SIZE, SESSION_NAME } from './session-files.ts';
+export type { SessionDirectory, SessionFiles } from './session-files.ts';
+export { withoutJsoncExtras } from './setup-jsonc.ts';
+export {
+  fileIs,
+  hasTool,
+  holds,
+  installedTarget,
+  linesOf,
+  mergeFile,
+  mergeIfPresent,
+  readDoc,
+  rememberAbsent,
+  restoreText,
+  sameText,
+  step,
+  trimmed,
+  valueOf,
+  writeIfChanged,
+} from './setup-files.ts';
+export type { DocChange } from './setup-files.ts';
+export {
+  envHas,
+  envSet,
+  envUnset,
+  nestedHas,
+  nestedSet,
+  nestedUnset,
+  priorHomeOf,
+  priorOf,
+  t3Missing,
+  t3Set,
+  t3Unset,
+} from './setup-merges.ts';
+export type { Before, Doc, Prior, PriorHome, Provider, T3Want, Vars } from './setup-merges.ts';
+export { PRIVATE_FILE, SetupReport } from './target.ts';
+export type {
+  Answer,
+  Env,
+  FileState,
+  OtelPaths,
+  OtelSetup,
+  OtelTarget,
+  Settings,
+  SetupSystem,
+} from './target.ts';
+export { HOME_VARIABLE, NO_QUIRKS } from './usage.ts';
+export type {
+  HarnessQuirks,
+  HarnessTelemetry,
+  LogReader,
+  ModelVendor,
+  NestedFile,
+  TokenReports,
+  TraceReader,
+  UsageFiles,
+  UsageSource,
+} from './usage.ts';

@@ -13,7 +13,7 @@ const ROOT_LOCATION_FILES: readonly string[] = Object.freeze([
 
 export const DISCOVERY: LintDiscovery = Object.freeze({
   workspaceFile: 'pnpm-workspace.yaml',
-  packagesFolder: 'packages',
+  packagesFolders: Object.freeze(['packages', 'ze-factory']),
   sourceGlob: 'src/**/*.ts',
   rootLocationFiles: ROOT_LOCATION_FILES,
   layoutReaders: Object.freeze(['packages/tools/repo-checks']),
@@ -28,18 +28,13 @@ export const STATIC_SCOPES: Readonly<
   Record<Exclude<ScopeName, DiscoveredScope>, readonly string[]>
 > = Object.freeze({
   ts: ['**/*.ts'],
-  code: ['packages/**/*.ts', 'tools/**/*.ts'],
+  code: ['packages/**/*.ts', 'tools/**/*.ts', 'ze-factory/**/*.ts'],
   src: ['packages/*/src/**/*.ts'],
-  'tool-package-src': ['packages/tools/*/src/**/*.ts', 'packages/ai-sdlc/tools/*/src/**/*.ts'],
-  'ai-sdlc-tool-files': ['packages/ai-sdlc/tools/**/*.ts'],
+  'tool-package-src': ['packages/tools/*/src/**/*.ts', 'ze-factory/*/*/src/**/*.ts'],
+  'ai-sdlc-tool-files': ['ze-factory/**/*.ts'],
   'published-package-fixture': ['tools/lint-fixtures/violations/published-package/src/**/*.ts'],
   'console-call-fixture': ['tools/lint-fixtures/violations/console-call.ts'],
-  'tooling-packages': [
-    'packages/cli/**',
-    'packages/lint/**',
-    'packages/tools/**',
-    'packages/ai-sdlc/tools/**',
-  ],
+  'tooling-packages': ['packages/cli/**', 'packages/lint/**', 'packages/tools/**', 'ze-factory/**'],
   lib: ['packages/core/src/**/*.ts', 'packages/kernel/src/**/*.ts'],
   kernel: ['packages/kernel/**'],
   'throw-fixtures': ['tools/fixtures/**', 'tools/lint-fixtures/**', 'packages/*/test/fixtures/**'],
@@ -51,6 +46,7 @@ export const STATIC_SCOPES: Readonly<
   'tool-scripts': ['tools/scripts/**/*.ts'],
   'strict-boolean-scope': [
     'packages/**/*.ts',
+    'ze-factory/**/*.ts',
     'tools/config/**/*.ts',
     'tools/scripts/**/*.ts',
     'tools/lint-local/**/*.ts',

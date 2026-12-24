@@ -5,8 +5,8 @@
 
 - Check eligibility on one snapshot of the item. A snapshot is one read of every marker and every verdict of the item, on all pages of the issue and of its PR. Every author marker is on the issue: `PLAN READY`, `VERIFIED`, `RED READY` and `GREEN READY`. The plan verdicts are on the issue. The verdicts of red review and code review are on the PR.
 - On the same snapshot, every check gives the same answer. The pick tool, the check before the claim and the check before the verdict use the same rules of this file.
-- When a page does not load, eligibility is unknown. Unknown means that you may not work the item. Take the next line. When you hold the claim, release it with the reason `stopped`.
-- A permission holds only for its snapshot. Read the item again before you post your verdict or your ready marker. When a new author marker, a new contributor or a new head is there, check again. The earlier permission does not carry over. When the new check says that you may not work the item, release the claim with the reason `stopped` and post no verdict.
+- When a page does not load, eligibility is unknown. Unknown means that you may not work the item. Before the claim, the runner takes the next line. After the claim, the outcome is `failed` with the release reason `stopped`.
+- A permission holds only for its snapshot. The runner reads the item again before it posts your verdict or your ready marker. When a new author marker, a new contributor or a new head is there, it checks again. The earlier permission does not carry over. When the new check says that you may not work the item, the outcome is `failed` with the release reason `stopped`, and you post no verdict.
 
 - The contributors of an artifact are the worker ids of every marker that wrote or changed it, in every round:
   - The plan: each <fact>tracker.markers:plan-ready</fact> marker, and the comment author of each <fact>tracker.markers:verified</fact> marker.
@@ -29,6 +29,7 @@
   1. `cross-vendor`: your vendor is not the vendor of an author model.
   2. `same-vendor`: your vendor is the vendor of an author model, and the setup file names your vendor as a same-vendor reviewer.
   3. `granted`: your vendor is the vendor of an author model, the setup file does not name your vendor as a same-vendor reviewer, and a valid <fact>tracker.markers:review-grant</fact> marker names you. A grant is valid only for its stage, its head and its reviewer worker id.
+  4. `waived`: the review has none of the levels above, or an author model is unknown, and the runner started the run with its flag `--any-reviewer`. It is no independent review. A grant check reads it as no review. A `waived` verdict moves a stage only in a run that started with that flag. In any other run it is no verdict.
 - With none of these levels, you may not review the artifact.
 - A `cross-vendor` reviewer and a `same-vendor` reviewer outrank a `granted` reviewer. A grant reserves nothing. While a grant stands, a reviewer of a better level may claim the line. When a reviewer of a better level holds a live claim, or posted a verdict on the head of the grant, the granted reviewer does not review.
 - A dispute is no review. The RED run that accepts or rejects a dispute may run on the vendor or the model of the dispute author.

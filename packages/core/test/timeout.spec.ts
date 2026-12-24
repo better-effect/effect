@@ -18,7 +18,6 @@ import {
   flushAll,
   onAbort,
   returning,
-  suppressedOf,
   throwNow,
   throwing,
   untilAborted,
@@ -144,14 +143,14 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Cause-coreconc01-06] [B-Effect-coreconc01-02] an op that ignores its signal keeps timeout pending after the deadline until the op stops',
+    '[B-Cause-coreconc01-06] [B-Effect-coreconc01-02] an op that ignores its signal: timeout settles at the deadline and the late value is discarded',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
         const { pending, probe } = await started(timeout(ignoring(gate, 'late'), 30), { clock });
         await clock.advance(30);
         await flushAll(TEN_TURNS);
-        expect(probe.isDone()).toBe(false);
+        expect(probe.isDone()).toBe(true);
         gate.resolve(undefined);
         const outcome = await pending;
         expectTimeout(outcome, 30);
@@ -162,7 +161,7 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-02] timeout waits for the asynchronous abort cleanup of the op before it settles',
+    '[B-Effect-coreconc01-02] timeout settles at the deadline while the asynchronous abort cleanup of the op still runs',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -184,12 +183,12 @@ describe('core/timeout', () => {
         });
         await clock.advance(10);
         await flushAll(TEN_TURNS);
-        expect(probe.isDone()).toBe(false);
+        expect(probe.isDone()).toBe(true);
         expect(log).not.toContain('cleanup-done');
+        expectTimeout(await pending, 10);
         gate.resolve(undefined);
-        const outcome = await pending;
+        await flushAll(TEN_TURNS);
         expect(log).toContain('cleanup-done');
-        expectTimeout(outcome, 10);
       });
     },
     SPEC_TIMEOUT_MS,
@@ -231,7 +230,7 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-02] a defect of an op that stops after the deadline is reported, with the TimeoutLimitError kept as errors',
+    '[B-Effect-coreconc01-02] a defect of an op that stops after the deadline is not reported: the run ends with TimeoutLimitError and nothing is unhandled',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -246,15 +245,11 @@ describe('core/timeout', () => {
           });
           await clock.advance(10);
           gate.resolve(undefined);
+          await flushAll(TEN_TURNS);
           const outer = await pending;
           expect(outer.kind).toBe('ok');
           if (outer.kind !== 'ok') return;
-          expect(outer.value.kind).toBe('defect');
-          expect(defectOf(outer.value)).toBe(late);
-          const errors = suppressedOf(outer.value);
-          expect(errors).toHaveLength(1);
-          expect(errors?.[0]).toBeInstanceOf(TimeoutLimitError);
-          expect(timeoutMs(errors?.[0])).toBe(10);
+          expectTimeout(outer.value, 10);
         });
         expect(seen).toStrictEqual([]);
       });
@@ -279,7 +274,7 @@ describe('core/timeout', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-53] timeout over a shielded op waits for the shielded source, then fails TimeoutLimitError with the value discarded',
+    '[B-Effect-coreconc01-53] timeout over a shielded op fails TimeoutLimitError at the deadline while the shielded source runs on; its value is discarded',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -294,10 +289,12 @@ describe('core/timeout', () => {
         });
         await clock.advance(10);
         await flushAll(TEN_TURNS);
-        expect(probe.isDone()).toBe(false);
+        expect(probe.isDone()).toBe(true);
+        expect(finished).toBe(false);
         gate.resolve(undefined);
         const outcome = await pending;
         expectTimeout(outcome, 10);
+        await flushAll(TEN_TURNS);
         expect(finished).toBe(true);
         expect(JSON.stringify(outcome)).not.toContain('src-value');
       });
