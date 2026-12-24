@@ -5,7 +5,7 @@ import { parseJson } from '@better-effect/tools-io';
 import type { ResultFile, WorkState } from '@better-effect/zf-model';
 import type { Marker } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
-import { lastHandoffRun, runFolderOf } from './gate-log-inputs.ts';
+import { handoffFolder, lastHandoffRun } from './gate-log-inputs.ts';
 import type { GateLogSite } from './gate-log-inputs.ts';
 import { INPUT_FILE_LIMIT, sizeOf } from './input-bounds.ts';
 import { INPUTS_FOLDER } from './inputs.ts';
@@ -162,12 +162,9 @@ export function planProofInputs(
     if (!PLAN_PROOF_STATES.includes(state)) return [];
     const run = lastHandoffRun(markers.filter((marker) => PLAN_STAGE.test(marker.firstLine)));
     if (run === undefined) return none('no hand-off run of the plan is on record');
-    const folder = runFolderOf(site, run);
-    if (folder === undefined) return none(`the run folder of ${run} cannot be named`);
-    const there = await ctx.use(
-      recover(site.files.exists(folder), { StateError: (): boolean => false }),
-    );
-    if (!there) return none(`the run folder of ${run} is not on this machine`);
+    const found = await ctx.use(handoffFolder(site, run));
+    if (found.folder === undefined) return none(found.why);
+    const folder = found.folder;
     const asks = patchAsksOf(await ctx.use(resultsOf(site.files, folder)));
     if (asks.length === 0) return none(`the plan run ${run} sent no patch`);
     const proof = await ctx.use(proofOf(site.files, folder, asks));

@@ -9,7 +9,8 @@ import {
   sessionCheckResultOf,
 } from '@better-effect/zf-model';
 import type { SessionCheckAsk, SessionCheckVerdict, StateError } from '@better-effect/zf-model';
-import { createWhole, entryOf, readIfThere } from './airlocks/run-folder.ts';
+import { readTextFile } from '@better-effect/zf-host-node';
+import { createWhole, entryOf } from './airlocks/run-folder.ts';
 
 export const ANSWER_POLL_MS = 500;
 export const ANSWER_LIMIT_MS = 480_000;
@@ -52,7 +53,7 @@ function placed(input: CheckInput, ask: SessionCheckAsk): Op<number | undefined,
 
 function answerOf(folder: string, check: number): Op<CheckEnd | undefined, StateError> {
   return op<{ errors: StateError }>('session-check-answer')(async (ctx) => {
-    const text = await ctx.use(readIfThere(path.join(folder, sessionCheckFiles(check).result)));
+    const text = await ctx.use(readTextFile(path.join(folder, sessionCheckFiles(check).result)));
     const result = text === undefined ? undefined : sessionCheckResultOf(text);
     if (result === undefined) return undefined;
     const log = result.log === null ? '' : `\nlog: ${result.log}`;

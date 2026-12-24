@@ -67,6 +67,27 @@ function readLog(files: RunFiles, path: string): Op<string | undefined> {
   return recover(files.readText(path), { StateError: (): undefined => undefined });
 }
 
+export interface HandoffFolder {
+  readonly folder: string | undefined;
+  readonly why: string;
+}
+
+/* The run folder of a hand-off run, when it is on this machine. With no folder, `why` tells the cause. */
+export function handoffFolder(site: GateLogSite, run: string): Op<HandoffFolder> {
+  return op('handoff-folder')(async (ctx) => {
+    const folder = runFolderOf(site, run);
+    if (folder === undefined) {
+      return { folder: undefined, why: `the run folder of ${run} cannot be named` };
+    }
+    const there = await ctx.use(
+      recover(site.files.exists(folder), { StateError: (): boolean => false }),
+    );
+    return there
+      ? { folder, why: '' }
+      : { folder: undefined, why: `the run folder of ${run} is not on this machine` };
+  });
+}
+
 export function gateLogInputs(
   site: GateLogSite,
   markers: readonly Marker[],
@@ -74,12 +95,10 @@ export function gateLogInputs(
   return op('gate-log-inputs')(async (ctx) => {
     const run = lastHandoffRun(markers);
     if (run === undefined) return none('no hand-off run of the item is on record');
-    const folder = runFolderOf(site, run);
-    if (folder === undefined) return none(`the run folder of ${run} cannot be named`);
-    const there = await ctx.use(
-      recover(site.files.exists(folder), { StateError: (): boolean => false }),
-    );
-    const names = there ? await ctx.use(readNames(site.files, folder)) : undefined;
+    const found = await ctx.use(handoffFolder(site, run));
+    if (found.folder === undefined) return none(found.why);
+    const folder = found.folder;
+    const names = await ctx.use(readNames(site.files, folder));
     if (names === undefined) return none(`the run folder of ${run} is not on this machine`);
     const newest = newestGateLogs(names);
     if (newest.length === 0) return none(`the run ${run} left no gate log`);

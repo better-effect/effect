@@ -88,7 +88,7 @@ describe('state-pack: unit tests generated from this BDD description: Given the 
     expect(new Set(paths).size).toBe(paths.length);
     expect(paths).toContain('p/common-knowledge/tracker/markers.md');
     expect(paths).toContain(ORDER_DOC);
-    expect(sources.every((source) => /^[0-9a-f]{64}$/u.test(source.digest))).toBe(true);
+    expect(sources.every((source) => /^[0-9a-f]{16}$/u.test(source.digest))).toBe(true);
     expect(knowledge).toStrictEqual([{ path: 'p/common-knowledge/a.md', bytes: 10 }]);
   });
 

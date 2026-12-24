@@ -1,4 +1,4 @@
-import { linkSync, lstatSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { linkSync, lstatSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { airlock, panic, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -20,17 +20,6 @@ export function entryOf(file: string): Op<Entry, StateError> {
     const seen = settleSync(() => lstatSync(file).isFile());
     if (seen.kind === 'ok') return seen.value ? 'file' : 'other';
     return errorCode(seen.defect) === MISSING ? 'missing' : panic(seen.defect);
-  });
-}
-
-export function readIfThere(file: string): Op<string | undefined, StateError> {
-  return airlock<StateError>({
-    classify: (thrown) => stateErrorOf(file, thrown),
-    retryOnError: false,
-  })(() => {
-    const read = settleSync(() => readFileSync(file, 'utf8'));
-    if (read.kind === 'ok') return read.value;
-    return errorCode(read.defect) === MISSING ? undefined : panic(read.defect);
   });
 }
 

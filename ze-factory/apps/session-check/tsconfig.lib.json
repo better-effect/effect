@@ -8,7 +8,14 @@
   },
   "include": ["src/**/*.ts"],
   "references": [
-    { "path": "../../contracts/model/tsconfig.lib.json" },
-    { "path": "../../../packages/kernel/tsconfig.lib.json" }
+    {
+      "path": "../../contracts/model/tsconfig.lib.json"
+    },
+    {
+      "path": "../../adapters/host-node/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/kernel/tsconfig.lib.json"
+    }
   ]
 }

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { WorkState } from '@better-effect/zf-model';
 import { codeText, docCodesOf, MARKERS_CODE_FILE, resolveCodes, spanOf } from './doc-codes.ts';
 import type { DocCode } from './doc-codes.ts';
@@ -226,8 +225,20 @@ function orderRows(walk: Walk): readonly string[] {
   return [...sectionOf(text, BLOCKED_HEADING), ...kinds].map((line) => resolvedLine(walk, line));
 }
 
+const FNV_OFFSET = 0xcbf29ce484222325n;
+const FNV_PRIME = 0x100000001b3n;
+const FNV_MASK = 0xffffffffffffffffn;
+const FNV_HEX = 16;
+
+/* The digest only tells that a source file changed, so it is a plain FNV-1a hash of 64 bits and
+   no secret. It uses no builtin of Node, because the factory board bundles this package for the
+   browser. */
 function digestOf(text: string): string {
-  return createHash('sha256').update(text).digest('hex');
+  let hash = FNV_OFFSET;
+  for (const byte of new TextEncoder().encode(text)) {
+    hash = ((hash ^ BigInt(byte)) * FNV_PRIME) & FNV_MASK;
+  }
+  return hash.toString(FNV_HEX).padStart(FNV_HEX, '0');
 }
 
 function unread(walk: Walk, sections: readonly PackSection[]): readonly PackPointer[] {
