@@ -101,6 +101,15 @@
       "vocabulary"
     ]
   },
+  "sessionChecks": {
+    "enabled": false,
+    "width": 2,
+    "command": [
+      "node",
+      "--conditions=@better-effect/source",
+      "{mainClone}/ze-factory/apps/session-check/src/main.ts"
+    ]
+  },
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },

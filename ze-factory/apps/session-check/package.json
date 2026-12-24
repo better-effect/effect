@@ -1,0 +1,25 @@
+{
+  "name": "@better-effect/zf-session-check",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The session check client: a worker session asks the agent-director for the typecheck, the lint or the changed-lint of its own worktree, waits and prints the answer. It runs nothing itself.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/zf-model": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

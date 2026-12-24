@@ -204,6 +204,7 @@ export interface Steps {
   housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;
   prepareAhead?: (input: { readonly now: number }) => Op<AheadReport, StateError>;
   recoverTails?: () => Op<number, StateError>;
+  sessionChecks?: () => void;
   clearIfUsed: (input: {
     readonly slot: string;
     readonly next: EndInput['next'];
