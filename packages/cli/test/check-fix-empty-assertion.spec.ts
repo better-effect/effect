@@ -247,6 +247,21 @@ const LEFT: readonly LeftRow[] = [
     ],
     LEFT_UNSAFE_HOIST,
   ],
+  [
+    'CFE-19',
+    [
+      'declare function decorate(options: unknown): ClassDecorator;',
+      '@decorate({ path: [] as readonly string[] })',
+      'export class Holder {}',
+    ],
+    LEFT_UNSAFE_HOIST,
+  ],
+];
+
+const COMMENTED_DECLARATORS: readonly (readonly [string, readonly string[]])[] = [
+  ['CFE-15', ['export const names = [ /* none yet */ ] as readonly string[];']],
+  ['CFE-16', ['export const names = [] /* kept */ as readonly string[];']],
+  ['CFE-17', ['export const names = [', '  // none yet', '] as readonly string[];']],
 ];
 
 const NOT_A_SITE: readonly (readonly [string, readonly string[]])[] = [
@@ -408,6 +423,26 @@ describe('check --fix: empty-array type assertions', () => {
           'use(open);',
         ]),
     );
+  });
+
+  for (const [id, body] of COMMENTED_DECLARATORS) {
+    it(`[${id}] leaves ${body.join(' ')} for the agent`, async () => {
+      const original = sourceOf(body);
+      const dir = await fixtureProject({ [SOURCE]: original });
+      const result = await rewrite(dir, SOURCE);
+      expect(result.text).toBe(original);
+      expect(result.lines[0]).toBe(NO_FIXES);
+      expect(result.lines).toContain(leftLine(SOURCE, PRELUDE.length + 1, LEFT_UNSAFE_HOIST));
+    });
+  }
+
+  it('[CFE-18] keeps the byte order mark and rewrites the declarator', async () => {
+    const mark = '\uFEFF';
+    const before = ['export const names = [] as readonly string[];'];
+    const dir = await fixtureProject({ [SOURCE]: mark + sourceOf(before) });
+    const result = await rewrite(dir, SOURCE);
+    expect(result.text).toBe(mark + sourceOf(['export const names: readonly string[] = [];']));
+    expect(result.lines).toContain(mechanicalLine(SOURCE, siteLineOf(before)));
   });
 
   it('[CFE-09] rewrites only the file that the file arguments name', async () => {
