@@ -104,7 +104,7 @@ function behindLines(order: WorkOrder): readonly string[] {
   const commits = `${String(behind)} commits behind origin/main`;
   return order.allowedEffects.includes('push')
     ? [
-        `Your worktree is ${commits}: the agent-director could not merge main into it (conflict). Merge origin/main and resolve, as your state allows.`,
+        `Your worktree is ${commits}. Do not merge main yourself: a commit or a merge that you make moves the head, and the agent-director ends the run. The gate main-merge checks that your head merges with main, and it names each conflict in a follow-up.`,
       ]
     : [`The worktree is ${commits}.`];
 }
