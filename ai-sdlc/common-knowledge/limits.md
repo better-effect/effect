@@ -10,7 +10,7 @@
 - `silence`: A session is silent after 15 minutes without activity.
 - `findings`: Stop after ten findings in one review.
 - `dispute-round`: From round 2, a finding that the author disputes, or that repeats, becomes a question for two models.
-- `intake`: At most 60 pickable issues in plan. At least 2 for each active planner. The room of one pass is 20 new ones in one pass of the triage, or 2 for each active planner when that is more, and never more than the first limit leaves. A pass of the sweep takes at most 5. An active planner is a worker slot of the run that may take the plan stage.
+- `intake`: At most 15 pickable issues in plan. At least 2 for each active planner. The room of one pass is 20 new ones in one pass of the triage, or 2 for each active planner when that is more, and never more than the first limit leaves. A pass of the sweep takes at most 5. An active planner is a worker slot of the run that may take the plan stage.
 - `re-route`: At most five waiting questions re-routed in one sweep.
 - `naming`: At most ten new questions in one naming pass.
 - `sweep`: The sweep runs every 5 minutes.
@@ -23,7 +23,7 @@
 - `hung-model`: A run is hung at the model when no event follows a prompt or a tool result for 10 minutes. The report tool applies it.
 - `silent-run`: The fallback when the report gives `no-data`: a run is stuck when its session shows no new activity for 30 minutes.
 - `stale-pr`: A PR is stale after 2 hours without activity.
-- `wip-plan`: 15. The WIP limit of plan review.
+- `wip-plan`: 15. The WIP limit of plan review. It is a hard hold: at the limit, the runner takes no new plan.
 - `wip-code`: 10. The WIP limit of red review, green, code review and merge together.
 - `planning-bottleneck`: More than 15 pickable plan reviews, or more pickable plans than planners.
 - `watch-minimum`: The watch keeps at least 10 pickable P0 or P1 issues.

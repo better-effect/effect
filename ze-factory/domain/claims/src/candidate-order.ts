@@ -35,6 +35,7 @@ export type HoldCheck =
       readonly guard: Guard['key'];
       readonly count: number;
       readonly limit: number;
+      readonly hard: boolean;
     }
   | {
       readonly kind: 'held-invalid';
@@ -47,11 +48,15 @@ export interface Wip {
   readonly 'wip-code': LimitRead;
 }
 
-function countIn(board: Board, stages: readonly string[]): number {
+function waitingIn(board: Board, stages: readonly string[]): Board['issues'] {
   return board.issues.filter((issue) => {
     if (issue.labels.some((label) => NOT_COUNTED.includes(label))) return false;
     return stages.some((stage) => issue.labels.includes(`stage:${stage}`));
-  }).length;
+  });
+}
+
+function isHard(guard: Guard['key'], waiting: Board['issues'], limit: number): boolean {
+  return guard === 'wip-plan' && waiting.filter((issue) => issue.blockedBy === 0).length >= limit;
 }
 
 export function holdOf(line: Pick, board: Board, wip: Wip): HoldCheck {
@@ -61,10 +66,23 @@ export function holdOf(line: Pick, board: Board, wip: Wip): HoldCheck {
   }
   const limit = wip[guard.key];
   if (limit.kind === 'invalid') return { kind: 'held-invalid', guard: guard.key, line: limit.line };
-  const count = countIn(board, guard.stages);
+  const waiting = waitingIn(board, guard.stages);
+  const count = waiting.length;
   return count >= limit.value
-    ? { kind: 'held', guard: guard.key, count, limit: limit.value }
+    ? {
+        kind: 'held',
+        guard: guard.key,
+        count,
+        limit: limit.value,
+        hard: isHard(guard.key, waiting, limit.value),
+      }
     : { kind: 'free' };
+}
+
+export function hardSkip(hold: HoldCheck, state: DirectorState): Skip | undefined {
+  if (hold.kind !== 'held' || !hold.hard || state.caps.only !== null) return undefined;
+  const why = `plan review is full: ${String(hold.count)} of ${String(hold.limit)}`;
+  return skipOf('not-pickable', why);
 }
 
 export function orderLines(picks: readonly Pick[], first: readonly number[]): readonly Pick[] {

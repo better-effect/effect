@@ -2,7 +2,7 @@ import type { Op } from '@better-effect/kernel';
 import type { Board, Details, Pick, Worker } from '@better-effect/tools-pick';
 import { checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
-import { cheapSkip, holdOf } from './candidate-order.ts';
+import { cheapSkip, hardSkip, holdOf } from './candidate-order.ts';
 import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { prefetchSnapshots } from './candidate-prefetch.ts';
@@ -374,6 +374,8 @@ export function walkLines(
       });
       if (cheap !== undefined) return skipped(ports, slot, line, cheap);
       const hold = held ? ({ kind: 'free' } as const) : holdOf(line, shared.board, shared.wip);
+      const full = hardSkip(hold, ports.state.get());
+      if (full !== undefined) return skipped(ports, slot, line, full);
       if (hold.kind !== 'free') {
         heldEvent(ports, slot, line, hold);
         heldLines.push(line);

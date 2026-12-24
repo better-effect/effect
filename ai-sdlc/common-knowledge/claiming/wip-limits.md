@@ -16,7 +16,9 @@
 - A line with the priority hotfix or P0 (<fact>tracker.labels:priority-hotfix</fact>, <fact>tracker.labels:priority-p0</fact>) is never held.
 - A limit never holds a hand-off or a review. An author posts the ready marker and moves the label, also when the next stage is full. A reviewer reviews as usual.
 - The pick tool keeps its own copy of the two values. A change of the limits file reaches the check of the runner before a held line, not the sort of the tool, until a later change makes the tool read the file.
-- A held line is a soft hold. It sorts after the lines that are not held, as the pick order says. It can still be taken when nothing else is free.
+- A held line sorts after the lines that are not held, as the pick order says.
+- The hold of a RED is soft: a held RED can still be taken when nothing else is free.
+- The hold of a plan is hard: nobody takes a new plan while plan review is full, also when nothing else is free. For this hard hold, an issue in plan review with an open dependency does not count, because no reviewer can take it. With such an issue in the count, the hold is soft. The hold is soft too when a person gave the runner a list of issues (`--only`), and when the limit is invalid.
 
 ## What counts
 

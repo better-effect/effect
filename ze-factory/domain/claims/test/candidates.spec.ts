@@ -804,11 +804,11 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(result.claimed[0]?.issue).toBe(7);
   });
 
-  it('[ADCA-22] a held line is taken when nothing else is free: the hold is soft', async () => {
-    const text = '- `wip-plan`: 0. The WIP limit.\n- `wip-code`: 10. The WIP limit.\n';
-    const r = candidateRig({ issues: [redIssue(7, ['stage:plan'])], limitsText: text });
+  it('[ADCA-22] a held red line is taken when nothing else is free: the hold of the code stages is soft', async () => {
+    const text = '- `wip-plan`: 10. The WIP limit.\n- `wip-code`: 0. The WIP limit.\n';
+    const r = candidateRig({ issues: [redIssue(7)], limitsText: text });
     const result = await tick(r);
-    expect(result.claimed[0]).toMatchObject({ issue: 7, state: 'plan' });
+    expect(result.claimed[0]).toMatchObject({ issue: 7, state: 'red' });
   });
 
   it('[ADCA-23] an invalid limit holds the line, names the key in an event, and the line is still taken when alone', async () => {
