@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { fakeClock } from '@better-effect/kernel';
-import type { PullSnapshot } from '@better-effect/zf-model';
+import { fakeClock, op } from '@better-effect/kernel';
+import type { PullSnapshot, TrackerError } from '@better-effect/zf-model';
+import type { StageCopyTracker } from '../src/stage-copy.ts';
 import {
   SAMPLE_ISSUE,
   SAMPLE_SHA,
@@ -219,11 +220,12 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
     expect(tracker.pullLabelsOf(PULL)).toStrictEqual(['stage:red']);
   });
 
-  it('[PRSV-12] a failed issue read logs stage-copy-failed and reads no PR (exceptional)', async () => {
+  it('[PRSV-12] a failed issue read logs stage-copy-failed and writes no label (exceptional)', async () => {
     const { tracker, log } = world({ issueLabels: ['stage:green'], pullLabels: [] });
     tracker.failNext('issue', 'outage');
     expect(valueOf(await copyStageLogged({ tracker, log }, INPUT)({}))).toBeUndefined();
-    expect(names(tracker)).toStrictEqual(['issue']);
+    expect(names(tracker)).toContain('issue');
+    expect(names(tracker)).not.toContain('labelPull');
     expect(log.events.map((event) => event.event)).toStrictEqual(['stage-copy-failed']);
   });
 
@@ -284,5 +286,52 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
       valueOf(await copyStageLogged(failing, { ...INPUT, source: 'rebuild' })({})),
     ).toBeUndefined();
     expect(names(failing.tracker)).toStrictEqual(['pullLabels']);
+  });
+
+  it('[PRSV-72] for the swap and open-pr sources the issue read and the PR labels read start together, before either ends (valid)', async () => {
+    const events: string[] = [];
+    const bothStarted = async (): Promise<void> => {
+      for (
+        let tick = 0;
+        tick < 500 && events.filter((e) => e.endsWith('-start')).length < 2;
+        tick += 1
+      ) {
+        await Promise.resolve();
+      }
+    };
+    const timedOf = (tracker: ReturnType<typeof world>['tracker']): StageCopyTracker => ({
+      issue: (number) =>
+        op<{ errors: TrackerError }>('timed-issue')(async (ctx) => {
+          events.push('issue-start');
+          await bothStarted();
+          const value = await ctx.use(tracker.issue(number));
+          events.push('issue-end');
+          return value;
+        }),
+      pullLabels: (number) =>
+        op<{ errors: TrackerError }>('timed-pull-labels')(async (ctx) => {
+          events.push('pull-start');
+          await bothStarted();
+          const value = await ctx.use(tracker.pullLabels(number));
+          events.push('pull-end');
+          return value;
+        }),
+      labelPull: (number, change) => tracker.labelPull(number, change),
+    });
+    for (const source of ['swap', 'open-pr'] as const) {
+      events.length = 0;
+      const { tracker } = world({ issueLabels: ['stage:green'], pullLabels: ['stage:red'] });
+      const end = valueOf(await copyStageToPull(timedOf(tracker), { ...INPUT, source })({}));
+      expect(events.slice(0, 2).toSorted()).toStrictEqual(['issue-start', 'pull-start']);
+      expect(end.kind).toBe('copied');
+    }
+  });
+
+  it('[PRSV-73] a failed PR labels read in the parallel pair fails the copy and writes no label, and the logged copy answers undefined (invalid, exceptional)', async () => {
+    const { tracker, log } = world({ issueLabels: ['stage:green'], pullLabels: ['stage:red'] });
+    tracker.failNext('pullLabels', 'outage');
+    expect(valueOf(await copyStageLogged({ tracker, log }, INPUT)({}))).toBeUndefined();
+    expect(names(tracker)).not.toContain('labelPull');
+    expect(log.events.map((event) => event.event)).toStrictEqual(['stage-copy-failed']);
   });
 });
