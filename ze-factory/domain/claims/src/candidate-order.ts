@@ -1,5 +1,5 @@
 import { OWN_HINT, URGENT_PRIORITIES } from '@better-effect/tools-pick';
-import type { Board, Pick } from '@better-effect/tools-pick';
+import type { Board, HeldLimits, Pick } from '@better-effect/tools-pick';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import { skipOf, skipWhyOf } from '@better-effect/zf-model';
 import type { Cooldown, FailureWindow } from '@better-effect/zf-model';
@@ -46,6 +46,14 @@ export type HoldCheck =
 export interface Wip {
   readonly 'wip-plan': LimitRead;
   readonly 'wip-code': LimitRead;
+}
+
+function heldLimitOf(limit: LimitRead): number {
+  return limit.kind === 'invalid' ? 0 : limit.value;
+}
+
+export function heldLimitsOf(wip: Wip): HeldLimits {
+  return { plan: heldLimitOf(wip['wip-plan']), code: heldLimitOf(wip['wip-code']) };
 }
 
 function countIn(board: Board, stages: readonly string[]): number {

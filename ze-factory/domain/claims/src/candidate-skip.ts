@@ -32,6 +32,10 @@ export function noteOnce(ports: CandidatePorts, key: string, say: () => void): v
   say();
 }
 
+function saidKey(line: Pick, skip: Skip): string {
+  return `${String(line.number)}:${skip.code}:${skip.why}`;
+}
+
 export function skipped(
   ports: CandidatePorts,
   slot: SlotRecord,
@@ -43,6 +47,7 @@ export function skipped(
     event: 'line-skipped',
     detail: { issue: line.number, why: skip.why, code: skip.code },
   });
+  ports.memory.skipSaid.add(saidKey(line, skip));
   countSkip(ports.memory, slot.slot, skip.code);
   return { kind: 'next' };
 }
@@ -53,12 +58,10 @@ export function skippedQuiet(
   line: Pick,
   skip: Skip,
 ): { readonly kind: 'next' } {
-  const said = ports.memory.skipSaid.get(line.number) === skip.why;
-  if (said || skip.why === RESERVED) {
+  if (skip.why === RESERVED || ports.memory.skipSaid.has(saidKey(line, skip))) {
     countSkip(ports.memory, slot.slot, skip.code);
     return { kind: 'next' };
   }
-  ports.memory.skipSaid.set(line.number, skip.why);
   return skipped(ports, slot, line, skip);
 }
 

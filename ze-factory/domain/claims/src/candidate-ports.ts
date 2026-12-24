@@ -19,7 +19,7 @@ export interface CandidateMemory {
   readonly deferrals: Map<number, Deferral>;
   readonly said: Set<string>;
   readonly refusals: Map<string, Refusal>;
-  readonly skipSaid: Map<number, string>;
+  readonly skipSaid: Set<string>;
   readonly idleSeen: Set<string>;
   readonly tally: Map<string, Map<SkipCode, number>>;
   readonly passes: Map<string, SlotPass>;
@@ -43,6 +43,7 @@ export interface CandidatePorts extends PendingPorts {
   readonly slotStates?: (slot: string) => readonly string[] | undefined;
   readonly noDecision?: readonly string[];
   readonly flow?: FlowConfig;
+  readonly freshReads?: number;
   readonly startRefusal?: (state: string) => Op<string | undefined>;
   readonly memory: CandidateMemory;
   readonly startFinding: {
@@ -56,7 +57,7 @@ export function createCandidateMemory(): CandidateMemory {
     deferrals: new Map(),
     said: new Set(),
     refusals: new Map(),
-    skipSaid: new Map(),
+    skipSaid: new Set(),
     idleSeen: new Set(),
     tally: new Map(),
     passes: new Map(),

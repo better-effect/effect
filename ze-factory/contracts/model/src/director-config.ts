@@ -12,6 +12,7 @@ import type { OrderSpeedConfig } from './order-speed-config.ts';
 import type { SessionChecksConfig } from './session-check.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
 import type { DetachedJobsConfig } from './detached-jobs-config.ts';
+import type { ClaimWalkConfig } from './claim-walk-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 
@@ -241,6 +242,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly permissionPrompts: PermissionPromptsConfig;
   readonly warmStart: WarmStartConfig;
   readonly decide: DecideConfig;
+  readonly claimWalk?: ClaimWalkConfig;
   readonly finishTail?: FinishTailConfig;
   readonly detachedJobs?: DetachedJobsConfig;
   readonly intake?: IntakeConfig;
