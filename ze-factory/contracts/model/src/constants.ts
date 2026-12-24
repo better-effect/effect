@@ -95,6 +95,7 @@ export const RUN_FILES = Object.freeze({
   inputs: 'inputs',
   bodies: 'bodies',
   logs: 'logs',
+  heavyJobs: 'jobs',
   runId: 'run-id',
   refCreated: 'ref-created',
   jobOrder: 'job-order.md',
