@@ -279,7 +279,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       later.push({ key, work });
     },
     usageUnknown,
-    stopping: () => flags.stopping,
+    stopping: () => flags.stopping || flags.stopped,
     pricesChecked: SAMPLE_PRICE_DATE,
     continuePaused: () => async () =>
       Promise.resolve(ok(seed.continued ?? { kind: 'continued', claimed: sampleClaimed() })),

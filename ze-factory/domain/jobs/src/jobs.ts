@@ -1,27 +1,22 @@
-import { all } from '@better-effect/core';
+import { allSettled } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { HEAL_EVERY_MS, POLISH_EVERY_MS, JOB_NAMES, runnerHeld } from '@better-effect/zf-model';
+import { messageOf } from '@better-effect/zf-model';
 import type { StateError, DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import { beatLease, releaseLease } from './job-beat.ts';
-import {
-  DRAIN_PASS_MS,
-  JOB_CONCURRENCY,
-  MAX_INTERVAL_MINUTES,
-  MINUTE_MS,
-  isJobSlot,
-  recordOf,
-} from './job-kit.ts';
+import { DRAIN_PASS_MS, MAX_INTERVAL_MINUTES, MINUTE_MS, isJobSlot, recordOf } from './job-kit.ts';
 import type { JobIntervals, JobMemory, JobPorts, JobTraceState } from './job-kit.ts';
 import {
   LEASE_BEAT_MS,
   STANDBY_CHECK_MS,
+  beatReset,
   dropRun,
   leaseMemory,
   leaseSelfOf,
   slotMemory,
 } from './job-lease.ts';
-import type { LeaseSelf } from './job-lease.ts';
+import type { LeaseSelf, LeaseState } from './job-lease.ts';
 import { failPass } from './job-pass.ts';
 import { runJob } from './job-run.ts';
 import { takeLease } from './job-take.ts';
@@ -58,6 +53,7 @@ export function jobMemory(): JobMemory {
     lease: leaseMemory(),
     running: new Set<string>(),
     traces: new Map<string, JobTraceState>(),
+    blocked: new Map<string, number>(),
   };
 }
 
@@ -186,8 +182,7 @@ function loseLease(
     await ctx.use(dropRun(ports, slot));
     const mem = slotMemory(input.memory.lease, slot);
     mem.nextCheckAt = ports.clock.now() + STANDBY_CHECK_MS;
-    mem.unknownSince = undefined;
-    mem.lastBeatAt = undefined;
+    beatReset(mem);
     return 'stop';
   });
 }
@@ -201,9 +196,12 @@ function keepLease(
     const now = ports.clock.now();
     const mem = slotMemory(input.memory.lease, input.self.slot);
     if (mem.lastBeatAt !== undefined && now - mem.lastBeatAt < LEASE_BEAT_MS) return 'go';
-    const beat = await ctx.use(
-      beatLease(ports, { self: input.self, memory: input.memory.lease, now, force: false }),
-    );
+    const waiting = mem.nextBeatAt !== undefined && now < mem.nextBeatAt;
+    const beat: LeaseState = waiting
+      ? { kind: 'unknown' }
+      : await ctx.use(
+          beatLease(ports, { self: input.self, memory: input.memory.lease, now, force: false }),
+        );
     if (beat.kind === 'held') return 'go';
     if (beat.kind === 'lost') return ctx.use(loseLease(ports, { ...input, cause: 'lease-lost' }));
     return now >= Date.parse(leaseUntil)
@@ -212,13 +210,21 @@ function keepLease(
   });
 }
 
-function acquireLease(ports: JobPorts, input: StageInput): Op<'go' | 'stop', StateError> {
+function acquireLease(
+  ports: JobPorts,
+  input: StageInput & { readonly orphanUntil?: string | undefined },
+): Op<'go' | 'stop', StateError> {
   return op<{ errors: StateError }>('job-acquire-lease')(async (ctx): Promise<'go' | 'stop'> => {
     const now = ports.clock.now();
     const mem = slotMemory(input.memory.lease, input.self.slot);
     if (input.mode !== 'normal' || now < mem.nextCheckAt) return 'stop';
     const taken = await ctx.use(
-      takeLease(ports, { self: input.self, memory: input.memory.lease, now }),
+      takeLease(ports, {
+        self: input.self,
+        memory: input.memory.lease,
+        now,
+        orphanUntil: input.orphanUntil,
+      }),
     );
     return taken.kind === 'held' ? 'go' : 'stop';
   });
@@ -230,8 +236,9 @@ function leaseStage(ports: JobPorts, input: StageInput): Op<'go' | 'stop', State
     if (run?.state === 'job' && run.claimCommentId !== null) {
       return ctx.use(keepLease(ports, input, run.leaseUntil));
     }
-    if (run?.state === 'job') await ctx.use(dropRun(ports, input.self.slot));
-    return ctx.use(acquireLease(ports, input));
+    if (run?.state !== 'job') return ctx.use(acquireLease(ports, input));
+    await ctx.use(dropRun(ports, input.self.slot));
+    return ctx.use(acquireLease(ports, { ...input, orphanUntil: run.leaseUntil }));
   });
 }
 
@@ -292,6 +299,12 @@ export function tickJobs(
     const ticks = names.map((slot) =>
       guarded(ports, { slot, memory: input.memory, retiring: input.retiring.has(slot) }),
     );
-    await ctx.use(all(ticks, { concurrency: JOB_CONCURRENCY }));
+    const settled = await ctx.use(allSettled(ticks, { concurrency: 'unbounded' }));
+    for (const [at, result] of settled.entries()) {
+      if (result.kind === 'ok') continue;
+      const slot = names[at] ?? '';
+      ports.log.warn(`jobs: the tick of ${slot} failed: ${messageOf(result)}`);
+      ports.log.event({ slot, event: 'job-tick-failed', detail: { why: messageOf(result) } });
+    }
   });
 }

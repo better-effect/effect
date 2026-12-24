@@ -751,4 +751,38 @@ describe('pausedRoundsOf: unit tests generated from this BDD description: Given 
     ).toBe(0);
     expect(pausedRoundsOf([], AGENT)).toBe(0);
   });
+
+  it('[ADMK-66] sortRef sorts the unreleased claim of a stage as released once a newer claim of another stage has come and gone, so the stage can be claimed again (valid)', () => {
+    const run = `${AGENT}@20261218T093000Z`;
+    const superseded = parsed([
+      [1, '2026-12-18T09:00:00Z', claim('code-review', run, PAST)],
+      [2, AT, claim('green', RUN_A, LIVE)],
+      [3, LATER, released('green', RUN_A)],
+    ]);
+    expect(sortRef('code-review', superseded, NOW, LEASE)).toBe('released');
+    expect(sortRef('green', superseded, NOW, LEASE)).toBe('released');
+  });
+
+  it('[ADMK-67] sortRef keeps expired for the newest claim, and ambiguous for a claim that a live claim of another stage or its own live lease covers (invalid, exceptional)', () => {
+    const run = `${AGENT}@20261218T093000Z`;
+    const newest = parsed([[1, AT, claim('code-review', run, PAST)]]);
+    expect(sortRef('code-review', newest, NOW, LEASE)).toBe('expired');
+    const covered = parsed([
+      [1, '2026-12-18T09:00:00Z', claim('code-review', run, PAST)],
+      [2, AT, claim('green', RUN_A, LIVE)],
+    ]);
+    expect(sortRef('code-review', covered, NOW, LEASE)).toBe('ambiguous');
+    const liveOld = parsed([
+      [1, '2026-12-18T09:30:00Z', claim('code-review', run, LIVE)],
+      [2, AT, claim('green', RUN_A, PAST)],
+      [3, LATER, released('green', RUN_A)],
+    ]);
+    expect(sortRef('code-review', liveOld, NOW, LEASE)).toBe('ambiguous');
+    const staleSuperseder = parsed([
+      [1, '2026-12-18T09:00:00Z', claim('code-review', run, PAST)],
+      [2, AT, claim('green', RUN_A, PAST)],
+    ]);
+    expect(sortRef('code-review', staleSuperseder, NOW, LEASE)).toBe('released');
+    expect(sortRef('green', staleSuperseder, NOW, LEASE)).toBe('expired');
+  });
 });

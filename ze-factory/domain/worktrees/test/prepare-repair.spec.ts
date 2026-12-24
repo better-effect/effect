@@ -15,7 +15,7 @@ const ALL = {
   mainClone: '/main',
   nxCacheFolder: '.nx/cache',
   runDir: RUN_DIR,
-  times: { stepMs: {}, attempts: 3 },
+  times: { stepMs: {}, attempts: 3, waitsMs: [] },
 };
 const HOOKED = { [`${WORKTREE}/${HOOK_FILE}`]: 'hook' };
 const INSTALL = 'pnpm install --frozen-lockfile --prefer-offline';

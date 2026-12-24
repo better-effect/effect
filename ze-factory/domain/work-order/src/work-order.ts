@@ -1,15 +1,9 @@
 import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type {
-  ItemSnapshot,
-  OrderInput,
-  QueueState,
-  WorkOrder,
-  StateError,
-  WorktreeRecord,
-} from '@better-effect/zf-model';
+import type { ItemSnapshot, OrderInput, QueueState, StateError } from '@better-effect/zf-model';
 import { collectInputs } from './inputs-collect.ts';
+import { questionCacheOf } from './next-question.ts';
 import { INPUTS_FOLDER, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import { MEASURE_STATES } from './measure-kit.ts';
@@ -20,51 +14,27 @@ import type { Measured } from './plan-measures.ts';
 import type { ScratchTarget } from './scratch-request.ts';
 import { orderOf } from './order-build.ts';
 import type { PrepareContext } from './order-build.ts';
-import {
-  prepareWorktree,
-  makeWorktree,
-  RESUMED_FILE,
-  RESUMED_WHAT,
-  worktreePlan,
-} from '@better-effect/zf-worktrees';
-import { factsOf, madeTreeOf } from './tree-facts.ts';
-import type { MadeTree } from './tree-facts.ts';
+import { RESUMED_FILE, RESUMED_WHAT } from '@better-effect/zf-worktrees';
+import { failed } from './prepared.ts';
+import type { Prepared } from './prepared.ts';
+import { treeOf } from './tree-prepare.ts';
+import type { Collect, Tree } from './tree-prepare.ts';
 import { routeInputOf, routeOf } from './route.ts';
-import type { NoModelRoute, RouteResult } from './route.ts';
+import type { RouteResult } from './route.ts';
 import { markersOf, stageSinceOf } from '@better-effect/zf-process-rules';
 import type { Marker } from '@better-effect/zf-process-rules';
 import { unknownCheckWords } from './snapshot.ts';
 import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
-import { branchChangesOf, prepareFaultFile } from './prepare-fault.ts';
+import { prepareFaultFile } from './prepare-fault.ts';
 import { snapshotOf } from './order-snapshot.ts';
 import { writeOrder } from './order-write.ts';
 
 export { orderOf } from './order-build.ts';
 export { followUpOf, nextFollowUpIndex, writeFollowUp, writeOrder } from './order-write.ts';
 export type { OrderParts, PrepareContext } from './order-build.ts';
+export type { Prepared } from './prepared.ts';
 
-export type Prepared =
-  | {
-      readonly kind: 'ordered';
-      readonly order: WorkOrder;
-      readonly targetBranch: string;
-      readonly step: string;
-      readonly note: string | undefined;
-      readonly stageSince: string | null;
-    }
-  | {
-      readonly kind: 'no-model';
-      readonly result: NoModelRoute;
-      readonly stageSince: string | null;
-    }
-  | {
-      readonly kind: 'failed';
-      readonly cause: string;
-      readonly detail: string;
-      readonly worktree: WorktreeRecord | undefined;
-    }
-  | { readonly kind: 'stopped'; readonly worktree: WorktreeRecord | undefined };
 const WRITE_STATES: readonly string[] = Object.freeze(['red', 'green']);
 
 function inForkOf(context: PrepareContext, snapshot: ItemSnapshot): boolean {
@@ -101,10 +71,6 @@ function branchOf(context: PrepareContext, claimed: Claimed, snapshot: ItemSnaps
   return own === undefined || own === '' ? `issue-${String(claimed.issue)}` : own;
 }
 
-function failed(cause: string, detail: string, worktree: WorktreeRecord | undefined): Prepared {
-  return { kind: 'failed', cause, detail, worktree };
-}
-
 type Written<A> =
   | { readonly ok: true; readonly value: A }
   | { readonly ok: false; readonly detail: string };
@@ -114,121 +80,6 @@ function unwritable<A>(source: Op<A, StateError>): Op<Written<A>> {
     map(source, (value): Written<A> => ({ ok: true, value })),
     { StateError: (error: StateError): Written<A> => ({ ok: false, detail: error.message }) },
   );
-}
-
-type Tree =
-  | {
-      readonly kind: 'ready';
-      readonly worktree: MadeTree | undefined;
-      readonly note: string | undefined;
-      readonly resumed: string | undefined;
-      readonly fault?: string | undefined;
-    }
-  | { readonly kind: 'end'; readonly end: Prepared };
-
-interface MadeInput {
-  readonly worktree: MadeTree | undefined;
-  readonly note: string | undefined;
-  readonly resumed: string | undefined;
-  readonly skip: boolean;
-}
-
-function preparedTree(
-  context: PrepareContext,
-  claimed: Claimed,
-  input: MadeInput,
-): Op<Tree, StateError> {
-  const { worktree, note, resumed } = input;
-  return op<{ errors: StateError }>('prepared-tree')(async (ctx) => {
-    if (context.signal.aborted) {
-      return { kind: 'end', end: { kind: 'stopped', worktree: worktree?.record } };
-    }
-    if (worktree === undefined || input.skip) return { kind: 'ready', worktree, note, resumed };
-    const changed = await ctx.use(branchChangesOf(context.git, worktree.record.path));
-    const prepared = await ctx.use(
-      prepareWorktree(context.exec, context.files, {
-        git: context.git,
-        worktree: worktree.record.path,
-        mainClone: context.mainClone,
-        nxCacheFolder: context.nxCacheFolder,
-        runDir: claimed.runDir,
-        signal: context.signal,
-        times: context.prepare,
-        changed,
-      }),
-    );
-    if (prepared.kind === 'stopped') {
-      return { kind: 'end', end: { kind: 'stopped', worktree: worktree.record } };
-    }
-    if (prepared.kind === 'failed') {
-      return { kind: 'end', end: failed(prepared.cause, prepared.log, worktree.record) };
-    }
-    return { kind: 'ready', worktree, note, resumed, fault: prepared.branchFault };
-  });
-}
-
-function adoptedTree(
-  context: PrepareContext,
-  claimed: Claimed,
-  branch: string,
-): Op<Tree | undefined, StateError> {
-  return op<{ errors: StateError }>('adopted-tree')(async (ctx) => {
-    if (claimed.continues !== undefined || context.adopt === undefined) return undefined;
-    const taken = await ctx.use(
-      context.adopt({
-        state: claimed.state,
-        issue: claimed.issue,
-        branch,
-        runId: claimed.runId,
-        signal: context.signal,
-        record: (worktree) => context.record({ worktree }),
-      }),
-    );
-    if (taken.kind === 'none') return undefined;
-    if (taken.kind === 'failed') {
-      return { kind: 'end', end: failed('worktree-add-failed', taken.detail, taken.record) };
-    }
-    const worktree = madeTreeOf(context, claimed, taken.made);
-    return ctx.use(
-      preparedTree(context, claimed, {
-        worktree,
-        note: taken.made.note,
-        resumed: undefined,
-        skip: taken.fresh,
-      }),
-    );
-  });
-}
-
-function treeOf(
-  context: PrepareContext,
-  claimed: Claimed,
-  snapshot: ItemSnapshot,
-  branch: string,
-): Op<Tree, StateError> {
-  return op<{ errors: StateError }>('prepare-tree')(async (ctx) => {
-    const adopted = await ctx.use(adoptedTree(context, claimed, branch));
-    if (adopted !== undefined) return adopted;
-    const facts = await ctx.use(factsOf(context, claimed, { snapshot, branch }));
-    if (!facts.ok) {
-      return { kind: 'end', end: failed('worktree-add-failed', facts.detail, undefined) };
-    }
-    const made = await ctx.use(
-      makeWorktree(context.git, context.lock, {
-        plan: worktreePlan(facts.value),
-        runId: claimed.runId,
-        instance: context.instance,
-        scratch: false,
-        record: (worktree) => context.record({ worktree }),
-      }),
-    );
-    if (made.kind === 'failed') {
-      return { kind: 'end', end: failed(made.cause, made.detail, made.record) };
-    }
-    const worktree = made.kind === 'made' ? madeTreeOf(context, claimed, made) : undefined;
-    const { note, resumed } = made.kind === 'made' ? made : { note: undefined, resumed: undefined };
-    return ctx.use(preparedTree(context, claimed, { worktree, note, resumed, skip: false }));
-  });
 }
 
 interface Finish {
@@ -292,23 +143,35 @@ function resumedFile(text: string): InputFile {
   return { name: RESUMED_FILE, path: `${INPUTS_FOLDER}/${RESUMED_FILE}`, what: RESUMED_WHAT, text };
 }
 
+interface Collecting {
+  readonly claimed: Claimed;
+  readonly snapshot: ItemSnapshot;
+  readonly queue: QueueState | undefined;
+  readonly markers: readonly Marker[];
+  readonly branch: string;
+}
+
+function collectOf(context: PrepareContext, input: Collecting): Collect {
+  return collectInputs(context.tracker, context.git, {
+    state: input.claimed.state,
+    snapshot: input.snapshot,
+    queue: input.queue,
+    markers: input.markers,
+    markerTexts: context.markerTexts,
+    rows: context.rows,
+    mainClone: context.mainClone,
+    branch: input.branch,
+    questionQueue: context.questionQueue,
+    ...questionCacheOf(context),
+  });
+}
+
 function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError> {
-  const { claimed, snapshot, queue, markers, tree } = input;
+  const { claimed, tree } = input;
   const record = tree.worktree?.record;
+  const { markers } = input;
   return op<{ errors: StateError }>('order-inputs')(async (ctx) => {
-    const list = await ctx.use(
-      collectInputs(context.tracker, context.git, {
-        state: claimed.state,
-        snapshot,
-        queue,
-        markers,
-        markerTexts: context.markerTexts,
-        rows: context.rows,
-        mainClone: context.mainClone,
-        branch: input.branch,
-        questionQueue: context.questionQueue,
-      }),
-    );
+    const list = tree.collected ?? (await ctx.use(collectOf(context, input)));
     const resumed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
     const listed = tree.fault === undefined ? resumed : [prepareFaultFile(tree.fault), ...resumed];
     const written = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, listed)));
@@ -384,7 +247,8 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     const forked = forkEnd(context, claimed, snapshot);
     if (forked !== undefined) return forked;
     const branch = branchOf(context, claimed, snapshot);
-    const tree = await ctx.use(treeOf(context, claimed, snapshot, branch));
+    const collect = collectOf(context, { claimed, snapshot, queue, markers, branch });
+    const tree = await ctx.use(treeOf(context, claimed, { snapshot, branch, collect }));
     if (tree.kind === 'end') return tree.end;
     return ctx.use(
       finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree }),

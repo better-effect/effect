@@ -1,5 +1,7 @@
+import { recover } from '@better-effect/core';
 import { op, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { GRAPH_FILE, rootsOfGraph } from '@better-effect/zf-gates';
 import { ranOf } from '@better-effect/zf-ports';
 import type { Ran } from '@better-effect/zf-ports';
 import { lastLines } from './inputs.ts';
@@ -37,6 +39,17 @@ export function projectNamesOf(text: string): readonly string[] {
     .split(/\r?\n/u)
     .map((line) => line.trim())
     .filter((line) => line !== '');
+}
+
+export function inGraph(context: SpecContext, tree: string, project: string): Op<boolean> {
+  return op('target-in-graph')(async (ctx) => {
+    const text = await ctx.use(
+      recover(context.files.readText(`${tree}/${GRAPH_FILE}`), {
+        StateError: (): undefined => undefined,
+      }),
+    );
+    return rootsOfGraph(text).has(project);
+  });
 }
 
 export function listedProjects(

@@ -1,7 +1,8 @@
 export { standOnBase } from './base-stand.ts';
+export { BASE_FETCH_WAITS_MS } from './base-stand.ts';
 export type { BaseStand } from './base-stand.ts';
 export { HOOK_FILE, prepareEnv, prepareWorktree } from './prepare.ts';
-export { PREPARE_FAULT_FILE, PREPARE_FAULT_WHAT } from './prepare-ran.ts';
+export { PREPARE_FAULT_FILE, PREPARE_FAULT_WHAT } from './prepare-branch-fault.ts';
 export type { PrepareTimes, StopSignal } from './prepare.ts';
 export {
   LINK_ARGS,

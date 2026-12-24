@@ -53,6 +53,10 @@ function holdsRef(refs: readonly string[], ref: string): boolean {
   return refs.some((each) => each === ref || each === full);
 }
 
+export interface Backed {
+  done: boolean;
+}
+
 function refBack(d: OwnerDeps, run: RunRecord): Op<void> {
   return op('own-ref-back')(async (ctx) => {
     const refs = await ctx.use(attempt(d.tracker.claimRefs()));
@@ -63,14 +67,17 @@ function refBack(d: OwnerDeps, run: RunRecord): Op<void> {
   });
 }
 
-export function ownershipGate(d: OwnerDeps, run: RunRecord): Op<Gate> {
+export function ownershipGate(d: OwnerDeps, run: RunRecord, backed?: Backed): Op<Gate> {
   return op('ownership-gate')(async (ctx) => {
     const read = await ctx.use(
       attempt(withBudget(() => readOwner(d.tracker, run), { budgets: d.budgets, wait: d.wait })),
     );
     if (read.kind === 'failed') return { kind: 'unknown-used-up', cls: read.error.class };
     if (read.value.kind === 'lost') return { kind: 'lost', holderState: read.value.holderState };
-    if (read.value.kind === 'own') await ctx.use(refBack(d, run));
+    if (read.value.kind === 'own' && backed?.done !== true) {
+      await ctx.use(refBack(d, run));
+      if (backed !== undefined) backed.done = true;
+    }
     return { kind: 'verified' };
   });
 }

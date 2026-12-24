@@ -442,7 +442,6 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     const action = recoverDecision(slot, run, {
       markers,
       readFailed: false,
-      refs: [REF],
       agent: undefined,
       coreId: 'server-1',
       resultExists: false,

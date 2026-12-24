@@ -1,7 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
-  forget,
   isLive,
   twinOf,
   leaseEnd,
@@ -9,8 +8,8 @@ import {
   lineFor,
   newestLease,
   olderLease,
-  readLeases,
 } from './job-lease.ts';
+import { forget, readLeases } from './lease-read.ts';
 import type { LeaseMemory, LeasePorts, LeaseSelf } from './job-lease.ts';
 import { isoOf, tried } from '@better-effect/zf-model';
 import { LEASE_WINDOW_MS } from './job-lease.ts';

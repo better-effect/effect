@@ -65,6 +65,10 @@ function breakersOf(at: Section): BreakerConfig {
     environmentFailures: {
       count: failures.whole('count', was.environmentFailures.count),
       windowMinutes: failures.whole('windowMinutes', was.environmentFailures.windowMinutes),
+      scaleWithWorkers: failures.flag(
+        'scaleWithWorkers',
+        was.environmentFailures.scaleWithWorkers ?? false,
+      ),
     },
     gateFaultsInRow: at.whole('gateFaultsInRow', was.gateFaultsInRow),
     coreDownSeconds: at.whole('coreDownSeconds', was.coreDownSeconds),
@@ -120,10 +124,12 @@ function trackerOf(at: Section): TrackerTimes {
 
 function baseOf(at: Section): BaseFollowConfig {
   const was = DEFAULT_TUNING.base;
+  const drain = at.whole('selfUpdateDrainMinutes', 0);
   return {
     follow: at.flag('follow', was.follow),
     maxLagHours: at.whole('maxLagHours', was.maxLagHours),
     installOnMove: at.flag('installOnMove', was.installOnMove),
+    ...(drain > 0 ? { selfUpdateDrainMinutes: drain } : {}),
   };
 }
 

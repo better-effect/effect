@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { beatInputOf, beatOnce } from './beat.ts';
@@ -23,7 +24,6 @@ export type { RecoverAction } from './claim-types.ts';
 export interface RecoverFacts {
   readonly markers: readonly ParsedMarker[];
   readonly readFailed: boolean;
-  readonly refs: readonly string[];
   readonly agent: Agent | undefined;
   readonly coreId: string | null;
   readonly resultExists: boolean;
@@ -50,6 +50,7 @@ export interface RecoverPorts extends PendingPorts {
   readonly onContinue: (claimed: Claimed) => void;
 }
 
+export const RECOVER_FACTS_WIDTH = 6;
 const CONTINUING: readonly string[] = Object.freeze(['free', 'claimed', 'ordered']);
 
 function ownClaim(markers: readonly ParsedMarker[], runID: string): ClaimMarker | undefined {
@@ -186,15 +187,18 @@ export function recoveredClaimed(slot: SlotRecord, run: RunRecord): Claimed {
 
 function factsOf(ports: PendingPorts, slot: SlotRecord, run: RunRecord): Op<RecoverFacts> {
   return op('recover-facts')(async (ctx) => {
-    const comments = await ctx.use(tried(ports, () => ports.tracker.comments(run.issue)));
-    const refs = await ctx.use(tried(ports, () => ports.tracker.claimRefs()));
-    const agent = await ctx.use(settle(ports.core.agent(slot.slot)));
-    const result = await ctx.use(settle(ports.files.exists(run.runDir, RUN_FILES.result)));
-    const created = await ctx.use(settle(ports.files.exists(run.runDir, RUN_FILES.refCreated)));
+    const read = await ctx.use(
+      all({
+        comments: tried(ports, () => ports.tracker.comments(run.issue)),
+        agent: settle(ports.core.agent(slot.slot)),
+        result: settle(ports.files.exists(run.runDir, RUN_FILES.result)),
+        created: settle(ports.files.exists(run.runDir, RUN_FILES.refCreated)),
+      }),
+    );
+    const { comments, agent, result, created } = read;
     return {
       markers: comments.ok ? markersOf(comments.value) : [],
       readFailed: !comments.ok,
-      refs: refs.ok ? refs.value : [],
       agent: agent.kind === 'ok' ? agent.value : undefined,
       coreId: ports.state.get().coreId,
       resultExists: result.kind === 'ok' && result.value,
@@ -322,13 +326,26 @@ export function resolvePending(
   });
 }
 
+function factsOfAll(
+  ports: PendingPorts,
+  runs: readonly { readonly slot: SlotRecord; readonly run: RunRecord }[],
+): Op<readonly RecoverFacts[]> {
+  return all(
+    runs.map((each) => factsOf(ports, each.slot, each.run)),
+    { concurrency: RECOVER_FACTS_WIDTH },
+  );
+}
+
 export function recoverAll(
   ports: RecoverPorts,
   input: { readonly now: number },
 ): Op<readonly RecoverAction[], StateError> {
   return op<{ errors: StateError }>('recover-all')(async (ctx) => {
     const actions: RecoverAction[] = [];
-    for (const slot of ports.state.get().slots.filter((each) => each.role === 'worker')) {
+    const workers = ports.state.get().slots.filter((each) => each.role === 'worker');
+    const running = workers.flatMap((slot) => (slot.run === null ? [] : [{ slot, run: slot.run }]));
+    const gathered = await ctx.use(factsOfAll(ports, running));
+    for (const slot of workers) {
       const run = slot.run;
       if (run === null) {
         if (slot.session.state === 'used') {
@@ -337,7 +354,9 @@ export function recoverAll(
         }
         continue;
       }
-      const facts = await ctx.use(factsOf(ports, slot, run));
+      const at = running.findIndex((each) => each.slot.slot === slot.slot);
+      const facts = gathered[at];
+      if (facts === undefined) continue;
       const plan = recoverPlan(slot, run, { ...facts, now: input.now });
       actions.push(await ctx.use(carryOut(ports, slot, run, plan)));
     }
