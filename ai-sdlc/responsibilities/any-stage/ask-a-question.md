@@ -10,9 +10,10 @@
 <do>
 
 - For a gate that fails only in files that equal the main branch: first do the merge steps for that case.
-- Otherwise post the question in the question format, with ranked options.
-- Mark the issue as waiting on a person.
-- Push your work in progress.
+- Otherwise add the effect `comment` with the marker <fact>tracker.markers:question</fact>, in the question format, with ranked options.
+- Name the line of the list that the question meets: `Never: <id>`. The runner files a question with no such line as a model decision.
+- Commit your work in progress in the worktree. Add no effect `push`: the runner keeps a worktree that is not clean after a blocked run.
+- Add the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>. The outcome is `blocked` with the release reason `blocked`.
 
 </do>
 

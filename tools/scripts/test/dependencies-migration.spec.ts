@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import { GhRateLimitError, PickError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
-import type { GhFailure } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
+import { GhRateLimitError, PickError } from '../../../ze-factory/support/pick/src/index.ts';
+import type { GhFailure } from '../../../ze-factory/support/pick/src/index.ts';
 import {
   dependsOn,
   EXIT_FAILURE,
@@ -45,7 +45,7 @@ function fake(failures: readonly GhFailure[] = []): Fake {
         { number: 4, body: 'No dependencies here.' },
       ]),
     existingBlockers: (_repository, issue) => resolved(new Set(issue === 1 ? [3] : [])),
-    issueID: (_repository, issue) => resolved(`id-${String(issue)}`),
+    issueNodeOf: (_repository, issue) => resolved(`id-${String(issue)}`),
     post: (_repository, link) =>
       op<{ errors: GhFailure }>('post')(async (ctx) => {
         posts.push(link);
@@ -126,7 +126,7 @@ describe('dependencies migration', () => {
     expect(Object.keys(probe.tracker)).toStrictEqual([
       'openIssues',
       'existingBlockers',
-      'issueID',
+      'issueNodeOf',
       'post',
     ]);
   });
