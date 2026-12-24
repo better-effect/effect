@@ -124,7 +124,7 @@ function trackerOf(at: Section): TrackerTimes {
 
 function baseOf(at: Section): BaseFollowConfig {
   const was = DEFAULT_TUNING.base;
-  const drain = at.whole('selfUpdateDrainMinutes', 0, Number.MAX_SAFE_INTEGER);
+  const drain = at.whole('selfUpdateDrainMinutes', 0);
   return {
     follow: at.flag('follow', was.follow),
     maxLagHours: at.whole('maxLagHours', was.maxLagHours),
