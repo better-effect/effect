@@ -40,7 +40,7 @@ The loop runs one tick every 15 seconds (`TICK_MS`). A tick does these steps in 
 1. Refresh the herdr-core view of the terminals.
 2. Read the control input: the signals, the stop file, the caps and the breakers, and the stop order of the team. A stop that is due ends the tick. A hold that is due is probed in a task of its own.
 3. Launch one task for each slot that has work (`prepareClaimed`, `sendFirst`, `watchRun`, `resume`). A slot task runs beside the tick and owns its slot until it ends.
-4. Launch the claim task when a slot is free. The claim task claims the items, and its walk stops when a stop is due (`keepGoing`). A claim in flight completes. One claim task runs at a time and it has at most 5 minutes (`CLAIM_TICK_LIMIT_MS`).
+4. Launch the claim task when a slot is free. The claim task claims the items, and its walk stops when a stop is due (`keepGoing`). A claim in flight completes. One claim task runs at a time. The time limit is for the walk of one slot, not for the pass: each slot walk has at most 5 minutes (`SLOT_WALK_LIMIT_MS` in `ze-factory/domain/claims/src/candidates.ts`). A slot that is cut takes no new line, and the pass serves the next slots. The tick launches a new claim task as soon as no claim task runs, so a slot that becomes free between two passes is served at the next tick. A slot that becomes free during a pass waits for the end of that pass.
 5. Launch the job slots, the telemetry check and the start beat of the sweep log.
 6. Check the health of herdr-core. A core that is down starts the hold `core-down`.
 7. Refresh the summaries of the slots.

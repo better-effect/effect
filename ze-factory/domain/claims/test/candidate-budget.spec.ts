@@ -29,8 +29,8 @@ function nextPicks(r: CandidateRig): readonly (string | null | undefined)[] {
   return r.cell.get().slots.map((slot) => slot.nextPickAt);
 }
 
-describe('claim tick budget: unit tests generated from this BDD description: Given a claim tick with two free slots, an outage of the tracker, a soft budget of the loop or a pending claim of a slot, When the tick runs, Then the walk ends at the first failed read and every free slot waits for the breaker, the walk takes no new line after the budget and never stops inside a claim, and a pending claim that the tick resolves to claimed is reported in resumed', () => {
-  it('[ADCA-77] a walk under an outage ends after the first failed read and sets the pick time of every free slot to now plus the breaker (exceptional)', async () => {
+describe('claim tick budget: unit tests generated from this BDD description: Given a claim tick with two free slots, an outage of the tracker, a soft budget of the loop or a pending claim of a slot, When the tick runs, Then the walk of each slot ends at its first failed read and that slot waits for the breaker, the walk takes no new line after the budget and never stops inside a claim, and a pending claim that the tick resolves to claimed is reported in resumed', () => {
+  it('[ADCA-77] under an outage the walk of each slot ends at its first failed read and sets the pick time of that slot to now plus the breaker (exceptional)', async () => {
     const r = candidateRig({
       state: twoSlots(),
       numbers: [7, 8],
@@ -41,7 +41,7 @@ describe('claim tick budget: unit tests generated from this BDD description: Giv
     const reads = r.tracker.calls.filter((call) => call.method === 'issue').length;
     expect(result.claimed).toStrictEqual([]);
     expect(result.boardFailure).toBe('outage');
-    expect(reads).toBeLessThan(10);
+    expect(reads).toBeLessThan(20);
     expect(nextPicks(r)).toStrictEqual([
       isoOf(r.clock.now() + r.ports.limits.breaker),
       isoOf(r.clock.now() + r.ports.limits.breaker),

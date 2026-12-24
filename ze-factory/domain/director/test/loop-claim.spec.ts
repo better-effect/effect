@@ -56,7 +56,7 @@ describe('loop claim: unit tests generated from this BDD description: Given a cl
     await driven.until(() => driven.end() !== undefined);
   });
 
-  it('[ADLP-37] the claim step gets keepGoing, which turns false at a signal or after five minutes (valid, invalid)', async () => {
+  it('[ADLP-37] the claim step gets keepGoing, which turns false at a signal and stays true as time passes, because the claims cut each slot walk by its own time (valid, invalid)', async () => {
     const seen: ClaimInput['keepGoing'][] = [];
     const parts = build({
       claimForFreeSlots: (input) => {
@@ -69,7 +69,7 @@ describe('loop claim: unit tests generated from this BDD description: Given a cl
     const first = seen[0];
     expect(first?.()).toBe(true);
     await parts.clock.advance(300_000);
-    expect(first?.()).toBe(false);
+    expect(first?.()).toBe(true);
     await driven.until(() => seen.length > 1, 3);
     const second = seen.at(-1);
     expect(second?.()).toBe(true);

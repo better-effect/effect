@@ -14,7 +14,11 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 | A PR of an outside author             | invalid     | `issueOfPull` with `trusted`    | it maps only when its branch is `issue-<n>`                                           | PK-81, PK-83     |
 | The board read does not end in 300 s  | exceptional | `readBoard`                     | every free slot waits `pick-wait`                                                     | FBD-03 (zf-cli)  |
 | A detail read fails in `choose`       | exceptional | `orValue` in `trackerDetails`   | an empty detail for that item. The fresh check decides                                | PK-70            |
-| The tracker is down during the walk   | exceptional | `walkFree` and `outageTick`     | the walk ends at the first failed read. Free slots wait `breaker`                     | ADCA-77          |
+| The tracker is down during the walk   | exceptional | `serveSlots`                    | the walk of a slot ends at its first failed read. Only that slot waits `breaker`      | ADCA-77, ADPQ-17 |
+| The tracker limits the rate in a walk | exceptional | `servePool` and `outageTick`    | no new slot walk starts. Every slot that did not claim waits `breaker`                | ADPQ-14          |
+| The walk of one slot takes 5 minutes  | exceptional | `slotShared` in `serveSlot`     | that slot takes no new line. The pass serves the next slots                           | ADPQ-16          |
+| 22 slots are free and 22 lines wait   | valid       | `servePool`                     | one pass serves every slot, `claim-parallel` slots at a time                          | ADPQ-15          |
+| The same slots are free in each pass  | valid       | `rotated` and `nextStart`       | the first slot of the pass moves on. A slot that was not served comes first           | ADPQ-18, ADPQ-16 |
 | A forged CLAIM comment of an outsider | invalid     | `trusted` in the pick           | the line stays pickable                                                               | PK-84, ADAT-01   |
 
 ## Step 2: walk the lines and skip

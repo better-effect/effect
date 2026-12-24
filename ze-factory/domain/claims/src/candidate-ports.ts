@@ -24,6 +24,7 @@ export interface CandidateMemory {
   readonly stageSeen: Set<string>;
   readonly stageFailed: Map<string, StageFailure>;
   readonly rebuild: { at: number };
+  readonly rotation: { from: string | undefined };
   readonly own: { untrusted: boolean };
   readonly startLast: { at: number | undefined };
   readonly mainHead: MainHeadMemory;
@@ -58,6 +59,7 @@ export function createCandidateMemory(): CandidateMemory {
     stageSeen: new Set(),
     stageFailed: new Map(),
     rebuild: { at: 0 },
+    rotation: { from: undefined },
     own: { untrusted: false },
     startLast: { at: undefined },
     mainHead: { at: 0, read: undefined },
