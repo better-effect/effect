@@ -98,6 +98,7 @@ describe('tools/docs-nav-current', () => {
     expect(fileComments('P04-site-pages.md')).toBe(53);
     expect(fileComments('P05-docs-v3.md')).toBe(124);
     expect(blogRows()).toBe(256);
+    expect(checkNav(REPOSITORY)).toEqual({ kind: 'ok', value: [] });
     expect(writeNav(REPOSITORY)).toEqual({ kind: 'ok', value: undefined });
     expect(checkNav(REPOSITORY)).toEqual({ kind: 'ok', value: [] });
     const tree = nav();
