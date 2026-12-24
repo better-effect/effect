@@ -4,7 +4,7 @@ import { entryFor } from '@better-effect/zf-state';
 import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { changedApplied } from './effect-applied.ts';
-import { ownershipGate } from './effect-own.ts';
+import { ownershipGate, unknownCauseOf } from './effect-own.ts';
 import type { Backed } from './effect-own.ts';
 import { knownAfter } from './effect-known.ts';
 import type { Gathered } from './effect-gather.ts';
@@ -105,7 +105,13 @@ function gateBefore(
       return { kind: 'ownership-lost', index, holderState: gate.holderState };
     }
     return gate.kind === 'unknown-used-up'
-      ? { kind: 'failed-no-write', index, cause: gate.cls, retry: undefined, stop: undefined }
+      ? {
+          kind: 'failed-no-write',
+          index,
+          cause: unknownCauseOf(gate, gate.cls),
+          retry: undefined,
+          stop: undefined,
+        }
       : undefined;
   });
 }

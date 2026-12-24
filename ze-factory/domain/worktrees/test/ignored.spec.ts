@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { workIgnored } from '../src/ignored.ts';
 
-describe('ignored work: unit tests generated from this BDD description: Given the ignored paths that git status lists in a worktree, When the runner asks which of them are work, Then build and cache output (the build folders at any depth, the generated .husky/_ at the worktree root and any .tsbuildinfo file) is no work and every other ignored path is work, among them tmp, a nested .husky and a look-alike name (ADWT-97)', () => {
+describe('ignored work: unit tests generated from this BDD description: Given the ignored paths that git status lists in a worktree, When the runner asks which of them are work, Then build and cache output (the build folders at any depth, the generated .husky/_ at the worktree root and any .tsbuildinfo file) is no work and every other ignored path is work, among them tmp, a nested .husky and a look-alike name, and the be-check.jsonl output at the root is no work while one in a folder is (ADWT-97)', () => {
   it('[ADWT-97] the build folders at any depth, the generated .husky/_ at the root, .astro and a .tsbuildinfo file are no work (valid)', () => {
     expect(
       workIgnored([
@@ -17,6 +17,7 @@ describe('ignored work: unit tests generated from this BDD description: Given th
         '.husky/_/pre-push',
         'tsconfig.tsbuildinfo',
         'packages/core/tsconfig.lib.tsbuildinfo',
+        'be-check.jsonl',
       ]),
     ).toStrictEqual([]);
   });
@@ -33,6 +34,8 @@ describe('ignored work: unit tests generated from this BDD description: Given th
       'tsbuildinfo',
       'a.tsbuildinfo.bak',
       'distant/file',
+      'packages/a/be-check.jsonl',
+      'be-check.jsonl.bak',
     ];
     expect(workIgnored([...work, 'node_modules/'])).toStrictEqual(work);
   });

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import {
+  DEFAULT_GH_BUDGET,
   KILL_GRACE_MS,
   failLine,
   gitExtrasOf,
@@ -45,6 +46,7 @@ import {
   refreshSummaries,
 } from './loop-work.ts';
 import { launchStartBeat } from './start-beat.ts';
+import { noteGh } from './gh-note.ts';
 import { ensureSlotsRetrying } from './start-retry.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
@@ -104,7 +106,11 @@ function begin(
     if (deps.cell === undefined) await task.use(deps.files.state.write(first));
     else await task.use(cell.update(() => first));
     const core = deps.core(plan.core);
-    const tracker = deps.tracker(plan.repository, plan.config.trustedLogins);
+    const tracker = deps.tracker(
+      plan.repository,
+      plan.config.trustedLogins,
+      plan.config.ghBudget ?? DEFAULT_GH_BUDGET,
+    );
     const wiring: WiringContext = {
       plan,
       deps,
@@ -194,13 +200,16 @@ function setup(
 }
 
 function noteGhCalls(context: LoopContext, memory: LoopMemory): void {
-  const total = context.deps.ghCalls?.();
-  if (total === undefined || total === memory.ghSeen) return;
-  context.deps.log.event({
-    event: 'gh-calls',
-    detail: { tick: memory.tick, calls: total - memory.ghSeen, total },
-  });
-  memory.ghSeen = total;
+  noteGh(
+    {
+      log: context.deps.log,
+      tick: memory.tick,
+      total: context.deps.ghCalls?.(),
+      tally: context.deps.ghTally,
+      budget: context.tracker.budget?.(),
+    },
+    memory.gh,
+  );
 }
 
 function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined, StateError> {

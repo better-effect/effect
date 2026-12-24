@@ -1,0 +1,93 @@
+import { describe, expect, it } from '@rstest/core';
+import type { Log, LogEvent, TrackerBudget } from '@better-effect/zf-ports';
+import { newGhNote, noteGh } from '../src/gh-note.ts';
+import type { GhNoteInput } from '../src/gh-note.ts';
+
+const RESET = 1_800_000_000_000;
+
+function logOf(events: LogEvent[]): Log {
+  return {
+    say: () => undefined,
+    line: () => undefined,
+    warn: () => undefined,
+    event: (entry) => {
+      events.push(entry);
+    },
+  };
+}
+
+function budgetOf(low: boolean, remaining = 400, resetAt = RESET): TrackerBudget {
+  return { limit: 5000, remaining, resetAt, low };
+}
+
+function inputOf(events: LogEvent[], parts: Partial<GhNoteInput>): GhNoteInput {
+  return {
+    log: logOf(events),
+    tick: 1,
+    total: undefined,
+    tally: undefined,
+    budget: undefined,
+    ...parts,
+  };
+}
+
+describe('gh notes of a tick: unit tests generated from this BDD description: Given the gh counter, its tally and the budget of the tracker, When a tick ends, Then one gh-calls event carries the calls, the total, the count per kind, the 304 answers and the known budget, and the budget events say low once per window and ok once on recovery', () => {
+  it('[GHT-01] a tick with calls logs one gh-calls event with the kinds, the 304 count and the remaining budget (valid)', () => {
+    const events: LogEvent[] = [];
+    const memory = newGhNote();
+    const tally = () => ({ kinds: { 'issues.get': 3, graphql: 1 }, notModified: 2 });
+    noteGh(inputOf(events, { total: 4, tally, budget: budgetOf(false, 4200) }), memory);
+    expect(events).toStrictEqual([
+      {
+        event: 'gh-calls',
+        detail: {
+          tick: 1,
+          calls: 4,
+          total: 4,
+          kinds: { 'issues.get': 3, graphql: 1 },
+          notModified: 2,
+          remaining: 4200,
+          limit: 5000,
+          resetAt: RESET,
+        },
+      },
+    ]);
+  });
+
+  it('[GHT-02] a tick with no new call logs nothing and does not drain the tally (invalid)', () => {
+    const events: LogEvent[] = [];
+    const memory = newGhNote();
+    memory.seen = 9;
+    let drained = 0;
+    const tally = () => {
+      drained += 1;
+      return { kinds: {}, notModified: 0 };
+    };
+    noteGh(inputOf(events, { total: 9, tally }), memory);
+    noteGh(inputOf(events, {}), memory);
+    expect(events).toStrictEqual([]);
+    expect(drained).toBe(0);
+  });
+
+  it('[GHT-03] a low budget is said once per window, ok once on recovery, and a new window may say low again (valid)', () => {
+    const events: LogEvent[] = [];
+    const memory = newGhNote();
+    noteGh(inputOf(events, { budget: budgetOf(true) }), memory);
+    noteGh(inputOf(events, { budget: budgetOf(true) }), memory);
+    noteGh(inputOf(events, { budget: budgetOf(false) }), memory);
+    noteGh(inputOf(events, { budget: budgetOf(true) }), memory);
+    noteGh(inputOf(events, { budget: budgetOf(false) }), memory);
+    noteGh(inputOf(events, { budget: budgetOf(true, 100, RESET + 3_600_000) }), memory);
+    expect(events.map((entry) => entry.event)).toStrictEqual([
+      'gh-budget-low',
+      'gh-budget-ok',
+      'gh-budget-low',
+    ]);
+  });
+
+  it('[GHT-04] a counter with no tally and no budget still logs the calls and the total only (exceptional)', () => {
+    const events: LogEvent[] = [];
+    noteGh(inputOf(events, { total: 2 }), newGhNote());
+    expect(events).toStrictEqual([{ event: 'gh-calls', detail: { tick: 1, calls: 2, total: 2 } }]);
+  });
+});

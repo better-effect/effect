@@ -8,7 +8,7 @@ import { namesOfRound, runTargetProblems, runTestsProblems, targetLogName } from
 import { runTreeOf } from './run-tree.ts';
 import type { RunTree } from './run-tree.ts';
 import { runSpecs } from './spec-run.ts';
-import { listedProjects, projectsText, runTarget } from './target-run.ts';
+import { inGraph, listedProjects, projectsText, runTarget } from './target-run.ts';
 import { reportOf } from './test-report.ts';
 
 export type RunRequest = Extract<InputRequest, { kind: 'run-tests' | 'run-target' }>;
@@ -39,6 +39,13 @@ function headOf(context: RequestContext, tree: string): Op<string> {
   });
 }
 
+function unpatchedTree(context: RequestContext, path: string, patch: string | undefined): Op<void> {
+  return op('run-tree-unpatch')(async (ctx) => {
+    if (patch === undefined) return;
+    await ctx.use(attemptGit(context.git.applyPatch(path, patch, true)));
+  });
+}
+
 function gatherTests(
   context: RequestContext,
   tree: Extract<RunTree, { kind: 'tree' }>,
@@ -65,20 +72,22 @@ function gatherTarget(
 ): Op<RunGathered> {
   const name = targetLogName(slot.round, slot.ordinal, request.project, request.target);
   return op('gather-run-target')(async (ctx) => {
-    const projects = await ctx.use(listedProjects(context, tree.path));
-    if (projects === undefined) {
-      return refused(
-        request,
-        name,
-        'the list of Nx projects cannot be read, so the project is not checked',
-      );
-    }
-    if (!projects.includes(request.project)) {
-      return refused(
-        request,
-        name,
-        `Nx has no project ${request.project}. The projects are: ${projectsText(projects)}.`,
-      );
+    if (!(await ctx.use(inGraph(context, tree.path, request.project)))) {
+      const projects = await ctx.use(listedProjects(context, tree.path));
+      if (projects === undefined) {
+        return refused(
+          request,
+          name,
+          'the list of Nx projects cannot be read, so the project is not checked',
+        );
+      }
+      if (!projects.includes(request.project)) {
+        return refused(
+          request,
+          name,
+          `Nx has no project ${request.project}. The projects are: ${projectsText(projects)}.`,
+        );
+      }
     }
     const head = await ctx.use(headOf(context, tree.path));
     const where = `${tree.label}, at \`${head}\``;
@@ -123,10 +132,14 @@ export function gatherRun(
     );
     if (tree.kind === 'stopped') return { files: [], failed: [], stopped: true };
     if (tree.kind === 'refused') return refused(request, name, tree.why);
-    return ctx.use(
+    const gathered = await ctx.use(
       request.kind === 'run-tests'
         ? gatherTests(context, tree, request, slot)
         : gatherTarget(context, tree, request, slot),
     );
+    if (tree.patched && request.kind === 'run-tests') {
+      await ctx.use(unpatchedTree(context, tree.path, request.patch));
+    }
+    return gathered;
   });
 }

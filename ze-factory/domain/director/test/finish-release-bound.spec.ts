@@ -19,12 +19,12 @@ async function started(leaseUntil: string): Promise<FinishBench> {
   const seed = seedOf(leaseUntil);
   const bench = finishBench(seed);
   await prepareFiles(bench, seed);
-  bench.tracker.failNext('comments', 'outage');
-  bench.tracker.failNext('comments', 'outage');
-  bench.tracker.failNext('comments', 'outage');
-  bench.tracker.failNext('comments', 'outage');
-  bench.tracker.failNext('comments', 'outage');
-  bench.tracker.failNext('comments', 'outage');
+  bench.tracker.failNext('comments', 'unrecognized');
+  bench.tracker.failNext('comments', 'unrecognized');
+  bench.tracker.failNext('comments', 'unrecognized');
+  bench.tracker.failNext('comments', 'unrecognized');
+  bench.tracker.failNext('comments', 'unrecognized');
+  bench.tracker.failNext('comments', 'unrecognized');
   return bench;
 }
 
@@ -40,7 +40,7 @@ function boundEvents(bench: FinishBench): readonly unknown[] {
     .map((event) => event.detail);
 }
 
-describe('bound of a release whose owner read stays unknown: unit tests generated from this BDD description: Given a run that ends and a tracker whose owner read keeps failing, When the lease from the last verified beat is still live, Then the finish waits, writes nothing, ends nothing and logs no bound event (RLB-01); When the lease has lapsed, Then the run ends failed with release-unknown and no tracker write, and the event release-unknown-bound names the lease (RLB-02); When a stop now is under way, Then the run ends at once the same way (RLB-03); When the owner read works, Then the claim is released as before (RLB-04)', () => {
+describe('bound of a release whose owner read stays unknown: unit tests generated from this BDD description: Given a run that ends and a tracker whose owner read keeps failing with a class that is not outage or rate-limited, When the lease from the last verified beat is still live, Then the finish waits, writes nothing, ends nothing and logs no bound event (RLB-01); When the lease has lapsed, Then the run ends failed with release-unknown and no tracker write, and the event release-unknown-bound names the lease (RLB-02); When a stop now is under way, Then the run ends at once the same way (RLB-03); When the owner read works, Then the claim is released as before (RLB-04)', () => {
   it('[RLB-01] an unknown owner inside the lease gives wait, writes nothing and keeps the run (invalid)', async () => {
     const bench = await started(LIVE);
     const end = await runFinish(bench);
