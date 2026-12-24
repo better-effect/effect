@@ -1,6 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import type { Readable } from 'node:stream';
 import { DEFAULT_CLOCK, settleSync } from '@better-effect/kernel';
+import type { Clock } from '@better-effect/kernel';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 import { ExecError, NO_DENIED, withoutDenied } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment } from '@better-effect/zf-model';
@@ -29,6 +30,7 @@ export interface ExecHost {
   readonly groups: LiveGroups;
   readonly pause: (ms: number) => void;
   readonly pipeGrace?: number;
+  readonly clock?: Clock;
 }
 
 export interface LiveGroups {
@@ -55,14 +57,16 @@ interface Running {
   readonly input: ExecInput;
   readonly child: ChildProcess;
   readonly grace: number;
+  readonly unended: PromiseWithResolvers<null>;
   failure: ExecError | undefined;
   tree: readonly ProcessEntry[];
   signalled: boolean;
   closed: boolean;
   exited: boolean;
+  ended: boolean;
   pipesClosed: boolean;
   logBroken: boolean;
-  killer: Promise<void> | undefined;
+  killer: Promise<unknown> | undefined;
   bytes: number;
   stdout: string;
   stderr: string;
@@ -140,6 +144,14 @@ function stoppedFailure(input: ExecInput): ExecError {
   });
 }
 
+function clockOf(running: Running): Clock {
+  return running.host.clock ?? DEFAULT_CLOCK;
+}
+
+function pipeGraceOf(running: Running): number {
+  return running.host.pipeGrace ?? PIPE_GRACE_MS;
+}
+
 function groupGone(running: Running): boolean {
   const pid = running.child.pid;
   return pid === undefined || running.host.signalGroup(pid, 0) === 'gone';
@@ -161,12 +173,21 @@ function signalTree(running: Running, signal: NodeJS.Signals): void {
 
 async function killLater(running: Running): Promise<void> {
   for (let waited = 0; waited < running.grace; waited += STOP_POLL_MS) {
-    if (groupGone(running) && treeGone(running)) return;
-    await DEFAULT_CLOCK.sleep(STOP_POLL_MS);
+    if (running.exited && groupGone(running) && treeGone(running)) return;
+    await clockOf(running).sleep(STOP_POLL_MS);
   }
   const pid = running.child.pid;
   if (pid !== undefined && !groupGone(running)) running.host.signalGroup(pid, 'SIGKILL');
   signalTree(running, 'SIGKILL');
+}
+
+async function killThenGiveUp(running: Running): Promise<null> {
+  await killLater(running);
+  const limit = pipeGraceOf(running);
+  for (let waited = 0; waited < limit && !running.ended; waited += PIPE_POLL_MS) {
+    await clockOf(running).sleep(PIPE_POLL_MS);
+  }
+  return null;
 }
 
 function stop(running: Running, failure: ExecError | undefined): void {
@@ -185,7 +206,9 @@ function stop(running: Running, failure: ExecError | undefined): void {
     for (const target of targets) running.host.signalPid(target.pid, 'SIGTERM');
     running.signalled = true;
   }
-  running.killer = killLater(running);
+  const killer = killThenGiveUp(running);
+  running.killer = killer;
+  running.unended.resolve(killer);
 }
 
 function appendOrStop(running: Running, file: string, chunk: string): void {
@@ -231,21 +254,40 @@ function endOrphans(running: Running): void {
 }
 
 async function pipesDone(running: Running): Promise<void> {
-  const limit = running.host.pipeGrace ?? PIPE_GRACE_MS;
+  const limit = pipeGraceOf(running);
   for (let waited = 0; waited < limit && !running.pipesClosed; waited += PIPE_POLL_MS) {
-    await DEFAULT_CLOCK.sleep(PIPE_POLL_MS);
+    await clockOf(running).sleep(PIPE_POLL_MS);
   }
   if (running.pipesClosed) return;
-  if (supervised(running.input)) endOrphans(running);
+  if (supervised(running.input) && !running.closed) endOrphans(running);
   running.child.stdout?.destroy();
   running.child.stderr?.destroy();
+}
+
+function isClosed(running: Running): boolean {
+  return running.closed;
 }
 
 async function ending(running: Running): Promise<number | null> {
   const code = await exiting(running.child);
   running.exited = true;
+  if (isClosed(running)) return code;
   await pipesDone(running);
+  running.ended = true;
   return code;
+}
+
+function letGo(running: Running): void {
+  const { child, host } = running;
+  if (child.pid === undefined) return;
+  if (running.exited) {
+    host.groups.remove(child.pid);
+    return;
+  }
+  child.stdin?.destroy();
+  child.stdout?.destroy();
+  child.stderr?.destroy();
+  child.unref();
 }
 
 function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: number): Running {
@@ -255,11 +297,13 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
     input,
     child,
     grace,
+    unended: Promise.withResolvers<null>(),
     failure: undefined,
     tree: [],
     signalled: false,
     closed: false,
     exited: false,
+    ended: false,
     pipesClosed: false,
     logBroken: false,
     killer: undefined,
@@ -272,7 +316,8 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
   if (child.pid !== undefined) host.groups.add(child.pid);
   child.once('exit', () => {
     running.exited = true;
-    if (child.pid !== undefined && !supervised(input)) host.groups.remove(child.pid);
+    const free = running.closed || !supervised(input);
+    if (child.pid !== undefined && free) host.groups.remove(child.pid);
   });
   child.once('close', () => {
     running.pipesClosed = true;
@@ -282,13 +327,9 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
   return running;
 }
 
-function isClosed(running: Running): boolean {
-  return running.closed;
-}
-
 async function pollStop(running: Running, flag: { readonly aborted: boolean }): Promise<void> {
   while (!isClosed(running)) {
-    await DEFAULT_CLOCK.sleep(STOP_POLL_MS);
+    await clockOf(running).sleep(STOP_POLL_MS);
     if (isClosed(running)) return;
     if (flag.aborted) {
       if (!running.exited) stop(running, stoppedFailure(running.input));
@@ -313,7 +354,7 @@ async function pollHang(running: Running, checkMs: number): Promise<void> {
     pollMs: STOP_POLL_MS,
     read: () => readTree(running),
     isDone: () => isDone(running),
-    sleep: async (ms) => DEFAULT_CLOCK.sleep(ms),
+    sleep: async (ms) => clockOf(running).sleep(ms),
   });
   if (hung) stop(running, hangFailure(running.input, checkMs));
 }
@@ -334,7 +375,7 @@ export async function runChild(
   const polling = input.abort === undefined ? undefined : pollStop(running, input.abort);
   const hanging = input.hang === undefined ? undefined : pollHang(running, input.hang.checkMs);
   try {
-    const code = await ending(running);
+    const code = await Promise.race([ending(running), running.unended.promise]);
     await running.killer;
     if (running.failure !== undefined) return await Promise.reject(running.failure);
     const output = { code: code ?? 1, stdout: running.stdout, stderr: running.stderr };
@@ -342,7 +383,7 @@ export async function runChild(
     return output;
   } finally {
     running.closed = true;
-    if (running.child.pid !== undefined) host.groups.remove(running.child.pid);
+    letGo(running);
     signal.removeEventListener('abort', onAbort);
     await polling;
     await hanging;

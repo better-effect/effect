@@ -13,6 +13,7 @@ export interface ExecOptions {
   readonly killGrace?: number;
   readonly denied?: DeniedVariables;
   readonly pipeGrace?: number;
+  readonly host?: ExecHost;
 }
 
 function late(): Op<undefined> {
@@ -33,7 +34,8 @@ function endedInLimit(
 }
 
 function hostOf(options: ExecOptions): ExecHost {
-  return options.pipeGrace === undefined ? HOST : { ...HOST, pipeGrace: options.pipeGrace };
+  const host = options.host ?? HOST;
+  return options.pipeGrace === undefined ? host : { ...host, pipeGrace: options.pipeGrace };
 }
 
 export function execOf(base: Environment, options: ExecOptions = {}): Exec {

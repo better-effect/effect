@@ -1,4 +1,6 @@
+import { ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { PassThrough } from 'node:stream';
 import { unreachable } from '@better-effect/core';
 import { DEFAULT_CLOCK, fakeClock, run as runOp, settleSync } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
@@ -7,6 +9,15 @@ import type { ExecOutput } from '@better-effect/zf-ports';
 
 const POLL_MS = 20;
 const WAIT_MS = 30_000;
+
+export function fakeChild(): ChildProcess {
+  return Object.assign(new ChildProcess(), {
+    pid: 4242,
+    stdin: new PassThrough(),
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  });
+}
 
 export async function until(condition: () => boolean): Promise<boolean> {
   for (let waited = 0; waited < WAIT_MS; waited += POLL_MS) {

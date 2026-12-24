@@ -1,7 +1,7 @@
-import { ChildProcess, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { PassThrough } from 'node:stream';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { timeout } from '@better-effect/core';
@@ -12,7 +12,16 @@ import { execCall } from '../src/airlocks/exec-call.ts';
 import { liveGroups } from '../src/exec-run.ts';
 import type { ExecHost } from '../src/exec-run.ts';
 import { writeStubCommand } from '@better-effect/zf-testkit';
-import { failureOf, fileHolds, isAlive, pidIn, runToLimit, until, valueOf } from './exec-kit.ts';
+import {
+  failureOf,
+  fakeChild,
+  fileHolds,
+  isAlive,
+  pidIn,
+  runToLimit,
+  until,
+  valueOf,
+} from './exec-kit.ts';
 
 const SHORT = 100;
 const GRACE = 200;
@@ -166,7 +175,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     timeout: LIMIT,
   });
 
-  it('[ADX-11] a grandchild that holds the pipes is ended with the group at the time limit, and the exec fails as timeout within the grace (exceptional)', async () => {
+  it('[ADX-11] a grandchild that holds the pipes is ended with the group at the time limit, and the exec fails as timeout (exceptional)', async () => {
     const pidFile = path.join(folder, 'grand');
     const result = await runToLimit(
       execOf({}, { killGrace: GRACE })(sh(`sleep 600 & echo $! > ${pidFile}; sleep 600`)),
@@ -200,7 +209,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     process.kill(pid, 'SIGKILL');
   });
 
-  it('[ADX-14] an abort while a process that left the group holds the pipe ends the exec within the bound and ends that process too (exceptional)', async () => {
+  it('[ADX-14] an abort while a process that left the group holds the pipe ends the exec and ends that process too (exceptional)', async () => {
     const pidFile = path.join(folder, 'escaped');
     const script =
       "const c=require('node:child_process').spawn('sleep',['600'],{detached:true,stdio:'inherit'});" +
@@ -227,14 +236,6 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     abort.aborted = true;
     await running;
   });
-
-  const fakeChild = () =>
-    Object.assign(new ChildProcess(), {
-      pid: 4242,
-      stdin: new PassThrough(),
-      stdout: new PassThrough(),
-      stderr: new PassThrough(),
-    });
 
   const endOf = (child: ChildProcess): void => {
     child.emit('exit', 0, null);
