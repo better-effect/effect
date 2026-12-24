@@ -18,6 +18,7 @@ const APPLICATION = 'application';
 const APPLICATION_NAME = 'website';
 const APPLICATION_TYPECHECK = 'astro check';
 const TS7_ONLY_CODE = 'TS5102';
+const DEPRECATED_OPTION_CODE = 'TS5101';
 const TYPE_ERROR_CODE = 'TS2322';
 const SOURCE_FILE = 'index.ts';
 const PROCESS_TIMEOUT_MS = 60_000;
@@ -135,6 +136,16 @@ describe('[typescript-pins] the gate compiler and the compiler API', () => {
       expect(gate.status).not.toBe(0);
       const api = build(apiCompiler(), source, { baseUrl: '.', ignoreDeprecations: '6.0' });
       expect(api.status, api.output).toBe(0);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[TP-08] the API compiler reports an option that TypeScript 7 removes when the config does not accept the deprecation',
+    () => {
+      const api = build(apiCompiler(), 'export const ready = true;\n', { baseUrl: '.' });
+      expect(api.output).toContain(DEPRECATED_OPTION_CODE);
+      expect(api.status).not.toBe(0);
     },
     PROCESS_TIMEOUT_MS,
   );
