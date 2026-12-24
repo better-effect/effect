@@ -63,7 +63,7 @@ describe('rooms set aside at the end of a worker run: unit tests generated from 
     const b = bed(SLOT_ROOM);
     const ends = await asideOf(b);
     expect(moves(b)).toStrictEqual([[SLOT_ROOM, TO]]);
-    expect(events(b, 'room-set-aside')).toStrictEqual([{ path: SLOT_ROOM, to: TO }]);
+    expect(events(b, 'room-set-aside')).toStrictEqual([{ path: SLOT_ROOM, to: TO, at: 'run-end' }]);
     expect(ends).toStrictEqual([
       { path: SLOT_ROOM, kind: 'kept', why: `it holds changes, so it was set aside at ${TO}` },
     ]);

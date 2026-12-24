@@ -3,6 +3,8 @@ import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
 import type { SerialLock } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
+import { ownedEnded } from './leftover-owner.ts';
+import type { OwnerScope } from './leftover-owner.ts';
 import { operationReason } from './operation.ts';
 import { changesOfRoom, processesOfRoom } from './room.ts';
 
@@ -22,6 +24,28 @@ export type RoomAside =
 
 export function asideNameOf(state: string, issue: number): string {
   return `${ASIDE_PREFIX}-${state}-${String(issue)}-scratch`;
+}
+
+export interface LeftAsideAsk {
+  readonly scope: OwnerScope;
+  readonly toOf: (runID: string) => string;
+}
+export interface RoomMovedAside {
+  readonly from: string;
+  readonly to: string;
+}
+export type LeftAside =
+  | ({ readonly kind: 'moved' } & RoomMovedAside)
+  | { readonly kind: 'kept'; readonly reason: string };
+
+const STAMP_DIGITS = 14;
+
+export function asideStampOf(now: number): string {
+  return new Date(now).toISOString().replaceAll(/\D/gu, '').slice(0, STAMP_DIGITS);
+}
+
+export function asideStampNameOf(stamp: string): string {
+  return `${ASIDE_PREFIX}-${stamp}-scratch`;
 }
 
 function kept(reason: string): RoomAside {
@@ -69,5 +93,34 @@ export function setRoomAside(
     if (busy !== undefined) return kept(busy);
     const moved = await ctx.use(locked(lock, attemptGit(git.moveWorktree(ask.path, ask.to))));
     return moved.ok ? { kind: 'moved', to: ask.to } : kept(moved.detail);
+  });
+}
+
+function leftReasonOf(aside: RoomAside, path: string): string {
+  if (aside.kind === 'kept' || aside.kind === 'not-own') return aside.reason;
+  return aside.kind === 'clean'
+    ? `the room ${path} holds no change to set aside`
+    : `the room ${path} is not listed`;
+}
+
+export function setLeftRoomAside(
+  git: GitPort,
+  lock: SerialLock | undefined,
+  input: { readonly path: string; readonly ask: LeftAsideAsk },
+): Op<LeftAside> {
+  const { path, ask } = input;
+  return op('room-set-left-aside')(async (ctx) => {
+    const trees = await ctx.use(attemptGit(git.worktrees()));
+    const entry = trees.ok ? trees.value.find((tree) => tree.path === path) : undefined;
+    if (entry === undefined) return { kind: 'kept', reason: `the room ${path} is not listed` };
+    const mark = await ctx.use(ownedEnded(git, ask.scope, entry));
+    if (mark === undefined) {
+      return { kind: 'kept', reason: `the room ${path} is not of an ended run of this runner` };
+    }
+    const to = ask.toOf(mark);
+    const aside = await ctx.use(setRoomAside(git, lock, { path, runID: mark, to }));
+    return aside.kind === 'moved'
+      ? { kind: 'moved', from: path, to }
+      : { kind: 'kept', reason: leftReasonOf(aside, path) };
   });
 }

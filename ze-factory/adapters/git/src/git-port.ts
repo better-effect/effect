@@ -2,7 +2,7 @@ import path from 'node:path';
 import { map } from '@better-effect/core';
 import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { pathExists, readText, writeFile } from '@better-effect/tools-io';
+import { makeDirectory, pathExists, readText, writeFile } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
 import type { GitTimes } from '@better-effect/zf-model';
 import { adminTools } from './git-admin.ts';
@@ -375,6 +375,9 @@ export function gitPort(input: GitInput): GitPort {
         }
         const own = await ctx.use(settle(tools.pinOf(from)));
         if (own.kind === 'ok') await ctx.use(refuseWith(mainClone, own.value, from));
+        if (makeDirectory(path.dirname(to)).kind !== 'ok') {
+          return ctx.fail(gitFailure(['worktree', 'move', from, to], '', 'cannot make the folder'));
+        }
         await ctx.use(checkedInMain(['worktree', 'move', from, to]));
         tools.forget(from);
       }),
