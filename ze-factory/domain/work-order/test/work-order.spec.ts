@@ -929,7 +929,7 @@ describe('the target branch of an order: unit tests generated from this BDD desc
   });
 });
 
-describe('work-order tree facts: unit tests generated from this BDD description: Given a worktree that the runner makes, When the catch-up to origin/main is refused, Then the log names the path, the base and the commits behind, and the order carries the count; When the director merges main into the worktree, Then the log names the base, the state of the merge and the conflicted paths, and an open merge gives the order its input file (ADWO-116, ADWO-117); When a leftover worktree is kept, Then the log names it with the reason; When the prepare step runs, Then it gets the git port', () => {
+describe('work-order tree facts: unit tests generated from this BDD description: Given a worktree that the runner makes, When the catch-up to origin/main is refused, Then the log names the path, the base and the commits behind, and the order carries the count; When the director merges main into the worktree, Then the log names the base, the state of the merge and the conflicted paths, and an open merge gives the order its input file (ADWO-122, ADWO-123); When a leftover worktree is kept, Then the log names it with the reason; When the prepare step runs, Then it gets the git port', () => {
   it('[ADWO-86] the prepare step gets the git port of the context, so that it reads the tracked status of the worktree before and after (valid)', async () => {
     const { b } = await prepare({ state: 'red' });
     const reads = b.git.calls.filter(
@@ -953,7 +953,7 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     expect(out.kind === 'ordered' ? out.order.worktree?.behindMain : undefined).toBe(2);
   });
 
-  it('[ADWO-116] a catch-up that leaves a merge of main in progress is logged with the base and the conflicted paths, is not logged as refused, and the order gets the input file of the merge (invalid) [regression]', async () => {
+  it('[ADWO-122] a catch-up that leaves a merge of main in progress is logged with the base and the conflicted paths, is not logged as refused, and the order gets the input file of the merge (invalid) [regression]', async () => {
     const { b, out } = await prepare({
       state: 'red',
       remote: true,
@@ -978,7 +978,7 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     });
   });
 
-  it('[ADWO-117] a catch-up that the director concluded with a merge commit is logged as committed, and the order gets no input file of a merge and no count behind (valid) [regression]', async () => {
+  it('[ADWO-123] a catch-up that the director concluded with a merge commit is logged as committed, and the order gets no input file of a merge and no count behind (valid) [regression]', async () => {
     const b = bed({ state: 'red', remote: true, git: { operation: 'MERGE_HEAD' } });
     b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
     const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
