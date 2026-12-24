@@ -60,6 +60,10 @@ function ownClaim(markers: readonly ParsedMarker[], runID: string): ClaimMarker 
   );
 }
 
+export function finishBeats(run: RunRecord): boolean {
+  return run.outcome === null && !run.finish.released;
+}
+
 function unreadPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
   const lapsed = facts.now - Date.parse(run.phaseAt) >= (facts.leaseMs ?? LEASE_MS);
   return lapsed
@@ -112,32 +116,55 @@ function ownPlan(slot: SlotRecord, facts: RecoverFacts): RecoverPlan {
   };
 }
 
+function closingOf(
+  markers: readonly ParsedMarker[],
+  runID: string,
+): Extract<ParsedMarker, { readonly kind: 'released' | 'trace' }> | undefined {
+  return markers.find(
+    (marker): marker is Extract<ParsedMarker, { readonly kind: 'released' | 'trace' }> =>
+      (marker.kind === 'released' || marker.kind === 'trace') && marker.run === runID,
+  );
+}
+
+function isOwned(markers: readonly ParsedMarker[], runID: string): boolean {
+  const newest = newestOf(markers);
+  return newest?.kind === 'claim' && newest.run === runID;
+}
+
+function lostPlan(slot: SlotRecord): RecoverPlan {
+  return {
+    action: {
+      kind: 'finish',
+      slot: slot.slot,
+      outcome: 'ownership-lost',
+      cause: 'ownership-lost',
+    },
+    record: { outcome: 'ownership-lost', cause: 'ownership-lost' },
+  };
+}
+
+function finishingPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
+  const action: RecoverAction = {
+    kind: 'finish',
+    slot: slot.slot,
+    outcome: undefined,
+    cause: 'resume',
+  };
+  if (!finishBeats(run) || closingOf(facts.markers, run.runId) !== undefined) return { action };
+  if (facts.readFailed || isOwned(facts.markers, run.runId)) return { action, lateBeat: true };
+  return lostPlan(slot);
+}
+
 export function recoverPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
   if (run.claimCommentId === null) return pendingPlan(slot, run, facts);
-  if (slot.phase === 'finishing') {
-    return { action: { kind: 'finish', slot: slot.slot, outcome: undefined, cause: 'resume' } };
-  }
+  if (slot.phase === 'finishing') return finishingPlan(slot, run, facts);
   if (facts.readFailed) return { action: { kind: 'wait', slot: slot.slot, why: 'markers unread' } };
-  const closing = facts.markers.find(
-    (marker) => (marker.kind === 'released' || marker.kind === 'trace') && marker.run === run.runId,
-  );
+  const closing = closingOf(facts.markers, run.runId);
   if (closing !== undefined) {
     const outcome = closing.kind === 'trace' ? closing.outcome : undefined;
     return { action: { kind: 'finish', slot: slot.slot, outcome, cause: 'already-closed' } };
   }
-  const newest = newestOf(facts.markers);
-  if (newest?.kind !== 'claim' || newest.run !== run.runId) {
-    return {
-      action: {
-        kind: 'finish',
-        slot: slot.slot,
-        outcome: 'ownership-lost',
-        cause: 'ownership-lost',
-      },
-      record: { outcome: 'ownership-lost', cause: 'ownership-lost' },
-    };
-  }
-  return ownPlan(slot, facts);
+  return isOwned(facts.markers, run.runId) ? ownPlan(slot, facts) : lostPlan(slot);
 }
 
 export function recoverDecision(
@@ -287,6 +314,22 @@ function lateBeatAction(
   });
 }
 
+function beatenAction(
+  ports: RecoverPorts,
+  slot: SlotRecord,
+  run: RunRecord,
+  action: RecoverAction,
+): Op<RecoverAction, StateError> {
+  return op<{ errors: StateError }>('recover-beaten-action')(async (ctx) => {
+    const changed = await ctx.use(lateBeatAction(ports, slot, run));
+    if (changed === undefined) {
+      afterContinue(ports, slot);
+      return action;
+    }
+    return changed.kind === 'wait' && action.kind === 'finish' ? action : changed;
+  });
+}
+
 function carryOut(
   ports: RecoverPorts,
   slot: SlotRecord,
@@ -301,10 +344,7 @@ function carryOut(
     if (plan.foundId !== undefined)
       await ctx.use(recordClaimPost(ports.state, slot.slot, plan.foundId));
     if (plan.record !== undefined) await ctx.use(markFinishing(ports, slot.slot, plan.record));
-    if (plan.lateBeat === true) {
-      const changed = await ctx.use(lateBeatAction(ports, slot, run));
-      if (changed !== undefined) return changed;
-    }
+    if (plan.lateBeat === true) return ctx.use(beatenAction(ports, slot, run, plan.action));
     if (plan.action.kind === 'continue') afterContinue(ports, slot);
     return plan.action;
   });

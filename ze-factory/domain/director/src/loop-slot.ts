@@ -14,7 +14,7 @@ import {
 } from './loop-finish.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { heldFollow } from './loop-follow.ts';
-import { recoveredClaimed } from '@better-effect/zf-claims';
+import { finishBeats, recoveredClaimed } from '@better-effect/zf-claims';
 import { patchSlot } from '@better-effect/zf-state';
 import { rowFor } from './loop-telemetry.ts';
 import { STUCK_REASONS } from './watch.ts';
@@ -192,11 +192,15 @@ function endedEarly(
 
 const BEAT_PHASES: readonly string[] = Object.freeze(['claimed', 'ordered', 'launched', 'running']);
 
+function wantsBeat(current: SlotRecord, run: RunRecord): boolean {
+  if (run.claimCommentId === null) return false;
+  return BEAT_PHASES.includes(current.phase) || (current.phase === 'finishing' && finishBeats(run));
+}
+
 function ensureBeat(context: LoopContext, memory: LoopMemory, current: SlotRecord): Step {
   return op<{ errors: StateError }>('slot-ensure-beat')(async (task) => {
     const run = current.run;
-    if (run === null) return;
-    if (run.claimCommentId === null || !BEAT_PHASES.includes(current.phase)) return;
+    if (run === null || !wantsBeat(current, run)) return;
     if (memory.beats.has(current.slot)) return;
     startBeatOf(context, memory, recoveredClaimed(current, run));
     const beat = memory.beats.get(current.slot);

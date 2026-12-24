@@ -166,12 +166,12 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect(await all(s)).toStrictEqual([{ kind: 'continue', slot: SAMPLE_SLOT, phase: 'running' }]);
   });
 
-  it('[ADRC-04] a run in phase finishing is finished again and writes nothing here', async () => {
+  it('[ADRC-04] a run in phase finishing is finished again and gets one beat', async () => {
     const s = await setup({ slot: slotOf('finishing', {}), agent: 'idle' });
     expect(await all(s)).toStrictEqual([
       { kind: 'finish', slot: SAMPLE_SLOT, outcome: undefined, cause: 'resume' },
     ]);
-    expect(count(s, 'editComment')).toBe(0);
+    expect(count(s, 'editComment')).toBe(1);
   });
 
   it('[ADRC-05] a released marker of the run with no trace note finishes the run', async () => {
