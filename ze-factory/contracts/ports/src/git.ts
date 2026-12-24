@@ -91,6 +91,7 @@ export interface GitPort {
   applyPatch: (cwd: string, patch: string, reverse?: boolean) => Op<void, GitError>;
   commitStaged: (cwd: string, message: string) => Op<void, GitError>;
   changedPaths: (cwd: string) => Op<readonly ChangedPath[], GitError>;
+  stagedPaths: (cwd: string) => Op<readonly ChangedPath[], GitError>;
   stagePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
   restoreUnstaged: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
   removePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;

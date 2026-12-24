@@ -2,6 +2,8 @@ import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
 import type { GeneratorConfig } from '@better-effect/zf-model';
+import type { ChangedPath } from '@better-effect/zf-ports';
+import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
@@ -30,6 +32,9 @@ interface Script {
   readonly output?: ExecRule['output'];
   readonly generators?: readonly GeneratorConfig[];
   readonly exists?: readonly string[];
+  readonly index?: readonly ChangedPath[];
+  readonly ownCommit?: boolean;
+  readonly failIndex?: boolean;
   readonly failRestore?: boolean;
   readonly failStatus?: boolean;
 }
@@ -80,7 +85,14 @@ async function finished(script: Script): Promise<FinishBench> {
             ? async () =>
                 Promise.resolve(err(new GitError({ message: 'boom', args: [], stderr: '' })))
             : git.restoreUnstaged(cwd, paths),
-        head: () => async () => Promise.resolve(ok(committed() ? AFTER : BASE)),
+        stagedPaths: () => async () =>
+          Promise.resolve(
+            script.failIndex === true
+              ? err(new GitError({ message: 'boom', args: [], stderr: '' }))
+              : ok(ran() ? (script.index ?? []) : []),
+          ),
+        head: () => async () =>
+          Promise.resolve(ok(committed() || (script.ownCommit === true && ran()) ? AFTER : BASE)),
       },
     },
   };
@@ -106,7 +118,7 @@ function commitsOf(bench: FinishBench): number {
   return bench.git.calls.filter((call) => call.method === 'commitStaged').length;
 }
 
-describe('generated files of a change: unit tests generated from this BDD description: Given a config with generators and a change of the worktree, When the director commits the change, Then it runs the generator of a changed source and stages the file that it wrote with the change (PGN-01), stages nothing more when the file did not change (PGN-02), runs nothing for a change that no generator reads, for a file that the package does not have and with no generators (PGN-03, PGN-04, PGN-05), commits and logs when a generator fails (PGN-06), and ends the run when git cannot be read after the generator (PGN-07), brings back the output of a failed generator, tells the model why and stages only the output of the good one (PGN-08, PGN-09), and ends the run when that output cannot be brought back (PGN-10)', () => {
+describe('generated files of a change: unit tests generated from this BDD description: Given a config with generators and a change of the worktree, When the director commits the change, Then it runs the generator of a changed source and stages the file that it wrote with the change (PGN-01), stages nothing more when the file did not change (PGN-02), runs nothing for a change that no generator reads, for a file that the package does not have and with no generators (PGN-03, PGN-04, PGN-05), commits and logs when a generator fails (PGN-06), and ends the run when git cannot be read after the generator (PGN-07), brings back the output of a failed generator, tells the model why and stages only the output of the good one (PGN-08, PGN-09), and ends the run when that output cannot be brought back (PGN-10), and makes no commit when the index holds a file that is no edit, no upkeep file and no output, when a file of it is no plain file, or when the head moved (PGN-11, PGN-12)', () => {
   it('[PGN-01] a changed source gets its new report in the same commit, and only the listed output is staged (valid)', async () => {
     const bench = await finished({
       status: [SOURCE],
@@ -199,6 +211,30 @@ describe('generated files of a change: unit tests generated from this BDD descri
       output: { code: 1 },
       failRestore: true,
     });
+    expect(commitsOf(bench)).toBe(0);
+  });
+
+  it('[PGN-11] an index with the edited file and the output is committed, and an extra file, a link in the place of an edited file or a commit of the generator stops the run with no commit (valid, invalid)', async () => {
+    const source = { path: 'packages/kernel/src/scope.ts', regular: true };
+    const report = { path: REPORT, regular: true };
+    const base = { status: [SOURCE], writes: [` M ${REPORT}`], generators: ONE };
+    expect(commitsOf(await finished({ ...base, index: [report, source] }))).toBe(1);
+    const extra = await finished({ ...base, index: [source, { path: '.env', regular: true }] });
+    const linked = await finished({ ...base, index: [{ ...source, regular: false }, report] });
+    const moved = await finished({ ...base, index: [source, report], ownCommit: true });
+    for (const bench of [extra, linked, moved]) {
+      expect(commitsOf(bench)).toBe(0);
+      expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body).toContain(
+        'worktree-changed-outside-director',
+      );
+    }
+    expect(extra.log.events.find((event) => event.event === 'index-changed')?.detail).toStrictEqual(
+      { files: ['.env'], count: 1, moved: false },
+    );
+  });
+
+  it('[PGN-12] an index that cannot be read ends the run with no commit (exceptional)', async () => {
+    const bench = await finished({ status: [SOURCE], generators: ONE, failIndex: true });
     expect(commitsOf(bench)).toBe(0);
   });
 });

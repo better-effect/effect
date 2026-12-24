@@ -9,8 +9,9 @@ import { patchRun } from './finish-common.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
-import { commitRecorded, headProblem, retry, stop, unsafeSegment } from './proposal-common.ts';
+import { headProblem, retry, stop, unsafeSegment } from './proposal-common.ts';
 import { formatChanged } from './proposal-format.ts';
+import { commitChecked } from './proposal-index.ts';
 import { regenerated } from './proposal-generate.ts';
 import { workspaceUpkeep } from './proposal-upkeep.ts';
 import type { Change } from './proposal-common.ts';
@@ -154,15 +155,16 @@ function stagedEdit(
     if (upkept.kind === 'failed') return stop('director-commit-failed');
     const made = await inner.use(regenerated(a, held, { path, files }));
     if (made.kind !== 'done') return stop('director-commit-failed');
-    const step = await inner.use(
-      commitRecorded(a, held, {
+    return inner.use(
+      commitChecked(a, held, {
         path,
         head,
         change,
         digestOf: (after) => digestOfEdit(found, after),
+        allowed: [...files, ...upkept.files, ...made.written],
+        notes: made.notes,
       }),
     );
-    return step.kind === 'go' ? { ...step, extra: made.notes } : step;
   });
 }
 
