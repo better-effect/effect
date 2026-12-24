@@ -18,6 +18,7 @@ function beatOf(
       status = after;
       return Promise.resolve(ok({ kind: 'beaten' as const, leaseUntil: '2026-12-24T05:00:00Z' }));
     },
+    hold: (work) => work,
     ownership: () => status,
     stop: () => undefined,
   };

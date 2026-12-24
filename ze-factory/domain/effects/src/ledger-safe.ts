@@ -47,10 +47,15 @@ export function dropIntent(
   files: RunFolderPort,
   runDir: string,
   index: number,
+  which: 'all' | 'newest',
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('drop-ledger-intent')(async (ctx) => {
-    const kept = ledgerOf(await ctx.use(textOf(files, runDir))).filter(
-      (entry) => !(entry.index === index && entry.phase === 'intent'),
+    const entries = ledgerOf(await ctx.use(textOf(files, runDir)));
+    const isIntent = (entry: LedgerEntry): boolean =>
+      entry.index === index && entry.phase === 'intent';
+    const newest = entries.findLastIndex(isIntent);
+    const kept = entries.filter((entry, at) =>
+      which === 'all' ? !isIntent(entry) : at !== newest,
     );
     await ctx.use(
       files.write(runDir, LEDGER_FILE, kept.map((entry) => `${JSON.stringify(entry)}\n`).join('')),
