@@ -82,7 +82,7 @@ export {
   isFamilyName,
   sameModelOrFamily,
 } from './model-family.ts';
-export { VENDOR_LINE, vendorNamed, vendorOf, vendorRulesOf } from './vendors.ts';
+export { VENDOR_LINE, reviewsOwnVendor, vendorNamed, vendorOf, vendorRulesOf } from './vendors.ts';
 export type { VendorRule } from './vendors.ts';
 export type {
   Blocker,

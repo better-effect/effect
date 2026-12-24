@@ -180,7 +180,9 @@ export function vendorPolicyOf(policy: ModelsPolicy, anyReviewer = false): Vendo
   };
   return {
     vendorOf: vendorOfModel,
-    vendors: policy.vendors,
+    vendors: policy.vendors.map((known) =>
+      policy.sameVendorReviewers.includes(known.vendor) ? { ...known, reviewsOwn: true } : known,
+    ),
     sameVendorReviewers: policy.sameVendorReviewers,
     planReviewerOf: (authorVendor) =>
       policy.planReviews.find((review) => review.author === authorVendor)?.reviewer,

@@ -274,6 +274,7 @@ The owner of a claim is unknown when the read of the claim markers fails. The cl
 
 - `edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>` The comment id is the number after `#issuecomment-` in the comment URL, not a GraphQL node id (`IC_…`). `read-issue` gives node ids and no URL.
 - The checks of a PR are done when no check still runs. A check that ended holds its conclusion, such as `success` or `failure`. A code review is free only when the checks are done.
+- The pick rule reads the line `Same-vendor reviewer` of the models file. A worker of a vendor that this line names gets the plan review, the red review and the code review of work of its own vendor, with no flag. The level of that review is `same-vendor`. The worker never gets the review of its own work, and the merge of work of its own vendor stays refused. The check before a claim uses the same line, so the list and the check give one answer.
 - With `--any-reviewer`, the pick rule also offers a review to a worker of the vendor of the author. It never offers a worker the review of its own work. The flag lifts the vendor rule for the plan review, the red review and the code review only. The merge of work of the own vendor stays refused. A review that such a worker does under the flag has the level `waived`, the worst level. It counts only in a run that was started with `--any-reviewer`. A `waived` verdict of an earlier run does not count as a review in a run without the flag, and it is no grant.
 
 ## Sort a claim ref

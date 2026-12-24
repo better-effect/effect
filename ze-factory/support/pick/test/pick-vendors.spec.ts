@@ -24,7 +24,7 @@ describe('pick vendors: unit tests generated from this BDD description: Given th
   it('[PK-98] vendorRulesOf reads each pair of the vendor line, and a text with no such line gives no rule (valid, invalid)', () => {
     expect(vendorRulesOf(TEXT)).toStrictEqual([
       { prefix: 'gpt-', vendor: 'OpenAI' },
-      { prefix: 'claude-', vendor: 'Anthropic' },
+      { prefix: 'claude-', vendor: 'Anthropic', reviewsOwn: true },
       { prefix: 'deepseek-', vendor: 'DeepSeek' },
       { prefix: 'glm-', vendor: 'Z.ai' },
     ]);
