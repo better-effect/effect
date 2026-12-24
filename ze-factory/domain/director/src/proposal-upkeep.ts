@@ -87,7 +87,7 @@ function runnerOf(a: ActInput, held: Held, input: UpkeepInput): Run {
   const slot = held.slot.slot;
   const exec = queuedExec(
     d.gating.queue,
-    { kind: 'prepare', slot, issue: held.run.issue, cancelled: () => d.stopped(slot) },
+    { kind: 'upkeep', slot, issue: held.run.issue, cancelled: () => d.stopped(slot) },
     d.exec,
   );
   return (args, limitMs) =>
