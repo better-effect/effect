@@ -23,7 +23,7 @@ export function row(id: string): CatalogueRow | undefined {
   return rowOf(id);
 }
 
-export function oxlintJson(name: string): {
+export function oxlintJSON(name: string): {
   jsPlugins: unknown;
   rules: Record<string, unknown>;
 } {
