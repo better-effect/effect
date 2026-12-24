@@ -141,7 +141,7 @@ export const migrateSchemaRule: YagniRule = Object.freeze(
         const args = nodesOf(call['arguments']);
         const [first] = args;
         const throws = first !== undefined && canThrow(call);
-        const parts = args.length === 1 ? filterParts(context.sourceCode, first) : undefined;
+        const parts = args.length === 1 ? filterParts(source(), first) : undefined;
         if (first === undefined || parts === undefined) {
           reportUnparsedFilter(call, throws);
           return;
