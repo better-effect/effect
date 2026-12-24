@@ -20,6 +20,7 @@ const DIRECT_FLAGS: readonly string[] = Object.freeze([
   '--status',
   '--report',
   '--check-core',
+  '--login',
   '--dry-run',
   '--dry-start',
 ]);

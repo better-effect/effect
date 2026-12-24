@@ -8,7 +8,7 @@ import type { SpecState } from './spec.ts';
 export type Analysis =
   | { readonly kind: 'manual'; readonly nodes: readonly NodeRecord[] }
   | { readonly kind: 'pending' }
-  | { readonly kind: 'pendingSpec' }
+  | { readonly kind: 'pendingSpec'; readonly callees: readonly string[] }
   | { readonly kind: 'ok'; readonly state: SpecState; readonly body: string };
 
 export interface BodyEnv extends FailureScope {

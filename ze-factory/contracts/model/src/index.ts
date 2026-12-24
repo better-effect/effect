@@ -104,8 +104,10 @@ export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
-export { DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
+export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
 export type { GhBudgetConfig } from './gh-budget-config.ts';
+export { DEFAULT_PROFILES, PROFILES_FOLDER, profileFolderOf } from './profiles-config.ts';
+export type { ProfilesConfig } from './profiles-config.ts';
 export type { GithubConfig } from './github-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
@@ -378,6 +380,7 @@ export {
   trackerWaitMs,
   withBudget,
   withReadBack,
+  writeOrFound,
 } from './retry-budget.ts';
 export {
   choice,
@@ -414,3 +417,4 @@ export type { Tried } from './try-op.ts';
 export { checkStateOf, knownCheckWord } from './check-state.ts';
 export type { CheckState } from './check-state.ts';
 export { environmentCountOf } from './environment-limit.ts';
+export { afterSent, isUnsent, partSentOf } from './unsent.ts';

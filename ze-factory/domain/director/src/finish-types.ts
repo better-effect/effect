@@ -126,6 +126,7 @@ export interface FinishDeps extends Omit<
   readonly exists: (file: string) => Op<boolean>;
   readonly gating: GateRuntime;
   readonly running: Set<string>;
+  readonly releaseBy: Map<string, string>;
   readonly mainClone: string;
   readonly questionsToQuorum?: boolean;
   readonly worktreesFolder: string;

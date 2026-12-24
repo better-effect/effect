@@ -152,6 +152,7 @@ export function finishDepsOf(
     exists: (file) => c.deps.files.exists(file),
     gating: gatingOf(c),
     running: c.memory.finishing,
+    releaseBy: c.memory.releaseBy,
     ...(c.plan.config.localGates === undefined ? {} : { localGates: c.plan.config.localGates }),
     ...(c.plan.config.generators === undefined ? {} : { generators: c.plan.config.generators }),
     mainClone: c.plan.mainClone,

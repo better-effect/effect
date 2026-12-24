@@ -241,7 +241,7 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
     expect(roleOf({}, ['--stop'])).toBe('direct');
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--status'])).toBe('direct');
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--dry-start'])).toBe('direct');
-    for (const flag of ['--help', '-h', '--report', '--check-core', '--dry-run']) {
+    for (const flag of ['--help', '-h', '--report', '--check-core', '--dry-run', '--login']) {
       expect(roleOf({}, [flag])).toBe('direct');
     }
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--once'])).toBe('child');

@@ -21,10 +21,12 @@ import { guardOf } from './effect-guard.ts';
 import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { prepare } from './effect-prepare.ts';
+import { detailOf } from './effect-detail.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { Backed, EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
+import { withParent } from './effect-link.ts';
 import { pushProblem } from './effect-push-plan.ts';
 import { CONTENT_REFUSED_WORD } from './git-words.ts';
 
@@ -97,7 +99,13 @@ export function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | Unreadabl
         attempt(withBudget(() => gather(d, i), { budgets: d.budgets, wait: d.wait })),
       ),
     );
-    return got.kind === 'ok' ? got.value : { unreadable: got.error.class };
+    if (got.kind === 'ok') return got.value;
+    const { error } = got;
+    return {
+      unreadable: error.class,
+      detail: detailOf(error),
+      retryAfterMs: error.retryAfterMs,
+    };
   });
 }
 
@@ -202,7 +210,7 @@ function detailed(detail: string | undefined): { readonly detail?: string } {
 
 function refusedWrite(s: Step, detail: string | undefined): Op<EffectEnd, StateError> {
   return op<{ errors: StateError }>('effect-refused-write')(async (ctx) => {
-    await ctx.use(dropIntent(s.d.files, s.i.run.runDir, s.index));
+    await ctx.use(dropIntent(s.d.files, s.i.run.runDir, s.index, 'all'));
     await ctx.use(
       s.d.attempts.clear(s.i.order.issue.number, `${s.effect.kind}-${String(s.index)}`),
     );
@@ -217,16 +225,33 @@ function refusedWrite(s: Step, detail: string | undefined): Op<EffectEnd, StateE
 
 function usedUp(
   s: Step,
-  used: { readonly cls: FailureClass; readonly attempts: number; readonly detail?: string },
+  used: {
+    readonly cls: FailureClass;
+    readonly attempts: number;
+    readonly unwritten?: boolean;
+    readonly detail?: string;
+    readonly retryAfterMs?: number | undefined;
+  },
 ): Op<EffectEnd, StateError> {
   const { cls, detail } = used;
   const retry = retryLine(cls, s.effect.kind, used.attempts, s.d.budgets[cls]);
   const more = detailed(detail);
   return op<{ errors: StateError }>('effect-used-up')(async (ctx) => {
+    if (used.unwritten === true) {
+      await ctx.use(dropIntent(s.d.files, s.i.run.runDir, s.index, 'newest'));
+    }
     if (BLOCKED.includes(cls))
       return { kind: 'blocked', index: s.index, cause: cls, retry, stop: undefined, ...more };
     if (cls === 'rate-limited')
-      return { kind: 'kept', index: s.index, cause: cls, retry, stop: undefined, ...more };
+      return {
+        kind: 'kept',
+        index: s.index,
+        cause: cls,
+        retry,
+        stop: undefined,
+        retryAfterMs: used.retryAfterMs,
+        ...more,
+      };
     if (cls === 'invalid-transition' && s.effect.kind === 'file-issue') {
       return ctx.use(refusedWrite(s, detail));
     }
@@ -312,25 +337,29 @@ function writeStep(
     }
     if (done.kind === 'unowned') {
       const cause = done.cause;
+      if (done.unwritten === true) {
+        await ctx.use(dropIntent(d.files, i.run.runDir, index, 'newest'));
+      }
       return { kind: 'failed-no-write', index, cause, retry: undefined, stop: undefined };
     }
     if (done.kind === 'defect') return failedEnd(index, done.cause);
     if (done.kind === 'content-refused') return ctx.use(contentBlocked(s, done.why));
     if (done.kind === 'used-up') return ctx.use(usedUp(s, done));
+    const receipt = withParent(effect, done.receipt);
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {
         index,
         phase: 'done',
         kind: effect.kind,
         at: isoOf(d.clock.now()),
-        receipt: done.receipt,
+        receipt,
       }),
     );
-    await ctx.use(record(d, i, index, done.receipt));
+    await ctx.use(record(d, i, index, receipt));
     await ctx.use(d.attempts.clear(i.order.issue.number, `${effect.kind}-${String(index)}`));
-    await ctx.use(followOn(job, done.receipt));
+    await ctx.use(followOn(job, receipt));
     if (effect.kind === 'push') await ctx.use(d.beatNow());
-    first.landed = { body, receipt: done.receipt, author: d.login, at: d.clock.now() };
+    first.landed = { body, receipt, author: d.login, at: d.clock.now() };
     return undefined;
   });
 }
@@ -383,8 +412,9 @@ function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', 
     }
     const back = await ctx.use(attempt(readBack(job)));
     if (back.kind !== 'ok' || back.value === undefined) return 'open';
-    await ctx.use(landedEntry(s, back.value, true));
-    await ctx.use(followOn(job, back.value));
+    const receipt = withParent(s.effect, back.value);
+    await ctx.use(landedEntry(s, receipt, true));
+    await ctx.use(followOn(job, receipt));
     return undefined;
   });
 }

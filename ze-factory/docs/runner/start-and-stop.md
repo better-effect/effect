@@ -11,7 +11,7 @@ This file says how the runner starts, what one tick does, who owns each phase of
 
 ## Flags and modes
 
-- A run flag changes how the runner works. A mode flag makes the command do one other thing and exit: `--stop`, `--status`, `--report`, `--check-core`, `--cleanup`. Two modes at once are refused. `--apply` is allowed only with `--cleanup`.
+- A run flag changes how the runner works. A mode flag makes the command do one other thing and exit: `--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--login`. Two modes at once are refused. `--apply` is allowed only with `--cleanup`.
 - A mode refuses each run flag. The run flags are `--setup`, `--dry-run`, `--once`, `--any-reviewer`, `--allow-unpriced`, `--first`, `--only`, `--states`, `--jobs`, `--space`, `--base-ref` (when not the default) and the four `--max-*` flags. The message is `<mode> takes no run flag: <flag>`. `--config` and `--hc` stay allowed. `--since` stays allowed with `--report`.
 - `--first <n>` with an item that `--only` does not list is refused with `--first <n> is not in --only`. A refusal is a usage error, exit 2.
 - `--once` ends the runner after one run for each slot of this start. A slot that a second start keeps from the first one counts the kept run as its one run.
@@ -202,7 +202,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - A restart asks nothing. It reuses `answer.json` and shows no `go` prompt. `--setup` is dropped from the first restart on.
 - The supervisor writes the events `supervisor-start`, `supervisor-restart` (`restart`, `code`, `signal`, `waitMs`, `claimsLive`) and `supervisor-end` to the event log, and one line to the console at each restart.
 - A runner that fails writes its reason to the event log (`ze-factory/apps/cli/src/start-failure.ts`). The event `runner-failed` has the exit code and the line that the console shows, for a failed start check too. When a child ends with code 1 within one minute, the supervisor starts the same program with `--help`, which loads the code and does nothing else. When that fails, the event `runner-load-failed` has the start of its error text. A failure keeps at most 1,500 characters.
-- A mode flag (`--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--dry-run`, `--dry-start`, `--help`) runs once with no supervisor.
+- A mode flag (`--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--login`, `--dry-run`, `--dry-start`, `--help`) runs once with no supervisor.
 
 ## Base and self-update
 
