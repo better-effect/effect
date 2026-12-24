@@ -2,39 +2,52 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { Command, GateFinding } from '@better-effect/zf-model';
-import { faultOf, nxFailedIn, nxHeadlineOf, verdictLess } from './gate-fault.ts';
-import {
-  LINT_TYPES_AFFECTED_COMMAND,
-  LINT_TYPES_REPOSITORY_COMMAND,
-  failedTasksOf,
-} from './gate-parse.ts';
+import { codeFindings } from './gate-code-problems.ts';
+import { faultOf, nxFailedIn, nxHeadlineOf, nxOutOfSync, verdictLess } from './gate-fault.ts';
+import { findingsFollowUp } from './gate-findings.ts';
+import { LINT_TYPES_AFFECTED_COMMAND, LINT_TYPES_REPOSITORY_COMMAND } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
 import { followUp, runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
-import { taskTextOf } from './gate-task-lines.ts';
 import type { Step } from './gate-types.ts';
+
+function changedFiles(g: Gate): Op<readonly string[] | undefined> {
+  return op('gate-changed-files')(async (ctx) => {
+    const diff = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
+    if (diff.kind === 'failed') return undefined;
+    return diff.value.split(/\r?\n/u).filter((line) => line.trim() !== '');
+  });
+}
 
 function nxBranchError(g: Gate, stdout: string): Op<string | undefined> {
   return op('gate-nx-branch-error')(async (ctx) => {
     const headline = nxHeadlineOf(stdout);
     if (headline === undefined) return undefined;
-    const diff = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
-    if (diff.kind === 'failed') return undefined;
-    const files = diff.value.split(/\r?\n/u).filter((line) => line.trim() !== '');
+    const files = (await ctx.use(changedFiles(g))) ?? [];
     const lines = headline.filter((line) => files.some((file) => line.includes(file)));
     return lines.length === 0 ? undefined : headline.join('; ');
   });
 }
 
-function judged(g: Gate, name: GateName, ran: Ran, tasks: readonly string[] = []): Op<Step> {
+function judged(
+  g: Gate,
+  name: GateName,
+  ran: Ran,
+  describe?: (g: Gate, ran: Ran) => readonly GateFinding[],
+): Op<Step> {
   return op('gate-judged')(async (ctx) => {
     const fault = faultOf(name, ran);
     if (fault !== undefined) return fault;
     if (ran.code === 0) return { kind: 'ok' };
     const exited = `${name} exited with ${String(ran.code)}`;
     if (nxFailedIn(ran.stdout)) {
-      const named = tasks.length === 0 ? '' : `: ${tasks.join('; ')}`;
-      return followUp(name, `${exited}${named}`, [ran.log]);
+      const described = describe?.(g, ran) ?? [];
+      return described.length > 0
+        ? findingsFollowUp(name, described)
+        : followUp(name, exited, [ran.log]);
+    }
+    if (nxOutOfSync(ran.stdout)) {
+      return followUp(name, `${exited}; Nx says: the workspace is out of sync`, [ran.log]);
     }
     const own = await ctx.use(nxBranchError(g, ran.stdout));
     return own === undefined
@@ -57,17 +70,17 @@ const LINT_TYPES_PARTS: readonly (readonly [string, Command])[] = Object.freeze(
 
 export function lintTypes(g: Gate): Op<Step> {
   return op('gate-lint-types')(async (ctx) => {
+    if ((await ctx.use(changedFiles(g)))?.length === 0) return { kind: 'ok' };
     const findings: GateFinding[] = [];
     let fault: Step | undefined;
     for (const [log, command] of LINT_TYPES_PARTS) {
       if (g.i.stopped()) break;
       const ran = await ctx.use(runOf(g, log, command, { heavy: true, gate: 'lint-types' }));
-      const tasks = failedTasksOf(ran.stdout).map((task) => taskTextOf(ran.stdout, task.name));
-      const step = await ctx.use(judged(g, 'lint-types', ran, tasks));
+      const step = await ctx.use(judged(g, 'lint-types', ran, codeFindings));
       if (step.kind === 'follow-up') findings.push(...step.findings);
       else if (step.kind !== 'ok') fault ??= step;
     }
-    if (findings.length > 0) return { kind: 'follow-up', gate: 'lint-types', findings };
+    if (findings.length > 0) return findingsFollowUp('lint-types', findings);
     return fault ?? { kind: 'ok' };
   });
 }

@@ -56,6 +56,7 @@ export function gatesOf(state: 'red' | 'green'): readonly RunGateName[] {
         'frozen-paths',
         'clean-room',
         'vocabulary',
+        'lint-types',
         'preflight',
       ];
 }
@@ -63,9 +64,7 @@ export function gatesOf(state: 'red' | 'green'): readonly RunGateName[] {
 function listedGatesOf(state: 'red' | 'green'): readonly RunGateName[] {
   const all = gatesOf(state);
   const at = all.indexOf('preflight') + 1;
-  return state === 'red'
-    ? [...all.slice(0, at), 'red-proof', ...all.slice(at)]
-    : [...all.slice(0, at - 1), 'lint-types', ...all.slice(at - 1)];
+  return state === 'red' ? [...all.slice(0, at), 'red-proof', ...all.slice(at)] : all;
 }
 
 export function gatesFor(
