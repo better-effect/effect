@@ -10,13 +10,12 @@ import { dirtyHandoff } from './finish-clean.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
-import { headProblem, retry, stop, unsafeSegment } from './proposal-common.ts';
-import { formatChanged } from './proposal-format.ts';
+import { headProblem, retry, stop, unsafePath } from './proposal-common.ts';
+import { formatChanged, ownFiles } from './proposal-format.ts';
 import { commitChecked } from './proposal-index.ts';
 import { changedOnBranch, regenerated } from './proposal-generate.ts';
 import { workspaceUpkeep } from './proposal-upkeep.ts';
 import type { Change } from './proposal-common.ts';
-import { ownFiles } from './proposal-format.ts';
 
 export const MAX_EDIT_PATHS = 100;
 export const NO_CHANGE_TEXT = 'You changed no file of the worktree.';
@@ -36,10 +35,6 @@ function named(paths: readonly string[]): string {
   const more =
     paths.length > LISTED_PATHS ? ` and ${String(paths.length - LISTED_PATHS)} more` : '';
   return `${shown.join(', ')}${more}`;
-}
-
-function unsafePath(file: string): boolean {
-  return /\p{Cc}/u.test(file) || file.split('/').some(unsafeSegment);
 }
 
 export function editProblem(
@@ -203,7 +198,7 @@ function stagedEdit(
         path,
         head,
         change,
-        digestOf: (after) => digestOfEdit(found, after),
+        digestOf: (after) => digestOfEdit(left.value, after),
         allowed: [...files, ...upkept.files, ...made.written],
         notes: made.notes,
       }),
