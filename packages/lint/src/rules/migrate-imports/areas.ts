@@ -4,8 +4,9 @@ import { fateText, importedName, specifiersOf } from './support.ts';
 import type { Finding } from './support.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
-const AREA_SOURCE =
-  /^(effect\/(?:unstable\/)?(?:crypto|encoding|jose|net|protobuf|socket)|@effect\/platform-[^/]+)(\/.*)?$/;
+const AREA_SOURCE = Object.freeze(
+  /^(effect\/(?:unstable\/)?(?:crypto|encoding|jose|net|protobuf|socket)|@effect\/platform-[^/]+)(\/.*)?$/,
+);
 
 export function isAreaSource(source: string): boolean {
   return AREA_SOURCE.test(source);
