@@ -36,8 +36,8 @@ A worker id is `<login>/<machine>/<prefix>-worker-<n>`. Agree your prefix with t
 ## 5. Stop
 
 - `ctrl+c` once in the terminal of the runner: no new pick. Each running run ends by itself, then the runner posts its end line and exits.
-- `ctrl+c` twice: each run stops now and releases its claim with the reason `stopped`. The worktrees stay.
-- From another terminal: `pnpm contribute --stop`, or `pnpm contribute --stop now`. A stop by a person holds: the next start prints the hold, and your `go` lifts it.
+- `ctrl+c` twice: the runner ends within 10 seconds. The runs stay in their sessions with their claims, and the next start takes them back. Start again within 15 minutes, before the leases end.
+- From another terminal: `pnpm contribute --stop`, or `pnpm contribute --stop now`. The second one stops each run now and releases its claim with the reason `stopped`. The worktrees stay. `pnpm contribute --stop resume` starts the runner again and keeps the runs. A stop by a person holds: the next start prints the hold, and your `go` lifts it.
 - The owner can stop every runner with the line `STOP CONTRIBUTE` in the body of the sweep log.
 - Do not end, remove or restart a session of the runner, and do not run `hc server stop`, while the runner runs. Do not release a claim by hand: the runner does it, and a claim that stays after a crash ends with its lease.
 

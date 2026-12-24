@@ -1,11 +1,11 @@
 import type { Op } from '@better-effect/kernel';
-import type { Board, Details, Pick, Worker } from '@better-effect/tools-pick';
+import type { Board, Details, Pick } from '@better-effect/tools-pick';
 import { checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
 import { cheapSkip, holdOf } from './candidate-order.ts';
 import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
-import { prefetchSnapshots } from './candidate-prefetch.ts';
+import { PREFETCH_LIMIT, prefetchSnapshots } from './candidate-prefetch.ts';
 import type { Prefetched } from './candidate-prefetch.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
@@ -17,12 +17,14 @@ import {
   TAKE_OVER_CODE,
   heldEvent,
   skipped,
+  skippedQuiet,
+  skippedStop,
   unknownState,
 } from './candidate-skip.ts';
+import { flowWalk, startsPr } from './flow-cap.ts';
+import type { FlowState } from './flow-cap.ts';
 import { escalationSkip } from './escalation.ts';
-import type { Independence, SlotRecord, StateError, VendorPolicy } from '@better-effect/zf-model';
-import type { SlotWorker } from '@better-effect/zf-eligibility';
-import { limitOf } from '@better-effect/zf-process-rules';
+import type { Independence, Skip, SlotRecord, StateError } from '@better-effect/zf-model';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import { pausedAnswer } from './paused-eligibility.ts';
 import { markFinishing } from './recover.ts';
@@ -30,14 +32,16 @@ import type { Claimed, ClaimTick } from './claim-types.ts';
 import { startRefusedOf } from './candidate-gate-start.ts';
 import { op } from '@better-effect/kernel';
 import { checkLimitsOf } from './candidate-limits.ts';
-import { statesOf } from './pick-states.ts';
-import type { TickReads } from './tick-reads.ts';
+import { slotWorkerOf } from './candidate-worker.ts';
+import { knownRefusal, noteUnclear, rememberRefusal } from './candidate-refusals.ts';
+import type { ReadBudget, TickReads } from './tick-reads.ts';
 
 export interface Shared {
   readonly now: number;
   readonly board: Board;
   readonly details: Details;
   readonly wip: Wip;
+  readonly flow: FlowState;
   readonly reserved: Set<number>;
   readonly reads: TickReads;
   readonly keepGoing?: () => boolean;
@@ -46,34 +50,13 @@ export interface Shared {
 
 export type SlotWalk =
   | { readonly kind: 'claimed'; readonly claimed: Claimed }
-  | { readonly kind: 'none' }
+  | { readonly kind: 'none'; readonly capped?: true }
   | { readonly kind: 'stop' }
   | { readonly kind: 'cut' }
   | { readonly kind: 'fatal'; readonly fatal: NonNullable<ClaimTick['fatal']> }
   | { readonly kind: 'outage'; readonly failure: 'outage' | 'rate-limited' };
 
 type LineWalk = SlotWalk | { readonly kind: 'next' };
-
-export function workerOf(
-  slot: SlotRecord,
-  policy?: VendorPolicy,
-  noDecision?: readonly string[],
-  allowed?: readonly string[],
-): Worker {
-  const own = statesOf(slot.model, noDecision);
-  return {
-    id: slot.agentId,
-    model: slot.model,
-    vendor: policy?.vendorOf(slot.model) ?? slot.vendor,
-    states: allowed === undefined ? own : own.filter((state) => allowed.includes(state)),
-    sameVendorAllowed: policy?.unknownAuthorsAllowed === true,
-    vendorRules: policy?.vendors ?? [],
-  };
-}
-
-function slotWorkerOf(slot: SlotRecord): SlotWorker {
-  return { agentId: slot.agentId, model: slot.model, vendor: slot.vendor };
-}
 
 function claimInputOf(
   slot: SlotRecord,
@@ -270,6 +253,19 @@ function forgetAfterCheck(
   if (refused) shared.reserved.delete(line.number);
 }
 
+function quickSkip(
+  ports: CandidatePorts,
+  shared: Shared,
+  slot: SlotRecord,
+  line: Pick,
+): Skip | undefined {
+  const window = { now: shared.now, ms: ports.limits.itemFailureWindow };
+  return (
+    cheapSkip(line, slot, ports.state.get(), shared.reserved, window) ??
+    knownRefusal(ports.memory, { board: shared.board, line, worker: slot.agentId, now: shared.now })
+  );
+}
+
 function unreadWalk(
   ports: CandidatePorts,
   input: {
@@ -332,29 +328,42 @@ function tryLine(
       }),
     );
     forgetAfterCheck(ports, shared, { line, deferral, check });
+    if (check.kind === 'unknown') noteUnclear(ports, line, check);
+    rememberRefusal(ports.memory, {
+      board: shared.board,
+      line,
+      worker: slot.agentId,
+      now: shared.now,
+      check,
+    });
     return ctx.use(decided(ports, { ...input, check, snapshot: read.snapshot, now: shared.now }));
   });
 }
 
-function readable(
-  ports: CandidatePorts,
-  shared: Shared,
-  input: { readonly slot: SlotRecord; readonly lines: readonly Pick[] },
-): readonly Pick[] {
+interface Walk {
+  readonly slot: SlotRecord;
+  readonly lines: readonly Pick[];
+  readonly runID: string;
+  readonly budget: ReadBudget;
+}
+
+function readable(ports: CandidatePorts, shared: Shared, input: Walk): readonly Pick[] {
   if (ports.memory.own.untrusted) return [];
-  const window = { now: shared.now, ms: ports.limits.itemFailureWindow };
-  const state = ports.state.get();
-  return input.lines.filter(
+  const wanted = input.lines.filter(
     (line) =>
-      cheapSkip(line, input.slot, state, shared.reserved, window) === undefined &&
+      quickSkip(ports, shared, input.slot, line) === undefined &&
+      flowWalk(line, shared.flow).kind === 'free' &&
       holdOf(line, shared.board, shared.wip).kind === 'free',
   );
+  return wanted
+    .slice(0, PREFETCH_LIMIT)
+    .filter((line) => input.budget({ issue: line.number, pull: line.pull }));
 }
 
 export function walkLines(
   ports: CandidatePorts,
   shared: Shared,
-  input: { readonly slot: SlotRecord; readonly lines: readonly Pick[]; readonly runID: string },
+  input: Walk,
 ): Op<SlotWalk, StateError> {
   return op<{ errors: StateError }>('candidate-walk-lines')(async (ctx) => {
     const { slot, runID } = input;
@@ -362,20 +371,33 @@ export function walkLines(
     const prefetched = await ctx.use(
       prefetchSnapshots(ports, readable(ports, shared, input), undefined, shared.reads),
     );
+    const attempt = async (line: Pick): Promise<LineWalk> => {
+      const fresh = startsPr(line) && !shared.flow.started.has(line.number);
+      if (fresh) shared.flow.started.add(line.number);
+      const walked = await ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
+      if (fresh && walked.kind !== 'claimed') shared.flow.started.delete(line.number);
+      return walked;
+    };
     const visit = async (line: Pick, held: boolean): Promise<LineWalk> => {
-      const cheap = cheapSkip(line, slot, ports.state.get(), shared.reserved, {
-        now: shared.now,
-        ms: ports.limits.itemFailureWindow,
-      });
-      if (cheap !== undefined) return skipped(ports, slot, line, cheap);
+      const quick = quickSkip(ports, shared, slot, line);
+      if (quick !== undefined) return skippedQuiet(ports, slot, line, quick);
+      const flow = flowWalk(line, shared.flow);
+      if (flow.kind === 'stop')
+        return skippedStop(ports, shared.flow.told, { slot, line, skip: flow.skip });
+      if (flow.kind === 'later' && !held) {
+        heldLines.push(line);
+        return { kind: 'next' };
+      }
       const hold = held ? ({ kind: 'free' } as const) : holdOf(line, shared.board, shared.wip);
       if (hold.kind !== 'free') {
         heldEvent(ports, slot, line, hold);
         heldLines.push(line);
         return { kind: 'next' };
       }
-      shared.reserved.add(line.number);
-      return ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
+      const read = { issue: line.number, pull: line.pull };
+      if (!prefetched.has(line.number) && !input.budget(read))
+        return { kind: 'none', capped: true };
+      return attempt(line);
     };
     for (const line of input.lines) {
       const walked = await visit(line, false);
@@ -387,8 +409,4 @@ export function walkLines(
     }
     return { kind: 'none' };
   });
-}
-
-export function wipOf(text: string): Wip {
-  return { 'wip-plan': limitOf(text, 'wip-plan'), 'wip-code': limitOf(text, 'wip-code') };
 }

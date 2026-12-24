@@ -2,29 +2,26 @@ import { restoreMissingStages } from './restore-stage.ts';
 import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GhRateLimitError, chooseWhole } from '@better-effect/tools-pick';
-import type { Pick } from '@better-effect/tools-pick';
-import { PICK_LIMIT, isFree, missingFirst, orderLines, slotReady } from './candidate-order.ts';
+import { GhRateLimitError } from '@better-effect/tools-pick';
+import { isFree, slotReady, wipOf } from './candidate-order.ts';
 import { slotHeld, probeAllowance } from './candidate-holds.ts';
 import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
-import { noteOnce } from './candidate-skip.ts';
-import { walkLines, wipOf, workerOf } from './candidate-walk.ts';
+import { flowStateOf } from './flow-cap.ts';
+import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
-import { clampCooldowns, isoOf, runIDOf } from '@better-effect/zf-model';
+import { clampCooldowns } from '@better-effect/zf-model';
 import { claimParallelOf } from './claim-parallel.ts';
 import { resolvePending } from './recover.ts';
 import { servePool } from './serve-pool.ts';
 import { tickReads } from './tick-reads.ts';
-import { beginPass, countSkip, endPass } from './slot-pass.ts';
 import {
   rebuildStageViews,
   STAGE_BUSY_CAP,
   STAGE_BUSY_LIMIT_MS,
   STAGE_REBUILD_EVERY_MS,
 } from './stage-rebuild.ts';
-import type { SlotWalk } from './candidate-walk.ts';
 import type { Claimed, ClaimTick } from './claim-types.ts';
 
 export { readSnapshot } from './candidate-snapshot.ts';
@@ -57,24 +54,6 @@ function freeSlots(
   });
 }
 
-function setPickTime(
-  ports: CandidatePorts,
-  slots: readonly SlotRecord[],
-  at: number,
-): Op<void, StateError> {
-  return op<{ errors: StateError }>('candidate-set-pick-time')(async (ctx) => {
-    const names = new Set(slots.map((slot) => slot.slot));
-    await ctx.use(
-      ports.state.update((state) => ({
-        ...state,
-        slots: state.slots.map((slot) =>
-          names.has(slot.slot) ? { ...slot, nextPickAt: isoOf(at) } : slot,
-        ),
-      })),
-    );
-  });
-}
-
 export const BOARD_LIMIT_MS = 300_000;
 
 const EMPTY: ClaimTick = Object.freeze({
@@ -84,14 +63,6 @@ const EMPTY: ClaimTick = Object.freeze({
   boardFailure: undefined,
   fatal: undefined,
 });
-
-function earliestDeferral(ports: CandidatePorts, picks: readonly Pick[], now: number): number {
-  const times = picks.flatMap((pick) => {
-    const found = ports.memory.deferrals.get(pick.number);
-    return found !== undefined && found.until > now ? [found.until] : [];
-  });
-  return Math.min(Number.POSITIVE_INFINITY, ...times);
-}
 
 function clampTick(ports: CandidatePorts, now: number): Op<void, StateError> {
   return op<{ errors: StateError }>('candidate-clamp-cooldowns')(async (ctx) => {
@@ -182,46 +153,6 @@ function readBoard(
   });
 }
 
-function serveSlot(
-  ports: CandidatePorts,
-  shared: Shared,
-  slot: SlotRecord,
-): Op<SlotWalk, StateError> {
-  return op<{ errors: StateError }>('candidate-serve-slot')(async (ctx) => {
-    beginPass(ports.memory, slot.slot);
-    const chosen = await ctx.use(
-      chooseWhole(
-        shared.board,
-        workerOf(slot, ports.policy, ports.noDecision, ports.slotStates?.(slot.slot)),
-        shared.details,
-        PICK_LIMIT,
-      ),
-    );
-    if (shared.keepGoing?.() === false) return { kind: 'cut' };
-    const picks = chosen.filter((pick) => ports.states?.includes(pick.state) ?? true);
-    for (const number of missingFirst(picks, ports.first)) {
-      noteOnce(ports, `first-${slot.slot}-${String(number)}`, () => {
-        ports.log.say(`${slot.slot}: #${String(number)} is not pickable for ${slot.slot}`);
-      });
-    }
-    const runID = runIDOf(slot.agentId, shared.now);
-    const lines = orderLines(picks, ports.first);
-    if (lines.length === 0) countSkip(ports.memory, slot.slot, 'empty-list');
-    const walked = await ctx.use(walkLines(ports, shared, { slot, lines, runID }));
-    endPass(ports.memory, slot.slot, { walked: walked.kind, now: shared.now });
-    if (walked.kind === 'stop') {
-      await ctx.use(setPickTime(ports, [slot], shared.now + ports.limits.pickWait));
-    }
-    if (walked.kind === 'none') {
-      ports.memory.idleSeen.add(slot.slot);
-      const retry = earliestDeferral(ports, picks, shared.now);
-      const wait = Math.min(shared.now + ports.limits.pickWait, retry);
-      await ctx.use(setPickTime(ports, [slot], wait));
-    }
-    return walked;
-  });
-}
-
 function outageTick(
   ports: CandidatePorts,
   input: {
@@ -282,9 +213,11 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
     }
     const outcome = await ctx.use(readBoard(ports, free, input.now));
     if (outcome.kind === 'failed') return outcome.tick;
+    const board = await ctx.use(restoreMissingStages(ports, outcome.read.board));
     const shared: Shared = {
       now: input.now,
-      board: await ctx.use(restoreMissingStages(ports, outcome.read.board)),
+      board,
+      flow: flowStateOf(board, ports.flow),
       details: outcome.read.details,
       wip: wipOf(ports.limitsText),
       reserved: new Set(),

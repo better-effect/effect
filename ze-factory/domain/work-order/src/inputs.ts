@@ -11,15 +11,19 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import { LINKED_FILE, LINKED_WHAT } from './linked-issues.ts';
+import { LINKED_BODY_FOLDER, linkedBodyWhat } from './linked-bodies.ts';
+import type { LinkedBody } from './linked-bodies.ts';
 import type { GroupFacts } from './queue-group.ts';
-import { FAILED_EXCLUDED } from './route.ts';
-import type { Marker } from '@better-effect/zf-process-rules';
+import { loggedFailures } from './failed-checks.ts';
+import { resolveCodes } from '@better-effect/zf-process-rules';
+import type { CodeLookup, Marker } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checkStateOf } from './snapshot.ts';
-import { cutJSONList, cutNote, cutTail, LIST_NOTE, shortened } from './input-cut.ts';
+import { byteLength, cutJSONList, cutNote, cutTail, shortened, workComments } from './input-cut.ts';
 import { INPUT_FILE_LIMIT } from './input-bounds.ts';
 import { HISTORY_FILE, HISTORY_WHAT, THREADS_FILE, THREADS_WHAT } from './thread-inputs.ts';
 import { NEXT_QUESTION_FILE, NEXT_QUESTION_WHAT } from './next-question.ts';
+import { PLAN_CHANGES_FILE, PLAN_CHANGES_WHAT } from './plan-changes.ts';
 import { FROZEN_DIFF_FILE, FROZEN_DIFF_REST } from './frozen-diff.ts';
 import {
   BRANCH_FILE,
@@ -49,18 +53,22 @@ export interface InputFacts {
   readonly queue: QueueState | undefined;
   readonly markers: readonly Marker[];
   readonly rows: readonly TransitionRowView[];
+  readonly codes?: CodeLookup | undefined;
   readonly failedLogs: ReadonlyMap<number, string>;
   readonly diff: DiffRead | undefined;
   readonly group?: GroupFacts | undefined;
   readonly linked?: string | undefined;
+  readonly linkedBodies?: readonly LinkedBody[];
   readonly nextQuestion?: string | undefined;
   readonly threads?: string | undefined;
   readonly history?: string | undefined;
+  readonly planChanges?: string | undefined;
   readonly branch?: BranchFacts | undefined;
 }
 export const INPUTS_FOLDER = 'inputs';
+export const DIFF_FILE = 'diff.patch';
 const JSON_INDENT = 2;
-const ISSUE_COMMENTS_WHAT = `Every comment of the issue, oldest first, with the trust of its author. ${LIST_NOTE}`;
+const ISSUE_COMMENTS_WHAT = `Every comment of the issue, oldest first, with the trust of its author.`;
 const CLAIM_KEYS: readonly string[] = Object.freeze(['claim', 'released']);
 
 function json(value: unknown): string {
@@ -77,13 +85,7 @@ export function lastLines(text: string, count: number): string {
 }
 
 export function failedRuns(checks: readonly PullCheck[]): readonly number[] {
-  const ids = checks
-    .filter(
-      (check) =>
-        checkStateOf(check) === 'failure' &&
-        !FAILED_EXCLUDED.includes(check.name) &&
-        check.runId !== null,
-    )
+  const ids = loggedFailures(checks)
     .map((check) => check.runId)
     .filter((id): id is number => id !== null);
   return [...new Set(ids)];
@@ -114,7 +116,8 @@ export function decideCommentFiles(
   snapshot: ItemSnapshot,
   markers: readonly Marker[],
 ): readonly InputFile[] {
-  const comments = snapshot.issueComments.map((c) => ({
+  const work = workComments(snapshot.issueComments);
+  const comments = work.kept.map((c) => ({
     id: c.id,
     url: c.url,
     author: c.author,
@@ -134,7 +137,7 @@ export function decideCommentFiles(
   return [
     file(
       'issue-comments.json',
-      ISSUE_COMMENTS_WHAT,
+      `${ISSUE_COMMENTS_WHAT}${work.note}`,
       json(cutJSONList('comments', comments, shortened).value),
     ),
     file(
@@ -173,22 +176,22 @@ function pullFiles(snapshot: ItemSnapshot): readonly InputFile[] {
     ),
     file(
       'pr-comments.json',
-      `Every comment of the PR. ${LIST_NOTE}`,
+      `Every comment of the PR.`,
       json(cutJSONList('comments', snapshot.pullComments, shortened).value),
     ),
     file(
       'pr-reviews.json',
-      `Every review of the PR. ${LIST_NOTE}`,
+      `Every review of the PR.`,
       json(cutJSONList('reviews', pull.reviews, shortened).value),
     ),
     file(
       'pr-review-comments.json',
-      `Every inline review comment of the PR. ${LIST_NOTE}`,
+      `Every inline review comment of the PR.`,
       json(cutJSONList('comments', pull.reviewComments, shortened).value),
     ),
     file(
       'pr-checks.json',
-      `Each check of the head. ${LIST_NOTE}`,
+      `Each check of the head.`,
       json(cutJSONList('checks', checks, (item) => item).value),
     ),
   ];
@@ -199,18 +202,24 @@ function diffFiles(diff: DiffRead | undefined): readonly InputFile[] {
   const what = 'The change of the branch against main, and its file list.';
   return diff.kind === 'diff'
     ? [
-        file('diff.patch', what, diff.patch),
+        file(DIFF_FILE, what, diff.patch),
         file('files-changed.txt', what, `${diff.files.join('\n')}\n`),
       ]
     : [file('files-changed.txt', what, `not readable: ${diff.text}\n`)];
 }
 
-function transitionsFile(state: WorkState, rows: readonly TransitionRowView[]): InputFile {
+function transitionsFile(
+  state: WorkState,
+  rows: readonly TransitionRowView[],
+  codes: CodeLookup = () => undefined,
+): InputFile {
   const own = rows.filter((row) => row.from.includes(state));
-  const body = own.map(
-    (row) =>
+  const body = own.map((row) =>
+    resolveCodes(
       row.text ??
-      `- ${row.key}: ${row.from.join(', ')} to ${row.to}${row.event === undefined ? '' : ` on ${row.event}`}`,
+        `- ${row.key}: ${row.from.join(', ')} to ${row.to}${row.event === undefined ? '' : ` on ${row.event}`}`,
+      codes,
+    ),
   );
   return file(
     'transitions.md',
@@ -226,11 +235,20 @@ function branchFiles(facts: InputFacts): readonly InputFile[] {
   return branch === undefined ? [pull] : [pull, file(BRANCH_FILE, BRANCH_WHAT, branchText(branch))];
 }
 
+function linkedFiles(facts: InputFacts): readonly InputFile[] {
+  const bodies = (facts.linkedBodies ?? []).map((body) =>
+    file(`${LINKED_BODY_FOLDER}/${String(body.number)}.md`, linkedBodyWhat(body), body.text),
+  );
+  return facts.linked === undefined
+    ? bodies
+    : [file(LINKED_FILE, LINKED_WHAT, facts.linked), ...bodies];
+}
+
 export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
   const { state, snapshot } = facts;
   const deps = file('dependencies.json', 'The blockers of the issue.', json(snapshot.blockers));
-  const transitions = transitionsFile(state, facts.rows);
-  const linked = facts.linked === undefined ? [] : [file(LINKED_FILE, LINKED_WHAT, facts.linked)];
+  const transitions = transitionsFile(state, facts.rows, facts.codes);
+  const linked = linkedFiles(facts);
   const history =
     facts.history === undefined ? [] : [file(HISTORY_FILE, HISTORY_WHAT, facts.history)];
   const threads =
@@ -249,6 +267,9 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
     deps,
     ...linked,
     ...history,
+    ...(facts.planChanges === undefined
+      ? []
+      : [file(PLAN_CHANGES_FILE, PLAN_CHANGES_WHAT, facts.planChanges)]),
     ...branchFiles(facts),
     ...pullFiles(snapshot),
     ...threads,
@@ -273,7 +294,7 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
 }
 
 function whereOf(name: string): string {
-  if (name === 'diff.patch' || name === 'files-changed.txt') {
+  if (name === DIFF_FILE || name === 'files-changed.txt') {
     return 'read the rest in a scratch worktree with git diff';
   }
   if (name.startsWith('failed-logs/')) return 'open the link of the check in pr-checks.json';
@@ -297,6 +318,7 @@ export function writeInputs(
       refs.push({
         name: item.name,
         path,
+        bytes: byteLength(cut.text),
         what: cut.truncated ? `${item.what}${cutNote(cut.left)}` : item.what,
       });
     }

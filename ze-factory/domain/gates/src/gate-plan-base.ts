@@ -1,8 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { attempt } from '@better-effect/zf-model';
 import { faultOf, missingToolFault, toolFault, verdictLess } from './gate-fault.ts';
 import { findingOf, findingsFollowUp } from './gate-findings.ts';
-import { gateEnv } from './gate-parse.ts';
+import { gateEnv, gateOwnEnv } from './gate-parse.ts';
 import { retriedRemote, unreachable } from './gate-remote-retry.ts';
 import { runOf } from './gate-run.ts';
 import type { Ran, RunSite } from './gate-run.ts';
@@ -30,23 +31,28 @@ function linesOf(output: string): readonly string[] {
     .filter((line) => line !== '');
 }
 
-function planBaseFinding(output: string, log: string): Step {
+function planBaseFinding(output: string, log: string, main: string | undefined): Step {
   const lines = linesOf(output).filter((line) => !line.startsWith(GUIDE_PREFIX));
   const [headline = 'plan-base-check: the plan base changed', ...rest] = lines;
   const files = rest.filter((line) => line.startsWith('  ')).map((line) => line.trim());
   const notes = rest.filter((line) => !line.startsWith('  '));
-  const what = [headline, ...notes, ...(files.length === 0 ? [] : [`Files: ${files.join('; ')}.`])];
+  const what = [
+    headline,
+    ...notes,
+    ...(files.length === 0 ? [] : [`Files: ${files.join('; ')}.`]),
+    ...(main === undefined ? [] : [`The sha of origin/main is ${main}.`]),
+  ];
   return findingsFollowUp('plan-base', [findingOf(what.join(' '), [log])]);
 }
 
-function verdictOf(ran: Ran): Step {
+function verdictOf(ran: Ran, main: string | undefined): Step {
   const output = ran.stdout;
   if (ran.code === 0 && PASS_LINE.test(output)) return { kind: 'ok' };
   const runner = ran.code === 1 ? RUNNER_LINES.find((line) => line.test(output)) : undefined;
   if (runner !== undefined)
     return toolFault('plan-base', runner.exec(output)?.[0] ?? 'runner fault');
   if (ran.code === 1 && CHANGED_LINES.some((line) => line.test(output))) {
-    return planBaseFinding(output, ran.log);
+    return planBaseFinding(output, ran.log, main);
   }
   return verdictLess('plan-base', ran);
 }
@@ -64,11 +70,13 @@ export function planBaseGate(d: GateDeps, i: PlanBaseInput, copy: string): Op<St
     const site: RunSite = {
       d,
       env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied),
+      ownEnv: gateOwnEnv(i.mainClone, i.commands.cacheFolder),
       i: { ...i, worktree: i.mainClone },
     };
     const ran = await ctx.use(
       runOf(site, 'plan-base', [...made.command, copy], { heavy: false, cwd: i.mainClone }),
     );
-    return faultOf('plan-base', ran) ?? verdictOf(ran);
+    const main = await ctx.use(attempt(d.git.revParse('origin/main', i.mainClone)));
+    return faultOf('plan-base', ran) ?? verdictOf(ran, main.kind === 'ok' ? main.value : undefined);
   });
 }

@@ -57,7 +57,7 @@ function removeIfStillEmpty(
   });
 }
 
-function removeIfUnchanged(
+export function removeIfUnchanged(
   git: GitPort,
   scope: RemoveScope,
   fresh: Candidate,
