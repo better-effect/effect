@@ -169,7 +169,7 @@ function sweep(ports: AheadPorts, memory: AheadMemory, now: number): Op<number, 
 
 function heldBy(ports: AheadPorts): Op<string | undefined> {
   return op('ahead-held-by')(async (ctx) => {
-    if (ports.heavy.spare?.('short') !== true) return 'lane';
+    if (ports.heavy.spare?.('prepare') !== true) return 'lane';
     const free = await ctx.use(ports.freeBytes());
     return free !== undefined && free < ports.config.minFreeGb * BYTES_PER_GB ? 'disk' : undefined;
   });

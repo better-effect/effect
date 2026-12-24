@@ -75,6 +75,7 @@
   "heavyQueue": {
     "width": 3,
     "shortWidth": 5,
+    "prepareWidth": 3,
     "longGates": [
       "preflight",
       "red-proof",

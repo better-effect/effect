@@ -12,6 +12,7 @@ export function followWindow(ms: number): FollowWindow {
   const until: Record<HeavyGroup, Map<string, number>> = {
     long: new Map<string, number>(),
     short: new Map<string, number>(),
+    prepare: new Map<string, number>(),
   };
   const live = (group: HeavyGroup, now: number): readonly (readonly [string, number])[] => {
     const slots = until[group];
