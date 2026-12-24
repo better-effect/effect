@@ -229,6 +229,8 @@
     "follow": true,
     "maxLagHours": 12,
     "installOnMove": true,
+    "selfUpdateStop": "resume",
+    "selfUpdateWaitMinutes": 10,
     "selfUpdateDrainMinutes": 30
   },
   "intake": { "runnerTakes": true, "skipIdlePass": true }

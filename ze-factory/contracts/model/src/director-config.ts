@@ -122,10 +122,13 @@ export interface SessionTimes {
 export interface TrackerTimes {
   readonly callSeconds: number;
 }
+export type SelfUpdateStop = 'resume' | 'drain';
 export interface BaseFollowConfig {
   readonly follow: boolean;
   readonly maxLagHours: number;
   readonly installOnMove: boolean;
+  readonly selfUpdateStop: SelfUpdateStop;
+  readonly selfUpdateWaitMinutes: number;
   readonly selfUpdateDrainMinutes?: number;
 }
 export interface RunnerTuning {
@@ -175,7 +178,13 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
   }),
   tracker: Object.freeze({ callSeconds: 60 }),
   measureMinutes: 10,
-  base: Object.freeze({ follow: true, maxLagHours: 12, installOnMove: true }),
+  base: Object.freeze({
+    follow: true,
+    maxLagHours: 12,
+    installOnMove: true,
+    selfUpdateStop: 'resume',
+    selfUpdateWaitMinutes: 10,
+  }),
 });
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;

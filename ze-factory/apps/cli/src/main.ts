@@ -42,7 +42,7 @@ import {
   trackerPort,
 } from '@better-effect/zf-tracker-github';
 import { programLookup } from './cli-harnesses.ts';
-import { moveAfterDrain } from './main-install.ts';
+import { endMoveOf, moveAfterDrain } from './main-install.ts';
 import { contribute } from './cli.ts';
 import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
@@ -96,6 +96,10 @@ function forceEnd(): void {
     ),
   );
   settleSync(() => process.kill(process.pid, 'SIGKILL'));
+}
+
+function endCommands(): void {
+  settleSync(() => endLiveExecGroups(FORCE_END_MS));
 }
 
 const CONSOLE = Object.freeze(guardedConsole({ stdout, stderr }));
@@ -303,13 +307,15 @@ function entryOf(): Op<number, ContributeExit> {
         const summary = await ctx.use(
           finishLines({
             exit: ended.exit,
+            moveTo: ended.moveTo,
+            endCommands,
             move: moveAfterDrain({
               dryRun: false,
               installOnMove: end.plan.config.base.installOnMove,
               git: git(end.plan.mainClone, end.plan.repository),
               exec,
               mainClone: end.plan.mainClone,
-              baseRef: end.plan.flags.baseRef,
+              ...endMoveOf(ended.moveTo, end.plan.flags.baseRef),
               say: (line) => {
                 show('out', [line]);
               },
@@ -330,7 +336,7 @@ function entryOf(): Op<number, ContributeExit> {
         show('out', summary);
         show(ended.exit === 0 || ended.exit === EXIT.resume ? 'out' : 'err', ended.lines);
         await ctx.use(log.flush());
-        if (ended.exit === EXIT.resume) settleSync(() => endLiveExecGroups(FORCE_END_MS));
+        if (ended.exit === EXIT.resume) endCommands();
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
         await ctx.use(jobs.close());

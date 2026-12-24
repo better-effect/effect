@@ -62,6 +62,7 @@ export {
 export type { AheadState, PrepareAheadConfig } from './prepare-ahead-config.ts';
 export type {
   BaseFollowConfig,
+  SelfUpdateStop,
   BreakerConfig,
   DecideConfig,
   DirectorConfig,
@@ -217,8 +218,8 @@ export {
   TELEMETRY_EVERY_MS,
   TELEMETRY_STALE_MS,
   USAGE_RETRY_MS,
-  TICK_MS,
   DRY_START_PROBLEM,
+  TICK_MS,
   WORK_STATE_NAMES,
 } from './constants.ts';
 export type {

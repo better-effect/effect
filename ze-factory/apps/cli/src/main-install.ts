@@ -12,6 +12,7 @@ import type { ContributeDeps } from './cli-types.ts';
 
 export const LOCKFILE = 'pnpm-lock.yaml';
 export const INSTALL_LIMIT_MS = 20 * 60_000;
+export const RESUME_INSTALL_MS = 10 * 60_000;
 export const INSTALL_FIX = 'run pnpm install --frozen-lockfile in the main clone';
 
 export const NEWER_CODE_LINE =
@@ -38,7 +39,7 @@ export interface MoveInput {
 export type InstallInput = Pick<
   MoveInput,
   'dryRun' | 'installOnMove' | 'git' | 'exec' | 'mainClone' | 'baseRef'
-> & { readonly say: (line: string) => void };
+> & { readonly say: (line: string) => void; readonly limitMs?: number };
 
 function headOf(git: GitPort, mainClone: string): Op<string | undefined> {
   return op('main-install-head')(async (ctx) => {
@@ -79,7 +80,7 @@ export function installAfterMove(
           command: 'pnpm',
           args: ['install', '--frozen-lockfile', '--prefer-offline'],
           cwd: input.mainClone,
-          timeout: INSTALL_LIMIT_MS,
+          timeout: input.limitMs ?? INSTALL_LIMIT_MS,
         }),
       ),
     );
@@ -123,6 +124,13 @@ export function moveAfterDrain(input: InstallInput): Op<void> {
     const after = await ctx.use(headOf(input.git, input.mainClone));
     await ctx.use(installAfterMove(input, { before, after }));
   });
+}
+
+export function endMoveOf(
+  moveTo: string | undefined,
+  baseRef: string,
+): Pick<InstallInput, 'baseRef' | 'limitMs'> {
+  return moveTo === undefined ? { baseRef } : { baseRef: moveTo, limitMs: RESUME_INSTALL_MS };
 }
 
 export function moveInputOf(

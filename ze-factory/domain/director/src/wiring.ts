@@ -21,6 +21,7 @@ import { healMainClone } from '@better-effect/zf-worktrees';
 import { prepareOrder, answerRequests } from '@better-effect/zf-work-order';
 import { standStepOf } from './wiring-stand.ts';
 import { selfUpdateSignal } from './self-update.ts';
+import { codeCheckOf } from './self-update-check.ts';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
@@ -205,6 +206,7 @@ export function stepsOf(c: WiringContext): Steps {
     finishRun: (input) => finishRun(finish, input),
     tickJobs: tickJobsOf(jobPorts),
     selfUpdateDue: () => valueOp(selfUpdateSignal(c.plan, c.cell.get())),
+    checkNewCode: codeCheckOf(c),
     probeHold: probeHoldOf(c),
     postHoldEscalation: postHoldEscalationOf(c),
     housekeeping: housekeepingOf(c, files),

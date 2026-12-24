@@ -166,6 +166,14 @@ export function resumeStop(
         cut: beaten === undefined,
       },
     });
-    return { exit: EXIT.resume, reason: 'resume', lines };
+    const { moveTo } = memory.selfUpdate;
+    return signal.reason === 'self-update'
+      ? {
+          exit: EXIT.resume,
+          reason: 'self-update',
+          lines,
+          ...(moveTo === undefined ? {} : { moveTo }),
+        }
+      : { exit: EXIT.resume, reason: 'resume', lines };
   });
 }
