@@ -87,7 +87,7 @@ export function runSessionCheck(
           command: 'pnpm',
           args,
           cwd: tree,
-          env: { ...runEnv(context), NX_LOAD_DOT_ENV_FILES: 'false' },
+          env: { ...runEnv(context), NX_LOAD_DOT_ENV_FILES: 'false', NX_SKIP_NX_CACHE: 'true' },
           timeout: SESSION_CHECK_LIMIT_MS,
           abort: context.signal,
           heavy: true,

@@ -36,7 +36,7 @@ async function checked(
 const listing = (codes: Readonly<Record<string, readonly number[]>> = {}): ScriptedExec =>
   scriptedExec(codes, { stdout: { [LIST]: 'cache\nkernel\n' } });
 
-describe('session check run: unit tests generated from this BDD description: Given a request that was read and the worktree of the run, When the director runs it, Then the command is a fixed list of words in that worktree with a time limit, no token and no .env file (SCR-01, SCR-02), a finding gives fail with the log (SCR-03), a project that Nx does not list is refused and starts no check (SCR-04), a change of a file that decides which command runs is refused and starts nothing (SCR-05, SCR-06), and an unread worktree state, an unread project list, a dropped job, a time limit and a failed start each give their verdict with no log (SCR-07, SCR-08)', () => {
+describe('session check run: unit tests generated from this BDD description: Given a request that was read and the worktree of the run, When the director runs it, Then the command is a fixed list of words in that worktree with a time limit, no token, no .env file and no Nx cache (SCR-01, SCR-02), a finding gives fail with the log (SCR-03), a project that Nx does not list is refused and starts no check (SCR-04), a change of a file that decides which command runs is refused and starts nothing (SCR-05, SCR-06), and an unread worktree state, an unread project list, a dropped job, a time limit and a failed start each give their verdict with no log (SCR-07, SCR-08)', () => {
   it('[SCR-01] typecheck and lint run one Nx target in the worktree, with no word of the session but the project (valid)', async () => {
     for (const target of ['typecheck', 'lint']) {
       const exec = listing();
@@ -51,7 +51,11 @@ describe('session check run: unit tests generated from this BDD description: Giv
         timeout: SESSION_CHECK_LIMIT_MS,
         heavy: true,
       });
-      expect(call?.env).toMatchObject({ NX_LOAD_DOT_ENV_FILES: 'false', NX_DAEMON: 'false' });
+      expect(call?.env).toMatchObject({
+        NX_LOAD_DOT_ENV_FILES: 'false',
+        NX_DAEMON: 'false',
+        NX_SKIP_NX_CACHE: 'true',
+      });
       expect(call?.env?.['GH_TOKEN']).toBeUndefined();
       expect(call?.env?.['GITHUB_TOKEN']).toBeUndefined();
     }

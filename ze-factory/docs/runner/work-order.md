@@ -39,6 +39,7 @@ A red or green session can ask for a typecheck or a lint of its own worktree whi
 - A change that is not committed and touches a file that decides which command runs is refused before any command starts: `package.json`, `project.json`, `nx.json`, `.npmrc`, a pnpm hook or workspace file, a lint config or an `.env` file (`steeringFilesOf`).
 - What this does not stop. The check runs with no sandbox, as the gates and `run-target` do. Lint loads the rule code of the worktree, and Nx loads `node_modules` of the worktree. A hostile model that edits those files can run code through the check, as it can through a gate today.
 - The checks have their own queue with `sessionChecks.width` lanes (`check-lane-<n>.json`). They wait for no gate and no prepare step, and those wait for no check. A run has one check at a time and at most 12. A check with no lane after 2 minutes ends as `busy`. When the run moves on, the check is stopped.
+- A check reads and writes no Nx cache (`NX_SKIP_NX_CACHE=true`). The session edits its files while the check runs, so a pass in the shared cache could stand for other content, and a gate would take it.
 - A pass is a hint for the session. The director keeps no gate pass from it, and the gates run as before. The event is `session-check` with the target, the project and the verdict.
 
 ## The route of a decision issue
