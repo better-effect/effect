@@ -63,12 +63,12 @@ interface ReportFile {
 
 function siteOf(value: unknown): ReportSite {
   const row = isRecord(value) ? value['row'] : undefined;
-  const rowId = isRecord(row) ? row['id'] : undefined;
+  const rowKey = isRecord(row) ? row['id'] : undefined;
   const group = isRecord(value) ? value['group'] : undefined;
   const semantics = isRecord(value) ? value['semantics'] : undefined;
   const decisions = isRecord(value) ? value['decisions'] : undefined;
   if (
-    typeof rowId !== 'string' ||
+    typeof rowKey !== 'string' ||
     typeof group !== 'string' ||
     !isStrings(semantics) ||
     !isStrings(decisions)

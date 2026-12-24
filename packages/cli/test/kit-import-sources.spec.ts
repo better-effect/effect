@@ -70,7 +70,10 @@ const CONFIG = lines(
   '',
 );
 
-async function composedEntry(wireSource: string): Promise<string> {
+async function composedEntry(
+  wireSource: string,
+  importStyle: ImportStyle = 'kit',
+): Promise<string> {
   const dir = await makeProject({
     'package.json': JSON.stringify({ name: 'tools', type: 'module', main: 'src/index.ts' }),
     'src/config.ts': CONFIG,
@@ -83,11 +86,11 @@ async function composedEntry(wireSource: string): Promise<string> {
       '',
     ),
   });
-  await valueOfOp(compose(await projectInfo(dir, { importStyle: 'kit' }), realPorts));
+  await valueOfOp(compose(await projectInfo(dir, { importStyle }), realPorts));
   return await readFileText(dir, 'src/index.ts');
 }
 
-function widened(coreSource: string): string | undefined {
+function widened(coreSource: string, importStyle: ImportStyle = 'kit'): string | undefined {
   const source = parsedSource(
     lines(
       `import { op } from '${coreSource}';`,
@@ -100,7 +103,7 @@ function widened(coreSource: string): string | undefined {
   );
   return widenSpecsForUses(source, [useItem(source, 'deliver(t)', 'error', 'Boom')], {
     file: 'src/a.ts',
-    importStyle: 'kit',
+    importStyle,
     extension: '.ts',
   });
 }
@@ -180,6 +183,16 @@ describe('kit subpaths as import sources in the cli', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
+  it(
+    '[IK-04] compose in packages style keeps kit imports of an entry',
+    async () => {
+      expect(await composedEntry('@better-effect/kit/wire', 'packages')).toContain(
+        "import type { Factories } from '@better-effect/kit/wire';",
+      );
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
   it('[IK-05] repair in kit style takes a type from kit/core', () => {
     expect(widened('@better-effect/kit/core')).toContain(
       "import type { ErrorOf } from '@better-effect/kit/core';",
@@ -189,6 +202,12 @@ describe('kit subpaths as import sources in the cli', () => {
   it('[IK-05] repair in kit style keeps the core package of a file that imports it', () => {
     expect(widened('@better-effect/core')).toContain(
       "import type { ErrorOf } from '@better-effect/core';",
+    );
+  });
+
+  it('[IK-05] repair in packages style keeps kit imports of a file', () => {
+    expect(widened('@better-effect/kit/core', 'packages')).toContain(
+      "import type { ErrorOf } from '@better-effect/kit/core';",
     );
   });
 

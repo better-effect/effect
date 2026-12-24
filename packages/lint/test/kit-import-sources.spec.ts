@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -290,6 +292,64 @@ const TWINS: readonly Twin[] = [
   },
 ];
 
+const TYPED_NO_INFER = lines(
+  "import type { Op } from '@better-effect/kit/core';",
+  'declare function softened<A, E, R>(target: Op<A, E, R>, ms: number): NoInfer<Op<A, E | Error, R>>;',
+  'export declare const load: Op<number, never, never>;',
+  'softened(load, 10);',
+);
+
+function writeTypedKitProject(root: string, from: Spelling): void {
+  writeFileSync(
+    join(root, 'tsconfig.json'),
+    JSON.stringify({
+      compilerOptions: { strict: true, module: 'NodeNext', moduleResolution: 'NodeNext' },
+      include: ['src/*.ts'],
+    }),
+  );
+  const core = join(root, 'node_modules', '@better-effect', 'core');
+  const kit = join(root, 'node_modules', '@better-effect', 'kit');
+  mkdirSync(core, { recursive: true });
+  mkdirSync(kit, { recursive: true });
+  mkdirSync(join(root, 'src'), { recursive: true });
+  writeFileSync(
+    join(core, 'package.json'),
+    JSON.stringify({ name: '@better-effect/core', types: './index.d.ts' }),
+  );
+  writeFileSync(
+    join(core, 'index.d.ts'),
+    'export interface Op<A, E = never, R = never> { readonly value?: A; readonly error?: E; readonly deps?: R }',
+  );
+  writeFileSync(
+    join(kit, 'package.json'),
+    JSON.stringify({ name: '@better-effect/kit', exports: { './core': './core.d.ts' } }),
+  );
+  writeFileSync(join(kit, 'core.d.ts'), "export type { Op } from '@better-effect/core';");
+  writeFileSync(
+    join(root, 'src', 'sample.ts'),
+    TYPED_NO_INFER.replace('@better-effect/kit/core', from('core')),
+  );
+}
+
+function typedFloatingOpReports(root: string): readonly string[] {
+  const config: Linter.Config[] = [
+    {
+      files: ['**/*.ts'],
+      languageOptions: {
+        parser: tseslint.parser,
+        parserOptions: { projectService: true, tsconfigRootDir: root },
+      },
+      plugins: { be: { rules: pluginRules } },
+      rules: { 'be/no-floating-op': 'error' },
+    },
+  ];
+  return new Linter({ cwd: root })
+    .verify(readFileSync(join(root, 'src', 'sample.ts'), 'utf8'), config, {
+      filename: join(root, 'src', 'sample.ts'),
+    })
+    .map(({ messageId, line, column }) => `${messageId}@${line}:${column}`);
+}
+
 function reportsOf(twin: Twin, from: Spelling): readonly unknown[] {
   return new Linter()
     .verify(twin.code(from), configOf(twin.rule, twin.options ?? []), FILENAME)
@@ -327,4 +387,22 @@ describe('kit subpaths as import sources', () => {
       expect(reportsOf(twin, kit)).toEqual(expected);
     });
   }
+
+  it('[KI-07] no-floating-op reports a dropped typed op behind NoInfer from kit/core', () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'kit-import-sources-')));
+    try {
+      writeTypedKitProject(root, kit);
+      const kitReports = typedFloatingOpReports(root);
+      writeFileSync(
+        join(root, 'src', 'sample.ts'),
+        TYPED_NO_INFER.replace('@better-effect/kit/core', '@better-effect/core'),
+      );
+      const coreReports = typedFloatingOpReports(root);
+
+      expect(coreReports).toEqual(['floatingOp@4:1']);
+      expect(kitReports).toEqual(coreReports);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
