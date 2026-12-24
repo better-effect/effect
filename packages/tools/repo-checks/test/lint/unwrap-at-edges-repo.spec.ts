@@ -27,17 +27,17 @@ const reported = (name: string, filename: string, specifier: string): InvalidCas
 
 const invalid: readonly InvalidCase[] = [
   reported(
-    '[UMR-01] an unwrap imported from the kernel result module is reported outside the kernel',
+    '[UWMR-01] an unwrap imported from the kernel result module is reported outside the kernel',
     'packages/core/test/a.spec.ts',
     '../../kernel/src/result.ts',
   ),
   reported(
-    '[UMR-02] an unwrap imported from the kernel entry by a relative path is reported',
+    '[UWMR-02] an unwrap imported from the kernel entry by a relative path is reported',
     'packages/core/test/a.spec.ts',
     '../../kernel/src/index.ts',
   ),
   reported(
-    '[UMR-03][regression] an unwrap imported from the core entry by a relative path is reported',
+    '[UWMR-03][regression] an unwrap imported from the core entry by a relative path is reported',
     'packages/cache/test/a.spec.ts',
     '../../core/src/index.ts',
   ),
@@ -45,7 +45,7 @@ const invalid: readonly InvalidCase[] = [
 
 const valid: readonly ValidCase[] = [
   {
-    name: '[UMR-04][regression] a spec of the kernel may call the unwrap of the kernel result module',
+    name: '[UWMR-04][regression] a spec of the kernel may call the unwrap of the kernel result module',
     filename: 'packages/kernel/test/a.spec.ts',
     code: unwrapFrom('../src/result.ts'),
     options: CHANGED_OPTIONS,
@@ -60,7 +60,7 @@ runRuleCases(
 );
 
 describe('[unwrap-modules-repo] the unwrap modules of the repository config', () => {
-  it('[UMR-05] each unwrap module is a source file of the repository', () => {
+  it('[UWMR-05] each unwrap module is a source file of the repository', () => {
     const missing = SCOPES['unwrap-modules'].filter(
       (module) => !existsSync(path.join(REPOSITORY_ROOT, `${module}.ts`)),
     );
