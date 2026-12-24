@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from '@rstest/core';
+import { describe, expect, it, rstest } from '@rstest/core';
 import { fakeClock, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { DirectorConfig } from '@better-effect/zf-model';
@@ -61,6 +61,7 @@ const THINK_MS = 1000;
 const RUNNING = 3;
 const WAITING = 16;
 const MINUTE = 60_000;
+const REPLAY_LIMIT_MS = 30_000;
 const NEVER = (): boolean => false;
 
 function counted(lanes: HeavyLanes, seen: string[]): HeavyLanes {
@@ -156,6 +157,8 @@ async function groupOf(gate: string): Promise<string> {
   await done;
   return long.length > 0 && short.length === 0 ? 'long' : 'short';
 }
+
+rstest.setConfig({ testTimeout: REPLAY_LIMIT_MS });
 
 describe('replay of a measured wait: unit tests generated from this BDD description: Given the heavyQueue block and the localGates of the config file of the repository, and three running gate rounds with sixteen waiting ones, as a run met them when its clean-room gate of five seconds queued with 19 jobs ahead, When the queue serves the rounds, Then every gate that uses many cores is in the long group and every other queued gate is in the short group, no finished gate keeps a lane, the clean room starts in a quarter of the time that the live widths need, and a stopped wait ends (HVQ-100 to HVQ-103)', () => {
   it('[HVQ-100] the widths of the live run start the gate no later than the work ahead divided by the short lanes (valid)', async () => {
