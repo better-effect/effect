@@ -1,7 +1,6 @@
 import type { Op, Result, RunContext } from '../../src/index.ts';
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirror the public no-deps default
-export interface CallObject<R = {}> extends RunContext {
+export interface CallObject<R = unknown> extends RunContext {
   readonly deps?: R;
 }
 
@@ -17,7 +16,7 @@ function isResult<A, E>(value: unknown): value is Result<A, E> {
 
 export async function callWith<A, E>(
   target: (...args: never[]) => Promise<Result<A, E>>,
-  options?: CallObject<unknown>,
+  options?: CallObject,
 ): Promise<Result<A, E>> {
   const result: unknown = await Reflect.apply(
     target,
@@ -29,12 +28,10 @@ export async function callWith<A, E>(
   return result;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- match Op's no-deps default
-export function asOp<A, E = never, R = {}>(
+export function asOp<A, E = never, R = unknown>(
   fn: (options?: CallObject<R>) => Promise<Result<A, E>>,
 ): Op<A, E, R>;
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- keep the implementation generic with Op
-export function asOp<A, E = never, R = {}>(
+export function asOp<A, E = never, R = unknown>(
   fn: (options?: CallObject<R>) => Promise<Result<A, E>>,
 ): unknown {
   return fn;
