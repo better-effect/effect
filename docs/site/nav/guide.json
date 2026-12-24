@@ -1,0 +1,152 @@
+{
+  "root": [
+    {"slug":"batching","title":"Batching"},
+    {"slug":"configuration","title":"Configuration"},
+    {"slug":"getting-started","title":"Getting Started"},
+    {"slug":"onboarding","title":"Welcome to Effect"},
+    {"slug":"runtime","title":"Introduction to Runtime"}
+  ],
+  "sections": [
+    {"id":"getting-started","title":"Getting Started","pages":[
+      {"slug":"getting-started/why-effect","title":"Why Effect?"},
+      {"slug":"getting-started/installation","title":"Installation"},
+      {"slug":"getting-started/devtools","title":"Devtools"},
+      {"slug":"getting-started/importing-effect","title":"Importing Effect"},
+      {"slug":"getting-started/the-effect-type","title":"The Effect Type"},
+      {"slug":"getting-started/creating-effects","title":"Creating Effects"},
+      {"slug":"getting-started/running-effects","title":"Running Effects"},
+      {"slug":"getting-started/using-generators","title":"Using Generators"},
+      {"slug":"getting-started/building-pipelines","title":"Building Pipelines"}
+    ]},
+    {"id":"error-management","title":"Error Management","pages":[
+      {"slug":"error-management/two-error-types","title":"Two Types of Errors"},
+      {"slug":"error-management/expected-errors","title":"Expected Errors"},
+      {"slug":"error-management/unexpected-errors","title":"Unexpected Errors"},
+      {"slug":"error-management/fallback","title":"Fallback"},
+      {"slug":"error-management/matching","title":"Matching"},
+      {"slug":"error-management/retrying","title":"Retrying"},
+      {"slug":"error-management/timing-out","title":"Timing Out"},
+      {"slug":"error-management/sandboxing","title":"Sandboxing"},
+      {"slug":"error-management/error-accumulation","title":"Error Accumulation"},
+      {"slug":"error-management/error-channel-operations","title":"Error Channel Operations"},
+      {"slug":"error-management/parallel-and-sequential-errors","title":"Parallel and Sequential Errors"},
+      {"slug":"error-management/yieldable-errors","title":"Yieldable Errors"}
+    ]},
+    {"id":"requirements-management","title":"Requirements Management","pages":[
+      {"slug":"requirements-management/services","title":"Managing Services"},
+      {"slug":"requirements-management/default-services","title":"Default Services"},
+      {"slug":"requirements-management/layers","title":"Managing Layers"},
+      {"slug":"requirements-management/layer-memoization","title":"Layer Memoization"}
+    ]},
+    {"id":"resource-management","title":"Resource Management","pages":[
+      {"slug":"resource-management/introduction","title":"Resource Management: Introduction"},
+      {"slug":"resource-management/scope","title":"Scope"}
+    ]},
+    {"id":"observability","title":"Observability","pages":[
+      {"slug":"observability/logging","title":"Logging"},
+      {"slug":"observability/metrics","title":"Metrics"},
+      {"slug":"observability/tracing","title":"Tracing"},
+      {"slug":"observability/tracking-fibers","title":"Tracking Fibers"}
+    ]},
+    {"id":"scheduling","title":"Scheduling","pages":[
+      {"slug":"scheduling/using-schedules","title":"Using schedules"},
+      {"slug":"scheduling/choosing-and-combining-schedules","title":"Choosing and combining schedules"},
+      {"slug":"scheduling/cron","title":"Scheduling work with cron"},
+      {"slug":"scheduling/cookbook","title":"Schedule cookbook"}
+    ]},
+    {"id":"state-management","title":"State Management","pages":[
+      {"slug":"state-management/ref","title":"Ref"},
+      {"slug":"state-management/synchronizedref","title":"SynchronizedRef"},
+      {"slug":"state-management/subscriptionref","title":"SubscriptionRef"}
+    ]},
+    {"id":"caching","title":"Caching","pages":[
+      {"slug":"caching/caching-effects","title":"Caching Effects"},
+      {"slug":"caching/cache","title":"Cache"}
+    ]},
+    {"id":"concurrency","title":"Concurrency","pages":[
+      {"slug":"concurrency/basic-concurrency","title":"Basic Concurrency"},
+      {"slug":"concurrency/fibers","title":"Fibers"},
+      {"slug":"concurrency/deferred","title":"Deferred"},
+      {"slug":"concurrency/queue","title":"Queue"},
+      {"slug":"concurrency/pubsub","title":"PubSub"},
+      {"slug":"concurrency/semaphore","title":"Semaphore"},
+      {"slug":"concurrency/latch","title":"Latch"}
+    ]},
+    {"id":"stream","title":"Stream","pages":[
+      {"slug":"stream/introduction","title":"Introduction to Streams"},
+      {"slug":"stream/creating","title":"Creating Streams"},
+      {"slug":"stream/consuming-streams","title":"Consuming Streams"},
+      {"slug":"stream/error-handling","title":"Error Handling in Streams"},
+      {"slug":"stream/operations","title":"Stream Operations"},
+      {"slug":"stream/resourceful-streams","title":"Resourceful Streams"}
+    ]},
+    {"id":"sink","title":"Sink","pages":[
+      {"slug":"sink/introduction","title":"Sink: Introduction"},
+      {"slug":"sink/creating","title":"Creating Sinks"},
+      {"slug":"sink/operations","title":"Sink Operations"},
+      {"slug":"sink/leftovers","title":"Sink leftovers"}
+    ]},
+    {"id":"testing","title":"Testing","pages":[
+      {"slug":"testing/testclock","title":"TestClock"}
+    ]},
+    {"id":"code-style","title":"Code Style","pages":[
+      {"slug":"code-style/guidelines","title":"Guidelines"},
+      {"slug":"code-style/dual","title":"Dual APIs"},
+      {"slug":"code-style/branded-types","title":"Branded Types"},
+      {"slug":"code-style/pattern-matching","title":"Pattern Matching"},
+      {"slug":"code-style/do","title":"Simplifying Excessive Nesting"},
+      {"slug":"code-style/control-flow","title":"Control Flow Operators"}
+    ]},
+    {"id":"data-types","title":"Data Types","pages":[
+      {"slug":"data-types/bigdecimal","title":"BigDecimal"},
+      {"slug":"data-types/cause","title":"Cause"},
+      {"slug":"data-types/chunk","title":"Chunk"},
+      {"slug":"data-types/data","title":"Data"},
+      {"slug":"data-types/datetime","title":"DateTime"},
+      {"slug":"data-types/duration","title":"Duration"},
+      {"slug":"data-types/result","title":"Result"},
+      {"slug":"data-types/exit","title":"Exit"},
+      {"slug":"data-types/hash-set","title":"HashSet"},
+      {"slug":"data-types/option","title":"Option"},
+      {"slug":"data-types/redacted","title":"Redacted"}
+    ]},
+    {"id":"trait","title":"Trait","pages":[
+      {"slug":"trait/equal","title":"Equal"},
+      {"slug":"trait/hash","title":"Hash"}
+    ]},
+    {"id":"behaviour","title":"Behaviour","pages":[
+      {"slug":"behaviour/equivalence","title":"Equivalence"},
+      {"slug":"behaviour/order","title":"Order"}
+    ]},
+    {"id":"schema","title":"Schema","pages":[
+      {"slug":"schema/introduction","title":"Introduction to Effect Schema"},
+      {"slug":"schema/getting-started","title":"Schema: Getting Started"},
+      {"slug":"schema/basic-usage","title":"Schema: Basic Usage"},
+      {"slug":"schema/filters","title":"Schema: Filters"},
+      {"slug":"schema/advanced-usage","title":"Schema: Advanced Usage"},
+      {"slug":"schema/projections","title":"Schema Projections"},
+      {"slug":"schema/transformations","title":"Schema Transformations"},
+      {"slug":"schema/annotations","title":"Schema Annotations"},
+      {"slug":"schema/canonical-codecs","title":"Canonical Codecs"},
+      {"slug":"schema/error-messages","title":"Schema Error Messages"},
+      {"slug":"schema/error-formatters","title":"Schema Error Formatters"},
+      {"slug":"schema/classes","title":"Schema Class APIs"},
+      {"slug":"schema/default-constructors","title":"Schema Default Constructors"},
+      {"slug":"schema/effect-data-types","title":"Schemas for Effect Data Types"},
+      {"slug":"schema/standard-schema","title":"Schema to Standard Schema"},
+      {"slug":"schema/arbitrary","title":"Schema to Arbitrary"},
+      {"slug":"schema/json-schema","title":"Schema to JSON Schema"},
+      {"slug":"schema/equivalence","title":"Schema to Equivalence"},
+      {"slug":"schema/formatter","title":"Schema to Formatter"},
+      {"slug":"schema/compilers","title":"Schema Compilers"}
+    ]},
+    {"id":"platform","title":"Platform","pages":[
+      {"slug":"platform/introduction","title":"Introduction to Effect Platform"},
+      {"slug":"platform/file-system","title":"FileSystem"},
+      {"slug":"platform/path","title":"Path"},
+      {"slug":"platform/platformlogger","title":"PlatformLogger"},
+      {"slug":"platform/runtime","title":"Runtime (runMain)"},
+      {"slug":"platform/terminal","title":"Terminal"}
+    ]}
+  ]
+}
