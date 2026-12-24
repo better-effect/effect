@@ -176,6 +176,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 ## A gap in the dependencies
 
 - A "Depends on" line in the body that names an open issue with no tracker dependency is a gap: add the dependency with `tracker:add-dependency`, then take the next line of the pick list. A number that names no issue, and a dependency that the tracker refuses as a cycle, are left out with the event `dependency-skipped`: they do not block the item.
+- The runner reads two forms of the line (`dependsOnLine` in `ze-factory/domain/claims/src/claim-io.ts`). In the plain form, a line that starts with `Depends on`, each number of the line counts. In the bold form of the issue template, `**Depends on:** #<n>, #<m> · **Blocks:** …`, only the list right after the bold words counts. A number in brackets, in a later sentence or in a later field does not count.
 
 ## Hotfix: the check of a push
 

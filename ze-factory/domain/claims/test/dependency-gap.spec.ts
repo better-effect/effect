@@ -5,7 +5,7 @@ import { TrackerError } from '@better-effect/zf-model';
 import type { IssueSnapshot } from '@better-effect/zf-model';
 import { sampleIssue } from '@better-effect/zf-testkit';
 import { claimForFreeSlots } from '../src/candidates.ts';
-import { repairDependencyGap } from '../src/claim-io.ts';
+import { dependsOnLine, repairDependencyGap } from '../src/claim-io.ts';
 import type { ClaimPorts } from '../src/claim-io.ts';
 import { rig } from '../src/testkit/claim-rig.ts';
 import type { Rig } from '../src/testkit/claim-rig.ts';
@@ -107,5 +107,43 @@ describe('dependency gap: unit tests generated from this BDD description: Given 
     if (result.kind !== 'ok') return panic(new Error(`tick did not return: ${result.kind}`));
     expect(result.value.claimed.map((each) => each.issue)).toStrictEqual([7]);
     expect(events(r, 'dependency-skipped')).toHaveLength(1);
+  });
+
+  it.each([
+    ['**Depends on:** #498 · **Related:** #347, #348 · **Spec / Decision:** DL-118', [498]],
+    ['**Depends on:** #649, #654 (or its closure) · **Blocks:** #653', [649, 654]],
+    ['- **Depends on:** #5 (merged; PR #6) and [#7](https://example.test/7)', [5, 7]],
+    ['**Depends on:** #2835 (cache inputs) · #2934 · **Blocks:** #945', [2835, 2934]],
+  ])('[ADDP-07] the bold line of the issue form names its numbers: %s (valid)', (body, numbers) => {
+    expect(dependsOnLine(body)).toStrictEqual(numbers);
+  });
+
+  it.each([
+    '**Depends on:** none open. #12 is closed',
+    '**Depends on:** nothing open · **Blocks:** #13',
+    '**Depends on:** #… · **Blocks:** #14',
+    '**Blocks:** #15 (it depends on this one)',
+  ])('[ADDP-08] a bold line with no leading number names no dependency: %s (invalid)', (body) => {
+    expect(dependsOnLine(body)).toStrictEqual([]);
+  });
+
+  it('[ADDP-09] a sentence after the bold list adds no number (exceptional)', () => {
+    expect(
+      dependsOnLine('**Depends on:** #3 (closed). #4 is no dependency any more'),
+    ).toStrictEqual([3]);
+  });
+
+  it('[ADDP-10] an item whose bold line names an open issue is not claimed, and gets the dependency (valid)', async () => {
+    const r = candidateRig({
+      issues: [
+        { ...redIssue(7), body: '**Depends on:** #9 · **Related:** #10' },
+        sampleIssue({ number: 9, labels: [] }),
+        sampleIssue({ number: 10, labels: [] }),
+      ],
+    });
+    const result = await claimForFreeSlots(r.ports, { now: r.clock.now(), exclude: [] })({});
+    if (result.kind !== 'ok') return panic(new Error(`tick did not return: ${result.kind}`));
+    expect(result.value.claimed).toStrictEqual([]);
+    expect(r.tracker.dependenciesOf(7)).toStrictEqual([9]);
   });
 });
