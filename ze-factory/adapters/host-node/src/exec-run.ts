@@ -2,22 +2,26 @@ import type { ChildProcess } from 'node:child_process';
 import type { Readable } from 'node:stream';
 import { DEFAULT_CLOCK, settleSync } from '@better-effect/kernel';
 import type { Clock } from '@better-effect/kernel';
-import { errorCode, errorMessage } from '@better-effect/kernel/guards';
-import { ExecError, NO_DENIED, withoutDenied } from '@better-effect/zf-model';
-import type { DeniedVariables, Environment } from '@better-effect/zf-model';
+import { NO_DENIED, withoutDenied } from '@better-effect/zf-model';
+import type { DeniedVariables, Environment, ExecError } from '@better-effect/zf-model';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import type { CpuTimeOf } from './cpu-time.ts';
+import {
+  EXEC_OUTPUT_LIMIT,
+  hangFailure,
+  limitFailure,
+  logFailure,
+  stoppedFailure,
+} from './exec-failures.ts';
 import { endsInHang } from './hang-check.ts';
 import { descendantsOf, parseProcesses, treeSnapshot, verifiedTargets } from './process-tree.ts';
 import type { ProcessEntry } from './process-tree.ts';
 
-export const EXEC_OUTPUT_LIMIT = 268_435_456;
 export const EXEC_COLOR_OFF = 'FORCE_COLOR';
 export const EXEC_COLOR_CLASH = 'NO_COLOR';
 export const STOP_POLL_MS = 100;
 export const PIPE_GRACE_MS = 500;
 const PIPE_POLL_MS = 10;
-const MISSING_PROGRAM = 'ENOENT';
 
 export interface ExecHost {
   readonly spawn: (input: ExecInput, env: NodeJS.ProcessEnv) => ChildProcess;
@@ -86,62 +90,8 @@ export function environmentOf(
   return Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined));
 }
 
-function commandOf(input: ExecInput): readonly string[] {
-  return [input.command, ...input.args];
-}
-
-export function timeoutFailure(input: ExecInput): ExecError {
-  return new ExecError({
-    message: `${input.command}: no end after ${String(input.timeout)} ms`,
-    command: commandOf(input),
-    reason: 'timeout',
-  });
-}
-
-export function failureOf(input: ExecInput, thrown: unknown): ExecError {
-  if (thrown instanceof ExecError) return thrown;
-  const missing = errorCode(thrown) === MISSING_PROGRAM;
-  return new ExecError({
-    message: `${input.command}: ${errorMessage(thrown)}`,
-    command: commandOf(input),
-    reason: missing || input.command === '' ? 'not-installed' : 'failed',
-  });
-}
-
-function limitFailure(input: ExecInput): ExecError {
-  return new ExecError({
-    message: `${input.command}: output is larger than ${String(EXEC_OUTPUT_LIMIT)} bytes`,
-    command: commandOf(input),
-    reason: 'failed',
-  });
-}
-
-function hangFailure(input: ExecInput, checkMs: number): ExecError {
-  return new ExecError({
-    message: `${input.command}: hung: no process of its tree changed in ${String(checkMs)} ms`,
-    command: commandOf(input),
-    reason: 'timeout',
-  });
-}
-
-function logFailure(input: ExecInput, thrown: unknown): ExecError {
-  return new ExecError({
-    message: `${input.command}: its log cannot be written: ${errorMessage(thrown)}`,
-    command: commandOf(input),
-    reason: 'failed',
-  });
-}
-
 function supervised(input: ExecInput): boolean {
   return input.gate !== undefined || input.heavy === true;
-}
-
-function stoppedFailure(input: ExecInput): ExecError {
-  return new ExecError({
-    message: `${input.command}: stopped, the run no longer owns its worktree`,
-    command: commandOf(input),
-    reason: 'failed',
-  });
 }
 
 function clockOf(running: Running): Clock {
@@ -255,11 +205,12 @@ function endOrphans(running: Running): void {
 
 async function pipesDone(running: Running): Promise<void> {
   const limit = pipeGraceOf(running);
-  for (let waited = 0; waited < limit && !running.pipesClosed; waited += PIPE_POLL_MS) {
+  const isOpen = (): boolean => !running.pipesClosed && !running.closed;
+  for (let waited = 0; waited < limit && isOpen(); waited += PIPE_POLL_MS) {
     await clockOf(running).sleep(PIPE_POLL_MS);
   }
-  if (running.pipesClosed) return;
-  if (supervised(running.input) && !running.closed) endOrphans(running);
+  if (!isOpen()) return;
+  if (supervised(running.input)) endOrphans(running);
   running.child.stdout?.destroy();
   running.child.stderr?.destroy();
 }
@@ -271,23 +222,38 @@ function isClosed(running: Running): boolean {
 async function ending(running: Running): Promise<number | null> {
   const code = await exiting(running.child);
   running.exited = true;
-  if (isClosed(running)) return code;
   await pipesDone(running);
   running.ended = true;
   return code;
 }
 
+function ignoreError(): void {
+  return undefined;
+}
+
+function freeOnExit(child: ChildProcess, groups: LiveGroups, pid: number): void {
+  child.once('exit', () => {
+    groups.remove(pid);
+  });
+}
+
+function abandon(child: ChildProcess, groups: LiveGroups, pid: number): void {
+  child.removeAllListeners();
+  child.stdout?.removeAllListeners('data');
+  child.stderr?.removeAllListeners('data');
+  child.on('error', ignoreError);
+  freeOnExit(child, groups, pid);
+  child.unref();
+}
+
 function letGo(running: Running): void {
   const { child, host } = running;
-  if (child.pid === undefined) return;
-  if (running.exited) {
-    host.groups.remove(child.pid);
-    return;
-  }
   child.stdin?.destroy();
   child.stdout?.destroy();
   child.stderr?.destroy();
-  child.unref();
+  if (child.pid === undefined) return;
+  if (running.exited) host.groups.remove(child.pid);
+  else abandon(child, host.groups, child.pid);
 }
 
 function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: number): Running {
@@ -316,13 +282,12 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
   if (child.pid !== undefined) host.groups.add(child.pid);
   child.once('exit', () => {
     running.exited = true;
-    const free = running.closed || !supervised(input);
-    if (child.pid !== undefined && free) host.groups.remove(child.pid);
+    if (child.pid !== undefined && !supervised(input)) host.groups.remove(child.pid);
   });
   child.once('close', () => {
     running.pipesClosed = true;
   });
-  child.stdin?.on('error', () => undefined);
+  child.stdin?.on('error', ignoreError);
   child.stdin?.end(input.stdin ?? '');
   return running;
 }
@@ -374,8 +339,9 @@ export async function runChild(
   signal.addEventListener('abort', onAbort, { once: true });
   const polling = input.abort === undefined ? undefined : pollStop(running, input.abort);
   const hanging = input.hang === undefined ? undefined : pollHang(running, input.hang.checkMs);
+  const ended = ending(running);
   try {
-    const code = await Promise.race([ending(running), running.unended.promise]);
+    const code = await Promise.race([ended, running.unended.promise]);
     await running.killer;
     if (running.failure !== undefined) return await Promise.reject(running.failure);
     const output = { code: code ?? 1, stdout: running.stdout, stderr: running.stderr };
@@ -384,6 +350,7 @@ export async function runChild(
   } finally {
     running.closed = true;
     letGo(running);
+    if (running.exited) await ended;
     signal.removeEventListener('abort', onAbort);
     await polling;
     await hanging;

@@ -5,7 +5,7 @@ import { execCall, HOST } from './airlocks/exec-call.ts';
 import { endLiveGroups } from './exec-force.ts';
 import { KILL_GRACE_MS } from '@better-effect/zf-model';
 import type { ExecError, DeniedVariables, Environment } from '@better-effect/zf-model';
-import { timeoutFailure } from './exec-run.ts';
+import { timeoutFailure } from './exec-failures.ts';
 import type { ExecHost } from './exec-run.ts';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 

@@ -1,5 +1,8 @@
 import type { ChildProcess } from 'node:child_process';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
 import { fakeClock, run as runOp, scope } from '@better-effect/kernel';
 import type { FakeClock, Result } from '@better-effect/kernel';
 import type { ExecError } from '@better-effect/zf-model';
@@ -14,6 +17,11 @@ const GRACE = 200;
 const PIPE_GRACE = 50;
 const BOUND = GRACE + PIPE_GRACE;
 const STOP_POLL = 100;
+const PIPE_POLL = 10;
+const EXIT_DELAY = 30;
+const CHUNK_BYTES = 1_048_576;
+const CHUNKS = 64;
+const KEPT_LIMIT = (CHUNKS / 4) * CHUNK_BYTES;
 const LEADER = 4242;
 const INPUT: ExecInput = { command: 'x', args: [], timeout: LIMIT };
 
@@ -51,6 +59,15 @@ function benchOf(answer: 'sent' | 'gone'): Bench {
   return { child, clock, host, signals };
 }
 
+function memoryAfterCollect(): number {
+  setFlagsFromString('--expose-gc');
+  const collect: unknown = runInNewContext('gc');
+  if (typeof collect !== 'function') return unreachable('no gc function');
+  Reflect.apply(collect, undefined, []);
+  const { heapUsed, external } = process.memoryUsage();
+  return heapUsed + external;
+}
+
 async function started(bench: Bench, input: ExecInput) {
   const command = execOf({}, { killGrace: GRACE, host: bench.host })(input);
   const state: Watch = { settled: false, abort: () => undefined };
@@ -73,7 +90,7 @@ async function started(bench: Bench, input: ExecInput) {
   return { running, state };
 }
 
-describe('exec bound: unit tests generated from this BDD description: Given a command that is told to end, When it does not exit, because the runner may not signal it or because no signal ends it, Then the exec returns its failure when the kill grace and the pipe grace are over, closes the pipes and keeps the group in the live list until the exit, and a command that exits earlier ends the exec earlier', () => {
+describe('exec bound: unit tests generated from this BDD description: Given a command that is told to end, When it does not exit, because the runner may not signal it or because no signal ends it, Then the exec returns its failure when the kill grace and the pipe grace are over, closes the pipes, frees the captured output and keeps the group in the live list until the exit, and a command that exits earlier ends the exec earlier', () => {
   it('[ADX-34] a command that may not be signalled and never exits fails as timeout exactly when the kill grace and the pipe grace are over, and its late exit frees its group with no signal (exceptional)', async () => {
     const bench = benchOf('gone');
     const { running, state } = await started(bench, { ...INPUT, gate: 'preflight' });
@@ -127,6 +144,46 @@ describe('exec bound: unit tests generated from this BDD description: Given a co
     expect(state.settled).toBe(true);
     expect(failureOf(await running).reason).toBe('timeout');
     expect(bench.signals).toStrictEqual(['SIGTERM']);
+    expect(bench.host.groups.list()).toStrictEqual([]);
+  });
+
+  it('[ADX-38] a leader that exits just after SIGKILL while a descendant holds the pipes does not keep the log or a timer alive after the exec returns (exceptional)', async () => {
+    const bench = benchOf('sent');
+    const { running, state } = await started(bench, { ...INPUT, logFile: 'gate.log' });
+    await bench.clock.advance(LIMIT);
+    await bench.clock.advance(GRACE + EXIT_DELAY);
+    expect(bench.signals).toStrictEqual(['SIGTERM', 'SIGKILL']);
+    bench.child.emit('exit', null, 'SIGKILL');
+    await bench.clock.advance(PIPE_GRACE - EXIT_DELAY - 1);
+    expect(state.settled).toBe(false);
+    expect(bench.child.stdout?.destroyed).toBe(false);
+    await bench.clock.advance(1 + PIPE_POLL);
+    expect(state.settled).toBe(true);
+    expect(failureOf(await running).reason).toBe('timeout');
+    expect(bench.child.stdout?.destroyed).toBe(true);
+    expect(bench.child.stderr?.destroyed).toBe(true);
+    expect(bench.clock.pending).toStrictEqual([]);
+    expect(bench.host.groups.list()).toStrictEqual([]);
+  });
+
+  it('[ADX-39] a command that never exits keeps only the listener that frees its group, its captured output is released, and a late error of the child crashes nothing (exceptional)', async () => {
+    const bench = benchOf('sent');
+    const { running } = await started(bench, INPUT);
+    const before = memoryAfterCollect();
+    for (let chunk = 0; chunk < CHUNKS; chunk += 1) {
+      bench.child.stdout?.emit('data', Buffer.alloc(CHUNK_BYTES, 'a').toString('utf8'));
+    }
+    expect(memoryAfterCollect() - before).toBeGreaterThan(KEPT_LIMIT);
+    await bench.clock.advance(LIMIT);
+    await bench.clock.advance(BOUND);
+    expect(failureOf(await running).reason).toBe('timeout');
+    expect(memoryAfterCollect() - before).toBeLessThan(KEPT_LIMIT);
+    expect(bench.child.listenerCount('exit')).toBe(1);
+    expect(bench.child.listenerCount('close')).toBe(0);
+    expect(bench.child.stdout?.listenerCount('data')).toBe(0);
+    bench.child.emit('error', new Error('late'));
+    expect(bench.host.groups.list()).toStrictEqual([LEADER]);
+    bench.child.emit('exit', null, 'SIGKILL');
     expect(bench.host.groups.list()).toStrictEqual([]);
   });
 });
