@@ -261,14 +261,14 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(out.kind).toBe('follow-up');
   });
 
-  it('[ADIR-11] a scratch worktree on origin/main in plan: a detached worktree in the scratch folder of the worktrees folder, listed in the run folder, not recorded as the worktree of the run, five commands', async () => {
+  it('[ADIR-11] a scratch worktree on origin/main in plan: a detached worktree in the scratch folder of the worktrees folder, listed in the run folder, not recorded as the worktree of the run, four commands', async () => {
     const b = bed();
     const out = followUp(await answer(b, [{ kind: 'scratch-worktree', base: 'origin/main' }]));
     const path = `${SCRATCH}/plan-12-scratch`;
     expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
       { kind: 'detached', path, commitish: 'origin/main' },
     ]);
-    expect(b.exec.calls).toHaveLength(5);
+    expect(b.exec.calls).toHaveLength(4);
     expect(b.records.map((record) => record.worktree)).toStrictEqual([undefined]);
     expect(out.cause.kind === 'inputs' ? out.cause.scratch?.path : '').toBe(path);
     expect(

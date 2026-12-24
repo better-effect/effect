@@ -90,8 +90,12 @@ export function gateOf(over: {
 
 function readerOf(over: {
   readonly defaultBranch?: ContributeDeps['defaultBranch'];
-}): Pick<ContributeDeps, 'defaultBranch'> | Record<string, never> {
-  return over.defaultBranch === undefined ? {} : { defaultBranch: over.defaultBranch };
+  readonly useLogin?: ContributeDeps['useLogin'];
+}): Pick<ContributeDeps, 'defaultBranch' | 'useLogin'> {
+  return {
+    ...(over.defaultBranch === undefined ? {} : { defaultBranch: over.defaultBranch }),
+    ...(over.useLogin === undefined ? {} : { useLogin: over.useLogin }),
+  };
 }
 
 function settingsOf(settings: string | undefined): Readonly<Record<string, string>> {
@@ -113,6 +117,7 @@ export async function started(
     readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
     readonly restart?: number;
     readonly defaultBranch?: ContributeDeps['defaultBranch'];
+    readonly useLogin?: ContributeDeps['useLogin'];
   } = {},
 ): Promise<Started> {
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';

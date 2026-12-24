@@ -133,10 +133,26 @@ export interface OrderFacts {
   readonly blockers: readonly OrderBlocker[];
   readonly continues: Continuation | null;
 }
+export interface OrderMarkerRow {
+  readonly key: string;
+  readonly text: string;
+}
+export interface OrderPointer {
+  readonly path: string;
+  readonly from: 'diff' | 'issue';
+  readonly ranges: readonly string[];
+  readonly spec?: string;
+  readonly note?: string;
+}
+export interface OrderPackSource {
+  readonly path: string;
+  readonly digest: string;
+}
 export interface OrderInput {
   readonly name: string;
   readonly path: string;
   readonly what: string;
+  readonly bytes?: number;
 }
 export interface GateFinding {
   readonly what: string;
@@ -172,6 +188,7 @@ export interface OrderWorktree {
   readonly detached: boolean;
   readonly baseSha: string;
   readonly behindMain?: number;
+  readonly mergedMain?: string;
 }
 export interface OrderEntry {
   readonly kind: EntryKind;
@@ -188,6 +205,10 @@ export interface WorkOrder {
   readonly repository: string;
   readonly mainClone: string;
   readonly mainSha: string;
+  readonly originMain?: string;
+  readonly markerRows?: readonly OrderMarkerRow[];
+  readonly pack?: readonly OrderPackSource[];
+  readonly pointers?: readonly OrderPointer[];
   readonly issue: { readonly number: number; readonly title: string; readonly url: string };
   readonly state: WorkState;
   readonly round: number | null;

@@ -52,6 +52,7 @@ import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
 import { endAllRetiringRooms } from './wiring-leftovers.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
 import { prepareAheadStepOf } from './wiring-ahead.ts';
+import { sessionChecksOf } from './session-checks.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
 
@@ -111,6 +112,7 @@ function watchStepOf(c: WiringContext): Steps['watchSlot'] {
         worktree: run.worktree?.path,
         runDir: run.runDir,
         telemetry: input.telemetry,
+        ...(input.finishWaits === undefined ? {} : { finishWaits: input.finishWaits }),
       };
       return ctx.use(
         watchSlot(
@@ -216,5 +218,6 @@ export function stepsOf(c: WiringContext): Steps {
     clearIfUsed: (input) => clearIfUsed(c, session, input),
     warmStart: (input) => warmStartOf(c, launch, input),
     ...(prepareAhead === undefined ? {} : { prepareAhead }),
+    ...sessionChecksOf(c),
   };
 }
