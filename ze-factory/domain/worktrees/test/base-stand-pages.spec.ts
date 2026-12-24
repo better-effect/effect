@@ -29,8 +29,8 @@ const moves = (fake: ReturnType<typeof git>): readonly string[] =>
     .filter((call) => call.method === 'standOn')
     .map((call) => JSON.stringify(call.args[0]));
 
-describe('base stand over the process pages: unit tests generated from this BDD description: Given a main clone that is behind and a worker that reads only the process pages there, When the base is stood on, Then the clone stays while the move would change such a page (ADBP-01), it moves when the move changes none and no other run reads the clone (ADBP-02), and a list of changed pages that cannot be read moves nothing (ADBP-03)', () => {
-  it('[ADBP-01] follow with a worker that reads the process pages: the clone stays while the move would change such a page, and it is behind (valid)', async () => {
+describe('base stand over the process pages: unit tests generated from this BDD description: Given a main clone that is behind and a worker that reads only the process pages there, When the base is stood on, Then the clone stays while the move would change such a page (ADBQ-01), it moves when the move changes none and no other run reads the clone (ADBQ-02), and a list of changed pages that cannot be read moves nothing (ADBQ-03)', () => {
+  it('[ADBQ-01] follow with a worker that reads the process pages: the clone stays while the move would change such a page, and it is behind (valid)', async () => {
     const fake = git({
       head: MID,
       changedBy: { [`${MID}..${NEW}`]: ['ai-sdlc/routes/in-red.md'] },
@@ -47,7 +47,7 @@ describe('base stand over the process pages: unit tests generated from this BDD 
     ).toBe(true);
   });
 
-  it('[ADBP-02] follow with a worker that reads the process pages: the clone moves when the move changes no page, and a reader of the whole clone still stops it (valid, invalid)', async () => {
+  it('[ADBQ-02] follow with a worker that reads the process pages: the clone moves when the move changes no page, and a reader of the whole clone still stops it (valid, invalid)', async () => {
     const free = git({ head: MID });
     expect(valueOf(await run(standOnBase(free, { ...INPUT, pages: PAGES }))).mainSha).toBe(NEW);
     expect(moves(free)).toStrictEqual(['"origin/main"']);
@@ -57,7 +57,7 @@ describe('base stand over the process pages: unit tests generated from this BDD 
     expect(moves(read)).toStrictEqual([]);
   });
 
-  it('[ADBP-03] follow and the changed pages cannot be read: the step fails with the git error and moves nothing (exceptional)', async () => {
+  it('[ADBQ-03] follow and the changed pages cannot be read: the step fails with the git error and moves nothing (exceptional)', async () => {
     const fake = git({ head: MID });
     const { changedFiles } = fake;
     let reads = 0;
