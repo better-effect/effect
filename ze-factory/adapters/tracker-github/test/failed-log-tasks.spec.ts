@@ -35,7 +35,7 @@ describe('failed tasks of a CI log: unit tests generated from this BDD descripti
     expect(lines.length).toBeLessThanOrEqual(LIMIT);
   });
 
-  it('[FLT-02] a failed task inside the last lines is there one time, and the log is cut as before (valid)', () => {
+  it('[FLT-02] [regression] a failed task inside the last lines is there one time, and the log is cut as before (valid)', () => {
     const texts = [...noise(600), ...FORMAT, ...noise(50, 'later')];
     const cut = failedLogOf(logOf(texts), LIMIT).split('\n');
     expect(cut).toStrictEqual(texts.slice(-LIMIT).map((text) => row(text)));

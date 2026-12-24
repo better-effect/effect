@@ -77,7 +77,7 @@ describe('input cut: unit tests generated from this BDD description: Given the t
     expect(byteLength('é')).toBe(2);
   });
 
-  it('[WOIC-06] a failed log keeps its last 1200 lines, more than the tracker port gives,, and a line of one megabyte is cut at 2000 characters (exceptional)', () => {
+  it('[WOIC-06] a failed log keeps its last 1200 lines, more than the tracker port gives, and a line of one megabyte is cut at 2000 characters (exceptional)', () => {
     const lines = Array.from({ length: 2000 }, (_unused, at) => `line ${String(at + 1)}`);
     const kept = logTail(lines.join('\n')).split('\n');
     expect(kept).toHaveLength(1200);
