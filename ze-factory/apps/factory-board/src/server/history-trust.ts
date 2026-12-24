@@ -14,3 +14,9 @@ export function isTrustedNode(node: Obj): boolean {
     NO_TRUSTED_LOGINS,
   );
 }
+
+export function isSameRepository(node: Obj, repository: string): boolean {
+  const head = isRecord(node['headRepository']) ? node['headRepository'] : {};
+  const name = text(head['nameWithOwner']);
+  return name !== '' && name.toLowerCase() === repository.toLowerCase();
+}

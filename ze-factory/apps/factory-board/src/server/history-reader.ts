@@ -5,7 +5,7 @@ import { ghCall, issueOfPull } from '@better-effect/tools-pick';
 import { parseMarker, markerKeyOfLine } from '@better-effect/zf-process-rules';
 import { BOARD_CONFIG } from '../config.ts';
 import type { RecordItem, History, Related, Moment } from '../model/history.ts';
-import { isTrustedNode } from './history-trust.ts';
+import { isSameRepository, isTrustedNode } from './history-trust.ts';
 
 const query = `query($owner:String!,$repo:String!,$number:Int!,$endCursor:String){
 repository(owner:$owner,name:$repo){
@@ -47,6 +47,8 @@ login}
 nodes{
 name}
 }
+ authorAssociation headRepository{
+nameWithOwner}
  isInMergeQueue headRefName headRefOid body isDraft mergeable mergeStateStatus reviewDecision closingIssuesReferences(first:100){
 nodes{
 number title state url}
@@ -363,8 +365,8 @@ export function historyItem(pages: unknown): RecordItem | undefined {
             headSha: str(item['headRefOid']),
             draft: item['isDraft'] === true,
             body: str(item['body']),
-            trusted: true,
-            sameRepository: true,
+            trusted: isTrustedNode(item),
+            sameRepository: isSameRepository(item, BOARD_CONFIG.repo),
           })
         : undefined;
     return {

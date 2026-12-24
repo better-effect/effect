@@ -21,9 +21,15 @@ const pull = {
   number: 9,
   state: 'OPEN',
   author: { login: 'sam' },
+  authorAssociation: 'MEMBER',
   url: 'https://github.com/better-effect/effect/pull/9',
   createdAt,
   labels: { nodes: [] },
+  headRefName: 'feature/other',
+  headRefOid: 'abc123',
+  isDraft: false,
+  body: 'Closes #7',
+  headRepository: { nameWithOwner: 'better-effect/effect' },
   closingIssuesReferences: { nodes: [] },
 };
 const pageOf = (item: object, events: readonly unknown[] = []) => [
@@ -47,8 +53,9 @@ const review = (body: string, patch: object = {}) => ({
 });
 const momentOf = (events: readonly unknown[], item: object = issue) =>
   historyItem(pageOf(item, events))?.events[1];
+const inferredOf = (patch: object) => historyItem(pageOf({ ...pull, ...patch }))?.inferred;
 
-describe('history reader trust: unit tests are generated from this BDD description: Given an issue comment or a pull request review read from GitHub with its author association, When the reader builds the journey, Then a marker or a known key shows as work only for an owner, member or collaborator, and an outsider or a missing association shows as a plain comment', () => {
+describe('history reader trust: unit tests are generated from this BDD description: Given an issue comment, a pull request review or a pull request read from GitHub with its author association and head repository, When the reader builds the journey, Then a marker or a known key shows as work only for an owner, member or collaborator, an outsider or a missing association shows as a plain comment, and a pull request without a closing reference is joined to an issue only from the same repository and with a trusted author or the issue branch', () => {
   it('[FHT-01] a CLAIM comment of a MEMBER shows as a reservation of the worker named in the marker (valid)', () => {
     const moment = momentOf([comment(CLAIM, { authorAssociation: 'MEMBER' })]);
     expect(moment?.action).toBe('Reserved red');
@@ -114,5 +121,35 @@ describe('history reader trust: unit tests are generated from this BDD descripti
     expect(
       momentOf([comment(CLAIM, { authorAssociation: 'MEMBER', author: null })])?.marker,
     ).toBeUndefined();
+  });
+
+  it('[FHT-10] a same-repository pull of a trusted author with a closing line and no GitHub reference is linked to that issue (valid)', () => {
+    expect(inferredOf({})).toBe(7);
+  });
+
+  it('[FHT-11] a pull from a fork is not linked to an issue even for a MEMBER author or the issue branch name (invalid)', () => {
+    const fork = { headRepository: { nameWithOwner: 'mallory/effect' } };
+    expect(inferredOf(fork)).toBeUndefined();
+    expect(inferredOf({ ...fork, headRefName: 'issue-7' })).toBeUndefined();
+  });
+
+  it('[FHT-12] a pull with no head repository or a deleted fork is not linked (exceptional)', () => {
+    expect(inferredOf({ headRepository: null })).toBeUndefined();
+    expect(inferredOf({ headRepository: undefined })).toBeUndefined();
+  });
+
+  it('[FHT-13] a same-repository pull of an outsider on an unrelated branch is not linked, and is linked on the issue branch (invalid and valid)', () => {
+    expect(inferredOf({ authorAssociation: 'NONE' })).toBeUndefined();
+    expect(inferredOf({ authorAssociation: 'NONE', headRefName: 'issue-7' })).toBe(7);
+  });
+
+  it('[FHT-14] a pull with no association is untrusted, and the repository name is compared without regard to case (exceptional and valid)', () => {
+    expect(inferredOf({ authorAssociation: undefined })).toBeUndefined();
+    expect(inferredOf({ headRepository: { nameWithOwner: 'Better-Effect/Effect' } })).toBe(7);
+  });
+
+  it('[FHT-15] a pull whose body has no closing line is not linked and an issue is never given an inferred link (invalid)', () => {
+    expect(inferredOf({ body: 'no link' })).toBeUndefined();
+    expect(historyItem(pageOf(issue))?.inferred).toBeUndefined();
   });
 });
