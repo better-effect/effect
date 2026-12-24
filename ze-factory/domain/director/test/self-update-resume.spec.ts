@@ -41,7 +41,12 @@ interface World {
   readonly driven: Driven;
 }
 
-function worldOf(stand: BaseStand, check: CodeCheck, over: Partial<Steps> = {}): World {
+function worldOf(
+  stand: BaseStand,
+  check: CodeCheck,
+  over: Partial<Steps> = {},
+  leaseUntil = '2026-12-19T10:00:00Z',
+): World {
   const plan = samplePlan({ config: sampleConfig() });
   const ref = { stand, check };
   const slots = ['w-1', 'w-2'].map((slot, index) =>
@@ -53,7 +58,7 @@ function worldOf(stand: BaseStand, check: CodeCheck, over: Partial<Steps> = {}):
         issue: 7 + index,
         runId: `octo/mbp/${slot}@20261218T100000Z`,
         claimCommentId: 70 + index,
-        leaseUntil: '2026-12-19T10:00:00Z',
+        leaseUntil,
       }),
     }),
   );
@@ -140,6 +145,24 @@ describe('self update as a resume: unit tests generated from this BDD descriptio
     world.check = GOOD;
     await driven.until(() => driven.end() !== undefined, 3 * WAIT_TICKS);
     expect(driven.end()).toMatchObject({ exit: 76, moveTo: NEW });
+  });
+
+  it('[ADSU-49] the stop beats a claim that has less than 20 minutes left, because the install and the start of the new code can take more than 15 (valid)', async () => {
+    const beaten = { kind: 'beaten', leaseUntil: '2026-12-18T11:00:00Z' } as const;
+    const handle: ReturnType<Steps['startBeat']> = {
+      beatNow: () => done(beaten),
+      ownership: () => 'verified',
+      stop: () => undefined,
+    };
+    const world = worldOf(
+      pending('ze-factory/a.ts'),
+      GOOD,
+      { startBeat: () => handle },
+      '2026-12-18T10:28:30Z',
+    );
+    const { driven, parts } = world;
+    expect(await driven.until(() => driven.end() !== undefined, WAIT_TICKS + 10)).toBe(true);
+    expect(eventsOf(parts, 'resume-stopped')[0]?.detail).toMatchObject({ beaten: 2, runs: 2 });
   });
 
   it('[ADSU-28] a clone with changed files is never checked and never restarted (exceptional)', async () => {
