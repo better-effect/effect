@@ -170,7 +170,11 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     const latest = latestOf(state, job);
     state = start(state, job.id);
     windows.close(job.group, job.slot);
-    windows.keep(job.group, unusedOf(job.group), now);
+    const reruns = state.waiting.filter(
+      (other) => other.group === job.group && other.follows === true,
+    );
+    const wanted = reruns.map((other) => other.slot);
+    windows.keep(job.group, unusedOf(job.group), now, wanted);
     if (job.group === 'long' && job.follows !== true) lastLongStart = now;
     emit(
       job,

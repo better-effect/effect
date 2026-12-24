@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import type { StateError } from '@better-effect/zf-model';
 import type { HeavyLanes } from '@better-effect/zf-ports';
 import { fakeLog } from '@better-effect/zf-testkit';
 import { memoryLanes } from '../src/memory-lanes.ts';
@@ -49,14 +50,27 @@ function preflight(slot: string, follows = false): HeavyRequest {
   };
 }
 
-function rigOf(maxPassed?: number, width = 1, shortLanes: HeavyLanes = memoryLanes(SHORT_LANES)) {
+function rigOf(
+  maxPassed?: number,
+  width = 1,
+  shortLanes: HeavyLanes = memoryLanes(SHORT_LANES),
+  askMs = 0,
+) {
   const clock = fakeClock();
   const log = fakeLog();
+  const longLanes = memoryLanes(width);
+  const slowLanes: HeavyLanes = {
+    take: (holder) =>
+      op<{ errors: StateError }>('slow-take')(async (ctx) => {
+        await clock.sleep(askMs);
+        return ctx.use(longLanes.take(holder));
+      }),
+  };
   const queue = heavyQueue(
     {
       clock,
       log,
-      lanes: memoryLanes(width),
+      lanes: askMs > 0 ? slowLanes : longLanes,
       shortLanes,
       pid: 10,
       home: '/h',
@@ -154,7 +168,7 @@ function added(state: QueueState, request: HeavyRequest) {
   return { state: entered.state, job: entered.job };
 }
 
-describe('no job starves in the heavy queue: unit tests generated from this BDD description: Given slots whose models ask for one command after the other with the flag follows, as in the live run of 2026-12-24, When a newly claimed slot queues the first step of its prepare, Then at most a fixed number of later jobs may start before it, a short lane never stays empty for a slot that might come back, a background job has the same bound, a job that was passed too often also takes a lane that a follow window holds, a job whose own slot runs is not counted as passed, an overdue job that takes a reserved lane uses that reservation up, so the reservations never exceed the lanes, while an overdue job can start no job that is not overdue asks for a lane, so another runner that holds lanes does not make it wait longer, an overdue job that leaves the queue holds nobody back, and the start event tells the kind, the label and how often the job was passed (HVQ-100 to HVQ-113)', () => {
+describe('no job starves in the heavy queue: unit tests generated from this BDD description: Given slots whose models ask for one command after the other with the flag follows, as in the live run of 2026-12-24, When a newly claimed slot queues the first step of its prepare, Then at most a fixed number of later jobs may start before it, a short lane never stays empty for a slot that might come back, a background job has the same bound, a job that was passed too often also takes a lane that a follow window holds, a job whose own slot runs is not counted as passed, an overdue job that takes a reserved lane uses that reservation up, so the reservations never exceed the lanes, and the first reservation to end is one that no rerun waits for, while an overdue job can start no job that is not overdue asks for a lane, so another runner that holds lanes does not make it wait longer, an overdue job that leaves the queue holds nobody back, and the start event tells the kind, the label and how often the job was passed (HVQ-100 to HVQ-113 and HVQ-128)', () => {
   it('[HVQ-121] a room prepare starts within two minutes while eight slots keep the three short lanes full with commands that follow (valid)', async () => {
     const rig = rigOf();
     const team = busyTeam(rig);
@@ -288,6 +302,25 @@ describe('no job starves in the heavy queue: unit tests generated from this BDD 
     expect(rig.startsOf('a')).toHaveLength(2);
     await rig.pass(5 * SECOND);
     await Promise.all([other, rerun]);
+  });
+
+  it('[HVQ-128] with both long lanes kept for two slots an overdue preflight that takes its lane first ends the window that no rerun waits for, so the waiting rerun of the older window starts beside it (exceptional)', async () => {
+    const rig = rigOf(1, 2, memoryLanes(SHORT_LANES), SECOND);
+    const jobs = [
+      run(rig.queue.run(preflight('a'), NEVER, rig.sleeping(SECOND))),
+      run(rig.queue.run(preflight('b'), NEVER, rig.sleeping(2 * SECOND))),
+    ];
+    await rig.pass(4 * SECOND);
+    jobs.push(run(rig.queue.run(preflight('c'), NEVER, rig.sleeping(8 * SECOND))));
+    await rig.pass(POLL);
+    jobs.push(run(rig.queue.run(preflight('b', true), NEVER, rig.sleeping(STEP))));
+    await passFinely(rig, SECOND + 2 * STEP);
+    expect([rig.startsOf('b').length, rig.startsOf('c').length]).toStrictEqual([2, 0]);
+    jobs.push(run(rig.queue.run(preflight('a', true), NEVER, rig.sleeping(SECOND))));
+    await rig.pass(3 * SECOND);
+    expect([rig.startsOf('c').length, rig.startsOf('a').length]).toStrictEqual([1, 2]);
+    await rig.pass(WINDOW + 8 * SECOND);
+    await Promise.all(jobs);
   });
 
   it('[HVQ-111] with one lane left by another runner an overdue job gets the next free lane although later jobs poll first after each release (valid)', async () => {

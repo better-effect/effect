@@ -173,6 +173,16 @@ export function openWindow(w: World, job: Job): void {
   w.sides.long.windows = [...others, { slot: job.slot, until: w.clock.now() + w.rules.windowMs }];
 }
 
+function hasRerun(w: World, group: HeavyGroup, slot: string): boolean {
+  return w.jobs.some(
+    (job) =>
+      job.group === group &&
+      job.slot === slot &&
+      job.follows &&
+      (job.phase === 'waiting' || job.phase === 'asking'),
+  );
+}
+
 export function begin(w: World, job: Job): void {
   job.phase = 'running';
   job.began = true;
@@ -186,7 +196,10 @@ export function begin(w: World, job: Job): void {
   }
   const side = w.sides[job.group];
   const left = liveWindows(w, job.group).filter((window) => window.slot !== job.slot);
-  side.windows = left.slice(Math.max(0, left.length - unusedLanes(w, job.group)));
+  const unused = left.filter((window) => !hasRerun(w, job.group, window.slot));
+  const byNeed = [...unused, ...left.filter((window) => !unused.includes(window))];
+  const dropped = byNeed.slice(0, Math.max(0, left.length - unusedLanes(w, job.group)));
+  side.windows = left.filter((window) => !dropped.includes(window));
   if (!job.follows) side.lastFreshStart = job.askedAt;
 }
 
