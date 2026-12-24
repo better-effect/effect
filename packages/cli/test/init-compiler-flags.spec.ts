@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -61,10 +62,9 @@ describe('[init-compiler-flags] the effective compiler flags of a project folder
     const dir = await makeProject({ ...SOURCE, [TSCONFIG]: '{ "compilerOptions": ' });
     const read = readCompilerFlags(dir);
     expect(read.kind).toBe('unreadable');
-    if (read.kind === 'unreadable') {
-      expect(read.message).not.toBe('');
-      expect(read.file).toBe(join(dir, TSCONFIG));
-    }
+    ok(read.kind === 'unreadable');
+    expect(read.message).not.toBe('');
+    expect(read.file).toBe(join(dir, TSCONFIG));
   });
 
   it('[IF-7] an extends that cannot be resolved gives unreadable', async () => {

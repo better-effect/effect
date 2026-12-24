@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { run, ok, err } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { MEMORY_BIN, MEMORY_HOME, memorySetup } from '@better-effect/zf-harness-contract/testkit';
@@ -93,8 +94,8 @@ describe('opencode otel: unit tests generated from this BDD description: Given t
     for (const rows of ['empty', 'broken'] as const) {
       const [source] = opencodeTelemetry.sources({ HOME: '/nowhere' }, filesOf(rows));
       expect(source).toBeDefined();
-      if (source !== undefined)
-        expect(await run(source(0))).toStrictEqual({ kind: 'ok', value: [] });
+      assert(source !== undefined);
+      expect(await run(source(0))).toStrictEqual({ kind: 'ok', value: [] });
     }
   });
 

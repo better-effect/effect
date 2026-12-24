@@ -29,6 +29,10 @@ function abortFromHere(controller: AbortController): Error {
   return created;
 }
 
+function prototypeOf(value: unknown): unknown {
+  return value === null || value === undefined ? value : Object.getPrototypeOf(value);
+}
+
 describe('core/outcome', () => {
   it('[B-Cause-coreconc01-01] a returned value is the ok outcome', async () => {
     const outcome = await settledPlain(returning(42));
@@ -68,11 +72,9 @@ describe('core/outcome', () => {
       expect(outcome.kind).toBe('defect');
       expect(defectOf(outcome)).toBe(thrown);
       expect(Object.keys(outcome)).toStrictEqual(['kind', 'defect']);
-      if (thrown instanceof Error) {
-        expect(stackOf(thrown)).toBe(stackBefore);
-        expect(thrown instanceof AggregateError).toBe(false);
-        expect(Object.getPrototypeOf(defectOf(outcome))).toBe(Object.getPrototypeOf(thrown));
-      }
+      expect(stackOf(thrown)).toBe(stackBefore);
+      expect(thrown instanceof AggregateError).toBe(false);
+      expect(prototypeOf(defectOf(outcome))).toBe(prototypeOf(thrown));
     });
   }
 
@@ -173,13 +175,9 @@ describe('core/outcome', () => {
       expect(typeof o).toBe('object');
       expect(o).not.toBeNull();
       expect(log).toStrictEqual([branch]);
-      if (branch === 'defect') {
-        expect(seen[0]).toBeInstanceOf(Error);
-        const first = seen[0];
-        expect(first instanceof Error ? first.message : undefined).toBe('E');
-      } else {
-        expect(seen).toStrictEqual([data]);
-      }
+      const expectedSeen = [branch === 'defect' ? 'E' : data];
+      expect(seen[0] instanceof Error).toBe(branch === 'defect');
+      expect(seen.map((v) => (v instanceof Error ? v.message : v))).toStrictEqual(expectedSeen);
     });
   }
 

@@ -95,12 +95,11 @@ describe('core/transform', () => {
         ),
         {},
       );
-      if (row.fixed) {
-        expect(result).toStrictEqual({ kind: 'ok', value: 'fixed' });
-      } else {
-        expect(result.kind).toBe('failure');
-        expect(result.kind === 'failure' ? result.error : undefined).toBe(row.failure);
-      }
+      expect(result).toStrictEqual(
+        row.fixed ? { kind: 'ok', value: 'fixed' } : { kind: 'failure', error: row.failure },
+      );
+      const passedOn = row.fixed ? undefined : row.failure;
+      expect(result.kind === 'failure' ? result.error : undefined).toBe(passedOn);
     });
   }
 
@@ -199,9 +198,7 @@ describe('core/transform', () => {
       expect(onFailure.calls).toHaveLength(failed ? 1 : 0);
       expect(onSuccess.calls).toHaveLength(1);
       expect(onSuccess.calls[0]?.length).toBe(1);
-      if (failed) {
-        expect(onFailure.calls[0]?.length).toBe(1);
-      }
+      expect(onFailure.calls[0]?.length).toBe(failed ? 1 : undefined);
     });
   }
 

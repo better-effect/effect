@@ -913,11 +913,8 @@ describe('finish: invalid input and refusals', () => {
         bench.git.calls.some((call) => call.method === 'removeWorktree'),
         outcome,
       ).toBe(false);
-      if (outcome === 'completed') {
-        expect(bodies(bench).at(-1)).toContain(
-          'worktree kept: /work/wt (1 ignored files are not committed)',
-        );
-      }
+      const kept = 'worktree kept: /work/wt (1 ignored files are not committed)';
+      expect(outcome !== 'completed' || bodies(bench).at(-1)?.includes(kept)).toBe(true);
     }
     const clean = await started(
       completedSeed({ git: { ignored: { [WORKTREE]: ['node_modules/', 'dist/', '.nx/'] } } }),

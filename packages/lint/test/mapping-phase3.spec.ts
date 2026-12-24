@@ -47,9 +47,9 @@ describe('mapping table [phase3]', () => {
     expect(GROUP_IDS.size).toBe(103);
     for (const entry of MAPPING) {
       expect(GROUP_IDS.has(entry.group) || entry.group === IMPORT_LEVEL, entry.key).toBe(true);
-      if (entry.rule !== 'migrate-imports') {
-        expect(entry.group, `${entry.key} needs a real group`).not.toBe(IMPORT_LEVEL);
-      }
+    }
+    for (const entry of MAPPING.filter((found) => found.rule !== 'migrate-imports')) {
+      expect(entry.group, `${entry.key} needs a real group`).not.toBe(IMPORT_LEVEL);
     }
   });
 

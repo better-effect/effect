@@ -319,9 +319,8 @@ describe('saveThenRemoveScratch: unit tests generated from this BDD description.
       const git = worldOf({ rawReal: item.rawReal });
       const outcome = await saved(git);
       expect(outcome.kind, name).toBe(item.kind);
-      if (item.kind === 'kept') {
-        expect(outcome.kind === 'kept' ? outcome.reason : '', name).toContain(item.path);
-      }
+      const part = item.kind === 'kept' ? item.path : '';
+      expect(outcome.kind === 'kept' ? outcome.reason : '', name).toContain(part);
     }
   });
 

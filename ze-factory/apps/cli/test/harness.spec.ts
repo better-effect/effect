@@ -686,7 +686,8 @@ describe('harness: unit tests generated from this BDD description: Given the com
     for (const harness of list) {
       expect(await valueOf(harness.install.installed())).toBeUndefined();
       expect(await valueOf(harness.auth.loginKind())).toBe('unknown');
-      if (harness.id !== 'claude') expect(await valueOf(harness.models.list())).toStrictEqual([]);
+      const models = harness.id === 'claude' ? [] : await valueOf(harness.models.list());
+      expect(models).toStrictEqual([]);
     }
   });
 

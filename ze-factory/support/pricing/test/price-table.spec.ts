@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -108,31 +109,25 @@ describe('price table: unit tests generated from this BDD description: Given a p
     const missing = path.join(tmpdir(), 'zf-pricing-no-such-folder', 'prices.json');
     const gone = readPrices(missing);
     expect(gone.kind).toBe('failure');
-    if (gone.kind === 'failure') {
-      expect(gone.error.message).toContain(`the price table ${missing} cannot be read: `);
-    }
+    ok(gone.kind === 'failure');
+    expect(gone.error.message).toContain(`the price table ${missing} cannot be read: `);
     const bad = fileOf('{not json');
     const broken = readPrices(bad);
     expect(broken.kind).toBe('failure');
-    if (broken.kind === 'failure') {
-      expect(broken.error.message).toContain(`the price table ${bad} cannot be read: `);
-    }
+    ok(broken.kind === 'failure');
+    expect(broken.error.message).toContain(`the price table ${bad} cannot be read: `);
     const undated = fileOf(
       JSON.stringify({ models: { m: { input: 1, cachedInput: 0, output: 2 } } }),
     );
     const refused = readPrices(undated);
     expect(refused.kind).toBe('failure');
-    if (refused.kind === 'failure') {
-      expect(refused.error.message).toBe(`the price table ${undated} has no checked date`);
-    }
+    ok(refused.kind === 'failure');
+    expect(refused.error.message).toBe(`the price table ${undated} has no checked date`);
     const rated = fileOf(JSON.stringify({ checked: '2026-12-21', models: { m: { input: 1 } } }));
     const norates = readPrices(rated);
     expect(norates.kind).toBe('failure');
-    if (norates.kind === 'failure') {
-      expect(norates.error.message).toBe(
-        `the price table ${rated} has a model with no valid rates`,
-      );
-    }
+    ok(norates.kind === 'failure');
+    expect(norates.error.message).toBe(`the price table ${rated} has a model with no valid rates`);
     const good = readPrices(fileOf(JSON.stringify(TABLE)));
     expect(good.kind).toBe('ok');
   });

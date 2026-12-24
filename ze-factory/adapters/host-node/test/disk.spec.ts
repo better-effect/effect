@@ -43,8 +43,7 @@ describe('disk: unit tests generated from this BDD description: Given the direct
     for (const odd of ['', 'a\u0000b', '../../no-such-folder-here']) {
       const result = await runOp(filesOf().freeBytes(odd));
       expect(result.kind).toBe('ok');
-      if (result.kind === 'ok' && result.value !== undefined)
-        expect(result.value).toBeGreaterThan(0);
+      expect(result.kind !== 'ok' || result.value === undefined || result.value > 0).toBe(true);
     }
   });
 });

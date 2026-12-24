@@ -113,7 +113,9 @@ describe('the frozen-paths gate on a real repository: unit tests generated from 
     async () => {
       const w = world(root);
       mainMoves(w, SPEC, withLine(0, 'main line 1'));
-      expect(() => sh(w.main, 'merge', '--no-ff', '-q', '-m', 'merge main', 'main')).toThrow();
+      expect(() => sh(w.main, 'merge', '--no-ff', '-q', '-m', 'merge main', 'main')).toThrow(
+        'Command failed: git merge --no-ff -q -m merge main main',
+      );
       put(w.main, SPEC, withLine(0, 'resolved line 1'));
       sh(w.main, 'add', SPEC);
       sh(w.main, 'commit', '-q', '-m', 'merge main');

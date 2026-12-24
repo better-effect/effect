@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { run, ok, err } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { MEMORY_BIN, MEMORY_HOME, memorySetup } from '@better-effect/zf-harness-contract/testkit';
@@ -58,8 +59,8 @@ describe('grok otel: unit tests generated from this BDD description: Given the G
     for (const found of ['none', 'broken'] as const) {
       const [source] = grokTelemetry.sources({ HOME: '/nowhere' }, filesOf(found));
       expect(source).toBeDefined();
-      if (source !== undefined)
-        expect(await run(source(0))).toStrictEqual({ kind: 'ok', value: [] });
+      assert(source !== undefined);
+      expect(await run(source(0))).toStrictEqual({ kind: 'ok', value: [] });
     }
   });
 

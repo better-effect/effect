@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { isRunID, serialLock } from '@better-effect/zf-model';
@@ -219,7 +220,8 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
     const { git, files, lock } = made({}, HOOKED, exec);
     const out = valueOf(await run(makeAhead({ git, lock, files, exec }, inputOf())));
     expect(out.kind).toBe('failed');
-    if (out.kind === 'failed') expect(out.removed).toBe(true);
+    ok(out.kind === 'failed');
+    expect(out.removed).toBe(true);
     const removals = git.calls.filter((call) => call.method === 'removeWorktree');
     expect(removals.map((call) => call.args)).toStrictEqual([[PATH, false]]);
   });
@@ -267,10 +269,9 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
     const records: WorktreeRecord[] = [];
     const out = valueOf(await run(adoptAhead(git, serialLock(), adoptInput(records))));
     expect(out.kind).toBe('made');
-    if (out.kind === 'made') {
-      expect(out.fresh).toBe(true);
-      expect(out.made.record.madeByThisRun).toBe(true);
-    }
+    ok(out.kind === 'made');
+    expect(out.fresh).toBe(true);
+    expect(out.made.record.madeByThisRun).toBe(true);
     expect(git.calls.find((call) => call.method === 'markWorktree')?.args).toStrictEqual([
       PATH,
       SLOT_RUN,
@@ -284,7 +285,8 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
     const git = readyGit({ heads: { [PATH]: MOVED } });
     const out = valueOf(await run(adoptAhead(git, serialLock(), adoptInput())));
     expect(out.kind).toBe('made');
-    if (out.kind === 'made') expect(out.fresh).toBe(false);
+    ok(out.kind === 'made');
+    expect(out.fresh).toBe(false);
   });
 
   it('[ADAH-14] adopting gives none and writes no mark when the mark changed, the instance differs, a process works inside, an operation runs, the status is dirty or the branch differs (invalid)', async () => {
@@ -318,7 +320,8 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
     const records: WorktreeRecord[] = [];
     const out = valueOf(await run(adoptAhead(git, serialLock(), adoptInput(records))));
     expect(out.kind).toBe('failed');
-    if (out.kind === 'failed') expect(out.record.path).toBe(PATH);
+    ok(out.kind === 'failed');
+    expect(out.record.path).toBe(PATH);
     expect(records).toHaveLength(1);
     const unread = readyGit();
     unread.failNext('readWorktreeMark', 'cannot read');

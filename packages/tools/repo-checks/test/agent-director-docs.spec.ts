@@ -363,7 +363,9 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     for (const required of REQUIRED_INPUTS) {
       for (const key of required.markers) {
         expect(keys.has(key)).toBe(true);
-        if (key !== 'verdict-approved') expect(section).toContain(`tracker.markers:${key}`);
+      }
+      for (const key of required.markers.filter((marker) => marker !== 'verdict-approved')) {
+        expect(section).toContain(`tracker.markers:${key}`);
       }
     }
   });

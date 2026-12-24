@@ -2,6 +2,7 @@ import { run } from '@better-effect/kernel';
 import { fakeHarness, registryContractCases } from '@better-effect/zf-harness-contract/testkit';
 import type { HarnessFactory } from '@better-effect/zf-harness-contract';
 import { NO_DENIED } from '@better-effect/zf-model';
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import {
   deniedOfFactories,
@@ -83,10 +84,9 @@ describe('registry: unit tests generated from this BDD description: Given the fa
   it('[ZFR-04] a duplicate id is a CheckFailed that names the id, and an empty list gives no plugin (exceptional)', () => {
     const duplicate = pluginsOf(probeHost(), [DENYING, DENYING]);
     expect(duplicate.kind).toBe('failure');
-    if (duplicate.kind === 'failure') {
-      expect(duplicate.error.name).toBe('CheckFailed');
-      expect(duplicate.error.message).toBe('the harness id pi is registered twice');
-    }
+    ok(duplicate.kind === 'failure');
+    expect(duplicate.error.name).toBe('CheckFailed');
+    expect(duplicate.error.message).toBe('the harness id pi is registered twice');
     expect(pluginsOf(probeHost(), [])).toStrictEqual({ kind: 'ok', value: [] });
   });
 

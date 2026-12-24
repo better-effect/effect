@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { asRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
@@ -75,10 +76,9 @@ describe('isCallNode', () => {
   it('[NG-8] isCallNode accepts a call and narrows its callee and arguments', () => {
     const call = recordOf(parse('f(a, b);'), 'CallExpression');
     expect(isCallNode(call)).toBe(true);
-    if (isCallNode(call)) {
-      expect(call.callee['name']).toBe('f');
-      expect(call.arguments.map((argument) => argument['name'])).toStrictEqual(['a', 'b']);
-    }
+    ok(isCallNode(call));
+    expect(call.callee['name']).toBe('f');
+    expect(call.arguments.map((argument) => argument['name'])).toStrictEqual(['a', 'b']);
   });
 
   it('[NG-9] isCallNode rejects a member read, a call without a callee node and null', () => {

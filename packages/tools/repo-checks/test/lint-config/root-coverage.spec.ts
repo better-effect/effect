@@ -178,17 +178,17 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
     for (const id of GROUP_B) {
       const settings = rootSettingsOf(id);
       expect(settings.length > 0, `${id} has root settings`).toBe(true);
-      if (GROUP_B_COPIED.includes(id)) {
-        expect(settings, `${id} copies its changed settings`).toStrictEqual(
-          asRoot(changedSettingsOf(id)),
-        );
-      }
       for (const setting of lastPerFiles(settings)) {
         expect(
           entryAt('oxlint', id, setting.files),
           `${id} at ${JSON.stringify(setting.files ?? null)}`,
         ).toStrictEqual(entryOf(setting));
       }
+    }
+    for (const id of GROUP_B.filter((entry) => GROUP_B_COPIED.includes(entry))) {
+      expect(rootSettingsOf(id), `${id} copies its changed settings`).toStrictEqual(
+        asRoot(changedSettingsOf(id)),
+      );
     }
     for (const id of MIGRATE_OXLINT) {
       const settings = rootSettingsOf(id);

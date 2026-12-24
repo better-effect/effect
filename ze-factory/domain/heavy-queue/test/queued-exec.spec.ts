@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_CLOCK, fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -433,6 +434,7 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     );
     const done = await run(wrapped(input('pnpm', ['install'])));
     expect(done.kind).toBe('failure');
-    if (done.kind === 'failure') expect(done.error.message).toBe(DROPPED_TEXT);
+    ok(done.kind === 'failure');
+    expect(done.error.message).toBe(DROPPED_TEXT);
   });
 });

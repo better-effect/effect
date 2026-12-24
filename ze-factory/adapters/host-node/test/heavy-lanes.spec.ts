@@ -176,7 +176,8 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     expect(result.kind).toBe('failure');
     const taken = await take();
     rmSync(laneFile(0));
-    if (taken !== undefined) expect((await runOp(taken.release())).kind).toBe('ok');
+    const released = taken === undefined ? 'ok' : (await runOp(taken.release())).kind;
+    expect(released).toBe('ok');
   });
 
   it('[HLN-09] a liveness check is the only thing that looks at a pid, and it gets the pid of the holder (valid)', async () => {

@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { airlock } from '../src/airlock.ts';
 import { run } from '../src/run.ts';
@@ -5,7 +6,7 @@ import { NamedError } from '../src/named-error.ts';
 import { abortController } from './support/abort-controller.ts';
 import { deferred } from './support/deferred.ts';
 import { abortListenerCount } from './support/listeners.ts';
-import { flush, flushAll, spy, untilAborted } from './support/ops.ts';
+import { failureOf, flush, flushAll, spy, untilAborted } from './support/ops.ts';
 import { collectUnhandled, settledProbe } from './support/unhandled.ts';
 
 class QueryFailed extends NamedError('QueryFailed')<{ cause: unknown }> {}
@@ -140,11 +141,11 @@ describe('core/airlock', () => {
         gate.reject(late);
         const outcome = await running;
         expect(outcome.kind).toBe('failure');
-        if (outcome.kind === 'failure') {
-          expect(outcome.error).toBeInstanceOf(QueryFailed);
-          expect(Object.is(outcome.error.cause, late)).toBe(true);
-          expect(outcome.errors).toEqual([reason]);
-        }
+        const error = failureOf(outcome);
+        expect(error).toBeInstanceOf(QueryFailed);
+        expect(Object.is(error.cause, late)).toBe(true);
+        ok(outcome.kind === 'failure');
+        expect(outcome.errors).toEqual([reason]);
         expect(classify.calls).toHaveLength(1);
       });
       expect(seen).toEqual([]);

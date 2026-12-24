@@ -122,12 +122,12 @@ describe('shipped prices: unit tests generated from this BDD description: Given 
     expect(claude.length).toBeGreaterThan(0);
     for (const [model, row] of claude) {
       expect([model, row.cacheWrite]).toStrictEqual([model, row.input * 1.25]);
-      if (row.longContext !== undefined) {
-        expect([model, row.longContext.cacheWrite]).toStrictEqual([
-          model,
-          row.longContext.input * 1.25,
-        ]);
-      }
+    }
+    const longRows = claude.flatMap(([model, row]) =>
+      row.longContext === undefined ? [] : [{ model, long: row.longContext }],
+    );
+    for (const { model, long } of longRows) {
+      expect([model, long.cacheWrite]).toStrictEqual([model, long.input * 1.25]);
     }
   });
   it('[PRC-F1] a family name is priced like the newest exact id of its family, and an exact id keeps its own row (valid)', () => {
