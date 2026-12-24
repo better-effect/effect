@@ -45,7 +45,7 @@ function settingsOf(words: readonly string[]): Readonly<Record<string, unknown>>
     : {};
 }
 
-describe('claude bare start: unit tests generated from this BDD description: Given the start input of a work order or of a text reply and the home of the person, When Claude Code builds its start command and its start environment, Then a work order turns off the skills, the slash commands, the hooks, the MCP servers, the claude.ai connectors and the auto memory and reads the user and project settings (CLB-01), a text reply reads the user settings only (CLB-02), the CLAUDE.md and the rules of each Claude home are excluded once (CLB-03), the start adds no environment variable and uses neither --bare nor --safe-mode nor a key (CLB-04), the notice says what stays (CLB-05), a home with a quote or a blank config folder still gives one valid settings word (CLB-06), and every start, also one of an unusual home, turns off the prompt suggestions, because each one is a hidden call that reads the whole context again (CLB-08)', () => {
+describe('claude bare start: unit tests generated from this BDD description: Given the start input of a work order or of a text reply and the home of the person, When Claude Code builds its start command and its start environment, Then a work order turns off the skills, the slash commands, the hooks, the MCP servers, the claude.ai connectors and the auto memory and reads the user and project settings (CLB-01), a text reply reads the user settings only (CLB-02), the CLAUDE.md and the rules of each Claude home are excluded once (CLB-03), the start adds no environment variable and uses neither --bare nor --safe-mode nor a key (CLB-04), the notice says what stays (CLB-05), a home with a quote or a blank config folder still gives one valid settings word (CLB-06), and every start, also one of an unusual home, turns off the prompt suggestions, because each one is a hidden call that reads the whole context again (CLB-08), and a confined text reply cannot write outside its folders, also when the user settings allow every write (CLB-09)', () => {
   const claude = claudeHarness(hostOf({}, '/home/kit'));
 
   it('[CLB-01] a work order turns off the user customizations and keeps the user and project settings (valid)', () => {
@@ -79,7 +79,7 @@ describe('claude bare start: unit tests generated from this BDD description: Giv
       confine: true,
       readOnly: ['/main', '/main/.git', '/main', 'relative'],
     };
-    expect(settingsOf(claude.session.startCommand(input(confined)))['permissions']).toStrictEqual({
+    expect(settingsOf(claude.session.startCommand(input(confined)))['permissions']).toMatchObject({
       allow: ['Read(//main/**)', 'Read(//main/.git/**)'],
     });
     expect(claudeReadRules({ ...confined, confine: false })).toStrictEqual([]);
@@ -87,6 +87,19 @@ describe('claude bare start: unit tests generated from this BDD description: Giv
     expect(claudeReadRules({ ...REPLY, confine: true })).toStrictEqual([]);
     expect(settingsOf(claude.session.startCommand(input(REPLY)))).not.toHaveProperty('permissions');
     expect(settingsOf(claude.session.startCommand(input(WORK)))).not.toHaveProperty('permissions');
+  });
+
+  it('[CLB-09] a confined text reply refuses each write outside its folders and each call that would ask a person, also with no read-only folder, and another start gets neither key (valid, invalid, exceptional)', () => {
+    const closed = { blockWritesOutsideWorkingDirectories: true, denyInsteadOfPrompting: true };
+    const permissions = (place: HarnessPlace): unknown =>
+      settingsOf(claude.session.startCommand(input(place)))['permissions'];
+    expect(permissions({ ...REPLY, confine: true, readOnly: ['/main'] })).toStrictEqual({
+      ...closed,
+      allow: ['Read(//main/**)'],
+    });
+    expect(permissions({ ...REPLY, confine: true })).toStrictEqual(closed);
+    expect(permissions({ ...REPLY, confine: true, readOnly: ['relative'] })).toStrictEqual(closed);
+    expect(permissions({ ...WORK, confine: true, readOnly: ['/main'] })).toBeUndefined();
   });
 
   it('[CLB-03] the CLAUDE.md and the rules of each Claude home are excluded, once for one home (valid, exceptional)', () => {
