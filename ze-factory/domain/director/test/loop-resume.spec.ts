@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, run } from '@better-effect/kernel';
+import { op, run, settle } from '@better-effect/kernel';
 import type { BeatHandle } from '@better-effect/zf-claims';
 import { HOME_FILES, isoOf } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
@@ -125,7 +125,28 @@ function hanging(seen: Seen, name: string): ReturnType<Steps['readTeamStop']> {
   });
 }
 
-describe('loop resume stop: unit tests generated from this BDD description: Given a runner with runs in flight, When a second signal or the word resume asks for a stop, Then the runner aborts its own work, beats only the claims near their lease end, writes the state once and the resume file, touches no session, no claim and no sweep log, and ends with 76 within 10 seconds; When the stop word is now, Then the runner stops as before', () => {
+function lateWorld(word: string): World {
+  const world: World = worldOf(sampleState({ slots: [slotOf('w-1', 7, LATE)] }), {}, () =>
+    op('late-word')(async (task) => {
+      const { files } = world.parts;
+      if (world.parts.signals.counts().sigint > 1) {
+        await task.use(settle(files.stop.write(word)));
+      }
+      return { kind: 'beaten' as const, leaseUntil: '2026-12-18T11:00:00Z' };
+    }),
+  );
+  return world;
+}
+
+async function resumed(parts: TestDeps, driven: Driven): Promise<void> {
+  await driven.tick();
+  parts.signals.send('SIGINT');
+  parts.signals.send('SIGINT');
+  await flushed(parts);
+  await flushed(parts);
+}
+
+describe('loop resume stop: unit tests generated from this BDD description: Given a runner with runs in flight, When a second signal or the word resume asks for a stop, Then the runner aborts its own work, beats only the claims near their lease end, writes the state once and the resume file, touches no session, no claim and no sweep log, and ends with 76 within 10 seconds; When the stop word is now, Then the runner stops as before; When a stronger word comes during the resume stop, Then now runs the stop now (RSM-75), drain goes to the next start (RSM-76), and resume changes nothing (RSM-77)', () => {
   it('[RSM-13] two signals end with 76 and name each claim; only the claim near its lease end gets a beat, and nothing is released (valid)', async () => {
     const state = sampleState({ slots: [slotOf('w-1', 7, FRESH), slotOf('w-2', 8, LATE)] });
     const { parts, driven, seen } = worldOf(state);
@@ -192,6 +213,47 @@ describe('loop resume stop: unit tests generated from this BDD description: Give
     expect(driven.end()?.exit).toBe(76);
     expect(driven.end()?.lines.join('\n')).toContain('stays live until');
     expect(eventsOf(parts, 'resume-stop-cut')).toHaveLength(1);
+  });
+
+  it('[RSM-75] the word now that comes during a resume stop runs the stop now and leaves no resume file (valid)', async () => {
+    const { parts, driven, seen } = lateWorld('now flag\n');
+    await resumed(parts, driven);
+    expect(driven.end()).toMatchObject({ exit: 0, reason: 'now' });
+    expect(seen.calls).toContain('stopNow');
+    expect(eventsOf(parts, 'resume-stopped')).toHaveLength(1);
+    expect(seen.calls).toContain('applyStop');
+    expect(seen.calls).toContain('endAll');
+    const text = await run(parts.files.runs.read(HOME, HOME_FILES.resume));
+    expect(text.kind === 'ok' ? text.value : 'failed').toBeUndefined();
+  });
+
+  it('[RSM-76] the word drain that comes during a resume stop goes to the next start, which drains (valid)', async () => {
+    const { parts, driven, seen } = lateWorld('drain flag\n');
+    await resumed(parts, driven);
+    expect(driven.end()).toMatchObject({ exit: 76, reason: 'resume' });
+    expect(driven.end()?.lines.at(-1)).toContain('The next start drains');
+    expect(seen.calls).not.toContain('stopNow');
+    const left = await run(parts.files.stop.read());
+    expect(left.kind === 'ok' ? left.value : 'failed').toBeUndefined();
+    const text = await run(parts.files.runs.read(HOME, HOME_FILES.resume));
+    const saved = text.kind === 'ok' ? (text.value ?? '') : '';
+    expect(parseResume(saved)?.stop).toBe('drain');
+    const next = worldOf(parts.cell.get());
+    await run(next.parts.files.runs.write(HOME, HOME_FILES.resume, saved));
+    await next.driven.tick();
+    expect(eventsOf(next.parts, 'drain-carried')).toHaveLength(1);
+    expect(eventsOf(next.parts, 'stop-asked')[0]?.detail).toMatchObject({ kind: 'drain' });
+  });
+
+  it('[RSM-77] a second word resume during the stop changes nothing and is removed (invalid)', async () => {
+    const { parts, driven, seen } = lateWorld('resume flag\n');
+    await resumed(parts, driven);
+    expect(driven.end()).toMatchObject({ exit: 76, reason: 'resume' });
+    expect(seen.calls).not.toContain('stopNow');
+    const left = await run(parts.files.stop.read());
+    expect(left.kind === 'ok' ? left.value : 'failed').toBeUndefined();
+    const text = await run(parts.files.runs.read(HOME, HOME_FILES.resume));
+    expect(parseResume(text.kind === 'ok' ? (text.value ?? '') : '')?.stop).toBeUndefined();
   });
 
   it('[RSM-16] the word now still runs the stop now, and two signals after it do not turn it into a resume (invalid)', async () => {

@@ -4,7 +4,7 @@ import type { StateError } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
 import { countOf } from './loop-run.ts';
 import type { StopSignal } from './steps.ts';
-import { resumeStop } from './stop-resume.ts';
+import { resumeEnd } from './stop-resume-end.ts';
 
 type Tick = Op<DirectorEnd | undefined, StateError>;
 type Ticked = Result<DirectorEnd | undefined, StateError>;
@@ -89,7 +89,7 @@ export function watchResume(
       }
       asked.signal ??= await task.use(resumeAsked(context, memory));
       if (asked.signal !== undefined) {
-        return task.use(settle(resumeStop(context, memory, asked.signal)));
+        return task.use(settle(resumeEnd(context, memory, asked.signal)));
       }
       const woken = new Promise<void>((resolve) => {
         asked.wake = resolve;
@@ -98,7 +98,7 @@ export function watchResume(
       await Promise.race([running.done, woken]);
       if (isDue(asked, memory)) {
         running.abort('stop resume');
-        return task.use(settle(resumeStop(context, memory, asked.signal)));
+        return task.use(settle(resumeEnd(context, memory, asked.signal)));
       }
       const ended = await running.done;
       return ended.kind === 'ok' ? ended.value : ended;

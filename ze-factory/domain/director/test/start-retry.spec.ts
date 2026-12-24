@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, ok, run } from '@better-effect/kernel';
-import { CheckFailed, StateError } from '@better-effect/zf-model';
+import { err, ok, op, run } from '@better-effect/kernel';
+import { CheckFailed, HOME_FILES, StateError } from '@better-effect/zf-model';
 import type { Steps } from '../src/steps.ts';
 import { ensureWaitMs } from '../src/start-retry.ts';
 import { stopKind } from '../src/stop.ts';
@@ -29,7 +29,7 @@ function failing(): ReturnType<Steps['ensureSlots']> {
     );
 }
 
-describe('start retry: unit tests generated from this BDD description: Given a loop whose ensureSlots fails at the start, When the failure is no state fault, Then it is tried again with waits of 5 s, 10 s and so on up to 5 minutes, a signal during the wait ends the runner with exit 0 and the reason drain, and a state fault still fails at once', () => {
+describe('start retry: unit tests generated from this BDD description: Given a loop whose ensureSlots fails at the start, When the failure is no state fault, Then it is tried again with waits of 5 s, 10 s and so on up to 5 minutes, a signal during the wait ends the runner with exit 0 and the reason drain, a stop word during a resume stop ends it with exit 0 as well (RSM-78), and a state fault still fails at once', () => {
   it('[ADBF-01] the second try passes after one wait, and each failed try logs ensure-slots-retry (valid)', async () => {
     let tries = 0;
     const parts = build({
@@ -81,6 +81,27 @@ describe('start retry: unit tests generated from this BDD description: Given a l
       }
       expect(await driven.until(() => driven.end() !== undefined, 4)).toBe(true);
       expect(driven.end()).toMatchObject({ exit: 76, reason: 'resume' });
+    }
+  });
+
+  it('[RSM-78] a stop word that comes during the resume stop of a retry ends the runner with exit 0, so nothing starts it again (exceptional)', async () => {
+    for (const word of ['now flag\n', 'drain flag\n']) {
+      const parts = build({ ensureSlots: () => failing(), stopKind });
+      const { write } = parts.files.runs;
+      const runs = {
+        ...parts.files.runs,
+        write: (dir: string, name: string, text: string) =>
+          op<{ errors: StateError }>('late-word')(async (task) => {
+            if (name === HOME_FILES.resume) await task.use(parts.files.stop.write(word));
+            return task.use(write(dir, name, text));
+          }),
+      };
+      const driven = drive({ ...parts, deps: { ...parts.deps, files: { ...parts.files, runs } } });
+      for (let flush = 0; flush < 6; flush += 1) await parts.clock.advance(0);
+      parts.signals.send('SIGINT');
+      parts.signals.send('SIGINT');
+      expect(await driven.until(() => driven.end() !== undefined, 4)).toBe(true);
+      expect(driven.end()).toMatchObject({ exit: 0, reason: 'drain' });
     }
   });
 

@@ -15,6 +15,7 @@ export interface ResumeData {
   readonly at: number;
   readonly pausedUntil: number;
   readonly queue: readonly QueuedSlot[];
+  readonly stop?: 'drain';
 }
 
 type HomeDeps = Pick<LoopDeps, 'env' | 'files' | 'host'>;
@@ -46,6 +47,7 @@ export function parseResume(text: string): ResumeData | undefined {
     at,
     pausedUntil: isTime(paused) ? paused : 0,
     queue: Array.isArray(queue) ? queue.flatMap(queuedOf) : [],
+    ...(fieldOf(value, 'stop') === 'drain' ? { stop: 'drain' as const } : {}),
   };
 }
 

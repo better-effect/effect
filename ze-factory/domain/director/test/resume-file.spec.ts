@@ -24,6 +24,9 @@ describe('resume file: unit tests generated from this BDD description: Given the
     const deps = depsOf();
     await run(writeResume(deps, DATA));
     expect(await run(readResume(deps, 'start-1'))).toStrictEqual({ kind: 'ok', value: DATA });
+    const drains: ResumeData = { ...DATA, stop: 'drain' };
+    await run(writeResume(deps, drains));
+    expect(await run(readResume(deps, 'start-1'))).toStrictEqual({ kind: 'ok', value: drains });
   });
 
   it('[RSM-11] a file of another start, no file and no earlier state give no data (invalid)', async () => {
@@ -40,7 +43,9 @@ describe('resume file: unit tests generated from this BDD description: Given the
     expect(parseResume('{"startId":7,"at":1}')).toBeUndefined();
     expect(parseResume('{"startId":"a","at":"now"}')).toBeUndefined();
     expect(
-      parseResume('{"startId":"a","at":1,"pausedUntil":-4,"queue":[{"slot":"x"},3],"new":true}'),
+      parseResume(
+        '{"startId":"a","at":1,"pausedUntil":-4,"queue":[{"slot":"x"},3],"stop":"now","new":true}',
+      ),
     ).toStrictEqual({ startId: 'a', at: 1, pausedUntil: 0, queue: [] });
   });
 });

@@ -6,6 +6,7 @@ import type { StateError } from '@better-effect/zf-model';
 import type { EnsureReport } from '@better-effect/zf-sessions';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
 import { resumeAsked } from './loop-resume.ts';
+import { lateStop } from './stop-resume-end.ts';
 import { resumeStop } from './stop-resume.ts';
 
 export const ENSURE_FIRST_WAIT_MS = 5000;
@@ -29,7 +30,10 @@ function signalled(context: LoopContext): boolean {
 function stopAsked(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined> {
   return op('ensure-slots-stop-file')(async (task) => {
     const resume = await task.use(resumeAsked(context, memory));
-    if (resume !== undefined) return task.use(resumeStop(context, memory, resume));
+    if (resume !== undefined) {
+      const end = await task.use(resumeStop(context, memory, resume));
+      return (await task.use(lateStop(context))) === undefined ? end : drainedEnd();
+    }
     if (signalled(context)) return drainedEnd();
     const read = await task.use(settle(context.deps.files.stop.read()));
     return read.kind === 'ok' && read.value !== undefined ? drainedEnd() : undefined;
