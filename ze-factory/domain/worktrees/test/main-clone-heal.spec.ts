@@ -350,4 +350,20 @@ describe('main clone heal: unit tests generated from this BDD description: Given
     expect(two).toStrictEqual({ kind: 'healed', files: 1, folder: `${FOLDER}-1` });
     expect(Object.keys(first.files.runFiles())).toContain(`${FOLDER}-1/staged.patch`);
   });
+  it('[MCHL-01] a path that git rm --cached made both a staged deletion and an untracked file refuses the heal after one status read, with equal or different content: nothing is saved, restored or moved (invalid)', async () => {
+    for (const text of ['same as HEAD', 'edited after the rm']) {
+      const rig = rigOf(
+        { strayStatuses: [raw('D  x.txt', '?? x.txt')] },
+        { [`${MAIN}/x.txt`]: text },
+      );
+      expect(await heal(rig)).toStrictEqual({
+        kind: 'failed',
+        reason: 'tracked-and-untracked: x.txt',
+        folder: undefined,
+      });
+      expect(methodsOf(rig)).toStrictEqual(['strayStatus']);
+      expect(rig.files.runFiles()).toStrictEqual({});
+      expect(rig.files.movedStrays).toStrictEqual([]);
+    }
+  });
 });

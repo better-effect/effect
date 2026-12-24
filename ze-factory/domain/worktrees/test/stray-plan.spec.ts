@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import {
   missingHeaderOf,
+  overlapPathOf,
   parseStrayStatus,
   strayFolderOf,
   strayPlanOf,
@@ -129,5 +130,33 @@ describe('stray plan: unit tests generated from this BDD description: Given the 
       missingHeaderOf(['b.txt'], ['--- a/b.txt\n+++ b/b.txt\ndiff --git a/b.txt b/other.txt\n']),
     ).toBe('b.txt');
     expect(missingHeaderOf([], [])).toBeUndefined();
+  });
+  it('[STPL-01] a path that is both tracked and untracked, after git rm --cached or a rename with a new file at the old path, refuses the plan, and a folder of an untracked file refuses it too (invalid)', () => {
+    expect(strayPlanOf(entriesOf(raw('D  x.txt', '?? x.txt')))).toStrictEqual({
+      kind: 'overlap',
+      path: 'x.txt',
+    });
+    expect(strayPlanOf(entriesOf(raw('R  b.txt', 'a.txt', '?? a.txt')))).toStrictEqual({
+      kind: 'overlap',
+      path: 'a.txt',
+    });
+    expect(strayPlanOf(entriesOf(raw('D  dir', '?? dir/x.txt')))).toStrictEqual({
+      kind: 'overlap',
+      path: 'dir',
+    });
+    expect(strayPlanOf(entriesOf(raw('D  dir/x.txt', '?? dir')))).toStrictEqual({
+      kind: 'overlap',
+      path: 'dir/x.txt',
+    });
+  });
+
+  it('[STPL-02] overlapPathOf names nothing for a tracked and an untracked path that only share a prefix of the name, or for an empty list (valid)', () => {
+    expect(overlapPathOf(['x.txt', 'dir/a'], ['x.txt.bak', 'dirt/a', 'di'])).toBeUndefined();
+    expect(overlapPathOf([], ['a'])).toBeUndefined();
+    expect(overlapPathOf(['a'], [])).toBeUndefined();
+    expect(strayPlanOf(entriesOf(raw('D  x.txt', '?? x.txt.bak')))).toStrictEqual({
+      kind: 'plan',
+      plan: { restore: ['x.txt'], untracked: ['x.txt.bak'], count: 2 },
+    });
   });
 });

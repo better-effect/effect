@@ -275,6 +275,7 @@ When the heal runs, with `healMainClone` on:
 - The heal starts when the base stand of a tick lists changed paths. It runs at most once for each tick, under the same serial lock as the worktree preparation.
 - After a failed heal, the director does not try again for the same list of changed paths. It tries again when the list changes.
 - The heal refuses at once when the status lists an unmerged entry (`U` on either side, `AA` or `DD`), or when the git folder of the main clone holds `MERGE_HEAD`, `REBASE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `rebase-merge` or `rebase-apply`. It saves nothing and restores nothing. The log has `main-clone-heal-failed` with the reason `unmerged: <path>` or `operation-in-progress: <name>`. A git folder that cannot be read refuses the heal too.
+- The heal refuses at once when one path is both tracked and untracked in the status, or when one of them is a folder of the other. For example, `git rm --cached x` lists `D  x` and `?? x`. A restore of `x` would overwrite the untracked file. It saves nothing and restores nothing, and the clone stays as it was. The reason is `tracked-and-untracked: <path>`.
 
 What the director saves:
 

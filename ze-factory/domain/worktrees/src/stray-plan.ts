@@ -17,7 +17,8 @@ export interface StrayPlan {
 
 export type StrayPlanResult =
   | { readonly kind: 'plan'; readonly plan: StrayPlan }
-  | { readonly kind: 'unsafe'; readonly path: string };
+  | { readonly kind: 'unsafe'; readonly path: string }
+  | { readonly kind: 'overlap'; readonly path: string };
 
 const FIELD_START = 3;
 const MOVED = 'RC';
@@ -60,6 +61,19 @@ function isUnsafe(candidate: string): boolean {
   return candidate.split('/').some((part) => part === '..' || part === GIT_FOLDER);
 }
 
+function covers(outer: string, inner: string): boolean {
+  return outer === inner || inner.startsWith(`${outer}/`);
+}
+
+export function overlapPathOf(
+  restore: readonly string[],
+  untracked: readonly string[],
+): string | undefined {
+  return restore.find((tracked) =>
+    untracked.some((loose) => covers(tracked, loose) || covers(loose, tracked)),
+  );
+}
+
 function unique(paths: readonly string[]): readonly string[] {
   return [...new Set(paths)];
 }
@@ -83,6 +97,8 @@ export function strayPlanOf(entries: readonly StrayEntry[]): StrayPlanResult {
       restore.push(entry.from);
     }
   }
+  const overlap = overlapPathOf(restore, untracked);
+  if (overlap !== undefined) return { kind: 'overlap', path: overlap };
   return {
     kind: 'plan',
     plan: { restore: unique(restore), untracked: unique(untracked), count: listed.length },
