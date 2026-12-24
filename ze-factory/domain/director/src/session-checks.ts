@@ -27,6 +27,7 @@ import type { Steps } from './steps.ts';
 
 export const SESSION_CHECK_POLL_MS = 1000;
 export const SESSION_CHECK_WAIT_MS = 120_000;
+const REFUSED_FILE = '\0';
 const OPEN_PHASES: readonly string[] = Object.freeze(['launched', 'running']);
 const LIVE_SIGNALS: readonly string[] = Object.freeze(['none', 'drain']);
 
@@ -110,6 +111,7 @@ function ranFor(w: Watched, ask: SessionCheckAsk): Op<SessionCheckRun> {
       },
       droppedText: DROPPED_TEXT,
       changes: (tree) => c.git.strayStatus(tree),
+      gitDir: (tree) => c.git.adminDir(tree),
     },
     w.tree,
     ask,
@@ -156,6 +158,10 @@ function takeRequest(w: Watched, check: number): Op<void, StateError> {
       w.answered.add(check);
       return answer(w, check, ask, ran);
     };
+    const refusedAgain = async (seen: string, why: string): Promise<void> => {
+      if (w.unclear.get(check) === seen) await ctx.use(done(refusedRun(why)));
+      else w.unclear.set(check, seen);
+    };
     if (await ctx.use(w.files.exists(`${w.run.runDir}/${names.result}`))) {
       w.answered.add(check);
       return;
@@ -169,13 +175,12 @@ function takeRequest(w: Watched, check: number): Op<void, StateError> {
     );
     if (read.kind === 'missing') return;
     if (read.kind === 'refused') {
-      await ctx.use(done(refusedRun(`the request file is refused: ${read.why}`)));
+      await refusedAgain(`${REFUSED_FILE}${read.why}`, `the request file is refused: ${read.why}`);
       return;
     }
     const asked = sessionCheckOfText(read.text);
     if (asked.kind === 'refused') {
-      if (w.unclear.get(check) === read.text) await ctx.use(done(refusedRun(asked.why)));
-      else w.unclear.set(check, read.text);
+      await refusedAgain(read.text, asked.why);
       return;
     }
     w.answered.add(check);

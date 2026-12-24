@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, panic, run } from '@better-effect/kernel';
+import { ok, op, panic, run } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import {
   SESSION_CHECKS_MAX,
@@ -10,6 +10,7 @@ import {
 import type { RunRecord, SlotRecord, WorktreeRecord } from '@better-effect/zf-model';
 import type { Exec, ExecInput, LaneGroup } from '@better-effect/zf-ports';
 import { memoryLanes } from '@better-effect/zf-heavy-queue';
+import { GRAPH_FILE } from '@better-effect/zf-gates';
 import { patchSlot } from '@better-effect/zf-state';
 import {
   SAMPLE_RUN_DIR,
@@ -43,6 +44,11 @@ const WORKTREE: WorktreeRecord = {
   detached: false,
   scratch: false,
 };
+const GRAPH = JSON.stringify({
+  nodes: {
+    tools: { data: { targets: { 'changed-lint': { options: { command: 'node check/x.ts' } } } } },
+  },
+});
 const CHANGED = '{"target":"changed-lint"}';
 
 interface World {
@@ -125,6 +131,7 @@ function worldOf(seed: Seed = {}): World {
       steps.sessionChecks?.();
     },
     ask: async (check, text) => {
+      await run(base.files.runs.write(base.plan.mainClone, GRAPH_FILE, GRAPH));
       await run(base.files.runs.write(SAMPLE_RUN_DIR, sessionCheckFiles(check).request, text));
     },
     verdictOf: (check) => {
@@ -142,7 +149,7 @@ async function moveOn(world: World): Promise<void> {
   await run(patchSlot(world.c.cell, SAMPLE_SLOT, (record) => ({ ...record, phase: 'finishing' })));
 }
 
-describe('session checks of the director: unit tests generated from this BDD description: Given a live run and request files in its run folder, When the loop ticks, Then with the door open each request of a red or green run is run once in the worktree of the run record, through the lanes of the group check, and gets a result and a log (SCD-01, SCD-02); with the door closed, in another stage, in a scratch worktree, in another phase and at a stop now nothing is read or run (SCD-03, SCD-04); a request that is not one of the three checks starts nothing and is refused (SCD-05), a link, a large file and the 13th check too (SCD-06); one run has one check at a time (SCD-07); a run that moves on stops its check, and a check with no lane in time is busy (SCD-08, SCD-09); a folder that cannot be listed ends no watch (SCD-10), and the loop calls the step at each tick when it is there (SCD-11)', () => {
+describe('session checks of the director: unit tests generated from this BDD description: Given a live run and request files in its run folder, When the loop ticks, Then with the door open each request of a red or green run is run once in the worktree of the run record, through the lanes of the group check, and gets a result and a log (SCD-01, SCD-02); with the door closed, in another stage, in a scratch worktree, in another phase and at a stop now nothing is read or run (SCD-03, SCD-04); a request that is not one of the three checks starts nothing and is refused (SCD-05), a link, a large file and the 13th check too (SCD-06); one run has one check at a time (SCD-07); a run that moves on stops its check, and a check with no lane in time is busy (SCD-08, SCD-09); a folder that cannot be listed ends no watch (SCD-10), the loop calls the step at each tick when it is there (SCD-11), and a request that is a link at the first look only is run (SCD-12)', () => {
   it('[SCD-01] a request of a green run is run in the worktree of the run and gets a result, a log and one event (valid)', async () => {
     const world = worldOf();
     await world.ask(1, CHANGED);
@@ -150,7 +157,7 @@ describe('session checks of the director: unit tests generated from this BDD des
     await polls(world.base.clock);
     await moveOn(world);
     await polls(world.base.clock);
-    expect(world.calls.map((call) => [call.command, call.cwd])).toStrictEqual([['pnpm', TREE]]);
+    expect(world.calls.map((call) => [call.command, call.cwd])).toStrictEqual([['node', TREE]]);
     expect(world.groups).toStrictEqual(['check']);
     expect(world.verdictOf(1)).toBe('pass');
     const log = world.base.files.runFiles()[`${SAMPLE_RUN_DIR}/${sessionCheckFiles(1).log}`];
@@ -238,7 +245,7 @@ describe('session checks of the director: unit tests generated from this BDD des
     await world.ask(2, `${CHANGED}${' '.repeat(2_000)}`);
     await world.ask(SESSION_CHECKS_MAX + 1, CHANGED);
     world.tick();
-    await polls(world.base.clock, 5);
+    await polls(world.base.clock, 7);
     await moveOn(world);
     await polls(world.base.clock);
     expect(world.calls).toStrictEqual([]);
@@ -328,5 +335,25 @@ describe('session checks of the director: unit tests generated from this BDD des
     expect(await driven.until(() => ticks > 1)).toBe(true);
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[SCD-12] a request that has a second link at the first look, as the client makes it for a moment, is run at the next look (exceptional)', async () => {
+    const world = worldOf();
+    const { runs } = world.base.files;
+    const { readSafe } = runs;
+    let looks = 0;
+    runs.readSafe = (dir, name, maxBytes) => {
+      looks += 1;
+      return looks === 1
+        ? async () => Promise.resolve(ok({ kind: 'refused', why: 'link' }))
+        : readSafe(dir, name, maxBytes);
+    };
+    await world.ask(1, CHANGED);
+    world.tick();
+    await polls(world.base.clock);
+    expect(world.verdictOf(1)).toBe('pass');
+    expect(world.calls).toHaveLength(1);
+    await moveOn(world);
+    await polls(world.base.clock);
   });
 });
