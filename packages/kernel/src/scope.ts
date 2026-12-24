@@ -11,7 +11,7 @@ import type { Op, RunContext, Scope, SpawnOptions, Task } from './types.ts';
 /**
  * The options of `scope`: how its children end and how long it waits for them.
  *
- * @see https://better-effect.dev/api/core/scope-options
+ * @see https://better-effect.dev/api/core/scope
  */
 export interface ScopeOptions {
   readonly onExit?: 'abort' | 'join';
@@ -21,14 +21,14 @@ export interface ScopeOptions {
 /**
  * The `onExit` value that `scope` uses when the caller gives none.
  *
- * @see https://better-effect.dev/api/core/default-on-exit
+ * @see https://better-effect.dev/api/core/scope
  */
 export const DEFAULT_ON_EXIT = 'abort';
 
 /**
  * The `abandonAfter` value that `scope` uses when the caller gives none.
  *
- * @see https://better-effect.dev/api/core/default-abandon-after
+ * @see https://better-effect.dev/api/core/scope
  */
 export const DEFAULT_ABANDON_AFTER = Infinity;
 
@@ -50,7 +50,7 @@ export const INVALID_ABANDON_AFTER_MESSAGE =
 /**
  * The defect of a scope whose children still run when `abandonAfter` has passed.
  *
- * @see https://better-effect.dev/api/core/abandoned-work
+ * @see https://better-effect.dev/api/core/scope
  */
 // oxlint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
 export class AbandonedWork extends Error {
