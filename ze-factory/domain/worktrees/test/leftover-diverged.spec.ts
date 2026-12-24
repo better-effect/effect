@@ -123,13 +123,14 @@ describe('diverged leftover: unit tests generated from this BDD description: Giv
     expect(await chosen(fakeGit(), [])).toStrictEqual({ name: undefined, kept: [] });
   });
 
-  it('[ADLD-06] the reuse of a diverged leftover merges the remote branch before the catch-up with main, and one that has not diverged merges no remote branch (valid, invalid)', async () => {
+  it('[ADLD-06] the reuse of a diverged leftover merges the remote branch before the catch-up with main, and one that has not diverged or must hold its head merges no remote branch (valid, invalid)', async () => {
     expect(divergedRemoteOf(undefined)).toBeUndefined();
     expect(divergedRemoteOf(resumedOf({ behind: 0 }))).toBeUndefined();
     expect(divergedRemoteOf(resumedOf())).toBe(REMOTE);
-    for (const [behind, wanted] of [
-      [3, [REMOTE]],
-      [0, []],
+    for (const [behind, holdHead, wanted] of [
+      [3, false, [REMOTE]],
+      [0, false, []],
+      [3, true, []],
     ] as const) {
       const git = fakeGit({
         head: HEAD,
@@ -144,6 +145,7 @@ describe('diverged leftover: unit tests generated from this BDD description: Giv
           runId: NEW_RUN,
           instance: 'inst-a',
           scratch: false,
+          holdHead,
           record: () => recorded(),
         }),
       );

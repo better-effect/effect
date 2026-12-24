@@ -150,13 +150,19 @@ export interface CaughtUp {
 
 const CAUGHT_UP: CaughtUp = Object.freeze({ behindMain: 0, catchUpRefused: undefined });
 
-export function catchUpOf(git: GitPort, path: string, base: string | undefined): Op<CaughtUp> {
+export function catchUpOf(
+  git: GitPort,
+  path: string,
+  base: string | undefined,
+  holdHead = false,
+): Op<CaughtUp> {
   return op('catch-up-to-main')(async (ctx) => {
     if (base === undefined) return CAUGHT_UP;
     const merged = await ctx.use(attemptGit(git.merge(path, base, 'ff-only')));
     if (merged.ok && merged.value === 'merged') return CAUGHT_UP;
     const behind = await ctx.use(attemptGit(git.countCommits(path, `HEAD..${base}`)));
     const behindMain = behind.ok ? behind.value : undefined;
+    if (holdHead) return { behindMain, catchUpRefused: base };
     const tried = await ctx.use(tryMerge(git, { path, base, behind: behindMain }));
     if (tried.kind === 'merged') return { ...CAUGHT_UP, mergedMain: tried.merged };
     return {
@@ -164,6 +170,20 @@ export function catchUpOf(git: GitPort, path: string, base: string | undefined):
       catchUpRefused: base,
       ...(tried.kind === 'conflict' ? { mainConflicts: tried.files } : {}),
     };
+  });
+}
+
+function mergeRemote(
+  git: GitPort,
+  plan: Extract<WorktreePlan, { kind: 'reuse' }>,
+  holdHead = false,
+): Op<void> {
+  return op('merge-diverged-remote')(async (ctx) => {
+    const base = divergedRemoteOf(plan.resume);
+    if (base === undefined || holdHead) return;
+    await ctx.use(
+      mergeCleanMain(git, { path: plan.path, base, behind: plan.resume?.facts.behind }),
+    );
   });
 }
 
@@ -189,12 +209,8 @@ function reuseWorktree(
     if (plan.resume?.fastForward !== undefined) {
       await ctx.use(attemptGit(git.merge(plan.path, plan.resume.fastForward, 'ff-only')));
     }
-    const diverged = divergedRemoteOf(plan.resume);
-    if (diverged !== undefined) {
-      const behind = plan.resume?.facts.behind;
-      await ctx.use(mergeCleanMain(git, { path: plan.path, base: diverged, behind }));
-    }
-    const caught = await ctx.use(catchUpOf(git, plan.path, plan.catchUp));
+    await ctx.use(mergeRemote(git, plan, input.holdHead));
+    const caught = await ctx.use(catchUpOf(git, plan.path, plan.catchUp, input.holdHead));
     const head = await ctx.use(attemptGit(git.head(plan.path)));
     const resume =
       plan.resume === undefined ? undefined : await ctx.use(resumedAfterMerges(git, plan.resume));
@@ -254,7 +270,7 @@ function addWorktree(
         return failed('worktree-add-failed', `fast-forward to ${plan.fastForward} refused`, record);
       }
     }
-    const caught = await ctx.use(catchUpOf(git, path, plan.catchUp));
+    const caught = await ctx.use(catchUpOf(git, path, plan.catchUp, input.holdHead));
     const head = await ctx.use(attemptGit(git.head(path)));
     if (!head.ok) return failed('worktree-add-failed', head.detail, record);
     const wrong = headProblem(plan, head.value);

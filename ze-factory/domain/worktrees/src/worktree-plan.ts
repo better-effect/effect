@@ -119,6 +119,7 @@ export interface MakeInput {
   readonly instance: string;
   readonly scratch: boolean;
   readonly record: (worktree: WorktreeRecord) => Op<void, StateError>;
+  readonly holdHead?: boolean;
   readonly waitsMs?: readonly number[];
 }
 export interface ScratchInput {

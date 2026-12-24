@@ -55,7 +55,7 @@ describe('clean merge of main: unit tests generated from this BDD description: G
     expect(methods(git)).not.toContain('mergedCommit');
   });
 
-  it('[ADMM-07] a changed file does not stop the merge: the fast-forward of git keeps it, and a refused fast-forward leaves the worktree as it is (valid, invalid)', async () => {
+  it('[ADMM-09] a changed file does not stop the merge: the fast-forward of git keeps it, and a refused fast-forward leaves the worktree as it is (valid, invalid)', async () => {
     expect(await merged(gitOf({ status: [' M a.ts'] }))).toStrictEqual({ sha: MERGED, commits: 3 });
     expect(await merged(gitOf({ status: [' M a.ts'], merge: 'conflict' }))).toBeUndefined();
   });
@@ -96,5 +96,15 @@ describe('clean merge of main: unit tests generated from this BDD description: G
       catchUpRefused: undefined,
       mergedMain: { sha: MERGED, commits: 4 },
     });
+  });
+
+  it('[ADMM-07] a run that must hold its head gets no merge commit: the refusal and the distance stay (invalid)', async () => {
+    const git = gitOf({ commits: 4 });
+    git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    expect(await valueOf(catchUpOf(git, PATH, BASE, true))).toStrictEqual({
+      behindMain: 4,
+      catchUpRefused: BASE,
+    });
+    expect(methods(git)).not.toContain('mergedCommit');
   });
 });
