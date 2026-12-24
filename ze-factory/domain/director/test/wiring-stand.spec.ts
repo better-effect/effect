@@ -31,8 +31,8 @@ function contextOf(parts: TestDeps): WiringContext {
 const methodsOf = (parts: TestDeps): readonly string[] =>
   parts.git.calls.map((call) => call.method);
 
-describe('wiring stand: unit tests generated from this BDD description: Given the git lock of the wiring that a long job holds, When the loop stands on the base, Then the fetch of the remote runs at once without the git lock and once only, the read of the clone waits for the git lock, and a failed fetch fails the step with the git error and reads nothing (ADWS-03)', () => {
-  it('[ADWS-01] the fetch runs while another job holds the git lock, and the stand step reads the clone after the lock is free (valid)', async () => {
+describe('wiring stand: unit tests generated from this BDD description: Given the git lock of the wiring that a long job holds, When the loop stands on the base, Then the fetch of the remote runs at once without the git lock and once only, the read of the clone waits for the git lock, a failed fetch with no local base ref fails the step with the git error and reads nothing, the fetches of two stands run one after the other, and a failed fetch with a local base ref goes on with that ref and names the failure (ADWB-01 to ADWB-04)', () => {
+  it('[ADWB-01] the fetch runs while another job holds the git lock, and the stand step reads the clone after the lock is free (valid)', async () => {
     const parts = testDeps({ git: { head: OLD, remote: { 'origin/main': NEW } } });
     const c = contextOf(parts);
     let release: () => void = () => undefined;
@@ -47,7 +47,7 @@ describe('wiring stand: unit tests generated from this BDD description: Given th
         }),
       ),
     );
-    const standing = run(standStepOf(c)({ startSha: OLD }));
+    const standing = run(standStepOf(c, [])({ startSha: OLD }));
     await DEFAULT_CLOCK.sleep(FLUSH_MS);
     expect(methodsOf(parts)).toContain('fetch');
     expect(methodsOf(parts)).not.toContain('status');
@@ -59,19 +59,29 @@ describe('wiring stand: unit tests generated from this BDD description: Given th
     expect(methodsOf(parts)).toContain('status');
   });
 
-  it('[ADWS-02] a failed fetch fails the step with the git error and the clone is not read (invalid)', async () => {
-    const parts = testDeps({ git: { head: OLD, remote: { 'origin/main': NEW } } });
+  it('[ADWB-02] a failed fetch and a base ref that is not known locally fail the step with the git error and the clone is not read (invalid)', async () => {
+    const parts = testDeps({ git: { head: OLD, remote: {} } });
     parts.git.failNext('fetch', 'no network', 'fetch failed');
-    const answer = await run(standStepOf(contextOf(parts))({ startSha: OLD }));
+    const answer = await run(standStepOf(contextOf(parts), [])({ startSha: OLD }));
     expect(answer.kind).toBe('failure');
     expect(methodsOf(parts)).not.toContain('status');
   });
 
-  it('[ADWS-03] two stands at once fetch one after the other and both read the clone (exceptional)', async () => {
+  it('[ADWB-03] two stands at once fetch one after the other and both read the clone (exceptional)', async () => {
     const parts = testDeps({ git: { head: OLD, remote: { 'origin/main': NEW } } });
-    const step = standStepOf(contextOf(parts));
+    const step = standStepOf(contextOf(parts), []);
     const both = await Promise.all([run(step({ startSha: OLD })), run(step({ startSha: OLD }))]);
     expect(both.map((answer) => answer.kind)).toStrictEqual(['ok', 'ok']);
     expect(methodsOf(parts).filter((method) => method === 'fetch')).toHaveLength(2);
+  });
+
+  it('[ADWB-04] a failed fetch and a base ref that is known locally: the step goes on with the local ref, reads the clone and names the failure (exceptional)', async () => {
+    const parts = testDeps({ git: { head: OLD, remote: { 'origin/main': NEW } } });
+    parts.git.failNext('fetch', 'no network', 'fetch failed');
+    const answer = await run(standStepOf(contextOf(parts), [])({ startSha: OLD }));
+    expect(answer.kind).toBe('ok');
+    expect(answer.kind === 'ok' ? answer.value.fetchFailed : undefined).toBe('no network');
+    expect(methodsOf(parts).filter((method) => method === 'fetch')).toHaveLength(1);
+    expect(methodsOf(parts)).toContain('status');
   });
 });

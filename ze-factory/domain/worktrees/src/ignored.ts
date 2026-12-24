@@ -7,6 +7,7 @@ export const BUILD_FOLDERS: readonly string[] = Object.freeze([
   '.rslib',
   '.astro',
 ]);
+export const BUILD_FILES: readonly string[] = Object.freeze(['be-check.jsonl']);
 const HUSKY_GENERATED = '.husky/_';
 const BUILD_FILE_SUFFIX = '.tsbuildinfo';
 
@@ -18,6 +19,7 @@ function isBuildOutput(path: string): boolean {
   const parts = path.split('/');
   return (
     isHuskyGenerated(path) ||
+    BUILD_FILES.includes(path) ||
     parts.some((part) => BUILD_FOLDERS.includes(part)) ||
     parts.at(-1)?.endsWith(BUILD_FILE_SUFFIX) === true
   );

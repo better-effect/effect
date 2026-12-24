@@ -1,80 +1,61 @@
-import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { valueOf } from '@better-effect/zf-process-rules/testkit';
-import { memoryFolder } from '@better-effect/zf-state/testkit';
-import { scriptedExec, stopper } from '@better-effect/zf-testkit';
-import { HOOK_FILE, prepareWorktree } from '../src/prepare.ts';
-import { branchFaultLines, branchFaultOf } from '../src/prepare-ran.ts';
+import type { Ran } from '@better-effect/zf-ports';
+import { graphFailed, passedRan, projectAbsent, retryable, timedOut } from '../src/prepare-ran.ts';
 
-const WORKTREE = '/main/.worktrees/red-12';
-const ALL = {
-  worktree: WORKTREE,
-  mainClone: '/main',
-  nxCacheFolder: '.nx/cache',
-  runDir: '/main/scratch/run',
-  times: { stepMs: {}, attempts: 3 },
-};
-const HOOKED = { [`${WORKTREE}/${HOOK_FILE}`]: 'hook' };
-const BUILD_LINT = 'pnpm nx run-many -t build -p lint';
-const SPEC = 'packages/kernel/test/guards.spec.ts';
-const TYPE_ERROR = `test/guards.spec.ts(12,7): error TS2353: Object literal may only specify known properties`;
-
-function preparedWith(changed: readonly string[] | undefined, stdout = TYPE_ERROR) {
-  const exec = scriptedExec({ [BUILD_LINT]: [1, 1, 1] }, { stdout: { [BUILD_LINT]: stdout } });
-  const input = { ...ALL, signal: stopper().signal, ...(changed === undefined ? {} : { changed }) };
-  return { exec, done: run(prepareWorktree(exec, memoryFolder(HOOKED), input)) };
+function ranOf(code: number, stdout = '', stderr = ''): Ran {
+  return { kind: 'ran', output: { code, stdout, stderr } };
+}
+function errorOf(text: string): Ran {
+  return { kind: 'error', text };
 }
 
-describe('a prepare that fails on the branch: unit tests generated from this BDD description: Given a worktree whose branch changes files, When a build step of the prepare fails with an error line that names one of those files, Then the step is not tried again, the other steps run and the prepare is ready with a text that names the command, the lines and the log (PBF-01), an error that names no file of the branch fails the prepare as before (PBF-02), a prepare with no list of changed files fails as before (PBF-03), and the reader takes only error lines, by the full path or a tail of two or more parts, and no line when the branch changed nothing (PBF-04, PBF-05)', () => {
-  it('[PBF-01] a type error in a spec of the branch makes the prepare ready with the fault text after one attempt, and the later steps still run (valid)', async () => {
-    const { exec, done } = preparedWith([SPEC]);
-    const out = valueOf(await done);
-    expect(out.kind).toBe('ready');
-    const fault = out.kind === 'ready' ? (out.branchFault ?? '') : '';
-    expect(fault).toContain('# The prepare failed on your branch: fix it');
-    expect(fault).toContain(`The command \`${BUILD_LINT}\` failed.`);
-    expect(fault).toContain(TYPE_ERROR);
-    expect(fault).toContain('/main/scratch/run/logs/prepare-2.log');
-    const lines = exec.calls.map((call) => [call.command, ...call.args].join(' '));
-    expect(lines.filter((line) => line === BUILD_LINT)).toHaveLength(1);
-    expect(lines.at(-1)).toBe('pnpm run prepare');
+describe('prepare-ran: unit tests generated from this BDD description: Given the result of one prepare command, When the runner decides what to do next, Then a pass is a pass, a time limit is a time limit, a failure that prints a transient text or ends by a signal or never ran is tried again, a failure that prints a compile error or nothing is not tried again, and an nx graph error or a missing project is read only from an Nx line (ADPN-06)', () => {
+  it('[ADPN-01] a result with exit 0 passes and is never tried again (valid)', () => {
+    expect(passedRan(ranOf(0))).toBe(true);
+    expect(passedRan(ranOf(1))).toBe(false);
+    expect(passedRan(errorOf('x'))).toBe(false);
   });
 
-  it('[PBF-02] a build error that names no file of the branch fails the prepare after every attempt, as before (invalid)', async () => {
-    const { exec, done } = preparedWith(['packages/other/src/a.ts']);
-    const out = valueOf(await done);
-    expect(out).toMatchObject({ kind: 'failed', cause: `prepare-failed: ${BUILD_LINT}` });
-    const builds = exec.calls.filter(
-      (call) => call.args.join(' ') === 'nx run-many -t build -p lint',
-    );
-    expect(builds).toHaveLength(3);
+  it('[ADPN-02] a text that ends with no end after n ms is a time limit and nothing else is (valid)', () => {
+    expect(timedOut(errorOf('pnpm: no end after 1200 ms'))).toBe(true);
+    expect(timedOut(errorOf('spawn pnpm ENOENT'))).toBe(false);
+    expect(timedOut(ranOf(1, 'no end after 5 ms'))).toBe(false);
   });
 
-  it('[PBF-03] a prepare with no list of changed files keeps the failure of today (exceptional)', async () => {
-    const { done } = preparedWith(undefined);
-    expect(valueOf(await done)).toMatchObject({ kind: 'failed' });
+  it('[ADPN-03] every transient text and an exit by a signal give a retry (valid)', () => {
+    for (const text of [
+      'read ECONNRESET',
+      'ETIMEDOUT',
+      'EBUSY: resource busy',
+      'ERR_PNPM_FETCH_404',
+      'Could not resolve host: github.com',
+    ]) {
+      expect([text, retryable(ranOf(1, '', text))]).toStrictEqual([text, true]);
+    }
+    expect(retryable(ranOf(137))).toBe(true);
+    expect(retryable(ranOf(-1))).toBe(true);
+    expect(retryable(errorOf('spawn failed'))).toBe(true);
   });
 
-  it('[PBF-04] the reader takes error lines that name a changed file by its full path or a tail of two parts, and skips other lines (valid, invalid)', () => {
-    const output = [
-      'some progress line about test/guards.spec.ts',
-      TYPE_ERROR,
-      `${SPEC}:3:1 error no-shadow`,
-      'src/other.ts(1,1): error TS1005',
-    ].join('\n');
-    expect(branchFaultLines(output, [SPEC, ''])).toStrictEqual([
-      TYPE_ERROR,
-      `${SPEC}:3:1 error no-shadow`,
-    ]);
-    expect(branchFaultLines(output, ['packages/kernel/test/other.spec.ts'])).toStrictEqual([]);
+  it('[ADPN-04] a compile error, an empty output and a word that only holds a transient name are no retry (invalid)', () => {
+    expect(retryable(ranOf(1, "error TS2322: Type 'string' is not assignable"))).toBe(false);
+    expect(retryable(ranOf(1))).toBe(false);
+    expect(retryable(ranOf(2, 'ERR_PNPM_NO_MATCHING_VERSION'))).toBe(false);
+    expect(retryable(ranOf(1, 'XECONNRESETX'))).toBe(false);
   });
 
-  it('[PBF-05] no changed file, a run that did not start and a step that is no build tool give no fault (exceptional)', () => {
-    expect(branchFaultLines(TYPE_ERROR, [])).toStrictEqual([]);
-    const failedRun = { kind: 'ran', output: { code: 1, stdout: TYPE_ERROR, stderr: '' } } as const;
-    expect(branchFaultOf([SPEC], { kind: 'error', text: 'boom' }, ['nx'], 'log')).toBeUndefined();
-    expect(branchFaultOf([SPEC], failedRun, ['install'], 'log')).toBeUndefined();
-    expect(branchFaultOf(undefined, failedRun, ['nx'], 'log')).toBeUndefined();
-    expect(branchFaultOf([SPEC], failedRun, ['nx', 'run'], 'log')).toContain(TYPE_ERROR);
+  it('[ADPN-05] a graph error of the build tool is a retry, and only on a failed run (exceptional)', () => {
+    expect(retryable(ranOf(1, 'Failed to process the project graph'))).toBe(true);
+    expect(graphFailed(ranOf(0, 'Failed to process the project graph'))).toBe(false);
+    expect(graphFailed(errorOf('x'))).toBe(false);
+  });
+
+  it('[ADPN-06] a missing project counts only on an Nx line and only for the named project (valid)', () => {
+    const line = ranOf(1, " NX   Cannot find project 'website'");
+    expect(projectAbsent('website', line)).toBe(true);
+    expect(projectAbsent('docs', line)).toBe(false);
+    expect(projectAbsent(undefined, line)).toBe(false);
+    expect(projectAbsent('website', ranOf(1, "tsc: Cannot find project 'website'"))).toBe(false);
+    expect(graphFailed(line)).toBe(true);
   });
 });
