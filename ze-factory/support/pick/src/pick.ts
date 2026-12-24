@@ -2,9 +2,9 @@ import { map, orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { GhFailure } from './gh-support.ts';
-import { isKnownCategory } from './categories.ts';
-import { chooseStages } from './choose-stages.ts';
+import { choose } from './choose.ts';
 import { DEFAULT_LIMIT, WORK_STATES } from './model.ts';
+import { validStage } from './categories.ts';
 import { vendorOf } from './vendors.ts';
 import type { VendorRule } from './vendors.ts';
 import type { Board, Pick, Sources, Worker } from './model.ts';
@@ -15,7 +15,7 @@ export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 export const LINE_PREFIX = 'pick:';
 export const USAGE =
-  'usage: pick --worker <agent id> --model <model id> [--states <state|state:category,...>] [--limit <n>] [--repo <owner/name>] [--models <models file>] [--no-cache]';
+  'usage: pick --worker <agent id> --model <model id> [--states <state|state:category,…>] [--limit <n>] [--repo <owner/name>] [--models <models file>] [--no-cache]';
 export const NOTHING = 'pick: no item is free for you now. End the run.';
 export const TITLE_LENGTH = 70;
 
@@ -72,7 +72,8 @@ function flagsOf(args: readonly string[]): Flags | undefined {
 
 function validStates(states: readonly string[]): boolean {
   return states.every(
-    (state) => WORK_STATES.includes(state) || state === 'decide' || isKnownCategory(state),
+    (state) =>
+      state === 'decide' || (state.includes(':') ? validStage(state) : WORK_STATES.includes(state)),
   );
 }
 
@@ -140,7 +141,7 @@ export function pick(args: readonly string[], sources: Sources = trackerSources(
       };
     }
     const picks = await ctx.use(
-      chooseStages(
+      choose(
         read.board,
         options.worker,
         sources.details(options.repository, options.fresh === true),

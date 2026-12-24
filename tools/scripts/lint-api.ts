@@ -15,20 +15,17 @@ import {
   RULE_PREFIX,
   SOURCE_CONDITION,
 } from './lint-api-model.ts';
+import type { ApiCheckError, JSON as Manifest, Label, Reader } from './lint-api-model.ts';
 import type {
-  ApiCheckError,
   ApiCheckReport,
   ApiEntry,
   ApiFinding,
   ApiRule,
-  Json,
-  Label,
   PublicApi,
   PublicParameter,
   PublicSignature,
-  Reader,
   SignatureKind,
-} from './lint-api-model.ts';
+} from './lint-api-types.ts';
 import { isExempt, mirroredDeclarations } from './lint-api/mirrors-tag.ts';
 
 export {
@@ -49,7 +46,7 @@ export type {
   PublicParameter,
   PublicSignature,
   SignatureKind,
-} from './lint-api-model.ts';
+} from './lint-api-types.ts';
 
 export type ReusableSources = Map<string, ts.SourceFile>;
 
@@ -107,13 +104,13 @@ function packageFolders(root: string): readonly string[] {
     .filter((folder) => existsSync(path.join(folder, 'package.json')));
 }
 
-function shippedMap(manifest: Json): Json {
+function shippedMap(manifest: Manifest): Manifest {
   const publish = manifest['publishConfig'];
   const map = (isRecord(publish) ? publish['exports'] : undefined) ?? manifest['exports'];
   return isRecord(map) ? map : {};
 }
 
-function sourceOf(manifest: Json, subpath: string): string | undefined {
+function sourceOf(manifest: Manifest, subpath: string): string | undefined {
   const workspace = manifest['exports'];
   const target = isRecord(workspace) ? workspace[subpath] : undefined;
   const source = isRecord(target) ? target[SOURCE_CONDITION] : undefined;
@@ -127,7 +124,7 @@ function subjectOf(root: string, folder: string, subpath: string): string {
 function toEntry(
   root: string,
   folder: string,
-  manifest: Json,
+  manifest: Manifest,
   subpath: string,
 ): Result<ApiEntry, ApiCheckError> {
   const subject = subjectOf(root, folder, subpath);

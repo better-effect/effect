@@ -11,28 +11,23 @@ DL-479 splits a plan review and a code review into categories. This page says wh
 
 ## The pick command
 
-- The command lists categories only when `--states` names them: `--states plan-review:facts,plan-review:design`. A whole state in `--states` gives one line for the whole review. The default is whole states.
-- When `--states` names a state and one of its categories, the whole state wins.
-- The command prints one line for each open category. A category is open when it has no verdict, or when its newest verdict requests changes and a newer ready marker stands. An approved category stays closed in the next round. When all categories approve and a new round starts after that, all are open again. `MERGE WITHDRAWN` starts a new round of a code review too.
+- The command calls `choose`. It prints one line for each open category of a plan review or a code review. With `--states plan-review:facts` it prints only that category.
+- A category is open when it has no verdict, or when its newest verdict requests changes and a newer ready marker stands. An approved category stays closed in the next round. When all categories approve and a new round starts after that, all are open again. `MERGE WITHDRAWN` starts a new round of a code review too.
 - A verdict for the whole review counts for each category. A live claim of the whole review hides its categories.
-- The other rules are the rules of a whole review: the trusted authors, the end of a claim, the independence of the reviewer and the late round. The code is `chooseStages` in `ze-factory/support/pick/src/choose-stages.ts`. It calls `choose` for each category, with only the markers of that category.
-- When each category approves and the label did not move, the command prints the whole review with the hint for an approved review.
 
 ## The runner
 
-- The runner claims, orders and ends a review as a whole. It calls `choose`, and `choose` returns no category line. `checkLine` skips a category line with `unknown state`.
-- The verdict of a category is no verdict of the whole review. It does not hide the item, and it does not approve it.
+- The runner claims, orders and ends a review as a whole. It calls `chooseWhole`, which gives one line with the whole state for an item with an open category. Do not call `choose` in the runner: `checkLine` skips a category line with `unknown state`, so no review would start.
+- The verdict of one category does not close the review for the runner. The item stays in the list while a category is open.
 - The newest claim marker decides who holds an item. So a live claim of a category holds the item for the runner while it is the newest claim.
 
 ## Scenarios
 
-| Scenario                                                      | Kind        | Handled by       | End state                                   | Test             |
-| ------------------------------------------------------------- | ----------- | ---------------- | ------------------------------------------- | ---------------- |
-| `--states` names categories                                   | valid       | `chooseStages`   | one line for each open category             | PKC-01 to PKC-06 |
-| Another worker holds one category                             | valid       | `chooseStages`   | the other categories stay in the list       | PKC-07           |
-| `--states` names a category that does not exist               | invalid     | `validStates`    | exit 2 and the usage line                   | PKC-11           |
-| A whole verdict or a whole claim stands                       | valid       | `chooseStages`   | no category line                            | PKC-12           |
-| All categories approve and the label did not move             | exceptional | `readCategories` | one line for the whole review with the hint | PKC-17           |
-| `--states` names whole states, and one category has a verdict | valid       | `verdictAfter`   | one line for the whole review               | PKC-21           |
-| The runner reads an item with the verdict of one category     | valid       | `verdictAfter`   | the runner claims the whole review          | ADRC-01, ADRC-02 |
-| The runner reads an item with a live claim of one category    | invalid     | `holderOf`       | the line is skipped                         | ADRC-03          |
+| Scenario                                                        | Kind    | Handled by    | End state                                    | Test             |
+| --------------------------------------------------------------- | ------- | ------------- | -------------------------------------------- | ---------------- |
+| The pick command lists a plan review or a code review           | valid   | `choose`      | one line for each open category              | PKC-01 to PKC-06 |
+| `--states` names a category that its state does not have        | invalid | `validStage`  | the usage line                               | PKC-11           |
+| The runner reads a plan review with no category verdict         | valid   | `chooseWhole` | the runner claims `claim/plan-review-<n>`    | ADRC-01          |
+| The runner reads a plan review with the verdict of one category | valid   | `chooseWhole` | the runner claims the whole review           | ADRC-02          |
+| The runner reads an item with a live claim of one category      | invalid | `holderOf`    | the line is skipped                          | ADRC-03          |
+| The dry run reads a plan review                                 | valid   | `chooseWhole` | the item is named once, with its whole state | ADDR-13          |

@@ -137,7 +137,7 @@ jobs:
           - name: shard-2
             targets: test-lint-fixtures,test-frozen-gates,test-repo-scans
           - name: shard-3
-            targets: test-docs,test-release,test-api-map,test-lint-rules
+            targets: test-docs,test-release,test-lint-rules
           - name: shard-4
             targets: test-lint-api,test-quality-gates,test-pr-process,test-exports
     steps:

@@ -97,7 +97,7 @@ export type {
   Sources,
   Worker,
 } from './model.ts';
-export { choose } from './choose.ts';
+export { choose, chooseWhole } from './choose.ts';
 export { pickableIn } from './pickable.ts';
 export {
   EXIT_FAILURE,

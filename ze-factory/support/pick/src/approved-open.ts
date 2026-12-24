@@ -1,6 +1,5 @@
 import { APPROVED_HINT, UNMOVED_HINT } from './model.ts';
 import type { Candidate } from './model.ts';
-import { isCategoryStage } from './categories.ts';
 import { newest } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
@@ -19,8 +18,7 @@ const REVIEW_STATES: readonly string[] = Object.freeze([
 
 export function verdictAfter(markers: readonly Marker[], readyWord: string): Marker | undefined {
   const ready = newest(markers, readyWord);
-  const whole = markers.filter((marker) => !isCategoryStage(marker.fields.get('stage') ?? ''));
-  const verdict = newest(whole, 'VERDICT');
+  const verdict = newest(markers, 'VERDICT');
   return ready === undefined || verdict === undefined || verdict.createdAt <= ready.createdAt
     ? undefined
     : verdict;

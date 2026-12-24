@@ -20,7 +20,7 @@ function newestBefore(
   return markers.findLast((marker) => pick(marker) && marker.createdAt <= before.createdAt);
 }
 
-export function stageOfVerdict(
+function stageOfVerdict(
   verdict: VerdictMarker,
   markers: readonly VerdictMarker[],
 ): string | undefined {

@@ -1,7 +1,7 @@
 import type { Op } from '@better-effect/kernel';
-import type { GhFailure } from './gh-support.ts';
 import { vendorNamed } from './vendors.ts';
 import type { VendorRule } from './vendors.ts';
+import type { GhFailure } from './gh-support.ts';
 
 import { DELIVERY, STAGES, WORKFLOWS, workflowOf, TRACKING_LABELS } from './workflows.ts';
 export const WORK_STATES: readonly string[] = DELIVERY;
@@ -162,8 +162,31 @@ export function isConflicted(mergeState: string): boolean {
   return mergeState.trim() === MERGE_CONFLICT_STATE;
 }
 
-export function claimRef(stage: string, issue: number): string {
-  return `claim/${stage.replace(':', '-')}-${String(issue)}`;
+export function baseState(stage: string): string {
+  return stage.split(':', 1)[0] ?? stage;
+}
+
+export function wholePicks(picks: readonly Pick[]): readonly Pick[] {
+  const seen = new Set<string>();
+  return picks.flatMap((pick) => {
+    const state = baseState(pick.state);
+    const key = `${String(pick.number)}:${state}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ ...pick, state }];
+  });
+}
+
+export function takesStage(worker: Worker | undefined, state: string, stage: string): boolean {
+  return worker === undefined || worker.states.includes(state) || worker.states.includes(stage);
+}
+
+function takesState(worker: Worker, state: string): boolean {
+  return worker.states.some((wanted) => wanted === state || wanted.startsWith(`${state}:`));
+}
+
+export function claimRef(state: string, issue: number): string {
+  return `claim/${state.replace(':', '-')}-${String(issue)}`;
 }
 
 export function closesLineOf(body: string): number | undefined {
@@ -251,7 +274,7 @@ export function exclusion(
   state: string,
   worker: Worker | undefined,
 ): string | undefined {
-  if (worker?.states.includes(state) === false) return 'Stage outside worker profile';
+  if (worker !== undefined && !takesState(worker, state)) return 'Stage outside worker profile';
   if (issue.labels.includes(WAIT_LABEL)) return 'Waiting for owner';
   if (issue.labels.some((name) => SKIPPED_KINDS.includes(name)))
     return 'Tracking, epic or process polish';
