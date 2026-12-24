@@ -22,6 +22,8 @@ export {
 } from './sync-repair.ts';
 export { SCRATCH_SUBFOLDER, scratchPlan, scratchRootOf, worktreePlan } from './worktree-plan.ts';
 export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
+export { factsReadOf } from './facts-read.ts';
+export type { FactsRead } from './facts-read.ts';
 export { shaBaseOf, shaOfBase } from './scratch-base.ts';
 export type { ScratchBase, ShaBase } from './scratch-base.ts';
 export { catchUpOf, makeWorktree, readWorktreeFacts, takenNamesOf } from './worktree.ts';
