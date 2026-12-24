@@ -56,4 +56,5 @@ export {
   TRACKER_METHODS,
 } from './tracker-concerns.ts';
 export type { TrackerConcern } from './tracker-concerns.ts';
-export type { TrackerPort } from './tracker.ts';
+export type { TrackerMethods, TrackerPacing, TrackerPort } from './tracker.ts';
+export type { CallPriority, GhTally, TrackerBudget } from './gh-budget.ts';

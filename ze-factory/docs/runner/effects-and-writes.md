@@ -68,6 +68,10 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A reply that names its own wait (`Retry-After` in seconds, or `x-ratelimit-reset` as an epoch time) sets the wait, up to the same ceiling.
 - A 403 whose text names an abuse detection or a secondary rate limit is a rate limit, not a lost permission. It waits and tries again.
 
+## Tracker budget: the count
+
+- The event `gh-calls` of a tick has the calls of the tick, the total, `kinds` (the count per call shape, such as `issues.get`, `issues.comments`, `pulls.get`, `git.refs.post`, `graphql` or `issue.list`), `notModified` (the answers 304) and, when it is known, `remaining`, `limit` and `resetAt` of the REST budget. A key holds no number, no name and no body text (`ghKindOf` in `ze-factory/adapters/tracker-github/src/gh-kind.ts`).
+
 ## Outage breaker: a sample of a beat
 
 - During the cooldown, a run wants to beat with a REST edit. It sends no request. It beats with the GraphQL form, because that scope is closed. A pick run in another worktree sends no request either.

@@ -45,6 +45,7 @@ import {
   refreshSummaries,
 } from './loop-work.ts';
 import { launchStartBeat } from './start-beat.ts';
+import { noteGh } from './gh-note.ts';
 import { ensureSlotsRetrying } from './start-retry.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
@@ -194,13 +195,16 @@ function setup(
 }
 
 function noteGhCalls(context: LoopContext, memory: LoopMemory): void {
-  const total = context.deps.ghCalls?.();
-  if (total === undefined || total === memory.ghSeen) return;
-  context.deps.log.event({
-    event: 'gh-calls',
-    detail: { tick: memory.tick, calls: total - memory.ghSeen, total },
-  });
-  memory.ghSeen = total;
+  noteGh(
+    {
+      log: context.deps.log,
+      tick: memory.tick,
+      total: context.deps.ghCalls?.(),
+      tally: context.deps.ghTally,
+      budget: context.tracker.budget?.(),
+    },
+    memory.gh,
+  );
 }
 
 function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined, StateError> {

@@ -247,6 +247,7 @@ function entryOf(): Op<number, ContributeExit> {
               token: ghAuthToken(base),
               programFound: programFoundOf(base['PATH'], (file) => loopFiles.exists(file)),
               ghCalls: counter.calls,
+              ghTally: counter.tally,
               dailyChecks: dailyChecksFor({
                 plan: end.plan,
                 plugins: end.harnesses,
