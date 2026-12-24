@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { factsReadOf, ownerOf, readWorktreeFacts } from '@better-effect/zf-worktrees';
-import type { FactsRead, PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
+import type { FactsRead, Pruned, PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
 import type { ItemSnapshot, StateError, WorkOrder, WorktreeRecord } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { PrepareContext } from './order-build.ts';
@@ -21,6 +21,7 @@ interface MadeFacts {
   readonly catchUpRefused: string | undefined;
   readonly mergedMain?: { readonly sha: string; readonly commits: number };
   readonly mainConflicts?: readonly string[];
+  readonly aside?: Pruned;
 }
 
 function logCatchUp(
@@ -57,6 +58,7 @@ export function madeTreeOf(
   made: MadeFacts,
 ): MadeTree {
   const behind = made.behindMain ?? 0;
+  if (made.aside !== undefined) logLeftovers(context, claimed, { kept: [made.aside] });
   logCatchUp(context, claimed, made);
   return {
     record: made.record,

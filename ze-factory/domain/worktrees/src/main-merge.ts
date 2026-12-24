@@ -53,13 +53,6 @@ export function tryMerge(git: GitPort, input: MergeInput): Op<MergeTry> {
   });
 }
 
-export function mergeCleanMain(git: GitPort, input: MergeInput): Op<MergedMain | undefined> {
-  return op('merge-clean-main')(async (ctx) => {
-    const tried = await ctx.use(tryMerge(git, input));
-    return tried.kind === 'merged' ? tried.merged : undefined;
-  });
-}
-
 function noneIn(git: GitPort, path: string, range: string): Op<boolean> {
   return op('no-commit-in-range')(async (ctx) => {
     const count = await ctx.use(attemptGit(git.countCommits(path, range)));

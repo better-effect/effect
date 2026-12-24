@@ -143,6 +143,20 @@ describe('conflict with main in the order: unit tests generated from this BDD de
     expect((await textOf(broken, ['a.ts'])).text).toContain('the text of main at `origin/main`.');
   });
 
+  it('[MCF-09] a leftover that was left aside while the worktree was made is logged as kept with its reason (invalid)', () => {
+    const log = fakeLog();
+    const claimed = { slot: 'w-1', runId: 'o/m/w-1@20261224T100000Z' };
+    const aside = { path: '/w/red-12', name: 'red-12', why: 'git refused the merge' };
+    const facts = {
+      record: RECORD,
+      baseSha: 'a'.repeat(40),
+      behindMain: 0,
+      catchUpRefused: undefined,
+    };
+    madeTreeOf({ log }, claimed, { ...facts, aside });
+    expect(log.events).toStrictEqual([{ ...claimed, event: 'leftover-kept', detail: aside }]);
+  });
+
   it('[MCF-07] the exit of the gate remote-moved is one failed end with no wait for a person, and another gate keeps its exits (valid)', () => {
     const text = gateExitsText('remote-moved', true);
     expect(text).toContain('end with the outcome `failed`');

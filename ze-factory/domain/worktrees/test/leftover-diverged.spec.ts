@@ -7,7 +7,7 @@ import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { recorded } from '@better-effect/zf-state/testkit';
 import { chosenLeftover, divergedRemoteOf, hasDiverged } from '../src/leftover-diverged.ts';
 import type { Candidate } from '../src/leftover-candidate.ts';
-import type { Pruned, Resumed } from '../src/worktree-plan.ts';
+import type { Pruned, Resumed, WorktreeMade, WorktreePlan } from '../src/worktree-plan.ts';
 import { makeWorktree } from '../src/worktree.ts';
 
 const ROOT = '/main/.worktrees';
@@ -50,6 +50,51 @@ async function chosen(
   return { name: found?.name, kept };
 }
 
+function fallbackOf(): WorktreePlan {
+  return {
+    kind: 'add',
+    row: 5,
+    name: 'red-12-2',
+    add: { kind: 'detached', path: `${ROOT}/red-12-2`, commitish: REMOTE },
+    fastForward: undefined,
+    fetch: undefined,
+    expectHead: undefined,
+    detached: true,
+    branch: null,
+    note: undefined,
+  };
+}
+
+async function reused(
+  git: FakeGit,
+  resume: Resumed,
+  fallback?: WorktreePlan,
+): Promise<{ readonly made: WorktreeMade; readonly records: readonly string[] }> {
+  const { path, name } = resume;
+  const records: string[] = [];
+  const made = await run(
+    makeWorktree(git, serialLock(), {
+      plan: {
+        kind: 'reuse',
+        name,
+        path,
+        branch: null,
+        resume,
+        catchUp: 'origin/main',
+        ...(fallback === undefined ? {} : { fallback }),
+      },
+      runId: NEW_RUN,
+      instance: 'inst-a',
+      scratch: false,
+      record: (tree) => {
+        records.push(tree.name);
+        return recorded();
+      },
+    }),
+  );
+  return { made: valueOf(made), records };
+}
+
 function resumedOf(over: { readonly own?: number; readonly behind?: number } = {}): Resumed {
   const { own = 2, behind = 3 } = over;
   return {
@@ -75,7 +120,7 @@ function resumedOf(over: { readonly own?: number; readonly behind?: number } = {
   };
 }
 
-describe('diverged leftover: unit tests generated from this BDD description: Given leftovers of an item that hold unpushed commits while the remote branch moved, When the runner chooses the worktree of the next run, Then the newest leftover that merges with the remote branch without a conflict is reused and merged, a leftover with a conflict, and each diverged leftover of a run that must hold its head, stays on the disk and is named with its files, and a check that fails changes no choice', () => {
+describe('diverged leftover: unit tests generated from this BDD description: Given leftovers of an item that hold unpushed commits while the remote branch moved, When the runner chooses the worktree of the next run, Then the newest leftover that merges with the remote branch without a conflict is reused and merged, a leftover with a conflict, and each diverged leftover of a run that must hold its head, stays on the disk and is named with its files, a check that fails changes no choice, and a leftover in which git refuses the merge stays as it is while the run gets a new worktree at the remote branch', () => {
   it('[ADLD-01] a leftover that has not diverged is chosen with no merge check (valid)', async () => {
     for (const work of [
       { own: 2, behind: 0 },
@@ -139,21 +184,48 @@ describe('diverged leftover: unit tests generated from this BDD description: Giv
         mergedCommits: { [`${HEAD}|${REMOTE}`]: { sha: MERGED, conflicts: [] } },
       });
       const resume = resumedOf({ behind });
-      const { path, name } = resume;
-      const plan = { kind: 'reuse', name, path, branch: null, resume } as const;
-      const made = await run(
-        makeWorktree(git, serialLock(), {
-          plan: { ...plan, catchUp: 'origin/main' },
-          runId: NEW_RUN,
-          instance: 'inst-a',
-          scratch: false,
-          record: () => recorded(),
-        }),
-      );
-      expect(valueOf(made).kind).toBe('made');
+      const { made } = await reused(git, resume);
+      expect(made.kind).toBe('made');
       const theirs = git.calls.filter((call) => call.method === 'mergedCommit');
       expect(theirs.map((call) => call.args[1])).toStrictEqual(wanted);
     }
+  });
+
+  it('[ADLD-08] a leftover whose changed file stops the merge or the fast-forward to the remote branch is kept as it is: no merge of main, no new mark, and the run gets a new worktree at the remote branch (invalid)', async () => {
+    const refused =
+      'error: Your local changes to the following files would be overwritten by merge';
+    const diverged = resumedOf();
+    const behind = { ...resumedOf({ own: 0 }), fastForward: REMOTE };
+    for (const resume of [diverged, behind]) {
+      const git = fakeGit({
+        head: HEAD,
+        mergedCommits: { [`${HEAD}|${REMOTE}`]: { sha: MERGED, conflicts: [] } },
+      });
+      git.failNext('merge', refused);
+      const { made, records } = await reused(git, resume, fallbackOf());
+      expect(made).toMatchObject({
+        kind: 'made',
+        record: { name: 'red-12-2' },
+        aside: { path: `${ROOT}/red-12`, name: 'red-12' },
+      });
+      expect(made.kind === 'made' ? made.resumed : 'x').toBeUndefined();
+      expect(records).toStrictEqual(['red-12-2']);
+      const inOld = git.calls.filter((call) => call.args[0] === resume.path);
+      expect(inOld.filter((call) => call.method === 'merge')).toHaveLength(1);
+      expect(inOld.map((call) => call.method)).not.toContain('markWorktree');
+    }
+  });
+
+  it('[ADLD-09] a fast-forward that fails in a leftover that holds all commits of the remote changes nothing, and a refusal with no other plan ends the preparation (valid, exceptional)', async () => {
+    const level = { ...resumedOf({ own: 0, behind: 0 }), fastForward: REMOTE };
+    const git = fakeGit({ head: HEAD });
+    git.failNext('merge', 'fatal: broken');
+    expect((await reused(git, level)).made).toMatchObject({ record: { name: 'red-12' } });
+    const busy = fakeGit({ head: HEAD, operation: 'rebase-merge' });
+    expect((await reused(busy, resumedOf())).made).toMatchObject({
+      kind: 'failed',
+      cause: 'worktree-add-failed',
+    });
   });
 
   it('[ADLD-07] a run that must hold its head takes no diverged leftover, also when the merge has no conflict, and it still takes one that has not diverged (invalid, valid)', async () => {

@@ -3,7 +3,7 @@ import { panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { fakeGit } from '@better-effect/zf-testkit';
 import type { FakeGit } from '@better-effect/zf-testkit';
-import { headIsOnlyMainMerge, mergeCleanMain } from '../src/main-merge.ts';
+import { headIsOnlyMainMerge, tryMerge } from '../src/main-merge.ts';
 import type { MergedMain } from '../src/main-merge.ts';
 import { holdsWork, inspectWork } from '../src/leftover-work.ts';
 import { catchUpOf } from '../src/worktree.ts';
@@ -28,7 +28,8 @@ function gitOf(over: Parameters<typeof fakeGit>[0] = {}): FakeGit {
 }
 
 async function merged(git: FakeGit, behind = 3): Promise<MergedMain | undefined> {
-  return valueOf(mergeCleanMain(git, { ...INPUT, behind }));
+  const tried = await valueOf(tryMerge(git, { ...INPUT, behind }));
+  return tried.kind === 'merged' ? tried.merged : undefined;
 }
 
 function methods(git: FakeGit): readonly string[] {
@@ -77,7 +78,9 @@ describe('clean merge of main: unit tests generated from this BDD description: G
   it('[ADMM-04] a worktree that is not behind, or whose distance is unknown, is not read at all (invalid)', async () => {
     const git = gitOf();
     expect(await merged(git, 0)).toBeUndefined();
-    expect(await valueOf(mergeCleanMain(git, { ...INPUT, behind: undefined }))).toBeUndefined();
+    expect(await valueOf(tryMerge(git, { ...INPUT, behind: undefined }))).toStrictEqual({
+      kind: 'none',
+    });
     expect(git.calls).toStrictEqual([]);
   });
 
