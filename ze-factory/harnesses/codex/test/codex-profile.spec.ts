@@ -49,7 +49,7 @@ async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, str
   return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
 }
 
-describe('codex profile: unit tests generated from this BDD description: Given a Codex plugin inside and outside a profile home of the director, When it starts and when the director prepares the profile, Then a start in the profile names the profile home and has no listing step (CDP-01), a plugin outside a profile starts as before (CDP-02), the login pointer is a link to the auth file of the person and never to the profile itself (CDP-03), the login test runs with the profile home (CDP-04), the prepare step runs one listing, turns the skills off in config.toml and keeps what Codex wrote there (CDP-05), a second prepare gives the same text (CDP-06), a failed listing keeps the earlier config and names the reason (CDP-07), more than 200 skills are all turned off (CDP-08), a refused path is named as an isolation that is not complete (CDP-09), and the kept test sees a removed or changed telemetry line but not a table that Codex added (CDP-10), and a block with no closing marker leaves the file as it is (CDP-11)', () => {
+describe('codex profile: unit tests generated from this BDD description: Given a Codex plugin inside and outside a profile home of the director, When it starts and when the director prepares the profile, Then a start in the profile names the profile home and has no listing step (CDP-01), a plugin outside a profile starts as before (CDP-02), the login pointer is a link to the auth file of the person and never to the profile itself (CDP-03), the login test runs with the profile home (CDP-04), the prepare step runs one listing, turns the skills off in config.toml and keeps what Codex wrote there (CDP-05), a second prepare gives the same text (CDP-06), a failed listing keeps the earlier config and names the reason (CDP-07), more than 200 skills are all turned off (CDP-08), a refused path is named as an isolation that is not complete (CDP-09), and the kept test sees a removed or changed telemetry line but not a table that Codex added (CDP-10), and a block with no closing marker leaves the file as it is (CDP-11), and a table that Codex wrote before the last marker or during a failed listing stays (CDP-12)', () => {
   it('[CDP-01] a start in the profile has the home variable, the static words and no listing step (valid)', () => {
     const { plugin, calls } = rig();
     expect(plugin.session.startEnv('m')).toStrictEqual({ CODEX_HOME: FOLDER });
@@ -154,6 +154,22 @@ describe('codex profile: unit tests generated from this BDD description: Given a
         text: broken,
       });
       expect(calls).toStrictEqual([]);
+    }
+  });
+
+  it('[CDP-12] a table that Codex wrote before the last marker stays, also when the listing fails (exceptional)', async () => {
+    const trust = '[projects."/main"]\ntrust_level = "trusted"';
+    const end = '# <<< better-effect otel';
+    const written = profileConfigText('', [SKILL]).replace(end, `\n${trust}\n${end}`);
+    const listed = await prepared(rig({ stdout: promptOf(['tdd/SKILL.md']) }).plugin, {
+      [CONFIG]: written,
+    });
+    const failed = await prepared(rig({ code: 2 }).plugin, { [CONFIG]: written });
+    expect(failed.problem).toContain('exited with code 2');
+    for (const { text } of [listed, failed]) {
+      expect(text).toContain(trust);
+      expect(text).toContain(`path = "${SKILL}"`);
+      expect(text?.split('[otel]')).toHaveLength(2);
     }
   });
 });

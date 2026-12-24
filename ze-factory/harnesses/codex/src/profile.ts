@@ -8,13 +8,13 @@ import type {
 } from '@better-effect/zf-harness-contract';
 import {
   extrasBlock,
+  extrasOf,
   harnessHomeOf,
   holdsBlock,
   joinedParts,
   notIsolated,
   step,
-  valueOf,
-  wholeMarkers,
+  readMarked,
   withoutExtras,
 } from '@better-effect/zf-harness-contract/otel';
 import type { SetupError } from '@better-effect/zf-harness-contract/otel';
@@ -30,9 +30,13 @@ export const CODEX_PROFILE_NOTICE =
 
 type ProfileHost = Pick<HarnessHost, 'exec' | 'userHome' | 'env'>;
 
+function configText(current: string, extras: string): string {
+  return joinedParts([withoutExtras(withoutOtel(current)), extras, CODEX_BLOCK]);
+}
+
 export function profileConfigText(current: string, files: readonly string[]): string {
   const tables = files.map((file) => `[[skills.config]]\npath = "${file}"\nenabled = false`);
-  return joinedParts([withoutExtras(withoutOtel(current)), extrasBlock(tables), CODEX_BLOCK]);
+  return configText(current, extrasBlock(tables));
 }
 
 function prepare(
@@ -42,13 +46,15 @@ function prepare(
   return op<{ errors: SetupError }>('codex-profile-prepare')(async (ctx) => {
     const { system, env } = input.setup;
     const file = path.join(env[CODEX_HOME_VARIABLE] ?? '', 'config.toml');
-    const before = await ctx.use(step(wholeMarkers(file, valueOf(system.readText(file)) ?? '')));
+    const before = await ctx.use(step(readMarked(system, file)));
     const open = profileConfigText(before, []);
     if (open !== before) await ctx.use(step(system.writeText(file, open)));
     const words = codexPromptWords(codexBareWords(), []);
     const read = await ctx.use(codexSkillsRead(host, words, input.cwd, Number.POSITIVE_INFINITY));
-    const after = await ctx.use(step(wholeMarkers(file, valueOf(system.readText(file)) ?? open)));
-    const next = read.ok ? profileConfigText(after, read.skills.items) : before;
+    const after = await ctx.use(step(readMarked(system, file)));
+    const next = read.ok
+      ? profileConfigText(after, read.skills.items)
+      : configText(after, extrasOf(before));
     if (next !== after) await ctx.use(step(system.writeText(file, next)));
     if (!read.ok) return `the skills of ~/.agents/skills are not listed: ${read.why}`;
     return notIsolated(read.skills.dropped);

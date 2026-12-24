@@ -11,7 +11,7 @@ import {
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { SetupError } from '@better-effect/zf-harness-contract/otel';
 import { CheckFailed, homeOf, profileFolderOf, tried, UsageError } from '@better-effect/zf-model';
-import type { DirectorConfig, HarnessID, StateError } from '@better-effect/zf-model';
+import type { DirectorConfig, Flags, HarnessID, StateError } from '@better-effect/zf-model';
 import {
   guardProfile,
   openProfile,
@@ -161,20 +161,21 @@ export function profileLogins(
   input: {
     readonly plugins: readonly HarnessPlugin[];
     readonly report: MachineReport;
-    readonly asksAgain: boolean;
+    readonly flags: Pick<Flags, 'setup' | 'dryRun'>;
   },
   deps: ContributeDeps,
 ): Op<void, CheckFailed | StateError> {
   return op<{ errors: CheckFailed | StateError }>('profile-logins')(async (ctx) => {
     const profiled = input.plugins.filter((each) => each.session.profileHome !== undefined);
     if (profiled.length === 0) return;
-    const used = input.asksAgain ? [] : await ctx.use(savedHarnesses(deps));
+    const used = input.flags.setup ? [] : await ctx.use(savedHarnesses(deps));
     const missing: HarnessPlugin[] = [];
     for (const plugin of profiled) {
       const login = input.report.lines.find((line) => line.name === `${plugin.id} login`);
       if (login === undefined) continue;
       const ready = login.level === 'OK';
       if (!ready) missing.push(plugin);
+      if (input.flags.dryRun) continue;
       const event = ready ? PROFILE_READY_EVENT : PROFILE_LOGIN_EVENT;
       await ctx.use(
         tried(deps.files.appendEvent(eventTextOf(deps.now(), event, { harness: plugin.id }))),

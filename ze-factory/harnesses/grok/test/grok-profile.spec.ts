@@ -9,7 +9,7 @@ import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { GROK_BARE_ENV } from '../src/bare.ts';
 import { grokHarness } from '../src/grok.ts';
 import { grokSessionDirectory } from '../src/otel/session-directory.ts';
-import { GROK_BLOCK } from '../src/otel/setup-grok.ts';
+import { GROK_BLOCK, withGrokBlock, withoutGrokBlock } from '../src/otel/setup-grok.ts';
 import { grokSources } from '../src/otel/usage.ts';
 import { GROK_PROFILE_NOTICE, grokConfigText, grokExtrasOf } from '../src/profile.ts';
 
@@ -62,7 +62,7 @@ async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, str
   return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
 }
 
-describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, leaves what belongs to the repo and names dropped hostile names as an isolation that is not complete (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), sessions are found in the profile and in the home of the person (GKP-07), and the kept test sees a removed or changed telemetry line (GKP-08), and a block with no closing marker leaves the file as it is (GKP-09)', () => {
+describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, leaves what belongs to the repo and names dropped hostile names as an isolation that is not complete (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), sessions are found in the profile and in the home of the person (GKP-07), and the kept test sees a removed or changed telemetry line (GKP-08), and a block with no closing marker leaves the file as it is (GKP-09), and a failed listing keeps the earlier list and a table that Grok put into the block (GKP-10), and a root key that Grok put into the telemetry block stays (GKP-11)', () => {
   it('[GKP-01] a start in the profile has the home variable and the pointer to the login, and no key (valid)', () => {
     const { plugin, calls } = rig();
     expect(plugin.session.startEnv('m')).toStrictEqual({
@@ -165,6 +165,7 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     expect(kept(['[telemetry]', ...own.map((line) => line.slice(10))].join('\n'))).toBe(true);
     expect(kept(GROK_BLOCK.replace('4318', '9999'))).toBe(false);
     expect(kept(`[ui]\n${GROK_BLOCK}`)).toBe(false);
+    expect(kept(`${GROK_BLOCK}\n\n[telemetry]\ntrace_upload = false`)).toBe(false);
     expect(kept('')).toBe(false);
   });
 
@@ -176,5 +177,20 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
       text: broken,
     });
     expect(calls).toStrictEqual([]);
+  });
+
+  it('[GKP-10] a failed listing keeps the earlier list and a table that Grok put into the block (exceptional)', async () => {
+    const written = grokConfigText('', EXTRAS).replace(EXTRAS_END, `[mine]\na = 1\n${EXTRAS_END}`);
+    const { problem, text } = await prepared(rig({ code: 1 }).plugin, { [CONFIG]: written });
+    expect(problem).toBe('grok inspect gave no list of skills and plugins');
+    expect(text).toBe(grokConfigText('[mine]\na = 1', EXTRAS));
+  });
+
+  it('[GKP-11] a root key that Grok put into the telemetry block stays (exceptional)', () => {
+    const keys = 'paths = [\n  "a",\n]';
+    const end = '# <<< better-effect otel grok';
+    const written = `${GROK_BLOCK.replace(end, `${keys}\n${end}`)}\n\n[ui]\na = 1`;
+    expect(withGrokBlock(written)).toBe(`${GROK_BLOCK}\n\n${keys}\n\n[ui]\na = 1`);
+    expect(withoutGrokBlock(GROK_BLOCK)).toBe('');
   });
 });

@@ -17,11 +17,15 @@ export {
   EXTRAS_END,
   EXTRAS_START,
   extrasBlock,
+  extrasOf,
+  hasBlockStart,
   holdsBlock,
   joinedParts,
+  isExtrasTable,
   markerProblem,
+  readMarked,
+  splitBlock,
   notIsolated,
-  wholeMarkers,
   withoutExtras,
 } from './marked-block.ts';
 export {

@@ -121,7 +121,10 @@ describe('daily checks of the command line: unit tests generated from this BDD d
       const input = { folder, profile, target, env: {}, userHome: base, now: 0, cwd: base };
       expect(await run(writeProfile(input))).toStrictEqual(ok(undefined));
       expect(await state()).toBe('ok');
-      writeFileSync(config, readFileSync(config, 'utf8').replace('4318', '9999'));
+      const good = readFileSync(config, 'utf8');
+      writeFileSync(config, good.replace('# <<< better-effect otel', ''));
+      expect(await state()).toBe('down');
+      writeFileSync(config, good.replace('4318', '9999'));
       expect(await state()).toBe('down');
       writeFileSync(config, 'model = "a"\n');
       expect(await state()).toBe('down');

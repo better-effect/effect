@@ -1,45 +1,97 @@
 import { err, ok } from '@better-effect/kernel';
-import type { SyncResult } from '@better-effect/kernel';
 import { SetupError } from './errors.ts';
 import { linesOf } from './setup-files.ts';
+import type { Answer, SetupSystem } from './target.ts';
 
-export const EXTRAS_START = '# >>> agent-director extras off';
-export const EXTRAS_END = '# <<< agent-director extras off';
+const EXTRAS_NAME = 'agent-director extras off';
+export const EXTRAS_START = `# >>> ${EXTRAS_NAME}`;
+export const EXTRAS_END = `# <<< ${EXTRAS_NAME}`;
 
 const MARKER: Readonly<RegExp> = Object.freeze(
-  /^# (>>>|<<<) ((?:agent-director|better-effect) .*?)(?: \([^)]*\))?\s*$/u,
+  /^# (>>>|<<<) ((?:agent-director|better-effect) .*?)(?: \([^)]*\))?\s*$/su,
 );
 const TABLE_HEAD: Readonly<RegExp> = Object.freeze(/^\s*\[/u);
+const EXTRAS_TABLE: Readonly<RegExp> = Object.freeze(/^\s*\[+\s*(?:skills|plugins)\s*[\].]/u);
+
+interface Marker {
+  readonly opens: boolean;
+  readonly name: string;
+}
+export interface BlockSplit {
+  readonly inside: readonly string[];
+  readonly outside: readonly string[];
+}
+
+function markerOf(line: string): Marker | undefined {
+  const [, side, name] = MARKER.exec(line) ?? [];
+  return name === undefined ? undefined : { opens: side === '>>>', name };
+}
+
+export function hasBlockStart(text: string, name: string): boolean {
+  return linesOf(text).some((line) => {
+    const marker = markerOf(line);
+    return marker?.opens === true && marker.name === name;
+  });
+}
+
+export function splitBlock(
+  text: string,
+  name: string,
+  ownTable: (line: string) => boolean,
+): BlockSplit {
+  const inside: string[] = [];
+  const outside: string[] = [];
+  let mine = false;
+  let inBlock = false;
+  for (const line of linesOf(text)) {
+    const marker = markerOf(line);
+    if (marker?.name === name) {
+      inBlock = marker.opens;
+      mine = marker.opens;
+      continue;
+    }
+    if (inBlock && TABLE_HEAD.test(line)) mine = ownTable(line);
+    (mine ? inside : outside).push(line);
+  }
+  return { inside, outside };
+}
 
 export function markerProblem(text: string): string | undefined {
   let open: string | undefined;
   for (const line of linesOf(text)) {
-    const [, side, name] = MARKER.exec(line) ?? [];
-    if (name === undefined) continue;
-    if (side === '>>>' ? open !== undefined : open !== name) {
+    const marker = markerOf(line);
+    if (marker === undefined) continue;
+    if (marker.opens ? open !== undefined : open !== marker.name) {
       return `the marker "${line}" has no partner`;
     }
-    open = side === '>>>' ? name : undefined;
+    open = marker.opens ? marker.name : undefined;
   }
   return open === undefined ? undefined : `the block "${open}" has no closing marker`;
 }
 
-export function wholeMarkers(file: string, text: string): SyncResult<string, SetupError> {
-  const problem = markerProblem(text);
-  if (problem === undefined) return ok(text);
-  const message = `${file} is left as it is: ${problem}. Correct the marker lines`;
-  return err(new SetupError({ message, code: 1 }));
+export function readMarked(system: SetupSystem, file: string): Answer<string> {
+  const state = system.fileState(file);
+  if (state.kind !== 'ok') return state;
+  if (state.value === 'missing') return ok('');
+  const refused = (why: string): Answer<string> =>
+    err(new SetupError({ message: `${file} is left as it is: ${why}`, code: 1 }));
+  if (state.value !== 'file') return refused('it is no file');
+  const read = system.readText(file);
+  if (read.kind !== 'ok') return read;
+  const problem = markerProblem(read.value);
+  return problem === undefined ? read : refused(`${problem}. Correct the marker lines`);
+}
+
+export function isExtrasTable(line: string): boolean {
+  return EXTRAS_TABLE.test(line);
 }
 
 export function withoutExtras(text: string): string {
-  const kept: string[] = [];
-  let inBlock = false;
-  for (const line of linesOf(text)) {
-    if (line === EXTRAS_START) inBlock = true;
-    if (!inBlock) kept.push(line);
-    if (line === EXTRAS_END) inBlock = false;
-  }
-  return kept.join('\n').trimEnd();
+  return splitBlock(text, EXTRAS_NAME, isExtrasTable).outside.join('\n').trimEnd();
+}
+
+export function extrasOf(text: string): string {
+  return extrasBlock(splitBlock(text, EXTRAS_NAME, isExtrasTable).inside);
 }
 
 export function extrasBlock(lines: readonly string[]): string {

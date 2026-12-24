@@ -59,12 +59,12 @@ function linkTo(file: string): HarnessProfile {
 
 function targetOf(good: boolean): OtelTarget {
   const file = (env: Readonly<Record<string, string | undefined>>): string =>
-    path.join(env['KIT_HOME'] ?? '', 'config.txt');
+    path.join(env['KIT_HOME'] ?? '', PROFILE_CONFIG_FILE);
   return {
     id: 'kit',
     displayName: 'Kit',
     detect: () => op('kit-detect')(async () => Promise.resolve(true)),
-    enable: (setup) => step(setup.system.writeText(file(setup.env), 'telemetry')),
+    enable: (setup) => step(setup.system.writeText(file(setup.env), 'kept')),
     check: (setup) =>
       op('kit-check')(async () => {
         if (good) setup.report.pass('Kit');
@@ -88,7 +88,7 @@ async function messageOf(folder: string): Promise<string> {
   return result.kind === 'failure' ? result.error.message : result.kind;
 }
 
-describe('profile home: unit tests generated from this BDD description: Given a temp home of the director and a fake login file of a person, When the director opens and writes the profile home of a harness, Then the folder is made with mode 0700 and the login is a link that follows a replaced file (PFH-01), a login of the profile itself stays (PFH-02), a missing login file makes no link and a link to another file is corrected (PFH-03), a pointer by a variable makes no file (PFH-04), a folder that is a link, a file or open to others is refused and nothing is written (PFH-05), the telemetry goes into the profile with the problem of the prepare step as the answer (PFH-06), a telemetry check that fails is a failure (PFH-07), a relative login path gives a link with the absolute path (PFH-08), and the check of a profile names a missing folder, a failed or skipped check and a damaged block, and writes nothing (PFH-09), and a relative folder or a config with a marker that has no partner is refused before any write (PFH-10)', () => {
+describe('profile home: unit tests generated from this BDD description: Given a temp home of the director and a fake login file of a person, When the director opens and writes the profile home of a harness, Then the folder is made with mode 0700 and the login is a link that follows a replaced file (PFH-01), a login of the profile itself stays (PFH-02), a missing login file makes no link and a link to another file is corrected (PFH-03), a pointer by a variable makes no file (PFH-04), a folder that is a link, a file or open to others is refused and nothing is written (PFH-05), the telemetry goes into the profile with the problem of the prepare step as the answer (PFH-06), a telemetry check that fails is a failure (PFH-07), a relative login path gives a link with the absolute path (PFH-08), and the check of a profile names a missing folder, a failed or skipped check and a damaged block, and writes nothing (PFH-09), and a relative folder or a config with a marker that has no partner is refused before any write (PFH-10), and a config that is there but cannot be read is not replaced (PFH-11)', () => {
   it('[PFH-01] the folder is private and the login is a link that follows a replaced file (valid)', async () => {
     const { folder, auth } = place();
     expect((await run(openProfile({ folder, profile: linkTo(auth) }))).kind).toBe('ok');
@@ -159,7 +159,7 @@ describe('profile home: unit tests generated from this BDD description: Given a 
     const pointer = { kind: 'link', name: 'auth.json', file: auth } as const;
     const good = await run(writeProfile({ ...input, profile: profileOf(pointer) }));
     expect(good).toStrictEqual({ kind: 'ok', value: undefined });
-    expect(readFileSync(path.join(folder, 'config.txt'), 'utf8')).toBe('telemetry');
+    expect(readFileSync(path.join(folder, PROFILE_CONFIG_FILE), 'utf8')).toBe('kept');
     const warned = await run(writeProfile({ ...input, profile: profileOf(pointer, 'no list') }));
     expect(warned).toStrictEqual({ kind: 'ok', value: 'no list' });
   });
@@ -204,7 +204,7 @@ describe('profile home: unit tests generated from this BDD description: Given a 
     expect(await problem()).toBe('the profile folder is missing');
     expect(existsSync(folder)).toBe(false);
     mkdirSync(folder, { recursive: true, mode: PRIVATE });
-    expect(await problem()).toBe('failure');
+    expect(await problem()).toBe('the telemetry block is damaged');
     const config = path.join(folder, PROFILE_CONFIG_FILE);
     writeFileSync(config, 'kept');
     expect(await problem()).toBeUndefined();
@@ -218,6 +218,8 @@ describe('profile home: unit tests generated from this BDD description: Given a 
         }),
     };
     expect(await problem({ target: skips })).toBe('SKIP Kit is not installed');
+    writeFileSync(config, '# >>> better-effect otel\nkept');
+    expect(await problem()).toBe('failure');
     writeFileSync(config, 'other');
     expect(await problem()).toBe('the telemetry block is damaged');
     expect(readFileSync(config, 'utf8')).toBe('other');
@@ -238,6 +240,22 @@ describe('profile home: unit tests generated from this BDD description: Given a 
       `${config} is left as it is`,
     );
     expect(readFileSync(config, 'utf8')).toBe(broken);
-    expect(existsSync(path.join(folder, 'config.txt'))).toBe(false);
+  });
+
+  it('[PFH-11] a config that is a folder or cannot be read is not replaced (invalid, exceptional)', async () => {
+    const { base, folder, auth } = place();
+    const config = path.join(folder, PROFILE_CONFIG_FILE);
+    mkdirSync(config, { recursive: true, mode: PRIVATE });
+    const input = { folder, target: targetOf(true), env: {}, userHome: base, now: 0, cwd: base };
+    const kindOf = async () => (await run(writeProfile({ ...input, profile: linkTo(auth) }))).kind;
+    expect(await kindOf()).toBe('failure');
+    expect(lstatSync(config).isDirectory()).toBe(true);
+    rmSync(config, { recursive: true });
+    writeFileSync(config, 'mine');
+    if (process.getuid?.() === 0) return;
+    chmodSync(config, 0o000);
+    expect(await kindOf()).toBe('failure');
+    chmodSync(config, 0o600);
+    expect(readFileSync(config, 'utf8')).toBe('mine');
   });
 });

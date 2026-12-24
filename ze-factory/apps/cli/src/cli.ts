@@ -314,7 +314,7 @@ function startPlan(
       ),
     );
     for (const line of report.lines) deps.prompter.say(checkLine(line));
-    await ctx.use(profileLogins({ plugins, report, asksAgain: flags.setup }, deps));
+    await ctx.use(profileLogins({ plugins, report, flags }, deps));
     const checked = checkedOf(report);
     if (checked instanceof CheckFailed) return ctx.fail(checked);
     const { login, policy } = checked;

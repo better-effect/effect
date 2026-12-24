@@ -3,7 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { profileEnvOf } from '@better-effect/zf-harness-contract';
 import type { HarnessProfile } from '@better-effect/zf-harness-contract';
-import { SetupReport, step, valueOf, wholeMarkers } from '@better-effect/zf-harness-contract/otel';
+import { readMarked, SetupReport, step } from '@better-effect/zf-harness-contract/otel';
 import type { Env, OtelSetup, OtelTarget } from '@better-effect/zf-harness-contract/otel';
 import { SetupError } from '@better-effect/zf-harness-contract/otel';
 import { folderState, makePrivateFolder, pointLink } from './airlocks/profile-folder.ts';
@@ -86,40 +86,45 @@ function setupOf(input: SetupInput, report: SetupReport): OtelSetup {
   };
 }
 
-export function checkProfile(input: ProfileCheck): Op<string | undefined, SetupError> {
-  return op<{ errors: SetupError }>('profile-check')(async (ctx) => {
-    if (!(await ctx.use(guardProfile(input.folder)))) return 'the profile folder is missing';
+function telemetryProblem(
+  { folder, profile, target }: ProfileCheck,
+  base: OtelSetup,
+): Op<string | undefined, SetupError> {
+  return op<{ errors: SetupError }>('profile-telemetry')(async (ctx) => {
+    const text = await ctx.use(
+      step(readMarked(base.system, path.join(folder, PROFILE_CONFIG_FILE))),
+    );
     const lines: string[] = [];
     const report = new SetupReport((line) => {
       lines.push(line);
     });
-    const setup = setupOf({ ...input, env: {}, userHome: input.folder, now: 0 }, report);
-    await ctx.use(input.target.check(setup));
+    await ctx.use(target.check({ ...base, report }));
     const wrong = lines.find((line) => !line.startsWith('OK'));
-    if (wrong !== undefined) return wrong;
-    const text = await ctx.use(
-      step(setup.system.readText(path.join(input.folder, PROFILE_CONFIG_FILE))),
-    );
-    return input.profile.telemetryKept(text) ? undefined : 'the telemetry block is damaged';
+    return wrong ?? (profile.telemetryKept(text) ? undefined : 'the telemetry block is damaged');
+  });
+}
+
+export function checkProfile(input: ProfileCheck): Op<string | undefined, SetupError> {
+  return op<{ errors: SetupError }>('profile-check')(async (ctx) => {
+    if (!(await ctx.use(guardProfile(input.folder)))) return 'the profile folder is missing';
+    const report = new SetupReport(() => undefined);
+    const setup = setupOf({ ...input, env: {}, userHome: input.folder, now: 0 }, report);
+    return ctx.use(telemetryProblem(input, setup));
   });
 }
 
 export function writeProfile(input: ProfileWrite): Op<string | undefined, SetupError> {
   return op<{ errors: SetupError }>('profile-write')(async (ctx) => {
     await ctx.use(openProfile(input));
-    const lines: string[] = [];
+    const failed: string[] = [];
     const report = new SetupReport((line) => {
-      lines.push(line);
+      if (line.startsWith('FAIL')) failed.push(line);
     });
     const setup = setupOf(input, report);
-    const file = path.join(input.folder, PROFILE_CONFIG_FILE);
-    await ctx.use(step(wholeMarkers(file, valueOf(setup.system.readText(file)) ?? '')));
+    await ctx.use(step(readMarked(setup.system, path.join(input.folder, PROFILE_CONFIG_FILE))));
     await ctx.use(input.target.enable(setup));
-    await ctx.use(input.target.check(setup));
-    if (report.failed) {
-      const message = lines.find((line) => line.startsWith('FAIL')) ?? 'the telemetry is not set';
-      return ctx.fail(new SetupError({ message, code: 1 }));
-    }
+    const problem = failed[0] ?? (await ctx.use(telemetryProblem(input, setup)));
+    if (problem !== undefined) return ctx.fail(new SetupError({ message: problem, code: 1 }));
     return ctx.use(input.profile.prepare({ setup, cwd: input.cwd }));
   });
 }
