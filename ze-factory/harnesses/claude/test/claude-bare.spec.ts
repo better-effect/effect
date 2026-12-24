@@ -45,7 +45,7 @@ function settingsOf(words: readonly string[]): Readonly<Record<string, unknown>>
     : {};
 }
 
-describe('claude bare start: unit tests generated from this BDD description: Given the start input of a work order or of a text reply and the home of the person, When Claude Code builds its start command and its start environment, Then a work order turns off the skills, the slash commands, the hooks, the MCP servers, the claude.ai connectors and the auto memory and reads the user and project settings (CLB-01), a text reply reads the user settings only (CLB-02), the CLAUDE.md and the rules of each Claude home are excluded once (CLB-03), the start adds no environment variable and uses neither --bare nor --safe-mode nor a key (CLB-04), the notice says what stays (CLB-05), and a home with a quote or a blank config folder still gives one valid settings word (CLB-06)', () => {
+describe('claude bare start: unit tests generated from this BDD description: Given the start input of a work order or of a text reply and the home of the person, When Claude Code builds its start command and its start environment, Then a work order turns off the skills, the slash commands, the hooks, the MCP servers, the claude.ai connectors and the auto memory and reads the user and project settings (CLB-01), a text reply reads the user settings only (CLB-02), the CLAUDE.md and the rules of each Claude home are excluded once (CLB-03), the start adds no environment variable and uses neither --bare nor --safe-mode nor a key (CLB-04), the notice says what stays (CLB-05), a home with a quote or a blank config folder still gives one valid settings word (CLB-06), and every start, also one of an unusual home, turns off the prompt suggestions, because each one is a hidden call that reads the whole context again (CLB-08)', () => {
   const claude = claudeHarness(hostOf({}, '/home/kit'));
 
   it('[CLB-01] a work order turns off the user customizations and keeps the user and project settings (valid)', () => {
@@ -57,6 +57,7 @@ describe('claude bare start: unit tests generated from this BDD description: Giv
     expect(settingsOf(words)).toMatchObject({
       disableAllHooks: true,
       autoMemoryEnabled: false,
+      promptSuggestionEnabled: false,
       disableClaudeAiConnectors: true,
       syncClaudeAiPlugins: false,
       syncClaudeAiSkills: false,
@@ -120,6 +121,19 @@ describe('claude bare start: unit tests generated from this BDD description: Giv
     expect(claude.session.bare.kept).toBe(CLAUDE_BARE_NOTICE);
     expect(CLAUDE_BARE_NOTICE).toContain('plugins');
     expect(CLAUDE_BARE_NOTICE).toContain('bypass mode');
+  });
+
+  it('[CLB-08] every start turns the prompt suggestions off once, and the notice says so (valid, invalid, exceptional)', () => {
+    const odd = claudeHarness(hostOf({ CLAUDE_CONFIG_DIR: '   ' }, "/home/o'brien"));
+    const confined: HarnessPlace = { ...REPLY, confine: true, readOnly: ['/main'] };
+    for (const harness of [claude, odd]) {
+      for (const place of [WORK, REPLY, confined]) {
+        const words = harness.session.startCommand(input(place));
+        expect(settingsOf(words)['promptSuggestionEnabled']).toBe(false);
+        expect(words.join(' ')).not.toContain('"promptSuggestionEnabled":true');
+      }
+    }
+    expect(CLAUDE_BARE_NOTICE).toContain('prompt suggestions');
   });
 
   it('[CLB-06] a home with a quote and a blank config folder still give one valid settings word (exceptional)', () => {
