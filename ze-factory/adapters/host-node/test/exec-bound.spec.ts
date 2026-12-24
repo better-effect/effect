@@ -348,6 +348,32 @@ describe('exec bound: unit tests generated from this BDD description: Given a co
     expect(pauses).toBe(0);
   });
 
+  it('[ADX-49] the forced end of the live groups counts the time that really passed, so a slow process list and a long pause leave only the rest of the bound (exceptional)', () => {
+    const forced = (readMs: number, pauseMs: number): readonly number[] => {
+      const bench = benchOf('sent');
+      const pauses: number[] = [];
+      let at = 0;
+      bench.host.groups.add(LEADER);
+      const host: ExecHost = {
+        ...bench.host,
+        clock: { now: () => at, sleep: bench.clock.sleep },
+        processesOf: () => {
+          at += readMs;
+          return undefined;
+        },
+        pause: (ms) => {
+          pauses.push(ms);
+          at += Math.max(ms, pauseMs);
+        },
+      };
+      expect(endLiveGroups(host, BOUND)).toBe(1);
+      return pauses;
+    };
+    expect(forced(BOUND - 5, 0)).toStrictEqual([5]);
+    expect(forced(0, BOUND / 2)).toStrictEqual([20, 20]);
+    expect(forced(BOUND, 0)).toStrictEqual([]);
+  });
+
   it('[ADX-48] a runner that was blocked for longer than the pipe grace after a normal exit still reads the rest of the output (valid)', async () => {
     const bench = benchOf('gone');
     let blocked = 0;
