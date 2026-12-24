@@ -10,6 +10,8 @@ const KEYED_BY_RUN: readonly (keyof LaunchMemory)[] = Object.freeze([
   'refunds',
   'denials',
   'turnAtSend',
+  'boxBefore',
+  'unproven',
 ]);
 
 function liveKeys(deps: SessionDeps): ReadonlySet<string> {

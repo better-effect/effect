@@ -13,6 +13,7 @@ import {
   startBeatOf,
 } from './loop-finish.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
+import { heldFollow } from './loop-follow.ts';
 import { recoveredClaimed } from '@better-effect/zf-claims';
 import { patchSlot } from '@better-effect/zf-state';
 import { rowFor } from './loop-telemetry.ts';
@@ -209,6 +210,13 @@ function freeStep(context: LoopContext, memory: LoopMemory, current: SlotRecord)
     : endUsed(context, memory, current.slot);
 }
 
+function runningStep(context: LoopContext, memory: LoopMemory, current: SlotRecord): Step {
+  const held = heldFollow(memory, current.slot, current.run?.runId);
+  return held === undefined
+    ? watchRun(context, memory, current)
+    : sendFollow(context, memory, current.slot, held);
+}
+
 function stepOf(context: LoopContext, memory: LoopMemory, current: SlotRecord): Step | undefined {
   const run = current.run;
   switch (current.phase) {
@@ -222,7 +230,7 @@ function stepOf(context: LoopContext, memory: LoopMemory, current: SlotRecord): 
     case 'launched':
       return sendFirst(context, memory, current.slot);
     case 'running':
-      return watchRun(context, memory, current);
+      return runningStep(context, memory, current);
     case 'finishing':
       return run === null ? undefined : resume(context, memory, current, run);
     default:

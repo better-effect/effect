@@ -496,3 +496,46 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect(s.r.cell.get().slots[0]?.run).not.toBeNull();
   });
 });
+
+describe('the shared view of the recovery: unit tests generated from this BDD description: Given a tracker port with a shared view that answers from the snapshot of the held items taken just before the recovery, When recoverAll reads the markers of a recorded run, Then it reads them through the shared view, and the late beat and a port with no view keep their reads', () => {
+  it('[SHR-14] the markers of a recorded run come from the shared view (valid)', async () => {
+    const s = await setup({ slot: slotOf('ordered', {}) });
+    let viewReads = 0;
+    const shared = {
+      ...s.r.tracker,
+      comments: (n: number, since?: string) => {
+        viewReads += 1;
+        return s.r.tracker.comments(n, since);
+      },
+    };
+    const tracker = { ...s.r.tracker, shared };
+    const ports: RecoverPorts = { ...s.ports, tracker };
+    const result = await recoverAll(ports, { now: s.r.clock.now() })({});
+    expect(result.kind === 'ok' ? result.value : []).toStrictEqual([
+      { kind: 'continue', slot: SAMPLE_SLOT, phase: 'ordered' },
+    ]);
+    expect(viewReads).toBe(1);
+  });
+
+  it('[SHR-15] a shared view that lacks a method leaves the read on the port (invalid)', async () => {
+    const s = await setup({ slot: slotOf('ordered', {}) });
+    const tracker = { ...s.r.tracker, shared: {} };
+    const ports: RecoverPorts = { ...s.ports, tracker };
+    const result = await recoverAll(ports, { now: s.r.clock.now() })({});
+    expect(result.kind).toBe('ok');
+    expect(count(s, 'comments')).toBeGreaterThanOrEqual(1);
+  });
+
+  it('[SHR-16] a failed read of the shared view changes nothing (exceptional)', async () => {
+    const s = await setup({ slot: slotOf('ordered', {}) });
+    s.r.tracker.failNext('comments', 'outage');
+    s.r.tracker.failNext('comments', 'outage');
+    s.r.tracker.failNext('comments', 'outage');
+    const shared = { ...s.r.tracker };
+    const tracker = { ...s.r.tracker, shared };
+    const ports: RecoverPorts = { ...s.ports, tracker };
+    const result = await recoverAll(ports, { now: s.r.clock.now() })({});
+    expect(result.kind).toBe('ok');
+    expect(count(s, 'postComment')).toBe(0);
+  });
+});

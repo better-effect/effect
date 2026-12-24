@@ -67,6 +67,7 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 | A claim with a lease far in the future                   | invalid     | `liveUntilOf`                | live at most 2 leases after its last edit              | ADMK-61, ADMK-62, PK-85   |
 | The clocks of two runners differ by more than 26 minutes | exceptional | doc only                     | a documented bound. No check                           | doc                       |
 | The beat gives up and the lease lapses                   | exceptional | WP1                          | the end state of WP1. `ownership-unknown` is transient | FST-06                    |
+| The tracker is down and the lease lapses                 | exceptional | `finish-owner-wait.ts`       | the run waits; the next read decides own or lost       | OWF-01, OWF-03, OWF-04    |
 
 ## Step 6: takeover and escalation
 

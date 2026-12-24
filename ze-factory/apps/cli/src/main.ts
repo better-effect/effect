@@ -131,7 +131,7 @@ function entryOf(): Op<number, ContributeExit> {
       file: DEFAULT_PRICES,
       read: () => readPrices(DEFAULT_PRICES),
     };
-    const tracker: ContributeDeps['tracker'] = (repository, trustedLogins) =>
+    const tracker: ContributeDeps['tracker'] = (repository, trustedLogins, budget) =>
       trackerPort(
         trackerInputOf(
           {
@@ -141,6 +141,8 @@ function entryOf(): Op<number, ContributeExit> {
           },
           repository,
           trustedLogins,
+          undefined,
+          budget,
         ),
       );
     const prompter = terminalPrompter({ input: stdin, output: stdout });
@@ -247,6 +249,7 @@ function entryOf(): Op<number, ContributeExit> {
               token: ghAuthToken(base),
               programFound: programFoundOf(base['PATH'], (file) => loopFiles.exists(file)),
               ghCalls: counter.calls,
+              ghTally: counter.tally,
               dailyChecks: dailyChecksFor({
                 plan: end.plan,
                 plugins: end.harnesses,

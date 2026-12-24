@@ -44,5 +44,7 @@ export {
   rootWordsOf,
   unsafePathWhyOf,
 } from './place.ts';
+export { BUSY_ABOVE, SELECTOR_LINE, inputBoxPart, readInputBox, squashed } from './input-box.ts';
+export type { InputBoxRead, InputBoxShape } from './input-box.ts';
 export { harnessOfProgram, nameClashes, programNamesOf } from './program-names.ts';
 export type { NameClash } from './program-names.ts';

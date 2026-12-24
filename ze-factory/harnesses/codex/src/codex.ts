@@ -18,6 +18,7 @@ import { CODEX_BINARY } from './binary.ts';
 import { codexSandboxWords } from './codex-sandbox.ts';
 import { codexBareOf } from './bare.ts';
 import { CODEX_DISABLED_FEATURES } from './features.ts';
+import { CODEX_INPUT_BOX } from './input-box.ts';
 
 export const CODEX_DOCS = 'https://developers.openai.com/codex/cli';
 export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -94,6 +95,7 @@ export const codexHarness: HarnessFactory = (host) =>
     bare: codexBareOf(host),
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
+    inputBox: CODEX_INPUT_BOX,
     sandbox: 'writes-confined',
     telemetry: codexTarget,
     usage: codexTelemetry,

@@ -7,7 +7,15 @@ import type { ListedPull } from './airlocks/tracker-decode.ts';
 import { toComment, toReview } from './author-decode.ts';
 import { failedLogOf } from './failed-log.ts';
 import { githubReviewThreads } from './github-review-threads.ts';
-import { BODY_FILE, ghTools, numberAtEnd, recovering, restIDOf, trimmed } from './gh-tools.ts';
+import {
+  BODY_FILE,
+  COMMENT_PAGE,
+  ghTools,
+  numberAtEnd,
+  recovering,
+  restIDOf,
+  trimmed,
+} from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
 import {
   decodeAll,
@@ -75,11 +83,19 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
       const [base, reviews, reviewComments, commits] = await ctx.use(
         all([
           decoded('pull', ['api', `${api}/pulls/${String(n)}`], (row) => toPull(row, trust)),
-          pagedRows('reviews', `${api}/pulls/${String(n)}/reviews?per_page=100`, (lines) =>
-            decodeAll(lines, (row) => toReview(row, trust)),
+          pagedRows(
+            'reviews',
+            `${api}/pulls/${String(n)}/reviews?per_page=100`,
+            (lines) => decodeAll(lines, (row) => toReview(row, trust)),
+            '.[]',
+            COMMENT_PAGE,
           ),
-          pagedRows('review comments', `${api}/pulls/${String(n)}/comments?per_page=100`, (lines) =>
-            decodeAll(lines, (row) => toComment(row, trust)),
+          pagedRows(
+            'review comments',
+            `${api}/pulls/${String(n)}/comments?per_page=100`,
+            (lines) => decodeAll(lines, (row) => toComment(row, trust)),
+            '.[]',
+            COMMENT_PAGE,
           ),
           settle(
             pagedRows(
@@ -87,6 +103,7 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
               `${api}/pulls/${String(n)}/commits?per_page=100`,
               (lines) => decodeAll(lines, toCommit),
               '.[] | {message: .commit.message, parents: (.parents | length)}',
+              COMMENT_PAGE,
             ),
           ),
         ]),
@@ -98,12 +115,14 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
             `${api}/commits/${base.headSha}/check-runs?per_page=100`,
             toChecks,
             '.check_runs[]',
+            COMMENT_PAGE,
           ),
           pagedRows(
             'commit statuses',
             `${api}/commits/${base.headSha}/status?per_page=100`,
             toStatuses,
             '.statuses[]',
+            COMMENT_PAGE,
           ),
         ]),
       );
