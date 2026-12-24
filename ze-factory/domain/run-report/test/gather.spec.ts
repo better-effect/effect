@@ -99,6 +99,15 @@ describe('run report gather: unit tests generated from this BDD description: Giv
     expect(read.acceptedAt).toBe(T0 + 32 * MIN);
   });
 
+  it('[ADRR-42] the target of the state swap in the accepted result comes out, and an accepted result with no swap has none (valid, invalid)', async () => {
+    const swap = { kind: 'swap-state-label', from: 'red-review', to: 'green' };
+    const read = await facts(
+      memoryFolder({ [`${DIR}/result-accepted.json`]: JSON.stringify({ effects: [swap] }) }),
+    );
+    expect(read.swapTo).toBe('green');
+    expect((await facts(seeded())).swapTo).toBeUndefined();
+  });
+
   it('[ADRR-33] a folder that does not exist is one unreadable and has no facts, and broken order JSON is no state (exceptional)', async () => {
     const none = await facts(memoryFolder(), `${ROOT}/gone`);
     expect(none).toMatchObject({ orderAt: undefined, state: undefined, causes: [], unreadable: 1 });
