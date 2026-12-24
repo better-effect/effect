@@ -175,20 +175,6 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     }
   });
 
-  it('[BR-11] a spec file gets each rule that had a test-file off at the level of a source file @DL-321', async () => {
-    const rulesOf = async (file: string) => ({
-      ...(await effectiveRules('eslint', file)),
-      ...(await effectiveRules('oxlint', file)),
-    });
-    const spec = await rulesOf(MEMO_SPEC_FILE);
-    const source = await rulesOf(MEMO_SOURCE_FILE);
-    for (const id of NO_OFF_RULES) {
-      const name = `@better-effect/${id}`;
-      expect(source[name], id).toBeDefined();
-      expect(spec[name], id).toStrictEqual(source[name]);
-    }
-  });
-
   it('[BR-8] local/no-file-wide-disable is an oxlint-only row with one root setting for the sources and tools and no changed setting', () => {
     const found = rowOf(FILE_WIDE);
     expect(found?.host).toStrictEqual(['oxlint']);
@@ -318,5 +304,21 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     const entry = sibling[NO_RESTRICTED_SYNTAX];
     expect(Array.isArray(entry)).toBe(true);
     expect(Array.isArray(entry) ? entry[0] : undefined).toBe('error');
+  });
+});
+
+describe('[repo-borrowed-rows] test files have no rule off of their own', () => {
+  it('[BR-11] a spec file gets each rule that had a test-file off at the level of a source file @DL-321', async () => {
+    const rulesOf = async (file: string) => ({
+      ...(await effectiveRules('eslint', file)),
+      ...(await effectiveRules('oxlint', file)),
+    });
+    const spec = await rulesOf(MEMO_SPEC_FILE);
+    const source = await rulesOf(MEMO_SOURCE_FILE);
+    for (const id of NO_OFF_RULES) {
+      const name = `@better-effect/${id}`;
+      expect(source[name], id).toBeDefined();
+      expect(spec[name], id).toStrictEqual(source[name]);
+    }
   });
 });
