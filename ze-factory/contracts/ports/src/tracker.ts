@@ -2,7 +2,7 @@ import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { ClaimRefsPort } from './claim-refs-port.ts';
 import type { TrackerBudget } from './gh-budget.ts';
-import type { HeldItems } from './held-items.ts';
+import type { HeldItems, ItemsOptions } from './held-items.ts';
 import type { IssueTrackerPort } from './issue-tracker-port.ts';
 import type { MergeQueuePort } from './merge-queue-port.ts';
 import type { PullRequestPort } from './pull-request-port.ts';
@@ -14,7 +14,12 @@ export interface TrackerPacing {
   readonly shared?: TrackerMethods;
   readonly held?: TrackerMethods;
   readonly budget?: () => TrackerBudget | undefined;
-  readonly heldItems?: (numbers: readonly number[]) => Op<HeldItems, TrackerError>;
+  readonly heldItems?: (
+    numbers: readonly number[],
+    options?: ItemsOptions,
+  ) => Op<HeldItems, TrackerError>;
+  readonly prefetch?: (numbers: readonly number[], options?: ItemsOptions) => Op<void>;
+  readonly flush?: () => void;
 }
 
 export type TrackerPort = TrackerMethods & TrackerPacing;
@@ -25,6 +30,8 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'held',
   'budget',
   'heldItems',
+  'prefetch',
+  'flush',
 ]);
 
 function sameShape<P extends object>(view: unknown, port: P): view is P {

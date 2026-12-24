@@ -35,6 +35,9 @@ function pathOf(args: readonly string[]): string {
 function traced(failing?: string): { readonly run: GhRun; readonly events: string[] } {
   const events: string[] = [];
   const run: GhRun = (args) => async () => {
+    if (args[1] === 'graphql') {
+      return err(new TrackerError({ message: 'down', class: 'outage', status: 502, write: false }));
+    }
     const key = keyOf(pathOf(args));
     events.push(`start:${key}`);
     await Promise.resolve();

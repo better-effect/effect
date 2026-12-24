@@ -7,13 +7,8 @@ import {
   chooseWhole,
   isModelDecision,
 } from '@better-effect/tools-pick';
-import type { Details, Pick } from '@better-effect/tools-pick';
-import {
-  eligibilityView,
-  hasNoChecks,
-  snapshotBoard,
-  snapshotDetails,
-} from './candidate-snapshot.ts';
+import type { Pick } from '@better-effect/tools-pick';
+import { eligibilityView, snapshotBoard, snapshotDetails } from './candidate-snapshot.ts';
 import { markersOf, refIsIn, repairDependencyGap } from './claim-io.ts';
 import { DEFAULT_LIMITS, conflictCheck, escalationCheck } from './escalation.ts';
 import type { EscalateCheck, EscalationLimits } from './escalation.ts';
@@ -43,7 +38,6 @@ export const STAGE_PREFIX = 'stage:';
 export const WAIT_LABEL = 'wait:owner';
 export const POLISH_LABEL = 'kind:process-polish';
 export const DECISION_LABEL = 'kind:decision';
-export const NO_CHECKS_WHY = 'checks pending: the head has no check yet';
 
 export interface Deferral {
   readonly until: number;
@@ -79,7 +73,6 @@ export interface CheckInput {
   readonly repository: string;
   readonly escalation?: EscalationLimits;
   readonly orphanWaitMs?: number;
-  readonly isGraceOver?: Details['checksDone'];
 }
 
 type Early = LineCheck | undefined;
@@ -253,15 +246,6 @@ type Fresh =
   | ({ readonly kind: 'skip'; readonly scope: 'worker' } & Skip)
   | { readonly kind: 'unknown'; readonly why: string; readonly scope: 'worker' };
 
-function waitsForChecks(input: CheckInput, state: WorkState, details: Details): Op<boolean> {
-  return op('candidate-waits-for-checks')(async (ctx) => {
-    const { pull } = input.snapshot;
-    const needed = state === 'code-review' || state === 'merge';
-    if (!needed || pull === undefined || !hasNoChecks(input.snapshot)) return false;
-    return !(await ctx.use(details.checksDone(pull.headSha)));
-  });
-}
-
 function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
   return op('candidate-fresh-check')(async (ctx) => {
     const board = snapshotBoard(input.snapshot, input.blocking, {
@@ -279,15 +263,13 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
       leaseMs: input.leaseMs,
       vendorRules: input.policy.vendors ?? [],
     };
-    const details = snapshotDetails(input.snapshot, input.isGraceOver);
-    const picks = await ctx.use(chooseWhole(board, worker, details, 1));
+    const picks = await ctx.use(chooseWhole(board, worker, snapshotDetails(input.snapshot), 1));
     if (picks.length === 0) {
-      const waits = await ctx.use(waitsForChecks(input, state, details));
       return {
         kind: 'skip',
         scope: 'worker',
         code: 'not-pickable',
-        why: waits ? NO_CHECKS_WHY : 'not pickable on fresh data',
+        why: 'not pickable on fresh data',
       };
     }
     const may = mayWork(eligibilityView(input.snapshot), input.worker, state, input.policy);

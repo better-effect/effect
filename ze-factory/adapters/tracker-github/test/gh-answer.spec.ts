@@ -94,3 +94,24 @@ describe('gh answers with headers and the ETag memory: unit tests generated from
     expect(mentions('api\nrepos/o/r/issues/12?x', 12)).toBe(true);
   });
 });
+
+describe('gh answer rate resource: unit tests generated from this BDD description: Given the rate limit headers of one answer, When the adapter reads the rate, Then the resource is the value of X-RateLimit-Resource as GitHub sent it, and an answer with no resource header has no resource, so that the pace can tell the bucket by the call and never takes it for core by default', () => {
+  it('[GHRA-01] a graphql resource header is kept as graphql (valid)', () => {
+    const [head] =
+      answerOf(`${HEAD.replace('Resource: core', 'Resource: graphql')}\n{}`, false)?.heads ?? [];
+    expect(head === undefined ? undefined : rateOf(head)?.resource).toBe('graphql');
+  });
+
+  it('[GHRA-02] an answer with no resource header has no resource, not core (exceptional)', () => {
+    const bare = HEAD.split('\n')
+      .filter((line) => !line.startsWith('X-Ratelimit-Resource'))
+      .join('\n');
+    const [head] = answerOf(`${bare}\n{}`, false)?.heads ?? [];
+    expect(head === undefined ? 'none' : rateOf(head)).toStrictEqual({
+      limit: 5000,
+      remaining: 4490,
+      resetAt: 1_798_077_812_000,
+      resource: undefined,
+    });
+  });
+});

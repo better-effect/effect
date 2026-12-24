@@ -15,7 +15,7 @@ function messageOf(patch: Record<string, unknown>): string | undefined {
   return found.kind === 'failure' ? found.error.message : undefined;
 }
 
-describe('config key ghBudget: unit tests generated from this BDD description: Given the text of a config file with or without the key ghBudget, When the start decodes the config, Then a missing key gives no ghBudget field so that the loop takes the code defaults, a full block is kept with no ceiling on a value, a part block gets the defaults for the keys it lacks, a value under its floor or no whole number and a block that is no object are named in one line, and the file of the repository sets the key', () => {
+describe('config key ghBudget: unit tests generated from this BDD description: Given the text of a config file with or without the key ghBudget, When the start decodes the config, Then a missing key gives no ghBudget field so that the loop takes the code defaults, a full block is kept with no ceiling on a value and the time between saves of the ETag file is one of its keys, a part block gets the defaults for the keys it lacks, a value under its floor or no whole number and a block that is no object are named in one line, and the file of the repository sets the key', () => {
   it('[AD-CGB-01] a config with no ghBudget key gives no ghBudget field (valid)', () => {
     const text = JSON.stringify(
       Object.fromEntries(Object.entries(sampleConfig()).filter(([key]) => key !== 'ghBudget')),
@@ -30,6 +30,7 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       reservePercent: 400,
       shareMs: 900_000_000,
       heldEveryMs: 7,
+      etagSaveMs: 800_000_000,
     };
     expect(budgetOf({ ghBudget: full })).toStrictEqual(full);
     expect(budgetOf({ ghBudget: { cacheEntries: 0 } })).toStrictEqual({
@@ -50,6 +51,8 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       [{ shareMs: 0.5 }, 'ghBudget.shareMs'],
       [{ heldEveryMs: -60 }, 'ghBudget.heldEveryMs'],
       [{ heldEveryMs: 'often' }, 'ghBudget.heldEveryMs'],
+      [{ etagSaveMs: -1 }, 'ghBudget.etagSaveMs'],
+      [{ etagSaveMs: 2.5 }, 'ghBudget.etagSaveMs'],
     ];
     for (const [block, name] of bad) {
       expect(messageOf({ ghBudget: block })).toBe(`the config file has no valid ${name}`);
@@ -73,6 +76,7 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       reservePercent: 15,
       shareMs: 15_000,
       heldEveryMs: 60_000,
+      etagSaveMs: 60_000,
     });
   });
 });

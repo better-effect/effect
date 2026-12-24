@@ -4,7 +4,8 @@ import { attemptGit } from '@better-effect/zf-model';
 import type { StateError, WorkOrder } from '@better-effect/zf-model';
 import { shaBaseOf } from '@better-effect/zf-worktrees';
 import type { ScratchBase } from '@better-effect/zf-worktrees';
-import type { RequestContext, RequestRun } from './request-kinds.ts';
+import type { RequestContext, RequestRun, Scratched } from './request-kinds.ts';
+import { installedScratchOf } from './room-scratch.ts';
 import { scratchOf, scratchTargetOf } from './scratch-request.ts';
 import type { ScratchTarget } from './scratch-request.ts';
 
@@ -90,6 +91,18 @@ function patchedTree(context: RequestContext, path: string, patch: string): Op<s
   });
 }
 
+function installedOf(
+  context: RequestContext,
+  target: ScratchTarget,
+  base: ScratchBase,
+): Op<Scratched, StateError> {
+  return op<{ errors: StateError }>('run-tree-installed')(async (ctx) => {
+    const made = await ctx.use(scratchOf(context, target, base));
+    if (made.info !== undefined) return ctx.use(installedScratchOf(context, target, made.info));
+    return { ...made, failed: made.failed.map((why) => `no scratch worktree: ${why}`) };
+  });
+}
+
 function scratchTree(
   context: RequestContext,
   target: ScratchTarget,
@@ -100,11 +113,11 @@ function scratchTree(
 ): Op<RunTree, StateError> {
   const { choice, patch } = input;
   return op<{ errors: StateError }>('run-tree-scratch')(async (ctx) => {
-    const scratch = await ctx.use(scratchOf(context, target, choice.base));
+    const scratch = await ctx.use(installedOf(context, target, choice.base));
     if (scratch.stopped) return { kind: 'stopped' };
     const path = scratch.info?.path;
     if (path === undefined) {
-      return { kind: 'refused', why: `no scratch worktree: ${scratch.failed[0] ?? 'unknown'}` };
+      return { kind: 'refused', why: scratch.failed[0] ?? 'no scratch worktree: unknown' };
     }
     const stopped = scratch.info?.conflicts ?? [];
     if (stopped.length > 0) {

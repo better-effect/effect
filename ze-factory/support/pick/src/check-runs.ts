@@ -11,8 +11,10 @@ export const EMPTY_CHECKS_GRACE = 600_000;
 
 function firstSeenEmpty(repository: string, sha: string, cache: Cache): Op<number, GhFailure> {
   return op<{ errors: GhFailure }>('checks-first-empty')(async (ctx) => {
+    const key = `${repository}/checks-empty-${sha}`;
+    if (cache.firstTime !== undefined) return await ctx.use(cache.firstTime(key));
     const first = await ctx.use(
-      cache.remember(`${repository}/checks-empty-${sha}`, undefined, () =>
+      cache.remember(key, undefined, () =>
         op('checks-empty-mark')(async (inner) => Promise.resolve(String(inner.now()))),
       ),
     );

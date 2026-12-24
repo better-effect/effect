@@ -6,6 +6,7 @@
 - The third line of a verdict names its stage: `stage=<plan-review|red-review|code-review>` (`ai-sdlc/common-knowledge/review/reviews-and-verdicts.md`). An older verdict without that line has the stage of the newest author marker before it: after `PLAN READY` or `VERIFIED`, plan review; after `RED READY`, red review; after `GREEN READY`, code review.
 - Every verdict of the stage counts: the verdict of a person too, and a verdict on the PR as well as one on the issue.
 - A plan gap does not start the count again. An approval does not start it again either: a new plan after an approved round continues the count. A verdict on an older commit counts.
+- The limit of review rounds uses a count of its own: the verdicts of the stage after the newest approval of that stage. With no approval, it counts every verdict of the stage. This count never changes the round number.
 - When a verdict on the item already holds that number, use the highest round on the item plus one. A round number is never used twice.
 - A new plan does not start the red review count or the code review count again. For example, red review round 2 stands on the item, then a plan gap and a new plan come. The next red review verdict is round 3, never round 1 or 2.
 - The round of a "plan ready", "tests ready" or <fact>tracker.markers:implementation-ready</fact> marker is the count of the earlier markers of the same kind on the item, plus one. A plan gap does not start this count again.

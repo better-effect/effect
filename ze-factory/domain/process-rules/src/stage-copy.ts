@@ -1,7 +1,7 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { closesLineOf } from '@better-effect/tools-pick';
+import { closesLineOf } from '@better-effect/tools-pick/model';
 import type { TrackerError } from '@better-effect/zf-model';
 import { attempt } from '@better-effect/zf-model';
 import type { IssueTrackerPort, Log, PullLabels, PullRequestPort } from '@better-effect/zf-ports';

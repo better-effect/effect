@@ -73,6 +73,10 @@ const KEPT_NAMES: readonly string[] = Object.freeze([
   'TMPDIR',
   'USER',
   'LOGNAME',
+  'GIT_AUTHOR_NAME',
+  'GIT_AUTHOR_EMAIL',
+  'GIT_COMMITTER_NAME',
+  'GIT_COMMITTER_EMAIL',
 ]);
 const NETWORK_NAMES: readonly string[] = Object.freeze([
   'SSH_AUTH_SOCK',

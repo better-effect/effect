@@ -221,11 +221,19 @@ The owner of a claim is unknown when the read of the claim markers fails. The cl
 - When another run holds the claim, the outcome is `ownership-lost`.
 - When a `released` marker with the reason `lease-expired` names the run, the claim ended. The outcome is `ownership-lost`, and the runner claims nothing again in the finish. The item is free for the pick. A later run of the item resumes in the worktree when it holds commits that are not pushed.
 - A read in the effects phase that fails the same way ends the effects with the cause `ownership-unknown: <class>`, and the finish waits in the same way.
-- The beat does not end the run for these classes. It reads again at the reset time of a rate limit, or after the breaker wait. When the lease is near its end, it logs the event `ownership-unknown` once, with `waiting: true` and the cause. A beat that reads the owner again logs `ownership-known`.
+- The beat does not end the run for these classes. It reads again at the reset time of a rate limit. Without a reset time, the first 2 unknown reads are read again after 30 seconds, and later ones after the breaker wait (`QUICK_UNKNOWN_READS` in `ze-factory/domain/claims/src/beat-memory.ts`). So one lost call holds the beat for 30 seconds, not for 5 minutes. When the lease is near its end, it logs the event `ownership-unknown` once, with `waiting: true` and the cause. A beat that reads the owner again logs `ownership-known`.
 - The lease can end while the tracker is down, because the beat cannot write. Another runner, also on a second machine of the same person, can then take the claim over. It posts a `released` marker with `lease-expired` and its own claim. The next read of the waiting run finds that marker, and the run ends as `ownership-lost`.
 - When nobody took the claim, the newest marker is still the claim of the run. The read finds the own claim, and the run goes on. The next beat moves the lease.
 - A stop now ends a waiting run as `failed` with the cause `ownership-unknown: <class>`. It writes nothing and keeps the worktree. A drain waits for the run.
 - Other classes keep the old end: `credentials-lost`, `permission-denied` and `unrecognized`. The beat ends the run with `ownership-unknown: <class>` when one minute of the lease is left, or after 2 reads that name a lost credential. The finish ends the run `failed` with that cause when the lease ended.
+
+- Before the loop sends a follow-up for the first time, it reads the owner once more through the beat when the beat says the owner is unknown (`ownershipNow` in `ze-factory/domain/director/src/loop-owner.ts`). A follow-up that is held after that read waits for the beat. The order itself is sent after a beat of its own, so it does not read again.
+
+## Runs: the fresh reads of a claim through GraphQL
+
+- The check after the ref create reads the issue and its comments in one GraphQL query: the issue, its labels, its last 100 comments with their node ids and `totalCount`, and its blockers (`freshItem` in `ze-factory/contracts/ports/src/fresh-items.ts`). The read after the own post and the read back of the claim read the comments the same way (`freshComments`).
+- The query is fresh: it is sent for each read and is never a kept answer. When the query fails, has no item (a partial answer) or the item has more than 100 comments, the read goes to REST as before, so no older marker is lost.
+- The ownership gate of the finish reads the same way (`docs/runner/effects-and-writes.md`, the section "Tracker budget: the GraphQL reads of a run").
 
 ## The lease of another run of a slot
 
@@ -264,7 +272,6 @@ The owner of a claim is unknown when the read of the claim markers fails. The cl
 
 - `edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>` The comment id is the number after `#issuecomment-` in the comment URL, not a GraphQL node id (`IC_…`). `read-issue` gives node ids and no URL.
 - The checks of a PR are done when no check still runs. A check that ended holds its conclusion, such as `success` or `failure`. A code review is free only when the checks are done.
-- An empty list of checks is pending, not done: a new head has no check in its first seconds. After ten minutes with no check (`EMPTY_CHECKS_GRACE` in `ze-factory/support/pick/src/check-runs.ts`) the PR counts as done, so a repository with no CI goes on. The claim reads the PR itself. When its list is empty, it asks the pick if the ten minutes of that head are over. Until then it skips the line with the text `checks pending: the head has no check yet`. One exception: GitHub starts no check for a PR with a conflict. Such a PR is free at once, so that a worker returns it. The code is `snapshotDetails` in `ze-factory/domain/claims/src/candidate-snapshot.ts` and `pullReady` in `ze-factory/support/pick/src/choose.ts`.
 - With `--any-reviewer`, the pick rule also offers a review to a worker of the vendor of the author. It never offers a worker the review of its own work. The flag lifts the vendor rule for the plan review, the red review and the code review only. The merge of work of the own vendor stays refused. A review that such a worker does under the flag has the level `waived`, the worst level. It counts only in a run that was started with `--any-reviewer`. A `waived` verdict of an earlier run does not count as a review in a run without the flag, and it is no grant.
 
 ## Sort a claim ref

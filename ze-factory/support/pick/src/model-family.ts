@@ -1,4 +1,4 @@
-export const CLAUDE_FAMILIES: readonly string[] = Object.freeze([
+export const MODEL_FAMILIES: readonly string[] = Object.freeze([
   'opus',
   'sonnet',
   'haiku',
@@ -8,7 +8,7 @@ export const CLAUDE_FAMILIES: readonly string[] = Object.freeze([
 const FAMILY_ID: Readonly<RegExp> = Object.freeze(/^claude-(opus|sonnet|haiku|fable)(?:-|$)/u);
 
 export function isFamilyName(model: string): boolean {
-  return CLAUDE_FAMILIES.includes(model);
+  return MODEL_FAMILIES.includes(model);
 }
 
 export function familyOf(model: string): string | undefined {

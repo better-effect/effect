@@ -90,7 +90,7 @@ function byStatus(status: number, text: string, write: boolean): FailureClass {
     case 409:
       return 'stale';
     case 422:
-      return 'invalid-transition';
+      return RATE_LIMIT_TEXT.test(text) ? 'rate-limited' : 'invalid-transition';
     default:
       return status >= SERVER_ERROR_FIRST && status <= SERVER_ERROR_LAST
         ? lostAnswer(write)

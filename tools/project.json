@@ -118,6 +118,8 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/changed-lint*",
+        "{projectRoot}/scripts/doc-pages-model.ts",
+        "{projectRoot}/scripts/doc-pages-render.ts",
         "{projectRoot}/scripts/pr-size*.ts",
         "{projectRoot}/scripts/sweep-error.ts",
         "{projectRoot}/scripts/test/changed-lint*",
@@ -451,9 +453,16 @@
       }
     },
     "clean-room": {
+      "dependsOn": [
+        {
+          "projects": ["kernel", "core"],
+          "target": "build"
+        }
+      ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "nx run tools-clean-room:run"
+        "command": "nx run tools-clean-room:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "jscpd": {

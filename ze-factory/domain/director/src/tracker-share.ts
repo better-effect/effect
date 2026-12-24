@@ -6,6 +6,7 @@ import { allShelves, callShelves, learnIDs, readsOf } from './tracker-share-read
 import type { Ages, State } from './tracker-share-read.ts';
 import { PACING_KEYS, PASS_KEYS, READ_KEYS, dropOf, shelfOf } from './tracker-shelf.ts';
 import type { Drop } from './tracker-shelf.ts';
+import { sharedItemsOf, writtenSince } from './tracker-share-items.ts';
 
 export { COMMENT_IDS_LIMIT } from './tracker-share-read.ts';
 
@@ -74,10 +75,6 @@ function viewOver(state: State, methods: TrackerMethods, ages: Ages): TrackerMet
   return Object.assign(view, readsOf(state, methods, ages));
 }
 
-function writtenSince(state: State, item: number, at: number): boolean {
-  return state.wroteAll >= at || (state.wrote.get(item) ?? -Infinity) >= at;
-}
-
 function keepHeld(state: State, items: HeldItems, at: number): void {
   const { heldIssue, heldComments } = state.shelves;
   heldIssue.clear();
@@ -133,7 +130,7 @@ function stateOf(options: ShareOptions): State {
 
 export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerShare {
   const state = stateOf(options);
-  const { may, budget } = port;
+  const { may, budget, heldItems, flush } = port;
   const shareMs = options.shareMs;
   const heldMs = options.heldEveryMs ?? 0;
   const wrapped: TrackerPort = {
@@ -142,6 +139,8 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     held: viewOver(state, port, { call: shareMs, held: heldMs }),
     ...(may === undefined ? {} : { may: viewOver(state, may, NO_AGES) }),
     ...(budget === undefined ? {} : { budget }),
+    ...(heldItems === undefined ? {} : sharedItemsOf(state, heldItems, shareMs)),
+    ...(flush === undefined ? {} : { flush }),
   };
   return {
     port: wrapped,
