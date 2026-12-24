@@ -35,7 +35,7 @@ type Side =
   | { readonly kind: 'unread'; readonly why: string };
 
 export interface ConflictContext {
-  readonly git: Pick<GitPort, 'showFile'>;
+  readonly git: Pick<GitPort, 'revParse' | 'showFile'>;
   readonly files: Pick<RunFiles, 'writeText'>;
 }
 
@@ -43,10 +43,17 @@ function isInside(file: string): boolean {
   return !file.startsWith('/') && !file.split('/').includes('..');
 }
 
-function sideOf(context: ConflictContext, runDir: string, file: string): Op<Side, StateError> {
+interface SideAsk {
+  readonly runDir: string;
+  readonly ref: string;
+  readonly file: string;
+}
+
+function sideOf(context: ConflictContext, input: SideAsk): Op<Side, StateError> {
+  const { runDir, ref, file } = input;
   return op<{ errors: StateError }>('main-conflict-side')(async (ctx) => {
     if (!isInside(file)) return { kind: 'unread', why: 'its path leaves the repository' };
-    const read = await ctx.use(attemptGit(context.git.showFile(MAIN_REF, file)));
+    const read = await ctx.use(attemptGit(context.git.showFile(ref, file)));
     if (!read.ok) return { kind: 'unread', why: read.detail };
     if (read.value === undefined) return { kind: 'none' };
     const path = `${runDir}/${INPUTS_FOLDER}/${MAIN_SIDE_FOLDER}/${file}`;
@@ -75,9 +82,11 @@ export function mainConflictInputs(
 ): Op<readonly InputFile[], StateError> {
   return op<{ errors: StateError }>('main-conflict-inputs')(async (ctx) => {
     if (conflicts.length === 0) return [];
+    const main = await ctx.use(attemptGit(context.git.revParse(MAIN_REF)));
+    const ref = (main.ok ? main.value : undefined) ?? MAIN_REF;
     const rows: string[] = [];
     for (const file of conflicts.slice(0, MAIN_SIDES_MAX)) {
-      rows.push(rowOf(file, await ctx.use(sideOf(context, runDir, file))));
+      rows.push(rowOf(file, await ctx.use(sideOf(context, { runDir, ref, file }))));
     }
     const more = conflicts.length - MAIN_SIDES_MAX;
     if (more > 0) rows.push(`- ${String(more)} more files, with no copy here.`);
@@ -87,6 +96,8 @@ export function mainConflictInputs(
       ...STEPS,
       '',
       '## The files',
+      '',
+      `The copies hold the text of main at \`${ref}\`.`,
       '',
       ...rows,
     ];
@@ -98,6 +109,18 @@ export function mainConflictInputs(
         text: `${text.join('\n')}\n`,
       },
     ];
+  });
+}
+
+export function refreshMainConflicts(
+  context: ConflictContext,
+  runDir: string,
+  conflicts: readonly string[],
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('refresh-main-conflicts')(async (ctx) => {
+    for (const file of await ctx.use(mainConflictInputs(context, runDir, conflicts))) {
+      await ctx.use(context.files.writeText(`${runDir}/${file.path}`, file.text));
+    }
   });
 }
 

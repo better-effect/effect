@@ -35,8 +35,8 @@ function short(sha: string): string {
   return sha.slice(0, SHORT);
 }
 
-const MAIN_TEXT =
-  'The text of main is in the `inputs/main-side` folder of your run when `inputs/main-conflicts.md` lists the file. Otherwise ask for a `scratch-worktree` with the base `origin/main` and read the file there.';
+const SCRATCH_TEXT =
+  'ask for a `scratch-worktree` with the base `origin/main` and read the file there.';
 const COMMITS_UNREAD = 'git: the commits of the branch cannot be read';
 
 export function hasCommits(g: Gate): Op<Step> {
@@ -140,6 +140,18 @@ export function remoteMoved(g: Gate): Op<Step> {
   });
 }
 
+function mainText(g: Gate, files: readonly string[]): Op<string> {
+  return op('gate-main-text')(async (ctx) => {
+    const { mainSides } = g.d;
+    const main = await ctx.use(attempt(g.d.git.revParse('origin/main')));
+    const at = main.kind === 'ok' && main.value !== undefined ? ` at \`${main.value}\`` : '';
+    const wrote = mainSides === undefined ? undefined : await ctx.use(attempt(mainSides(files)));
+    return wrote?.kind === 'ok'
+      ? `Read \`inputs/main-conflicts.md\` of your run again. The agent-director wrote it and the copies in \`inputs/main-side\` new now, with the text of main${at}. Do not use text of main that you read before. For a file with no copy there, ${SCRATCH_TEXT}`
+      : `The copies of main in your run can be old: do not use them. For the text of main${at}, ${SCRATCH_TEXT}`;
+  });
+}
+
 export function mainMerge(g: Gate): Op<Step> {
   return op('gate-main-merge')(async (ctx) => {
     const fetched = await ctx.use(fetchMain(g));
@@ -152,9 +164,10 @@ export function mainMerge(g: Gate): Op<Step> {
     const merge = await ctx.use(attempt(g.d.git.mergeCheck(head.value, 'origin/main')));
     if (merge.kind === 'failed') return toolFault('main-merge', merge.error.message);
     if (merge.value.kind === 'clean') return { kind: 'ok' };
+    const text = await ctx.use(mainText(g, merge.value.files));
     return followUp(
       'main-merge',
-      `Your branch conflicts with main in: ${namesOf(merge.value.files)}. You may not merge. Clear the conflict with your file tools: write the text of main into each file, then add your change again, but not on a line that main changed and not next to one. ${MAIN_TEXT} A frozen test: change nothing in it and dispute it. Then send the files as \`change\`.`,
+      `Your branch conflicts with main in: ${namesOf(merge.value.files)}. You may not merge. Clear the conflict with your file tools: write the text of main into each file, then add your change again, but not on a line that main changed and not next to one. ${text} A frozen test: change nothing in it and dispute it. Then send the files as \`change\`.`,
     );
   });
 }

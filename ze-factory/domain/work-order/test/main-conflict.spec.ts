@@ -10,6 +10,7 @@ import {
   CONFLICT_FILE,
   mainConflictInputs,
   mainConflictLines,
+  refreshMainConflicts,
   MAIN_SIDES_MAX,
 } from '../src/main-conflict.ts';
 import { madeTreeOf, orderTreeOf } from '../src/tree-facts.ts';
@@ -121,6 +122,25 @@ describe('conflict with main in the order: unit tests generated from this BDD de
     });
     expect(orderTreeOf(made)).toMatchObject({ behindMain: 5, mainConflicts: ['a.ts'] });
     expect(orderProblems(orderOf('red', ['a.ts']))).toStrictEqual([]);
+  });
+
+  it('[MCF-08] a refresh writes the copies and the input again from the newer main and names its commit, and an unknown commit falls back to the branch (valid, exceptional)', async () => {
+    const files = memoryFolder();
+    const shas = ['1'.repeat(40), '2'.repeat(40)];
+    for (const sha of shas) {
+      const git = fakeGit({
+        remote: { 'origin/main': sha },
+        files: { [`${sha}:a.ts`]: `${sha}\n` },
+      });
+      valueOf(await run(refreshMainConflicts({ git, files }, RUN_DIR, ['a.ts'])));
+      expect(valueOf(await run(files.readText(`${SIDES}/a.ts`)))).toBe(`${sha}\n`);
+      expect(valueOf(await run(files.readText(`${RUN_DIR}/inputs/${CONFLICT_FILE}`)))).toContain(
+        `The copies hold the text of main at \`${sha}\`.`,
+      );
+    }
+    const broken = fakeGit({ files: { 'origin/main:a.ts': 'main\n' } });
+    broken.failNext('revParse', 'fatal: broken');
+    expect((await textOf(broken, ['a.ts'])).text).toContain('the text of main at `origin/main`.');
   });
 
   it('[MCF-07] the exit of the gate remote-moved is one failed end with no wait for a person, and another gate keeps its exits (valid)', () => {

@@ -32,6 +32,7 @@ export interface GateDeps {
   readonly runner: string | undefined;
   readonly now: () => number;
   readonly log: Log;
+  readonly mainSides?: (files: readonly string[]) => Op<void, StateError>;
   readonly remoteWaitsMs?: readonly number[];
   readonly times: (gate: string) => GateTimes;
 }
