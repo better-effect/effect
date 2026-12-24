@@ -46,6 +46,8 @@ describe('director tuning: unit tests generated from this BDD description: Given
       startSeconds: 120,
       startTries: 2,
       endRounds: 2,
+      submitTries: 2,
+      submitWaitSeconds: 10,
     });
     expect(DEFAULT_TUNING.tracker).toStrictEqual({ callSeconds: 60 });
     expect(DEFAULT_TUNING.base).toStrictEqual({

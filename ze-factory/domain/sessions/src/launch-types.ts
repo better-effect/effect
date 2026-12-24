@@ -4,6 +4,7 @@ export type LaunchCause =
   | 'session-lost'
   | 'prompt-not-accepted'
   | 'prompt-not-delivered'
+  | 'send-unverified'
   | 'blocked-dialog'
   | 'ownership-lost'
   | 'unsafe-line'

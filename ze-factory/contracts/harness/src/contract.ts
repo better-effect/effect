@@ -10,6 +10,7 @@ import type {
 import { NO_DENIED } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
+import type { InputBoxShape } from './input-box.ts';
 
 export type PlaceKeyKind = 'clean' | 'key' | 'unreadable';
 export type DialogWhen = 'start' | 'run' | 'any';
@@ -99,6 +100,7 @@ export interface HarnessPlugin {
     readonly sandbox: SandboxSupport;
     readonly startNotice: string | undefined;
     readonly bare: HarnessBare;
+    readonly inputBox?: InputBoxShape;
   };
   readonly telemetry: OtelTarget;
   readonly usage: HarnessTelemetry;

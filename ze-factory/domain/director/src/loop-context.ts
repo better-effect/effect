@@ -21,6 +21,7 @@ import type {
   StartPlan,
   SerialLock,
   GhBudgetConfig,
+  FollowUp,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
@@ -152,6 +153,7 @@ export interface LoopMemory {
   finishing: Set<string>;
   usageUnknown: Set<string>;
   endTranscript: Map<string, string>;
+  follows: Map<string, FollowUp>;
   defects: Map<string, number>;
   defected: Map<string, string>;
   readonly candidates: CandidateMemory;
@@ -236,6 +238,7 @@ export function newMemory(): LoopMemory {
     finishing: new Set(),
     usageUnknown: new Set(),
     endTranscript: new Map(),
+    follows: new Map(),
     defects: new Map(),
     defected: new Map(),
     candidates: createCandidateMemory(),
