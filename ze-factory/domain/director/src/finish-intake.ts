@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES, STOP_CAUSE, attempt } from '@better-effect/zf-model';
+import { RUN_FILES, STOP_CAUSE, attempt, isoOf } from '@better-effect/zf-model';
 import type {
   ResultEffect,
   ResultFile,
@@ -17,8 +17,14 @@ import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
 import { isWorkOrder, decodeResult, problemsText, readResult } from '@better-effect/zf-work-order';
 import { checkSequence } from '@better-effect/zf-effects';
+import {
+  ACCEPTED_FACTS_FILE,
+  ACCEPTED_RESULT_FILE,
+  HEAD_UNKNOWN,
+  acceptedFactsText,
+} from '@better-effect/zf-claims';
 
-export const ACCEPTED_FILE = 'result-accepted.json';
+export const ACCEPTED_FILE = ACCEPTED_RESULT_FILE;
 
 export type Intake =
   | { readonly kind: 'result'; readonly result: ResultFile }
@@ -95,6 +101,23 @@ function directEnding(r: FinishRequest): Intake {
   };
 }
 
+function acceptedFacts(d: FinishDeps, held: Held): Op<string> {
+  return op('accepted-facts')(async (ctx) => {
+    const worktree = held.run.worktree?.path;
+    const read = worktree === undefined ? undefined : await ctx.use(attempt(d.git.head(worktree)));
+    const head = read?.kind === 'ok' ? read.value : HEAD_UNKNOWN;
+    return acceptedFactsText({
+      runId: held.run.runId,
+      issue: held.run.issue,
+      state: held.run.state,
+      agentId: held.slot.agentId,
+      model: held.slot.model,
+      at: isoOf(d.clock.now()),
+      head: read === undefined ? null : head,
+    });
+  });
+}
+
 function checked(
   d: FinishDeps,
   held: Held,
@@ -116,6 +139,8 @@ function checked(
       return step;
     }
     await ctx.use(d.files.write(held.run.runDir, ACCEPTED_FILE, JSON.stringify(result)));
+    const facts = await ctx.use(acceptedFacts(d, held));
+    await ctx.use(d.files.write(held.run.runDir, ACCEPTED_FACTS_FILE, facts));
     return { kind: 'result', result };
   });
 }

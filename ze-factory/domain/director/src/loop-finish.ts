@@ -17,6 +17,7 @@ import type { Claimed } from '@better-effect/zf-claims';
 import type { SendOutcome } from '@better-effect/zf-sessions';
 import { ownershipNow, ownershipOf } from './loop-owner.ts';
 import type { FinishRequest, FinishResult, OrderOutcome } from './steps.ts';
+import { activateAdopted } from './adopted-finish.ts';
 
 const MAX_CAUSE = 120;
 
@@ -244,10 +245,12 @@ function ordered(
   result: Extract<OrderOutcome, { kind: 'ordered' }>,
 ): Step {
   return op<{ errors: StateError }>('slot-ordered')(async (task) => {
+    const { files, log } = context.deps;
+    const adopted = await task.use(activateAdopted({ files: files.runs, log }, claimed));
     await task.use(
       patchSlot(context.cell, claimed.slot, (record) => ({
         ...record,
-        phase: 'ordered',
+        phase: adopted ? 'finishing' : 'ordered',
         run:
           record.run === null
             ? null
@@ -262,6 +265,12 @@ function ordered(
     );
     const beat = memory.beats.get(claimed.slot);
     if (beat !== undefined) await task.use(settle(beat.beatNow()));
+    if (adopted) {
+      if (memory.signal.kind !== 'now') {
+        await task.use(finishSlot(context, memory, claimed.slot, { from: 'result' }));
+      }
+      return;
+    }
     if (memory.signal.kind === 'none') await task.use(sendFirst(context, memory, claimed.slot));
   });
 }

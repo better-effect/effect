@@ -1,10 +1,12 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { attempt } from '@better-effect/zf-model';
 import type { ItemSnapshot, StateError } from '@better-effect/zf-model';
 import { makeWorktree, prepareWorktree, worktreePlan } from '@better-effect/zf-worktrees';
 import type { WorktreeFacts } from '@better-effect/zf-worktrees';
-import type { Claimed } from '@better-effect/zf-claims';
+import { ADOPTED_FILE, ADOPT_FILE_MAX, adoptedOf, adoptedText } from '@better-effect/zf-claims';
+import type { AdoptedRecord, Claimed } from '@better-effect/zf-claims';
 import type { InputFile } from './inputs.ts';
 import type { PrepareContext } from './order-build.ts';
 import { branchChangesOf } from './prepare-fault.ts';
@@ -128,6 +130,53 @@ function withCollected(tree: Tree, collected: readonly InputFile[]): Tree {
   return tree.kind === 'ready' ? { ...tree, collected } : tree;
 }
 
+function headProblem(
+  context: PrepareContext,
+  worktree: MadeTree | undefined,
+  record: AdoptedRecord,
+): Op<string | undefined> {
+  return op('adopted-head')(async (ctx) => {
+    if (worktree === undefined) return record.head === null ? undefined : 'worktree-missing';
+    if (record.head === null) return 'worktree-new';
+    const { path } = worktree.record;
+    const head = await ctx.use(attempt(context.git.head(path)));
+    if (head.kind !== 'ok') return 'head-unreadable';
+    if (head.value !== record.head) return 'head-moved';
+    const status = await ctx.use(attempt(context.git.status(path)));
+    if (status.kind !== 'ok') return 'head-unreadable';
+    return status.value.length === 0 ? undefined : 'worktree-not-clean';
+  });
+}
+
+function adoptionChecked(
+  context: PrepareContext,
+  claimed: Claimed,
+  tree: Tree,
+): Op<Tree, StateError> {
+  return op<{ errors: StateError }>('adoption-checked')(async (ctx) => {
+    if (tree.kind !== 'ready') return tree;
+    const file = `${claimed.runDir}/${ADOPTED_FILE}`;
+    const read = await ctx.use(context.files.readSafe(file, ADOPT_FILE_MAX));
+    const record = read.kind === 'text' ? adoptedOf(read.text) : undefined;
+    if (record === undefined || record.status === 'refused') return tree;
+    const reason = await ctx.use(headProblem(context, tree.worktree, record));
+    const next: AdoptedRecord =
+      reason === undefined
+        ? { ...record, status: 'confirmed' }
+        : { ...record, status: 'refused', reason };
+    await ctx.use(context.files.writeText(file, adoptedText(next)));
+    if (reason !== undefined) {
+      context.log?.event({
+        slot: claimed.slot,
+        runId: claimed.runId,
+        event: 'result-not-adopted',
+        detail: { issue: claimed.issue, from: record.from, reason },
+      });
+    }
+    return tree;
+  });
+}
+
 export function treeOf(
   context: PrepareContext,
   claimed: Claimed,
@@ -140,7 +189,7 @@ export function treeOf(
   const { snapshot, branch, collect } = input;
   return op<{ errors: StateError }>('prepare-tree')(async (ctx) => {
     const adopted = await ctx.use(adoptedTree(context, claimed, branch));
-    if (adopted !== undefined) return adopted;
+    if (adopted !== undefined) return ctx.use(adoptionChecked(context, claimed, adopted));
     const facts = await ctx.use(factsOf(context, claimed, { snapshot, branch }));
     if (!facts.ok) {
       return { kind: 'end', end: failed('worktree-add-failed', facts.detail, undefined) };
@@ -148,6 +197,7 @@ export function treeOf(
     const both = await ctx.use(
       all({ tree: madeAndPrepared(context, claimed, facts.value), list: collect }),
     );
-    return withCollected(both.tree, both.list);
+    const tree = await ctx.use(adoptionChecked(context, claimed, both.tree));
+    return withCollected(tree, both.list);
   });
 }

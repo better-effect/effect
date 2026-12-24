@@ -30,3 +30,20 @@ export type { ContinueResult } from './continue-run.ts';
 export { recoverAll, recoveredClaimed, resolvePending } from './recover.ts';
 export type { PendingPorts, RecoverPorts } from './recover.ts';
 export { isUncountedCause } from '@better-effect/zf-model';
+export {
+  ACCEPTED_FACTS_FILE,
+  ACCEPTED_RESULT_FILE,
+  ADOPTED_BODIES_FOLDER,
+  ADOPTED_FILE,
+  ADOPTED_LEDGER_FILE,
+  ADOPTED_RESULT_FILE,
+  ADOPT_FILE_MAX,
+  ADOPT_MAX_AGE_MS,
+  ADOPT_MAX_CHAIN,
+  HEAD_UNKNOWN,
+  acceptedFactsOf,
+  acceptedFactsText,
+  adoptedOf,
+  adoptedText,
+} from './adopt-record.ts';
+export type { AcceptedFacts, AdoptedRecord, AdoptedStatus } from './adopt-record.ts';

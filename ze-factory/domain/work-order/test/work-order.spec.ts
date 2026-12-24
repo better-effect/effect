@@ -14,7 +14,8 @@ import {
   parseTransitions,
   allowedEffectsOf as transitionEffectsOf,
 } from '@better-effect/zf-process-rules';
-import type { Claimed } from '@better-effect/zf-claims';
+import { ADOPTED_FILE, adoptedOf, adoptedText } from '@better-effect/zf-claims';
+import type { AdoptedRecord, Claimed } from '@better-effect/zf-claims';
 import { prepareOrder } from '../src/work-order.ts';
 import { nextFollowUpIndex, writeFollowUp } from '../src/order-write.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
@@ -1288,5 +1289,65 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
         `Read \`/main/ai-sdlc/routes/in-${state}.md\` and follow it from there.`,
       );
     }
+  });
+});
+
+const ADOPTED = `${SAMPLE_RUN_DIR}/${ADOPTED_FILE}`;
+
+async function checkedRecord(
+  seed: Seed,
+  head: string | null,
+): Promise<{ readonly b: Bed; readonly record: AdoptedRecord | undefined }> {
+  const b = bed(seed);
+  const record: AdoptedRecord = {
+    from: 'octo/mbp/mbp-worker-1@20261218T083000Z',
+    generation: 1,
+    head,
+    status: 'claimed',
+    bodies: [],
+  };
+  await run(b.files.writeText(ADOPTED, adoptedText(record)));
+  await run(prepareOrder(b.context, b.claimed));
+  return { b, record: adoptedOf(valueOf(await run(b.files.readText(ADOPTED)))) };
+}
+
+function notAdopted(b: Bed): readonly unknown[] {
+  return b.log.events
+    .filter((event) => event.event === 'result-not-adopted')
+    .map((event) => event.detail?.['reason']);
+}
+
+describe('the head check of an adopted result: unit tests generated from this BDD description: Given a claimed run whose folder holds an adoption record, When the worktree of the order is ready, Then the record is confirmed when the head of the worktree is the head that the result was made on and the worktree is clean, or when the result and the run both have no worktree (ADWO-121, ADWO-118), and the record is refused with the reason and result-not-adopted is logged when the head moved, the worktree has changes, or only one side has a worktree (ADWO-117, ADWO-119, ADWO-120)', () => {
+  it('[ADWO-121] the head of the worktree is the head of the result and the worktree is clean: the record is confirmed (valid)', async () => {
+    const { b, record } = await checkedRecord({ state: 'red' }, HEAD);
+    expect(record?.status).toBe('confirmed');
+    expect(notAdopted(b)).toStrictEqual([]);
+  });
+
+  it('[ADWO-117] another head than the head of the result: the record is refused as head-moved (invalid)', async () => {
+    const { b, record } = await checkedRecord({ state: 'red' }, 'e'.repeat(40));
+    expect(record).toMatchObject({ status: 'refused', reason: 'head-moved' });
+    expect(notAdopted(b)).toStrictEqual(['head-moved']);
+  });
+
+  it('[ADWO-118] a stage with no worktree and a result with no head: the record is confirmed (valid)', async () => {
+    const { record } = await checkedRecord({ state: 'plan' }, null);
+    expect(record?.status).toBe('confirmed');
+  });
+
+  it('[ADWO-119] a worktree with changes is not the tree of the result: the record is refused as worktree-not-clean (invalid)', async () => {
+    const { b, record } = await checkedRecord(
+      { state: 'red', git: { status: [' M src/late.ts'] } },
+      HEAD,
+    );
+    expect(record).toMatchObject({ status: 'refused', reason: 'worktree-not-clean' });
+    expect(notAdopted(b)).toStrictEqual(['worktree-not-clean']);
+  });
+
+  it('[ADWO-120] a result with a head and a run with no worktree, or a result with no head and a run with a worktree, is refused (exceptional)', async () => {
+    const none = await checkedRecord({ state: 'plan' }, HEAD);
+    expect(none.record).toMatchObject({ status: 'refused', reason: 'worktree-missing' });
+    const fresh = await checkedRecord({ state: 'red' }, null);
+    expect(fresh.record).toMatchObject({ status: 'refused', reason: 'worktree-new' });
   });
 });
