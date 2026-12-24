@@ -53,8 +53,7 @@ describe('90 days over the real loop: unit tests generated from this BDD descrip
     bound('vendor:openai provider-limited', 5);
     bound('runner gate-tools', 24);
     bound('runner base-move', 24);
-    expect(longestOf(world, 'runner environment')).toBeGreaterThanOrEqual(0);
-    expect(longestOf(world, 'runner environment')).toBeLessThanOrEqual(45);
+    bound('runner environment', 3);
     expect(longestOf(world, 'runner core-down')).toBeGreaterThanOrEqual(0);
     expect(longestOf(world, 'runner self-update')).toBeGreaterThanOrEqual(0);
     expect(longestOf(world, 'slot:w1 start-screen')).toBeGreaterThanOrEqual(0);

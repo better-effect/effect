@@ -171,6 +171,7 @@ function finished(
           vendor: held.slot.vendor,
           class: runEndClassOf(ending.outcome, ending.cause),
           proves: provesEnvironment(ending.outcome),
+          remote: held.run.worktree !== null,
         },
         now,
       ),

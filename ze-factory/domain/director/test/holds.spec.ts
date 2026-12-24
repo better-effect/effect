@@ -21,6 +21,7 @@ const NOW = SAMPLE_TIME;
 const MINUTE = 60_000;
 const BREAKERS = DEFAULT_TUNING.breakers;
 const EMPTY = { claimed: [], idle: [], resumed: [], boardFailure: undefined, fatal: undefined };
+const FAILED_PROBE: ProbeResult = Object.freeze({ kind: 'failed', evidence: 'the login fails' });
 
 function record(scope: HoldScope, cause: HoldCause, patch: Partial<HoldRecord> = {}): HoldRecord {
   const [made] = startedHold([], {
@@ -215,13 +216,13 @@ describe('holds: unit tests generated from this BDD description: Given the holds
       record('vendor:xai', 'provider-limited', { probing: true }),
       record('slot:w1', 'model-failures', { probing: true }),
       record('slot:w2', 'model-failures', { probing: true }),
-      record('runner', 'disk-low'),
+      record('runner', 'tracker-down'),
     ];
     const kept = settleHalfOpen(holds, end, NOW, BREAKERS).map((each) => [each.scope, each.cause]);
     expect(kept).toStrictEqual([
       ['vendor:xai', 'provider-limited'],
       ['slot:w2', 'model-failures'],
-      ['runner', 'disk-low'],
+      ['runner', 'tracker-down'],
     ]);
   });
 
@@ -337,7 +338,7 @@ describe('holds: unit tests generated from this BDD description: Given the holds
     await stopped(driven);
   });
 
-  it('[ADHD-16] a good end outside the half-open window lifts the waiting runner holds environment, tracker-down and git-remote-down, and no other hold and no other end does (valid, invalid, regression)', () => {
+  it('[ADHD-16] a good end of a run with a worktree outside the half-open window lifts the waiting runner holds environment, tracker-down and git-remote-down, and no other hold and no other end does (valid, invalid, regression)', () => {
     const later = { nextProbeAt: isoOf(NOW + 20 * MINUTE) };
     const holds = [
       record('runner', 'environment', later),
@@ -351,7 +352,7 @@ describe('holds: unit tests generated from this BDD description: Given the holds
     ];
     const good = settleHalfOpen(
       holds,
-      { slot: 'w1', vendor: 'openai', class: 'none', proves: true },
+      { slot: 'w1', vendor: 'openai', class: 'none', proves: true, remote: true },
       NOW,
       BREAKERS,
     );
@@ -372,7 +373,7 @@ describe('holds: unit tests generated from this BDD description: Given the holds
     }
   });
 
-  it('[ADHD-17] a due environment record is not half-open: it calls probeHold once, lifts on the first probe that passes and the claim step runs again (valid, regression)', async () => {
+  it('[ADHD-17] [regression] a due environment record calls probeHold once: a probe that passes makes it half-open and one claim goes through, the hold stays until a run ends, and a probe that fails gives a longer wait with no claim (valid, invalid)', async () => {
     const claimed: number[] = [];
     const seen: HoldRecord[] = [];
     const parts = build(
@@ -385,11 +386,23 @@ describe('holds: unit tests generated from this BDD description: Given the holds
     const driven = drive(parts);
     expect(await driven.until(() => claimed.length > 0, 8)).toBe(true);
     expect(seen.map((each) => each.cause)).toStrictEqual(['environment']);
-    expect(holdsOf(parts.cell.get())).toHaveLength(0);
+    expect(holdsOf(parts.cell.get())).toMatchObject([
+      { scope: 'runner', cause: 'environment', probing: true, attempt: 1 },
+    ]);
     const probes = parts.log.events.filter((event) => event.event === 'hold-probe');
-    expect(probes).toHaveLength(0);
-    expect(parts.log.events.filter((event) => event.event === 'hold-lifted')).toHaveLength(1);
+    expect(probes.map((event) => event.detail?.['kind'])).toStrictEqual(['half-open']);
+    expect(parts.log.events.filter((event) => event.event === 'hold-lifted')).toHaveLength(0);
     await stopped(driven);
+    const failing = build(
+      { claimForFreeSlots: claims([]), probeHold: probeBy(() => FAILED_PROBE, []) },
+      sampleState({ slots: [sampleSlot()], holds: [record('runner', 'environment')] }),
+    );
+    const second = drive(failing);
+    expect(
+      await second.until(() => holdsOf(failing.cell.get()).some((each) => each.attempt === 2), 8),
+    ).toBe(true);
+    expect(holdsOf(failing.cell.get())).toMatchObject([{ cause: 'environment', probing: false }]);
+    await stopped(second);
   });
 
   it('[ADHD-18] [regression] only a completed or handed-off end proves the environment: an end as ownership-lost, paused, blocked or failed lifts no waiting runner hold (valid, invalid)', () => {
@@ -409,5 +422,20 @@ describe('holds: unit tests generated from this BDD description: Given the holds
     }
     const proved = { slot: 'w1', vendor: 'openai', class: 'none', proves: true } as const;
     expect(settleHalfOpen(holds, proved, NOW, BREAKERS)).toStrictEqual([]);
+  });
+
+  it('[ADHD-19] [regression] a good end of a run with no worktree, as a plan or a plan review, lifts environment and tracker-down and leaves git-remote-down to its probe (valid, invalid)', () => {
+    const later = { nextProbeAt: isoOf(NOW + 20 * MINUTE) };
+    const holds = [
+      record('runner', 'environment', later),
+      record('runner', 'tracker-down', later),
+      record('runner', 'git-remote-down', later),
+    ];
+    const end = { slot: 'w1', vendor: 'openai', class: 'none', proves: true } as const;
+    const kept = (facts: Parameters<typeof settleHalfOpen>[1]): readonly string[] =>
+      settleHalfOpen(holds, facts, NOW, BREAKERS).map((each) => each.cause);
+    expect(kept(end)).toStrictEqual(['git-remote-down']);
+    expect(kept({ ...end, remote: false })).toStrictEqual(['git-remote-down']);
+    expect(kept({ ...end, remote: true })).toStrictEqual([]);
   });
 });

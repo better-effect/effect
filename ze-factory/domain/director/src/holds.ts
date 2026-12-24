@@ -224,6 +224,19 @@ function ownProbe(
   return context.steps.probeHold({ record, now });
 }
 
+function halfOpen(context: LoopContext, record: HoldRecord): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-half-open')(async (task) => {
+    await task.use(updateHolds(context.cell, (holds) => probeStarted(holds, keyOf(record))));
+    await task.use(openSlot(context, record));
+    holdEvent(
+      context.deps.log,
+      record.scope.startsWith('slot:') ? 'slot-unparked' : 'hold-probe',
+      record,
+      { kind: 'half-open' },
+    );
+  });
+}
+
 function probeOne(
   context: LoopContext,
   memory: LoopMemory,
@@ -240,15 +253,9 @@ function probeOne(
       );
       return;
     }
-    if (HALF_OPEN_CAUSES.includes(record.cause) && !CHEAP_PROBED.includes(record.cause)) {
-      await task.use(updateHolds(context.cell, (holds) => probeStarted(holds, keyOf(record))));
-      await task.use(openSlot(context, record));
-      holdEvent(
-        context.deps.log,
-        record.scope.startsWith('slot:') ? 'slot-unparked' : 'hold-probe',
-        record,
-        { kind: 'half-open' },
-      );
+    const cheap = CHEAP_PROBED.includes(record.cause);
+    if (HALF_OPEN_CAUSES.includes(record.cause) && !cheap) {
+      await task.use(halfOpen(context, record));
       return;
     }
     const work = ownProbe(context, memory, record, now);
@@ -258,6 +265,10 @@ function probeOne(
       probed.kind === 'ok'
         ? probed.value
         : { kind: 'failed', evidence: `probe-defect: ${messageOf(probed)}` };
+    if (cheap && result.kind === 'passed') {
+      await task.use(halfOpen(context, record));
+      return;
+    }
     await task.use(applyResult(context, record, result, now));
   });
 }
@@ -376,6 +387,7 @@ export interface EndFacts {
   readonly vendor: string;
   readonly class: RunEndClass;
   readonly proves?: boolean;
+  readonly remote?: boolean;
 }
 
 const PROVING_OUTCOMES: readonly Outcome[] = Object.freeze(['completed', 'handed-off']);
@@ -398,8 +410,9 @@ function inScope(record: HoldRecord, end: EndFacts): boolean {
 }
 
 function liftsOnCleanEnd(record: HoldRecord, end: EndFacts): boolean {
-  if (end.proves !== true) return false;
-  return record.scope === 'runner' && CLEAN_END_LIFTS.includes(record.cause);
+  if (end.proves !== true || record.scope !== 'runner') return false;
+  if (record.cause === 'git-remote-down') return end.remote === true;
+  return CLEAN_END_LIFTS.includes(record.cause);
 }
 
 export function settleHalfOpen(
