@@ -161,6 +161,8 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     const names = await storedGatesOf(made);
     expect(names.every((name) => CACHED_GATES.includes(name))).toBe(true);
     expect(CACHED_GATES).toStrictEqual([
+      'api-report',
+      'red-repository',
       'vocabulary',
       'preflight',
       'red-proof',

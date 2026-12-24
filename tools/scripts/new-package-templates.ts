@@ -47,6 +47,7 @@ export const TSCONFIG_SPEC = toJSON({
 });
 
 export const RSLIB_CONFIG = `import { defineConfig } from '@rslib/core';
+// workaround: #917
 import loweredUsing from '../../tools/rslib/lowered-using.json' with { type: 'json' };
 
 export default defineConfig({
@@ -76,6 +77,7 @@ export function kitRslibConfig(peers: readonly string[]): string {
     .map((peer) => `      ${peer}: ['./src/${peer}.ts'],`)
     .join('\n');
   return `import { defineConfig } from '@rslib/core';
+// workaround: #917
 import loweredUsing from '../../tools/rslib/lowered-using.json' with { type: 'json' };
 
 export default defineConfig({
