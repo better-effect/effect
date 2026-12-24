@@ -16,7 +16,7 @@ export function orderTimesOf(c: WiringContext): OrderTimes {
 
 export type OrderConfig = Pick<
   PrepareContext,
-  'roomPrepareStages' | 'frozenPaths' | 'planBase' | 'orderSpeed'
+  'roomPrepareStages' | 'frozenPaths' | 'planBase' | 'orderSpeed' | 'sessionCheckCommand'
 >;
 
 export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
@@ -26,5 +26,8 @@ export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
     frozenPaths: config.frozenPaths,
     planBase: config.planBase,
     ...(config.orderSpeed === undefined ? {} : { orderSpeed: config.orderSpeed }),
+    ...(config.sessionChecks?.enabled === true
+      ? { sessionCheckCommand: config.sessionChecks.command }
+      : {}),
   };
 }
