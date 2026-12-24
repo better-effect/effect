@@ -10,6 +10,7 @@ export type RunGateName =
   | 'preflight'
   | 'red-proof'
   | 'red-lint-types'
+  | 'lint-types'
   | 'clean-room'
   | 'red-scope'
   | 'vocabulary';
@@ -62,7 +63,9 @@ export function gatesOf(state: 'red' | 'green'): readonly RunGateName[] {
 function listedGatesOf(state: 'red' | 'green'): readonly RunGateName[] {
   const all = gatesOf(state);
   const at = all.indexOf('preflight') + 1;
-  return state === 'red' ? [...all.slice(0, at), 'red-proof', ...all.slice(at)] : all;
+  return state === 'red'
+    ? [...all.slice(0, at), 'red-proof', ...all.slice(at)]
+    : [...all.slice(0, at - 1), 'lint-types', ...all.slice(at - 1)];
 }
 
 export function gatesFor(
@@ -159,9 +162,29 @@ export const RED_LINT_TYPES_COMMAND: readonly string[] = Object.freeze([
   'lint,typecheck,build',
   '--base=origin/main',
 ]);
+export const LINT_TYPES_AFFECTED_COMMAND: readonly string[] = Object.freeze([
+  'pnpm',
+  'nx',
+  'affected',
+  '-t',
+  'lint,typecheck',
+  '--base=origin/main',
+  '--output-style=static',
+]);
+export const LINT_TYPES_REPOSITORY_COMMAND: readonly string[] = Object.freeze([
+  'pnpm',
+  'nx',
+  'run-many',
+  '-t',
+  'format-check,changed-lint',
+  '-p',
+  'tools',
+  '--output-style=static',
+]);
 export const GATE_COMMANDS: Readonly<Partial<Record<GateName, readonly string[]>>> = Object.freeze({
   vocabulary: VOCABULARY_COMMAND,
   'red-lint-types': RED_LINT_TYPES_COMMAND,
+  'lint-types': Object.freeze([...LINT_TYPES_REPOSITORY_COMMAND, ...LINT_TYPES_AFFECTED_COMMAND]),
 });
 
 export const GATE_LIMIT_MS = 7_200_000;

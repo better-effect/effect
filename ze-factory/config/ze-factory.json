@@ -98,7 +98,8 @@
       "main-merge",
       "frozen-paths",
       "clean-room",
-      "vocabulary"
+      "vocabulary",
+      "lint-types"
     ]
   },
   "healMainClone": false,

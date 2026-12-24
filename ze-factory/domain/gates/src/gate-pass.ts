@@ -34,6 +34,7 @@ export const CACHED_GATES: readonly GateName[] = Object.freeze([
   'preflight',
   'red-proof',
   'red-lint-types',
+  'lint-types',
 ]);
 export const RED_PROOF_KEY: Command = Object.freeze(['red-proof', 'rstest', 'changed-specs']);
 const STATE_GATES: readonly GateName[] = Object.freeze(['preflight', 'red-proof']);

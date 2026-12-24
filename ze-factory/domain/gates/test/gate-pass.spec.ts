@@ -64,7 +64,7 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     expect(configHashOf(['pnpm', 'x'])).toBe(configHashOf(['pnpm', 'x'], {}));
   });
 
-  it('[GPS-12] only the four cached gates have a config: the others have none, and the state and the red expectation count for the preflight and red-proof only (valid, invalid)', () => {
+  it('[GPS-12] only the five cached gates have a config: the others have none, and the state and the red expectation count for the preflight and red-proof only (valid, invalid)', () => {
     const commands = { preflight: ['pnpm', 'preflight'] };
     const input = { state: 'green', expectedRedFailures: false, commands } as const;
     const other = { state: 'red', expectedRedFailures: true, commands } as const;
@@ -84,7 +84,11 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     ] as const) {
       expect(passConfigOf(name, input)).toBeUndefined();
     }
-    expect(Object.keys(GATE_COMMANDS).toSorted()).toStrictEqual(['red-lint-types', 'vocabulary']);
+    expect(Object.keys(GATE_COMMANDS).toSorted()).toStrictEqual([
+      'lint-types',
+      'red-lint-types',
+      'vocabulary',
+    ]);
   });
 
   it('[GPS-11B] the preflight config hash follows the configured command (valid, invalid)', () => {

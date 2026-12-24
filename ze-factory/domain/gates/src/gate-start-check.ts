@@ -4,7 +4,11 @@ import { isRecord } from '@better-effect/kernel/guards';
 import { attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { GateName } from './gate-parse.ts';
-import { RED_LINT_TYPES_COMMAND, VOCABULARY_COMMAND } from './gate-parse.ts';
+import {
+  LINT_TYPES_AFFECTED_COMMAND,
+  RED_LINT_TYPES_COMMAND,
+  VOCABULARY_COMMAND,
+} from './gate-parse.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import type { GateCommands } from './gate-types.ts';
 
@@ -41,6 +45,7 @@ function entriesOf(commands: GateCommands): readonly Entry[] {
     { gate: 'plan-base', words: commands.planBase },
     { gate: 'vocabulary', words: VOCABULARY_COMMAND },
     { gate: 'red-lint-types', words: RED_LINT_TYPES_COMMAND },
+    { gate: 'lint-types', words: LINT_TYPES_AFFECTED_COMMAND },
   ];
 }
 

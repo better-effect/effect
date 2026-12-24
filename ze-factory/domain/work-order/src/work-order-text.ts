@@ -145,12 +145,13 @@ function whereLines(order: WorkOrder): readonly string[] {
 const NO_PR_STATES: readonly string[] = Object.freeze(['red', 'green', 'code-review', 'merge']);
 const GATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
   red: 'clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types',
-  green: 'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary',
+  green:
+    'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, lint-types',
 });
 const CI_NOTES: Readonly<Record<string, string>> = Object.freeze({
   red: ' The gate red-proof runs only the specs that your RED commits change. Each new case must fail on a stub or on an assertion. The full preflight runs in CI at GREEN.',
   green:
-    ' The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
+    ' The gate lint-types runs the lint, the type check, changed-lint and the format check. The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
 });
 
 function followUpLine(order: WorkOrder): string {
