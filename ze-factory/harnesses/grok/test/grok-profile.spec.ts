@@ -89,7 +89,7 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     const start = { model: 'm', slot: 's', place };
     expect(plugin.session.startCommand(start)).toStrictEqual(outside.session.startCommand(start));
     expect(plugin.session.startCommand(start)).toEqual(
-      expect.arrayContaining(grokDenyWords(place)),
+      expect.arrayContaining([...grokDenyWords(place)]),
     );
     expect(grokDenyWords(place)).not.toHaveLength(0);
     expect(plugin.session.startNotice).toBe(GROK_PROFILE_NOTICE);
