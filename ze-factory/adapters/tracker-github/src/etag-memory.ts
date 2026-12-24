@@ -9,6 +9,7 @@ export interface EtagMemory {
   readonly forget: (key: string) => void;
   readonly dropItem: (item: number) => number;
   readonly size: () => number;
+  readonly entries: () => readonly (readonly [string, Kept])[];
 }
 
 const ITEM_PARTS: readonly string[] = Object.freeze(['/issues/', '/pulls/']);
@@ -28,8 +29,11 @@ export function mentions(key: string, item: number): boolean {
   return ITEM_PARTS.some((part) => mentionedAt(key, `${part}${String(item)}`));
 }
 
-export function etagMemory(entries: number): EtagMemory {
-  const kept = new Map<string, Kept>();
+export function etagMemory(
+  entries: number,
+  seed: readonly (readonly [string, Kept])[] = [],
+): EtagMemory {
+  const kept = new Map<string, Kept>(entries < 1 ? [] : seed.slice(-entries));
   return {
     get: (key) => {
       const found = kept.get(key);
@@ -56,5 +60,6 @@ export function etagMemory(entries: number): EtagMemory {
       return gone.length;
     },
     size: () => kept.size,
+    entries: () => [...kept.entries()],
   };
 }

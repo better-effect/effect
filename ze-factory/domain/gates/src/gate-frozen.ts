@@ -16,6 +16,21 @@ export interface FrozenSite {
   };
 }
 export const OWN_COMMIT_LIMIT = 200;
+export interface FrozenRead {
+  readonly git: GitPort;
+  readonly mainClone: string;
+}
+export interface FrozenRange {
+  readonly frozenSha: string;
+  readonly head: string;
+}
+export type FrozenChanges =
+  | {
+      readonly kind: 'changes';
+      readonly touched: readonly string[];
+      readonly by: Readonly<Record<string, readonly string[]>>;
+    }
+  | Fault;
 
 type By = Readonly<Record<string, readonly string[]>>;
 type Files = { readonly kind: 'files'; readonly files: readonly string[]; readonly by: By } | Fault;
@@ -79,10 +94,10 @@ function parentsOf(git: GitPort, cwd: string, merge: string): Op<Parents | Fault
   });
 }
 
-function handFiles(g: FrozenSite, merge: string): Op<Files> {
+function handFiles(g: FrozenRead, merge: string): Op<Files> {
   return op('gate-frozen-merge')(async (ctx) => {
-    const { git } = g.d;
-    const parents = await ctx.use(parentsOf(git, g.i.mainClone, merge));
+    const { git } = g;
+    const parents = await ctx.use(parentsOf(git, g.mainClone, merge));
     if ('kind' in parents) return parents;
     const check = await ctx.use(attempt(git.mergeCheck(parents.first, parents.second)));
     if (check.kind === 'failed') return { kind: 'fault', why: check.error.message };
@@ -100,15 +115,16 @@ interface Listed {
   readonly all: readonly string[];
 }
 
-function listed(g: FrozenSite, frozenSha: string, head: string): Op<Listed | Fault> {
+function listed(g: FrozenRead, range: FrozenRange): Op<Listed | Fault> {
   return op('gate-frozen-list')(async (ctx) => {
-    const exclude = [frozenSha, 'origin/main'];
-    const cwd = g.i.mainClone;
+    const { head } = range;
+    const exclude = [range.frozenSha, 'origin/main'];
+    const cwd = g.mainClone;
     const own = await ctx.use(
-      attempt(g.d.git.listCommits(cwd, { include: head, exclude, noMerges: true })),
+      attempt(g.git.listCommits(cwd, { include: head, exclude, noMerges: true })),
     );
     const all = await ctx.use(
-      attempt(g.d.git.listCommits(cwd, { include: head, exclude, noMerges: false })),
+      attempt(g.git.listCommits(cwd, { include: head, exclude, noMerges: false })),
     );
     if (own.kind === 'failed') return { kind: 'fault', why: own.error.message };
     if (all.kind === 'failed') return { kind: 'fault', why: all.error.message };
@@ -128,10 +144,10 @@ function joined(left: By, right: By): By {
   return next;
 }
 
-function gathered(g: FrozenSite, frozenSha: string, head: string): Op<Files> {
+function gathered(g: FrozenRead, range: FrozenRange): Op<Files> {
   return op('gate-frozen-gather')(async (ctx) => {
-    const { git } = g.d;
-    const found = await ctx.use(listed(g, frozenSha, head));
+    const { git } = g;
+    const found = await ctx.use(listed(g, range));
     if (found.kind === 'fault') return found;
     const names: string[] = [];
     const commits = await ctx.use(ownFiles(git, found.own));
@@ -148,19 +164,35 @@ function gathered(g: FrozenSite, frozenSha: string, head: string): Op<Files> {
   });
 }
 
+export function frozenChangesOf(
+  g: FrozenRead & { readonly patterns: readonly string[] },
+  range: FrozenRange,
+): Op<FrozenChanges> {
+  return op('gate-frozen-changes')(async (ctx) => {
+    const patterns = compiled(g.patterns);
+    if (patterns === undefined) {
+      return { kind: 'fault', why: 'a frozen path pattern is no regular expression' };
+    }
+    const found = await ctx.use(gathered(g, range));
+    if (found.kind === 'fault') return found;
+    const touched = found.files.filter((file) => patterns.some((pattern) => pattern.test(file)));
+    return { kind: 'changes', touched, by: found.by };
+  });
+}
+
 export function frozenPaths(g: FrozenSite): Op<Step> {
   return op('gate-frozen-paths')(async (ctx) => {
     const { frozenSha } = g.i;
     if (frozenSha === undefined) return { kind: 'ok' };
-    const patterns = compiled(g.i.commands.frozenPaths);
-    if (patterns === undefined) {
+    if (compiled(g.i.commands.frozenPaths) === undefined) {
       return toolFault('frozen-paths', 'a frozen path pattern is no regular expression');
     }
     const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
     if (head.kind === 'failed') return toolFault('frozen-paths', head.error.message);
-    const found = await ctx.use(gathered(g, frozenSha, head.value));
+    const read = { git: g.d.git, mainClone: g.i.mainClone, patterns: g.i.commands.frozenPaths };
+    const found = await ctx.use(frozenChangesOf(read, { frozenSha, head: head.value }));
     if (found.kind === 'fault') return toolFault('frozen-paths', found.why);
-    const touched = found.files.filter((file) => patterns.some((pattern) => pattern.test(file)));
+    const { touched } = found;
     if (touched.length === 0) return { kind: 'ok' };
     const named = touched.map((file) => `${file} (${(found.by[file] ?? []).join(', ')})`);
     return followUp(

@@ -30,14 +30,7 @@ export function groupBy<A>(
   items: readonly A[],
   keyOf: (item: A) => string,
 ): ReadonlyMap<string, readonly A[]> {
-  const groups = new Map<string, A[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    const group = groups.get(key);
-    if (group === undefined) groups.set(key, [item]);
-    else group.push(item);
-  }
-  return groups;
+  return Map.groupBy(items, keyOf);
 }
 
 export function counted(keys: readonly string[]): readonly (readonly [string, number])[] {

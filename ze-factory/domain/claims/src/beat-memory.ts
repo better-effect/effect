@@ -11,6 +11,8 @@ import type { Log } from '@better-effect/zf-ports';
 import { giveUpDue, leaseEndOf, ownerWaitMs, retryWait } from './beat-lease.ts';
 import type { BeatEnd, BeatResult } from './claim-types.ts';
 
+export const QUICK_UNKNOWN_READS = 2;
+
 export interface Step {
   readonly result: BeatResult;
   readonly failed: FailureClass | undefined;
@@ -146,7 +148,7 @@ export function waitOf(memory: Memory, input: MemoryInput): number {
     return retryWait({ base: BEAT_RETRY_MS, now, leaseEnd: memory.leaseEnd });
   }
   return ownerWaitMs({
-    base: input.breakerMs,
+    base: memory.failures <= QUICK_UNKNOWN_READS ? BEAT_RETRY_MS : input.breakerMs,
     now,
     leaseEnd: memory.leaseEnd,
     retryAt: memory.retryAt,

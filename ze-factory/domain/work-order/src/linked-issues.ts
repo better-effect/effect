@@ -9,7 +9,7 @@ import { LINKED_TEXT_MAX } from './input-cut.ts';
 import { commentMarkersOf, SKIPPED_KEYS } from '@better-effect/zf-process-rules';
 import type { MarkerText } from '@better-effect/zf-process-rules';
 import { errorText, readOf } from '@better-effect/zf-model';
-import { sharedOf } from '@better-effect/zf-ports';
+import { prefetchItems, sharedOf } from '@better-effect/zf-ports';
 
 export type LinkSource = 'blocker' | 'body' | 'comment';
 export interface LinkedRef {
@@ -130,6 +130,12 @@ export function linkedIssuesText(
   return op('linked-issues')(async (ctx) => {
     const refs = linkedRefsOf(snapshot, texts);
     if (refs.length === 0) return undefined;
+    await ctx.use(
+      prefetchItems(
+        tracker,
+        refs.map((ref) => ref.number),
+      ),
+    );
     const rows = await ctx.use(
       all(
         refs.map((ref) => readOne(tracker, texts, ref)),

@@ -1,6 +1,7 @@
 import type { Err, Ok } from '../result.ts';
 import type { HookFields, RunContext } from '../types.ts';
 import type { ResolvedContext } from './context.ts';
+import { ADOPT_RUN } from './abandon.ts';
 import { ENDING_SINK } from './ending.ts';
 import { JOIN_LIST } from './join.ts';
 
@@ -24,6 +25,7 @@ const CALLER_KEYS: ReadonlySet<PropertyKey> = new Set([
   'detachGraceMs',
   JOIN_LIST,
   ENDING_SINK,
+  ADOPT_RUN,
 ]);
 
 function allowedFields(fields: HookFields): Record<PropertyKey, unknown> {

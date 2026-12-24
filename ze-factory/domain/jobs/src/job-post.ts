@@ -69,9 +69,15 @@ export function confirmLease(
     const leases = read.value;
     const newest = newestLease(leases, self.job);
     if (newest !== undefined && newest.id !== id && isLive(newest, now)) return 'held';
-    const own = leases.find((lease) => lease.id === id);
+    const own = leases.find(
+      (lease) =>
+        lease.id === id &&
+        lease.holder === self.agentId &&
+        lease.job === self.job &&
+        isLive(lease, now),
+    );
+    if (own === undefined) return 'unread';
     const twin = twinOf(leases, self, now);
-    if (own !== undefined && twin !== undefined && olderLease(twin, own)) return 'vendor';
-    return 'mine';
+    return twin !== undefined && olderLease(twin, own) ? 'vendor' : 'mine';
   });
 }

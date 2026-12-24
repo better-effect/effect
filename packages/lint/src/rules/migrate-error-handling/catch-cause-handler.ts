@@ -38,7 +38,7 @@ export function guardOf(
   statement: NodeRecord | undefined,
   cause: string,
   bindings: Bindings,
-): { readonly test: NodeRecord; readonly rethrow: NodeRecord } | undefined {
+): Guard | undefined {
   const returned = guardReturn(statement);
   if (statement === undefined || returned === undefined) return undefined;
   const test = statement['test'];
@@ -52,7 +52,7 @@ export function guardOf(
   return { test, rethrow };
 }
 
-export type Variable = ReturnType<SourceCode['getDeclaredVariables']>[number];
+type Variable = ReturnType<SourceCode['getDeclaredVariables']>[number];
 
 export interface Guard {
   readonly test: NodeRecord;

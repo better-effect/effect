@@ -14,6 +14,7 @@
       "default": "./src/index.ts"
     },
     "./workflows": "./src/workflows.ts",
+    "./model": "./src/model.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {
