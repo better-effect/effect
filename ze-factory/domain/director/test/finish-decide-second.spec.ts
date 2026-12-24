@@ -66,7 +66,7 @@ describe('the second result of a decide run: unit tests generated from this BDD 
     expect(picks(bench)).toBe(1);
   });
 
-  it('[FDS-02] a second result that holds only new effects is read as the effects after the done ones, and they are done (valid)', async () => {
+  it('[FDS-02] [regression] a second result that holds only new effects is read as the effects after the done ones, and they are done (valid)', async () => {
     const bench = await afterPick();
     const end = await second(bench, waiting, [disagree, owner]);
     expect(end).toMatchObject({ kind: 'finished' });
@@ -75,7 +75,7 @@ describe('the second result of a decide run: unit tests generated from this BDD 
     expect(picks(bench)).toBe(1);
   });
 
-  it('[FDS-03] a second result that repeats the done effects unchanged passes and posts nothing twice (valid)', async () => {
+  it('[FDS-03] [regression] a second result that repeats the done effects unchanged passes and posts nothing twice (valid)', async () => {
     const bench = await afterPick();
     const end = await second(bench, waiting, [pick, label, disagree, owner]);
     expect(end).toMatchObject({ kind: 'finished' });
