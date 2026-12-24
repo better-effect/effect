@@ -108,7 +108,7 @@ function pullHeadOf(snapshot: ItemSnapshot): PullHead | undefined {
 export function factsOf(
   context: PrepareContext,
   claimed: Claimed,
-  input: { readonly snapshot: ItemSnapshot; readonly branch: string },
+  input: { readonly snapshot: ItemSnapshot; readonly branch: string; readonly holdHead: boolean },
 ): Op<FactsRead, StateError> {
   return op<{ errors: StateError }>('prepare-facts')(async (ctx) => {
     const facts = await ctx.use(
@@ -121,6 +121,7 @@ export function factsOf(
           branch: input.branch,
           pull: pullHeadOf(input.snapshot),
           continues: claimed.continues,
+          holdHead: input.holdHead,
           leftovers: {
             owner: ownerOf(claimed.runId),
             instance: context.instance,

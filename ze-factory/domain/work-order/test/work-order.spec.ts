@@ -982,6 +982,30 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     expect(await merges('green', [...PLAN_OK, ...tests])).toStrictEqual(merged);
   });
 
+  it('[ADWO-117] a run that only repairs a missed label swap leaves a diverged leftover alone and gets a new worktree at the remote branch, and a run that works on takes the leftover (invalid, valid)', async () => {
+    const madeAt = async (comments: readonly TrackerComment[]): Promise<readonly unknown[]> => {
+      const left = leftoverGit({ mark: LEFTOVER_RUN, commits: 2 });
+      const b = bed({
+        state: 'red',
+        remote: true,
+        comments,
+        git: {
+          ...left,
+          ranges: {
+            ...left?.ranges,
+            [`${LEFTOVER} origin/issue-12..HEAD`]: 2,
+            [`${LEFTOVER} HEAD..origin/issue-12`]: 3,
+          },
+        },
+      });
+      const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+      const kept = b.log.events.filter((event) => event.event === 'leftover-kept').length;
+      return [out.kind === 'ordered' ? out.order.worktree?.path : out.kind, kept];
+    };
+    expect(await madeAt([...PLAN_OK, ...FROZEN])).toStrictEqual(['/main/.worktrees/red-12-2', 1]);
+    expect(await madeAt(PLAN_OK)).toStrictEqual([LEFTOVER, 0]);
+  });
+
   it('[ADWO-98] a worktree that caught up to main logs no refusal and carries no count (valid)', async () => {
     const { b, out } = await prepare({ state: 'red', remote: true });
     expect(b.log.events.map((event) => event.event)).not.toContain('catch-up-refused');

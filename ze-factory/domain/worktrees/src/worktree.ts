@@ -80,6 +80,7 @@ function leftoversOf(
     issue: input.issue,
     branch: input.branch,
     remoteSha,
+    ...(input.holdHead === undefined ? {} : { holdHead: input.holdHead }),
   });
 }
 
@@ -173,14 +174,10 @@ export function catchUpOf(
   });
 }
 
-function mergeRemote(
-  git: GitPort,
-  plan: Extract<WorktreePlan, { kind: 'reuse' }>,
-  holdHead = false,
-): Op<void> {
+function mergeRemote(git: GitPort, plan: Extract<WorktreePlan, { kind: 'reuse' }>): Op<void> {
   return op('merge-diverged-remote')(async (ctx) => {
     const base = divergedRemoteOf(plan.resume);
-    if (base === undefined || holdHead) return;
+    if (base === undefined) return;
     await ctx.use(
       mergeCleanMain(git, { path: plan.path, base, behind: plan.resume?.facts.behind }),
     );
@@ -209,7 +206,7 @@ function reuseWorktree(
     if (plan.resume?.fastForward !== undefined) {
       await ctx.use(attemptGit(git.merge(plan.path, plan.resume.fastForward, 'ff-only')));
     }
-    await ctx.use(mergeRemote(git, plan, input.holdHead));
+    await ctx.use(mergeRemote(git, plan));
     const caught = await ctx.use(catchUpOf(git, plan.path, plan.catchUp, input.holdHead));
     const head = await ctx.use(attemptGit(git.head(plan.path)));
     const resume =

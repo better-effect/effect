@@ -32,6 +32,7 @@ export interface LeftoverTarget {
   readonly issue: number;
   readonly branch: string;
   readonly remoteSha: string | undefined;
+  readonly holdHead?: boolean;
 }
 export interface PruneInput {
   readonly root: string;
@@ -131,6 +132,7 @@ export function readLeftovers(
             holding: found.filter((each) => holdsWork(each.work)),
             branch: target.branch,
             kept,
+            ...(target.holdHead === undefined ? {} : { holdHead: target.holdHead }),
           }),
         );
     return {

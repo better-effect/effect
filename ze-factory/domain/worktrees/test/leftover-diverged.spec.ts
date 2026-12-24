@@ -41,9 +41,12 @@ function candidateOf(over: {
 async function chosen(
   git: FakeGit,
   holding: readonly Candidate[],
+  holdHead = false,
 ): Promise<{ readonly name: string | undefined; readonly kept: readonly Pruned[] }> {
   const kept: Pruned[] = [];
-  const found = valueOf(await run(chosenLeftover(git, { holding, branch: 'issue-12', kept })));
+  const found = valueOf(
+    await run(chosenLeftover(git, { holding, branch: 'issue-12', kept, holdHead })),
+  );
   return { name: found?.name, kept };
 }
 
@@ -72,7 +75,7 @@ function resumedOf(over: { readonly own?: number; readonly behind?: number } = {
   };
 }
 
-describe('diverged leftover: unit tests generated from this BDD description: Given leftovers of an item that hold unpushed commits while the remote branch moved, When the runner chooses the worktree of the next run, Then the newest leftover that merges with the remote branch without a conflict is reused and merged, a leftover with a conflict stays on the disk and is named with its files, and a check that fails changes no choice', () => {
+describe('diverged leftover: unit tests generated from this BDD description: Given leftovers of an item that hold unpushed commits while the remote branch moved, When the runner chooses the worktree of the next run, Then the newest leftover that merges with the remote branch without a conflict is reused and merged, a leftover with a conflict, and each diverged leftover of a run that must hold its head, stays on the disk and is named with its files, and a check that fails changes no choice', () => {
   it('[ADLD-01] a leftover that has not diverged is chosen with no merge check (valid)', async () => {
     for (const work of [
       { own: 2, behind: 0 },
@@ -123,14 +126,13 @@ describe('diverged leftover: unit tests generated from this BDD description: Giv
     expect(await chosen(fakeGit(), [])).toStrictEqual({ name: undefined, kept: [] });
   });
 
-  it('[ADLD-06] the reuse of a diverged leftover merges the remote branch before the catch-up with main, and one that has not diverged or must hold its head merges no remote branch (valid, invalid)', async () => {
+  it('[ADLD-06] the reuse of a diverged leftover merges the remote branch before the catch-up with main, and one that has not diverged merges no remote branch (valid, invalid)', async () => {
     expect(divergedRemoteOf(undefined)).toBeUndefined();
     expect(divergedRemoteOf(resumedOf({ behind: 0 }))).toBeUndefined();
     expect(divergedRemoteOf(resumedOf())).toBe(REMOTE);
-    for (const [behind, holdHead, wanted] of [
-      [3, false, [REMOTE]],
-      [0, false, []],
-      [3, true, []],
+    for (const [behind, wanted] of [
+      [3, [REMOTE]],
+      [0, []],
     ] as const) {
       const git = fakeGit({
         head: HEAD,
@@ -145,7 +147,6 @@ describe('diverged leftover: unit tests generated from this BDD description: Giv
           runId: NEW_RUN,
           instance: 'inst-a',
           scratch: false,
-          holdHead,
           record: () => recorded(),
         }),
       );
@@ -153,5 +154,21 @@ describe('diverged leftover: unit tests generated from this BDD description: Giv
       const theirs = git.calls.filter((call) => call.method === 'mergedCommit');
       expect(theirs.map((call) => call.args[1])).toStrictEqual(wanted);
     }
+  });
+
+  it('[ADLD-07] a run that must hold its head takes no diverged leftover, also when the merge has no conflict, and it still takes one that has not diverged (invalid, valid)', async () => {
+    const git = fakeGit();
+    expect(await chosen(git, [candidateOf({})], true)).toStrictEqual({
+      name: undefined,
+      kept: [
+        {
+          path: `${ROOT}/red-12`,
+          name: 'red-12',
+          why: 'it diverged from origin/issue-12 (2 commits of its own, 3 commits behind) and this run must stay at the pushed head',
+        },
+      ],
+    });
+    expect(git.calls).toStrictEqual([]);
+    expect((await chosen(git, [candidateOf({ behind: 0 })], true)).name).toBe('red-12');
   });
 });

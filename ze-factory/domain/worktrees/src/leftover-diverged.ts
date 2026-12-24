@@ -23,15 +23,26 @@ function conflictsOf(
   remote: string,
 ): Op<readonly string[] | undefined> {
   return op('leftover-conflicts')(async (ctx) => {
-    if (!hasDiverged(candidate.work)) return undefined;
     const check = await ctx.use(attemptGit(git.mergeCheck(candidate.work.head, remote)));
     return check.ok && check.value.kind === 'conflict' ? check.value.files : undefined;
   });
 }
 
-function asideWhy(candidate: Candidate, remote: string, files: readonly string[]): string {
+function asideWhyOf(
+  git: GitPort,
+  candidate: Candidate,
+  input: { readonly remote: string; readonly holdHead: boolean },
+): Op<string | undefined> {
   const { own, behind } = candidate.work;
-  return `it diverged from ${remote} (${String(own)} commits of its own, ${String(behind)} commits behind) and the merge conflicts in ${namesOf(files)}`;
+  const diverged = `it diverged from ${input.remote} (${String(own)} commits of its own, ${String(behind)} commits behind)`;
+  return op('leftover-aside-why')(async (ctx) => {
+    if (!hasDiverged(candidate.work)) return undefined;
+    if (input.holdHead) return `${diverged} and this run must stay at the pushed head`;
+    const files = await ctx.use(conflictsOf(git, candidate, input.remote));
+    return files === undefined
+      ? undefined
+      : `${diverged} and the merge conflicts in ${namesOf(files)}`;
+  });
 }
 
 export function chosenLeftover(
@@ -40,21 +51,18 @@ export function chosenLeftover(
     readonly holding: readonly Candidate[];
     readonly branch: string;
     readonly kept: Pruned[];
+    readonly holdHead?: boolean;
   },
 ): Op<Candidate | undefined> {
-  const remote = `origin/${input.branch}`;
+  const at = { remote: `origin/${input.branch}`, holdHead: input.holdHead === true };
   const newestFirst = input.holding.toSorted(
     (a, b) => (startedAtOf(b.mark) ?? 0) - (startedAtOf(a.mark) ?? 0),
   );
   return op('leftover-chosen')(async (ctx) => {
     for (const candidate of newestFirst) {
-      const files = await ctx.use(conflictsOf(git, candidate, remote));
-      if (files === undefined) return candidate;
-      input.kept.push({
-        path: candidate.entry.path,
-        name: candidate.name,
-        why: asideWhy(candidate, remote, files),
-      });
+      const why = await ctx.use(asideWhyOf(git, candidate, at));
+      if (why === undefined) return candidate;
+      input.kept.push({ path: candidate.entry.path, name: candidate.name, why });
     }
     return undefined;
   });

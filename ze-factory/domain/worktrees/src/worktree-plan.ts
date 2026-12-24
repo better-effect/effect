@@ -111,6 +111,7 @@ export interface FactsInput {
   readonly pull: PullHead | undefined;
   readonly continues: Continuation | undefined;
   readonly leftovers?: LeftoverOptions;
+  readonly holdHead?: boolean;
   readonly waitsMs?: readonly number[];
 }
 export interface MakeInput {

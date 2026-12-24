@@ -144,7 +144,7 @@ export function treeOf(
   return op<{ errors: StateError }>('prepare-tree')(async (ctx) => {
     const adopted = await ctx.use(adoptedTree(context, claimed, { branch, holdHead }));
     if (adopted !== undefined) return adopted;
-    const facts = await ctx.use(factsOf(context, claimed, { snapshot, branch }));
+    const facts = await ctx.use(factsOf(context, claimed, { snapshot, branch, holdHead }));
     if (!facts.ok) {
       return { kind: 'end', end: failed('worktree-add-failed', facts.detail, undefined) };
     }
