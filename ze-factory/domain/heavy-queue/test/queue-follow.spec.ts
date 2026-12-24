@@ -209,9 +209,10 @@ describe('follow window bookkeeping: unit tests generated from this BDD descript
     windows.open('long', 'b', 100);
     expect(windows.owns('long', 'a', 500)).toBe(true);
     expect(windows.owns('short', 'a', 500)).toBe(false);
-    expect(windows.others('long', 'a', 500)).toBe(1);
+    expect(windows.slots('long', 500)).toStrictEqual(['a', 'b']);
     expect(windows.count('long', 500)).toBe(2);
     expect(windows.count('long', 1000)).toBe(1);
+    expect(windows.slots('long', 1000)).toStrictEqual(['b']);
     windows.close('long', 'b');
     expect(windows.count('long', 1000)).toBe(0);
   });

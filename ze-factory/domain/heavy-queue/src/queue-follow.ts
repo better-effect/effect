@@ -5,7 +5,7 @@ export interface FollowWindow {
   readonly close: (group: HeavyGroup, slot: string) => void;
   readonly keep: (group: HeavyGroup, most: number, now: number) => void;
   readonly owns: (group: HeavyGroup, slot: string, now: number) => boolean;
-  readonly others: (group: HeavyGroup, slot: string, now: number) => number;
+  readonly slots: (group: HeavyGroup, now: number) => readonly string[];
   readonly count: (group: HeavyGroup, now: number) => number;
 }
 
@@ -35,7 +35,7 @@ export function followWindow(ms: number): FollowWindow {
       }
     },
     owns: (group, slot, now) => live(group, now).some(([own]) => own === slot),
-    others: (group, slot, now) => live(group, now).filter(([own]) => own !== slot).length,
+    slots: (group, now) => live(group, now).map(([slot]) => slot),
     count: (group, now) => live(group, now).length,
   };
 }

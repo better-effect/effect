@@ -6,13 +6,14 @@ import type { JSONValue } from '@better-effect/zf-model';
 import type { HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
 import {
   aheadOf,
+  claim,
+  claimsIn,
   droppedDetail,
   emptyQueue,
   end,
   endedDetail,
   enqueue,
   hasWaiting,
-  isOverdue,
   latestOf,
   drop,
   mayStart,
@@ -22,6 +23,7 @@ import {
   start,
   startedDetail,
   told,
+  unclaim,
   waitingSinceOf,
 } from './queue-state.ts';
 import { followWindow } from './queue-follow.ts';
@@ -110,7 +112,6 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const held = new Set<number>();
   const windows = followWindow(options.followWindowMs ?? 0);
   const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
-  const claiming = new Map<number, number>();
   const rule: GuardRule = {
     loadLimit: options.loadLimit ?? 0,
     staggerMs: options.staggerMs ?? 0,
@@ -190,7 +191,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
         }
         return begin(job, withoutLane(), now);
       } finally {
-        claiming.delete(job.id);
+        state = unclaim(state, job.id);
       }
     });
 
@@ -202,13 +203,15 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   };
 
   const holds = (job: HeavyJob, now: number): boolean => {
+    const claims = claimsIn(state, job.group);
+    const fresh = claims.filter((other) => other.job.follows !== true);
     const hold = holdOf(job, rule, {
-      running: runningIn(state, job.group) + claiming.size,
-      lastStart: Math.max(lastLongStart ?? NO_START, ...claiming.values()),
+      running: runningIn(state, job.group) + claims.length,
+      lastStart: Math.max(lastLongStart ?? NO_START, ...fresh.map((other) => other.at)),
       now,
     });
     if (hold === undefined) {
-      if (job.group === 'long' && job.follows !== true) claiming.set(job.id, now);
+      state = claim(state, job.id, now);
       return false;
     }
     if (!held.has(job.id)) {
@@ -221,10 +224,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const mayRun = (job: HeavyJob, now: number): boolean => {
     const own = job.follows === true && windows.owns(job.group, job.slot, now);
     if (!own && now < yieldUntil[job.group]) return false;
-    const reserved = isOverdue(state, latestOf(state, job))
-      ? 0
-      : windows.others(job.group, job.slot, now);
-    return mayStart(state, job.id, widthOf(job.group) - reserved);
+    return mayStart(state, job.id, widthOf(job.group), windows.slots(job.group, now));
   };
 
   const step = (job: HeavyJob, cancelled: () => boolean): Op<Turn | undefined> =>
@@ -293,9 +293,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     waitingSince: (slot) => waitingSinceOf(state, slot),
     spare: (group) =>
       !hasWaiting(state, group) &&
-      runningIn(state, group) +
-        (group === 'long' ? claiming.size : 0) +
-        windows.count(group, clock.now()) <
+      runningIn(state, group) + claimsIn(state, group).length + windows.count(group, clock.now()) <
         widthOf(group) &&
       loadIsLow(),
     run: <A, E>(
