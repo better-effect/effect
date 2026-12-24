@@ -42,8 +42,11 @@ function outcomeOf(result: Result<string, RepoRootNotFoundError>): object {
         name: result.error.name,
         cwd: result.error.cwd,
       };
-    default:
+    case 'aborted':
+    case 'defect':
       return { kind: result.kind };
+    default:
+      return result satisfies never;
   }
 }
 
