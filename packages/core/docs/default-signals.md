@@ -1,6 +1,6 @@
 # DEFAULT_SIGNALS
 
-The signals that runMain listens to when the signals option is not set.
+The signals that `runMain` listens to when the options have no `signals`.
 
 ```dts
 export declare const DEFAULT_SIGNALS: readonly MainSignal[];

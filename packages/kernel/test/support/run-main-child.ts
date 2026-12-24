@@ -1,11 +1,12 @@
 import { writeSync } from 'node:fs';
+import { DEFAULT_CLOCK } from '../../src/clock.ts';
 import { NamedError, TimeoutLimitError } from '../../src/named-error.ts';
 import { op } from '../../src/op.ts';
 import { panic } from '../../src/panic.ts';
+import { contextScenarios } from './run-main-context-scenarios.ts';
 import type { Result } from '../../src/result.ts';
 import { runMain } from '../../src/run-main.ts';
-import type { MainContext } from '../../src/run-main.ts';
-import type { RunHook } from '../../src/types.ts';
+import { settleSync } from '../../src/settle-sync.ts';
 
 class Boom extends NamedError('Boom')<{ readonly message: string }> {}
 class ConfigInvalid extends NamedError('ConfigInvalid')<{ readonly message: string }> {}
@@ -16,7 +17,6 @@ interface Cell {
 
 const HUNG_EXIT_TIMEOUT_MS = 100;
 const SLOW_MS = 60000;
-const KEEP_ALIVE_MS = 1000;
 
 function emit(event: Readonly<Record<string, unknown>>): void {
   writeSync(1, `${JSON.stringify(event)}\n`);
@@ -139,10 +139,7 @@ const throwingCell: Cell & Disposable = {
 
 const hungCell: Cell & AsyncDisposable = {
   name: 'cell',
-  [Symbol.asyncDispose]: async (): Promise<void> =>
-    new Promise<void>(() => {
-      setInterval(() => undefined, KEEP_ALIVE_MS);
-    }),
+  [Symbol.asyncDispose]: async (): Promise<void> => DEFAULT_CLOCK.sleep(SLOW_MS),
 };
 
 function numberOf(argument: string): number {
@@ -157,23 +154,24 @@ function startUntyped(): void {
 function startWithoutProcess(): void {
   const host = process;
   Reflect.deleteProperty(globalThis, 'process');
-  try {
+  const outcome = settleSync(() => {
     runMain(instantOp);
-    writeSync(1, `${JSON.stringify({ event: 'started' })}\n`);
-  } catch (error) {
-    writeSync(1, `${JSON.stringify({ event: 'threw', name: nameOf(error) })}\n`);
-  } finally {
-    Reflect.set(globalThis, 'process', host);
-  }
+  });
+  Reflect.set(globalThis, 'process', host);
+  emit(
+    outcome.kind === 'ok' ? { event: 'started' } : { event: 'threw', name: nameOf(outcome.defect) },
+  );
 }
 
 function startInvalidTimeout(argument: string): void {
-  try {
+  const outcome = settleSync(() => {
     runMain(instantOp, { exitTimeout: numberOf(argument) });
-    emit({ event: 'started' });
-  } catch (error) {
-    emit({ event: 'threw', name: nameOf(error), listeners: listeners() });
-  }
+  });
+  emit(
+    outcome.kind === 'ok'
+      ? { event: 'started' }
+      : { event: 'threw', name: nameOf(outcome.defect), listeners: listeners() },
+  );
 }
 
 function startHungDisposal(reportThrows: boolean): void {
@@ -187,71 +185,116 @@ function startHungDisposal(reportThrows: boolean): void {
   });
 }
 
-const recordingHook: RunHook = async (name, deps, ctx, next) => {
-  emit({ event: 'hook', name, live: ctx.signal?.aborted === false });
-  return next(deps);
-};
-
-const innerOp = op('inner')(async () => {
-  await Promise.resolve();
-  return 'in';
-});
-
-const outerOp = op('outer')(async (context) => context.use(innerOp));
-
-const fieldsOp = op('fields')(async (context) => {
-  await Promise.resolve();
-  emit({ event: 'fields', now: context.now(), random: context.random() });
-});
-
-const signalledOp = op('signalled')(async (context) => {
-  emit({ event: 'op-started', aborted: context.signal.aborted });
-  process.kill(process.pid, 'SIGTERM');
-  await context.sleep(SLOW_MS);
-});
-
-function startContextFields(): void {
-  runMain(fieldsOp, {
-    context: {
-      clock: { now: () => 42, sleep: async () => Promise.resolve() },
-      random: () => 0.25,
-    },
-  });
-}
-
-function startContextCallerKeys(): void {
-  const context: MainContext = Object.assign(
-    { random: () => 0.25 },
-    {
-      signal: AbortSignal.abort(),
-      shutdown: AbortSignal.abort(),
-      waitUntil: (): void => panic(new Boom({ message: 'waituntil-marker' })),
-      detachGraceMs: -1,
-    },
-  );
-  runMain(signalledOp, { context, report });
-}
-
-function startContextThrows(): void {
-  const context: MainContext = Object.defineProperty({}, 'runHook', {
-    enumerable: true,
-    get: () => panic(new Boom({ message: 'context-marker' })),
-  });
-  try {
-    runMain(instantOp, { context });
-    emit({ event: 'started' });
-  } catch (error) {
-    emit({ event: 'threw', name: nameOf(error), listeners: listeners() });
-  }
-}
-
-function startContextMutated(): void {
-  const context = { runHook: recordingHook };
-  runMain(outerOp, { context, report });
-  Reflect.deleteProperty(context, 'runHook');
-}
-
 type Scenario = (argument: string) => void;
+
+const COUNTED_FIELDS: readonly string[] = Object.freeze([
+  'deps',
+  'exitCode',
+  'exitTimeout',
+  'onShutdown',
+  'report',
+  'signals',
+]);
+
+function labelled(which: string): Cell & Disposable {
+  return {
+    name: which,
+    [Symbol.dispose]: (): void => {
+      emit({ event: 'dispose', which });
+    },
+  };
+}
+
+function startUntypedWith(main: unknown, options: object): void {
+  Reflect.apply(runMain, undefined, [main, options]);
+}
+
+function startOptionsChanged(): void {
+  const options: Record<string, unknown> = {
+    deps: labelled('original'),
+    exitCode: (): number => {
+      emit({ event: 'exit-code-called', which: 'original' });
+      return 7;
+    },
+    report: (result: Result<unknown, unknown>): void => {
+      emit({ event: 'report', which: 'original', ...describeResult(result) });
+    },
+    onShutdown: (): void => {
+      emit({ event: 'shutdown', which: 'original' });
+    },
+  };
+  const changeOp = op<{ deps: Cell; errors: Boom }>('change')(async (context) => {
+    emit({ event: 'op-started' });
+    Reflect.set(options, 'deps', labelled('changed'));
+    Reflect.set(options, 'exitCode', (): number => 99);
+    Reflect.set(options, 'report', (): void => {
+      emit({ event: 'report', which: 'changed' });
+    });
+    Reflect.set(options, 'onShutdown', (): void => {
+      emit({ event: 'shutdown', which: 'changed' });
+    });
+    await Promise.resolve();
+    return context.fail(new Boom({ message: 'boom-marker' }));
+  });
+  startUntypedWith(changeOp, options);
+}
+
+function startSignalsChanged(): void {
+  const options: Record<string, unknown> = { signals: ['SIGTERM'] };
+  const watchOp = op('watch')(async (context) => {
+    emit({ event: 'op-started', listeners: listeners() });
+    Reflect.set(options, 'signals', ['SIGHUP']);
+    emit({ event: 'signals-changed', listeners: listeners() });
+    process.kill(process.pid, 'SIGTERM');
+    await context.sleep(SLOW_MS);
+  });
+  startUntypedWith(watchOp, options);
+}
+
+function startOptionsCounted(): void {
+  const reads: Record<string, number> = Object.fromEntries(
+    COUNTED_FIELDS.map((field): [string, number] => [field, 0]),
+  );
+  const base: Record<string, unknown> = {
+    deps: labelled('original'),
+    exitCode: (): number => 3,
+    exitTimeout: 5000,
+    onShutdown: (): void => undefined,
+    report: (): void => undefined,
+    signals: ['SIGTERM'],
+  };
+  const counted = new Proxy(base, {
+    get: (target, key): unknown => {
+      if (typeof key === 'string' && key in reads) reads[key] = (reads[key] ?? 0) + 1;
+      const value: unknown = Reflect.get(target, key);
+      return value;
+    },
+  });
+  const countOp = op<{ deps: Cell; errors: Boom }>('count')(async (context) => {
+    emit({ event: 'op-started', reads: { ...reads } });
+    await Promise.resolve();
+    return context.fail(new Boom({ message: 'boom-marker' }));
+  });
+  process.on('exit', () => {
+    emit({ event: 'reads-at-exit', reads: { ...reads } });
+  });
+  startUntypedWith(countOp, counted);
+}
+
+function startGetterThrows(): void {
+  const options: object = {
+    get onShutdown(): () => void {
+      return panic(new Boom({ message: 'getter-marker' }));
+    },
+  };
+  const startedOp = op('started')(async () => {
+    emit({ event: 'op-started' });
+    await Promise.resolve();
+    emit({ event: 'op-end' });
+    return 'done';
+  });
+  startUntypedWith(startedOp, options);
+}
 
 function startFailMapped(): void {
   runMain(configOp, {
@@ -336,19 +379,17 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = Object.freeze({
   'shutdown-throws': () => {
     startShutdown(cell, true);
   },
+  'options-changed': startOptionsChanged,
+  'signals-changed': startSignalsChanged,
+  'options-counted': startOptionsCounted,
+  'options-getter-throws': startGetterThrows,
   'dispose-throws': () => {
     runMain(slowOp, { deps: throwingCell, report });
   },
   hung: (argument) => {
     startHungDisposal(argument === 'report-throws');
   },
-  'context-hook': () => {
-    runMain(outerOp, { context: { runHook: recordingHook }, report });
-  },
-  'context-fields': startContextFields,
-  'context-caller-keys': startContextCallerKeys,
-  'context-throws': startContextThrows,
-  'context-mutated': startContextMutated,
+  ...contextScenarios({ emit, listeners, nameOf, report }),
 });
 
 watchProcess([]);

@@ -1,6 +1,6 @@
 # DEFAULT_EXIT_TIMEOUT
 
-The milliseconds that runMain waits for shutdown before it exits, when exitTimeout is not set.
+The most milliseconds that the shutdown of `runMain` may take when the options have no `exitTimeout`.
 
 ```dts
 export declare const DEFAULT_EXIT_TIMEOUT = 10000;

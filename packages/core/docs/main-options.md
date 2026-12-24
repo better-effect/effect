@@ -1,6 +1,6 @@
 # MainOptions
 
-The options that set how runMain runs a program and ends the process.
+The options of `runMain`, which it reads once at the call.
 
 ```dts
 export interface MainOptions<A, E, R> {
