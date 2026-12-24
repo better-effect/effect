@@ -7,7 +7,8 @@ import type { ExecError, DeniedVariables, Environment } from '@better-effect/zf-
 import { cpuTimeFor } from '../cpu-time.ts';
 import type { StatSource } from '../cpu-time.ts';
 import { failureOf } from '../exec-failures.ts';
-import { environmentOf, liveGroups, runChild } from '../exec-run.ts';
+import { environmentOf } from '../exec-environment.ts';
+import { liveGroups, runChild } from '../exec-run.ts';
 import type { ExecHost, LiveGroups } from '../exec-run.ts';
 import { PS_COLUMNS } from '../process-tree.ts';
 import type { ProcessEntry } from '../process-tree.ts';
@@ -48,7 +49,7 @@ export const HOST: ExecHost = Object.freeze({
     const listed = settleSync(() =>
       execFileSync('ps', ['-A', '-o', PS_COLUMNS], {
         encoding: 'utf8',
-        timeout: Math.min(limitMs, PS_LIMIT_MS),
+        timeout: Math.max(1, Math.min(limitMs, PS_LIMIT_MS)),
         killSignal: 'SIGKILL',
       }),
     );

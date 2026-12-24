@@ -8,13 +8,14 @@ import type { FakeClock, Result } from '@better-effect/kernel';
 import type { ExecError } from '@better-effect/zf-model';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { execOf } from '../src/airlocks/exec.ts';
+import { endLiveGroups } from '../src/exec-force.ts';
 import { liveGroups } from '../src/exec-run.ts';
 import type { ExecHost } from '../src/exec-run.ts';
-import { failureOf, fakeChild, runToLimit, until } from './exec-kit.ts';
+import { failureOf, fakeChild, runToLimit, until, valueOf } from './exec-kit.ts';
 
 const LIMIT = 120_000;
 const GRACE = 200;
-const PIPE_GRACE = 50;
+const PIPE_GRACE = 100;
 const BOUND = GRACE + PIPE_GRACE;
 const STOP_POLL = 100;
 const PIPE_POLL = 10;
@@ -76,8 +77,8 @@ function memoryAfterCollect(): number {
   return heapUsed + external;
 }
 
-async function started(bench: Bench, input: ExecInput) {
-  const command = execOf({}, { killGrace: GRACE, host: bench.host })(input);
+async function started(bench: Bench, input: ExecInput, killGrace = GRACE) {
+  const command = execOf({}, { killGrace, host: bench.host })(input);
   const state: Watch = { settled: false, abort: () => undefined };
   const watched = scope<Result<ExecOutput, ExecError>, ExecError>(async (commands) => {
     const task = commands.spawn(command);
@@ -221,10 +222,10 @@ describe('exec bound: unit tests generated from this BDD description: Given a co
   });
 
   it('[ADX-40] a process list that stalls at the stop is cut at the kill time, only the group of the leader is signalled, and the exec returns at the same bound (exceptional)', async () => {
-    const { bench, limits, pids, now } = readsOf(benchOf('sent'), ['stalled', 'fast']);
+    const { bench, limits, pids, now } = readsOf(benchOf('sent'), ['stalled']);
     const { running, state } = await started(bench, INPUT);
     await bench.clock.advance(LIMIT);
-    expect(limits).toStrictEqual([GRACE, PIPE_GRACE]);
+    expect(limits).toStrictEqual([GRACE]);
     expect(bench.signals).toStrictEqual(['SIGTERM', 'SIGKILL']);
     await bench.clock.advance(PIPE_GRACE - 1);
     expect(state.settled).toBe(false);
@@ -287,5 +288,80 @@ describe('exec bound: unit tests generated from this BDD description: Given a co
     );
     expect(bench.signals).toStrictEqual(['SIGTERM']);
     expect(host.groups.list()).toStrictEqual([]);
+  });
+
+  it('[ADX-44] a hang check reads no process list while the command is ended, and before that its read may take only the time up to the limit (exceptional)', async () => {
+    const { bench, limits, now } = readsOf(benchOf('sent'), []);
+    const timeout = 3 * STOP_POLL;
+    const input = { ...INPUT, timeout, hang: { checkMs: STOP_POLL } };
+    const { running, state } = await started(bench, input);
+    await bench.clock.advance(timeout);
+    await bench.clock.advance(BOUND);
+    expect(state.settled).toBe(true);
+    expect(now()).toBe(timeout + BOUND);
+    expect(failureOf(await running).reason).toBe('timeout');
+    expect(limits).toStrictEqual([timeout, timeout - STOP_POLL, timeout - 2 * STOP_POLL, GRACE]);
+  });
+
+  it.each([PIPE_GRACE, 0])(
+    '[ADX-45] with a kill grace of 0 and a pipe grace of %i a descendant in a group of its own still gets SIGTERM and SIGKILL inside the bound (exceptional)',
+    async (pipeGrace) => {
+      const { bench, limits, pids } = readsOf(benchOf('sent'), ['fast', 'fast']);
+      const host = { ...bench.host, pipeGrace };
+      const { running, state } = await started({ ...bench, host }, INPUT, 0);
+      await bench.clock.advance(LIMIT);
+      expect(pids).toStrictEqual([
+        [ESCAPED, 'SIGTERM'],
+        [ESCAPED, 'SIGKILL'],
+      ]);
+      expect(limits).toStrictEqual([PIPE_GRACE / 2, PIPE_GRACE]);
+      await bench.clock.advance(PIPE_GRACE);
+      expect(state.settled).toBe(true);
+      expect(failureOf(await running).reason).toBe('timeout');
+    },
+  );
+
+  it('[ADX-46] a process list that stalls with a kill grace of 0 leaves time in the bound and still ends the group of the leader (invalid)', async () => {
+    const { bench, limits, pids, now } = readsOf(benchOf('sent'), ['stalled']);
+    const { running, state } = await started(bench, INPUT, 0);
+    await bench.clock.advance(LIMIT);
+    expect(state.settled).toBe(false);
+    await bench.clock.advance(PIPE_GRACE / 2);
+    expect(state.settled).toBe(true);
+    expect(now()).toBe(LIMIT + PIPE_GRACE);
+    expect(failureOf(await running).reason).toBe('timeout');
+    expect(limits).toStrictEqual([PIPE_GRACE / 2]);
+    expect(bench.signals).toStrictEqual(['SIGTERM', 'SIGKILL']);
+    expect(pids).toStrictEqual([]);
+  });
+
+  it('[ADX-47] the forced end of the live groups gives its process list only the bound, and a list that stalls leaves no more wait (exceptional)', () => {
+    const { bench, limits } = readsOf(benchOf('sent'), ['stalled']);
+    let pauses = 0;
+    const pause = (): void => {
+      pauses += 1;
+    };
+    bench.host.groups.add(LEADER);
+    expect(endLiveGroups({ ...bench.host, pause }, BOUND)).toBe(1);
+    expect(limits).toStrictEqual([BOUND]);
+    expect(bench.signals).toStrictEqual(['SIGKILL']);
+    expect(pauses).toBe(0);
+  });
+
+  it('[ADX-48] a runner that was blocked for longer than the pipe grace after a normal exit still reads the rest of the output (valid)', async () => {
+    const bench = benchOf('gone');
+    let blocked = 0;
+    const clock = { now: () => bench.clock.now() + blocked, sleep: bench.clock.sleep };
+    const { running } = await started({ ...bench, host: { ...bench.host, clock } }, INPUT);
+    bench.child.emit('exit', 0, null);
+    await bench.clock.advance(0);
+    await bench.clock.advance(PIPE_POLL - 1);
+    blocked = BOUND;
+    await bench.clock.advance(1);
+    expect(bench.child.stdout?.destroyed).toBe(false);
+    bench.child.stdout?.emit('data', 'late');
+    bench.child.emit('close', 0, null);
+    await bench.clock.advance(PIPE_POLL);
+    expect(valueOf(await running)).toStrictEqual({ code: 0, stdout: 'late', stderr: '' });
   });
 });

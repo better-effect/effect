@@ -2,8 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 import type { Readable } from 'node:stream';
 import { DEFAULT_CLOCK, settleSync } from '@better-effect/kernel';
 import type { Clock } from '@better-effect/kernel';
-import { NO_DENIED, withoutDenied } from '@better-effect/zf-model';
-import type { DeniedVariables, Environment, ExecError } from '@better-effect/zf-model';
+import type { ExecError } from '@better-effect/zf-model';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import type { CpuTimeOf } from './cpu-time.ts';
 import {
@@ -17,11 +16,10 @@ import { endsInHang } from './hang-check.ts';
 import { descendantsOf, parseProcesses, treeSnapshot, verifiedTargets } from './process-tree.ts';
 import type { ProcessEntry } from './process-tree.ts';
 
-export const EXEC_COLOR_OFF = 'FORCE_COLOR';
-export const EXEC_COLOR_CLASH = 'NO_COLOR';
 export const STOP_POLL_MS = 100;
 export const PIPE_GRACE_MS = 500;
 const PIPE_POLL_MS = 10;
+const END_FLOOR_MS = 100;
 
 export interface ExecHost {
   readonly spawn: (input: ExecInput, env: NodeJS.ProcessEnv) => ChildProcess;
@@ -61,6 +59,7 @@ interface Running {
   readonly input: ExecInput;
   readonly child: ChildProcess;
   readonly grace: number;
+  readonly limitAt: number;
   readonly unended: PromiseWithResolvers<null>;
   failure: ExecError | undefined;
   tree: readonly ProcessEntry[];
@@ -78,20 +77,6 @@ interface Running {
   stderr: string;
 }
 
-export function environmentOf(
-  base: Environment,
-  patch: Environment | undefined,
-  denied: DeniedVariables = NO_DENIED,
-): NodeJS.ProcessEnv {
-  const merged: Environment = {
-    ...withoutDenied(base, denied),
-    ...patch,
-    [EXEC_COLOR_OFF]: '0',
-    [EXEC_COLOR_CLASH]: undefined,
-  };
-  return Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined));
-}
-
 function supervised(input: ExecInput): boolean {
   return input.gate !== undefined || input.heavy === true;
 }
@@ -104,19 +89,27 @@ function pipeGraceOf(running: Running): number {
   return running.host.pipeGrace ?? PIPE_GRACE_MS;
 }
 
-function timeOf(running: Running): number {
-  const clock = clockOf(running);
+export function timeOf(host: ExecHost): number {
+  const clock = host.clock ?? DEFAULT_CLOCK;
   return clock.monotonic?.() ?? clock.now();
 }
 
-function startBound(running: Running): void {
-  running.killAt = timeOf(running) + running.grace;
-  running.endAt = running.killAt + pipeGraceOf(running);
+function endGraceOf(running: Running): number {
+  return Math.max(pipeGraceOf(running), END_FLOOR_MS);
 }
 
-function processesBefore(running: Running, end: number): readonly ProcessEntry[] {
-  const left = Math.ceil(end - timeOf(running));
-  return left > 0 ? parseProcesses(running.host.processesOf(left)) : [];
+function startBound(running: Running): void {
+  running.killAt = timeOf(running.host) + running.grace;
+  running.endAt = running.killAt + endGraceOf(running);
+}
+
+function listBefore(running: Running, end: number): string | undefined {
+  const left = Math.ceil(end - timeOf(running.host));
+  return left > 0 ? running.host.processesOf(left) : undefined;
+}
+
+function firstListEnd(running: Running): number {
+  return running.killAt + Math.max(0, endGraceOf(running) / 2 - running.grace);
 }
 
 function groupGone(running: Running): boolean {
@@ -129,7 +122,8 @@ function treeGone(running: Running): boolean {
 }
 
 function signalTree(running: Running, signal: NodeJS.Signals): void {
-  const fresh = processesBefore(running, running.endAt);
+  if (running.tree.length === 0) return;
+  const fresh = parseProcesses(listBefore(running, running.endAt));
   const targets = verifiedTargets({
     snapshot: running.tree,
     fresh,
@@ -139,9 +133,9 @@ function signalTree(running: Running, signal: NodeJS.Signals): void {
 }
 
 async function killLater(running: Running): Promise<void> {
-  while (timeOf(running) < running.killAt) {
+  while (timeOf(running.host) < running.killAt) {
     if (running.exited && groupGone(running) && treeGone(running)) return;
-    await clockOf(running).sleep(Math.min(STOP_POLL_MS, running.killAt - timeOf(running)));
+    await clockOf(running).sleep(Math.min(STOP_POLL_MS, running.killAt - timeOf(running.host)));
   }
   const pid = running.child.pid;
   if (pid !== undefined && !groupGone(running)) running.host.signalGroup(pid, 'SIGKILL');
@@ -150,8 +144,8 @@ async function killLater(running: Running): Promise<void> {
 
 async function killThenGiveUp(running: Running): Promise<null> {
   await killLater(running);
-  while (timeOf(running) < running.endAt && !running.ended) {
-    await clockOf(running).sleep(Math.min(PIPE_POLL_MS, running.endAt - timeOf(running)));
+  while (timeOf(running.host) < running.endAt && !running.ended) {
+    await clockOf(running).sleep(Math.min(PIPE_POLL_MS, running.endAt - timeOf(running.host)));
   }
   return null;
 }
@@ -162,7 +156,7 @@ function stop(running: Running, failure: ExecError | undefined): void {
   startBound(running);
   const pid = running.child.pid;
   if (pid !== undefined && !running.exited) {
-    const listed = processesBefore(running, running.killAt);
+    const listed = parseProcesses(listBefore(running, firstListEnd(running)));
     running.tree = descendantsOf(listed, pid);
     running.host.signalGroup(pid, 'SIGTERM');
     const targets = verifiedTargets({
@@ -282,6 +276,7 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
     input,
     child,
     grace,
+    limitAt: timeOf(host) + input.timeout,
     unended: Promise.withResolvers<null>(),
     failure: undefined,
     tree: [],
@@ -327,11 +322,11 @@ async function pollStop(running: Running, flag: { readonly aborted: boolean }): 
 function readTree(running: Running): string | undefined {
   const pid = running.child.pid;
   if (pid === undefined) return undefined;
-  return treeSnapshot(running.host.processesOf(), pid, running.host.cpuTimeOf);
+  return treeSnapshot(listBefore(running, running.limitAt), pid, running.host.cpuTimeOf);
 }
 
 function isDone(running: Running): boolean {
-  return running.closed || running.exited;
+  return running.closed || running.exited || running.killer !== undefined;
 }
 
 async function pollHang(running: Running, checkMs: number): Promise<void> {
