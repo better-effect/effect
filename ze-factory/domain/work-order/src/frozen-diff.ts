@@ -58,19 +58,19 @@ function shaProblem(frozen: FrozenAsk): string | undefined {
 
 function rangeOf(
   context: FrozenDiffContext,
-  input: { readonly branch: string; readonly sha: string },
+  wanted: { readonly branch: string; readonly sha: string },
 ): Op<Range | string> {
   return op('frozen-diff-range')(async (ctx) => {
-    const remote = `origin/${input.branch}`;
-    const frozen = await ctx.use(attemptGit(context.git.revParse(input.sha, context.mainClone)));
+    const remote = `origin/${wanted.branch}`;
+    const frozen = await ctx.use(attemptGit(context.git.revParse(wanted.sha, context.mainClone)));
     if (!frozen.ok || frozen.value === undefined) {
-      return `The frozen commit \`${input.sha}\` is not in the local clone. The director fetched \`${remote}\`, and the commit is no part of it: a force push may have dropped it.`;
+      return `The frozen commit \`${wanted.sha}\` is not in the local clone. The director fetched \`${remote}\`, and the commit is no part of it: a force push may have dropped it.`;
     }
     const head = await ctx.use(attemptGit(context.git.revParse(remote, context.mainClone)));
     if (!head.ok || head.value === undefined) {
       return `No head: \`${remote}\` is not in the local clone, so nothing is compared.`;
     }
-    return { frozen: frozen.value, head: head.value, branch: input.branch };
+    return { frozen: frozen.value, head: head.value, branch: wanted.branch };
   });
 }
 
