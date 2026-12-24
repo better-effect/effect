@@ -80,7 +80,7 @@ function eventsOf(lines: readonly string[]): readonly string[] {
   return lines.filter((line) => line.includes('"profile-'));
 }
 
-describe('profile homes: unit tests generated from this BDD description: Given a config with and without harnesses in profiles, temp homes and a fake login, When the start or the login entry runs, Then the key decodes to a list or names itself when it is wrong (PRF-01), a start with no profile makes no folder and asks Codex with no home (PRF-02), a start with a logged-in profile makes the profile, writes the telemetry there, points at the login and starts in it (PRF-03), a missing login stops the start with the login entry and logs its event, but not a restart (PRF-04), a harness with no profile or an unknown one is a usage error (PRF-05), an open profile folder stops the start (PRF-06), a dry run makes nothing (PRF-07), the login entry prints the command and runs nothing (PRF-08), a wrong login word is refused (PRF-09), a first dry run asks no program in the missing profile and takes the login from the store that the profile will point at and logs no event (PRF-10), the setup command skips each harness with a profile (PRF-11), and an isolation that is not complete is a warning and an event (PRF-12), and a relative home of the director gives an absolute profile home to the folder, the probes, the session and the login entry (PRF-13), and a changed home of the login is never answered by the old link: a dry run asks outside the profile and an unknown link stops the start with its path (PRF-14)', () => {
+describe('profile homes: unit tests generated from this BDD description: Given a config with and without harnesses in profiles, temp homes and a fake login, When the start or the login entry runs, Then the key decodes to a list or names itself when it is wrong (PRF-01), a start with no profile makes no folder and asks Codex with no home (PRF-02), a start with a logged-in profile makes the profile, writes the telemetry there, points at the login and starts in it (PRF-03), a missing login stops the start with the login entry and logs its event, but not a restart (PRF-04), a harness with no profile or an unknown one is a usage error (PRF-05), an open profile folder stops the start (PRF-06), a dry run makes nothing (PRF-07), the login entry prints the command and runs nothing (PRF-08), a wrong login word is refused (PRF-09), a first dry run asks no program in the missing profile and takes the login from the store that the profile will point at and logs no event (PRF-10), the setup command skips each harness with a profile (PRF-11), and an isolation that is not complete is a warning and an event (PRF-12), and a relative home of the director gives an absolute profile home to the folder, the probes, the session and the login entry (PRF-13), and a changed home of the login is never answered by the old link: a dry run asks outside the profile and an unknown link stops the start with its path (PRF-14), and a dry run with an unchanged home asks the profile that is there (PRF-15)', () => {
   it('[PRF-01] the key profiles decodes to a list, and a wrong value names the key (valid, invalid)', () => {
     const decoded = (profiles: unknown) =>
       decodeConfig(JSON.stringify({ ...sampleConfig(), profiles }));
@@ -310,5 +310,17 @@ describe('profile homes: unit tests generated from this BDD description: Given a
     expect(events).toContain(PROFILE_PROBLEM_EVENT);
     expect(events).toContain(link);
     unlinkSync(link);
+  });
+
+  it('[PRF-15] a dry run with an unchanged home asks the profile that is there, not the home of the person (valid)', async () => {
+    const base = home();
+    const first = begin({ base, profiles: ON });
+    expect((await first.run).result.kind).toBe('ok');
+    for (const env of [{}, { CODEX_HOME: path.join(base, 'person', '.codex') }]) {
+      const dry = begin({ base, profiles: ON, args: ['--dry-run'], env });
+      expect((await dry.run).result.kind).toBe('ok');
+      const status = dry.exec.calls.find((call) => call.args.join(' ') === 'login status');
+      expect(status?.env).toStrictEqual({ CODEX_HOME: first.folder });
+    }
   });
 });

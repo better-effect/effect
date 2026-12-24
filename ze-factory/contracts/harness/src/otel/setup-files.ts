@@ -198,19 +198,16 @@ export function restoreText(
   what: string,
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-restore-text')(async (ctx) => {
+    const { system } = setup;
     const prior = await ctx.use(readPrior(setup));
     const created = wasCreated(prior, file);
-    if (created) {
-      forgetCreated(prior, file);
-      await ctx.use(writePrior(setup, prior));
-    }
-    const { system } = setup;
     if (created && trimmed(content) === '' && valueOf(system.readText(file)) !== undefined) {
       await ctx.use(step(system.removePath(file)));
       setup.report.change(`${what} (${file})`);
-      return;
-    }
-    await ctx.use(writeIfChanged(setup, file, content, what));
+    } else await ctx.use(writeIfChanged(setup, file, content, what));
+    if (!created) return;
+    forgetCreated(prior, file);
+    await ctx.use(writePrior(setup, prior));
   });
 }
 

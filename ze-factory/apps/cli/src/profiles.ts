@@ -57,11 +57,11 @@ function placedIn(
 export function profiledFactories(
   factories: readonly HarnessFactory[],
   wanted: readonly HarnessID[],
-  directorHome: string,
+  place: Pick<ContributeDeps, 'env' | 'userHome'>,
   dryRun: boolean,
 ): SyncResult<readonly HarnessFactory[], UsageError> {
   if (wanted.length === 0) return ok(factories);
-  const { plugins } = deniedOfFactories(factories);
+  const { plugins } = deniedOfFactories(factories, place);
   for (const id of wanted) {
     const plugin = plugins.find((each) => each.id === id);
     const why = plugin === undefined ? 'which is not registered' : 'which has no profile support';
@@ -74,7 +74,11 @@ export function profiledFactories(
       const plugin = plugins[at];
       const profile = plugin?.session.profile;
       return plugin !== undefined && profile !== undefined && wanted.includes(plugin.id)
-        ? placedIn(factory, { folder: profileFolderOf(directorHome, plugin.id), profile }, dryRun)
+        ? placedIn(
+            factory,
+            { folder: profileFolderOf(profilesHome(place), plugin.id), profile },
+            dryRun,
+          )
         : factory;
     }),
   );
@@ -92,7 +96,7 @@ export function startFactories(
   const chosen = selectFactories(deps.harnesses, config.harnesses);
   if (chosen.kind !== 'ok') return chosen;
   const wanted = config.profiles?.harnesses ?? [];
-  return profiledFactories(chosen.value, wanted, profilesHome(deps), dryRun);
+  return profiledFactories(chosen.value, wanted, deps, dryRun);
 }
 
 function refused(id: HarnessID): (error: SetupError) => CheckFailed {

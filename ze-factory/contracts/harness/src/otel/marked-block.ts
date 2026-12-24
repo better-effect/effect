@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import { SetupError } from './errors.ts';
-import { linesOf } from './setup-files.ts';
+import { fileIs, linesOf } from './setup-files.ts';
 import type { Answer, SetupSystem } from './target.ts';
 import { isOwned } from './toml-guard.ts';
 import type { OwnedKeys } from './toml-guard.ts';
@@ -79,13 +79,12 @@ export function markerProblem(text: string): string | undefined {
 
 export function readMarked(system: SetupSystem, file: string): Answer<string> {
   const state = system.fileState(file);
-  if (state.kind !== 'ok') return state;
-  if (state.value === 'missing') return ok('');
+  if (fileIs(state, 'missing')) return ok('');
   const refused = (why: string): Answer<string> =>
     err(new SetupError({ message: `${file} is left as it is: ${why}`, code: 1 }));
-  if (state.value !== 'file') return refused('it is no file');
+  if (state.kind === 'ok' && state.value !== 'file') return refused('it is no file');
   const read = system.readText(file);
-  if (read.kind !== 'ok') return read;
+  if (state.kind !== 'ok' || read.kind !== 'ok') return refused('it cannot be read');
   const problem = markerProblem(read.value);
   return problem === undefined ? read : refused(`${problem}. Correct the marker lines`);
 }

@@ -5,13 +5,14 @@ import {
   hasTool,
   installedTarget,
   parseToml,
-  readIfThere,
   rewriteRefusal,
   rememberAbsent,
   rememberBlock,
   removeBlocks,
   savedBlocks,
   valueOf,
+  wholeText,
+  wholeTexts,
   writeIfChanged,
 } from '@better-effect/zf-harness-contract/otel';
 import type { OtelSetup, OtelTarget, SetupError } from '@better-effect/zf-harness-contract/otel';
@@ -68,12 +69,8 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-enable-grok')(async (ctx) => {
     const { report } = setup;
     const file = configFile(setup);
-    const read = readIfThere(setup.system, file);
-    if (read.kind !== 'ok') {
-      report.fail(`${NAME} (${file} cannot be read)`);
-      return;
-    }
-    const current = read.value ?? '';
+    const current = wholeText(setup, NAME, file);
+    if (current === undefined) return;
     if (!hasGrokBlock(current) && grokTelemetryKept(current)) {
       report.pass(`${NAME} (${file}, otel keys in its own [telemetry] table)`);
       return;
@@ -89,7 +86,7 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
       report.fail(refusal);
       return;
     }
-    await ctx.use(rememberBlock(setup, BLOCKS, file, undefined));
+    await ctx.use(rememberBlock(setup, BLOCKS, { file, saved: undefined, ours: true }));
     await ctx.use(rememberAbsent(setup, file));
     await ctx.use(writeIfChanged(setup, file, next, `${NAME} telemetry otel_* keys`));
   });
@@ -99,15 +96,19 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-disable-grok')(async (ctx) => {
     const saved = await ctx.use(savedBlocks(setup, BLOCKS));
     const standard = configIn(path.join(setup.paths.home, GROK_FOLDER));
+    const files = [...saved.keys(), configFile(setup), standard];
+    const texts = wholeTexts(setup, NAME, files);
+    if (texts === undefined) return;
     await ctx.use(
       removeBlocks(setup, {
         name: NAME,
         what: `removed ${NAME} otel keys`,
         section: BLOCKS,
         owned: TELEMETRY_OWNED,
-        files: [configFile(setup), standard, ...saved.keys()],
+        texts,
         hasBlock: hasGrokBlock,
         without: withoutGrokBlock,
+        settled: (text) => !grokTelemetryKept(text),
       }),
     );
   });

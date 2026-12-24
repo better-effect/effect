@@ -153,7 +153,11 @@ describe('harness profile before it exists: unit tests generated from this BDD d
     expect(readMarked(system, '/a')).toStrictEqual(ok('a = 1'));
     expect(readMarked(system, '/b').kind).toBe('failure');
     expect(readMarked(system, '/folder').kind).toBe('failure');
-    expect(readMarked({ ...system, readText: () => denied }, '/a')).toStrictEqual(denied);
-    expect(readMarked({ ...system, fileState: () => denied }, '/none')).toStrictEqual(denied);
+    for (const broken of [{ readText: () => denied }, { fileState: () => denied }]) {
+      const read = readMarked({ ...system, ...broken }, '/a');
+      expect(read.kind === 'failure' ? read.error.message : read.kind).toBe(
+        '/a is left as it is: it cannot be read',
+      );
+    }
   });
 });
