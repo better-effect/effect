@@ -2,6 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import type { AuthorTrust } from '@better-effect/tools-pick';
+import { afterSent, isUnsent } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { HeldItem, HeldItems, ItemsOptions } from '@better-effect/zf-ports';
 import { HELD_BLOCKERS, HELD_COMMENTS, heldItemsOf } from './held-decode.ts';
@@ -85,6 +86,10 @@ function editedByGraph(output: string): boolean {
   return comment !== undefined && isRecord(comment) && textField(comment, 'id') !== undefined;
 }
 
+function endsEdit(error: TrackerError): boolean {
+  return error.class === 'rate-limited' || isUnsent(error);
+}
+
 export function graphEdit(run: GhRun, held: HeldReader, rest: EditComment): EditComment {
   return (id, body) =>
     op<{ errors: TrackerError }>('edit-comment-graph')(async (ctx) => {
@@ -92,9 +97,7 @@ export function graphEdit(run: GhRun, held: HeldReader, rest: EditComment): Edit
       if (node === undefined) return ctx.use(rest(id, body));
       const tried = await ctx.use(settle(run(held.editArgs(node), { write: true, body })));
       if (tried.kind === 'ok' && editedByGraph(tried.value)) return undefined;
-      if (tried.kind === 'failure' && tried.error.class === 'rate-limited') {
-        return ctx.fail(tried.error);
-      }
-      return ctx.use(rest(id, body));
+      if (tried.kind === 'failure' && endsEdit(tried.error)) return ctx.fail(tried.error);
+      return ctx.use(afterSent(rest(id, body)));
     });
 }

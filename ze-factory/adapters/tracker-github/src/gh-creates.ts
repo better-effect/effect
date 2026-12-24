@@ -13,7 +13,7 @@ const CREATE_PATH: Readonly<RegExp> = Object.freeze(
 );
 const UNLINK_PATH: Readonly<RegExp> = Object.freeze(/\/(?:sub_issue|blocked_by\/\d+)$/u);
 const CREATE_MUTATION: Readonly<RegExp> = Object.freeze(
-  /\b(?:addComment|addPullRequestReview\w*|addSubIssue|createIssue|createPullRequest|enqueuePullRequest)\s*\(/u,
+  /\b(?:addComment|addPullRequestReview\w*|addSubIssue|createIssue|createPullRequest)\s*\(/u,
 );
 const GRAPHQL = 'graphql';
 

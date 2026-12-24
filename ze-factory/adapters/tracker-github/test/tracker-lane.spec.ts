@@ -170,28 +170,21 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     expect(await rig.call(POST, { write: true })).toContain('rate-limited');
   });
 
-  it('[TLN-09] an enqueue does not stop the auto merge when the hour has no place for its last step, and it runs whole when one place is left (invalid, valid)', async () => {
+  it('[TLN-09] an enqueue is no create of content, so it runs whole when the hour has no place for a create (valid)', async () => {
     const rig = rigOf(folder, 1);
     const queue = githubMergeQueue({
       run: rig.run,
       repository: 'o/r',
       trust: { trustedLogins: [] },
     });
-    const enqueue = async (): Promise<string> => {
-      const made = run(queue.enqueuePull(7, 'a'.repeat(40)), {}, { clock: rig.clock });
-      await rig.clock.advance(0);
-      await rig.clock.advance(1000);
-      return (await made).kind;
-    };
     expect(await rig.call(POST, { write: true })).toBe('ok:fine');
-    expect(await enqueue()).toBe('failure');
-    expect(rig.spawns).toHaveLength(1);
-    await rig.clock.advance(HOUR_MS);
     rig.answers.push(
       { code: 0, stdout: '', stderr: '' },
       { code: 0, stdout: '{"id":"PR_7","headRefOid":"b"}', stderr: '' },
     );
-    expect(await enqueue()).toBe('ok');
+    const made = run(queue.enqueuePull(7, 'a'.repeat(40)), {}, { clock: rig.clock });
+    for (let each = 0; each < 3; each += 1) await rig.clock.advance(1000);
+    expect((await made).kind).toBe('ok');
     expect(rig.args.slice(1).map((args) => args.slice(0, 2).join(' '))).toStrictEqual([
       'pr merge',
       'pr view',
@@ -397,18 +390,19 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     rig.answers.push(refusedAs(429, 'Too Many Requests', 'Retry-After: 3600\r\n'));
     const again = await run(rig.run(POST, { write: true }), {}, { clock: rig.clock });
     expect(again).toMatchObject({ kind: 'failure', error: { refused: 'lane', partSent: true } });
-    const full = rigOf(folder, 1);
+    const full = rigOf(folder);
     const queue = githubMergeQueue({
       run: full.run,
       repository: 'o/r',
       trust: { trustedLogins: [] },
     });
     const view = { code: 0, stdout: '{"id":"PR_7","headRefOid":"b"}', stderr: '' };
-    full.answers.push(view, view, view);
+    full.answers.push(view, refusedAs(429, 'Too Many Requests', 'Retry-After: 3600\r\n'), view);
     const made = run(queue.enqueuePull(7, 'a'.repeat(40)), {}, { clock: full.clock });
     const other = full.call(POST, { write: true });
     for (let each = 0; each < 3; each += 1) await full.clock.advance(1000);
-    expect(await other).toMatch(/^ok:/);
+    expect(await other).toMatch(/^rate-limited/);
+    expect(full.args.flat().filter((arg) => arg.includes('enqueuePullRequest'))).toStrictEqual([]);
     expect(await made).toMatchObject({
       kind: 'failure',
       error: { refused: 'lane', partSent: true },

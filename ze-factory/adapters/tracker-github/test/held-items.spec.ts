@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { TrackerError } from '@better-effect/zf-model';
+import { TrackerError, isUnsent } from '@better-effect/zf-model';
 import { BODY_FILE } from '../src/gh-tools.ts';
 import type { GhRun, GhRunOptions } from '../src/gh-tools.ts';
 import type { Exec, ExecInput } from '@better-effect/zf-ports';
@@ -194,6 +194,47 @@ describe('the held items read in one GraphQL query: unit tests generated from th
     const got = await graphEdit(limited, reader, rest)(1, 'lease')({});
     expect(got.kind === 'failure' ? got.error.class : got.kind).toBe('rate-limited');
     expect(restCalls).toBe(0);
+  });
+
+  it('[GQH-05C] a lease edit that was sent and has no clear answer is part sent when REST is then refused, and an edit that was never sent asks REST nothing (exceptional, invalid)', async () => {
+    const failure = (fields: Pick<TrackerError, 'class' | 'refused'>): TrackerError =>
+      new TrackerError({
+        message: 'no',
+        status: undefined,
+        write: true,
+        class: fields.class,
+        ...(fields.refused === undefined ? {} : { refused: fields.refused }),
+      });
+    const reader = heldReader(
+      runOf(() => answer({ i12: issueRow(12, [node(1)]) })).run,
+      'o/r',
+      TRUST,
+    );
+    await settled(reader.heldItems([12]));
+    let restCalls = 0;
+    const rest = (): Op<void, TrackerError> => async () => {
+      restCalls += 1;
+      return Promise.resolve(err(failure({ class: 'rate-limited', refused: 'lane' })));
+    };
+    const errorOf = async (graph: GhRun): Promise<unknown> => {
+      const got = await graphEdit(graph, reader, rest)(1, 'lease')({});
+      return got.kind === 'failure' ? got.error : undefined;
+    };
+    const unclear = [
+      await errorOf(() => async () => Promise.resolve(ok('odd'))),
+      await errorOf(
+        () => async () =>
+          Promise.resolve(err(failure({ class: 'ambiguous-write', refused: undefined }))),
+      ),
+    ];
+    for (const error of unclear) {
+      expect(error).toMatchObject({ refused: 'lane', partSent: true });
+      expect(isUnsent(error)).toBe(false);
+    }
+    expect(restCalls).toBe(2);
+    const local = failure({ class: 'unrecognized', refused: 'local' });
+    expect(await errorOf(() => async () => Promise.resolve(err(local)))).toBe(local);
+    expect(restCalls).toBe(2);
   });
 
   it('[GQH-06] the tracker port gives heldItems with and without a budget, and both views send the held query to gh (valid)', async () => {

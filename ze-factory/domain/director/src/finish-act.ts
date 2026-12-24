@@ -3,7 +3,13 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf } from '@better-effect/zf-model';
 import type { EffectKind, HoldScope, ResultEffect, StateError } from '@better-effect/zf-model';
-import { ownershipGate, readLedger, runEffects, releasePlan } from '@better-effect/zf-effects';
+import {
+  ownershipGate,
+  readLedger,
+  releasePlan,
+  runEffects,
+  settleLinks,
+} from '@better-effect/zf-effects';
 import type { EffectDeps, EffectEnd, PushPlan } from '@better-effect/zf-effects';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -45,7 +51,10 @@ const ownership: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-ownership')(async (ctx) => {
     const gate = await ctx.use(ownershipGate(a.d, held.run));
     if (gate.kind === 'lost') return ctx.use(lostEnding(a.d, held, gate.holderState));
-    if (gate.kind === 'verified') return GO;
+    if (gate.kind === 'verified') {
+      await ctx.use(settleLinks(a.d, { slot: held.slot.slot, run: held.run }));
+      return GO;
+    }
     return (
       ownerWait(a, gate) ?? {
         kind: 'ending',

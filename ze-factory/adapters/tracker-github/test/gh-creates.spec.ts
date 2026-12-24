@@ -3,7 +3,7 @@ import { createsContent } from '../src/gh-creates.ts';
 
 const REPO = 'repos/o/r';
 
-describe('content creates: unit tests generated from this BDD description: Given the arguments of a gh write, When the lane asks if the write creates content, Then a new comment, review, issue, pull request, merge or issue link counts, by command, by REST path or by GraphQL mutation, and an edit, a label, a ref, a status, a stop of the auto merge, a read or an empty call does not', () => {
+describe('content creates: unit tests generated from this BDD description: Given the arguments of a gh write, When the lane asks if the write creates content, Then a new comment, review, issue, pull request, merge or issue link counts, by command, by REST path or by GraphQL mutation, and an edit, a label, a ref, a status, a stop of the auto merge, an entry in the merge queue, a read or an empty call does not', () => {
   it('[GCR-01] each command and call that makes content or links issues counts (valid)', () => {
     const creates = [
       ['issue', 'create', '-R', 'o/r'],
@@ -25,12 +25,13 @@ describe('content creates: unit tests generated from this BDD description: Given
     expect(creates.filter((args) => !createsContent(args))).toStrictEqual([]);
   });
 
-  it('[GCR-02] an edit, a label, a ref, a status, a stop of the auto merge, a close and a text that names a mutation do not count (invalid)', () => {
+  it('[GCR-02] an edit, a label, a ref, a status, a stop of the auto merge, an entry in the merge queue, a close and a text that names a mutation do not count (invalid)', () => {
     const others = [
       ['issue', 'edit', '7', '--add-label', 'x'],
       ['issue', 'close', '7', '--reason', 'completed'],
       ['pr', 'merge', '7', '-R', 'o/r', '--disable-auto'],
       ['pr', 'ready', '7'],
+      ['api', 'graphql', '-f', 'query=mutation{enqueuePullRequest(input:{}){__typename}}'],
       ['api', `${REPO}/statuses/abc`, '-f', 'state=success'],
       ['api', '-X', 'PUT', `${REPO}/pulls/7/reviews/9/dismissals`, '-f', 'event=DISMISS'],
       ['api', 'graphql', '-f', 'query=mutation{x}', '-f', 'body=addComment(1)'],

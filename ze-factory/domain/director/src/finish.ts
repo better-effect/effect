@@ -11,7 +11,6 @@ import type { Held } from './finish-common.ts';
 import { madeOrderOf, madeRequest } from './finish-made.ts';
 import { intakeOf, orderOf } from './finish-intake.ts';
 import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
-import { settleLinks } from '@better-effect/zf-effects';
 import { patchSlot } from '@better-effect/zf-state';
 
 export { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
@@ -64,7 +63,6 @@ function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError
     const held = heldOf(d, first.slot);
     if (held === undefined) return { kind: 'no-run' };
     await ctx.use(patchSlot(d.state, first.slot, (record) => ({ ...record, phase: 'finishing' })));
-    await ctx.use(settleLinks(d, { slot: first.slot, run: held.run }));
     const stored = await ctx.use(orderOf(d, held.run.runDir));
     const r = await ctx.use(madeRequest(d, first, held, stored !== undefined));
     if (orderChanged(r, held, stored)) return ctx.use(closeChanged(d, r));
