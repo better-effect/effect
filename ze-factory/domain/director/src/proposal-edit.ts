@@ -11,6 +11,7 @@ import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
 import { commitRecorded, headProblem, retry, stop, unsafeSegment } from './proposal-common.ts';
 import { formatChanged } from './proposal-format.ts';
+import { regenerated } from './proposal-generate.ts';
 import { workspaceUpkeep } from './proposal-upkeep.ts';
 import type { Change } from './proposal-common.ts';
 
@@ -151,6 +152,9 @@ function stagedEdit(
     const upkept = await inner.use(workspaceUpkeep(a, held, { path, files }));
     if (upkept.kind === 'refused') return inner.use(retry(a, held, upkept.text));
     if (upkept.kind === 'failed') return stop('director-commit-failed');
+    if (!(await inner.use(regenerated(a, held, { path, files })))) {
+      return stop('director-commit-failed');
+    }
     return inner.use(
       commitRecorded(a, held, {
         path,

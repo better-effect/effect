@@ -6,6 +6,8 @@ export {
   localGatesProblem,
 } from './local-gates.ts';
 export type { LocalGatesConfig, LocalGateStage } from './local-gates.ts';
+export { generatorRunsOf } from './generators.ts';
+export type { GeneratorConfig, GeneratorRun } from './generators.ts';
 export type {
   Blocker,
   Board,

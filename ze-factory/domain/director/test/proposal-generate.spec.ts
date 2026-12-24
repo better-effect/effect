@@ -1,0 +1,147 @@
+import { describe, expect, it } from '@rstest/core';
+import { err, ok } from '@better-effect/kernel';
+import { GitError } from '@better-effect/zf-model';
+import type { GeneratorConfig } from '@better-effect/zf-model';
+import type { ExecRule } from '@better-effect/zf-testkit';
+import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
+import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
+
+const BASE = 'b'.repeat(40);
+const AFTER = 'c'.repeat(40);
+const CHANGE = { base: BASE, message: 'Edit the scope' };
+const REPORT = 'packages/kernel/etc/kernel.api.md';
+const SOURCE = ' M packages/kernel/src/scope.ts';
+const WRITE = 'pnpm nx run kernel:api-report-write';
+const GENERATORS: readonly GeneratorConfig[] = [
+  {
+    when: '^packages/([a-z-]+)/src/',
+    writes: 'packages/$1/etc/$1.api.md',
+    command: ['pnpm', 'nx', 'run', '$1:api-report-write'],
+  },
+];
+
+interface Script {
+  readonly status: readonly string[];
+  readonly writes?: readonly string[];
+  readonly output?: ExecRule['output'];
+  readonly generators?: readonly GeneratorConfig[];
+  readonly exists?: boolean;
+  readonly failStatus?: boolean;
+}
+
+async function finished(script: Script): Promise<FinishBench> {
+  const seed: FinishSeed = {
+    state: 'green',
+    orderPatch: { workflow: { name: 'Features', expedited: false } },
+    git: { head: BASE, status: script.status },
+    effects: [],
+    noReleaseReason: true,
+    result: { outcome: 'needs-input' },
+    localGates: { green: ['clean-tree', 'has-commits'] },
+    rules: [
+      { match: WRITE.split(' '), ...(script.output ? { output: script.output } : {}) },
+      { match: ['node'] },
+      { match: ['pnpm'] },
+    ],
+  };
+  const base = finishBench(seed);
+  await prepareFiles(base, {
+    ...seed,
+    resultText: JSON.stringify({ ...base.input.result, change: CHANGE }),
+  });
+  const ran = (): boolean => commandsOf(base).includes(WRITE);
+  const committed = (): boolean => base.git.calls.some((call) => call.method === 'commitStaged');
+  const { git } = base.deps;
+  const bench: FinishBench = {
+    ...base,
+    deps: {
+      ...base.deps,
+      ...(script.generators === undefined ? {} : { generators: script.generators }),
+      exists: (file) => async () =>
+        Promise.resolve(ok(file === `${WORKTREE}/${REPORT}` && script.exists !== false)),
+      git: {
+        ...git,
+        status: () => async () => {
+          if (script.failStatus === true && ran()) {
+            return Promise.resolve(err(new GitError({ message: 'boom', args: [], stderr: '' })));
+          }
+          const written = ran() ? (script.writes ?? []) : [];
+          return Promise.resolve(ok(committed() ? [] : [...script.status, ...written]));
+        },
+        head: () => async () => Promise.resolve(ok(committed() ? AFTER : BASE)),
+      },
+    },
+  };
+  await runFinish(bench);
+  return bench;
+}
+
+function commandsOf(bench: Pick<FinishBench, 'exec'>): readonly string[] {
+  return bench.exec.calls.map((call) => [call.command, ...call.args].join(' '));
+}
+
+function stagedOf(bench: FinishBench): readonly unknown[] {
+  return bench.git.calls.filter((call) => call.method === 'stagePaths').map((call) => call.args[1]);
+}
+
+function commitsOf(bench: FinishBench): number {
+  return bench.git.calls.filter((call) => call.method === 'commitStaged').length;
+}
+
+describe('generated files of a change: unit tests generated from this BDD description: Given a config with generators and a change of the worktree, When the director commits the change, Then it runs the generator of a changed source and stages the file that it wrote with the change (PGN-01), stages nothing more when the file did not change (PGN-02), runs nothing for a change that no generator reads, for a file that the package does not have and with no generators (PGN-03, PGN-04, PGN-05), commits and logs when a generator fails (PGN-06), and ends the run when git cannot be read after the generator (PGN-07)', () => {
+  it('[PGN-01] a changed source gets its new report in the same commit, and only the listed output is staged (valid)', async () => {
+    const bench = await finished({
+      status: [SOURCE],
+      writes: [` M ${REPORT}`, '?? packages/kernel/temp/kernel.api.md'],
+      generators: GENERATORS,
+    });
+    expect(commandsOf(bench).filter((words) => words === WRITE)).toHaveLength(1);
+    expect(stagedOf(bench)).toStrictEqual([['packages/kernel/src/scope.ts'], [REPORT]]);
+    expect(commitsOf(bench)).toBe(1);
+    expect(bench.log.events.find((event) => event.event === 'generated')?.detail).toStrictEqual({
+      files: [REPORT],
+    });
+  });
+
+  it('[PGN-02] a report that is still right stages nothing more (valid)', async () => {
+    const bench = await finished({ status: [SOURCE], generators: GENERATORS });
+    expect(commandsOf(bench)).toContain(WRITE);
+    expect(stagedOf(bench)).toStrictEqual([['packages/kernel/src/scope.ts']]);
+    expect(commitsOf(bench)).toBe(1);
+  });
+
+  it('[PGN-03] a change that no generator reads runs no generator (invalid)', async () => {
+    const bench = await finished({ status: [' M docs/a.md'], generators: GENERATORS });
+    expect(commandsOf(bench)).not.toContain(WRITE);
+    expect(commitsOf(bench)).toBe(1);
+  });
+
+  it('[PGN-04] a package with no report file runs no generator (invalid)', async () => {
+    const bench = await finished({ status: [SOURCE], generators: GENERATORS, exists: false });
+    expect(commandsOf(bench)).not.toContain(WRITE);
+    expect(commitsOf(bench)).toBe(1);
+  });
+
+  it('[PGN-05] with no generators in the config the commit is as before (valid)', async () => {
+    const bench = await finished({ status: [SOURCE] });
+    expect(commandsOf(bench)).not.toContain(WRITE);
+    expect(commitsOf(bench)).toBe(1);
+  });
+
+  it('[PGN-06] a generator that fails is logged with its first lines, and the change is committed (exceptional)', async () => {
+    const bench = await finished({
+      status: [SOURCE],
+      generators: GENERATORS,
+      output: { code: 1, stderr: 'scope.ts(3,1): error TS2322' },
+    });
+    expect(commitsOf(bench)).toBe(1);
+    expect(
+      bench.log.events.find((event) => event.event === 'generate-failed')?.detail,
+    ).toStrictEqual({ command: WRITE, why: 'scope.ts(3,1): error TS2322' });
+  });
+
+  it('[PGN-07] a worktree that cannot be read after the generator ends the run with no commit (exceptional)', async () => {
+    const bench = await finished({ status: [SOURCE], generators: GENERATORS, failStatus: true });
+    expect(commitsOf(bench)).toBe(0);
+  });
+});

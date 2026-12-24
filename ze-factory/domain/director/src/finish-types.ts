@@ -22,6 +22,7 @@ import type {
   SerialLock,
   RunRecord,
   HarnessID,
+  GeneratorConfig,
   LocalGatesConfig,
 } from '@better-effect/zf-model';
 import type { EffectDeps } from '@better-effect/zf-effects';
@@ -98,6 +99,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'sc
   }) => Op<FollowUp, StateError>;
   readonly usageOf: (input: UsageInput) => Op<Usage>;
   readonly localGates?: LocalGatesConfig;
+  readonly generators?: readonly GeneratorConfig[];
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
   readonly usageUnknown: Set<string>;

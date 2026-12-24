@@ -101,6 +101,18 @@
       "vocabulary"
     ]
   },
+  "generators": [
+    {
+      "when": "^packages/([a-z][a-z-]*)/src/",
+      "writes": "packages/$1/etc/$1.api.md",
+      "command": ["pnpm", "nx", "run", "$1:api-report-write"]
+    },
+    {
+      "when": "^(?:tools/config/lint|packages/lint/src)/",
+      "writes": ".oxlintrc.json",
+      "command": ["pnpm", "run", "gen:lint-config"]
+    }
+  ],
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },

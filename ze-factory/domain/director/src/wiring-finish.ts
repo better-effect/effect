@@ -128,6 +128,7 @@ export function finishDepsOf(
     gating: gatingOf(c),
     running: c.memory.finishing,
     ...(c.plan.config.localGates === undefined ? {} : { localGates: c.plan.config.localGates }),
+    ...(c.plan.config.generators === undefined ? {} : { generators: c.plan.config.generators }),
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
     worktreesFolder: c.plan.config.worktreesFolder,
