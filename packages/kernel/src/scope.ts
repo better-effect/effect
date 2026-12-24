@@ -8,19 +8,50 @@ import { ok, unwrap } from './result.ts';
 import type { Ok, OpResult, Result } from './result.ts';
 import type { Op, RunContext, Scope, SpawnOptions, Task } from './types.ts';
 
+/**
+ * The options of `scope`: how its children end and how long it waits for them.
+ *
+ * @see https://better-effect.dev/api/core/scope-options
+ */
 export interface ScopeOptions {
   readonly onExit?: 'abort' | 'join';
   readonly abandonAfter?: number;
 }
 
+/**
+ * The `onExit` value that `scope` uses when the caller gives none.
+ *
+ * @see https://better-effect.dev/api/core/default-on-exit
+ */
 export const DEFAULT_ON_EXIT = 'abort';
 
+/**
+ * The `abandonAfter` value that `scope` uses when the caller gives none.
+ *
+ * @see https://better-effect.dev/api/core/default-abandon-after
+ */
 export const DEFAULT_ABANDON_AFTER = Infinity;
 
+/**
+ * The message of the defect for an `onExit` value that `scope` does not accept.
+ *
+ * @see https://better-effect.dev/api/core/scope
+ */
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
+
+/**
+ * The message of the defect for an `abandonAfter` value that `scope` does not accept.
+ *
+ * @see https://better-effect.dev/api/core/scope
+ */
 export const INVALID_ABANDON_AFTER_MESSAGE =
   'abandonAfter must be a positive number of milliseconds, or Infinity';
 
+/**
+ * The defect of a scope whose children still run when `abandonAfter` has passed.
+ *
+ * @see https://better-effect.dev/api/core/abandoned-work
+ */
 // oxlint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
 export class AbandonedWork extends Error {
   override readonly name = 'AbandonedWork' as const;
@@ -217,6 +248,11 @@ function isAbandonAfter(value: unknown): value is number {
   return typeof value === 'number' && value > 0;
 }
 
+/**
+ * Runs a body that can spawn children, and waits for them before it ends unless `abandonAfter` passes first.
+ *
+ * @see https://better-effect.dev/api/core/scope
+ */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export function scope<A, E = never, R = {}>(
   body: (s: Scope<E, R>) => Promise<A>,

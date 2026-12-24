@@ -124,14 +124,29 @@ async function runTimeout(
   return afterDeadline(outcome, { expiry, caller: caller.signal, fallback, deps, ctx });
 }
 
+/**
+ * Ends with `TimeoutLimitError`, or with the fallback, when the op has not finished within the limit.
+ *
+ * @see https://better-effect.dev/api/core/timeout
+ */
 export function timeout<A, E, R>(
   op: Op<A, E, R> & Idempotent,
   ms: number,
 ): NoInfer<Op<A, E | TimeoutLimitError, R> & Idempotent>;
+/**
+ * Ends with `TimeoutLimitError`, or with the fallback, when the op has not finished within the limit.
+ *
+ * @see https://better-effect.dev/api/core/timeout
+ */
 export function timeout<A, E, R>(
   op: Op<A, E, R>,
   ms: number,
 ): NoInfer<Op<A, E | TimeoutLimitError, R>>;
+/**
+ * Ends with `TimeoutLimitError`, or with the fallback, when the op has not finished within the limit.
+ *
+ * @see https://better-effect.dev/api/core/timeout
+ */
 export function timeout<A, E, R, X extends AnyOp>(
   op: Op<A, E, R>,
   ms: number,
