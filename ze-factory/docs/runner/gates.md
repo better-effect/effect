@@ -116,7 +116,9 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 - The runner saves a pass only when the gate passed, the tree is clean, the head did not change while the gate ran and no person stopped the run. It never saves a failed result.
 - A reused pass skips the gate. The runner logs the event `gate-pass-reused`. The trace of the run gets the line `<gate>: passed earlier at <time>`.
 - The passes live only in the memory of the director process. One store is made when the director starts, and all slots share it. At most 300 entries stay, and an entry older than 14 days is dropped when a pass is saved.
-- No file holds a pass, and the director reads no file for a pass. Why: a pass holds no secret. A worker whose harness has no sandbox can write any file of the runner home, so a copied entry with the head of the worker would skip the preflight. Memory of the director is out of the reach of a worker.
+- No file holds a pass, and the director reads no file for a pass.
+- The threat is a worker that forges a pass. A worker runs as the same user as the director, and most harnesses have no write sandbox. So a worker can write any file of the runner home, and it can read any key that the director can read. A copied entry with the head of the worker would skip the gates. A signature does not help, because the worker can read the key and sign the entry. A place outside every worktree does not help, because the worker can write there too. Only the memory of a live process of the director is out of the reach of a worker.
+- So a pass does not live through a restart. No process of the runner lives through a deploy: the supervisor ends too. A smaller runner fingerprint alone would change nothing, because the store is empty after the start. A pass could live on only when the supervisor stays, keeps the passes in its memory and hands them to the next child over a private channel.
 - A restart of the director starts with an empty cache. The first gates after a restart run in full.
 
 ## Faults of the tool and the memory of a failure
