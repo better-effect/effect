@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import {
+  lossyPathOf,
   missingHeaderOf,
   overlapPathOf,
   parseStrayStatus,
@@ -157,6 +158,25 @@ describe('stray plan: unit tests generated from this BDD description: Given the 
     expect(strayPlanOf(entriesOf(raw('D  x.txt', '?? x.txt.bak')))).toStrictEqual({
       kind: 'plan',
       plan: { restore: ['x.txt'], untracked: ['x.txt.bak'], count: 2 },
+    });
+  });
+
+  it('[STPL-03] lossyPathOf names the file of the first diff section with a replacement character, and a status path with one makes a lossy plan (valid, invalid, exceptional)', () => {
+    const clean = 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\n';
+    const damaged =
+      'diff --git a/l 1.txt b/l 1.txt\n--- a/l 1.txt\n+++ b/l 1.txt\n@@ -1 +1 @@\n-caf\uFFFD\n+cafe\n';
+    expect(lossyPathOf([clean, ''])).toBeUndefined();
+    expect(lossyPathOf([clean, damaged])).toBe('l 1.txt');
+    expect(lossyPathOf([`${clean}${damaged}`])).toBe('l 1.txt');
+    expect(lossyPathOf(['\uFFFD before any header'])).toBe('');
+    expect(lossyPathOf([])).toBeUndefined();
+    expect(strayPlanOf(entriesOf(raw('M  caf\uFFFD.txt')))).toStrictEqual({
+      kind: 'lossy',
+      path: 'caf\uFFFD.txt',
+    });
+    expect(strayPlanOf(entriesOf(raw('R  new.txt', 'old\uFFFD.txt')))).toStrictEqual({
+      kind: 'lossy',
+      path: 'old\uFFFD.txt',
     });
   });
 });

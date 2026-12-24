@@ -18,7 +18,8 @@ export interface StrayPlan {
 export type StrayPlanResult =
   | { readonly kind: 'plan'; readonly plan: StrayPlan }
   | { readonly kind: 'unsafe'; readonly path: string }
-  | { readonly kind: 'overlap'; readonly path: string };
+  | { readonly kind: 'overlap'; readonly path: string }
+  | { readonly kind: 'lossy'; readonly path: string };
 
 const FIELD_START = 3;
 const MOVED = 'RC';
@@ -27,6 +28,8 @@ const IGNORED = '!';
 const GIT_FOLDER = '.git';
 const UNMERGED: readonly string[] = Object.freeze(['AA', 'DD']);
 const HEADER = 'diff --git ';
+const REPLACED = '\uFFFD';
+const HEADER_PREFIX = 2;
 
 function stampOf(time: number): string {
   return new Date(time).toISOString().replaceAll(/[-:]/gu, '').replace('.', '');
@@ -85,6 +88,8 @@ export function strayPlanOf(entries: readonly StrayEntry[]): StrayPlanResult {
   );
   const unsafe = paths.find(isUnsafe);
   if (unsafe !== undefined) return { kind: 'unsafe', path: unsafe };
+  const lossy = paths.find((each) => each.includes(REPLACED));
+  if (lossy !== undefined) return { kind: 'lossy', path: lossy };
   const restore: string[] = [];
   const untracked: string[] = [];
   for (const entry of listed) {
@@ -125,4 +130,20 @@ export function missingHeaderOf(
     patches.flatMap((patch) => patch.split('\n').filter((line) => line.startsWith(HEADER))),
   );
   return paths.find((each) => !headers.has(`${HEADER}a/${each} b/${each}`));
+}
+
+function headerPathOf(line: string): string {
+  const rest = line.slice(HEADER.length);
+  return rest.slice(HEADER_PREFIX, (rest.length - 1) / 2);
+}
+
+export function lossyPathOf(patches: readonly string[]): string | undefined {
+  for (const patch of patches) {
+    let current = '';
+    for (const line of patch.split('\n')) {
+      if (line.startsWith(HEADER)) current = headerPathOf(line);
+      if (line.includes(REPLACED)) return current;
+    }
+  }
+  return undefined;
 }

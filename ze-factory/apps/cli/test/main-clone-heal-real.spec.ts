@@ -1,5 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
@@ -67,7 +74,7 @@ async function heal(w: World): Promise<HealOutcome | string> {
   return result.kind === 'ok' ? result.value : result.kind;
 }
 
-describe('main clone heal on a real repository: unit tests generated from this BDD description: Given a temporary main clone with one committed file, When a stray change is made and the heal runs through the real git port and the real host files, Then a path that git rm --cached left both staged as deleted and untracked is refused before anything is saved or changed, with the same or with other content, and the index, the status and the bytes of the file stay as they were', () => {
+describe('main clone heal on a real repository: unit tests generated from this BDD description: Given a temporary main clone with one committed file, When a stray change is made and the heal runs through the real git port and the real host files, Then a path that git rm --cached left both staged as deleted and untracked is refused before anything is saved or changed, with the same or with other content, a change of a file whose bytes are not UTF-8 is refused before the save because the decoded patch cannot hold those bytes, and in each refusal the index, the status and the bytes of the file stay as they were', () => {
   let root = '';
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'zf-heal-real-')));
@@ -119,6 +126,25 @@ describe('main clone heal on a real repository: unit tests generated from this B
       expect(typeof outcome === 'string' ? outcome : outcome.kind).toBe('healed');
       expect(readFileSync(path.join(w.main, FILE), 'utf8')).toBe('one\n');
       expect(sh(w.main, 'status', '--porcelain=v1')).toBe('');
+    },
+    CASE_MS,
+  );
+  it(
+    '[MCHR-04] a change of a Latin-1 file whose bytes are not UTF-8 is refused before the save, and the clone keeps the bytes of the change (invalid)',
+    async () => {
+      const w = world(root, Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
+      writeFileSync(path.join(w.main, FILE), Buffer.from([0x63, 0x61, 0x66, 0xe8, 0x0a]));
+      const before = snapshot(w);
+      const outcome = await heal(w);
+      expect(typeof outcome === 'string' ? outcome : outcome.kind).toBe('failed');
+      expect(typeof outcome === 'string' || outcome.kind !== 'failed' ? '' : outcome.reason).toBe(
+        `lossy-patch: ${FILE}`,
+      );
+      expect(snapshot(w)).toBe(before);
+      expect(readFileSync(path.join(w.main, FILE))).toStrictEqual(
+        Buffer.from([0x63, 0x61, 0x66, 0xe8, 0x0a]),
+      );
+      expect(existsSync(path.join(w.home, 'main-clone-strays'))).toBe(false);
     },
     CASE_MS,
   );

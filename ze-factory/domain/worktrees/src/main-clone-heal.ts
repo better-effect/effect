@@ -3,6 +3,7 @@ import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { DirectorFiles, GitPort } from '@better-effect/zf-ports';
 import {
+  lossyPathOf,
   missingHeaderOf,
   parseStrayStatus,
   strayFolderOf,
@@ -122,6 +123,8 @@ function saveStrays(input: HealInput, folder: string, seen: Seen): Op<Tried<Patc
     }
     const headless = missingHeaderOf(plan.restore, [staged, working]);
     if (headless !== undefined) return bad(`no-patch-header: ${headless}`);
+    const lossy = lossyPathOf([staged, working]);
+    if (lossy !== undefined) return bad(`lossy-patch: ${lossy}`);
     const writes: (readonly [string, string])[] = [
       ['staged.patch', staged],
       ['working.patch', working],
@@ -200,6 +203,7 @@ function seenOf(input: HealInput): Op<Tried<Seen>> {
     const planned = strayPlanOf(entries);
     if (planned.kind === 'unsafe') return bad(`unsafe-path: ${planned.path}`);
     if (planned.kind === 'overlap') return bad(`tracked-and-untracked: ${planned.path}`);
+    if (planned.kind === 'lossy') return bad(`lossy-path: ${planned.path}`);
     return good({ entries, plan: planned.plan });
   });
 }

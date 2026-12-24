@@ -366,4 +366,34 @@ describe('main clone heal: unit tests generated from this BDD description: Given
       expect(rig.files.movedStrays).toStrictEqual([]);
     }
   });
+  it('[MCHL-02] a saved patch with a replacement character, a sign that git printed bytes that are not UTF-8, refuses the heal before any save, restore or move (invalid)', async () => {
+    const damaged = `${HEADERS('l1.txt')}@@ -1 +1 @@\n-caf\uFFFD\n+cafe\n`;
+    const rig = rigOf({
+      strayStatuses: [raw('M  l1.txt', 'MM a.txt'), ''],
+      diffCached: `${STAGED}${damaged}`,
+      diffWorking: WORKING,
+    });
+    expect(await heal(rig)).toStrictEqual({
+      kind: 'failed',
+      reason: 'lossy-patch: l1.txt',
+      folder: FOLDER,
+    });
+    expect(methodsOf(rig)).not.toContain('restorePaths');
+    expect(rig.files.runFiles()).toStrictEqual({});
+    expect(rig.files.movedStrays).toStrictEqual([]);
+  });
+
+  it('[MCHL-03] a status path with a replacement character, tracked or untracked, refuses the heal after one status read: nothing is saved, restored or moved (invalid, exceptional)', async () => {
+    for (const entry of ['M  caf\uFFFD.txt', '?? caf\uFFFD.txt']) {
+      const rig = rigOf({ strayStatuses: [raw(entry)] }, { [`${MAIN}/caf\uFFFD.txt`]: 'x' });
+      expect(await heal(rig)).toStrictEqual({
+        kind: 'failed',
+        reason: 'lossy-path: caf\uFFFD.txt',
+        folder: undefined,
+      });
+      expect(methodsOf(rig)).toStrictEqual(['strayStatus']);
+      expect(rig.files.runFiles()).toStrictEqual({});
+      expect(rig.files.movedStrays).toStrictEqual([]);
+    }
+  });
 });
