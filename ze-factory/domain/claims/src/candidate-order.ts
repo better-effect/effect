@@ -1,9 +1,10 @@
 import { OWN_HINT, URGENT_PRIORITIES } from '@better-effect/tools-pick';
-import type { Board, Pick } from '@better-effect/tools-pick';
+import type { Board, HeldLimits, Pick } from '@better-effect/tools-pick';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import { skipOf, skipWhyOf } from '@better-effect/zf-model';
 import type { Cooldown, FailureWindow } from '@better-effect/zf-model';
 import type { DirectorState, Skip, SlotRecord } from '@better-effect/zf-model';
+import { limitOf } from '@better-effect/zf-process-rules';
 import type { LimitRead } from '@better-effect/zf-process-rules';
 import { slotHeld } from './candidate-holds.ts';
 
@@ -46,6 +47,14 @@ export type HoldCheck =
 export interface Wip {
   readonly 'wip-plan': LimitRead;
   readonly 'wip-code': LimitRead;
+}
+
+function heldLimitOf(limit: LimitRead): number {
+  return limit.kind === 'invalid' ? 0 : limit.value;
+}
+
+export function heldLimitsOf(wip: Wip): HeldLimits {
+  return { plan: heldLimitOf(wip['wip-plan']), code: heldLimitOf(wip['wip-code']) };
 }
 
 function waitingIn(board: Board, stages: readonly string[]): Board['issues'] {
@@ -138,6 +147,8 @@ function listSkip(line: Pick, slot: SlotRecord, state: DirectorState): Skip | un
     : undefined;
 }
 
+export const RESERVED = 'checked by another slot in this tick';
+
 export function cheapSkip(
   line: Pick,
   slot: SlotRecord,
@@ -146,7 +157,7 @@ export function cheapSkip(
   window: FailureWindow,
 ): Skip | undefined {
   if (reserved.has(line.number)) {
-    return skipOf('live-claim', 'checked by another slot in this tick');
+    return skipOf('live-claim', RESERVED);
   }
   return listSkip(line, slot, state) ?? cooldownSkip(line, state, window) ?? prsSkip(line, state);
 }
@@ -172,4 +183,8 @@ export function isFree(
   const perSlot = input.once ? 1 : state.caps.maxItemsPerSlot;
   if (perSlot !== null && slot.runsDone >= perSlot) return false;
   return state.caps.maxItems === null || state.counters.runs < state.caps.maxItems;
+}
+
+export function wipOf(text: string): Wip {
+  return { 'wip-plan': limitOf(text, 'wip-plan'), 'wip-code': limitOf(text, 'wip-code') };
 }

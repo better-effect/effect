@@ -63,6 +63,7 @@
     "maxAgeMinutes": 180,
     "minFreeGb": 40
   },
+  "flow": { "maxOpenPrs": 15, "softOpenPrs": 10, "planBuffer": 10 },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
@@ -72,13 +73,20 @@
   },
   "selfPaths": ["ze-factory", "packages/tools/preflight", "tools/config/preflight"],
   "heavyQueue": {
-    "width": 4,
-    "shortWidth": 3,
-    "longGates": ["preflight"],
+    "width": 3,
+    "shortWidth": 5,
+    "longGates": [
+      "preflight",
+      "red-proof",
+      "red-lint-types",
+      "lint-types",
+      "red-repository",
+      "api-report"
+    ],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
     "staggerSeconds": 15,
-    "followWindowSeconds": 20
+    "followWindowSeconds": 0
   },
   "localGates": {
     "red": [
@@ -89,7 +97,8 @@
       "clean-room",
       "vocabulary",
       "red-proof",
-      "red-lint-types"
+      "red-lint-types",
+      "red-repository"
     ],
     "green": [
       "clean-tree",
@@ -98,14 +107,53 @@
       "main-merge",
       "frozen-paths",
       "clean-room",
-      "vocabulary"
+      "vocabulary",
+      "lint-types",
+      "api-report"
     ]
   },
+  "sessionChecks": {
+    "enabled": false,
+    "width": 2,
+    "command": [
+      "node",
+      "--conditions=@better-effect/source",
+      "{mainClone}/ze-factory/apps/session-check/src/main.ts"
+    ]
+  },
+  "generators": [
+    {
+      "when": "^packages/([a-z][a-z-]*)/src/",
+      "repairs": "^([a-z][a-z-]*):api-report$",
+      "writes": "packages/$1/etc/$1.api.md",
+      "command": ["pnpm", "nx", "run", "$1:api-report-write"]
+    },
+    {
+      "when": "^(?:(?:tools/config/lint|packages/lint/src|packages/tools/lint-config/src)/|(?:.+/)?changed-lint-public\\.ts$|pnpm-workspace\\.yaml$|(?:packages|ze-factory)/.+/package\\.json$|packages/[a-z-]+/src/(?:internal/)?index\\.ts$)",
+      "writes": ".oxlintrc.json",
+      "command": ["pnpm", "run", "gen:lint-config"]
+    },
+    {
+      "when": "^packages/([a-z][a-z-]*)/src/",
+      "writes": "packages/$1/docs/",
+      "command": [
+        "pnpm",
+        "nx",
+        "run",
+        "tools:doc-pages",
+        "--output-style=static",
+        "--",
+        "--package",
+        "$1"
+      ]
+    }
+  ],
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
+  "claimWalk": { "freshReads": 40 },
   "finishTail": { "detach": true },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
   "ghBudget": {
@@ -163,7 +211,10 @@
   },
   "disk": { "minFreeGb": 20 },
   "git": { "callSeconds": 60, "fetchSeconds": 120, "pushMinutes": 30 },
-  "gates": { "preflight": { "limitMinutes": 120, "hangMinutes": 15 } },
+  "gates": {
+    "preflight": { "limitMinutes": 120, "hangMinutes": 15 },
+    "lint-types": { "limitMinutes": 10, "hangMinutes": 5 }
+  },
   "sessions": {
     "notReadySeconds": 300,
     "startSeconds": 120,

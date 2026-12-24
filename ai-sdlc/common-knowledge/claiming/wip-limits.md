@@ -20,6 +20,17 @@
 - The hold of a RED is soft: a held RED can still be taken when nothing else is free.
 - The hold of a plan is hard: nobody takes a new plan while plan review is full, also when nothing else is free. For this hard hold, an issue in plan review with an open dependency does not count, because no reviewer can take it. With such an issue in the count, the hold is soft. The hold is soft too when a person gave the runner a list of issues (`--only`), and when the limit is invalid.
 
+## The limits of the runner
+
+- The runner has three more limits. They stand in the key `flow` of `ze-factory/config/ze-factory.json`. Only a person changes a value. A value of 0 turns a limit off.
+- `flow.maxOpenPrs` is the most open PRs of the whole repository. The count holds every open PR, also a draft and a PR with no issue. It also holds each claimed RED that has no PR yet.
+- At this limit the runner takes no line of plan, plan review or red on an issue with no open PR. This hold is hard: a slot with no other line waits.
+- At this limit the runner takes the other lines with the latest stage first.
+- `flow.softOpenPrs` is a soft hold. At this count the same lines come after all other lines. A slot can still take one when nothing else is free.
+- `flow.planBuffer` is the most approved plans that wait for RED. The count holds the issues in red with no open PR and no claim. At this limit the runner takes no new plan.
+- These limits never hold a line with an open PR, a line with the priority hotfix or P0, or the claim of the slot itself.
+- The limits bind only a runner. Work that a person or another agent starts by hand can open a PR above them.
+
 ## What counts
 
 - Count the open issues with the stage label of each counted stage: <action>tracker:list-issues-in-state</action>.

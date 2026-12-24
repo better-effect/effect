@@ -9,7 +9,9 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 | More than 100 items                   | valid       | `loadBoard` with `--paginate`   | the board holds every page                                                            | PKG-12           |
 | Hundreds of items stall the tick      | valid       | the soft budget `keepGoing`     | the walk takes no new line after the budget, and the loop goes on                     | ADCA-78, ADCA-91 |
 | An item has two stage labels          | invalid     | `stageCheck` and `escalateItem` | `wait:owner` and one `NEEDS-HUMAN stage-conflict` comment, then the skip `wait-owner` | ADES-08          |
-| A PR has no `Closes #n` on line 1     | invalid     | `issueOfPull`                   | the PR belongs to no issue                                                            | PK-81            |
+| A PR has no line `Closes #n`          | invalid     | `issueOfPull`                   | the PR belongs to no issue                                                            | PK-81            |
+| The line `Closes #n` is not line 1    | valid       | `closesLineOf`                  | the PR belongs to the one issue that such lines name outside code blocks              | PK-149, PK-152   |
+| Such lines name two issues            | invalid     | `closesLineOf`                  | the PR belongs to no issue                                                            | PK-150           |
 | Two open PRs close one issue          | invalid     | `pullsByIssue`                  | the PR on the branch `issue-<n>`, else the lowest number                              | PK-80, ADSR-31   |
 | A PR of an outside author             | invalid     | `issueOfPull` with `trusted`    | it maps only when its branch is `issue-<n>`                                           | PK-81, PK-83     |
 | The board read does not end in 300 s  | exceptional | `readBoard`                     | every free slot waits `pick-wait`                                                     | FBD-03 (zf-cli)  |
@@ -42,16 +44,18 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 
 ## Step 3: what a slot may work
 
-| Scenario                                                | Kind        | Handled by                      | End state                                    | Test                      |
-| ------------------------------------------------------- | ----------- | ------------------------------- | -------------------------------------------- | ------------------------- |
-| `--any-reviewer`, an OpenAI reviewer of an OpenAI plan  | valid       | `levelOf`                       | the level `waived`                           | ADEL-60, ADEL-61          |
-| `--any-reviewer` and the record of the review           | invalid     | the order carries `waived`      | the verdict line holds `independence=waived` | ADEL-65                   |
-| `--any-reviewer` and no author model                    | invalid     | `noAuthorModel`                 | `waived`, or `granted` with a usable grant   | ADEL-39D                  |
-| `--any-reviewer` and an author marker with no worker id | invalid     | `knownContributors`             | `waived`                                     | ADEL-39B, ADEL-39C        |
-| A waived verdict and a grant                            | valid       | `grantUsable`                   | the grant stays usable                       | ADEL-64                   |
-| A waived verdict in a run with no waiver                | exceptional | `reviewedBefore`                | it counts as no verdict                      | ADEL-66, PK-94            |
-| The models file changes during a run                    | valid       | read once at the start          | the old policy holds until the next start    | doc                       |
-| A forged VERDICT, REVIEW GRANT or READY marker          | invalid     | the trust filter of the markers | ignored                                      | ADAT-04, ADAT-05, ADMK-64 |
+| Scenario                                                                           | Kind        | Handled by                      | End state                                                                                          | Test                      |
+| ---------------------------------------------------------------------------------- | ----------- | ------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------- |
+| The models file names Anthropic as a same-vendor reviewer and every line is Claude | valid       | `sameVendorReviewersOf`         | the reviews of Claude work are in the list with no flag, and the merges too                        | PK-141, PK-145, ADCA-105  |
+| The repository holds its limit of open PRs                                         | invalid     | `flowCheck`                     | plan, plan review and red with no PR are skipped as `flow-limit`, and the latest stage comes first | ADCA-123 to ADCA-134      |
+| `--any-reviewer`, an OpenAI reviewer of an OpenAI plan                             | valid       | `levelOf`                       | the level `waived`                                                                                 | ADEL-60, ADEL-61          |
+| `--any-reviewer` and the record of the review                                      | invalid     | the order carries `waived`      | the verdict line holds `independence=waived`                                                       | ADEL-65                   |
+| `--any-reviewer` and no author model                                               | invalid     | `noAuthorModel`                 | `waived`, or `granted` with a usable grant                                                         | ADEL-39D                  |
+| `--any-reviewer` and an author marker with no worker id                            | invalid     | `knownContributors`             | `waived`                                                                                           | ADEL-39B, ADEL-39C        |
+| A waived verdict and a grant                                                       | valid       | `grantUsable`                   | the grant stays usable                                                                             | ADEL-64                   |
+| A waived verdict in a run with no waiver                                           | exceptional | `reviewedBefore`                | it counts as no verdict                                                                            | ADEL-66, PK-94            |
+| The models file changes during a run                                               | valid       | read once at the start          | the old policy holds until the next start                                                          | doc                       |
+| A forged VERDICT, REVIEW GRANT or READY marker                                     | invalid     | the trust filter of the markers | ignored                                                                                            | ADAT-04, ADAT-05, ADMK-64 |
 
 ## Step 4: claim
 
