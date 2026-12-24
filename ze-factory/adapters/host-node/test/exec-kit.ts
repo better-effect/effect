@@ -1,14 +1,17 @@
-import { ChildProcess } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { ChildProcess, execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { unreachable } from '@better-effect/core';
 import { DEFAULT_CLOCK, fakeClock, run as runOp, settleSync } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import type { ExecError } from '@better-effect/zf-model';
 import type { ExecOutput } from '@better-effect/zf-ports';
+import { endLiveExecGroups } from '../src/exec-of.ts';
 
 const POLL_MS = 20;
 const WAIT_MS = 30_000;
+const LONG_COMMANDS = ['sleep 600', '60000'];
 
 export function fakeChild(): ChildProcess {
   return Object.assign(new ChildProcess(), {
@@ -38,6 +41,25 @@ export function fileHolds(file: string): boolean {
 export function pidIn(file: string): number {
   const pid = Number(readFileSync(file, 'utf8').trim());
   return pid > 0 ? pid : unreachable(`no pid in ${file}`);
+}
+
+function commandOf(pid: number): string {
+  const listed = settleSync(() =>
+    execFileSync('ps', ['-ww', '-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }),
+  );
+  return listed.kind === 'ok' ? listed.value : '';
+}
+
+export function endLeftovers(folder: string): void {
+  endLiveExecGroups();
+  for (const name of readdirSync(folder)) {
+    const text = readFileSync(path.join(folder, name), 'utf8').trim();
+    if (!/^[1-9]\d*$/u.test(text)) continue;
+    if (!isAlive(Number(text))) continue;
+    const command = commandOf(Number(text));
+    if (!LONG_COMMANDS.some((long) => command.includes(long))) continue;
+    settleSync(() => process.kill(Number(text), 'SIGKILL'));
+  }
 }
 
 export function failureOf(result: Result<ExecOutput, ExecError>): ExecError {

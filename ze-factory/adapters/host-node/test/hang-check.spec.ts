@@ -1,7 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
+import { fakeClock, run as runOp } from '@better-effect/kernel';
+import { NO_DENIED } from '@better-effect/zf-model';
+import { execCall } from '../src/airlocks/exec-call.ts';
+import { liveGroups } from '../src/exec-run.ts';
+import type { ExecHost } from '../src/exec-run.ts';
 import { cpuTimeFor, ticksOf } from '../src/cpu-time.ts';
 import { endsInHang } from '../src/hang-check.ts';
 import { treeSnapshot } from '../src/process-tree.ts';
+import { fakeChild, valueOf } from './exec-kit.ts';
 
 const LEADER = 4242;
 const CHILD = 4243;
@@ -39,7 +45,7 @@ async function hangIn(reads: readonly (string | undefined)[], endAfter = Infinit
   return { hung, slept, read };
 }
 
-describe('hang check: unit tests generated from this BDD description: Given the process list of a command and the CPU time of each process, When two lists one check apart are compared, Then equal lists are a hang, a list that changes or cannot be read is none, and on Linux the CPU time comes in clock ticks from the stat file of the process, so work of less than one second is seen', () => {
+describe('hang check: unit tests generated from this BDD description: Given the process list of a command and the CPU time of each process, When two lists one check apart are compared, Then equal lists are a hang, a list that changes or cannot be read is none, and on Linux the CPU time comes in clock ticks from the stat file of the process, so work of less than one second is seen, and the reads of the stat files stop at the time limit of the command', () => {
   it('[ZHC-01] two equal lists one check apart are a hang, after exactly the check time (valid)', async () => {
     expect(await hangIn(['a', 'a', 'end'])).toStrictEqual({ hung: true, slept: 300, read: 2 });
     expect(await hangIn(['a', 'b', 'b', 'end'])).toStrictEqual({ hung: true, slept: 600, read: 3 });
@@ -114,5 +120,59 @@ describe('hang check: unit tests generated from this BDD description: Given the 
       treeSnapshot(list('0:00.02'), LEADER, cpuTimeOf),
     );
     expect(files).toStrictEqual([]);
+  });
+
+  const readsWithin = async (costMs: number) => {
+    const child = fakeChild();
+    const clock = fakeClock();
+    const members = [LEADER, 5001, 5002, 5003, 5004];
+    const read: number[] = [];
+    const signals: (string | number)[] = [];
+    let blocked = 0;
+    const host: ExecHost = {
+      spawn: () => child,
+      append: () => undefined,
+      processesOf: () =>
+        members.map((pid) => `${String(pid)} 1 ${String(LEADER)} ${START} 00:00:00`).join('\n'),
+      cpuTimeOf: (entry) => {
+        read.push(entry.pid);
+        blocked += costMs;
+        return '1';
+      },
+      signalPid: () => 'gone',
+      signalGroup: (_pid, signal) => {
+        signals.push(signal);
+        return 'gone';
+      },
+      ownPid: 1,
+      groups: liveGroups(),
+      pause: () => undefined,
+      clock: { now: () => clock.now() + blocked, sleep: clock.sleep },
+    };
+    const input = { command: 'x', args: [], timeout: 100, hang: { checkMs: 100 } };
+    const running = runOp(execCall({}, 0, input, NO_DENIED, host));
+    await clock.advance(0);
+    const first = [...read];
+    await clock.advance(100);
+    child.emit('exit', 0, null);
+    child.emit('close', 0, null);
+    await clock.advance(100);
+    return { first, read, signals, members, blocked, code: valueOf(await running).code };
+  };
+
+  it('[ZHC-09] a time limit that falls into the reads of the stat files stops them at once, and the part that was read is no list and no hang (exceptional)', async () => {
+    const seen = await readsWithin(40);
+    expect(seen.first).toStrictEqual(seen.members.slice(0, 3));
+    expect(seen.read).toStrictEqual(seen.first);
+    expect(seen.blocked).toBe(120);
+    expect(seen.signals).toStrictEqual([]);
+    expect(seen.code).toBe(0);
+  });
+
+  it('[ZHC-10] reads that end before the time limit take every process of the tree (valid)', async () => {
+    const seen = await readsWithin(0);
+    expect(seen.first).toStrictEqual(seen.members);
+    expect(seen.signals).toStrictEqual([]);
+    expect(seen.code).toBe(0);
   });
 });

@@ -13,6 +13,7 @@ import { liveGroups } from '../src/exec-run.ts';
 import type { ExecHost } from '../src/exec-run.ts';
 import { writeStubCommand } from '@better-effect/zf-testkit';
 import {
+  endLeftovers,
   failureOf,
   fakeChild,
   fileHolds,
@@ -49,6 +50,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
   });
 
   afterEach(() => {
+    endLeftovers(folder);
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -204,9 +206,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     const pidFile = path.join(folder, 'grand');
     const result = await runOp(execOf({})(sh(`sleep 600 & echo $! > ${pidFile}; echo hi`)));
     expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });
-    const pid = pidIn(pidFile);
-    expect(isAlive(pid)).toBe(true);
-    process.kill(pid, 'SIGKILL');
+    expect(isAlive(pidIn(pidFile))).toBe(true);
   });
 
   it('[ADX-14] an abort while a process that left the group holds the pipe ends the exec and ends that process too (exceptional)', async () => {

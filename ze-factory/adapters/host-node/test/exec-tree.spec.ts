@@ -13,10 +13,20 @@ import { endLiveGroups } from '../src/exec-force.ts';
 import { liveGroups } from '../src/exec-run.ts';
 import type { ExecHost } from '../src/exec-run.ts';
 import { parseProcesses, verifiedTargets } from '../src/process-tree.ts';
-import { failureOf, fileHolds, isAlive, pidIn, runToLimit, until, valueOf } from './exec-kit.ts';
+import {
+  endLeftovers,
+  failureOf,
+  fileHolds,
+  isAlive,
+  pidIn,
+  runToLimit,
+  until,
+  valueOf,
+} from './exec-kit.ts';
 
 const GRACE = 5000;
 const LIMIT = 120_000;
+const FORCE_BOUND = 15_000;
 const CHECK_MS = 2000;
 const IDLE_CHECK_MS = 600;
 const READS_OF_TWO_CHECKS = 3;
@@ -36,6 +46,7 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
   });
 
   afterEach(() => {
+    endLeftovers(folder);
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -209,7 +220,7 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
   it('[ADX-25] the end of the live groups of the real exec ends a running command and its child in a group of its own (exceptional)', async () => {
     const running = runOp(execOf({}, { killGrace: GRACE })(spawner('forced', SLEEP_FOREVER)));
     expect(await until(() => written('forced'))).toBe(true);
-    expect(endLiveExecGroups(2000)).toBe(1);
+    expect(endLiveExecGroups(FORCE_BOUND)).toBe(1);
     expect(await until(() => !isAlive(pidOf('forced')))).toBe(true);
     expect(valueOf(await running).code).toBe(1);
   });

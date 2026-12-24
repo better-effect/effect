@@ -322,7 +322,11 @@ async function pollStop(running: Running, flag: { readonly aborted: boolean }): 
 function readTree(running: Running): string | undefined {
   const pid = running.child.pid;
   if (pid === undefined) return undefined;
-  return treeSnapshot(listBefore(running, running.limitAt), pid, running.host.cpuTimeOf);
+  const { host, limitAt } = running;
+  return treeSnapshot(listBefore(running, limitAt), pid, (entry) => {
+    if (timeOf(host) >= limitAt) return undefined;
+    return host.cpuTimeOf === undefined ? entry.time : host.cpuTimeOf(entry);
+  });
 }
 
 function isDone(running: Running): boolean {

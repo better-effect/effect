@@ -1,5 +1,5 @@
 import { ChildProcess } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -11,7 +11,7 @@ import { execOf } from '../src/airlocks/exec.ts';
 import { execCall } from '../src/airlocks/exec-call.ts';
 import { liveGroups } from '../src/exec-run.ts';
 import type { ExecHost } from '../src/exec-run.ts';
-import { failureOf, fileHolds, isAlive, pidIn, until, valueOf } from './exec-kit.ts';
+import { endLeftovers, failureOf, fileHolds, isAlive, pidIn, until, valueOf } from './exec-kit.ts';
 
 const LIMIT = 120_000;
 const GRACE = 200;
@@ -39,6 +39,7 @@ describe('supervised exec: unit tests generated from this BDD description: Given
   });
 
   afterEach(() => {
+    endLeftovers(folder);
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -155,9 +156,21 @@ describe('supervised exec: unit tests generated from this BDD description: Given
       execOf({}, { killGrace: GRACE })(sh(`sleep 600 & echo $! > ${pidFile}; echo hi`)),
     );
     expect(valueOf(result).stdout).toBe('hi\n');
-    const pid = pidIn(pidFile);
-    expect(isAlive(pid)).toBe(true);
-    process.kill(pid, 'SIGKILL');
+    expect(isAlive(pidIn(pidFile))).toBe(true);
+  });
+
+  it('[ADX-50] the cleanup of the specs ends a helper of an exited leader and a command that still runs, and signals no pid of another command (exceptional)', async () => {
+    const helper = path.join(folder, 'helper');
+    const leader = path.join(folder, 'leader');
+    writeFileSync(path.join(folder, 'other'), String(process.pid));
+    writeFileSync(path.join(folder, 'text'), 'no pid');
+    await runOp(execOf({})(sh(`sleep 600 & echo $! > ${helper}`)));
+    const running = runOp(execOf({})(sh(`echo $$ > ${leader}; sleep 600`)));
+    expect(await until(() => fileHolds(leader))).toBe(true);
+    expect([isAlive(pidIn(helper)), isAlive(pidIn(leader))]).toStrictEqual([true, true]);
+    endLeftovers(folder);
+    await running;
+    expect(await until(() => !isAlive(pidIn(helper)) && !isAlive(pidIn(leader)))).toBe(true);
   });
 
   it('[ADX-32] a gate whose group is already gone after the pipe grace gets no signal, and the group leaves the live list (invalid)', async () => {

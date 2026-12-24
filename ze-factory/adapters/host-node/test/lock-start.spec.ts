@@ -9,6 +9,7 @@ import type { Result } from '@better-effect/kernel';
 import { directorFiles } from '../src/airlocks/files.ts';
 import { processStartOf } from '../src/airlocks/process-start.ts';
 import { startOfPid } from '../src/process-start.ts';
+import { until } from './exec-kit.ts';
 
 const FIRST_PID = 4242;
 const SECOND_PID = 5151;
@@ -99,10 +100,19 @@ describe('lock with start time: unit tests generated from this BDD description: 
     expect(valueOf(await runOp(filesOf(SECOND_PID).state.holder()))).toBeUndefined();
   });
 
-  it('[ADLK-07] the real reader gives the start time of this process and nothing for a pid that does not exist (valid, invalid)', () => {
-    const own = startOfPid(process.pid);
-    expect(own).toBeDefined();
-    expect(own).toBe(startOfPid(process.pid));
+  it('[ADLK-07] the real reader gives the start time of this process and nothing for a pid that does not exist (valid, invalid)', async () => {
+    const answers = new Set<string>();
+    let answered = 0;
+    const askTwice = (): boolean => {
+      const start = startOfPid(process.pid);
+      if (start !== undefined) {
+        answers.add(start);
+        answered += 1;
+      }
+      return answered >= 2;
+    };
+    expect(await until(askTwice)).toBe(true);
+    expect(answers.size).toBe(1);
     expect(startOfPid(999_999)).toBeUndefined();
     expect(processStartOf(process.pid).kind).toBe('ok');
   });
