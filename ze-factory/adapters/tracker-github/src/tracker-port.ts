@@ -12,6 +12,8 @@ import { ghPace } from './gh-pace.ts';
 import { runnerOf } from './tracker-run.ts';
 import { graphEdit, heldReader } from './held-items.ts';
 import type { HeldReader } from './held-items.ts';
+import { etagStore } from './etag-file.ts';
+import type { EtagMemory } from './etag-memory.ts';
 
 export const TRACKER_LIMIT_MS = 60_000;
 
@@ -23,7 +25,9 @@ export interface TrackerInput {
   readonly exec: Exec;
   readonly trustedLogins: readonly string[];
   readonly timeout?: number;
-  readonly budget?: Pick<GhBudgetConfig, 'cacheEntries' | 'reservePercent'>;
+  readonly budget?: Pick<GhBudgetConfig, 'cacheEntries' | 'reservePercent'> &
+    Partial<Pick<GhBudgetConfig, 'etagSaveMs'>>;
+  readonly etagFile?: string;
   readonly now?: () => number;
 }
 
@@ -58,13 +62,26 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     return { ...methodsOf(input, plain, held), heldItems: held.heldItems };
   }
   const pace = ghPace(budget.reservePercent);
-  const run = runnerOf({ ...common, conditional: { entries: budget.cacheEntries }, pace });
-  const held = heldReader(run, input.repository, trustOf(input));
   const now = input.now ?? (() => DEFAULT_CLOCK.now());
+  const store = storeOf(input, budget, now);
+  const conditional = { entries: budget.cacheEntries, ...store };
+  const run = runnerOf({ ...common, conditional, pace });
+  const held = heldReader(run, input.repository, trustOf(input));
   return {
     ...methodsOf(input, run, held),
     may: methodsOf(input, (args, options) => run(args, { ...options, priority: 'may' }), held),
     budget: () => pace.budget(now()),
     heldItems: held.heldItems,
+    ...(store === undefined ? {} : { flush: () => void store.flush() }),
   };
+}
+
+function storeOf(
+  input: TrackerInput,
+  budget: NonNullable<TrackerInput['budget']>,
+  now: () => number,
+): { readonly memory: EtagMemory; readonly flush: () => boolean } | undefined {
+  const every = budget.etagSaveMs ?? 0;
+  if (input.etagFile === undefined || every <= 0 || budget.cacheEntries < 1) return undefined;
+  return etagStore({ file: input.etagFile, entries: budget.cacheEntries, saveEveryMs: every, now });
 }

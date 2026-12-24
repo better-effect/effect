@@ -172,6 +172,8 @@ jobs:
 
       - uses: ./.github/actions/setup
 
+      # The label `epic-merge` lifts the pr-size limit: above the limit the gate reads the labels of
+      # the pull request with `gh`, so it needs the token. A failed read gives no label.
       # Every time: `tools` has no Nx dependency on the packages, so `affected` would skip these.
       - name: Repository gates (pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,lint-rule-rows -p tools)
         run: pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,lint-rule-rows -p tools --output-style=static
@@ -179,6 +181,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}
           PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+          GH_TOKEN: ${{ github.token }}
 
       # Every time: the repository checks read the whole tree, so no project input covers them.
       - name: Repository checks (pnpm nx run tools-repo-checks:test)

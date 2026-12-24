@@ -78,7 +78,7 @@ export function changedBy(
     .filter(wanted);
 }
 
-function passed(ran: Ran): boolean {
+export function passed(ran: Ran): boolean {
   return ran.kind === 'ran' && ran.output.code === 0;
 }
 
