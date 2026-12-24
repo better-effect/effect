@@ -2,7 +2,7 @@ import { ok } from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { describe, expect, it } from '@rstest/core';
-import { valueOf } from '@better-effect/tools-test-support';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { getJson } from '../src/airlocks/github-io.ts';
 
 const TOKEN = 'secret-token-value';
