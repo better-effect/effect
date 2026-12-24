@@ -110,6 +110,8 @@ export interface SessionTimes {
   readonly startSeconds: number;
   readonly startTries: number;
   readonly endRounds: number;
+  readonly submitTries: number;
+  readonly submitWaitSeconds: number;
 }
 export interface TrackerTimes {
   readonly callSeconds: number;
@@ -157,7 +159,14 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
   disk: Object.freeze({ minFreeGb: 20 }),
   git: Object.freeze({ callSeconds: 60, fetchSeconds: 120, pushMinutes: 30 }),
   gates: Object.freeze({}),
-  sessions: Object.freeze({ notReadySeconds: 300, startSeconds: 120, startTries: 2, endRounds: 2 }),
+  sessions: Object.freeze({
+    notReadySeconds: 300,
+    startSeconds: 120,
+    startTries: 2,
+    endRounds: 2,
+    submitTries: 2,
+    submitWaitSeconds: 10,
+  }),
   tracker: Object.freeze({ callSeconds: 60 }),
   measureMinutes: 10,
   base: Object.freeze({ follow: true, maxLagHours: 12, installOnMove: true }),
