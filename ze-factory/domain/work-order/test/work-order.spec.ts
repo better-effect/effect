@@ -3,6 +3,8 @@ import { fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { WORK_STATE_NAMES, serialLock, valueOp } from '@better-effect/zf-model';
+import type { ExecError } from '@better-effect/zf-model';
+import type { Exec } from '@better-effect/zf-ports';
 import type { PullCheck, QueueState, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { HOOK_FILE } from '@better-effect/zf-worktrees';
 import type { AdoptAsk, AheadTaken, RunStanding } from '@better-effect/zf-worktrees';
@@ -1144,5 +1146,126 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     expect(out.kind).toBe('ordered');
     expect('adopt' in b.context).toBe(false);
     expect(b.exec.calls).toHaveLength(5);
+  });
+});
+
+const POLL_LIMIT = 200;
+
+describe('work-order inputs beside the prepare: unit tests generated from this BDD description: Given a worktree order whose prepare takes minutes, When the order is prepared, Then the reads of the inputs start as soon as the branch facts are read and run while the prepare commands run, the collected files are used as they are and are read once, an end of the prepare drops them, and an order with no worktree or an adopted tree collects after the tree as before', () => {
+  interface Probe {
+    waited: boolean;
+    sawDiff: boolean;
+  }
+
+  function gated(b: Bed, probe: Probe): PrepareContext {
+    const exec: Exec = (input) =>
+      op<{ errors: ExecError }>('gated-exec')(async (ctx) => {
+        if (!probe.waited) {
+          probe.waited = true;
+          for (let at = 0; at < POLL_LIMIT && !METHODS(b).includes('diff'); at += 1) {
+            await ctx.sleep(0);
+          }
+          probe.sawDiff = METHODS(b).includes('diff');
+        }
+        return ctx.use(b.exec(input));
+      });
+    return { ...b.context, exec };
+  }
+
+  const GREEN: Seed = {
+    state: 'green',
+    remote: true,
+    pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
+  };
+
+  it('[ADWO-109] the diff of the branch is read while the first prepare command waits, so the collect does not follow the prepare (valid)', async () => {
+    const b = bed(GREEN);
+    const probe: Probe = { waited: false, sawDiff: false };
+    const out = valueOf(await run(prepareOrder(gated(b, probe), b.claimed)));
+    expect(probe.sawDiff).toBe(true);
+    expect(out.kind).toBe('ordered');
+    expect(out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : []).toContain(
+      'diff.patch',
+    );
+  });
+
+  it('[ADWO-110] the inputs are read once and the same files reach the order as when the collect follows the prepare (regression)', async () => {
+    const early = bed(GREEN);
+    const concurrent = valueOf(
+      await run(prepareOrder(gated(early, { waited: false, sawDiff: false }), early.claimed)),
+    );
+    const adopting = bed(GREEN);
+    const serial = valueOf(
+      await run(
+        prepareOrder(
+          { ...adopting.context, adopt: () => valueOp<AheadTaken>({ kind: 'none', why: 'none' }) },
+          adopting.claimed,
+        ),
+      ),
+    );
+    const names = (out: Prepared): readonly string[] =>
+      out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : [];
+    expect(names(concurrent)).toStrictEqual(names(serial));
+    expect(early.git.calls.filter((call) => call.method === 'diff')).toHaveLength(2);
+  });
+
+  it('[ADWO-111] a failed prepare ends the order as failed with the record, and nothing is written for the order (exceptional)', async () => {
+    const exec = scriptedExec({ 'pnpm install --frozen-lockfile --prefer-offline': [1, 1, 1] });
+    const { b, out } = await prepare(GREEN, exec);
+    expect(out.kind === 'failed' ? out.cause : out.kind).toBe(
+      'prepare-failed: pnpm install --frozen-lockfile --prefer-offline',
+    );
+    expect(b.files.texts.has(ORDER_FILE)).toBe(false);
+  });
+
+  it('[ADWO-112] an order with no worktree (decide) still collects its inputs and writes the order (valid)', async () => {
+    const { b, out } = await prepare({ state: 'decide' });
+    expect(out.kind).toBe('ordered');
+    expect(b.exec.calls).toHaveLength(0);
+    expect(b.files.texts.has(ORDER_FILE)).toBe(true);
+  });
+
+  it('[ADWO-113] with orderSpeed.upfrontScratch off a red review makes no second tree, keeps the test report and names no scratch input (valid)', async () => {
+    const b = bed({ state: 'red-review', remote: true });
+    const context: PrepareContext = {
+      ...b.context,
+      orderSpeed: { nextQuestionCacheMs: 0, upfrontScratch: false },
+    };
+    const out = valueOf(await run(prepareOrder(context, b.claimed)));
+    const names = out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : [];
+    expect(names).toContain('test-report.md');
+    expect(names).not.toContain('scratch-worktree.md');
+    expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(1);
+  });
+
+  it('[ADWO-114] with orderSpeed.upfrontScratch on, or no orderSpeed at all, the scratch is made up front as before (regression)', async () => {
+    const b = bed({ state: 'red-review', remote: true });
+    const context: PrepareContext = {
+      ...b.context,
+      orderSpeed: { nextQuestionCacheMs: 0, upfrontScratch: true },
+    };
+    const out = valueOf(await run(prepareOrder(context, b.claimed)));
+    expect(out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : []).toContain(
+      'scratch-worktree.md',
+    );
+    expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(2);
+  });
+
+  it('[ADWO-115] with orderSpeed.nextQuestionCacheMs the second order of the same tracker reads no question number and gets the next free one (valid)', async () => {
+    const first = bed({ state: 'plan' });
+    const second = bed({ state: 'plan' });
+    const speed = { nextQuestionCacheMs: 60_000, upfrontScratch: true };
+    const numbers: unknown[] = [];
+    for (const one of [first, second]) {
+      const context: PrepareContext = { ...one.context, tracker: first.tracker, orderSpeed: speed };
+      await run(prepareOrder(context, one.claimed));
+      const text = one.files.texts.get(`${SAMPLE_RUN_DIR}/inputs/next-question.json`) ?? '{}';
+      numbers.push(JSON.parse(text));
+    }
+    expect(first.tracker.calls.filter((call) => call.method === 'newestQuestion')).toHaveLength(1);
+    expect(numbers).toStrictEqual([
+      { newest: 0, next: 1 },
+      { newest: 0, next: 2 },
+    ]);
   });
 });

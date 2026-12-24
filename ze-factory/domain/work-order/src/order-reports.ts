@@ -24,6 +24,13 @@ export interface ReportFacts {
   readonly markers: readonly Marker[];
 }
 
+function upfrontOf(context: ScratchContext, target: ScratchTarget): Op<Measured, StateError> {
+  if (context.orderSpeed?.upfrontScratch !== false) return upfrontInputs(context, target);
+  return op<{ errors: StateError }>('upfront-skipped')(async () =>
+    Promise.resolve<Measured>({ kind: 'measured', refs: [] }),
+  );
+}
+
 export function reportedInputs(
   context: ScratchContext,
   target: ScratchTarget,
@@ -40,7 +47,7 @@ export function reportedInputs(
       const refs = await ctx.use(writeInputs(context.files, target.runDir, copies));
       return { kind: 'measured', refs };
     }
-    const upfront = await ctx.use(upfrontInputs(context, target));
+    const upfront = await ctx.use(upfrontOf(context, target));
     if (upfront.kind === 'stopped') return upfront;
     const changedText = facts.list.find((item) => item.name === FILES_CHANGED)?.text ?? '';
     const reports = await ctx.use(
