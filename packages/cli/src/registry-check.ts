@@ -157,7 +157,7 @@ function maintainedFinding(
   if (now - newest <= maintainedWithin) return [];
   const date = new Date(newest).toISOString().slice(0, 10);
   const days = Math.floor(maintainedWithin / MILLISECONDS_PER_DAY);
-  const message = `${name} was last released on ${date}, more than ${days} days before the check`;
+  const message = `${name} was last released on ${date}, more than ${String(days)} days before the check`;
   return [{ name, version: undefined, rule: 'maintained', message }];
 }
 
