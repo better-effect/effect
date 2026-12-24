@@ -21,7 +21,7 @@ function logOf(texts: readonly string[], job?: string): string {
 
 const FORMAT = task('❌', 'tools:format-check', [
   '> oxfmt --check .',
-  'tools/scripts/changed-lint-pages.ts (0ms)',
+  'src/pages/changed-lint-pages.ts (0ms)',
   'Format issues found in above 1 files. Run without `--check` to fix.',
 ]);
 
