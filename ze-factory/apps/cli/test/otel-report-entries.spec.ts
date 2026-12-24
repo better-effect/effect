@@ -182,7 +182,7 @@ describe('harness telemetry entries: unit tests generated from this BDD descript
     expect(harnessSources(ENTRIES, { OPENCODE_DATABASE: '/nonexistent/a.db' })).toHaveLength(1);
     expect(
       ENTRIES.map((entry) => entry.sources({ HOME: '/nonexistent-home' }, USAGE_FILES).length),
-    ).toStrictEqual([0, 0, 1, 1]);
+    ).toStrictEqual([0, 0, 1, 2]);
     for (const source of harnessSources(ENTRIES, { HOME: '/nonexistent-home' })) {
       const result = await run(source(0));
       expect(result).toStrictEqual({ kind: 'ok', value: [] });
