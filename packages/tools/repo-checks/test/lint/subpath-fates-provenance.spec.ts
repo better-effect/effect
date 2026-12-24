@@ -67,7 +67,7 @@ describe('subpath fate provenance', () => {
     const names = SUBPATH_FATES.map((fate) => fate.module);
     expect(Object.isFrozen(SUBPATH_FATES)).toBe(true);
     expect(SUBPATH_FATES.filter((fate) => !Object.isFrozen(fate))).toStrictEqual([]);
-    expect(names.length).toBe(new Set(names).size);
+    expect(names).toHaveLength(new Set(names).size);
     expect(SUBPATH_FATES.filter((fate) => fate.target.length > TARGET_LIMIT)).toStrictEqual([]);
     expect(subpathFateOf('__proto__')).toBeUndefined();
   });
