@@ -21,6 +21,13 @@ export type PushSettings = Pick<
   'base' | 'buildProject' | 'pushTargets' | 'redScopeScript'
 >;
 
+export const CHANGED_LINT_ARGS: readonly string[] = Object.freeze([
+  'nx',
+  'run',
+  'tools:changed-lint',
+  '--output-style=static',
+]);
+
 export function buildArgs(settings: PushSettings): readonly string[] {
   return ['nx', 'run-many', '-t', 'build', '-p', settings.buildProject, '--output-style=static'];
 }
@@ -238,5 +245,7 @@ export async function main(
   if (scoped !== EXIT_CLEAN) return scoped;
   const built = await step(tools, root, buildArgs(settings));
   if (built !== EXIT_CLEAN) return built;
-  return step(tools, root, affectedArgs(settings));
+  const affected = await step(tools, root, affectedArgs(settings));
+  if (affected !== EXIT_CLEAN) return affected;
+  return step(tools, root, CHANGED_LINT_ARGS);
 }
