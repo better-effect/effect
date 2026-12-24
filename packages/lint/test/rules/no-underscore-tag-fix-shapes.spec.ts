@@ -55,6 +55,19 @@ const shadowRows = (read: string, handler = '_tag', branch = '_tag'): readonly s
   '  return false;',
   '}',
 ];
+const caseRows = (read: string): readonly string[] => [
+  OUTCOME,
+  'declare const other: { readonly error: { readonly _tag: string } };',
+  FN_HEAD_BOOL,
+  '  switch (r.kind) {',
+  "    case 'failure':",
+  '      const r = other;',
+  `      return r.error.${read} === 'A';`,
+  '    default:',
+  '      return false;',
+  '  }',
+  '}',
+];
 const suggest = (
   base: ExpectedReport,
   suggestions: readonly ExpectedSuggestion[],
@@ -291,6 +304,16 @@ const invalid: InvalidCase[] = [
     ],
     output: lines(...shadowRows('name')),
     followUp: true,
+  },
+  {
+    name: '[XSB-16] a const declared directly in a failure case gets the suggestion only',
+    code: lines(...caseRows('_tag')),
+    errors: [
+      suggest(reportAt('underscoreTag', 7, 22), [
+        { messageId: 'useName', output: lines(...caseRows('name')) },
+      ]),
+    ],
+    output: null,
   },
 ];
 
