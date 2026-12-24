@@ -46,13 +46,13 @@ function fakeLanes(width: number): HeavyLanes & { readonly holders: LaneHolder[]
   return { holders, take: (holder) => async () => Promise.resolve(ok(takeLane(holder))) };
 }
 
-function rigOf(width: number, followWindowMs: number) {
+function rigOf(width: number, followWindowMs: number, shortWidth = 1) {
   const clock = fakeClock();
   const log = fakeLog();
   const lanes = fakeLanes(width);
   const queue = heavyQueue(
-    { clock, log, lanes, shortLanes: fakeLanes(1), pid: 10, home: '/h' },
-    { width, slowWaitMs: 600_000, pollMs: POLL, beatMs: 1_000_000, followWindowMs },
+    { clock, log, lanes, shortLanes: fakeLanes(shortWidth), pid: 10, home: '/h' },
+    { width, shortWidth, slowWaitMs: 600_000, pollMs: POLL, beatMs: 1_000_000, followWindowMs },
   );
   const sleeping = (ms: number, value = 'v'): Op<string> =>
     op('sleeping')(async () => {
@@ -224,5 +224,83 @@ describe('follow window bookkeeping: unit tests generated from this BDD descript
     const negative = followWindow(-5);
     negative.open('long', 'a', 0);
     expect(negative.count('long', 0)).toBe(0);
+  });
+});
+
+describe('short jobs and the follow window: unit tests generated from this BDD description: Given a heavy queue with a follow window and lanes for long and short jobs, When short jobs end well while other short jobs wait, Then the short jobs keep the full short width with and without open long windows, a long follow-on run still gets its reserved lane, and a short window never opens (HVQ-96 to HVQ-99)', () => {
+  const shortRequest = (slot: string, follows = false): HeavyRequest => ({
+    kind: 'prepare',
+    slot,
+    issue: 7,
+    label: `${slot}-install`,
+    ...(follows ? { follows: true } : {}),
+  });
+
+  it('[HVQ-96] short jobs that end well free their lanes at once, so the next short jobs of other slots start after one poll (valid)', async () => {
+    const rig = rigOf(1, WINDOW, 3);
+    const first = ['a', 'b', 'c'].map(async (slot) =>
+      run(rig.queue.run(shortRequest(slot), NEVER, rig.sleeping(1000))),
+    );
+    await rig.tick(0);
+    await rig.tick(1000);
+    await Promise.all(first);
+    expect(rig.queue.spare?.('short')).toBe(true);
+    const next = ['d', 'e', 'f'].map(async (slot) =>
+      run(rig.queue.run(shortRequest(slot), NEVER, rig.sleeping(1000))),
+    );
+    await rig.tick(POLL);
+    expect(['d', 'e', 'f'].flatMap((slot) => rig.started(slot))).toHaveLength(3);
+    await rig.tick(1000);
+    expect((await Promise.all(next)).map((result) => result.kind)).toStrictEqual([
+      'ok',
+      'ok',
+      'ok',
+    ]);
+  });
+
+  it('[HVQ-97] an open long window takes no short lane, and the long follow-on run still starts before a waiting long job (valid)', async () => {
+    const rig = rigOf(1, WINDOW, 2);
+    const long = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1000)));
+    await rig.tick(0);
+    await rig.tick(1000);
+    await long;
+    const waiting = run(rig.queue.run(request('b'), NEVER, rig.sleeping(5)));
+    const shorts = ['c', 'd'].map(async (slot) =>
+      run(rig.queue.run(shortRequest(slot), NEVER, rig.sleeping(5))),
+    );
+    await rig.tick(POLL);
+    expect(['c', 'd'].flatMap((slot) => rig.started(slot))).toHaveLength(2);
+    expect(rig.started('b')).toHaveLength(0);
+    const follow = run(rig.queue.run(request('a', true), NEVER, rig.sleeping(5)));
+    await rig.tick(0);
+    expect(rig.started('a')).toHaveLength(2);
+    await rig.tick(5);
+    await follow;
+    await Promise.all(shorts);
+    await rig.tick(WINDOW);
+    await rig.tick(POLL);
+    await rig.tick(5);
+    expect((await waiting).kind).toBe('ok');
+  });
+
+  it('[HVQ-98] a short job with the flag follows opens no window either (invalid)', async () => {
+    const rig = rigOf(1, WINDOW, 1);
+    const first = run(rig.queue.run(shortRequest('a', true), NEVER, rig.sleeping(5)));
+    await rig.tick(0);
+    await rig.tick(5);
+    await first;
+    const next = run(rig.queue.run(shortRequest('b'), NEVER, rig.sleeping(5)));
+    await rig.tick(POLL);
+    expect(rig.started('b')).toHaveLength(1);
+    await rig.tick(5);
+    expect((await next).kind).toBe('ok');
+  });
+
+  it('[HVQ-99] a window for the short group never opens (exceptional)', () => {
+    const windows = followWindow(1000);
+    windows.open('short', 'a', 0);
+    expect(windows.owns('short', 'a', 1)).toBe(false);
+    expect(windows.others('short', 'b', 1)).toBe(0);
+    expect(windows.count('short', 1)).toBe(0);
   });
 });
