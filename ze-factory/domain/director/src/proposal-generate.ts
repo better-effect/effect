@@ -12,7 +12,22 @@ import type { UpkeepInput } from './proposal-upkeep.ts';
 
 export const GENERATE_STEP_MS = 300_000;
 
-function generated(a: ActInput, held: Held, path: string, run: GeneratorRun): Op<void> {
+export type Regenerated =
+  | {
+      readonly kind: 'done';
+      readonly written: readonly string[];
+      readonly notes: readonly string[];
+    }
+  | { readonly kind: 'failed' };
+
+const FAILED: Regenerated = Object.freeze({ kind: 'failed' });
+
+function generated(
+  a: ActInput,
+  held: Held,
+  path: string,
+  run: GeneratorRun,
+): Op<string | undefined> {
   return op('generate-one')(async (inner) => {
     const { d } = a;
     const { slot } = held.slot;
@@ -33,13 +48,15 @@ function generated(a: ActInput, held: Held, path: string, run: GeneratorRun): Op
         }),
       ),
     );
-    if (passed(ran)) return;
+    if (passed(ran)) return undefined;
+    const why = printedLines(ran);
     d.log.event({
       slot,
       runId: held.run.runId,
       event: 'generate-failed',
-      detail: { command: run.command.join(' '), why: printedLines(ran) },
+      detail: { command: run.command.join(' '), why },
     });
+    return `The director ran \`${run.command.join(' ')}\` and it failed, so it did not write ${run.writes} again. It printed: ${why}`;
   });
 }
 
@@ -53,31 +70,60 @@ function runsOf(a: ActInput, input: UpkeepInput): Op<readonly GeneratorRun[]> {
   });
 }
 
-export function regenerated(a: ActInput, held: Held, input: UpkeepInput): Op<boolean> {
+type Settled = 'written' | 'same' | 'failed';
+
+interface OneRun {
+  readonly path: string;
+  readonly writes: string;
+  readonly before: readonly string[];
+  readonly ok: boolean;
+}
+
+function settledOutput(a: ActInput, input: OneRun): Op<Settled> {
+  return op('generated-output')(async (inner) => {
+    const { git } = a.d;
+    const { path, writes, before, ok } = input;
+    const after = await inner.use(attempt(git.status(path)));
+    if (after.kind !== 'ok') return 'failed';
+    const changed = changedBy(before, after.value, (file) => file === writes);
+    if (changed.length === 0) return 'same';
+    const done = await inner.use(
+      attempt(ok ? git.stagePaths(path, changed) : git.restoreUnstaged(path, changed)),
+    );
+    if (done.kind !== 'ok') return 'failed';
+    return ok ? 'written' : 'same';
+  });
+}
+
+export function regenerated(a: ActInput, held: Held, input: UpkeepInput): Op<Regenerated> {
   return op('regenerated')(async (inner) => {
     const { d } = a;
     const { path } = input;
     const runs = await inner.use(runsOf(a, input));
-    if (runs.length === 0) return true;
+    if (runs.length === 0) return { kind: 'done', written: [], notes: [] };
     const before = await inner.use(attempt(d.git.status(path)));
-    if (before.kind !== 'ok') return false;
+    if (before.kind !== 'ok') return FAILED;
+    const written: string[] = [];
+    const notes: string[] = [];
     for (const run of runs) {
       if (d.stopped(held.slot.slot)) break;
-      await inner.use(generated(a, held, path, run));
+      const note = await inner.use(generated(a, held, path, run));
+      const { writes } = run;
+      const output = await inner.use(
+        settledOutput(a, { path, writes, before: before.value, ok: note === undefined }),
+      );
+      if (output === 'failed') return FAILED;
+      if (output === 'written') written.push(writes);
+      if (note !== undefined) notes.push(note);
     }
-    const after = await inner.use(attempt(d.git.status(path)));
-    if (after.kind !== 'ok') return false;
-    const written = runs.map((run) => run.writes);
-    const changed = changedBy(before.value, after.value, (file) => written.includes(file));
-    if (changed.length === 0) return true;
-    const staged = await inner.use(attempt(d.git.stagePaths(path, changed)));
-    if (staged.kind !== 'ok') return false;
-    d.log.event({
-      slot: held.slot.slot,
-      runId: held.run.runId,
-      event: 'generated',
-      detail: { files: changed },
-    });
-    return true;
+    if (written.length > 0) {
+      d.log.event({
+        slot: held.slot.slot,
+        runId: held.run.runId,
+        event: 'generated',
+        detail: { files: written },
+      });
+    }
+    return { kind: 'done', written, notes };
   });
 }

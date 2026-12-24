@@ -337,7 +337,9 @@ export function act(input: ActInput): Op<Step, StateError> {
     for (const stage of STAGES) {
       const held = heldOf(a.d, a.r.slot);
       if (held === undefined) return { kind: 'out', value: { kind: 'no-run' } };
-      const step = await ctx.use(stage(push === undefined ? a : { ...a, push }, held));
+      const step = await ctx.use(
+        stage({ ...a, notes: [...notes], ...(push === undefined ? {} : { push }) }, held),
+      );
       if (step.kind === 'ending')
         return { kind: 'ending', ending: withResultTrace(a, step.ending) };
       if (step.kind !== 'go') return step;

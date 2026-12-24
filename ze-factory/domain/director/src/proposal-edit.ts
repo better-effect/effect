@@ -152,10 +152,9 @@ function stagedEdit(
     const upkept = await inner.use(workspaceUpkeep(a, held, { path, files }));
     if (upkept.kind === 'refused') return inner.use(retry(a, held, upkept.text));
     if (upkept.kind === 'failed') return stop('director-commit-failed');
-    if (!(await inner.use(regenerated(a, held, { path, files })))) {
-      return stop('director-commit-failed');
-    }
-    return inner.use(
+    const made = await inner.use(regenerated(a, held, { path, files }));
+    if (made.kind !== 'done') return stop('director-commit-failed');
+    const step = await inner.use(
       commitRecorded(a, held, {
         path,
         head,
@@ -163,6 +162,7 @@ function stagedEdit(
         digestOf: (after) => digestOfEdit(found, after),
       }),
     );
+    return step.kind === 'go' ? { ...step, extra: made.notes } : step;
   });
 }
 

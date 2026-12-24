@@ -35,6 +35,7 @@ function gateFollow(
       `The gate ${gate.gate} failed: ${whats}${
         held.run.proposal ? ` Send a corrected diff against ${held.run.proposal.head}` : ''
       }`,
+      ...(a.notes ?? []),
     ],
     files,
     gate: { name: gate.gate, findings: gate.findings },
@@ -182,6 +183,7 @@ function localVerdict(
               receipt.head
             }. Nothing was pushed. Use this exact commit for the review handoff. Return verification and the push and handoff effects without another change.`,
             ...outcome.notes,
+            ...(a.notes ?? []),
           ],
         }),
       );

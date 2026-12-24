@@ -42,7 +42,7 @@ function build(lab: Lab): {
   return { main, tree, port };
 }
 
-describe('git edit calls: unit tests generated from this BDD description: Given a worktree of a real repository in which a model edited files, When the runner reads the changed paths and stages exactly those paths, Then an edit, an added file, a deleted file and a rename are listed sorted as regular paths with a rename as a delete and an add (ZGD-01), a clean worktree lists nothing (ZGD-02), a symlink, an executable new file, a mode change, a nested repository and a gitlink are listed as not regular (ZGD-03), a path with a space, a dash or a line break is listed whole (ZGD-04), only the named paths are staged with their deletions and a glob word is a literal name (ZGD-05), no path stages nothing (ZGD-06), a folder that is not a worktree of the main clone fails (ZGD-07), a filter in the local config refuses the call before git runs it (ZGD-08), the status parser keeps the rename, unmerged and unknown records apart (ZGD-09), the mode rule accepts a plain file, a kept executable and a delete only (ZGD-10), a clean worktree moves to a full sha with a detached checkout that touches no other worktree (ZGD-11), a word that is no full sha is refused and a checkout that would overwrite a changed file fails and leaves the file and the head (ZGD-12), and a hook of the local config does not run, a folder that the main clone does not list fails and the call has no reset, clean, stash or force word (ZGD-13)', () => {
+describe('git edit calls: unit tests generated from this BDD description: Given a worktree of a real repository in which a model edited files, When the runner reads the changed paths and stages exactly those paths, Then an edit, an added file, a deleted file and a rename are listed sorted as regular paths with a rename as a delete and an add (ZGD-01), a clean worktree lists nothing (ZGD-02), a symlink, an executable new file, a mode change, a nested repository and a gitlink are listed as not regular (ZGD-03), a path with a space, a dash or a line break is listed whole (ZGD-04), only the named paths are staged with their deletions and a glob word is a literal name (ZGD-05), no path stages nothing (ZGD-06), a folder that is not a worktree of the main clone fails (ZGD-07), a filter in the local config refuses the call before git runs it (ZGD-08), the status parser keeps the rename, unmerged and unknown records apart (ZGD-09), the mode rule accepts a plain file, a kept executable and a delete only (ZGD-10), a clean worktree moves to a full sha with a detached checkout that touches no other worktree (ZGD-11), a word that is no full sha is refused and a checkout that would overwrite a changed file fails and leaves the file and the head (ZGD-12), and a hook of the local config does not run, a folder that the main clone does not list fails and the call has no reset, clean, stash or force word (ZGD-13), and a restore of unstaged files brings back the staged text and leaves other files, with a failure for a path that git does not know (ZGD-14)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -316,6 +316,24 @@ describe('git edit calls: unit tests generated from this BDD description: Given 
       for (const word of ['reset', 'clean', 'stash', '--force', '-f']) {
         expect(words.split(' ')).not.toContain(word);
       }
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGD-14] a restore of unstaged files brings back the staged text of the named files only, does nothing with no path, and fails for an unknown path (valid, exceptional)',
+    async () => {
+      const { tree, port } = build(lab);
+      writeFileSync(path.join(tree, 'edit.txt'), 'staged\n');
+      sh(lab, tree, 'add', 'edit.txt');
+      writeFileSync(path.join(tree, 'edit.txt'), 'half written\n');
+      writeFileSync(path.join(tree, 'keep.txt'), 'other edit\n');
+      expect((await run(port.restoreUnstaged(tree, []))).kind).toBe('ok');
+      expect(sh(lab, tree, 'diff', '--name-only')).toBe('edit.txt\nkeep.txt');
+      expect((await run(port.restoreUnstaged(tree, ['edit.txt']))).kind).toBe('ok');
+      expect(sh(lab, tree, 'diff', '--name-only')).toBe('keep.txt');
+      expect(sh(lab, tree, 'show', ':edit.txt')).toBe('staged');
+      expect((await run(port.restoreUnstaged(tree, ['no-such.txt']))).kind).toBe('failure');
     },
     LAB_TEST_MS,
   );

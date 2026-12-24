@@ -37,6 +37,13 @@ export const REMOVE_PATH_ARGS: readonly string[] = Object.freeze([
   '--',
 ]);
 
+export const RESTORE_UNSTAGED_ARGS: readonly string[] = Object.freeze([
+  '--literal-pathspecs',
+  'restore',
+  '--worktree',
+  '--',
+]);
+
 export const DETACH_ARGS: readonly string[] = Object.freeze(['checkout', '--detach', '--quiet']);
 const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
 const ABSENT = '000000';
@@ -52,7 +59,7 @@ const WORKTREE_MODE_FIELD = 5;
 
 export type EditMethods = Pick<
   GitPort,
-  'changedPaths' | 'stagePaths' | 'removePaths' | 'checkoutDetached'
+  'changedPaths' | 'stagePaths' | 'restoreUnstaged' | 'removePaths' | 'checkoutDetached'
 >;
 
 export interface EditInput {
@@ -161,6 +168,11 @@ export function editMethods(input: EditInput): EditMethods {
       if (paths.length === 0) return;
       await ctx.use(checked(cwd, [...REMOVE_PATH_ARGS, ...paths]));
     });
+  const restoreUnstaged: GitPort['restoreUnstaged'] = (cwd, paths) =>
+    op<{ errors: GitError }>('git-restore-unstaged')(async (ctx) => {
+      if (paths.length === 0) return;
+      await ctx.use(checked(cwd, [...RESTORE_UNSTAGED_ARGS, ...paths]));
+    });
   const checkoutDetached: GitPort['checkoutDetached'] = (cwd, sha) =>
     op<{ errors: GitError }>('git-checkout-detached')(async (ctx) => {
       if (!SHA_FORM.test(sha)) {
@@ -168,5 +180,5 @@ export function editMethods(input: EditInput): EditMethods {
       }
       await ctx.use(checked(cwd, [...DETACH_ARGS, sha, '--']));
     });
-  return { changedPaths, stagePaths, removePaths, checkoutDetached };
+  return { changedPaths, stagePaths, restoreUnstaged, removePaths, checkoutDetached };
 }
