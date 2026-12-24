@@ -27,7 +27,8 @@ const READ_PATTERNS = [/readFileSync/, /JSON\.parse/, / as /];
 const RSLIB_BIN = path.join(ROOT, 'node_modules/@rslib/core/bin/rslib.js');
 const PROBE_DIR = 'packages/probe';
 const LIB_CONFIG = 'tsconfig.lib.json';
-const KERNEL_REFERENCE = { path: '../kernel/tsconfig.lib.json' };
+const OTHER_BUILD_CONFIG = /^tsconfig\.(?!lib\.|spec\.).+\.json$/;
+const KERNEL_REFERENCE ={ path: '../kernel/tsconfig.lib.json' };
 const LIB_CONFIG_FIXTURE = {
   extends: '../../tsconfig.base.json',
   compilerOptions: { rootDir: 'src', outDir: 'out-tsc/lib', composite: true },
@@ -172,6 +173,10 @@ function buildProbe(config: string, libConfig: string = coreLibConfig()): string
   symlinkSync(path.join(ROOT, 'node_modules'), path.join(workspace, 'node_modules'), 'dir');
   writeFileSync(path.join(workspace, 'tsconfig.base.json'), probeBaseConfig());
   writeFileSync(path.join(probe, LIB_CONFIG), probeLibConfig(libConfig));
+  const core = path.join(PACKAGES_DIR, 'core');
+  for (const name of readdirSync(core).filter((file) => OTHER_BUILD_CONFIG.test(file))) {
+    copyFileSync(path.join(core, name), path.join(probe, name));
+  }
   if (existsSync(path.join(ROOT, DEFINITION))) {
     mkdirSync(path.dirname(path.join(workspace, DEFINITION)), { recursive: true });
     copyFileSync(path.join(ROOT, DEFINITION), path.join(workspace, DEFINITION));
