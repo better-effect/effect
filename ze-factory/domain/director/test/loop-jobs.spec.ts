@@ -123,7 +123,7 @@ function queueOf(ran: string[]): HeavyQueue {
   };
 }
 
-describe('detached jobs in the director: unit tests generated from this BDD description: Given the config key detachedJobs, When the key is off or missing, Then each heavy command runs as before and the start only ends what is left; when it is on, Then a heavy command first asks for an adopted result, with none it waits in the queue and starts detached, a light command never does, the adopted jobs that run take their part of the lanes, and the start adopts the jobs of the runs that the state holds', () => {
+describe('detached jobs in the director: unit tests generated from this BDD description: Given the config key detachedJobs, When the key is off or missing, Then each heavy command runs as before and the start only ends what is left; when it is on, Then a heavy command first asks for an adopted result, with none it waits in the queue and starts detached, a light command and a command of a session check never do, the adopted jobs that run take their part of the lanes, and the start adopts the jobs of the runs that the state holds', () => {
   it('[LPJ-01] the key off or missing gives no jobs and the plain exec, and the key on gives the jobs (valid, invalid)', async () => {
     const { jobs, calls } = fakeJobs();
     expect(detachedOf(sampleConfig(), { jobs })).toBeUndefined();
@@ -256,5 +256,16 @@ describe('detached jobs in the director: unit tests generated from this BDD desc
     }
     await finished;
     expect(order).toStrictEqual(['adopt', 'recover']);
+  });
+
+  it('[LPJ-08] a heavy command of a session check is queued and runs on the plain exec, with the jobs given too (exceptional)', async () => {
+    const queued: string[] = [];
+    const plain = fakeExec([{ match: [HEAVY_PROGRAM] }]);
+    const { jobs, calls } = fakeJobs({ had: 'adopted' });
+    const owner = { ...OWNER, kind: 'check' } as const;
+    await run(runExecOf(queueOf(queued), owner, plain, { jobs, run: RUN })(HEAVY));
+    expect(queued).toStrictEqual(['w-1']);
+    expect(plain.calls).toHaveLength(1);
+    expect(calls).toStrictEqual({ adopts: [], collects: [], starts: [] });
   });
 });
