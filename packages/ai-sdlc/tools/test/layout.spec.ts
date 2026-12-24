@@ -11,6 +11,7 @@ const EXPECTED_SUITES: readonly string[] = [
   'm2',
   'pick',
   'pick-cache',
+  'pick-categories',
   'pick-gh',
   'process-doc',
   'process-trace',

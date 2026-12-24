@@ -10,4 +10,45 @@ export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposa
 
 ## Examples
 
-No examples yet.
+`Wiring` is the value that `wire` returns. It is an op that builds its deps once, and it is `AsyncDisposable`: disposing it releases the deps. Its read-only property `built` is `true` while a completed build is current.
+
+`await using` disposes the wiring at the end of its block. The flag `built` is `false` before the first run, `true` after a run builds the deps, and `false` again after the disposal:
+
+```ts
+import { strict as assert } from 'node:assert';
+import { run } from '@better-effect/core';
+import { wire } from '@better-effect/wire';
+
+const app = wire({ greeting: () => 'hello', answer: () => 42 });
+
+assert.equal(app.built, false);
+{
+  await using scoped = app;
+  const result = await run(scoped);
+  assert.deepEqual(result, { kind: 'ok', value: { greeting: 'hello', answer: 42 } });
+  assert.equal(scoped.built, true);
+}
+assert.equal(app.built, false);
+```
+
+When a factory ends the build with a failure, `run` gives that failure and `built` stays `false`:
+
+```ts
+import { strict as assert } from 'node:assert';
+import { NamedError, run } from '@better-effect/core';
+import { wire } from '@better-effect/wire';
+import type { FactoryContext } from '@better-effect/wire';
+
+class SettingsMissing extends NamedError('SettingsMissing') {}
+
+const missing = new SettingsMissing();
+
+await using app = wire({
+  settings: (_deps: object, { fail }: FactoryContext<SettingsMissing>): never => fail(missing),
+});
+
+const result = await run(app);
+
+assert.deepEqual(result, { kind: 'failure', error: missing });
+assert.equal(app.built, false);
+```
