@@ -4,7 +4,7 @@ import { StateError, WORK_STATE_NAMES } from '@better-effect/zf-model';
 import type { WorkState } from '@better-effect/zf-model';
 import { realText } from '@better-effect/zf-testkit';
 import { DOC_CONCURRENCY, docLookup, readPackDocs } from '../src/pack-docs.ts';
-import { PACK_LIMIT, statePackOf } from '../src/state-pack.ts';
+import { PACK_LIMIT, RULES_LABEL, leftOutNote, statePackOf } from '../src/state-pack.ts';
 import { packBytes, packLines } from '../src/pack-text.ts';
 import type { StatePack } from '../src/pack-text.ts';
 import { valueOf } from '../src/testkit/route-fixtures.ts';
@@ -115,13 +115,32 @@ function strangeLines(docs: ReadonlyMap<string, string>, pack: StatePack): reado
         !/^(?:When|Do|Do not|Then|Steps, in order|Take the first line that is true):$/u.test(
           line,
         ) &&
+        line !== RULES_LABEL &&
+        line !== leftOutNote(section.path) &&
         !/^\(Lines for another newest marker left out: \d+\./u.test(line) &&
         !shapes.some((shape) => shape.test(line)),
     );
   });
 }
 
-describe('state-pack on the real process files: unit tests generated from this BDD description: Given the process files of this repository, When the pack of each entry that a route can name is built, for each newest marker, Then no pack has a problem, no code is left, each line is a line of its source file and the pack stays under the limit (SPR-01), the main steps of each state are copied (SPR-02), a marker or a label resolves for the other texts of the order (SPR-03), and a file that cannot be read is left out (SPR-04)', () => {
+function blockLines(text: string, tag: string): readonly string[] {
+  const [, rest = ''] = text.split(`\n<${tag}>\n`);
+  return (rest.split(`\n</${tag}>`)[0] ?? '').split('\n').filter((line) => line.trim() !== '');
+}
+
+function droppedRules(docs: ReadonlyMap<string, string>, pack: StatePack): readonly string[] {
+  return pack.sections.flatMap(({ path, lines }) => {
+    const text = docs.get(path) ?? '';
+    const rules = blockLines(text, 'contract').filter((line) =>
+      /^- (?:invariants|on-failure|done-when|judgment):/u.test(line),
+    );
+    const setup = blockLines(text, 'setup').filter((line) => !/^- `[\w./-]+\.md`$/u.test(line));
+    const lost = rules.filter((line) => !lines.some((shown) => shapeOf(line).test(shown)));
+    return lines.includes(leftOutNote(path)) ? setup : [...setup, ...lost];
+  });
+}
+
+describe('state-pack on the real process files: unit tests generated from this BDD description: Given the process files of this repository, When the pack of each entry that a route can name is built, for each newest marker, Then no pack has a problem, no code is left, each line is a line of its source file and the pack stays under the limit (SPR-01), the main steps of each state are copied (SPR-02), a marker or a label resolves for the other texts of the order (SPR-03), a file that cannot be read is left out (SPR-04), and each rule line of a contract is in the pack or its file is named as left out (SPR-05)', () => {
   it('[SPR-01] each entry and marker gives a pack with no problem, no tag, only source lines, under the limit (valid)', async () => {
     expect(ENTRIES.length).toBeGreaterThan(15);
     for (const at of ENTRIES) {
@@ -206,5 +225,19 @@ describe('state-pack on the real process files: unit tests generated from this B
       ),
     );
     expect([...valueOf(result).keys()]).toStrictEqual(['p/routes/e.md']);
+  });
+
+  it('[SPR-05] no rule line of a contract and no other line than a path in a setup block is dropped with no word (valid)', async () => {
+    let copied = 0;
+    for (const at of ENTRIES) {
+      const docs = await docsOf(at.entry);
+      const switched = SWITCHED.some((name) => at.entry.endsWith(name));
+      for (const marker of switched ? MARKERS : [undefined]) {
+        const pack = packOf(docs, at, marker);
+        expect(droppedRules(docs, pack), `${at.entry} ${marker ?? 'none'}`).toStrictEqual([]);
+        copied += pack.sections.filter((section) => section.lines.includes(RULES_LABEL)).length;
+      }
+    }
+    expect(copied).toBeGreaterThan(0);
   });
 });

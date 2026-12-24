@@ -11,6 +11,7 @@ import {
   pathsIn,
   PROSE,
   routesByMarker,
+  rulesOfContract,
   sectionOf,
   shownBlocksOf,
 } from './pack-parse.ts';
@@ -53,17 +54,23 @@ export type PackResult =
   | { readonly kind: 'pack'; readonly pack: StatePack }
   | { readonly kind: 'problem'; readonly problems: readonly string[] };
 
+interface Found extends PackSection {
+  readonly rules: readonly string[];
+}
+
 interface Walk {
   readonly input: PackInput;
   readonly seen: Set<string>;
   readonly rare: string[];
-  readonly found: PackSection[];
+  readonly found: Found[];
   readonly values: Map<string, string>;
   readonly knowledge: Set<string>;
   readonly ends: Set<string>;
   readonly sources: Set<string>;
   readonly problems: Set<string>;
 }
+
+export const RULES_LABEL = 'Rules of this step:';
 
 const LABELS: readonly (readonly [string, string])[] = Object.freeze([
   Object.freeze(['when', 'When:'] as const),
@@ -73,6 +80,10 @@ const LABELS: readonly (readonly [string, string])[] = Object.freeze([
   Object.freeze(['switch', 'Take the first line that is true:'] as const),
   Object.freeze(['then', 'Then:'] as const),
 ]);
+
+export function leftOutNote(path: string): string {
+  return `(Rules left out: \`${path}\`. Open that file and read its block \`<contract>\`.)`;
+}
 
 export function actionNote(code: DocCode): string {
   return ` (\`${code.file}:${code.key}\` is a command of the director. Read its report in \`inputs/\`, or ask with a request.)`;
@@ -175,6 +186,7 @@ function visit(walk: Walk, path: string): void {
       ...block.label,
       ...block.lines.map((line) => resolvedLine(walk, line)),
     ]),
+    rules: rulesOfContract(doc).map((line) => resolvedLine(walk, line)),
   });
   for (const known of knowledgeOfDoc(doc, input.folder)) walk.knowledge.add(known);
   walk.rare.push(...blocks.flatMap((block) => block.rare));
@@ -227,6 +239,13 @@ function unread(walk: Walk, sections: readonly PackSection[]): readonly PackPoin
     .flatMap((path) => pointerOf(input, path) ?? []);
 }
 
+function withRules(found: Found, copied: boolean): PackSection {
+  const { path, lines, rules } = found;
+  if (rules.length === 0) return { path, lines };
+  const tail = copied ? [RULES_LABEL, ...rules] : [leftOutNote(path)];
+  return { path, lines: [...lines, ...tail] };
+}
+
 export function statePackOf(input: PackInput, limit: number = PACK_LIMIT): PackResult {
   const walk: Walk = {
     input,
@@ -249,10 +268,10 @@ export function statePackOf(input: PackInput, limit: number = PACK_LIMIT): PackR
     ([key, text]) =>
       `- \`${key}\`: ${resolveCodes(text, (code) => `\`${code.file}:${code.key}\``)}`,
   );
-  const packed = (count: number): StatePack => {
+  const packed = (count: number, copied: ReadonlySet<string> = new Set()): StatePack => {
     const cut = walk.found.slice(count).map((section) => section.path);
     return {
-      sections: walk.found.slice(0, count),
+      sections: walk.found.slice(0, count).map((found) => withRules(found, copied.has(found.path))),
       values,
       rows,
       knowledge,
@@ -267,5 +286,10 @@ export function statePackOf(input: PackInput, limit: number = PACK_LIMIT): PackR
   const fits = (): boolean =>
     packBytes(packed(count)) <= (count > main ? Math.min(limit, RARE_LIMIT) : limit);
   while (count > 0 && !fits()) count -= 1;
-  return { kind: 'pack', pack: packed(count) };
+  const copied = new Set<string>();
+  for (const { path } of walk.found.slice(0, count)) {
+    const more = new Set([...copied, path]);
+    if (packBytes(packed(count, more)) <= limit) copied.add(path);
+  }
+  return { kind: 'pack', pack: packed(count, copied) };
 }
