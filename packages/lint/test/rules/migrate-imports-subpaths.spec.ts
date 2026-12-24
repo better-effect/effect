@@ -72,7 +72,7 @@ const rowCases: readonly InvalidCase[] = ROW_TOKENS.map(([module]) =>
   reported(
     `[SMF-05] ${module} is reported with the fate of its row`,
     `import * as row from '${module}';`,
-    atColumn(1, module, module),
+    atColumn(module.startsWith('effect/encoding/') ? 1 : 8, module, module),
   ),
 );
 
@@ -108,7 +108,7 @@ const areaCases: readonly InvalidCase[] = [
   reported(
     '[SMF-04] an unknown platform package is reported as unmapped',
     "import * as nowhere from '@effect/platform-nowhere';",
-    reportAt('fallbackModule', 1, 1, { module: '@effect/platform-nowhere', fate: 'unmapped' }),
+    reportAt('fallbackModule', 1, 8, { module: '@effect/platform-nowhere', fate: 'unmapped' }),
   ),
   reported(
     '[SMF-06] a used namespace import gives one report and none for its uses',
@@ -152,7 +152,7 @@ const areaCases: readonly InvalidCase[] = [
   reported(
     '[SMF-09] an unstable area gets the fate of the area',
     "import * as protobuf from 'effect/unstable/protobuf';",
-    atColumn(1, 'effect/unstable/protobuf', 'effect/protobuf'),
+    atColumn(8, 'effect/unstable/protobuf', 'effect/protobuf'),
   ),
 ];
 
