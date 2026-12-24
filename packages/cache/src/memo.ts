@@ -1,4 +1,13 @@
-import { causeOf, err, ok, panic, scope, settle } from '@better-effect/core';
+import {
+  causeOf,
+  DEFAULT_CLOCK,
+  err,
+  ok,
+  panic,
+  scope,
+  settle,
+  settleSync,
+} from '@better-effect/core';
 import type { Clock, Err, Ok, Op, Result, RunContext } from '@better-effect/core';
 
 type Done<A, E> = Ok<A> | Err<E>;
@@ -104,6 +113,7 @@ interface Abandoned {
 
 interface Consulted<A, E> {
   readonly result?: Done<A, E>;
+  readonly reading: number;
   readonly ms: number;
   readonly settled: Result<A, E>;
 }
@@ -131,8 +141,8 @@ function isCancelled<A, E>(load: Load<A, E> | undefined): boolean {
   return load?.cancelled === true;
 }
 
-function clockNow(ctx: RunContext | undefined): number {
-  return ctx?.clock?.now() ?? Date.now();
+function readClock(clock: Clock): number {
+  return clock.monotonic?.() ?? clock.now();
 }
 
 function deliver<A, E>(outcome: Result<A, E>): Done<A, E> {
@@ -195,6 +205,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   }
   const share = sharesInFlight(options?.inFlight);
   const ttl = options?.ttl ?? Number.POSITIVE_INFINITY;
+  const clock = options?.clock ?? DEFAULT_CLOCK;
   const slots = new Map<MemoKey, Slot<A, E>>();
 
   const keyFor = (args: Args): MemoKey => {
@@ -252,29 +263,33 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   };
 
   const consult = async (outcome: Result<A, E>, key: MemoKey): Promise<Consulted<A, E>> => {
-    if (outcome.kind !== 'ok' && outcome.kind !== 'failure') return { ms: 0, settled: outcome };
+    if (outcome.kind !== 'ok' && outcome.kind !== 'failure') {
+      return { reading: 0, ms: 0, settled: outcome };
+    }
+    const read = settleSync(() => readClock(clock));
+    if (read.kind !== 'ok') return { reading: 0, ms: 0, settled: read };
+    const reading = read.value;
     const result = deliver(outcome);
-    if (typeof ttl !== 'function') return { result, ms: ttl, settled: outcome };
+    if (typeof ttl !== 'function') return { result, reading, ms: ttl, settled: outcome };
     const asked = await settle<number, never, object>(
       async () => await Promise.resolve(ok(ttl(result, key))),
     )({});
     const verdict = asked.kind === 'ok' ? asked.value : asked;
     return verdict.kind === 'ok'
-      ? { result, ms: verdict.value, settled: outcome }
-      : { result, ms: 0, settled: verdict };
+      ? { result, reading, ms: verdict.value, settled: outcome }
+      : { result, reading, ms: 0, settled: verdict };
   };
 
   const finish = async (
     outcome: Result<A, E>,
     key: MemoKey,
     load: Load<A, E> | undefined,
-    now: number,
   ): Promise<Result<A, E>> => {
     if (isCancelled(load)) return outcome;
     const current = load === undefined || slots.get(key) === load.slot;
-    const { result, ms, settled } = await consult(outcome, key);
+    const { result, reading, ms, settled } = await consult(outcome, key);
     if (result !== undefined && ms > 0 && current) {
-      put(key, { kind: 'stored', result, expiresAt: now + ms });
+      put(key, { kind: 'stored', result, expiresAt: reading + ms });
       return settled;
     }
     if (load !== undefined && current) slots.delete(key);
@@ -298,11 +313,10 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   const lookup = (
     key: MemoKey,
     signal: AbortSignal | undefined,
-    ctx: RunContext | undefined,
   ): Promise<Done<A, E>> | undefined => {
     const found = slots.get(key);
     if (found?.kind === 'stored') {
-      if (found.expiresAt > clockNow(ctx)) {
+      if (found.expiresAt > readClock(clock)) {
         put(key, found);
         return Promise.resolve(found.result);
       }
@@ -343,7 +357,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     const settled = (async (): Promise<Done<A, E>> => {
       await Promise.resolve();
       const outcome = await runShared(load, args, deps, ctx);
-      return deliver(await finish(outcome, key, load, clockNow(ctx)));
+      return deliver(await finish(outcome, key, load));
     })();
     const pending: PendingSlot<A, E> = { kind: 'pending', load, settled };
     load.slot = pending;
@@ -358,7 +372,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     ctx: RunContext | undefined,
   ): Promise<Done<A, E>> => {
     const outcome = await execute(args, deps, ctx);
-    return deliver(await finish(outcome, key, undefined, clockNow(ctx)));
+    return deliver(await finish(outcome, key, undefined));
   };
 
   return (...args: Args): Op<A, E, R> =>
@@ -366,7 +380,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
       const signal = ctx?.signal;
       if (signal?.aborted === true) return panic(signal.reason);
       const key = keyFor(args);
-      const hit = lookup(key, signal, ctx);
+      const hit = lookup(key, signal);
       if (hit !== undefined) return await hit;
       return share ? await startShared(key, args, deps, ctx) : await runAlone(key, args, deps, ctx);
     };
