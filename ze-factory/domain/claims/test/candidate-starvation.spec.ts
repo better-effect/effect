@@ -3,7 +3,8 @@ import { map } from '@better-effect/core';
 import { panic } from '@better-effect/kernel';
 import { PICK_LIMIT } from '@better-effect/tools-pick';
 import { DEFAULT_CLAIM_WALK, PICK_WAIT_MS, isoOf } from '@better-effect/zf-model';
-import type { Cooldown, SlotRecord } from '@better-effect/zf-model';
+import type { BoardPull, Cooldown, SlotRecord } from '@better-effect/zf-model';
+import { boardPull } from './support/stage-rebuild-world.ts';
 import { REFUSAL_KEEP_MS } from '../src/candidate-refusals.ts';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import type { ClaimTick } from '../src/claim-types.ts';
@@ -11,8 +12,10 @@ import { comment } from '../src/testkit/claim-rig.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig } from '../src/testkit/candidate-rig.ts';
 import {
+  SAMPLE_SHA,
   SAMPLE_SLOT,
   SAMPLE_TIME,
+  samplePull,
   sampleRun,
   sampleSlot,
   sampleState,
@@ -76,7 +79,12 @@ function claimedBy(result: ClaimTick): readonly number[] {
   return result.claimed.map((claimed) => claimed.issue).toSorted((a, b) => a - b);
 }
 
-function stamped(r: CandidateRig, stamp: { at: string }): CandidateRig {
+interface Stamp {
+  at: string;
+  readonly pulls?: Partial<BoardPull>;
+}
+
+function stamped(r: CandidateRig, stamp: Stamp): CandidateRig {
   const { source } = r.ports;
   const board: typeof source.board = (now) =>
     map(source.board(now), (read) => ({
@@ -84,6 +92,7 @@ function stamped(r: CandidateRig, stamp: { at: string }): CandidateRig {
       board: {
         ...read.board,
         issues: read.board.issues.map((issue) => ({ ...issue, updatedAt: stamp.at })),
+        pulls: read.board.pulls.map((pull) => ({ ...pull, ...stamp.pulls })),
       },
     }));
   return { ...r, ports: { ...r.ports, source: { board } } };
@@ -92,6 +101,15 @@ function stamped(r: CandidateRig, stamp: { at: string }): CandidateRig {
 function unclearGreen(): CandidateRig {
   return candidateRig({
     issues: [redIssue(HELD, ['stage:green'])],
+    comments: { [HELD]: [comment(1, '2026-12-18T09:00:00Z', 'DISPUTE ACCEPTED')] },
+  });
+}
+
+function unclearPull(): CandidateRig {
+  return candidateRig({
+    issues: [redIssue(HELD, ['stage:green'])],
+    pulls: [samplePull(61)],
+    boardPulls: [boardPull(61, HELD)],
     comments: { [HELD]: [comment(1, '2026-12-18T09:00:00Z', 'DISPUTE ACCEPTED')] },
   });
 }
@@ -280,5 +298,26 @@ describe('candidate starvation: unit tests generated from this BDD description: 
     expect(claimedBy(await tick(r))).toStrictEqual([]);
     expect(issueReads(r)).toBe(cap);
     expect(claimedBy(await nextPass(r))).toStrictEqual([400]);
+  });
+
+  it('[ADCA-120] a kept refusal of an item with a pull request ends when only the time or only the head of the pull request changes, and holds while both stay (valid, invalid)', async () => {
+    const changes: readonly Partial<BoardPull>[] = [
+      { updatedAt: 'p2' },
+      { headSha: 'c'.repeat(40) },
+    ];
+    for (const change of changes) {
+      const stamp: { at: string; pulls: Partial<BoardPull> } = { at: 'one', pulls: {} };
+      const r = stamped(unclearPull(), stamp);
+      await tick(r);
+      expect([...r.memory.refusals.values()].map((kept) => kept.stamp)).toStrictEqual([
+        `one|p1|${SAMPLE_SHA}`,
+      ]);
+      const reads = issueReads(r);
+      await nextPass(r);
+      expect(issueReads(r)).toBe(reads);
+      stamp.pulls = change;
+      await nextPass(r);
+      expect(issueReads(r)).toBeGreaterThan(reads);
+    }
   });
 });
