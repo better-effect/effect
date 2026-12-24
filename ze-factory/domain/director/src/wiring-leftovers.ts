@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { op, settle } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { homeOf, instanceIDOf, runFolderOf } from '@better-effect/zf-model';
 import type { DirectorState, SerialLock } from '@better-effect/zf-model';
@@ -11,9 +11,9 @@ import {
   pruneRooms,
   pruneScratches,
   remoteIssueBranches,
-  retireRooms,
   runStandingOf,
   scratchRootOf,
+  worktreesRootOf,
 } from '@better-effect/zf-worktrees';
 import type {
   AsidePrune,
@@ -25,7 +25,6 @@ import type {
 import type { WiringContext } from './loop-context.ts';
 import { sinkFactoryOf } from './wiring-scratch-patch.ts';
 import type { PruneCounts } from './housekeeping.ts';
-import type { EndReport } from './steps.ts';
 
 export interface StartPruneInput {
   readonly git: GitPort;
@@ -132,28 +131,6 @@ export function standingOf(c: WiringContext, files: RunFiles): StandingOf {
   });
 }
 
-export function endAllRetiringRooms(c: WiringContext, ended: Op<EndReport>): Op<EndReport> {
-  return op('wiring-end-all')(async (ctx) => {
-    const report = await ctx.use(ended);
-    const retired = await ctx.use(
-      settle(
-        retireRooms(c.git, c.lock, {
-          root: `${c.plan.mainClone}/${c.plan.config.worktreesFolder}`,
-          instance: instanceOf(c),
-        }),
-      ),
-    );
-    for (const end of retired.kind === 'ok' ? retired.value : []) {
-      c.deps.log.event(
-        end.kind === 'removed'
-          ? { event: 'room-retired', detail: { path: end.path } }
-          : { event: 'room-kept', detail: { path: end.path, reason: end.reason } },
-      );
-    }
-    return report;
-  });
-}
-
 export function startPruneOf(c: WiringContext, files: RunFiles): StartPruneInput {
   const { mainClone, config } = c.plan;
   return {
@@ -163,7 +140,7 @@ export function startPruneOf(c: WiringContext, files: RunFiles): StartPruneInput
     state: c.cell.get(),
     instance: instanceOf(c),
     standing: standingOf(c, files),
-    root: `${mainClone}/${config.worktreesFolder}`,
+    root: worktreesRootOf(mainClone, config.worktreesFolder),
     legacyRoot: path.join(c.commonDir, config.scratchFolder),
     sinkOf: sinkFactoryOf(files, {
       runFolder: (runID) => runFolderOf(c.commonDir, config.scratchFolder, runID),

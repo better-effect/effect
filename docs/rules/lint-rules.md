@@ -627,7 +627,7 @@ Severity: error. Autofix: none. Presets: none.
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
 - Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it
-  - Fix: Use `s.spawn` inside a scope
+  - Fix: Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink
 
 ## no-duplicate-error-name
 
