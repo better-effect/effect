@@ -61,19 +61,19 @@ describe('dogfood/config-pins', () => {
   }
 
   for (const source of REPAIR_EXEMPTION_SOURCES) {
-    it(`[cli-repair-1] ${source} no longer exempts repair.ts from no-generic-error`, () => {
+    it(`[cli-repair-1] [regression] ${source} no longer exempts repair.ts from no-generic-error`, () => {
       expect(exemptionTextOf(source)).not.toContain('packages/cli/src/repair.ts');
     });
   }
 
   for (const source of REPAIR_EXEMPTION_SOURCES) {
-    it(`[rv-move-1] ${source} no longer exempts the moved release script from no-generic-error`, () => {
+    it(`[rv-move-1] [regression] ${source} no longer exempts the moved release script from no-generic-error`, () => {
       expect(exemptionTextOf(source)).not.toContain('tools/scripts/release-version.ts');
     });
   }
 
   for (const source of EXEMPTION_SOURCES) {
-    it(`[codemod-pin-1] ${source} no longer exempts codemod.ts from no-generic-error`, () => {
+    it(`[codemod-pin-1] [regression] ${source} no longer exempts codemod.ts from no-generic-error`, () => {
       expect(exemptionTextOf(source)).not.toContain('packages/cli/src/codemod.ts');
     });
   }
