@@ -14,7 +14,8 @@ import { guardOf } from './effect-guard.ts';
 import { labelsAfter } from './effect-labels.ts';
 import type { ThreadRead } from './effect-thread.ts';
 import { prepare } from './effect-prepare.ts';
-import { checkStep, currentRun, failedEnd, isGuarded } from './effect-step.ts';
+import { checkStep, failedEnd, isGuarded } from './effect-step.ts';
+import { currentRun } from './effect-own.ts';
 import type { Early, Step } from './effect-step.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
 
