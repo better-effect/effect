@@ -1,4 +1,5 @@
 import { isoOf } from './model.ts';
+import { withoutTokens } from './token-text.ts';
 
 export const RUNNER_HOLD_CAUSES = Object.freeze([
   'tracker-down',
@@ -81,8 +82,7 @@ function printable(text: string): string {
 }
 
 export function boundedEvidence(text: string): string {
-  const tokens = /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/gu;
-  return printable(text).replaceAll(tokens, '[token]').slice(0, EVIDENCE_MAX);
+  return withoutTokens(printable(text), '[token]').slice(0, EVIDENCE_MAX);
 }
 
 function fnv1a(text: string): number {

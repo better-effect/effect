@@ -1,4 +1,5 @@
 import { isRecord } from '@better-effect/kernel/guards';
+import { withoutTokens } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
 
 export const MASK = '***';
@@ -7,13 +8,7 @@ export const SECRET_KEY: Readonly<RegExp> = Object.freeze(
 );
 
 export function maskedText(text: string): string {
-  const tokens =
-    /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|\b(?:sk|xai)-[A-Za-z0-9_-]{20,}|\bAKIA[A-Z0-9]{16}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/gu;
-  const named =
-    /([Aa]uthorization: *(?:[A-Za-z]+ +)?|[Bb]earer +(?=\S{16})|\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)=|:\/\/[^\s/:@]*:(?=[^\s/@]+@))[^\s"'@]+/gu;
-  return text
-    .replaceAll(tokens, MASK)
-    .replaceAll(named, (_whole, name: string) => `${name}${MASK}`);
+  return withoutTokens(text, MASK);
 }
 
 function maskedValue(value: JSONValue): JSONValue {

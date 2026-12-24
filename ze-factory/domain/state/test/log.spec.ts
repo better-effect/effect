@@ -129,4 +129,88 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
     expect(appended).toHaveLength(1);
     expect(appended[0]).toContain('contribute: second');
   });
+
+  it('[ADL-08] a secret key is masked at any depth, in an object and in a list, and the values beside it stay (invalid)', async () => {
+    const { appended, log } = harness();
+    log.event({
+      event: 'env',
+      detail: {
+        call: { env: { GH_TOKEN: 'deep-one', HOME: '/home/x' }, attempt: 2 },
+        list: [{ apiKey: 'deep-two' }, 'plain', null, true],
+        token: 'deep-three',
+      },
+    });
+    expect((await log.flush()({})).kind).toBe('ok');
+    expect(JSON.parse(appended[0] ?? '')).toStrictEqual({
+      at: '2026-12-18T10:00:00.000Z',
+      event: 'env',
+      detail: {
+        call: { env: { GH_TOKEN: '***', HOME: '/home/x' }, attempt: 2 },
+        list: [{ apiKey: '***' }, 'plain', null, true],
+        token: '***',
+      },
+    });
+  });
+
+  it('[ADL-09] a token inside a text is masked in an event and in a printed line, and the text around it stays (invalid)', async () => {
+    const { appended, out, errors, log } = harness();
+    const github = `ghp_${'a'.repeat(36)}`;
+    const model = `sk-ant-${'b'.repeat(40)}`;
+    const secrets = [
+      `HTTP 401 for ${github}, try later`,
+      `the key ${model} was refused`,
+      `https://x-access-token:${'c'.repeat(24)}@github.com/o/r.git`,
+      `Authorization: Bearer ${'d'.repeat(24)}`,
+      `run with ANTHROPIC_API_KEY=${'e'.repeat(24)} set`,
+      `HTTP 401 for ghs_1234567_eyJ${'f'.repeat(30)}.eyJ${'g'.repeat(300)}.${'h-_'.repeat(50)}, try later`,
+      `export MY_API_KEY="${'i'.repeat(12)} ${'j'.repeat(4)}" and OTHER_TOKEN='${'k'.repeat(12)}'`,
+      JSON.stringify({
+        env: { GH_TOKEN: 'l'.repeat(12), HOME: '/home/x' },
+        apiKey: 'm'.repeat(12),
+      }),
+      JSON.stringify(JSON.stringify({ password: 'n'.repeat(12) })),
+      `x-api-key: ${'o'.repeat(12)}`,
+    ];
+    log.event({ event: 'failed', detail: { why: secrets } });
+    log.say(`pushed with ${github}`);
+    log.warn(`refused ${model}`);
+    expect((await log.flush()({})).kind).toBe('ok');
+    expect(JSON.parse(appended[0] ?? '')).toMatchObject({
+      detail: {
+        why: [
+          'HTTP 401 for ***, try later',
+          'the key *** was refused',
+          'https://x-access-token:***@github.com/o/r.git',
+          'Authorization: Bearer ***',
+          'run with ANTHROPIC_API_KEY=*** set',
+          'HTTP 401 for ***, try later',
+          `export MY_API_KEY="***" and OTHER_TOKEN='***'`,
+          '{"env":{"GH_TOKEN":"***","HOME":"/home/x"},"apiKey":"***"}',
+          String.raw`"{\"password\":\"***\"}"`,
+          'x-api-key: ***',
+        ],
+      },
+    });
+    expect(out).toStrictEqual(['contribute: pushed with ***']);
+    expect(errors).toStrictEqual(['refused ***']);
+  });
+
+  it('[ADL-10] [regression] a text with no secret stays as it is: a sha, a run id, a link, a ref and a word such as disk-low (valid)', async () => {
+    const { appended, log } = harness();
+    const texts = [
+      'a'.repeat(40),
+      'octo/mbp/mbp-worker-1@20261218T100000Z',
+      'https://github.com/o/r/issues/7#issuecomment-1000',
+      'refs/heads/claim/red-7',
+      'disk-low-on-the-machine-of-the-worker',
+      'the bearer of the claim is worker-1',
+      'round=3 key=value',
+      'gate.token.spec.ts reads env.GH_TOKEN and config.apiKey, tokens=1200',
+      'NAMING-KEY: retry:core/retry',
+      '{"key":"f1","issue":7}',
+    ];
+    log.event({ event: 'note', detail: { texts } });
+    expect((await log.flush()({})).kind).toBe('ok');
+    expect(JSON.parse(appended[0] ?? '')).toMatchObject({ detail: { texts } });
+  });
 });
