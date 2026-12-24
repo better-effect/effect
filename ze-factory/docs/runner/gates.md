@@ -40,6 +40,7 @@ All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The b
 
 Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not. The runner sets it for each session, each gate and each prepare step.
 
+- No command of the repository uses the daemon of Nx: `nx.json` holds `useDaemonProcess: false`, and the runner also sets `NX_DAEMON=false` for each session, each gate and each prepare step. The daemon learns of an edit only from the file events of the host. On a busy Mac, 8 of 18 events came after 3 to 27 seconds, and the other 10 did not come within 4 minutes. The daemon then hashed the old files and gave the test result of before the edit as a cache hit. Never set `NX_DAEMON=true`.
 - A command of the runner gets `FORCE_COLOR=0` and never `NO_COLOR`. Nx sets `FORCE_COLOR` for its tasks, and Node prints a warning into stderr when both are set: that warning fails a spec that compares stderr.
 
 ## The heavy queue
