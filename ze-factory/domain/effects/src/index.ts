@@ -1,4 +1,5 @@
 export { ownershipGate, readOwner } from './effect-own.ts';
+export { ownerProven } from './owner-proof.ts';
 export type { EffectDeps, EffectEnd, PushPlan, ReleaseOutcome } from './effect-types.ts';
 export { readLedger } from './ledger-safe.ts';
 export { runEffects } from './effects.ts';

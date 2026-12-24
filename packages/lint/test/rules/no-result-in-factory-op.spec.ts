@@ -60,6 +60,14 @@ const BEHAVIOURS = {
   'RO-23': '[regression] an entry that a later key overwrites is not judged',
   'RO-24': '[regression] an entry under a computed key that is no literal is not judged',
   'RO-25': 'the entry that wiring keeps is judged',
+  'RO-26': '[regression] an op factory in a literal spread is judged',
+  'RO-27': '[regression] an op factory in a nested literal spread is judged',
+  'RO-28': '[regression] a spread entry that a later property overwrites is not judged',
+  'RO-29': '[regression] a spread entry that a later literal spread overwrites is not judged',
+  'RO-30': '[regression] a prototype initializer in a literal spread is not judged for ops',
+  'RO-31': '[regression] a generator factory in a literal spread is not judged for ops',
+  'RO-32': '[regression] an accessor in a literal spread is not judged for ops',
+  'RO-33': '[regression] an unresolved spread after a literal spread keeps the entry judged',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -195,6 +203,18 @@ const invalid: readonly InvalidCase[] = [
   reported('RO-25', { body: ['wire({ value: () => all([ping]), ...{ other: () => 42 } });'] }, [
     hit(4, 21),
   ]),
+  reported('RO-26', { body: ['wire({ ...{ value: () => all([ping]) } });'] }, [hit(4, 26)]),
+  reported('RO-27', { body: ['wire({ ...{ ...{ value: () => all([ping]) } } });'] }, [hit(4, 31)]),
+  reported(
+    'RO-33',
+    {
+      body: [
+        'declare const overrides: object;',
+        'wire({ ...{ value: () => all([ping]) }, ...overrides });',
+      ],
+    },
+    [hit(5, 26)],
+  ),
 ];
 
 const OVERWRITTEN: readonly string[] = [
@@ -203,6 +223,14 @@ const OVERWRITTEN: readonly string[] = [
   "wire({ value: () => all([ping]), 'value': () => 42 });",
   'wire({ 1: () => all([ping]), [1]: () => 42 });',
   'wire({ value: () => all([ping]), ...{ get value() { return () => 42; } } });',
+];
+
+const UNJUDGED_SPREADS: readonly (readonly [Behaviour, string])[] = [
+  ['RO-28', 'wire({ ...{ value: () => all([ping]) }, value: () => 42 });'],
+  ['RO-29', 'wire({ ...{ value: () => all([ping]) }, ...{ value: () => 42 } });'],
+  ['RO-30', 'wire({ ...{ __proto__: () => all([ping]) } });'],
+  ['RO-31', 'wire({ ...{ *value() { yield 1; return all([ping]); } } });'],
+  ['RO-32', 'wire({ ...{ get value() { return all([ping]); } } });'],
 ];
 
 const UNNAMED_KEYS: readonly (readonly string[])[] = [
@@ -326,6 +354,7 @@ const valid: readonly ValidCase[] = [
   }),
   ...OVERWRITTEN.map((line) => allowed('RO-23', { body: [line] })),
   ...UNNAMED_KEYS.map((body) => allowed('RO-24', { body })),
+  ...UNJUDGED_SPREADS.map(([id, line]) => allowed(id, { body: [line] })),
 ];
 
 runRuleCases(NAME, noResultInFactoryRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });

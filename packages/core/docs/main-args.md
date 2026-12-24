@@ -1,6 +1,6 @@
 # MainArgs
 
-No summary yet.
+The arguments of `runMain` after the op, with required options when the op needs deps.
 
 ```dts
 export type MainArgs<A, E, R> = {} extends R ? [

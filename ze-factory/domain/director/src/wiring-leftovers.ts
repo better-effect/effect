@@ -16,6 +16,7 @@ import {
   scratchRootOf,
 } from '@better-effect/zf-worktrees';
 import type {
+  AsidePrune,
   PatchSink,
   ScratchPruneEnd,
   StandingOf,
@@ -39,6 +40,7 @@ export interface StartPruneInput {
   readonly extraKeep?: ReadonlySet<string>;
   readonly note?: TidyNoter;
   readonly lockLight?: boolean;
+  readonly aside?: AsidePrune;
 }
 
 export function liveWorktreePaths(state: DirectorState): ReadonlySet<string> {
@@ -61,7 +63,13 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
       ...(input.lockLight === true ? { lockLight: true } : {}),
       ...(remoteBranches === undefined ? {} : { remoteBranches }),
     };
-    const issues = await ctx.use(pruneLeftovers(input.git, scope, { root: input.root, keep }));
+    const issues = await ctx.use(
+      pruneLeftovers(input.git, scope, {
+        root: input.root,
+        keep,
+        ...(input.aside === undefined ? {} : { aside: input.aside }),
+      }),
+    );
     const rooms = await ctx.use(pruneRooms(input.git, scope, { root: input.root, keep }));
     const scratches = await ctx.use(
       pruneScratches(input.git, scope, {
