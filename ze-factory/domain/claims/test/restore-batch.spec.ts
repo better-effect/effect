@@ -57,7 +57,7 @@ function labelsOf(board: Board, n: number): readonly string[] {
   return board.issues.find((issue) => issue.number === n)?.labels ?? [];
 }
 
-describe('restore of missing stages: unit tests generated from this BDD description: Given issues on the board with no stage label, When the restore pass runs in a claim tick, Then an issue with no stage history costs one comments read and no snapshot, the reads of the issues run at the same time up to the budget of five, an issue with a marker history gets its stage label, and a failed read changes nothing', () => {
+describe('restore of missing stages: unit tests generated from this BDD description: Given issues on the board with no stage label, When the restore pass runs in a claim tick, Then an issue with no stage history costs one comments read and no snapshot, the reads of the issues run at the same time up to the budget of five, an issue with a marker history gets its stage label, and a failed read or a label write that meets a rate limit changes nothing', () => {
   it('[ADRQ-01] a plain discussed intake issue costs one comments read and no snapshot read (valid)', async () => {
     const m = metered([7], { 7: 'thanks, I will look at this later' });
     const board = await restored(m);
@@ -97,6 +97,13 @@ describe('restore of missing stages: unit tests generated from this BDD descript
     const board = await restored(m);
     expect(labelsOf(board, 7)).toStrictEqual([]);
     expect(m.calls('addLabel')).toBe(0);
+  });
+
+  it('[ADRQ-05L] a label write that meets a rate limit is not sent again in the same pass, for the stage can move in the wait (exceptional)', async () => {
+    const m = metered([7], { 7: PLAN_READY });
+    m.r.tracker.failNext('addLabel', 'rate-limited');
+    expect(labelsOf(await restored(m), 7)).toStrictEqual([]);
+    expect(m.calls('addLabel')).toBe(1);
   });
 
   it('[ADRQ-06] an issue checked in this period is not read again in the next tick (valid)', async () => {

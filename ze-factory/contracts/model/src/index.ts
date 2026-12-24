@@ -103,7 +103,7 @@ export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
-export { DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
+export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
 export type { GhBudgetConfig } from './gh-budget-config.ts';
 export type { GithubConfig } from './github-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';

@@ -1,11 +1,15 @@
 import { describe, expect, it } from '@rstest/core';
 import { fakeClock, run } from '@better-effect/kernel';
-import type { Clock, FakeClock } from '@better-effect/kernel';
+import type { FakeClock } from '@better-effect/kernel';
 import { timeout } from '@better-effect/core';
-import { HOLD_BASE_MS, HOLD_MAX_MS, HOUR_MS, writeLane } from '../src/write-lane.ts';
+import {
+  HOLD_BASE_MS,
+  HOLD_MAX_MS,
+  HOUR_MS,
+  QUEUE_WAIT_MAX_MS,
+  writeLane,
+} from '../src/write-lane.ts';
 import type { WriteLane } from '../src/write-lane.ts';
-
-const LONG = 2 * HOUR_MS;
 
 interface Entry {
   readonly name: string;
@@ -21,7 +25,6 @@ interface Bench {
 
 interface EnterCall {
   readonly creates?: boolean;
-  readonly maxWaitMs?: number;
   readonly createsAfter?: number;
   readonly stopAt?: number;
 }
@@ -31,9 +34,9 @@ function benchOf(lane: WriteLane): Bench {
   const entries: Entry[] = [];
   const turns: Bench['turns'] = new Map();
   const enter = async (name: string, call: EnterCall = {}): Promise<string> => {
-    const { creates = false, maxWaitMs = LONG, createsAfter = 0, stopAt = Infinity } = call;
+    const { creates = false, createsAfter = 0, stopAt = Infinity } = call;
     const stops = (now: number): string | undefined => (now >= stopAt ? 'paused' : undefined);
-    const got = await run(lane.enter({ creates, maxWaitMs, createsAfter, stops }), {}, { clock });
+    const got = await run(lane.enter({ creates, createsAfter, stops }), {}, { clock });
     if (got.kind !== 'ok') return got.kind;
     if (got.value.kind === 'refused') return `refused:${String(got.value.waitMs)}`;
     if (got.value.kind === 'stopped') return `stopped:${got.value.by}`;
@@ -44,7 +47,7 @@ function benchOf(lane: WriteLane): Bench {
   return { clock, entries, turns, enter };
 }
 
-describe('write lane: unit tests generated from this BDD description: Given one lane for all writes to the tracker, When many writes ask to go at once, Then they go in their order with the gap between them, also when a hold ends and a new write comes before the earlier ones wake, creates also stay below the budget of the rolling hour while other writes pass, a hold stops every write for the named time or for a time that doubles, a write that would wait longer than it may is refused with its wait, an aborted write leaves the queue, a write that the gate stops or that was never sent uses no place of the hour, and a step whose sequence ends with a create waits for that place', () => {
+describe('write lane: unit tests generated from this BDD description: Given one lane for all writes to the tracker, When many writes ask to go at once, Then they go in their order with the gap between them, creates also stay below the budget of the rolling hour while other writes pass, a hold stops every write for the named time or for a time that doubles, a write never sleeps on a hold or on a full hour but is refused at once with its wait, the queue for the gap is at most a short time long, an aborted write leaves the queue, a write that the gate stops or that was never sent uses no place of the hour, and a step whose sequence ends with a create is refused while that create has no place', () => {
   it('[WLN-01] three writes that ask at once go in their order with the gap between them (valid)', async () => {
     const bench = benchOf(writeLane({ gapMs: 1000, createsPerHour: 0 }));
     const all = Promise.all([
@@ -62,53 +65,57 @@ describe('write lane: unit tests generated from this BDD description: Given one 
     ]);
   });
 
-  it('[WLN-02] a create over the budget of the hour waits until the oldest create is an hour old, and other writes pass (valid)', async () => {
+  it('[WLN-02] a create over the budget of the hour is refused at once with the time until the oldest create is an hour old, and other writes pass (valid, invalid)', async () => {
     const bench = benchOf(writeLane({ gapMs: 0, createsPerHour: 2 }));
     await bench.enter('one', { creates: true });
     await bench.clock.advance(60_000);
     await bench.enter('two', { creates: true });
-    const third = bench.enter('three', { creates: true });
-    const fourth = bench.enter('four', { creates: true });
+    expect(await bench.enter('three', { creates: true })).toBe(
+      `refused:${String(HOUR_MS - 60_000)}`,
+    );
     expect(await bench.enter('edit')).toBe('go');
-    await bench.clock.advance(HOUR_MS);
-    expect(await Promise.all([third, fourth])).toStrictEqual(['go', 'go']);
-    expect(bench.entries).toStrictEqual([
-      { name: 'one', at: 0 },
-      { name: 'two', at: 60_000 },
-      { name: 'edit', at: 60_000 },
-      { name: 'three', at: HOUR_MS },
-      { name: 'four', at: HOUR_MS + 60_000 },
-    ]);
+    await bench.clock.advance(HOUR_MS - 60_000);
+    expect(await bench.enter('four', { creates: true })).toBe('go');
+    expect(await bench.enter('five', { creates: true })).toBe('refused:60000');
   });
 
   it('[WLN-03] a gap of 0 and a budget of 0 turn the pacing off (valid)', async () => {
     const bench = benchOf(writeLane({ gapMs: 0, createsPerHour: 0 }));
     for (let each = 0; each < 50; each += 1) {
-      expect(await bench.enter(String(each), { creates: true, maxWaitMs: 0 })).toBe('go');
+      expect(await bench.enter(String(each), { creates: true })).toBe('go');
     }
   });
 
-  it('[WLN-04] a write that would wait longer than it may is refused at once with its wait and takes no place (invalid)', async () => {
+  it('[WLN-04] a write whose turn is further away than the longest queue is refused at once with its wait and takes no place, and one gap that is longer than that still lets one write wait (invalid, valid)', async () => {
     const bench = benchOf(writeLane({ gapMs: 1000, createsPerHour: 0 }));
-    await bench.enter('a');
-    expect(await bench.enter('b', { maxWaitMs: 999 })).toBe('refused:1000');
-    const next = bench.enter('c', { maxWaitMs: 1000 });
-    await bench.clock.advance(1000);
+    const places = QUEUE_WAIT_MAX_MS / 1000 + 1;
+    const all = Array.from({ length: places }, async (_each, at) => bench.enter(String(at)));
+    expect(await bench.enter('late')).toBe(`refused:${String(QUEUE_WAIT_MAX_MS + 1000)}`);
+    await bench.clock.advance(QUEUE_WAIT_MAX_MS);
+    expect(new Set(await Promise.all(all))).toStrictEqual(new Set(['go']));
+    const slow = benchOf(writeLane({ gapMs: 60_000, createsPerHour: 0 }));
+    await slow.enter('a');
+    const next = slow.enter('b');
+    expect(await slow.enter('c')).toBe('refused:120000');
+    await slow.clock.advance(60_000);
     expect(await next).toBe('go');
   });
 
-  it('[WLN-05] a hold with a named time stops waiting and new writes until then, and a shorter hold does not cut it (exceptional)', async () => {
+  it('[WLN-05] a hold with a named time refuses new writes at once and a waiting write at its turn, and a shorter hold does not cut it (exceptional)', async () => {
     const lane = writeLane({ gapMs: 1000, createsPerHour: 0 });
     const bench = benchOf(lane);
     await bench.enter('a');
     const waiting = bench.enter('b');
     expect(lane.hold(0, 120_000)).toBe(120_000);
     expect(lane.hold(0, 5000)).toBe(120_000);
-    await bench.clock.advance(119_999);
-    expect(bench.entries).toHaveLength(1);
+    expect(await bench.enter('c')).toBe('refused:120000');
+    await bench.clock.advance(1000);
+    expect(await waiting).toBe('refused:119000');
+    await bench.clock.advance(118_999);
+    expect(await bench.enter('d')).toBe('refused:1');
     await bench.clock.advance(1);
-    expect(await waiting).toBe('go');
-    expect(bench.entries.at(-1)).toStrictEqual({ name: 'b', at: 120_000 });
+    expect(await bench.enter('e')).toBe('go');
+    expect(bench.entries.map((entry) => entry.name)).toStrictEqual(['a', 'e']);
   });
 
   it('[WLN-06] holds with no named time double up to the longest hold, two failures of one hold count once, a write that passed starts again at the base, and a write that was still on its way when the hold began does not (exceptional)', () => {
@@ -141,7 +148,7 @@ describe('write lane: unit tests generated from this BDD description: Given one 
     const bench = benchOf(lane);
     await bench.enter('a');
     const cut = run(
-      timeout(lane.enter({ creates: false, maxWaitMs: LONG, stops: () => undefined }), 500),
+      timeout(lane.enter({ creates: false, stops: () => undefined }), 500),
       {},
       { clock: bench.clock },
     );
@@ -162,23 +169,26 @@ describe('write lane: unit tests generated from this BDD description: Given one 
     const late = bench.enter('b', { creates: true, stopAt: 1000 });
     await bench.clock.advance(1000);
     expect(await late).toBe('stopped:paused');
-    expect(await bench.enter('c', { creates: true, maxWaitMs: 0 })).toBe('go');
+    expect(await bench.enter('c', { creates: true })).toBe('go');
     bench.turns.get('c')?.();
     await bench.clock.advance(1000);
-    expect(await bench.enter('d', { creates: true, maxWaitMs: 0 })).toBe('go');
+    expect(await bench.enter('d', { creates: true })).toBe('go');
     await bench.clock.advance(1000);
-    expect(await bench.enter('e', { creates: true, maxWaitMs: 0 })).toContain('refused');
+    expect(await bench.enter('e', { creates: true })).toContain('refused');
   });
 
-  it('[WLN-09] a step with a create after it waits for that place and takes none itself, and a budget below its need lets it go when the hour is empty (valid, invalid)', async () => {
-    const bench = benchOf(writeLane({ gapMs: 0, createsPerHour: 1 }));
-    expect(await bench.enter('first', { creates: true, createsAfter: 1 })).toBe('go');
-    expect(await bench.enter('step', { createsAfter: 1, maxWaitMs: 1000 })).toBe(
-      `refused:${String(HOUR_MS)}`,
-    );
+  it('[WLN-09] a step with a create after it needs that place too and takes none itself, and a sequence that needs more than the whole hour never starts (valid, invalid)', async () => {
+    const bench = benchOf(writeLane({ gapMs: 0, createsPerHour: 2 }));
+    await bench.enter('one', { creates: true });
+    expect(await bench.enter('issue', { creates: true, createsAfter: 1 })).toContain('refused');
+    expect(await bench.enter('step', { createsAfter: 1 })).toBe('go');
+    expect(await bench.enter('two', { creates: true })).toBe('go');
+    expect(await bench.enter('late', { createsAfter: 1 })).toBe(`refused:${String(HOUR_MS)}`);
     await bench.clock.advance(HOUR_MS);
-    expect(await bench.enter('step', { createsAfter: 1, maxWaitMs: 0 })).toBe('go');
-    expect(await bench.enter('last', { creates: true, maxWaitMs: 0 })).toBe('go');
+    expect(await bench.enter('issue', { creates: true, createsAfter: 1 })).toBe('go');
+    const small = benchOf(writeLane({ gapMs: 0, createsPerHour: 1 }));
+    expect(await small.enter('issue', { creates: true, createsAfter: 1 })).toContain('refused');
+    expect(await small.enter('comment', { creates: true })).toBe('go');
   });
 
   it('[WLN-10] the report has the waits, the longest wait, the refusals and the creates of the hour, and the next report starts at 0 (valid)', async () => {
@@ -188,7 +198,7 @@ describe('write lane: unit tests generated from this BDD description: Given one 
       bench.enter('a', { creates: true }),
       bench.enter('b'),
       bench.enter('c'),
-      bench.enter('d', { maxWaitMs: 10 }),
+      bench.enter('d', { createsAfter: 6 }),
     ]);
     await bench.clock.advance(0);
     await bench.clock.advance(2000);
@@ -205,61 +215,14 @@ describe('write lane: unit tests generated from this BDD description: Given one 
     });
   });
 
-  it('[WLN-11] when a hold ends, a new write does not pass the earlier ones that still sleep, with a gap and with none (exceptional)', async () => {
-    for (const [gapMs, last] of [
-      [1000, 122_000],
-      [0, 120_002],
-    ] as const) {
-      const lane = writeLane({ gapMs, createsPerHour: 0 });
-      const bench = benchOf(lane);
-      lane.hold(0, 120_000);
-      const early = Promise.all([bench.enter('a'), bench.enter('b')]);
-      const ended: Clock = { ...bench.clock, now: () => 120_000 };
-      const call = { creates: false, maxWaitMs: 0, stops: () => undefined };
-      const late = await run(lane.enter(call), {}, { clock: ended });
-      expect(late).toMatchObject({
-        kind: 'ok',
-        value: { kind: 'refused', waitMs: last - 120_000 },
-      });
-      const third = bench.enter('c');
-      await bench.clock.advance(0);
-      await bench.clock.advance(130_000);
-      expect(await early).toStrictEqual(['go', 'go']);
-      expect(await third).toBe('go');
-      expect(bench.entries.map((entry) => entry.name)).toStrictEqual(['a', 'b', 'c']);
-    }
-  });
-
-  it('[WLN-12] an edit passes a step that needs two places while only one is free, and the step still waits (valid)', async () => {
-    const bench = benchOf(writeLane({ gapMs: 0, createsPerHour: 2 }));
-    await bench.enter('one', { creates: true });
-    const step = bench.enter('step', { creates: true, createsAfter: 1 });
-    expect(await bench.enter('edit', { maxWaitMs: 0 })).toBe('go');
-    await bench.clock.advance(HOUR_MS);
-    expect(await step).toBe('go');
-    expect(bench.entries.map((entry) => entry.name)).toStrictEqual(['one', 'edit', 'step']);
-  });
-
-  it('[WLN-13] a write does not count what the earlier ones may create later: a comment behind a step waits for its turn only, and goes when the step or an earlier create gives up (valid, exceptional)', async () => {
-    for (const creates of [false, true]) {
-      const lane = writeLane({ gapMs: 1000, createsPerHour: 1 });
-      const bench = benchOf(lane);
-      await bench.enter('edit');
-      const cut = run(
-        timeout(
-          lane.enter({ creates, createsAfter: 1, maxWaitMs: LONG, stops: () => undefined }),
-          500,
-        ),
-        {},
-        { clock: bench.clock },
-      );
-      const comment = bench.enter('comment', { creates: true, maxWaitMs: 2000 });
-      await bench.clock.advance(0);
-      await bench.clock.advance(500);
-      expect((await cut).kind).toBe('failure');
-      await bench.clock.advance(1500);
-      expect(await comment).toBe('go');
-      expect(await bench.enter('next', { creates: true, maxWaitMs: 2000 })).toContain('refused');
-    }
+  it('[WLN-13] a write does not count what the earlier ones may create later: two comments wait for their turn with one place left, the first one goes and the second one is refused at its turn (valid, exceptional)', async () => {
+    const bench = benchOf(writeLane({ gapMs: 1000, createsPerHour: 1 }));
+    await bench.enter('edit');
+    const first = bench.enter('first', { creates: true });
+    const second = bench.enter('second', { creates: true });
+    await bench.clock.advance(1000);
+    expect(await first).toBe('go');
+    await bench.clock.advance(1000);
+    expect(await second).toBe(`refused:${String(HOUR_MS - 1000)}`);
   });
 });

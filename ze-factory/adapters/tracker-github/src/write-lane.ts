@@ -5,8 +5,8 @@ import type { WriteLaneReport } from '@better-effect/zf-ports';
 export const HOUR_MS = 3_600_000;
 export const HOLD_BASE_MS = 60_000;
 export const HOLD_MAX_MS = 900_000;
+export const QUEUE_WAIT_MAX_MS = 10_000;
 const DOUBLINGS_MAX = 8;
-const TURN_MIN_MS = 1;
 
 export interface LaneConfig {
   readonly gapMs: number;
@@ -16,7 +16,6 @@ export interface LaneConfig {
 export interface LaneCall<S> {
   readonly creates: boolean;
   readonly createsAfter?: number;
-  readonly maxWaitMs: number;
   readonly stops: (now: number) => S | undefined;
 }
 
@@ -63,10 +62,6 @@ function noCounts(): Counts {
   return { writes: 0, waited: 0, waitedMs: 0, longestMs: 0, refused: 0 };
 }
 
-function slotsOf(lane: Lane, creates: boolean, createsAfter: number): number {
-  return Math.min((creates ? 1 : 0) + createsAfter, lane.config.createsPerHour);
-}
-
 function budgetAt(lane: Lane, slots: number, now: number): number {
   const { createsPerHour } = lane.config;
   if (createsPerHour <= 0 || slots === 0) return now;
@@ -76,11 +71,11 @@ function budgetAt(lane: Lane, slots: number, now: number): number {
 }
 
 function waitOf(lane: Lane, ticket: Ticket, now: number): number {
-  const ahead = lane.queue.slice(0, lane.queue.indexOf(ticket));
-  const before = ahead.filter((each) => budgetAt(lane, each.slots, now) <= now);
-  const from = Math.max(lane.nextAt, lane.heldUntil, now);
-  const spaced = from + before.length * Math.max(lane.config.gapMs, TURN_MIN_MS);
-  return Math.max(spaced, budgetAt(lane, ticket.slots, now)) - now;
+  return Math.max(lane.nextAt - now, 0) + lane.queue.indexOf(ticket) * lane.config.gapMs;
+}
+
+function shutFor(lane: Lane, ticket: Ticket, now: number): number {
+  return Math.max(lane.heldUntil, budgetAt(lane, ticket.slots, now)) - now;
 }
 
 function taken(lane: Lane, ticket: Ticket, now: number): () => void {
@@ -106,20 +101,22 @@ function left(lane: Lane, ticket: Ticket, waitedMs: number): void {
 function enterOf<S>(lane: Lane, call: LaneCall<S>): Op<LaneTurn<S>> {
   return op('write-lane-enter')(async (ctx) => {
     const { creates, createsAfter = 0 } = call;
-    const ticket: Ticket = { creates, slots: slotsOf(lane, creates, createsAfter) };
+    const ticket: Ticket = { creates, slots: (creates ? 1 : 0) + createsAfter };
     const start = ctx.now();
+    const longest = Math.max(QUEUE_WAIT_MAX_MS, lane.config.gapMs);
     lane.queue.push(ticket);
     try {
       for (;;) {
         const now = ctx.now();
         const by = call.stops(now);
         if (by !== undefined) return { kind: 'stopped', by };
+        const shutMs = shutFor(lane, ticket, now);
         const waitMs = waitOf(lane, ticket, now);
-        if (waitMs <= 0) return { kind: 'go', notSent: taken(lane, ticket, now) };
-        if (now + waitMs > start + call.maxWaitMs) {
+        if (shutMs > 0 || now + waitMs > start + longest) {
           lane.counts.refused += 1;
-          return { kind: 'refused', waitMs };
+          return { kind: 'refused', waitMs: Math.max(shutMs, waitMs) };
         }
+        if (waitMs === 0) return { kind: 'go', notSent: taken(lane, ticket, now) };
         await ctx.sleep(waitMs);
       }
     } finally {

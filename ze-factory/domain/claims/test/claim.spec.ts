@@ -202,6 +202,19 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     expect(newestOf(markersOf(r.tracker.commentsOf(ISSUE)))?.kind).toBe('claim');
   });
 
+  it('[ADCL-05L] a rate limit on the released marker or on the ref delete of a takeover ends it as unknown with one send, for another run can take the item in the wait (exceptional)', async () => {
+    for (const method of ['postComment', 'deleteRef'] as const) {
+      const r = withExpired();
+      r.tracker.failNext(method, 'rate-limited');
+      const patch = { ...input({ mode: 'takeover' }), expired: expiredClaim() };
+      expect(await takeOverExpired(r.ports, patch)({})).toStrictEqual({
+        kind: 'ok',
+        value: 'unknown',
+      });
+      expect(methods(r).filter((name) => name === method)).toHaveLength(1);
+    }
+  });
+
   it('[ADCL-06] an expired claim with no run writes run=none in the released marker', async () => {
     const r = rig({
       comments: {
@@ -594,6 +607,15 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     expect(await giveBackRef(r.ports, REF)({})).toStrictEqual({ kind: 'ok', value: 'gone' });
     r.tracker.failNext('deleteRef', 'permission-denied');
     expect(await giveBackRef(r.ports, REF)({})).toStrictEqual({ kind: 'ok', value: 'failed' });
+  });
+
+  it('[ADCL-29L] giveBackRef sends a delete that met a rate limit no second time, and one that met an outage again (exceptional, valid)', async () => {
+    const r = rig({ refs: [REF] });
+    r.tracker.failNext('deleteRef', 'rate-limited');
+    expect(await giveBackRef(r.ports, REF)({})).toStrictEqual({ kind: 'ok', value: 'failed' });
+    expect(methods(r)).toStrictEqual(['deleteRef']);
+    r.tracker.failNext('deleteRef', 'outage');
+    expect(await giveBackRef(r.ports, REF)({})).toStrictEqual({ kind: 'ok', value: 'deleted' });
   });
 
   it('[ADCL-30] a Depends on line names issues, and a gap with an open issue adds one dependency', async () => {

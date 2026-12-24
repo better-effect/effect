@@ -2,7 +2,7 @@ import { asResult, ok, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { makeDirectory, removePath, writeFile } from '@better-effect/tools-io';
-import { afterSent, TrackerError } from '@better-effect/zf-model';
+import { TrackerError } from '@better-effect/zf-model';
 import type { ExecError, Command } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { classOf, retryAfterMsOf, statusOf } from './tracker-decode.ts';
@@ -25,9 +25,6 @@ import type { EtagMemory } from './etag-memory.ts';
 export const MESSAGE_LIMIT = 300;
 const LINE_LIMIT = 200;
 const SEPARATOR = ': ';
-export const WRITE_TRIES = 3;
-export const WRITE_WAIT_MAX_MS = 180_000;
-export const MAY_WRITE_WAIT_MAX_MS = 5000;
 const PAUSED_TEXT = 'paused until the rate limit resets';
 const LANE_TEXT = 'write lane: the writes wait for the write limit of the tracker';
 const FIRST_ONLY_TEXT =
@@ -211,9 +208,9 @@ function throttledOf(outcome: Outcome, throttle: GhThrottle | undefined): Outcom
   return { ...outcome, found: { ...found, class: 'rate-limited' } };
 }
 
-function resetHint(rate: GhRate | undefined, now: number): number | undefined {
-  if (rate?.remaining !== 0) return undefined;
-  const wait = rate.resetAt - now;
+function resetHint(throttle: GhThrottle | undefined, now: number): number | undefined {
+  if (throttle?.remaining !== 0 || throttle.resetAt === undefined) return undefined;
+  const wait = throttle.resetAt - now;
   return wait > 0 ? wait : undefined;
 }
 
@@ -275,7 +272,7 @@ type Admitted = Turn | { readonly kind: 'blocked'; readonly error: TrackerError 
 
 const FREE: Turn = Object.freeze({ kind: 'go', notSent: () => undefined });
 
-function admitted(gate: Gate, deadline: number): Op<Admitted> {
+function admitted(gate: Gate): Op<Admitted> {
   return op('tracker-admitted')(async (ctx) => {
     const { input, args, options } = gate;
     if (!options.write || input.lane === undefined) {
@@ -286,7 +283,6 @@ function admitted(gate: Gate, deadline: number): Op<Admitted> {
       input.lane.enter({
         creates: createsContent(args),
         createsAfter: options.createsAfter ?? 0,
-        maxWaitMs: Math.max(deadline - ctx.now(), 0),
         stops: (now) => blockedNow(gate, now),
       }),
     );
@@ -296,69 +292,49 @@ function admitted(gate: Gate, deadline: number): Op<Admitted> {
   });
 }
 
-type Tried =
-  | { readonly kind: 'done'; readonly stdout: string }
-  | { readonly kind: 'failed'; readonly error: TrackerError; readonly held: boolean };
-
 type FailedOutcome = Extract<Outcome, { readonly kind: 'failed' }>;
 
-function limitedWait(
-  gate: Gate,
-  outcome: FailedOutcome,
-  heads: Heads,
-): Op<{ readonly wait: number; readonly held: boolean }> {
+function limitedWait(gate: Gate, outcome: FailedOutcome, heads: Heads): Op<number> {
   return op('tracker-limited')(async (ctx) => {
     const { input, args, options, pause } = gate;
     const { retryAfterMs, status } = outcome.found;
     if (input.lane !== undefined && options.write) {
       if (isWriteLimit(outcome.text, status, heads.throttle)) {
         const cut = retryAfterMs === undefined ? undefined : Math.min(retryAfterMs, PAUSE_MAX_MS);
-        return { wait: input.lane.hold(ctx.now(), cut), held: true };
+        return input.lane.hold(ctx.now(), cut);
       }
     }
-    const named = retryAfterMs ?? resetHint(heads.rate, ctx.now());
+    const named = retryAfterMs ?? resetHint(heads.throttle, ctx.now());
     const bucket = bucketOf(heads.rate, args);
     const wait = await ctx.use(resetWait(input, { text: outcome.text, named, bucket }));
     const every = retryAfterMs !== undefined || isSecondary(outcome.text);
     pause.extend(ctx.now() + wait, every ? EVERY_BUCKET : bucket);
-    return { wait, held: false };
+    return wait;
   });
 }
 
-function onceTried(
+function sentOnce(
   gate: Gate,
   memory: EtagMemory | undefined,
   turn: Turn,
-): Op<Tried, TrackerError> {
+): Op<string, TrackerError> {
   return op<{ errors: TrackerError }>('tracker-once')(async (ctx) => {
     const { input, args, options } = gate;
     const answer = await ctx.use(spawned(gate, memory, turn));
     observed(input.pace, answer, ctx.now(), args);
-    if (answer.kind === 'hit') return { kind: 'done', stdout: answer.body };
+    if (answer.kind === 'hit') return answer.body;
     const partial = partialOf(answer, options);
-    if (partial !== undefined) return { kind: 'done', stdout: partial };
+    if (partial !== undefined) return partial;
     const { outcome, heads } = outcomeAndHeads(answer, options.write, ctx.now());
-    if (outcome.kind === 'done') return outcome;
+    if (outcome.kind === 'done') return outcome.stdout;
     const [program = ''] = input.command;
     const { found, detail } = outcome;
     if (found.class !== 'rate-limited') {
-      const error = failure(program, args, detail, found, options.write);
-      return { kind: 'failed', error, held: false };
+      return ctx.fail(failure(program, args, detail, found, options.write));
     }
-    const { wait, held } = await ctx.use(limitedWait(gate, outcome, heads));
+    const wait = await ctx.use(limitedWait(gate, outcome, heads));
     const limited = { ...found, retryAfterMs: wait };
-    return { kind: 'failed', error: failure(program, args, detail, limited, options.write), held };
-  });
-}
-
-function sentInTurn(
-  gate: Gate,
-  memory: EtagMemory | undefined,
-  deadline: number,
-): Op<Tried, TrackerError> {
-  return op<{ errors: TrackerError }>('tracker-in-turn')(async (ctx) => {
-    const turn = await ctx.use(admitted(gate, deadline));
-    return turn.kind === 'blocked' ? ctx.fail(turn.error) : ctx.use(onceTried(gate, memory, turn));
+    return ctx.fail(failure(program, args, detail, limited, options.write));
   });
 }
 
@@ -370,17 +346,11 @@ export function runnerOf(input: RunnerInput): GhRun {
   return (args, options) =>
     op<{ errors: TrackerError }>('tracker-call')(async (ctx) => {
       const gate: Gate = { input, pause, args, options };
-      const longest = options.priority === 'may' ? MAY_WRITE_WAIT_MAX_MS : WRITE_WAIT_MAX_MS;
-      const deadline = ctx.now() + longest;
-      for (let tries = 1; ; tries += 1) {
-        const once = sentInTurn(gate, memory, deadline);
-        const tried = await ctx.use(tries > 1 ? afterSent(once) : once);
-        if (tried.kind === 'done') {
-          if (options.write) input.lane?.passed(ctx.now());
-          return tried.stdout;
-        }
-        if (!tried.held || tries >= WRITE_TRIES) return ctx.fail(tried.error);
-      }
+      const turn = await ctx.use(admitted(gate));
+      if (turn.kind === 'blocked') return ctx.fail(turn.error);
+      const stdout = await ctx.use(sentOnce(gate, memory, turn));
+      if (options.write) input.lane?.passed(ctx.now());
+      return stdout;
     });
 }
 

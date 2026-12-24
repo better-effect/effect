@@ -8,6 +8,8 @@ export interface GhBudgetConfig {
   readonly createsPerHour: number;
 }
 
+export const CREATES_MIN = 2;
+
 export const DEFAULT_GH_BUDGET: GhBudgetConfig = Object.freeze({
   cacheEntries: 1000,
   reservePercent: 15,

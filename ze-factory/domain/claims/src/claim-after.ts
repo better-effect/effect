@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import type { IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
 import { freshComments } from '@better-effect/zf-ports';
 import { newestOf } from '@better-effect/zf-process-rules';
-import { markersOf, refIsIn, tried } from './claim-io.ts';
+import { limitedOnce, markersOf, refIsIn, tried } from './claim-io.ts';
 import type { ClaimInput, ClaimPorts, Got } from './claim-io.ts';
 import type { Started } from './claim-start.ts';
 
@@ -65,7 +65,7 @@ export function readBack(
     const first = await owns();
     if (first !== true) return first === false ? 'lost' : 'claimed';
     const again = await ctx.use(
-      tried(ports, () => ports.tracker.createRef(started.ref, sha), false),
+      tried(limitedOnce(ports), () => ports.tracker.createRef(started.ref, sha), false),
     );
     if (!again.ok || again.value === 'created') return 'claimed';
     return (await owns()) === false ? 'lost' : 'claimed';

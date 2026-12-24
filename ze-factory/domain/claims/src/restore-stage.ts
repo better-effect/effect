@@ -6,7 +6,7 @@ import type { Board } from '@better-effect/tools-pick';
 import { isUnsent } from '@better-effect/zf-model';
 import type { PullSnapshot, TrackerError } from '@better-effect/zf-model';
 import { holderOf } from '@better-effect/zf-process-rules';
-import { markersOf, tried } from './claim-io.ts';
+import { limitedOnce, markersOf, tried } from './claim-io.ts';
 import { readSnapshot } from './candidate-snapshot.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { hasStageHistory, historyStage } from './stage-history.ts';
@@ -85,7 +85,9 @@ function restore(
       fresh.value.labels.join() !== s.issue.labels.join();
     if (changed()) return undefined;
     const label = `stage:${stage}`;
-    const wrote = await ctx.use(tried(ports, () => ports.tracker.addLabel(issue, label), false));
+    const wrote = await ctx.use(
+      tried(limitedOnce(ports), () => ports.tracker.addLabel(issue, label), false),
+    );
     if (!wrote.ok) {
       forgetUnsent(ports, issue, wrote.error);
       return undefined;
