@@ -274,7 +274,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Event: <fact>tracker.markers:tests-ready</fact>. Its `sha=` is the head that the `push` effect of the runner read. On an issue with <fact>tracker.labels:system-change</fact>, it adds `no-verify=<gate>`.
   - To: red review.
   - After: the release comes before the swap, with the reason `handoff`. The work branch stays. The tests-frozen line is unchanged.
-  - Recovery: a push that fails on conflicts in files that only GREEN changes ends the row with no event. Release with the reason `blocked`, with the effect `add-label` of the label <fact>tracker.labels:waiting-on-a-person</fact> as its record.
+  - Recovery: a push that fails on conflicts in files that only GREEN changes ends the row with no event of the row. Release with the reason `blocked`. Its record is a comment with the marker <fact>tracker.markers:question</fact>, and after it the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>.
 - `red-handoff-swap-repair`: red to red review.
   - From: red.
   - Entry: `in-red` "tests ready".

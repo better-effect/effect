@@ -34,8 +34,8 @@
 ## The blocked cases
 
 - Blocked by another open issue: the effect `add-dependency` with that issue as the blocker.
-- Blocked by an open owner question that another issue tracks, and that issue waits on a person: the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact> on the item. Name the question and its issue in a `comment` with the marker `none`. Add no dependency.
-- Blocked by an open owner question on the item itself that no other issue tracks: the same label effect. Name the question in a `comment` with the marker `none`. Add no dependency and file no decision.
+- Blocked by an open owner question that another issue tracks, and that issue waits on a person: a `comment` with the marker <fact>tracker.markers:needs-a-person</fact> that names the question and its issue, and after it the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact> on the item. Add no dependency. Do not ask the question a second time.
+- Blocked by an open owner question on the item itself that no other issue tracks: the same two effects. The comment names the question. Add no dependency and file no decision.
 - Blocked by an outside event: when an open issue tracks the event, `add-dependency` with it. Otherwise `file-issue` of the event, as `ai-sdlc/common-knowledge/tracker/outside-events.md` says, then `add-dependency` with that new issue as the blocker. Ask no question and add no label.
 - Blocked by a question that no open issue tracks: `file-issue` of the decision, then `add-dependency` with that new issue as the blocker. The runner refuses a `blocked` result with no `add-dependency`, no `add-label` of the label <fact>tracker.labels:waiting-on-a-person</fact> and no question comment.
 - Blocked by a call that only a person makes, and no open issue tracks it: `comment` with the question marker on the item, then the label effect of the second line. File no model decision.
