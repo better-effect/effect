@@ -1,7 +1,8 @@
 export { standOnBase } from './base-stand.ts';
+export { BASE_FETCH_WAITS_MS } from './base-stand.ts';
 export type { BaseStand } from './base-stand.ts';
 export { HOOK_FILE, prepareEnv, prepareWorktree } from './prepare.ts';
-export { PREPARE_FAULT_FILE, PREPARE_FAULT_WHAT } from './prepare-ran.ts';
+export { PREPARE_FAULT_FILE, PREPARE_FAULT_WHAT } from './prepare-branch-fault.ts';
 export type { PrepareTimes, StopSignal } from './prepare.ts';
 export {
   LINK_ARGS,
@@ -21,6 +22,8 @@ export {
 } from './sync-repair.ts';
 export { SCRATCH_SUBFOLDER, scratchPlan, scratchRootOf, worktreePlan } from './worktree-plan.ts';
 export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
+export { factsReadOf } from './facts-read.ts';
+export type { FactsRead } from './facts-read.ts';
 export { shaBaseOf, shaOfBase } from './scratch-base.ts';
 export type { ScratchBase, ShaBase } from './scratch-base.ts';
 export { catchUpOf, makeWorktree, readWorktreeFacts, takenNamesOf } from './worktree.ts';
@@ -66,6 +69,15 @@ export { endedText, runStandingOf } from './standing.ts';
 export type { RunStanding, StandingInput, StandingOf } from './standing.ts';
 export { makeRoom, removeRoom, roomPathOf, ROOM_FOLDER } from './room.ts';
 export { pruneRooms } from './room-prune.ts';
+export {
+  ASIDE_PREFIX,
+  asideNameOf,
+  asideStampNameOf,
+  asideStampOf,
+  setLeftRoomAside,
+  setRoomAside,
+} from './room-aside.ts';
+export type { AsideAsk, LeftAside, LeftAsideAsk, RoomAside, RoomMovedAside } from './room-aside.ts';
 export type { RoomInput, RoomMade, RoomOwner, RoomRemoved } from './room.ts';
 export { healMainClone } from './main-clone-heal.ts';
 export type { HealInput, HealOutcome } from './main-clone-heal.ts';
@@ -77,6 +89,8 @@ export {
   slotRoomPathOf,
   isCarriedHow,
   isSlotRoomPath,
+  MODULES_FILE,
+  prepareRoom,
   ROOM_PREPARED_FILE,
 } from './room-reuse.ts';
 export type {
@@ -86,6 +100,7 @@ export type {
   RoomHow,
   RoomKept,
   RoomPrepare,
+  RoomPrepared,
 } from './room-reuse.ts';
 export { LEGACY_SCRATCH_FOLDER, pruneScratches } from './scratch-prune.ts';
 export type { ScratchPruneEnd, ScratchPruneInput } from './scratch-prune.ts';

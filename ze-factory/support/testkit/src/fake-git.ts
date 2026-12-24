@@ -47,6 +47,7 @@ export interface GitSeed {
   readonly own?: readonly string[];
   readonly diff?: string;
   readonly strayStatuses?: readonly string[];
+  readonly ignoredFiles?: readonly string[];
   readonly diffCached?: string | readonly string[];
   readonly diffWorking?: string | readonly string[];
   readonly operation?: string;
@@ -109,6 +110,13 @@ const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
 
 function refused(message: string, args: readonly string[]): OpResult<never, GitError> {
   return err(new GitError({ message, args: [...args], stderr: '' }));
+}
+
+function moveKeyed(map: Map<string, string>, from: string, to: string): void {
+  const value = map.get(from);
+  if (value === undefined) return;
+  map.delete(from);
+  map.set(to, value);
 }
 
 function refInvalid(ref: string): boolean {
@@ -190,6 +198,14 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         strayReads += 1;
         return ok(text);
       }),
+    ignoredIn: (cwd, paths, folded = false) =>
+      inv('ignoredIn', [cwd, paths, folded], () =>
+        ok(
+          (seed.ignoredFiles ?? []).filter((each) =>
+            paths.some((spec) => each === spec || each.startsWith(`${spec}/`)),
+          ),
+        ),
+      ),
     diffCached: (cwd, paths = []) =>
       inv('diffCached', [cwd, paths], () => ok(diffText(seed.diffCached, 'cached'))),
     diffWorking: (cwd, paths = []) =>
@@ -241,7 +257,8 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         return done;
       }),
     restorePaths: (cwd, paths) => inv('restorePaths', [cwd, paths], () => done),
-    applyPatch: (cwd, patch) => inv('applyPatch', [cwd, patch], () => done),
+    applyPatch: (cwd, patch, reverse) =>
+      inv('applyPatch', reverse === true ? [cwd, patch, true] : [cwd, patch], () => done),
     commitStaged: (cwd, message) => inv('commitStaged', [cwd, message], () => done),
     changedPaths: (cwd) =>
       inv('changedPaths', [cwd], () =>
@@ -329,6 +346,21 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         marks.delete(path);
         instances.delete(path);
         for (const key of gitFiles.keys()) if (key.startsWith(`${path}::`)) gitFiles.delete(key);
+        return done;
+      }),
+    moveWorktree: (from, to) =>
+      inv('moveWorktree', [from, to], () => {
+        if (!trees.some((tree) => tree.path === from) || trees.some((tree) => tree.path === to)) {
+          return refused('worktree move refused', [from, to]);
+        }
+        trees = trees.map((tree) => (tree.path === from ? { ...tree, path: to } : tree));
+        moveKeyed(marks, from, to);
+        moveKeyed(instances, from, to);
+        const moving = [...gitFiles].filter(([key]) => key.startsWith(`${from}::`));
+        for (const [key, text] of moving) {
+          gitFiles.delete(key);
+          gitFiles.set(`${to}${key.slice(from.length)}`, text);
+        }
         return done;
       }),
     merge: (cwd, ref, mode: MergeMode) => inv('merge', [cwd, ref, mode], mergeOf),

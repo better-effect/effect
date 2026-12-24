@@ -76,6 +76,10 @@ export type {
 } from './director-config.ts';
 export { DEFAULT_START_CHECKS } from './start-checks-config.ts';
 export type { StartChecksConfig } from './start-checks-config.ts';
+export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
+export type { OrderSpeedConfig } from './order-speed-config.ts';
+export { DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
+export type { GhBudgetConfig } from './gh-budget-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
@@ -117,6 +121,13 @@ export {
   uncountedClassesOf,
 } from './run-class.ts';
 export type { RunEndClass } from './run-class.ts';
+export {
+  OWNER_UNKNOWN_PREFIX,
+  OWNER_WAIT_CLASSES,
+  ownerUnknownCause,
+  ownerWaitClassOf,
+  ownerWaits,
+} from './owner-wait.ts';
 export {
   DECIDE_MODEL_PATTERN,
   DEFAULT_DECIDE,

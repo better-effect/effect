@@ -1,0 +1,204 @@
+import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
+import type { Clock, Op } from '@better-effect/kernel';
+import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
+import { mayOf, sharedOf } from '@better-effect/zf-ports';
+import { SAMPLE_REPOSITORY, fakeTracker, sampleIssue } from '@better-effect/zf-testkit';
+import type { FakeTracker } from '@better-effect/zf-testkit';
+import { shareTracker } from '../src/tracker-share.ts';
+import type { TrackerShare } from '../src/tracker-share.ts';
+
+const START = Date.UTC(2026, 11, 18, 10, 0, 0);
+const SHARE_MS = 15_000;
+
+function comment(id: number, updatedAt: string): TrackerComment {
+  return {
+    id,
+    url: `https://example.test/c/${String(id)}`,
+    author: 'octo',
+    createdAt: '2026-12-18T09:00:00Z',
+    updatedAt,
+    body: `note ${String(id)}`,
+    trusted: true,
+  };
+}
+
+interface Rig {
+  readonly fake: FakeTracker;
+  readonly share: TrackerShare;
+  readonly time: { at: number };
+  readonly count: (method: string) => number;
+}
+
+function rigOf(shareMs = SHARE_MS): Rig {
+  const time = { at: START };
+  const clock: Clock = { now: () => time.at, sleep: async () => Promise.resolve() };
+  const fake = fakeTracker(
+    {
+      repository: SAMPLE_REPOSITORY,
+      login: 'octo',
+      issues: [sampleIssue({ number: 12 }), sampleIssue({ number: 13 })],
+      comments: {
+        12: [comment(501, '2026-12-18T09:00:00Z'), comment(502, '2026-12-18T09:30:00Z')],
+        13: [comment(601, '2026-12-18T09:00:00Z')],
+      },
+    },
+    clock,
+  );
+  const share = shareTracker(fake, { now: () => time.at, shareMs });
+  const count = (method: string): number =>
+    fake.calls.filter((call) => call.method === method).length;
+  return { fake, share, time, count };
+}
+
+async function value<A>(operation: Op<A, TrackerError>): Promise<A> {
+  const result = await operation({});
+  return result.kind === 'ok' ? result.value : panic(result);
+}
+
+describe('the shared reads of one tick: unit tests generated from this BDD description: Given the tracker port of the director wrapped by the share, When slots and stages read the same issue, comments, dependencies or pull in one tick, Then readers of the shared view get one call per request, a default read always calls and refreshes the share, a write to an item drops its entries, a failed read is not kept, and the next tick or an old entry reads again', () => {
+  it('[TSH-01] N shared readers of one issue and its comments in one tick cause one call each (valid)', async () => {
+    const rig = rigOf();
+    const shared = sharedOf(rig.share.port);
+    const reads = await Promise.all([
+      value(shared.issue(12)),
+      value(shared.issue(12)),
+      value(shared.comments(12)),
+      value(shared.comments(12)),
+    ]);
+    await value(shared.issue(12));
+    await value(shared.comments(12));
+    expect(reads).toHaveLength(4);
+    expect(rig.count('issue')).toBe(1);
+    expect(rig.count('comments')).toBe(1);
+  });
+
+  it('[TSH-02] a default read always calls, and a shared read after it uses its answer (valid)', async () => {
+    const rig = rigOf();
+    await value(rig.share.port.comments(12));
+    await value(rig.share.port.comments(12));
+    expect(rig.count('comments')).toBe(2);
+    await value(sharedOf(rig.share.port).comments(12));
+    expect(rig.count('comments')).toBe(2);
+  });
+
+  it('[TSH-03] a write to an item drops its entries, and a write to another item keeps them (valid)', async () => {
+    const rig = rigOf();
+    const shared = sharedOf(rig.share.port);
+    await value(shared.comments(12));
+    await value(shared.issue(13));
+    await value(rig.share.port.postComment(12, 'a new note'));
+    const after = await value(shared.comments(12));
+    await value(shared.issue(13));
+    expect(rig.count('comments')).toBe(2);
+    expect(rig.count('issue')).toBe(1);
+    expect(after.map((each) => each.body)).toContain('a new note');
+  });
+
+  it('[TSH-04] an edit of a known comment drops only its item, an unknown comment drops all (valid)', async () => {
+    const rig = rigOf();
+    const shared = sharedOf(rig.share.port);
+    await value(shared.comments(12));
+    await value(shared.comments(13));
+    await value(rig.share.port.editComment(601, 'edited'));
+    await value(shared.comments(12));
+    await value(shared.comments(13));
+    expect(rig.count('comments')).toBe(3);
+    await rig.share.port.editComment(999, 'gone')({});
+    await value(shared.comments(12));
+    expect(rig.count('comments')).toBe(4);
+  });
+
+  it('[TSH-05] the next tick and an entry older than the share time read again (valid)', async () => {
+    const rig = rigOf();
+    const shared = sharedOf(rig.share.port);
+    await value(shared.issue(12));
+    rig.share.newTick();
+    await value(shared.issue(12));
+    expect(rig.count('issue')).toBe(2);
+    rig.time.at += SHARE_MS;
+    await value(shared.issue(12));
+    expect(rig.count('issue')).toBe(3);
+  });
+
+  it('[TSH-06] a failed read is not kept, so the next shared read calls again (invalid)', async () => {
+    const rig = rigOf();
+    const shared = sharedOf(rig.share.port);
+    rig.fake.failNext('issue', 'outage');
+    const failed = await shared.issue(12)({});
+    expect(failed.kind).toBe('failure');
+    await value(shared.issue(12));
+    expect(rig.count('issue')).toBe(2);
+    expect(rig.share.size()).toBe(1);
+  });
+
+  it('[TSH-07] a share time of 0 turns the share off (invalid)', async () => {
+    const rig = rigOf(0);
+    const shared = sharedOf(rig.share.port);
+    await value(shared.issue(12));
+    await value(shared.issue(12));
+    expect(rig.count('issue')).toBe(2);
+  });
+
+  it('[TSH-08] a shared read with a since time takes the rows of the whole list that is kept (valid)', async () => {
+    const rig = rigOf();
+    const shared = sharedOf(rig.share.port);
+    await value(shared.comments(12));
+    const since = await value(shared.comments(12, '2026-12-18T09:15:00Z'));
+    expect(since.map((each) => each.id)).toStrictEqual([502]);
+    expect(rig.count('comments')).toBe(1);
+    const odd = await value(shared.comments(12, 'not a time'));
+    expect(odd).toStrictEqual([]);
+    expect(rig.count('comments')).toBe(2);
+  });
+
+  it('[TSH-09] a create of a claim ref drops the item it names, so the read after it is fresh (valid)', async () => {
+    const rig = rigOf();
+    const shared = sharedOf(rig.share.port);
+    await value(shared.comments(12));
+    await value(shared.comments(13));
+    await value(rig.share.port.createRef('claim/code-12', 'abc'));
+    await value(shared.comments(12));
+    await value(shared.comments(13));
+    expect(rig.count('comments')).toBe(3);
+  });
+
+  it('[TSH-10] a read in flight while a write ends is not used after the write (exceptional)', async () => {
+    const rig = rigOf();
+    const shared = sharedOf(rig.share.port);
+    let release: () => void = () => undefined;
+    rig.fake.before(
+      'comments',
+      async () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const early = value(shared.comments(12));
+    await value(rig.share.port.addLabel(12, 'stage:code'));
+    release();
+    await early;
+    await value(shared.comments(12));
+    expect(rig.count('comments')).toBe(2);
+  });
+
+  it('[TSH-11] the may view shares the same store, and its writes drop entries too (exceptional)', async () => {
+    const fake = fakeTracker(
+      { repository: SAMPLE_REPOSITORY, login: 'octo' },
+      {
+        now: () => START,
+        sleep: async () => Promise.resolve(),
+      },
+    );
+    const port = { ...fake, may: fake, budget: () => undefined };
+    const share = shareTracker(port, { now: () => START, shareMs: SHARE_MS });
+    await value(mayOf(share.port).comments(7));
+    await value(sharedOf(share.port).comments(7));
+    expect(fake.calls.filter((call) => call.method === 'comments')).toHaveLength(1);
+    await value(mayOf(share.port).postComment(7, 'start line'));
+    await value(sharedOf(share.port).comments(7));
+    expect(fake.calls.filter((call) => call.method === 'comments')).toHaveLength(2);
+    expect(share.port.budget?.()).toBeUndefined();
+    expect(mayOf(share.port)).not.toBe(share.port);
+  });
+});

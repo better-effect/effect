@@ -56,4 +56,9 @@ export {
   TRACKER_METHODS,
 } from './tracker-concerns.ts';
 export type { TrackerConcern } from './tracker-concerns.ts';
-export type { TrackerPort } from './tracker.ts';
+export { heldOf, mayOf, sharedOf } from './tracker.ts';
+export type { HeldItem, HeldItems, ItemsOptions } from './held-items.ts';
+export { flushTracker, freshComments, freshItem, prefetchItems } from './fresh-items.ts';
+export type { FreshItem } from './fresh-items.ts';
+export type { TrackerMethods, TrackerPacing, TrackerPort } from './tracker.ts';
+export type { CallPriority, GhTally, TrackerBudget } from './gh-budget.ts';

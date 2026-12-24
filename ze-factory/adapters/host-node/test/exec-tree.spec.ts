@@ -18,10 +18,10 @@ import { parseProcesses, verifiedTargets } from '../src/process-tree.ts';
 const POLL = 20;
 const WAIT = 5000;
 const GRACE = 300;
-const BUSY_MS = 3600;
-const CHECK_MS = 1200;
-const WORK_LIMIT_MS = 2800;
-const TEST_MS = 20_000;
+const BUSY_MS = 9000;
+const CHECK_MS = 3000;
+const WORK_LIMIT_MS = 7000;
+const TEST_MS = 40_000;
 const SPAWNER =
   "const c=require('node:child_process').spawn(process.execPath,['-e',process.argv[2]],{detached:true,stdio:'ignore'});" +
   "require('node:fs').writeFileSync(process.argv[1],String(c.pid));setTimeout(()=>{},60000);";

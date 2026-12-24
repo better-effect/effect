@@ -8,6 +8,7 @@ import type { PublicExports } from './changed-lint-public.ts';
 export const OURS = '@better-effect';
 export const LOCAL = 'local';
 export const PUBLIC_EXPORTS_OPTION = 'publicExports';
+export const PAGE_PATHS_OPTION = 'pagePaths';
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 
 export async function changedHints(): Promise<Readonly<Record<string, string>>> {
@@ -45,11 +46,12 @@ export interface ChangedSources {
   readonly local: ESLint.Plugin;
   readonly blocks: readonly ChangedBlock[];
   readonly publicExports?: PublicExports;
+  readonly pagePaths?: readonly string[];
 }
 
-function declaring(prefix: string, plugin: ESLint.Plugin): readonly string[] {
+function declaring(prefix: string, plugin: ESLint.Plugin, option: string): readonly string[] {
   return Object.entries(plugin.rules ?? {})
-    .filter(([, rule]) => declaredOptions(rule).includes(PUBLIC_EXPORTS_OPTION))
+    .filter(([, rule]) => declaredOptions(rule).includes(option))
     .map(([name]) => `${prefix}/${name}`);
 }
 
@@ -57,15 +59,15 @@ function isOnLevel(value: unknown): value is Linter.RuleSeverity {
   return value === 'error' || value === 'warn' || value === 2 || value === 1;
 }
 
-function withPublicExports(
+function withOptions(
   entry: Linter.RuleEntry,
-  publicExports: PublicExports,
+  options: Readonly<Record<string, unknown>>,
 ): Linter.RuleEntry {
+  if (Object.keys(options).length === 0) return entry;
   const parts: readonly unknown[] = [entry].flat();
   const [level, first, ...rest] = parts;
   if (!isOnLevel(level)) return entry;
-  const given = { [PUBLIC_EXPORTS_OPTION]: publicExports };
-  return [level, typeof first === 'object' ? { ...first, ...given } : given, ...rest];
+  return [level, typeof first === 'object' ? { ...first, ...options } : options, ...rest];
 }
 
 export function changedSet({
@@ -73,14 +75,26 @@ export function changedSet({
   local,
   blocks,
   publicExports,
+  pagePaths,
 }: ChangedSources): readonly Linter.Config[] {
-  const given =
+  const givenPublicExports =
     publicExports !== undefined && Object.keys(publicExports).length > 0
       ? publicExports
       : undefined;
-  const takers = new Set([...declaring(OURS, ours), ...declaring(LOCAL, local)]);
+  const givenPagePaths = pagePaths !== undefined && pagePaths.length > 0 ? pagePaths : undefined;
+  const declaringOf = (option: string): ReadonlySet<string> =>
+    new Set([...declaring(OURS, ours, option), ...declaring(LOCAL, local, option)]);
+  const publicExportsTakers = declaringOf(PUBLIC_EXPORTS_OPTION);
+  const pagePathsTakers = declaringOf(PAGE_PATHS_OPTION);
   const entryOf = (id: string, entry: Linter.RuleEntry): Linter.RuleEntry =>
-    given !== undefined && takers.has(id) ? withPublicExports(entry, given) : entry;
+    withOptions(entry, {
+      ...(givenPublicExports !== undefined && publicExportsTakers.has(id)
+        ? { [PUBLIC_EXPORTS_OPTION]: givenPublicExports }
+        : {}),
+      ...(givenPagePaths !== undefined && pagePathsTakers.has(id)
+        ? { [PAGE_PATHS_OPTION]: givenPagePaths }
+        : {}),
+    });
   return [
     { plugins: { [OURS]: ours, [LOCAL]: local }, linterOptions: { noInlineConfig: false } },
     ...blocks.map(({ files, rules }) => ({

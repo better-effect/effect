@@ -63,6 +63,11 @@ export interface GitPort {
   status: (cwd: string) => Op<readonly string[], GitError>;
   ignored: (cwd: string) => Op<readonly string[], GitError>;
   strayStatus: (cwd: string) => Op<string, GitError>;
+  ignoredIn: (
+    cwd: string,
+    paths: readonly string[],
+    folded?: boolean,
+  ) => Op<readonly string[], GitError>;
   diffCached: (cwd: string, paths?: readonly string[]) => Op<string, GitError>;
   diffWorking: (cwd: string, paths?: readonly string[]) => Op<string, GitError>;
   operationIn: (cwd: string) => Op<string | undefined, GitError>;
@@ -83,7 +88,7 @@ export interface GitPort {
   readGitFile: (cwd: string, name: string) => Op<string | undefined, GitError>;
   writeGitFile: (cwd: string, name: string, text: string) => Op<void, GitError>;
   restorePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
-  applyPatch: (cwd: string, patch: string) => Op<void, GitError>;
+  applyPatch: (cwd: string, patch: string, reverse?: boolean) => Op<void, GitError>;
   commitStaged: (cwd: string, message: string) => Op<void, GitError>;
   changedPaths: (cwd: string) => Op<readonly ChangedPath[], GitError>;
   stagePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
@@ -109,6 +114,7 @@ export interface GitPort {
   readWorktreeInstance: (path: string) => Op<string | undefined, GitError>;
   processesIn: (path: string) => Op<readonly ProcessEntry[], GitError>;
   removeWorktree: (path: string, force: boolean) => Op<void, GitError>;
+  moveWorktree: (from: string, to: string) => Op<void, GitError>;
   merge: (cwd: string, ref: string, mode: MergeMode) => Op<'merged' | 'conflict', GitError>;
   countCommits: (cwd: string, range: string) => Op<number, GitError>;
   ownCommits: (cwd: string, base: string) => Op<readonly string[], GitError>;

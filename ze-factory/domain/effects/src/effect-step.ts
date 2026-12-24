@@ -15,7 +15,7 @@ import type { Unreadable } from './effect-unreadable.ts';
 import { entryFor, patchSlot } from '@better-effect/zf-state';
 import { appendLedger, dropIntent } from './ledger-safe.ts';
 import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
-import { ownershipGate, readOwner } from './effect-own.ts';
+import { ownershipGate, readOwner, unknownCauseOf } from './effect-own.ts';
 import { guardOf } from './effect-guard.ts';
 import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
@@ -235,7 +235,7 @@ function usedUp(
       return {
         kind: 'failed-no-write',
         index: s.index,
-        cause: cls,
+        cause: unknownCauseOf(gate, cls),
         retry,
         stop: undefined,
         ...more,
@@ -311,6 +311,11 @@ function givenOf(s: Step): ResultEffect {
   return s.i.result.effects[s.index] ?? s.effect;
 }
 
+function intentReceiptOf(s: Step): Receipt {
+  const plan = s.i.push;
+  return s.effect.kind === 'push' && plan?.kind === 'gated' ? { head: plan.sha } : {};
+}
+
 function writeStep(
   s: Step,
   g: Gathered,
@@ -329,7 +334,7 @@ function writeStep(
         phase: 'intent',
         kind: effect.kind,
         at,
-        receipt: {},
+        receipt: intentReceiptOf(s),
         sig,
         ...(bodySig === undefined ? {} : { bodySig }),
       }),

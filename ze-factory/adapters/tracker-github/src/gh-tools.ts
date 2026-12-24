@@ -4,6 +4,7 @@ import { parseJson } from '@better-effect/tools-io';
 import type { AuthorTrust } from '@better-effect/tools-pick';
 import { TrackerError } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
+import type { CallPriority } from '@better-effect/zf-ports';
 import { toComment } from './author-decode.ts';
 import { decodeAll, linesOf, unreadable } from './tracker-decode.ts';
 
@@ -12,6 +13,9 @@ export const BODY_FILE = '{body-file}';
 export interface GhRunOptions {
   readonly write: boolean;
   readonly body?: string;
+  readonly pageRows?: number;
+  readonly priority?: CallPriority;
+  readonly partial?: boolean;
 }
 export type GhRun = (args: readonly string[], options: GhRunOptions) => Op<string, TrackerError>;
 
@@ -40,12 +44,14 @@ export interface GhTools {
     args: readonly string[],
     decode: (lines: readonly unknown[]) => readonly A[] | undefined,
     refuse?: (lines: readonly unknown[]) => string | undefined,
+    pageRows?: number,
   ) => Op<readonly A[], TrackerError>;
   readonly pagedRows: <A>(
     what: string,
     path: string,
     decode: (lines: readonly unknown[]) => readonly A[] | undefined,
     filter?: string,
+    pageRows?: number,
   ) => Op<readonly A[], TrackerError>;
   readonly commentsOf: (
     n: number,
@@ -59,6 +65,31 @@ interface Recovered<A> {
 }
 
 const NUMBER_AT_END: Readonly<RegExp> = Object.freeze(/\/(\d+)\s*$/u);
+const MILLIS: Readonly<RegExp> = Object.freeze(/\.\d+Z$/u);
+export const COMMENT_PAGE = 100;
+export const PAGE_LIMIT = 1000;
+export const SINCE_STEP_MS = 300_000;
+
+export function steppedSince(since: string | undefined): string | undefined {
+  if (since === undefined) return undefined;
+  const at = Date.parse(since);
+  if (!Number.isFinite(at)) return since;
+  const stepped = new Date(at - (at % SINCE_STEP_MS)).toISOString().replace(MILLIS, 'Z');
+  return Date.parse(stepped) === at ? since : stepped;
+}
+
+export function updatedSince(
+  comments: readonly TrackerComment[],
+  since: string | undefined,
+): readonly TrackerComment[] {
+  const at = since === undefined ? Number.NaN : Date.parse(since);
+  if (!Number.isFinite(at)) return comments;
+  return comments.filter((comment) => Date.parse(comment.updatedAt) >= at);
+}
+
+export function pagePath(path: string, page: number): string {
+  return page === 1 ? path : `${path}&page=${String(page)}`;
+}
 
 export function trimmed(output: string): string {
   return output.trim();
@@ -122,9 +153,10 @@ export function ghTools(context: GhContext): GhTools {
       const value = parsed.kind === 'ok' ? decode(parsed.value) : undefined;
       return value === undefined ? ctx.fail(unreadable(what, false)) : value;
     });
-  const rows: GhTools['rows'] = (what, args, decode, refuse) =>
+  const rows: GhTools['rows'] = (what, args, decode, refuse, pageRows) =>
     op<{ errors: TrackerError }>('tracker-rows')(async (ctx) => {
-      const lines = linesOf(await ctx.use(read(args)));
+      const options = pageRows === undefined ? { write: false } : { write: false, pageRows };
+      const lines = linesOf(await ctx.use(run(args, options)));
       const refused = lines === undefined ? undefined : refuse?.(lines);
       if (refused !== undefined) {
         return ctx.fail(
@@ -139,13 +171,29 @@ export function ghTools(context: GhContext): GhTools {
       const value = lines === undefined ? undefined : decode(lines);
       return value ?? ctx.fail(unreadable(what, false));
     });
-  const pagedRows: GhTools['pagedRows'] = (what, path, decode, filter = '.[]') =>
-    rows(what, ['api', '--paginate', path, '--jq', filter], decode);
-  const commentsOf: GhTools['commentsOf'] = (n, since) => {
-    const from = since === undefined ? '' : `since=${since}&`;
-    const path = `${api}/issues/${String(n)}/comments?${from}per_page=100`;
-    return pagedRows('comments', path, (lines) => decodeAll(lines, (row) => toComment(row, trust)));
-  };
+  const pagedRows: GhTools['pagedRows'] = (what, path, decode, filter, pageRows) =>
+    rows(what, ['api', '--paginate', path, '--jq', filter ?? '.[]'], decode, undefined, pageRows);
+  const commentsOf: GhTools['commentsOf'] = (n, since) =>
+    op<{ errors: TrackerError }>('comments-of')(async (ctx) => {
+      const step = steppedSince(since);
+      const from = step === undefined ? '' : `since=${step}&`;
+      const path = `${api}/issues/${String(n)}/comments?${from}per_page=${String(COMMENT_PAGE)}`;
+      const comments: TrackerComment[] = [];
+      for (let page = 1; page <= PAGE_LIMIT; page += 1) {
+        const rowsOfPage = await ctx.use(
+          rows('comments', ['api', pagePath(path, page), '--jq', '.[]'], (lines) =>
+            decodeAll(lines, (row) => toComment(row, trust)),
+          ),
+        );
+        comments.push(...rowsOfPage);
+        if (rowsOfPage.length < COMMENT_PAGE) {
+          return since === step ? comments : updatedSince(comments, since);
+        }
+      }
+      return ctx.fail(
+        unreadable(`comments of ${String(n)}: more than ${String(PAGE_LIMIT)} pages`, false),
+      );
+    });
   const headOf: GhTools['headOf'] = (pr) =>
     op<{ errors: TrackerError }>('head-of')(async (ctx) => {
       const sha = (

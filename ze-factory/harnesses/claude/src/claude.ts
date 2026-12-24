@@ -19,6 +19,7 @@ import { claudeTarget, claudeTelemetry } from './otel/index.ts';
 import { CLAUDE_BINARY } from './binary.ts';
 import { claudeBare } from './bare.ts';
 import { claudeSettingsPath } from './settings-path.ts';
+import { CLAUDE_INPUT_BOX } from './input-box.ts';
 
 export const CLAUDE_DOCS = 'https://code.claude.com/docs/en/setup';
 export const CLAUDE_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -203,6 +204,7 @@ export const claudeHarness: HarnessFactory = (host) =>
     denyPrompts: CLAUDE_DENY_PROMPTS,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
+    inputBox: CLAUDE_INPUT_BOX,
     sandbox: 'none',
     telemetry: claudeTarget,
     usage: claudeTelemetry,

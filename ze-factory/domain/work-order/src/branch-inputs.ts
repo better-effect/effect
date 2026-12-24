@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
@@ -9,7 +10,7 @@ export const PULL_WHAT =
   'The PR of the issue branch: `found` true with its number, state, draft flag, branch and head, or `found` false with the time of the search (`searchedAt`) and the PR that ended (`endedPull`), when there is one. A false answer is the answer of the tracker: search again only after the branch changed.';
 export const BRANCH_FILE = 'branch.md';
 export const BRANCH_WHAT =
-  'The issue branch on the remote: the pushed head, how many commits it is ahead of and behind `origin/main`, its commits and its changed files. When no remote branch exists, the file says that nothing is pushed.';
+  'The issue branch on the remote: the pushed head, how many commits it is ahead of and behind `origin/main`, its commits and its changed files. When no remote branch exists, the file says that nothing is pushed. It always names the sha of `origin/main`.';
 export const BRANCH_LIMIT = 50;
 const JSON_INDENT = 2;
 
@@ -73,24 +74,29 @@ function commitsOf(commits: readonly string[]): string {
 
 export function branchText(facts: BranchFacts): string {
   const title = `# Branch ${facts.branch}\n\n`;
-  if (facts.error !== undefined) return `${title}not readable: ${facts.error}\n`;
+  const main = `origin/main: ${facts.base ?? 'unknown'}\n`;
+  if (facts.error !== undefined) return `${title}not readable: ${facts.error}\n${main}`;
   if (facts.head === undefined) {
-    return `${title}No remote branch \`${facts.branch}\`: nothing is pushed.\n`;
+    return `${title}No remote branch \`${facts.branch}\`: nothing is pushed.\n${main}`;
   }
-  const base = facts.base ?? 'unknown';
   return [
     title,
     `Pushed head: ${facts.head}\n`,
-    `origin/main: ${base}\n`,
+    main,
     `Ahead of origin/main: ${countText(facts.ahead)}. Behind: ${countText(facts.behind)}.\n\n`,
     `## Commits of the branch, newest first\n\n${commitsOf(facts.commits)}\n\n`,
     `## Changed files against main\n\n${listOf(facts.files)}\n`,
   ].join('');
 }
 
+export type RemoteHead =
+  | { readonly ok: true; readonly value: string | undefined }
+  | { readonly ok: false; readonly detail: string };
+
 export interface BranchRead {
   readonly mainClone: string;
   readonly branch: string;
+  readonly remote?: RemoteHead;
 }
 
 export function readBranch(
@@ -100,24 +106,29 @@ export function readBranch(
 ): Op<BranchFacts> {
   return op('read-branch')(async (ctx) => {
     const { branch } = input;
+    const main = await ctx.use(attemptGit(git.revParse('origin/main', input.mainClone)));
+    const base = main.ok ? main.value : undefined;
     const none: BranchFacts = {
       branch,
       head: undefined,
-      base: undefined,
+      base,
       ahead: 0,
       behind: 0,
       commits: [],
       files: [],
     };
-    const remote = await ctx.use(attemptGit(git.remoteHead(branch)));
+    const remote = input.remote ?? (await ctx.use(attemptGit(git.remoteHead(branch))));
     if (!remote.ok) return { ...none, error: remote.detail };
     if (remote.value === undefined) return none;
     const ahead = `origin/main..origin/${branch}`;
     const behind = `origin/${branch}..origin/main`;
-    const base = await ctx.use(attemptGit(git.revParse('origin/main', input.mainClone)));
-    const up = await ctx.use(attemptGit(git.countCommits(input.mainClone, ahead)));
-    const down = await ctx.use(attemptGit(git.countCommits(input.mainClone, behind)));
-    const log = await ctx.use(attemptGit(git.log(input.mainClone, ahead)));
+    const { up, down, log } = await ctx.use(
+      all({
+        up: attemptGit(git.countCommits(input.mainClone, ahead)),
+        down: attemptGit(git.countCommits(input.mainClone, behind)),
+        log: attemptGit(git.log(input.mainClone, ahead)),
+      }),
+    );
     const head = remote.value;
     if (!up.ok) return { ...none, head, error: up.detail };
     if (!down.ok) return { ...none, head, error: down.detail };
@@ -125,7 +136,7 @@ export function readBranch(
     return {
       branch,
       head,
-      base: base.ok ? base.value : undefined,
+      base,
       ahead: up.value,
       behind: down.value,
       commits: log.value,

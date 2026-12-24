@@ -9,6 +9,7 @@ import type {
   GitTimes,
   HarnessID,
   RetentionConfig,
+  GhBudgetConfig,
   StartPlan,
 } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
@@ -44,12 +45,12 @@ export interface PhaseOne {
   readonly plugins: readonly HarnessPlugin[];
 }
 
-export function withLogin<A>(
-  make: (repository: string, trustedLogins: readonly string[]) => A,
+export function withLogin<A, R extends readonly unknown[]>(
+  make: (repository: string, trustedLogins: readonly string[], ...rest: R) => A,
   login: string,
-): (repository: string, trustedLogins: readonly string[]) => A {
-  return (repository, trustedLogins) =>
-    make(repository, withOwnLogin({ trustedLogins }, login).trustedLogins);
+): (repository: string, trustedLogins: readonly string[], ...rest: R) => A {
+  return (repository, trustedLogins, ...rest) =>
+    make(repository, withOwnLogin({ trustedLogins }, login).trustedLogins, ...rest);
 }
 
 export function reportOf(
@@ -109,6 +110,7 @@ export function trackerInputOf(
   repository: string,
   trustedLogins: readonly string[],
   timeoutMs?: number,
+  budget?: GhBudgetConfig,
 ): TrackerInput {
   return {
     repository,
@@ -116,8 +118,10 @@ export function trackerInputOf(
     command: ['gh'],
     remoteRefs: parts.remoteRefs,
     bodyFolder: path.join(parts.home, HOME_FILES.bodies),
+    etagFile: path.join(parts.home, HOME_FILES.etags),
     exec: parts.exec,
     ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
+    ...(budget === undefined ? {} : { budget }),
   };
 }
 

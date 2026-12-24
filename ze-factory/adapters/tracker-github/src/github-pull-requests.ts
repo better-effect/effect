@@ -1,25 +1,13 @@
-import { all } from '@better-effect/core';
-import { op, settle } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { EndedPull, TrackerError } from '@better-effect/zf-model';
-import { modelOfMessage } from '@better-effect/zf-model';
 import type { PullRequestPort } from '@better-effect/zf-ports';
 import type { ListedPull } from './airlocks/tracker-decode.ts';
-import { toComment, toReview } from './author-decode.ts';
 import { failedLogOf } from './failed-log.ts';
+import { graphFirstPull } from './pull-read.ts';
 import { githubReviewThreads } from './github-review-threads.ts';
 import { BODY_FILE, ghTools, numberAtEnd, recovering, restIDOf, trimmed } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
-import {
-  decodeAll,
-  toChecks,
-  toCommit,
-  toListedPull,
-  toPull,
-  toPullLabels,
-  toStatuses,
-  toThreadID,
-  unreadable,
-} from './tracker-decode.ts';
+import { decodeAll, toListedPull, toPullLabels, toThreadID, unreadable } from './tracker-decode.ts';
 
 export const FAILED_LOG_LINES = 400;
 export const OPEN_OWN_FILTER = '[.[] | select(.isCrossRepository == false)][0].number';
@@ -56,68 +44,9 @@ function threadsQuery(owner: string, name: string, pr: number): string {
 
 export function githubPullRequests(context: GhContext): PullRequestPort {
   const { repository, trust } = context;
-  const {
-    api,
-    owner,
-    name,
-    read,
-    call,
-    withBody,
-    done,
-    decoded,
-    rows,
-    pagedRows,
-    commentsOf,
-    headOf,
-  } = ghTools(context);
-  const pull: PullRequestPort['pull'] = (n) =>
-    op<{ errors: TrackerError }>('pull')(async (ctx) => {
-      const [base, reviews, reviewComments, commits] = await ctx.use(
-        all([
-          decoded('pull', ['api', `${api}/pulls/${String(n)}`], (row) => toPull(row, trust)),
-          pagedRows('reviews', `${api}/pulls/${String(n)}/reviews?per_page=100`, (lines) =>
-            decodeAll(lines, (row) => toReview(row, trust)),
-          ),
-          pagedRows('review comments', `${api}/pulls/${String(n)}/comments?per_page=100`, (lines) =>
-            decodeAll(lines, (row) => toComment(row, trust)),
-          ),
-          settle(
-            pagedRows(
-              'commits',
-              `${api}/pulls/${String(n)}/commits?per_page=100`,
-              (lines) => decodeAll(lines, toCommit),
-              '.[] | {message: .commit.message, parents: (.parents | length)}',
-            ),
-          ),
-        ]),
-      );
-      const [checks, statuses] = await ctx.use(
-        all([
-          pagedRows(
-            'checks',
-            `${api}/commits/${base.headSha}/check-runs?per_page=100`,
-            toChecks,
-            '.check_runs[]',
-          ),
-          pagedRows(
-            'commit statuses',
-            `${api}/commits/${base.headSha}/status?per_page=100`,
-            toStatuses,
-            '.statuses[]',
-          ),
-        ]),
-      );
-      const newest =
-        commits.kind === 'ok' ? commits.value.findLast((commit) => !commit.merge) : undefined;
-      const workModel = newest === undefined ? undefined : modelOfMessage(newest.message);
-      return {
-        ...base,
-        checks: [...checks, ...statuses],
-        reviews,
-        reviewComments,
-        ...(workModel === undefined ? {} : { workModel }),
-      };
-    });
+  const { api, owner, name, read, call, withBody, done, decoded, rows, commentsOf, headOf } =
+    ghTools(context);
+  const pull = graphFirstPull(context);
   const openPullOf: PullRequestPort['openPullOf'] = (branch) =>
     op<{ errors: TrackerError }>('open-pull-of')(async (ctx) => {
       const listed = trimmed(
