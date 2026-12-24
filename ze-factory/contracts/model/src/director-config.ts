@@ -110,6 +110,7 @@ export interface BaseFollowConfig {
   readonly follow: boolean;
   readonly maxLagHours: number;
   readonly installOnMove: boolean;
+  readonly selfUpdateDrainMinutes?: number;
 }
 export interface RunnerTuning {
   readonly breakers: BreakerConfig;

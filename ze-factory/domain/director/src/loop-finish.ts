@@ -5,6 +5,7 @@ import type { Op } from '@better-effect/kernel';
 import { withOrder } from '@better-effect/zf-model';
 import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
+import { clearFinishWait, noteFinishWait } from './finish-retry.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { madeOf, noteBase, standHealed } from './loop-base.ts';
 import { dropBeat, noteFinished, pushLedger, startBeatFor } from './loop-memory.ts';
@@ -212,6 +213,8 @@ export function routeFinish(
   stuck: StuckReason | undefined,
 ): Step {
   return op<{ errors: StateError }>('slot-route-finish')(async (task) => {
+    if (result.kind === 'wait') noteFinishWait(memory, slot, context.deps.clock.now());
+    else clearFinishWait(memory, slot);
     switch (result.kind) {
       case 'finished':
         noteFinished(memory, slot, result);

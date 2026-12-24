@@ -153,12 +153,16 @@ export function summaryOf(run: RunView, status: string, now: number): string {
   return `#${String(run.issue)} ${run.state} ${status} ${String(minutes)}m`;
 }
 
+function wrote(input: WatchInput): boolean {
+  return input.result === 'this-run' || input.result === 'unreadable';
+}
+
 function stuck(cause: StuckReason, memory: WatchMemory): Observed {
   return { decision: { kind: 'stuck', cause }, memory };
 }
 
 function idleObserved(run: RunView, input: WatchInput, memory: WatchMemory): Observed | undefined {
-  if (input.result === 'this-run' || input.result === 'unreadable') {
+  if (wrote(input)) {
     return { decision: { kind: 'turn-ended' }, memory };
   }
   const waited = input.now - Math.max(memory.statusSince, run.promptSentAt) >= IDLE_GRACE_MS;
@@ -223,7 +227,7 @@ function errorObserved(input: WatchInput, memory: WatchMemory): Observed {
   const { telemetry } = input;
   const known = telemetry === 'no-data' ? undefined : providerObserved(telemetry, memory);
   if (known !== undefined) return known;
-  if (input.result === 'this-run' || input.result === 'unreadable') {
+  if (wrote(input)) {
     return { decision: { kind: 'turn-ended' }, memory };
   }
   return {
@@ -259,6 +263,9 @@ function statusObserved(
     case 'error':
       return errorObserved(input, memory);
     case 'unknown':
+      if (wrote(input)) {
+        return { decision: { kind: 'turn-ended' }, memory };
+      }
       return input.now - memory.statusSince > limits.silence
         ? stuck('unknown-state', memory)
         : {
