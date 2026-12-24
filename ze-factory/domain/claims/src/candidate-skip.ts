@@ -2,6 +2,7 @@ import type { Pick } from '@better-effect/tools-pick';
 import { skipOf } from '@better-effect/zf-model';
 import type { Skip, SkipCode, SlotRecord } from '@better-effect/zf-model';
 import type { Deferral } from './candidate-check.ts';
+import { RESERVED } from './candidate-order.ts';
 import type { HoldCheck } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { countSkip } from './slot-pass.ts';
@@ -31,6 +32,10 @@ export function noteOnce(ports: CandidatePorts, key: string, say: () => void): v
   say();
 }
 
+function saidKey(line: Pick, skip: Skip): string {
+  return `${String(line.number)}:${skip.code}:${skip.why}`;
+}
+
 export function skipped(
   ports: CandidatePorts,
   slot: SlotRecord,
@@ -42,8 +47,36 @@ export function skipped(
     event: 'line-skipped',
     detail: { issue: line.number, why: skip.why, code: skip.code },
   });
+  ports.memory.skipSaid.add(saidKey(line, skip));
   countSkip(ports.memory, slot.slot, skip.code);
   return { kind: 'next' };
+}
+
+export function skippedQuiet(
+  ports: CandidatePorts,
+  slot: SlotRecord,
+  line: Pick,
+  skip: Skip,
+): { readonly kind: 'next' } {
+  if (skip.why === RESERVED || ports.memory.skipSaid.has(saidKey(line, skip))) {
+    countSkip(ports.memory, slot.slot, skip.code);
+    return { kind: 'next' };
+  }
+  return skipped(ports, slot, line, skip);
+}
+
+export function skippedStop(
+  ports: CandidatePorts,
+  told: Set<string>,
+  stop: { readonly slot: SlotRecord; readonly line: Pick; readonly skip: Skip },
+): { readonly kind: 'next' } {
+  const { slot, line, skip } = stop;
+  if (told.has(slot.slot)) {
+    countSkip(ports.memory, slot.slot, skip.code);
+    return { kind: 'next' };
+  }
+  told.add(slot.slot);
+  return skipped(ports, slot, line, skip);
 }
 
 export function heldEvent(

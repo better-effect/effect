@@ -106,6 +106,7 @@ export interface GitPort {
   checkoutDetached: (cwd: string, sha: string) => Op<void, GitError>;
   standOn: (ref: string) => Op<string, GitError>;
   revParse: (ref: string, cwd?: string) => Op<string | undefined, GitError>;
+  mergeBase: (cwd: string, ref: string) => Op<string | undefined, GitError>;
   showFile: (ref: string, path: string) => Op<string | undefined, GitError>;
   changedFiles: (
     from: string,

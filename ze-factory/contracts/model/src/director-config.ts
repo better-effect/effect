@@ -1,6 +1,7 @@
 import type { IntakeConfig } from './intake-config.ts';
 import type { StartChecksConfig } from './start-checks-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
+import type { FlowConfig } from './flow-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
@@ -11,6 +12,7 @@ import type { OrderSpeedConfig } from './order-speed-config.ts';
 import type { SessionChecksConfig } from './session-check.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
 import type { DetachedJobsConfig } from './detached-jobs-config.ts';
+import type { ClaimWalkConfig } from './claim-walk-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 
@@ -240,6 +242,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly permissionPrompts: PermissionPromptsConfig;
   readonly warmStart: WarmStartConfig;
   readonly decide: DecideConfig;
+  readonly claimWalk?: ClaimWalkConfig;
   readonly finishTail?: FinishTailConfig;
   readonly detachedJobs?: DetachedJobsConfig;
   readonly intake?: IntakeConfig;
@@ -248,6 +251,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly orderSpeed?: OrderSpeedConfig;
+  readonly flow?: FlowConfig;
   readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
