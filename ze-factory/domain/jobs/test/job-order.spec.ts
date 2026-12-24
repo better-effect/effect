@@ -582,4 +582,25 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     const done = await writeJobOrder(broken, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG })({});
     expect(done.kind).toBe('failure');
   });
+
+  it('[JOR-49] eventsTail gives the same 50 newest values as a full parse, with broken, blank and CRLF lines between them (valid, invalid, exceptional)', () => {
+    const rowOf = (at: number): string => {
+      if (at % 7 === 0) return '{broken';
+      return at % 11 === 0 ? '  ' : JSON.stringify({ at });
+    };
+    const rows = Array.from({ length: 400 }, (_x, at) => rowOf(at));
+    const all = rows.flatMap((row, at) => (row.startsWith('{"at"') ? [{ at }] : []));
+    const text = `${rows.join('\r\n')}\n\n`;
+    expect(eventsTail(text, 50)).toStrictEqual(all.slice(-50));
+    expect(eventsTail(text, 5000)).toStrictEqual(all);
+  });
+
+  it('[JOR-50] eventsTail of no text, a count of 0, a negative count or only blank lines gives nothing, and a text with no newline gives its one line (exceptional)', () => {
+    expect(eventsTail(undefined, 50)).toStrictEqual([]);
+    expect(eventsTail('{"at":1}\n{"at":2}\n', 0)).toStrictEqual([]);
+    expect(eventsTail('{"at":1}\n', -3)).toStrictEqual([]);
+    expect(eventsTail('\n\n \n', 50)).toStrictEqual([]);
+    expect(eventsTail('{"at":1}', 50)).toStrictEqual([{ at: 1 }]);
+    expect(eventsTail('{"at":1}\n{"at":2}', 1)).toStrictEqual([{ at: 2 }]);
+  });
 });

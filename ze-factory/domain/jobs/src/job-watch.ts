@@ -3,7 +3,9 @@ import type { Op } from '@better-effect/kernel';
 import { RUN_FILES, tried } from '@better-effect/zf-model';
 import type { ResultInvalid, StateError, RunRecord } from '@better-effect/zf-model';
 import {
+  BLOCKED_PASS_MS,
   MAX_JOB_NUDGES,
+  MINUTE_MS,
   RESULT_PROBLEMS_FILE,
   passLimitMs,
   passStartOf,
@@ -135,6 +137,33 @@ function overLimit(ports: JobPorts, run: RunRecord, minutes: number): boolean {
   return start !== undefined && ports.clock.now() - start >= passLimitMs(minutes);
 }
 
+function blockedFor(ports: JobPorts, input: PassInput, run: RunRecord): number {
+  const now = ports.clock.now();
+  const since = input.memory.blocked.get(run.runId) ?? now;
+  input.memory.blocked.set(run.runId, since);
+  return now - since;
+}
+
+function blocked(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-blocked')(async (ctx) => {
+    const waited = blockedFor(ports, input, run);
+    const dialog =
+      ports.answerDialog === undefined
+        ? undefined
+        : await ctx.use(ports.answerDialog({ slot: input.slot }));
+    if (dialog?.kind !== 'failed' && waited < BLOCKED_PASS_MS) return;
+    ports.log.event({
+      slot: input.slot,
+      runId: run.runId,
+      event: 'job-blocked-dialog',
+      detail: { minutes: Math.round(waited / MINUTE_MS), answered: dialog?.kind ?? null },
+    });
+    input.memory.blocked.delete(run.runId);
+    await ctx.use(escPass(ports, input.slot));
+    await ctx.use(failPass(ports, { ...input, cause: 'blocked-dialog' }));
+  });
+}
+
 function running(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, StateError> {
   return op<{ errors: StateError }>('job-running')(async (ctx) => {
     const record = recordOf(ports, input.slot);
@@ -146,9 +175,12 @@ function running(ports: JobPorts, input: PassInput, run: RunRecord): Op<void, St
       return;
     }
     const view = await ctx.use(ports.observe(input.slot));
+    if (view.kind !== 'blocked') input.memory.blocked.delete(run.runId);
     switch (view.kind) {
       case 'working':
+        return;
       case 'blocked':
+        await ctx.use(blocked(ports, input, run));
         return;
       case 'stuck':
         await ctx.use(escPass(ports, input.slot));

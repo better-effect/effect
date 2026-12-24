@@ -23,7 +23,7 @@ import type {
 } from '@better-effect/zf-ports';
 import { withBudget } from '@better-effect/zf-model';
 import type { StateCell } from '@better-effect/zf-state';
-import type { Claimed } from './claim-types.ts';
+import type { Claimed, MainHeadMemory } from './claim-types.ts';
 
 export const CLAIM_STEP = 'claim-an-item';
 export const CLAIM_WAIT_MS = 2000;
@@ -39,6 +39,7 @@ export interface ClaimPorts {
   readonly retry: RetryBudget;
   readonly leaseMs: number;
   readonly waitOf: (failure: TrackerError, attempt: number) => number;
+  readonly mainHead?: MainHeadMemory;
 }
 
 export type Got<A> =
@@ -120,6 +121,22 @@ export function dependsOnLine(body: string): readonly number[] {
   return [...new Set(numbers)];
 }
 
+const MISSING_TEXT: Readonly<RegExp> = Object.freeze(/not found|could not resolve to an?/iu);
+
+function isMissing(error: TrackerError): boolean {
+  return error.status === 404 || MISSING_TEXT.test(error.message);
+}
+
+function dependencySkipped(
+  ports: ClaimPorts,
+  input: { readonly issue: number; readonly number: number; readonly why: 'missing' | 'cycle' },
+): void {
+  ports.log.event({
+    event: 'dependency-skipped',
+    detail: { issue: input.issue, number: input.number, why: input.why },
+  });
+}
+
 export function repairDependencyGap(
   ports: ClaimPorts,
   issue: number,
@@ -132,10 +149,18 @@ export function repairDependencyGap(
     let added = false;
     for (const number of missing) {
       const read = await ctx.use(tried(ports, () => ports.tracker.issue(number)));
+      if (!read.ok && isMissing(read.error)) {
+        dependencySkipped(ports, { issue, number, why: 'missing' });
+        continue;
+      }
       if (!read.ok) return 'unknown';
       if (read.value.state !== 'open') continue;
       const wrote = await ctx.use(tried(ports, () => ports.tracker.addDependency(issue, number)));
-      if (!wrote.ok || wrote.value === 'cycle') return 'unknown';
+      if (!wrote.ok) return 'unknown';
+      if (wrote.value === 'cycle') {
+        dependencySkipped(ports, { issue, number, why: 'cycle' });
+        continue;
+      }
       added = true;
     }
     return added ? 'added' : 'none';

@@ -11,6 +11,17 @@ export function watchedPaths(config: DirectorConfig): readonly string[] {
     config.repositoryFile,
     config.inputsBeforeExecutionFile,
     config.roundNumberFile,
-    'pnpm-lock.yaml',
   ];
+}
+
+const IGNORED_PARTS: readonly string[] = Object.freeze(['/docs/', '/test/']);
+const IGNORED_ENDS: readonly string[] = Object.freeze(['.spec.ts', '.md']);
+
+export function ignoredChange(config: DirectorConfig, path: string): boolean {
+  if (watchedPaths(config).includes(path)) return false;
+  if (config.selfPaths.every((root) => !path.startsWith(`${root}/`))) return false;
+  return (
+    IGNORED_PARTS.some((part) => path.includes(part)) ||
+    IGNORED_ENDS.some((end) => path.endsWith(end))
+  );
 }

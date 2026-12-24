@@ -6,6 +6,8 @@ import {
   isoOf,
   startedHold,
   vendorHeld,
+  vendorScopeOf,
+  withoutBadHolds,
 } from '@better-effect/zf-model';
 import type { HoldCause, HoldRecord, HoldScope } from '@better-effect/zf-model';
 import { holdsOf } from '@better-effect/zf-state';
@@ -114,6 +116,31 @@ describe('vendor holds: unit tests generated from this BDD description: Given ru
     expect(await driven.until(() => vendorHolds(driven, 'xai').length > 0, 6)).toBe(true);
     expect(vendorHeld(holdsOf(parts.cell.get()), 'openai')).toBe(false);
     expect(vendorHolds(driven, 'openai')).toHaveLength(0);
+    await stopped(driven);
+  });
+
+  it('[ADVH-01] a run of a vendor that models.md names with capitals holds the lower-case scope, and the state that holds it passes the schema, so a restart can read it (valid, exceptional)', async () => {
+    const parts = build(
+      { watchSlot: watchBy(() => waiting('usage-limit')) },
+      sampleState({
+        slots: [
+          running('mbp-worker-1', 'Anthropic', 7),
+          sampleSlot({ slot: SECOND, vendor: 'Z.ai' }),
+        ],
+      }),
+    );
+    const driven = drive(parts);
+    const scope = vendorScopeOf('Anthropic');
+    expect(
+      await driven.until(
+        () => holdsOf(parts.cell.get()).some((record) => record.scope === scope),
+        6,
+      ),
+    ).toBe(true);
+    expect(scope).toBe('vendor:anthropic');
+    expect(withoutBadHolds(parts.cell.get()).dropped).toStrictEqual([]);
+    expect(vendorHeld(holdsOf(parts.cell.get()), 'Anthropic')).toBe(true);
+    expect(vendorHeld(holdsOf(parts.cell.get()), 'Z.ai')).toBe(false);
     await stopped(driven);
   });
 

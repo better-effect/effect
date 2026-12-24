@@ -195,7 +195,7 @@ describe('read-backs: unit tests generated from this BDD description: Given a wr
     expect(result.kind === 'failure' ? result.error.message : '').toContain('circular');
   });
 
-  it('[ADBK-07] a Depends on line that would make a cycle is not repaired and the claim check says unknown (exceptional)', async () => {
+  it('[ADBK-07] a Depends on line that would make a cycle is left out and the claim check says none, so the item is not blocked (exceptional)', async () => {
     const r = rig({
       issues: [sampleIssue({ number: 9, labels: ['stage:red'] })],
     });
@@ -207,7 +207,7 @@ describe('read-backs: unit tests generated from this BDD description: Given a wr
       },
     };
     const answer = await run(repairDependencyGap(cyclic, 7, 'Depends on #9', []));
-    expect(answer).toStrictEqual({ kind: 'ok', value: 'unknown' });
+    expect(answer).toStrictEqual({ kind: 'ok', value: 'none' });
   });
 
   it('[RBK-01] a review of the login with the same body and commit after the claim is found, so a lost answer posts no second review (valid)', async () => {

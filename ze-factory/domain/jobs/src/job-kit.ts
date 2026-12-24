@@ -11,17 +11,23 @@ import type {
 import type { LeaseMemory, LeasePorts } from './job-lease.ts';
 import type { IntakePorts } from './job-intake.ts';
 import type { JobOrderPorts } from './job-order.ts';
-import type { Line, LaunchCause, SendOutcome, EndOutcome } from '@better-effect/zf-sessions';
+import type {
+  DialogOutcome,
+  Line,
+  LaunchCause,
+  SendOutcome,
+  EndOutcome,
+} from '@better-effect/zf-sessions';
 import { leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 
 export const MINUTE_MS = 60_000;
 export const MIN_PASS_MS = 1_800_000;
 export const DRAIN_PASS_MS = 1_800_000;
+export const BLOCKED_PASS_MS = 600_000;
 export const MAX_JOB_NUDGES = 1;
 export const RESULT_PROBLEMS_FILE = 'result-problems.md';
 export const JOB_FAILED_LIMIT = 3;
-export const JOB_CONCURRENCY = 4;
 export const PASS_FACTOR = 3;
 export const MAX_INTERVAL_MINUTES = 1440;
 
@@ -63,6 +69,7 @@ export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
     readonly problemsFile?: string;
   }) => Op<SendOutcome, StateError>;
   readonly observe: (slot: string) => Op<PassView, StateError>;
+  readonly answerDialog?: (input: { readonly slot: string }) => Op<DialogOutcome, StateError>;
   readonly clear: (slot: string, proofText: string) => Op<EndOutcome, StateError>;
   readonly usageOf: (input: JobUsageInput) => Op<Usage>;
   readonly tracePosted: (trace: PostedTrace) => Op<void>;
@@ -105,6 +112,7 @@ export interface JobMemory {
   readonly lease: LeaseMemory;
   readonly running: Set<string>;
   readonly traces: Map<string, JobTraceState>;
+  readonly blocked: Map<string, number>;
 }
 export interface EndInput {
   readonly slot: string;

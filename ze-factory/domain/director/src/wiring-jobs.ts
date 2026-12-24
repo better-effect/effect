@@ -15,6 +15,8 @@ import type { EndOutcome, LaunchDeps, SessionDeps } from '@better-effect/zf-sess
 import type { Steps } from './steps.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 import { afterPosted } from './finish-usage.ts';
+import { SOURCE_CONDITION } from './finish-release.ts';
+import { rowFor } from './loop-telemetry.ts';
 import type { LateDeps } from './finish-usage.ts';
 import { usageOfRun } from './wiring-finish.ts';
 import { tuningOf } from './wiring-tuning.ts';
@@ -44,6 +46,7 @@ function endJob(c: WiringContext, session: SessionDeps, slot: string): Op<EndOut
     );
     const runID = c.cell.get().slots.find((record) => record.slot === slot)?.run?.runId ?? '';
     if (runID === '') return ended;
+    c.memory.watch.delete(runID);
     const path = roomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, runID);
     if (ended === 'needs-person' || ended === 'deferred') {
       keepRoom(c, { slot, path, reason: `the harness did not end: ${ended}` });
@@ -58,8 +61,9 @@ function endJob(c: WiringContext, session: SessionDeps, slot: string): Op<EndOut
 export function passViewOf(outcome: WatchOutcome): PassView {
   switch (outcome.kind) {
     case 'keep':
-    case 'nudge':
       return { kind: 'working' };
+    case 'nudge':
+      return { kind: 'turn-ended' };
     case 'blocked':
       return { kind: 'blocked' };
     case 'turn-ended':
@@ -100,6 +104,25 @@ function jobUsageOf(c: WiringContext, input: JobUsageInput): Op<Usage> {
   });
 }
 
+function observeJob(c: WiringContext, kit: JobKit, slot: string): Op<PassView, StateError> {
+  return op<{ errors: StateError }>('wiring-job-observe')(async (ctx) => {
+    const record = c.cell.get().slots.find((each) => each.slot === slot);
+    const runID = record?.run?.runId;
+    const now = c.deps.clock.now();
+    const outcome = await ctx.use(
+      kit.watch({
+        slot,
+        memory: runID === undefined ? undefined : c.memory.watch.get(runID),
+        telemetry:
+          record === undefined ? 'no-data' : rowFor(c.memory.telemetry, record.agentId, now),
+        now,
+      }),
+    );
+    if (runID !== undefined && outcome.kind !== 'end') c.memory.watch.set(runID, outcome.memory);
+    return passViewOf(outcome);
+  });
+}
+
 export function jobFollowUpOf(input: Parameters<JobPorts['nudge']>[0]): FollowUp {
   return input.problemsFile === undefined
     ? { kind: 'nudge', runId: input.runId, nudge: input.nudge, resultFile: input.resultFile }
@@ -120,8 +143,8 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
       mainClone: c.plan.mainClone,
       home: homeOf(c.deps.env, c.deps.host.userHome),
       jobTasks: c.plan.config.jobTasks,
-      workerReport: ['node', c.deps.tools.worker],
-      otelReport: ['node', c.deps.tools.otel],
+      workerReport: ['node', SOURCE_CONDITION, c.deps.tools.worker],
+      otelReport: ['node', SOURCE_CONDITION, c.deps.tools.otel],
       hostRules: c.core.workerRules,
       ...(c.plan.config.intake === undefined ? {} : { intake: c.plan.config.intake }),
     },
@@ -148,16 +171,7 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
         coreId: c.memory.coreID,
         followUp: jobFollowUpOf(input),
       }),
-    observe: (slot) =>
-      map(
-        kit.watch({
-          slot,
-          memory: undefined,
-          telemetry: 'no-data',
-          now: c.deps.clock.now(),
-        }),
-        passViewOf,
-      ),
+    observe: (slot) => observeJob(c, kit, slot),
     clear: (slot) => endJob(c, kit.session, slot),
     usageOf: (input) => jobUsageOf(c, input),
     tracePosted: (trace) => afterPosted(lateDepsOf(c), trace),

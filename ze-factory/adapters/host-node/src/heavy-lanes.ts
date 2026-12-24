@@ -190,7 +190,7 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
     take: (holder: LaneHolder) =>
       op<{ errors: StateError }>('lanes-take')(async (ctx) => {
         await ctx.use(makeFolder(input.folder, LANE_FOLDER_MODE));
-        if (await ctx.use(loadHolds())) return undefined;
+        if (holder.follows !== true && (await ctx.use(loadHolds()))) return undefined;
         const token = newToken();
         const text = textOf(holder, token);
         for (let lane = 0; lane < input.width; lane += 1) {

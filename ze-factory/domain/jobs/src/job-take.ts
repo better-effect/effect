@@ -6,11 +6,11 @@ import {
   REF_WAIT_MS,
   STANDBY_CHECK_MS,
   VENDOR_LINE,
+  beatHeld,
   dropRun,
   jobRef,
   leaseEnd,
   leaseRecord,
-  readLeases,
   setRun,
   slotMemory,
   slotOf,
@@ -26,6 +26,7 @@ import type {
   TakeDecision,
 } from './job-lease.ts';
 import { confirmLease, postLease } from './job-post.ts';
+import { openLog, readLeases } from './lease-read.ts';
 import { tried } from '@better-effect/zf-model';
 
 const EXPIRY_GRACE_MS = 1000;
@@ -38,6 +39,7 @@ interface TakeInput {
   readonly self: LeaseSelf;
   readonly memory: LeaseMemory;
   readonly now: number;
+  readonly orphanUntil?: string | undefined;
 }
 interface CreateInput extends TakeInput {
   readonly mem: SlotLeaseMemory;
@@ -140,6 +142,12 @@ function publish(ports: LeasePorts, input: CreateInput): Op<LeaseState, StateErr
       await ctx.use(undo(ports, input, undefined));
       return standby(mem, now, 'failed');
     }
+    const leaseUntil = leaseEnd(now);
+    await ctx.use(
+      setRun(ports, self.slot, (run) =>
+        run === null ? null : { ...run, claimCommentId: id, leaseUntil },
+      ),
+    );
     const verdict = await ctx.use(confirmLease(ports, memory, { self, id, issue: log, now }));
     if (verdict === 'held' || verdict === 'vendor') {
       await ctx.use(undo(ports, input, id));
@@ -149,13 +157,7 @@ function publish(ports: LeasePorts, input: CreateInput): Op<LeaseState, StateErr
       await ctx.use(undo(ports, input, id));
       return standby(mem, now, 'failed');
     }
-    const leaseUntil = leaseEnd(now);
-    await ctx.use(
-      setRun(ports, self.slot, (run) =>
-        run === null ? null : { ...run, claimCommentId: id, leaseUntil },
-      ),
-    );
-    mem.lastBeatAt = now;
+    beatHeld(mem, now);
     mem.said = undefined;
     ports.log.say(`${self.slot} holds the ${self.job} lease until ${leaseUntil}`);
     ports.log.event({ slot: self.slot, event: 'job-lease-taken', detail: { id, leaseUntil } });
@@ -189,13 +191,18 @@ export function takeLease(ports: LeasePorts, input: TakeInput): Op<LeaseState, S
   return op<{ errors: StateError }>('lease-take')(async (ctx) => {
     const { self, memory, now } = input;
     const mem = slotMemory(memory, self.slot);
-    const open = await ctx.use(tried(ports.tracker.sweepLog()));
-    if (!open.ok || open.value === undefined) return standby(mem, now, 'no-log');
-    const log = open.value.number;
+    const log = await ctx.use(openLog(ports, memory, now));
+    if (log === undefined) return standby(mem, now, 'no-log');
     const read = await ctx.use(tried(readLeases(ports, memory, [log], now)));
     if (!read.ok) return standby(mem, now, 'no-log');
     const ownLeaseID = slotOf(ports.state, self.slot)?.run?.claimCommentId ?? undefined;
-    const decision = takeDecision({ leases: read.value, self, now, ownLeaseID });
+    const decision = takeDecision({
+      leases: read.value,
+      self,
+      now,
+      ownLeaseID,
+      orphanUntil: input.orphanUntil,
+    });
     if (decision.kind === 'standby') {
       saySandby(ports, self, mem, decision);
       return standby(mem, now, decision.why, waitFor(decision, now));

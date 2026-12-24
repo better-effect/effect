@@ -4,13 +4,15 @@ import { refIsIn } from '@better-effect/zf-claims';
 import type { StateError, RunRecord } from '@better-effect/zf-model';
 import {
   LEASE_BEAT_MS,
+  REF_CHECK_MS,
+  beatHeld,
+  beatUnknown,
   dropRun,
   jobRef,
   leaseEnd,
   lineFor,
   newestLease,
   passStamped,
-  readLeases,
   setRun,
   slotMemory,
   slotOf,
@@ -25,6 +27,7 @@ import type {
   SlotLeaseMemory,
 } from './job-lease.ts';
 import { confirmLease, postLease } from './job-post.ts';
+import { forget, openLog, readLeases } from './lease-read.ts';
 import { tried } from '@better-effect/zf-model';
 
 export interface BeatInput {
@@ -36,8 +39,7 @@ export interface BeatInput {
 }
 
 function unknown(ports: LeasePorts, input: BeatInput): LeaseState {
-  const mem = slotMemory(input.memory, input.self.slot);
-  mem.unknownSince ??= input.now;
+  beatUnknown(slotMemory(input.memory, input.self.slot), input.now);
   ports.log.event({ slot: input.self.slot, event: 'lease-unknown' });
   return { kind: 'unknown' };
 }
@@ -72,7 +74,8 @@ function moveLease(
         run === null ? null : { ...run, issue: moved.log, claimCommentId: id, leaseUntil },
       ),
     );
-    slotMemory(memory, self.slot).lastBeatAt = now;
+    forget(memory);
+    beatHeld(slotMemory(memory, self.slot), now);
     ports.log.event({
       slot: self.slot,
       event: 'job-lease-moved',
@@ -99,9 +102,8 @@ type Seen =
 
 function seeOwn(ports: LeasePorts, input: BeatInput, rec: RunRecord): Op<Seen> {
   return op('lease-see')(async (ctx): Promise<Seen> => {
-    const open = await ctx.use(tried(ports.tracker.sweepLog()));
-    if (!open.ok || open.value === undefined) return { kind: 'unread' };
-    const log = open.value.number;
+    const log = await ctx.use(openLog(ports, input.memory, input.now));
+    if (log === undefined) return { kind: 'unread' };
     const read = await ctx.use(tried(readLeases(ports, input.memory, [log, rec.issue], input.now)));
     return read.ok
       ? { kind: 'seen', log, newest: newestLease(read.value, input.self.job) }
@@ -125,13 +127,15 @@ function editBeat(
       tried(ports.tracker.editComment(own.id, lineFor(self, { leaseUntil, run: own.run }))),
     );
     if (!edited.ok) return unknown(ports, input);
-    await ctx.use(keepRef(ports, self));
+    const mem = slotMemory(memory, self.slot);
+    if (mem.refCheckedAt === undefined || now - mem.refCheckedAt >= REF_CHECK_MS) {
+      mem.refCheckedAt = now;
+      await ctx.use(keepRef(ports, self));
+    }
     await ctx.use(
       setRun(ports, self.slot, (held) => (held === null ? null : { ...held, leaseUntil })),
     );
-    const mem = slotMemory(memory, self.slot);
-    mem.lastBeatAt = now;
-    mem.unknownSince = undefined;
+    beatHeld(mem, now);
     return { kind: 'held', leaseUntil };
   });
 }
@@ -167,15 +171,16 @@ export function beatLease(ports: LeasePorts, input: BeatInput): Op<LeaseState, S
 
 function endOwn(
   ports: LeasePorts,
-  input: { readonly self: LeaseSelf; readonly now: number },
+  input: { readonly self: LeaseSelf; readonly memory: LeaseMemory; readonly now: number },
   own: { readonly id: number; readonly run: string | undefined },
 ): Op<ReleaseResult, StateError> {
   return op<{ errors: StateError }>('lease-end-own')(async (ctx): Promise<ReleaseResult> => {
-    const { self, now } = input;
+    const { self, memory, now } = input;
     const line = lineFor(self, { leaseUntil: leaseEnd(now, 0), run: own.run });
     const edited = await ctx.use(tried(ports.tracker.editComment(own.id, line)));
     if (!edited.ok) return 'failed';
     await ctx.use(tried(ports.tracker.deleteRef(jobRef(self.job))));
+    forget(memory);
     await ctx.use(dropRun(ports, self.slot));
     ports.log.event({ slot: self.slot, event: 'job-lease-released', detail: { id: own.id } });
     return 'released';
@@ -190,7 +195,7 @@ export function releaseLease(
     const { self, memory, now } = input;
     const rec = slotOf(ports.state, self.slot)?.run;
     if (rec?.state !== 'job') return 'none';
-    memory.reads = undefined;
+    forget(memory);
     const read = await ctx.use(tried(readLeases(ports, memory, [rec.issue], now)));
     if (!read.ok) return 'failed';
     const newest = newestLease(read.value, self.job);

@@ -311,6 +311,23 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     expect(valueOf(await runOp(make('long').take(holder('two'))))?.lane).toBe(1);
   });
 
+  it('[HLN-14B] a long job that follows another job of its slot takes a lane while the machine is busy, and a long job that does not follow waits (valid, invalid)', async () => {
+    const lanes = fileLanes({
+      folder: lanesFolder,
+      width: 2,
+      group: 'long',
+      pid: OWN_PID,
+      isAlive: (candidate) => alive.includes(candidate),
+      clock: fakeClock({ now: NOW }),
+      staleMs: STALE_MS,
+      busy: () => true,
+    });
+    expect(valueOf(await runOp(lanes.take({ ...holder(), follows: false })))).toBeUndefined();
+    const taken = valueOf(await runOp(lanes.take({ ...holder(), follows: true })));
+    expect(taken?.lane).toBe(0);
+    expect(laneRecord(0)['follows']).toBe(true);
+  });
+
   it('[HLN-15] a lane input with no busy check takes a lane as before (valid)', async () => {
     const taken = await take();
     expect(taken?.lane).toBe(0);
