@@ -1,6 +1,7 @@
-import { isBoolean, isRecord, propertyOf } from '@better-effect/kernel/guards';
+import { isBoolean, propertyOf } from '@better-effect/kernel/guards';
 import { DEFAULT_ORDER_SPEED } from '@better-effect/zf-model';
 import type { OrderSpeedConfig } from '@better-effect/zf-model';
+import { sectionRecordIn } from './cli-config-section.ts';
 import { wholeIn } from './cli-config-tuning.ts';
 
 const KEY = 'orderSpeed';
@@ -27,12 +28,8 @@ export function orderSpeedIn(
   root: unknown,
   problems: string[],
 ): { readonly orderSpeed?: OrderSpeedConfig } {
-  if (!isRecord(root) || !Object.hasOwn(root, KEY)) return {};
-  const section = root[KEY];
-  if (!isRecord(section)) {
-    problems.push(KEY);
-    return {};
-  }
+  const section = sectionRecordIn(root, KEY, problems);
+  if (section === undefined) return {};
   return {
     orderSpeed: {
       nextQuestionCacheMs: millisecondsIn(section, problems),

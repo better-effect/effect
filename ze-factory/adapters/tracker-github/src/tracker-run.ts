@@ -15,6 +15,7 @@ import { prepare, settleAnswer } from './gh-conditional.ts';
 import type { Prepared, Settled } from './gh-conditional.ts';
 import type { GhRate } from './gh-answer.ts';
 import { etagMemory } from './etag-memory.ts';
+import { graphDataOf } from './graph-ids.ts';
 import type { EtagMemory } from './etag-memory.ts';
 
 export const MESSAGE_LIMIT = 300;
@@ -29,7 +30,7 @@ export interface RunnerInput {
   readonly bodyFolder: string;
   readonly exec: Exec;
   readonly timeout: number;
-  readonly conditional?: { readonly entries: number };
+  readonly conditional?: { readonly entries: number; readonly memory?: EtagMemory };
   readonly pace?: GhPace;
 }
 
@@ -83,7 +84,7 @@ type Outcome =
       readonly text: string;
     };
 
-function outcomeOf(result: SettledResult, write: boolean, now: number): Outcome {
+function outcomeOf(result: SettledResult, write: boolean, now: number, headed?: number): Outcome {
   if (result.kind === 'failure') {
     const text = result.error.message;
     const found = {
@@ -99,7 +100,7 @@ function outcomeOf(result: SettledResult, write: boolean, now: number): Outcome 
   const found = {
     class: classOf(output, write),
     status: statusOf(text),
-    retryAfterMs: retryAfterMsOf(text, now),
+    retryAfterMs: headed ?? retryAfterMsOf(text, now),
   };
   return {
     kind: 'failed',
@@ -157,7 +158,10 @@ function outcomeAndRate(
   now: number,
 ): { readonly outcome: Outcome; readonly rate: GhRate | undefined } {
   if (answer.kind !== 'answer') return { outcome: answer, rate: undefined };
-  return { outcome: outcomeOf(ok(answer.output), write, now), rate: answer.rate };
+  return {
+    outcome: outcomeOf(ok(answer.output), write, now, answer.retryAfterMs),
+    rate: answer.rate,
+  };
 }
 
 function resetHint(rate: GhRate | undefined, now: number): number | undefined {
@@ -187,23 +191,37 @@ function blockedNow(gate: Gate, now: number): TrackerError | undefined {
   return new TrackerError({ ...found, message, write: options.write, refused: 'budget-low' });
 }
 
-function observed(pace: GhPace | undefined, answer: Settled | Outcome, now: number): void {
+function partialOf(answer: Settled | Outcome, options: GhRunOptions): string | undefined {
+  if (options.partial !== true || answer.kind !== 'answer') return undefined;
+  const { stdout } = answer.output;
+  return graphDataOf(stdout) === undefined ? undefined : stdout;
+}
+
+function observed(
+  pace: GhPace | undefined,
+  answer: Settled | Outcome,
+  now: number,
+  args: readonly string[],
+): void {
   const rate = answer.kind === 'hit' || answer.kind === 'answer' ? answer.rate : undefined;
-  if (rate !== undefined) pace?.observe(rate, now);
+  if (rate !== undefined) pace?.observe(rate, now, args);
 }
 
 export function runnerOf(input: RunnerInput): GhRun {
   const [program = ''] = input.command;
   const pause = newPause();
   const entries = input.conditional?.entries;
-  const memory = entries === undefined ? undefined : etagMemory(entries);
+  const memory =
+    input.conditional?.memory ?? (entries === undefined ? undefined : etagMemory(entries));
   return (args, options) =>
     op<{ errors: TrackerError }>('tracker-call')(async (ctx) => {
       const blocked = blockedNow({ input, pause, args, options }, ctx.now());
       if (blocked !== undefined) return ctx.fail(blocked);
       const answer = await ctx.use(spawned(input, memory, args, options));
-      observed(input.pace, answer, ctx.now());
+      observed(input.pace, answer, ctx.now(), args);
       if (answer.kind === 'hit') return answer.body;
+      const partial = partialOf(answer, options);
+      if (partial !== undefined) return partial;
       const { outcome, rate } = outcomeAndRate(answer, options.write, ctx.now());
       if (outcome.kind === 'done') return outcome.stdout;
       const { found } = outcome;
