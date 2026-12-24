@@ -143,6 +143,8 @@ const STYLE_ITEMS: readonly string[] = Object.freeze([
 
 const STYLE_HEADING = 'Style and simplification';
 
+const RENAMED_CLASS_ITEM = '`misc: renaming a class renames its identifier (LS)`';
+
 const REFACTOR_ITEMS: readonly string[] = Object.freeze([
   '`asyncAwaitToGen`',
   '`asyncAwaitToGenTryPromise`',
@@ -171,7 +173,7 @@ const REFACTOR_ITEMS: readonly string[] = Object.freeze([
   '`codegen: annotate exported constants (LS)`',
   '`codegen: service accessors (LS)`',
   '`codegen: type to schema (LS)`',
-  '`misc: renaming a class renames its identifier (LS)`',
+  RENAMED_CLASS_ITEM,
 ]);
 
 const REFACTOR_HEADING = 'Refactors and code generators';
@@ -439,14 +441,17 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
 
   it('[ET-14] the "Refactors and code generators" table maps each of the 28 items exactly once, with a known disposition and an issue for each open row', () => {
     expect(REFACTOR_ITEMS).toHaveLength(28);
-    expect(problemsOf(REFACTOR_ITEMS, rowsOf(read(PAGE), REFACTOR_HEADING))).toEqual([]);
+    const rows = rowsOf(read(PAGE), REFACTOR_HEADING);
+    expect(problemsOf(REFACTOR_ITEMS, rows)).toEqual([]);
+    expect(rows.filter((row) => row.reason === '').map((row) => row.item)).toEqual([]);
   });
 
   it('[ET-15] the refactor table has one "covered by" row, and each rule id that it names has its rule file', () => {
     const covered = rowsOf(read(PAGE), REFACTOR_HEADING).filter(
       (row) => row.disposition === 'covered by',
     );
-    expect(covered).toHaveLength(1);
+    expect(covered.map((row) => row.item)).toEqual([RENAMED_CLASS_ITEM]);
+    expect(covered[0]?.reason).toContain('`no-name-class-mismatch`');
     expect(ruleProblems(covered, ruleFileExists)).toEqual([]);
   });
 
