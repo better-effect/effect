@@ -18,7 +18,6 @@ const FAKE_EXTRAS = [
   'pullLabelsOf',
   'statuses',
   'addComment',
-  'setLabels',
 ];
 
 const CASES = trackerContractList();

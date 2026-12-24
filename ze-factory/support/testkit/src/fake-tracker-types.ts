@@ -55,7 +55,6 @@ export interface FakeTracker extends TrackerPort {
   pullLabelsOf: (n: number) => readonly string[];
   statuses: () => readonly VerdictStatus[];
   addComment: (n: number, comment: TrackerComment) => void;
-  setLabels: (n: number, labels: readonly string[]) => void;
 }
 
 export function endedOf(list: readonly PullSnapshot[], repository: string): EndedPull | undefined {

@@ -82,7 +82,7 @@ describe('core/timeout-integration', () => {
   );
 
   it(
-    '[B-HttpClient-http01-20] a send that ignores the signal keeps the result pending until the send answers or fails',
+    '[B-HttpClient-http01-20] a send that ignores the signal: the result is TimeoutLimitError at the deadline, before the send answers',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -95,9 +95,9 @@ describe('core/timeout-integration', () => {
         });
         await clock.advance(5_000);
         await flushAll(TEN_TURNS);
-        expect(probe.isDone()).toBe(false);
-        gate.resolve(undefined);
+        expect(probe.isDone()).toBe(true);
         expectTimeout(await pending, 5_000);
+        gate.resolve(undefined);
       });
     },
     SPEC_TIMEOUT_MS,
@@ -129,7 +129,7 @@ describe('core/timeout-integration', () => {
     expect(counter).toBeGreaterThan(10_000);
     await clock.advance(50);
     expect(await pending).toStrictEqual({ kind: 'ok', value: 'stopped' });
-    expect(log).toStrictEqual(['loop-stopped', 'orElse']);
+    expect(log).toStrictEqual(['orElse']);
   }, 10_000);
 
   it('[B-Effect-coreconc01-72] map nested 100 000 levels deep completes', async () => {
