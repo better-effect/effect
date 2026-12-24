@@ -146,6 +146,7 @@ function runFoldersOf(c: WiringContext, now: number): Op<number, StateError> {
         removeOldRunFolders({
           runs: c.deps.files.runs,
           root: path.join(c.commonDir, folder),
+          home: homeOf(c.deps.env, c.deps.host.userHome),
           live: liveRunDirs(c.cell.get()),
           now,
           days: config.retention.runFolderDays,
