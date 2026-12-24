@@ -1,0 +1,67 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { DEFAULT_GH_BUDGET } from '@better-effect/zf-model';
+import { sampleConfig } from '@better-effect/zf-testkit';
+import { decodeConfig } from '../src/cli-config.ts';
+
+function budgetOf(patch: Record<string, unknown>): unknown {
+  const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
+  return found.kind === 'ok' ? found.value.ghBudget : undefined;
+}
+
+function messageOf(patch: Record<string, unknown>): string | undefined {
+  const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
+  return found.kind === 'failure' ? found.error.message : undefined;
+}
+
+describe('config key ghBudget: unit tests generated from this BDD description: Given the text of a config file with or without the key ghBudget, When the start decodes the config, Then a missing key gives no ghBudget field so that the loop takes the code defaults, a full block is kept with no ceiling on a value, a part block gets the defaults for the keys it lacks, a value under its floor or no whole number and a block that is no object are named in one line, and the file of the repository sets the key', () => {
+  it('[AD-CGB-01] a config with no ghBudget key gives no ghBudget field (valid)', () => {
+    const text = JSON.stringify(
+      Object.fromEntries(Object.entries(sampleConfig()).filter(([key]) => key !== 'ghBudget')),
+    );
+    const found = decodeConfig(text);
+    expect(found.kind === 'ok' ? 'ghBudget' in found.value : undefined).toBe(false);
+  });
+
+  it('[AD-CGB-02] a full block is kept with no ceiling, and a part block gets the defaults (valid)', () => {
+    const full = { cacheEntries: 90_000_000, reservePercent: 400 };
+    expect(budgetOf({ ghBudget: full })).toStrictEqual(full);
+    expect(budgetOf({ ghBudget: { cacheEntries: 0 } })).toStrictEqual({
+      ...DEFAULT_GH_BUDGET,
+      cacheEntries: 0,
+    });
+    expect(budgetOf({ ghBudget: {} })).toStrictEqual(DEFAULT_GH_BUDGET);
+  });
+
+  it('[AD-CGB-03] each bad value names ghBudget and its key (invalid)', () => {
+    const bad: readonly [Record<string, unknown>, string][] = [
+      [{ cacheEntries: -1 }, 'ghBudget.cacheEntries'],
+      [{ cacheEntries: 1.5 }, 'ghBudget.cacheEntries'],
+      [{ cacheEntries: '10' }, 'ghBudget.cacheEntries'],
+      [{ reservePercent: -1 }, 'ghBudget.reservePercent'],
+      [{ reservePercent: 7.5 }, 'ghBudget.reservePercent'],
+    ];
+    for (const [block, name] of bad) {
+      expect(messageOf({ ghBudget: block })).toBe(`the config file has no valid ${name}`);
+    }
+    expect(messageOf({ ghBudget: { cacheEntries: -1, reservePercent: -1 } })).toBe(
+      'the config file has no valid ghBudget.cacheEntries, ghBudget.reservePercent',
+    );
+  });
+
+  it('[AD-CGB-04] a block that is no object names ghBudget (exceptional)', () => {
+    for (const value of ['60', 5, null, [], true]) {
+      expect(messageOf({ ghBudget: value })).toBe('the config file has no valid ghBudget');
+    }
+  });
+
+  it('[AD-CGB-05] the config file of the repository sets the key (valid)', () => {
+    const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
+    const found = decodeConfig(readFileSync(file, 'utf8'));
+    expect(found.kind === 'ok' ? found.value.ghBudget : undefined).toStrictEqual({
+      cacheEntries: 1000,
+      reservePercent: 15,
+    });
+  });
+});
