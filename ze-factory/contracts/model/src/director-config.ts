@@ -63,7 +63,11 @@ export const DEFAULT_FROZEN_PATHS: readonly string[] = Object.freeze([
   '\\.feature\\.md$',
 ]);
 export interface BreakerConfig {
-  readonly environmentFailures: { readonly count: number; readonly windowMinutes: number };
+  readonly environmentFailures: {
+    readonly count: number;
+    readonly windowMinutes: number;
+    readonly scaleWithWorkers?: boolean;
+  };
   readonly gateFaultsInRow: number;
   readonly coreDownSeconds: number;
   readonly holdBaseSeconds: number;
@@ -128,7 +132,7 @@ export interface RunnerTuning {
 export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
 export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
   breakers: Object.freeze({
-    environmentFailures: Object.freeze({ count: 6, windowMinutes: 30 }),
+    environmentFailures: Object.freeze({ count: 6, windowMinutes: 30, scaleWithWorkers: false }),
     gateFaultsInRow: 2,
     coreDownSeconds: 120,
     holdBaseSeconds: 60,

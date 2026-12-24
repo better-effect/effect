@@ -13,6 +13,7 @@ import {
   directorFailuresAfter,
   failureExpired,
   isDirectorSideCause,
+  isVendorScopedCause,
   isGateFaultCause,
   isoOf,
   runEndClassOf,
@@ -224,7 +225,7 @@ function environmentEndsAfter(
   ms: number,
 ): Counters['environmentEnds'] {
   const kept = counters.environmentEnds ?? [];
-  const isEnvironment = endClassOf(end) === 'environment';
+  const isEnvironment = endClassOf(end) === 'environment' && !isVendorScopedCause(end.cause);
   if (!isEnvironment && counters.environmentEnds === undefined) return undefined;
   const entry = { at: isoOf(now), cause: boundedEvidence(end.cause ?? 'unrecognized') };
   const added = isEnvironment ? [...kept, entry] : kept;

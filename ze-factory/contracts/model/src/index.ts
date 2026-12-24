@@ -27,6 +27,7 @@ export {
   TRANSIENT_CAUSES,
   TRANSIENT_PREFIXES,
   ENVIRONMENT_PREFIX,
+  VENDOR_SCOPED_CAUSES,
   GATE_REMOTE_UNREACHABLE,
   CAP_DRAIN_CAUSE,
   clampCooldowns,
@@ -39,6 +40,7 @@ export {
   isRunnerFaultCause,
   isRunnerFaultMessage,
   isTransientCause,
+  isVendorScopedCause,
   RUNNER_FAULT_CLASS,
   RUNNER_FAULT_WORDS,
   skipWhyOf,
@@ -96,6 +98,7 @@ export {
   slotParked,
   startedHold,
   vendorHeld,
+  vendorScopeOf,
 } from './hold-record.ts';
 export type {
   HoldCause,
@@ -343,10 +346,18 @@ export { sameSha } from './sha.ts';
 export { SKIP_CODES, isSkipCode, skipOf } from './skip-code.ts';
 export type { Skip, SkipCode } from './skip-code.ts';
 export { stateErrorOf } from './state-error.ts';
-export { answerProblems, isAnswer, isDirectorState, stateProblems } from './state-schema.ts';
+export {
+  answerProblems,
+  isAnswer,
+  isDirectorState,
+  stateProblems,
+  withoutBadHolds,
+} from './state-schema.ts';
+export type { HoldRepair } from './state-schema.ts';
 export { errorText, readOf } from './tracker-read.ts';
 export type { Read } from './tracker-read.ts';
 export { tried, valueOp } from './try-op.ts';
 export type { Tried } from './try-op.ts';
 export { checkStateOf, knownCheckWord } from './check-state.ts';
 export type { CheckState } from './check-state.ts';
+export { environmentCountOf } from './environment-limit.ts';
