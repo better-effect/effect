@@ -69,6 +69,10 @@ export function childNodes(node: NodeRecord): readonly NodeRecord[] {
   );
 }
 
+export function pushChildNodes(stack: NodeRecord[], node: NodeRecord): void {
+  for (const child of childNodes(node)) stack.push(child);
+}
+
 export function nodesOf(list: unknown): readonly NodeRecord[] {
   return Array.isArray(list) ? list.filter(isRecord) : [];
 }
@@ -113,7 +117,7 @@ export function descendantNodes(root: NodeRecord): readonly NodeRecord[] {
     const current = stack.pop();
     if (current === undefined) break;
     found.push(current);
-    for (const child of childNodes(current)) stack.push(child);
+    pushChildNodes(stack, current);
   }
   return found;
 }

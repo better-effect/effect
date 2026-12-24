@@ -1,6 +1,14 @@
 import type { Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import { asNode, asRecord, childNodes, parentOf, rangeOf, nodesOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  parentOf,
+  pushChildNodes,
+  rangeOf,
+  nodesOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -277,7 +285,7 @@ export const migrateTimeRule: YagniRule = Object.freeze(
           const next = stack.pop();
           if (next === undefined) break;
           if (planOf(next, current)?.auto === true) return true;
-          stack.push(...childNodes(next));
+          pushChildNodes(stack, next);
         }
         return false;
       };

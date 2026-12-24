@@ -1,4 +1,11 @@
-import { asNode, childNodes, entityPath, identifierName, isRecord } from '../../kit/ast.ts';
+import {
+  asNode,
+  childNodes,
+  entityPath,
+  identifierName,
+  isRecord,
+  pushChildNodes,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
@@ -42,7 +49,7 @@ export function ownNodes(root: NodeRecord): readonly NodeRecord[] {
     const current = stack.pop();
     if (current === undefined) break;
     out.push(current);
-    if (!isFunctionNode(current)) stack.push(...childNodes(current));
+    if (!isFunctionNode(current)) pushChildNodes(stack, current);
   }
   return out;
 }
@@ -54,6 +61,6 @@ export function allIdentifierNames(root: NodeRecord, into: Set<string>): void {
     if (current === undefined) break;
     const name = identifierName(current);
     if (name !== undefined) into.add(name);
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
   }
 }

@@ -1,4 +1,11 @@
-import { childNodes, isRecord, nodesOf, parentOf, rangeOf, stringTextOf } from '../../kit/ast.ts';
+import {
+  isRecord,
+  nodesOf,
+  parentOf,
+  pushChildNodes,
+  rangeOf,
+  stringTextOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isTagKey, renameTagRead } from '../../kit/failure-provenance.ts';
 import { listOf } from '../../kit/node-guards.ts';
@@ -60,7 +67,7 @@ function tagInStatement(scope: NodeRecord, name: string): string | undefined {
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
     const expectation = current['type'] === 'CallExpression' ? expectationOf(current) : undefined;
     const tag = expectation === undefined ? undefined : assertedTag(expectation, name);
     if (tag !== undefined) return tag;
@@ -176,7 +183,7 @@ export function flippedTagEdits(declarator: NodeRecord, sourceText: string): rea
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
     edits.push(...tagEditsAt(current, following.name, sourceText));
   }
   return edits;

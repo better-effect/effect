@@ -6,6 +6,7 @@ import {
   isRecord,
   nodesOf,
   parentOf,
+  pushChildNodes,
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -122,7 +123,7 @@ function collectCandidates(program: NodeRecord, env: BodyEnv): Candidate[] {
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
     const init = current['init'];
     if (current['type'] !== 'VariableDeclarator' || !isRecord(init)) continue;
     const id = current['id'];

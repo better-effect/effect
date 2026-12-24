@@ -4,11 +4,11 @@ import type { SourceCode } from '@oxlint/plugins';
 import {
   asNode,
   asRecord,
-  childNodes,
   isHostNode,
   isRecord,
   nodesOf,
   parentOf,
+  pushChildNodes,
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -119,7 +119,7 @@ function returnsValue(nodes: readonly NodeRecord[]): boolean {
     const current = stack.pop();
     if (current === undefined) break;
     if (current['type'] === 'ReturnStatement' && current['argument'] !== null) return true;
-    if (!isFunction(current)) stack.push(...childNodes(current));
+    if (!isFunction(current)) pushChildNodes(stack, current);
   }
   return false;
 }
@@ -191,7 +191,7 @@ function referenceEdits(
     : fiberEdits(env, fiberCall, identifier, member, fn);
 }
 
-function fiberIdOf(holder: Holder): NodeRecord | undefined {
+function fiberBindingOf(holder: Holder): NodeRecord | undefined {
   const id = holder.declarator?.['id'];
   return isRecord(id) && id['type'] === 'Identifier' && typeof id['name'] === 'string'
     ? id
@@ -208,7 +208,7 @@ function declaredEdits(
   spawn: string,
 ): readonly ForkEdit[] | undefined {
   const { holder, fn } = site;
-  const id = fiberIdOf(holder);
+  const id = fiberBindingOf(holder);
   if (id === undefined) return undefined;
   const fiberName = String(id['name']);
   const edits: ForkEdit[] = [

@@ -1,4 +1,4 @@
-import { childNodes, isRecord, nodesOf, parentOf, rangeOf } from './ast.ts';
+import { childNodes, isRecord, nodesOf, parentOf, pushChildNodes, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import type { Edit } from './edits.ts';
 
@@ -61,7 +61,7 @@ function allNodes(root: NodeRecord): readonly NodeRecord[] {
   const stack = [...childNodes(root)];
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
     out.push(node);
-    stack.push(...childNodes(node));
+    pushChildNodes(stack, node);
   }
   return out;
 }

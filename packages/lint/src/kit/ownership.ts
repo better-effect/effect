@@ -1,6 +1,14 @@
 import type { Node } from '@oxlint/plugins';
 import { lookup } from '../mapping.ts';
-import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf } from './ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  isRecord,
+  nodesOf,
+  parentOf,
+  pushChildNodes,
+} from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { enclosingFunction } from './core-ops.ts';
 import { resolveEffectMember } from './effect-bindings.ts';
@@ -60,7 +68,7 @@ function scanDescendants(root: NodeRecord, bindings: Bindings, includeCallee: bo
     const current = stack.pop();
     if (current === undefined) return false;
     if (isOwnedElsewhere(current, bindings)) return true;
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
   }
   return false;
 }
