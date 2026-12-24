@@ -113,7 +113,7 @@ describe('the parent link of a filed issue: unit tests generated from this BDD d
     expect(refusals(bench)).toBe(0);
   });
 
-  it('[FPL-06] an owner that is lost before the second try of the link ends ownership-lost with no second link and no second issue (exceptional)', async () => {
+  it('[FPL-06] [regression] an owner that is lost before the second try of the link ends ownership-lost with no second link and no second issue (exceptional)', async () => {
     const bench = benchOf();
     bench.tracker.before('addSubIssue', () => {
       bench.tracker.addComment(SAMPLE_ISSUE, {
@@ -141,7 +141,7 @@ describe('the parent link of a filed issue: unit tests generated from this BDD d
     expect(countOf(bench, 'addSubIssue')).toBe(2);
   });
 
-  it('[FPL-08] an issue with no parent gets no link and no filed line (valid)', async () => {
+  it('[FPL-08] [regression] an issue with no parent gets no link and no filed line (valid)', async () => {
     const bench = benchOf({
       kind: 'file-issue',
       id: 'f1',
