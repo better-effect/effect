@@ -176,4 +176,35 @@ describe('candidate starvation: unit tests generated from this BDD description: 
     await nextPass(r);
     expect(issueReads(r)).toBeGreaterThan(reads);
   });
+
+  it('[ADCA-115] two workers that keep different refusals of the same three items write each text once over four ticks (valid)', async () => {
+    const items = [21, 22, 23];
+    const [one, two] = ['octo/mbp/mbp-worker-1', 'octo/mbp/mbp-worker-2'];
+    const said = [
+      `RED READY round=1 worker=${one} model=gpt-6-luna sha=abc`,
+      `VERDICT: CHANGES_REQUESTED\nROUND: 1\nstage=plan-review round=1 reviewer=${two} model=gpt-6-luna`,
+      'RED READY round=2 worker=octo/mbp/other model=gpt-6-luna sha=def',
+    ];
+    const r = stamped(
+      candidateRig({
+        state: sampleState({ slots: [...slotsOf(2)] }),
+        numbers: items,
+        issues: items.map((number) => redIssue(number, ['stage:green'])),
+        comments: Object.fromEntries(
+          items.map((number) => [
+            number,
+            said.map((body, index) =>
+              comment(number * 10 + index, `2026-12-18T09:00:0${String(index)}Z`, body),
+            ),
+          ]),
+        ),
+      }),
+      { at: 'one' },
+    );
+    await tick(r);
+    for (let pass = 0; pass < 3; pass += 1) await nextPass(r);
+    const lines = detailsOf(r, 'line-skipped').map((detail) => JSON.stringify(detail));
+    expect(new Set(lines).size).toBe(items.length * 2);
+    expect(lines).toHaveLength(items.length * 2);
+  });
 });

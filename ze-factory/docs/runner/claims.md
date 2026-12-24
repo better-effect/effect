@@ -163,7 +163,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 ## The code of a skip
 
 - Each skip of a candidate has one code and its text. The event `line-skipped` holds both, as `code` and `why`.
-- A skip that needs no read (a cooldown, an item that another slot runs, `--only`, `--max-prs`, a kept refusal) writes `line-skipped` once for each item, and again only when its text changes. A line that another slot checks in the same tick writes no event. The counts of the pass hold every skip.
+- A skip that needs no read (a cooldown, an item that another slot runs, `--only`, `--max-prs`, a kept refusal) writes `line-skipped` once for each item and text in the life of the runner. Two workers that keep different refusals of one item write one event each, also over many ticks. A line that another slot checks in the same tick writes no event. The counts of the pass hold every skip.
 - A slot that ends its pick with nothing writes one event `pick-empty`: `lines` is the count of the lines of its list, and `skips` is the count of each code.
 - The codes are a closed list. A new cause with no code does not build.
 - `live-claim`: another worker holds a live claim, another slot of this runner holds or checks the item, a newer claim took over, or another run holds the item after the create.
