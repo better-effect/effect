@@ -84,7 +84,7 @@ function comment(id: number, updatedAt: string): TrackerComment {
   return { id, url: '', author: 'a', createdAt: updatedAt, updatedAt, body: '', trusted: true };
 }
 
-describe('conditional reads of the tracker: unit tests generated from this BDD description: Given a gh runner with an ETag memory, When it reads an item twice, Then the first read asks with --include and keeps the ETag and the body, the second read sends If-None-Match and a 304 answer gives the kept body as a success, a new ETag replaces the kept one, a write to the item drops it, and answers with no head, a failure or a rate limit keep their old meaning', () => {
+describe('conditional reads of the tracker: unit tests generated from this BDD description: Given a gh runner with an ETag memory, When it reads an item twice, Then the first read asks with --include and keeps the ETag and the body, the second read sends If-None-Match and a 304 answer gives the kept body as a success, a new ETag replaces the kept one, a write keeps it because the server answers 200 when the write changed the answer, and answers with no head, a failure or a rate limit keep their old meaning', () => {
   let folder = '';
 
   beforeEach(() => {
@@ -119,14 +119,14 @@ describe('conditional reads of the tracker: unit tests generated from this BDD d
     expect(sentHeader(rig.spawned[2])).toBe('If-None-Match: "e2"');
   });
 
-  it('[GHE-03] a write to the item drops its kept entries, and writes and graphql never ask with --include (valid)', async () => {
+  it('[GHE-03] a write keeps the kept entries, so the next read still asks with If-None-Match, and writes and graphql never ask with --include (valid)', async () => {
     const rig = rigOf(folder, 10);
-    rig.answers.push(fine('"e1"', 'old'), { code: 0, stdout: '', stderr: '' });
+    rig.answers.push(fine('"e1"', 'old'), { code: 0, stdout: '', stderr: '' }, fine('"e2"', 'new'));
     await call(rig);
     await call(rig, ['issue', 'edit', '12', '-R', 'o/r', '--add-label', 'x'], { write: true });
     expect(rig.spawned[1]?.args).not.toContain('-i');
-    await call(rig);
-    expect(sentHeader(rig.spawned[2])).toBeUndefined();
+    expect(await call(rig)).toBe('ok:new');
+    expect(sentHeader(rig.spawned[2])).toBe('If-None-Match: "e1"');
     await call(rig, ['api', 'graphql', '-f', 'query=q']);
     expect(rig.spawned[3]?.args).toStrictEqual(['api', 'graphql', '-f', 'query=q']);
   });

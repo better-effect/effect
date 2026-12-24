@@ -66,6 +66,7 @@ interface Recovered<A> {
 const NUMBER_AT_END: Readonly<RegExp> = Object.freeze(/\/(\d+)\s*$/u);
 const MILLIS: Readonly<RegExp> = Object.freeze(/\.\d+Z$/u);
 export const COMMENT_PAGE = 100;
+export const PAGE_LIMIT = 1000;
 export const SINCE_STEP_MS = 300_000;
 
 export function steppedSince(since: string | undefined): string | undefined {
@@ -83,6 +84,10 @@ export function updatedSince(
   const at = since === undefined ? Number.NaN : Date.parse(since);
   if (!Number.isFinite(at)) return comments;
   return comments.filter((comment) => Date.parse(comment.updatedAt) >= at);
+}
+
+export function pagePath(path: string, page: number): string {
+  return page === 1 ? path : `${path}&page=${String(page)}`;
 }
 
 export function trimmed(output: string): string {
@@ -172,16 +177,21 @@ export function ghTools(context: GhContext): GhTools {
       const step = steppedSince(since);
       const from = step === undefined ? '' : `since=${step}&`;
       const path = `${api}/issues/${String(n)}/comments?${from}per_page=${String(COMMENT_PAGE)}`;
-      const comments = await ctx.use(
-        pagedRows(
-          'comments',
-          path,
-          (lines) => decodeAll(lines, (row) => toComment(row, trust)),
-          '.[]',
-          COMMENT_PAGE,
-        ),
+      const comments: TrackerComment[] = [];
+      for (let page = 1; page <= PAGE_LIMIT; page += 1) {
+        const rowsOfPage = await ctx.use(
+          rows('comments', ['api', pagePath(path, page), '--jq', '.[]'], (lines) =>
+            decodeAll(lines, (row) => toComment(row, trust)),
+          ),
+        );
+        comments.push(...rowsOfPage);
+        if (rowsOfPage.length < COMMENT_PAGE) {
+          return since === step ? comments : updatedSince(comments, since);
+        }
+      }
+      return ctx.fail(
+        unreadable(`comments of ${String(n)}: more than ${String(PAGE_LIMIT)} pages`, false),
       );
-      return since === step ? comments : updatedSince(comments, since);
     });
   const headOf: GhTools['headOf'] = (pr) =>
     op<{ errors: TrackerError }>('head-of')(async (ctx) => {
