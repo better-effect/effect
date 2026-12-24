@@ -68,6 +68,23 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A reply that names its own wait (`Retry-After` in seconds, or `x-ratelimit-reset` as an epoch time) sets the wait, up to the same ceiling.
 - A 403 whose text names an abuse detection or a secondary rate limit is a rate limit, not a lost permission. It waits and tries again.
 
+## Tracker budget: the count and the conditional reads
+
+- The event `gh-calls` of a tick has the calls of the tick, the total, `kinds` (the count per call shape, such as `issues.get`, `issues.comments`, `pulls.get`, `git.refs.post`, `graphql` or `issue.list`), `notModified` (the answers 304) and, when it is known, `remaining`, `limit` and `resetAt` of the REST budget. A key holds no number, no name and no body text (`ghKindOf` in `ze-factory/adapters/tracker-github/src/gh-kind.ts`).
+- A REST read (`gh api` with GET, no `graphql`) asks with `--include`. The adapter keeps the ETag and the body of a 200 answer in an LRU memory of `ghBudget.cacheEntries` entries (`ze-factory/adapters/tracker-github/src/etag-memory.ts`). The next read of the same arguments sends `If-None-Match`. A 304 answer gives the kept body, though gh ends with code 1. GitHub does not count a 304 against the primary rate limit.
+- A paged read is kept only when it has one page that is not full: the comments of an item (`per_page=100`). Other paged reads are not asked with `--include`.
+- The `since` of a comments read steps down to 5 minutes, so that the same arguments come back. The adapter drops the rows that are older than the asked time, so the caller gets the same rows as before.
+- A write to an issue or a pull drops the kept entries of that number. A write is never kept. A failed read drops its entry.
+- A rate limit answer with `X-RateLimit-Remaining: 0` names the reset itself, so the pause needs no read of `rate_limit`.
+
+## Tracker budget: pacing
+
+- The adapter reads `X-RateLimit-Limit`, `-Remaining` and `-Reset` of each REST answer with a head (`ze-factory/adapters/tracker-github/src/gh-pace.ts`). The port gives this as `budget()`: the limit, the remaining calls, the reset time and `low`.
+- The budget is low when the remaining calls are under `ghBudget.reservePercent` of the limit, or when the spend per minute since the first answer of this window (at least one minute) would use up the calls above the reserve before the reset. When the reset time passes, the budget is not low.
+- A call has a priority, `must` or `may`. The port gives a `may` view of its methods, and `mayOf(port)` in `ze-factory/contracts/ports/src/tracker.ts` picks it (a port with no view, such as a fake, gives itself). While the budget is low, a `may` call to REST fails at once with the class `rate-limited` and `refused: 'budget-low'`, and no gh runs. A `may` call to GraphQL and every `must` call still go.
+- The `may` callers are low-value polls that already live with a failed read: the start beat edit (`domain/jobs/src/start-beat.ts`), the list of the open sweep log (`domain/jobs/src/sweep-follow.ts`), the reads and the label copy of the stage rebuild (`domain/claims/src/stage-rebuild.ts`), the team stop read (`domain/director/src/stop.ts`) and the three checks of the intake before its write (`domain/jobs/src/intake-take.ts`). The ownership gate, the claim release, the label swap, the push comments and the read-back of the intake stay `must`.
+- The loop logs `gh-budget-low` once per window of the limit and `gh-budget-ok` once when the budget is no longer low (`domain/director/src/gh-note.ts`).
+
 ## Outage breaker: a sample of a beat
 
 - During the cooldown, a run wants to beat with a REST edit. It sends no request. It beats with the GraphQL form, because that scope is closed. A pick run in another worktree sends no request either.
@@ -199,6 +216,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - Before a verdict or a ready marker goes out, the runner reads the item again. A new head, a new author marker or a new contributor ends the run as `failed`, with no verdict.
 - A refused effect, a failed gate or a wrong result file comes back to you as a follow-up, at most `limits:gate-rounds` times in one run.
 - A push by the session itself ends the run as `failed` with the cause `session-pushed`. The slot is parked with the cause `session-pushed`, and its label says `parked: session-pushed`. It rests for its wait, then claims once. The item gets the label "needs you". The commits stay on the branch. A person removes them or keeps them. The next run sees them as foreign commits, as the section "The push of a result" says.
+- The runner knows its own push. The `intent` line of a push in the ledger holds the sha that the runner is about to push (`receipt.head`). When the runner dies after the push and before it stores the head, the next finish finds the sha in the ledger, logs `own-push-found` and goes on to the effects. It pushes nothing more. A commit of the run on the remote that no ledger line names is a push by the session.
 - The runner reads a plan as one with no RED files when the `red-files` block of the plan-ready comment names no path and either the plan or that comment states "RED files: none", or the plan names no test file. A `red-files` block that names a path always means RED files.
 
 ## Tracker writes of the runner for an effect
@@ -281,7 +299,7 @@ Kinds: V is a valid case, I an invalid one, X an exceptional one. The code is in
 | ---------------------- | -------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------ | ---------------- |
 | E1 intake              | `result.json`, the bodies, `work-order.json` | read through `readSafe`, check the schema, the files and the outcome rules | `result-accepted.json`, or a follow-up     | runner           |
 | E2 ownership           | the comments of the item                     | `ownershipGate`                                                            | go, `ownership-lost` or no write           | runner           |
-| E3 session push        | the base sha and the remote head             | `sessionPush`                                                              | go or `failed` `session-pushed`            | runner           |
+| E3 session push        | the base sha, the remote head, the ledger    | `sessionPush`                                                              | go or `failed` `session-pushed`            | runner           |
 | E4 clean check         | the worktree                                 | `cleanBefore` with the self-check                                          | go or a follow-up                          | runner           |
 | E5 gates and push plan | the gated head                               | gates, then `push: gated`                                                  | the sha to push                            | gates and runner |
 | E6 effects             | the list of effects                          | check all, then write each with its ledger line                            | receipts in `effects.jsonl`                | runner           |
@@ -321,6 +339,8 @@ Scenarios of the finish:
 | E2   | the comments cannot be read                                     | X    | failed with no write, trace tried once                                                                                                                      |
 | E2   | owner lost during an ambiguous retry                            | X    | `ownership-lost`, no resend                                                                                                                                 |
 | E3   | session pushed itself                                           | I    | failed `session-pushed`, slot needs a person                                                                                                                |
+| E3   | crash after the own push, before the head is stored (OWP-01)    | X    | the ledger names the sha: go, no second push, handed off                                                                                                    |
+| E3   | crash before the own push reached the remote (OWP-02)           | X    | one push, handed off                                                                                                                                        |
 | E4   | dirty files                                                     | I    | follow-up                                                                                                                                                   |
 | E4   | plan-gap hand-off with files not committed                      | V    | released, worktree kept, no push                                                                                                                            |
 | E4   | dispute hand-off with commits not pushed                        | V    | released, worktree kept, `dispute-<sha>.patch` in the run folder                                                                                            |

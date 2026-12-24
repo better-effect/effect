@@ -206,6 +206,24 @@ Each run ends with exactly one outcome. The outcome sets the release, the worktr
 - `ownership-lost`: the newest `claim` or `released` marker of the item is not the claim of the run. A stray `released` marker does not count. Stop at once. Push nothing, post no ready marker, no verdict and no `released` marker, and delete no claim ref, except the own ref when the newest claim is in another state. Remove the worktree only when it is clean; the local commits stay on the local branch. Post the trace note.
 - `idle`: the slot holds no item. The pick list has no free line, every claim was refused, or the only line is a live claim of another run of the slot. Post no claim, make no worktree and post no trace note.
 
+## Runs: an owner that is unknown while the tracker is down
+
+The owner of a claim is unknown when the read of the claim markers fails. The class of the failure decides what the runner does. The list of the classes that wait is `OWNER_WAIT_CLASSES` in `ze-factory/contracts/model/src/owner-wait.ts`: `outage` and `rate-limited`. A timeout of a read is an `outage`.
+
+- An `outage` or a `rate-limited` read does not end the run. The run keeps its result, its session, its worktree, its commits and its `effectsDone`.
+- While the owner is unknown, the runner writes nothing on the item and pushes nothing.
+- The finish waits with the cause `ownership-unknown: <class>`. The slot stays in the phase `finishing`. The loop logs the event `finish-wait` once, with the cause. For a rate limit the event also names the reset time (`until`), and the finish waits until that time.
+- The finish runs again after the wait. The owner gate is its first stage, so the owner is read again before any write. The loop logs `finish-resumed` when the finish gives another answer than a wait.
+- When the claim is still the claim of the run, the finish goes on: gates, effects, release and trace. The effects start at `effectsDone`.
+- When another run holds the claim, the outcome is `ownership-lost`.
+- When a `released` marker with the reason `lease-expired` names the run, the claim ended. The outcome is `ownership-lost`, and the runner claims nothing again in the finish. The item is free for the pick. A later run of the item resumes in the worktree when it holds commits that are not pushed.
+- A read in the effects phase that fails the same way ends the effects with the cause `ownership-unknown: <class>`, and the finish waits in the same way.
+- The beat does not end the run for these classes. It reads again at the reset time of a rate limit, or after the breaker wait. When the lease is near its end, it logs the event `ownership-unknown` once, with `waiting: true` and the cause. A beat that reads the owner again logs `ownership-known`.
+- The lease can end while the tracker is down, because the beat cannot write. Another runner, also on a second machine of the same person, can then take the claim over. It posts a `released` marker with `lease-expired` and its own claim. The next read of the waiting run finds that marker, and the run ends as `ownership-lost`.
+- When nobody took the claim, the newest marker is still the claim of the run. The read finds the own claim, and the run goes on. The next beat moves the lease.
+- A stop now ends a waiting run as `failed` with the cause `ownership-unknown: <class>`. It writes nothing and keeps the worktree. A drain waits for the run.
+- Other classes keep the old end: `credentials-lost`, `permission-denied` and `unrecognized`. The beat ends the run with `ownership-unknown: <class>` when one minute of the lease is left, or after 2 reads that name a lost credential. The finish ends the run `failed` with that cause when the lease ended.
+
 ## The lease of another run of a slot
 
 - A pick line that ends with `(your claim: continue at its step)` names a claim with the agent id of the slot. Read the `run=` field of its claim marker.

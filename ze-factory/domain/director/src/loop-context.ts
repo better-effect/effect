@@ -20,6 +20,7 @@ import type {
   Limits,
   StartPlan,
   SerialLock,
+  GhBudgetConfig,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
@@ -34,6 +35,7 @@ import type {
   TelemetryCache,
   TelemetryLayout,
   TelemetryReader,
+  GhTally,
 } from '@better-effect/zf-ports';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import type { BaseStand } from '@better-effect/zf-worktrees';
@@ -44,6 +46,8 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
 import { newAheadMemory } from './ahead-state.ts';
+import { newGhNote } from './gh-note.ts';
+import type { GhNoteMemory } from './gh-note.ts';
 import type { AheadMemory } from './ahead-state.ts';
 
 export interface ToolEntries {
@@ -90,7 +94,11 @@ export interface LoopDeps {
   readonly harnesses: readonly HarnessPlugin[];
   readonly steps: (context: WiringContext) => Steps;
   readonly core: (command: Command) => SessionHost;
-  readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
+  readonly tracker: (
+    repository: string,
+    trustedLogins: readonly string[],
+    budget?: GhBudgetConfig,
+  ) => TrackerPort;
   readonly git: (mainClone: string, repository: string, extras?: GitExtras) => GitPort;
   readonly tools: ToolEntries;
   readonly cell?: StateCell;
@@ -101,6 +109,7 @@ export interface LoopDeps {
   readonly token: () => Op<string, TrackerError>;
   readonly programFound?: (program: string) => Op<boolean>;
   readonly ghCalls?: () => number;
+  readonly ghTally?: () => GhTally;
   readonly dailyChecks?: () => Op<DailyReport>;
 }
 
@@ -162,7 +171,7 @@ export interface LoopMemory {
   coreID: string | undefined;
   signalsAtStart: number;
   signalsSeen: number;
-  ghSeen: number;
+  readonly gh: GhNoteMemory;
   base: { readonly tick: number; readonly stand: Promise<BaseRead> } | undefined;
   dirtySaid: string;
   cleanAtStart: boolean;
@@ -252,7 +261,7 @@ export function newMemory(): LoopMemory {
     coreID: undefined,
     signalsAtStart: 0,
     signalsSeen: 0,
-    ghSeen: 0,
+    gh: newGhNote(),
     base: undefined,
     dirtySaid: '',
     cleanAtStart: false,
