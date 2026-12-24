@@ -32,6 +32,11 @@ function countOf(ends: readonly RoomEnd[], kind: RoomEnd['kind']): number {
   return ends.filter((end) => end.kind === kind).length;
 }
 
+function endedRunsOf(c: WiringContext): ReadonlySet<string> {
+  const live = new Set(c.cell.get().slots.map((record) => record.run?.runId));
+  return new Set([...c.memory.heldRuns].filter((runID) => !live.has(runID)));
+}
+
 export function endAllRetiringRooms(c: WiringContext, ended: Op<EndReport>): Op<EndReport> {
   return op('wiring-end-all')(async (ctx) => {
     const report = await ctx.use(ended);
@@ -45,6 +50,7 @@ export function endAllRetiringRooms(c: WiringContext, ended: Op<EndReport>): Op<
           worktreesFolder: c.plan.config.worktreesFolder,
           slots: c.cell.get().slots.map((record) => record.slot),
           instance: instanceOf(c),
+          runs: endedRunsOf(c),
           inTime: () => clock.now() - from < RETIRE_BUDGET_MS,
           onFound: (rooms) => {
             tellFound(c, rooms, RETIRE_BUDGET_MS);

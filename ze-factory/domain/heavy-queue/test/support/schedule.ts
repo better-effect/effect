@@ -30,12 +30,16 @@ interface Job {
   passedByFresh: number;
   passing: readonly Job[];
 }
+interface Window {
+  readonly slot: string;
+  readonly until: number;
+}
 interface Side {
   readonly width: number;
   held: number;
   idleSince: number;
   lastFreshStart: number;
-  lastEnd: number;
+  windows: readonly Window[];
   readonly foreign: LaneTaken[];
 }
 
@@ -63,7 +67,7 @@ function worldOf(seed: number) {
     held: 0,
     idleSince: 0,
     lastFreshStart: Number.NEGATIVE_INFINITY,
-    lastEnd: Number.NEGATIVE_INFINITY,
+    windows: [],
     foreign: [],
   });
   const sides: Record<HeavyGroup, Side> = { long: sideOf(), short: sideOf() };
@@ -130,6 +134,23 @@ function isRerun(job: Job): boolean {
   return job.group === 'long' && job.follows;
 }
 
+function liveWindows(w: World, group: HeavyGroup): readonly Window[] {
+  return w.sides[group].windows.filter((window) => window.until > w.clock.now());
+}
+
+function unusedLanes(w: World, group: HeavyGroup): number {
+  const running = w.jobs.filter((job) => job.group === group && job.phase === 'running');
+  return Math.max(0, w.sides[group].width - running.length);
+}
+
+function openWindow(w: World, job: Job): void {
+  const live = liveWindows(w, 'long');
+  if (job.group !== 'long' || w.rules.windowMs === 0) return;
+  if (live.length >= unusedLanes(w, 'long')) return;
+  const others = live.filter((window) => window.slot !== job.slot);
+  w.sides.long.windows = [...others, { slot: job.slot, until: w.clock.now() + w.rules.windowMs }];
+}
+
 function begin(w: World, job: Job): void {
   job.phase = 'running';
   job.began = true;
@@ -142,6 +163,8 @@ function begin(w: World, job: Job): void {
     }
   }
   const side = w.sides[job.group];
+  const left = liveWindows(w, job.group).filter((window) => window.slot !== job.slot);
+  side.windows = left.slice(Math.max(0, left.length - unusedLanes(w, job.group)));
   if (!job.follows) side.lastFreshStart = w.clock.now();
   side.idleSince = w.clock.now();
 }
@@ -195,9 +218,16 @@ function guardIsOpen(w: World, job: Job): boolean {
   return loadLimit === 0 || w.host.load < loadLimit;
 }
 
-function windowIsOver(w: World, job: Job): boolean {
-  if (job.group === 'short' || job.passed >= w.rules.maxPassed) return true;
-  return w.clock.now() - w.sides.long.lastEnd >= w.rules.windowMs;
+function lanesKeptFrom(w: World, job: Job): number {
+  if (job.passed >= w.rules.maxPassed) return 0;
+  const busy = new Set(busyIn(w, job.group).map((other) => other.slot));
+  return liveWindows(w, job.group).filter(
+    (window) => window.slot !== job.slot && !busy.has(window.slot),
+  ).length;
+}
+
+function askingIn(w: World, group: HeavyGroup): number {
+  return busyIn(w, group).filter((job) => job.phase === 'asking').length;
 }
 
 function couldStart(w: World, job: Job): boolean {
@@ -206,7 +236,7 @@ function couldStart(w: World, job: Job): boolean {
     !job.cancelled &&
     !slotIsBusy(w, job) &&
     guardIsOpen(w, job) &&
-    windowIsOver(w, job)
+    openLanes(w, job.group) + askingIn(w, job.group) > lanesKeptFrom(w, job)
   );
 }
 
@@ -214,8 +244,7 @@ function checkIdle(w: World): void {
   for (const group of GROUPS) {
     const side = w.sides[group];
     const able = w.jobs.find((job) => job.group === group && couldStart(w, job));
-    const asking = busyIn(w, group).filter((job) => job.phase === 'asking').length;
-    if (able === undefined || openLanes(w, group) + asking <= 0) side.idleSince = w.clock.now();
+    if (able === undefined) side.idleSince = w.clock.now();
     if (w.clock.now() - side.idleSince > IDLE_LIMIT) note(w, 'a lane stays idle', able);
   }
 }
@@ -275,7 +304,7 @@ async function add(w: World, rig: ReturnType<typeof rigOf>): Promise<void> {
   const work = op('work')(async () => {
     await w.clock.sleep(lasts);
     job.phase = 'over';
-    w.sides[group].lastEnd = w.clock.now();
+    openWindow(w, job);
   });
   const done = await run(rig.queue.run(request, () => job.cancelled, work));
   if (done.kind !== 'ok') note(w, `the queue ended as ${done.kind}`, job);

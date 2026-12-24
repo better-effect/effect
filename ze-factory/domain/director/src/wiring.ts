@@ -178,7 +178,10 @@ export function stepsOf(c: WiringContext): Steps {
     endAll: (input) => endAllRetiringRooms(c, endAll(stop, input)),
     standOnBase: stand,
     healMainClone: heal,
-    prepareOrder: (input) => prepareOrder(prepareContextOf(c, input), input.claimed),
+    prepareOrder: (input) => {
+      c.memory.heldRuns.add(input.claimed.runId);
+      return prepareOrder(prepareContextOf(c, input), input.claimed);
+    },
     answerRequests: (input) =>
       op<{ errors: StateError }>('wiring-answer-requests')(async (ctx) => {
         const record = c.cell.get().slots.find((each) => each.slot === input.slot);

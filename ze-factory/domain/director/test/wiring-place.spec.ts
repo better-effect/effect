@@ -119,6 +119,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     const { c, base } = contextOf(runWith(null));
     const room = slotRoomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, SAMPLE_SLOT);
     const first = await valueOf(placeFor(c)(SAMPLE_SLOT));
+    expect([...c.memory.heldRuns]).toStrictEqual([sampleRun().runId]);
     expect(first).toStrictEqual({
       root: room,
       writable: [

@@ -36,6 +36,7 @@ function inputOf(patch: Partial<RetireInput> = {}): RetireInput {
     worktreesFolder: '.worktrees',
     slots: SLOTS,
     instance: INSTANCE,
+    runs: new Set([RUN]),
     inTime: () => true,
     ...patch,
   };
@@ -85,7 +86,7 @@ function crossingGit(
   };
 }
 
-describe('retire of the slot rooms: unit tests generated from this BDD description: Given a runner that ends and the rooms that its slots kept, When the runner retires the rooms, Then only the rooms of its own slots with its own instance mark are read and removed with the plain remove, a few rooms are checked at the same time, each end is told at once, a room with a change is kept with its reason, no check and no removal starts after the time limit and those rooms are left, a room that another run or runner marked while its removal waited for the git lock is kept, and a list or an instance that cannot be read removes nothing (ADRT-01 to ADRT-07 and ADRT-51)', () => {
+describe('retire of the slot rooms: unit tests generated from this BDD description: Given a runner that ends and the rooms that its slots kept, When the runner retires the rooms, Then only the rooms of its own slots with its own instance mark are read and removed with the plain remove, a few rooms are checked at the same time, each end is told at once, a room with a change is kept with its reason, no check and no removal starts after the time limit and those rooms are left, a room that another run or runner marked while its removal waited for the git lock is kept, a room whose mark is no ended run of this director is kept, and a list or an instance that cannot be read removes nothing (ADRT-01 to ADRT-07 and ADRT-51 to ADRT-52)', () => {
   it('[ADRT-01] every clean room of the slots is removed with the plain remove, and the number found and each end are told (valid)', async () => {
     const git = gitWith(SLOTS);
     const told: (number | RoomEnd)[] = [];
@@ -248,6 +249,28 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
       expect(removals(git)).toStrictEqual([]);
     },
   );
+
+  it('[ADRT-52] a room that a restarted runner of the same home marked before the first read, a room with no mark and a room whose mark cannot be read are kept, and nothing takes the expected run from the room (invalid, exceptional)', async () => {
+    const reasonOf = async (git: ReturnType<typeof gitWith>): Promise<unknown> => {
+      const ends = valueOf(await run(retireRooms(git, serialLock(), inputOf())));
+      expect(removals(git)).toStrictEqual([]);
+      return ends;
+    };
+    const kept = (reason: string) => [{ path: FIRST, kind: 'kept', reason }];
+    const remarked = gitWith(['hd-worker-1'], { marks: { [FIRST]: 'newer-run' } });
+    expect(await reasonOf(remarked)).toStrictEqual(
+      kept(`the mark of the room ${FIRST} is "newer-run", not an ended run of this director`),
+    );
+    const unmarked = gitWith(['hd-worker-1'], { marks: {} });
+    expect(await reasonOf(unmarked)).toStrictEqual(
+      kept(`the mark of the room ${FIRST} is "", not an ended run of this director`),
+    );
+    const unread = gitWith(['hd-worker-1']);
+    unread.failNext('readWorktreeMark', 'cannot read mark');
+    expect(await reasonOf(unread)).toStrictEqual(
+      kept(`the mark of the room ${FIRST} cannot be read: cannot read mark`),
+    );
+  });
 
   it('[ADRT-07] the git call that crosses the time limit is the last one, whichever call it is, and the room is left (exceptional)', async () => {
     for (const [at, last] of CHECK_CALLS.entries()) {

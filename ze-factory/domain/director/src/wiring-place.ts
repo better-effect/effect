@@ -326,6 +326,7 @@ export function placeFor(
         c.deps.log.event({ slot, event: 'place-refused', detail: { reason: 'there is no run' } });
         return undefined;
       }
+      c.memory.heldRuns.add(run.runId);
       const worktree = run.worktree?.path;
       const gitDir = worktree === undefined ? undefined : await ctx.use(gitDirOf(c, worktree));
       const room =

@@ -19,9 +19,18 @@ export interface RetireInput {
   readonly worktreesFolder: string;
   readonly slots: readonly string[];
   readonly instance: string;
+  readonly runs: ReadonlySet<string>;
   readonly inTime: () => boolean;
   readonly onFound?: (rooms: number) => void;
   readonly onEnd?: (end: RoomEnd) => void;
+}
+
+function keptUnread(path: string, what: 'instance' | 'mark', detail: string): RoomEnd {
+  return {
+    path,
+    kind: 'kept',
+    reason: `the ${what} of the room ${path} cannot be read: ${detail}`,
+  };
 }
 
 function endOf(
@@ -30,25 +39,21 @@ function endOf(
   input: RetireInput,
   path: string,
 ): Op<RoomEnd | undefined, StateError> {
-  const { instance, inTime } = input;
+  const { instance, runs, inTime } = input;
   return op<{ errors: StateError }>('retire-one-room')(async (ctx) => {
     if (!inTime()) return { path, kind: 'left' };
     const own = await ctx.use(attemptGit(git.readWorktreeInstance(path)));
-    if (!own.ok) {
-      const reason = `the instance of the room ${path} cannot be read: ${own.detail}`;
-      return { path, kind: 'kept', reason };
-    }
+    if (!own.ok) return keptUnread(path, 'instance', own.detail);
     if (own.value !== instance) return undefined;
     if (!inTime()) return { path, kind: 'left' };
     const mark = await ctx.use(attemptGit(git.readWorktreeMark(path)));
-    const removed = await ctx.use(
-      removeRoomInTime(git, lock, {
-        path,
-        runID: mark.ok ? (mark.value ?? '') : '',
-        instance,
-        inTime,
-      }),
-    );
+    if (!mark.ok) return keptUnread(path, 'mark', mark.detail);
+    const runID = mark.value ?? '';
+    if (!runs.has(runID)) {
+      const reason = `the mark of the room ${path} is "${runID}", not an ended run of this director`;
+      return { path, kind: 'kept', reason };
+    }
+    const removed = await ctx.use(removeRoomInTime(git, lock, { path, runID, instance, inTime }));
     return removed.kind === 'kept'
       ? { path, kind: 'kept', reason: removed.reason }
       : { path, kind: removed.kind };
