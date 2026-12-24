@@ -1,4 +1,4 @@
-import { memo } from '@better-effect/cache';
+import { memo } from '@better-effect/kit/cache';
 declare const queryRows: () => string;
 
 const cache = memo(() => queryRows(), { capacity: 1 });

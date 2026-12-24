@@ -26,6 +26,7 @@ import type {
 } from 'typescript';
 import { identifierCounts, unwrap, walk } from './analysis.ts';
 import type { EntryAnalysis } from './analysis.ts';
+import { packageSpecifier, styleOfSource } from '../import-style.ts';
 import type { ProjectInfo } from '../types.ts';
 
 interface Edit {
@@ -135,8 +136,8 @@ function provided(fn: Node, eventName: string): string | undefined {
   return found;
 }
 
-function factoriesPackage(project: ProjectInfo): string {
-  return project.importStyle === 'kit' ? '@better-effect/kit' : '@better-effect/wire';
+function factoriesPackage(project: ProjectInfo, entry: SourceFile): string {
+  return packageSpecifier('wire', styleOfSource(entry, project.importStyle));
 }
 
 export function lambdaSpecifier(project: ProjectInfo, entryRel: string): string {
@@ -348,7 +349,7 @@ export function rewriteEntry(
       text: `${depsType(analysis)}\nconst factories = { ${spreadText} } satisfies Factories<AppDeps>;`,
     },
   ];
-  const imports = [`import type { Factories } from '${factoriesPackage(project)}';`];
+  const imports = [`import type { Factories } from '${factoriesPackage(project, sf)}';`];
   const ownOptions = wireCall.arguments[1];
   const wireArgs = wireArguments(sf, ownOptions);
   const lambda = asLambda

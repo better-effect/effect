@@ -58,29 +58,29 @@ const invalid: InvalidCase[] = [
     name: '[migrate-imports] an unbound panic and causeOf from a migrated match edge are imported from core',
     code: 'export const f = (r: unknown) => panic(causeOf(r));',
     errors: [
-      report('autoAddImport', { name: 'panic', source: '@better-effect/core' }),
-      report('autoAddImport', { name: 'causeOf', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'panic', source: '@better-effect/kit/core' }),
+      report('autoAddImport', { name: 'causeOf', source: '@better-effect/kit/core' }),
     ],
     output: lines(
-      "import { causeOf, panic } from '@better-effect/core';",
+      "import { causeOf, panic } from '@better-effect/kit/core';",
       'export const f = (r: unknown) => panic(causeOf(r));',
     ),
   },
   {
     name: '[migrate-imports] an unbound Clock used as a type is still imported',
     code: 'export type Reader = Clock;',
-    errors: [report('autoAddImport', { name: 'Clock', source: '@better-effect/core' })],
+    errors: [report('autoAddImport', { name: 'Clock', source: '@better-effect/kit/core' })],
     output: lines(
-      "import type { Clock } from '@better-effect/core';",
+      "import type { Clock } from '@better-effect/kit/core';",
       'export type Reader = Clock;',
     ),
   },
   {
     name: '[migrate-imports] a namespace read next to a type use of the same unbound name imports the type once (exceptional)',
     code: lines('export type Reader = Clock;', 'export const read = Clock.currentTimeMillis;'),
-    errors: [report('autoAddImport', { name: 'Clock', source: '@better-effect/core' })],
+    errors: [report('autoAddImport', { name: 'Clock', source: '@better-effect/kit/core' })],
     output: lines(
-      "import type { Clock } from '@better-effect/core';",
+      "import type { Clock } from '@better-effect/kit/core';",
       'export type Reader = Clock;',
       'export const read = Clock.currentTimeMillis;',
     ),
@@ -92,11 +92,11 @@ const invalid: InvalidCase[] = [
       reportAt('autoRemoveSpecifier', 1, 10, { name: 'Effect' }),
       reportAt('autoAddImport', 2, 20, {
         name: 'op',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
     output: lines(
-      "import { op } from '@better-effect/core';",
+      "import { op } from '@better-effect/kit/core';",
       'export const one = op()(async () => 1);',
     ),
   },
@@ -118,12 +118,12 @@ const invalid: InvalidCase[] = [
     name: '[migrate-imports] type-only names go to a separate top-level import type',
     code: 'const f = (): Op<number> => op()(async () => 1);',
     errors: [
-      report('autoAddImport', { name: 'Op', source: '@better-effect/core' }),
-      report('autoAddImport', { name: 'op', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'Op', source: '@better-effect/kit/core' }),
+      report('autoAddImport', { name: 'op', source: '@better-effect/kit/core' }),
     ],
     output: lines(
-      "import type { Op } from '@better-effect/core';",
-      "import { op } from '@better-effect/core';",
+      "import type { Op } from '@better-effect/kit/core';",
+      "import { op } from '@better-effect/kit/core';",
       'const f = (): Op<number> => op()(async () => 1);',
     ),
   },
@@ -141,35 +141,35 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'retry',
-        source: '@better-effect/schedule',
+        source: '@better-effect/kit/schedule',
       }),
       report('autoAddImport', {
         name: 'exponential',
-        source: '@better-effect/schedule',
+        source: '@better-effect/kit/schedule',
       }),
-      report('autoAddImport', { name: 'memo', source: '@better-effect/cache' }),
-      report('autoAddImport', { name: 'wire', source: '@better-effect/wire' }),
+      report('autoAddImport', { name: 'memo', source: '@better-effect/kit/cache' }),
+      report('autoAddImport', { name: 'wire', source: '@better-effect/kit/wire' }),
       report('autoAddImport', {
         name: 'fakeClock',
-        source: '@better-effect/test',
+        source: '@better-effect/kit/test',
       }),
       report('autoAddImport', {
         name: 'expectOk',
-        source: '@better-effect/test',
+        source: '@better-effect/kit/test',
       }),
-      report('autoAddImport', { name: 'run', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'run', source: '@better-effect/kit/core' }),
       report('autoAddImport', {
         name: 'airlock',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
-      report('autoAddImport', { name: 'any', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'any', source: '@better-effect/kit/core' }),
     ],
     output: lines(
-      "import { airlock, any, run } from '@better-effect/core';",
-      "import { exponential, retry } from '@better-effect/schedule';",
-      "import { memo } from '@better-effect/cache';",
-      "import { wire } from '@better-effect/wire';",
-      "import { expectOk, fakeClock } from '@better-effect/test';",
+      "import { airlock, any, run } from '@better-effect/kit/core';",
+      "import { exponential, retry } from '@better-effect/kit/schedule';",
+      "import { memo } from '@better-effect/kit/cache';",
+      "import { wire } from '@better-effect/kit/wire';",
+      "import { expectOk, fakeClock } from '@better-effect/kit/test';",
       'export const a = retry(job, { times: 2, policy: exponential({ base: 100, factor: 2 }) });',
       'export const b = memo(load, { key: (id: string) => id });',
       'export const c = wire(factories);',
@@ -187,10 +187,10 @@ const invalid: InvalidCase[] = [
     ),
     errors: [
       report('autoRemoveSpecifier', { name: 'Effect' }),
-      report('autoAddImport', { name: 'op', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'op', source: '@better-effect/kit/core' }),
     ],
     output: lines(
-      "import { op } from '@better-effect/core';",
+      "import { op } from '@better-effect/kit/core';",
       'export const z = op()(async () => 0);',
     ),
   },
@@ -211,10 +211,10 @@ const invalid: InvalidCase[] = [
     code: lines("import { Effect as E } from 'effect';", 'export const q = op()(async () => 2);'),
     errors: [
       report('autoRemoveSpecifier', { name: 'E' }),
-      report('autoAddImport', { name: 'op', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'op', source: '@better-effect/kit/core' }),
     ],
     output: lines(
-      "import { op } from '@better-effect/core';",
+      "import { op } from '@better-effect/kit/core';",
       'export const q = op()(async () => 2);',
     ),
   },
@@ -228,10 +228,10 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoRemoveSpecifier', { name: 'Duration' }),
       report('autoRemoveSpecifier', { name: 'Effect' }),
-      report('autoAddImport', { name: 'op', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'op', source: '@better-effect/kit/core' }),
     ],
     output: lines(
-      "import { op } from '@better-effect/core';",
+      "import { op } from '@better-effect/kit/core';",
       'export const r = op()(async () => 3);',
     ),
   },
@@ -240,10 +240,10 @@ const invalid: InvalidCase[] = [
     code: lines("import type { Effect } from 'effect';", 'export type Job = Op<number>;'),
     errors: [
       report('autoRemoveSpecifier', { name: 'Effect' }),
-      report('autoAddImport', { name: 'Op', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'Op', source: '@better-effect/kit/core' }),
     ],
     output: lines(
-      "import type { Op } from '@better-effect/core';",
+      "import type { Op } from '@better-effect/kit/core';",
       'export type Job = Op<number>;',
     ),
   },
@@ -255,12 +255,12 @@ const invalid: InvalidCase[] = [
       '',
       'export const main = op()(async () => 4);',
     ),
-    errors: [report('autoAddImport', { name: 'op', source: '@better-effect/core' })],
+    errors: [report('autoAddImport', { name: 'op', source: '@better-effect/kit/core' })],
     output: lines(
       '#!/usr/bin/env node',
       '// Operator tool, runs by hand.',
       '',
-      "import { op } from '@better-effect/core';",
+      "import { op } from '@better-effect/kit/core';",
       'export const main = op()(async () => 4);',
     ),
   },
@@ -269,10 +269,10 @@ const invalid: InvalidCase[] = [
     code: "import { Effect } from 'effect';\r\nexport const c = op()(async () => 5);\r\n",
     errors: [
       report('autoRemoveSpecifier', { name: 'Effect' }),
-      report('autoAddImport', { name: 'op', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'op', source: '@better-effect/kit/core' }),
     ],
     output:
-      "import { op } from '@better-effect/core';\r\nexport const c = op()(async () => 5);\r\n",
+      "import { op } from '@better-effect/kit/core';\r\nexport const c = op()(async () => 5);\r\n",
   },
   {
     name: '[migrate-imports] a leading comment attached to the removed import is kept',
@@ -283,11 +283,11 @@ const invalid: InvalidCase[] = [
     ),
     errors: [
       report('autoRemoveSpecifier', { name: 'Effect' }),
-      report('autoAddImport', { name: 'op', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'op', source: '@better-effect/kit/core' }),
     ],
     output: lines(
       '// load helpers',
-      "import { op } from '@better-effect/core';",
+      "import { op } from '@better-effect/kit/core';",
       'export const k = op()(async () => 6);',
     ),
   },

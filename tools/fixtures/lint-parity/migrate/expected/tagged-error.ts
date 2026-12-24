@@ -1,4 +1,4 @@
-import { NamedError } from '@better-effect/core';
+import { NamedError } from '@better-effect/kit/core';
 
 export class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}
 

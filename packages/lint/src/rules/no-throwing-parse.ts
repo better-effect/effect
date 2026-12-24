@@ -6,6 +6,7 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames, isImportedCallee } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
+import { packageSource } from '../kit/package-source.ts';
 
 export const THROWING_PARSE_NAMES: readonly string[] = Object.freeze([
   'parse',
@@ -129,7 +130,9 @@ export const noThrowingParseRule: YagniRule = Object.freeze(
           const imports = importedNames(program);
           const sourceCode = context.sourceCode;
           const decodeLocal = [...imports].find(
-            ([, entry]) => entry.source === '@better-effect/schema' && entry.imported === 'decode',
+            ([, entry]) =>
+              packageSource(entry.source) === '@better-effect/schema' &&
+              entry.imported === 'decode',
           )?.[0];
           const parseNameOf = (callee: unknown): string | undefined =>
             parseNameOfCallee({ context, imports, modules }, callee);

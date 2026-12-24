@@ -20,7 +20,7 @@ export const EFFECT_B = [
 ].join('\n');
 
 export const AFTER_B = [
-  "import { op, run, unwrap } from '@better-effect/core';",
+  "import { op, run, unwrap } from '@better-effect/kit/core';",
   "export const plain = () => run(op('b_L2')(async () => 1), {}).then(unwrap);",
   '',
 ].join('\n');

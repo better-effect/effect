@@ -25,7 +25,6 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze(
 });
 
 const SCOPE_PREFIX = '@better-effect/';
-const KIT_PACKAGE = '@better-effect/kit';
 
 type DependencyField = DependencyChange['field'];
 
@@ -43,10 +42,10 @@ const TOP_LEVEL_FIELDS = Object.freeze([
 ] as const);
 
 function entriesOf(
-  packageJson: Readonly<Record<string, unknown>>,
+  manifest: Readonly<Record<string, unknown>>,
   field: DependencyField,
 ): readonly (readonly [string, string])[] {
-  const holder = field === 'pnpm.overrides' ? packageJson['pnpm'] : packageJson;
+  const holder = field === 'pnpm.overrides' ? manifest['pnpm'] : manifest;
   const value = isRecord(holder)
     ? holder[field === 'pnpm.overrides' ? 'overrides' : field]
     : undefined;
@@ -103,14 +102,11 @@ function planRemovals(
   return { kept, changes };
 }
 
-function neededPackages(
-  project: ProjectInfo,
-  usedImports: readonly UsedImport[],
-): Map<string, boolean> {
+function neededPackages(usedImports: readonly UsedImport[]): Map<string, boolean> {
   const production = new Map<string, boolean>();
   for (const used of usedImports) {
     if (isZodSpecifier(used.specifier)) continue;
-    const name = project.importStyle === 'kit' ? KIT_PACKAGE : packageOf(used.specifier);
+    const name = packageOf(used.specifier);
     if (name === undefined) continue;
     production.set(name, (production.get(name) ?? false) || used.production);
   }
@@ -118,12 +114,11 @@ function neededPackages(
 }
 
 function productionFlags(
-  project: ProjectInfo,
   changed: readonly UsedImport[],
   everywhere: readonly UsedImport[],
 ): Map<string, boolean> {
-  const flags = neededPackages(project, changed);
-  for (const [name, isProduction] of neededPackages(project, everywhere)) {
+  const flags = neededPackages(changed);
+  for (const [name, isProduction] of neededPackages(everywhere)) {
     if (isProduction && flags.has(name)) flags.set(name, true);
   }
   return flags;
@@ -226,7 +221,7 @@ export function planDependencies(
   },
 ): DependencyPlan {
   const { kept, changes } = planRemovals(project, new Set(options?.stillImported ?? []));
-  const production = productionFlags(project, usedImports, options?.projectImports ?? []);
+  const production = productionFlags(usedImports, options?.projectImports ?? []);
   changes.push(...packageAdditions(project, source, production));
   const zod = planZod(project, usedImports);
   changes.push(...zod.changes);

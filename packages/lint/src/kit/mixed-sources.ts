@@ -6,6 +6,7 @@ import type { NodeRecord } from './ast.ts';
 import { defineYagniRule } from './create-rule.ts';
 import type { YagniRule } from './create-rule.ts';
 import { childOf, listOf } from './node-guards.ts';
+import { packageSource } from './package-source.ts';
 import { createProgramRegistries } from './program-registries.ts';
 import { programOf } from './program-of.ts';
 import { packageKeyOf } from './program-registry.ts';
@@ -54,7 +55,7 @@ function sourceOf(
   sources: readonly KnownSource[],
   declaration: NodeRecord,
 ): KnownSource | undefined {
-  const module = literalOf(childOf(declaration, 'source'));
+  const module = packageSource(literalOf(childOf(declaration, 'source')));
   if (module === undefined) return undefined;
   return sources.find((source) => source.module === module);
 }

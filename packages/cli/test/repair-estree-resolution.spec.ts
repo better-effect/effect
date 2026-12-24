@@ -20,6 +20,7 @@ import {
 } from './support/project.ts';
 import { widenSpecsForUses } from '../src/repair-use-fixes.ts';
 import { parsedSource, useItem } from './support/use-items.ts';
+import { parseSource } from './support/parse-source.ts';
 import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
@@ -56,15 +57,11 @@ function stop(message: string): never {
   return expect.unreachable(message);
 }
 
-function parse(source: string): ts.SourceFile {
-  return ts.createSourceFile('a.ts', source, ts.ScriptTarget.Latest, true);
-}
-
 function useViews(source: string): {
   readonly file: ts.SourceFile;
   readonly views: readonly EstreeView[];
 } {
-  const file = parse(source);
+  const file = parseSource(source);
   const views: EstreeView[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
@@ -122,7 +119,7 @@ describe('coreCalleeOfFile: namespace members and call-site bindings', () => {
     const { file, views } = useViews(
       [
         "import * as core from '@better-effect/core';",
-        "import * as kit from '@better-effect/kit';",
+        "import * as kit from '@better-effect/kit/core';",
         'use(core.all([deliver()]));',
         'use(kit.race([deliver()]));',
       ].join('\n'),
@@ -172,7 +169,7 @@ describe('coreCalleeOfFile: namespace members and call-site bindings', () => {
       expect(resolvedCallee([...header, shadow].join('\n'))).toBeUndefined();
     }
 
-    const coreOf = coreCalleeOfFile(parse([...header, ...shadows].join('\n')));
+    const coreOf = coreCalleeOfFile(parseSource([...header, ...shadows].join('\n')));
     expect(coreOf(id('rescue'))).toBe('recover');
     expect(coreOf(id('all'))).toBe('all');
     expect(coreOf(member(id('core'), id('all')))).toBe('all');
@@ -189,7 +186,7 @@ describe('coreCalleeOfFile: namespace members and call-site bindings', () => {
     for (const source of lookAlikes) {
       expect(resolvedCallee(source)).toBeUndefined();
     }
-    const coreOf = coreCalleeOfFile(parse("import * as core from '@better-effect/core';"));
+    const coreOf = coreCalleeOfFile(parseSource("import * as core from '@better-effect/core';"));
     expect(coreOf(member(id('core'), { type: 'Literal', value: 'all' }))).toBeUndefined();
     expect(coreOf(member(id('core'), UNSUPPORTED))).toBeUndefined();
     expect(coreOf({ ...member(id('core'), id('all')), computed: true })).toBeUndefined();
@@ -222,7 +219,9 @@ describe('repair-estree: missing and detached nodes', () => {
   });
 
   it('[T-1379] a node with no position in the file keeps the file-level answer (exceptional)', () => {
-    const file = parse("import { recover as rescue } from '@better-effect/core';\nuse(target);");
+    const file = parseSource(
+      "import { recover as rescue } from '@better-effect/core';\nuse(target);",
+    );
     const view = estreeView(ts.factory.createIdentifier('rescue'), file);
     expect(coreCalleeOfFile(file)(view.node)).toBe('recover');
   });

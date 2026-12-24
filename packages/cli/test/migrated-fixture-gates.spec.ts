@@ -9,7 +9,7 @@ import { TEMPLATES } from '../src/generate.ts';
 import { cleanupProjects, loadRealPlugin, makeProject, PACKAGES_DIR } from './support/project.ts';
 
 const CORE_SPECIFIER = "'@better-effect/core'";
-const KIT_SPECIFIER = "'@better-effect/kit'";
+const KIT_SUBPATH_SPECIFIER = /'@better-effect\/kit\/([^']+)'/g;
 const EXPECTED_GLOB = '{workspaceRoot}/tools/fixtures/lint-parity/migrate/expected/**/*';
 const EXPECTED_DIR = join(
   PACKAGES_DIR,
@@ -116,7 +116,7 @@ async function makeGate(cwd: string): Promise<ESLint> {
 }
 
 function readKitAsCore(text: string): string {
-  return text.replaceAll(KIT_SPECIFIER, CORE_SPECIFIER);
+  return text.replaceAll(KIT_SUBPATH_SPECIFIER, "'@better-effect/$1'");
 }
 
 async function messagesFor(
@@ -184,7 +184,7 @@ describe('migration lint gates', () => {
     );
   });
 
-  it('[CG-06] [regression] both import styles render clean templates with the same non-import text', async () => {
+  it('[CG-06] both import styles render clean templates with the same non-import text', async () => {
     const cwd = await makeProject({});
     const eslint = await makeGate(cwd);
     for (const template of Object.values(TEMPLATES)) {
@@ -203,7 +203,10 @@ describe('migration lint gates', () => {
     const cwd = await makeProject({});
     const eslint = await makeGate(cwd);
     for (const sample of GATE_SAMPLES) {
-      for (const source of [sample.text, sample.text.replaceAll(CORE_SPECIFIER, KIT_SPECIFIER)]) {
+      for (const source of [
+        sample.text,
+        sample.text.replaceAll(CORE_SPECIFIER, "'@better-effect/kit/core'"),
+      ]) {
         const messages = await messagesFor(eslint, cwd, sample.path, source);
         expect(messages.map((message) => message.ruleId)).toContain(sample.rule);
       }
