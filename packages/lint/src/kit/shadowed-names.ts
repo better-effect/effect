@@ -2,10 +2,11 @@ import type { Fix, SourceCode } from '@oxlint/plugins';
 import { importedNames } from './imports.ts';
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
-const WORD = Object.freeze(/(?<![\w$.'"])[A-Za-z_$][\w$]*(?![\w$'"]|\s*:)/gu);
 
-const countOf = (text: string, name: string): number =>
-  [...text.matchAll(WORD)].filter(([word]) => word === name).length;
+function countOf(text: string, name: string): number {
+  const words = text.matchAll(/(?<![\w$.'"])[A-Za-z_$][\w$]*(?![\w$'"]|\s*:)/gu);
+  return [...words].filter(([word]) => word === name).length;
+}
 
 function isHiddenFrom(
   sourceCode: SourceCode,
