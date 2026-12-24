@@ -11,6 +11,10 @@ export interface FinishInput {
 
 export function finishLines(input: FinishInput): Op<readonly string[]> {
   return op('finish-lines')(async (ctx) => {
+    if (input.exit === EXIT.resume) {
+      input.skipped('resume');
+      return [];
+    }
     if (input.exit !== EXIT.selfUpdate) return ctx.use(input.report);
     await ctx.use(input.move);
     input.skipped('self-update');

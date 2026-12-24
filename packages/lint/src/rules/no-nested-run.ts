@@ -1,7 +1,12 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nodesOf, parentOf, rangeOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { accessOfParam, createCoreImports, emptyParens, opBodyAt } from '../kit/core-ops.ts';
+import {
+  accessOfParam,
+  createCoreImports,
+  emptyParensForPattern,
+  opBodyAt,
+} from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isImportedCallee } from '../kit/imports.ts';
@@ -71,7 +76,7 @@ export const noNestedRunRule: YagniRule = Object.freeze(
         }
         const call2 = (fixer: Fixer): Edit => fixer.replaceTextRange([start, end], `use(${sub})`);
         if (param === undefined) {
-          const parens = emptyParens(body, source);
+          const parens = emptyParensForPattern(body, source);
           return parens === undefined
             ? undefined
             : {

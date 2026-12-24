@@ -15,6 +15,7 @@ import {
   CHANGED_LINT_FILE,
   ISSUE_FILE,
   LINT_ARGS,
+  LINT_ASK,
   LINT_LINE,
   MEASURE_BASE,
   MEASURE_INDEX,
@@ -146,7 +147,7 @@ function changedLint(
     if (!place.prepared) {
       return {
         kind: 'done',
-        text: notRunText(LINT_LINE, UNPREPARED_WHY),
+        text: `${notRunText(LINT_LINE, UNPREPARED_WHY)}${LINT_ASK}`,
         status: `not run: ${UNPREPARED_WHY}`,
       };
     }
