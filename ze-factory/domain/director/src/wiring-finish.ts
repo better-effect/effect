@@ -2,7 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { eligibilityView } from '@better-effect/zf-claims';
-import type { WorkOrder, Usage } from '@better-effect/zf-model';
+import type { RunRecord, WorkOrder, Usage } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
 import {
   DEFAULT_FINISH_TAIL,
@@ -38,15 +38,37 @@ export function attemptsOf(c: WiringContext, commonDir: string): AttemptLedger {
   });
 }
 
+function pinnedOrder(order: WorkOrder, run: RunRecord): WorkOrder {
+  const { worktree } = run;
+  return {
+    ...order,
+    runId: run.runId,
+    runDir: run.runDir,
+    resultFile: path.join(run.runDir, RUN_FILES.result),
+    issue: { ...order.issue, number: run.issue },
+    state: run.state === 'job' ? order.state : run.state,
+    worktree:
+      order.worktree === null || worktree === null
+        ? null
+        : {
+            ...order.worktree,
+            path: worktree.path,
+            branch: worktree.branch,
+            detached: worktree.detached,
+          },
+  };
+}
+
 export function orderOfRun(
   c: WiringContext,
-  runDir: string,
+  run: RunRecord,
 ): Op<WorkOrder | undefined, StateError> {
   return op<{ errors: StateError }>('wiring-read-order')(async (ctx) => {
     const read = await ctx.use(
-      runFilesFor(c).readSafe(`${runDir}/${RUN_FILES.order}`, RUNNER_FILE_MAX),
+      runFilesFor(c).readSafe(`${run.runDir}/${RUN_FILES.order}`, RUNNER_FILE_MAX),
     );
-    return read.kind === 'text' ? parseWorkOrder(read.text) : undefined;
+    const order = read.kind === 'text' ? parseWorkOrder(read.text) : undefined;
+    return order === undefined ? undefined : pinnedOrder(order, run);
   });
 }
 
@@ -55,7 +77,7 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
     op<{ errors: StateError }>('wiring-gate-follow-up')(async (ctx) => {
       const run = recordOf(c, input.slot)?.run;
       const order =
-        run === null || run === undefined ? undefined : await ctx.use(orderOfRun(c, run.runDir));
+        run === null || run === undefined ? undefined : await ctx.use(orderOfRun(c, run));
       if (run === null || run === undefined || order === undefined) {
         return ctx.fail(
           new StateError({

@@ -115,6 +115,7 @@ The first part of an order copies the process files of its entry, so the model o
 ## The text of the order
 
 - An input stands in the order with its path in the run folder and its size in bytes. The data file `work-order.json` keeps the absolute path.
+- A session can write into its run folder. So when the runner reads `work-order.json` again for a request or a follow-up, it takes the run id, the run folder, the issue, the state and the worktree from its own state, and never from the file (`orderOfRun` in `ze-factory/domain/director/src/wiring-finish.ts`).
 - `issue-comments.json` leaves out the comments of the runner that start with `TRACE`, `CLAIM` or `RELEASED`, when their author is trusted. The entry in the order says how many. The claim lines stay in `claim-markers.txt`. Code: `workComments` in `ze-factory/domain/work-order/src/input-cut.ts`.
 - The part "The markers of this state" prints the row of `markers.md` for each marker that the state allows (`ze-factory/domain/work-order/src/marker-lines.ts`, the optional field `markerRows` of the data file). A key with no row says so.
 - `transitions.md` holds the text of each marker in place of its code (`ze-factory/domain/process-rules/src/doc-codes.ts`).
