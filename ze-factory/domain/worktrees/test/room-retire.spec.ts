@@ -1,0 +1,150 @@
+import { describe, expect, it } from '@rstest/core';
+import { op, run } from '@better-effect/kernel';
+import { serialLock } from '@better-effect/zf-model';
+import { fakeGit } from '@better-effect/zf-testkit';
+import { valueOf } from '@better-effect/zf-process-rules/testkit';
+import { RETIRE_PARALLEL, retireRooms } from '../src/room-retire.ts';
+import type { RetireInput, RoomEnd } from '../src/room-retire.ts';
+import { slotRoomPathOf } from '../src/room-reuse.ts';
+import { removeRoom, removeRoomInTime, roomPathOf } from '../src/room.ts';
+
+const MAIN_CLONE = '/main';
+const INSTANCE = 'inst-a';
+const MAIN = 'a'.repeat(40);
+const RUN = 'octo/mbp/hd-worker-1@20261221T100000Z';
+const SLOTS = Array.from({ length: 21 }, (_, at) => `hd-worker-${String(at + 1)}`);
+const roomOf = (slot: string): string => slotRoomPathOf(MAIN_CLONE, '.worktrees', slot);
+const FIRST = roomOf('hd-worker-1');
+
+function gitWith(slots: readonly string[], patch: Parameters<typeof fakeGit>[0] = {}) {
+  const rooms = slots.map(roomOf);
+  return fakeGit({
+    remote: { 'origin/main': MAIN },
+    worktrees: rooms.map((path) => ({ path, head: MAIN, branch: undefined })),
+    marks: Object.fromEntries(rooms.map((path) => [path, RUN])),
+    instances: Object.fromEntries(rooms.map((path) => [path, INSTANCE])),
+    ...patch,
+  });
+}
+
+function inputOf(patch: Partial<RetireInput> = {}): RetireInput {
+  return {
+    mainClone: MAIN_CLONE,
+    worktreesFolder: '.worktrees',
+    slots: SLOTS,
+    instance: INSTANCE,
+    inTime: () => true,
+    ...patch,
+  };
+}
+
+function removals(git: ReturnType<typeof fakeGit>): readonly unknown[] {
+  return git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args);
+}
+
+describe('retire of the slot rooms: unit tests generated from this BDD description: Given a runner that ends and the rooms that its slots kept, When the runner retires the rooms, Then only the rooms of its own slots with its own instance mark are read and removed with the plain remove, a few rooms are checked at the same time, each end is told at once, a room with a change is kept with its reason, no check and no removal starts after the time limit and those rooms are left, and a list or an instance that cannot be read removes nothing (ADRT-01 to ADRT-06)', () => {
+  it('[ADRT-01] every clean room of the slots is removed with the plain remove, and the number found and each end are told (valid)', async () => {
+    const git = gitWith(SLOTS);
+    const told: (number | RoomEnd)[] = [];
+    const ends = valueOf(
+      await run(
+        retireRooms(
+          git,
+          serialLock(),
+          inputOf({ onFound: (rooms) => told.push(rooms), onEnd: (end) => told.push(end) }),
+        ),
+      ),
+    );
+    expect(ends).toHaveLength(SLOTS.length);
+    expect(ends.every((end) => end.kind === 'removed')).toBe(true);
+    expect(told[0]).toBe(SLOTS.length);
+    expect(told).toHaveLength(SLOTS.length + 1);
+    expect(removals(git)).toHaveLength(SLOTS.length);
+    expect(removals(git)).toContainEqual([FIRST, false]);
+  });
+
+  it('[ADRT-02] a room of a slot of no part of this run, a room of one run and a room of another runner are not touched (invalid)', async () => {
+    const other = roomOf('hd-worker-2');
+    const stranger = roomOf('someone');
+    const runRoom = roomPathOf(MAIN_CLONE, '.worktrees', RUN);
+    const paths = [FIRST, other, stranger, runRoom];
+    const git = gitWith([], {
+      worktrees: paths.map((path) => ({ path, head: MAIN, branch: undefined })),
+      marks: Object.fromEntries(paths.map((path) => [path, RUN])),
+      instances: {
+        [FIRST]: INSTANCE,
+        [other]: 'inst-b',
+        [stranger]: INSTANCE,
+        [runRoom]: INSTANCE,
+      },
+    });
+    const ends = valueOf(await run(retireRooms(git, serialLock(), inputOf())));
+    expect(ends).toStrictEqual([{ path: FIRST, kind: 'removed' }]);
+    expect(removals(git)).toStrictEqual([[FIRST, false]]);
+    const read = git.calls.filter((call) => call.args[0] === stranger || call.args[0] === runRoom);
+    expect(read).toStrictEqual([]);
+  });
+
+  it('[ADRT-03] a room with a change is kept with its reason (invalid)', async () => {
+    const git = gitWith(['hd-worker-1'], { statuses: { [FIRST]: ['?? notes.md'] } });
+    expect(valueOf(await run(retireRooms(git, serialLock(), inputOf())))).toStrictEqual([
+      { path: FIRST, kind: 'kept', reason: `the room ${FIRST} holds 1 changed paths` },
+    ]);
+    expect(removals(git)).toStrictEqual([]);
+  });
+
+  it('[ADRT-04] rooms are checked in parallel up to the bound (valid)', async () => {
+    const git = gitWith(SLOTS);
+    let active = 0;
+    let peak = 0;
+    const slow: typeof git = {
+      ...git,
+      readWorktreeInstance: (path) =>
+        op('slow-instance')(async (ctx) => {
+          active += 1;
+          peak = Math.max(peak, active);
+          await ctx.sleep(1);
+          active -= 1;
+          return path === '' ? undefined : INSTANCE;
+        }),
+    };
+    valueOf(await run(retireRooms(slow, serialLock(), inputOf())));
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(RETIRE_PARALLEL * 2);
+  });
+
+  it('[ADRT-05] after the time limit no room is read, a check that runs stops at its next step, and no removal starts (exceptional)', async () => {
+    const git = gitWith(SLOTS);
+    const late = valueOf(
+      await run(retireRooms(git, serialLock(), inputOf({ inTime: () => false }))),
+    );
+    expect(late).toHaveLength(SLOTS.length);
+    expect(late.every((end) => end.kind === 'left')).toBe(true);
+    expect(git.calls.map((call) => call.method)).toStrictEqual(['worktrees']);
+    for (const steps of [1, 3, 5]) {
+      let asked = 0;
+      const inTime = (): boolean => (asked += 1) < steps;
+      const one = gitWith(['hd-worker-1']);
+      const owner = { path: FIRST, runID: RUN, instance: INSTANCE, inTime };
+      expect(valueOf(await run(removeRoomInTime(one, serialLock(), owner)))).toStrictEqual({
+        kind: 'left',
+      });
+      expect(removals(one)).toStrictEqual([]);
+    }
+    const plain = gitWith(['hd-worker-1']);
+    const owner = { runID: RUN, instance: INSTANCE };
+    expect(valueOf(await run(removeRoom(plain, serialLock(), FIRST, owner)))).toStrictEqual({
+      kind: 'removed',
+    });
+  });
+
+  it('[ADRT-06] a list or an instance that cannot be read retires nothing (exceptional)', async () => {
+    const broken = gitWith(['hd-worker-1']);
+    broken.failNext('worktrees', 'fatal: no list');
+    expect(valueOf(await run(retireRooms(broken, serialLock(), inputOf())))).toStrictEqual([]);
+    const unread = gitWith(['hd-worker-1']);
+    unread.failNext('readWorktreeInstance', 'cannot read instance');
+    expect(valueOf(await run(retireRooms(unread, serialLock(), inputOf())))).toStrictEqual([]);
+    expect([...removals(broken), ...removals(unread)]).toStrictEqual([]);
+  });
+});

@@ -1,7 +1,8 @@
+import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
-import type { SerialLock, StateError } from '@better-effect/zf-model';
+import type { GitError, SerialLock, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { isBuildDaemon } from './daemon.ts';
 import { workIgnored } from './ignored.ts';
@@ -23,6 +24,10 @@ export type RoomMade =
 export type RoomRemoved =
   | { readonly kind: 'removed' }
   | { readonly kind: 'kept'; readonly reason: string };
+
+export interface RoomLeft {
+  readonly kind: 'left';
+}
 
 export type RoomVerdict = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 type Verdict = RoomVerdict;
@@ -148,7 +153,12 @@ function commitsOfRoom(git: GitPort, path: string): Op<Verdict> {
   });
 }
 
-function verdictOfRoom(git: GitPort, path: string, owner: RoomOwner): Op<Verdict> {
+function verdictOfRoom(
+  git: GitPort,
+  path: string,
+  owner: RoomOwner,
+  inTime: () => boolean,
+): Op<Verdict | undefined> {
   return op('check-room-before-removal')(async (ctx) => {
     for (const check of [
       ownerOfRoom(git, path, owner),
@@ -156,10 +166,40 @@ function verdictOfRoom(git: GitPort, path: string, owner: RoomOwner): Op<Verdict
       changesOfRoom(git, path),
       processesOfRoom(git, path),
     ]) {
+      if (!inTime()) return undefined;
       const verdict = await ctx.use(check);
       if (!verdict.ok) return verdict;
     }
     return PASSED;
+  });
+}
+
+function removedInTime(
+  git: GitPort,
+  path: string,
+  inTime: () => boolean,
+): Op<RoomRemoved | RoomLeft, GitError> {
+  return op<{ errors: GitError }>('remove-room-in-time')(async (ctx) => {
+    if (!inTime()) return { kind: 'left' };
+    await ctx.use(git.removeWorktree(path, false));
+    return { kind: 'removed' };
+  });
+}
+
+export function removeRoomInTime(
+  git: GitPort,
+  lock: SerialLock,
+  input: RoomInput & { readonly inTime: () => boolean },
+): Op<RoomRemoved | RoomLeft, StateError> {
+  const { path, inTime } = input;
+  return op<{ errors: StateError }>('remove-room')(async (ctx) => {
+    const verdict = await ctx.use(verdictOfRoom(git, path, input, inTime));
+    if (verdict === undefined) return { kind: 'left' };
+    if (!verdict.ok) return { kind: 'kept', reason: verdict.reason };
+    const removed = await ctx.use(attemptGit(lock.run(removedInTime(git, path, inTime))));
+    return removed.ok
+      ? removed.value
+      : { kind: 'kept', reason: `the room ${path} was not removed: ${removed.detail}` };
   });
 }
 
@@ -169,12 +209,9 @@ export function removeRoom(
   path: string,
   owner: RoomOwner,
 ): Op<RoomRemoved, StateError> {
-  return op<{ errors: StateError }>('remove-room')(async (ctx) => {
-    const verdict = await ctx.use(verdictOfRoom(git, path, owner));
-    if (!verdict.ok) return { kind: 'kept', reason: verdict.reason };
-    const removed = await ctx.use(attemptGit(lock.run(git.removeWorktree(path, false))));
-    return removed.ok
-      ? { kind: 'removed' }
-      : { kind: 'kept', reason: `the room ${path} was not removed: ${removed.detail}` };
-  });
+  return map(
+    removeRoomInTime(git, lock, { ...owner, path, inTime: () => true }),
+    (end): RoomRemoved =>
+      end.kind === 'left' ? { kind: 'kept', reason: `the room ${path} was not checked` } : end,
+  );
 }

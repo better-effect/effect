@@ -49,7 +49,7 @@ import { housekeepingOf } from './wiring-housekeeping.ts';
 import { finishDepsOf } from './wiring-finish.ts';
 import { recoverTailsOf } from './wiring-tail.ts';
 import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
-import { endAllRetiringRooms } from './wiring-leftovers.ts';
+import { endAllRetiringRooms } from './wiring-rooms-end.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
 import { prepareAheadStepOf } from './wiring-ahead.ts';
 

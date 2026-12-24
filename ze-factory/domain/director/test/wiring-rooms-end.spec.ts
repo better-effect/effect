@@ -15,7 +15,9 @@ import type { GitSeed } from '@better-effect/zf-testkit';
 import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
 import type { EndReport } from '../src/steps.ts';
-import { endAllRetiringRooms, instanceOf } from '../src/wiring-leftovers.ts';
+import { RETIRE_BUDGET_MS } from '../src/stop-policy.ts';
+import { instanceOf } from '../src/wiring-leftovers.ts';
+import { endAllRetiringRooms } from '../src/wiring-rooms-end.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 
 const MAIN = 'a'.repeat(40);
@@ -59,7 +61,7 @@ async function keep(
   await valueOf(input.base.git.markWorktree(path, 'older-run', instance));
 }
 
-describe('wiring rooms at the end: unit tests generated from this BDD description: Given a director whose workers kept the room of their slot between orders, When the run of the director ends by drain, stop or cap, Then the end report is returned as it is, every idle slot room of this runner is removed with the plain remove and logged as retired, a room with a change is kept and logged with its reason, a room of another runner and a room of a single run are never touched, and a git error while the rooms are listed does not change the end report (ADRE-04)', () => {
+describe('wiring rooms at the end: unit tests generated from this BDD description: Given a director whose workers kept the room of their slot between orders, When the run of the director ends by drain, stop or cap, Then the end report is returned as it is, every idle slot room of this runner is removed with the plain remove and logged as retired, a room with a change is kept and logged with its reason, a room of another runner and a room of a single run are never touched, and a git error while the rooms are listed does not change the end report, and one event tells the start with the number of rooms and the time limit and one event tells the end with the counts and the time (ADRE-01 to ADRE-05)', () => {
   it('[ADRE-01] an idle slot room of this runner is removed with the plain remove and logged as retired, and the report is the same (valid)', async () => {
     const t = contextOf();
     await keep(t, t.room, instanceOf(t.c));
@@ -95,6 +97,32 @@ describe('wiring rooms at the end: unit tests generated from this BDD descriptio
     await valueOf(endAllRetiringRooms(t.c, ended()));
     expect(t.base.git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([]);
     expect(t.base.log.events.filter((event) => event.event.startsWith('room-'))).toStrictEqual([]);
+  });
+
+  it('[ADRE-05] the start and the end of the step are logged with the counts, and a clock past the limit leaves the room for the next start (valid, exceptional)', async () => {
+    const t = contextOf();
+    await keep(t, t.room, instanceOf(t.c));
+    await valueOf(endAllRetiringRooms(t.c, ended()));
+    const stepOf = (input: typeof t) =>
+      input.base.log.events.filter((event) => event.event.startsWith('rooms-retire-'));
+    expect(stepOf(t)).toMatchObject([
+      { event: 'rooms-retire-started', detail: { rooms: 1, limitMs: RETIRE_BUDGET_MS } },
+      { event: 'rooms-retire-ended', detail: { ok: true, removed: 1, kept: 0, left: 0 } },
+    ]);
+    const late = contextOf();
+    await keep(late, late.room, instanceOf(late.c));
+    let now = 0;
+    const clock = {
+      ...late.c.deps.clock,
+      now: () => {
+        now += RETIRE_BUDGET_MS;
+        return now;
+      },
+    };
+    const slow: WiringContext = { ...late.c, deps: { ...late.c.deps, clock } };
+    expect(await valueOf(endAllRetiringRooms(slow, ended()))).toStrictEqual(REPORT);
+    expect(stepOf(late).at(-1)).toMatchObject({ detail: { removed: 0, kept: 0, left: 1 } });
+    expect(late.base.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
   });
 
   it('[ADRE-04] a git error while the worktrees are listed changes nothing and the end report is the same (exceptional)', async () => {
