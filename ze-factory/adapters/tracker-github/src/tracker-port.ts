@@ -10,7 +10,6 @@ import { githubMergeQueue } from './github-merge-queue.ts';
 import { githubPullRequests } from './github-pull-requests.ts';
 import type { GhRun } from './gh-tools.ts';
 import { ghPace } from './gh-pace.ts';
-import { graphLabels } from './graph-labels.ts';
 import { writeLane } from './write-lane.ts';
 import { runnerOf } from './tracker-run.ts';
 import { graphEdit, heldReader } from './held-items.ts';
@@ -41,18 +40,11 @@ function trustOf(input: TrackerInput): AuthorTrust {
 function methodsOf(input: TrackerInput, run: GhRun, held: HeldReader): TrackerMethods {
   const context = { run, repository: input.repository, trust: trustOf(input) };
   const issues = githubIssues(context);
-  const pulls = githubPullRequests(context);
-  const labelled = graphLabels(run, input.repository);
   return {
     ...issues,
     editComment: graphEdit(run, held, issues.editComment),
     ...githubClaimRefs({ ...context, remoteRefs: input.remoteRefs }),
-    ...pulls,
-    swapLabel: (n, from, to) =>
-      from === to
-        ? issues.swapLabel(n, from, to)
-        : labelled(() => issues.swapLabel(n, from, to))(n, { add: [to], remove: [from] }),
-    labelPull: labelled(pulls.labelPull),
+    ...githubPullRequests(context),
     ...githubMergeQueue(context),
   };
 }

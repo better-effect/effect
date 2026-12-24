@@ -299,19 +299,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
           `sub_issue_id=${String(childRestID)}`,
         ]),
       ),
-    closeIssue: (n, reason, comment) =>
-      done(
-        call([
-          'issue',
-          'close',
-          String(n),
-          '-R',
-          repository,
-          '--reason',
-          reason,
-          '--comment',
-          comment,
-        ]),
-      ),
+    closeIssue: (n, reason) =>
+      done(call(['issue', 'close', String(n), '-R', repository, '--reason', reason])),
   };
 }

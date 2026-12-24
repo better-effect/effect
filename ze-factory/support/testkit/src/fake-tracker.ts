@@ -318,10 +318,9 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
         );
         return done;
       }),
-    closeIssue: (n, reason, comment) =>
-      inv('closeIssue', [n, reason, comment], () =>
+    closeIssue: (n, reason) =>
+      inv('closeIssue', [n, reason], () =>
         withIssue(n, true, () => {
-          post(n, comment);
           patchIssue(n, { state: 'closed' });
         }),
       ),

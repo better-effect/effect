@@ -38,11 +38,7 @@ export interface IssueTrackerPort {
   addSubIssue: (parent: number, childRestId: number) => Op<void, TrackerError>;
   addDependency: (n: number, blocker: number) => Op<'added' | 'exists' | 'cycle', TrackerError>;
   removeDependency: (n: number, blocker: number) => Op<void, TrackerError>;
-  closeIssue: (
-    n: number,
-    reason: 'completed' | 'not planned',
-    comment: string,
-  ) => Op<void, TrackerError>;
+  closeIssue: (n: number, reason: 'completed' | 'not planned') => Op<void, TrackerError>;
   sweepLog: () => Op<{ readonly number: number } | undefined, TrackerError>;
   search: (query: string) => Op<readonly IssueRef[], TrackerError>;
   issuesCreatedBy: (login: string, since: string) => Op<readonly CreatedIssue[], TrackerError>;

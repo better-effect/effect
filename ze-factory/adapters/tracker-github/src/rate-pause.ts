@@ -7,11 +7,23 @@ export const SECONDARY_WAIT_MS = 60_000;
 const SECONDARY_TEXT: Readonly<RegExp> = Object.freeze(
   /submitted too quickly|secondary rate limit|abuse detection/iu,
 );
+const PRIMARY_TEXT: Readonly<RegExp> = Object.freeze(/API rate limit (?:already )?exceeded/iu);
+const TOO_MANY_REQUESTS = 429;
 const RESET_FILTER =
   '[.resources.core, .resources.graphql] | map(select(.remaining == 0).reset) | max';
 
 export function isSecondary(text: string): boolean {
   return SECONDARY_TEXT.test(text);
+}
+
+export function isWriteLimit(
+  text: string,
+  status: number | undefined,
+  remaining: number | undefined,
+): boolean {
+  if (isSecondary(text)) return true;
+  if (PRIMARY_TEXT.test(text)) return false;
+  return status === TOO_MANY_REQUESTS || (remaining !== undefined && remaining > 0);
 }
 
 export interface PauseInput {

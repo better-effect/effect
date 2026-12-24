@@ -7,7 +7,7 @@ import type { ExecError, Command } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { classOf, retryAfterMsOf, statusOf } from './tracker-decode.ts';
 import { BODY_FILE } from './gh-tools.ts';
-import { isSecondary, newPause, resetWait } from './rate-pause.ts';
+import { isWriteLimit, newPause, resetWait } from './rate-pause.ts';
 import type { RatePause } from './rate-pause.ts';
 import type { GhPace } from './gh-pace.ts';
 import { createsContent } from './gh-creates.ts';
@@ -267,7 +267,8 @@ function limitedWait(
   return op('tracker-limited')(async (ctx) => {
     const { input, options, pause } = gate;
     const { lane } = input;
-    if (lane !== undefined && options.write && isSecondary(outcome.text)) {
+    const writeLimit = isWriteLimit(outcome.text, outcome.found.status, rate?.remaining);
+    if (lane !== undefined && options.write && writeLimit) {
       const wait = lane.hold(ctx.now(), outcome.found.retryAfterMs);
       const reset = resetHint(rate, ctx.now());
       if (reset === undefined) return { wait, held: true };

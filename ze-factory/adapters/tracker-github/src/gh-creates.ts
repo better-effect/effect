@@ -17,10 +17,6 @@ const CREATE_MUTATION: Readonly<RegExp> = Object.freeze(
 );
 const GRAPHQL = 'graphql';
 
-function closesWithText(args: readonly string[]): boolean {
-  return args[0] === 'issue' && args[1] === 'close' && args.includes('--comment');
-}
-
 function mergesNothing(args: readonly string[]): boolean {
   return args[0] === 'pr' && args[1] === 'merge' && args.includes('--disable-auto');
 }
@@ -29,7 +25,7 @@ export function createsContent(args: readonly string[]): boolean {
   const call = apiCallOf(args);
   if (call === undefined) {
     if (mergesNothing(args)) return false;
-    return COMMANDS.has(args.slice(0, 2).join(' ')) || closesWithText(args);
+    return COMMANDS.has(args.slice(0, 2).join(' '));
   }
   if (call.path === GRAPHQL)
     return args.some((arg) => arg.startsWith('query=') && CREATE_MUTATION.test(arg));

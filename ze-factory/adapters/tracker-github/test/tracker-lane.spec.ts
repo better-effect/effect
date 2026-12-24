@@ -6,6 +6,7 @@ import { err, fakeClock, ok, run } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
+import { githubIssues } from '../src/github-issues.ts';
 import { githubMergeQueue } from '../src/github-merge-queue.ts';
 import type { GhRun, GhRunOptions } from '../src/gh-tools.ts';
 import {
@@ -20,6 +21,15 @@ const POST = ['api', '-X', 'POST', 'repos/o/r/issues/7/comments', '-f', 'body=x'
 const READ = ['api', 'repos/o/r/issues/7'];
 const QUICK = 'gh: was submitted too quickly (HTTP 403)';
 const PRIMARY = 'gh: API rate limit exceeded for user ID 1. (HTTP 403)';
+
+function refusedAs(status: number, text: string, head: string): ExecOutput {
+  const stderr = `gh: ${text} (HTTP ${String(status)})`;
+  return { code: 1, stdout: `HTTP/2.0 ${String(status)} Refused\r\n${head}\r\n{}`, stderr };
+}
+
+function rateHead(remaining: number): string {
+  return `X-Ratelimit-Limit: 5000\r\nX-Ratelimit-Remaining: ${String(remaining)}\r\nX-Ratelimit-Reset: 600\r\n`;
+}
 
 function blocked(retryAfter?: number, budget?: Budget): ExecOutput {
   const rate =
@@ -81,7 +91,7 @@ function rigOf(folder: string, createsPerHour = 0): Rig {
   return { clock, run: gh, answers, fails, spawns, args: seen, call };
 }
 
-describe('gh runner with a write lane: unit tests generated from this BDD description: Given a gh runner that holds a write lane, When writes and reads run, Then writes go a gap apart and reads do not wait, a secondary limit on a write holds the writes only and the write is sent again after the named time, a write that is refused each time or may not wait fails as rate-limited with its wait, a primary limit, also one that only the headers of a secondary limit show, still stops every call and uses no create of the hour, and all sends of one write share one longest wait', () => {
+describe('gh runner with a write lane: unit tests generated from this BDD description: Given a gh runner that holds a write lane, When writes and reads run, Then writes go a gap apart and reads do not wait, a secondary limit on a write holds the writes only and the write is sent again after the named time, a write that is refused each time or may not wait fails as rate-limited with its wait, a refusal with status 429 and a plain text counts as such a limit on the writes, a primary limit, also one that only the headers of a secondary limit show, still stops every call and uses no create of the hour, and all sends of one write share one longest wait', () => {
   let folder = '';
 
   beforeEach(() => {
@@ -218,6 +228,53 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     expect(await rig.call(READ, { write: false })).toBe('ok:fine');
     await rig.clock.advance(20_000);
     expect(await write).toBe('ok:fine');
+  });
+
+  it('[TLN-13] a 429 with a plain text and primary calls left holds the writes only, for its Retry-After, and the write is sent again (exceptional)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(refusedAs(429, 'Too Many Requests', `${rateHead(4000)}Retry-After: 20\r\n`));
+    const write = rig.call(POST, { write: true });
+    await rig.clock.advance(0);
+    expect(await rig.call(READ, { write: false })).toBe('ok:fine');
+    await rig.clock.advance(20_000);
+    expect(await write).toBe('ok:fine');
+    expect(rig.spawns.filter((each) => each.write).map((each) => each.at)).toStrictEqual([
+      0, 20_000,
+    ]);
+  });
+
+  it('[TLN-14] a 429 of a gh command that shows no headers holds the writes only (exceptional)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push({ code: 1, stdout: '', stderr: 'HTTP 429: Too Many Requests' });
+    const write = rig.call(['issue', 'close', '7'], { write: true });
+    await rig.clock.advance(0);
+    expect(await rig.call(READ, { write: false })).toBe('ok:fine');
+    await rig.clock.advance(60_000);
+    expect(await write).toBe('ok:fine');
+  });
+
+  it('[TLN-15] a 429 with a plain text and an empty primary budget stops the reads until the reset (exceptional)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(refusedAs(429, 'Too Many Requests', `${rateHead(0)}Retry-After: 20\r\n`));
+    expect(await rig.call(POST, { write: true })).toBe('rate-limited:600000');
+    expect(await rig.call(READ, { write: false })).toBe('rate-limited:600000');
+    expect(rig.spawns).toHaveLength(1);
+  });
+
+  it('[TLN-16] a limit on the close after its comment sends only the close again (exceptional)', async () => {
+    const rig = rigOf(folder);
+    const context = { run: rig.run, repository: 'o/r', trust: { trustedLogins: [] } };
+    const issues = githubIssues(context);
+    rig.answers.push({ code: 0, stdout: '{"id":1,"url":"u"}', stderr: '' }, blocked(20));
+    const posted = await run(issues.postComment(7, 'Verified'), {}, { clock: rig.clock });
+    expect(posted.kind).toBe('ok');
+    const closing = run(issues.closeIssue(7, 'completed'), {}, { clock: rig.clock });
+    await rig.clock.advance(0);
+    await rig.clock.advance(1000);
+    await rig.clock.advance(20_000);
+    expect((await closing).kind).toBe('ok');
+    const close = ['issue', 'close', '7', '-R', 'o/r', '--reason', 'completed'];
+    expect(rig.args.slice(1)).toStrictEqual([close, close]);
   });
 
   it('[TLN-07] the sends of one write share one longest wait, so a second long hold fails at once (exceptional)', async () => {

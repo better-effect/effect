@@ -13,6 +13,7 @@ import {
   unknownEffect,
 } from './effect-kinds.ts';
 import type { IssueA, IssueB, Out, PullA, PullB } from './effect-kinds.ts';
+import { closeWrite } from './effect-close.ts';
 import { pushWrite } from './effect-push.ts';
 import { threadWrite } from './effect-thread.ts';
 import { TrackerError } from '@better-effect/zf-model';
@@ -117,7 +118,7 @@ function issueB(job: WriteJob, e: IssueB): Out {
   const n = job.i.order.issue.number;
   switch (e.kind) {
     case 'close-issue':
-      return unit(tracker.closeIssue(targetOf(e.issue, job), e.reason, resolvedComment(e, job)));
+      return closeWrite(job, e);
     case 'file-issue':
       return fileIssue(job, e);
     case 'add-dependency':
@@ -127,13 +128,6 @@ function issueB(job: WriteJob, e: IssueB): Out {
     default:
       return e satisfies never;
   }
-}
-
-function resolvedComment(e: EffectOf<'close-issue'>, job: WriteJob): string {
-  return e.comment.replaceAll(
-    /\{\{url:(\d+)\}\}/gu,
-    (whole, at: string) => job.refs.urls.get(Number(at)) ?? whole,
-  );
 }
 
 function openPr(job: WriteJob, e: EffectOf<'open-pr'>): Out {

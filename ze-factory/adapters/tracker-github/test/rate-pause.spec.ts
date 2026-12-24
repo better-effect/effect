@@ -7,7 +7,7 @@ import type { Clock } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { classOf } from '../src/index.ts';
-import { SECONDARY_WAIT_MS } from '../src/rate-pause.ts';
+import { isWriteLimit, SECONDARY_WAIT_MS } from '../src/rate-pause.ts';
 import { runnerOf } from '../src/tracker-run.ts';
 
 const START = 1_800_000_000_000;
@@ -141,5 +141,15 @@ describe('gh rate limit pause: unit tests generated from this BDD description: G
     expect(await call(rig)).toBe('unrecognized:undefined:false');
     expect(await call(rig)).toBe('ok:fine');
     expect(rig.spawned).toHaveLength(2);
+  });
+
+  it('[ADTG-109] a limit is one on the writes by its secondary text, by status 429 or by primary calls that are left, and never with the text of the primary limit (valid, invalid, exceptional)', () => {
+    expect(isWriteLimit(QUICK.stderr, 403, 0)).toBe(true);
+    expect(isWriteLimit('Too Many Requests', 429, undefined)).toBe(true);
+    expect(isWriteLimit('rate limit', 403, 10)).toBe(true);
+    expect(isWriteLimit('rate limit', 403, 0)).toBe(false);
+    expect(isWriteLimit('rate limit', undefined, undefined)).toBe(false);
+    expect(isWriteLimit(LIMITED.stderr, 429, 10)).toBe(false);
+    expect(isWriteLimit('API rate limit already exceeded for user ID 1.', 429, 10)).toBe(false);
   });
 });

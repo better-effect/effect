@@ -8,7 +8,6 @@ describe('content creates: unit tests generated from this BDD description: Given
     const creates = [
       ['issue', 'create', '-R', 'o/r'],
       ['issue', 'comment', '7'],
-      ['issue', 'close', '7', '--comment', 'done'],
       ['pr', 'create'],
       ['pr', 'review', '7'],
       ['pr', 'merge', '7', '--auto'],
@@ -26,10 +25,10 @@ describe('content creates: unit tests generated from this BDD description: Given
     expect(creates.filter((args) => !createsContent(args))).toStrictEqual([]);
   });
 
-  it('[GCR-02] an edit, a label, a ref, a status, a stop of the auto merge, a close with no text and a text that names a mutation do not count (invalid)', () => {
+  it('[GCR-02] an edit, a label, a ref, a status, a stop of the auto merge, a close and a text that names a mutation do not count (invalid)', () => {
     const others = [
       ['issue', 'edit', '7', '--add-label', 'x'],
-      ['issue', 'close', '7'],
+      ['issue', 'close', '7', '--reason', 'completed'],
       ['pr', 'merge', '7', '-R', 'o/r', '--disable-auto'],
       ['pr', 'ready', '7'],
       ['api', `${REPO}/statuses/abc`, '-f', 'state=success'],
