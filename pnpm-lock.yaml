@@ -583,6 +583,12 @@ importers:
         specifier: workspace:*
         version: link:../../../ze-factory/support/pick
 
+  packages/tools/entry:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+
   packages/tools/global-changes:
     dependencies:
       '@better-effect/kernel':

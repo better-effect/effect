@@ -17,8 +17,7 @@ import type { Cache } from './cache.ts';
 import { isTrustedAuthor, NO_TRUSTED_LOGINS } from './author-trust.ts';
 import type { AuthorTrust } from './author-trust.ts';
 import { isConflicted } from './model.ts';
-import type { Blocker, Board, Comment, Details, Issue, PullRequest } from './model.ts';
-import type { Sources } from './pick.ts';
+import type { Blocker, Board, Comment, Details, Issue, PullRequest, Sources } from './model.ts';
 import { headArgs, withSignals } from './pull-signals.ts';
 
 export const DEFAULT_REPOSITORY = 'better-effect/effect';

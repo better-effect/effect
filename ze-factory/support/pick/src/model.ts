@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import { vendorNamed } from './vendors.ts';
 import type { VendorRule } from './vendors.ts';
+import type { GhFailure } from './gh-support.ts';
 
 import { DELIVERY, STAGES, WORKFLOWS, workflowOf, TRACKING_LABELS } from './workflows.ts';
 export const WORK_STATES: readonly string[] = DELIVERY;
@@ -120,6 +121,13 @@ export interface Details {
   readonly checksDone: (sha: string) => Op<boolean>;
   readonly blockers: (issue: number) => Op<readonly Blocker[]>;
   readonly conflicted?: (pull: PullRequest) => Op<boolean>;
+}
+
+export interface Sources {
+  readonly board: (repository: string, fresh?: boolean) => Op<Board, GhFailure>;
+  readonly details: (repository: string, fresh?: boolean) => Details;
+  readonly summary?: () => string;
+  readonly vendorRules?: (modelsFile: string | undefined) => readonly VendorRule[];
 }
 
 export interface Worker {
