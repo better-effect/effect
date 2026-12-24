@@ -30,7 +30,7 @@ export interface DeadDeclaration {
   readonly full: boolean;
 }
 
-export type ReferenceIds = { readonly identifier: NodeRecord }[];
+export type ReferenceIDs = { readonly identifier: NodeRecord }[];
 
 type Bindings = Map<string, EffectBinding>;
 
@@ -95,7 +95,7 @@ function scanDeclaration(
   statement: NodeRecord,
   source: string,
   findings: Finding[],
-  referenceIds: ReferenceIds,
+  referenceIDs: ReferenceIDs,
 ): DeadDeclaration | undefined {
   const specifiers = specifiersOf(statement);
   const dead: NodeRecord[] = [];
@@ -112,7 +112,7 @@ function scanDeclaration(
     if (references.length === 0) dead.push(specifier);
     for (const reference of references) {
       if (!isHostNode(reference.identifier)) continue;
-      referenceIds.push({ identifier: asRecord(reference.identifier) });
+      referenceIDs.push({ identifier: asRecord(reference.identifier) });
     }
   }
   if (dead.length === 0) return undefined;
@@ -123,14 +123,14 @@ export function scanDeclarations(
   sourceCode: SourceCode,
   body: readonly NodeRecord[],
   findings: Finding[],
-  referenceIds: ReferenceIds,
+  referenceIDs: ReferenceIDs,
 ): DeadDeclaration[] {
   const deadDeclarations: DeadDeclaration[] = [];
   for (const statement of body) {
     if (statement['type'] !== 'ImportDeclaration') continue;
     const source = stringValue(statement['source']);
     if (!isEffectSource(source)) continue;
-    const dead = scanDeclaration(sourceCode, statement, source, findings, referenceIds);
+    const dead = scanDeclaration(sourceCode, statement, source, findings, referenceIDs);
     if (dead !== undefined) deadDeclarations.push(dead);
   }
   return deadDeclarations;
@@ -163,7 +163,7 @@ export function scanUnresolved(
   sourceCode: SourceCode,
   bindings: Bindings,
   findings: Finding[],
-  referenceIds: ReferenceIds,
+  referenceIDs: ReferenceIDs,
 ): Map<string, NodeRecord> {
   const through: readonly Reference[] = sourceCode.scopeManager.globalScope?.through ?? [];
   const firstUse = new Map<string, NodeRecord>();
@@ -182,9 +182,9 @@ export function scanUnresolved(
       recordFirstUse(firstUse, name, identifier);
     } else if (isUnboundEffectModule(name, bindings)) {
       bindings.set(name, { local: name, module: name, source: 'effect', shape: 'named' });
-      referenceIds.push({ identifier });
+      referenceIDs.push({ identifier });
     } else if (bindings.has(name)) {
-      referenceIds.push({ identifier });
+      referenceIDs.push({ identifier });
     }
   }
   return firstUse;
@@ -250,11 +250,11 @@ function isLeftToOwner(
 
 export function scanManualMembers(
   context: Context,
-  referenceIds: ReferenceIds,
+  referenceIDs: ReferenceIDs,
   bindings: Bindings,
   findings: Finding[],
 ): void {
-  for (const { identifier } of referenceIds) {
+  for (const { identifier } of referenceIDs) {
     const use = useAt(identifier, bindings);
     if (use === undefined) continue;
     const entry = lookup(use.module, use.member);
