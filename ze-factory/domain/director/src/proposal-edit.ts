@@ -6,6 +6,7 @@ import type { StateError } from '@better-effect/zf-model';
 import type { ChangedPath } from '@better-effect/zf-ports';
 import { RESUMED_FILE, repairedOnly } from '@better-effect/zf-worktrees';
 import { patchRun } from './finish-common.ts';
+import { dirtyHandoff } from './finish-clean.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -62,7 +63,7 @@ export function digestOfEdit(paths: readonly ChangedPath[], head: string): strin
 
 export function strayEdits(a: ActInput, held: Held, path: string): Op<Step, StateError> {
   return op<{ errors: StateError }>('stray-edits')(async (inner) => {
-    if ((a.result.requests ?? []).length > 0) return GO;
+    if ((a.result.requests ?? []).length > 0 || dirtyHandoff(a.result.effects)) return GO;
     const status = await inner.use(attempt(a.d.git.status(path)));
     if (status.kind !== 'ok' || status.value.length === 0 || repairedOnly(status.value)) return GO;
     return inner.use(retry(a, held, DIRTY_TEXT));

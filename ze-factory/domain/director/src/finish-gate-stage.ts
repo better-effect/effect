@@ -185,7 +185,9 @@ function localVerdict(
           lines: [
             `The director applied your diff and the required checks passed at ${
               receipt.head
-            }. Nothing was pushed. Use this exact commit for the review handoff. Return verification and the push and handoff effects without another change.`,
+            }. Nothing was pushed. Use this exact commit for the review handoff. Return verification and the push and handoff effects without another change. When the plan asks for one more commit before the handoff, edit the files and send the next \`change\` with \`base\` ${
+              receipt.head
+            } instead.`,
             ...outcome.notes,
             ...(a.notes ?? []),
           ],

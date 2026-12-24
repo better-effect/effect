@@ -26,6 +26,13 @@ const GENERATORS: readonly GeneratorConfig[] = [
 const [REPORT_ONLY] = GENERATORS;
 const ONE = REPORT_ONLY === undefined ? [] : [REPORT_ONLY];
 
+const PAGE_FOLDER = 'packages/kernel/docs/';
+const PAGE = `${PAGE_FOLDER}scope.md`;
+const NEW_PAGE = `${PAGE_FOLDER}new.md`;
+const PAGES: readonly GeneratorConfig[] = [
+  { when: '^packages/([a-z-]+)/src/', writes: 'packages/$1/docs/', command: WRITE.split(' ') },
+];
+
 interface Script {
   readonly status: readonly string[];
   readonly writes?: readonly string[];
@@ -38,6 +45,7 @@ interface Script {
   readonly failIndex?: boolean;
   readonly failRestore?: boolean;
   readonly failStatus?: boolean;
+  readonly removed?: string[];
 }
 
 async function finished(script: Script): Promise<FinishBench> {
@@ -78,6 +86,13 @@ async function finished(script: Script): Promise<FinishBench> {
     deps: {
       ...base.deps,
       ...(script.generators === undefined ? {} : { generators: script.generators }),
+      files: {
+        ...base.deps.files,
+        remove: (file) => {
+          script.removed?.push(file);
+          return base.deps.files.remove(file);
+        },
+      },
       exists: (file) => async () =>
         Promise.resolve(
           ok((script.exists ?? [REPORT]).some((name) => file === `${WORKTREE}/${name}`)),
@@ -260,5 +275,44 @@ describe('generated files of a change: unit tests generated from this BDD descri
     expect(bench.followUps[0]?.gate?.name).toBe('vocabulary');
     expect(findings.at(-1)?.what).toContain(WRITE);
     expect(findings).toHaveLength(2);
+  });
+  it('[PGN-14] a generator that writes a folder gets each changed and each new file of that folder staged and committed, and a file outside it is not an output (valid)', async () => {
+    const bench = await finished({
+      status: [SOURCE],
+      writes: [` M ${PAGE}`, `?? ${NEW_PAGE}`, ' M packages/kernel/docs-old/a.md'],
+      generators: PAGES,
+      exists: [PAGE_FOLDER],
+      index: [
+        { path: 'packages/kernel/src/scope.ts', regular: true },
+        { path: PAGE, regular: true },
+        { path: NEW_PAGE, regular: true },
+      ],
+    });
+    expect(stagedOf(bench)).toStrictEqual([['packages/kernel/src/scope.ts'], [PAGE, NEW_PAGE]]);
+    expect(commitsOf(bench)).toBe(1);
+    expect(bench.log.events.find((event) => event.event === 'generated')?.detail).toStrictEqual({
+      files: [PAGE, NEW_PAGE],
+    });
+  });
+
+  it('[PGN-15] a folder that does not exist runs no generator (invalid)', async () => {
+    const bench = await finished({ status: [SOURCE], generators: PAGES, exists: [] });
+    expect(commandsOf(bench)).not.toContain(WRITE);
+    expect(commitsOf(bench)).toBe(1);
+  });
+
+  it('[PGN-16] a generator of a folder that fails brings the changed files back, removes the new ones, and the change is committed (exceptional)', async () => {
+    const removed: string[] = [];
+    const bench = await finished({
+      status: [SOURCE],
+      writes: [` M ${PAGE}`, `?? ${NEW_PAGE}`],
+      removed,
+      generators: PAGES,
+      exists: [PAGE_FOLDER],
+      output: { code: 1 },
+    });
+    expect(restoredOf(bench)).toStrictEqual([[PAGE]]);
+    expect(removed).toStrictEqual([`${WORKTREE}/${NEW_PAGE}`]);
+    expect(commitsOf(bench)).toBe(1);
   });
 });

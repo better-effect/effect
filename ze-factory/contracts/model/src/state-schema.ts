@@ -133,12 +133,16 @@ const RUN = Object.freeze(
       intakeRounds: whole(),
       orderDigest: text(),
       plainOrderDigest: text(),
-      proposal: record({
-        head: text(),
-        base: text(),
-        digest: text(),
-        verified: { type: 'boolean' },
-      }),
+      proposal: record(
+        {
+          head: text(),
+          base: text(),
+          digest: text(),
+          verified: { type: 'boolean' },
+          commits: whole(),
+        },
+        ['commits'],
+      ),
       pausedRounds: whole(),
       dialogAnswers: whole(),
       lastActivityAt: orNull('string'),

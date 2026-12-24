@@ -171,7 +171,7 @@ function effectDeps(a: ActInput, held: Held): EffectDeps {
     meter: d.meterOf?.(held.slot.slot),
     proof: () => d.beatOf(held.slot.slot)?.proof?.(),
     standing: () => d.beatOf(held.slot.slot)?.standing?.(),
-    scratchBases: (run) => scratchBasesOf(d, run),
+    scratchBases: (run) => scratchBasesOf(d, run, held.slot.slot),
     release: (reason) => releaseEarly(a, held, reason),
     beatNow: () => {
       const beat = d.beatOf(held.slot.slot);

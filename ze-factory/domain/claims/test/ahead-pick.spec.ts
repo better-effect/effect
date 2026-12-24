@@ -179,4 +179,16 @@ describe('ahead pick: unit tests generated from this BDD description: Given a ca
     expect(writes).toStrictEqual([]);
     expect(r.tracker.refs()).toStrictEqual([]);
   });
+
+  it('[ADAK-08] reviews that fill the first page of the pick do not hide the red items behind them (valid)', async () => {
+    const reviews = Array.from({ length: 25 }, (_, index) => 100 + index);
+    const r = candidateRig({
+      numbers: [...reviews, 7],
+      issues: [
+        ...reviews.map((number) => redIssue(number, ['stage:plan-review', 'priority:P1'])),
+        redIssue(7),
+      ],
+    });
+    expect(await numbersOf(r)).toStrictEqual([7]);
+  });
 });

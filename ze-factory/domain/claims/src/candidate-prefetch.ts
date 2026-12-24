@@ -25,7 +25,7 @@ export function prefetchSnapshots(
   return op('candidate-prefetch-snapshots')(async (ctx) => {
     const wanted = lines.slice(0, limit);
     const numbers = wanted
-      .filter((line) => memo?.holds(ports, { issue: line.number, pull: line.pull }) !== true)
+      .filter((line) => memo?.fresh(ports, { issue: line.number, pull: line.pull }) !== false)
       .map((line) => line.number);
     await ctx.use(prefetchItems(ports.tracker, numbers, numbers));
     const reads = await ctx.use(

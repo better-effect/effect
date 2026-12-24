@@ -63,6 +63,7 @@
     "maxAgeMinutes": 180,
     "minFreeGb": 40
   },
+  "flow": { "maxOpenPrs": 15, "softOpenPrs": 10, "planBuffer": 10 },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
@@ -72,13 +73,20 @@
   },
   "selfPaths": ["ze-factory", "packages/tools/preflight", "tools/config/preflight"],
   "heavyQueue": {
-    "width": 4,
-    "shortWidth": 3,
-    "longGates": ["preflight"],
+    "width": 3,
+    "shortWidth": 5,
+    "longGates": [
+      "preflight",
+      "red-proof",
+      "red-lint-types",
+      "lint-types",
+      "red-repository",
+      "api-report"
+    ],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
     "staggerSeconds": 15,
-    "followWindowSeconds": 20
+    "followWindowSeconds": 0
   },
   "localGates": {
     "red": [
@@ -124,6 +132,20 @@
       "when": "^(?:(?:tools/config/lint|packages/lint/src|packages/tools/lint-config/src)/|(?:.+/)?changed-lint-public\\.ts$|pnpm-workspace\\.yaml$|(?:packages|ze-factory)/.+/package\\.json$|packages/[a-z-]+/src/(?:internal/)?index\\.ts$)",
       "writes": ".oxlintrc.json",
       "command": ["pnpm", "run", "gen:lint-config"]
+    },
+    {
+      "when": "^packages/([a-z][a-z-]*)/src/",
+      "writes": "packages/$1/docs/",
+      "command": [
+        "pnpm",
+        "nx",
+        "run",
+        "tools:doc-pages",
+        "--output-style=static",
+        "--",
+        "--package",
+        "$1"
+      ]
     }
   ],
   "healMainClone": false,
@@ -131,6 +153,7 @@
   "permissionPrompts": { "graceSeconds": 0 },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
+  "claimWalk": { "freshReads": 40 },
   "finishTail": { "detach": true },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
   "ghBudget": {

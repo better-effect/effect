@@ -178,7 +178,8 @@ export function markerKeyNamed(name: string): MarkerKey | undefined {
 
 export function postedKeys(effects: readonly ResultEffect[]): readonly MarkerKey[] {
   return effects.flatMap((effect) => {
-    const key = effect.kind === 'comment' ? markerKeyNamed(effect.marker) : undefined;
+    if (effect.kind !== 'comment') return [];
+    const key = effect.marker === 'none' ? effect.marker : markerKeyNamed(effect.marker);
     return key === undefined ? [] : [key];
   });
 }
