@@ -49,22 +49,24 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
   it('[ADX-20] a leader that idles while its child works in a process group of its own is no hang, and a tree that does nothing is one (valid, exceptional)', async () => {
     let reads = 0;
     const abort = { aborted: false };
+    const work = `require('node:fs').writeFileSync(${JSON.stringify(pidFile('works'))},'1');${BUSY}`;
     const working = runOp(
       execCall(
         {},
         GRACE,
-        { ...spawner('busy', BUSY), hang: { checkMs: CHECK_MS }, abort },
+        { ...spawner('busy', work), hang: { checkMs: CHECK_MS }, abort },
         NO_DENIED,
         {
           ...HOST,
           processesOf: () => {
+            if (!written('works')) return undefined;
             reads += 1;
             return HOST.processesOf();
           },
         },
       ),
     );
-    expect(await until(() => reads >= READS_OF_TWO_CHECKS && written('busy'))).toBe(true);
+    expect(await until(() => reads >= READS_OF_TWO_CHECKS)).toBe(true);
     abort.aborted = true;
     expect(failureOf(await working).message).toBe(
       `${process.execPath}: stopped, the run no longer owns its worktree`,
