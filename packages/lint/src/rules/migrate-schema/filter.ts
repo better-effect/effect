@@ -42,8 +42,13 @@ function conditionAndMessage(text: string, body: NodeRecord): Condition | undefi
   return body['type'] === 'ConditionalExpression' ? ternaryCondition(text, body) : undefined;
 }
 
+function isSynchronous(fn: NodeRecord): boolean {
+  return fn['async'] !== true && fn['generator'] !== true;
+}
+
 export function filterParts(text: string, fn: unknown): FilterParts | undefined {
-  if (!isRecord(fn) || fn['type'] !== 'ArrowFunctionExpression') return undefined;
+  if (!isRecord(fn) || fn['type'] !== 'ArrowFunctionExpression' || !isSynchronous(fn))
+    return undefined;
   const body = fn['body'];
   if (!isRecord(body) || body['type'] === 'BlockStatement') return undefined;
   const parts = conditionAndMessage(text, body);
@@ -146,7 +151,7 @@ function isWrappable(fn: NodeRecord | undefined): fn is NodeRecord {
     fn['type'] === 'FunctionDeclaration'
   )
     return false;
-  return fn['async'] !== true && fn['generator'] !== true;
+  return isSynchronous(fn);
 }
 
 function wrapper(typed: string, fnText: string, type: string | undefined, indent: string): string {
