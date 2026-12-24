@@ -30,7 +30,7 @@ async function problemsOf(lines: readonly string[]): Promise<readonly string[]> 
   return result.kind === 'follow-up' ? result.findings.map((found) => found.what) : [];
 }
 
-describe('the lint-types gate of green: unit tests generated from this BDD description: Given a green branch with changed files, When the gate lint-types runs, Then nx affected runs lint and typecheck on the heavy lane with no token and a clean run passes (GLT-01), each eslint, oxlint and tsc error is one finding with file, line and message (GLT-02, GLT-03, GLT-04), the findings are cut in number and width and warnings are left out (GLT-05), a failed task with no readable error still comes back with the log (GLT-06), an nx that cannot run is a fault of the runner and no finding (GLT-07), a branch with no changed file runs no command and an unread diff runs the command (GLT-08), and only green runs the gate, before the preflight (GLT-09)', () => {
+describe('the lint-types gate of green: unit tests generated from this BDD description: Given a green branch with changed files, When the gate lint-types runs, Then nx affected runs lint and typecheck on the heavy lane with no token and a clean run passes (GLT-01), each eslint, oxlint and tsc error is one finding with file, line and message (GLT-02, GLT-03, GLT-04), the findings are cut in number and width and warnings are left out (GLT-05), a failed task with no readable error still comes back with the log (GLT-06), an nx that cannot run is a fault of the runner and no finding (GLT-07), a branch with no changed file runs no command and an unread diff runs the command (GLT-08), only green runs the gate, before the preflight (GLT-09), an nx that stops because the workspace is out of sync comes back with the log (GLT-10), a sync generator that failed to run stays a fault of the runner (GLT-11), errors that differ only past the shown width stay separate findings (GLT-12) and a path with a space reads in every one-line form (GLT-13)', () => {
   it('[GLT-01] a clean branch passes after one heavy nx affected run of lint and typecheck with no token in its env (valid)', async () => {
     const { result, s } = await run('NX   Successfully ran targets lint, typecheck', 0);
     expect(result.kind).toBe('pass');
@@ -136,5 +136,49 @@ describe('the lint-types gate of green: unit tests generated from this BDD descr
     const green = gatesOf('green');
     expect(green.indexOf('lint-types')).toBe(green.indexOf('preflight') - 1);
     expect(gatesOf('red')).not.toContain('lint-types');
+  });
+
+  it('[GLT-10] an nx that stops before any task because the workspace is out of sync is a follow-up with the log (invalid)', async () => {
+    const { result } = await run(
+      [
+        `${ESC}[31m NX ${ESC}[39m  ${ESC}[31mThe workspace is out of sync${ESC}[39m`,
+        '',
+        '[@nx/js:typescript-sync]: Some TypeScript project references are missing.',
+      ].join('\n'),
+    );
+    expect(result).toMatchObject({
+      kind: 'follow-up',
+      gate: 'lint-types',
+      findings: [{ what: 'lint-types exited with 1; Nx says: the workspace is out of sync' }],
+    });
+    expect(logsOf(result)).toStrictEqual([LOG]);
+  });
+
+  it('[GLT-11] a sync generator that failed to run is a fault of the runner and no finding (exceptional)', async () => {
+    const { result } = await run(
+      ' NX   The workspace is probably out of sync because a sync generator failed to run',
+    );
+    expect(causeOf(result)).toContain('gate-tool-fault: lint-types');
+  });
+
+  it('[GLT-12] two errors at one place that differ only past the shown width are two findings (invalid)', async () => {
+    const found = await problemsOf(
+      ['first', 'second'].map((end) => `src/a.ts(1,1): error TS1: ${'x'.repeat(300)} ${end}`),
+    );
+    expect(found.map((what) => what.length)).toStrictEqual([200, 200]);
+  });
+
+  it('[GLT-13] a path with a space is read from both forms of tsc and from oxlint (invalid)', async () => {
+    expect(
+      await problemsOf([
+        "src/my file.ts(3,7): error TS2304: Cannot find name 'a'.",
+        "src/my file.ts:4:2 - error TS2304: Cannot find name 'b'.",
+        'src/my file.ts:5:1: error eslint(no-debugger): no',
+      ]),
+    ).toStrictEqual([
+      "src/my file.ts:3:7: TS2304: Cannot find name 'a'.",
+      "src/my file.ts:4:2: TS2304: Cannot find name 'b'.",
+      'src/my file.ts:5:1: eslint(no-debugger): no',
+    ]);
   });
 });

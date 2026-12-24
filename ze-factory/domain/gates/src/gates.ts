@@ -9,6 +9,7 @@ import {
   missingToolFault,
   nxFailedIn,
   nxHeadlineOf,
+  nxOutOfSync,
   toolFault,
   verdictLess,
   runnerFaultCause,
@@ -65,6 +66,10 @@ function plain(
       const described = describe?.(g, ran) ?? [];
       if (described.length > 0) return findingsFollowUp(name, described);
       return followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log]);
+    }
+    if (nxOutOfSync(ran.stdout)) {
+      const what = `${name} exited with ${String(ran.code)}; Nx says: the workspace is out of sync`;
+      return followUp(name, what, [ran.log]);
     }
     const own = await ctx.use(nxBranchError(g, ran.stdout));
     return own === undefined

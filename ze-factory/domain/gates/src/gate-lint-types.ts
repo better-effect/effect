@@ -9,9 +9,9 @@ import { SHOWN_LINES, SHOWN_WIDTH } from './gate-task-lines.ts';
 import type { Step } from './gate-types.ts';
 
 const ERROR_LINES: readonly Readonly<RegExp>[] = Object.freeze([
-  Object.freeze(/^(?<file>\S+?)\((?<line>\d+),(?<column>\d+)\): error (?<message>TS\d+: .*)$/u),
-  Object.freeze(/^(?<file>\S+?):(?<line>\d+):(?<column>\d+) - error (?<message>TS\d+: .*)$/u),
-  Object.freeze(/^(?<file>\S+?):(?<line>\d+):(?<column>\d+): error (?<message>.*)$/u),
+  Object.freeze(/^(?<file>\S.*?)\((?<line>\d+),(?<column>\d+)\): error (?<message>TS\d+: .*)$/u),
+  Object.freeze(/^(?<file>\S.*?):(?<line>\d+):(?<column>\d+) - error (?<message>TS\d+: .*)$/u),
+  Object.freeze(/^(?<file>\S.*?):(?<line>\d+):(?<column>\d+): error (?<message>.*)$/u),
 ]);
 const ESLINT_FILE: Readonly<RegExp> = Object.freeze(/^(?<file>\/\S.*\.[cm]?[jt]sx?)$/u);
 const ESLINT_ERROR: Readonly<RegExp> = Object.freeze(
@@ -21,10 +21,7 @@ const ESLINT_ERROR: Readonly<RegExp> = Object.freeze(
 function problemOf(found: RegExpExecArray, file: string, root: string): string {
   const { line = '', column = '', message = '' } = found.groups ?? {};
   const shown = file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file;
-  return `${shown}:${line}:${column}: ${message.trim().replaceAll(/\s+/gu, ' ')}`.slice(
-    0,
-    SHOWN_WIDTH,
-  );
+  return `${shown}:${line}:${column}: ${message.trim().replaceAll(/\s+/gu, ' ')}`;
 }
 
 function errorIn(text: string, file: string, root: string): string | undefined {
@@ -51,7 +48,7 @@ export function codeFindings(g: Gate, ran: Ran): readonly GateFinding[] {
   const problems = codeProblemsOf(ran.stdout, g.i.worktree);
   const more = problems.length - SHOWN_LINES;
   return [
-    ...problems.slice(0, SHOWN_LINES),
+    ...problems.slice(0, SHOWN_LINES).map((problem) => problem.slice(0, SHOWN_WIDTH)),
     ...(more > 0 ? [`and ${String(more)} more errors in the log`] : []),
   ].map((what) => findingOf(what, [ran.log]));
 }
