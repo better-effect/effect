@@ -27,7 +27,7 @@ import type {
   RequestRun,
   Scratched,
 } from './request-kinds.ts';
-import { markersOf } from '@better-effect/zf-process-rules';
+import { markerLookup, markersOf } from '@better-effect/zf-process-rules';
 import { gatherRun, isRunRequest } from './run-requests.ts';
 import type { RunRequest } from './run-requests.ts';
 import { scratchGathered, scratchOf, scratchTargetOf } from './scratch-request.ts';
@@ -109,6 +109,7 @@ function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<
               markers,
               markerTexts: context.markerTexts,
               rows: context.rows,
+              codes: markerLookup(context.markerRows ?? new Map()),
               mainClone: context.mainClone,
               branch: order.pull?.branch ?? `issue-${String(order.issue.number)}`,
               questionQueue: context.questionQueue,

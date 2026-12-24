@@ -6,6 +6,7 @@ import type {
   OrderEntry,
   OrderFacts,
   OrderInput,
+  OrderPointer,
   QueueState,
   WorkOrder,
   StateError,
@@ -23,14 +24,22 @@ import type {
   MergeQueuePort,
   PullRequestPort,
 } from '@better-effect/zf-ports';
-import { FAILED_EXCLUDED, RUNNING_EXCLUDED, STAGE_PREFIX } from './route.ts';
+import { failedChecksOf } from './failed-checks.ts';
+import { markerRowsOf } from './marker-lines.ts';
+import { RUNNING_EXCLUDED, STAGE_PREFIX } from './route.ts';
 import {
   frozenOf,
   newestMarkerOf,
   roundOf,
   allowedEffectsOf,
 } from '@better-effect/zf-process-rules';
-import type { Marker, MarkerText, ProcessLayout } from '@better-effect/zf-process-rules';
+import type {
+  CodeLookup,
+  Marker,
+  MarkerText,
+  ProcessLayout,
+  StatePack,
+} from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checksOfState } from './snapshot.ts';
 import type {
@@ -62,6 +71,7 @@ export interface PrepareContext extends OrderTuning {
   readonly hostRules: readonly string[];
   readonly base: BaseStand;
   readonly markerTexts: readonly MarkerText[];
+  readonly markerRows?: ReadonlyMap<string, string>;
   readonly rows: readonly TransitionRowView[];
   readonly slot: { readonly agentId: string; readonly model: string; readonly vendor: string };
   readonly lock: SerialLock;
@@ -83,6 +93,10 @@ export interface OrderParts {
   readonly entry: OrderEntry;
   readonly worktree: MadeTree | undefined;
   readonly inputs: readonly OrderInput[];
+  readonly originMain?: string | undefined;
+  readonly pack?: StatePack | undefined;
+  readonly pointers?: readonly OrderPointer[];
+  readonly codes?: CodeLookup;
 }
 
 const REVIEW_STATES: readonly WorkState[] = Object.freeze([
@@ -118,9 +132,7 @@ function factsOf(parts: OrderParts): OrderFacts {
       snapshot.pull === undefined || snapshot.pull.mergeState === ''
         ? null
         : snapshot.pull.mergeState,
-    failedChecks: checksOfState(snapshot.pull, 'failure').filter(
-      (name) => !FAILED_EXCLUDED.includes(name),
-    ),
+    failedChecks: failedChecksOf(snapshot.pull),
     runningChecks: checksOfState(snapshot.pull, 'pending').filter(
       (name) => !RUNNING_EXCLUDED.includes(name),
     ).length,
@@ -133,6 +145,19 @@ function factsOf(parts: OrderParts): OrderFacts {
         decision: blocker.labels.includes('kind:decision'),
       })),
     continues: claimed.continues ?? null,
+  };
+}
+
+type Supplied = Pick<WorkOrder, 'originMain' | 'markerRows' | 'pack' | 'pointers'>;
+
+function suppliedOf(parts: OrderParts): Supplied {
+  const { originMain, context, claimed, pack, pointers = [], codes = () => undefined } = parts;
+  const { markerRows } = context;
+  return {
+    ...(originMain === undefined ? {} : { originMain }),
+    ...(markerRows === undefined ? {} : { markerRows: markerRowsOf(claimed, markerRows, codes) }),
+    ...(pack === undefined ? {} : { pack: pack.sources }),
+    ...(pointers.length === 0 ? {} : { pointers }),
   };
 }
 
@@ -151,6 +176,7 @@ export function orderOf(parts: OrderParts): WorkOrder {
     repository: context.repository,
     mainClone: context.mainClone,
     mainSha: context.base.mainSha,
+    ...suppliedOf(parts),
     issue: { number: snapshot.issue.number, title: snapshot.issue.title, url: snapshot.issue.url },
     state: claimed.state,
     round: roundOf(claimed.state, markers),
