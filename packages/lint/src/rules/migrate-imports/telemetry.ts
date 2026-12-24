@@ -56,7 +56,7 @@ export const TELEMETRY_REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   ],
   [
     'WebSdk',
-    '`new TracerProvider({ resource, spanProcessors })` from `@opentelemetry/sdk-trace`, registered with `trace.setGlobalTracerProvider(provider)`; `MeterProvider` and `LoggerProvider` for the other signals',
+    'standard → `new TracerProvider({ resource, spanProcessors })` from `@opentelemetry/sdk-trace`, registered with `trace.setGlobalTracerProvider(provider)`; `MeterProvider` and `LoggerProvider` for the other signals',
   ],
 ]);
 
@@ -69,15 +69,30 @@ export function isTelemetrySource(source: string): boolean {
   );
 }
 
+function telemetryKey(module: string, member: string): string | undefined {
+  if (module === 'opentelemetry' || module === 'unstable/observability') return member;
+  if (module.startsWith('opentelemetry/') || module.startsWith('unstable/observability/')) {
+    return module.slice(module.lastIndexOf('/') + 1);
+  }
+  return undefined;
+}
+
 export function telemetryReplacement(module: string, member: string): string | undefined {
-  const moduleName = module.slice(module.lastIndexOf('/') + 1);
-  const key =
-    module === 'opentelemetry' || module === 'unstable/observability'
-      ? member
-      : module.startsWith('opentelemetry/') || module.startsWith('unstable/observability/')
-        ? moduleName
-        : undefined;
+  const key = telemetryKey(module, member);
   return key === undefined ? undefined : TELEMETRY_REPLACEMENTS.get(key);
+}
+
+function specifierReferences(
+  sourceCode: SourceCode,
+  specifier: NodeRecord,
+  into: { readonly identifier: NodeRecord }[],
+): void {
+  for (const variable of declaredVariablesAt(sourceCode, specifier)) {
+    for (const reference of variable.references) {
+      if (isHostNode(reference.identifier))
+        into.push({ identifier: asRecord(reference.identifier) });
+    }
+  }
 }
 
 export function telemetryReferences(
@@ -86,11 +101,6 @@ export function telemetryReferences(
   into: { readonly identifier: NodeRecord }[],
 ): void {
   for (const specifier of nodesOf(statement['specifiers'])) {
-    for (const variable of declaredVariablesAt(sourceCode, specifier)) {
-      for (const reference of variable.references) {
-        if (isHostNode(reference.identifier))
-          into.push({ identifier: asRecord(reference.identifier) });
-      }
-    }
+    specifierReferences(sourceCode, specifier, into);
   }
 }

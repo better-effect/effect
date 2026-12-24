@@ -29,7 +29,7 @@ export interface DeadDeclaration {
   readonly full: boolean;
 }
 
-export type ReferenceIds = { readonly identifier: NodeRecord }[];
+export type ReferenceList = { readonly identifier: NodeRecord }[];
 
 type Bindings = Map<string, EffectBinding>;
 
@@ -71,7 +71,7 @@ function scanDeclaration(
   statement: NodeRecord,
   source: string,
   findings: Finding[],
-  referenceIds: ReferenceIds,
+  referenceList: ReferenceList,
 ): DeadDeclaration | undefined {
   const specifiers = specifiersOf(statement);
   const dead: NodeRecord[] = [];
@@ -88,7 +88,7 @@ function scanDeclaration(
     if (references.length === 0) dead.push(specifier);
     for (const reference of references) {
       if (!isHostNode(reference.identifier)) continue;
-      referenceIds.push({ identifier: asRecord(reference.identifier) });
+      referenceList.push({ identifier: asRecord(reference.identifier) });
     }
   }
   if (dead.length === 0) return undefined;
@@ -99,18 +99,18 @@ export function scanDeclarations(
   sourceCode: SourceCode,
   body: readonly NodeRecord[],
   findings: Finding[],
-  referenceIds: ReferenceIds,
+  referenceList: ReferenceList,
 ): DeadDeclaration[] {
   const deadDeclarations: DeadDeclaration[] = [];
   for (const statement of body) {
     if (statement['type'] !== 'ImportDeclaration') continue;
     const source = stringValue(statement['source']);
     if (isTelemetrySource(source)) {
-      telemetryReferences(sourceCode, statement, referenceIds);
+      telemetryReferences(sourceCode, statement, referenceList);
       continue;
     }
     if (!isEffectSource(source)) continue;
-    const dead = scanDeclaration(sourceCode, statement, source, findings, referenceIds);
+    const dead = scanDeclaration(sourceCode, statement, source, findings, referenceList);
     if (dead !== undefined) deadDeclarations.push(dead);
   }
   return deadDeclarations;
@@ -143,7 +143,7 @@ export function scanUnresolved(
   sourceCode: SourceCode,
   bindings: Bindings,
   findings: Finding[],
-  referenceIds: ReferenceIds,
+  referenceList: ReferenceList,
 ): Map<string, NodeRecord> {
   const through: readonly Reference[] = sourceCode.scopeManager.globalScope?.through ?? [];
   const firstUse = new Map<string, NodeRecord>();
@@ -162,9 +162,9 @@ export function scanUnresolved(
       recordFirstUse(firstUse, name, identifier);
     } else if (isUnboundEffectModule(name, bindings)) {
       bindings.set(name, { local: name, module: name, source: 'effect', shape: 'named' });
-      referenceIds.push({ identifier });
+      referenceList.push({ identifier });
     } else if (bindings.has(name)) {
-      referenceIds.push({ identifier });
+      referenceList.push({ identifier });
     }
   }
   return firstUse;
@@ -176,12 +176,21 @@ function memberMessage(module: string, member: string, entry: MappingEntry | und
   return own ?? 'fallbackMember';
 }
 
+function manualData(
+  use: { readonly module: string; readonly member: string },
+  anchor: GuideAnchor,
+): Record<string, string> {
+  const api = `${use.module}.${use.member}`;
+  const replacement = telemetryReplacement(use.module, use.member);
+  return replacement === undefined ? { api, anchor } : { api, replacement };
+}
+
 export function scanManualMembers(
-  referenceIds: ReferenceIds,
+  referenceList: ReferenceList,
   bindings: Bindings,
   findings: Finding[],
 ): void {
-  for (const { identifier } of referenceIds) {
+  for (const { identifier } of referenceList) {
     const use = useAt(identifier, bindings);
     if (use === undefined) continue;
     const entry = lookup(use.module, use.member);
@@ -189,15 +198,11 @@ export function scanManualMembers(
       continue;
     }
     const anchor: GuideAnchor = entry?.anchor ?? fateOf(use.module)?.anchor ?? 'not-yet-covered';
-    const replacement = telemetryReplacement(use.module, use.member);
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
       messageId: memberMessage(use.module, use.member, entry),
-      data:
-        replacement === undefined
-          ? { api: `${use.module}.${use.member}`, anchor }
-          : { api: `${use.module}.${use.member}`, replacement },
+      data: manualData(use, anchor),
     });
   }
 }

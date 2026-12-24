@@ -19,6 +19,7 @@ export interface EffectMember {
 const ROOT_SOURCE = 'effect';
 const SUBPATH_PREFIX = 'effect/';
 const TELEMETRY_ROOT = '@effect/opentelemetry';
+const TELEMETRY_MODULE = 'opentelemetry';
 
 function bindingOf(
   specifier: NodeRecord,
@@ -36,17 +37,21 @@ function bindingOf(
   return { local, module: subpath === '' ? '*' : subpath, source, shape };
 }
 
+function subpathOf(source: string): string | undefined {
+  if (source === ROOT_SOURCE) return '';
+  if (source.startsWith(SUBPATH_PREFIX)) return source.slice(SUBPATH_PREFIX.length);
+  if (source === TELEMETRY_ROOT) return TELEMETRY_MODULE;
+  if (source.startsWith(`${TELEMETRY_ROOT}/`)) {
+    return `${TELEMETRY_MODULE}/${source.slice(TELEMETRY_ROOT.length + 1)}`;
+  }
+  return undefined;
+}
+
 function importBindings(statement: NodeRecord): readonly EffectBinding[] {
   const source = nameOrValueOf(statement['source']);
   if (source === undefined) return [];
-  const isEffectSource = source === ROOT_SOURCE || source.startsWith(SUBPATH_PREFIX);
-  const isTelemetrySource = source === TELEMETRY_ROOT || source.startsWith(`${TELEMETRY_ROOT}/`);
-  if (!isEffectSource && !isTelemetrySource) return [];
-  const subpath = source.startsWith(SUBPATH_PREFIX)
-    ? source.slice(SUBPATH_PREFIX.length)
-    : source.startsWith(`${TELEMETRY_ROOT}/`)
-      ? source.slice(TELEMETRY_ROOT.length + 1)
-      : '';
+  const subpath = subpathOf(source);
+  if (subpath === undefined || (source !== ROOT_SOURCE && subpath === '')) return [];
   const found: EffectBinding[] = [];
   for (const specifier of nodesOf(statement['specifiers'])) {
     const local = nameOrValueOf(specifier['local']);
@@ -212,7 +217,7 @@ function resolvePair(
     return { module: binding.module, member };
   }
   const inner = resolveQualified(object, bindings);
-  if (inner !== undefined && inner.module === '*') return { module: inner.member, member };
+  if (inner?.module === '*') return { module: inner.member, member };
   return undefined;
 }
 
@@ -240,13 +245,12 @@ export function resolveEffectMember(
   const record = asRecord(node);
   if (record['type'] !== 'Identifier') return resolveQualified(record, bindings);
   const binding = resolveRoot(record, bindings);
-  if (binding === undefined || binding.shape !== 'named' || binding.source === ROOT_SOURCE) {
+  if (binding?.shape !== 'named' || binding.source === ROOT_SOURCE) {
     return undefined;
   }
   const parent = parentOf(record);
   if (
-    parent !== undefined &&
-    parent['type'] === 'MemberExpression' &&
+    parent?.['type'] === 'MemberExpression' &&
     parent['property'] === record &&
     parent['computed'] !== true
   ) {
@@ -263,12 +267,12 @@ function isGeneratorOwner(call: NodeRecord, bindings: ReadonlyMap<string, Effect
   if (call['type'] !== 'CallExpression' || !isRecord(call['callee'])) return false;
   const callee = call['callee'];
   const direct = resolveEffectMember(asNode(callee), bindings);
-  if (direct !== undefined && direct.module === 'Effect') {
+  if (direct?.module === 'Effect') {
     return direct.member === 'gen' || direct.member === 'fn';
   }
   if (callee['type'] === 'CallExpression' && isRecord(callee['callee'])) {
     const inner = resolveEffectMember(asNode(callee['callee']), bindings);
-    return inner !== undefined && inner.module === 'Effect' && inner.member === 'fn';
+    return inner?.module === 'Effect' && inner.member === 'fn';
   }
   return false;
 }

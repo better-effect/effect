@@ -15,7 +15,7 @@ import {
 } from './migrate-imports/edits.ts';
 import { planAdditions } from './migrate-imports/plan.ts';
 import { scanDeclarations, scanManualMembers, scanUnresolved } from './migrate-imports/scan.ts';
-import type { ReferenceIds } from './migrate-imports/scan.ts';
+import type { ReferenceList } from './migrate-imports/scan.ts';
 import {
   DEFAULT_IMPORT_STYLE,
   PACKAGE_ORDER,
@@ -41,11 +41,11 @@ function collectFindings(
   if (!isProgramNode(programNode)) return [];
   const bindings = new Map(collectEffectBindings(programNode));
   const eol = lineEnding(text);
-  const referenceIds: ReferenceIds = [];
+  const referenceList: ReferenceList = [];
 
-  const deadDeclarations = scanDeclarations(sourceCode, body, findings, referenceIds);
-  const firstUse = scanUnresolved(sourceCode, bindings, findings, referenceIds);
-  scanManualMembers(referenceIds, bindings, findings);
+  const deadDeclarations = scanDeclarations(sourceCode, body, findings, referenceList);
+  const firstUse = scanUnresolved(sourceCode, bindings, findings, referenceList);
+  scanManualMembers(referenceList, bindings, findings);
   reexportFindings(program, findings);
 
   const declarations = body.filter((statement) => statement['type'] === 'ImportDeclaration');
