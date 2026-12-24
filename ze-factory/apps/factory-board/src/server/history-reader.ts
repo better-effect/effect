@@ -5,6 +5,7 @@ import { ghCall, issueOfPull } from '@better-effect/tools-pick';
 import { parseMarker, markerKeyOfLine } from '@better-effect/zf-process-rules';
 import { BOARD_CONFIG } from '../config.ts';
 import type { RecordItem, History, Related, Moment } from '../model/history.ts';
+import { isTrustedNode } from './history-trust.ts';
 
 const query = `query($owner:String!,$repo:String!,$number:Int!,$endCursor:String){
 repository(owner:$owner,name:$repo){
@@ -65,7 +66,7 @@ hasNextPage endCursor}
 ...events ... on PullRequestReview{
 author{
 login}
- body state submittedAt url}
+ authorAssociation body state submittedAt url}
  ... on MergedEvent{
 actor{
 login}
@@ -107,7 +108,7 @@ login}
 __typename ... on IssueComment{
 author{
 login}
- body createdAt url databaseId}
+ authorAssociation body createdAt url databaseId}
  ... on LabeledEvent{
 actor{
 login}
@@ -190,6 +191,9 @@ const names: Readonly<Record<string, string>> = Object.freeze({
 function firstText(...texts: string[]): string {
   return texts.find((t) => t !== '') ?? '';
 }
+function keyOf(trusted: boolean, line: string): ReturnType<typeof markerKeyOfLine> {
+  return trusted ? markerKeyOfLine(line) : undefined;
+}
 function event(v: Obj, entry: Related): Moment | undefined {
   const type = str(v['__typename']);
   const commit = object(v['commit']);
@@ -198,6 +202,7 @@ function event(v: Obj, entry: Related): Moment | undefined {
   const at = eventDate();
   if (!Number.isFinite(Date.parse(at))) return undefined;
   const author = object(commit['author']);
+  const trusted = isTrustedNode(v);
   const actor = firstText(
     str(object(v['actor'] ?? v['author'] ?? author['user'])['login']),
     str(author['name']),
@@ -267,7 +272,7 @@ function event(v: Obj, entry: Related): Moment | undefined {
       return { ...base, action: 'Changed the title', group: 'work', note: str(v['currentTitle']) };
     if (names[type] !== undefined) return { ...base, action: names[type], group: 'stage' };
     if (type !== 'IssueComment' && type !== 'PullRequestReview') return undefined;
-    const marker = parseMarker({ id: num(v['databaseId']), createdAt: at, body, trusted: true });
+    const marker = parseMarker({ id: num(v['databaseId']), createdAt: at, body, trusted });
     if (marker) {
       const actionOf = () => {
         if (marker.kind === 'claim') return `Reserved ${marker.stage}`;
@@ -294,7 +299,7 @@ function event(v: Obj, entry: Related): Moment | undefined {
   if (!['IssueComment', 'PullRequestReview'].includes(type)) return undefined;
   const comment = (): Moment => {
     const first = body.split(/\r?\n/u)[0] ?? '';
-    const key = markerKeyOfLine(first);
+    const key = keyOf(trusted, first);
     const worker = /(?:^|\s)(?:worker|reviewer|planner)=([^\s]+)/u.exec(
       body.split('\n', 3).join('\n'),
     )?.[1];
