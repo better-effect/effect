@@ -148,10 +148,19 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     return entered.job;
   };
 
+  const unusedOf = (group: HeavyGroup): number =>
+    Math.max(0, widthOf(group) - runningIn(state, group));
+
+  const reserve = (job: HeavyJob, now: number): void => {
+    if (job.group !== 'long' || windows.count(job.group, now) >= unusedOf(job.group)) return;
+    windows.open(job.group, job.slot, now);
+  };
+
   const begin = (job: HeavyJob, taken: LaneTaken, now: number): Turn => {
     const latest = latestOf(state, job);
     state = start(state, job.id);
     windows.close(job.group, job.slot);
+    windows.keep(job.group, unusedOf(job.group), now);
     if (job.group === 'long' && job.follows !== true) lastLongStart = now;
     emit(
       job,
@@ -276,7 +285,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     );
     await run(taken.release());
     chains.touch(job.sequence, clock.now());
-    if (result === 'ok' && job.group === 'long') windows.open(job.group, job.slot, clock.now());
+    if (result === 'ok') reserve(job, clock.now());
     yieldUntil[job.group] = hasWaiting(state, job.group) ? clock.now() + poll : 0;
   };
 

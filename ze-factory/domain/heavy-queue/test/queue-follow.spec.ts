@@ -202,7 +202,7 @@ describe('window for the follow-on runs of a slot in the long group: unit tests 
   });
 });
 
-describe('follow window bookkeeping: unit tests generated from this BDD description: Given a follow window of some milliseconds, When slots open, close and read it, Then a window is owned by its slot until it ends, counts as a reservation for the other slots, and a length of 0 never opens (HVQ-87 to HVQ-88)', () => {
+describe('follow window bookkeeping: unit tests generated from this BDD description: Given a follow window of some milliseconds, When slots open, close and read it, Then a window is owned by its slot until it ends, counts as a reservation for the other slots, the oldest windows go first when fewer lanes are left, and a length of 0 never opens (HVQ-87 to HVQ-89)', () => {
   it('[HVQ-87] a window is owned by its slot, reserves a lane for the others, ends on time and can be closed (valid)', () => {
     const windows = followWindow(1000);
     windows.open('long', 'a', 0);
@@ -214,6 +214,27 @@ describe('follow window bookkeeping: unit tests generated from this BDD descript
     expect(windows.count('long', 1000)).toBe(1);
     windows.close('long', 'b');
     expect(windows.count('long', 1000)).toBe(0);
+  });
+
+  it('[HVQ-89] a smaller number of lanes drops the oldest windows of that group only, a larger number drops none, and ended windows do not count (valid, invalid, exceptional)', () => {
+    const windows = followWindow(1000);
+    windows.open('long', 'a', 0);
+    windows.open('long', 'b', 100);
+    windows.open('long', 'c', 200);
+    windows.open('short', 'a', 0);
+    windows.keep('long', 5, 300);
+    expect(windows.count('long', 300)).toBe(3);
+    windows.keep('long', 2, 300);
+    expect(['a', 'b', 'c'].map((slot) => windows.owns('long', slot, 300))).toStrictEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(windows.count('short', 300)).toBe(1);
+    windows.keep('long', 1, 1100);
+    expect(windows.owns('long', 'c', 1100)).toBe(true);
+    windows.keep('long', 0, 1100);
+    expect(windows.count('long', 1100)).toBe(0);
   });
 
   it('[HVQ-88] a window of 0 milliseconds never opens (invalid)', () => {

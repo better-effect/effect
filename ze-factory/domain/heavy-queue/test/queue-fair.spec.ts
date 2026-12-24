@@ -47,20 +47,20 @@ function preflight(slot: string, follows = false): HeavyRequest {
   };
 }
 
-function rigOf(maxPassed?: number) {
+function rigOf(maxPassed?: number, width = 1) {
   const clock = fakeClock();
   const log = fakeLog();
   const queue = heavyQueue(
     {
       clock,
       log,
-      lanes: memoryLanes(1),
+      lanes: memoryLanes(width),
       shortLanes: memoryLanes(SHORT_LANES),
       pid: 10,
       home: '/h',
     },
     {
-      width: 1,
+      width,
       shortWidth: SHORT_LANES,
       slowWaitMs: MINUTE * 60,
       pollMs: POLL,
@@ -100,12 +100,24 @@ function busyTeam(rig: ReturnType<typeof rigOf>) {
   };
 }
 
+async function displacedBy(rig: ReturnType<typeof rigOf>): Promise<readonly Promise<unknown>[]> {
+  const first = run(rig.queue.run(preflight('a'), NEVER, rig.sleeping(SECOND)));
+  await rig.pass(POLL);
+  const overdue = run(rig.queue.run(preflight('b'), NEVER, rig.sleeping(SECOND)));
+  await rig.pass(SECOND);
+  const rerun = run(rig.queue.run(preflight('a', true), NEVER, rig.sleeping(SECOND)));
+  await rig.pass(4 * SECOND);
+  expect(rig.startsOf('a')).toHaveLength(2);
+  expect(rig.startsOf('b')).toHaveLength(1);
+  return [first, overdue, rerun];
+}
+
 function added(state: QueueState, request: HeavyRequest) {
   const entered = enqueue(state, request, 0);
   return { state: entered.state, job: entered.job };
 }
 
-describe('no job starves in the heavy queue: unit tests generated from this BDD description: Given slots whose models ask for one command after the other with the flag follows, as in the live run of 2026-12-24, When a newly claimed slot queues the first step of its prepare, Then at most a fixed number of later jobs may start before it, a short lane never stays empty for a slot that might come back, a background job has the same bound, a job that was passed too often also takes a lane that a follow window holds, a job whose own slot runs is not counted as passed, and the start event tells the kind, the label and how often the job was passed (HVQ-100 to HVQ-107)', () => {
+describe('no job starves in the heavy queue: unit tests generated from this BDD description: Given slots whose models ask for one command after the other with the flag follows, as in the live run of 2026-12-24, When a newly claimed slot queues the first step of its prepare, Then at most a fixed number of later jobs may start before it, a short lane never stays empty for a slot that might come back, a background job has the same bound, a job that was passed too often also takes a lane that a follow window holds, a job whose own slot runs is not counted as passed, an overdue job that takes a reserved lane uses that reservation up, so the reservations never exceed the lanes, and the start event tells the kind, the label and how often the job was passed (HVQ-100 to HVQ-110)', () => {
   it('[HVQ-100] a room prepare starts within two minutes while eight slots keep the three short lanes full with commands that follow (valid)', async () => {
     const rig = rigOf();
     const team = busyTeam(rig);
@@ -201,5 +213,43 @@ describe('no job starves in the heavy queue: unit tests generated from this BDD 
     expect(rig.startsOf('b')).toHaveLength(1);
     await rig.pass(SECOND);
     await other;
+  });
+
+  it('[HVQ-108] with one long lane an overdue preflight uses up the window that it passed, so its own rerun starts at once (valid)', async () => {
+    const rig = rigOf(1);
+    const jobs = await displacedBy(rig);
+    const rerun = run(rig.queue.run(preflight('b', true), NEVER, rig.sleeping(SECOND)));
+    await rig.pass(POLL);
+    expect(rig.startsOf('b')).toHaveLength(2);
+    await rig.pass(2 * SECOND);
+    await Promise.all([...jobs, rerun]);
+  });
+
+  it('[HVQ-109] with two long lanes and one long job an overdue preflight on the reserved lane uses the window up, so its own rerun starts at once (valid)', async () => {
+    const rig = rigOf(1, 2);
+    const busy = run(rig.queue.run(preflight('c'), NEVER, rig.sleeping(MINUTE)));
+    await rig.pass(POLL);
+    const jobs = await displacedBy(rig);
+    const rerun = run(rig.queue.run(preflight('b', true), NEVER, rig.sleeping(SECOND)));
+    await rig.pass(POLL);
+    expect(rig.startsOf('b')).toHaveLength(2);
+    await rig.pass(MINUTE);
+    await Promise.all([...jobs, busy, rerun]);
+  });
+
+  it('[HVQ-110] with two long lanes an overdue preflight that takes the free lane leaves the window of the other slot, whose rerun starts beside it (exceptional)', async () => {
+    const rig = rigOf(0, 2);
+    const first = run(rig.queue.run(preflight('a'), NEVER, rig.sleeping(SECOND)));
+    await rig.pass(2 * SECOND);
+    await first;
+    const other = run(rig.queue.run(preflight('b'), NEVER, rig.sleeping(5 * SECOND)));
+    await rig.pass(POLL);
+    expect(rig.startsOf('b')).toHaveLength(1);
+    expect(rig.queue.spare?.('long')).toBe(false);
+    const rerun = run(rig.queue.run(preflight('a', true), NEVER, rig.sleeping(SECOND)));
+    await rig.pass(POLL);
+    expect(rig.startsOf('a')).toHaveLength(2);
+    await rig.pass(5 * SECOND);
+    await Promise.all([other, rerun]);
   });
 });
