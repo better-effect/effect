@@ -1,3 +1,4 @@
+import { CHANGE_HANDOFF_LINE, CODE_CHANGE_TEXT } from '../src/change-handoff-text.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { BODY_MAX } from '../src/result-files.ts';
@@ -14,7 +15,8 @@ import {
   READ_ONLY_FIRST_RULE,
   WRITE_FIRST_RULE,
 } from '../src/order-rules.ts';
-import { renderOrder, swapExampleOf } from '../src/work-order-text.ts';
+import { swapExampleOf } from '../src/result-example.ts';
+import { renderOrder } from '../src/work-order-text.ts';
 import { SAMPLE_MAIN_CLONE, sampleOrder } from '@better-effect/zf-testkit';
 
 const HEADINGS = [
@@ -41,7 +43,7 @@ function orderWith(patch: Parameters<typeof sampleOrder>[0] = {}): string {
   );
 }
 
-describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on, and an order of a code stage tells the model to edit the files of the worktree and to send change with base and message with no patch (ADWX-70, ADWX-71), and its gate follow-up names the edit exit (ADWX-72), and the change line says that a new package needs no lockfile edit and no sync from the model and that a new external dependency is refused (ADWX-73)', () => {
+describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on, and an order of a code stage tells the model to edit the files of the worktree and to send change with base and message with no patch (ADWX-70, ADWX-71), and its gate follow-up names the edit exit (ADWX-72), and the change line says that a new package needs no lockfile edit and no sync from the model and that a new external dependency is refused (ADWX-73), and a code order offers the change and its hand-off in one result while another order does not (ADWX-74)', () => {
   it('[ADWX-01] the six headings stand in the order of the template', () => {
     const text = orderWith();
     const at = HEADINGS.map((heading) => text.indexOf(heading));
@@ -129,9 +131,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
     expect(text).toContain('- Stage label: `state:plan`');
     expect(text).toContain('- Failed checks: none. Checks that still run: 0');
-    expect(text).toContain(
-      '`/work/effect/.git/scratch/octo/mbp/mbp-worker-1@20261218T100000Z/inputs/issue.md`',
-    );
+    expect(text).toContain('- `inputs/issue.md`: the issue body');
   });
 
   it('[ADWX-06] a null newest marker prints none and no text holds null or undefined', () => {
@@ -415,25 +415,28 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     });
     expect(text).toContain('No effect is done');
   });
-  it('[ADWX-13] the answer part names the marker keys of the state, the relative body file and one example comment effect', () => {
-    const lines = orderWith({ state: 'plan' }).split('\n');
+  it('[ADWX-13] the answer part names the relative body file and prints the text of each marker of the state, a key with no text says so (valid, invalid)', () => {
+    const text = orderWith({
+      state: 'plan',
+      markerRows: [{ key: 'plan-ready', text: '`PLAN READY round=<r>`.' }],
+    });
+    const lines = text.split('\n');
     expect(lines).toContain(
-      '- A `comment` effect has `on`, `marker` and `bodyFile`. `marker` is a key from this list, never the text of a marker: criterion-reworded, naming-handled, naming-handled-none, needs-a-person, none, plan-files-added, plan-ready, question, settled, verified. The key `none` is for a comment that starts with no marker word.',
+      '- A `comment` effect has `on`, `marker` and `bodyFile`. `marker` is a key of the list "The markers of this state", never the text of a marker.',
     );
+    expect(lines).toContain('- `plan-ready`: `PLAN READY round=<r>`.');
+    expect(lines).toContain('- `none`: a comment that starts with no marker word.');
     expect(lines).toContain(
-      '- `bodyFile` is a path relative to the run folder, for example `bodies/settled.md`. The first line of that file is the text that `ai-sdlc/common-knowledge/tracker/markers.md` gives for the key.',
+      '- `verified`: this order holds no text. Read the row of the key in the markers file.',
     );
-    expect(lines).toContain(
-      '- Example of a comment effect: `{"kind":"comment","on":"issue","marker":"settled","bodyFile":"bodies/settled.md"}`. The file `bodies/settled.md` starts with the line `SETTLED by DL-27: answer-plan-findings` and holds the text of the comment below it.',
-    );
+    expect(text).not.toContain('tracker/markers.md');
   });
 
   it('[ADWX-14] the marker keys follow the state: a review state lists the verdict keys and no ready key', () => {
-    const line = orderWith({ state: 'plan-review' })
-      .split('\n')
-      .find((each) => each.startsWith('- A `comment` effect has'));
-    expect(line).toContain('verdict-approved, verdict-changes-requested');
-    expect(line).not.toContain('plan-ready');
+    const text = orderWith({ state: 'plan-review' });
+    expect(text).toContain('- `verdict-approved`: ');
+    expect(text).toContain('- `verdict-changes-requested`: ');
+    expect(text).not.toContain('- `plan-ready`: ');
   });
 
   it('[ADWX-15] every state but decide says that a needs-input result holds no effect, and decide says the pick instead', () => {
@@ -602,35 +605,57 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
   });
 
-  it('[ADWX-50] the answer part gives the check command with the main clone and the run folder of the order, and says what it does not check (valid)', () => {
-    const order = sampleOrder();
-    const text = orderWith({});
-    const part = text.slice(text.indexOf('## How you answer'));
-    expect(part).toContain(
-      `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good.`,
-    );
-    expect(part).toContain(
-      'It does not check marker fields, targets, the push or the gates: the agent-director does.',
-    );
-    expect(part).toContain(
-      'When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check',
-    );
-    expect(part).toContain('This is no reason to end as blocked.');
-    expect(part.indexOf('check-result')).toBeLessThan(part.indexOf('- `version` 1'));
+  it('[ADWX-50] the answer part of every kind tells the model to write the result in one write as the last file, with no temporary file, no rename, no check command and no schema file (valid)', () => {
+    for (const patch of [{}, { worktree: null }, { allowedEffects: ['comment'] }] as const) {
+      const text = orderWith(patch);
+      expect(text).toContain(
+        `Write each body file first. Then write \`${sampleOrder().resultFile}\` in one write, as the last file. Then end your turn. The agent-director checks the file at the intake`,
+      );
+      for (const gone of ['result.json.tmp', 'rename', 'check-result', 'result.schema.json']) {
+        expect(text).not.toContain(gone);
+      }
+    }
   });
 
-  it('[ADWX-51] the answer part lists the requests run-tests and run-target; a review or read order has no check-result command in its answer part and a write order keeps it (valid, invalid)', () => {
+  it('[ADWX-51] the answer part lists the requests run-tests and run-target (valid)', () => {
     const write = orderWith({});
     const part = write.slice(write.indexOf('## How you answer'));
     expect(part).toContain('`run-tests` with `specs`');
     expect(part).toContain('`run-target` with `target`');
-    for (const patch of [{ worktree: null }, { allowedEffects: ['comment'] }] as const) {
-      const text = orderWith(patch);
-      const answer = text.slice(text.indexOf('## How you answer'));
-      expect(answer).not.toContain('check-result');
-      expect(answer).toContain('checks the file at the intake');
-    }
-    expect(part).toContain('check-result');
+  });
+
+  it('[ADWX-53] the facts name the sha of origin/main, and the sha of the main clone when it stands elsewhere; an order with no such field has no line (valid, invalid)', () => {
+    const order = sampleOrder();
+    expect(orderWith({ originMain: order.mainSha }).split('\n')).toContain(
+      `- \`origin/main\`: \`${order.mainSha}\``,
+    );
+    expect(orderWith({ originMain: 'f'.repeat(40) })).toContain(
+      `- \`origin/main\`: \`${'f'.repeat(40)}\`. The main clone stands on \`${order.mainSha}\``,
+    );
+    expect(orderWith()).not.toContain('- `origin/main`: ');
+  });
+
+  it('[ADWX-54] an input shows its path in the run folder and its size, and a path outside the run folder stays whole (valid, exceptional)', () => {
+    const text = orderWith({
+      runDir: '/run',
+      inputs: [
+        { name: 'a.md', path: '/run/inputs/a.md', what: 'the a', bytes: 12 },
+        { name: 'b.md', path: '/elsewhere/b.md', what: 'the b' },
+      ],
+    });
+    expect(text).toContain('Each path is relative to the run folder `/run`.');
+    expect(text).toContain('- `inputs/a.md` (12 bytes): the a');
+    expect(text).toContain('- `/elsewhere/b.md`: the b');
+  });
+
+  it('[ADWX-55] a review order says that the director writes the independence and the author model, so that the model leaves both fields out (valid)', () => {
+    const base = sampleOrder();
+    const text = orderWith({
+      state: 'code-review',
+      facts: { ...base.facts, independence: 'cross-vendor' },
+    });
+    expect(text).toContain('leave both fields out');
+    expect(text).not.toMatch(/^stage=.*(?:independence|author-model)=/mu);
   });
 
   it('[ADWX-52] an order with a test report input tells the model to read it and to ask the director for other runs (valid)', () => {
@@ -697,7 +722,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       expect(text).toContain('edit the files of the worktree with your file tools');
       expect(text).toContain(`Set \`change.base\` to the head that this order names`);
       expect(text).toContain('Send no patch.');
-      expect(text).toContain('- `change`, only with `needs-input`, no effects and no requests:');
+      expect(text).toContain('- `change`, with no requests:');
       expect(text).toContain(
         `{"outcome":"needs-input","effects":[],"change":{"base":"${CODE_BASE}","message":"Add the parser for the plan file"}}`,
       );
@@ -707,6 +732,16 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       expect(text).not.toContain('change.patch');
       expect(text).not.toContain(WRITE_FIRST_RULE);
     }
+  });
+
+  it('[ADWX-74] a red or green order says that a change that ends the work goes with its hand-off in one result and that no body may claim a passed gate, and a plan order says neither (valid, invalid)', () => {
+    for (const state of ['red', 'green'] as const) {
+      const text = renderOrder(codeOrder(state));
+      expect(text).toContain(CHANGE_HANDOFF_LINE);
+      expect(text).toContain(CODE_CHANGE_TEXT);
+      expect(text).not.toContain('Only then return the normal push');
+    }
+    expect(renderOrder(codeOrder('plan'))).not.toContain(CHANGE_HANDOFF_LINE);
   });
 
   it('[ADWX-73] the change line of a red or green order says that the director does the lockfile and the sync of a new package and refuses a new external dependency, and an order of a plan stage or with no workflow does not say it (valid, invalid, exceptional)', () => {

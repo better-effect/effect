@@ -172,6 +172,7 @@ export function makeAhead(deps: AheadDeps, input: AheadMakeInput): Op<AheadMade,
         runId: input.mark,
         instance: input.instance,
         scratch: false,
+        holdHead: true,
         record: () => valueOp(undefined),
       }),
     );

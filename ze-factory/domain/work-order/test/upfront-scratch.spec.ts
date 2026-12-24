@@ -86,13 +86,13 @@ const adds = (b: Bed): unknown[] =>
   b.git.calls.filter((call) => call.method === 'addWorktree').map((call) => call.args);
 
 describe('upfront scratch worktree: unit tests generated from this BDD description: Given a review order whose issue branch may be on the remote, a fake git, exec and run folder, When the order is prepared, Then a branch on the remote gives a prepared scratch worktree of the issue branch under the scratch root of the run, listed in the scratch list of the run and named in an input file of the order, a missing branch, a failed prepare or a stop gives no input file, only the red review state asks for it, and a later request for the same base answers with the same folder with no new add and no new prepare while the folder holds no change (ADUS-07) Given a scratch list above the cap of the files of the runner, Then the list is not read and a new scratch worktree is made (ADUS-08).', () => {
-  it('[ADUS-01] a branch on the remote: a detached scratch worktree at the remote branch is added, prepared with the five commands, listed, and named in the input file (valid)', async () => {
+  it('[ADUS-01] a branch on the remote: a detached scratch worktree at the remote branch is added, prepared with the four commands, listed, and named in the input file (valid)', async () => {
     const b = bed();
     const out = valueOf(await run(upfrontInputs(b.context, TARGET)));
     expect(adds(b)).toStrictEqual([
       [{ kind: 'detached', path: FIRST, commitish: 'origin/issue-12' }],
     ]);
-    expect(b.exec.calls).toHaveLength(5);
+    expect(b.exec.calls).toHaveLength(4);
     expect(b.exec.calls.every((call) => call.cwd === FIRST)).toBe(true);
     expect(b.files.texts.get(LIST)).toBe(
       `${JSON.stringify({ path: FIRST, base: UPFRONT_BASE, conflicts: [], prepared: true, sha: FAKE_SHA })}\n`,
