@@ -140,6 +140,7 @@ export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> 
     const run = before?.run;
     if (before === undefined || run === null || run === undefined) return;
     const now = ports.clock.now();
+    input.memory.blocked.delete(run.runId);
     const start = passStartOf(run.runId);
     const usage =
       start === undefined

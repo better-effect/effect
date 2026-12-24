@@ -490,6 +490,30 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     expect(slotOf(node).run).toBeNull();
   });
 
+  it('[JOB-50] a lease read that fails backs off 30 s, 60 s, then up to the beat time, and a held beat resets it (exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: 600 * MINUTE });
+    await tick(rig);
+    await world.clock.advance(5 * MINUTE);
+    for (let at = 0; at < 400; at += 1) world.tracker.failNext('comments', 'outage');
+    await runFor(world, [rig], 4 * MINUTE);
+    const attempts = eventsOf(node, 'lease-unknown').length;
+    expect(attempts).toBeGreaterThanOrEqual(2);
+    expect(attempts).toBeLessThanOrEqual(5);
+    const mem = rig.memory.lease.slots.get('mbp-sweep');
+    expect(mem?.nextBeatAt).toBeGreaterThan(world.clock.now() - 4 * MINUTE);
+    expect(mem?.unknownCount).toBe(attempts);
+  });
+
+  it('[JOB-51] a lease that stays unknown after the backoff still ends the pass when the lease ends (exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: 600 * MINUTE });
+    await tick(rig);
+    for (let at = 0; at < 400; at += 1) world.tracker.failNext('comments', 'outage');
+    await runFor(world, [rig], 35 * MINUTE);
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('lease-unknown');
+    expect(rig.memory.lease.slots.get('mbp-sweep')?.nextBeatAt).toBeUndefined();
+    expect(rig.memory.lease.slots.get('mbp-sweep')?.unknownCount).toBe(0);
+  });
+
   it('[JOB-22] the newest lease is another holder at a beat: esc, lease-lost and standby (exceptional)', async () => {
     const { world, node, rig } = one('sweep', { passMs: 600 * MINUTE });
     await tick(rig);
