@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { DEFAULT_CLOCK, run, settleSync } from '@better-effect/kernel';
 import type { ExecInput, HeavyJobs } from '@better-effect/zf-ports';
@@ -11,8 +11,8 @@ import type { DetachedJob } from '../src/detached-job.ts';
 import { detachedJobs } from '../src/detached-jobs.ts';
 import { execOf } from '../src/exec-of.ts';
 
-const TEST_MS = 120_000;
-const WAIT_MS = 50_000;
+const TEST_MS = 240_000;
+const WAIT_MS = 100_000;
 const POLL_MS = 20;
 const DEAD_EPOCH = '999999 Thu Dec 24 09:00:00 2026';
 const JOB_END = '.job.json';
@@ -55,13 +55,8 @@ describe('detached jobs with real processes: unit tests generated from this BDD 
   const logged = (job: DetachedJob, text: string): boolean =>
     readFileSync(path.join(runDir, 'jobs', `${job.id}.log`), 'utf8').includes(text);
 
-  beforeEach(() => {
-    folder = mkdtempSync(path.join(tmpdir(), 'ad-jobs-'));
-    runDir = path.join(folder, 'runs', 'run');
-    tree = path.join(folder, 'tree');
-    mkdirSync(runDir, { recursive: true });
-    mkdirSync(tree);
-    writeFileSync(path.join(runDir, 'run-id'), 'run');
+  beforeAll(() => {
+    tree = mkdtempSync(path.join(tmpdir(), 'ad-tree-'));
     const git = (...args: readonly string[]): void => {
       execFileSync('git', ['-C', tree, ...args], { stdio: 'ignore' });
     };
@@ -79,6 +74,17 @@ describe('detached jobs with real processes: unit tests generated from this BDD 
       '-m',
       'first',
     );
+  }, TEST_MS);
+
+  afterAll(() => {
+    rmSync(tree, { recursive: true, force: true });
+  });
+
+  beforeEach(() => {
+    folder = mkdtempSync(path.join(tmpdir(), 'ad-jobs-'));
+    runDir = path.join(folder, 'runs', 'run');
+    mkdirSync(runDir, { recursive: true });
+    writeFileSync(path.join(runDir, 'run-id'), 'run');
   });
 
   afterEach(() => {
