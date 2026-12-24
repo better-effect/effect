@@ -27,6 +27,15 @@ import { aheadPaths } from './ahead-state.ts';
 import { tidyPass } from './worktree-tidy.ts';
 import { newCleanupMemory, worktreeCleanupOf } from './worktree-cleanup.ts';
 import type { CleanupPorts, TidyInput } from './worktree-cleanup.ts';
+import { keptFor } from './kept.ts';
+import type { DailyMemory } from './daily-checks.ts';
+import type { HousekeepingMemory } from './housekeeping-steps.ts';
+
+const cleanupMemoryFor = Object.freeze(keptFor(newCleanupMemory));
+const dailyMemoryFor = Object.freeze(keptFor((): DailyMemory => ({ versions: undefined })));
+const housekeepingMemoryFor = Object.freeze(
+  keptFor((): HousekeepingMemory => ({ fullAt: undefined })),
+);
 
 function tidyOf(
   c: WiringContext,
@@ -144,7 +153,7 @@ function dailyOf(c: WiringContext): HousekeepingPorts['daily'] {
       harnessChanged: (harness) =>
         parksDueNow({ cell: c.cell, now: () => c.deps.clock.now() }, harness),
     },
-    { versions: undefined },
+    dailyMemoryFor(c.memory),
   );
   return step;
 }
@@ -176,7 +185,7 @@ export function housekeepingPortsOf(c: WiringContext, files: RunFiles): Housekee
     log: c.deps.log,
     now: () => c.deps.clock.now(),
     runFolders: (now) => runFoldersOf(c, now),
-    cleanup: worktreeCleanupOf(cleanupPortsOf(c, files), newCleanupMemory()),
+    cleanup: worktreeCleanupOf(cleanupPortsOf(c, files), cleanupMemoryFor(c.memory)),
     branches: () => c.git.branchCount('*', c.plan.flags.baseRef),
     freeBytes: () => c.deps.files.freeBytes(c.plan.mainClone),
     minFreeGb: c.plan.config.disk.minFreeGb,
@@ -195,6 +204,6 @@ export function housekeepingPortsOf(c: WiringContext, files: RunFiles): Housekee
 }
 
 export function housekeepingOf(c: WiringContext, files: RunFiles): Steps['housekeeping'] {
-  const step = housekeepingStepOf(housekeepingPortsOf(c, files), { fullAt: undefined });
+  const step = housekeepingStepOf(housekeepingPortsOf(c, files), housekeepingMemoryFor(c.memory));
   return (input) => step(input);
 }

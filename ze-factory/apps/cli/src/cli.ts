@@ -31,6 +31,7 @@ import type {
 import { parseFlags } from './flags.ts';
 import { runningLine, savedStateOf } from './start-state.ts';
 import { moveAndInstall, moveInputOf, NEWER_CODE_LINE } from './main-install.ts';
+import { reloadPortOf } from './reload-port.ts';
 import { readForRestart } from './restart-answer.ts';
 import { maxMinutesWarning, silentPrompter } from './restart-kit.ts';
 import { noticesOf, pluginsOf, selectFactories } from './cli-harnesses.ts';
@@ -376,6 +377,15 @@ function startPlan(
         ...branchPart(defaultBranch),
       },
       harnesses,
+      reload: reloadPortOf({
+        flags,
+        cwd: deps.cwd,
+        mainClone,
+        login,
+        report,
+        prices: deps.prices,
+        harnesses,
+      }),
     };
   });
 }

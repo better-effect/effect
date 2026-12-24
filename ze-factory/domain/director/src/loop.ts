@@ -20,6 +20,7 @@ import type {
 } from '@better-effect/zf-model';
 import { knowledgeOfPlan } from '@better-effect/zf-process-rules';
 import { controlStep } from './loop-control.ts';
+import { liveContext } from './live-context.ts';
 import { newMemory } from './loop-context.ts';
 import type {
   DirectorEnd,
@@ -135,18 +136,7 @@ function begin(
       commonDir: common.kind === 'ok' ? common.value : path.join(plan.mainClone, '.git'),
     };
     await task.use(adoptAtStart(wiring));
-    const context: LoopContext = {
-      deps,
-      plan,
-      core,
-      tracker,
-      share,
-      git,
-      cell,
-      knowledge,
-      heavy: wiring.heavy,
-      steps: deps.steps(wiring),
-    };
+    const context = liveContext({ deps, core, tracker, share, git, cell }, wiring);
     return { context, previous };
   });
 }

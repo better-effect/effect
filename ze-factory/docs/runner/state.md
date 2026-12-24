@@ -42,7 +42,7 @@ What a new start resets:
 
 - the counters `runs` and `prsOpened`. The windows `failedAt`, `environmentEnds` and the gate fault count stay, and their windows trim them,
 - the caps (they come from the flags of this start),
-- the start id, the start time and the start sha,
+- the start id, the start time and the start sha (a reload without a restart sets the start sha too),
 - `failedInRow` and `stuckInRow` of each slot,
 - `runsDone` of each slot: 1 for a slot that keeps a run, 0 for a slot with no run,
 - the two comment ids of the sweep log, so a crash before the START line of this start closes no start that did not post.

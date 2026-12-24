@@ -98,7 +98,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the preflight hang time, the limit of the gate lint-types and the bound of the self update drain (valid)', () => {
+  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the preflight hang time, the limit of the gate lint-types, the bound of the self update drain and the reload without a restart (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind).toBe('ok');
@@ -109,7 +109,12 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
         preflight: { limitMinutes: 120, hangMinutes: 15 },
         'lint-types': { limitMinutes: 10, hangMinutes: 5 },
       },
-      base: { ...DEFAULT_TUNING.base, selfUpdateDrainMinutes: 30 },
+      base: {
+        ...DEFAULT_TUNING.base,
+        selfUpdateDrainMinutes: 30,
+        hotReload: true,
+        hotReloadWaitMinutes: 10,
+      },
     });
   });
 
@@ -220,6 +225,26 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
         invalidText('base.selfUpdateWaitMinutes'),
       );
     }
+  });
+
+  it('[AD-CFT-17] base.hotReload is absent by default, and with it on base.hotReloadWaitMinutes is 10 by default; a text for the one and a 0 for the other are refused (valid, invalid)', () => {
+    const baseOf = (base: Record<string, unknown>): unknown => {
+      const found = decodeConfig(JSON.stringify({ ...sampleConfig(), base }));
+      return found.kind === 'ok' ? found.value.base : undefined;
+    };
+    expect(baseOf({})).toStrictEqual(DEFAULT_TUNING.base);
+    expect(baseOf({ hotReload: false })).toStrictEqual(DEFAULT_TUNING.base);
+    expect(baseOf({ hotReload: true })).toMatchObject({
+      hotReload: true,
+      hotReloadWaitMinutes: 10,
+    });
+    expect(baseOf({ hotReload: true, hotReloadWaitMinutes: 2 })).toMatchObject({
+      hotReloadWaitMinutes: 2,
+    });
+    expect(problemOf({ base: { hotReload: 'yes' } })).toBe(invalidText('base.hotReload'));
+    expect(problemOf({ base: { hotReloadWaitMinutes: 0 } })).toBe(
+      invalidText('base.hotReloadWaitMinutes'),
+    );
   });
 
   it('[AD-CFT-15] sessions.submitTries and sessions.submitWaitSeconds default to 2 and 10, take any whole number from 1 up with no ceiling, and refuse 0, a fraction and a text (valid, invalid, exceptional)', () => {

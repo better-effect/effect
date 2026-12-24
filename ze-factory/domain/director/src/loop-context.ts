@@ -56,6 +56,8 @@ import type { Wake } from './wake.ts';
 import type { ResultWatch } from './loop-results.ts';
 import { newGhNote } from './gh-note.ts';
 import type { GhNoteMemory } from './gh-note.ts';
+import { newReloadMemory } from './reload-types.ts';
+import type { ReloadedRules, ReloadMemory, ReloadPort } from './reload-types.ts';
 import type { AheadMemory } from './ahead-state.ts';
 
 export interface ToolEntries {
@@ -121,6 +123,7 @@ export interface LoopDeps {
   readonly ghCalls?: () => number;
   readonly ghTally?: () => GhTally;
   readonly dailyChecks?: () => Op<DailyReport>;
+  readonly reload?: ReloadPort;
 }
 
 export interface DailyReport {
@@ -223,6 +226,7 @@ export interface LoopMemory {
   clockAt: { readonly wall: number; readonly mono: number } | undefined;
   selfUpdateSaid: boolean;
   readonly selfUpdate: SelfUpdateMemory;
+  readonly reload: ReloadMemory;
   baseCheckAt: number | undefined;
   laggingSince: number | undefined;
   startLinePending: boolean;
@@ -237,6 +241,10 @@ export interface LoopMemory {
   ending: boolean;
 }
 
+export interface LoopSwap extends Partial<Pick<ReloadedRules, 'config' | 'knowledge'>> {
+  readonly answer?: StartPlan['answer'];
+}
+
 export interface LoopContext {
   readonly deps: LoopDeps;
   readonly plan: StartPlan;
@@ -248,6 +256,7 @@ export interface LoopContext {
   readonly knowledge: Knowledge;
   readonly heavy?: HeavyQueue;
   readonly steps: Steps;
+  readonly swap?: (next: LoopSwap) => void;
 }
 
 export const NO_STOP: StopSignal = Object.freeze({
@@ -328,6 +337,7 @@ export function newMemory(): LoopMemory {
     clockAt: undefined,
     selfUpdateSaid: false,
     selfUpdate: { dueAt: undefined, refused: undefined, moveTo: undefined },
+    reload: newReloadMemory(),
     baseCheckAt: undefined,
     laggingSince: undefined,
     startLinePending: false,

@@ -67,6 +67,8 @@ export type {
   StartResult,
 } from './session-types.ts';
 export { ensureSlots } from './sessions.ts';
+export { teamChangeOf } from './team-change.ts';
+export type { TeamChange } from './team-change.ts';
 export { SETUP_FIX, slotStatesOf, slotsOf } from './slots.ts';
 export type { SlotOwner, SlotPlan } from './slots.ts';
 export { repositorySpace, runnerPlacement } from './placement.ts';
