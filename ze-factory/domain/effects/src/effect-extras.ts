@@ -4,7 +4,6 @@ import { attempt } from '@better-effect/zf-model';
 import type { ResultEffect } from '@better-effect/zf-model';
 import { claimIsoOf } from './effect-back.ts';
 import type { CheckExtras } from './effect-check.ts';
-import { findingsFor } from './effect-finding-class.ts';
 import { reviewFor } from './effect-review.ts';
 import { threadsFor } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
@@ -64,7 +63,6 @@ export function extrasOf(
       login: d.login,
       review,
       threads,
-      findings: await ctx.use(findingsFor(d, i, effect)),
     };
   });
 }

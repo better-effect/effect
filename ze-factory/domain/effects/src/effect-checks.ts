@@ -120,7 +120,7 @@ function verdictShaOf(f: CheckFacts): string | undefined {
   }
 }
 
-export function isReviewStage(state: WorkState): state is ReviewStage {
+function isReviewStage(state: WorkState): state is ReviewStage {
   return REVIEW_STAGES.includes(state);
 }
 

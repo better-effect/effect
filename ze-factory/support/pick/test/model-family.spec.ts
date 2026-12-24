@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import {
-  CLAUDE_FAMILIES,
+  MODEL_FAMILIES,
   familyOf,
   idOfModel,
   isFamilyName,
@@ -15,7 +15,7 @@ const RULES = [
 
 describe('model family: unit tests generated from this BDD description: Given a model word that is a family name or an exact id, When the picker asks for its family, its id form, its vendor or its match with another word, Then opus, sonnet, haiku and fable are the families, an exact claude id belongs to its family, the family name and an id of that family match each other, two different exact ids do not match, and an unknown word has no family (PMF-01 to PMF-07)', () => {
   it('[PMF-01] the families are opus, sonnet, haiku and fable and nothing else is a family name (valid)', () => {
-    expect([...CLAUDE_FAMILIES]).toStrictEqual(['opus', 'sonnet', 'haiku', 'fable']);
+    expect([...MODEL_FAMILIES]).toStrictEqual(['opus', 'sonnet', 'haiku', 'fable']);
     expect(['opus', 'sonnet', 'haiku', 'fable'].every((name) => isFamilyName(name))).toBe(true);
     for (const word of ['Opus', 'Fable', 'claude-opus', '', 'opus ']) {
       expect(isFamilyName(word)).toBe(false);

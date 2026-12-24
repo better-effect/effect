@@ -1,5 +1,5 @@
 import type { ExecOutput } from '@better-effect/zf-ports';
-import { answerOf, etagOf, rateOf } from './gh-answer.ts';
+import { answerOf, etagOf, rateOf, retryAfterOf } from './gh-answer.ts';
 import type { GhAnswer, GhRate } from './gh-answer.ts';
 import { apiCallOf } from './gh-kind.ts';
 import type { EtagMemory, Kept } from './etag-memory.ts';
@@ -7,6 +7,8 @@ import type { EtagMemory, Kept } from './etag-memory.ts';
 const NOT_MODIFIED = 304;
 const FINE = 200;
 const KEY_JOIN = '\n';
+const GRAPHQL_PATH = 'graphql';
+const INCLUDE_WORDS = Object.freeze(['api', '-i'] as const);
 
 export interface ReadShape {
   readonly write: boolean;
@@ -19,18 +21,40 @@ export interface Prepared {
   readonly kept: Kept | undefined;
   readonly paged: boolean;
   readonly pageRows: number | undefined;
+  readonly headed: boolean;
 }
 
 export type Settled =
   | { readonly kind: 'hit'; readonly body: string; readonly rate: GhRate | undefined }
-  | { readonly kind: 'answer'; readonly output: ExecOutput; readonly rate: GhRate | undefined };
+  | {
+      readonly kind: 'answer';
+      readonly output: ExecOutput;
+      readonly rate: GhRate | undefined;
+      readonly retryAfterMs: number | undefined;
+    };
 
 function includable(args: readonly string[], shape: ReadShape): boolean | undefined {
   if (shape.write) return undefined;
   const call = apiCallOf(args);
-  if (call?.method !== 'GET' || call.path === 'graphql') return undefined;
+  if (call?.method !== 'GET' || call.path === GRAPHQL_PATH) return undefined;
   if (call.paged && shape.pageRows === undefined) return undefined;
   return call.paged;
+}
+
+function headedGraph(args: readonly string[]): boolean {
+  const call = apiCallOf(args);
+  return call?.path === GRAPHQL_PATH && !call.paged;
+}
+
+function plain(args: readonly string[], headed: boolean): Prepared {
+  return {
+    args: headed ? [...INCLUDE_WORDS, ...args.slice(1)] : args,
+    key: undefined,
+    kept: undefined,
+    paged: false,
+    pageRows: undefined,
+    headed,
+  };
 }
 
 export function prepare(
@@ -38,19 +62,19 @@ export function prepare(
   shape: ReadShape,
   memory: EtagMemory | undefined,
 ): Prepared {
-  const paged = memory === undefined ? undefined : includable(args, shape);
-  if (memory === undefined || paged === undefined) {
-    return { args, key: undefined, kept: undefined, paged: false, pageRows: undefined };
-  }
+  if (memory === undefined) return plain(args, false);
+  const paged = includable(args, shape);
+  if (paged === undefined) return plain(args, headedGraph(args));
   const key = args.join(KEY_JOIN);
   const found = memory.get(key);
   const header = found === undefined ? [] : ['-H', `If-None-Match: ${found.etag}`];
   return {
-    args: ['api', '-i', ...header, ...args.slice(1)],
+    args: [...INCLUDE_WORDS, ...header, ...args.slice(1)],
     key,
     kept: found,
     paged,
     pageRows: shape.pageRows,
+    headed: true,
   };
 }
 
@@ -72,22 +96,32 @@ function rateOfLast(answer: GhAnswer): GhRate | undefined {
   return last === undefined ? undefined : rateOf(last);
 }
 
+function bodyOf(output: ExecOutput, answer: GhAnswer): Settled {
+  const last = answer.heads.at(-1);
+  return {
+    kind: 'answer',
+    output: { ...output, stdout: answer.body },
+    rate: rateOfLast(answer),
+    retryAfterMs: last === undefined ? undefined : retryAfterOf(last),
+  };
+}
+
 export function settleAnswer(
   prepared: Prepared,
   output: ExecOutput,
   memory: EtagMemory | undefined,
 ): Settled {
   const { key } = prepared;
-  const answer = key === undefined ? undefined : answerOf(output.stdout, prepared.paged);
-  if (key === undefined || memory === undefined || answer === undefined) {
-    return { kind: 'answer', output, rate: undefined };
+  const answer = prepared.headed ? answerOf(output.stdout, prepared.paged) : undefined;
+  if (answer === undefined) {
+    return { kind: 'answer', output, rate: undefined, retryAfterMs: undefined };
   }
-  const rate = rateOfLast(answer);
+  if (key === undefined || memory === undefined) return bodyOf(output, answer);
   if (answer.heads[0]?.status === NOT_MODIFIED && prepared.kept !== undefined) {
-    return { kind: 'hit', body: prepared.kept.body, rate };
+    return { kind: 'hit', body: prepared.kept.body, rate: rateOfLast(answer) };
   }
   const fresh = keptOf(prepared, answer, output);
   if (fresh === undefined) memory.forget(key);
   else memory.keep(key, fresh);
-  return { kind: 'answer', output: { ...output, stdout: answer.body }, rate };
+  return bodyOf(output, answer);
 }

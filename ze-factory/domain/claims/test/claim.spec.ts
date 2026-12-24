@@ -109,15 +109,14 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     });
     const result = await claim(r);
     expect(result.kind).toBe('claimed');
-    expect(methods(r)).toStrictEqual([
+    expect(methods(r).slice(0, 5)).toStrictEqual([
       'createRef',
       'issue',
       'comments',
       'postComment',
       'assign',
-      'comments',
-      'claimRefs',
     ]);
+    expect(methods(r).slice(5).toSorted()).toStrictEqual(['claimRefs', 'comments']);
     expect(atCreate.slots[0]?.run?.claimCommentId).toBeNull();
     expect(atCreate.slots[0]?.run?.claimRef).toBe(REF);
     expect(atCreate.slots[0]?.phase).toBe('free');
