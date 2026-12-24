@@ -52,6 +52,7 @@ import { refreshHeld, shareTracker } from './tracker-share.ts';
 import { ensureSlotsRetrying } from './start-retry.ts';
 import { watchResume } from './loop-resume.ts';
 import { holdFirst } from './loop-hold.ts';
+import { noteRecovered } from './recovered-file.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
 import type { SlotReport } from '@better-effect/zf-sessions';
@@ -199,14 +200,19 @@ function setup(
     await task.use(context.cell.update((state) => ({ ...state, coreId: memory.coreID ?? null })));
     const ensured = await task.use(ensureSlotsRetrying(context, memory));
     if (ensured.kind === 'end') return ensured.end;
-    const { report } = ensured;
+    const { report, letGo } = ensured;
     memory.pending = report.pendingChange;
     memory.retiring = report.retiring;
     for (const warning of report.warnings) deps.log.warn(warning);
     if (!usable(report.reports)) {
       deps.log.warn(NO_SLOT_LINE);
     }
-    return task.use(announce(context, memory, previous, { reports: report.reports, held }));
+    return task.use(
+      announce(context, memory, previous, {
+        reports: report.reports,
+        held: letGo ? new Set<string>() : held,
+      }),
+    );
   });
 }
 
@@ -231,6 +237,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     await task.use(refreshCore(context, memory));
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;
+    await task.use(noteRecovered(context, memory));
     launchWork(context, memory);
     launchClaim(context, memory);
     launchAhead(context, memory);

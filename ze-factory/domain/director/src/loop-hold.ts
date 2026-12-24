@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { restoreFollows } from './follow-pending.ts';
 import { HOUSEKEEPING_EVERY_MS } from './housekeeping.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
+import { mayHold } from './recovered-file.ts';
 import { readResume } from './resume-file.ts';
 import { requeueKilled } from './resume-requeue.ts';
 
@@ -33,6 +34,7 @@ export function holdFirst(context: LoopContext, memory: LoopMemory): Op<Readonly
   return op('loop-hold-first')(async (task) => {
     await task.use(takeResume(context, memory));
     await task.use(restoreFollows(context, memory));
+    if (!(await task.use(mayHold(context, memory)))) return new Set<string>();
     return task.use(context.steps.holdAll());
   });
 }

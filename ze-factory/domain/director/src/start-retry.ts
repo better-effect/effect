@@ -13,7 +13,7 @@ export const ENSURE_MAX_WAIT_MS = 300_000;
 export const START_LINE_RETRY_MS = 300_000;
 
 export type Ensured =
-  | { readonly kind: 'ready'; readonly report: EnsureReport }
+  | { readonly kind: 'ready'; readonly report: EnsureReport; readonly letGo: boolean }
   | { readonly kind: 'end'; readonly end: DirectorEnd };
 
 export function ensureWaitMs(attempt: number): number {
@@ -72,12 +72,46 @@ function refreshCoreID(context: LoopContext, memory: LoopMemory): Op<void, State
   });
 }
 
+function letClaimsGo(context: LoopContext, memory: LoopMemory, afterMs: number): void {
+  for (const beat of memory.beats.values()) beat.stop();
+  context.deps.log.event({
+    event: 'start-claims-let-go',
+    detail: { claims: memory.beats.size, afterMs },
+  });
+  memory.beats.clear();
+}
+
+interface ClaimTimer {
+  readonly gone: () => boolean;
+  readonly waitMs: (attempt: number) => number;
+}
+
+function claimTimer(context: LoopContext, memory: LoopMemory): ClaimTimer {
+  const { clock } = context.deps;
+  const { lease } = context.knowledge.limits;
+  const startedAt = clock.now();
+  let gone = false;
+  return {
+    gone: () => gone,
+    waitMs: (attempt) => {
+      const afterMs = clock.now() - startedAt;
+      if (!gone && afterMs >= lease) {
+        gone = true;
+        letClaimsGo(context, memory, afterMs);
+      }
+      const wait = ensureWaitMs(attempt);
+      return gone ? wait : Math.min(wait, lease - afterMs);
+    },
+  };
+}
+
 export function ensureSlotsRetrying(
   context: LoopContext,
   memory: LoopMemory,
 ): Op<Ensured, StateError> {
   return op<{ errors: StateError }>('ensure-slots-retrying')(async (task) => {
     const { plan, steps, deps } = context;
+    const claims = claimTimer(context, memory);
     for (let attempt = 1; ; attempt += 1) {
       if (attempt > 1) await task.use(refreshCoreID(context, memory));
       const ensured = await task.use(
@@ -90,11 +124,12 @@ export function ensureSlotsRetrying(
           }),
         ),
       );
-      if (ensured.kind === 'ok') return { kind: 'ready', report: ensured.value };
+      if (ensured.kind === 'ok')
+        return { kind: 'ready', report: ensured.value, letGo: claims.gone() };
       if (ensured.kind === 'failure' && ensured.error.name === 'StateError') {
         return task.fail(ensured.error);
       }
-      const waitMs = ensureWaitMs(attempt);
+      const waitMs = claims.waitMs(attempt);
       deps.log.event({
         event: 'ensure-slots-retry',
         detail: { attempt, waitMs, why: failLine(messageOf(ensured), '').slice(0, 300) },
