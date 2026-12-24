@@ -296,7 +296,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
           createdAt: now(),
           assignees: [],
         });
-        return ok({ number: numberCount, restId: 100_000 + numberCount });
+        return ok({ number: numberCount });
       }),
     addSubIssue: (parent, childRestID) => inv('addSubIssue', [parent, childRestID], () => done),
     addDependency: (n, blocker) =>

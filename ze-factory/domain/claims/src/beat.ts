@@ -269,8 +269,8 @@ export function startBeat(input: BeatInput): BeatHandle {
     ),
   );
   const ended = (): boolean => memory.status === 'lost' || memory.stopped || memory.gaveUp;
-  const beatNow = (): Op<BeatResult> =>
-    op('beat-now')(async (ctx) => {
+  const serial = <A>(work: Op<A>): Op<A> =>
+    op('beat-serial')(async (ctx) => {
       const previous = memory.tail;
       let release: () => void = () => undefined;
       memory.tail = new Promise<void>((resolve) => {
@@ -278,19 +278,28 @@ export function startBeat(input: BeatInput): BeatHandle {
       });
       await previous;
       try {
-        if (memory.stopped) return { kind: 'stopped' };
-        if (memory.status === 'lost') return { kind: 'lost', why: 'ownership lost' };
-        const step = await ctx.use(stepOf(input));
-        return applied(memory, input, step);
+        return await ctx.use(work);
       } finally {
         release();
       }
+    });
+  const beat = op('beat-now')(async (ctx): Promise<BeatResult> => {
+    if (memory.stopped) return { kind: 'stopped' };
+    if (memory.status === 'lost') return { kind: 'lost', why: 'ownership lost' };
+    const step = await ctx.use(stepOf(input));
+    return applied(memory, input, step);
+  });
+  const beatNow = (): Op<BeatResult> => serial(beat);
+  const timerBeat = (failures: number): Op<void> =>
+    op('beat-timer')(async (ctx) => {
+      if (beatStands(memory, input) || memory.failures > failures) return;
+      await ctx.use(beat);
     });
   const loop = op('beat-loop')(async (ctx) => {
     while (!ended()) {
       await input.clock.sleep(waitOf(memory, input), { signal: ctx.signal });
       if (ended()) return;
-      if (!beatStands(memory, input)) await ctx.use(beatNow());
+      await ctx.use(serial(timerBeat(memory.failures)));
     }
   });
   memory.background = run(

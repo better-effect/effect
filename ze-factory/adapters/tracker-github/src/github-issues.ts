@@ -7,7 +7,6 @@ import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import {
   BODY_FILE,
   COMMENT_PAGE,
-  afterWrite,
   ghTools,
   numberAtEnd,
   recovering,
@@ -146,8 +145,16 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
           input.linkFollows === true ? 1 : 0,
         ),
       );
-      const number = numberAtEnd(output) ?? ctx.fail(unreadable('issue url', true));
-      return { number, restId: await ctx.use(afterWrite(idOf(number))) };
+      const number = numberAtEnd(output);
+      if (number !== undefined) return { number };
+      return ctx.fail(
+        new TrackerError({
+          message: 'unreadable gh output: issue url',
+          class: 'ambiguous-write',
+          status: undefined,
+          write: true,
+        }),
+      );
     });
   const addDependency: IssueTrackerPort['addDependency'] = (n, blocker) =>
     op<{ errors: TrackerError }>('add-dependency')(async (ctx) => {

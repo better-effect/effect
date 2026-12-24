@@ -1,11 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic } from '@better-effect/kernel';
+import { op, panic, run } from '@better-effect/kernel';
 import { BEAT_INTERVAL_MS, beatInputOf, beatOnce, readOwnership, startBeat } from '../src/beat.ts';
 import type { BeatInput } from '../src/beat.ts';
 import { markersOf } from '../src/claim-io.ts';
 import { claimLine } from '@better-effect/zf-process-rules';
 import { freshTiming, isoOf } from '@better-effect/zf-model';
-import type { DirectorState } from '@better-effect/zf-model';
+import type { DirectorState, TrackerError } from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 import type { BeatEnd } from '../src/claim-types.ts';
 import { OTHER_AGENT, WORKER, claimBody, comment, rig } from '../src/testkit/claim-rig.ts';
@@ -255,6 +255,65 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     await pass(r, BEAT_INTERVAL_MS - 1000);
     expect(names(r, 'editComment')).toBe(2);
     expect(leaseOf(r, CLAIM_ID)).toBeGreaterThan(r.clock.now());
+    handle.stop();
+  });
+
+  it('[ADBT-32] a timer that wakes while an explicit beat still runs does not beat again after it, and two explicit beats both write (exceptional, valid)', async () => {
+    const r = seeded();
+    const slow = {
+      ...r.tracker,
+      editComment: (id: number, body: string) =>
+        op<{ errors: TrackerError }>('slow-edit')(async (ctx) => {
+          await r.clock.sleep(5000);
+          await ctx.use(r.tracker.editComment(id, body));
+        }),
+    };
+    const handle = startBeat(inputOf(r, [], { tracker: slow }));
+    await flush();
+    await pass(r, BEAT_INTERVAL_MS - 1000);
+    const explicit = run(handle.beatNow(), {}, { clock: r.clock });
+    await flush();
+    await pass(r, 6000);
+    expect((await explicit).kind).toBe('ok');
+    await pass(r, 6000);
+    expect(names(r, 'editComment')).toBe(1);
+    const reads = names(r, 'comments');
+    await pass(r, 60_000);
+    expect(names(r, 'comments')).toBe(reads);
+    const third = run(handle.beatNow(), {}, { clock: r.clock });
+    const fourth = run(handle.beatNow(), {}, { clock: r.clock });
+    await flush();
+    await pass(r, 6000);
+    await pass(r, 6000);
+    await Promise.all([third, fourth]);
+    expect(names(r, 'editComment')).toBe(3);
+    handle.stop();
+  });
+
+  it('[ADBT-33] a timer that wakes while an explicit beat fails to read waits its retry time and does not read at once (exceptional)', async () => {
+    const r = seeded();
+    const slow = {
+      ...r.tracker,
+      comments: (n: number) =>
+        op<{ errors: TrackerError }>('slow-comments')(async (ctx) => {
+          await r.clock.sleep(5000);
+          return ctx.use(r.tracker.comments(n));
+        }),
+    };
+    const handle = startBeat(inputOf(r, [], { tracker: slow }));
+    await flush();
+    await pass(r, BEAT_INTERVAL_MS - 1000);
+    r.tracker.failNext('comments', 'outage');
+    const explicit = run(handle.beatNow(), {}, { clock: r.clock });
+    await flush();
+    await pass(r, 6000);
+    await explicit;
+    expect(handle.ownership()).toBe('unknown');
+    await pass(r, 6000);
+    expect(names(r, 'comments')).toBe(1);
+    await pass(r, 60_000);
+    await pass(r, 6000);
+    expect(handle.ownership()).toBe('verified');
     handle.stop();
   });
 

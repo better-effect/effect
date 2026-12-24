@@ -1,8 +1,9 @@
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
 import type { FailureClass, TrackerError } from '@better-effect/zf-model';
 import type { LabelChange } from '@better-effect/zf-ports';
-import { graphDataOf, repositoryOf } from './graph-ids.ts';
+import { graphDataOf, nodesOf, repositoryOf } from './graph-ids.ts';
 import { recordField, textField } from './row-fields.ts';
 import type { Row } from './row-fields.ts';
 import type { GhRun } from './gh-tools.ts';
@@ -23,6 +24,23 @@ interface IDs {
   readonly remove: readonly string[];
 }
 
+interface Part {
+  readonly alias: 'add' | 'remove';
+  readonly mutation: string;
+  readonly ids: readonly string[];
+  readonly names: readonly string[];
+}
+
+interface Undo {
+  readonly add: readonly string[];
+  readonly remove: readonly string[];
+}
+
+type Verdict =
+  | { readonly kind: 'done' }
+  | { readonly kind: 'unsure' }
+  | { readonly kind: 'renamed'; readonly undo: Undo };
+
 function idsQuery(labels: readonly string[]): string {
   const names = labels.map((_name, at) => `,$l${String(at)}:String!`).join('');
   const rows = labels
@@ -31,27 +49,48 @@ function idsQuery(labels: readonly string[]): string {
   return `query($o:String!,$r:String!,$n:Int!${names}){repository(owner:$o,name:$r){item:issueOrPullRequest(number:$n){... on Issue{id} ... on PullRequest{id}}${rows}}}`;
 }
 
-function partOf(alias: string, mutation: string, ids: readonly string[]): string {
+function partOf(part: Part): string {
+  const { alias, mutation, ids } = part;
   if (ids.length === 0) return '';
   const refs = ids.map((_id, at) => `$${alias}${String(at)}`).join(',');
-  return ` ${alias}:${mutation}(input:{labelableId:$id,labelIds:[${refs}]}){labelable{__typename}}`;
+  const names = ids
+    .map((_id, at) => ` n${String(at)}:label(name:$${alias}Name${String(at)}){id}`)
+    .join('');
+  return ` ${alias}:${mutation}(input:{labelableId:$id,labelIds:[${refs}]}){labelable{labels(first:100){nodes{id}} ... on RepositoryNode{repository{${names}}}}}`;
 }
 
-function changeArgs(ids: IDs): readonly string[] {
-  const named = [
-    ...ids.add.map((id, at) => [`add${String(at)}`, id] as const),
-    ...ids.remove.map((id, at) => [`remove${String(at)}`, id] as const),
+function partsOf(ids: IDs, change: LabelChange): readonly Part[] {
+  return [
+    { alias: 'add', mutation: 'addLabelsToLabelable', ids: ids.add, names: change.add },
+    {
+      alias: 'remove',
+      mutation: 'removeLabelsFromLabelable',
+      ids: ids.remove,
+      names: change.remove,
+    },
   ];
-  const variables = named.map(([name]) => `,$${name}:ID!`).join('');
-  const parts = `${partOf('add', 'addLabelsToLabelable', ids.add)}${partOf('remove', 'removeLabelsFromLabelable', ids.remove)}`;
+}
+
+function changeArgs(item: string, parts: readonly Part[]): readonly string[] {
+  const listed = parts.flatMap(({ alias, ids, names }) =>
+    ids.map((id, at) => ({ id, name: names[at] ?? '', key: alias, at: String(at) })),
+  );
+  const variables = listed
+    .map(({ key, at }) => `,$${key}${at}:ID!,$${key}Name${at}:String!`)
+    .join('');
   return [
     'api',
     'graphql',
     '-f',
-    `query=mutation($id:ID!${variables}){${parts} }`,
+    `query=mutation($id:ID!${variables}){${parts.map(partOf).join('')} }`,
     '-f',
-    `id=${ids.item}`,
-    ...named.flatMap(([name, id]) => ['-f', `${name}=${id}`]),
+    `id=${item}`,
+    ...listed.flatMap(({ id, name, key, at }) => [
+      '-f',
+      `${key}${at}=${id}`,
+      '-f',
+      `${key}Name${at}=${name}`,
+    ]),
   ];
 }
 
@@ -84,11 +123,50 @@ function knownIDs(known: Known, n: number, change: LabelChange): IDs | undefined
   return item === undefined || !whole ? undefined : { item, add, remove };
 }
 
-function changed(output: string, ids: IDs): boolean {
+function answerOf(output: string, part: Part): Row | undefined {
   const data = graphDataOf(output);
-  const landed = (alias: string, asked: readonly string[]): boolean =>
-    asked.length === 0 || (data !== undefined && recordField(data, alias) !== undefined);
-  return landed('add', ids.add) && landed('remove', ids.remove);
+  const sent = data === undefined ? undefined : recordField(data, part.alias);
+  return sent === undefined ? undefined : recordField(sent, 'labelable');
+}
+
+function namesNow(labelable: Row | undefined): Row | undefined {
+  return labelable === undefined ? undefined : recordField(labelable, 'repository');
+}
+
+function renamedIDs(labelable: Row | undefined, part: Part): readonly string[] {
+  const names = namesNow(labelable);
+  return part.ids.filter((id, at) => idIn(names, `n${String(at)}`) !== id);
+}
+
+function heldIDs(labelable: Row | undefined): readonly string[] {
+  const labels = labelable === undefined ? undefined : recordField(labelable, 'labels');
+  return nodesOf(labels).flatMap((node) => (isRecord(node) ? (textField(node, 'id') ?? []) : []));
+}
+
+function verdictOf(output: string, parts: readonly Part[]): Verdict {
+  const sent = parts.filter((part) => part.ids.length > 0);
+  if (sent.some((part) => namesNow(answerOf(output, part)) === undefined)) {
+    return { kind: 'unsure' };
+  }
+  const [added, removed] = parts.map((part) => renamedIDs(answerOf(output, part), part));
+  const wrongAdds = added ?? [];
+  const wrongRemoves = removed ?? [];
+  if (wrongAdds.length + wrongRemoves.length === 0) return { kind: 'done' };
+  const before = parts.flatMap((part) =>
+    part.alias === 'add' ? heldIDs(answerOf(output, part)) : [],
+  );
+  return {
+    kind: 'renamed',
+    undo: { add: wrongRemoves.filter((id) => before.includes(id)), remove: wrongAdds },
+  };
+}
+
+function undoParts(undo: Undo): readonly Part[] {
+  const named = (ids: readonly string[]) => ({ ids, names: ids });
+  return [
+    { alias: 'add', mutation: 'addLabelsToLabelable', ...named(undo.add) },
+    { alias: 'remove', mutation: 'removeLabelsFromLabelable', ...named(undo.remove) },
+  ];
 }
 
 export function graphLabels(run: GhRun, repository: string): (rest: ChangeLabels) => ChangeLabels {
@@ -111,16 +189,29 @@ export function graphLabels(run: GhRun, repository: string): (rest: ChangeLabels
       ],
       { write: false },
     );
+  const forget = (n: number, change: LabelChange): void => {
+    known.items.delete(n);
+    for (const label of [...change.add, ...change.remove]) known.labels.delete(label);
+  };
   const sent = (n: number, change: LabelChange): Op<boolean, TrackerError> =>
     op<{ errors: TrackerError }>('graph-labels-sent')(async (ctx) => {
       const labels = [...change.add, ...change.remove];
+      if (change.add.length === 0) forget(n, change);
       if (knownIDs(known, n, change) === undefined) {
         learn(known, await ctx.use(lookUp(n, labels)), n, labels);
       }
       const ids = knownIDs(known, n, change);
-      return (
-        ids !== undefined && changed(await ctx.use(run(changeArgs(ids), { write: true })), ids)
-      );
+      if (ids === undefined) return false;
+      const parts = partsOf(ids, change);
+      const output = await ctx.use(run(changeArgs(ids.item, parts), { write: true }));
+      const verdict = verdictOf(output, parts);
+      if (verdict.kind !== 'renamed') return verdict.kind === 'done';
+      forget(n, change);
+      const undo = undoParts(verdict.undo);
+      if (undo.some((part) => part.ids.length > 0)) {
+        await ctx.use(run(changeArgs(ids.item, undo), { write: true }));
+      }
+      return false;
     });
   return (rest: ChangeLabels): ChangeLabels =>
     (n, change) =>
@@ -129,8 +220,7 @@ export function graphLabels(run: GhRun, repository: string): (rest: ChangeLabels
         const got = await ctx.use(asResult(sent(n, change)));
         if (got.kind === 'ok' && got.value) return;
         if (got.kind === 'defect' || got.kind === 'aborted') return panic(causeOf(got));
-        known.items.delete(n);
-        for (const label of [...change.add, ...change.remove]) known.labels.delete(label);
+        forget(n, change);
         if (got.kind === 'failure' && !FALL_BACK.includes(got.error.class)) {
           return ctx.fail(got.error);
         }

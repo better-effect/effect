@@ -188,24 +188,35 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.tracker.calls.some((call) => call.method === 'addSubIssue')).toBe(true);
   });
 
-  it('[EFX-09B] a rate limit on the parent link reads the made issue back and files no second issue (exceptional)', async () => {
-    const bench = seedBench({
-      state: 'plan',
-      effects: [
-        {
-          kind: 'file-issue',
-          id: 'f1',
-          title: 'A follow-up',
-          bodyFile: BODY,
-          labels: ['scope:tools'],
-          parent: ISSUE,
-        },
-      ],
-    });
-    bench.tracker.failNext('addSubIssue', 'rate-limited');
-    const end = await runBench(bench, { [BODY]: 'The follow-up body.' });
-    expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
-    expect(bench.tracker.calls.filter((call) => call.method === 'fileIssue')).toHaveLength(1);
+  it('[EFX-09B] a link that fails after the create never files a second issue, also when the list of made issues fails: a rate limit is tried again, and a link that stays refused is an event (exceptional, invalid)', async () => {
+    const effect = {
+      kind: 'file-issue',
+      id: 'f1',
+      title: 'A follow-up',
+      bodyFile: BODY,
+      labels: ['scope:tools'],
+      parent: ISSUE,
+    } as const;
+    for (const [cls, times, links] of [
+      ['rate-limited', 1, 2],
+      ['ambiguous-write', 1, 2],
+      ['invalid-transition', 1, 1],
+      ['rate-limited', 20, undefined],
+    ] as const) {
+      const bench = seedBench({ state: 'plan', effects: [effect] });
+      for (let each = 0; each < times; each += 1) bench.tracker.failNext('addSubIssue', cls);
+      for (let each = 0; each < 9; each += 1) bench.tracker.failNext('issuesCreatedBy', 'outage');
+      const end = await runBench(bench, { [BODY]: 'The follow-up body.' });
+      expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
+      const calls = bench.tracker.calls.map((call) => call.method);
+      expect(calls.filter((name) => name === 'fileIssue')).toHaveLength(1);
+      const tried = calls.filter((name) => name === 'addSubIssue').length;
+      expect(tried).toBe(links ?? bench.deps.budgets['rate-limited']);
+      const gaps = bench.log.events.filter((event) => event.event === 'sub-issue-link-failed');
+      expect(gaps.map((event) => event.detail)).toMatchObject(
+        links === 2 ? [] : [{ parent: ISSUE, cause: cls }],
+      );
+    }
   });
 
   it('[EFX-10] creates the own claim ref again when it is gone before the effect', async () => {

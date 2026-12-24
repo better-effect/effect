@@ -34,9 +34,7 @@ export interface IssueTrackerPort {
   addLabel: (n: number, label: string) => Op<void, TrackerError>;
   removeLabel: (n: number, label: string) => Op<void, TrackerError>;
   editIssueBody: (n: number, body: string) => Op<void, TrackerError>;
-  fileIssue: (
-    input: NewIssue,
-  ) => Op<{ readonly number: number; readonly restId: number }, TrackerError>;
+  fileIssue: (input: NewIssue) => Op<{ readonly number: number }, TrackerError>;
   addSubIssue: (parent: number, childRestId: number) => Op<void, TrackerError>;
   addDependency: (n: number, blocker: number) => Op<'added' | 'exists' | 'cycle', TrackerError>;
   removeDependency: (n: number, blocker: number) => Op<void, TrackerError>;
