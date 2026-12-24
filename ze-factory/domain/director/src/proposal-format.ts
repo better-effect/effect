@@ -49,10 +49,10 @@ export function formatChanged(a: ActInput, held: Held, input: UpkeepInput): Op<v
 
 const MAIN = 'origin/main';
 
-function namesOf(a: ActInput, cwd: string, to: string): Op<readonly string[]> {
+function namesOf(a: ActInput, cwd: string, to: string): Op<readonly string[] | undefined> {
   return op('format-names')(async (inner) => {
     const read = await inner.use(attempt(a.d.git.diff(cwd, `${MAIN}...${to}`, true)));
-    if (read.kind !== 'ok') return [];
+    if (read.kind !== 'ok') return undefined;
     return read.value.split('\n').filter((line) => line !== '');
   });
 }
@@ -62,6 +62,10 @@ export function ownFiles(a: ActInput, cwd: string): Op<readonly string[]> {
     const { frozenSha } = a.order.facts;
     const own = await inner.use(namesOf(a, cwd, 'HEAD'));
     const frozen = frozenSha === null ? [] : await inner.use(namesOf(a, cwd, frozenSha));
+    if (own === undefined || frozen === undefined) {
+      a.d.log.event({ slot: a.r.slot, event: 'format-own-unread' });
+      return [];
+    }
     return own.filter((file) => !frozen.includes(file) && !unsafePath(file));
   });
 }

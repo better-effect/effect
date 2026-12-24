@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { ok } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
+import { GitError } from '@better-effect/zf-model';
 import type { ExecRule } from '@better-effect/zf-testkit';
 import { SAMPLE_ISSUE, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import { FORMATTED_COMMITS_TEXT } from '../src/proposal-edit.ts';
@@ -46,7 +48,10 @@ interface Case {
   readonly unformatted?: readonly string[];
   readonly handoff?: boolean;
   readonly resumed?: boolean;
+  readonly unread?: 'HEAD' | 'frozen';
 }
+
+const UNREAD = new GitError({ message: 'bad object', args: [], stderr: '' });
 
 interface Bed {
   readonly bench: FinishBench;
@@ -74,6 +79,12 @@ function seedOf(c: Case): FinishSeed {
         result: { outcome: 'needs-input' },
         git: { head: BASE, status: (c.edited ?? []).map((file) => ` M ${file}`) },
       };
+}
+
+function namesIn(c: Case, range: string): Result<string, GitError> {
+  const side = range.endsWith('HEAD') ? 'HEAD' : 'frozen';
+  if (c.unread === side) return err(UNREAD);
+  return ok(((side === 'HEAD' ? c.own : c.red) ?? []).join('\n'));
 }
 
 async function bed(c: Case): Promise<Bed> {
@@ -113,11 +124,7 @@ async function bed(c: Case): Promise<Bed> {
         ...git,
         changedPaths: () => async () =>
           Promise.resolve(ok(dirty().map((path) => ({ path, regular: true })))),
-        diff: (cwd, range, namesOnly) =>
-          range === 'origin/main...HEAD' || range === `origin/main...${FROZEN}`
-            ? async () =>
-                Promise.resolve(ok(((range.endsWith('HEAD') ? c.own : c.red) ?? []).join('\n')))
-            : git.diff(cwd, range, namesOnly),
+        diff: (_cwd, range) => async () => Promise.resolve(namesIn(c, range)),
         stagePaths: (cwd, paths) => {
           staged.push(...paths);
           return git.stagePaths(cwd, paths);
@@ -138,7 +145,7 @@ function commits(bench: FinishBench): number {
   return bench.git.calls.filter((call) => call.method === 'commitStaged').length;
 }
 
-describe('format of the commits that a branch already has: unit tests generated from this BDD description: Given a branch with commits of an earlier run, When a red or a green run changes a file, Then the other changed files of the branch are formatted in the same commit (PFO-01); When a resumed run sends a change over a clean tree, Then the format of its commits is committed, and with nothing to format the head is taken as before (PFO-02); When a run hands off with a push and no change, Then files that the formatter changed give a follow-up in place of a push, and a formatted branch goes on (PFO-03); When a green run has frozen test files, Then no file of the red work is touched (PFO-04)', () => {
+describe('format of the commits that a branch already has: unit tests generated from this BDD description: Given a branch with commits of an earlier run, When a red or a green run changes a file, Then the other changed files of the branch are formatted in the same commit (PFO-01); When a resumed run sends a change over a clean tree, Then the format of its commits is committed, and with nothing to format the head is taken as before (PFO-02); When a run hands off with a push and no change, Then files that the formatter changed give a follow-up in place of a push, and a formatted branch goes on (PFO-03); When a green run has frozen test files, Then no file of the red work is touched (PFO-04), also when git cannot name these files (PFO-05)', () => {
   it('[PFO-01] a red run formats the file that it changed and the other files of its branch, and commits both (valid)', async () => {
     const { bench, formatted, staged } = await bed({
       state: 'red',
@@ -174,6 +181,20 @@ describe('format of the commits that a branch already has: unit tests generated 
     await runFinish(done.bench);
     expect(done.formatted()).toStrictEqual(['./src/a.ts']);
     expect(said(done.bench)).not.toContain(FORMATTED_COMMITS_TEXT);
+  });
+
+  it('[PFO-05] when git cannot name the files of the branch or of the frozen commit, only the changed file is formatted, so no frozen test is touched (exceptional)', async () => {
+    for (const unread of ['frozen', 'HEAD'] as const) {
+      const { bench, formatted } = await bed({
+        edited: ['src/a.ts'],
+        own: ['src/a.ts', 'test/frozen.spec.ts'],
+        red: ['test/frozen.spec.ts'],
+        unread,
+      });
+      await runFinish(bench);
+      expect(formatted()).toStrictEqual(['./src/a.ts']);
+      expect(bench.log.events.some((each) => each.event === 'format-own-unread')).toBe(true);
+    }
   });
 
   it('[PFO-04] a green run does not format the files of the frozen red commit, nor a guarded path (invalid, exceptional)', async () => {
