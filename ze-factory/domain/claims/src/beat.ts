@@ -22,7 +22,7 @@ import {
   leaseUntilOf,
   withStep,
 } from '@better-effect/zf-model';
-import { heldOf } from '@better-effect/zf-ports';
+import { heldAtOf, heldOf } from '@better-effect/zf-ports';
 import type { ClaimRefsPort, GitPort, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { StateCell } from '@better-effect/zf-state';
@@ -296,7 +296,8 @@ export function startBeat(input: BeatInput): BeatHandle {
       try {
         if (memory.stopped) return { kind: 'stopped' };
         if (memory.status === 'lost') return { kind: 'lost', why: 'ownership lost' };
-        const readAt = input.clock.now();
+        const now = input.clock.now();
+        const readAt = Math.min(now, heldAtOf(input.tracker, input.issue) ?? now);
         const step = await ctx.use(
           stepOf(input, () => {
             markLost(memory);

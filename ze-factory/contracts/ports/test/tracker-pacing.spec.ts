@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { heldOf, mayOf, sharedOf } from '../src/index.ts';
+import { heldAtOf, heldOf, mayOf, sharedOf } from '../src/index.ts';
 
 interface Reads {
   readonly issue: () => string;
@@ -93,5 +93,13 @@ describe('the held view of a tracker port: unit tests generated from this BDD de
   it('[SHR-19] a held view that is no object gives the port itself (exceptional)', () => {
     const port = { ...reads('must'), held: undefined };
     expect(heldOf(port)).toBe(port);
+  });
+
+  it('[SHR-20] the time of the held comments comes from the port, a port with none or a broken one gives no time (valid, invalid)', () => {
+    const port = { ...reads('must'), held: reads('held'), heldAt: (n: number) => n * 2 };
+    expect(heldAtOf(port, 21)).toBe(42);
+    expect(heldOf(port).comments()).toBe('held-comments');
+    expect(heldAtOf(reads('must'), 21)).toBeUndefined();
+    expect(heldAtOf({ heldAt: 7 }, 21)).toBeUndefined();
   });
 });
