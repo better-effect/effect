@@ -10,7 +10,7 @@ import type {
   RegistryFinding,
 } from '../src/registry-check.ts';
 import { THIRD_PARTY_ADDITIONS, ZOD_RANGE, planDependencies } from '../src/deps.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 import { cleanupProjects, makeProject, projectInfo } from './support/project.ts';
 
 const NOW = Date.parse('2026-12-01T00:00:00Z');
@@ -65,7 +65,7 @@ async function check(
   options: RegistryCheckOptions,
 ): Promise<{ readonly findings: readonly RegistryFinding[]; readonly asked: readonly string[] }> {
   const { client, asked } = fakeClient(answers);
-  const findings = await promiseOfOp(checkAddList(client, options));
+  const findings = await valueOfOp(checkAddList(client, options));
   return { findings, asked };
 }
 
@@ -253,30 +253,67 @@ describe('registry check', () => {
     expect(findings).toEqual(expected);
   });
 
-  it('[RCK-08] checks the highest stable version in a range and only the exact pin', async () => {
+  it.each([
+    [
+      'a disallowed highest stable version in a range',
+      'a-range',
+      '^4.6.7',
+      [
+        { version: '4.6.7', license: 'MIT' },
+        { version: '4.8.0', license: 'BlueOak-1.0.0' },
+        { version: '4.9.0-beta.1', license: 'MIT' },
+        { version: '5.0.0', license: 'MIT' },
+      ],
+      [
+        finding(
+          'a-range',
+          '4.8.0',
+          'licence',
+          `a-range@4.8.0 declares the licence BlueOak-1.0.0; allowed: ${ALLOWED}`,
+        ),
+      ],
+    ],
+    [
+      'an allowed highest stable version in a range',
+      'a-range',
+      '^4.6.7',
+      [
+        { version: '4.6.7', license: 'BlueOak-1.0.0' },
+        { version: '4.8.0', license: 'MIT' },
+        { version: '5.0.0', license: 'MIT' },
+      ],
+      [],
+    ],
+    [
+      'an exact pin',
+      'b-pin',
+      '1.2.3',
+      [
+        { version: '1.2.3', license: 'MIT' },
+        { version: '1.3.0', license: 'BlueOak-1.0.0' },
+      ],
+      [],
+    ],
+    [
+      'a stable version with build metadata',
+      'c-build',
+      '^4.6.7',
+      [{ version: '4.8.0+build.1', license: 'BlueOak-1.0.0' }],
+      [
+        finding(
+          'c-build',
+          '4.8.0+build.1',
+          'licence',
+          `c-build@4.8.0+build.1 declares the licence BlueOak-1.0.0; allowed: ${ALLOWED}`,
+        ),
+      ],
+    ],
+  ])('[RCK-08] resolves %s', async (_title, name, spec, versions, expected) => {
     const { findings } = await check(
-      {
-        'a-range': packumentOf([
-          { version: '4.6.7', license: 'MIT' },
-          { version: '4.8.0', license: 'BlueOak-1.0.0' },
-          { version: '4.9.0-beta.1', license: 'MIT' },
-          { version: '5.0.0', license: 'MIT' },
-        ]),
-        'b-pin': packumentOf([
-          { version: '1.2.3', license: 'MIT' },
-          { version: '1.3.0', license: 'BlueOak-1.0.0' },
-        ]),
-      },
-      { now: NOW, additions: { 'a-range': '^4.6.7', 'b-pin': '1.2.3' } },
+      { [name]: packumentOf(versions) },
+      { now: NOW, additions: { [name]: spec } },
     );
-    expect(findings).toEqual([
-      finding(
-        'a-range',
-        '4.8.0',
-        'licence',
-        `a-range@4.8.0 declares the licence BlueOak-1.0.0; allowed: ${ALLOWED}`,
-      ),
-    ]);
+    expect(findings).toEqual(expected);
   });
 
   it.each([
@@ -291,9 +328,19 @@ describe('registry check', () => {
       'the registry answer for a-broken has no versions or no time map',
     ],
     [
+      'a missing time map',
+      { versions: { '1.0.0': { license: 'MIT' } } },
+      'the registry answer for a-broken has no versions or no time map',
+    ],
+    [
       'no matching published version',
       packumentOf([{ version: '2.0.0', license: 'MIT' }]),
       'no published version of a-broken satisfies 1.0.0',
+    ],
+    [
+      'an unreadable release date',
+      { versions: { '1.0.0': { license: 'MIT' } }, time: { '1.0.0': 'not-a-date' } },
+      'the registry answer for a-broken has no readable release date for 1.0.0',
     ],
   ])('[RCK-09] continues after %s', async (_title, brokenAnswer, message) => {
     const { findings } = await check(
