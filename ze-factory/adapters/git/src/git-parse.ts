@@ -12,6 +12,10 @@ export function isMissingFile(stderr: string): boolean {
   return MISSING_FILE.test(stderr);
 }
 
+export function nulListOf(output: string): readonly string[] {
+  return output.split('\0').filter((each) => each !== '');
+}
+
 export function ignoredOf(output: string): readonly string[] {
   return linesOf(output)
     .filter((line) => line.startsWith('!! '))

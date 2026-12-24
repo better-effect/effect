@@ -10,11 +10,14 @@ import { GO } from './finish-stage.ts';
 import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
 import { commitRecorded, headProblem, retry, stop, unsafeSegment } from './proposal-common.ts';
+import { formatChanged } from './proposal-format.ts';
 import { workspaceUpkeep } from './proposal-upkeep.ts';
 import type { Change } from './proposal-common.ts';
 
 export const MAX_EDIT_PATHS = 100;
 export const NO_CHANGE_TEXT = 'You changed no file of the worktree.';
+export const FORMATTED_AWAY_TEXT =
+  'The director formats your files before it commits them. After that no change was left: the files are as they were before your edit.';
 export const DIRTY_TEXT =
   'The worktree holds changes. Send `change` with `base` and `message` so that the director commits them, or restore the files.';
 export const REPAIRED_TEXT =
@@ -139,6 +142,10 @@ function stagedEdit(
     const problem = editProblem(found);
     if (problem !== undefined) return inner.use(retry(a, held, problem));
     const files = found.map((each) => each.path);
+    await inner.use(formatChanged(a, held, { path, files }));
+    const left = await inner.use(attempt(d.git.changedPaths(path)));
+    if (left.kind !== 'ok') return stop('director-commit-failed');
+    if (left.value.length === 0) return inner.use(retry(a, held, FORMATTED_AWAY_TEXT));
     const staged = await inner.use(attempt(d.git.stagePaths(path, files)));
     if (staged.kind !== 'ok') return stop('director-commit-failed');
     const upkept = await inner.use(workspaceUpkeep(a, held, { path, files }));

@@ -69,6 +69,8 @@ describe('main clone heal: unit tests generated from this BDD description: Given
     expect(methodsOf(rig)).toStrictEqual([
       'strayStatus',
       'operationIn',
+      'ignoredIn',
+      'ignoredIn',
       'diffCached',
       'diffWorking',
       'diffCached',
@@ -98,14 +100,12 @@ describe('main clone heal: unit tests generated from this BDD description: Given
     expect(await heal(rig)).toStrictEqual({ kind: 'healed', files: 1, folder: FOLDER });
     expect(restoresOf(rig)).toStrictEqual([[MAIN, ['new name.txt', 'old name.txt']]]);
   });
-
   it('[ADMH-04] a clean clone costs one status read and nothing else (valid)', async () => {
     const rig = rigOf({ strayStatuses: [''] });
     expect(await heal(rig)).toStrictEqual({ kind: 'clean' });
     expect(methodsOf(rig)).toStrictEqual(['strayStatus']);
     expect(rig.files.runFiles()).toStrictEqual({});
   });
-
   it('[ADMH-05] a failed diff means a failed save, so that nothing is restored and no file is moved (invalid)', async () => {
     const rig = rigOf({
       strayStatuses: [raw('MM a.txt')],
@@ -349,5 +349,51 @@ describe('main clone heal: unit tests generated from this BDD description: Given
     expect(one).toStrictEqual({ kind: 'healed', files: 1, folder: FOLDER });
     expect(two).toStrictEqual({ kind: 'healed', files: 1, folder: `${FOLDER}-1` });
     expect(Object.keys(first.files.runFiles())).toContain(`${FOLDER}-1/staged.patch`);
+  });
+  it('[MCHL-01] a path that git rm --cached made both a staged deletion and an untracked file refuses the heal after one status read, with equal or different content: nothing is saved, restored or moved (invalid)', async () => {
+    for (const text of ['same as HEAD', 'edited after the rm']) {
+      const rig = rigOf(
+        { strayStatuses: [raw('D  x.txt', '?? x.txt')] },
+        { [`${MAIN}/x.txt`]: text },
+      );
+      expect(await heal(rig)).toStrictEqual({
+        kind: 'failed',
+        reason: 'tracked-and-untracked: x.txt',
+        folder: undefined,
+      });
+      expect(methodsOf(rig)).toStrictEqual(['strayStatus']);
+      expect(rig.files.runFiles()).toStrictEqual({});
+      expect(rig.files.movedStrays).toStrictEqual([]);
+    }
+  });
+  it('[MCHL-02] a saved patch with a replacement character, a sign that git printed bytes that are not UTF-8, refuses the heal before any save, restore or move (invalid)', async () => {
+    const damaged = `${HEADERS('l1.txt')}@@ -1 +1 @@\n-caf\uFFFD\n+cafe\n`;
+    const rig = rigOf({
+      strayStatuses: [raw('M  l1.txt', 'MM a.txt'), ''],
+      diffCached: `${STAGED}${damaged}`,
+      diffWorking: WORKING,
+    });
+    expect(await heal(rig)).toStrictEqual({
+      kind: 'failed',
+      reason: 'lossy-patch: l1.txt',
+      folder: FOLDER,
+    });
+    expect(methodsOf(rig)).not.toContain('restorePaths');
+    expect(rig.files.runFiles()).toStrictEqual({});
+    expect(rig.files.movedStrays).toStrictEqual([]);
+  });
+
+  it('[MCHL-03] a status path with a replacement character, tracked or untracked, refuses the heal after one status read: nothing is saved, restored or moved (invalid, exceptional)', async () => {
+    for (const entry of ['M  caf\uFFFD.txt', '?? caf\uFFFD.txt']) {
+      const rig = rigOf({ strayStatuses: [raw(entry)] }, { [`${MAIN}/caf\uFFFD.txt`]: 'x' });
+      expect(await heal(rig)).toStrictEqual({
+        kind: 'failed',
+        reason: 'lossy-path: caf\uFFFD.txt',
+        folder: undefined,
+      });
+      expect(methodsOf(rig)).toStrictEqual(['strayStatus']);
+      expect(rig.files.runFiles()).toStrictEqual({});
+      expect(rig.files.movedStrays).toStrictEqual([]);
+    }
   });
 });

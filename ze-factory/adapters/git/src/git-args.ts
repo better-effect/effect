@@ -16,6 +16,20 @@ export const RESTORE_ARGS: readonly string[] = Object.freeze([
   '--',
 ]);
 
+export function ignoredArgsOf(paths: readonly string[], folded: boolean): readonly string[] {
+  return [
+    '--literal-pathspecs',
+    'ls-files',
+    '-z',
+    '--others',
+    '--ignored',
+    '--exclude-standard',
+    ...(folded ? ['--directory'] : []),
+    '--',
+    ...paths,
+  ];
+}
+
 export const OPERATION_MARKS: readonly string[] = Object.freeze([
   'MERGE_HEAD',
   'REBASE_HEAD',

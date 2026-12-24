@@ -1,6 +1,6 @@
 # Limits
 
-- `pr-size`: PR size. Aim for at most 1000 added lines. The hard limit is 2000 added lines. Lines of `.spec.ts` files and of generated files are not counted. Deleted lines are free.
+- `pr-size`: PR size. Aim for at most 1000 added lines. The hard limit is 2000 added lines. Lines of `.spec.ts` files and of generated files are not counted. Deleted lines are free. The label `epic-merge` on a pull request lifts the hard limit for that pull request; only the owner sets it.
 - `module-lines`: A module has at most 400 lines. Count the lines of the file as the formatter writes it: run <action>build:format-files</action> on the file first.
 - `process-file-lines`: A file in the process docs has at most 400 lines.
 - `log-rotation`: A log issue rotates at 2000 comments, 80% of the tracker limit of 2500.

@@ -8,6 +8,7 @@ import type { TrackerError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { ghPace, restCall } from '../src/gh-pace.ts';
 import { trackerPort } from '../src/tracker-port.ts';
+import { runnerOf } from '../src/tracker-run.ts';
 
 const START = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -91,7 +92,7 @@ describe('REST budget pacing: unit tests generated from this BDD description: Gi
 
   it('[GHB-01] a remaining budget under 15 % of the limit is low, refuses may REST calls and passes must calls (valid)', () => {
     const pace = ghPace(15);
-    pace.observe(rate(700), START);
+    pace.observe(rate(700), START, ISSUE);
     expect(pace.budget(START)).toStrictEqual({
       limit: 5000,
       remaining: 700,
@@ -106,18 +107,18 @@ describe('REST budget pacing: unit tests generated from this BDD description: Gi
 
   it('[GHB-02] a spend that would empty the budget before the reset is low, and a slow spend is not (valid)', () => {
     const fast = ghPace(15);
-    fast.observe(rate(5000), START);
-    fast.observe(rate(4800), START + 120_000);
+    fast.observe(rate(5000), START, ISSUE);
+    fast.observe(rate(4800), START + 120_000, ISSUE);
     expect(fast.budget(START + 120_000)?.low).toBe(true);
     const slow = ghPace(15);
-    slow.observe(rate(5000), START);
-    slow.observe(rate(4990), START + 120_000);
+    slow.observe(rate(5000), START, ISSUE);
+    slow.observe(rate(4990), START + 120_000, ISSUE);
     expect(slow.budget(START + 120_000)?.low).toBe(false);
   });
 
   it('[GHB-03] once the reset time passes the budget is ok again and a may call goes (valid)', () => {
     const pace = ghPace(15);
-    pace.observe(rate(10), START);
+    pace.observe(rate(10), START, ISSUE);
     expect(pace.refuses('may', ISSUE, START)).toBe(true);
     expect(pace.budget(RESET)).toStrictEqual({
       limit: 5000,
@@ -131,10 +132,10 @@ describe('REST budget pacing: unit tests generated from this BDD description: Gi
   it('[GHB-04] no sample, a graphql sample or a span under one minute gives no low budget (invalid)', () => {
     const pace = ghPace(15);
     expect(pace.budget(START)).toBeUndefined();
-    pace.observe(rate(10, RESET, 'graphql'), START);
+    pace.observe(rate(10, RESET, 'graphql'), START, ['api', 'graphql', '-f', 'query=q']);
     expect(pace.budget(START)).toBeUndefined();
-    pace.observe(rate(5000), START);
-    pace.observe(rate(4000), START + 30_000);
+    pace.observe(rate(5000), START, ISSUE);
+    pace.observe(rate(4000), START + 30_000, ISSUE);
     expect(pace.budget(START + 30_000)?.low).toBe(false);
     expect(restCall(['run', 'view', '1'])).toBe(true);
     expect(restCall(['pr', 'view', '1'])).toBe(false);
@@ -182,5 +183,111 @@ describe('REST budget pacing: unit tests generated from this BDD description: Gi
     });
     expect('may' in port).toBe(false);
     expect(port.budget).toBeUndefined();
+  });
+});
+
+const GRAPH = ['api', 'graphql', '-f', 'query=q'];
+
+function graphHead(remaining: number, resource: string | undefined): string {
+  return [
+    'HTTP/2.0 200 OK',
+    'X-Ratelimit-Limit: 5000\r',
+    `X-Ratelimit-Remaining: ${String(remaining)}\r`,
+    `X-Ratelimit-Reset: ${String(RESET / 1000)}\r`,
+    ...(resource === undefined ? [] : [`X-Ratelimit-Resource: ${resource}\r`]),
+    '\r',
+    '',
+  ].join('\n');
+}
+
+describe('core and graphql budgets apart: unit tests generated from this BDD description: Given answers of the REST core bucket and of the graphql bucket, each named by X-RateLimit-Resource or by the call when the header is missing, When the pace observes them, Then only core answers move the core budget and its low flag, a graphql answer or a header-less graphql call only sets graphqlRemaining, a header-less REST answer counts as core, another bucket such as search changes nothing, and the port reads the graphql headers of a graphql call that is not paged and gives back only its body', () => {
+  let folder = '';
+
+  beforeEach(() => {
+    folder = mkdtempSync(path.join(tmpdir(), 'ad-gh-pace-graph-'));
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('[GHRB-01] a graphql answer does not move the core budget and shows as graphqlRemaining, and a core answer does move it (valid)', () => {
+    const pace = ghPace(15);
+    pace.observe(rate(448), START, ISSUE);
+    pace.observe(rate(3742, RESET, 'graphql'), START + 1000, GRAPH);
+    expect(pace.budget(START + 1000)).toStrictEqual({
+      limit: 5000,
+      remaining: 448,
+      resetAt: RESET,
+      low: true,
+      graphqlRemaining: 3742,
+    });
+    pace.observe(rate(261), START + 2000, ISSUE);
+    expect(pace.budget(START + 2000)?.remaining).toBe(261);
+    expect(pace.budget(START + 2000)?.graphqlRemaining).toBe(3742);
+  });
+
+  it('[GHRB-02] with no resource header a graphql call is graphql and a REST call is core, and a search answer changes nothing (invalid)', () => {
+    const pace = ghPace(15);
+    pace.observe(rate(4000), START, ISSUE);
+    pace.observe({ ...rate(3000), resource: undefined }, START + 1000, GRAPH);
+    expect(pace.budget(START + 1000)?.remaining).toBe(4000);
+    expect(pace.budget(START + 1000)?.graphqlRemaining).toBe(3000);
+    pace.observe({ ...rate(3900), resource: undefined }, START + 2000, ISSUE);
+    expect(pace.budget(START + 2000)?.remaining).toBe(3900);
+    pace.observe(rate(9, RESET, 'search'), START + 3000, ['api', 'search/issues?q=x']);
+    expect(pace.budget(START + 3000)?.remaining).toBe(3900);
+    expect(pace.budget(START + 3000)?.graphqlRemaining).toBe(3000);
+  });
+
+  it('[GHRB-03] a low graphql budget never refuses a may REST call, and a graphql sample alone gives no core budget (invalid, exceptional)', () => {
+    const pace = ghPace(15);
+    pace.observe(rate(10, RESET, 'graphql'), START, GRAPH);
+    expect(pace.budget(START)).toBeUndefined();
+    expect(pace.refuses('may', ISSUE, START)).toBe(false);
+    pace.observe(rate(4000), START, ISSUE);
+    expect(pace.budget(START)?.low).toBe(false);
+    expect(pace.refuses('may', ISSUE, START)).toBe(false);
+    expect(pace.budget(RESET)?.graphqlRemaining).toBe(5000);
+  });
+
+  it('[GHRB-04] the runner reads the graphql headers of a graphql call that is not paged, gives back only the body, and a paged graphql call keeps its plain arguments (valid, exceptional)', async () => {
+    const spawned: ExecInput[] = [];
+    const answers: ExecOutput[] = [
+      { code: 0, stdout: `${head(448)}${ISSUE_JSON}`, stderr: '' },
+      { code: 0, stdout: `${graphHead(3742, 'graphql')}{"data":{}}`, stderr: '' },
+      { code: 0, stdout: '{"data":{"page":1}}', stderr: '' },
+    ];
+    const exec: Exec = (input) => {
+      spawned.push(input);
+      const next = answers.shift() ?? { code: 0, stdout: '', stderr: '' };
+      return async () => Promise.resolve(ok(next));
+    };
+    const pace = ghPace(15);
+    const run = runnerOf({
+      command: ['gh'],
+      bodyFolder: folder,
+      exec,
+      timeout: 1000,
+      conditional: { entries: 10 },
+      pace,
+    });
+    const time: Clock = { now: () => START, sleep: async () => Promise.resolve() };
+    const issue = await run(ISSUE, { write: false })({}, { clock: time });
+    expect(issue.kind).toBe('ok');
+    const graph = await run(GRAPH, { write: false })({}, { clock: time });
+    expect(graph.kind === 'ok' ? graph.value : graph.kind).toBe('{"data":{}}');
+    expect(spawned[1]?.args.slice(0, 3)).toStrictEqual(['api', '-i', 'graphql']);
+    expect(pace.budget(START)).toStrictEqual({
+      limit: 5000,
+      remaining: 448,
+      resetAt: RESET,
+      low: true,
+      graphqlRemaining: 3742,
+    });
+    const paged = [...GRAPH, '--paginate'];
+    const pages = await run(paged, { write: false })({}, { clock: time });
+    expect(pages.kind === 'ok' ? pages.value : pages.kind).toBe('{"data":{"page":1}}');
+    expect(spawned[2]?.args).toStrictEqual(paged);
   });
 });
