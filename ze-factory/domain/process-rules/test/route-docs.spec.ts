@@ -1,7 +1,23 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { docLinesOf, routeDocProblems } from '../src/route-docs.ts';
 import { targetOf } from '../src/route-lines.ts';
 import type { RouteLine } from '../src/route-lines.ts';
+
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
+const RUNS = 'common-knowledge/claiming/runs-and-slots.md';
+
+function switchLines(file: string): readonly string[] {
+  const text = readFileSync(path.join(ROOT, 'ai-sdlc/routes', file), 'utf8');
+  const inside = /<switch>([\s\S]*?)<\/switch>/u.exec(text)?.[1] ?? '';
+  return inside.split('\n').filter((entry) => entry.startsWith('- '));
+}
+
+function lastFileOf(file: string, part: string): string | undefined {
+  const found = switchLines(file).find((entry) => entry.includes(part));
+  return found === undefined ? undefined : /`ai-sdlc\/([^`]+\.md)`\.$/u.exec(found)?.[1];
+}
 
 const TEXT = [
   '# Route',
@@ -87,5 +103,39 @@ describe('route-docs: unit tests generated from this BDD description: Given the 
     expect(docLinesOf('no switch here', 'ai-sdlc')).toStrictEqual([]);
     expect(targetOf('- When a: read `other/z.md`.', 'ai-sdlc')).toBe('other/z.md');
     expect(targetOf('- When a: go back.', 'ai-sdlc')).toBe('');
+  });
+
+  it('[ADRD-06] the plan routes hold a line for each gap that the sessions reported: an answer with no question, a settled answer on open findings, a saved answer or a saved plan with no plan ready marker, and the settled plan change in green (valid)', () => {
+    const handOff = 'responsibilities/plan/hand-off-a-plan.md';
+    const cases: readonly (readonly [string, string, string])[] = [
+      ['in-plan.md', 'with no `QUESTION` marker before it', 'routes/in-plan-by-kind-of-issue.md'],
+      [
+        'in-plan.md',
+        '`SETTLED`, and a verdict that requests changes came before it',
+        'responsibilities/plan/answer-plan-findings.md',
+      ],
+      ['in-plan.md', 'an answer comment for that verdict already stands after it', handOff],
+      ['in-plan-by-kind-of-issue.md', 'the body already holds a complete plan', handOff],
+      [
+        'in-green.md',
+        '`SETTLED` and the step that it names changes the approved plan',
+        'responsibilities/any-stage/report-a-plan-gap.md',
+      ],
+    ];
+    for (const [file, part, target] of cases) expect(lastFileOf(file, part)).toBe(target);
+  });
+
+  it('[ADRD-07] the first line of the plan route stays the closed issue, the swap repair names its step, and the rules of a later run of the same item are in the file that the routes name (exceptional)', () => {
+    const plan = readFileSync(path.join(ROOT, 'ai-sdlc/routes/in-plan.md'), 'utf8');
+    expect(docLinesOf(plan, 'ai-sdlc')[0]).toStrictEqual({
+      condition: 'When the issue is closed',
+      target: '',
+    });
+    expect(plan).toContain('The `step` of the result is `in-plan`');
+    const runs = readFileSync(path.join(ROOT, 'ai-sdlc', RUNS), 'utf8');
+    expect(runs).toContain('## A later run of the same item');
+    for (const file of ['in-plan.md', 'in-plan-by-kind-of-issue.md', 'in-red.md']) {
+      expect(readFileSync(path.join(ROOT, 'ai-sdlc/routes', file), 'utf8')).toContain(RUNS);
+    }
   });
 });
