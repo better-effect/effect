@@ -169,9 +169,9 @@ describe('harness telemetry entries: unit tests generated from this BDD descript
     expect(logMarks(ENTRIES)).toStrictEqual(['user_prompt', 'api_request', 'codex.sse_event']);
   });
 
-  it('[HTE-06] the usage sources come from OpenCode and Grok only, from the home or from the named stores, and an absent store gives no event (valid, invalid)', async () => {
+  it('[HTE-06] the usage sources come from OpenCode and Grok only, from the home and the Grok profile or from the named stores, and an absent store gives no event (valid, invalid)', async () => {
     expect(harnessSources(ENTRIES, {})).toHaveLength(0);
-    expect(harnessSources(ENTRIES, { HOME: '/nonexistent-home' })).toHaveLength(2);
+    expect(harnessSources(ENTRIES, { HOME: '/nonexistent-home' })).toHaveLength(3);
     expect(
       harnessSources(ENTRIES, {
         OPENCODE_DATABASE: '/nonexistent/a.db',
