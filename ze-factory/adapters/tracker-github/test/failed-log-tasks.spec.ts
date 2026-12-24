@@ -25,7 +25,7 @@ const FORMAT = task('❌', 'tools:format-check', [
   'Format issues found in above 1 files. Run without `--check` to fix.',
 ]);
 
-describe('failed tasks of a CI log: unit tests generated from this BDD description: Given a long log of one job where Nx prints a group for each task, When the log is cut, Then the output of a failed task that stands before the last lines is kept in front of them, with a line that counts what is left out (FLT-01), a failed task in the last lines is not written twice (FLT-02), a long output keeps its first and last lines (FLT-03), each of several failed tasks and each of several jobs keeps its own (FLT-04, FLT-05), a group inside a failed group does not end it (FLT-06), and a group with no end or a passed task changes nothing else (FLT-07)', () => {
+describe('failed tasks of a CI log: unit tests generated from this BDD description: Given a long log of one job where Nx prints a group for each task, When the log is cut, Then the output of a failed task that stands before the last lines is kept in front of them, with a line that counts what is left out (FLT-01), a failed task in the last lines is not written twice (FLT-02), a long output keeps its first and last lines (FLT-03), each of several failed tasks and each of several jobs keeps its own (FLT-04, FLT-05), a group inside a failed group does not end it (FLT-06), a group with no end or a passed task changes nothing else (FLT-07), and no failed task is lost between the two parts (FLT-08)', () => {
   it('[FLT-01] the output of a failed task far before the end is kept in front of the last lines, within the limit (valid)', () => {
     const cut = failedLogOf(logOf([...noise(600), ...FORMAT, ...noise(450, 'later')]), LIMIT);
     const lines = cut.split('\n');
@@ -80,6 +80,17 @@ describe('failed tasks of a CI log: unit tests generated from this BDD descripti
     const outer = task('❌', 'tools:check', [...inner, 'the finding after the inner group']);
     const cut = failedLogOf(logOf([...outer, ...noise(500)]), LIMIT);
     expect(cut).toContain('the finding after the inner group');
+  });
+
+  it('[FLT-08] a failed task between the last lines of the plain cut and the shorter tail is kept too (exceptional)', () => {
+    const long = task('❌', 'a:test', noise(300, 'case'));
+    const short = task('❌', 'b:lint', ['b.ts:1:1 the finding']);
+    const texts = [...noise(300), ...long, ...noise(200, 'mid'), ...short, ...noise(300, 'later')];
+    const cut = failedLogOf(logOf(texts), LIMIT).split('\n');
+    expect(cut).toContain(row('##[group]❌ > nx run a:test'));
+    expect(cut.filter((line) => line === row('b.ts:1:1 the finding'))).toHaveLength(1);
+    expect(cut.at(-1)).toBe(row('later 299'));
+    expect(cut.length).toBeLessThanOrEqual(LIMIT);
   });
 
   it('[FLT-07] a passed task is not kept, and a failed group with no end is kept to the end of the log (invalid, exceptional)', () => {

@@ -36,10 +36,10 @@ function endOf(rows: readonly string[], from: number): number {
   return rows.length;
 }
 
-function failedBlocks(rows: readonly string[], until: number): readonly Block[] {
+function failedBlocks(rows: readonly string[]): readonly Block[] {
   const blocks: Block[] = [];
   let at = 0;
-  while (at < until) {
+  while (at < rows.length) {
     if (rows[at]?.includes(FAILED_GROUP) === true) {
       const to = endOf(rows, at);
       blocks.push({ from: at, to });
@@ -62,15 +62,33 @@ function cutBlock(rows: readonly string[], limit: number): readonly string[] {
   return [...rows.slice(0, TASK_HEAD_LINES), leftOut(left), ...rows.slice(-last)];
 }
 
-function excerptOf(rows: readonly string[], limit: number): readonly string[] {
-  if (rows.length <= limit) return rows;
-  const blocks = failedBlocks(rows, rows.length - limit);
-  if (blocks.length === 0) return rows.slice(-limit);
+interface Parts {
+  readonly kept: readonly string[];
+  readonly start: number;
+}
+
+function partsOf(rows: readonly string[], blocks: readonly Block[], limit: number): Parts {
   const each = Math.max(FAILED_TASK_FLOOR, Math.floor(limit / 2 / blocks.length));
   const kept = blocks.flatMap((block) => cutBlock(rows.slice(block.from, block.to), each));
   const room = Math.max(FAILED_TASK_FLOOR, limit - kept.length - 1);
-  const start = Math.max(blocks.at(-1)?.to ?? 0, rows.length - room);
-  const left = start - blocks.reduce((sum, block) => sum + block.to - block.from, 0);
+  return { kept, start: Math.max(blocks.at(-1)?.to ?? 0, rows.length - room) };
+}
+
+function excerptOf(rows: readonly string[], limit: number): readonly string[] {
+  if (rows.length <= limit) return rows;
+  const all = failedBlocks(rows);
+  let early = all.filter((block) => block.from < rows.length - limit);
+  if (early.length === 0) return rows.slice(-limit);
+  let parts = partsOf(rows, early, limit);
+  for (;;) {
+    const { start } = parts;
+    const more = all.filter((block) => block.from < start);
+    if (more.length === early.length) break;
+    early = more;
+    parts = partsOf(rows, early, limit);
+  }
+  const { kept, start } = parts;
+  const left = start - early.reduce((sum, block) => sum + block.to - block.from, 0);
   return [...kept, ...(left > 0 ? [leftOut(left)] : []), ...rows.slice(start)];
 }
 
