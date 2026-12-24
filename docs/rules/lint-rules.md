@@ -259,8 +259,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Convert the generator by hand and apply the extra step to the resulting `op`; see `#generators`
 - An inner generator or pipeline is not converted yet
   - Fix: Keep this call as it is, because the inner one is rewritten first, then run `better-effect check --fix` again
-- The spec of this op depends on a callee that is not an op yet
-  - Fix: Convert the callee first, then run `better-effect check --fix` again; see `#generators`
+- The spec of this op waits on a callee that is not an op yet: {{callees}}
+  - Fix: Run `better-effect check --fix` again; a callee that this report still names after that run never becomes an op, so write it as an `op` by hand and give a callback parameter its `Op` type; see `#generators`
 - The op context destructures a member the body never reads, or a member that hides a name of an enclosing scope
   - Fix: Drop the members the body never reads, and give a member that hides an outer name (a nested op inside an op) a fresh name such as `use2`; see `#generators`
 

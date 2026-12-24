@@ -39,7 +39,7 @@ export class Renderer {
   readonly state: SpecState = newState();
   readonly rejected: NodeRecord[] = [];
 
-  calleePending = false;
+  readonly waitingCallees = new Set<string>();
   private readonly env: BodyEnv;
 
   private readonly memoLocals = new Map<string, string>();
@@ -301,7 +301,7 @@ export class Renderer {
   }
 
   private waitOn(call: NodeRecord): string {
-    this.calleePending = true;
+    this.waitingCallees.add(identifierName(call['callee']) ?? this.text(call));
     return this.text(call);
   }
 
