@@ -60,29 +60,29 @@ function plansOf(result: ClaimTick): readonly number[] {
   return result.claimed.filter((each) => each.state === 'plan').map((each) => each.issue);
 }
 
-describe('plan hold: unit tests generated from this BDD description: Given a planner with one free slot and a plan review that holds as many issues as wip-plan, When the claims run, Then a new plan is skipped with the count in its text also when nothing else is free (PLH-01); When the plan is a hotfix or a P0, or plan review is under the limit, Then it is claimed (PLH-02); When an issue in plan review waits for an open dependency, Then it does not count for the hard hold and the plan is claimed as the last line (PLH-03); When a person named the item with --only, Then it is claimed (PLH-04); When the limit is invalid, Then the plan is claimed and the event names the key (PLH-05)', () => {
-  it('[PLH-01] a new plan is not taken while plan review is full, also when nothing else is free (valid)', async () => {
+describe('plan hold: unit tests generated from this BDD description: Given a planner with one free slot and a plan review that holds as many issues as wip-plan, When the claims run, Then a new plan is skipped with the count in its text also when nothing else is free (PHD-01); When the plan is a hotfix or a P0, or plan review is under the limit, Then it is claimed (PHD-02); When an issue in plan review waits for an open dependency, Then it does not count for the hard hold and the plan is claimed as the last line (PHD-03); When a person named the item with --only, Then it is claimed (PHD-04); When the limit is invalid, Then the plan is claimed and the event names the key (PHD-05)', () => {
+  it('[PHD-01] a new plan is not taken while plan review is full, also when nothing else is free (valid)', async () => {
     const r = rigOf(['priority:P1']);
     expect(plansOf(await tick(r))).toStrictEqual([]);
     expect(whyOf(r, 7)).toStrictEqual(['plan review is full: 2 of 2']);
     expect(r.tracker.calls.map((call) => call.method)).not.toContain('createRef');
   });
 
-  it('[PLH-02] a P0, a hotfix and a plan under the limit are taken (valid)', async () => {
+  it('[PHD-02] a P0, a hotfix and a plan under the limit are taken (valid)', async () => {
     expect(plansOf(await tick(rigOf(['priority:P0'])))).toStrictEqual([7]);
     expect(plansOf(await tick(rigOf(['priority:hotfix'])))).toStrictEqual([7]);
     const under = rigOf(['priority:P1'], { numbers: [7, 8] });
     expect(plansOf(await tick(under))).toStrictEqual([7]);
   });
 
-  it('[PLH-03] a review that waits for an open dependency does not stop the planning of the work that it waits for (exceptional)', async () => {
+  it('[PHD-03] a review that waits for an open dependency does not stop the planning of the work that it waits for (exceptional)', async () => {
     const r = rigOf(['priority:P1']);
     expect(plansOf(await tick(r, withBoard(r, [9])))).toStrictEqual([7]);
     const none = rigOf(['priority:P1']);
     expect(plansOf(await tick(none, withBoard(none, [])))).toStrictEqual([]);
   });
 
-  it('[PLH-04] a plan that a person named with --only is taken while plan review is full (valid)', async () => {
+  it('[PHD-04] a plan that a person named with --only is taken while plan review is full (valid)', async () => {
     const caps = {
       only: [7],
       maxItems: null,
@@ -94,7 +94,7 @@ describe('plan hold: unit tests generated from this BDD description: Given a pla
     expect(plansOf(await tick(r))).toStrictEqual([7]);
   });
 
-  it('[PLH-05] an invalid limit does not stop the planning and is named in an event (invalid)', async () => {
+  it('[PHD-05] an invalid limit does not stop the planning and is named in an event (invalid)', async () => {
     const r = rigOf(['priority:P1'], { limitsText: '- `wip-code`: 10. x\n' });
     expect(plansOf(await tick(r))).toStrictEqual([7]);
     expect(r.log.events.find((event) => event.event === 'limit-invalid')?.detail).toMatchObject({
