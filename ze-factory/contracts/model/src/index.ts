@@ -76,6 +76,17 @@ export type {
   SessionTimes,
   TrackerTimes,
 } from './director-config.ts';
+export { FAULTS_OFF } from './faults-config.ts';
+export type { FaultsConfig } from './faults-config.ts';
+export {
+  INFRA_PREFIX,
+  hostFaultText,
+  infraCauseOf,
+  infraWhyOf,
+  isHostFault,
+  isInfraCause,
+  isLockFault,
+} from './host-fault.ts';
 export { DEFAULT_START_CHECKS } from './start-checks-config.ts';
 export type { StartChecksConfig } from './start-checks-config.ts';
 export {

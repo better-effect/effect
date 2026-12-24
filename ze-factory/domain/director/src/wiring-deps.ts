@@ -44,6 +44,7 @@ import { instanceOf, standingOf } from './wiring-leftovers.ts';
 import { placeFor } from './wiring-place.ts';
 import { stopFinishOf } from './loop-memory.ts';
 import { startBeatFor } from './loop-memory.ts';
+import { steadyFor } from './steady-git.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { adoptOf } from './wiring-ahead.ts';
 
@@ -297,7 +298,7 @@ export function prepareContextOf(
   const adopt = adoptOf(c);
   return {
     tracker: c.tracker,
-    git: c.git,
+    git: steadyFor(c.git, c.plan.config.faults, c.deps.log, input.claimed.slot),
     exec: runExecOf(
       c.heavy,
       {

@@ -1,0 +1,38 @@
+import { isArray, isNumber } from '@better-effect/kernel/guards';
+import { FAULTS_OFF } from '@better-effect/zf-model';
+import type { FaultsConfig } from '@better-effect/zf-model';
+import { sectionRecordIn } from './cli-config-section.ts';
+import { wholeIn } from './cli-config-tuning.ts';
+
+const KEY = 'faults';
+const WAITS_KEY = 'retryWaitsSeconds';
+
+function waitsIn(source: Record<string, unknown>, problems: string[]): readonly number[] {
+  if (!Object.hasOwn(source, WAITS_KEY)) return FAULTS_OFF.retryWaitsSeconds;
+  const found = source[WAITS_KEY];
+  const waits = isArray(found) ? found.filter(isNumber) : [];
+  const valid =
+    isArray(found) &&
+    waits.length === found.length &&
+    waits.every((wait) => Number.isInteger(wait) && wait >= 0);
+  if (!valid) problems.push(`${KEY}.${WAITS_KEY}`);
+  return valid ? waits : FAULTS_OFF.retryWaitsSeconds;
+}
+
+function sectionOf(source: Record<string, unknown>, problems: string[]): FaultsConfig {
+  const whole = (key: 'requeues' | 'requeueSeconds', min: number): number => {
+    const found = wholeIn(source, key, FAULTS_OFF[key], min);
+    if (found === undefined) problems.push(`${KEY}.${key}`);
+    return found ?? FAULTS_OFF[key];
+  };
+  return {
+    retryWaitsSeconds: waitsIn(source, problems),
+    requeues: whole('requeues', 0),
+    requeueSeconds: whole('requeueSeconds', 1),
+  };
+}
+
+export function faultsIn(root: unknown, problems: string[]): { readonly faults?: FaultsConfig } {
+  const section = sectionRecordIn(root, KEY, problems);
+  return section === undefined ? {} : { faults: sectionOf(section, problems) };
+}

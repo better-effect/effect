@@ -131,6 +131,7 @@ const RUN = Object.freeze(
       nudges: whole(),
       gateRounds: whole(),
       intakeRounds: whole(),
+      infraWaits: whole(),
       orderDigest: text(),
       plainOrderDigest: text(),
       proposal: record(
@@ -159,7 +160,15 @@ const RUN = Object.freeze(
       timing: TIMING,
       targetBranch: text(),
     },
-    ['timing', 'targetBranch', 'intakeRounds', 'proposal', 'orderDigest', 'plainOrderDigest'],
+    [
+      'timing',
+      'targetBranch',
+      'intakeRounds',
+      'infraWaits',
+      'proposal',
+      'orderDigest',
+      'plainOrderDigest',
+    ],
     true,
   ),
 );

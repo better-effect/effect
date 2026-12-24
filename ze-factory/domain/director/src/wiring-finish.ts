@@ -135,6 +135,7 @@ export function finishDepsOf(
     later: (key, work) => {
       if (!c.memory.tasks.has(key)) c.memory.start(key, work);
     },
+    ...(c.plan.config.faults === undefined ? {} : { faults: c.plan.config.faults }),
     detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
     usageUnknown: c.memory.usageUnknown,
     stopping: () => c.memory.signal.kind !== 'none',

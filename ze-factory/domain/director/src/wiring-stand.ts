@@ -2,6 +2,7 @@ import { serialLock } from '@better-effect/zf-model';
 import { BASE_FETCH_WAITS_MS, standOnBase } from '@better-effect/zf-worktrees';
 import { followOf } from './base-follow.ts';
 import type { WiringContext } from './loop-context.ts';
+import { steadyFor } from './steady-git.ts';
 import type { Steps } from './steps.ts';
 import { ignoredChange, watchedPaths } from './watched-paths.ts';
 
@@ -11,7 +12,7 @@ export function standStepOf(
 ): Steps['standOnBase'] {
   const fetchLock = serialLock();
   return (input) =>
-    standOnBase(c.git, {
+    standOnBase(steadyFor(c.git, c.plan.config.faults, c.deps.log), {
       mainClone: c.plan.mainClone,
       baseRef: c.plan.flags.baseRef,
       startSha: input.startSha,

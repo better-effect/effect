@@ -1,0 +1,45 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { sampleConfig } from '@better-effect/zf-testkit';
+import { decodeConfig } from '../src/cli-config.ts';
+import { faultsIn } from '../src/cli-config-faults.ts';
+
+function faultsOf(patch: Record<string, unknown>): unknown {
+  const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
+  return found.kind === 'ok' ? found.value.faults : found.error.message;
+}
+
+describe('config key faults: unit tests generated from this BDD description: Given the text of a config file with or without the key faults, When the start decodes the config, Then a missing key leaves the old behaviour and an empty section turns each number off (CFFL-01), the numbers are kept as written (CFFL-02), a wrong section or number is refused with its name (CFFL-03), and the file of the repository turns the retries on (CFFL-04)', () => {
+  it('[CFFL-01] no key gives no field, and an empty section gives no waits and no requeues (valid)', () => {
+    expect(faultsOf({})).toBeUndefined();
+    expect(faultsOf({ faults: {} })).toMatchObject({ retryWaitsSeconds: [], requeues: 0 });
+  });
+
+  it('[CFFL-02] the numbers are kept as written (valid)', () => {
+    const faults = { retryWaitsSeconds: [1, 5], requeues: 2, requeueSeconds: 30 };
+    expect(faultsOf({ faults })).toMatchObject(faults);
+  });
+
+  it('[CFFL-03] a wrong section, a wrong wait and a wrong count are refused by name (invalid)', () => {
+    expect(faultsOf({ faults: 3 })).toBe('the config file has no valid faults');
+    for (const waits of ['2', [1, 'x'], [-1], [1.5], null]) {
+      expect(faultsOf({ faults: { retryWaitsSeconds: waits } })).toBe(
+        'the config file has no valid faults.retryWaitsSeconds',
+      );
+    }
+    const problems: string[] = [];
+    faultsIn({ faults: { requeues: -1, requeueSeconds: 0 } }, problems);
+    expect(problems).toStrictEqual(['faults.requeues', 'faults.requeueSeconds']);
+  });
+
+  it('[CFFL-04] the file of the repository has 3 waits and 3 requeues (exceptional)', () => {
+    const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
+    const found = decodeConfig(readFileSync(file, 'utf8'));
+    expect(found.kind === 'ok' ? found.value.faults : undefined).toMatchObject({
+      retryWaitsSeconds: [2, 10, 30],
+      requeues: 3,
+      requeueSeconds: 60,
+    });
+  });
+});

@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type {
   BreakerConfig,
+  FaultsConfig,
   FollowUp,
   GateTimes,
   OffPath,
@@ -35,6 +36,7 @@ import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 import type { BeatHandle, Claimed, ContinueResult } from '@better-effect/zf-claims';
 import type { RunSummary } from './steps.ts';
+import type { HostWatch } from './steady-git.ts';
 
 export interface UsageInput {
   readonly agentId: string;
@@ -117,6 +119,8 @@ export interface FinishDeps extends Omit<
   readonly generators?: readonly GeneratorConfig[];
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
+  readonly faults?: FaultsConfig;
+  readonly hostWatch?: HostWatch;
   readonly usageUnknown: Set<string>;
   readonly stopping: () => boolean;
   readonly pricesChecked: string;
