@@ -9,19 +9,18 @@
 <do>
 
 - Replace every stub with the implementation.
-- Run the stub check. It must find none.
+- Find each stub that is left in the files of the plan, and replace it. The runner runs the stub check before the push.
 
 </do>
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/green/run-the-preflight.md`.
+- Next: `ai-sdlc/responsibilities/green/commit-and-push.md`.
 
 </then>
 
 <knowledge>
 
 - `ai-sdlc/repository/knowledge/stubs.md`
-- `ai-sdlc/common-knowledge/commands/preflight.md`
 
 </knowledge>

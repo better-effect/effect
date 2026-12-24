@@ -154,6 +154,12 @@ describe('[pr-size] wiring', () => {
     ]);
   });
 
+  it('[PS-33] the CI workflow gives the repository gates the token that the label read of the gate needs', () => {
+    expect(stepOf(readRepoFile('.github/workflows/ci.yml'), 'Repository gates').env).toContain(
+      'GH_TOKEN: ${{ github.token }}',
+    );
+  });
+
   it('[PS-12] [PS-21] [regression] a variable that sits in another value or in another step is not an env entry of the step', () => {
     const step = stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Full gate (pnpm check)');
 

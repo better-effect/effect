@@ -8,9 +8,9 @@
 
 <do>
 
-- Resolve each earlier thread whose fix is right.
-- Reopen each thread whose fix is wrong.
-- Dismiss each formal request for changes that names an older commit.
+- Read the threads of the PR in `inputs/pr-threads.json`. Each effect names the PR (`pr`) and the node `id` of the thread (`thread`).
+- Add the effect `resolve-thread` for each earlier thread whose fix is right.
+- Add the effect `reopen-thread` for each thread whose fix is wrong.
 
 </do>
 
@@ -19,9 +19,3 @@
 - Next: `ai-sdlc/responsibilities/code-review/write-the-code-verdict.md`.
 
 </then>
-
-<knowledge>
-
-- `ai-sdlc/common-knowledge/review/an-old-request-changes-review.md`
-
-</knowledge>

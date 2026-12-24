@@ -1,6 +1,6 @@
 # AbandonedWork
 
-No summary yet.
+The defect of a scope whose children still run when `abandonAfter` has passed.
 
 ```dts
 export declare class AbandonedWork extends Error {

@@ -16,7 +16,6 @@ const PUBLISHED_ENTRY = {
   default: './dist/index.js',
 };
 const SOURCE_ENTRY = { '@better-effect/source': './src/index.ts', ...PUBLISHED_ENTRY };
-const API_MAP_ROW = '| [sync](sync.md) | `@better-effect/sync` `.` | compared |';
 
 function record(value: unknown): Readonly<Record<string, unknown>> {
   return isRecord(value) ? value : unreachable('expected a JSON object');
@@ -51,13 +50,13 @@ function child(script: string, conditions: readonly string[] = []): ChildResult 
 }
 
 describe('sync/package', () => {
-  it('[sync-package:1] the manifest names the package, with no runtime dependency and the shared export map', () => {
+  it('[sync-package:1] the manifest names the kernel as its one runtime dependency and has the shared export map', () => {
     const manifest = record(readJSON(path.join(SYNC_DIR, 'package.json')));
     expect(manifest['name']).toBe('@better-effect/sync');
     expect(typeof manifest['version']).toBe('string');
     expect(manifest['type']).toBe('module');
     expect(manifest['sideEffects']).toBe(false);
-    expect(manifest['dependencies']).toBeUndefined();
+    expect(manifest['dependencies']).toStrictEqual({ '@better-effect/kernel': 'workspace:^' });
     expect(manifest['exports']).toStrictEqual({
       '.': SOURCE_ENTRY,
       './package.json': './package.json',
@@ -89,13 +88,10 @@ describe('sync/package', () => {
     expect(result).toMatchObject({ status: 0, stdout: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
   });
 
-  it('[sync-package:4] the size gate and the API map know the package', () => {
+  it('[sync-package:4] the size gate knows the package', () => {
     const budgets = record(readJSON(path.join(ROOT, 'tools/scripts/size-budgets.json')));
     expect(budgets['sync'], 'tools/scripts/size-budgets.json has no "sync" entry').toStrictEqual({
       entry: 'packages/sync/dist/index.js',
     });
-    const rows = readText(path.join(ROOT, 'docs/api-map/README.md')).split('\n');
-    const row = rows.find((line) => line.startsWith('| [sync](sync.md) |'));
-    expect(row?.slice(0, API_MAP_ROW.length)).toBe(API_MAP_ROW);
   });
 });

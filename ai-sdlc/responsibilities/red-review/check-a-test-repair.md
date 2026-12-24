@@ -14,17 +14,18 @@
 
 <do>
 
-- Check that the new case of the first commit fails for the right reason. Run it in a scratch worktree at that commit (<action>vcs:add-worktree-at-commit</action>), not by a reset of your review worktree. Remove the scratch worktree after the run.
-- Check that every case passes at the last commit.
+- Check that the new case of the first commit fails for the right reason. Ask for a run at that commit with a `run-tests` request and `at` set to it: the director runs the spec in a scratch worktree detached at that commit and writes the report.
+- Check in `inputs/test-report.md` that every case passes at the last commit.
 - Check that the fix is the planned one.
 - Or check that the one commit has the evidence that the plan names.
-- Run the changed-lint check at the last commit, not on a stub tree. A test repair holds its fix on the same branch, so it has no stub tree, and CI lints the fix files too.
+- The runner ran the changed-lint check on the last commit before the push. Read its log in `inputs/gate-logs/`.
 
 </do>
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.
+- The tests changed a public declaration: `ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md`.
+- Otherwise: `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.
 
 </then>
 

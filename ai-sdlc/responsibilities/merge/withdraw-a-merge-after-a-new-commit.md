@@ -9,8 +9,8 @@
 
 <do>
 
-- Post the <fact>tracker.markers:merge-withdrawn</fact> marker. Name the new commit.
-- Move the issue back to code review.
+- Add the effect `comment` with the marker <fact>tracker.markers:merge-withdrawn</fact>. Name the new commit.
+- Add the effect `swap-state-label` from `merge` to `code-review`, with the row `merge-new-head`. The outcome is `handed-off` with the release reason `handoff`.
 
 </do>
 

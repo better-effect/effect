@@ -1,0 +1,118 @@
+import { any } from '@better-effect/core';
+import { op } from '@better-effect/kernel';
+import type { Clock, Op } from '@better-effect/kernel';
+import { listenSupervisorSignals, SPAWN_FAILED, spawnSelf } from '@better-effect/zf-host-node';
+import type {
+  ChildEnd,
+  SignalTarget,
+  SpawnedSelf,
+  SpawnSelfInput,
+} from '@better-effect/zf-host-node';
+import { CHILD_VARIABLE, RESTART_VARIABLE } from '@better-effect/zf-model';
+import type { JSONValue } from '@better-effect/zf-model';
+import { ContributeExit } from './main-wiring.ts';
+import { childArgs, supervise } from './supervisor.ts';
+import type { SupervisorPorts } from './supervisor.ts';
+
+export interface SupervisorEntryInput {
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly target: SignalTarget;
+  readonly clock: Clock;
+  readonly event: (name: string, detail: Readonly<Record<string, JSONValue>>) => void;
+  readonly say: (line: string) => void;
+  readonly beforeStart?: SupervisorPorts['beforeStart'];
+  readonly spawn?: (input: SpawnSelfInput) => SpawnedSelf;
+  readonly entry?: readonly string[];
+}
+
+export function childEnvOf(
+  env: Readonly<Record<string, string | undefined>>,
+  restart: number,
+): Readonly<Record<string, string>> {
+  const kept = Object.entries(env).filter(
+    (pair): pair is [string, string] => typeof pair[1] === 'string',
+  );
+  return {
+    ...Object.fromEntries(kept),
+    [CHILD_VARIABLE]: '1',
+    [RESTART_VARIABLE]: String(restart),
+  };
+}
+
+function spawned(input: SpawnSelfInput): SpawnedSelf {
+  const made = spawnSelf(input);
+  if (made.kind === 'ok') return made.value;
+  return {
+    done: Promise.resolve({ code: null, signal: SPAWN_FAILED, livedMs: 0 }),
+    term: () => undefined,
+  };
+}
+
+function nap(clock: Clock, ms: number, arrival: () => Promise<void>): Op<void> {
+  return any([
+    op('supervisor-timer')(async (ctx) => clock.sleep(ms, { signal: ctx.signal })),
+    op('supervisor-arrival')(async (ctx) => {
+      await Promise.race([
+        arrival(),
+        new Promise<void>((resolve) => {
+          if (ctx.signal.aborted) resolve();
+          ctx.signal.addEventListener(
+            'abort',
+            () => {
+              resolve();
+            },
+            { once: true },
+          );
+        }),
+      ]);
+    }),
+  ]);
+}
+
+function restartLine(detail: Readonly<Record<string, JSONValue>>): string {
+  const code = typeof detail['code'] === 'number' ? String(detail['code']) : 'none';
+  const signal = typeof detail['signal'] === 'string' ? detail['signal'] : 'none';
+  const seconds = typeof detail['waitMs'] === 'number' ? Math.round(detail['waitMs'] / 1000) : 0;
+  return `contribute: the runner ended (code ${code}, signal ${signal}); it starts again in ${String(seconds)} s`;
+}
+
+export function supervisorEntry(input: SupervisorEntryInput): Op<number, ContributeExit> {
+  return op<{ errors: ContributeExit }>('supervisor-entry')(async (ctx) => {
+    const spawn = input.spawn ?? spawned;
+    const current: { child: SpawnedSelf | undefined } = { child: undefined };
+    const signals = listenSupervisorSignals(input.target, () => {
+      current.child?.term();
+    });
+    try {
+      const code = await ctx.use(
+        supervise({
+          ...(input.beforeStart === undefined ? {} : { beforeStart: input.beforeStart }),
+          start: (restart) =>
+            op('supervisor-child')(async (): Promise<ChildEnd> => {
+              const child = spawn({
+                args: childArgs(input.args, restart),
+                env: childEnvOf(input.env, restart),
+                ...(input.entry === undefined ? {} : { entry: input.entry }),
+              });
+              current.child = child;
+              try {
+                return await child.done;
+              } finally {
+                current.child = undefined;
+              }
+            }),
+          sleep: (ms) => nap(input.clock, ms, signals.arrival),
+          personStopped: signals.personStopped,
+          event: (name, detail) => {
+            input.event(name, detail);
+            if (name === 'supervisor-restart') input.say(restartLine(detail));
+          },
+        }),
+      );
+      return code === 0 ? 0 : ctx.fail(new ContributeExit({ code, line: '' }));
+    } finally {
+      signals.close();
+    }
+  });
+}

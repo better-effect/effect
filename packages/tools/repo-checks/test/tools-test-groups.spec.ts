@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { globSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,17 +11,28 @@ const SPEC_FOLDERS: readonly string[] = ['scripts/test', 'lint-fixtures/test'];
 const GROUP_PREFIX = 'test-';
 const RUN_PREFIX = 'rstest run ';
 const FILTER_PATTERN = /^(?:scripts|lint-fixtures)\/test\/[\w./-]*$/u;
-const AI_SDLC_TOOLS = path.resolve(TOOLS_ROOT, '../packages/ai-sdlc/tools');
-const AI_SDLC_SUITES: readonly string[] = [
-  'layout',
-  'm2',
+const SUPPORT = path.resolve(TOOLS_ROOT, '../ze-factory/support');
+const PICK = path.join(SUPPORT, 'pick');
+const PROCESS_DOCS = path.join(SUPPORT, 'process-docs');
+const PICK_SUITES: readonly string[] = [
+  'model-family',
   'pick',
+  'pick-approved',
+  'pick-board',
+  'pick-board-speed',
   'pick-cache',
   'pick-categories',
+  'pick-decisions',
+  'pick-details-fresh',
   'pick-gh',
-  'process-doc',
-  'process-trace',
+  'pick-ownership',
+  'pick-vendors',
+  'pick-verdicts',
+  'pick-warm',
+  'pickable-in',
+  'workflows',
 ];
+const PROCESS_DOCS_SUITES: readonly string[] = ['m2', 'process-doc', 'process-trace'];
 
 type JSONValue = Readonly<Record<string, unknown>>;
 type Groups = ReadonlyMap<string, readonly string[]>;
@@ -196,12 +208,11 @@ interface SuiteConfig {
   readonly exclude?: unknown;
 }
 
-async function readAISdlcConfig(): Promise<SuiteConfig> {
-  const url = pathToFileURL(path.join(AI_SDLC_TOOLS, 'rstest.config.ts')).href;
+async function readSuiteConfig(folder: string): Promise<SuiteConfig> {
+  const url = pathToFileURL(path.join(folder, 'rstest.config.ts')).href;
   const loaded: unknown = await import(url);
   const config = isRecord(loaded) ? loaded['default'] : undefined;
-  if (!isRecord(config))
-    assert.fail('packages/ai-sdlc/tools/rstest.config.ts has no default config');
+  if (!isRecord(config)) assert.fail(`${folder}/rstest.config.ts has no default config`);
   const include = config['include'];
   return {
     include: Array.isArray(include) ? include.filter((item) => typeof item === 'string') : [],
@@ -214,26 +225,42 @@ function readJSON(file: string): unknown {
 }
 
 describe('[tools-test-groups] the AI SDLC tool suites and commands outside tools', () => {
-  it('[TG-11] the rstest config of packages/ai-sdlc/tools discovers its eight suites', async () => {
-    const aiSdlcConfig = await readAISdlcConfig();
-    expect(aiSdlcConfig.exclude).toBeUndefined();
-    const found = (aiSdlcConfig.include ?? []).flatMap((pattern) =>
-      globSync(pattern, { cwd: AI_SDLC_TOOLS }),
-    );
-    const suites = [...new Set(found.map((file) => path.basename(file, '.spec.ts')))].toSorted();
-    expect(suites).toStrictEqual(AI_SDLC_SUITES);
+  it('[TG-11] the rstest configs of pick and process-docs discover their own suites and exclude nothing', async () => {
+    const suitesOf = async (folder: string): Promise<readonly string[]> => {
+      const config = await readSuiteConfig(folder);
+      expect(config.exclude).toBeUndefined();
+      const found = (config.include ?? []).flatMap((pattern) => globSync(pattern, { cwd: folder }));
+      return [...new Set(found.map((file) => path.basename(file, '.spec.ts')))].toSorted();
+    };
+    expect(await suitesOf(PICK)).toStrictEqual(PICK_SUITES);
+    expect(await suitesOf(PROCESS_DOCS)).toStrictEqual(PROCESS_DOCS_SUITES);
   });
 
   it('[TG-12] the Nx names of pick and process-docs and the wrappers tools:process-docs and tools:process-trace stay', () => {
-    expect(readJSON(path.join(AI_SDLC_TOOLS, 'pick/project.json'))).toMatchObject({
+    expect(readJSON(path.join(PICK, 'project.json'))).toMatchObject({
       name: 'tools-pick',
     });
-    expect(readJSON(path.join(AI_SDLC_TOOLS, 'process-docs/project.json'))).toMatchObject({
+    expect(readJSON(path.join(PROCESS_DOCS, 'project.json'))).toMatchObject({
       name: 'tools-process-docs',
     });
     expect(optionOf(targets['process-docs'], 'command')).toBe('nx run tools-process-docs:run');
     expect(optionOf(targets['process-trace'], 'command')).toBe(
       'nx run tools-process-docs:trace --logs={args.logs}',
     );
+  });
+
+  it('[TG-13] no tracked file stays at the old folders of the moved packages, so a stale copy cannot register a package again', () => {
+    const listed = spawnSync(
+      'git',
+      [
+        'ls-files',
+        'packages/ai-sdlc',
+        'packages/tools/otel-report',
+        'packages/tools/worker-report',
+      ],
+      { cwd: path.resolve(TOOLS_ROOT, '..'), encoding: 'utf8' },
+    );
+    expect(listed.status).toBe(0);
+    expect(listed.stdout.trim()).toBe('');
   });
 });

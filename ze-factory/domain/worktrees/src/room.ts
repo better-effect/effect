@@ -1,0 +1,180 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { attemptGit } from '@better-effect/zf-model';
+import type { SerialLock, StateError } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
+import { isBuildDaemon } from './daemon.ts';
+import { workIgnored } from './ignored.ts';
+import { hiddenReason } from './scratch-keep.ts';
+import { MAIN_REF, scratchRootOf } from './worktree-plan.ts';
+
+export const ROOM_FOLDER = 'room';
+
+export interface RoomOwner {
+  readonly runID: string;
+  readonly instance: string;
+}
+export interface RoomInput extends RoomOwner {
+  readonly path: string;
+}
+export type RoomMade =
+  | { readonly kind: 'made' | 'reused'; readonly path: string }
+  | { readonly kind: 'failed'; readonly detail: string };
+export type RoomRemoved =
+  | { readonly kind: 'removed' }
+  | { readonly kind: 'kept'; readonly reason: string };
+
+export type RoomVerdict = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+type Verdict = RoomVerdict;
+
+export const ROOM_PASSED: RoomVerdict = Object.freeze({ ok: true });
+const PASSED = ROOM_PASSED;
+
+export function roomPathOf(mainClone: string, worktreesFolder: string, runID: string): string {
+  return `${scratchRootOf(mainClone, worktreesFolder, runID)}/${ROOM_FOLDER}`;
+}
+
+function refused(reason: string): Verdict {
+  return { ok: false, reason };
+}
+
+function quoted(value: string | undefined): string {
+  return value === undefined ? 'missing' : `"${value}"`;
+}
+
+export function ownerOfRoom(git: GitPort, path: string, owner: RoomOwner): Op<Verdict> {
+  return op('check-room-owner')(async (ctx) => {
+    const mark = await ctx.use(attemptGit(git.readWorktreeMark(path)));
+    if (!mark.ok) return refused(`the mark of the room ${path} cannot be read: ${mark.detail}`);
+    if (mark.value !== owner.runID) {
+      return refused(`the mark of the room ${path} is ${quoted(mark.value)}, not this run`);
+    }
+    const instance = await ctx.use(attemptGit(git.readWorktreeInstance(path)));
+    if (!instance.ok) {
+      return refused(`the instance of the room ${path} cannot be read: ${instance.detail}`);
+    }
+    if (instance.value !== owner.instance) {
+      return refused(
+        `the instance of the room ${path} is ${quoted(instance.value)}, not this runner`,
+      );
+    }
+    return PASSED;
+  });
+}
+
+function reuseOrRefuse(git: GitPort, input: RoomInput): Op<RoomMade> {
+  return op('reuse-room')(async (ctx) => {
+    const owned = await ctx.use(ownerOfRoom(git, input.path, input));
+    return owned.ok
+      ? { kind: 'reused', path: input.path }
+      : { kind: 'failed', detail: owned.reason };
+  });
+}
+
+function addRoom(git: GitPort, lock: SerialLock, input: RoomInput): Op<RoomMade, StateError> {
+  return op<{ errors: StateError }>('add-room')(async (ctx) => {
+    const { path } = input;
+    const added = await ctx.use(
+      attemptGit(lock.run(git.addWorktree({ kind: 'detached', path, commitish: MAIN_REF }))),
+    );
+    if (!added.ok) return { kind: 'failed', detail: added.detail };
+    const marked = await ctx.use(attemptGit(git.markWorktree(path, input.runID, input.instance)));
+    if (marked.ok) return { kind: 'made', path };
+    const undone = await ctx.use(attemptGit(lock.run(git.removeWorktree(path, false))));
+    return {
+      kind: 'failed',
+      detail: undone.ok
+        ? marked.detail
+        : `${marked.detail}; the fresh room was not removed: ${undone.detail}`,
+    };
+  });
+}
+
+export function makeRoom(
+  git: GitPort,
+  lock: SerialLock,
+  input: RoomInput,
+): Op<RoomMade, StateError> {
+  return op<{ errors: StateError }>('make-room')(async (ctx) => {
+    const trees = await ctx.use(attemptGit(git.worktrees()));
+    if (!trees.ok) return { kind: 'failed', detail: trees.detail };
+    if (trees.value.some((tree) => tree.path === input.path)) {
+      return ctx.use(reuseOrRefuse(git, input));
+    }
+    return ctx.use(addRoom(git, lock, input));
+  });
+}
+
+export function processesOfRoom(git: GitPort, path: string): Op<Verdict> {
+  return op('check-room-processes')(async (ctx) => {
+    const listed = await ctx.use(attemptGit(git.processesIn(path)));
+    if (!listed.ok) {
+      return refused(`the processes of the room ${path} cannot be listed: ${listed.detail}`);
+    }
+    const first = listed.value.find((entry) => !isBuildDaemon(entry.command, path));
+    return first === undefined
+      ? PASSED
+      : refused(`process ${String(first.pid)} ${first.command} still works in the room ${path}`);
+  });
+}
+
+export function changesOfRoom(git: GitPort, path: string): Op<Verdict> {
+  return op('check-room-changes')(async (ctx) => {
+    const dirty = await ctx.use(attemptGit(git.status(path)));
+    if (!dirty.ok) return refused(`the status of the room ${path} cannot be read: ${dirty.detail}`);
+    if (dirty.value.length > 0) {
+      return refused(`the room ${path} holds ${String(dirty.value.length)} changed paths`);
+    }
+    const hidden = await ctx.use(hiddenReason(git, path));
+    if (hidden !== undefined) return refused(hidden);
+    const ignored = await ctx.use(attemptGit(git.ignored(path)));
+    if (!ignored.ok) {
+      return refused(`the ignored files of the room ${path} cannot be read: ${ignored.detail}`);
+    }
+    const work = workIgnored(ignored.value);
+    return work.length === 0
+      ? PASSED
+      : refused(`the room ${path} holds ${String(work.length)} ignored work paths`);
+  });
+}
+
+function commitsOfRoom(git: GitPort, path: string): Op<Verdict> {
+  return op('check-room-commits')(async (ctx) => {
+    const own = await ctx.use(attemptGit(git.countCommits(path, `${MAIN_REF}..HEAD`)));
+    if (!own.ok) return refused(`the commits of the room ${path} cannot be counted: ${own.detail}`);
+    return own.value === 0
+      ? PASSED
+      : refused(`the room ${path} holds ${String(own.value)} commits that ${MAIN_REF} lacks`);
+  });
+}
+
+function verdictOfRoom(git: GitPort, path: string, owner: RoomOwner): Op<Verdict> {
+  return op('check-room-before-removal')(async (ctx) => {
+    for (const check of [
+      ownerOfRoom(git, path, owner),
+      commitsOfRoom(git, path),
+      changesOfRoom(git, path),
+      processesOfRoom(git, path),
+    ]) {
+      const verdict = await ctx.use(check);
+      if (!verdict.ok) return verdict;
+    }
+    return PASSED;
+  });
+}
+
+export function removeRoom(
+  git: GitPort,
+  lock: SerialLock,
+  path: string,
+  owner: RoomOwner,
+): Op<RoomRemoved, StateError> {
+  return op<{ errors: StateError }>('remove-room')(async (ctx) => {
+    const verdict = await ctx.use(verdictOfRoom(git, path, owner));
+    if (!verdict.ok) return { kind: 'kept', reason: verdict.reason };
+    const removed = await ctx.use(attemptGit(lock.run(git.removeWorktree(path, false))));
+    return removed.ok
+      ? { kind: 'removed' }
+      : { kind: 'kept', reason: `the room ${path} was not removed: ${removed.detail}` };
+  });
+}

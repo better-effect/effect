@@ -1,0 +1,8 @@
+import type { Op } from '@better-effect/kernel';
+import type { TrackerError } from '@better-effect/zf-model';
+
+export interface ClaimRefsPort {
+  claimRefs: () => Op<readonly string[], TrackerError>;
+  createRef: (ref: string, sha: string) => Op<'created' | 'exists', TrackerError>;
+  deleteRef: (ref: string) => Op<'deleted' | 'gone', TrackerError>;
+}
