@@ -120,6 +120,8 @@ function listSkip(line: Pick, slot: SlotRecord, state: DirectorState): Skip | un
     : undefined;
 }
 
+export const RESERVED = 'checked by another slot in this tick';
+
 export function cheapSkip(
   line: Pick,
   slot: SlotRecord,
@@ -128,7 +130,7 @@ export function cheapSkip(
   window: FailureWindow,
 ): Skip | undefined {
   if (reserved.has(line.number)) {
-    return skipOf('live-claim', 'checked by another slot in this tick');
+    return skipOf('live-claim', RESERVED);
   }
   return listSkip(line, slot, state) ?? cooldownSkip(line, state, window) ?? prsSkip(line, state);
 }

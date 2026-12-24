@@ -32,6 +32,7 @@ import {
 import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 
+export const NOT_FRESH = 'not pickable on fresh data';
 export const HANDOFF_WAIT_MS = 60_000;
 export const RELEASED_REF_WAIT_MS = 60_000;
 export const STAGE_PREFIX = 'stage:';
@@ -270,7 +271,7 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
         kind: 'skip',
         scope: 'worker',
         code: 'not-pickable',
-        why: 'not pickable on fresh data',
+        why: NOT_FRESH,
       };
     }
     const may = mayWork(eligibilityView(input.snapshot), input.worker, state, input.policy);

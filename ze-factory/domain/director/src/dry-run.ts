@@ -52,7 +52,7 @@ function pickFor(
         read.board,
         workerOfPlan(slot, plan),
         read.details,
-        PICK_LIMIT,
+        PICK_LIMIT + reserved.size,
         undefined,
         undefined,
         {

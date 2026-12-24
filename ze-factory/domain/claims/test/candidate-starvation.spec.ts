@@ -1,0 +1,179 @@
+import { describe, expect, it } from '@rstest/core';
+import { map } from '@better-effect/core';
+import { panic } from '@better-effect/kernel';
+import { PICK_LIMIT } from '@better-effect/tools-pick';
+import { PICK_WAIT_MS, isoOf } from '@better-effect/zf-model';
+import type { Cooldown, SlotRecord } from '@better-effect/zf-model';
+import { REFUSAL_KEEP_MS } from '../src/candidate-refusals.ts';
+import { claimForFreeSlots } from '../src/candidates.ts';
+import type { ClaimTick } from '../src/claim-types.ts';
+import { comment } from '../src/testkit/claim-rig.ts';
+import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
+import type { CandidateRig } from '../src/testkit/candidate-rig.ts';
+import {
+  SAMPLE_SLOT,
+  SAMPLE_TIME,
+  sampleRun,
+  sampleSlot,
+  sampleState,
+} from '@better-effect/zf-testkit';
+
+const FREE_SLOTS = 12;
+const HELD = 7;
+const UNTIL = isoOf(SAMPLE_TIME + 1_800_000);
+const NO_WORKER = 'author marker without a worker id';
+
+function slotsOf(count: number): readonly SlotRecord[] {
+  return Array.from({ length: count }, (_, index) => {
+    const name = `mbp-worker-${String(index + 1)}`;
+    return sampleSlot({
+      slot: name,
+      agentId: `octo/mbp/${name}`,
+      terminal: { name, address: `t${String(index + 1)}` },
+    });
+  });
+}
+
+function numbersFrom(first: number, count: number): readonly number[] {
+  return Array.from({ length: count }, (_, index) => first + index);
+}
+
+function coolingOf(numbers: readonly number[]): Cooldown[] {
+  return numbers.map((issue) => ({ issue, until: UNTIL, why: 'failed', failures: 1 }));
+}
+
+function starved(
+  cooling: readonly number[],
+  open: readonly number[],
+  free = FREE_SLOTS,
+): CandidateRig {
+  const holder = sampleSlot({
+    slot: 'mbp-worker-90',
+    agentId: 'octo/mbp/mbp-worker-90',
+    phase: 'running',
+    run: sampleRun({ issue: HELD }),
+  });
+  const numbers = [HELD, ...cooling, ...open];
+  return candidateRig({
+    state: sampleState({ slots: [holder, ...slotsOf(free)], cooldowns: coolingOf(cooling) }),
+    numbers,
+    issues: numbers.map((number) => redIssue(number)),
+  });
+}
+
+async function tick(r: CandidateRig): Promise<ClaimTick> {
+  const result = await claimForFreeSlots(r.ports, { now: r.clock.now(), exclude: [] })({});
+  if (result.kind !== 'ok')
+    return panic(new Error(`claimForFreeSlots did not return: ${result.kind}`));
+  return result.value;
+}
+
+function detailsOf(r: CandidateRig, event: string): readonly unknown[] {
+  return r.log.events.filter((each) => each.event === event).map((each) => each.detail);
+}
+
+function claimedBy(result: ClaimTick): readonly number[] {
+  return result.claimed.map((claimed) => claimed.issue).toSorted((a, b) => a - b);
+}
+
+function stamped(r: CandidateRig, stamp: { at: string }): CandidateRig {
+  const { source } = r.ports;
+  const board: typeof source.board = (now) =>
+    map(source.board(now), (read) => ({
+      ...read,
+      board: {
+        ...read.board,
+        issues: read.board.issues.map((issue) => ({ ...issue, updatedAt: stamp.at })),
+      },
+    }));
+  return { ...r, ports: { ...r.ports, source: { board } } };
+}
+
+function unclearGreen(): CandidateRig {
+  return candidateRig({
+    issues: [redIssue(HELD, ['stage:green'])],
+    comments: { [HELD]: [comment(1, '2026-12-18T09:00:00Z', 'RED READY round=1 sha=abc')] },
+  });
+}
+
+function issueReads(r: CandidateRig): number {
+  return r.tracker.calls.filter((call) => call.method === 'issue').length;
+}
+
+async function nextPass(r: CandidateRig, ms = PICK_WAIT_MS + 1): Promise<ClaimTick> {
+  await r.clock.advance(ms);
+  return tick(r);
+}
+
+describe('candidate starvation: unit tests generated from this BDD description: Given free slots and a pick list whose first lines are held by a slot or in their cooldown, When claimForFreeSlots runs, Then each free slot claims its own line behind them, also when the usable lines stand behind the first page of the list; a slot that ends its pick with nothing writes one event with the count of the lines and the count of each skip code; the same skip of an item is written once; and a refusal that only a change of the item can lift is kept until the item changes or its time ends, and is told once to a person', () => {
+  it('[ADCA-108] twelve free slots behind one held item and two items in their cooldown claim twelve different items in one tick (valid)', async () => {
+    const open = numbersFrom(10, FREE_SLOTS);
+    const r = starved([8, 9], open);
+    const result = await tick(r);
+    expect(claimedBy(result)).toStrictEqual(open);
+    expect(new Set(result.claimed.map((claimed) => claimed.slot)).size).toBe(FREE_SLOTS);
+    expect(result.idle).toStrictEqual([]);
+    expect(detailsOf(r, 'pick-empty')).toStrictEqual([]);
+  });
+
+  it('[ADCA-109] the usable lines behind a whole page of items in their cooldown are found in the same tick (valid)', async () => {
+    const cooling = numbersFrom(100, PICK_LIMIT * 2 + 5);
+    const open = numbersFrom(200, 3);
+    const result = await tick(starved(cooling, open, 3));
+    expect(claimedBy(result)).toStrictEqual(open);
+    expect(result.idle).toStrictEqual([]);
+  });
+
+  it('[ADCA-110] a slot with no usable line writes one pick-empty event with the count of the lines and of each code, and each skip is written once for all slots and ticks (invalid)', async () => {
+    const r = starved([8, 9], [], 2);
+    const first = await tick(r);
+    expect(first.idle).toHaveLength(2);
+    const empty = { lines: 3, skips: { 'live-claim': 1, cooldown: 2 } };
+    expect(detailsOf(r, 'pick-empty')).toStrictEqual([empty, empty]);
+    await nextPass(r);
+    expect(detailsOf(r, 'pick-empty')).toHaveLength(4);
+    expect(detailsOf(r, 'line-skipped')).toHaveLength(3);
+  });
+
+  it('[ADCA-111] an empty list gives one pick-empty event with no line and the code empty-list (exceptional)', async () => {
+    const r = candidateRig({ numbers: [] });
+    await tick(r);
+    expect(detailsOf(r, 'pick-empty')).toStrictEqual([{ lines: 0, skips: { 'empty-list': 1 } }]);
+  });
+
+  it('[ADCA-112] a refusal that the markers of the item cause is not read again while the item is unchanged, and it is told to a person once (valid)', async () => {
+    const r = stamped(unclearGreen(), { at: 'one' });
+    expect((await tick(r)).idle).toStrictEqual([SAMPLE_SLOT]);
+    const reads = issueReads(r);
+    expect(reads).toBeGreaterThan(0);
+    await nextPass(r);
+    expect(issueReads(r)).toBe(reads);
+    expect(r.memory.passes.get(SAMPLE_SLOT)?.skips).toStrictEqual(new Map([['unknown', 1]]));
+    expect(detailsOf(r, 'line-unclear')).toStrictEqual([
+      { issue: HELD, state: 'green', why: NO_WORKER },
+    ]);
+  });
+
+  it('[ADCA-113] a kept refusal ends when the item changes and when its time ends (invalid)', async () => {
+    const stamp = { at: 'one' };
+    const r = stamped(unclearGreen(), stamp);
+    await tick(r);
+    const reads = issueReads(r);
+    stamp.at = 'two';
+    await nextPass(r);
+    expect(issueReads(r)).toBeGreaterThan(reads);
+    const again = issueReads(r);
+    await nextPass(r, REFUSAL_KEEP_MS);
+    expect(issueReads(r)).toBeGreaterThan(again);
+    expect(detailsOf(r, 'line-unclear')).toHaveLength(1);
+  });
+
+  it('[ADCA-114] a refusal on a board with no change time is never kept (exceptional)', async () => {
+    const r = unclearGreen();
+    await tick(r);
+    expect(r.memory.refusals.size).toBe(0);
+    const reads = issueReads(r);
+    await nextPass(r);
+    expect(issueReads(r)).toBeGreaterThan(reads);
+  });
+});

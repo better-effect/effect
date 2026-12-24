@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/kernel';
-import { PickError } from '@better-effect/tools-pick';
+import { PICK_LIMIT, PickError } from '@better-effect/tools-pick';
 import type { GhFailure } from '@better-effect/tools-pick';
 import { DRY_RUN_HEAD, runDryRun } from '../src/dry-run.ts';
 import type { DirectorEnd, LoopDeps } from '../src/loop-context.ts';
@@ -114,6 +114,16 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
     const vendorPolicy = { ...sampleVendorPolicy(), sameVendorReviewers: ['claude'] };
     const open = await dry(rig.ports.source, { vendorPolicy });
     expect(open.end?.lines.join('\n')).toContain('would take #7 (plan-review)');
+  });
+
+  it('[ADDR-15] more slots than one page of the pick each name their own item (valid)', async () => {
+    const numbers = Array.from({ length: PICK_LIMIT + 2 }, (_, index) => index + 1);
+    const rig = candidateRig({ issues: numbers.map((number) => redIssue(number)), numbers });
+    const answer = sampleAnswer({
+      lines: [{ harness: 'claude', model: SAMPLE_MODEL, workers: numbers.length }],
+    });
+    const { end } = await dry(rig.ports.source, { answer });
+    expect(end?.lines.filter((line) => line.includes('would take'))).toHaveLength(numbers.length);
   });
 
   it('[ADDR-11] a decide line goes to a slot whose model is not listed in decide.excludedModels, and the slot of a listed model has nothing to take (valid, invalid)', async () => {
