@@ -2,7 +2,8 @@ import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { countAddedLines } from '../pr-size.ts';
+import { countAddedLines, isExempt, labelsOf } from '../pr-size.ts';
+import type { PrIdentity } from '../pr-size.ts';
 import { fixtureGit } from '@better-effect/tools-test-support/isolated-git';
 import {
   BODY_LINES,
@@ -106,6 +107,71 @@ describe('[pr-size] added lines', () => {
     );
 
     expect([...counted]).toEqual([['src/a.ts', 4]]);
+  });
+});
+
+describe('[pr-size] the label that lifts the limit: Given a pull request above the hard limit, When its labels hold epic-merge, Then the gate passes and names the label, and any other label list keeps the limit. These tests are generated from this BDD description.', () => {
+  it('[PS-30] valid: 2001 added lines pass with the label and the output names the count and the label', () => {
+    const outcome = run(added(2001), { PR_SIZE_LABELS: 'stage:code-review,epic-merge' });
+
+    expect(outcome.output).toContain(
+      'pr-size: 2001 added lines; the label epic-merge lifts the limit of 2000 for this pull request',
+    );
+    expect(outcome.status, outcome.output).toBe(0);
+  });
+
+  it('[PS-31] invalid: 2001 added lines fail with other labels, with a label that only contains the name and with no label', () => {
+    for (const labels of ['stage:code-review', 'not-epic-merge,epic-merge-2', '']) {
+      const outcome = run(added(2001), { PR_SIZE_LABELS: labels });
+
+      expect(outcome.output, labels).toContain('is above the limit of 2000');
+      expect(outcome.status, outcome.output).toBe(1);
+    }
+  });
+
+  it('[PS-32] exceptional: a missing label list is no label, spaces around a name are ignored, and a small pull request keeps its ordinary line', () => {
+    expect(isExempt('')).toBe(false);
+    expect(isExempt(' epic-merge , other')).toBe(true);
+    expect(isExempt('EPIC-MERGE')).toBe(false);
+    const small = run(added(10), { PR_SIZE_LABELS: 'epic-merge' });
+    expect(small.output).toContain('pr-size: 10 added lines (limit 2000');
+    expect(small.status, small.output).toBe(0);
+  });
+
+  it('[PS-34] valid: with no label variable the labels come from the reader, asked for the repository and the number of the pull request', () => {
+    const asked: string[] = [];
+    const read = (name: string, pr: number): string => {
+      asked.push(`${name}#${String(pr)}`);
+      return 'epic-merge';
+    };
+    const identity: PrIdentity = { pr: 3574, queue: true, note: undefined };
+
+    expect(labelsOf({ GITHUB_REPOSITORY: 'better-effect/effect' }, identity, read)).toBe(
+      'epic-merge',
+    );
+    expect(asked).toEqual(['better-effect/effect#3574']);
+  });
+
+  it('[PS-35] invalid: no pull request number or a repository name that is not owner/name asks no reader and gives no label', () => {
+    const read = (): string => 'epic-merge';
+    const known: PrIdentity = { pr: 3574, queue: false, note: undefined };
+    const unknown: PrIdentity = { pr: undefined, queue: false, note: 'none' };
+
+    expect(labelsOf({ GITHUB_REPOSITORY: 'better-effect/effect' }, unknown, read)).toBe('');
+    expect(labelsOf({ GITHUB_REPOSITORY: '../x y' }, known, read)).toBe('');
+    expect(labelsOf({}, known, read)).toBe('');
+  });
+
+  it('[PS-36] exceptional: a given label variable wins over the reader, and 2001 lines with no variable and no pull request keep the limit', () => {
+    const read = (): string => 'epic-merge';
+    const known: PrIdentity = { pr: 3574, queue: false, note: undefined };
+
+    expect(
+      labelsOf({ GITHUB_REPOSITORY: 'better-effect/effect', PR_SIZE_LABELS: '' }, known, read),
+    ).toBe('');
+    const outcome = run(added(2001));
+    expect(outcome.output).toContain('is above the limit of 2000');
+    expect(outcome.status, outcome.output).toBe(1);
   });
 });
 

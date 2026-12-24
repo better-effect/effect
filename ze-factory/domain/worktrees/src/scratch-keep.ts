@@ -31,12 +31,26 @@ export function untrustedReason(git: GitPort, path: string): Op<string | undefin
   });
 }
 
+function nestedGitMessage(path: string, found: string): string {
+  return `${path} holds a path named .git at ${found}`;
+}
+
 export function nestedGitReason(git: GitPort, path: string): Op<string | undefined> {
   return op('scratch-nested-git-reason')(async (ctx) => {
     const found = await ctx.use(attemptGit(git.nestedGitPaths(path)));
     if (!found.ok) return `the folders of ${path} cannot be searched for a .git: ${found.detail}`;
     const first = found.value[0];
-    return first === undefined ? undefined : `${path} holds a path named .git at ${first}`;
+    return first === undefined ? undefined : nestedGitMessage(path, first);
+  });
+}
+
+export function stageFailedReason(git: GitPort, path: string, detail: string): Op<string> {
+  return op('scratch-stage-failed-reason')(async (ctx) => {
+    const found = await ctx.use(attemptGit(git.nestedGitPaths(path)));
+    const first = found.ok ? found.value[0] : undefined;
+    return first === undefined
+      ? `the changes of ${path} cannot be staged: ${detail}`
+      : nestedGitMessage(path, first);
   });
 }
 

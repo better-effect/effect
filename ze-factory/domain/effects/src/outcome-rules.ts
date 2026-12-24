@@ -180,30 +180,6 @@ function stayProblems(
   });
 }
 
-const OWNER_WAIT = 'wait:owner';
-const ASKING: readonly string[] = Object.freeze([
-  'question',
-  'needs-a-person',
-  'models-disagree',
-  'ready-for-owner-merge',
-]);
-const WAIT_WHY =
-  'add-label wait:owner needs a comment before it that asks the person, with the marker question, needs-a-person, models-disagree or ready-for-owner-merge. With no such comment nobody knows what to answer. When inputs/next-question.json holds an error, ask for your own issue again with the outcome needs-input: the runner then reads the number again. When the number still cannot be read, end as blocked with the cause and add no label';
-
-function waitProblems(effects: readonly ResultEffect[], done: number): readonly ResultProblem[] {
-  return effects.flatMap((effect, index) => {
-    const waits =
-      index >= done &&
-      effect.kind === 'add-label' &&
-      effect.label === OWNER_WAIT &&
-      effect.issue === undefined;
-    const asked = comments(effects.slice(0, index)).some(
-      (each) => each.effect.issue === undefined && ASKING.includes(each.effect.marker),
-    );
-    return waits && !asked ? [problem(`/effects/${String(index)}`, WAIT_WHY)] : [];
-  });
-}
-
 export function outcomeProblems(
   effects: readonly ResultEffect[],
   t: TransitionTable,
@@ -218,6 +194,5 @@ export function outcomeProblems(
     ...movesOf(effects, state, t),
     ...handsOnProblems(effects, r, state, t),
     ...stayProblems(effects, r, state, t),
-    ...waitProblems(effects, done),
   ];
 }

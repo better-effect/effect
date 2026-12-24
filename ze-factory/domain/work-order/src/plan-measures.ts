@@ -28,6 +28,7 @@ import {
 } from './measure-kit.ts';
 import type { MeasureReport } from './measure-kit.ts';
 import { prepareEnv } from '@better-effect/zf-worktrees';
+import { UNBUILT_TEXT } from './follow-up-text.ts';
 import { input } from './request-kinds.ts';
 import { roomScratchOf, wantsPrepare } from './room-scratch.ts';
 import { scratchOf } from './scratch-request.ts';
@@ -187,7 +188,7 @@ function changedLint(
 }
 
 function builtOf(prepared: boolean): string {
-  return prepared ? 'installed and built' : 'not installed and not built';
+  return prepared ? 'installed and built' : UNBUILT_TEXT;
 }
 
 interface ScratchFacts {
