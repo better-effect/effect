@@ -110,6 +110,7 @@ function ranFor(w: Watched, ask: SessionCheckAsk): Op<SessionCheckRun> {
       },
       droppedText: DROPPED_TEXT,
       changes: (tree) => c.git.strayStatus(tree),
+      gitDir: (tree) => c.git.adminDir(tree),
     },
     w.tree,
     ask,

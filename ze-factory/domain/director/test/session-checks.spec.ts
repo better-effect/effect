@@ -10,6 +10,7 @@ import {
 import type { RunRecord, SlotRecord, WorktreeRecord } from '@better-effect/zf-model';
 import type { Exec, ExecInput, LaneGroup } from '@better-effect/zf-ports';
 import { memoryLanes } from '@better-effect/zf-heavy-queue';
+import { GRAPH_FILE } from '@better-effect/zf-gates';
 import { patchSlot } from '@better-effect/zf-state';
 import {
   SAMPLE_RUN_DIR,
@@ -43,6 +44,11 @@ const WORKTREE: WorktreeRecord = {
   detached: false,
   scratch: false,
 };
+const GRAPH = JSON.stringify({
+  nodes: {
+    tools: { data: { targets: { 'changed-lint': { options: { command: 'node check/x.ts' } } } } },
+  },
+});
 const CHANGED = '{"target":"changed-lint"}';
 
 interface World {
@@ -125,6 +131,7 @@ function worldOf(seed: Seed = {}): World {
       steps.sessionChecks?.();
     },
     ask: async (check, text) => {
+      await run(base.files.runs.write(base.plan.mainClone, GRAPH_FILE, GRAPH));
       await run(base.files.runs.write(SAMPLE_RUN_DIR, sessionCheckFiles(check).request, text));
     },
     verdictOf: (check) => {
@@ -150,7 +157,7 @@ describe('session checks of the director: unit tests generated from this BDD des
     await polls(world.base.clock);
     await moveOn(world);
     await polls(world.base.clock);
-    expect(world.calls.map((call) => [call.command, call.cwd])).toStrictEqual([['pnpm', TREE]]);
+    expect(world.calls.map((call) => [call.command, call.cwd])).toStrictEqual([['node', TREE]]);
     expect(world.groups).toStrictEqual(['check']);
     expect(world.verdictOf(1)).toBe('pass');
     const log = world.base.files.runFiles()[`${SAMPLE_RUN_DIR}/${sessionCheckFiles(1).log}`];

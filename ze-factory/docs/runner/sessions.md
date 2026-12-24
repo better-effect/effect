@@ -130,6 +130,14 @@ Only the plugin of a host names that host. The domain packages and the command l
 
 The kit is `hostContractCases` in `ze-factory/contracts/session-host/src/testkit/cases.ts`. It has fourteen cases. They open, reuse, label, place, send, read and probe a terminal. They also check an unknown terminal, a terminal that the runner does not own, a taken name, a broken transport, a malformed reply, a missing host and a terminal of another runner instance. The in-memory fake is `fakeSessionHost` in `ze-factory/support/testkit/src/fake-session-host.ts`. The fake lives in the testkit package, so the contract package depends on no support package. The registry runs the kit for each registered host.
 
+## What a session check executes
+
+With `sessionChecks.enabled`, the director runs a typecheck, a lint or a changed-lint on the worktree while the session still edits it. The details are in [work-order.md](work-order.md).
+
+- No code of the worktree runs. The programs, the scripts, the configs and the lint plugins come from the main clone, so an edit of `tools/`, of a lint rule or of `node_modules` in the worktree is not executed.
+- The programs read the sources, the `tsconfig` files and the types of the worktree. The typecheck writes its output where the `tsconfig` and the links of the worktree lead.
+- The refusal of a change to a config file is no security boundary, because the session can edit the file after the look. The boundary is the origin of the code. It holds only while the session cannot write into the main clone.
+
 ## The action that stops a run
 
 - `stop-run`: `hc interrupt <slot>` A form for a person. The runner never interrupts a harness: it ends it by its exit keys.
