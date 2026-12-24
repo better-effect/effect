@@ -75,30 +75,52 @@ describe('finish retry: unit tests generated from this BDD description: Given a 
     await driven.until(() => driven.end() !== undefined);
   });
 
-  it('[ADFW-05] a wait ends early when the beat reads the owner again after it was unknown, once, and a beat that saw the owner all the time ends no wait (valid, invalid)', () => {
+  it('[ADFW-05] a wait ends early when the beat reads the owner again after it was unknown, once and not before 30 seconds of the wait, and a beat that saw the owner all the time ends no wait (valid, invalid, boundary)', () => {
     const memory = newMemory();
     const beat = beatOf(memory, 'unknown');
     noteFinishWait(memory, SLOT, 0);
-    expect(finishWaitOver(memory, SLOT, SECOND)).toBe(false);
+    noteFinishWait(memory, SLOT, 30 * SECOND);
+    expect(finishWaitOver(memory, SLOT, 31 * SECOND)).toBe(false);
     beat.status = 'verified';
-    expect(finishWokenBy(memory, SLOT, SECOND)).toBe('own');
-    expect(finishWaitOver(memory, SLOT, SECOND)).toBe(true);
-    noteFinishWait(memory, SLOT, SECOND);
-    expect(finishWokenBy(memory, SLOT, 2 * SECOND)).toBeUndefined();
-    expect(finishWaitOver(memory, SLOT, 2 * SECOND)).toBe(false);
+    expect(finishWokenBy(memory, SLOT, 60 * SECOND - 1)).toBeUndefined();
+    expect(finishWokenBy(memory, SLOT, 60 * SECOND)).toBe('own');
+    expect(finishWaitOver(memory, SLOT, 60 * SECOND)).toBe(true);
+    const steady = newMemory();
+    beatOf(steady, 'verified');
+    noteFinishWait(steady, SLOT, 0);
+    noteFinishWait(steady, SLOT, 30 * SECOND);
+    expect(finishWokenBy(steady, SLOT, 70 * SECOND)).toBeUndefined();
+    expect(finishWaitOver(steady, SLOT, 70 * SECOND)).toBe(false);
+  });
+
+  it('[ADFW-08] [regression] a beat that flaps between unknown and verified wakes one wait chain at most once: after the wake the waits run their full time, and a finish that answers anything else starts a new chain (invalid, valid)', () => {
+    const memory = newMemory();
+    const beat = beatOf(memory, 'unknown');
+    noteFinishWait(memory, SLOT, 0);
+    noteFinishWait(memory, SLOT, 30 * SECOND);
+    beat.status = 'verified';
+    expect(finishWokenBy(memory, SLOT, 61 * SECOND)).toBe('own');
     beat.status = 'unknown';
-    expect(finishWaitOver(memory, SLOT, 3 * SECOND)).toBe(false);
+    noteFinishWait(memory, SLOT, 61 * SECOND);
+    expect(memory.finishRetry.get(SLOT)?.woken).toBe(true);
     beat.status = 'verified';
-    expect(finishWaitOver(memory, SLOT, 4 * SECOND)).toBe(true);
+    expect(finishWokenBy(memory, SLOT, 100 * SECOND)).toBeUndefined();
+    expect(finishWaitOver(memory, SLOT, 61 * SECOND + 120 * SECOND - 1)).toBe(false);
+    expect(finishWaitOver(memory, SLOT, 61 * SECOND + 120 * SECOND)).toBe(true);
+    noteFinishWait(memory, SLOT, 181 * SECOND);
+    expect(memory.finishRetry.get(SLOT)?.woken).toBe(true);
+    clearFinishWait(memory, SLOT);
+    noteFinishWait(memory, SLOT, 200 * SECOND);
+    expect(memory.finishRetry.get(SLOT)?.woken).toBe(false);
   });
 
   it('[ADFW-06] a wait with a reset time of the tracker does not end before that time, also when the beat reads the owner again (invalid, boundary)', () => {
     const memory = newMemory();
     const beat = beatOf(memory, 'unknown');
-    noteFinishWait(memory, SLOT, 0, 20 * SECOND);
+    noteFinishWait(memory, SLOT, 0, 50 * SECOND);
     beat.status = 'verified';
-    expect(finishWaitOver(memory, SLOT, 20 * SECOND - 1)).toBe(false);
-    expect(finishWaitOver(memory, SLOT, 20 * SECOND)).toBe(true);
+    expect(finishWaitOver(memory, SLOT, 50 * SECOND - 1)).toBe(false);
+    expect(finishWaitOver(memory, SLOT, 50 * SECOND)).toBe(true);
   });
 
   it('[ADFW-07] a wait ends early when the beat finds the claim lost, and a slot with no beat waits its full time (exceptional, invalid)', () => {
@@ -107,9 +129,11 @@ describe('finish retry: unit tests generated from this BDD description: Given a 
     expect(finishWaitOver(memory, 'no-beat', 29 * SECOND)).toBe(false);
     const beat = beatOf(memory, 'verified');
     noteFinishWait(memory, SLOT, 0);
+    noteFinishWait(memory, SLOT, 30 * SECOND);
     beat.status = 'lost';
-    expect(finishWokenBy(memory, SLOT, SECOND)).toBe('lost');
-    expect(finishWokenBy(memory, SLOT, 30 * SECOND)).toBeUndefined();
-    expect(finishWaitOver(memory, SLOT, 30 * SECOND)).toBe(true);
+    expect(finishWokenBy(memory, SLOT, 59 * SECOND)).toBeUndefined();
+    expect(finishWokenBy(memory, SLOT, 60 * SECOND)).toBe('lost');
+    expect(finishWokenBy(memory, SLOT, 90 * SECOND)).toBeUndefined();
+    expect(finishWaitOver(memory, SLOT, 90 * SECOND)).toBe(true);
   });
 });

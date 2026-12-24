@@ -1313,8 +1313,10 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     ]);
   });
   it('[ADWO-116] a plan order whose entry file stands in the main clone gets brief.md in the run folder and names it; a plan order whose entry file cannot be read, and a red order, get no brief and the entry line of before (valid, invalid)', async () => {
-    const seeded = bed({ state: 'plan' });
-    seeded.files.texts.set('/main/ai-sdlc/routes/in-plan.md', '# Route: in plan\n');
+    const seeded = bed({
+      state: 'plan',
+      git: { files: { [`${'f'.repeat(40)}:ai-sdlc/routes/in-plan.md`]: '# Route: in plan\n' } },
+    });
     const out = valueOf(await run(prepareOrder(seeded.context, seeded.claimed)));
     expect(out.kind).toBe('ordered');
     const brief = seeded.files.texts.get(`${SAMPLE_RUN_DIR}/brief.md`) ?? '';

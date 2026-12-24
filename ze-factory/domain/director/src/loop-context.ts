@@ -196,6 +196,8 @@ export interface LoopMemory {
       readonly wait: number;
       readonly owner: 'own' | 'lost' | 'unknown';
       readonly notBefore: number;
+      readonly since: number;
+      readonly woken: boolean;
     }
   >;
   startCheckFailedAt: number | undefined;

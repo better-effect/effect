@@ -6,6 +6,7 @@ import type { FinishResult } from './finish-types.ts';
 
 const FIRST_WAIT_MS = 30_000;
 const LONGEST_WAIT_MS = 300_000;
+const WAKE_AFTER_MS = 30_000;
 
 export function noteFinishWait(
   memory: LoopMemory,
@@ -20,6 +21,8 @@ export function noteFinishWait(
     wait,
     owner: ownershipOf(memory, slot),
     notBefore: until ?? 0,
+    since: now,
+    woken: before !== undefined && (before.woken || now < before.at),
   });
 }
 
@@ -39,6 +42,7 @@ export function finishWokenBy(
     if (held.owner !== 'unknown') memory.finishRetry.set(slot, { ...held, owner });
     return undefined;
   }
+  if (held.woken || now - held.since < WAKE_AFTER_MS) return undefined;
   return owner === held.owner || now < held.notBefore ? undefined : owner;
 }
 

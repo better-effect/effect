@@ -43,7 +43,10 @@ const DIRECTOR_OWN_FILES: readonly string[] = Object.freeze([
 export interface WatchContext {
   readonly core: Pick<SessionHost, 'agent' | 'read' | 'keys' | 'label'>;
   readonly git: Pick<GitPort, 'head'>;
-  readonly files: Pick<RunFiles, 'readText' | 'readSafe' | 'newestChange' | 'appendText'>;
+  readonly files: Pick<
+    RunFiles,
+    'readText' | 'readSafe' | 'newestChange' | 'appendText' | 'modifiedAt'
+  >;
   readonly limits: Limits;
   readonly vendor: string;
   readonly log: Log;
@@ -74,6 +77,14 @@ export function resultStateOf(text: string | undefined, runID: string): ResultSt
   const found = parsed.value['runId'];
   if (!isString(found)) return 'unreadable';
   return found === runID ? 'this-run' : 'other-run';
+}
+
+function stampOf(context: WatchContext, file: string, read: SafeRead): Op<string, StateError> {
+  return op<{ errors: StateError }>('watch-result-stamp')(async (ctx) => {
+    const at = await ctx.use(context.files.modifiedAt(file));
+    const size = read.kind === 'text' ? String(read.size) : read.kind;
+    return `${size}:${String(at)}`;
+  });
 }
 
 function textOf(read: SafeRead): string | undefined {
@@ -113,16 +124,19 @@ export function readWatchFacts(
   return op<{ errors: StateError }>('read-watch-facts')(async (ctx) => {
     const agent = await ctx.use(agentViewOf(context, slot.agentName));
     const screen = await ctx.use(screenOf(context, slot.agentName));
-    const read = await ctx.use(
-      context.files.readSafe(path.join(slot.runDir, RUN_FILES.result), RESULT_FILE_MAX),
-    );
+    const file = path.join(slot.runDir, RUN_FILES.result);
+    const read = await ctx.use(context.files.readSafe(file, RESULT_FILE_MAX));
+    const result =
+      read.kind === 'refused' ? 'unreadable' : resultStateOf(textOf(read), slot.run.runId);
+    const stamp = result === 'unreadable' ? await ctx.use(stampOf(context, file, read)) : undefined;
     const head = await ctx.use(headOf(context, slot.worktree));
     const changed = await ctx.use(context.files.newestChange(slot.runDir, DIRECTOR_OWN_FILES));
     return {
       now,
       agent,
       screen,
-      result: read.kind === 'refused' ? 'unreadable' : resultStateOf(textOf(read), slot.run.runId),
+      result,
+      ...(stamp === undefined ? {} : { resultStamp: stamp }),
       telemetry: slot.telemetry,
       head,
       runFolderChangedAt: changed,

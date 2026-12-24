@@ -1,7 +1,8 @@
-import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { attempt } from '@better-effect/zf-model';
 import type { StateError, WorkOrder } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
 import { allowedMarkersOf } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 
@@ -181,22 +182,25 @@ export function briefTextOf(
   };
 }
 
-function textOf(files: RunFiles, path: string): Op<string | undefined> {
-  return recover(files.readText(path), { StateError: (): undefined => undefined });
+export type BriefGit = Pick<GitPort, 'showFile'>;
+
+function textOf(git: BriefGit, order: WorkOrder, path: string): Op<string | undefined> {
+  return op('brief-document')(async (ctx) => {
+    const read = await ctx.use(attempt(git.showFile(order.mainSha, path)));
+    return read.kind === 'ok' ? read.value : undefined;
+  });
 }
 
-export function briefOf(files: RunFiles, order: WorkOrder, folder: string): Op<Brief | undefined> {
+export function briefOf(git: BriefGit, order: WorkOrder, folder: string): Op<Brief | undefined> {
   return op('stage-brief')(async (ctx) => {
     const paths = briefPathsOf(order, folder);
     if (paths === undefined) return undefined;
     const docs: BriefDoc[] = [];
     for (const path of paths) {
-      docs.push({ path, text: await ctx.use(textOf(files, `${order.mainClone}/${path}`)) });
+      docs.push({ path, text: await ctx.use(textOf(git, order, path)) });
       if (docs[0]?.text === undefined) return undefined;
     }
-    const markers = await ctx.use(
-      textOf(files, `${order.mainClone}/${folder}/${BRIEF_MARKERS_FILE}`),
-    );
+    const markers = await ctx.use(textOf(git, order, `${folder}/${BRIEF_MARKERS_FILE}`));
     return briefTextOf(order, folder, { docs, markers });
   });
 }

@@ -316,6 +316,21 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
     expect(parts.files.calls.filter((call) => call === `readSafe ${RESULT}`)).toHaveLength(2);
   });
 
+  it('[ADSL-41] [regression] an unreadable result file comes with a stamp of its size and its time of change, the stamp changes while the file grows, and a readable result has no stamp (valid, boundary)', async () => {
+    const parts = build();
+    parts.files.texts.set(RESULT, '{"runId":');
+    parts.files.times.set(RESULT, 5);
+    const half = await driven(parts.clock, readWatchFacts(parts.context, slotOf(), START));
+    expect([half.result, half.resultStamp]).toStrictEqual(['unreadable', '9:5']);
+    parts.files.texts.set(RESULT, '{"runId": "x", ');
+    parts.files.times.set(RESULT, 6);
+    const more = await driven(parts.clock, readWatchFacts(parts.context, slotOf(), START));
+    expect(more.resultStamp).toBe('15:6');
+    parts.files.texts.set(RESULT, JSON.stringify({ runId: RUN.runId }));
+    const whole = await driven(parts.clock, readWatchFacts(parts.context, slotOf(), START));
+    expect([whole.result, whole.resultStamp]).toStrictEqual(['this-run', undefined]);
+  });
+
   it('[ADSL-14] readWatchFacts gives the head, the newest change of the run folder and the screen', async () => {
     const parts = build();
     parts.core.setScreen(NAME, 'on screen');

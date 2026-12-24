@@ -218,7 +218,7 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     const problems = orderProblems(order);
     if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
-    const brief = await ctx.use(briefOf(context.files, order, context.layout.folder));
+    const brief = await ctx.use(briefOf(context.git, order, context.layout.folder));
     const stored = await ctx.use(unwritable(writeOrder(context.files, order, brief)));
     if (!stored.ok) return failed('run-folder-unwritable', stored.detail, worktree?.record);
     return {

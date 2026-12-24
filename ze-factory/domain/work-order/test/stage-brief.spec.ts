@@ -3,7 +3,7 @@ import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { sampleOrder, SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
+import { fakeGit, sampleOrder, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { writeOrder } from '../src/order-write.ts';
@@ -129,28 +129,43 @@ describe('the brief of a state: unit tests generated from this BDD description: 
     expect(briefTextOf(order, FOLDER, { ...none, docs: [] })).toBeUndefined();
   });
 
-  it('[SBR-05] briefOf reads the documents in the main clone of the order; a missing entry file, a failed read of it and an entry with no list give no brief, and a missing listed document is left out (valid, invalid, exceptional)', async () => {
+  it('[SBR-05] briefOf reads the documents at the sha of main of the order; a missing entry file, a failed read of it and an entry with no list give no brief, and a missing listed document is left out (valid, invalid, exceptional)', async () => {
     const order = planOrder();
-    const at = (file: string): string => `${SAMPLE_MAIN_CLONE}/${FOLDER}/${file}`;
-    const files = memoryFolder({
-      [at('routes/in-plan.md')]: '# Route in plan\n',
-      [at('responsibilities/plan/write-a-plan.md')]: '# Write a plan\n',
-      [at(BRIEF_MARKERS_FILE)]: MARKERS,
+    const at = (file: string): string => `${order.mainSha}:${FOLDER}/${file}`;
+    const git = fakeGit({
+      files: {
+        [at('routes/in-plan.md')]: '# Route in plan\n',
+        [at('responsibilities/plan/write-a-plan.md')]: '# Write a plan\n',
+        [at(BRIEF_MARKERS_FILE)]: MARKERS,
+      },
     });
-    const brief = made(valueOf(await run(briefOf(files, order, FOLDER))));
+    const brief = made(valueOf(await run(briefOf(git, order, FOLDER))));
     expect(brief.holds).toStrictEqual([
       PLAN_ENTRY,
       `${FOLDER}/responsibilities/plan/write-a-plan.md`,
     ]);
     expect(brief.left).toContain(`${FOLDER}/responsibilities/plan/hand-off-a-plan.md`);
     expect(brief.text).toContain('- `plan-ready`: `PLAN READY round=<r>`.');
-    files.failNext('readText');
-    expect(valueOf(await run(briefOf(files, order, FOLDER)))).toBeUndefined();
-    expect(valueOf(await run(briefOf(memoryFolder(), order, FOLDER)))).toBeUndefined();
+    git.failNext('showFile', 'fatal: bad object');
+    expect(valueOf(await run(briefOf(git, order, FOLDER)))).toBeUndefined();
+    expect(valueOf(await run(briefOf(fakeGit(), order, FOLDER)))).toBeUndefined();
     const red = planOrder(`${FOLDER}/routes/in-red.md`);
-    const before = files.calls.length;
-    expect(valueOf(await run(briefOf(files, red, FOLDER)))).toBeUndefined();
-    expect(files.calls).toHaveLength(before);
+    const before = git.calls.length;
+    expect(valueOf(await run(briefOf(git, red, FOLDER)))).toBeUndefined();
+    expect(git.calls).toHaveLength(before);
+  });
+
+  it('[SBR-10] [regression] briefOf reads no document from the working tree of the main clone: a file that only the working tree holds gives no brief, and a document that differs there comes with its text at the sha of main (invalid, valid)', async () => {
+    const order = planOrder();
+    const tree = fakeGit({
+      files: { [`HEAD:${PLAN_ENTRY}`]: '# Edited in the working tree\n' },
+    });
+    expect(valueOf(await run(briefOf(tree, order, FOLDER)))).toBeUndefined();
+    const git = fakeGit({ files: { [`${order.mainSha}:${PLAN_ENTRY}`]: '# At the sha\n' } });
+    const brief = made(valueOf(await run(briefOf(git, order, FOLDER))));
+    expect(brief.text).toContain('# At the sha');
+    expect(git.calls.every((call) => call.method === 'showFile')).toBe(true);
+    expect(git.calls[0]?.args).toStrictEqual([order.mainSha, PLAN_ENTRY]);
   });
 
   it('[SBR-06] an order with a brief names the brief in place of the entry file and says how to list its documents in trace.read, and an order with no brief keeps the entry line (valid, invalid)', () => {
