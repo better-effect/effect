@@ -70,7 +70,7 @@ function preparedTree(
 function adoptedTree(
   context: PrepareContext,
   claimed: Claimed,
-  branch: string,
+  at: { readonly branch: string; readonly holdHead: boolean },
 ): Op<Tree | undefined, StateError> {
   return op<{ errors: StateError }>('adopted-tree')(async (ctx) => {
     if (claimed.continues !== undefined || context.adopt === undefined) return undefined;
@@ -78,7 +78,7 @@ function adoptedTree(
       context.adopt({
         state: claimed.state,
         issue: claimed.issue,
-        branch,
+        ...at,
         runId: claimed.runId,
         signal: context.signal,
         record: (worktree) => context.record({ worktree }),
@@ -104,6 +104,7 @@ function madeAndPrepared(
   context: PrepareContext,
   claimed: Claimed,
   facts: WorktreeFacts,
+  holdHead: boolean,
 ): Op<Tree, StateError> {
   return op<{ errors: StateError }>('made-and-prepared')(async (ctx) => {
     const made = await ctx.use(
@@ -112,6 +113,7 @@ function madeAndPrepared(
         runId: claimed.runId,
         instance: context.instance,
         scratch: false,
+        holdHead,
         record: (worktree) => context.record({ worktree }),
       }),
     );
@@ -134,19 +136,20 @@ export function treeOf(
   input: {
     readonly snapshot: ItemSnapshot;
     readonly branch: string;
+    readonly holdHead: boolean;
     readonly collect: Collect;
   },
 ): Op<Tree, StateError> {
-  const { snapshot, branch, collect } = input;
+  const { snapshot, branch, holdHead, collect } = input;
   return op<{ errors: StateError }>('prepare-tree')(async (ctx) => {
-    const adopted = await ctx.use(adoptedTree(context, claimed, branch));
+    const adopted = await ctx.use(adoptedTree(context, claimed, { branch, holdHead }));
     if (adopted !== undefined) return adopted;
     const facts = await ctx.use(factsOf(context, claimed, { snapshot, branch }));
     if (!facts.ok) {
       return { kind: 'end', end: failed('worktree-add-failed', facts.detail, undefined) };
     }
     const both = await ctx.use(
-      all({ tree: madeAndPrepared(context, claimed, facts.value), list: collect }),
+      all({ tree: madeAndPrepared(context, claimed, facts.value, holdHead), list: collect }),
     );
     return withCollected(both.tree, both.list);
   });

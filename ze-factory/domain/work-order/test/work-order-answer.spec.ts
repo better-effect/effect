@@ -37,7 +37,7 @@ describe('the state texts of a work order: unit tests generated from this BDD de
       'runs the gates of green: clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, lint-types. A failed gate',
     );
     expect(green).toContain(
-      'The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
+      'The gate lint-types runs the lint, the type check, changed-lint and the format check. The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
     );
     expect(textOf({ state: 'red' })).not.toContain('not in the runner');
   });

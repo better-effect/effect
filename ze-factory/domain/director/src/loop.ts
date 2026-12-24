@@ -34,6 +34,7 @@ import { cleanAtStartOf } from './loop-heal.ts';
 import { launchAhead } from './loop-ahead.ts';
 import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
+import { adoptAtStart } from './loop-jobs.ts';
 import { sameStart, startStateOf } from './loop-start.ts';
 import { countOf, nextTick, spawnerOf } from './loop-run.ts';
 import { coreDownStep, coreIsHeld, faultStep, launchHoldProbes } from './holds.ts';
@@ -128,6 +129,7 @@ function begin(
       memory,
       commonDir: common.kind === 'ok' ? common.value : path.join(plan.mainClone, '.git'),
     };
+    await task.use(adoptAtStart(wiring));
     const context: LoopContext = {
       deps,
       plan,
@@ -205,11 +207,13 @@ function setup(
   });
 }
 
-function noteGhCalls(context: LoopContext, memory: LoopMemory): void {
+function noteGhCalls(context: LoopContext, memory: LoopMemory, last = false): void {
   noteGh(
     {
       log: context.deps.log,
       tick: memory.tick,
+      now: context.deps.clock.now(),
+      last,
       total: context.deps.ghCalls?.(),
       tally: context.deps.ghTally,
       budget: context.tracker.budget?.(),
@@ -227,6 +231,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;
     launchWork(context, memory);
+    context.steps.sessionChecks?.();
     launchClaim(context, memory);
     launchAhead(context, memory);
     launchHoldProbes(context, memory);
@@ -282,6 +287,7 @@ function ticks(
     }
     for (const beat of memory.beats.values()) beat.stop();
     flushTracker(context.tracker);
+    noteGhCalls(context, memory, true);
     return end;
   });
 }
