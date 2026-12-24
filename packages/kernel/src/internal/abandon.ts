@@ -24,7 +24,7 @@ export function startAbandonable<A, E, R>(
   deps: R,
   ctx: RunContext | undefined,
 ): Abandonable<A, E> {
-  const candidate: unknown = ctx === undefined? undefined : Reflect.get(ctx, ADOPT_RUN);
+  const candidate: unknown = ctx === undefined ? undefined : Reflect.get(ctx, ADOPT_RUN);
   const adoption = candidate instanceof Adoption ? candidate : undefined;
   const controller = new AbortController();
   const unlink = linkAbort(ctx?.signal, controller);
