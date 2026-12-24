@@ -67,6 +67,8 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A failed tracker call waits before the next try. The wait starts at 2 seconds, grows by 5 times for each try (2, 10, 50 and 250 seconds) and stops at the time of the breaker (`trackerWaitMs` in `ze-factory/contracts/model/src/retry-budget.ts`).
 - A reply that names its own wait (`Retry-After` in seconds, or `x-ratelimit-reset` as an epoch time) sets the wait, up to the same ceiling.
 - A 403 whose text names an abuse detection or a secondary rate limit is a rate limit, not a lost permission. It waits and tries again.
+- A 422 whose text names a secondary rate limit or a submit that came too quickly is a rate limit too.
+- A claim ref create that GitHub refuses with HTTP 422 `Reference already exists` gives `exists`. A ref delete that GitHub refuses with HTTP 422 `Reference does not exist` gives `gone`. The adapter reads the message in the gh error line or in the answer body (`githubClaimRefs` in `ze-factory/adapters/tracker-github/src/github-claim-refs.ts`). Any other 422 fails with its class, so a refused delete never counts as a gone ref. The good path makes no extra call.
 
 ## Tracker budget: the count and the conditional reads
 
