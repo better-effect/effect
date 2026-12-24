@@ -11,6 +11,10 @@ import type { Step } from './gate-types.ts';
 
 const LINT_TASK = 'tools:changed-lint';
 const FINDING: Readonly<RegExp> = Object.freeze(/^(\S+?):\d+:\d+ \S/u);
+const LINT_SUMMARY: Readonly<RegExp> = Object.freeze(/^changed-lint: \d+ files, (\d+) findings$/u);
+const SWEEP_FAILURE: Readonly<RegExp> = Object.freeze(
+  /^changed-lint: Mechanical-sweep .+ in a hand-edit commit without the trailer$/u,
+);
 const SHOWN = 10;
 
 interface Failure {
@@ -46,12 +50,23 @@ function matcherOf(patterns: readonly string[]): (file: string) => boolean {
   return (file) => made.some((pattern) => pattern.test(file));
 }
 
-function lintFindingsOf(text: string): readonly { readonly file: string; readonly line: string }[] {
-  return text.split(/\r?\n/u).flatMap((raw) => {
-    const line = raw.trim();
-    const file = FINDING.exec(line)?.[1];
-    return file === undefined ? [] : [{ file, line }];
-  });
+interface LintReport {
+  readonly findings: readonly { readonly file: string; readonly line: string }[];
+  readonly sweeps: readonly string[];
+  readonly counted: number | undefined;
+}
+
+function lintReportOf(text: string): LintReport {
+  const lines = text.split(/\r?\n/u).map((line) => line.trim());
+  const counts = lines.flatMap((line) => LINT_SUMMARY.exec(line)?.[1] ?? []);
+  return {
+    findings: lines.flatMap((line) => {
+      const file = FINDING.exec(line)?.[1];
+      return file === undefined ? [] : [{ file, line }];
+    }),
+    sweeps: lines.filter((line) => SWEEP_FAILURE.test(line)),
+    counted: counts.length === 1 ? Number(counts[0]) : undefined,
+  };
 }
 
 function shownOf(lines: readonly string[]): string {
@@ -61,19 +76,24 @@ function shownOf(lines: readonly string[]): string {
 
 function redStep(found: Failure, frozen: (file: string) => boolean): Step {
   const others = found.tasks.filter((task) => task !== LINT_TASK);
-  const findings = found.tasks.includes(LINT_TASK) ? lintFindingsOf(found.text) : [];
+  const linted = found.tasks.includes(LINT_TASK);
+  const { findings, sweeps, counted } = lintReportOf(linted ? found.text : '');
   const own = findings.filter((finding) => frozen(finding.file)).map((finding) => finding.line);
-  if (others.length === 0 && own.length === 0) {
-    const left = 'changed-lint has findings outside the test files; GREEN repairs them';
-    return { kind: 'ok', notes: [`red-repository: ${left}`] };
-  }
   const parts = [
     ...others.map((task) => taskTextOf(found.text, task)),
     ...(own.length === 0 ? [] : [`${LINT_TASK} in files that GREEN may not edit: ${shownOf(own)}`]),
+    ...(sweeps.length === 0 ? [] : [`${LINT_TASK} refused a sweep commit: ${shownOf(sweeps)}`]),
   ];
-  return followUp('red-repository', `a repository check failed: ${parts.join('; ')}`, [
-    found.ran.log,
-  ]);
+  if (parts.length > 0) {
+    return followUp('red-repository', `a repository check failed: ${parts.join('; ')}`, [
+      found.ran.log,
+    ]);
+  }
+  if (findings.length === 0 || findings.length !== counted) {
+    return verdictLess('red-repository', found.ran);
+  }
+  const left = 'changed-lint has findings outside the test files; GREEN repairs them';
+  return { kind: 'ok', notes: [`red-repository: ${left}`] };
 }
 
 export function redRepository(g: Gate): Op<Step> {

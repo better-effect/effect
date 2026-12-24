@@ -30,7 +30,16 @@ const LINT = 'tools:changed-lint';
 const SPEC_LINE = 'packages/cli/test/pending.spec.ts:100:3 local/exact-message-assertion Assert it';
 const SOURCE_LINE = 'packages/cli/src/deps.ts:48:3 local/no-param Rename it';
 
-describe('gates of the CI jobs: unit tests generated from this BDD description: Given a list of local gates that names api-report or red-repository, When the runner runs the gates, Then GREEN checks the API reports and RED checks the format and the changed lint (GCI-01, GCI-02), a failed report names the exports with no warning line (GCI-03), a format error stops RED (GCI-04), a lint finding stops RED only in a file that GREEN may not edit (GCI-05, GCI-06), and a command that gives no verdict is a fault of the runner (GCI-07)', () => {
+const summaryOf = (count: number): string => `changed-lint: 3 files, ${String(count)} findings`;
+const SWEEP_LINE =
+  'changed-lint: Mechanical-sweep local/no-param in 1a2b3c4: changed-lint has no autofix for this rule; change packages/cli/test/pending.spec.ts in a hand-edit commit without the trailer';
+
+async function redCause(stdout: string): Promise<string> {
+  const { result } = await gate({ input: RED, rules: failing(RED_REPOSITORY_COMMAND, stdout) });
+  return result.kind === 'failed' ? result.cause : result.kind;
+}
+
+describe('gates of the CI jobs: unit tests generated from this BDD description: Given a list of local gates that names api-report or red-repository, When the runner runs the gates, Then GREEN checks the API reports and RED checks the format and the changed lint (GCI-01, GCI-02), a failed report names the exports with no warning line (GCI-03), a format error stops RED (GCI-04), a lint finding stops RED only in a file that GREEN may not edit (GCI-05, GCI-06), a command that gives no verdict is a fault of the runner (GCI-07), a changed lint that crashed, that names fewer findings than it counted or that is no named task is a fault and no pass (GCI-08), and a refused sweep commit stops RED (GCI-09)', () => {
   it('[GCI-01] each gate runs only in its state and only when the list names it, and the preflight stays last (valid)', () => {
     expect(gatesFor('green', ['preflight', 'api-report', 'vocabulary'])).toStrictEqual([
       'vocabulary',
@@ -87,7 +96,7 @@ describe('gates of the CI jobs: unit tests generated from this BDD description: 
   });
 
   it('[GCI-06] a lint finding in a source file only is a note: the plan can give that repair to GREEN (valid)', async () => {
-    const stdout = logOf([LINT], { [LINT]: SOURCE_LINE });
+    const stdout = logOf([LINT], { [LINT]: `${SOURCE_LINE}\n${summaryOf(1)}` });
     const { result } = await gate({ input: RED, rules: failing(RED_REPOSITORY_COMMAND, stdout) });
     expect(result.kind === 'pass' ? result.notes.join(' ') : '').toContain('GREEN repairs them');
   });
@@ -100,5 +109,30 @@ describe('gates of the CI jobs: unit tests generated from this BDD description: 
       rules: [{ match: [...API_REPORT_COMMAND], error: 'timeout' }],
     });
     expect(late.result.kind === 'failed' ? late.result.cause : '').toContain('api-report');
+  });
+
+  it('[GCI-08] a changed lint that linted nothing, that lost a finding line or its summary, and a failed run that names no task are faults of the runner (exceptional)', async () => {
+    const crashed = 'changed-lint: no merge base of origin/main and HEAD; nothing was linted';
+    const outputs = [crashed, `${SOURCE_LINE}\n${summaryOf(2)}`, SOURCE_LINE, summaryOf(0)];
+    for (const output of outputs) {
+      expect(await redCause(logOf([LINT], { [LINT]: output }))).toContain(
+        'gate-tool-fault: red-repository',
+      );
+    }
+    expect(await redCause(logOf([], {}))).toContain('gate-tool-fault: red-repository');
+  });
+
+  it('[GCI-09] a sweep commit whose rule has no autofix comes back with the line that names the file, also beside findings of GREEN (invalid)', async () => {
+    const outputs = [
+      `${SWEEP_LINE}\n${summaryOf(0)}`,
+      `${SWEEP_LINE}\n${SOURCE_LINE}\n${summaryOf(1)}`,
+    ];
+    for (const output of outputs) {
+      const stdout = logOf([LINT], { [LINT]: output });
+      const { result } = await gate({ input: RED, rules: failing(RED_REPOSITORY_COMMAND, stdout) });
+      expect(result).toMatchObject({ kind: 'follow-up', gate: 'red-repository' });
+      expect(whyOf(result)).toContain(SWEEP_LINE);
+      expect(whyOf(result)).not.toContain('deps.ts');
+    }
   });
 });
