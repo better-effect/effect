@@ -62,12 +62,12 @@ describe('slot room set aside when the next order acquires it: unit tests genera
     expect(await valueOf(c.git.readWorktreeMark(SLOT_ROOM))).toBe(NEXT_RUN.runId);
   });
 
-  it('[ADLA-02] a slot room whose run is live in another slot is kept and the order falls back to a room of its run with the same launch key (invalid)', async () => {
+  it('[ADLA-02] a slot room whose run is live in another slot is kept and the order falls back to a room of its run (invalid)', async () => {
     const { c, log } = await worldOf({}, true);
     const planned = await valueOf(plannedPlaceFor(c)(SAMPLE_SLOT));
     const real = await valueOf(placeFor(c)(SAMPLE_SLOT));
     expect(real?.readOnly).not.toContain(SLOT_ROOM);
-    expect(keyOf(real)).toBe(keyOf(planned));
+    expect(keyOf(real)).not.toBe(keyOf(planned));
     expect(eventsOf(log, 'room-set-aside')).toStrictEqual([]);
     expect(eventsOf(log, 'room-kept')).toHaveLength(1);
   });

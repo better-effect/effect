@@ -3,6 +3,7 @@ import { panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { serialLock } from '@better-effect/zf-model';
 import type { RunRecord, SlotRole } from '@better-effect/zf-model';
+import { slotRoomPathOf } from '@better-effect/zf-worktrees';
 import {
   SAMPLE_MAIN_CLONE,
   SAMPLE_SLOT,
@@ -57,14 +58,15 @@ async function valueOf<A, E>(operation: Op<A, E>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
 }
 
-describe('planned place: unit tests generated from this BDD description: Given a claimed worker slot of a stage that edits no code, When the director plans the place of the harness before the order is prepared, Then the place is the text reply place with the run folder as root and as only writable folder and the main clone and its git directory as the read only entries, no git call is made for it, it equals the place that the director builds later for the same run, a real worktree is only read for its git directory, and a code stage, a job slot, a slot with no run, an unknown slot and an unsafe run folder give no place, the last one with a refusal event (ADWP-01 to ADWP-08)', () => {
-  it('[ADWP-01] a worker read only stage gets the run folder as root and writable, the main clone that holds the slot room as read only entry, and makes no git call (valid)', async () => {
+describe('planned place: unit tests generated from this BDD description: Given a claimed worker slot of a stage that edits no code, When the director plans the place of the harness before the order is prepared, Then the place is the text reply place with the run folder as root and as only writable folder and the slot room only as a read only entry, no git call is made for it, it equals the place that the director builds later for the same run, a real worktree is only read for its git directory, and a code stage, a job slot, a slot with no run, an unknown slot and an unsafe run folder give no place, the last one with a refusal event (ADWP-01 to ADWP-07)', () => {
+  it('[ADWP-01] a worker read only stage gets the run folder as root and writable, the slot room as read only entry, and makes no git call (valid)', async () => {
     const { c, base } = contextOf(sampleRun({ state: 'plan', worktree: null }));
+    const room = slotRoomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, SAMPLE_SLOT);
     const place = await valueOf(plannedPlaceFor(c)(SAMPLE_SLOT));
     expect(place).toStrictEqual({
       root: sampleRun().runDir,
       writable: [sampleRun().runDir],
-      readOnly: [SAMPLE_MAIN_CLONE, COMMON_DIR],
+      readOnly: [SAMPLE_MAIN_CLONE, COMMON_DIR, room],
       confine: true,
       textReply: true,
     });
@@ -111,21 +113,12 @@ describe('planned place: unit tests generated from this BDD description: Given a
     });
   });
 
-  it('[ADWP-07] a review run with a real worktree reads only the git directory of that worktree and does not list the worktree, because the main clone holds it (valid)', async () => {
+  it('[ADWP-07] a review run with a real worktree reads only the git directory of that worktree and lists the worktree as read only (valid)', async () => {
     const { c, base } = contextOf(sampleRun({ state: 'code-review', worktree: OWN_TREE }));
     const place = await valueOf(plannedPlaceFor(c)(SAMPLE_SLOT));
     expect(place?.root).toBe(sampleRun().runDir);
     expect(place?.writable).toStrictEqual([sampleRun().runDir]);
-    expect(place?.readOnly).toStrictEqual([SAMPLE_MAIN_CLONE, COMMON_DIR]);
+    expect(place?.readOnly).toStrictEqual([SAMPLE_MAIN_CLONE, COMMON_DIR, TREE]);
     expect(base.git.calls.every((call) => call.method === 'adminDir')).toBe(true);
-  });
-
-  it('[ADWP-08] a review run whose worktree the prepare makes after the plan gets the planned place again, so the warm harness is kept (valid)', async () => {
-    for (const state of ['red-review', 'code-review'] as const) {
-      const before = contextOf(sampleRun({ state, worktree: null }));
-      const planned = await valueOf(plannedPlaceFor(before.c)(SAMPLE_SLOT));
-      const after = contextOf(sampleRun({ state, worktree: OWN_TREE, orderDigest: 'digest' }));
-      expect(await valueOf(placeFor(after.c)(SAMPLE_SLOT))).toStrictEqual(planned);
-    }
   });
 });

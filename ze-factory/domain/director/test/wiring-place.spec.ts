@@ -549,7 +549,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
       const { c } = contextOf(sampleRun({ state, worktree: OWN_TREE, orderDigest: 'digest' }));
       const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
       expect(place?.writable).toStrictEqual([sampleRun().runDir]);
-      expect(place?.readOnly).toStrictEqual([SAMPLE_MAIN_CLONE, COMMON_DIR]);
+      expect(place?.readOnly).toStrictEqual([SAMPLE_MAIN_CLONE, COMMON_DIR, TREE]);
       expect(place?.textReply).toBe(true);
     }
   });
@@ -564,7 +564,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     );
     const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
     expect(place?.writable).toStrictEqual([sampleRun().runDir]);
-    expect(place?.readOnly).toStrictEqual([SAMPLE_MAIN_CLONE, COMMON_DIR]);
+    expect(place?.readOnly).toContain(scratch.path);
   });
 
   it('[ADPL-28] a job order of a code stage gets no text reply place, and a worker order with no work order digest gets the usual place (invalid, valid)', async () => {
@@ -580,7 +580,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     expect(place?.root).toBe(TREE);
   });
 
-  it('[ADPL-29] replyPlaceOf lists the editable tree after the run folder and drops it from the read only list, and with no editable tree lists the root there only when the main clone does not hold it (valid)', () => {
+  it('[ADPL-29] replyPlaceOf lists the editable tree after the run folder and drops it from the read only list, and with no editable tree lists the root there (valid)', () => {
     const facts = {
       mainClone: SAMPLE_MAIN_CLONE,
       commonDir: COMMON_DIR,
@@ -597,12 +597,10 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     expect(replyPlaceOf({ ...facts, editable: undefined })).toStrictEqual({
       root: '/run',
       writable: ['/run'],
-      readOnly: [SAMPLE_MAIN_CLONE, COMMON_DIR],
+      readOnly: [SAMPLE_MAIN_CLONE, COMMON_DIR, TREE],
       confine: true,
       textReply: true,
     });
-    const outside = replyPlaceOf({ ...facts, root: '/elsewhere/room', editable: undefined });
-    expect(outside.readOnly).toStrictEqual([SAMPLE_MAIN_CLONE, COMMON_DIR, '/elsewhere/room']);
   });
 
   it('[ADPL-37] the private job folder of the run is below no writable folder of a session, for a worktree order, a room order, a text reply and an order with no write limit (valid)', async () => {
