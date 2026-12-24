@@ -1,6 +1,7 @@
 import type { IntakeConfig } from './intake-config.ts';
 import type { StartChecksConfig } from './start-checks-config.ts';
 import type { GhBudgetConfig } from './gh-budget-config.ts';
+import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
@@ -241,6 +242,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly intake?: IntakeConfig;
   readonly startChecks?: StartChecksConfig;
   readonly ghBudget?: GhBudgetConfig;
+  readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly sessionChecks?: SessionChecksConfig;

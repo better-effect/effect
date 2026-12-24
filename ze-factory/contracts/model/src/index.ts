@@ -101,6 +101,7 @@ export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
 export type { GhBudgetConfig } from './gh-budget-config.ts';
+export type { GithubConfig } from './github-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';

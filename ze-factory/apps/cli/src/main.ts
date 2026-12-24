@@ -31,9 +31,11 @@ import { slotsOf } from '@better-effect/zf-sessions';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
 import { makeLog } from '@better-effect/zf-state';
 import {
-  ghAuthToken,
+  ghLogin,
   pickBoardSource,
   ghCounter,
+  httpCallOf,
+  httpExec,
   trackerPort,
 } from '@better-effect/zf-tracker-github';
 import { programLookup } from './cli-harnesses.ts';
@@ -100,6 +102,19 @@ function entryOf(): Op<number, ContributeExit> {
     if (phase.kind !== 'ok') return panic(causeOf(phase));
     const { exec, plugins } = phase.value;
     const counter = ghCounter();
+    const login = ghLogin({
+      env: base,
+      exec,
+      forget: (name) => {
+        Reflect.deleteProperty(env, name);
+      },
+    });
+    const ghExec = login.wrap(exec);
+    const trackerExec = httpExec(ghExec, {
+      call: httpCallOf(),
+      token: login.token,
+      enabled: login.inProcess,
+    });
     const home = homeOf(base, homedir());
     const nothing = op('nothing')(async () => Promise.resolve(undefined));
     const mainClone = await ctx.use(
@@ -136,7 +151,7 @@ function entryOf(): Op<number, ContributeExit> {
         trackerInputOf(
           {
             home,
-            exec: counter.wrap(exec),
+            exec: counter.wrap(trackerExec),
             remoteRefs: git(mainClone, repository).remoteRefs,
           },
           repository,
@@ -162,9 +177,10 @@ function entryOf(): Op<number, ContributeExit> {
       sessionHost: DEFAULT_SESSION_HOST,
       core,
       tracker,
+      useLogin: login.use,
       gatePrograms: programFoundOf(base['PATH'], (file) => files.exists(file)),
       prices,
-      defaultBranch: (repository) => readDefaultBranch(exec, repository),
+      defaultBranch: (repository) => readDefaultBranch(ghExec, repository),
       slotsOf,
     };
     try {
@@ -243,10 +259,10 @@ function entryOf(): Op<number, ContributeExit> {
               git,
               board: withLogin(
                 (repository, trustedLogins) =>
-                  pickBoardSource(boardInputOf(base, repository, trustedLogins)),
+                  pickBoardSource(boardInputOf(base, repository, trustedLogins, login)),
                 end.plan.login,
               ),
-              token: ghAuthToken(base),
+              token: login.token,
               programFound: programFoundOf(base['PATH'], (file) => loopFiles.exists(file)),
               ghCalls: counter.calls,
               ghTally: counter.tally,

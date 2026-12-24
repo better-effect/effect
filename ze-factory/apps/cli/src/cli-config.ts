@@ -44,6 +44,7 @@ import { startChecksIn } from './cli-config-start-checks.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
 import { sessionChecksIn } from './cli-config-session-checks.ts';
 import { ghBudgetIn } from './cli-config-gh-budget.ts';
+import { githubIn } from './cli-config-github.ts';
 import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
 
 function stagesOf(root: unknown, problems: string[]): readonly WorkState[] {
@@ -248,6 +249,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...orderSpeedIn(root, problems),
     ...sessionChecksIn(root, problems),
     ...ghBudgetIn(root, problems),
+    ...githubIn(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),
     planBase: namesOf(root, 'planBase', DEFAULT_PLAN_BASE, problems, (names) => names.length > 0),
