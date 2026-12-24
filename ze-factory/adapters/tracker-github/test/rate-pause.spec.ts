@@ -7,7 +7,13 @@ import type { Clock } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { classOf } from '../src/index.ts';
-import { PAUSE_MAX_MS, SECONDARY_WAIT_MS, isSecondary, newPause } from '../src/rate-pause.ts';
+import {
+  EVERY_BUCKET,
+  PAUSE_MAX_MS,
+  SECONDARY_WAIT_MS,
+  isSecondary,
+  newPause,
+} from '../src/rate-pause.ts';
 import { runnerOf } from '../src/tracker-run.ts';
 
 const START = 1_800_000_000_000;
@@ -141,6 +147,25 @@ describe('gh rate limit pause: unit tests generated from this BDD description: G
     expect(await call(rig)).toBe('unrecognized:undefined:false');
     expect(await call(rig)).toBe('ok:fine');
     expect(rig.spawned).toHaveLength(2);
+  });
+
+  it('[RSM-25] a pause set from outside holds the next call, and its end can be read back (valid)', async () => {
+    const rig = rigOf(folder);
+    const pause = newPause();
+    pause.extend(START + 60_000, EVERY_BUCKET);
+    pause.extend(START + 10_000, EVERY_BUCKET);
+    pause.extend(START + 90_000, 'search');
+    expect(pause.until()).toStrictEqual({ [EVERY_BUCKET]: START + 60_000, search: START + 90_000 });
+    const run = runnerOf({
+      command: ['gh'],
+      bodyFolder: folder,
+      exec: () => async () => Promise.resolve(ok({ code: 0, stdout: 'fine', stderr: '' })),
+      timeout: 1000,
+      pause,
+    });
+    expect(await call({ ...rig, run })).toBe('rate-limited:60000:false');
+    rig.clock.now = START + 60_000;
+    expect(await call({ ...rig, run })).toBe('ok:fine');
   });
 });
 

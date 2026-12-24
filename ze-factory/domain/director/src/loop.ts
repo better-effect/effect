@@ -36,7 +36,7 @@ import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
 import { adoptAtStart } from './loop-jobs.ts';
 import { sameStart, startStateOf } from './loop-start.ts';
-import { countOf, nextTick, spawnerOf } from './loop-run.ts';
+import { countOf, nextTick, timeOf, spawnerOf } from './loop-run.ts';
 import { coreDownStep, coreIsHeld, faultStep, launchHoldProbes } from './holds.ts';
 import {
   launchClaim,
@@ -48,9 +48,14 @@ import {
 } from './loop-work.ts';
 import { launchStartBeat } from './start-beat.ts';
 import { noteGh } from './gh-note.ts';
+import { afterTask, wakeSlot } from './loop-wake.ts';
+import { quietSlots, syncResultWatches } from './loop-results.ts';
 import { flushTracker } from '@better-effect/zf-ports';
 import { refreshHeld, shareTracker } from './tracker-share.ts';
 import { ensureSlotsRetrying } from './start-retry.ts';
+import { watchResume } from './loop-resume.ts';
+import { holdFirst } from './loop-hold.ts';
+import { noteRecovered } from './recovered-file.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
 import type { SlotReport } from '@better-effect/zf-sessions';
@@ -139,6 +144,7 @@ function begin(
       git,
       cell,
       knowledge,
+      heavy: wiring.heavy,
       steps: deps.steps(wiring),
     };
     return { context, previous };
@@ -155,10 +161,11 @@ function announce(
   context: LoopContext,
   memory: LoopMemory,
   previous: DirectorState | undefined,
-  reports: readonly SlotReport[],
+  started: { readonly reports: readonly SlotReport[]; readonly held: ReadonlySet<string> },
 ): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-announce')(async (task) => {
     const { steps, deps } = context;
+    const { reports, held } = started;
     const now = deps.clock.now();
     const teamStop = await task.use(steps.readTeamStop({ now }));
     const liftHold = steps.mayLiftHold({ hold: context.cell.get().hold, teamStop });
@@ -176,7 +183,7 @@ function announce(
       });
     }
     await task.use(refreshHeld(context));
-    const actions = await task.use(steps.recoverAll({ now }));
+    const actions = await task.use(steps.recoverAll({ now, held }));
     for (const action of actions) {
       deps.log.event({ slot: action.slot, event: `recover-${action.kind}` });
     }
@@ -191,19 +198,25 @@ function setup(
 ): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-setup')(async (task) => {
     const { deps } = context;
+    const held = await task.use(holdFirst(context, memory));
     const found = await task.use(settle(context.core.instanceID()));
     memory.coreID = found.kind === 'ok' ? found.value : undefined;
     await task.use(context.cell.update((state) => ({ ...state, coreId: memory.coreID ?? null })));
     const ensured = await task.use(ensureSlotsRetrying(context, memory));
     if (ensured.kind === 'end') return ensured.end;
-    const { report } = ensured;
+    const { report, letGo } = ensured;
     memory.pending = report.pendingChange;
     memory.retiring = report.retiring;
     for (const warning of report.warnings) deps.log.warn(warning);
     if (!usable(report.reports)) {
       deps.log.warn(NO_SLOT_LINE);
     }
-    return task.use(announce(context, memory, previous, report.reports));
+    return task.use(
+      announce(context, memory, previous, {
+        reports: report.reports,
+        held: letGo ? new Set<string>() : held,
+      }),
+    );
   });
 }
 
@@ -230,8 +243,10 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     await task.use(refreshCore(context, memory));
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;
+    await task.use(noteRecovered(context, memory));
     launchWork(context, memory);
     context.steps.sessionChecks?.();
+    syncResultWatches(context, memory);
     launchClaim(context, memory);
     launchAhead(context, memory);
     launchHoldProbes(context, memory);
@@ -258,6 +273,10 @@ function noteTickFailure(context: LoopContext, step: string, inRow: number): voi
   });
 }
 
+function endBeats(memory: LoopMemory): void {
+  for (const beat of memory.beats.values()) beat.stop();
+}
+
 function ticks(
   context: LoopContext,
   memory: LoopMemory,
@@ -265,11 +284,20 @@ function ticks(
 ): Op<DirectorEnd, StateError> {
   return op<{ errors: StateError }>('loop-ticks')(async (task) => {
     memory.start = spawnerOf(tasks, memory, context);
+    memory.onResult = (slot) => {
+      wakeSlot(context, memory, slot);
+    };
+    memory.afterTask = (key, hadRun) => {
+      afterTask(context, memory, { key, hadRun });
+    };
+    const resume = watchResume(context, memory, tasks);
     let end: DirectorEnd | undefined;
     let inRow = 0;
     while (end === undefined) {
       memory.tick += 1;
-      const outcome = await task.use(settle(tick(context, memory)));
+      const tickAt = timeOf(context.deps.clock);
+      memory.wake.take();
+      const outcome = await task.use(resume.guard(tick(context, memory)));
       if (outcome.kind === 'ok') {
         end = outcome.value;
         inRow = 0;
@@ -279,13 +307,16 @@ function ticks(
       }
       if (end !== undefined) continue;
       await task.use(faultStep(context, memory));
-      const naps = inRow >= FAILURES_BEFORE_REST ? REST_TICKS : 1;
+      const resting = inRow >= FAILURES_BEFORE_REST;
+      const naps = resting ? REST_TICKS : 1;
       const seen = countOf(context.deps);
       for (let nap = 0; nap < naps && countOf(context.deps) === seen; nap += 1) {
-        await task.use(nextTick(tasks, context.deps));
+        await task.use(nextTick(tasks, context.deps, resting ? {} : { wake: memory.wake, tickAt }));
       }
     }
-    for (const beat of memory.beats.values()) beat.stop();
+    resume.close();
+    quietSlots(memory);
+    endBeats(memory);
     flushTracker(context.tracker);
     noteGhCalls(context, memory, true);
     return end;
@@ -304,7 +335,10 @@ export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, St
     memory.startedAt = deps.clock.now();
     const started = await task.use(begin(plan, deps, known.value, memory));
     const early = await task.use(setup(started.context, memory, started.previous));
-    if (early !== undefined) return early;
+    if (early !== undefined) {
+      endBeats(memory);
+      return early;
+    }
     const ended: { end: DirectorEnd | undefined } = { end: undefined };
     const scoped = await task.use(
       settle(

@@ -28,6 +28,7 @@ async function folders(
   readonly removed: number | undefined;
   readonly left: readonly string[];
   readonly jobs: readonly string[];
+  readonly privates: readonly string[];
   readonly log: ReturnType<typeof fakeLog>;
 }> {
   const files = fakeFiles({
@@ -61,6 +62,7 @@ async function folders(
   );
   return {
     removed: result.kind === 'ok' ? result.value : undefined,
+    privates: Object.keys(files.runFiles()).filter((key) => key.startsWith(HOME)),
     left: Object.keys(files.runFiles())
       .filter((key) => key.endsWith('/run-id'))
       .map((key) => key.slice(`${ROOT}/octo/mbp/`.length, -'/run-id'.length)),
@@ -69,7 +71,7 @@ async function folders(
   };
 }
 
-describe('run folder retention: unit tests generated from this BDD description: Given run folders under the scratch root with an age, a failed mark and a live run in the state, When the housekeeping removes the folders past their retention, Then a folder older than the run days goes (ADHK-10), a folder of a live run stays whatever its age (ADHK-11), a legacy scratch folder with a git file stays and one without goes (ADHK-12, ADHK-15), a failed run keeps the longer days (ADHK-13), a removal that fails leaves the folder and the others still go (ADHK-14), and the private job folder of a run goes with its run folder (ADHK-50 to ADHK-52)', () => {
+describe('run folder retention: unit tests generated from this BDD description: Given run folders under the scratch root with an age, a failed mark and a live run in the state, When the housekeeping removes the folders past their retention, Then a folder older than the run days goes (ADHK-10), a folder of a live run stays whatever its age (ADHK-11), a legacy scratch folder with a git file stays and one without goes (ADHK-12, ADHK-15), a failed run keeps the longer days (ADHK-13), a removal that fails leaves the folder and the others still go (ADHK-14), and the private job folder of a run goes with its run folder (ADHK-50 to ADHK-52); the private folder of a run goes with its run folder and stays with it (RSM-57)', () => {
   it('[ADHK-10] a folder older than the run days is removed with one event and a newer folder stays (valid)', async () => {
     const found = await folders(['a@1', 'b@2'], { ages: { 'a@1': 15, 'b@2': 13 } });
     expect(found.removed).toBe(1);
@@ -120,6 +122,34 @@ describe('run folder retention: unit tests generated from this BDD description: 
     });
     expect(found.left).toStrictEqual(['a@1']);
     expect(found.removed).toBe(1);
+  });
+
+  it('[RSM-57] the private folder of a run goes with the run folder, and stays when the run folder stays (valid, exceptional)', async () => {
+    const mark = (name: string): string =>
+      `${HOME}/runs-private/octo/mbp/${name}/requests-done.json`;
+    const input = {
+      ages: { 'a@1': 60, 'b@2': 1, 'c@3': 90 },
+      live: ['c@3'],
+      extra: { [mark('a@1')]: '{}', [mark('b@2')]: '{}', [mark('c@3')]: '{}' },
+    };
+    const found = await folders(['a@1', 'b@2', 'c@3'], input);
+    expect(found.left).toStrictEqual(['b@2', 'c@3']);
+    expect(found.privates).toStrictEqual([mark('b@2'), mark('c@3')]);
+    const stuck = await folders(['a@1'], {
+      ...input,
+      wrap: (runs) => ({
+        ...runs,
+        remove: (dir) =>
+          dir.startsWith(HOME)
+            ? async () =>
+                Promise.resolve({
+                  kind: 'failure' as const,
+                  error: new StateError({ message: 'busy', file: dir, problems: ['busy'] }),
+                })
+            : runs.remove(dir),
+      }),
+    });
+    expect(stuck.left).toStrictEqual(['a@1']);
   });
 
   it('[ADHK-15] a legacy scratch folder without a git file does not keep the run folder (valid)', async () => {

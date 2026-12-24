@@ -15,7 +15,7 @@ import {
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
-import { beatInputOf, beatOnce } from '../src/beat.ts';
+import { beatInputOf, beatOnce, startBeat } from '../src/beat.ts';
 import type { BeatInput } from '../src/beat.ts';
 import type { BeatEnd } from '../src/claim-types.ts';
 import { OTHER_AGENT, claimBody, comment, rig } from '../src/testkit/claim-rig.ts';
@@ -152,5 +152,21 @@ describe('the beat on the held snapshot: unit tests generated from this BDD desc
     );
     expect(await once(input)).toBe('beaten');
     expect(calls(r, 'comments')).toBe(1);
+  });
+
+  it('[HLD-05] the proof of a beat has the time of the held snapshot, and the time of the beat when the read is new (valid, exceptional)', async () => {
+    for (const [age, want] of [
+      [40_000, SAMPLE_TIME - 40_000],
+      [undefined, SAMPLE_TIME],
+      [-5000, SAMPLE_TIME],
+    ] as const) {
+      const r = seeded();
+      const { input } = withHeld(r, [ownClaim()], []);
+      const heldAt = (): number | undefined => (age === undefined ? undefined : SAMPLE_TIME - age);
+      const handle = startBeat({ ...input, tracker: Object.assign(input.tracker, { heldAt }) });
+      await handle.beatNow()({});
+      expect(handle.proof?.()?.at).toBe(want);
+      handle.stop();
+    }
   });
 });
