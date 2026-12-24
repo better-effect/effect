@@ -107,22 +107,24 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
   it('[ADX-22] a deadline that falls into the pipe grace after a normal exit sends no signal, ends nobody and gives the real exit (valid)', async () => {
     const helper = pidFile('helper');
     const leader = pidFile('leader');
-    const result = await runToLimit(
-      execOf(
-        {},
-        { killGrace: GRACE, pipeGrace: 3000 },
-      )({
-        command: '/bin/sh',
-        args: ['-c', `echo $$ > ${leader}; sleep 600 & echo $! > ${helper}; echo hi`],
-        timeout: LIMIT,
-      }),
-      LIMIT,
-      () => fileHolds(helper) && !isAlive(pidIn(leader)),
-    );
-    expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });
-    const pid = pidOf('helper');
-    expect(isAlive(pid)).toBe(true);
-    execFileSync('kill', ['-9', String(pid)]);
+    try {
+      const result = await runToLimit(
+        execOf(
+          {},
+          { killGrace: GRACE, pipeGrace: 3000 },
+        )({
+          command: '/bin/sh',
+          args: ['-c', `echo $$ > ${leader}; sleep 600 & echo $! > ${helper}; echo hi`],
+          timeout: LIMIT,
+        }),
+        LIMIT,
+        () => fileHolds(helper) && !isAlive(pidIn(leader)),
+      );
+      expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });
+      expect(isAlive(pidOf('helper'))).toBe(true);
+    } finally {
+      if (fileHolds(helper)) execFileSync('kill', ['-9', String(pidOf('helper'))]);
+    }
   });
 
   const line = (pid: number, ppid: number, pgid: number, started: string): string =>
