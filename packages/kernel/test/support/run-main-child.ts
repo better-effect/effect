@@ -187,7 +187,7 @@ function startHungDisposal(reportThrows: boolean): void {
   });
 }
 
-const recordingHook: RunHook = (name, deps, ctx, next) => {
+const recordingHook: RunHook = async (name, deps, ctx, next) => {
   emit({ event: 'hook', name, live: ctx.signal?.aborted === false });
   return next(deps);
 };
