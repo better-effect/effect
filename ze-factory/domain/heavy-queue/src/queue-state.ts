@@ -14,6 +14,7 @@ export interface HeavyRequest {
   readonly follows?: boolean;
   readonly background?: boolean;
   readonly sequence?: object;
+  readonly claimedAt?: number;
 }
 export interface HeavyJob extends HeavyRequest {
   readonly id: number;

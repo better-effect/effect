@@ -1,19 +1,18 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import type { Command, Environment, StateError } from '@better-effect/zf-model';
+import type { Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
 import {
   faultOf,
   missingToolFault,
-  nxFailedIn,
-  nxHeadlineOf,
   toolFault,
   verdictLess,
   runnerFaultCause,
 } from './gate-fault.ts';
 import { frozenPaths } from './gate-frozen.ts';
+import { lintTypes, plain } from './gate-plain.ts';
 import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
 import { transientText, unreachable, waitsOf } from './gate-remote-retry.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
@@ -46,34 +45,6 @@ function cleanTree(g: Gate): Op<Step> {
     return status.value.length === 0
       ? { kind: 'ok' }
       : followUp('clean-tree', `uncommitted files: ${status.value.join(', ')}`);
-  });
-}
-
-function plain(g: Gate, name: GateName, command: Command): Op<Step> {
-  return op('gate-plain')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, name, command, { heavy: true }));
-    const fault = faultOf(name, ran);
-    if (fault !== undefined) return fault;
-    if (ran.code === 0) return { kind: 'ok' };
-    if (nxFailedIn(ran.stdout)) {
-      return followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log]);
-    }
-    const own = await ctx.use(nxBranchError(g, ran.stdout));
-    return own === undefined
-      ? verdictLess(name, ran)
-      : followUp(name, `${name} exited with ${String(ran.code)}; Nx says: ${own}`, [ran.log]);
-  });
-}
-
-function nxBranchError(g: Gate, stdout: string): Op<string | undefined> {
-  return op('gate-nx-branch-error')(async (ctx) => {
-    const headline = nxHeadlineOf(stdout);
-    if (headline === undefined) return undefined;
-    const diff = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
-    if (diff.kind === 'failed') return undefined;
-    const files = diff.value.split(/\r?\n/u).filter((line) => line.trim() !== '');
-    const lines = headline.filter((line) => files.some((file) => line.includes(file)));
-    return lines.length === 0 ? undefined : headline.join('; ');
   });
 }
 
@@ -193,6 +164,7 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   preflight: (g) => preflight(g),
   'red-proof': (g) => redOnly(g),
   'red-lint-types': (g) => plain(g, 'red-lint-types', RED_LINT_TYPES_COMMAND),
+  'lint-types': (g) => lintTypes(g),
   'clean-room': (g) => cleanRoom(g),
   'red-scope': (g, head) => redScope(g, head),
   vocabulary: (g) => plain(g, 'vocabulary', VOCABULARY_COMMAND),
