@@ -63,6 +63,11 @@ export interface GitPort {
   status: (cwd: string) => Op<readonly string[], GitError>;
   ignored: (cwd: string) => Op<readonly string[], GitError>;
   strayStatus: (cwd: string) => Op<string, GitError>;
+  ignoredIn: (
+    cwd: string,
+    paths: readonly string[],
+    folded?: boolean,
+  ) => Op<readonly string[], GitError>;
   diffCached: (cwd: string, paths?: readonly string[]) => Op<string, GitError>;
   diffWorking: (cwd: string, paths?: readonly string[]) => Op<string, GitError>;
   operationIn: (cwd: string) => Op<string | undefined, GitError>;

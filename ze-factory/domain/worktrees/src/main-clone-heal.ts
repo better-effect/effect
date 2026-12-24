@@ -3,6 +3,8 @@ import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { DirectorFiles, GitPort } from '@better-effect/zf-ports';
 import {
+  foldersOf,
+  ignoredLossOf,
   lossyPathOf,
   missingHeaderOf,
   parseStrayStatus,
@@ -184,13 +186,28 @@ function freeFolder(input: HealInput): Op<string> {
   });
 }
 
-function refusal(input: HealInput, entries: readonly StrayEntry[]): Op<string | undefined> {
+function ignoredRefusal(input: HealInput, restore: readonly string[]): Op<string | undefined> {
+  return op('heal-ignored')(async (ctx) => {
+    if (restore.length === 0) return undefined;
+    const inside = await ctx.use(tried(input.git.ignoredIn(input.mainClone, restore)));
+    if (!inside.ok) return `ignored-failed: ${inside.detail}`;
+    const above = await ctx.use(
+      tried(input.git.ignoredIn(input.mainClone, foldersOf(restore), true)),
+    );
+    if (!above.ok) return `ignored-failed: ${above.detail}`;
+    const lost = ignoredLossOf(restore, inside.value, above.value);
+    return lost === undefined ? undefined : `ignored-path: ${lost}`;
+  });
+}
+
+function refusal(input: HealInput, seen: Seen): Op<string | undefined> {
   return op('heal-refusal')(async (ctx) => {
-    const unmerged = unmergedPathOf(entries);
+    const unmerged = unmergedPathOf(seen.entries);
     if (unmerged !== undefined) return `unmerged: ${unmerged}`;
     const running = await ctx.use(tried(input.git.operationIn(input.mainClone)));
     if (!running.ok) return `git-dir-failed: ${running.detail}`;
-    return running.value === undefined ? undefined : `operation-in-progress: ${running.value}`;
+    if (running.value !== undefined) return `operation-in-progress: ${running.value}`;
+    return ctx.use(ignoredRefusal(input, seen.plan.restore));
   });
 }
 
@@ -214,7 +231,7 @@ export function healMainClone(input: HealInput): Op<HealOutcome> {
     if (!seen.ok) return failed(seen.detail, undefined);
     const { entries, plan } = seen.value;
     if (plan.count === 0) return { kind: 'clean' };
-    const refused = await ctx.use(refusal(input, entries));
+    const refused = await ctx.use(refusal(input, seen.value));
     if (refused !== undefined) return failed(refused, undefined);
     const folder = await ctx.use(freeFolder(input));
     const saved = await ctx.use(saveStrays(input, folder, { entries, plan }));

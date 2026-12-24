@@ -9,8 +9,16 @@ import type {
 import { modelOfMessage } from '@better-effect/zf-model';
 import { toComment, toReview } from './author-decode.ts';
 import { restComment } from './held-decode.ts';
-import { fullIDOf, loginOf, nodesOf, repositoryOf } from './graph-ids.ts';
-import { numberField, recordField, textField, textOrEmpty } from './row-fields.ts';
+import {
+  errorPathsOf,
+  fullIDOf,
+  loginOf,
+  nodesOf,
+  repositoryOf,
+  touches,
+  wholeNodesOf,
+} from './graph-ids.ts';
+import { recordField, textField, textOrEmpty } from './row-fields.ts';
 import type { Row } from './row-fields.ts';
 import { decodeAll, toChecks, toCommit, toPull, toStatuses } from './tracker-decode.ts';
 import type { PullBase, WorkCommit } from './tracker-decode.ts';
@@ -35,12 +43,6 @@ export function pullQuery(n: number): string {
 
 function lower(row: Row, key: string): string | undefined {
   return textField(row, key)?.toLowerCase();
-}
-
-function full(connection: Row | undefined): readonly unknown[] | undefined {
-  if (connection === undefined) return undefined;
-  const nodes = nodesOf(connection);
-  return numberField(connection, 'totalCount') === nodes.length ? nodes : undefined;
 }
 
 function baseOf(row: Row, trust: AuthorTrust): PullBase | undefined {
@@ -93,12 +95,10 @@ interface Reviewed {
 }
 
 function reviewedOf(row: Row, trust: AuthorTrust): Reviewed | undefined {
-  const nodes = full(recordField(row, 'reviews'));
+  const nodes = wholeNodesOf(recordField(row, 'reviews'));
   if (nodes === undefined) return undefined;
   const reviews = decodeAll(nodes, (node) => toReview(reviewRow(node), trust));
-  const lists = nodes.map((node) =>
-    isRecord(node) ? full(recordField(node, 'comments')) : undefined,
-  );
+  const lists = nodes.map((node) => wholeNodesOf(recordField(node, 'comments')));
   if (reviews === undefined || lists.some((list) => list === undefined)) return undefined;
   const comments = decodeAll(
     lists.flatMap((list) => list ?? []),
@@ -140,12 +140,11 @@ function checksOf(row: Row, headSha: string): readonly PullCheck[] | undefined {
   if (commit === undefined || textField(commit, 'oid') !== headSha) return undefined;
   const rollup = recordField(commit, 'statusCheckRollup');
   if (rollup === undefined) return commit['statusCheckRollup'] === null ? [] : undefined;
-  const nodes = full(recordField(rollup, 'contexts'));
+  const nodes = wholeNodesOf(recordField(rollup, 'contexts'));
   if (nodes === undefined) return undefined;
-  const records = nodes.filter(isRecord);
-  const runs = toChecks(records.filter((n) => n['__typename'] === 'CheckRun').map(checkRow));
+  const runs = toChecks(nodes.filter((n) => n['__typename'] === 'CheckRun').map(checkRow));
   const statuses = toStatuses(
-    records.filter((n) => n['__typename'] === 'StatusContext').map(statusRow),
+    nodes.filter((n) => n['__typename'] === 'StatusContext').map(statusRow),
   );
   return runs === undefined || statuses === undefined ? undefined : [...runs, ...statuses];
 }
@@ -155,7 +154,10 @@ export function workModelOf(commits: readonly WorkCommit[] | undefined): string 
   return newest === undefined ? undefined : modelOfMessage(newest.message);
 }
 
+const PULL_PATH: readonly string[] = Object.freeze(['repository', 'pullRequest']);
+
 export function graphPullOf(output: string, trust: AuthorTrust): PullSnapshot | undefined {
+  if (touches(errorPathsOf(output), PULL_PATH)) return undefined;
   const row = recordField(repositoryOf(output) ?? {}, 'pullRequest');
   const base = row === undefined ? undefined : baseOf(row, trust);
   if (row === undefined || base === undefined) return undefined;

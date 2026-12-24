@@ -28,7 +28,7 @@ import {
 import { pushShaOf } from './git-push.ts';
 import { editMethods } from './git-edit.ts';
 import { stageMethods } from './git-stage.ts';
-import { ignoredOf, isMissingFile, linesOf, worktreesOf } from './git-parse.ts';
+import { ignoredOf, isMissingFile, linesOf, nulListOf, worktreesOf } from './git-parse.ts';
 import { processesInOf } from './git-processes.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
 import type { Exec, GitPort, LocalBranch } from '@better-effect/zf-ports';
@@ -39,6 +39,7 @@ import {
   STATUS_ARGS,
   SUBMODULE_WORD,
   diffArgsOf,
+  ignoredArgsOf,
   worktreeArgs,
 } from './git-args.ts';
 
@@ -137,6 +138,7 @@ export function gitPort(input: GitInput): GitPort {
       }),
     );
   const noop: Op<void, GitError> = async () => Promise.resolve(ok(undefined));
+  const none: Op<readonly string[], GitError> = async () => Promise.resolve(ok([]));
   const optional = optionalOf(raw, (output) => output.code === 1);
   const inMain = (args: readonly string[]): Op<string, GitError> => out({ args, cwd: mainClone });
   const checkedInMain = (args: readonly string[]): Op<string, GitError> =>
@@ -279,6 +281,8 @@ export function gitPort(input: GitInput): GitPort {
       ),
     status: (cwd) => map(checked(cwd, [...STATUS_ARGS]), linesOf),
     ignored: (cwd) => map(checked(cwd, [...STATUS_ARGS, '--ignored']), ignoredOf),
+    ignoredIn: (cwd, paths, folded = false) =>
+      paths.length === 0 ? none : map(checked(cwd, ignoredArgsOf(paths, folded)), nulListOf),
     strayStatus: (cwd) =>
       checked(cwd, ['status', '--porcelain=v1', '-z', '--untracked-files=all', SUBMODULE_WORD]),
     diffCached: (cwd, paths = []) => checked(cwd, diffArgsOf(true, paths)),

@@ -32,8 +32,8 @@ function issue(n: number, extra: Record<string, unknown> = {}): Record<string, u
     body: 'b',
     state: 'OPEN',
     createdAt: '2026-12-01T00:00:00Z',
-    labels: { nodes: [] },
-    assignees: { nodes: [] },
+    labels: { totalCount: 0, nodes: [] },
+    assignees: { totalCount: 0, nodes: [] },
     comments: { totalCount: 1, nodes: [comment(BIG)] },
     ...extra,
   };
@@ -84,7 +84,13 @@ describe('GraphQL reads with full ids, blockers and partial answers: unit tests 
         i12: issue(12, {
           blockedBy: {
             totalCount: 1,
-            nodes: [{ number: 5, state: 'OPEN', labels: { nodes: [{ name: 'stage:red' }] } }],
+            nodes: [
+              {
+                number: 5,
+                state: 'OPEN',
+                labels: { totalCount: 1, nodes: [{ name: 'stage:red' }] },
+              },
+            ],
           },
         }),
         i13: issue(13, { blockedBy: { totalCount: 101, nodes: [] } }),

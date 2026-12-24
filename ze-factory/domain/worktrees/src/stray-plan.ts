@@ -77,6 +77,28 @@ export function overlapPathOf(
   );
 }
 
+export function foldersOf(paths: readonly string[]): readonly string[] {
+  const folders = paths.flatMap((each) => {
+    const parts = each.split('/');
+    return parts.slice(1).map((_part, at) => parts.slice(0, at + 1).join('/'));
+  });
+  return [...new Set(folders)];
+}
+
+export function ignoredLossOf(
+  restore: readonly string[],
+  inside: readonly string[],
+  above: readonly string[],
+): string | undefined {
+  const lost = inside.find((each) =>
+    restore.some((tracked) => covers(tracked, each.replace(/\/$/u, ''))),
+  );
+  if (lost !== undefined) return lost;
+  return above.find(
+    (each) => !each.endsWith('/') && restore.some((tracked) => tracked.startsWith(`${each}/`)),
+  );
+}
+
 function unique(paths: readonly string[]): readonly string[] {
   return [...new Set(paths)];
 }

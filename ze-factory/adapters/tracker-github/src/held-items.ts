@@ -13,8 +13,8 @@ import { unreadable } from './tracker-decode.ts';
 
 export { HELD_COMMENTS, heldItemOf, heldItemsOf } from './held-decode.ts';
 export const NODE_IDS_LIMIT = 20_000;
-const ISSUE_FIELDS = `number fullDatabaseId url title body state createdAt labels(first:50){nodes{name}} assignees(first:20){nodes{login}} comments(last:${String(HELD_COMMENTS)}){totalCount nodes{id fullDatabaseId url author{login __typename} authorAssociation createdAt updatedAt body}}`;
-const BLOCKER_FIELDS = ` blockedBy(first:${String(HELD_BLOCKERS)}){totalCount nodes{number state labels(first:50){nodes{name}}}}`;
+const ISSUE_FIELDS = `number fullDatabaseId url title body state createdAt labels(first:50){totalCount nodes{name}} assignees(first:20){totalCount nodes{login}} comments(last:${String(HELD_COMMENTS)}){totalCount nodes{id fullDatabaseId url author{login __typename} authorAssociation createdAt updatedAt body}}`;
+const BLOCKER_FIELDS = ` blockedBy(first:${String(HELD_BLOCKERS)}){totalCount nodes{number state labels(first:50){totalCount nodes{name}}}}`;
 const EDIT_MUTATION =
   'mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body}){issueComment{id}}}';
 
