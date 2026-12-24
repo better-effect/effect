@@ -8,6 +8,7 @@ import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import { inGuardedBranch, isFailureValue } from '../../kit/failure-provenance.ts';
 import { listOf } from '../../kit/node-guards.ts';
+import { isCatchHandlerParam } from './handlers.ts';
 
 export interface FailureScope {
   readonly classes: ReadonlySet<string>;
@@ -291,6 +292,7 @@ function isSameFileFailure(object: NodeRecord, scope: FailureScope): boolean {
   const name = object['name'];
   return (
     isAnnotatedParam(object, name, scope) ||
+    isCatchHandlerParam(object, scope.bindings, scope.names) ||
     inGuardedBranch(object, (test) => isInstanceTest(test, name, scope))
   );
 }
