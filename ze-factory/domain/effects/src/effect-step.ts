@@ -248,6 +248,11 @@ function givenOf(s: Step): ResultEffect {
   return s.i.result.effects[s.index] ?? s.effect;
 }
 
+function intentReceiptOf(s: Step): Receipt {
+  const plan = s.i.push;
+  return s.effect.kind === 'push' && plan?.kind === 'gated' ? { head: plan.sha } : {};
+}
+
 function writeStep(
   s: Step,
   g: Gathered,
@@ -266,7 +271,7 @@ function writeStep(
         phase: 'intent',
         kind: effect.kind,
         at,
-        receipt: {},
+        receipt: intentReceiptOf(s),
         sig,
         ...(bodySig === undefined ? {} : { bodySig }),
       }),

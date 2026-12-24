@@ -3,7 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf } from '@better-effect/zf-model';
 import type { EffectKind, HoldScope, ResultEffect, StateError } from '@better-effect/zf-model';
-import { ownershipGate, runEffects, releasePlan } from '@better-effect/zf-effects';
+import { ownershipGate, readLedger, runEffects, releasePlan } from '@better-effect/zf-effects';
 import type { EffectDeps, EffectEnd, PushPlan } from '@better-effect/zf-effects';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -58,6 +58,22 @@ const ownership: Stage = (a, held) =>
         };
   });
 
+function runnerPushed(a: ActInput, held: Held, sha: string): Op<boolean, StateError> {
+  return op<{ errors: StateError }>('finish-runner-pushed')(async (ctx) => {
+    const ledger = await ctx.use(readLedger(a.d.files, held.run.runDir));
+    const own = ledger.some((entry) => entry.kind === 'push' && entry.receipt.head === sha);
+    if (own) {
+      a.d.log.event({
+        slot: held.slot.slot,
+        runId: held.run.runId,
+        event: 'own-push-found',
+        detail: { sha },
+      });
+    }
+    return own;
+  });
+}
+
 const sessionPush: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-session-push')(async (ctx) => {
     const worktree = held.run.worktree?.path;
@@ -72,7 +88,7 @@ const sessionPush: Stage = (a, held) =>
         directorHead: held.run.head,
       }),
     );
-    if (sha === undefined) return GO;
+    if (sha === undefined || (await ctx.use(runnerPushed(a, held, sha)))) return GO;
     const scope: HoldScope = `slot:${held.slot.slot}`;
     await ctx.use(
       parkSlot(a.d.state, {
