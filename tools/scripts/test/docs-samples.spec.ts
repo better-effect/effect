@@ -342,3 +342,20 @@ describe('docs sample check: fences inside Markdown containers', () => {
     );
   });
 });
+
+describe('docs sample check: reference blocks', () => {
+  it('[DOCI-16] acceptance DC-16: a ts reference block is skipped, and an ordinary block of the same page is still checked', () => {
+    const lines = [
+      '# Page',
+      '',
+      ...fenced('ts reference', [...SWITCH, CALL]),
+      '',
+      ...fenced('ts', [...SWITCH, CALL]),
+    ];
+
+    expect(findingsOf({ [PAGE]: lines })).toEqual([
+      finding(PAGE, 14, 'copied-result-switch'),
+      finding(PAGE, 20, 'placeholder-op-name'),
+    ]);
+  });
+});

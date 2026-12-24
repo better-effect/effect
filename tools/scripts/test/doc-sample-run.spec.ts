@@ -55,7 +55,7 @@ const PAGES: Readonly<Record<string, readonly string[]>> = {
   [`${DOCS}/signatures.md`]: page('dts', ['export declare const answer: number;']),
   'docs/recipes/recipe.md': page('ts', ["const wrong: number = 'x';", 'console.log(wrong);']),
   'packages/alpha/README.md': page('ts', ["const unread: number = 'x';"]),
-  'docs/other.md': page('ts', ["const unread: number = 'x';"]),
+  'docs/other.md': page('ts', ["const unread: number = 'x';", 'console.log(unread);']),
 };
 
 const reports: DocSampleReport[] = [];
@@ -281,7 +281,7 @@ describe('doc sample run: pages with nothing to run', () => {
   it('[DOCI-11] acceptance DC-11: docs pages are read at every depth and package docs stay one level deep', () => {
     const report = runDocSamples({
       pageRoot: pageRootWith({
-        'docs/deep/er/page.md': page('ts', ['const answer = 42;']),
+        'docs/deep/er/page.md': page('ts', ['const answer = 42;', 'console.log(answer);']),
         'packages/alpha/docs/sub/page.md': page('ts', ["const answer: number = 'text';"]),
       }),
       workspace: WORKSPACE,
@@ -298,7 +298,7 @@ describe('doc sample run: pages with nothing to run', () => {
       [`${DOCS}/references.md`]: [
         ...fenced('ts reference', ['not valid TypeScript']),
         ...fenced('typescript reference', ['also not valid TypeScript']),
-        ...fenced('ts', ['const answer = 42;']),
+        ...fenced('ts', ['const answer = 42;', 'console.log(answer);']),
       ],
     });
     expect(main(['--pages', root], WORKSPACE)).toBe(0);

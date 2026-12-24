@@ -124,7 +124,7 @@ describe('doc sample blocks: reading samples from a page', () => {
   });
 
   it('[DX-06] a page with no block, an empty block and a block that is never closed give no crash and no sample', () => {
-    const empty = { samples: [], problems: [] };
+    const empty = { samples: [], problems: [], references: 0 };
     expect(scan(['# Page', '', 'Only text.'])).toStrictEqual(empty);
     expect(samplesOfPage(PAGE, '')).toStrictEqual(empty);
     expect(scan(fenced('ts', []))).toStrictEqual(empty);
