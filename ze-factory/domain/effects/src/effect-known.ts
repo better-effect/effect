@@ -7,6 +7,10 @@ import { labelsAfter } from './effect-labels.ts';
 
 export const CARRY_LIMIT_MS = 60_000;
 
+export const MOVE_AGE_MS = 15_000;
+
+const MOVES_ITEM: readonly EffectKind[] = Object.freeze(['swap-state-label', 'close-issue']);
+
 const KEEPS_FACTS: readonly EffectKind[] = Object.freeze([
   'reply-thread',
   'resolve-thread',
@@ -20,6 +24,14 @@ function relabelled(g: Gathered, effect: ResultEffect): Gathered {
     snapshot: { ...g.snapshot, issue: { ...g.snapshot.issue, labels } },
     facts: { ...g.facts, labels },
   };
+}
+
+export function knownBefore(g: Gathered | undefined, effect: ResultEffect): Gathered | undefined {
+  return MOVES_ITEM.includes(effect.kind) ? undefined : g;
+}
+
+export function youngOf(g: Gathered | undefined, now: number): Gathered | undefined {
+  return g !== undefined && now - g.snapshot.readAt <= MOVE_AGE_MS ? g : undefined;
 }
 
 export interface Landed {

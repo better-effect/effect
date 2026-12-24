@@ -197,13 +197,13 @@ describe('owner proof: unit tests generated from this BDD description: Given a b
     expect(calls(bench, 'postComment')).toBe(0);
   });
 
-  it('[OPF-08] a posted marker is in the held item, so the swap that needs it reads nothing again (valid)', async () => {
-    const bench = withProof(seedBench({ state: 'plan', effects: HAND_OFF }), {
+  it('[OPF-08] a posted marker is in the held item for the next comment, and the swap reads the item again (valid)', async () => {
+    const bench = withProof(seedBench({ state: 'plan', effects: [NOTE, ...HAND_OFF] }), {
       at: SAMPLE_TIME,
       leaseEnd: LONG_LEASE,
     });
-    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 2 });
-    expect(calls(bench, 'dependencies')).toBe(1);
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 3 });
+    expect(calls(bench, 'dependencies')).toBe(2);
   });
 
   it('[OPF-09] an old item, a missing receipt and a comment on another issue keep nothing (invalid)', async () => {

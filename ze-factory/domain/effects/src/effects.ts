@@ -7,7 +7,7 @@ import type { LedgerEntry } from '@better-effect/zf-state';
 import { changedApplied } from './effect-applied.ts';
 import { claimMarkersOf, ownerOf, ownershipGate, unknownCauseOf } from './effect-own.ts';
 import type { Backed } from './effect-own.ts';
-import { knownAfter } from './effect-known.ts';
+import { knownAfter, knownBefore, youngOf } from './effect-known.ts';
 import type { Gathered } from './effect-gather.ts';
 import { resolveEffects } from './effect-resolve.ts';
 import type { Resolved } from './effect-resolve.ts';
@@ -131,7 +131,7 @@ function beforeEffect(s: Step, released: boolean, backed: Backed): Op<Before, St
       const made = await ctx.use(releaseBefore(d, i, index));
       if (made.end !== undefined) return made;
       const end = await ctx.use(gateBefore(d, currentRun(d, i), index, backed, true));
-      return { end, released: true, g: checked.g };
+      return { end, released: true, g: youngOf(checked.g, d.clock.now()) };
     }
     const fresh = released || needsFreshOwner(s.effect.kind);
     return { end: await ctx.use(gateBefore(d, run, index, backed, fresh)), released };
@@ -201,7 +201,16 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
       if (effect === undefined) break;
       const run = currentRun(d, i);
       const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, run.runDir));
-      const step: Step = { d, i, index, effect, ledger, run, threads, known };
+      const step: Step = {
+        d,
+        i,
+        index,
+        effect,
+        ledger,
+        run,
+        threads,
+        known: knownBefore(known, effect),
+      };
       if (effect.kind === 'push' && i.push?.kind === 'nothing-to-push') {
         await ctx.use(skipPush(step));
         known = undefined;
@@ -210,7 +219,7 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
       const before = await ctx.use(beforeEffect(step, released, backed));
       if (before.end !== undefined) return before.end;
       released = before.released;
-      const warm = before.g ?? known;
+      const warm = before.g ?? step.known;
       first.landed = undefined;
       const stop = await ctx.use(oneEffect({ ...step, known: warm }, first));
       if (stop !== undefined) return stop.end;
