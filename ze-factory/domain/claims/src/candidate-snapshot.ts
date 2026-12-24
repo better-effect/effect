@@ -13,6 +13,7 @@ import type {
   TrackerReview,
 } from '@better-effect/zf-model';
 import type { EligibilityComment, EligibilitySnapshot } from '@better-effect/zf-eligibility';
+import { sharedOf } from '@better-effect/zf-ports';
 
 export type SnapshotRead =
   | { readonly kind: 'ok'; readonly snapshot: ItemSnapshot }
@@ -40,8 +41,8 @@ function pullOf(ports: ClaimPorts, number: number | undefined): Op<PullRead> {
     if (number === undefined) return { kind: 'ok', pull: undefined, comments: [] };
     const both = await ctx.use(
       all({
-        pull: tried(ports, () => ports.tracker.pull(number)),
-        comments: tried(ports, () => ports.tracker.pullComments(number)),
+        pull: tried(ports, () => sharedOf(ports.tracker).pull(number)),
+        comments: tried(ports, () => sharedOf(ports.tracker).pullComments(number)),
       }),
     );
     if (!both.pull.ok) return { kind: 'failed', read: 'pull', error: both.pull.error };
@@ -64,10 +65,10 @@ export function readSnapshot(
   return op('candidate-read-snapshot')(async (ctx) => {
     const read = await ctx.use(
       all({
-        issue: tried(ports, () => ports.tracker.issue(input.issue)),
-        comments: tried(ports, () => ports.tracker.comments(input.issue)),
+        issue: tried(ports, () => sharedOf(ports.tracker).issue(input.issue)),
+        comments: tried(ports, () => sharedOf(ports.tracker).comments(input.issue)),
         pull: pullOf(ports, input.pull),
-        blockers: tried(ports, () => ports.tracker.dependencies(input.issue)),
+        blockers: tried(ports, () => sharedOf(ports.tracker).dependencies(input.issue)),
         refs: refsOf(ports),
       }),
     );

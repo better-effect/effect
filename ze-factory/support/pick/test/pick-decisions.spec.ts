@@ -42,7 +42,7 @@ async function listed(state: string, blockers: readonly Blocker[]): Promise<bool
   const worker: Worker = { id: 'worker-1', model: 'gpt-6-luna', vendor: 'OpenAI', states: [state] };
   const board: Board = { issues: [issue(state)], pulls: [], claimRefs: new Set(), now: NOW };
   const picks = valueOf(await runOp(choose(board, worker, detailsOf(blockers), 5)));
-  return picks.length === 1;
+  return picks.length > 0;
 }
 
 describe('pick decision blockers: unit tests generated from this BDD description: Given an item blocked by an open decision issue, When the pick lists the item for an author state or a review state, Then a decision in approval that models decided blocks no state, and the same decision with no decided-by:models label blocks a review state', () => {

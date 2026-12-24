@@ -42,6 +42,7 @@ const BY_CAUSE: Readonly<Record<string, TraceClass>> = Object.freeze({
   'session-not-ready': 'harness-exited',
   'prompt-not-accepted': 'harness-exited',
   'prompt-not-delivered': 'harness-exited',
+  'send-unverified': 'harness-exited',
   'unsafe-line': 'harness-exited',
   'hung-model': 'environment',
   'hung-tool': 'session-stuck',

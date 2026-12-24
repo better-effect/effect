@@ -7,8 +7,10 @@ import { isNotFound } from '@better-effect/zf-session-host-contract';
 import { answerDialog } from './launch-dialog.ts';
 import { gate } from './launch-gate.ts';
 import type { Ready } from './launch-gate.ts';
+import { followUpLine } from './launch-lines.ts';
 import {
   failed,
+  keyOf,
   mark,
   MAX_FOLLOW_SENDS,
   MAX_ORDER_REFUNDS,
@@ -182,17 +184,31 @@ function proven(
   });
 }
 
+function unprovenFollow(deps: LaunchDeps, input: SendInput, mode: Mode): Target | undefined {
+  const run = recordOf(deps, input.slot)?.run;
+  if (mode.kind !== 'follow' || run === null || run === undefined) return undefined;
+  const made = followUpLine(mode.followUp);
+  if (!('line' in made)) return undefined;
+  const key = keyOf(run, mode, made.proof);
+  if (!deps.memory.unproven.has(key)) return undefined;
+  return { slot: input.slot, coreId: input.coreId, mode, key, proof: made.proof };
+}
+
 function deliver(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('launch-deliver')(async (ctx): Promise<SendOutcome> => {
     const record = recordOf(deps, input.slot);
     if (mode.kind === 'order' && record?.phase === 'launched') {
       return ctx.use(resumed(deps, input, mode));
     }
+    const waited = unprovenFollow(deps, input, mode);
+    if (waited !== undefined && input.ownership === 'own') {
+      return ctx.use(proven(deps, input, mode, waited, false));
+    }
     const ready = await ctx.use(gate(deps, { ...input, mode }));
     if (!ready.go) return ready.outcome;
     const stop = await ctx.use(dispatch(deps, ready));
     if (stop !== undefined) return stop;
-    return ctx.use(proven(deps, input, mode, ready.target, mode.kind === 'follow'));
+    return ctx.use(proven(deps, input, mode, ready.target, false));
   });
 }
 

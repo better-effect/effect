@@ -2,7 +2,7 @@ import type { ClaimRefsPort } from './claim-refs-port.ts';
 import type { IssueTrackerPort } from './issue-tracker-port.ts';
 import type { MergeQueuePort } from './merge-queue-port.ts';
 import type { PullRequestPort } from './pull-request-port.ts';
-import type { TrackerPort } from './tracker.ts';
+import type { TrackerMethods } from './tracker.ts';
 
 export type TrackerConcern = 'issues' | 'claimRefs' | 'pullRequests' | 'mergeQueue';
 
@@ -78,7 +78,7 @@ export const TRACKER_CONCERNS: Readonly<Record<TrackerConcern, readonly string[]
   mergeQueue: Object.freeze(Object.keys(MERGE_QUEUE_METHODS)),
 });
 
-export const TRACKER_METHODS: Readonly<Record<keyof TrackerPort, true>> = Object.freeze({
+export const TRACKER_METHODS: Readonly<Record<keyof TrackerMethods, true>> = Object.freeze({
   ...ISSUE_TRACKER_METHODS,
   ...CLAIM_REFS_METHODS,
   ...PULL_REQUEST_METHODS,

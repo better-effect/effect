@@ -1,4 +1,5 @@
 import { panic } from '@better-effect/kernel';
+import type { TrackerShare } from './tracker-share.ts';
 import type { Clock, Op, Task } from '@better-effect/kernel';
 import { createCandidateMemory } from '@better-effect/zf-claims';
 import type { BoardSource, CandidateMemory, BeatEnd, BeatHandle } from '@better-effect/zf-claims';
@@ -20,6 +21,8 @@ import type {
   Limits,
   StartPlan,
   SerialLock,
+  GhBudgetConfig,
+  FollowUp,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
@@ -34,6 +37,7 @@ import type {
   TelemetryCache,
   TelemetryLayout,
   TelemetryReader,
+  GhTally,
 } from '@better-effect/zf-ports';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import type { BaseStand } from '@better-effect/zf-worktrees';
@@ -44,6 +48,8 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
 import { newAheadMemory } from './ahead-state.ts';
+import { newGhNote } from './gh-note.ts';
+import type { GhNoteMemory } from './gh-note.ts';
 import type { AheadMemory } from './ahead-state.ts';
 
 export interface ToolEntries {
@@ -90,7 +96,11 @@ export interface LoopDeps {
   readonly harnesses: readonly HarnessPlugin[];
   readonly steps: (context: WiringContext) => Steps;
   readonly core: (command: Command) => SessionHost;
-  readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
+  readonly tracker: (
+    repository: string,
+    trustedLogins: readonly string[],
+    budget?: GhBudgetConfig,
+  ) => TrackerPort;
   readonly git: (mainClone: string, repository: string, extras?: GitExtras) => GitPort;
   readonly tools: ToolEntries;
   readonly cell?: StateCell;
@@ -101,6 +111,7 @@ export interface LoopDeps {
   readonly token: () => Op<string, TrackerError>;
   readonly programFound?: (program: string) => Op<boolean>;
   readonly ghCalls?: () => number;
+  readonly ghTally?: () => GhTally;
   readonly dailyChecks?: () => Op<DailyReport>;
 }
 
@@ -143,6 +154,7 @@ export interface LoopMemory {
   finishing: Set<string>;
   usageUnknown: Set<string>;
   endTranscript: Map<string, string>;
+  follows: Map<string, FollowUp>;
   defects: Map<string, number>;
   defected: Map<string, string>;
   readonly candidates: CandidateMemory;
@@ -162,7 +174,7 @@ export interface LoopMemory {
   coreID: string | undefined;
   signalsAtStart: number;
   signalsSeen: number;
-  ghSeen: number;
+  readonly gh: GhNoteMemory;
   base: { readonly tick: number; readonly stand: Promise<BaseRead> } | undefined;
   dirtySaid: string;
   cleanAtStart: boolean;
@@ -202,6 +214,7 @@ export interface LoopContext {
   readonly plan: StartPlan;
   readonly core: SessionHost;
   readonly tracker: TrackerPort;
+  readonly share?: TrackerShare;
   readonly git: GitPort;
   readonly cell: StateCell;
   readonly knowledge: Knowledge;
@@ -227,6 +240,7 @@ export function newMemory(): LoopMemory {
     finishing: new Set(),
     usageUnknown: new Set(),
     endTranscript: new Map(),
+    follows: new Map(),
     defects: new Map(),
     defected: new Map(),
     candidates: createCandidateMemory(),
@@ -252,7 +266,7 @@ export function newMemory(): LoopMemory {
     coreID: undefined,
     signalsAtStart: 0,
     signalsSeen: 0,
-    ghSeen: 0,
+    gh: newGhNote(),
     base: undefined,
     dirtySaid: '',
     cleanAtStart: false,

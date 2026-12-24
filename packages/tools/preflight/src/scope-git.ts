@@ -7,7 +7,7 @@ import type { ScopeSource } from './affected-scope.ts';
 const GIT_BUFFER = 256 * 1024 * 1024;
 
 function lines(text: string | undefined): readonly string[] | undefined {
-  return text?.split('\n').filter((line) => line !== '');
+  return text?.split('\0').filter((line) => line !== '');
 }
 
 export function gitScopeSource(root: string): ScopeSource {
@@ -25,8 +25,8 @@ export function gitScopeSource(root: string): ScopeSource {
   return {
     mergeBase: (base) => git(['merge-base', base, 'HEAD'])?.trim(),
     changedSince: (revision) => {
-      const tracked = lines(git(['diff', '--name-only', '--no-renames', revision]));
-      const untracked = lines(git(['ls-files', '--others', '--exclude-standard']));
+      const tracked = lines(git(['diff', '--name-only', '-z', '--no-renames', revision]));
+      const untracked = lines(git(['ls-files', '-z', '--others', '--exclude-standard']));
       return tracked === undefined || untracked === undefined
         ? undefined
         : [...new Set([...tracked, ...untracked])];

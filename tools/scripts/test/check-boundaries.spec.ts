@@ -13,11 +13,7 @@ import {
   parseRules,
 } from '../../../packages/tools/check-boundaries/src/index.ts';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
-import {
-  NO_FAILURE_TEXT,
-  messageOf,
-  valueOf,
-} from '@better-effect/tools-test-support/api-map-results';
+import { NO_FAILURE_TEXT, messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 interface Output {

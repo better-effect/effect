@@ -29,7 +29,7 @@ function withoutTuning(): string {
   );
 }
 
-describe('config tuning keys: unit tests generated from this BDD description: Given the text of a config file with none of the tuning keys, When the start decodes the config, Then every tuning field holds the default of today', () => {
+describe('config tuning keys: unit tests generated from this BDD description: Given the text of a config file with none of the tuning keys, When the start decodes the config, Then every tuning field holds the default of today, and the two keys of the submit check of a send take a whole number from 1 up with no ceiling (AD-CFT-15)', () => {
   it('[AD-CFT-01] a config with no tuning key decodes to the default tuning and the other fields stay as written (valid)', () => {
     expect(TUNING_KEYS).toContain('breakers');
     const found = decodeConfig(withoutTuning());
@@ -68,7 +68,14 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
       disk: { minFreeGb: 30 },
       git: { callSeconds: 30, fetchSeconds: 90, pushMinutes: 20 },
       gates: { preflight: { limitMinutes: 100, hangMinutes: 10 }, lint: { limitMinutes: 15 } },
-      sessions: { notReadySeconds: 200, startSeconds: 100, startTries: 3, endRounds: 4 },
+      sessions: {
+        notReadySeconds: 200,
+        startSeconds: 100,
+        startTries: 3,
+        endRounds: 4,
+        submitTries: 9,
+        submitWaitSeconds: 600,
+      },
       tracker: { callSeconds: 45 },
       measureMinutes: 7,
       base: { follow: false, maxLagHours: 6, installOnMove: false },
@@ -182,6 +189,20 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     expect(problemOf({ base: { selfUpdateDrainMinutes: 0 } })).toBe(
       invalidText('base.selfUpdateDrainMinutes'),
     );
+  });
+
+  it('[AD-CFT-15] sessions.submitTries and sessions.submitWaitSeconds default to 2 and 10, take any whole number from 1 up with no ceiling, and refuse 0, a fraction and a text (valid, invalid, exceptional)', () => {
+    const plain = decodeConfig(JSON.stringify(sampleConfig()));
+    expect(plain.kind === 'ok' && plain.value.sessions.submitTries).toBe(2);
+    expect(plain.kind === 'ok' && plain.value.sessions.submitWaitSeconds).toBe(10);
+    expect(
+      problemOf({ sessions: { submitTries: 50_000, submitWaitSeconds: 86_400 } }),
+    ).toBeUndefined();
+    expect(problemOf({ sessions: { submitTries: 0 } })).toBe(invalidText('sessions.submitTries'));
+    expect(problemOf({ sessions: { submitWaitSeconds: 2.5 } })).toBe(
+      invalidText('sessions.submitWaitSeconds'),
+    );
+    expect(problemOf({ sessions: { submitTries: '2' } })).toBe(invalidText('sessions.submitTries'));
   });
 
   it('[AD-CFT-12] several wrong keys are all named in the order of the file (exceptional)', () => {

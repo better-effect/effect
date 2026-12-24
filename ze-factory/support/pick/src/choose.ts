@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   AUTHOR_STATES,
+  baseState,
   BLOCKED_REASON,
   candidates,
   exclusion,
@@ -13,6 +14,8 @@ import {
   isModelDecision,
   OWN_HINT,
   STALE_HINT,
+  takesStage,
+  wholePicks,
 } from './model.ts';
 import { vendorOf } from './vendors.ts';
 import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
@@ -24,8 +27,9 @@ import {
   verdictAfter,
   withdrawnAfter,
 } from './approved-open.ts';
+import { everyApproved, openCategories, REVIEW_CATEGORIES, stageOf } from './categories.ts';
 import { conflictedAmong, warmDetails } from './choose-warm.ts';
-import { markerOf, newest } from './pick-markers.ts';
+import { markersOf, newest } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
 const VERDICT_STATES: readonly string[] = Object.freeze([
@@ -75,7 +79,8 @@ function claimState(
 }
 
 function reviewedBefore(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
-  const verdicts = verdictsOfStage(markers, candidate.state);
+  const stages = new Set([candidate.state, baseState(candidate.state)]);
+  const verdicts = [...stages].flatMap((stage) => verdictsOfStage(markers, stage));
   return (
     lateRound(verdicts.length) && verdicts.some((verdict) => sameWorker(verdict.reviewer, worker))
   );
@@ -102,11 +107,12 @@ function reviewReason(
   markers: readonly Marker[],
   worker: Worker,
 ): string | undefined {
-  const author = AUTHOR_MARKERS.get(candidate.state);
+  const state = baseState(candidate.state);
+  const author = AUTHOR_MARKERS.get(state);
   if (author === undefined) return undefined;
   const ready = newest(markers, author[0]);
   if (sameWorker(ready?.fields.get(author[1]), worker)) return 'Worker authored this change';
-  const waived = worker.sameVendorAllowed === true && VERDICT_STATES.includes(candidate.state);
+  const waived = worker.sameVendorAllowed === true && VERDICT_STATES.includes(state);
   return (
     vendorReason(ready?.fields.get('model'), worker, waived) ??
     (reviewedBefore(candidate, markers, worker) ? 'Repeat reviewer in a late round' : undefined)
@@ -118,6 +124,7 @@ function reviewDone(
   markers: readonly Marker[],
   worker: Worker | undefined,
 ): boolean {
+  if (REVIEW_CATEGORIES.has(candidate.state)) return false;
   if (!VERDICT_STATES.includes(candidate.state) || approvedOpen(candidate, markers)) return false;
   const author = AUTHOR_MARKERS.get(candidate.state);
   const verdict = author === undefined ? undefined : verdictAfter(markers, author[0]);
@@ -206,9 +213,9 @@ function markersAndClaim(
 ): Op<Read> {
   return op('markers-and-claim')(async (ctx) => {
     const read = async (fresh: boolean): Promise<readonly Marker[]> =>
-      (await ctx.use(details.comments(candidate.issue.number, candidate.pull?.number, fresh)))
-        .map(markerOf)
-        .filter((marker) => marker.word !== '');
+      markersOf(
+        await ctx.use(details.comments(candidate.issue.number, candidate.pull?.number, fresh)),
+      );
     const cached = await read(false);
     const claim = claimState(candidate, cached, board, worker);
     if (claim !== 'stale' || !claimIsNewest(candidate, cached)) return { markers: cached, claim };
@@ -271,31 +278,126 @@ function readinessReason(candidate: Candidate): string {
   if (!candidate.pull) return 'Review requires an open PR';
   return candidate.pull.draft ? 'PR is a draft' : 'PR checks still running';
 }
-function pickOf(
+const DONE_REASON = 'Verdict already recorded after the latest handoff';
+const HELD_REASON = 'Another worker holds the claim';
+const LATE_REASON = 'Repeat reviewer in a late round';
+const PROFILE_REASON = 'Stage outside worker profile';
+
+function countedVerdicts(
+  markers: readonly Marker[],
+  worker: Worker | undefined,
+): readonly Marker[] {
+  if (worker?.sameVendorAllowed === true) return markers;
+  return markers.filter(
+    (marker) => marker.word !== 'VERDICT' || marker.fields.get('independence') !== 'waived',
+  );
+}
+
+function categoryPick(
+  part: Candidate,
+  markers: readonly Marker[],
+  board: Board,
+  worker: Worker | undefined,
+): Pick | string {
+  if (worker !== undefined && reviewedBefore(part, markers, worker)) return LATE_REASON;
+  const held = claimState(part, markers, board, worker);
+  if (held === 'live') return HELD_REASON;
+  if (held === 'mine') return pickFrom(part, OWN_HINT);
+  return pickFrom(part, held === 'stale' ? STALE_HINT : '');
+}
+
+function openStages(
+  candidate: Candidate,
+  counted: readonly Marker[],
+  markers: readonly Marker[],
+): readonly string[] | string {
+  const state = candidate.state;
+  const open = openCategories(state, counted);
+  if (open.length > 0) return open.map((category) => stageOf(state, category));
+  if (!everyApproved(state, counted)) return DONE_REASON;
+  if (approvedOpen(candidate, markers)) return [];
+  const last = newest(markers, 'VERDICT');
+  const withdrawn = last !== undefined && withdrawnAfter(markers, last);
+  const every = REVIEW_CATEGORIES.get(state) ?? [];
+  return withdrawn ? every.map((category) => stageOf(state, category)) : DONE_REASON;
+}
+
+function categoryPicks(
+  candidate: Candidate,
+  markers: readonly Marker[],
+  board: Board,
+  worker: Worker | undefined,
+): readonly Pick[] | string {
+  const counted = countedVerdicts(markers, worker);
+  const open = openStages(candidate, counted, markers);
+  if (typeof open === 'string') return open;
+  if (open.length === 0) return [pickFrom(candidate, approvedHint(candidate, markers))];
+  const picks: Pick[] = [];
+  const reasons: string[] = [];
+  for (const stage of open) {
+    if (!takesStage(worker, candidate.state, stage)) continue;
+    const found = categoryPick({ ...candidate, state: stage }, markers, board, worker);
+    if (typeof found === 'string') reasons.push(found);
+    else picks.push(found);
+  }
+  return picks.length > 0 ? picks : (reasons[0] ?? PROFILE_REASON);
+}
+
+function openPicks(
+  candidate: Candidate,
+  markers: readonly Marker[],
+  claim: string,
+  at: { readonly board: Board; readonly worker: Worker | undefined },
+): readonly Pick[] | string {
+  if (!REVIEW_CATEGORIES.has(candidate.state) || claim === 'stale') {
+    return [pickFrom(candidate, hintOf(candidate, markers, claim))];
+  }
+  return categoryPicks(candidate, markers, at.board, at.worker);
+}
+
+function picksOf(
   candidate: Candidate,
   board: Board,
   worker: Worker | undefined,
   details: Details,
-  trace?: PickTrace,
-  pool?: PickPool,
-): Op<Pick | undefined> {
-  return op('pick-of')(async (ctx) => {
-    const skip = (reason: string): Pick | undefined => {
+  more: { readonly whole: boolean; readonly trace?: PickTrace; readonly pool?: PickPool },
+): Op<readonly Pick[]> {
+  const { trace, pool } = more;
+  return op('picks-of')(async (ctx) => {
+    const skip = (reason: string): readonly Pick[] => {
       trace?.skip(candidate.issue.number, reason);
-      return undefined;
+      return [];
     };
     const blocked = await ctx.use(blockedFor(candidate, details));
     if (blocked !== undefined) return skip(blocked);
     const { markers, claim } = await ctx.use(markersAndClaim(candidate, board, worker, details));
-    if (claim === 'live') return skip('Another worker holds the claim');
-    if (claim === 'mine') return pickFrom(candidate, OWN_HINT);
+    if (claim === 'live') return skip(HELD_REASON);
+    if (claim === 'mine') return [pickFrom(candidate, OWN_HINT)];
     if (await ctx.use(waitsForDecision(candidate, markers, details)))
       return skip('Released pending an open decision');
     const reason = workerReason(candidate, markers, worker, pool);
     if (reason !== undefined) return skip(reason);
     if (!(await ctx.use(pullReady(candidate, details)))) return skip(readinessReason(candidate));
-    return pickFrom(candidate, hintOf(candidate, markers, claim));
+    const found = openPicks(candidate, markers, claim, { board, worker });
+    if (typeof found === 'string') return skip(found);
+    return more.whole ? wholePicks(found) : found;
   });
+}
+
+function stagesOf(state: string): readonly string[] {
+  const categories = REVIEW_CATEGORIES.get(state) ?? [];
+  return [state, ...categories.map((category) => stageOf(state, category))];
+}
+
+interface ChooseInput {
+  readonly board: Board;
+  readonly worker: Worker | undefined;
+  readonly details: Details;
+  readonly limit: number;
+  readonly whole: boolean;
+  readonly trace?: PickTrace;
+  readonly pool?: PickPool;
+  readonly wip: HeldLimits;
 }
 
 export function choose(
@@ -307,39 +409,66 @@ export function choose(
   pool?: PickPool,
   wip: HeldLimits = {},
 ): Op<readonly Pick[]> {
+  return chooseBy(inputOf({ board, worker, details, limit, whole: false, wip }, trace, pool));
+}
+
+export function chooseWhole(
+  board: Board,
+  worker: Worker | undefined,
+  details: Details,
+  limit: number = DEFAULT_LIMIT,
+  trace?: PickTrace,
+  pool?: PickPool,
+  wip: HeldLimits = {},
+): Op<readonly Pick[]> {
+  return chooseBy(inputOf({ board, worker, details, limit, whole: true, wip }, trace, pool));
+}
+
+function inputOf(input: ChooseInput, trace?: PickTrace, pool?: PickPool): ChooseInput {
+  return {
+    ...input,
+    ...(trace === undefined ? {} : { trace }),
+    ...(pool === undefined ? {} : { pool }),
+  };
+}
+
+function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
+  const { board, worker, details, limit, trace, wip } = input;
   return op('choose')(async (ctx) => {
     const listed = await ctx.use(
       conflictFirst(candidates(board, worker, trace, wip), details, trace),
     );
     trace?.ranked?.(listed);
     const claimed = listed.filter((candidate) =>
-      board.claimRefs.has(claimRef(candidate.state, candidate.issue.number)),
+      stagesOf(candidate.state).some((stage) =>
+        board.claimRefs.has(claimRef(stage, candidate.issue.number)),
+      ),
     );
     const warmed = await ctx.use(warmDetails(claimed, listed, details));
-    const found = new Map<number, Pick | undefined>();
-    const pickFor = async (candidate: Candidate): Promise<Pick | undefined> => {
-      if (!found.has(candidate.issue.number)) {
-        found.set(
-          candidate.issue.number,
-          await ctx.use(pickOf(candidate, board, worker, warmed, trace, pool)),
-        );
-      }
-      return found.get(candidate.issue.number);
+    const found = new Map<number, readonly Pick[]>();
+    const picksFor = async (candidate: Candidate): Promise<readonly Pick[]> => {
+      const known = found.get(candidate.issue.number);
+      if (known !== undefined) return known;
+      const picks = await ctx.use(picksOf(candidate, board, worker, warmed, input));
+      found.set(candidate.issue.number, picks);
+      return picks;
     };
-    const own: (Pick | undefined)[] = [];
-    for (const candidate of claimed) own.push(await pickFor(candidate));
-    const picks: Pick[] = own
-      .filter((pick) => pick?.hint === OWN_HINT)
-      .filter((pick) => pick !== undefined);
-    const taken = new Set(picks.map((pick) => pick.number));
-    for (const candidate of listed) {
-      if (picks.length >= limit) break;
-      if (taken.has(candidate.issue.number)) continue;
-      const pick = await pickFor(candidate);
-      if (pick !== undefined) picks.push(pick);
+    const own: Pick[] = [];
+    const others: Pick[] = [];
+    const seen = new Set<string>();
+    const add = (pick: Pick): void => {
+      const key = `${String(pick.number)}:${pick.state}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      (pick.hint === OWN_HINT ? own : others).push(pick);
+    };
+    for (const candidate of claimed) {
+      for (const pick of await picksFor(candidate)) if (pick.hint === OWN_HINT) add(pick);
     }
-    const mine = picks.filter((pick) => pick.hint === OWN_HINT);
-    const others = picks.filter((pick) => pick.hint !== OWN_HINT);
-    return [...mine, ...others].slice(0, limit);
+    for (const candidate of listed) {
+      if (own.length + others.length >= limit) break;
+      for (const pick of await picksFor(candidate)) add(pick);
+    }
+    return [...own, ...others].slice(0, limit);
   });
 }

@@ -6,6 +6,7 @@ import type { StateError, AgentStatus, RunRecord, SlotRecord } from '@better-eff
 import { answerDialog } from './launch-dialog.ts';
 import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
+import { noteBoxBefore } from './launch-box.ts';
 import { launchKeyOf, rememberLaunch } from './launch-key.ts';
 import { forgetEndedRuns } from './launch-memory.ts';
 import { startOutcomeOf } from './launch-start-outcome.ts';
@@ -268,7 +269,10 @@ const screenCheck: Check = (deps, facts) =>
       deps.dialogs ?? dialogsOf(deps, facts.record.harness),
       'run',
     );
-    if (known === undefined && !showsDialog(read.value)) return undefined;
+    if (known === undefined && !showsDialog(read.value)) {
+      noteBoxBefore(deps, facts.input.slot, facts.target.key, read.value);
+      return undefined;
+    }
     return {
       kind: 'blocked',
       dialog: await ctx.use(answerDialog(deps, { slot: facts.input.slot })),
