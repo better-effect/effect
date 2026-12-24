@@ -134,6 +134,15 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The `may` callers are low-value polls that already live with a failed read: the start beat edit (`domain/jobs/src/start-beat.ts`), the list of the open sweep log (`domain/jobs/src/sweep-follow.ts`), the reads and the label copy of the stage rebuild (`domain/claims/src/stage-rebuild.ts`), the team stop read (`domain/director/src/stop.ts`) and the three checks of the intake before its write (`domain/jobs/src/intake-take.ts`). The ownership gate, the claim release, the label swap, the push comments and the read-back of the intake stay `must`.
 - The loop logs `gh-budget-low` once per window of the limit and `gh-budget-ok` once when the budget is no longer low (`domain/director/src/gh-note.ts`).
 
+## Tracker budget: a login for each runner
+
+- GitHub counts the budgets per login. Two runners with one login share 5,000 REST calls an hour, and neither sees the calls of the other. Give each runner its own login with the key `github` of the config.
+- `github.tokenEnv` is the name of an environment variable that holds the token. The name can be the same on each machine, and the value differs. The start reads the variable once, keeps the token in memory and deletes the variable from its own environment, so no worker session and no gate gets it.
+- `github.user` and `github.host` name a login that gh knows on this machine. The runner reads its token with `gh auth token --hostname <host> --user <user>`. The default host is `github.com`. After an answer with HTTP 401 the runner reads the token again. `tokenEnv` together with `user` or `host` is a config error.
+- The runner passes the token to gh in the variable `GH_TOKEN` of that one process, never in its arguments. The tracker, the pick board, the read of the default branch and the gates that need a token use the same login. git keeps its own credentials.
+- A named login with no token fails as `credentials-lost`. The runner does not fall back to the shared login. The text of a failed gh call is masked: the token and each text with the shape of a GitHub token become `***`. The code is `ze-factory/adapters/tracker-github/src/gh-login.ts`.
+- The login is part of the agent id and of the trusted authors. Each runner must see the other login as a collaborator, or in `trustedLogins`. Change the login only when the runner holds no claim.
+
 ## Outage breaker: a sample of a beat
 
 - During the cooldown, a run wants to beat with a REST edit. It sends no request. It beats with the GraphQL form, because that scope is closed. A pick run in another worktree sends no request either.
