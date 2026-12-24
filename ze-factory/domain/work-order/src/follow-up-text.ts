@@ -88,7 +88,7 @@ function refusedPart(cause: Extract<FollowUpCause, { kind: 'refused' }>): readon
 export const MAX_FINDINGS = 20;
 const PLAN_BASE_GATE = 'plan-base';
 const PLAN_BASE_EXITS =
-  'Your exits: change the plan in the body file and write the result again, or end with `blocked` and a cause that starts with `gate not mine: plan-base:`, with the record of a blocked case.';
+  'To read the changed files, send a `scratch-worktree` request with the base `origin/main`: the director makes a new one when main moved. Your exits: change the plan in the body file and write the result again, or end with `blocked` and a cause that starts with `gate not mine: plan-base:`, with the record of a blocked case.';
 
 function findingPart(found: GateFinding): readonly string[] {
   const logs =
