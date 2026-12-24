@@ -1,0 +1,108 @@
+import type { ResultRequest } from '@better-effect/zf-model';
+
+export const RUN_TARGETS: readonly string[] = Object.freeze(['test', 'typecheck', 'lint', 'build']);
+export const MAX_RUN_SPECS = 10;
+export const PATCH_MAX = 262_144;
+const SPEC_PATTERN: Readonly<RegExp> = Object.freeze(/^[\w@][\w@.-]*(?:\/[\w@.-]+)*\.spec\.ts$/u);
+const PROJECT_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9._-]{0,99}$/u);
+const AT_PATTERN: Readonly<RegExp> = Object.freeze(/^[0-9a-f]{7,40}$/u);
+
+export const RUN_TESTS_ALLOWED = `\`run-tests\` names 1 to ${String(MAX_RUN_SPECS)} spec paths, each relative to the root of the repository, each ending in \`.spec.ts\`, with no \`..\`, no absolute path and no word that starts with \`-\`. The optional \`at\` is a commit of the branch, written as 7 to 40 hex characters. The optional \`patch\` is a git unified diff of at most ${String(PATCH_MAX)} bytes: the agent-director applies it in a scratch worktree before the run.`;
+export const RUN_TARGET_ALLOWED = `\`run-target\` names one \`target\` of ${RUN_TARGETS.join(', ')} and one \`project\` that Nx lists (\`pnpm nx show projects\`).`;
+
+export function specProblem(spec: string): string | undefined {
+  if (spec.startsWith('/') || /^[A-Za-z]:/u.test(spec)) return `${spec}: an absolute path`;
+  if (spec.split('/').some((part) => part === '..' || part === '.')) {
+    return `${spec}: a path with \`..\` or \`.\``;
+  }
+  if (spec.startsWith('-')) return `${spec}: an option word`;
+  if (!SPEC_PATTERN.test(spec)) {
+    return `${spec}: not a relative path of a \`.spec.ts\` file`;
+  }
+  return undefined;
+}
+
+export function atProblem(at: string): string | undefined {
+  return AT_PATTERN.test(at) ? undefined : `${at}: not 7 to 40 hex characters`;
+}
+
+export function projectProblem(project: string): string | undefined {
+  return PROJECT_PATTERN.test(project) ? undefined : `${project}: not a project name`;
+}
+
+export function targetProblem(target: string): string | undefined {
+  return RUN_TARGETS.includes(target)
+    ? undefined
+    : `${target}: not one of ${RUN_TARGETS.join(', ')}`;
+}
+
+export interface RunTestsFields {
+  readonly specs: readonly string[];
+  readonly at?: string | undefined;
+  readonly base?: string | undefined;
+  readonly patch?: string | undefined;
+}
+
+export interface RunTargetFields {
+  readonly target: string;
+  readonly project: string;
+}
+
+export function runTestsProblems(request: RunTestsFields): readonly string[] {
+  const found: (string | undefined)[] = [
+    request.specs.length === 0 ? 'no spec is named' : undefined,
+    request.specs.length > MAX_RUN_SPECS
+      ? `${String(request.specs.length)} specs are named`
+      : undefined,
+    ...request.specs.map(specProblem),
+    request.at === undefined ? undefined : atProblem(request.at),
+    request.patch === '' ? 'the patch is empty' : undefined,
+    request.at !== undefined && request.base !== undefined
+      ? 'at and base go not together'
+      : undefined,
+  ];
+  const own = found.filter((item): item is string => item !== undefined);
+  return own.length === 0 ? [] : [`${own.join('; ')}. ${RUN_TESTS_ALLOWED}`];
+}
+
+export function runTargetProblems(request: RunTargetFields): readonly string[] {
+  const own = [targetProblem(request.target), projectProblem(request.project)].filter(
+    (item): item is string => item !== undefined,
+  );
+  return own.length === 0 ? [] : [`${own.join('; ')}. ${RUN_TARGET_ALLOWED}`];
+}
+
+export interface ReportNames {
+  readonly report: string;
+  readonly prefix: string;
+}
+
+export function namesOfRound(round: number, ordinal = 1): ReportNames {
+  const tail = ordinal === 1 ? '' : `-${String(ordinal)}`;
+  return Object.freeze({
+    report: `test-report-r${String(round)}${tail}.md`,
+    prefix: `r${String(round)}${tail}-`,
+  });
+}
+
+export function targetLogName(
+  round: number,
+  ordinal: number,
+  project: string,
+  target: string,
+): string {
+  return `target-runs/r${String(round)}-${String(ordinal)}-${project}-${target}.log`;
+}
+
+function problemsOfRequest(request: ResultRequest): readonly string[] {
+  if (request.kind === 'run-tests') return runTestsProblems(request);
+  return request.kind === 'run-target' ? runTargetProblems(request) : [];
+}
+
+export function runRequestProblemsOf(
+  requests: readonly ResultRequest[],
+): readonly { readonly path: string; readonly message: string }[] {
+  return requests.flatMap((request, index) =>
+    problemsOfRequest(request).map((message) => ({ path: `/requests/${String(index)}`, message })),
+  );
+}

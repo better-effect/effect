@@ -1,0 +1,30 @@
+import type { PrepareContext } from '@better-effect/zf-work-order';
+import type { WiringContext } from './loop-context.ts';
+import { tuningOf } from './wiring-tuning.ts';
+
+export type OrderTimes = Pick<PrepareContext, 'measureMs' | 'limits' | 'prepare' | 'snapshotRetry'>;
+
+export function orderTimesOf(c: WiringContext): OrderTimes {
+  const tuning = tuningOf(c);
+  return {
+    measureMs: tuning.measureMs,
+    limits: tuning.rounds,
+    prepare: tuning.prepare,
+    snapshotRetry: { budgets: c.knowledge.limits.retry, wait: tuning.waitOf },
+  };
+}
+
+export type OrderConfig = Pick<
+  PrepareContext,
+  'roomPrepareStages' | 'frozenPaths' | 'planBase' | 'orderSpeed'
+>;
+
+export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
+  const { config } = c.plan;
+  return {
+    roomPrepareStages: config.roomPrepareStages,
+    frozenPaths: config.frozenPaths,
+    planBase: config.planBase,
+    ...(config.orderSpeed === undefined ? {} : { orderSpeed: config.orderSpeed }),
+  };
+}

@@ -1,7 +1,8 @@
 import ts from 'typescript';
-import { entryExports, isHidden, relativeFile } from '../lint-api-symbols.ts';
+import { isOwnDeclaration, isPublicDeclaration, publicMembers } from '../lint-api-members.ts';
+import { publicEntryExports, relativeFile } from '../lint-api-symbols.ts';
 import type { EntryExport } from '../lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
+import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 
 export const SYNC_TWIN_NAMING_RULE = 'sync-twin-naming';
 
@@ -11,7 +12,6 @@ export const TRY_PREFIX = /^try[A-Z0-9]/;
 
 const SYNC_ENDING = 'Sync';
 const TRY = 'try';
-const DEPENDENCY_SEGMENT = '/node_modules/';
 const WAITING_TRY_MESSAGE =
   'starts with "try" but returns a promise: a try twin returns at once with false or undefined; return the result now, or drop the try prefix if the call must wait (PC-031, PC-027)';
 
@@ -83,27 +83,6 @@ function callableOf(
   if (declaration === undefined || signatures.length === 0) return [];
   const callable = { ...named, ...placeOf(api.root, declaration), signatures };
   return [{ declaration, callable }];
-}
-
-function isPublicMember(program: ts.Program, member: ts.Symbol): boolean {
-  const declaration = declarationOf(member);
-  if (declaration === undefined || isHidden(declaration)) return false;
-  const source = declaration.getSourceFile();
-  if (program.isSourceFileDefaultLibrary(source)) return false;
-  const name = ts.getNameOfDeclaration(declaration);
-  const hashed = name !== undefined && ts.isPrivateIdentifier(name);
-  return !hashed && !source.fileName.includes(DEPENDENCY_SEGMENT);
-}
-
-function memberTypes(checker: ts.TypeChecker, { target, value }: Exported): readonly ts.Type[] {
-  const { Class, Interface, TypeAlias, Variable } = ts.SymbolFlags;
-  const is = (flags: ts.SymbolFlags): boolean => (target.flags & flags) !== 0;
-  return [
-    ...(is(Class | Interface | TypeAlias) ? [checker.getDeclaredTypeOfSymbol(target)] : []),
-    ...(value && is(Class | Variable)
-      ? [checker.getNonNullableType(checker.getTypeOfSymbol(target))]
-      : []),
-  ];
 }
 
 function isReference(type: ts.Type): type is ts.TypeReference {
@@ -204,20 +183,34 @@ function expandsAgain(checker: ts.TypeChecker, path: Path, step: Step): boolean 
   return again && !path.arguments.has(step.inner) && !isBounded(checker, step, written);
 }
 
+function memberFound(
+  api: PublicApi,
+  level: Level,
+  path: Path,
+  member: ts.Symbol,
+  declaration: ts.Declaration,
+): readonly Found[] {
+  const checker = api.program.getTypeChecker();
+  const prefix = `${level.prefix}.${member.name}`;
+  const named = { ...level.binding, name: prefix, member: member.name };
+  const callable = callableOf(api, member, named);
+  if (callable.length > 0) return callable;
+  const inner = checker.getNonNullableType(checker.getTypeOfSymbol(member));
+  const step = { holder: level.type, declaration, inner };
+  if (path.types.has(inner) || expandsAgain(checker, path, step)) return [];
+  const deeper = entered(checker, path, { type: inner, declaration });
+  return membersFound(api, { ...level, type: inner, prefix }, deeper);
+}
+
 function membersFound(api: PublicApi, level: Level, path: Path): readonly Found[] {
   const checker = api.program.getTypeChecker();
   return checker.getPropertiesOfType(level.type).flatMap((member) => {
     const declaration = declarationOf(member);
-    if (declaration === undefined || !isPublicMember(api.program, member)) return [];
-    const prefix = `${level.prefix}.${member.name}`;
-    const named = { ...level.binding, name: prefix, member: member.name };
-    const callable = callableOf(api, member, named);
-    if (callable.length > 0) return callable;
-    const inner = checker.getNonNullableType(checker.getTypeOfSymbol(member));
-    const step = { holder: level.type, declaration, inner };
-    if (path.types.has(inner) || expandsAgain(checker, path, step)) return [];
-    const deeper = entered(checker, path, { type: inner, declaration });
-    return membersFound(api, { ...level, type: inner, prefix }, deeper);
+    if (declaration === undefined) return [];
+    if (!isOwnDeclaration(api.program, declaration) || !isPublicDeclaration(declaration)) {
+      return [];
+    }
+    return memberFound(api, level, path, member, declaration);
   });
 }
 
@@ -236,17 +229,19 @@ function callablesOf(api: PublicApi, exported: Exported): readonly Found[] {
   const checker = api.program.getTypeChecker();
   const { name, packageName, subpath } = exported;
   const binding = { packageName, subpath, exportName: name };
-  const members = memberTypes(checker, exported).flatMap((type) =>
-    membersFound(api, { type, prefix: name, binding }, entered(checker, undefined, { type })),
-  );
+  const members = publicMembers(api, exported).flatMap((member) => {
+    const { holder } = member;
+    const level = { type: holder, prefix: name, binding };
+    const path = entered(checker, undefined, { type: holder });
+    return memberFound(api, level, path, member.symbol, member.declaration);
+  });
   return [...ownCallablesOf(api, exported), ...members];
 }
 
-function exportsOf(api: PublicApi, entry: ApiEntry): readonly Exported[] {
-  const { packageName, subpath } = entry;
-  return entryExports(api.program, entry).map((exported) => ({
-    packageName,
-    subpath,
+function exportedWithEntry(api: PublicApi): readonly Exported[] {
+  return publicEntryExports(api.program, api.entries).map(({ entry, exported }) => ({
+    packageName: entry.packageName,
+    subpath: entry.subpath,
     ...exported,
   }));
 }
@@ -266,7 +261,7 @@ function listedOnce(
 }
 
 export function publicCallables(api: PublicApi): readonly PublicCallable[] {
-  const exported = api.entries.flatMap((entry) => exportsOf(api, entry));
+  const exported = exportedWithEntry(api);
   const declarationsByTarget = new Map<ts.Symbol, Map<ts.Declaration, Set<string>>>();
   return exported.flatMap((one) => {
     const listed = declarationsByTarget.get(one.target) ?? new Map<ts.Declaration, Set<string>>();
@@ -310,9 +305,9 @@ function breachOf(checker: ts.TypeChecker, callable: PublicCallable): string | u
 }
 
 function exportedCallables(api: PublicApi): readonly PublicCallable[] {
-  return api.entries
-    .flatMap((entry) => exportsOf(api, entry))
-    .flatMap((one) => ownCallablesOf(api, one).map(({ callable }) => callable));
+  return exportedWithEntry(api).flatMap((one) =>
+    ownCallablesOf(api, one).map(({ callable }) => callable),
+  );
 }
 
 function isSameCallable(one: PublicCallable, other: PublicCallable): boolean {

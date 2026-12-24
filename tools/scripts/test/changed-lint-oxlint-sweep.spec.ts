@@ -5,7 +5,7 @@ import {
   isOxlintEntry,
   ruleOfEntry,
 } from '../changed-lint-sweep.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import { CLEAN, MEMO, PROCESS_TIMEOUT_MS } from './support/changed-lint.ts';
 import {
   DOT,

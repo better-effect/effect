@@ -9,24 +9,24 @@
 
 <do>
 
-- Read no comment of the issue before your post: other picks must stay hidden from you.
-- Run <action>tracker:read-newest-decision-marker</action>. When it prints a question, a disagreement or an agreement: the decision is not open for picks. Add the label <fact>tracker.labels:waiting-on-a-person</fact> when the newest is a question or a disagreement and the label is missing. Release the claim with the reason `blocked`, and go back to your task.
-- Read the body, the labels and the dependencies of the issue: <action>tracker:read-issue-without-comments</action>.
-- Find the asker vendor in the body. When it is unknown, post no pick and go to the step that escalates an unreachable quorum.
-- Your vendor is the asker vendor, or a <fact>tracker.labels:picked-by</fact> label names your vendor: post no pick. Release the claim with the reason `stopped`, and go back to your task. The pick tool does not yet hide such a line.
-- Check the class of the decision. When it is not reversible, the question is on the list of what models never decide.
-- Check the body for a preference mark. When you find one, remove it as the decision policy says, post no pick, and release the claim with the reason `stopped`.
+- Read no comment of the issue before your pick is posted: other picks must stay hidden from you. The inputs of your work order hold the issue without its comments.
+- Read the body, the labels and the dependencies of the issue in the inputs of your work order.
+- Find the asker vendor in the body. When it is unknown, add no pick and go to the step that escalates an unreachable quorum.
+- Your vendor is the asker vendor: post no pick. The outcome is `failed` with the reason `stopped`. Go back to your task. The runner ends a run with no model when a <fact>tracker.labels:picked-by</fact> label names your vendor, so you never get that order.
+- Check the question against the list of what models never decide.
+- Read the line `Asker-prefers:` and any preference mark as one input. Weigh it with the evidence. Post your pick.
 - Make your shown order from your run id. Weigh the options in that order.
 - Search the decision log and the model decisions for the topic.
 - Pick one option by its id. Give the reason in one short paragraph, the evidence, the assumptions and the confidence. Check each evidence item.
-- Post the <fact>tracker.markers:pick</fact> marker. When the post fails, verify it only with the read that finds your own pick. Mark the issue with your vendor after a post that succeeded.
-- Now read every comment. Check each pick as the decision policy says. Count the picks as the decision quorum file says.
+- Write the <fact>tracker.markers:pick</fact> marker into a file of the run folder. Write the first result: the outcome `needs-input`, the effect `comment` of the pick, the effect `add-label` of <fact>tracker.labels:picked-by</fact> with your vendor, and the request `issue` for this issue. The runner posts the pick, adds the label and gives you the issue with every comment (`ai-sdlc/common-knowledge/team-tools/work-order.md`). This is the row `first-pick`.
+- Then read every comment. Check each pick as the decision policy says. Count the picks as the decision quorum file says.
+- The two effects of the first result are done. In the second result, write only the effects that come after them, or write the two first again, unchanged. The runner does them once.
 
 </do>
 
 <do-not>
 
-- Do not read another pick before you post yours. When you read one, post no pick and release the claim as stopped.
+- Do not read another pick before you post yours. When you read one, ask for no pick. The outcome is `failed` with the reason `stopped`.
 - Do not copy the option or the reason of another pick into a note, a prompt or a body.
 - Do not pick when the question is on the list of what models never decide. Send it to a person.
 - Do not name a place in a list as your option. Name the id.
@@ -36,11 +36,11 @@
 <then>
 
 - The question is on the list of what models never decide: `ai-sdlc/responsibilities/decide/send-a-decision-to-a-person.md`.
-- You removed a preference mark, or your post failed and its budget is used up: go back to your task.
+- Your post failed and its budget is used up: the outcome is `failed` with the release reason `stopped`. Go back to your task.
 - The asker vendor is unknown: `ai-sdlc/responsibilities/decide/escalate-an-unreachable-quorum.md`.
-- An older pick of your vendor is on the issue, so your pick is void: go back to your task.
-- Your pick is the only counted pick: go back to your task.
-- Two picks count, and yours is the older one: go back to your task.
+- An older pick of your vendor is on the issue, so your pick is void: the outcome is `handed-off` with the release reason `waiting` and no new effect. Go back to your task.
+- Your pick is the only counted pick: the outcome is `handed-off` with the release reason `waiting` and no new effect. Go back to your task.
+- Two picks count, and yours is the older one: the outcome is `handed-off` with the release reason `waiting` and no new effect. Go back to your task.
 - Two picks count, yours is the newer one, and both name the same option: `ai-sdlc/responsibilities/decide/apply-an-agreed-decision.md`.
 - Two picks count, yours is the newer one, and the options differ: `ai-sdlc/responsibilities/decide/send-a-decision-to-a-person.md`.
 

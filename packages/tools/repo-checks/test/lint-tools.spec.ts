@@ -23,13 +23,13 @@ function parseObject(value: unknown): Readonly<Record<string, unknown>> {
     : {};
 }
 
-function parseJson(text: string): Readonly<Record<string, unknown>> {
+function parseJSON(text: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(text);
   return parseObject(parsed);
 }
 
 function jsonFile(file: string): Readonly<Record<string, unknown>> {
-  return parseJson(readFileSync(path.join(ROOT, file), 'utf8'));
+  return parseJSON(readFileSync(path.join(ROOT, file), 'utf8'));
 }
 
 function child(value: unknown, key: string): unknown {
@@ -48,9 +48,13 @@ describe('[lint-tools][DL-366] lint targets use ESLint and oxlint', () => {
   });
 
   it('[LT-02] every project lint target runs oxlint and ESLint without rslint', () => {
-    const files = [...projectFiles('packages'), ...projectFiles('tools')];
+    const files = [
+      ...projectFiles('packages'),
+      ...projectFiles('tools'),
+      ...projectFiles('ze-factory'),
+    ];
     const results = files.map((file) => {
-      const project = parseJson(readFileSync(file, 'utf8'));
+      const project = parseJSON(readFileSync(file, 'utf8'));
       const lint = parseObject(child(child(project, 'targets'), 'lint'));
       const options = parseObject(child(lint, 'options'));
       const commandList: unknown = child(options, 'commands');

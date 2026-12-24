@@ -9,7 +9,7 @@
 <do>
 
 - Post the <fact>tracker.markers:spec-changed</fact> marker: the doc, the heading, and why it contradicts.
-- Move the issue back to plan.
+- Move the issue back to plan. This is the row `spec-contradicts`.
 
 </do>
 
