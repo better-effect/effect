@@ -5,6 +5,7 @@ import { expandScope } from '../../../../lint/src/repo/scopes.ts';
 import { rootFiles, topLevelFolders, workspacePackages } from '@better-effect/tools-lint-config';
 import { PACKAGE_SRC } from '../../../../../tools/config/lint/scope-names.ts';
 import { DISCOVERY } from '../../../../../tools/config/lint/scopes.ts';
+import { publicExportsOf } from '../../../../../tools/scripts/changed-lint-public.ts';
 import { REPO_ROOT, REPO_SCOPES, renderOxlintrc } from './repo-scopes.ts';
 
 const OXLINTRC = '.oxlintrc.json';
@@ -49,6 +50,18 @@ describe('[lint-config] the repository lint config joins the rows with the repos
         expect({ key, value: generated[key] }).toStrictEqual({ key, value: checkedIn[key] });
       }
     }
+  });
+
+  it('[LC-07] the generated oxlint config gives no-comments the public exports of the repository, once', () => {
+    const generated: unknown = JSON.parse(renderOxlintrc());
+    const rules: unknown = Reflect.get(Object(generated), 'rules');
+    const publicExports = publicExportsOf(REPO_ROOT);
+    expect(Object.keys(publicExports)).toContain('packages/kernel/src/run-main.ts');
+    expect(Reflect.get(Object(rules), '@better-effect/no-comments')).toStrictEqual([
+      'warn',
+      { publicExports },
+    ]);
+    expect(Reflect.get(Object(rules), '@better-effect/see-link-resolves')).toBe('error');
   });
 
   it('[LC-01] no-io-outside-op: package and tool package sources on, the kernel off', () => {

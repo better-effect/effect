@@ -23,6 +23,7 @@
     "../../lint/test/harness.ts",
     "../../lint/test/support/mapping-fixtures.ts",
     "../../lint/test/support/programs.ts",
+    "../../../tools/scripts/changed-lint-public.ts",
     "../../../tools/scripts/test/support/pr-frozen.ts"
   ],
   "references": [
