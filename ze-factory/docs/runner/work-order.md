@@ -9,6 +9,16 @@ The scenarios of the work order, with the kind, the end state and the test id, s
 - In plan and plan review, the runner makes a scratch worktree at `origin/main` before the order. It installs and builds there, and runs the plan-base check (`build:plan-base-check`) on the saved body of the issue, and the changed-lint check on the files of the plan.
 - It writes the results into `inputs/`. `inputs/measurements.md` names the worktree. The model reads these files first and runs a measurement again only after it changes the plan text.
 
+## The proof patch of the plan
+
+- A planner proves its plan with a `run-tests` request that has a `patch`. The order of a plan review and of a red review holds that patch, so the reviewer does not write it again. Code: `ze-factory/domain/work-order/src/plan-proof.ts`.
+- The runner takes the newest `released` marker with `stage=plan`, `reason=handoff` and a `run=` field, and reads the folder of that run on this machine. It pairs each patched request of the files `result-<n>.json` with the report of its round and its place, and takes the last one whose report says that the patch was applied.
+- `inputs/plan-proof.patch` holds the patch, whole. `inputs/plan-proof.md` holds the run id, the specs and the report of the director for that patch. When a later patched request did not run, the file says so.
+- When there is no such run, folder or patch, or when the patch is larger than an input file may be, `inputs/plan-proof.md` holds `none: <why>` and there is no patch file. This never stops an order.
+- The field `patch` of a `run-tests` request can hold the path `inputs/plan-proof.patch` in place of a diff. The director then applies the text of that input. An order with no such input gets a `refused:` file.
+- The runner does not run the patch again before the session. The rooms of a plan review are not installed (`roomPrepareStages`), and the report of the plan run is already a run of the director.
+- Why. In 12 hours, reviewers spent 66 rounds and wrote about 150 patches that the planner had written before. The proofs are ADPP-01 to ADPP-08, ADPM-27 and ADRR-17.
+
 ## Reports before the session in red review, code review and green
 
 The director runs the commands. The model reads the reports. Code: `ze-factory/domain/work-order/src/order-reports.ts`, `spec-reports.ts`, `spec-run.ts`, `test-report.ts` and `gate-log-inputs.ts`.

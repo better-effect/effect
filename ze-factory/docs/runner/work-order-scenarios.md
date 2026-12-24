@@ -28,6 +28,9 @@ The text of the work order is in [work-order.md](work-order.md). Kind: V is a va
 | follow-up     | gate follow-up after effects of an earlier round        | I    | `gateEffectsText`                  | the first `<n>` effects are done and come first again           | ADWX-29B, GPD-05B |
 | follow-up     | refused follow-up                                       | I    | `refusedPart`, `effectsText`       | names the refused effect and the done effects                   | ADWX-11           |
 | follow-up     | gate follow-up with 25 findings                         | X    | `gatePart`                         | 20 shown and the count of the rest                              | ADWX-29           |
+| reports       | plan review or red review, patched plan run here        | V    | `planProofInputs`                  | `inputs/plan-proof.md` and `inputs/plan-proof.patch`            | ADPP-01..ADPP-04  |
+| reports       | no plan run, no patch, or a patch that is too large     | X    | `planProofInputs`                  | `plan-proof.md` says `none:` and why                            | ADPP-05, ADPP-06  |
+| requests      | `patch` names `inputs/plan-proof.patch`                 | V    | `namedPatch`                       | the text of that input is applied                               | ADPP-08, ADRR-17  |
 | reports       | red review with changed specs                           | V    | `specReports`, `runSpecs`          | `inputs/test-report.md` and one log per spec                    | ADSR-01, ADOR-01  |
 | reports       | red review after a GREEN commit                         | V    | `earlierRedSha`, `earlierRuns`     | a second section at the earlier RED READY commit                | ADSR-06, ADSR-08  |
 | reports       | spec missing, no rstest, failed run or timeout          | X    | `runSpec`                          | a note in the report, the order goes on                         | ADSR-04, ADSR-05  |
