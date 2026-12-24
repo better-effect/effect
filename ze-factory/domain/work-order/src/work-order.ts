@@ -18,6 +18,7 @@ import type { PrepareContext } from './order-build.ts';
 import { RESUMED_FILE, RESUMED_WHAT } from '@better-effect/zf-worktrees';
 import { failed } from './prepared.ts';
 import type { Prepared } from './prepared.ts';
+import { isSwapRepair } from './swap-repair.ts';
 import { treeOf } from './tree-prepare.ts';
 import type { Collect, Tree } from './tree-prepare.ts';
 import { routeInputOf, routeOf } from './route.ts';
@@ -253,7 +254,8 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     if (forked !== undefined) return forked;
     const branch = branchOf(context, claimed, snapshot);
     const collect = collectOf(context, { claimed, snapshot, queue, markers, branch });
-    const tree = await ctx.use(treeOf(context, claimed, { snapshot, branch, collect }));
+    const holdHead = isSwapRepair(claimed.state, snapshot, markers);
+    const tree = await ctx.use(treeOf(context, claimed, { snapshot, branch, holdHead, collect }));
     if (tree.kind === 'end') return tree.end;
     return ctx.use(
       finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree }),

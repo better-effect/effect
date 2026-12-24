@@ -952,6 +952,36 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     expect(out.kind === 'ordered' ? out.order.worktree?.behindMain : undefined).toBe(2);
   });
 
+  it('[ADWO-116] a red or green item whose newest marker only misses its label swap keeps the pushed head, and the first green run after the approved tests still gets the merge of main (valid, invalid)', async () => {
+    const merges = async (
+      state: 'red' | 'green',
+      comments: readonly TrackerComment[],
+    ): Promise<readonly unknown[]> => {
+      const folder = `/main/.worktrees/${state}-12`;
+      const b = bed({
+        state,
+        remote: true,
+        comments,
+        pull: pullOf({ number: PULL, headSha: HEAD, body: 'RED-SHA: abc1234' }),
+        git: { ranges: { [`${folder} HEAD..origin/main`]: 2 } },
+      });
+      b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+      const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+      const tree = out.kind === 'ordered' ? out.order.worktree : null;
+      return [out.kind, METHODS(b).includes('mergedCommit'), tree?.behindMain];
+    };
+    const tests = [...FROZEN, comment(4, APPROVED('abc1234', 'red-review'), 4)];
+    const ready = comment(5, `GREEN READY round=1 worker=a sha=${HEAD}`, 5);
+    const approval = comment(6, APPROVED(HEAD, 'code-review'), 6);
+    const held = ['ordered', false, 2];
+    expect(await merges('red', [...PLAN_OK, ...FROZEN])).toStrictEqual(held);
+    expect(await merges('green', [...PLAN_OK, ...tests, ready])).toStrictEqual(held);
+    expect(await merges('green', [...PLAN_OK, ...tests, ready, approval])).toStrictEqual(held);
+    const merged = ['ordered', true, undefined];
+    expect(await merges('red', PLAN_OK)).toStrictEqual(merged);
+    expect(await merges('green', [...PLAN_OK, ...tests])).toStrictEqual(merged);
+  });
+
   it('[ADWO-98] a worktree that caught up to main logs no refusal and carries no count (valid)', async () => {
     const { b, out } = await prepare({ state: 'red', remote: true });
     expect(b.log.events.map((event) => event.event)).not.toContain('catch-up-refused');
