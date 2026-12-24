@@ -36,6 +36,7 @@ import { scratchGathered, scratchOf, scratchTargetOf } from './scratch-request.t
 import type { ScratchRequest } from './scratch-request.ts';
 import { readSnapshot } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
+import { treeStampOf } from './tree-stamp.ts';
 import { writeFollowUp } from './work-order.ts';
 import type { FollowUpCause } from './follow-up-text.ts';
 
@@ -174,11 +175,12 @@ function answerOne(
       return { kind: 'gathered', gathered: scratchGathered(request, scratch), scratch };
     }
     if (isRunRequest(request)) {
-      const kept = open.found(item);
+      const stamp = await ctx.use(treeStampOf(context, run.order, request));
+      const kept = open.found(item, stamp);
       if (kept !== undefined) return { kind: 'gathered', gathered: kept, scratch: undefined };
       const ran = await ctx.use(gatherRun(context, run, request, slot));
       if (ran.stopped) return { kind: 'stopped' };
-      await ctx.use(open.keep(item, ran));
+      await ctx.use(open.keep(item, stamp, ran));
       return { kind: 'gathered', gathered: ran, scratch: undefined };
     }
     const names = requestFilesOf(request, slot.round, slot.ordinal);

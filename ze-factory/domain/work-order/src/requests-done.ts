@@ -12,6 +12,7 @@ import { requestFilesOf } from './request-kinds.ts';
 import type { Gathered, InputRequest } from './request-kinds.ts';
 import { namesOfRound } from './run-rules.ts';
 import { logNameOf } from './test-report.ts';
+import type { TreeStamp } from './tree-stamp.ts';
 
 export const REQUESTS_DONE_FILE = 'requests-done.json';
 
@@ -22,8 +23,8 @@ export interface RoundItem {
 
 export interface OpenRound {
   readonly round: number;
-  readonly found: (item: RoundItem) => Gathered | undefined;
-  readonly keep: (item: RoundItem, gathered: Gathered) => Op<void>;
+  readonly found: (item: RoundItem, stamp: TreeStamp | undefined) => Gathered | undefined;
+  readonly keep: (item: RoundItem, stamp: TreeStamp | undefined, gathered: Gathered) => Op<void>;
   readonly close: () => Op<void>;
 }
 
@@ -33,9 +34,14 @@ export interface RoundPlace {
   readonly rounds: number;
 }
 
+interface Kept {
+  readonly stamp: TreeStamp;
+  readonly gathered: Gathered;
+}
+
 interface Stored {
   readonly round: number;
-  readonly done: ReadonlyMap<string, Gathered>;
+  readonly done: ReadonlyMap<string, Kept>;
 }
 
 function isInput(value: unknown): value is InputFile {
@@ -83,12 +89,18 @@ function storedOf(
   const { round, followUp, done } = parsed.value;
   if (followUp !== open.next || round !== open.rounds) return undefined;
   if (!isPositiveSafeInteger(round) || !isArray(done)) return undefined;
-  const entries = done.flatMap((entry): readonly (readonly [string, Gathered])[] => {
-    if (!isRecord(entry) || !isString(entry['request'])) return [];
+  const entries = done.flatMap((entry): readonly (readonly [string, Kept])[] => {
+    if (!isRecord(entry)) return [];
+    const { request, head, tree } = entry;
     const gathered = gatheredOf(entry['gathered']);
-    return gathered === undefined ? [] : [[entry['request'], gathered]];
+    if (!isString(request) || !isString(head) || !isString(tree)) return [];
+    return gathered === undefined ? [] : [[request, { stamp: { head, tree }, gathered }]];
   });
   return { round, done: new Map(entries) };
+}
+
+function sameStamp(kept: TreeStamp, now: TreeStamp | undefined): boolean {
+  return kept.head === now?.head && kept.tree === now.tree;
 }
 
 function keyOf(item: RoundItem): string {
@@ -126,7 +138,11 @@ export function openRound(files: RunFiles, place: RoundPlace): Op<OpenRound> {
           JSON.stringify({
             round,
             followUp: next,
-            done: [...done].map(([request, gathered]) => ({ request, gathered })),
+            done: [...done].map(([request, { stamp, gathered }]) => ({
+              request,
+              ...stamp,
+              gathered,
+            })),
           }),
         ),
         { StateError: (): undefined => undefined },
@@ -134,12 +150,14 @@ export function openRound(files: RunFiles, place: RoundPlace): Op<OpenRound> {
     if (stored === undefined) await ctx.use(save());
     return {
       round,
-      found: (item) => {
+      found: (item, stamp) => {
         const kept = done.get(keyOf(item));
-        return kept !== undefined && ownFiles(kept, namesFor(item, round)) ? kept : undefined;
+        if (kept === undefined || !sameStamp(kept.stamp, stamp)) return undefined;
+        return ownFiles(kept.gathered, namesFor(item, round)) ? kept.gathered : undefined;
       },
-      keep: (item, { files: list, failed }) => {
-        done.set(keyOf(item), { files: list, failed });
+      keep: (item, stamp, { files: list, failed }) => {
+        if (stamp === undefined) return op('request-tree-unread')(async () => Promise.resolve());
+        done.set(keyOf(item), { stamp, gathered: { files: list, failed } });
         return save();
       },
       close: () => recover(files.remove(file), { StateError: (): undefined => undefined }),
