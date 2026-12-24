@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { map } from '@better-effect/core';
 import { panic } from '@better-effect/kernel';
 import { PICK_LIMIT } from '@better-effect/tools-pick';
-import { PICK_WAIT_MS, isoOf } from '@better-effect/zf-model';
+import { DEFAULT_CLAIM_WALK, PICK_WAIT_MS, isoOf } from '@better-effect/zf-model';
 import type { Cooldown, SlotRecord } from '@better-effect/zf-model';
 import { REFUSAL_KEEP_MS } from '../src/candidate-refusals.ts';
 import { claimForFreeSlots } from '../src/candidates.ts';
@@ -98,6 +98,31 @@ function unclearGreen(): CandidateRig {
 
 function issueReads(r: CandidateRig): number {
   return r.tracker.calls.filter((call) => call.method === 'issue').length;
+}
+
+function refusedThenOpen(
+  refused: readonly number[],
+  slots: number,
+  freshReads: number | undefined,
+): CandidateRig {
+  const r = stamped(
+    candidateRig({
+      state: sampleState({ slots: [...slotsOf(slots)] }),
+      numbers: [...refused, 400],
+      issues: [
+        ...refused.map((number) => redIssue(number, ['stage:green'])),
+        redIssue(400, ['stage:green']),
+      ],
+      comments: Object.fromEntries(
+        refused.map((number) => [
+          number,
+          [comment(number, '2026-12-18T09:00:00Z', 'DISPUTE ACCEPTED')],
+        ]),
+      ),
+    }),
+    { at: 'one' },
+  );
+  return freshReads === undefined ? r : { ...r, ports: { ...r.ports, freshReads } };
 }
 
 async function nextPass(r: CandidateRig, ms = PICK_WAIT_MS + 1): Promise<ClaimTick> {
@@ -228,5 +253,31 @@ describe('candidate starvation: unit tests generated from this BDD description: 
       expect(claimedBy(await tick(boardWith(limit, [200])))).toStrictEqual([200]);
       expect(claimedBy(await tick(boardWith(limit, [])))).toStrictEqual([100]);
     }
+  });
+
+  it('[ADCA-117] a slot stops at the cap of new reads, says so in pick-empty, and reaches the line behind the refused ones in a later tick (valid)', async () => {
+    const refused = numbersFrom(300, 7);
+    const r = refusedThenOpen(refused, 1, 3);
+    expect(claimedBy(await tick(r))).toStrictEqual([]);
+    expect(issueReads(r)).toBe(3);
+    expect(detailsOf(r, 'pick-empty')).toStrictEqual([
+      { lines: 8, skips: { unknown: 3 }, readCap: 3 },
+    ]);
+    expect(claimedBy(await nextPass(r))).toStrictEqual([]);
+    expect(issueReads(r)).toBe(6);
+    expect(claimedBy(await nextPass(r))).toStrictEqual([400]);
+  });
+
+  it('[ADCA-118] a snapshot that another slot read in the same tick costs nothing of the cap, so the second slot reaches the line behind it (valid)', async () => {
+    const r = refusedThenOpen(numbersFrom(300, 3), 2, 3);
+    expect(claimedBy(await tick(r))).toStrictEqual([400]);
+  });
+
+  it('[ADCA-119] with no cap in the ports the default holds, also over two pages (exceptional)', async () => {
+    const cap = DEFAULT_CLAIM_WALK.freshReads;
+    const r = refusedThenOpen(numbersFrom(300, cap + 5), 1, undefined);
+    expect(claimedBy(await tick(r))).toStrictEqual([]);
+    expect(issueReads(r)).toBe(cap);
+    expect(claimedBy(await nextPass(r))).toStrictEqual([400]);
   });
 });

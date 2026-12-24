@@ -5,7 +5,7 @@ import type { Deferral, LineCheck } from './candidate-check.ts';
 import { cheapSkip, holdOf } from './candidate-order.ts';
 import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
-import { prefetchSnapshots } from './candidate-prefetch.ts';
+import { PREFETCH_LIMIT, prefetchSnapshots } from './candidate-prefetch.ts';
 import type { Prefetched } from './candidate-prefetch.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
@@ -32,7 +32,7 @@ import { op } from '@better-effect/kernel';
 import { checkLimitsOf } from './candidate-limits.ts';
 import { slotWorkerOf } from './candidate-worker.ts';
 import { knownRefusal, noteUnclear, rememberRefusal } from './candidate-refusals.ts';
-import type { TickReads } from './tick-reads.ts';
+import type { ReadBudget, TickReads } from './tick-reads.ts';
 
 export interface Shared {
   readonly now: number;
@@ -47,7 +47,7 @@ export interface Shared {
 
 export type SlotWalk =
   | { readonly kind: 'claimed'; readonly claimed: Claimed }
-  | { readonly kind: 'none' }
+  | { readonly kind: 'none'; readonly capped?: true }
   | { readonly kind: 'stop' }
   | { readonly kind: 'cut' }
   | { readonly kind: 'fatal'; readonly fatal: NonNullable<ClaimTick['fatal']> }
@@ -336,23 +336,29 @@ function tryLine(
   });
 }
 
-function readable(
-  ports: CandidatePorts,
-  shared: Shared,
-  input: { readonly slot: SlotRecord; readonly lines: readonly Pick[] },
-): readonly Pick[] {
+interface Walk {
+  readonly slot: SlotRecord;
+  readonly lines: readonly Pick[];
+  readonly runID: string;
+  readonly budget: ReadBudget;
+}
+
+function readable(ports: CandidatePorts, shared: Shared, input: Walk): readonly Pick[] {
   if (ports.memory.own.untrusted) return [];
-  return input.lines.filter(
+  const wanted = input.lines.filter(
     (line) =>
       quickSkip(ports, shared, input.slot, line) === undefined &&
       holdOf(line, shared.board, shared.wip).kind === 'free',
   );
+  return wanted
+    .slice(0, PREFETCH_LIMIT)
+    .filter((line) => input.budget({ issue: line.number, pull: line.pull }));
 }
 
 export function walkLines(
   ports: CandidatePorts,
   shared: Shared,
-  input: { readonly slot: SlotRecord; readonly lines: readonly Pick[]; readonly runID: string },
+  input: Walk,
 ): Op<SlotWalk, StateError> {
   return op<{ errors: StateError }>('candidate-walk-lines')(async (ctx) => {
     const { slot, runID } = input;
@@ -369,6 +375,9 @@ export function walkLines(
         heldLines.push(line);
         return { kind: 'next' };
       }
+      const read = { issue: line.number, pull: line.pull };
+      if (!prefetched.has(line.number) && !input.budget(read))
+        return { kind: 'none', capped: true };
       shared.reserved.add(line.number);
       return ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
     };
