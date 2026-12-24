@@ -7,6 +7,7 @@ import {
   contextAccessOf,
   coreNames,
   coreNamespaces,
+  importedCoreMemberOf,
   isAirlockCallback,
   isContextCallee,
   isOpBody,
@@ -95,7 +96,7 @@ function isCoreBuilder(sourceCode: SourceCode, fn: NodeRecord, names: CoreNames)
   const call = parentOf(fn);
   const factory = call?.['callee'];
   const root = isRecord(factory) ? factory['callee'] : undefined;
-  return isRecord(root) && importedExport(sourceCode, root, names) === 'op';
+  return isRecord(root) && importedCoreMemberOf(sourceCode, root, names) === 'op';
 }
 
 export function isImportedOpBuild(
@@ -106,7 +107,7 @@ export function isImportedOpBuild(
   if (!isOpBuild(node, names)) return false;
   const factory = node['callee'];
   const root = isRecord(factory) ? factory['callee'] : undefined;
-  return isRecord(root) && importedExport(sourceCode, root, names) !== undefined;
+  return isRecord(root) && importedCoreMemberOf(sourceCode, root, names) !== undefined;
 }
 
 export function isImportedOpBody(
