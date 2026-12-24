@@ -5,7 +5,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { pick } from '../src/pick.ts';
-import type { Sources } from '../src/pick.ts';
+import type { Sources } from '../src/model.ts';
 import { vendorNamed, vendorOf, vendorRulesFromFile, vendorRulesOf } from '../src/index.ts';
 import type { Board, Details } from '../src/index.ts';
 import { valueOf } from './support/results.ts';

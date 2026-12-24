@@ -2,7 +2,7 @@ import { restoreMissingStages } from './restore-stage.ts';
 import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GhRateLimitError, choose } from '@better-effect/tools-pick';
+import { GhRateLimitError, chooseWhole } from '@better-effect/tools-pick';
 import type { Pick } from '@better-effect/tools-pick';
 import { PICK_LIMIT, isFree, missingFirst, orderLines, slotReady } from './candidate-order.ts';
 import { slotHeld, probeAllowance } from './candidate-holds.ts';
@@ -190,7 +190,7 @@ function serveSlot(
   return op<{ errors: StateError }>('candidate-serve-slot')(async (ctx) => {
     beginPass(ports.memory, slot.slot);
     const chosen = await ctx.use(
-      choose(
+      chooseWhole(
         shared.board,
         workerOf(slot, ports.policy, ports.noDecision, ports.slotStates?.(slot.slot)),
         shared.details,

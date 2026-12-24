@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { check } from '../src/check.ts';
 import { childCheck } from '../src/check/child-check.ts';
 import type { PolishRequest } from '../src/polish.ts';
+import type { Ports } from '../src/ports.ts';
 import { launcherFor } from '../src/polish/launchers.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject, projectInfo, writeTree } from './support/project.ts';
@@ -51,6 +52,14 @@ import {
 } from './support/fix-agent-fixtures.ts';
 import type { Process } from './support/fix-agent-fixtures.ts';
 import { valueOfOp } from './support/op-value.ts';
+
+const RACE_SOURCE = [
+  "import { op, race } from '@better-effect/core';",
+  "const a = op('a')(async () => 1);",
+  "const b = op('b')(async () => 2);",
+  'export const winner = race([a, b]);',
+  '',
+].join('\n');
 
 afterAll(cleanupProjects);
 
@@ -105,23 +114,29 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
     expectNoCheckout(dir, requests);
   });
 
-  it('[CC-02] the loop commits a batch when every check runs as a child process', async () => {
+  const childProcessPorts = (children: Process[] = []): Ports =>
+    interceptingPorts(async (call) => {
+      if (!call.args.includes('--format=json')) return undefined;
+      children.push(call);
+      const result = await valueOfOp(
+        check(
+          await projectInfo(call.cwd),
+          { strict: call.args.includes('--strict'), json: true },
+          quickPorts,
+        ),
+      );
+      return {
+        code: result.exitCode,
+        stdout: JSON.stringify({ presets: result.presets, findings: result.findings }),
+        stderr: '',
+      };
+    });
+
+  it('[CHK-41] [regression] the loop commits a batch when every check runs as a child process', async () => {
     const children: Process[] = [];
     const { dir, outcome } = await drive({
       hooks: () => ({ check: childCheck }),
-      ports: () =>
-        interceptingPorts(async (call) => {
-          if (!call.args.includes('--format=json')) return undefined;
-          children.push(call);
-          const result = await valueOfOp(
-            check(
-              await projectInfo(call.cwd),
-              { strict: call.args.includes('--strict'), json: true },
-              quickPorts,
-            ),
-          );
-          return { code: result.exitCode, stdout: JSON.stringify(result.findings), stderr: '' };
-        }),
+      ports: () => childProcessPorts(children),
     });
     expect([outcome.exitCode, status(dir)]).toStrictEqual([0, '']);
     expect(subjects(dir)).toStrictEqual(['base', batchSubject(1, 1, 0)]);
@@ -131,7 +146,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
     );
   });
 
-  it('[CC-03] the loop stops without a commit when the child check fails', async () => {
+  it('[CHK-42] [regression] the loop stops without a commit when the child check fails', async () => {
     const { dir, base, requests, outcome } = await drive({
       hooks: () => ({ check: childCheck }),
       ports: () =>
@@ -144,6 +159,22 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
     expect(outcome.exitCode).toBe(7);
     expect(outcome.lines.join('\n')).toContain('child exploded');
     expect([requests, head(dir), status(dir)]).toStrictEqual([[], base, '']);
+  });
+
+  it('[CHK-43] a plain-file scope gives the agent no finding of a migrate-only rule', async () => {
+    const { requests, outcome, text } = await drive({
+      files: { 'src/plain.ts': RACE_SOURCE, 'src/late.ts': LATE_SOURCE },
+      scope: ['src/plain.ts'],
+      act: idle,
+      hooks: () => ({ check: childCheck }),
+      ports: () => childProcessPorts(),
+    });
+    expect(requests).toStrictEqual([]);
+    expect(text).not.toContain('race-semantics');
+    expect([outcome.exitCode, outcome.lines.at(-1)]).toStrictEqual([
+      0,
+      dogfoodLine([0, 0, 0, 0], STRICT_ONLY),
+    ]);
   });
 
   const ag12Cases: readonly [string, (request: PolishRequest) => Promise<void>][] = [
