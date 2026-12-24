@@ -58,6 +58,9 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 | A crash before `ref-created`                           | exceptional | not done                                  | a quarantined ref. A person or the heal pass deletes it                                                         | ADRC-12          |
 | A ref `claim/job-<job>`                                | valid       | the name check of the ref                 | ignored                                                                                                         | PK-40            |
 | The own claim marker reads as untrusted                | exceptional | `claim` after the read back               | the own comment is deleted, the ref is given back, one event is written, and no slot claims again in that start | ADCL-52, ADCA-92 |
+| The label `wait:owner` arrives before the marker       | exceptional | `verdictOf` after the create              | the ref is given back and the line is skipped as `wait-owner`                                                   | ADCL-55, ADCL-56 |
+| Two takeovers of one expired claim                     | exceptional | `isOvertaken` after the post              | the newest marker holds the item. The other claim is lost and deletes no ref                                    | CNM-01, CNM-02   |
+| The delete of an own ref with no marker fails          | exceptional | `applyDrop` in the recovery               | the run record stays, one event is written, and the next tick deletes the ref                                   | ADRC-27, ADRC-28 |
 
 ## Step 5: the holder and the beat
 

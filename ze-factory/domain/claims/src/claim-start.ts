@@ -25,7 +25,7 @@ export interface Fresh {
   readonly comments: readonly TrackerComment[];
   readonly headSha: string | undefined;
 }
-export type Verdict = 'go' | 'stay' | 'stay-moved' | 'moved' | 'held';
+export type Verdict = 'go' | 'stay' | 'stay-moved' | 'stay-waits' | 'moved' | 'held' | 'waits';
 
 export interface BlankRun {
   readonly runId: string;

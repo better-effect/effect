@@ -3,7 +3,13 @@ import type { Op } from '@better-effect/kernel';
 import { claimRef } from '@better-effect/tools-pick';
 import { CLAIM_STEP, giveBackRef, markersOf, refIsIn, tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
-import type { StateError, TrackerError, WorkState } from '@better-effect/zf-model';
+import type {
+  Skip,
+  StateError,
+  TrackerComment,
+  TrackerError,
+  WorkState,
+} from '@better-effect/zf-model';
 import { withReadBack, leaseUntilOf, skipOf, RUN_FILES } from '@better-effect/zf-model';
 import {
   claimLine,
@@ -105,12 +111,20 @@ export function recordClaimPost(
   });
 }
 
-function ownMarkerIsUntrusted(ports: ClaimPorts, issue: number, commentID: number): Op<boolean> {
-  return op('claim-own-marker-trust')(async (ctx) => {
+function commentsAfterPost(ports: ClaimPorts, issue: number): Op<readonly TrackerComment[]> {
+  return op('claim-comments-after-post')(async (ctx) => {
     const read = await ctx.use(tried(ports, () => ports.tracker.comments(issue)));
-    if (!read.ok) return false;
-    return read.value.some((comment) => comment.id === commentID && !comment.trusted);
+    return read.ok ? read.value : [];
   });
+}
+
+function isOvertaken(
+  comments: readonly TrackerComment[],
+  own: { readonly runId: string; readonly id: number },
+): boolean {
+  if (!comments.some((comment) => comment.id === own.id)) return false;
+  const newest = newestOf(markersOf(comments));
+  return newest?.kind !== 'claim' || newest.run !== own.runId;
 }
 
 function readBack(
@@ -183,7 +197,8 @@ function finishClaim(
     if (!assigned.ok) {
       ports.log.event({ slot: input.slot, runId: started.runId, event: 'assign-failed' });
     }
-    if (await ctx.use(ownMarkerIsUntrusted(ports, input.issue, posted.id))) {
+    const listed = await ctx.use(commentsAfterPost(ports, input.issue));
+    if (listed.some((comment) => comment.id === posted.id && !comment.trusted)) {
       ports.log.event({
         slot: input.slot,
         runId: started.runId,
@@ -196,8 +211,8 @@ function finishClaim(
       );
       return back.kind === 'rejected' ? { kind: 'own-untrusted', why: UNTRUSTED_WHY } : back;
     }
-    const read = await ctx.use(readBack(ports, input, started, sha));
-    if (read === 'lost') {
+    const overtaken = isOvertaken(listed, { runId: started.runId, id: posted.id });
+    if (overtaken || (await ctx.use(readBack(ports, input, started, sha))) === 'lost') {
       return {
         kind: 'lost',
         runId: started.runId,
@@ -207,6 +222,19 @@ function finishClaim(
     return { kind: 'claimed', claimed: claimedOf(input, started, posted.id, fresh, continues) };
   });
 }
+
+const TOOK_OVER = 'a newer claim took over';
+const CHANGED = 'the item changed after the create';
+const WAITS = 'waits for the owner';
+const REFUSED: Readonly<Record<Exclude<Verdict, 'go'>, Skip & { readonly isOwnRef: boolean }>> =
+  Object.freeze({
+    stay: Object.freeze({ code: 'live-claim', why: TOOK_OVER, isOwnRef: false }),
+    'stay-moved': Object.freeze({ code: 'stage-moved', why: TOOK_OVER, isOwnRef: false }),
+    'stay-waits': Object.freeze({ code: 'wait-owner', why: WAITS, isOwnRef: false }),
+    moved: Object.freeze({ code: 'stage-moved', why: CHANGED, isOwnRef: true }),
+    held: Object.freeze({ code: 'live-claim', why: CHANGED, isOwnRef: true }),
+    waits: Object.freeze({ code: 'wait-owner', why: WAITS, isOwnRef: true }),
+  });
 
 function checked(
   ports: ClaimPorts,
@@ -222,15 +250,9 @@ function checked(
     }
     const verdict = verdictFor(fresh.value);
     if (verdict === 'go') return fresh.value;
-    if (verdict === 'stay' || verdict === 'stay-moved') {
-      const code = verdict === 'stay' ? 'live-claim' : 'stage-moved';
-      return ctx.use(rejected(ports, input, started, skipOf(code, 'a newer claim took over')));
-    }
-    const changed = skipOf(
-      verdict === 'moved' ? 'stage-moved' : 'live-claim',
-      'the item changed after the create',
-    );
-    return ctx.use(abandoned(ports, input, started, changed));
+    const { code, why, isOwnRef } = REFUSED[verdict];
+    const skip = skipOf(code, why);
+    return ctx.use((isOwnRef ? abandoned : rejected)(ports, input, started, skip));
   });
 }
 

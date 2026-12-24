@@ -496,4 +496,43 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     });
     expect(s.r.cell.get().slots[0]?.run).not.toBeNull();
   });
+
+  it('[ADRC-27] an own ref whose delete fails keeps the run record and its folder, and the next pass deletes the ref and drops the record (exceptional)', async () => {
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, phaseAt: isoOf(SAMPLE_TIME) }),
+      comments: [],
+      runFiles: ['ref-created'],
+    });
+    const kept = { kind: 'wait', slot: SAMPLE_SLOT, why: 'the own claim ref is not deleted yet' };
+    s.r.tracker.failNext('deleteRef', 'permission-denied');
+    expect(await all(s)).toStrictEqual([kept]);
+    s.r.tracker.failNext('deleteRef', 'permission-denied');
+    expect(await resolve(s)).toStrictEqual(kept);
+    expect(s.r.tracker.refs()).toStrictEqual([REF]);
+    expect(s.r.cell.get().slots[0]?.run?.claimRef).toBe(REF);
+    const folder = await s.ports.files.exists(sampleRun().runDir, 'ref-created')({});
+    expect(folder.kind === 'ok' ? folder.value : undefined).toBe(true);
+    expect(s.r.log.events.map((each) => each.event)).toStrictEqual([
+      'claim-ref-kept',
+      'claim-ref-kept',
+    ]);
+    expect((await resolve(s))?.kind).toBe('drop');
+    expect(s.r.tracker.refs()).toStrictEqual([]);
+    expect(s.r.cell.get().slots[0]?.run).toBeNull();
+  });
+
+  it('[ADRC-28] a kept record whose ref another run took in the meantime is dropped with no delete (exceptional)', async () => {
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, phaseAt: isoOf(SAMPLE_TIME) }),
+      comments: [],
+      runFiles: ['ref-created'],
+    });
+    s.r.tracker.failNext('deleteRef', 'permission-denied');
+    expect((await resolve(s))?.kind).toBe('wait');
+    const body = claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LEASE });
+    s.r.tracker.addComment(ISSUE, comment(310, isoOf(SAMPLE_TIME + MIN), body));
+    expect((await resolve(s))?.kind).toBe('drop');
+    expect(count(s, 'deleteRef')).toBe(1);
+    expect(s.r.tracker.refs()).toStrictEqual([REF]);
+  });
 });
