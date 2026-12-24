@@ -269,6 +269,7 @@ function measure(context: Context, formatter: string): Result<Measurement> {
   });
 }
 
+const LABEL_READ_MS = 30_000;
 const REPOSITORY_NAME = /^[\w.-]+\/[\w.-]+$/u;
 
 export type LabelReader = (repository: string, pr: number, env: PrSizeEnvironment) => string;
@@ -277,7 +278,7 @@ export const ghLabels: LabelReader = (repository, pr, env) => {
   const result = spawnSync(
     'gh',
     ['api', '--paginate', `repos/${repository}/issues/${String(pr)}/labels`, '--jq', '.[].name'],
-    { env, encoding: 'utf8' },
+    { env, encoding: 'utf8', timeout: LABEL_READ_MS },
   );
   return result.status === 0 ? result.stdout.replaceAll('\n', ',') : '';
 };
