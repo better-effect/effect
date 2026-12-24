@@ -12,6 +12,8 @@ import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
 import { durationToMs } from '../../kit/duration.ts';
+import { applyEdits } from '../../kit/edits.ts';
+import type { Edit } from '../../kit/edits.ts';
 import type { EffectMember } from '../../kit/effect-bindings.ts';
 import { isEmitted } from '../../kit/emitted-names.ts';
 import { depKey } from '../../kit/names.ts';
@@ -70,18 +72,16 @@ export class Renderer {
   }
 
   node(node: NodeRecord): string {
-    const [start, end] = rangeOf(node);
-    const source = this.env.sourceCode.text;
-    let out = '';
-    let position = start;
-    for (const yieldNode of topYields(node)) {
-      const statement = failureStatementRange(yieldNode, this.env);
-      const [from, to] = statement ?? rangeOf(yieldNode);
-      out += source.slice(position, from) + (statement === undefined ? '' : 'return ');
-      out += this.yielded(yieldNode);
-      position = to;
-    }
-    return out + source.slice(position, end);
+    const edits = topYields(node).map((yieldNode) => this.yieldEdit(yieldNode));
+    return applyEdits(this.env.sourceCode, rangeOf(node), edits);
+  }
+
+  private yieldEdit(yieldNode: NodeRecord): Edit {
+    const statement = failureStatementRange(yieldNode, this.env);
+    const written = this.yielded(yieldNode);
+    return statement === undefined
+      ? { range: rangeOf(yieldNode), text: written }
+      : { range: statement, text: `return ${written}` };
   }
 
   private use(operand: NodeRecord, error: string, deps: string | undefined): string {
