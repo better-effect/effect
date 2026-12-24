@@ -15,7 +15,8 @@
 
 ## The result file
 
-- The fields: `version`, `runId`, `outcome`, `releaseReason`, `step`, `summary`, `cause`, `expectedRedFailures`, `effects`, `requests` and `trace`. `releaseReason`, `cause`, `expectedRedFailures` and `requests` are optional. The schema file in the run folder gives the type and the limit of each field. The schema allows no other field.
+- The fields: `version`, `runId`, `outcome`, `releaseReason`, `step`, `summary`, `cause`, `verification`, `expectedRedFailures`, `change`, `effects`, `requests` and `trace`. `releaseReason`, `cause`, `expectedRedFailures`, `change` and `requests` are optional. No other field is allowed. The work order shows one full valid result of your state.
+- `verification` says what you read and which report shows it. A result with the effect `swap-state-label`, `push`, `queue-pr`, `enqueue-pr` or `close-issue` needs it. The runner refuses such a result without it.
 - `step` is the name of the file that you worked in last, without `.md`. It holds only the letters `a` to `z`, digits and dashes.
 - `trace` holds `read`, the process files in reading order as paths relative to the main clone (the runner cuts the prefix of the main clone and of the worktree from an absolute path), and `offPath`, one entry for each guess, search or stop, with the file and what was missing (`ai-sdlc/common-knowledge/tracing/trace-note.md`).
 

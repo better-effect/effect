@@ -14,7 +14,8 @@ import {
   READ_ONLY_FIRST_RULE,
   WRITE_FIRST_RULE,
 } from '../src/order-rules.ts';
-import { renderOrder, swapExampleOf } from '../src/work-order-text.ts';
+import { swapExampleOf } from '../src/result-example.ts';
+import { renderOrder } from '../src/work-order-text.ts';
 import { SAMPLE_MAIN_CLONE, sampleOrder } from '@better-effect/zf-testkit';
 
 const HEADINGS = [

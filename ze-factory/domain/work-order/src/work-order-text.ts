@@ -1,49 +1,15 @@
 import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
-import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
+import type { OrderInput, WorkOrder } from '@better-effect/zf-model';
 import { failedChecksText } from './failed-checks.ts';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
+import { evidenceLines, exampleLines, swapExampleOf } from './result-example.ts';
 import { BODY_MAX } from './result-files.ts';
 import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
 import { PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
 import { DATA_RULE, orderKindOf } from './order-rules.ts';
 import { TEST_REPORT_FILE } from './test-report.ts';
 import { threadLines } from './thread-lines.ts';
-
-interface SwapExample {
-  readonly to: string;
-  readonly row: string;
-}
-
-function swapExampleOfState(state: WorkState): SwapExample | undefined {
-  switch (state) {
-    case 'plan':
-      return { to: 'plan-review', row: 'plan-handoff' };
-    case 'plan-review':
-      return { to: 'plan', row: 'plan-changes' };
-    case 'red':
-      return { to: 'red-review', row: 'red-handoff' };
-    case 'red-review':
-      return { to: 'red', row: 'tests-changes' };
-    case 'green':
-      return { to: 'code-review', row: 'green-handoff' };
-    case 'code-review':
-      return { to: 'green', row: 'code-changes' };
-    case 'merge':
-      return { to: 'green', row: 'merge-return' };
-    case 'decide':
-      return undefined;
-    default:
-      return state satisfies never;
-  }
-}
-
-export function swapExampleOf(state: WorkState): string | undefined {
-  const example = swapExampleOfState(state);
-  return example === undefined
-    ? undefined
-    : JSON.stringify({ kind: 'swap-state-label', from: state, to: example.to, row: example.row });
-}
 
 const NONE = 'none';
 
@@ -282,6 +248,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     `- \`version\` 1, \`runId\` \`${order.runId}\`.`,
     '- `outcome` with `releaseReason`: `completed` with `done`; `handed-off` with `handoff` or `waiting`; `blocked` with `blocked`; `failed` with `stopped`; `paused` and `needs-input` with none.',
     '- `step`: the responsibility file that you worked in last, without `.md`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.',
+    ...evidenceLines(order),
     `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. Never \`claim\`, \`released\` or \`trace\`.`,
     ...commentLines(order),
     ...swapLines(order),
@@ -290,7 +257,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     ...bodyLines(),
     ...changeLines(order),
     `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\` or \`build\`) and \`project\` (an Nx project name). The agent-director runs each spec or target and answers with a follow-up that names the report files. At most ${String(order.limits.inputRounds)} rounds in this run.`,
-    '- `trace.read`: each process file that you read, in order, as a path relative to the main clone, for example `ai-sdlc/routes/in-red.md`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with `..` is refused. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
+    '- `trace.read`: each process file that you read, in order, as a path relative to the main clone, for example `ai-sdlc/routes/in-red.md`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with `..` is refused. `trace.offPath`: each place where a file did not say what to do: `{"kind":"guess","file":"<path>","missing":"<what was missing>"}`, with the kind `guess`, `search` or `stop`, and no other field.',
   ];
   if (order.state !== 'decide') {
     lines.push(
@@ -307,7 +274,7 @@ function answerLines(order: WorkOrder): readonly string[] {
       `- Your first result has the outcome \`needs-input\` and exactly: one \`comment\` with the marker \`pick\`, one \`add-label\` \`picked-by:${order.vendor}\`, one request \`issue ${String(order.issue.number)}\`. The agent-director posts your pick, then gives you the comments of the issue. Your second result ends the run.`,
     );
   }
-  lines.push(followUpLine(order));
+  lines.push(followUpLine(order), ...exampleLines(order));
   return lines;
 }
 
@@ -325,7 +292,7 @@ export function renderOrder(order: WorkOrder): string {
               order.state,
             ).join(', ')}`,
             workflowCheck(order.workflow.name, order.state, order.workflow.expedited),
-            'For a handoff, push, close or merge include verification, a short description of the evidence you checked. Never invent passing tests.',
+            'Never invent passing tests.',
             ...(STAGES[order.state]?.code === true
               ? [
                   'For code changes edit the files of the worktree with your file tools. Then return the outcome `needs-input` with effects [] and a `change` object instead of requests. Set `change.base` to the head that this order names and `change.message` to one commit subject. Send no patch. The director stages every changed file of the worktree, commits it and runs the gates. It reports the gates in a follow-up. Only then return the normal push and review effects using the confirmed commit.',

@@ -5,6 +5,7 @@ import { attempt } from '@better-effect/zf-model';
 import type { ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
 import { repairedOnly, repairedPaths } from '@better-effect/zf-worktrees';
 import { STAGES, WORKFLOWS, isWorkflow, allowedTarget } from '@better-effect/tools-pick';
+import { EVIDENCE_EFFECTS } from '@better-effect/zf-work-order';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -78,10 +79,7 @@ export function reviewProblem(order: WorkOrder, result: ResultFile): string | un
       if (order.state === 'red' && effect.row === 'tests-approve' && order.facts.frozenSha == null)
         return 'No reviewed test revision. Submit the tests for review.';
     }
-    if (
-      ['swap-state-label', 'queue-pr', 'enqueue-pr', 'close-issue', 'push'].includes(effect.kind) &&
-      (result.verification?.trim() ?? '') === ''
-    )
+    if (EVIDENCE_EFFECTS.includes(effect.kind) && (result.verification?.trim() ?? '') === '')
       return `Describe the evidence in verification. ${flow.proof}`;
     return undefined;
   };
