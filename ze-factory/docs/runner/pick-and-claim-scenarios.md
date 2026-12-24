@@ -9,7 +9,9 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 | More than 100 items                   | valid       | `loadBoard` with `--paginate`   | the board holds every page                                                            | PKG-12           |
 | Hundreds of items stall the tick      | valid       | the soft budget `keepGoing`     | the walk takes no new line after the budget, and the loop goes on                     | ADCA-78, ADCA-91 |
 | An item has two stage labels          | invalid     | `stageCheck` and `escalateItem` | `wait:owner` and one `NEEDS-HUMAN stage-conflict` comment, then the skip `wait-owner` | ADES-08          |
-| A PR has no `Closes #n` on line 1     | invalid     | `issueOfPull`                   | the PR belongs to no issue                                                            | PK-81            |
+| A PR has no line `Closes #n`          | invalid     | `issueOfPull`                   | the PR belongs to no issue                                                            | PK-81            |
+| The line `Closes #n` is not line 1    | valid       | `closesLineOf`                  | the PR belongs to the one issue that such lines name outside code blocks              | PK-149, PK-152   |
+| Such lines name two issues            | invalid     | `closesLineOf`                  | the PR belongs to no issue                                                            | PK-150           |
 | Two open PRs close one issue          | invalid     | `pullsByIssue`                  | the PR on the branch `issue-<n>`, else the lowest number                              | PK-80, ADSR-31   |
 | A PR of an outside author             | invalid     | `issueOfPull` with `trusted`    | it maps only when its branch is `issue-<n>`                                           | PK-81, PK-83     |
 | The board read does not end in 300 s  | exceptional | `readBoard`                     | every free slot waits `pick-wait`                                                     | FBD-03 (zf-cli)  |
