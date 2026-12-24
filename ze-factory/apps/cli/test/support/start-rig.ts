@@ -97,6 +97,12 @@ function readerOf(over: {
   return over.defaultBranch === undefined ? {} : { defaultBranch: over.defaultBranch };
 }
 
+function wakeOf(over: {
+  readonly wake?: ContributeDeps['wake'];
+}): Pick<ContributeDeps, 'wake'> | Record<string, never> {
+  return over.wake === undefined ? {} : { wake: over.wake };
+}
+
 function settingsOf(settings: string | undefined): Readonly<Record<string, string>> {
   return settings === undefined ? {} : { [`${USER_HOME}/.claude/settings.json`]: settings };
 }
@@ -115,6 +121,7 @@ export async function started(
     readonly cwd?: string;
     readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
     readonly restart?: number;
+    readonly wake?: ContributeDeps['wake'];
     readonly defaultBranch?: ContributeDeps['defaultBranch'];
   } = {},
 ): Promise<Started> {
@@ -132,6 +139,7 @@ export async function started(
     host: 'mbp.local',
     now: () => w.clock.now(),
     restart: over.restart ?? 0,
+    ...wakeOf(over),
     exec: fakeExec([...HARNESS_RULES]),
     prompter,
     files,

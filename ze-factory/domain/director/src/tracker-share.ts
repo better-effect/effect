@@ -130,7 +130,7 @@ function stateOf(options: ShareOptions): State {
 
 export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerShare {
   const state = stateOf(options);
-  const { may, budget, heldItems, flush } = port;
+  const { may, budget, heldItems, flush, pausedUntil, pauseUntil } = port;
   const shareMs = options.shareMs;
   const heldMs = options.heldEveryMs ?? 0;
   const wrapped: TrackerPort = {
@@ -141,6 +141,8 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     ...(budget === undefined ? {} : { budget }),
     ...(heldItems === undefined ? {} : sharedItemsOf(state, heldItems, shareMs)),
     ...(flush === undefined ? {} : { flush }),
+    ...(pausedUntil === undefined ? {} : { pausedUntil }),
+    ...(pauseUntil === undefined ? {} : { pauseUntil }),
   };
   return {
     port: wrapped,

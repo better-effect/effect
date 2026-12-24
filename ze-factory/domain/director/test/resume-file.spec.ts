@@ -1,0 +1,46 @@
+import { describe, expect, it } from '@rstest/core';
+import { run } from '@better-effect/kernel';
+import { fakeFiles, FAKE_PID } from '@better-effect/zf-testkit';
+import { parseResume, readResume, writeResume } from '../src/resume-file.ts';
+import type { ResumeData } from '../src/resume-file.ts';
+
+const DATA: ResumeData = {
+  startId: 'start-1',
+  at: 1000,
+  pausedUntil: 5000,
+  queue: [{ slot: 'a', since: 10 }],
+};
+
+function depsOf(): Parameters<typeof writeResume>[0] {
+  return {
+    env: {},
+    files: fakeFiles({}),
+    host: { pid: FAKE_PID, hostName: 'mbp', userHome: '/home/octo' },
+  };
+}
+
+describe('resume file: unit tests generated from this BDD description: Given the resume data of a stop, When it is written and the next start reads it, Then the start that follows that stop gets the data back, a file of another start is ignored, and a broken file is no data', () => {
+  it('[RSM-10] the data of the last start is read back (valid)', async () => {
+    const deps = depsOf();
+    await run(writeResume(deps, DATA));
+    expect(await run(readResume(deps, 'start-1'))).toStrictEqual({ kind: 'ok', value: DATA });
+  });
+
+  it('[RSM-11] a file of another start, no file and no earlier state give no data (invalid)', async () => {
+    const deps = depsOf();
+    expect(await run(readResume(deps, 'start-1'))).toStrictEqual({ kind: 'ok', value: undefined });
+    await run(writeResume(deps, DATA));
+    expect(await run(readResume(deps, 'start-2'))).toStrictEqual({ kind: 'ok', value: undefined });
+    expect(await run(readResume(deps, undefined))).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
+  it('[RSM-12] a cut file or a wrong field never throws: the needed fields decide, the others fall back (exceptional)', () => {
+    expect(parseResume('{"startId":"a"')).toBeUndefined();
+    expect(parseResume('null')).toBeUndefined();
+    expect(parseResume('{"startId":7,"at":1}')).toBeUndefined();
+    expect(parseResume('{"startId":"a","at":"now"}')).toBeUndefined();
+    expect(
+      parseResume('{"startId":"a","at":1,"pausedUntil":-4,"queue":[{"slot":"x"},3],"new":true}'),
+    ).toStrictEqual({ startId: 'a', at: 1, pausedUntil: 0, queue: [] });
+  });
+});

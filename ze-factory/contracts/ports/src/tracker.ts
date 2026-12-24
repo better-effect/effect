@@ -20,6 +20,8 @@ export interface TrackerPacing {
   ) => Op<HeldItems, TrackerError>;
   readonly prefetch?: (numbers: readonly number[], options?: ItemsOptions) => Op<void>;
   readonly flush?: () => void;
+  readonly pausedUntil?: () => number;
+  readonly pauseUntil?: (at: number) => void;
 }
 
 export type TrackerPort = TrackerMethods & TrackerPacing;
@@ -32,6 +34,8 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'heldItems',
   'prefetch',
   'flush',
+  'pausedUntil',
+  'pauseUntil',
 ]);
 
 function sameShape<P extends object>(view: unknown, port: P): view is P {

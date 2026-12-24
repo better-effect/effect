@@ -5,6 +5,8 @@ import { failLine, messageOf } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { EnsureReport } from '@better-effect/zf-sessions';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
+import { resumeAsked } from './loop-resume.ts';
+import { resumeStop } from './stop-resume.ts';
 
 export const ENSURE_FIRST_WAIT_MS = 5000;
 export const ENSURE_MAX_WAIT_MS = 300_000;
@@ -24,11 +26,13 @@ function signalled(context: LoopContext): boolean {
   return seen.sigint + seen.sigterm > 0;
 }
 
-function stopAsked(context: LoopContext): Op<boolean> {
+function stopAsked(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined> {
   return op('ensure-slots-stop-file')(async (task) => {
-    if (signalled(context)) return true;
+    const resume = await task.use(resumeAsked(context, memory));
+    if (resume !== undefined) return task.use(resumeStop(context, memory, resume));
+    if (signalled(context)) return drainedEnd();
     const read = await task.use(settle(context.deps.files.stop.read()));
-    return read.kind === 'ok' && read.value !== undefined;
+    return read.kind === 'ok' && read.value !== undefined ? drainedEnd() : undefined;
   });
 }
 
@@ -95,9 +99,11 @@ export function ensureSlotsRetrying(
         event: 'ensure-slots-retry',
         detail: { attempt, waitMs, why: failLine(messageOf(ensured), '').slice(0, 300) },
       });
-      if (await task.use(stopAsked(context))) return { kind: 'end', end: drainedEnd() };
+      const early = await task.use(stopAsked(context, memory));
+      if (early !== undefined) return { kind: 'end', end: early };
       await task.use(napUntilSignal(context, waitMs));
-      if (await task.use(stopAsked(context))) return { kind: 'end', end: drainedEnd() };
+      const late = await task.use(stopAsked(context, memory));
+      if (late !== undefined) return { kind: 'end', end: late };
     }
   });
 }

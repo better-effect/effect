@@ -1,0 +1,68 @@
+import { parseJson } from '@better-effect/tools-io';
+import { HOME_FILES, homeOf } from '@better-effect/zf-model';
+import type { StateError } from '@better-effect/zf-model';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import type { LoopDeps } from './loop-context.ts';
+
+export interface QueuedSlot {
+  readonly slot: string;
+  readonly since: number;
+}
+
+export interface ResumeData {
+  readonly startId: string;
+  readonly at: number;
+  readonly pausedUntil: number;
+  readonly queue: readonly QueuedSlot[];
+}
+
+type HomeDeps = Pick<LoopDeps, 'env' | 'files' | 'host'>;
+
+function fieldOf(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+}
+
+function isTime(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function queuedOf(value: unknown): readonly QueuedSlot[] {
+  const slot = fieldOf(value, 'slot');
+  const since = fieldOf(value, 'since');
+  return typeof slot === 'string' && isTime(since) ? [{ slot, since }] : [];
+}
+
+export function parseResume(text: string): ResumeData | undefined {
+  const parsed = parseJson(text);
+  const value = parsed.kind === 'ok' ? parsed.value : undefined;
+  const startID = fieldOf(value, 'startId');
+  const at = fieldOf(value, 'at');
+  if (typeof startID !== 'string' || !isTime(at)) return undefined;
+  const paused = fieldOf(value, 'pausedUntil');
+  const queue = fieldOf(value, 'queue');
+  return {
+    startId: startID,
+    at,
+    pausedUntil: isTime(paused) ? paused : 0,
+    queue: Array.isArray(queue) ? queue.flatMap(queuedOf) : [],
+  };
+}
+
+export function writeResume(deps: HomeDeps, data: ResumeData): Op<void, StateError> {
+  const home = homeOf(deps.env, deps.host.userHome);
+  return deps.files.runs.write(home, HOME_FILES.resume, `${JSON.stringify(data)}\n`);
+}
+
+export function readResume(
+  deps: HomeDeps,
+  previousStart: string | undefined,
+): Op<ResumeData | undefined, StateError> {
+  return op<{ errors: StateError }>('resume-read')(async (ctx) => {
+    if (previousStart === undefined) return undefined;
+    const home = homeOf(deps.env, deps.host.userHome);
+    const text = await ctx.use(deps.files.runs.read(home, HOME_FILES.resume));
+    const data = text === undefined ? undefined : parseResume(text);
+    return data?.startId === previousStart ? data : undefined;
+  });
+}

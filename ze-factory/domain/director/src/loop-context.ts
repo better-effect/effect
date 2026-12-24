@@ -207,6 +207,8 @@ export interface LoopMemory {
   timed: Set<string>;
   housekeepingFailedSaid: boolean;
   tailsRecovered: boolean;
+  resuming: boolean;
+  ending: boolean;
 }
 
 export interface LoopContext {
@@ -218,6 +220,7 @@ export interface LoopContext {
   readonly git: GitPort;
   readonly cell: StateCell;
   readonly knowledge: Knowledge;
+  readonly heavy?: HeavyQueue;
   readonly steps: Steps;
 }
 
@@ -299,6 +302,8 @@ export function newMemory(): LoopMemory {
     timed: new Set(),
     housekeepingFailedSaid: false,
     tailsRecovered: false,
+    resuming: false,
+    ending: false,
   };
 }
 

@@ -5,7 +5,7 @@ This file says what the runner keeps on disk between ticks and between starts. P
 ## The home folder
 
 - The home folder is `~/.better-effect/agent-director`, or the folder that `AGENT_DIRECTOR_HOME` names. Nothing of it is in the repository.
-- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop` and `answer.json`. The folder and each file are private to the user.
+- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop`, `resume.json` and `answer.json`. The folder and each file are private to the user.
 - One runner runs for each home folder. Two runners on one machine use two home folders.
 - Each line that names a home folder for the person (`--stop`, `--status`, the refusal of a second runner) names the folder that is in use.
 
@@ -48,6 +48,7 @@ What a new start resets:
 
 ## Holds
 
+- `resume.json` is written by a resume stop (`ze-factory/domain/director/src/resume-file.ts`). It holds the start id of the runner that stopped, the time of the stop, the end of the pause of the tracker (`pausedUntil`) and the slots that waited in the heavy queue, the oldest first (`queue`). It is a file of its own because a runner refuses a field of `state.json` that it does not know. A file whose start id is not the start id of `state.json` is old and is ignored.
 - `holds` is an optional list in `state.json`. A state with no `holds` field is valid and means no hold.
 - A record has a scope (`runner`, `vendor:<vendor>` or `slot:<slot>`), a cause, `since`, `attempt`, `nextProbeAt`, `probing`, `evidence` and `escalatedAt`. One record exists for each scope and cause.
 - The causes and the rules are in `docs/runner/start-and-stop.md`, the section "Caps, breakers and holds".

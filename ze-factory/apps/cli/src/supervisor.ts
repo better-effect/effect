@@ -67,6 +67,9 @@ export function nextStep(end: ChildEnd, input: StepInput): Step {
   if (end.code === EXIT.selfUpdate && !quickAgain(end, input)) {
     return { kind: 'restart', waitMs: UPDATE_WAIT_MS, backoffMs: FIRST_BACKOFF_MS };
   }
+  if (end.code === EXIT.resume) {
+    return { kind: 'restart', waitMs: 0, backoffMs: FIRST_BACKOFF_MS };
+  }
   const waitMs = end.livedMs >= STABLE_MS ? FIRST_BACKOFF_MS : input.backoffMs;
   return { kind: 'restart', waitMs, backoffMs: Math.min(waitMs * 2, MAX_BACKOFF_MS) };
 }

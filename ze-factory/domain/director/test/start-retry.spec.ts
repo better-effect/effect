@@ -3,6 +3,7 @@ import { err, ok, run } from '@better-effect/kernel';
 import { CheckFailed, StateError } from '@better-effect/zf-model';
 import type { Steps } from '../src/steps.ts';
 import { ensureWaitMs } from '../src/start-retry.ts';
+import { stopKind } from '../src/stop.ts';
 import { build, drive } from './support/drive.ts';
 import { done } from './support/quiet-steps.ts';
 
@@ -64,6 +65,23 @@ describe('start retry: unit tests generated from this BDD description: Given a l
     expect(driven.end()?.exit).toBe(0);
     expect(driven.end()?.reason).toBe('drain');
     expect(tries).toBe(1);
+  });
+
+  it('[RSM-26] two signals or the word resume during the wait end the runner with exit 76, so the supervisor starts it again (valid)', async () => {
+    for (const word of [undefined, 'resume flag\n']) {
+      const parts = build({ ensureSlots: () => failing(), stopKind });
+      const driven = drive(parts);
+      for (let flush = 0; flush < 6; flush += 1) await parts.clock.advance(0);
+      if (word === undefined) {
+        parts.signals.send('SIGINT');
+        parts.signals.send('SIGINT');
+      } else {
+        await run(parts.files.stop.write(word));
+        parts.signals.wake();
+      }
+      expect(await driven.until(() => driven.end() !== undefined, 4)).toBe(true);
+      expect(driven.end()).toMatchObject({ exit: 76, reason: 'resume' });
+    }
   });
 
   it('[ADBF-03] a state fault of ensureSlots still fails at once and is not tried again (exceptional)', async () => {

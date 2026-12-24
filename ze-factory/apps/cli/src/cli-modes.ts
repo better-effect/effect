@@ -31,17 +31,23 @@ export function readConfig(
   });
 }
 
+const ASKED = Object.freeze({
+  drain: 'drain',
+  resume: 'stop for a resume',
+  now: 'stop now',
+});
+
 function stopRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd, StateError> {
   return op<{ errors: StateError }>('stop-run')(async (ctx) => {
-    const word = flags.stop === 'now' ? 'now' : 'drain';
+    const word = flags.stop ?? 'drain';
     const pid = await ctx.use(deps.files.state.holder());
     if (pid === undefined) {
       deps.prompter.say(noDirectorLine(homeOf(deps.env, deps.userHome)));
       return DONE;
     }
     await ctx.use(deps.files.stop.write(`${word} flag\n`));
-    const asked = word === 'now' ? 'stop now' : 'drain';
-    deps.prompter.say(`contribute: asked agent-director ${String(pid)} to ${asked}.`);
+    deps.wake?.(pid);
+    deps.prompter.say(`contribute: asked agent-director ${String(pid)} to ${ASKED[word]}.`);
     return DONE;
   });
 }

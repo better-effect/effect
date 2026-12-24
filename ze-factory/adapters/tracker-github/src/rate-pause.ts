@@ -19,6 +19,7 @@ export interface PauseInput {
 export interface RatePause {
   readonly remaining: (now: number) => number;
   readonly extend: (until: number) => void;
+  readonly until: () => number;
 }
 
 export function newPause(): RatePause {
@@ -28,6 +29,7 @@ export function newPause(): RatePause {
     extend: (next) => {
       until = Math.max(until, next);
     },
+    until: () => until,
   };
 }
 

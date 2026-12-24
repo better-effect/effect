@@ -9,6 +9,7 @@ import { githubMergeQueue } from './github-merge-queue.ts';
 import { githubPullRequests } from './github-pull-requests.ts';
 import type { GhRun } from './gh-tools.ts';
 import { ghPace } from './gh-pace.ts';
+import { newPause } from './rate-pause.ts';
 import { runnerOf } from './tracker-run.ts';
 import { graphEdit, heldReader } from './held-items.ts';
 import type { HeldReader } from './held-items.ts';
@@ -56,22 +57,25 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     timeout,
   };
   const { budget } = input;
+  const pause = newPause();
+  const pausing = { pausedUntil: pause.until, pauseUntil: pause.extend };
   if (budget === undefined) {
-    const plain = runnerOf(common);
+    const plain = runnerOf({ ...common, pause });
     const held = heldReader(plain, input.repository, trustOf(input));
-    return { ...methodsOf(input, plain, held), heldItems: held.heldItems };
+    return { ...methodsOf(input, plain, held), heldItems: held.heldItems, ...pausing };
   }
   const pace = ghPace(budget.reservePercent);
   const now = input.now ?? (() => DEFAULT_CLOCK.now());
   const store = storeOf(input, budget, now);
   const conditional = { entries: budget.cacheEntries, ...store };
-  const run = runnerOf({ ...common, conditional, pace });
+  const run = runnerOf({ ...common, conditional, pace, pause });
   const held = heldReader(run, input.repository, trustOf(input));
   return {
     ...methodsOf(input, run, held),
     may: methodsOf(input, (args, options) => run(args, { ...options, priority: 'may' }), held),
     budget: () => pace.budget(now()),
     heldItems: held.heldItems,
+    ...pausing,
     ...(store === undefined ? {} : { flush: () => void store.flush() }),
   };
 }

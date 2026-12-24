@@ -50,6 +50,7 @@ import { noteGh } from './gh-note.ts';
 import { flushTracker } from '@better-effect/zf-ports';
 import { refreshHeld, shareTracker } from './tracker-share.ts';
 import { ensureSlotsRetrying } from './start-retry.ts';
+import { watchResume } from './loop-resume.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
 import type { SlotReport } from '@better-effect/zf-sessions';
@@ -137,6 +138,7 @@ function begin(
       git,
       cell,
       knowledge,
+      heavy: wiring.heavy,
       steps: deps.steps(wiring),
     };
     return { context, previous };
@@ -260,11 +262,12 @@ function ticks(
 ): Op<DirectorEnd, StateError> {
   return op<{ errors: StateError }>('loop-ticks')(async (task) => {
     memory.start = spawnerOf(tasks, memory, context);
+    const resume = watchResume(context, memory, tasks);
     let end: DirectorEnd | undefined;
     let inRow = 0;
     while (end === undefined) {
       memory.tick += 1;
-      const outcome = await task.use(settle(tick(context, memory)));
+      const outcome = await task.use(resume.guard(tick(context, memory)));
       if (outcome.kind === 'ok') {
         end = outcome.value;
         inRow = 0;
@@ -280,6 +283,7 @@ function ticks(
         await task.use(nextTick(tasks, context.deps));
       }
     }
+    resume.close();
     for (const beat of memory.beats.values()) beat.stop();
     flushTracker(context.tracker);
     return end;
