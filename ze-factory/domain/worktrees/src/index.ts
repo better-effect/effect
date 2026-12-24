@@ -28,6 +28,7 @@ export {
   worktreePlan,
 } from './worktree-plan.ts';
 export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
+export { isSamePath, worktreesRootOf } from './worktrees-root.ts';
 export { factsReadOf } from './facts-read.ts';
 export type { FactsRead } from './facts-read.ts';
 export { shaBaseOf, shaOfBase } from './scratch-base.ts';
@@ -89,12 +90,12 @@ export { healMainClone } from './main-clone-heal.ts';
 export type { HealInput, HealOutcome } from './main-clone-heal.ts';
 export { parseStrayStatus, STRAYS_FOLDER, strayFolderOf, strayPlanOf } from './stray-plan.ts';
 export type { StrayEntry, StrayPlan, StrayPlanResult } from './stray-plan.ts';
+export { retireRooms, RETIRE_PARALLEL } from './room-retire.ts';
+export type { RetireInput, RoomEnd } from './room-retire.ts';
 export {
   acquireRoom,
-  retireRooms,
   slotRoomPathOf,
   isCarriedHow,
-  isSlotRoomPath,
   MODULES_FILE,
   prepareRoom,
   ROOM_PREPARED_FILE,
@@ -102,7 +103,6 @@ export {
 export type {
   RoomAcquired,
   RoomAsk,
-  RoomEnd,
   RoomHow,
   RoomKept,
   RoomPrepare,
