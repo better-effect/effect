@@ -57,7 +57,7 @@ describe('finish evidence is scoped to the issue being moved', () => {
     expect(other.followUps[0]?.lines.join('\n')).toContain('approving red-review');
     expect(other.tracker.calls.map((call) => call.method)).not.toContain('swapLabel');
     expect(other.tracker.labelsOf(SAMPLE_ISSUE)).toContain('stage:red');
-    expect(other.tracker.labelsOf(OTHER_ISSUE)).toContain('stage:plan');
+    expect(other.tracker.labelsOf(OTHER_ISSUE)).toContain('state:plan');
 
     const ownSeed: FinishSeed = { ...seedOf(), comments: [ready, approval] };
     const own = finishBench(ownSeed);
