@@ -18,15 +18,8 @@ export function planClaimBefore(
     .findLast((earlier) => earlier.word === 'CLAIM' && earlier.fields.get('stage') === 'plan');
 }
 
-function redHolderBefore(m: readonly ItemMarker[], marker: ItemMarker): string | undefined {
-  const at = m.indexOf(marker);
-  const claim = m.slice(0, Math.max(at, 0)).findLast((earlier) => earlier.word === 'CLAIM');
-  return claim?.fields.get('stage') === 'red' ? claim.fields.get('worker') : undefined;
-}
-
-function workerOf(m: readonly ItemMarker[], marker: ItemMarker, key: string): string | undefined {
-  const named = marker.fields.get(key) ?? marker.fields.get('worker');
-  return marker.word === 'DISPUTE ACCEPTED' ? (named ?? redHolderBefore(m, marker)) : named;
+function workerOf(marker: ItemMarker, key: string): string | undefined {
+  return marker.fields.get(key) ?? marker.fields.get('worker');
 }
 
 export function contributorsOf(m: readonly ItemMarker[], artifact: Artifact): Contributors {
@@ -34,7 +27,7 @@ export function contributorsOf(m: readonly ItemMarker[], artifact: Artifact): Co
   const unknown: string[] = [];
   for (const marker of m.filter((each) => AUTHOR_WORDS[artifact].includes(each.word))) {
     const claim = marker.word === 'VERIFIED' ? planClaimBefore(m, marker) : undefined;
-    const id = claim === undefined ? workerOf(m, marker, 'planner') : claim.fields.get('worker');
+    const id = claim === undefined ? workerOf(marker, 'planner') : claim.fields.get('worker');
     if (id !== undefined) ids.add(id);
     else unknown.push(marker.word === 'VERIFIED' ? 'VERIFIED with no plan claim' : NO_WORKER);
   }

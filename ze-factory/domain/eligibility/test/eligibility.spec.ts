@@ -213,20 +213,14 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     expect(found.kind === 'ok' ? [...found.ids] : []).toStrictEqual([A, C]);
   });
 
-  it('[ADEL-67] a DISPUTE ACCEPTED with no worker id counts the worker of the red claim right before it, who may not write the code (valid)', () => {
-    const s = snap([redReady(A, GPT), claim('green', B), claim('red', C), 'DISPUTE ACCEPTED']);
-    expect(contributorsOf(itemMarkers(s), 'tests')).toStrictEqual({
-      kind: 'ok',
-      ids: new Set([A, C]),
-    });
-    expect(why(s, worker(C, SONNET), 'green')).toBe('no: contributor of the tests');
-    expect(yes(s, worker(B, SONNET), 'green')).toBe('null');
-  });
-
-  it('[ADEL-68] a DISPUTE ACCEPTED with no worker id stays unknown when the newest claim before it is of another stage or when there is none (invalid, exceptional)', () => {
-    for (const before of [[claim('red', C), claim('green', B)], []]) {
+  it('[ADEL-67] a DISPUTE ACCEPTED with no worker id stays unknown for every worker, also right after a red claim, because a takeover can stand between the claim and the marker (invalid)', () => {
+    for (const before of [[claim('red', C)], [claim('red', C), claim('red', B)], []]) {
       const s = snap([redReady(A, GPT), ...before, 'DISPUTE ACCEPTED']);
-      expect(why(s, worker(B, SONNET), 'green')).toBe('unknown: author marker without a worker id');
+      for (const id of [B, C]) {
+        expect(why(s, worker(id, SONNET), 'green')).toBe(
+          'unknown: author marker without a worker id',
+        );
+      }
     }
   });
 

@@ -92,7 +92,7 @@ function stamped(r: CandidateRig, stamp: { at: string }): CandidateRig {
 function unclearGreen(): CandidateRig {
   return candidateRig({
     issues: [redIssue(HELD, ['stage:green'])],
-    comments: { [HELD]: [comment(1, '2026-12-18T09:00:00Z', 'RED READY round=1 sha=abc')] },
+    comments: { [HELD]: [comment(1, '2026-12-18T09:00:00Z', 'DISPUTE ACCEPTED')] },
   });
 }
 
