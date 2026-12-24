@@ -25,7 +25,7 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
   });
 
   it('[AD-CGB-02] a full block is kept with no ceiling, and a part block gets the defaults (valid)', () => {
-    const full = { cacheEntries: 90_000_000, reservePercent: 400 };
+    const full = { cacheEntries: 90_000_000, reservePercent: 400, shareMs: 900_000_000 };
     expect(budgetOf({ ghBudget: full })).toStrictEqual(full);
     expect(budgetOf({ ghBudget: { cacheEntries: 0 } })).toStrictEqual({
       ...DEFAULT_GH_BUDGET,
@@ -41,6 +41,8 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       [{ cacheEntries: '10' }, 'ghBudget.cacheEntries'],
       [{ reservePercent: -1 }, 'ghBudget.reservePercent'],
       [{ reservePercent: 7.5 }, 'ghBudget.reservePercent'],
+      [{ shareMs: -1 }, 'ghBudget.shareMs'],
+      [{ shareMs: 0.5 }, 'ghBudget.shareMs'],
     ];
     for (const [block, name] of bad) {
       expect(messageOf({ ghBudget: block })).toBe(`the config file has no valid ${name}`);
@@ -62,6 +64,7 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
     expect(found.kind === 'ok' ? found.value.ghBudget : undefined).toStrictEqual({
       cacheEntries: 1000,
       reservePercent: 15,
+      shareMs: 15_000,
     });
   });
 });

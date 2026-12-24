@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { mayOf } from '../src/index.ts';
+import { mayOf, sharedOf } from '../src/index.ts';
 
 interface Reads {
   readonly issue: () => string;
@@ -40,5 +40,35 @@ describe('the may view of a tracker port: unit tests generated from this BDD des
   it('[GHP-05] a port that also holds data, such as the call list of a fake, still gets the view (valid)', () => {
     const port = { ...reads('must'), calls: [1, 2], may: reads('may') };
     expect(mayOf(port).issue()).toBe('may-issue');
+  });
+});
+
+describe('the shared view of a tracker port: unit tests generated from this BDD description: Given a port that may carry a shared view next to its methods and its may view, When a reader that can use an answer read moments ago asks for the shared view, Then it gets the view when the view has every method of the port, and the port itself when there is no view or the view lacks a method', () => {
+  it('[SHR-01] a port with a full shared view gives the view, and the may view stays apart (valid)', () => {
+    const port = { ...reads('must'), may: reads('may'), shared: reads('shared') };
+    expect(sharedOf(port).issue()).toBe('shared-issue');
+    expect(mayOf(port).issue()).toBe('may-issue');
+  });
+
+  it('[SHR-02] a port with no shared view gives the port itself (valid)', () => {
+    const port = { ...reads('must'), may: reads('may') };
+    expect(sharedOf(port)).toBe(port);
+  });
+
+  it('[SHR-03] a shared view that lacks a method or is no object gives the port itself (invalid)', () => {
+    const partial = { ...reads('must'), shared: { comments: () => 'shared-comments' } };
+    expect(sharedOf(partial)).toBe(partial);
+    const broken = { ...reads('must'), shared: 7 };
+    expect(sharedOf(broken)).toBe(broken);
+  });
+
+  it('[SHR-04] a shared view with no may view or budget still counts as full (exceptional)', () => {
+    const port = {
+      ...reads('must'),
+      budget: () => undefined,
+      may: reads('may'),
+      shared: reads('shared'),
+    };
+    expect(sharedOf(port).comments()).toBe('shared-comments');
   });
 });

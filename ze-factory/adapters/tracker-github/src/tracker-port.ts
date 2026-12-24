@@ -21,7 +21,7 @@ export interface TrackerInput {
   readonly exec: Exec;
   readonly trustedLogins: readonly string[];
   readonly timeout?: number;
-  readonly budget?: GhBudgetConfig;
+  readonly budget?: Pick<GhBudgetConfig, 'cacheEntries' | 'reservePercent'>;
   readonly now?: () => number;
 }
 

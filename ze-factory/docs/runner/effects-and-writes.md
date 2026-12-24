@@ -77,6 +77,16 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A write to an issue or a pull drops the kept entries of that number. A write is never kept. A failed read drops its entry.
 - A rate limit answer with `X-RateLimit-Remaining: 0` names the reset itself, so the pause needs no read of `rate_limit`.
 
+## Tracker budget: shared reads of a tick
+
+- The director wraps its tracker port once (`shareTracker` in `ze-factory/domain/director/src/tracker-share.ts`). The wrapper keeps the answers of `issue`, `comments`, `dependencies`, `pull`, `pullComments` and `pullLabels`, keyed by the request.
+- A reader that can use an answer of this tick asks through the shared view (`sharedOf(port)`). Two readers of the same request in one tick cause one call. A read that is still in flight is joined.
+- The shared readers are the snapshot of a pick line, the snapshot of a work order with its linked issues and its input requests, and the gather of the effects.
+- Each other read uses the plain view. It always calls the tracker, and its answer refreshes the shared entry. So the ownership gate, the beat, the claim, the release and every read-back never take a kept answer.
+- A write through the wrapper drops the entries of its item when the write ends, also when it fails. The item is the number of the issue or the pull. An edit or a delete of a comment drops the item of that comment. A comment that the wrapper has not seen drops all entries. A create or a delete of a claim ref drops the item that the ref names. A write with no number, such as a new issue or a commit status, drops all entries.
+- A read that was in flight when a write ended is not used after the write.
+- Each tick starts with an empty share. An entry is also used only for `ghBudget.shareMs` (15 seconds) after its call started. A failed read is not kept. `shareMs: 0` turns the share off.
+
 ## Tracker budget: pacing
 
 - The adapter reads `X-RateLimit-Limit`, `-Remaining` and `-Reset` of each REST answer with a head (`ze-factory/adapters/tracker-github/src/gh-pace.ts`). The port gives this as `budget()`: the limit, the remaining calls, the reset time and `low`.
