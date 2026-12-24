@@ -20,22 +20,22 @@
 - The repository lint config `.oxlintrc.json`: <action>build:lint-repo-config</action>.
 - The lint catalogue: <action>build:lint-catalogue</action>.
 - The migration guide and `docs/agent-guide/llms-migration.txt`: <action>build:migration-guide</action>.
-- A generated path that this list does not name: read its generator with <action>vcs:read-generator-attribute</action>. The value has one of three forms. `nx:<target>` names a target of the build tool: run it with <action>build:run-target</action>, in the project that holds the path, or in `tools` for a path outside `packages/`. `script:<path of the manifest>:<script>` names a script of a package manifest: run it with <action>build:run-manifest-script</action>. `tool:<name>` names a tool that writes the file by itself, for example the lockfile or a snapshot: no generator runs for it.
+- A generated path that this list does not name: read its generator with <action>vcs:read-generator-attribute</action>. The value has one of three forms. `nx:<target>` names a target of the build tool: the director runs it with <action>build:run-target</action>, in the project that holds the path, or in `tools` for a path outside `packages/`. Ask with a `run-target` request when the target is `test`, `typecheck`, `lint` or `build`. `script:<path of the manifest>:<script>` names a script of a package manifest: the director runs it with <action>build:run-manifest-script</action>. `tool:<name>` names a tool that writes the file by itself, for example the lockfile or a snapshot: no generator runs for it.
 - To check without writing: <action>build:doc-pages-check</action> and <action>build:render-rules-page-check</action>.
 
 ## The changed-lint check
 
 - <action>build:changed-lint</action>.
 - It prints one result line: `changed-lint: <n> files, <m> findings`, or `changed-lint: 0 files`. It must say 0 findings, and the exit code must be 0.
-- A rule that the catalogue turns on with `CHANGED_ON` runs only in this check. A plain run of the lint tool, or of its API on the files, reports 0 findings for such a rule. To probe a file for it, for example to measure a finding of a plan, change the file in a scratch tree and run <action>build:changed-lint</action> there. Then discard the change.
+- A rule that the catalogue turns on with `CHANGED_ON` runs only in this check. A plain run of the lint tool, or of its API on the files, reports 0 findings for such a rule. `inputs/changed-lint.txt` holds the director's run of this check on the files of a plan.
 
 ## The clean-room check
 
 - <action>build:clean-room-check</action>. It must print "0 shared lines".
 - The check needs the upstream copy. A worktree has no such copy, so the check skips and passes without a check.
-- A skip is not a pass. In a worktree, run <action>build:clean-room-check-in-a-worktree</action>, with the upstream copy of the main clone.
+- A skip is not a pass. The director runs the clean-room check of its gates with <action>build:clean-room-check-in-a-worktree</action>, with the upstream copy of the main clone. A worker model reads its log in `inputs/gate-logs/`.
 - When the main clone has no upstream copy: fetch it with <action>upstream:fetch-clean-room-reference</action>.
-- In the repository gates, clean-room must print "0 shared lines". In a worktree, the clean-room target finds no upstream copy: it prints `warning: upstream not found` and exits 0. That is no pass. Run <action>build:clean-room-check-in-a-worktree</action> with the upstream copy of the main clone (<action>vcs:main-clone-root</action> prints its root).
+- In the repository gates, clean-room must print "0 shared lines". In a worktree, the clean-room target finds no upstream copy: it prints `warning: upstream not found` and exits 0. That is no pass. The director runs <action>build:clean-room-check-in-a-worktree</action> with the upstream copy of the main clone (<action>vcs:main-clone-root</action> prints its root).
 - `ai-plans/upstream/effect-src` (the clean-room reference, read by the clean-room tool) is upstream code and is never committed. Every machine and CI fetch it at the pinned commit: <action>upstream:fetch-clean-room-reference</action>. Do not fetch it in a worktree: the check reads the copy of the main clone. Fetch it there once when it is missing.
 
 ## The dogfood tool steps

@@ -1,0 +1,180 @@
+import path from 'node:path';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { eligibilityView } from '@better-effect/zf-claims';
+import type { WorkOrder, Usage } from '@better-effect/zf-model';
+import { mayWork } from '@better-effect/zf-eligibility';
+import {
+  DEFAULT_FINISH_TAIL,
+  gapUsage,
+  MAX_PAUSED_ROUNDS,
+  noSessionUsage,
+  StateError,
+  RUN_FILES,
+} from '@better-effect/zf-model';
+import { limitCountOf } from '@better-effect/zf-process-rules';
+import type { AttemptLedger } from '@better-effect/zf-ports';
+import type { FinishDeps, UsageInput } from './finish-types.ts';
+import { deniedOf } from '@better-effect/zf-harness-contract';
+import type { WiringContext } from './loop-context.ts';
+import { tableOf } from '@better-effect/zf-effects';
+import { writeRoundFollowUp, parseWorkOrder, RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
+import { continueOf } from './wiring-continue.ts';
+import { gatingOf } from './wiring-gating.ts';
+import { recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
+import { tuningOf } from './wiring-tuning.ts';
+import { endSession } from '@better-effect/zf-sessions';
+import type { SessionDeps } from '@better-effect/zf-sessions';
+
+function pausedRoundsOf(c: WiringContext): number {
+  const read = limitCountOf(c.knowledge.limitsText, 'paused-rounds');
+  return read.kind === 'valid' ? read.value : MAX_PAUSED_ROUNDS;
+}
+
+export function attemptsOf(c: WiringContext, commonDir: string): AttemptLedger {
+  return c.deps.attempts({
+    folder: path.join(commonDir, c.plan.config.attemptsFolder),
+    pid: c.deps.host.pid,
+  });
+}
+
+export function orderOfRun(
+  c: WiringContext,
+  runDir: string,
+): Op<WorkOrder | undefined, StateError> {
+  return op<{ errors: StateError }>('wiring-read-order')(async (ctx) => {
+    const read = await ctx.use(
+      runFilesFor(c).readSafe(`${runDir}/${RUN_FILES.order}`, RUNNER_FILE_MAX),
+    );
+    return read.kind === 'text' ? parseWorkOrder(read.text) : undefined;
+  });
+}
+
+function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
+  return (input) =>
+    op<{ errors: StateError }>('wiring-gate-follow-up')(async (ctx) => {
+      const run = recordOf(c, input.slot)?.run;
+      const order =
+        run === null || run === undefined ? undefined : await ctx.use(orderOfRun(c, run.runDir));
+      if (run === null || run === undefined || order === undefined) {
+        return ctx.fail(
+          new StateError({
+            message: `no work order for ${input.slot}`,
+            file: 'work-order.json',
+            problems: ['missing'],
+          }),
+        );
+      }
+      return ctx.use(writeRoundFollowUp(runFilesFor(c), order, run, input));
+    });
+}
+
+export function finishDepsOf(
+  c: WiringContext,
+  input: { readonly commonDir: string; readonly session: SessionDeps },
+): FinishDeps {
+  const { limits } = c.knowledge;
+  return {
+    tracker: c.tracker,
+    git: c.git,
+    gitLock: c.lock,
+    files: c.deps.files.runs,
+    attempts: attemptsOf(c, input.commonDir),
+    clock: c.deps.clock,
+    log: c.deps.log,
+    state: c.cell,
+    budgets: limits.retry,
+    table: tableOf(),
+    repository: c.plan.repository,
+    env: c.deps.env,
+    denied: deniedOf(c.deps.harnesses.map((harness) => harness.auth.deniedVariables)),
+    login: c.plan.login,
+    breakerMs: limits.breaker,
+    wait: tuningOf(c).waitOf,
+    eligibility: (snapshot, order) => {
+      const found = mayWork(
+        eligibilityView(snapshot),
+        { agentId: order.agentId, model: order.model, vendor: order.vendor },
+        order.state,
+        c.plan.vendorPolicy,
+      );
+      return found.kind === 'yes'
+        ? { answer: 'yes', independence: found.independence }
+        : { answer: found.kind, independence: null };
+    },
+    exec: c.deps.exec,
+    core: c.core,
+    beatOf: (slot) => c.memory.beats.get(slot),
+    followUp: gateFollowUp(c),
+    usageOf: (request) => usageOfRun(c, request),
+    later: (key, work) => {
+      if (!c.memory.tasks.has(key)) c.memory.start(key, work);
+    },
+    detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
+    usageUnknown: c.memory.usageUnknown,
+    stopping: () => c.memory.signal.kind !== 'none',
+    pricesChecked: c.plan.pricesChecked,
+    continuePaused: continueOf(c),
+    endSession: (slot, transcript) =>
+      endSession(input.session, {
+        slot,
+        transcript,
+        next: c.memory.pending.get(slot),
+        deadline: undefined,
+        coreId: c.memory.coreID,
+      }),
+    readText: (file) => c.deps.files.readText(file),
+    exists: (file) => c.deps.files.exists(file),
+    gating: gatingOf(c),
+    running: c.memory.finishing,
+    ...(c.plan.config.localGates === undefined ? {} : { localGates: c.plan.config.localGates }),
+    mainClone: c.plan.mainClone,
+    questionsToQuorum: c.plan.config.decide.questionsToQuorum,
+    worktreesFolder: c.plan.config.worktreesFolder,
+    cooldownMs: limits.itemCooldown,
+    failureWindowMs: limits.itemFailureWindow,
+    pausedRounds: pausedRoundsOf(c),
+    rounds: tuningOf(c).rounds,
+    stopped: () => c.memory.signal.kind === 'now',
+    capCut: () => c.memory.signal.kind === 'now' && c.memory.signal.reason === 'cap',
+    commands: {
+      redScope: c.plan.config.redScope,
+      cleanRoom: c.plan.config.cleanRoom,
+      cacheFolder: c.plan.config.nxCacheFolder,
+      preflight: c.plan.config.preflight,
+      planBase: c.plan.config.planBase,
+      frozenPaths: c.plan.config.frozenPaths,
+    },
+    selfCheckCommand: ['node', c.deps.tools.worker],
+    processFolder: c.plan.config.processFolder,
+    token: c.deps.token,
+    times: tuningOf(c).gate,
+    breakers: c.plan.config.breakers,
+    windows: {
+      runnerWindowMs: limits.failedRuns.runnerWindowMs,
+      environmentWindowMs: c.plan.config.breakers.environmentFailures.windowMinutes * 60_000,
+    },
+  };
+}
+
+export function usageOfRun(c: WiringContext, input: UsageInput): Op<Usage> {
+  return op('wiring-usage-of-run')(async (ctx) => {
+    const price = c.plan.pricesChecked;
+    if (input.run.promptSentAt === null) return noSessionUsage(price);
+    if (input.agentId === '') return gapUsage('no-slot', price);
+    const found = await ctx.use(
+      telemetryOf(c).usage({
+        agentId: input.agentId,
+        runId: input.run.runId,
+        endedAt: input.endedAt,
+        model: input.model,
+      }),
+    );
+    if (found.usage !== 'no-telemetry') return found;
+    const plugin = c.deps.harnesses.find((each) => each.id === input.harness);
+    return gapUsage(
+      plugin?.usage.tokens === 'none' ? 'harness-reports-none' : 'no-telemetry',
+      price,
+    );
+  });
+}

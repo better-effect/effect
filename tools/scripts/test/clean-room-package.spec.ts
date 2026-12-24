@@ -53,18 +53,24 @@ describe('clean-room package', () => {
     expect(keysOf(field(data, 'exports'))).toStrictEqual(['.', './package.json']);
   });
 
-  it('[CRP-02] the Nx project has the tooling tag, a run target that builds dependencies first, and the tools target calls it (valid)', async () => {
+  it('[CRP-02] the Nx project has the tooling tag, a run target that builds dependencies first, and the tools target builds them itself and calls it without a recursive task run (valid)', async () => {
     const data = await readManifest(PACKAGE_ROOT, 'project.json');
     expect(field(data, 'name')).toBe('tools-clean-room');
     expect(field(data, 'tags')).toStrictEqual(['scope:tooling']);
     const target = field(field(data, 'targets'), 'run');
     expect(field(target, 'dependsOn')).toStrictEqual(['^build']);
     expect(field(field(target, 'options'), 'command')).toBe(
-      'node packages/tools/clean-room/src/main.ts --upstream ai-plans/upstream/effect-src --size .jscpd.json packages tools',
+      'node packages/tools/clean-room/src/main.ts --upstream ai-plans/upstream/effect-src --size .jscpd.json packages tools ze-factory',
     );
     const tools = await readManifest(path.join(REPO_ROOT, 'tools'), 'project.json');
     const gate = field(field(tools, 'targets'), 'clean-room');
+    expect(field(gate, 'dependsOn')).toStrictEqual([
+      { projects: ['kernel', 'core'], target: 'build' },
+    ]);
     expect(field(field(gate, 'options'), 'command')).toBe('nx run tools-clean-room:run');
+    expect(field(field(gate, 'options'), 'args')).toBe(
+      '--excludeTaskDependencies --output-style=static',
+    );
   });
 
   it('[CRP-03] the old script and its jscpd config under tools/scripts do not exist (invalid)', () => {

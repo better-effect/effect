@@ -1,0 +1,102 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
+import { parseJson } from '@better-effect/tools-io';
+import type { LoginKind } from '@better-effect/zf-model';
+import type { Exec } from '@better-effect/zf-ports';
+import type { HarnessFactory } from '@better-effect/zf-harness-contract';
+import {
+  anyLineProof,
+  EXIT_TWICE,
+  noEnv,
+  outputOf,
+  plainText,
+  pluginOf,
+} from '@better-effect/zf-harness-contract';
+import { codexTarget, codexTelemetry } from './otel/index.ts';
+import { CODEX_BINARY } from './binary.ts';
+import { codexSandboxWords } from './codex-sandbox.ts';
+import { codexBareOf } from './bare.ts';
+import { CODEX_DISABLED_FEATURES } from './features.ts';
+import { CODEX_INPUT_BOX } from './input-box.ts';
+
+export const CODEX_DOCS = 'https://developers.openai.com/codex/cli';
+export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
+  'OPENAI_API_KEY',
+  'CODEX_API_KEY',
+  'OPENAI_BASE_URL',
+]);
+export const CODEX_EFFORT = 'model_reasoning_effort=high';
+export const CODEX_NO_UPDATE_CHECK = 'check_for_update_on_startup=false';
+const CHATGPT_LOGIN = 'Logged in using ChatGPT';
+const KEY_LOGIN: Readonly<RegExp> = Object.freeze(/API key/iu);
+const NOT_LOGGED_IN: Readonly<RegExp> = Object.freeze(/Not logged in/iu);
+const LISTED = 'list';
+
+export function codexLoginKind(text: string): LoginKind {
+  const plain = plainText(text);
+  if (plain.includes(CHATGPT_LOGIN)) return 'subscription';
+  if (KEY_LOGIN.test(plain)) return 'api-key';
+  return NOT_LOGGED_IN.test(plain) ? 'none' : 'unknown';
+}
+
+export function codexModels(stdout: string): readonly string[] | undefined {
+  const parsed = parseJson(stdout);
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
+  const entries = parsed.value['models'];
+  if (!isArray(entries)) return undefined;
+  return entries.flatMap((item) => {
+    const slug = propertyOf(item, 'slug', isString);
+    return slug !== undefined && propertyOf(item, 'visibility', isString) === LISTED ? [slug] : [];
+  });
+}
+
+function login(exec: Exec): Op<LoginKind> {
+  return op('codex-login')(async (ctx) => {
+    const output = await ctx.use(outputOf(exec, CODEX_BINARY, ['login', 'status']));
+    return output === undefined ? 'unknown' : codexLoginKind(`${output.stdout}\n${output.stderr}`);
+  });
+}
+
+function models(exec: Exec): Op<readonly string[]> {
+  return op('codex-models')(async (ctx) => {
+    const first = await ctx.use(outputOf(exec, CODEX_BINARY, ['debug', 'models']));
+    const listed = first === undefined ? undefined : codexModels(first.stdout);
+    if (listed !== undefined) return listed;
+    const bundled = await ctx.use(outputOf(exec, CODEX_BINARY, ['debug', 'models', '--bundled']));
+    return (bundled === undefined ? undefined : codexModels(bundled.stdout)) ?? [];
+  });
+}
+
+export const codexHarness: HarnessFactory = (host) =>
+  pluginOf({
+    id: 'codex',
+    binary: CODEX_BINARY,
+    displayName: 'Codex',
+    exec: host.exec,
+    docs: CODEX_DOCS,
+    loginFix: 'codex login',
+    keyVariables: CODEX_KEY_VARIABLES,
+    loginKind: () => login(host.exec),
+    modelList: () => models(host.exec),
+    proof: anyLineProof(),
+    startArgs: ({ model, place }) => [
+      '--no-daemon',
+      '-m',
+      model,
+      '-c',
+      CODEX_EFFORT,
+      '-c',
+      CODEX_NO_UPDATE_CHECK,
+      ...CODEX_DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
+      ...codexSandboxWords(place),
+    ],
+    startEnv: noEnv,
+    bare: codexBareOf(host),
+    exitKeys: EXIT_TWICE,
+    reportsStatus: true,
+    inputBox: CODEX_INPUT_BOX,
+    sandbox: 'writes-confined',
+    telemetry: codexTarget,
+    usage: codexTelemetry,
+  });

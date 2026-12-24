@@ -1,0 +1,81 @@
+import type { CallPriority, TrackerBudget } from '@better-effect/zf-ports';
+import type { GhRate } from './gh-answer.ts';
+import { apiCallOf } from './gh-kind.ts';
+
+export const PACE_MIN_SPAN_MS = 60_000;
+const PERCENT = 100;
+const CORE = 'core';
+const GRAPHQL = 'graphql';
+const REST_COMMANDS: ReadonlySet<string> = new Set(['run']);
+
+interface Sample {
+  readonly limit: number;
+  readonly remaining: number;
+  readonly resetAt: number;
+  readonly at: number;
+}
+
+export interface GhPace {
+  readonly observe: (rate: GhRate, now: number, args: readonly string[]) => void;
+  readonly budget: (now: number) => TrackerBudget | undefined;
+  readonly refuses: (priority: CallPriority, args: readonly string[], now: number) => boolean;
+}
+
+export function restCall(args: readonly string[]): boolean {
+  const call = apiCallOf(args);
+  if (call !== undefined) return call.path !== 'graphql';
+  return REST_COMMANDS.has(args[0] ?? '');
+}
+
+function spendShort(first: Sample, last: Sample, now: number, reserve: number): boolean {
+  const span = last.at - first.at;
+  const spent = first.remaining - last.remaining;
+  if (span < PACE_MIN_SPAN_MS || spent <= 0) return false;
+  const need = (spent / span) * (last.resetAt - now);
+  return last.remaining - reserve < need;
+}
+
+function bucketOf(rate: GhRate, args: readonly string[]): string {
+  return rate.resource ?? (restCall(args) ? CORE : GRAPHQL);
+}
+
+function remainingOf(sample: Sample, now: number): number {
+  return now >= sample.resetAt ? sample.limit : sample.remaining;
+}
+
+function graphFact(graph: Sample | undefined, now: number): { readonly graphqlRemaining?: number } {
+  return graph === undefined ? {} : { graphqlRemaining: remainingOf(graph, now) };
+}
+
+export function ghPace(reservePercent: number): GhPace {
+  let first: Sample | undefined;
+  let last: Sample | undefined;
+  let graph: Sample | undefined;
+  const budget = (now: number): TrackerBudget | undefined => {
+    if (first === undefined || last === undefined) return undefined;
+    const { limit, resetAt } = last;
+    const extra = graphFact(graph, now);
+    if (now >= resetAt) return { limit, remaining: limit, resetAt, low: false, ...extra };
+    const reserve = (limit * reservePercent) / PERCENT;
+    const low = last.remaining < reserve || spendShort(first, last, now, reserve);
+    return { limit, remaining: last.remaining, resetAt, low, ...extra };
+  };
+  return {
+    observe: (rate, now, args) => {
+      const bucket = bucketOf(rate, args);
+      const sample = {
+        limit: rate.limit,
+        remaining: rate.remaining,
+        resetAt: rate.resetAt,
+        at: now,
+      };
+      if (bucket === GRAPHQL) graph = sample;
+      if (bucket !== CORE) return;
+      if (first?.resetAt !== rate.resetAt) first = sample;
+      last = sample;
+    },
+    budget,
+    refuses: (priority, args, now) =>
+      priority === 'may' && restCall(args) && budget(now)?.low === true,
+  };
+}

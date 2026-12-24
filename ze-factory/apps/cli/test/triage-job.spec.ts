@@ -1,0 +1,82 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { JOB_NAMES } from '@better-effect/zf-model';
+import { sampleConfig } from '@better-effect/zf-testkit';
+import { decodeConfig } from '../src/cli-config.ts';
+import { USAGE } from '../src/cli-usage.ts';
+import { parseFlags } from '../src/flags.ts';
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
+const CONFIG_FILE = path.join(REPO_ROOT, 'ze-factory/config/ze-factory.json');
+
+function withoutTriage(): string {
+  const { jobTasks } = sampleConfig();
+  const kept = Object.fromEntries(Object.entries(jobTasks).filter(([job]) => job !== 'triage'));
+  return JSON.stringify({ ...sampleConfig(), jobTasks: kept });
+}
+
+describe('triage job in the cli: unit tests generated from this BDD description: Given the flag --jobs, the usage text and the config file of the runner, When the start reads them, Then the name triage is a job like sweep, watch, polish and heal, each of the five names parses once and in any order, an unknown or repeated name is a usage error that lists the five names, the usage text names the triage, the config needs the path of the task of the triage, and the config of the repository points the triage to a task file that exists', () => {
+  it('[TRJ-01] --jobs accepts triage alone, in a list of the five jobs, and in any order (valid)', () => {
+    const alone = parseFlags(['--jobs', 'triage']);
+    expect(alone.kind === 'ok' ? alone.value.jobs : undefined).toStrictEqual(['triage']);
+    const all = parseFlags(['--jobs', 'sweep,watch,polish,heal,triage']);
+    expect(all.kind === 'ok' ? all.value.jobs : undefined).toStrictEqual([
+      'sweep',
+      'watch',
+      'polish',
+      'heal',
+      'triage',
+    ]);
+    const order = parseFlags(['--jobs', 'triage,sweep']);
+    expect(order.kind === 'ok' ? order.value.jobs : undefined).toStrictEqual(['triage', 'sweep']);
+  });
+
+  it('[TRJ-02] --jobs refuses a repeated triage and a name that is no job, and the message lists triage (invalid)', () => {
+    for (const text of ['triage,triage', 'triage,sort', 'triag']) {
+      const found = parseFlags(['--jobs', text]);
+      expect(found.kind).toBe('failure');
+      expect(found.kind === 'failure' ? found.error.message : '').toBe(
+        '--jobs needs names from sweep, watch, polish, heal, triage, each once',
+      );
+    }
+  });
+
+  it('[TRJ-03] the usage text of --jobs names triage and the job list of the model has it last (valid)', () => {
+    expect(USAGE).toContain('sweep, watch, polish, heal, triage');
+    expect(JOB_NAMES.at(-1)).toBe('triage');
+  });
+
+  it('[TRJ-04] the sample config decodes with the task of the triage, and a config with no jobTasks.triage is refused and names the key (valid, invalid)', () => {
+    const kept = decodeConfig(JSON.stringify(sampleConfig()));
+    expect(kept.kind === 'ok' ? kept.value.jobTasks.triage : undefined).toBe(
+      'process/tasks/triage.md',
+    );
+    const found = decodeConfig(withoutTriage());
+    expect(found.kind).toBe('failure');
+    expect(found.kind === 'failure' ? found.error.message : '').toContain('jobTasks.triage');
+  });
+
+  it('[TRJ-05] a jobTasks.triage that is empty or no text is refused and named (invalid, exceptional)', () => {
+    for (const bad of ['', 7, null]) {
+      const found = decodeConfig(
+        JSON.stringify({
+          ...sampleConfig(),
+          jobTasks: { ...sampleConfig().jobTasks, triage: bad },
+        }),
+      );
+      expect(found.kind).toBe('failure');
+      expect(found.kind === 'failure' ? found.error.message : '').toContain('jobTasks.triage');
+    }
+  });
+
+  it('[TRJ-06] the config of the repository holds a task file that exists for each job, and the triage is ai-sdlc/tasks/triage-the-backlog.md (valid)', () => {
+    const found = decodeConfig(readFileSync(CONFIG_FILE, 'utf8'));
+    expect(found.kind).toBe('ok');
+    if (found.kind !== 'ok') return;
+    expect(found.value.jobTasks.triage).toBe('ai-sdlc/tasks/triage-the-backlog.md');
+    for (const job of JOB_NAMES) {
+      expect(existsSync(path.join(REPO_ROOT, found.value.jobTasks[job]))).toBe(true);
+    }
+  });
+});

@@ -1,0 +1,30 @@
+
+  Rstest v0.12.6
+
+ ✗ test/c.spec.ts (1)
+  ✗ [C-1] fails (4ms)
+    expected 1 to be 2 // Object.is equality
+
+Summary of all failing tests:
+
+ FAIL  test/c.spec.ts > [C-1] fails
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+  1 | import { it, expect } from "@rstest/core";
+> 2 | it("[C-1] fails", () => { expect(1).toBe(2); });
+    |                                     ^
+  3 |
+
+        at test/c.spec.ts:2:37
+
+
+ Test Files 1 failed
+      Tests 1 failed
+   Duration 756ms (build 18ms, tests 738ms)
+

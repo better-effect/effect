@@ -1,0 +1,184 @@
+{
+  "modelsFile": "ai-sdlc/repository/config/models.md",
+  "repositoryFile": "ai-sdlc/repository/config/repository.md",
+  "workOrderTask": "ai-sdlc/tasks/work-a-work-order.md",
+  "telemetryCheck": [
+    "node",
+    "--conditions=@better-effect/source",
+    "ze-factory/apps/cli/src/setup-otel-main.ts",
+    "--check"
+  ],
+  "telemetrySetup": [
+    "node",
+    "--conditions=@better-effect/source",
+    "ze-factory/apps/cli/src/setup-otel-main.ts"
+  ],
+  "telemetryDoc": "ai-sdlc/humans-readme/telemetry.md",
+  "processFolder": "ai-sdlc",
+  "processEntry": "AGENTS.md",
+  "worktreesFolder": ".worktrees",
+  "scratchFolder": "../.worktrees/runs",
+  "earlierScratchFolders": ["ai-sdlc-scratchpad"],
+  "nxCacheFolder": ".nx/cache",
+  "builtFiles": [
+    "packages/kernel/dist/index.js",
+    "packages/core/dist/index.js",
+    "packages/lint/dist/lint.plugin.js",
+    "packages/lint/dist/internal/index.js"
+  ],
+  "limitsFile": "ai-sdlc/common-knowledge/limits.md",
+  "markersFile": "ai-sdlc/common-knowledge/tracker/markers.md",
+  "transitionFiles": [
+    "ai-sdlc/common-knowledge/states/transition-table.md",
+    "ai-sdlc/common-knowledge/states/transition-table-green-to-merge.md"
+  ],
+  "routeFiles": [
+    "ai-sdlc/routes/by-state.md",
+    "ai-sdlc/routes/in-code-review.md",
+    "ai-sdlc/routes/in-merge.md",
+    "ai-sdlc/routes/in-plan-review.md"
+  ],
+  "inputsBeforeExecutionFile": "ai-sdlc/common-knowledge/tracker/inputs-before-execution.md",
+  "roundNumberFile": "ai-sdlc/common-knowledge/review/round-number.md",
+  "otelReport": ["node", "ze-factory/apps/cli/src/otel-report-main.ts"],
+  "workerReport": ["node", "ze-factory/apps/worker-report/src/main.ts"],
+  "redScope": ["pnpm", "--silent", "red-scope"],
+  "cleanRoom": [
+    "node",
+    "{mainClone}/packages/tools/clean-room/src/main.ts",
+    "--upstream",
+    "{mainClone}/ai-plans/upstream/effect-src",
+    "--size",
+    ".jscpd.json",
+    "packages",
+    "tools",
+    "{present}ze-factory"
+  ],
+  "attemptsFolder": "ai-sdlc-failures/attempts",
+  "questionQueue": 730,
+  "prepareAhead": {
+    "count": 2,
+    "states": ["red", "green"],
+    "everySeconds": 120,
+    "maxAgeMinutes": 180,
+    "minFreeGb": 40
+  },
+  "jobTasks": {
+    "sweep": "ai-sdlc/tasks/run-a-sweep.md",
+    "watch": "ai-sdlc/tasks/watch-the-team.md",
+    "polish": "ai-sdlc/tasks/polish-the-process.md",
+    "heal": "ai-sdlc/tasks/heal-the-process.md",
+    "triage": "ai-sdlc/tasks/triage-the-backlog.md"
+  },
+  "selfPaths": ["ze-factory", "packages/tools/preflight", "tools/config/preflight"],
+  "heavyQueue": {
+    "width": 4,
+    "shortWidth": 3,
+    "longGates": ["preflight"],
+    "slowWaitMinutes": 10,
+    "loadLimit": 0,
+    "staggerSeconds": 15,
+    "followWindowSeconds": 20
+  },
+  "localGates": {
+    "red": [
+      "clean-tree",
+      "has-commits",
+      "remote-moved",
+      "red-scope",
+      "clean-room",
+      "vocabulary",
+      "red-proof",
+      "red-lint-types"
+    ],
+    "green": [
+      "clean-tree",
+      "has-commits",
+      "remote-moved",
+      "main-merge",
+      "frozen-paths",
+      "clean-room",
+      "vocabulary"
+    ]
+  },
+  "healMainClone": false,
+  "sandboxWorkOrders": false,
+  "permissionPrompts": { "graceSeconds": 0 },
+  "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
+  "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
+  "finishTail": { "detach": true },
+  "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
+  "ghBudget": {
+    "cacheEntries": 1000,
+    "reservePercent": 15,
+    "shareMs": 15000,
+    "heldEveryMs": 60000
+  },
+  "trustedLogins": [],
+  "preflight": [
+    "node",
+    "--conditions=@better-effect/source",
+    "{mainClone}/packages/tools/preflight/src/main.ts",
+    "--config",
+    "{mainClone}/tools/config/preflight/preflight.json"
+  ],
+  "planBase": [
+    "node",
+    "--conditions=@better-effect/source",
+    "{mainClone}/packages/tools/plan-base-check/src/main.ts",
+    "--guide",
+    "{mainClone}/ai-sdlc/common-knowledge/planning/plan-sections.md",
+    "--cwd",
+    "{mainClone}",
+    "--file"
+  ],
+  "roomPrepareStages": [],
+  "frozenPaths": [
+    "(^|/)(fixtures|fixture|__snapshots__)/",
+    "(^|/)(?<!^packages/)test/",
+    "\\.spec\\.ts$",
+    "\\.feature\\.md$",
+    "^tools/lint-fixtures/"
+  ],
+  "breakers": {
+    "environmentFailures": { "count": 6, "windowMinutes": 30 },
+    "gateFaultsInRow": 2,
+    "coreDownSeconds": 120,
+    "holdBaseSeconds": 60,
+    "holdMaxMinutes": 30,
+    "vendorBaseMinutes": 15,
+    "vendorMaxMinutes": 120,
+    "slotParkBaseMinutes": 15,
+    "slotParkMaxHours": 4,
+    "jobParkBaseMinutes": 60,
+    "holdEscalateHours": 4,
+    "probeQuietMinutes": 30
+  },
+  "retention": {
+    "runFolderDays": 14,
+    "failedRunFolderDays": 30,
+    "scratchKeepDays": 7,
+    "eventsRotateMb": 50,
+    "eventsKeep": 5
+  },
+  "disk": { "minFreeGb": 20 },
+  "git": { "callSeconds": 60, "fetchSeconds": 120, "pushMinutes": 30 },
+  "gates": { "preflight": { "limitMinutes": 120, "hangMinutes": 15 } },
+  "sessions": {
+    "notReadySeconds": 300,
+    "startSeconds": 120,
+    "startTries": 2,
+    "endRounds": 2,
+    "submitTries": 2,
+    "submitWaitSeconds": 10
+  },
+  "tracker": { "callSeconds": 60 },
+  "measureMinutes": 10,
+  "base": {
+    "follow": true,
+    "maxLagHours": 12,
+    "installOnMove": true,
+    "selfUpdateDrainMinutes": 30
+  },
+  "intake": { "runnerTakes": true, "skipIdlePass": true }
+}

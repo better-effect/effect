@@ -12,7 +12,7 @@
 - Run <action>vcs:changed-since</action> with the Base sha of the approved plan and each file of the plan.
 - No path printed: go on.
 - For each path that it prints, read the file on origin/main. Compare it with the block of the file in the plan.
-- When each block still holds, post a comment: "Plan actualized: Base <new sha>", then one line per changed path with what changed.
+- When each block still holds, add the effect `comment` with no marker: "Plan actualized: Base <new sha>", then one line per changed path with what changed.
 - When a block no longer holds, because a criterion, the file list or a public type must change: report a plan gap.
 
 </do>
@@ -26,7 +26,7 @@
 <then>
 
 - Next: `ai-sdlc/routes/in-red-by-kind-of-plan.md`.
-- After a plan gap: `ai-sdlc/responsibilities/green/report-a-plan-gap.md`.
+- After a plan gap: `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md`.
 
 </then>
 

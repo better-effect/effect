@@ -10,7 +10,7 @@
 <do>
 
 - Post the <fact>tracker.markers:answer</fact> marker on the decision issue.
-- Remove the wait on a person. Close the issue.
+- Remove the wait on a person. Close the issue. This is the row `decision-answer`.
 - Post a link to the answer on each issue that depends on it.
 
 </do>

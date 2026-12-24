@@ -1,0 +1,62 @@
+import { err, ok } from '@better-effect/kernel';
+import { PickError } from '@better-effect/tools-pick';
+import type { Blocker, BoardIssue } from '@better-effect/zf-model';
+import type { BoardSource } from '@better-effect/zf-ports';
+import type { IntakeLimits } from '@better-effect/zf-process-rules';
+import type { IntakePorts } from '../job-intake.ts';
+
+export const INTAKE_LIMITS: IntakeLimits = Object.freeze({ limit: 20, perPlanner: 2, perPass: 5 });
+
+export interface BoardKit {
+  issues: readonly BoardIssue[];
+  readonly blockers: Map<number, readonly Blocker[]>;
+  failure: string | undefined;
+  reads: number;
+}
+
+export function boardKit(issues: readonly BoardIssue[] = []): BoardKit {
+  return { issues, blockers: new Map<number, readonly Blocker[]>(), failure: undefined, reads: 0 };
+}
+
+export function boardIssue(
+  number: number,
+  labels: readonly string[],
+  over: Partial<BoardIssue> = {},
+): BoardIssue {
+  return {
+    number,
+    title: `Issue ${String(number)}`,
+    labels,
+    createdAt: '2026-12-01T00:00:00Z',
+    body: '',
+    blockedBy: 0,
+    blocking: 0,
+    ...over,
+  };
+}
+
+export function kitBoard(kit: BoardKit): BoardSource['board'] {
+  return () => async () => {
+    kit.reads += 1;
+    if (kit.failure !== undefined)
+      return Promise.resolve(err(new PickError({ message: kit.failure })));
+    return Promise.resolve(
+      ok({
+        board: { issues: kit.issues, pulls: [], claimRefs: new Set<string>(), now: 0 },
+        details: {
+          comments: () => async () => Promise.resolve(ok([])),
+          checksDone: () => async () => Promise.resolve(ok(true)),
+          blockers: (issue: number) => async () =>
+            Promise.resolve(ok(kit.blockers.get(issue) ?? [])),
+        },
+      }),
+    );
+  };
+}
+
+export function kitPorts(
+  kit: BoardKit,
+  limits: IntakeLimits | undefined = INTAKE_LIMITS,
+): IntakePorts {
+  return { board: kitBoard(kit), limits };
+}
