@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
@@ -6,21 +7,23 @@ import {
   RUN_FILES,
   RUNNER_FAULT_CLASS,
   runEndClassOf,
+  timedBy,
 } from '@better-effect/zf-model';
-import type { StateError, FailureClass, Usage } from '@better-effect/zf-model';
+import type { StateError, FailureClass, OpMeter, Usage } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
 import { ENDING_FILE, endingText } from './finish-close-ending.ts';
 import { unknownBound } from './finish-release-bound.ts';
 import { selfCheck, selfCheckText } from './finish-release.ts';
+import type { SelfCheck } from './finish-release.ts';
 import { releaseStep } from './finish-release-step.ts';
 import { afterRun, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { traceStep } from './finish-tail.ts';
 import { endedFactsOf, logEnded } from './finish-ended.ts';
-import { holdsOf } from '@better-effect/zf-state';
+import { sessionEnded } from './finish-end-session.ts';
 import { settleEnd } from './holds.ts';
-import type { CloseInput, FinishDeps, FinishResult } from './finish-types.ts';
+import type { CloseInput, FinishDeps, FinishResult, SessionEnd } from './finish-types.ts';
 import { endedText, roomPathOf, slotRoomPathOf, unpushedCount } from '@better-effect/zf-worktrees';
 import { branchOf, endScratches, removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
@@ -31,6 +34,11 @@ const FATAL: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permi
 function fatalOf(cause: string | undefined): FailureClass | typeof RUNNER_FAULT_CLASS | undefined {
   return isRunnerFaultCause(cause) ? RUNNER_FAULT_CLASS : FATAL.find((cls) => cls === cause);
 }
+
+function meterOf(c: CloseInput): OpMeter | undefined {
+  return c.d.meterOf?.(c.slot);
+}
+
 function unpushedOf(d: FinishDeps, held: Held): Op<number> {
   return op('finish-unpushed')(async (ctx) => {
     const path = held.run.worktree?.path;
@@ -73,40 +81,6 @@ function removal(c: CloseInput, held: Held): Op<readonly WorktreeEnd[], StateErr
       );
     }
     return ends;
-  });
-}
-
-type Ended = { readonly kind: 'free' } | { readonly kind: 'held'; readonly why: string };
-
-function heldWhy(outcome: 'needs-person' | 'deferred'): string {
-  return outcome === 'needs-person'
-    ? 'the harness did not exit'
-    : 'the end of the harness was deferred';
-}
-
-function screenParked(c: CloseInput, slot: string): boolean {
-  return holdsOf(c.d.state.get()).some(
-    (record) => record.scope === `slot:${slot}` && record.cause === 'start-screen',
-  );
-}
-
-function endStep(c: CloseInput, held: Held): Op<Ended, StateError> {
-  return op<{ errors: StateError }>('finish-end-session')(async (ctx) => {
-    if (held.run.finish.cleared) return { kind: 'free' };
-    if (screenParked(c, held.slot.slot)) {
-      c.d.log.event({ slot: held.slot.slot, event: 'end-skipped-screen' });
-      return { kind: 'free' };
-    }
-    const outcome = await ctx.use(
-      c.d.endSession(c.slot, `${held.run.runDir}/${RUN_FILES.transcript}`),
-    );
-    if (outcome === 'needs-person' || outcome === 'deferred') {
-      return { kind: 'held', why: heldWhy(outcome) };
-    }
-    await ctx.use(
-      patchRun(c.d, c.slot, (run) => ({ ...run, finish: { ...run.finish, cleared: true } })),
-    );
-    return { kind: 'free' };
   });
 }
 
@@ -251,6 +225,12 @@ type Prepared =
   | { readonly kind: 'go'; readonly held: Held; readonly text: string }
   | { readonly kind: 'done'; readonly value: FinishResult };
 
+function checkOf(d: FinishDeps, held: Held): Op<SelfCheck> {
+  return held.run.worktree === null
+    ? op('finish-no-worktree')(async () => Promise.resolve({ kind: 'no-worktree' as const }))
+    : selfCheck(d, held.run);
+}
+
 function prepare(c: CloseInput): Op<Prepared, StateError> {
   return op<{ errors: StateError }>('finish-prepare')(async (ctx) => {
     const held = heldOf(c.d, c.slot);
@@ -269,12 +249,16 @@ function prepare(c: CloseInput): Op<Prepared, StateError> {
     await ctx.use(
       attempt(d.files.write(held.run.runDir, ENDING_FILE, endingText(held.run.runId, ending))),
     );
-    const check =
-      held.run.worktree === null
-        ? { kind: 'no-worktree' as const }
-        : await ctx.use(selfCheck(d, held.run));
-    const text = selfCheckText(check, await ctx.use(unpushedOf(d, held)));
-    const released = await ctx.use(releaseStep(c, held, check));
+    const { check, unpushed } = await ctx.use(
+      all({
+        check: timedBy(meterOf(c), 'close:check', checkOf(d, held)),
+        unpushed: timedBy(meterOf(c), 'close:unpushed', unpushedOf(d, held)),
+      }),
+    );
+    const text = selfCheckText(check, unpushed);
+    const released = await ctx.use(
+      timedBy(meterOf(c), 'close:release', releaseStep(c, held, check)),
+    );
     if (released.kind === 'out') return { kind: 'done', value: released.value };
     if (released.kind === 'again') {
       return { kind: 'done', value: await ctx.use(close({ ...c, ending: released.ending })) };
@@ -290,7 +274,7 @@ function asideOf(c: CloseInput, held: Held): Op<readonly WorktreeEnd[]> {
 function endsOf(
   c: CloseInput,
   fresh: Held,
-  stopped: Ended,
+  stopped: SessionEnd,
 ): Op<readonly WorktreeEnd[], StateError> {
   return op<{ errors: StateError }>('finish-ends')(async (ctx) => {
     if (stopped.kind === 'held') return ctx.use(keptWhole(c, fresh, stopped.why));
@@ -314,10 +298,12 @@ export function close(c: CloseInput): Op<FinishResult, StateError> {
       if (redo !== undefined) return ctx.use(close(redo));
     }
     const fresh = heldOf(c.d, c.slot) ?? held;
-    const stopped = await ctx.use(endStep(c, fresh));
-    const ends = await ctx.use(endsOf(c, fresh, stopped));
+    const stopped = await ctx.use(sessionEnded(c.d, c.slot, fresh));
+    const ends = await ctx.use(timedBy(meterOf(c), 'close:worktrees', endsOf(c, fresh, stopped)));
     const posting = heldOf(c.d, c.slot) ?? fresh;
-    const usage = await ctx.use(traceStep(c, posting, { check: text, ends }));
+    const usage = await ctx.use(
+      timedBy(meterOf(c), 'close:trace', traceStep(c, posting, { check: text, ends })),
+    );
     const settled = heldOf(c.d, c.slot) ?? fresh;
     return continues(c) ? ctx.use(continued(c, settled)) : ctx.use(finished(c, settled, usage));
   });

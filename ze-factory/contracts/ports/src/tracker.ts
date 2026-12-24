@@ -14,6 +14,7 @@ export interface TrackerPacing {
   readonly first?: TrackerMethods;
   readonly shared?: TrackerMethods;
   readonly held?: TrackerMethods;
+  readonly heldAt?: (issue: number) => number | undefined;
   readonly budget?: () => TrackerBudget | undefined;
   readonly heldItems?: (
     numbers: readonly number[],
@@ -30,6 +31,7 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'first',
   'shared',
   'held',
+  'heldAt',
   'budget',
   'heldItems',
   'prefetch',
@@ -57,6 +59,17 @@ export function mayOf<P extends object>(port: P): P {
 
 export function sharedOf<P extends object>(port: P): P {
   return viewOf(port, 'shared');
+}
+
+type HeldAt = NonNullable<TrackerPacing['heldAt']>;
+
+function isHeldAt(value: unknown): value is HeldAt {
+  return typeof value === 'function';
+}
+
+export function heldAtOf(port: object, issue: number): number | undefined {
+  const at: unknown = Reflect.get(port, 'heldAt');
+  return isHeldAt(at) ? at(issue) : undefined;
 }
 
 export function heldOf<P extends object>(port: P): P {

@@ -16,6 +16,7 @@ import type {
   DeniedVariables,
   Command,
   FailureClass,
+  OpMeter,
   RUNNER_FAULT_CLASS,
   Outcome,
   ReleaseReason,
@@ -83,7 +84,19 @@ export interface GateRuntime {
   readonly jobs?: HeavyJobs;
   readonly remoteWaitsMs?: readonly number[];
 }
-export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'scratchBases'> {
+export type SessionEnd =
+  | { readonly kind: 'free' }
+  | { readonly kind: 'held'; readonly why: string };
+export interface EarlyEnd {
+  readonly start: () => void;
+  readonly ended: () => Promise<SessionEnd | undefined>;
+}
+export interface FinishDeps extends Omit<
+  EffectDeps,
+  'release' | 'beatNow' | 'scratchBases' | 'meter'
+> {
+  readonly meterOf?: (slot: string) => OpMeter | undefined;
+  readonly early?: EarlyEnd;
   readonly gitLock?: SerialLock;
   readonly exec: Exec;
   readonly denied: DeniedVariables;

@@ -35,7 +35,7 @@ The runner frees the lock at each end of the command. A process that dies leaves
 
 ## The tick
 
-The loop runs one tick every 15 seconds (`TICK_MS`). A tick does these steps in this order:
+The loop runs one tick every 15 seconds (`TICK_MS`), and a wake starts the next tick earlier (see "Wakes" below). A tick does these steps in this order:
 
 1. Refresh the herdr-core view of the terminals.
 2. Read the control input: the signals, the stop file, the caps and the breakers, and the stop order of the team. A stop that is due ends the tick. A hold that is due is probed in a task of its own.
@@ -46,6 +46,17 @@ The loop runs one tick every 15 seconds (`TICK_MS`). A tick does these steps in 
 7. Refresh the summaries of the slots.
 
 A slot task never waits for the claim task, and the claim task never waits for a slot task. A claimed slot gets no slot task while the claim task runs.
+
+Wakes: the tick is the fallback, and an event starts the work at once.
+
+- `memory.wake.wake()` (`ze-factory/domain/director/src/wake.ts`) ends the nap, and a full tick runs, with its stop checks, caps and breakers. Two ticks that follow a wake are at least 1 second apart (`WAKE_GAP_MS`), and many wakes give one tick. A wake that comes during a tick is kept for the next nap. A wake does not cut the rest that the loop takes after three failed ticks in a row.
+- A slot that gets free wakes the loop, so the next claim starts at once. A slot that gets free while the claim task runs wakes the loop when that claim task ends.
+- The runner watches `result.json` in the folder of each running run (`ze-factory/domain/director/src/loop-results.ts`). The host adapter reads the file status every 500 ms (`ze-factory/adapters/host-node/src/airlocks/file-watch.ts`). It does not use the folder events of the system, because these can come many seconds late or not at all when the event service of macOS is overloaded. A change counts only when the file holds a complete result of this run. The director then asks the session once a second, for at most 60 seconds, if its turn ended, and starts the watch task of that slot. A slot that has a task gets the watch task when the task ends. One slot has one task at a time, so a wake and a tick that see the same result handle it once.
+- A result that the watch misses is found by the next tick.
+
+The start of a run: the preparation of a slot starts when its claim is made, and it does not wait for the claims of the other slots. The clear of the old session and the warm start run beside the read of the base and the work order. When the ownership is verified and the lease was written at most 4 minutes ago, the order is sent with no wait for a beat, and the beat runs beside the send. An older lease, or an ownership that is not verified, gets a beat first.
+
+The times of a slot: when a slot task did more than one look at its session, it writes one event `op-times` with the run id, `totalMs` and `steps`, the milliseconds of each operation (`ze-factory/domain/director/src/loop-meter.ts`). A round trip has `result-wait` (from the write of `result.json` to its handling), `watch`, `finish`, `answer` and `send`. A start of a run has `base`, `order`, `warm`, `beat` and `send`. The finish adds its stages (`finish:<stage>`), the reads and writes of the effects (`effects:owner`, `effects:gather`, `effects:release`, `effects:<index>:<kind>`) and the steps of the close (`close:<step>`). A step that ran more than once has the sum. Steps can contain each other or run side by side, so their sum can be more than `totalMs`.
 
 Housekeeping: every 10 minutes, while the runner does not drain, the loop launches one housekeeping task. The first one starts at the first tick and runs beside the claims: no claim waits for it (`ze-factory/docs/runner/worktrees.md`, "The cleanup job"). It reads the free disk space of the main clone and starts the hold `disk-low` when the space is under `disk.minFreeGb`. In each pass the worktree cleanup looks at a bounded part of the worktrees of the director. Once an hour (or at once when the disk is low) it removes the run folders past their retention and counts the local branches and those merged into the base ref. Once a day it checks the price age, the harness versions, telemetry and the login. It deletes no branch, and a failing step is logged and does not stop the next step. The rules are in `ze-factory/docs/runner/state.md` (Retention).
 
@@ -248,6 +259,10 @@ The first column is the step of a run. A test id names the case that holds the r
 | daily     | the loop gets the daily checks of the command line                  | valid       | `main-wiring.ts`, `daily-checks-of.ts`          | one check once a day with the harnesses and the login of the plan; a missing piece is left out       | ZFC-23, ZFC-24, ADDO-01..05                 |
 | memory    | 600 finished runs                                                   | valid       | `loop-memory.ts`                                | the ledger keeps 500, the counts hold 600; the defect notes go                                       | ADMB-01..06                                 |
 | state     | `runsDone` kept across starts                                       | invalid     | `loop-start.ts`                                 | counts this start; a kept run counts 1                                                               | ADLP-14J                                    |
+| tick      | a complete `result.json` lands between two ticks                    | valid       | `loop-results.ts`                               | the finish starts with no wait for the tick                                                          |
+| tick      | a half-written result, or a result of another run                   | invalid     | `loop-results.ts`                               | nothing starts; the next change is read again                                                        |
+| tick      | the watch misses the result                                         | exceptional | the tick                                        | the next tick finds it                                                                               |
+| tick      | a slot gets free between two ticks                                  | valid       | `loop-wake.ts`                                  | a full tick runs and claims                                                                          |
 | tick      | the normal tick order                                               | valid       | `loop.ts`                                       | written in this file                                                                                 | ADLP-01..07                                 |
 | tick      | a tick overruns on a slow claim                                     | exceptional | claim task                                      | signals and other slots go on                                                                        | ADLP-35                                     |
 | tick      | an exec whose grandchild holds the pipe                             | exceptional | `exec-run.ts`                                   | the exec ends at most 5.6 s after its limit or abort                                                 | ADX-11, ADX-14                              |

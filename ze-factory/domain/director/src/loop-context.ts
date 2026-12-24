@@ -23,6 +23,7 @@ import type {
   SerialLock,
   GhBudgetConfig,
   FollowUp,
+  OpMeter,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
@@ -39,6 +40,7 @@ import type {
   TelemetryLayout,
   TelemetryReader,
   GhTally,
+  WatchFile,
 } from '@better-effect/zf-ports';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import type { BaseStand } from '@better-effect/zf-worktrees';
@@ -49,6 +51,9 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
 import { newAheadMemory } from './ahead-state.ts';
+import { newWake } from './wake.ts';
+import type { Wake } from './wake.ts';
+import type { ResultWatch } from './loop-results.ts';
 import { newGhNote } from './gh-note.ts';
 import type { GhNoteMemory } from './gh-note.ts';
 import type { AheadMemory } from './ahead-state.ts';
@@ -91,6 +96,7 @@ export interface LoopDeps {
   readonly exec: Exec;
   readonly files: DirectorFiles;
   readonly signals: SignalPort;
+  readonly watchFile?: WatchFile;
   readonly log: Log;
   readonly host: HostInfo;
   readonly env: Environment;
@@ -147,9 +153,16 @@ export interface StartBeatMemory {
 }
 
 export interface LoopMemory {
+  readonly wake: Wake;
+  readonly slotWakes: Set<string>;
+  readonly resultWatches: Map<string, ResultWatch>;
+  onResult: (slot: string) => void;
+  afterTask: (key: string, hadRun: boolean) => void;
+  freedInClaim: boolean;
   tasks: Map<string, Task<void, never>>;
   start: (key: string, step: Op<void, StateError>) => void;
   spawn: <A>(work: Op<A>) => Task<A, never>;
+  readonly meters: Map<string, OpMeter>;
   beats: Map<string, BeatHandle>;
   ended: Map<string, BeatEnd>;
   watch: Map<string, WatchMemory>;
@@ -232,10 +245,17 @@ export const NO_STOP: StopSignal = Object.freeze({
 
 export function newMemory(): LoopMemory {
   return {
+    wake: newWake(),
+    slotWakes: new Set(),
+    resultWatches: new Map(),
+    onResult: () => undefined,
+    afterTask: () => undefined,
+    freedInClaim: false,
     tasks: new Map(),
     start: () => undefined,
     spawn: () =>
       panic(new WiringFault({ message: 'the loop spawns no task before its first tick' })),
+    meters: new Map(),
     beats: new Map(),
     ended: new Map(),
     watch: new Map(),

@@ -23,6 +23,8 @@ export type {
   HeavyJobs,
   RunningJob,
 } from './heavy-jobs.ts';
+export type { OwnerProof, OwnerStanding } from './owner-proof.ts';
+export type { FileWatch, FileWatchInput, WatchFile } from './file-watch.ts';
 export type { HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
 export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
 export type {
@@ -64,7 +66,7 @@ export {
   TRACKER_METHODS,
 } from './tracker-concerns.ts';
 export type { TrackerConcern } from './tracker-concerns.ts';
-export { heldOf, mayOf, sharedOf } from './tracker.ts';
+export { heldAtOf, heldOf, mayOf, sharedOf } from './tracker.ts';
 export type { HeldItem, HeldItems, ItemsOptions } from './held-items.ts';
 export { flushTracker, freshComments, freshItem, prefetchItems } from './fresh-items.ts';
 export type { FreshItem } from './fresh-items.ts';

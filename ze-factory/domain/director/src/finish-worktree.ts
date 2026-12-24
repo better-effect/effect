@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, RUN_FILES, valueOp } from '@better-effect/zf-model';
@@ -124,17 +125,17 @@ function keptReason(
 ): Op<string | undefined> {
   return op('worktree-kept-reason')(async (ctx) => {
     if (process !== undefined) return process;
-    const operation = await ctx.use(operationReason(d.git, path));
-    if (operation !== undefined) return operation;
-    const status = await ctx.use(statusReason(d, path));
-    if (status !== undefined) return status;
-    const hidden = await ctx.use(hiddenReason(d.git, path));
-    if (hidden !== undefined) return hidden;
-    const ignored = await ctx.use(ignoredReason(d, path));
-    if (ignored !== undefined) return ignored;
-    const nested = await ctx.use(nestedGitReason(d.git, path));
-    if (nested !== undefined) return nested;
-    return ctx.use(commitsReason(d, run, path, mode));
+    const reasons = await ctx.use(
+      all([
+        operationReason(d.git, path),
+        statusReason(d, path),
+        hiddenReason(d.git, path),
+        ignoredReason(d, path),
+        nestedGitReason(d.git, path),
+        commitsReason(d, run, path, mode),
+      ]),
+    );
+    return reasons.find((reason) => reason !== undefined);
   });
 }
 
