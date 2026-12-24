@@ -86,6 +86,7 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     }
     expect(Object.keys(GATE_COMMANDS).toSorted()).toStrictEqual([
       'api-report',
+      'lint-types',
       'red-lint-types',
       'red-repository',
       'vocabulary',

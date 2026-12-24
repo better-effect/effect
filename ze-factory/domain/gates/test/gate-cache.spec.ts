@@ -164,6 +164,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
       'preflight',
       'red-proof',
       'red-lint-types',
+      'lint-types',
     ]);
     expect(CACHED_GATES).not.toContain('main-merge');
     expect(CACHED_GATES).not.toContain('frozen-paths');

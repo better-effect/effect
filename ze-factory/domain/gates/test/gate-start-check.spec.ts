@@ -95,6 +95,7 @@ describe('the start check of the gate commands: unit tests generated from this B
       'preflight',
       'vocabulary',
       'red-lint-types',
+      'lint-types',
       'api-report',
       'red-repository',
     ]);

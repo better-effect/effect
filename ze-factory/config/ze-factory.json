@@ -100,7 +100,17 @@
       "frozen-paths",
       "clean-room",
       "vocabulary",
+      "lint-types",
       "api-report"
+    ]
+  },
+  "sessionChecks": {
+    "enabled": false,
+    "width": 2,
+    "command": [
+      "node",
+      "--conditions=@better-effect/source",
+      "{mainClone}/ze-factory/apps/session-check/src/main.ts"
     ]
   },
   "generators": [

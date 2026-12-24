@@ -132,6 +132,7 @@ export interface WatchInput {
   readonly memory: WatchMemory | undefined;
   readonly telemetry: TelemetryCell;
   readonly now: number;
+  readonly finishWaits?: boolean;
 }
 export interface RequestsInput {
   readonly slot: string;
@@ -204,6 +205,7 @@ export interface Steps {
   housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;
   prepareAhead?: (input: { readonly now: number }) => Op<AheadReport, StateError>;
   recoverTails?: () => Op<number, StateError>;
+  sessionChecks?: () => void;
   clearIfUsed: (input: {
     readonly slot: string;
     readonly next: EndInput['next'];

@@ -124,6 +124,28 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - The hang check: an exec with `hang` reads `ps` twice, 5 minutes apart. The check reads the whole tree of the command: each member of its process group and each descendant by parent pid, in whatever group it runs. A tree in which no process is new and no process used time between the two reads is hung. A command that works in child processes of their own groups, as `pnpm nx` does, is not hung. The check only reads.
 - A command that reads the terminal (for example an ssh passphrase) fails at once. It has no terminal.
 
+## Detached heavy jobs
+
+- The config key `detachedJobs.enabled` turns this on. It is off by default, and the config of the repository leaves it out. With the key off each heavy command is a child of the runner, as the section above says. A start with the key off still ends the jobs that an earlier runner with the key on left in the private folder. It adopts nothing and reads no run folder.
+- With the key on, the heavy commands of the prepare steps and of the gates start detached. The commands of a `run-tests` or a `run-target` request, the prepare of a room ahead and the upkeep of a proposal stay children of the runner.
+- A detached command has its own process group. Its output goes to files, not to pipes of the runner. The files are in the private folder of the run, `<home>/jobs/<run id>/` below the home folder of the runner: `<id>.job.json`, `<id>.log`, `<id>.err.log` and `<id>.exit.json`. Nothing of it is in `state.json`. A gate copies its log to its own log file at the end, so the live output of a running gate is in `<home>/jobs/<run id>/<id>.log`.
+- The threat: a work-order session can write in its run folder and its worktree, so a file there can be forged. A forged job file could make the runner signal a foreign process, and a forged exit file could pass a gate. For this reason the runner trusts the files of the private folder only, which is below no writable folder of a session, and it never reads a job file or an exit file from a run folder. An order whose writable folders share files with `<home>/jobs/` is refused (event `place-refused`). This does not hold against a session with no write limit (`sandboxWorkOrders` off, a job session, or a harness that confines no writes) or against the code that a gate runs: both have the rights of the user.
+- The job file holds the job id, the kind, the slot, the run, the command, the cwd, the head sha, a digest of the command with the variables that the gate or the step sets itself, the pid, the start time of the process, the time of the start, the limit, the home of the runner and the epoch of the runner (its pid and start time). It holds no value of a variable.
+- A small shell wrapper starts the command. It waits for the job file first and gives up after about 30 seconds, so a runner that dies between the spawn and the job file leaves no child. When the command ends, the wrapper writes the exit code, the signal and the end time to a temp file and renames it to the exit file. An exit code above 128 counts as an end by a signal.
+- The runner waits with a watch of the folder and reads the files every 5 seconds as a fallback.
+- For a child that this runner started, the exit file counts only after the exit event of the child. An exit file beside a child that still runs is ignored.
+- At a start, before the first claim and the first heavy command, the runner reads the job files below `<home>/jobs/`. It takes only the jobs of its own home whose writer is dead:
+  - The run is not in the state, or the job was already stopping: the runner ends the tree and removes the files.
+  - A whole exit file: the result waits for its asker.
+  - No whole exit file, and the pid is alive with the start time of the job file: the runner adopts the job.
+  - Anything else is stale. The files go, and the command runs again.
+- A run asks for its adopted job when it comes to the same step. The command, the cwd, the variables that the gate or the step sets itself and the head of the worktree must be equal. The rest of the environment does not count, so a restart from another terminal still finds its job. The result then comes back with no place in the queue. With another head the job is ended. With the same head and another command, the asker first waits for the end of the job, so two heavy commands never work in one worktree.
+- An adopted job that runs takes one place of the width of its group in the heavy queue. An adopted job that dies with no exit file is queued again.
+- The time limit counts from the start in the job file, also after an adoption. The hang check works on an adopted job as soon as its run asks for it.
+- The runner signals a job only when the process list shows the pid with the start time of the job file. When the list cannot be read, it signals no adopted job and keeps the job file for the next start.
+- A stop now ends the trees of the jobs, as it does for each command. A stop that calls `keepChildren()` before it aborts the tasks leaves them and their files for the next runner. A runner that is killed leaves them too. The fourth signal ends the jobs that this runner started, and leaves the adopted ones.
+- The event `heavy-jobs-adopted` names how many jobs were finished, adopted, stale and ended.
+
 ## The sweep log lines
 
 - START: the runner posts it in the sweep log issue after the first state write. The comment ids of the line go to the state file. A new start clears the ids of the earlier start before it posts, so a crash before the START line closes no wrong start.

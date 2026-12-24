@@ -28,7 +28,7 @@ import type {
 import type { EffectDeps } from '@better-effect/zf-effects';
 import type { GateCommands, GatePassStore } from '@better-effect/zf-gates';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
-import type { Exec } from '@better-effect/zf-ports';
+import type { Exec, HeavyJobs } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 import type { BeatHandle, Claimed, ContinueResult } from '@better-effect/zf-claims';
@@ -81,6 +81,7 @@ export interface GateRuntime {
   readonly queue: HeavyQueue;
   readonly passes: GatePassStore;
   readonly runner: () => Op<string | undefined>;
+  readonly jobs?: HeavyJobs;
   readonly remoteWaitsMs?: readonly number[];
 }
 export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'scratchBases'> {

@@ -28,6 +28,7 @@ export const LOCAL_GATE_NAMES: Readonly<Record<LocalGateStage, readonly string[]
     'frozen-paths',
     'clean-room',
     'vocabulary',
+    'lint-types',
     'api-report',
     'preflight',
   ]),
