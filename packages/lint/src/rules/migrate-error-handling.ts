@@ -276,7 +276,7 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
           calleeRange: rangeOf(callee),
         };
         const swap = CALLEE_SWAPS[used.member];
-        if (swap !== undefined && site.args.length === swap.arity) {
+        if (site.args.length === swap?.arity) {
           checkSwap(site, swap);
           return;
         }

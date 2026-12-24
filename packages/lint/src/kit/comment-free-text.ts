@@ -2,7 +2,7 @@ import type { SourceCode } from '@oxlint/plugins';
 
 type Comment = ReturnType<SourceCode['getAllComments']>[number];
 
-const LINE_BREAK = /[\n\r\u2028\u2029]/u;
+const LINE_BREAK = Object.freeze(/[\n\r\u2028\u2029]/u);
 
 function separatorOf(comment: Comment): string {
   if (comment.type !== 'Block') return '';
