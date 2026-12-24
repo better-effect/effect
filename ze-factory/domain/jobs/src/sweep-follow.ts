@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { tried } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
+import { mayOf } from '@better-effect/zf-ports';
 import { parseStartLine, startComment } from '@better-effect/zf-process-rules';
 import type { SlotLine, StartLineFields } from '@better-effect/zf-process-rules';
 import { isoStamp, NAME_WINDOW_MS } from './sweep-log.ts';
@@ -75,7 +76,7 @@ export function followSweepLog(deps: SweepDeps, input: FollowInput): Op<FollowRe
     if (fields === undefined || sweepLog.endCommentId !== null || sweepLog.issue === 0) {
       return { kind: 'same' };
     }
-    const found = await ctx.use(tried(deps.tracker.sweepLog()));
+    const found = await ctx.use(tried(mayOf(deps.tracker).sweepLog()));
     if (!found.ok) return failed(deps, found.error.message, sweepLog.issue);
     if (found.value === undefined) return { kind: 'no-open-log' };
     if (found.value.number === sweepLog.issue) return { kind: 'same' };

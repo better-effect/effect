@@ -3,7 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf } from '@better-effect/zf-model';
 import type { EffectKind, HoldScope, ResultEffect, StateError } from '@better-effect/zf-model';
-import { ownershipGate, runEffects, releasePlan } from '@better-effect/zf-effects';
+import { ownershipGate, readLedger, runEffects, releasePlan } from '@better-effect/zf-effects';
 import type { EffectDeps, EffectEnd, PushPlan } from '@better-effect/zf-effects';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -12,6 +12,7 @@ import { disputePatch } from './finish-dispute-patch.ts';
 import { gates } from './finish-gate-stage.ts';
 import { releaseClaim } from './finish-release.ts';
 import { GO } from './finish-stage.ts';
+import { ownerWait, ownerWaitOfCause } from './finish-owner-wait.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { scratchBasesOf } from './finish-scratch-bases.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
@@ -44,19 +45,36 @@ const ownership: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-ownership')(async (ctx) => {
     const gate = await ctx.use(ownershipGate(a.d, held.run));
     if (gate.kind === 'lost') return ctx.use(lostEnding(a.d, held, gate.holderState));
-    return gate.kind === 'verified'
-      ? GO
-      : {
-          kind: 'ending',
-          ending: endingOf({
-            outcome: 'failed',
-            releaseReason: 'stopped',
-            cause: `ownership-unknown: ${gate.cls}`,
-            noWrite: true,
-            keepWorktree: true,
-          }),
-        };
+    if (gate.kind === 'verified') return GO;
+    return (
+      ownerWait(a, gate) ?? {
+        kind: 'ending',
+        ending: endingOf({
+          outcome: 'failed',
+          releaseReason: 'stopped',
+          cause: `ownership-unknown: ${gate.cls}`,
+          noWrite: true,
+          keepWorktree: true,
+        }),
+      }
+    );
   });
+
+function runnerPushed(a: ActInput, held: Held, sha: string): Op<boolean, StateError> {
+  return op<{ errors: StateError }>('finish-runner-pushed')(async (ctx) => {
+    const ledger = await ctx.use(readLedger(a.d.files, held.run.runDir));
+    const own = ledger.some((entry) => entry.kind === 'push' && entry.receipt.head === sha);
+    if (own) {
+      a.d.log.event({
+        slot: held.slot.slot,
+        runId: held.run.runId,
+        event: 'own-push-found',
+        detail: { sha },
+      });
+    }
+    return own;
+  });
+}
 
 const sessionPush: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-session-push')(async (ctx) => {
@@ -72,7 +90,7 @@ const sessionPush: Stage = (a, held) =>
         directorHead: held.run.head,
       }),
     );
-    if (sha === undefined) return GO;
+    if (sha === undefined || (await ctx.use(runnerPushed(a, held, sha)))) return GO;
     const scope: HoldScope = `slot:${held.slot.slot}`;
     await ctx.use(
       parkSlot(a.d.state, {
@@ -250,7 +268,9 @@ const effects: Stage = (a, held) =>
         ...(a.push === undefined ? {} : { push: a.push }),
       }),
     );
-    return end.kind === 'done' ? GO : ctx.use(endOf(a, held, end));
+    if (end.kind === 'done') return GO;
+    const waiting = end.kind === 'failed-no-write' ? ownerWaitOfCause(a, end.cause) : undefined;
+    return waiting ?? ctx.use(endOf(a, held, end));
   });
 
 const STAGES: readonly Stage[] = Object.freeze([

@@ -1,6 +1,12 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { WORK_STATE_NAMES, attempt, withBudget } from '@better-effect/zf-model';
+import {
+  WORK_STATE_NAMES,
+  attempt,
+  ownerUnknownCause,
+  ownerWaits,
+  withBudget,
+} from '@better-effect/zf-model';
 import type { TrackerError, FailureClass, RunRecord, WorkState } from '@better-effect/zf-model';
 import type { ClaimRefsPort, IssueTrackerPort } from '@better-effect/zf-ports';
 import type { EffectDeps } from './effect-types.ts';
@@ -13,7 +19,11 @@ export type OwnerRead =
 export type Gate =
   | { readonly kind: 'verified' }
   | { readonly kind: 'lost'; readonly holderState: WorkState | undefined }
-  | { readonly kind: 'unknown-used-up'; readonly cls: FailureClass };
+  | {
+      readonly kind: 'unknown-used-up';
+      readonly cls: FailureClass;
+      readonly retryAfterMs?: number;
+    };
 type OwnerDeps = Pick<EffectDeps, 'git' | 'budgets' | 'wait'> & {
   readonly tracker: IssueTrackerPort & ClaimRefsPort;
 };
@@ -72,7 +82,14 @@ export function ownershipGate(d: OwnerDeps, run: RunRecord, backed?: Backed): Op
     const read = await ctx.use(
       attempt(withBudget(() => readOwner(d.tracker, run), { budgets: d.budgets, wait: d.wait })),
     );
-    if (read.kind === 'failed') return { kind: 'unknown-used-up', cls: read.error.class };
+    if (read.kind === 'failed') {
+      const after = read.error.retryAfterMs;
+      return {
+        kind: 'unknown-used-up',
+        cls: read.error.class,
+        ...(after === undefined ? {} : { retryAfterMs: after }),
+      };
+    }
     if (read.value.kind === 'lost') return { kind: 'lost', holderState: read.value.holderState };
     if (read.value.kind === 'own' && backed?.done !== true) {
       await ctx.use(refBack(d, run));
@@ -80,6 +97,12 @@ export function ownershipGate(d: OwnerDeps, run: RunRecord, backed?: Backed): Op
     }
     return { kind: 'verified' };
   });
+}
+
+export function unknownCauseOf(gate: Gate, fallback: string): string {
+  return gate.kind === 'unknown-used-up' && ownerWaits(gate.cls)
+    ? ownerUnknownCause(gate.cls)
+    : fallback;
 }
 
 const STAGES: readonly string[] = Object.freeze([

@@ -1,0 +1,13 @@
+export type CallPriority = 'must' | 'may';
+
+export interface GhTally {
+  readonly kinds: Readonly<Record<string, number>>;
+  readonly notModified: number;
+}
+
+export interface TrackerBudget {
+  readonly limit: number;
+  readonly remaining: number;
+  readonly resetAt: number;
+  readonly low: boolean;
+}

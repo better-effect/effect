@@ -15,8 +15,7 @@ import { ghCallWithRetry } from './gh-retry.ts';
 import type { GhFailure } from './gh-support.ts';
 import { issueBoardRead } from './issue-board.ts';
 import { isConflicted } from './model.ts';
-import type { Blocker, Board, Comment, Details, PullRequest } from './model.ts';
-import type { Sources } from './pick.ts';
+import type { Blocker, Board, Comment, Details, PullRequest, Sources } from './model.ts';
 import { headArgs, withSignals } from './pull-signals.ts';
 import {
   BLOCKER_FIELDS,

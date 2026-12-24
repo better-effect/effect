@@ -1,6 +1,6 @@
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { choose, claimRef } from '@better-effect/tools-pick';
+import { chooseWhole, claimRef } from '@better-effect/tools-pick';
 import type { Board, Details, Pick, PullRequest } from '@better-effect/tools-pick';
 import type { SlotRecord } from '@better-effect/zf-model';
 import { PICK_LIMIT, cheapSkip, holdOf, orderLines } from './candidate-order.ts';
@@ -87,7 +87,7 @@ function picksOf(
   return op('ahead-picks-of-worker')(async (ctx) => {
     const read = await ctx.use(
       settle(
-        choose(
+        chooseWhole(
           input.board,
           workerOf(slot, ports.policy, ports.noDecision),
           input.details,
