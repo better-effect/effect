@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { DEFAULT_CLOCK, run, settleSync } from '@better-effect/kernel';
+import { valueOp } from '@better-effect/zf-model';
 import type { ExecInput, HeavyJobs } from '@better-effect/zf-ports';
 import { jobOf } from '../src/detached-job.ts';
 import type { DetachedJob } from '../src/detached-job.ts';
@@ -19,14 +19,20 @@ const JOB_END = '.job.json';
 const WAITS_FOR_GO =
   'echo begun; until [ -f "$1" ]; do sleep 0.05; done; echo done; echo note >&2; exit 3';
 
-describe('detached jobs with real processes: unit tests generated from this BDD description: Given a run folder and a git tree, When a heavy command starts detached, Then it gives the exit code and both outputs, a child that a runner left goes on alone and the next runner adopts its result, a stop now ends the whole tree, and a program that does not exist is named as not installed', () => {
+describe('detached jobs with real processes: unit tests generated from this BDD description: Given a run folder and a work folder, When a heavy command starts detached, Then it gives the exit code and both outputs, a child that a runner left goes on alone and the next runner adopts its result, a stop now ends the whole tree, and a program that does not exist is named as not installed', () => {
   let folder = '';
   let runDir = '';
   let tree = '';
 
   const base = { PATH: process.env['PATH'], HOME: process.env['HOME'] };
   const jobsOf = (): HeavyJobs =>
-    detachedJobs({ base, plain: execOf(base), home: folder, killGrace: 2000 });
+    detachedJobs({
+      base,
+      plain: execOf(base),
+      headOf: () => valueOp('abc'),
+      home: folder,
+      killGrace: 2000,
+    });
   const owner = () => ({ runId: 'run', runDir, slot: 'w-1', kind: 'gate' }) as const;
   const shell = (script: string, ...args: readonly string[]): ExecInput => ({
     command: '/bin/sh',
@@ -57,24 +63,7 @@ describe('detached jobs with real processes: unit tests generated from this BDD 
 
   beforeAll(() => {
     tree = mkdtempSync(path.join(tmpdir(), 'ad-tree-'));
-    const git = (...args: readonly string[]): void => {
-      execFileSync('git', ['-C', tree, ...args], { stdio: 'ignore' });
-    };
-    git('init');
-    git(
-      '-c',
-      'user.name=t',
-      '-c',
-      'user.email=t@example.com',
-      '-c',
-      'commit.gpgsign=false',
-      'commit',
-      '--allow-empty',
-      '--no-verify',
-      '-m',
-      'first',
-    );
-  }, TEST_MS);
+  });
 
   afterAll(() => {
     rmSync(tree, { recursive: true, force: true });
