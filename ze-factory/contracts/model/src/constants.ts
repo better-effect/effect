@@ -36,6 +36,8 @@ export const EXIT = Object.freeze({
   interrupted: 130,
 } as const);
 
+export const DRY_START_PROBLEM = 'dry-start: ';
+
 export const TICK_MS = 15_000;
 export const BEAT_EVERY_MS = 240_000;
 export const BEAT_RETRY_MS = 30_000;

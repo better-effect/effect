@@ -218,6 +218,7 @@ export {
   TELEMETRY_STALE_MS,
   USAGE_RETRY_MS,
   TICK_MS,
+  DRY_START_PROBLEM,
   WORK_STATE_NAMES,
 } from './constants.ts';
 export type {

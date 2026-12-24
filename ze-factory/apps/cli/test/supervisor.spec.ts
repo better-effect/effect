@@ -240,6 +240,7 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
   it('[AD-SUP-11] the role is direct for the read-only flags, child when the variable is 1, else supervisor (valid)', () => {
     expect(roleOf({}, ['--stop'])).toBe('direct');
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--status'])).toBe('direct');
+    expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--dry-start'])).toBe('direct');
     for (const flag of ['--help', '-h', '--report', '--check-core', '--dry-run']) {
       expect(roleOf({}, [flag])).toBe('direct');
     }

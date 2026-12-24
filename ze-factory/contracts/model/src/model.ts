@@ -338,6 +338,7 @@ export interface Flags {
   readonly allowUnpriced: boolean;
   readonly status: boolean;
   readonly stop: 'drain' | 'resume' | 'now' | undefined;
+  readonly dryStart?: boolean;
   readonly checkCore: boolean;
   readonly report: boolean;
   readonly cleanup: boolean;
