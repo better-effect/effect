@@ -15,14 +15,26 @@ export interface ExecOptions {
   readonly pipeGrace?: number;
 }
 
-function timedOut(input: ExecInput): Op<ExecOutput, ExecError> {
-  return op<{ errors: ExecError }>('exec-timed-out')(async (ctx) =>
-    Promise.resolve(ctx.fail(timeoutFailure(input))),
-  );
+interface Ending {
+  readonly run: PromiseWithResolvers<void>;
+  output: ExecOutput | undefined;
 }
 
-function cleanEnd(output: ExecOutput): Op<ExecOutput, ExecError> {
-  return op<{ errors: ExecError }>('exec-clean-end')(async () => Promise.resolve(output));
+function untilEnded(command: Op<ExecOutput, ExecError>, ending: Ending): Op<ExecOutput, ExecError> {
+  return op<{ errors: ExecError }>('exec-until-ended')(async (ctx) => {
+    try {
+      return await ctx.use(command);
+    } finally {
+      ending.run.resolve();
+    }
+  });
+}
+
+function afterDeadline(input: ExecInput, ending: Ending): Op<ExecOutput, ExecError> {
+  return op<{ errors: ExecError }>('exec-after-deadline')(async (ctx) => {
+    await ending.run.promise;
+    return ending.output ?? ctx.fail(timeoutFailure(input));
+  });
 }
 
 function hostOf(options: ExecOptions): ExecHost {
@@ -33,17 +45,14 @@ export function execOf(base: Environment, options: ExecOptions = {}): Exec {
   const grace = options.killGrace ?? KILL_GRACE_MS;
   return (input) =>
     op<{ errors: ExecError }>('exec')(async (ctx) => {
-      const clean: { output: ExecOutput | undefined } = { output: undefined };
+      const ending: Ending = { run: Promise.withResolvers<void>(), output: undefined };
+      const command = execCall(base, grace, input, options.denied, hostOf(options), (output) => {
+        ending.output = output;
+      });
       return ctx.use(
-        timeout(
-          execCall(base, grace, input, options.denied, hostOf(options), (output) => {
-            clean.output = output;
-          }),
-          input.timeout,
-          {
-            orElse: () => (clean.output === undefined ? timedOut(input) : cleanEnd(clean.output)),
-          },
-        ),
+        timeout(untilEnded(command, ending), input.timeout, {
+          orElse: () => afterDeadline(input, ending),
+        }),
       );
     });
 }
