@@ -347,7 +347,9 @@ function typedFloatingOpReports(root: string): readonly string[] {
     .verify(readFileSync(join(root, 'src', 'sample.ts'), 'utf8'), config, {
       filename: join(root, 'src', 'sample.ts'),
     })
-    .map(({ messageId, line, column }) => `${messageId}@${line}:${column}`);
+    .map(({ messageId, line, column }) =>
+      [messageId, '@', String(line), ':', String(column)].join(''),
+    );
 }
 
 function reportsOf(twin: Twin, from: Spelling): readonly unknown[] {
