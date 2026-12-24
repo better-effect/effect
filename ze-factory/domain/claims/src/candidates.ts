@@ -4,12 +4,21 @@ import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GhRateLimitError, chooseWhole } from '@better-effect/tools-pick';
 import type { Pick } from '@better-effect/tools-pick';
-import { PICK_LIMIT, isFree, missingFirst, orderLines, slotReady } from './candidate-order.ts';
+import {
+  PICK_LIMIT,
+  isFree,
+  missingFirst,
+  orderLines,
+  slotReady,
+  wipOf,
+} from './candidate-order.ts';
 import { slotHeld, probeAllowance } from './candidate-holds.ts';
 import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { noteOnce } from './candidate-skip.ts';
-import { walkLines, wipOf, workerOf } from './candidate-walk.ts';
+import { walkLines } from './candidate-walk.ts';
+import { workerOf } from './slot-worker.ts';
+import { flowStateOf, latestFirst } from './flow-cap.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import { clampCooldowns, isoOf, runIDOf } from '@better-effect/zf-model';
@@ -205,7 +214,7 @@ function serveSlot(
       });
     }
     const runID = runIDOf(slot.agentId, shared.now);
-    const lines = orderLines(picks, ports.first);
+    const lines = orderLines(latestFirst(picks, shared.flow), ports.first);
     if (lines.length === 0) countSkip(ports.memory, slot.slot, 'empty-list');
     const walked = await ctx.use(walkLines(ports, shared, { slot, lines, runID }));
     endPass(ports.memory, slot.slot, { walked: walked.kind, now: shared.now });
@@ -282,9 +291,11 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
     }
     const outcome = await ctx.use(readBoard(ports, free, input.now));
     if (outcome.kind === 'failed') return outcome.tick;
+    const board = await ctx.use(restoreMissingStages(ports, outcome.read.board));
     const shared: Shared = {
       now: input.now,
-      board: await ctx.use(restoreMissingStages(ports, outcome.read.board)),
+      board,
+      flow: flowStateOf(board, ports.flow),
       details: outcome.read.details,
       wip: wipOf(ports.limitsText),
       reserved: new Set(),

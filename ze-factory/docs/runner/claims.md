@@ -142,6 +142,18 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - An invalid limit writes the event `limit-invalid` for the line.
 - The board is the one read at the start of the tick. Two workers can pass the check at the same moment, and a stage can go one item over its limit. That is accepted: the limit is soft.
 
+## Flow limits: open PRs and approved plans
+
+- The key `flow` of the config holds three limits (`ze-factory/domain/claims/src/flow-cap.ts`): `maxOpenPrs`, `softOpenPrs` and `planBuffer`. 0 turns a limit off.
+- The count of open PRs is every open PR of the repository on the board of the tick, plus each issue in red that has a claim ref and no PR. So the PRs and the red claims of other machines count too.
+- At `maxOpenPrs` a line of plan, plan review or red on an issue with no PR is skipped with the code `flow-limit`, in the first pass and in the pass of the held lines. The other lines go in the order of the latest stage first.
+- At `softOpenPrs` such a line goes to the held lines.
+- At `planBuffer` a new plan is skipped. The count is the issues in red with no PR and no claim ref.
+- A line with a PR, a line with the priority hotfix or P0, and the own claim of the slot are never stopped. A stop of a line with a PR would keep that PR open for ever.
+- Two slots of one tick cannot pass the maximum together: a red that a slot tries counts from that moment. Two machines can pass it by the claims that both make between two board reads.
+- An orphan claim ref of a red with no PR counts until a person or the cleanup removes it.
+- The ahead pass and the dry run use the same check.
+
 ## WIP limits: an invalid limit
 
 - The runner names an invalid limit in the trace note of the run, as a `stop` line on the limits file. A person fixes the line.
@@ -172,6 +184,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - `not-pickable`: the pick tool does not list the item on fresh data, the item is not on `--only`, `--max-prs` is reached, or an independence rule bars this worker, for example it wrote the findings or it is a contributor.
 - `unknown`: a read failed, a write failed, the state is unknown, or the rules cannot tell. The rules cannot tell when the asker vendor is unknown or the author model has no vendor, because the item then refuses every vendor.
 - `empty-list`: the pick list holds no line for this slot.
+- `flow-limit`: the limit of open PRs or of approved plans is full, and the line is new work. A slot writes one such event for each pass and counts each line.
 
 ## A gap in the dependencies
 

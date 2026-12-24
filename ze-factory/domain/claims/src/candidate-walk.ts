@@ -1,5 +1,5 @@
 import type { Op } from '@better-effect/kernel';
-import type { Board, Details, Pick, Worker } from '@better-effect/tools-pick';
+import type { Board, Details, Pick } from '@better-effect/tools-pick';
 import { checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
 import { cheapSkip, holdOf } from './candidate-order.ts';
@@ -19,10 +19,11 @@ import {
   skipped,
   unknownState,
 } from './candidate-skip.ts';
+import { flowWalk, startsPr } from './flow-cap.ts';
+import type { FlowState } from './flow-cap.ts';
+import { countSkip } from './slot-pass.ts';
 import { escalationSkip } from './escalation.ts';
-import type { Independence, SlotRecord, StateError, VendorPolicy } from '@better-effect/zf-model';
-import type { SlotWorker } from '@better-effect/zf-eligibility';
-import { limitOf } from '@better-effect/zf-process-rules';
+import type { Independence, Skip, SlotRecord, StateError } from '@better-effect/zf-model';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import { pausedAnswer } from './paused-eligibility.ts';
 import { markFinishing } from './recover.ts';
@@ -30,7 +31,7 @@ import type { Claimed, ClaimTick } from './claim-types.ts';
 import { startRefusedOf } from './candidate-gate-start.ts';
 import { op } from '@better-effect/kernel';
 import { checkLimitsOf } from './candidate-limits.ts';
-import { statesOf } from './pick-states.ts';
+import { slotWorkerOf } from './slot-worker.ts';
 import type { TickReads } from './tick-reads.ts';
 
 export interface Shared {
@@ -38,6 +39,7 @@ export interface Shared {
   readonly board: Board;
   readonly details: Details;
   readonly wip: Wip;
+  readonly flow: FlowState;
   readonly reserved: Set<number>;
   readonly reads: TickReads;
   readonly keepGoing?: () => boolean;
@@ -53,27 +55,6 @@ export type SlotWalk =
   | { readonly kind: 'outage'; readonly failure: 'outage' | 'rate-limited' };
 
 type LineWalk = SlotWalk | { readonly kind: 'next' };
-
-export function workerOf(
-  slot: SlotRecord,
-  policy?: VendorPolicy,
-  noDecision?: readonly string[],
-  allowed?: readonly string[],
-): Worker {
-  const own = statesOf(slot.model, noDecision);
-  return {
-    id: slot.agentId,
-    model: slot.model,
-    vendor: policy?.vendorOf(slot.model) ?? slot.vendor,
-    states: allowed === undefined ? own : own.filter((state) => allowed.includes(state)),
-    sameVendorAllowed: policy?.unknownAuthorsAllowed === true,
-    vendorRules: policy?.vendors ?? [],
-  };
-}
-
-function slotWorkerOf(slot: SlotRecord): SlotWorker {
-  return { agentId: slot.agentId, model: slot.model, vendor: slot.vendor };
-}
 
 function claimInputOf(
   slot: SlotRecord,
@@ -346,6 +327,7 @@ function readable(
   return input.lines.filter(
     (line) =>
       cheapSkip(line, input.slot, state, shared.reserved, window) === undefined &&
+      flowWalk(line, shared.flow).kind === 'free' &&
       holdOf(line, shared.board, shared.wip).kind === 'free',
   );
 }
@@ -361,20 +343,42 @@ export function walkLines(
     const prefetched = await ctx.use(
       prefetchSnapshots(ports, readable(ports, shared, input), undefined, shared.reads),
     );
+    let told = false;
+    const stopped = (line: Pick, skip: Skip): LineWalk => {
+      if (told) {
+        countSkip(ports.memory, slot.slot, skip.code);
+        return { kind: 'next' };
+      }
+      told = true;
+      return skipped(ports, slot, line, skip);
+    };
+    const attempt = async (line: Pick): Promise<LineWalk> => {
+      const fresh = startsPr(line) && !shared.flow.started.has(line.number);
+      if (fresh) shared.flow.started.add(line.number);
+      shared.reserved.add(line.number);
+      const walked = await ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
+      if (fresh && walked.kind !== 'claimed') shared.flow.started.delete(line.number);
+      return walked;
+    };
     const visit = async (line: Pick, held: boolean): Promise<LineWalk> => {
       const cheap = cheapSkip(line, slot, ports.state.get(), shared.reserved, {
         now: shared.now,
         ms: ports.limits.itemFailureWindow,
       });
       if (cheap !== undefined) return skipped(ports, slot, line, cheap);
+      const flow = flowWalk(line, shared.flow);
+      if (flow.kind === 'stop') return stopped(line, flow.skip);
+      if (flow.kind === 'later' && !held) {
+        heldLines.push(line);
+        return { kind: 'next' };
+      }
       const hold = held ? ({ kind: 'free' } as const) : holdOf(line, shared.board, shared.wip);
       if (hold.kind !== 'free') {
         heldEvent(ports, slot, line, hold);
         heldLines.push(line);
         return { kind: 'next' };
       }
-      shared.reserved.add(line.number);
-      return ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
+      return attempt(line);
     };
     for (const line of input.lines) {
       const walked = await visit(line, false);
@@ -386,8 +390,4 @@ export function walkLines(
     }
     return { kind: 'none' };
   });
-}
-
-export function wipOf(text: string): Wip {
-  return { 'wip-plan': limitOf(text, 'wip-plan'), 'wip-code': limitOf(text, 'wip-code') };
 }

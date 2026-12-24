@@ -43,6 +43,7 @@ import { finishTailIn } from './cli-config-tail.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
+import { flowIn } from './cli-config-flow.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
 import { sessionChecksIn } from './cli-config-session-checks.ts';
 import { ghBudgetIn } from './cli-config-gh-budget.ts';
@@ -251,6 +252,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...prepareAheadIn(root, problems),
     ...startChecksIn(root, problems),
     ...orderSpeedIn(root, problems),
+    ...flowIn(root, problems),
     ...sessionChecksIn(root, problems),
     ...ghBudgetIn(root, problems),
     ...githubIn(root, problems),

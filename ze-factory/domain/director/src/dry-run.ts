@@ -2,7 +2,17 @@ import { chooseWhole } from '@better-effect/tools-pick';
 import type { Pick, Worker } from '@better-effect/tools-pick';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { PICK_LIMIT, holdOf, orderLines, statesOf, wipOf } from '@better-effect/zf-claims';
+import {
+  PICK_LIMIT,
+  flowStateOf,
+  flowWalk,
+  holdOf,
+  latestFirst,
+  orderLines,
+  startsPr,
+  statesOf,
+  wipOf,
+} from '@better-effect/zf-claims';
 import type { BoardRead } from '@better-effect/zf-claims';
 import { failLine } from '@better-effect/zf-model';
 import type { StateError, Knowledge, StartPlan } from '@better-effect/zf-model';
@@ -61,10 +71,17 @@ function pickFor(
       ),
     );
     const wip = wipOf(knowledge.limitsText);
-    const lines = orderLines(picks, plan.flags.first).filter(
+    const flow = flowStateOf(read.board, plan.config.flow);
+    for (const line of picks) {
+      if (reserved.has(line.number) && startsPr(line)) flow.started.add(line.number);
+    }
+    const lines = orderLines(latestFirst(picks, flow), plan.flags.first).filter(
       (line) => wanted(plan, line) && !reserved.has(line.number),
     );
-    const free = lines.find((line) => holdOf(line, read.board, wip).kind === 'free');
+    const free = lines.find(
+      (line) =>
+        flowWalk(line, flow).kind === 'free' && holdOf(line, read.board, wip).kind === 'free',
+    );
     if (free === undefined) return [`dry run: ${slot.slot} has nothing to take`];
     reserved.add(free.number);
     return lineOf(slot, free);

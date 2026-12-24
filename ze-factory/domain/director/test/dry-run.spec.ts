@@ -65,6 +65,18 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
     expect(text).toContain('mbp-worker-2 would take #8');
   });
 
+  it('[ADDR-20] with one open PR left below the limit of the config the second slot has nothing to take (invalid)', async () => {
+    const rig = candidateRig({ issues: [redIssue(7), redIssue(8)], numbers: [7, 8] });
+    const answer = sampleAnswer({
+      lines: [{ harness: 'claude', model: SAMPLE_MODEL, workers: 2 }],
+    });
+    const config = sampleConfig({ flow: { maxOpenPrs: 1, softOpenPrs: 0, planBuffer: 0 } });
+    const { end } = await dry(rig.ports.source, { answer, config });
+    const text = end?.lines.join('\n') ?? '';
+    expect(text).toContain('mbp-worker-1 would take #7');
+    expect(text).toContain('mbp-worker-2 has nothing to take');
+  });
+
   it('[ADDR-03] a board with no item says that the slot has nothing to take', async () => {
     const rig = candidateRig({ issues: [], numbers: [] });
     const { end } = await dry(rig.ports.source);

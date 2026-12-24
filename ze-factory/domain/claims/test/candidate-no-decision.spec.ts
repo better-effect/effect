@@ -3,7 +3,7 @@ import { panic } from '@better-effect/kernel';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import type { ClaimTick } from '../src/claim-types.ts';
 import { PICK_STATES, statesOf } from '../src/pick-states.ts';
-import { workerOf } from '../src/candidate-walk.ts';
+import { workerOf } from '../src/slot-worker.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig } from '../src/testkit/candidate-rig.ts';
 import { sampleSlot, sampleState, sampleVendorPolicy } from '@better-effect/zf-testkit';

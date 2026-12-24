@@ -4,6 +4,7 @@ import type { Agent } from '@better-effect/zf-session-host-contract';
 import { skipOf, skipWhyOf } from '@better-effect/zf-model';
 import type { Cooldown, FailureWindow } from '@better-effect/zf-model';
 import type { DirectorState, Skip, SlotRecord } from '@better-effect/zf-model';
+import { limitOf } from '@better-effect/zf-process-rules';
 import type { LimitRead } from '@better-effect/zf-process-rules';
 import { slotHeld } from './candidate-holds.ts';
 
@@ -154,4 +155,8 @@ export function isFree(
   const perSlot = input.once ? 1 : state.caps.maxItemsPerSlot;
   if (perSlot !== null && slot.runsDone >= perSlot) return false;
   return state.caps.maxItems === null || state.counters.runs < state.caps.maxItems;
+}
+
+export function wipOf(text: string): Wip {
+  return { 'wip-plan': limitOf(text, 'wip-plan'), 'wip-code': limitOf(text, 'wip-code') };
 }
