@@ -60,6 +60,9 @@ export function endAllRetiringRooms(c: WiringContext, ended: Op<EndReport>): Op<
       event: 'rooms-retire-ended',
       detail: {
         ok: retired.kind === 'ok',
+        ...(retired.kind === 'ok'
+          ? {}
+          : { reason: retired.kind === 'failure' ? retired.error.message : retired.kind }),
         removed: countOf(ends, 'removed'),
         kept: countOf(ends, 'kept'),
         left: countOf(ends, 'left'),

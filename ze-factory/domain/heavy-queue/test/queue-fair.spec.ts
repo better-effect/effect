@@ -1,12 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
 import { fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import type { HeavyLanes } from '@better-effect/zf-ports';
 import { fakeLog } from '@better-effect/zf-testkit';
 import { memoryLanes } from '../src/memory-lanes.ts';
 import { heavyQueue } from '../src/queue.ts';
 import {
   DEFAULT_MAX_PASSED,
   aheadOf,
+  drop,
   emptyQueue,
   end,
   enqueue,
@@ -47,7 +49,7 @@ function preflight(slot: string, follows = false): HeavyRequest {
   };
 }
 
-function rigOf(maxPassed?: number, width = 1) {
+function rigOf(maxPassed?: number, width = 1, shortLanes: HeavyLanes = memoryLanes(SHORT_LANES)) {
   const clock = fakeClock();
   const log = fakeLog();
   const queue = heavyQueue(
@@ -55,7 +57,7 @@ function rigOf(maxPassed?: number, width = 1) {
       clock,
       log,
       lanes: memoryLanes(width),
-      shortLanes: memoryLanes(SHORT_LANES),
+      shortLanes,
       pid: 10,
       home: '/h',
     },
@@ -100,6 +102,41 @@ function busyTeam(rig: ReturnType<typeof rigOf>) {
   };
 }
 
+const STEP = 100;
+const PHASE = 4 * STEP;
+
+async function passFinely(rig: ReturnType<typeof rigOf>, ms: number): Promise<void> {
+  for (let gone = 0; gone < ms; gone += STEP) {
+    await rig.clock.advance(STEP);
+    await rig.clock.advance(0);
+  }
+}
+
+async function oneSharedLane(maxPassed: number) {
+  const shortLanes = memoryLanes(SHORT_LANES);
+  for (let lane = 1; lane < SHORT_LANES; lane += 1) {
+    await run(
+      shortLanes.take({
+        pid: 20,
+        home: '/other',
+        kind: 'gate',
+        slot: `other-${String(lane)}`,
+        issue: 1,
+        label: 'lint',
+        since: 0,
+      }),
+    );
+  }
+  const rig = rigOf(maxPassed, 1, shortLanes);
+  const slots = ['a', 'b'].map(async (slot) => {
+    for (let job = 0; job < 3; job += 1) {
+      await run(rig.queue.run(command(slot), NEVER, rig.sleeping(SECOND)));
+    }
+  });
+  await passFinely(rig, PHASE);
+  return { rig, slots };
+}
+
 async function displacedBy(rig: ReturnType<typeof rigOf>): Promise<readonly Promise<unknown>[]> {
   const first = run(rig.queue.run(preflight('a'), NEVER, rig.sleeping(SECOND)));
   await rig.pass(POLL);
@@ -117,7 +154,7 @@ function added(state: QueueState, request: HeavyRequest) {
   return { state: entered.state, job: entered.job };
 }
 
-describe('no job starves in the heavy queue: unit tests generated from this BDD description: Given slots whose models ask for one command after the other with the flag follows, as in the live run of 2026-12-24, When a newly claimed slot queues the first step of its prepare, Then at most a fixed number of later jobs may start before it, a short lane never stays empty for a slot that might come back, a background job has the same bound, a job that was passed too often also takes a lane that a follow window holds, a job whose own slot runs is not counted as passed, an overdue job that takes a reserved lane uses that reservation up, so the reservations never exceed the lanes, and the start event tells the kind, the label and how often the job was passed (HVQ-100 to HVQ-110)', () => {
+describe('no job starves in the heavy queue: unit tests generated from this BDD description: Given slots whose models ask for one command after the other with the flag follows, as in the live run of 2026-12-24, When a newly claimed slot queues the first step of its prepare, Then at most a fixed number of later jobs may start before it, a short lane never stays empty for a slot that might come back, a background job has the same bound, a job that was passed too often also takes a lane that a follow window holds, a job whose own slot runs is not counted as passed, an overdue job that takes a reserved lane uses that reservation up, so the reservations never exceed the lanes, while an overdue job can start no job that is not overdue asks for a lane, so another runner that holds lanes does not make it wait longer, an overdue job that leaves the queue holds nobody back, and the start event tells the kind, the label and how often the job was passed (HVQ-100 to HVQ-113)', () => {
   it('[HVQ-100] a room prepare starts within two minutes while eight slots keep the three short lanes full with commands that follow (valid)', async () => {
     const rig = rigOf();
     const team = busyTeam(rig);
@@ -251,5 +288,41 @@ describe('no job starves in the heavy queue: unit tests generated from this BDD 
     expect(rig.startsOf('a')).toHaveLength(2);
     await rig.pass(5 * SECOND);
     await Promise.all([other, rerun]);
+  });
+
+  it('[HVQ-111] with one lane left by another runner an overdue job gets the next free lane although later jobs poll first after each release (valid)', async () => {
+    const { rig, slots } = await oneSharedLane(2);
+    const prepare = run(rig.queue.run(PREPARE, NEVER, rig.sleeping(SECOND)));
+    await passFinely(rig, 20 * SECOND);
+    await Promise.all([...slots, prepare]);
+    expect(rig.startsOf(PREPARE.slot)).toMatchObject([{ detail: { passed: 2 } }]);
+    expect([...rig.startsOf('a'), ...rig.startsOf('b')]).toHaveLength(6);
+  });
+
+  it('[HVQ-112] an overdue job holds back the later jobs of its group on a free lane, and holds back nobody after it left, while its own slot runs or in the other group (valid, invalid)', () => {
+    const fresh = added(emptyQueue(1), PREPARE);
+    const passing = added(fresh.state, command('a'));
+    const overdue = end(start(passing.state, passing.job.id), passing.job.id);
+    const late = added(overdue, command('b'));
+    expect(mayStart(late.state, late.job.id, SHORT_LANES)).toBe(false);
+    expect(mayStart(late.state, fresh.job.id, SHORT_LANES)).toBe(true);
+    expect(mayStart(drop(late.state, fresh.job.id), late.job.id, SHORT_LANES)).toBe(true);
+    expect(mayStart(start(late.state, fresh.job.id), late.job.id, SHORT_LANES)).toBe(true);
+    const own = added(late.state, command(PREPARE.slot));
+    expect(mayStart(start(own.state, own.job.id), late.job.id, SHORT_LANES)).toBe(true);
+    const long = enqueue(late.state, preflight('c'), 0, 'long');
+    expect(mayStart(long.state, long.job.id, 1)).toBe(true);
+  });
+
+  it('[HVQ-113] an overdue job that is cancelled while it waits for the shared lane is dropped and the later jobs go on (exceptional)', async () => {
+    const { rig, slots } = await oneSharedLane(1);
+    let cancelled = false;
+    const prepare = run(rig.queue.run(PREPARE, () => cancelled, rig.sleeping(SECOND)));
+    await passFinely(rig, 2 * SECOND);
+    cancelled = true;
+    await passFinely(rig, 20 * SECOND);
+    await Promise.all([...slots, prepare]);
+    expect(rig.startsOf(PREPARE.slot)).toStrictEqual([]);
+    expect([...rig.startsOf('a'), ...rig.startsOf('b')]).toHaveLength(6);
   });
 });

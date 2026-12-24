@@ -178,10 +178,16 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
     });
   });
 
-  it('[ADRT-06] a list or an instance that cannot be read retires nothing (exceptional)', async () => {
+  it('[ADRT-06] a list that cannot be read fails with the git error, an instance that cannot be read is skipped, and neither removes a room (exceptional)', async () => {
     const broken = gitWith(['hd-worker-1']);
     broken.failNext('worktrees', 'fatal: no list');
-    expect(valueOf(await run(retireRooms(broken, serialLock(), inputOf())))).toStrictEqual([]);
+    const found: number[] = [];
+    const input = inputOf({ onFound: (rooms) => found.push(rooms) });
+    expect(await run(retireRooms(broken, serialLock(), input))).toMatchObject({
+      kind: 'failure',
+      error: { name: 'GitError', stderr: 'fatal: no list' },
+    });
+    expect(found).toStrictEqual([]);
     const unread = gitWith(['hd-worker-1']);
     unread.failNext('readWorktreeInstance', 'cannot read instance');
     expect(valueOf(await run(retireRooms(unread, serialLock(), inputOf())))).toStrictEqual([]);

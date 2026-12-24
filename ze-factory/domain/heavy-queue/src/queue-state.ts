@@ -103,7 +103,10 @@ function startable(state: QueueState, group: HeavyGroup): readonly HeavyJob[] {
 export function mayStart(state: QueueState, id: number, width: number): boolean {
   const job = state.waiting.find((candidate) => candidate.id === id);
   if (job === undefined) return false;
-  const rank = startable(state, job.group).findIndex((candidate) => candidate.id === id);
+  const ready = startable(state, job.group);
+  const overdueWaits = ready.some((candidate) => isOverdue(state, candidate));
+  if (overdueWaits && !isOverdue(state, job)) return false;
+  const rank = ready.findIndex((candidate) => candidate.id === id);
   return rank >= 0 && rank < width - runningIn(state, job.group);
 }
 

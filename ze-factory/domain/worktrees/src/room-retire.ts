@@ -2,7 +2,7 @@ import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
-import type { SerialLock, StateError } from '@better-effect/zf-model';
+import type { GitError, SerialLock, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { removeRoomInTime } from './room.ts';
 import { slotRoomPathOf } from './room-reuse.ts';
@@ -68,13 +68,13 @@ export function retireRooms(
   git: GitPort,
   lock: SerialLock,
   input: RetireInput,
-): Op<readonly RoomEnd[], StateError> {
-  return op<{ errors: StateError }>('retire-rooms')(async (ctx) => {
+): Op<readonly RoomEnd[], GitError | StateError> {
+  return op<{ errors: GitError | StateError }>('retire-rooms')(async (ctx) => {
     const own = new Set(
       input.slots.map((slot) => slotRoomPathOf(input.mainClone, input.worktreesFolder, slot)),
     );
-    const trees = await ctx.use(attemptGit(git.worktrees()));
-    const rooms = trees.ok ? trees.value.filter((tree) => own.has(tree.path)) : [];
+    const trees = await ctx.use(git.worktrees());
+    const rooms = trees.filter((tree) => own.has(tree.path));
     input.onFound?.(rooms.length);
     const ends = await ctx.use(
       all(
