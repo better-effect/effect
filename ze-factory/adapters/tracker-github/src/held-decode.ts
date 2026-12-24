@@ -1,0 +1,123 @@
+import { isRecord } from '@better-effect/kernel/guards';
+import type { AuthorTrust } from '@better-effect/tools-pick';
+import type { Blocker, TrackerComment } from '@better-effect/zf-model';
+import type { HeldItem, HeldItems } from '@better-effect/zf-ports';
+import { toComment } from './author-decode.ts';
+import { fullIDOf, loginOf, nodesOf, repositoryOf } from './graph-ids.ts';
+import { numberField, recordField, textField, textOrEmpty } from './row-fields.ts';
+import type { Row } from './row-fields.ts';
+import { toIssue } from './tracker-decode.ts';
+
+export const HELD_COMMENTS = 100;
+export const HELD_BLOCKERS = 100;
+
+export type Learn = (id: number, node: string) => void;
+
+function namesOf(
+  row: Row,
+  key: string,
+  field: string,
+): readonly Readonly<Record<string, string>>[] {
+  return nodesOf(recordField(row, key)).flatMap((node) => {
+    const name = isRecord(node) ? textField(node, field) : undefined;
+    return name === undefined ? [] : [{ [field]: name }];
+  });
+}
+
+export function restComment(node: unknown): Row | undefined {
+  if (!isRecord(node)) return undefined;
+  return {
+    id: fullIDOf(node['fullDatabaseId']),
+    html_url: node['url'],
+    user: { login: loginOf(recordField(node, 'author')) },
+    author_association: node['authorAssociation'],
+    created_at: node['createdAt'],
+    updated_at: node['updatedAt'],
+    body: node['body'],
+  };
+}
+
+function totalOf(connection: Row | undefined): number | undefined {
+  return connection === undefined ? undefined : numberField(connection, 'totalCount');
+}
+
+export function commentsOf(
+  row: Row,
+  trust: AuthorTrust,
+  learn: Learn,
+): readonly TrackerComment[] | undefined {
+  const connection = recordField(row, 'comments');
+  const total = totalOf(connection);
+  if (total === undefined || total > HELD_COMMENTS) return undefined;
+  const comments: TrackerComment[] = [];
+  for (const node of nodesOf(connection)) {
+    const comment = toComment(restComment(node), trust);
+    if (comment === undefined) return undefined;
+    const id = isRecord(node) ? textField(node, 'id') : undefined;
+    if (id !== undefined) learn(comment.id, id);
+    comments.push(comment);
+  }
+  return comments.length === total ? comments : undefined;
+}
+
+function blockerOf(node: unknown): Blocker | undefined {
+  if (!isRecord(node)) return undefined;
+  const number = numberField(node, 'number');
+  if (number === undefined) return undefined;
+  const labels = namesOf(node, 'labels', 'name').flatMap((label) => {
+    const name = label['name'];
+    return name === undefined ? [] : [name];
+  });
+  return { number, open: node['state'] === 'OPEN', labels };
+}
+
+export function blockersOf(row: Row): readonly Blocker[] | undefined {
+  const connection = recordField(row, 'blockedBy');
+  const total = totalOf(connection);
+  if (total === undefined || total > HELD_BLOCKERS) return undefined;
+  const blockers: Blocker[] = [];
+  for (const node of nodesOf(connection)) {
+    const blocker = blockerOf(node);
+    if (blocker === undefined) return undefined;
+    blockers.push(blocker);
+  }
+  return blockers.length === total ? blockers : undefined;
+}
+
+export function heldItemOf(row: unknown, trust: AuthorTrust, learn: Learn): HeldItem | undefined {
+  if (!isRecord(row)) return undefined;
+  const issue = toIssue({
+    number: row['number'],
+    id: fullIDOf(row['fullDatabaseId']),
+    title: row['title'],
+    html_url: row['url'],
+    state: textOrEmpty(row, 'state').toLowerCase(),
+    labels: namesOf(row, 'labels', 'name'),
+    body: row['body'],
+    created_at: row['createdAt'],
+    assignees: namesOf(row, 'assignees', 'login'),
+  });
+  if (issue === undefined) return undefined;
+  const blockers = blockersOf(row);
+  return {
+    issue,
+    comments: commentsOf(row, trust, learn),
+    ...(blockers === undefined ? {} : { blockers }),
+  };
+}
+
+export function heldItemsOf(
+  output: string,
+  numbers: readonly number[],
+  trust: AuthorTrust,
+  learn: Learn,
+): HeldItems | undefined {
+  const repository = repositoryOf(output);
+  if (repository === undefined) return undefined;
+  const found = new Map<number, HeldItem>();
+  for (const n of numbers) {
+    const item = heldItemOf(repository[`i${String(n)}`], trust, learn);
+    if (item?.issue.number === n) found.set(n, item);
+  }
+  return found;
+}

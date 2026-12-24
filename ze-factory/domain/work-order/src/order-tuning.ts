@@ -1,4 +1,11 @@
-import type { Command, OrderSpeedConfig, WorkOrder, WorkState } from '@better-effect/zf-model';
+import type {
+  Command,
+  OrderSpeedConfig,
+  RetryBudget,
+  TrackerError,
+  WorkOrder,
+  WorkState,
+} from '@better-effect/zf-model';
 import type { PrepareTimes } from '@better-effect/zf-worktrees';
 
 export interface OrderTuning {
@@ -8,4 +15,10 @@ export interface OrderTuning {
   readonly roomPrepareStages?: readonly WorkState[];
   readonly planBase?: Command;
   readonly orderSpeed?: OrderSpeedConfig;
+  readonly snapshotRetry?: SnapshotRetry;
+}
+
+export interface SnapshotRetry {
+  readonly budgets: RetryBudget;
+  readonly wait: (failure: TrackerError, attempt: number) => number;
 }

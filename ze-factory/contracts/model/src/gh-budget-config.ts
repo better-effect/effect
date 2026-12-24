@@ -3,6 +3,7 @@ export interface GhBudgetConfig {
   readonly reservePercent: number;
   readonly shareMs: number;
   readonly heldEveryMs: number;
+  readonly etagSaveMs: number;
 }
 
 export const DEFAULT_GH_BUDGET: GhBudgetConfig = Object.freeze({
@@ -10,4 +11,5 @@ export const DEFAULT_GH_BUDGET: GhBudgetConfig = Object.freeze({
   reservePercent: 15,
   shareMs: 15_000,
   heldEveryMs: 60_000,
+  etagSaveMs: 60_000,
 });

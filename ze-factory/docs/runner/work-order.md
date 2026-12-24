@@ -53,6 +53,12 @@ The runner reads the tracker before it writes the order, and it saves each read 
 - Any other file (not a JSON file) over the bound ends with a last line `[cut: <n> more bytes; <where to read the rest>]`, and its entry in the order says `cut`. A failed log keeps its last 400 lines and cuts each line at 2000 characters. `linked-issues.json` cuts each title and marker line at 300 characters.
 - When a read of `pr-threads.json` or `body-history.json` fails, the file holds the class and the message in `error`, the list is `null`, and the run goes on. This is the rule of `next-question.json`.
 
+## The snapshot of the order and a lost call
+
+- The order first reads its item: the issue, its comments, its blockers, and its pull. The issue, the comments and the blockers come from one GraphQL query, and the pull from one more (`docs/runner/effects-and-writes.md`, the section "Tracker budget: the GraphQL reads of a run").
+- A read that fails with `outage` or `rate-limited` does not end the run. The order waits and reads the snapshot again, at most the retry budget of the class (`limits:retry`), with the wait of the tracker retries (`snapshotOf` in `ze-factory/domain/work-order/src/order-snapshot.ts`). Each new read logs the event `order-snapshot-retry` with the read that failed, the attempt and the wait.
+- Another class, or a budget that is used up, ends the order as before: the event `order-failed` and the cause `snapshot-unreadable`.
+
 ## The kind of an order and its texts
 
 - The rules of an order follow its kind (`orderKindOf` in `ze-factory/domain/work-order/src/order-rules.ts`). An order with no worktree is a read order. An order whose worktree can push is a write order. An order with a detached worktree and no push is a review order.
