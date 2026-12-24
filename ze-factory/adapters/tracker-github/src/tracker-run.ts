@@ -194,9 +194,14 @@ function partialOf(answer: Settled | Outcome, options: GhRunOptions): string | u
   return graphDataOf(stdout) === undefined ? undefined : stdout;
 }
 
-function observed(pace: GhPace | undefined, answer: Settled | Outcome, now: number): void {
+function observed(
+  pace: GhPace | undefined,
+  answer: Settled | Outcome,
+  now: number,
+  args: readonly string[],
+): void {
   const rate = answer.kind === 'hit' || answer.kind === 'answer' ? answer.rate : undefined;
-  if (rate !== undefined) pace?.observe(rate, now);
+  if (rate !== undefined) pace?.observe(rate, now, args);
 }
 
 export function runnerOf(input: RunnerInput): GhRun {
@@ -210,7 +215,7 @@ export function runnerOf(input: RunnerInput): GhRun {
       const blocked = blockedNow({ input, pause, args, options }, ctx.now());
       if (blocked !== undefined) return ctx.fail(blocked);
       const answer = await ctx.use(spawned(input, memory, args, options));
-      observed(input.pace, answer, ctx.now());
+      observed(input.pace, answer, ctx.now(), args);
       if (answer.kind === 'hit') return answer.body;
       const partial = partialOf(answer, options);
       if (partial !== undefined) return partial;

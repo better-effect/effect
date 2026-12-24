@@ -23,7 +23,7 @@ export interface GhRate {
   readonly limit: number;
   readonly remaining: number;
   readonly resetAt: number;
-  readonly resource: string;
+  readonly resource: string | undefined;
 }
 
 interface HeadAt {
@@ -86,6 +86,6 @@ export function rateOf(head: GhHead): GhRate | undefined {
   const remaining = wholeOf(head, RATE_HEADERS.remaining);
   const reset = wholeOf(head, RATE_HEADERS.reset);
   if (limit === undefined || remaining === undefined || reset === undefined) return undefined;
-  const resource = head.headers.get(RATE_HEADERS.resource)?.trim() ?? 'core';
+  const resource = head.headers.get(RATE_HEADERS.resource)?.trim();
   return { limit, remaining, resetAt: reset * 1000, resource };
 }

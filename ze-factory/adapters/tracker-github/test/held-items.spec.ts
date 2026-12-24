@@ -195,9 +195,9 @@ describe('the held items read in one GraphQL query: unit tests generated from th
       const items = await settled(read([12]));
       expect(typeof items === 'string' ? items : items.size).toBe(1);
     }
-    expect(spawned.map((input) => input.args.slice(0, 2))).toStrictEqual([
-      ['api', 'graphql'],
-      ['api', 'graphql'],
+    expect(spawned.map((input) => input.args.slice(0, 3))).toStrictEqual([
+      ['api', 'graphql', '-f'],
+      ['api', '-i', 'graphql'],
     ]);
     expect(typeof paced.may?.editComment).toBe('function');
   });
