@@ -7,4 +7,4 @@ Some bugs live inside a frozen path: a spec, a test helper or a fixture (for exa
 3. RED commit 2 (`test(<pkg>): <what>`) fixes the bug. Every case passes.
 4. If no test can reproduce the bug (for example runner speed), RED makes one commit, and the plan names the evidence (a CI log, a measurement).
 5. RED review reviews as usual: commit 1 fails for the right reason, commit 2 passes, and the fix is the one the plan describes. `RED-SHA` is the last RED commit.
-6. GREEN changes no file: it runs the preflight, marks the PR ready and hands off to code review.
+6. GREEN changes no file: it asks for the push (the runner runs the gates), marks the PR ready and hands off to code review.
