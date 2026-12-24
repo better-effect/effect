@@ -1,9 +1,9 @@
 // Examples of the @better-effect/core API spec (§6). Type-checked with the same tsc command as core.d.ts.
 // In the spec the imports read "@better-effect/core", "@better-effect/schema", "@better-effect/opentelemetry" and "valibot".
-import { NamedError, TimeoutError, op, run, airlock, recover, orElse, map, settle, scope, all, timeout, resource } from "./core.js";
+import { NamedError, TimeoutLimitError, op, run, airlock, recover, orElse, map, settle, scope, all, timeout, resource } from "./core.js";
 import type { Clock } from "./core.js";
 import { decode } from "./schema.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 import * as z from 'zod/mini';
 
 // #region ex1
@@ -28,7 +28,7 @@ const loadUser = (id: string) =>
   });
 
 const adminPage = (id: string) =>
-  traced("adminPage", op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>("adminPage")(async ({ use, fail, now }) => {
+  withSpan("adminPage", op<{ errors: NotFound | DbError | Forbidden; deps: { db: Db } }>("adminPage")(async ({ use, fail, now }) => {
     const user = await use(loadUser(id));
     if (!user.admin) return fail(new Forbidden());
     return { user, at: now() };
@@ -95,8 +95,8 @@ const dashboard = (ids: readonly string[]) =>
     // at most 4 at a time; the first failure aborts the rest
     const users = await use(all(ids.map(loadUser), { concurrency: 4 }));
 
-    // TimeoutError is a typed failure: handle it by name, here with a fallback value
-    const first = await use(recover(timeout(loadUser(ids[0] ?? ""), 2_000), { TimeoutError: () => undefined }));
+    // TimeoutLimitError is a typed failure: handle it by name, here with a fallback value
+    const first = await use(recover(timeout(loadUser(ids[0] ?? ""), 2_000), { TimeoutLimitError: () => undefined }));
 
     // onExit is always stated (lint explicit-scope-exit). 'join': the scope waits for the children
     // still running when the body returns; the default 'abort' would stop them (DL-28).
@@ -143,9 +143,9 @@ const poll = op("poll")(async ({ now, sleep }) => {
 export async function testPoll() {
   let t = 0;
   const clock: Clock = { now: () => t, sleep: async (ms) => { t += ms; }, monotonic: () => t };
-  const result = await run(poll, {}, { clock }); // `fakeClock()` and `expectOk(await run(…))` from @better-effect/test in real tests
+  const result = await run(poll, {}, { clock }); // `fakeClock()` and `assertOk(await run(…))` from @better-effect/test in real tests
   return result.kind === "ok" && result.value === 300_000;
 }
 // #endregion ex6
 
-void placeOrder; void tryCharge; void dashboard; void countUsers; void TimeoutError;
+void placeOrder; void tryCharge; void dashboard; void countUsers; void TimeoutLimitError;

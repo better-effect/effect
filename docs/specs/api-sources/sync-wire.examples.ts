@@ -5,7 +5,7 @@ import { NamedError, op, run, scope, recover, airlock } from "./core.js";
 import { channel, topic, semaphore, gate } from "./sync.js";
 import { wire, lazy, keyed, KeyedAtCapacity } from "./wire.js";
 import { decode } from "./schema.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 import * as z from 'zod/mini';
 
 interface Db extends AsyncDisposable {
@@ -66,7 +66,7 @@ export async function priceFeed(signal: AbortSignal) {
 // ── 3. Per-tenant fairness on a shared limit, with a span around the query ───────
 const dbSlots = semaphore(20);
 export const tenantQuery = (tenant: string, sql: string) =>
-  traced(
+  withSpan(
     "tenant.query",
     op<{ errors: DbError; deps: { db: Db } }>("tenantQuery")(async ({ deps, signal, fail }) => {
       using _permit = await dbSlots.acquire({ partition: tenant, signal });

@@ -4,9 +4,9 @@
 // "@better-effect/schema" and "valibot". Erasable syntax only. Nothing here runs.
 import { NamedError, op, run, settle, timeout } from "./core.js";
 import type { Op, Result } from "./core.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 import { runMain } from "./recipe-node.js";
-import { fakeClock, seeded, fakeDeps, Unimplemented, expectOk, expectFailure } from "./test.js";
+import { fakeClock, seeded, fakeDeps, Unimplemented, assertOk, assertFailure } from "./test.js";
 import { decode } from "./schema.js";
 import * as z from 'zod/mini';
 import { SpanKind, ROOT_CONTEXT, propagation, trace, metrics } from "@opentelemetry/api";
@@ -29,13 +29,13 @@ const loadUser = (id: string) =>
 // #region otel1
 // O1. One span per op; NotFound is an answer, not an error; a client span for the outgoing call.
 const sendWelcome = (id: string) =>
-  traced(
+  withSpan(
     "welcome.send",
     op<{ errors: NotFound | DbError | MailError; deps: { db: Db; mail: Mail } }>("sendWelcome")(async ({ use, deps, signal, fail }) => {
-      const user = await use(traced("users.get", loadUser(id), { expected: ["NotFound"] }));
+      const user = await use(withSpan("users.get", loadUser(id), { expected: ["NotFound"] }));
       trace.getActiveSpan()?.setAttribute("user.id", user.id); // the "welcome.send" span (context manager present)
       await use(
-        traced(
+        withSpan(
           "mail.send",
           op<{ errors: MailError; deps: { mail: Mail } }>("user")(async () =>
             deps.mail.send(user.email, "hi", signal).catch((cause) => fail(new MailError({ cause })))),
@@ -59,7 +59,7 @@ const handleHook = (body: unknown) =>
 export async function onRequest(req: Request): Promise<Response> {
   const carrier: Record<string, string> = {};
   req.headers.forEach((value, key) => { carrier[key] = value; });
-  const outcome = await run(traced("POST /hooks/:id", handleHook(await req.json()), {
+  const outcome = await run(withSpan("POST /hooks/:id", handleHook(await req.json()), {
         kind: SpanKind.SERVER,
         parent: propagation.extract(ROOT_CONTEXT, carrier),
         attributes: { "http.route": "/hooks/:id", "http.request.method": "POST" },
@@ -120,7 +120,7 @@ test("gives up after 30 s", async () => {
   await clock.advance(29_999);
   expect(clock.pending).toEqual([30_000]);
   await clock.advance(1);
-  expect(expectFailure(await p, "TimeoutError").ms).toBe(30_000);
+  expect(assertFailure(await p, "TimeoutLimitError").ms).toBe(30_000);
 });
 // #endregion test1
 
@@ -128,13 +128,13 @@ test("gives up after 30 s", async () => {
 // T2. fakeDeps: script only what the test needs; anything else is a loud defect.
 test("unknown user", async () => {
   const deps = fakeDeps<{ db: Db; mail: Mail }>({ db: { findUser: async () => undefined } });
-  const failure = expectFailure(await run(sendWelcome("u9"), deps), "NotFound");
+  const failure = assertFailure(await run(sendWelcome("u9"), deps), "NotFound");
   expect(failure.id).toBe("u9");
 });
 
 test("mail is not scripted", async () => {
   const deps = fakeDeps<{ db: Db; mail: Mail }>({ db: { findUser: async (id) => ({ id, email: "a@b.co" }) } });
-  const out = expectOk(await run(settle(sendWelcome("u1")), deps));
+  const out = assertOk(await run(settle(sendWelcome("u1")), deps));
   expect(out.kind === "defect" && out.defect instanceof Unimplemented && out.defect.path).toBe("mail.send");
 });
 // #endregion test2
@@ -145,8 +145,8 @@ const pickTwo = (items: readonly string[]) =>
   op("pickTwo")(async ({ random }) => [0, 1].map(() => items[Math.floor(random() * items.length)]));
 
 test("sampling is repeatable", async () => {
-  const a = expectOk(await run(pickTwo(["a", "b", "c"]), {}, { random: seeded("sample") }));
-  const b = expectOk(await run(pickTwo(["a", "b", "c"]), {}, { random: seeded("sample") }));
+  const a = assertOk(await run(pickTwo(["a", "b", "c"]), {}, { random: seeded("sample") }));
+  const b = assertOk(await run(pickTwo(["a", "b", "c"]), {}, { random: seeded("sample") }));
   expect(a).toEqual(b);
 });
 // #endregion test3
@@ -157,7 +157,7 @@ test("sampling is repeatable", async () => {
 test("sends within the test timeout", async ({ signal }) => {
   // If the runner times the test out, `signal` aborts the run; awaiting the run means its
   // cleanup (finally blocks, `await using`) has finished before this test promise settles.
-  const id = expectOk(await run(sendWelcome("u1"), { db, mail }, { signal }));
+  const id = assertOk(await run(sendWelcome("u1"), { db, mail }, { signal }));
   expect(id).toBe("u1");
 });
 // #endregion test4
@@ -172,8 +172,8 @@ declare function afterAll(fn: () => Promise<void>): void;
 
 describe("welcome mail (integration)", () => {
   let deps: AppDeps;
-  beforeAll(async () => { deps = expectOk(await run(app)); }); // the first run builds; a failed build fails the hook
+  beforeAll(async () => { deps = assertOk(await run(app)); }); // the first run builds; a failed build fails the hook
   afterAll(async () => { await app[Symbol.asyncDispose](); });
-  test("sends", async () => { expectOk(await run(sendWelcome("u1"), deps)); });
+  test("sends", async () => { assertOk(await run(sendWelcome("u1"), deps)); });
 });
 // #endregion test5

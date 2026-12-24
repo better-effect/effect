@@ -8,7 +8,7 @@ import type { Result } from "./core.js";
 import { decode, ParseError } from "./schema.js";
 import { channel } from "./sync.js";
 import type { Channel } from "./sync.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 import * as z from 'zod/mini';
 import {
   map, filter, mapOp, merge, take, takeUntil, chunk, debounce, splitLines, collect, forEach, drain, LineTooLong,
@@ -50,7 +50,7 @@ const loadOrder = (id: string) =>
 
 export const totalOf = (ids: AsyncIterable<string>) =>
   op<{ errors: NotFound; deps: { orders: Orders } }>("totalOf")(async ({ use }) => {
-    const orders = mapOp(ids, (id) => traced("orders.load", loadOrder(id)), { concurrency: 8, use });
+    const orders = mapOp(ids, (id) => withSpan("orders.load", loadOrder(id)), { concurrency: 8, use });
     let total = 0;
     for await (const o of orders) total += o.total;
     return total;
