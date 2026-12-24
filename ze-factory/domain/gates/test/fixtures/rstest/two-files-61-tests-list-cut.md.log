@@ -1,0 +1,102 @@
+
+---
+tool: "@rstest/core@0.12.6"
+timestamp: "2026-12-22T16:24:15.384Z"
+runtime: {"node":"v26.4.0","platform":"darwin","cwd":"/private/tmp/claude-501/s/989280239535/scratchpad/wp3-review/rs"}
+---
+
+# Rstest Test Execution Report
+
+## Summary
+
+```json
+{
+  "status": "pass",
+  "counts": {
+    "testFiles": 2,
+    "failedFiles": 0,
+    "tests": 61,
+    "failedTests": 0,
+    "passedTests": 61,
+    "skippedTests": 0,
+    "todoTests": 0
+  },
+  "durationMs": {
+    "total": 454,
+    "build": 73,
+    "tests": 381
+  },
+  "snapshot": {
+    "added": 0,
+    "updated": 0,
+    "unmatched": 0,
+    "removed": 0,
+    "unchecked": 0
+  }
+}
+```
+
+## Tests
+
+### Passed
+
+- test/a.spec.ts :: a > [A-1] case
+- test/a.spec.ts :: a > [A-2] case
+- test/a.spec.ts :: a > [A-3] case
+- test/a.spec.ts :: a > [A-4] case
+- test/a.spec.ts :: a > [A-5] case
+- test/a.spec.ts :: a > [A-6] case
+- test/a.spec.ts :: a > [A-7] case
+- test/a.spec.ts :: a > [A-8] case
+- test/a.spec.ts :: a > [A-9] case
+- test/a.spec.ts :: a > [A-10] case
+- test/a.spec.ts :: a > [A-11] case
+- test/a.spec.ts :: a > [A-12] case
+- test/a.spec.ts :: a > [A-13] case
+- test/a.spec.ts :: a > [A-14] case
+- test/a.spec.ts :: a > [A-15] case
+- test/a.spec.ts :: a > [A-16] case
+- test/a.spec.ts :: a > [A-17] case
+- test/a.spec.ts :: a > [A-18] case
+- test/a.spec.ts :: a > [A-19] case
+- test/a.spec.ts :: a > [A-20] case
+- test/a.spec.ts :: a > [A-21] case
+- test/a.spec.ts :: a > [A-22] case
+- test/a.spec.ts :: a > [A-23] case
+- test/a.spec.ts :: a > [A-24] case
+- test/a.spec.ts :: a > [A-25] case
+- test/a.spec.ts :: a > [A-26] case
+- test/a.spec.ts :: a > [A-27] case
+- test/a.spec.ts :: a > [A-28] case
+- test/a.spec.ts :: a > [A-29] case
+- test/a.spec.ts :: a > [A-30] case
+- test/a.spec.ts :: a > [A-31] case
+- test/a.spec.ts :: a > [A-32] case
+- test/a.spec.ts :: a > [A-33] case
+- test/a.spec.ts :: a > [A-34] case
+- test/a.spec.ts :: a > [A-35] case
+- test/a.spec.ts :: a > [A-36] case
+- test/a.spec.ts :: a > [A-37] case
+- test/a.spec.ts :: a > [A-38] case
+- test/a.spec.ts :: a > [A-39] case
+- test/a.spec.ts :: a > [A-40] case
+- test/a.spec.ts :: a > [A-41] case
+- test/a.spec.ts :: a > [A-42] case
+- test/a.spec.ts :: a > [A-43] case
+- test/a.spec.ts :: a > [A-44] case
+- test/a.spec.ts :: a > [A-45] case
+- test/a.spec.ts :: a > [A-46] case
+- test/a.spec.ts :: a > [A-47] case
+- test/a.spec.ts :: a > [A-48] case
+- test/a.spec.ts :: a > [A-49] case
+- test/a.spec.ts :: a > [A-50] case
+
+Note: list truncated (showing 50 of 61).
+
+### Skipped
+
+None.
+
+## Failures
+
+No test failures reported.

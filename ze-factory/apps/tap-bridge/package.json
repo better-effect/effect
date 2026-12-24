@@ -1,0 +1,31 @@
+{
+  "name": "@better-effect/zf-tap-bridge",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The chat bridge: it joins one channel of a team chat to one herdr-core terminal with a Claude session that has no local tools.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*",
+    "@better-effect/zf-harness-claude": "workspace:*",
+    "@better-effect/zf-host-node": "workspace:*",
+    "@better-effect/zf-model": "workspace:*",
+    "@better-effect/zf-registry": "workspace:*",
+    "@better-effect/zf-sessions": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

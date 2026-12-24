@@ -15,7 +15,7 @@ const BASELINE_FIELDS: readonly string[] = ['baselineFromRef', 'failOnNewClones'
 const REPORT_FILE = 'jscpd-report.json';
 const CLONE_STATEMENTS = 12;
 
-type Json = Readonly<Record<string, unknown>>;
+type JSONObject = Readonly<Record<string, unknown>>;
 
 const tempDirs: string[] = [];
 
@@ -25,17 +25,17 @@ function temporaryDir(prefix: string): string {
   return dir;
 }
 
-function isRecord(value: unknown): value is Json {
+function isRecord(value: unknown): value is JSONObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function readConfig(root: string): Json {
+function readConfig(root: string): JSONObject {
   const parsed: unknown = JSON.parse(readFileSync(join(root, CONFIG_FILE), 'utf8'));
   if (!isRecord(parsed)) return unreachable(`${CONFIG_FILE} holds no object`);
   return parsed;
 }
 
-function baselineFreeConfig(root: string): Json {
+function baselineFreeConfig(root: string): JSONObject {
   const config = readConfig(root);
   const paths: unknown = config['path'];
   if (!Array.isArray(paths)) return unreachable(`${CONFIG_FILE} names no scan path`);
@@ -108,6 +108,7 @@ function treeWithOneClone(): string {
   ].join('\n');
   const folder = join(root, 'packages/cli/src');
   mkdirSync(folder, { recursive: true });
+  mkdirSync(join(root, 'ze-factory'));
   writeFileSync(join(folder, 'one.ts'), source);
   writeFileSync(join(folder, 'two.ts'), source);
   return root;

@@ -1,0 +1,42 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../../adapters/session-host-herdr/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/session-host/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/model/tsconfig.lib.json"
+    },
+    {
+      "path": "../../harnesses/opencode/tsconfig.lib.json"
+    },
+    {
+      "path": "../../harnesses/grok/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/harness/tsconfig.lib.json"
+    },
+    {
+      "path": "../../harnesses/codex/tsconfig.lib.json"
+    },
+    {
+      "path": "../../harnesses/claude/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/testkit/tsconfig.lib.json"
+    }
+  ]
+}

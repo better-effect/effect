@@ -1,0 +1,97 @@
+import { op, settle } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
+import type { AuthorTrust } from '@better-effect/tools-pick';
+import type { TrackerError } from '@better-effect/zf-model';
+import type { HeldItem, HeldItems, ItemsOptions } from '@better-effect/zf-ports';
+import { HELD_BLOCKERS, HELD_COMMENTS, heldItemsOf } from './held-decode.ts';
+import { graphDataOf } from './graph-ids.ts';
+import { recordField, textField } from './row-fields.ts';
+import { BODY_FILE } from './gh-tools.ts';
+import type { GhRun } from './gh-tools.ts';
+import { unreadable } from './tracker-decode.ts';
+
+export { HELD_COMMENTS, heldItemOf, heldItemsOf } from './held-decode.ts';
+export const NODE_IDS_LIMIT = 20_000;
+const ISSUE_FIELDS = `number fullDatabaseId url title body state createdAt labels(first:50){totalCount nodes{name}} assignees(first:20){totalCount nodes{login}} comments(last:${String(HELD_COMMENTS)}){totalCount nodes{id fullDatabaseId url author{login __typename} authorAssociation createdAt updatedAt body}}`;
+const BLOCKER_FIELDS = ` blockedBy(first:${String(HELD_BLOCKERS)}){totalCount nodes{number state labels(first:50){totalCount nodes{name}}}}`;
+const EDIT_MUTATION =
+  'mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body}){issueComment{id}}}';
+
+export type EditComment = (id: number, body: string) => Op<void, TrackerError>;
+
+export interface HeldReader {
+  readonly heldItems: (
+    numbers: readonly number[],
+    options?: ItemsOptions,
+  ) => Op<HeldItems, TrackerError>;
+  readonly nodeOf: (id: number) => string | undefined;
+  readonly editArgs: (node: string) => readonly string[];
+}
+
+export function heldQuery(numbers: readonly number[], blockers: readonly number[] = []): string {
+  const aliases = numbers.map((n) => {
+    const extra = blockers.includes(n) ? BLOCKER_FIELDS : '';
+    return `i${String(n)}:issue(number:${String(n)}){${ISSUE_FIELDS}${extra}}`;
+  });
+  return `query($o:String!,$r:String!){repository(owner:$o,name:$r){${aliases.join(' ')}}}`;
+}
+
+function wantedOf(numbers: readonly number[]): readonly number[] {
+  return [...new Set(numbers)].filter((n) => Number.isInteger(n) && n > 0);
+}
+
+export function heldReader(run: GhRun, repository: string, trust: AuthorTrust): HeldReader {
+  const [owner = '', name = ''] = repository.split('/');
+  const nodes = new Map<number, string>();
+  const learn = (id: number, node: string): void => {
+    if (nodes.size > NODE_IDS_LIMIT) nodes.clear();
+    nodes.set(id, node);
+  };
+  return {
+    heldItems: (numbers, options) =>
+      op<{ errors: TrackerError }>('held-items')(async (ctx) => {
+        const wanted = wantedOf(numbers);
+        if (wanted.length === 0) return new Map<number, HeldItem>();
+        const query = heldQuery(wanted, options?.blockers ?? []);
+        const output = await ctx.use(
+          run(['api', 'graphql', '-f', `query=${query}`, '-f', `o=${owner}`, '-f', `r=${name}`], {
+            write: false,
+            partial: true,
+          }),
+        );
+        return (
+          heldItemsOf(output, wanted, trust, learn) ?? ctx.fail(unreadable('held items', false))
+        );
+      }),
+    nodeOf: (id) => nodes.get(id),
+    editArgs: (node) => [
+      'api',
+      'graphql',
+      '-f',
+      `query=${EDIT_MUTATION}`,
+      '-f',
+      `id=${node}`,
+      '-F',
+      `body=@${BODY_FILE}`,
+    ],
+  };
+}
+
+function editedByGraph(output: string): boolean {
+  const data = graphDataOf(output);
+  const update = data === undefined ? undefined : recordField(data, 'updateIssueComment');
+  const comment = update === undefined ? undefined : recordField(update, 'issueComment');
+  return comment !== undefined && isRecord(comment) && textField(comment, 'id') !== undefined;
+}
+
+export function graphEdit(run: GhRun, held: HeldReader, rest: EditComment): EditComment {
+  return (id, body) =>
+    op<{ errors: TrackerError }>('edit-comment-graph')(async (ctx) => {
+      const node = held.nodeOf(id);
+      if (node === undefined) return ctx.use(rest(id, body));
+      const tried = await ctx.use(settle(run(held.editArgs(node), { write: true, body })));
+      if (tried.kind === 'ok' && editedByGraph(tried.value)) return undefined;
+      return ctx.use(rest(id, body));
+    });
+}

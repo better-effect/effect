@@ -1,0 +1,228 @@
+import { describe, expect, it } from '@rstest/core';
+import { panic, run } from '@better-effect/kernel';
+import type { Op, Result } from '@better-effect/kernel';
+import { HOME_VARIABLE, serialLock } from '@better-effect/zf-model';
+import { SAMPLE_SHA, sampleKnowledge, sampleState } from '@better-effect/zf-testkit';
+import { fakeExec } from '@better-effect/zf-testkit';
+import type { ExecRule, FakeExec, FakeGit, GitSeed } from '@better-effect/zf-testkit';
+import { newMemory } from '../src/loop-context.ts';
+import type { WiringContext } from '../src/loop-context.ts';
+import { gatingOf, runnerOf } from '../src/wiring-gating.ts';
+import { testDeps, testHeavy } from './support/context.ts';
+
+const TREES = { [`${SAMPLE_SHA}:agent-director`]: 'tree-a', [`${SAMPLE_SHA}:pick`]: 'tree-b' };
+
+function contextOf(
+  over: {
+    readonly git?: GitSeed;
+    readonly clean?: boolean;
+    readonly startSha?: string;
+    readonly env?: Readonly<Record<string, string>>;
+    readonly texts?: Readonly<Record<string, string>>;
+    readonly node?: string;
+    readonly pnpm?: string;
+    readonly rules?: readonly ExecRule[];
+  } = {},
+): {
+  readonly c: WiringContext;
+  readonly fake: FakeGit;
+  readonly calls: () => number;
+  readonly exec: FakeExec;
+  readonly advance: (ms: number) => Promise<void>;
+} {
+  const base = testDeps({
+    state: { ...sampleState(), startSha: over.startSha ?? SAMPLE_SHA },
+    ...(over.texts === undefined ? {} : { texts: over.texts }),
+    git: { remote: TREES, ...over.git },
+  });
+  const exec = fakeExec([
+    ...(over.rules ?? []),
+    { match: ['node', '--version'], output: { stdout: `${over.node ?? 'v22.1.0'}\n` } },
+    { match: ['pnpm', '--version'], output: { stdout: `${over.pnpm ?? '10.2.0'}\n` } },
+  ]);
+  const memory = newMemory();
+  memory.cleanAtStart = over.clean ?? true;
+  const c: WiringContext = {
+    plan: base.plan,
+    deps: { ...base.deps, env: over.env ?? {}, exec },
+    core: base.core,
+    tracker: base.tracker,
+    git: base.git,
+    cell: base.cell,
+    knowledge: sampleKnowledge(),
+    lock: serialLock(),
+    heavy: testHeavy(base),
+    memory,
+    commonDir: '/clone/.git',
+  };
+  return {
+    c,
+    fake: base.git,
+    calls: () => base.git.calls.filter((call) => call.method === 'revParse').length,
+    exec,
+    advance: async (ms) => base.clock.advance(ms),
+  };
+}
+
+async function valueOf<A>(operation: Op<A>): Promise<A> {
+  const result: Result<A, unknown> = await run(operation);
+  return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
+}
+
+describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, the Node version and the pnpm version are part of it, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file', () => {
+  it('[ADWG-01] the runner fingerprint lists the tree of each self path at the start commit, in the order of the config (valid)', async () => {
+    const { c } = contextOf();
+    expect(await valueOf(runnerOf(c)())).toBe(
+      'node=v22.1.0\npnpm=10.2.0\nagent-director=tree-a\npick=tree-b',
+    );
+  });
+
+  it('[ADWG-02] the fingerprint is undefined when the start commit is empty or the main clone was not clean at the start (invalid)', async () => {
+    expect(await valueOf(runnerOf(contextOf({ startSha: '' }).c)())).toBeUndefined();
+    const dirty = contextOf({ clean: false });
+    expect(await valueOf(runnerOf(dirty.c)())).toBeUndefined();
+    expect(dirty.calls()).toBe(0);
+  });
+
+  it('[ADWG-03] the fingerprint is undefined when one tree cannot be read or does not exist (exceptional)', async () => {
+    const missing = contextOf({ git: { remote: { [`${SAMPLE_SHA}:agent-director`]: 'tree-a' } } });
+    expect(await valueOf(runnerOf(missing.c)())).toBeUndefined();
+    const failing = contextOf();
+    failing.fake.failNext('revParse', 'fatal: bad object');
+    expect(await valueOf(runnerOf(failing.c)())).toBeUndefined();
+  });
+
+  it('[ADWG-04] the fingerprint is read once: the second call asks git nothing (valid)', async () => {
+    const { c, calls } = contextOf();
+    const runner = runnerOf(c);
+    await valueOf(runner());
+    expect(calls()).toBe(2);
+    await valueOf(runner());
+    expect(calls()).toBe(2);
+  });
+
+  it('[ADWG-09] the fingerprint is computed again after an hour, and not before (valid)', async () => {
+    const { c, calls, advance } = contextOf();
+    const runner = runnerOf(c);
+    await valueOf(runner());
+    await advance(3_599_000);
+    await valueOf(runner());
+    expect(calls()).toBe(2);
+    await advance(1000);
+    await valueOf(runner());
+    expect(calls()).toBe(4);
+  });
+
+  it('[ADWG-10] a tree that cannot be read at the second computation turns the cache off, and a later hour gives it back (exceptional)', async () => {
+    const { c, fake, advance } = contextOf();
+    const runner = runnerOf(c);
+    const first = await valueOf(runner());
+    expect(first).toBeDefined();
+    fake.failNext('revParse', 'gone');
+    await advance(3_600_000);
+    expect(await valueOf(runner())).toBeUndefined();
+    await advance(3_600_000);
+    expect(await valueOf(runner())).toBe(first);
+  });
+
+  it('[ADWG-07] a changed Node version or a changed pnpm version gives another fingerprint (valid)', async () => {
+    const base = await valueOf(runnerOf(contextOf().c)());
+    const node = await valueOf(runnerOf(contextOf({ node: 'v24.0.0' }).c)());
+    const pnpm = await valueOf(runnerOf(contextOf({ pnpm: '11.0.0' }).c)());
+    expect(node).toBe('node=v24.0.0\npnpm=10.2.0\nagent-director=tree-a\npick=tree-b');
+    expect(pnpm).toBe('node=v22.1.0\npnpm=11.0.0\nagent-director=tree-a\npick=tree-b');
+    expect([...new Set([base, node, pnpm])]).toHaveLength(3);
+  });
+
+  it('[ADWG-08] the versions are read once through the exec port and a version that cannot be read turns the cache off (exceptional)', async () => {
+    const once = contextOf();
+    const runner = runnerOf(once.c);
+    await valueOf(runner());
+    await valueOf(runner());
+    expect(once.exec.calls.map((call) => [call.command, ...call.args].join(' '))).toStrictEqual([
+      'node --version',
+      'pnpm --version',
+    ]);
+    const noNode = contextOf({ rules: [{ match: ['node', '--version'], error: 'failed' }] });
+    expect(await valueOf(runnerOf(noNode.c)())).toBeUndefined();
+    const noPnpm = contextOf({ rules: [{ match: ['pnpm', '--version'], output: { code: 1 } }] });
+    expect(await valueOf(runnerOf(noPnpm.c)())).toBeUndefined();
+    const empty = contextOf({ pnpm: '' });
+    expect(await valueOf(runnerOf(empty.c)())).toBeUndefined();
+  });
+
+  it('[ADWG-05] the gate runtime holds the queue of the loop, and a pass that one slot saves is reused by another slot of the same process (valid)', async () => {
+    const { c } = contextOf({ env: { [HOME_VARIABLE]: '/runner-home' } });
+    const gating = gatingOf(c);
+    expect(gating.queue).toBe(c.heavy);
+    const pass = {
+      gate: 'vocabulary',
+      config: 'c',
+      head: 'h',
+      base: 'b',
+      modules: 'm',
+      runner: 'r',
+      passedAt: 1,
+      issue: 2,
+      runId: 'run-2',
+    } as const;
+    await run(gating.passes.save(pass, 1));
+    expect(await valueOf(gating.passes.read())).toStrictEqual([pass]);
+  });
+
+  it('[ADWG-06] a file named gate-passes.json in the runner home is never read and nothing about passes is written (invalid)', async () => {
+    const forged = JSON.stringify({ version: 1, passes: [{ gate: 'preflight', head: 'h' }] });
+    const { c } = contextOf({
+      env: { [HOME_VARIABLE]: '/runner-home' },
+      texts: { '/runner-home/gate-passes.json': forged },
+    });
+    const touched: string[] = [];
+    const watched: WiringContext = {
+      ...c,
+      deps: {
+        ...c.deps,
+        files: {
+          ...c.deps.files,
+          readText: (file) => {
+            touched.push(`readText ${file}`);
+            return c.deps.files.readText(file);
+          },
+          exists: (file) => {
+            touched.push(`exists ${file}`);
+            return c.deps.files.exists(file);
+          },
+          runs: {
+            ...c.deps.files.runs,
+            read: (dir, name) => {
+              touched.push(`read ${dir}/${name}`);
+              return c.deps.files.runs.read(dir, name);
+            },
+            write: (dir, name, text) => {
+              touched.push(`write ${dir}/${name}`);
+              return c.deps.files.runs.write(dir, name, text);
+            },
+          },
+        },
+      },
+    };
+    const gating = gatingOf(watched);
+    expect(await valueOf(gating.passes.read())).toStrictEqual([]);
+    await valueOf(
+      gating.passes.save(
+        {
+          gate: 'vocabulary',
+          config: 'c',
+          head: 'h',
+          base: 'b',
+          modules: 'm',
+          runner: 'r',
+          passedAt: 1,
+          issue: 2,
+          runId: 'r2',
+        },
+        1,
+      ),
+    );
+    expect(touched).toStrictEqual([]);
+  });
+});

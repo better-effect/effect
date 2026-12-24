@@ -9,6 +9,18 @@
     "test": {
       "executor": "nx:run-commands",
       "cache": false,
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "env": "FORCE_COLOR"
+        },
+        {
+          "env": "NO_COLOR"
+        },
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/pnpm-workspace.yaml"
+      ],
       "options": {
         "command": "rstest run",
         "cwd": "{projectRoot}"

@@ -2,18 +2,18 @@
 
 ## The team
 
-The team is a set of roles. A role is one job with one runbook in `docs/agent-guide/runbooks/`. Every runbook has the same five parts: trigger, pick and claim, steps, done, handoff. Sessions run on several machines and coordinate only through the issue tracker.
+The team is a set of roles. A role is one job. The route of its state in `ai-sdlc/routes/by-state.md` names its files. The runner picks and claims for each role, and a session gets one work order. Sessions run on several machines and coordinate only through the issue tracker.
 
 Work belongs to a role, never to the worker who started it. When a worker stops, or its lease expires, any free worker of the same role takes the work over.
 
-Each role below has a short definition, its runbook, recommended models and its responsibilities, grouped like a RACI matrix:
+Each role below has a short definition, its files, recommended models and its responsibilities, grouped like a RACI matrix:
 
 - **Responsible:** the role does this work.
 - **Accountable:** the role answers for this result. Each result has one accountable role.
 - **Consulted:** another role asks this role before or during its work.
 - **Informed:** the role learns the outcome.
 
-The recommended models are a starting point, not a rule. The provisioner picks the models from the slots the team has, within the constraints of section "Staffing". Terms such as claim, lease, slot and frozen tests are defined in the [glossary](agent-guide/glossary.md).
+The recommended models are a starting point, not a rule. A person who starts a runner chooses the models of its slots, within the constraints of section "Staffing".
 
 ### Systems that act
 
@@ -24,18 +24,18 @@ Not assigned yet: no role is responsible for a failed check or a conflict on a d
 
 ## Staffing
 
-Every session is continuous: it works, waits for work, and works again. A session holds one role or several. Roles with a scheduled check run that check inside their session on a fixed interval. The provisioner assigns roles to the slots the team offers.
+The runner `pnpm contribute` keeps each slot busy: it picks an item, gives a new harness session one work order, and ends the harness after the item. A worker slot works every role that its model may work. The single-job slots (sweep, triage, watch, polish, heal) run on the intervals of `ai-sdlc/common-knowledge/limits.md`.
 
 - **Other vendor:** A reviewer runs on a model from another vendor than the author of the work it reviews. When none is available, `ai-sdlc/common-knowledge/claiming/what-you-may-work.md` sets the order of the allowed levels.
-- **GPT models:** the review model and its effort (`ai-sdlc/repository/config/models.md`) are the only GPT model for any activity, subagents included. Never start or wake another GPT model.
+- **GPT models:** the review model and its effort (`ai-sdlc/repository/config/models.md`) are the only GPT model for any role, subagents included. Never start or wake another GPT model.
 - **Two workers:** The test writer and the implementer of one issue are different workers.
 - **Combining roles:** One session may hold several roles only if none of them reviews work that another of them writes.
 - **Model:** Every model may take every role. The vendor rules above still hold.
-- **Scheduled check:** The supervisor checks every 5 minutes. The watchdog checks every 30 minutes. The naming pass runs every 15 minutes. The provisioner checks when slots change and when a stage stays the bottleneck.
-- **Worker id:** Each session has one worker id: `<login>/<machine>/<roles>-<slot>`. A subagent has no id and works under its parent's claim.
+- **Scheduled check:** The runner starts the sweep job, the triage job and the watch job at the intervals of `ai-sdlc/common-knowledge/limits.md`. A person starts the naming pass.
+- **Worker id:** Each session has one worker id: `<login>/<machine>/<prefix>-worker-<n>`. A subagent has no id and works under its parent's claim.
 
-While slots are limited, the provisioner assigns every slot to getting open PRs merged: code review and the merge queue, conflicts, red CI, and the RED, GREEN and plan steps of issues with an open PR. No slot plans or plan-reviews an issue without an open PR until the open PRs are merged or the owner says otherwise. Two kinds of issue stay pickable during this pause: every `priority:P0` issue, and every issue that an open PR waits on through a `Depends on` line. Pickable rule 4 does not change.
+While slots are limited, every slot works to get open PRs merged: code review and the merge queue, conflicts, red CI, and the RED, GREEN and plan steps of issues with an open PR. No slot plans or plan-reviews an issue without an open PR until the open PRs are merged or the owner says otherwise. Two kinds of issue stay pickable during this pause: every `priority:P0` issue, and every issue that an open PR waits on through a `Depends on` line. Pickable rule 4 does not change.
 
 Review staffing: the number of review sessions, their slot names and their model are in the repository config: `ai-sdlc/repository/config/models.md` and `ai-sdlc/repository/config/slots.md`.
 
-A brief is one line: the worker id, the model, the roles, and "read `AGENTS.md` and the runbook of each role".
+A worker gets one line: the worker id, the model and its work order. The work order is in `ai-sdlc/common-knowledge/team-tools/work-order.md`.

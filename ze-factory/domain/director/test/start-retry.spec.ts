@@ -1,0 +1,108 @@
+import { describe, expect, it } from '@rstest/core';
+import { err, ok, run } from '@better-effect/kernel';
+import { CheckFailed, StateError } from '@better-effect/zf-model';
+import type { Steps } from '../src/steps.ts';
+import { ensureWaitMs } from '../src/start-retry.ts';
+import { build, drive } from './support/drive.ts';
+import { done } from './support/quiet-steps.ts';
+
+const REPORT = {
+  reports: [
+    {
+      slot: 'mbp-worker-1',
+      harness: 'claude',
+      model: 'm',
+      start: 'ready' as const,
+      why: undefined,
+    },
+  ],
+  warnings: [],
+  pendingChange: new Map(),
+  retiring: [],
+};
+
+function failing(): ReturnType<Steps['ensureSlots']> {
+  return async () =>
+    Promise.resolve(
+      err(new CheckFailed({ check: 'core', message: 'herdr-core is down', fix: 'start it' })),
+    );
+}
+
+describe('start retry: unit tests generated from this BDD description: Given a loop whose ensureSlots fails at the start, When the failure is no state fault, Then it is tried again with waits of 5 s, 10 s and so on up to 5 minutes, a signal during the wait ends the runner with exit 0 and the reason drain, and a state fault still fails at once', () => {
+  it('[ADBF-01] the second try passes after one wait, and each failed try logs ensure-slots-retry (valid)', async () => {
+    let tries = 0;
+    const parts = build({
+      ensureSlots: () => {
+        tries += 1;
+        return tries === 1 ? failing() : done(REPORT);
+      },
+    });
+    const driven = drive(parts);
+    expect(await driven.until(() => tries >= 2, 6)).toBe(true);
+    expect(tries).toBe(2);
+    const retries = parts.log.events.filter((event) => event.event === 'ensure-slots-retry');
+    expect(retries).toHaveLength(1);
+    expect(retries[0]?.detail).toMatchObject({ attempt: 1, waitMs: 5000 });
+    expect(driven.end()).toBeUndefined();
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADBF-02] a signal during the wait ends the runner with exit 0 and the reason drain, and no second try runs (invalid)', async () => {
+    let tries = 0;
+    const parts = build({
+      ensureSlots: () => {
+        tries += 1;
+        return failing();
+      },
+    });
+    const driven = drive(parts);
+    for (let flush = 0; flush < 6; flush += 1) await parts.clock.advance(0);
+    expect(tries).toBe(1);
+    parts.signals.send('SIGTERM');
+    expect(await driven.until(() => driven.end() !== undefined, 4)).toBe(true);
+    expect(driven.end()?.exit).toBe(0);
+    expect(driven.end()?.reason).toBe('drain');
+    expect(tries).toBe(1);
+  });
+
+  it('[ADBF-03] a state fault of ensureSlots still fails at once and is not tried again (exceptional)', async () => {
+    let tries = 0;
+    const parts = build({
+      ensureSlots: () => {
+        tries += 1;
+        return async () =>
+          Promise.resolve(
+            err(new StateError({ message: 'disk gone', file: 'state.json', problems: [] })),
+          );
+      },
+    });
+    const driven = drive(parts);
+    await driven.until(() => driven.failure() !== undefined, 6);
+    expect(driven.failure()).toBe('failure');
+    expect(tries).toBe(1);
+  });
+
+  it('[ADBF-03a] the stop file during the retry ends the runner with exit 0 and the reason drain (exceptional)', async () => {
+    let tries = 0;
+    const parts = build({
+      ensureSlots: () => {
+        tries += 1;
+        return failing();
+      },
+    });
+    await run(parts.files.stop.write('drain flag\n'));
+    const driven = drive(parts);
+    expect(await driven.until(() => driven.end() !== undefined, 4)).toBe(true);
+    expect(driven.end()?.reason).toBe('drain');
+    expect(tries).toBe(1);
+  });
+
+  it('[ADBF-03b] the wait is 5 s, 10 s, 20 s and so on, and never more than 5 minutes (valid, exceptional)', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 20].map((attempt) => ensureWaitMs(attempt))).toStrictEqual([
+      5000, 10_000, 20_000, 40_000, 80_000, 160_000, 300_000, 300_000,
+    ]);
+    expect(ensureWaitMs(0)).toBe(5000);
+    expect(ok(1).kind).toBe('ok');
+  });
+});

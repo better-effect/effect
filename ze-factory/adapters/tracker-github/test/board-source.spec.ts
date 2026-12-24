@@ -1,0 +1,151 @@
+import { describe, expect, it } from '@rstest/core';
+import { err, ok, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { PickError } from '@better-effect/tools-pick';
+import type { Board, Cache, Details, GhFailure } from '@better-effect/tools-pick';
+import { pickBoardSource } from '../src/board-source.ts';
+import type { BoardClient } from '../src/board-source.ts';
+
+const REPOSITORY = 'octo/repo';
+const NOW = 1_800_000_000_000;
+const BOARD: Board = { issues: [], pulls: [], claimRefs: new Set(), now: NOW };
+const DETAILS: Details = {
+  comments: () => async () => Promise.resolve(ok([])),
+  checksDone: () => async () => Promise.resolve(ok(true)),
+  blockers: () => async () => Promise.resolve(ok([])),
+};
+const STATS = { hits: 3, calls: 5 };
+const CACHE: Cache = {
+  remember: () => async () => Promise.resolve(ok('')),
+  stats: () => STATS,
+};
+
+interface Seen {
+  readonly loads: { readonly repository: string; readonly now: number; readonly token: string }[];
+  readonly details: string[];
+  readonly trusts: (readonly string[])[];
+  authReads: number;
+  opened: number;
+}
+
+function clientOf(patch: {
+  readonly auth?: () => Op<string, GhFailure>;
+  readonly load?: () => Op<Board, GhFailure>;
+}): { readonly client: BoardClient; readonly seen: Seen } {
+  const seen: Seen = { loads: [], details: [], trusts: [], authReads: 0, opened: 0 };
+  const client: BoardClient = {
+    readAuth:
+      patch.auth ??
+      (() => {
+        seen.authReads += 1;
+        return async () => Promise.resolve(ok('from-gh'));
+      }),
+    openCache: () => {
+      seen.opened += 1;
+      return CACHE;
+    },
+    loadBoard: (repository, now, _cache, token, trust) => {
+      seen.loads.push({ repository, now, token });
+      seen.trusts.push(trust.trustedLogins);
+      return patch.load?.() ?? (async () => Promise.resolve(ok(BOARD)));
+    },
+    details: (repository, _cache, _token, _board, trust) => {
+      seen.details.push(repository);
+      seen.trusts.push(trust.trustedLogins);
+      return DETAILS;
+    },
+  };
+  return { client, seen };
+}
+
+describe('board source: unit tests generated from this BDD description: Given a GitHub token and the gh client of pick, When the board is read for a repository, Then the source loads the board with the token and a cache, gives the details and the load counts, keeps the token and the cache for the next read, and fails with the failure of the client instead of a board', () => {
+  it('[BSR-01] reads the board with the token of the environment and gives the details and the load counts (valid)', async () => {
+    const { client, seen } = clientOf({});
+    const source = pickBoardSource(
+      { repository: REPOSITORY, env: { GH_TOKEN: 'abc' }, trustedLogins: [] },
+      client,
+    );
+    const read = await run(source.board(NOW));
+    expect(read.kind).toBe('ok');
+    if (read.kind !== 'ok') return;
+    expect(read.value.board).toBe(BOARD);
+    expect(read.value.details).toBe(DETAILS);
+    expect(read.value.loads?.()).toStrictEqual(STATS);
+    expect(seen.loads).toStrictEqual([{ repository: REPOSITORY, now: NOW, token: 'abc' }]);
+    expect(seen.authReads).toBe(0);
+  });
+
+  it('[BSR-02] reads the token and opens the cache once for two reads (valid)', async () => {
+    const { client, seen } = clientOf({});
+    const source = pickBoardSource({ repository: REPOSITORY, env: {}, trustedLogins: [] }, client);
+    await run(source.board(NOW));
+    await run(source.board(NOW + 1));
+    expect(seen.authReads).toBe(1);
+    expect(seen.opened).toBe(1);
+    expect(seen.loads.map((load) => load.token)).toStrictEqual(['from-gh', 'from-gh']);
+  });
+
+  it('[BSR-03] fails with the no-token failure when no variable and no gh login holds a token (invalid)', async () => {
+    const { client, seen } = clientOf({ auth: () => async () => Promise.resolve(ok('  ')) });
+    const source = pickBoardSource({ repository: REPOSITORY, env: {}, trustedLogins: [] }, client);
+    const read = await run(source.board(NOW));
+    expect(read.kind).toBe('failure');
+    if (read.kind !== 'failure') return;
+    expect(read.error).toBeInstanceOf(PickError);
+    expect(read.error.message).toBe(
+      'no GitHub token. Fix: export GH_TOKEN=$(gh auth token), then run pick again.',
+    );
+    expect(seen.loads).toStrictEqual([]);
+  });
+
+  it('[BSR-04] gives the failure of the board load and tries the token again on the next read (exceptional)', async () => {
+    const failure = new PickError({ message: 'gh api repos/octo/repo/issues: HTTP 502' });
+    const { client, seen } = clientOf({ load: () => async () => Promise.resolve(err(failure)) });
+    const source = pickBoardSource(
+      { repository: REPOSITORY, env: { GITHUB_TOKEN: 'tok' }, trustedLogins: [] },
+      client,
+    );
+    const first = await run(source.board(NOW));
+    expect(first).toStrictEqual({ kind: 'failure', error: failure });
+    const second = await run(source.board(NOW + 1));
+    expect(second.kind).toBe('failure');
+    expect(seen.loads).toHaveLength(2);
+  });
+
+  it('[BSR-11] a board load that fails with HTTP 401 or Bad credentials drops the token, so the next read takes the token again (exceptional)', async () => {
+    for (const text of ['gh api repos/octo/repo/issues: HTTP 401', 'Bad credentials']) {
+      const failure = new PickError({ message: text });
+      const { client, seen } = clientOf({ load: () => async () => Promise.resolve(err(failure)) });
+      const source = pickBoardSource(
+        { repository: REPOSITORY, env: {}, trustedLogins: [] },
+        client,
+      );
+      const first = await run(source.board(NOW));
+      expect(first).toStrictEqual({ kind: 'failure', error: failure });
+      await run(source.board(NOW + 1));
+      expect(seen.authReads).toBe(2);
+    }
+  });
+
+  it('[BSR-12] a board load that fails for another reason keeps the token and reads no new token (invalid)', async () => {
+    const failure = new PickError({ message: 'gh api repos/octo/repo/issues: HTTP 502' });
+    const { client, seen } = clientOf({ load: () => async () => Promise.resolve(err(failure)) });
+    const source = pickBoardSource({ repository: REPOSITORY, env: {}, trustedLogins: [] }, client);
+    await run(source.board(NOW));
+    await run(source.board(NOW + 1));
+    expect(seen.authReads).toBe(1);
+  });
+
+  it('[BSR-10] pickBoardSource passes the trusted logins to the board and the details (valid)', async () => {
+    const { client, seen } = clientOf({});
+    const source = pickBoardSource(
+      { repository: REPOSITORY, env: { GH_TOKEN: 'abc' }, trustedLogins: ['octo-bot', 'dev2'] },
+      client,
+    );
+    await run(source.board(NOW));
+    expect(seen.trusts).toStrictEqual([
+      ['octo-bot', 'dev2'],
+      ['octo-bot', 'dev2'],
+    ]);
+  });
+});
