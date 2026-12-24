@@ -1,4 +1,4 @@
-import type { Node } from '@oxlint/plugins';
+import type { Node, SourceCode, Variable } from '@oxlint/plugins';
 import { isEmitted } from '../../kit/emitted-names.ts';
 import { asRecord, isHostNode, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -6,7 +6,7 @@ import { coreExportOf, isFunctionNode } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
-import { inGuardedBranch, isFailureValue } from '../../kit/failure-provenance.ts';
+import { bindingOf, inGuardedBranch, isFailureValue } from '../../kit/failure-provenance.ts';
 import { listOf } from '../../kit/node-guards.ts';
 
 export interface FailureScope {
@@ -127,15 +127,13 @@ export function failureClassNames(
   return found;
 }
 
-function isIdentifierNamed(node: unknown, name: string): boolean {
-  return isRecord(node) && node['type'] === 'Identifier' && node['name'] === name;
-}
+type IsRead = (node: unknown) => boolean;
 
-function isInstanceOfClass(test: NodeRecord, name: string, scope: FailureScope): boolean {
+function isInstanceOfClass(test: NodeRecord, isRead: IsRead, scope: FailureScope): boolean {
   if (test['type'] !== 'BinaryExpression' || test['operator'] !== 'instanceof') return false;
   const { left, right } = test;
   return (
-    isIdentifierNamed(left, name) &&
+    isRead(left) &&
     isRecord(right) &&
     right['type'] === 'Identifier' &&
     typeof right['name'] === 'string' &&
@@ -143,12 +141,14 @@ function isInstanceOfClass(test: NodeRecord, name: string, scope: FailureScope):
   );
 }
 
-function isInstanceTest(test: unknown, name: string, scope: FailureScope): boolean {
+function isInstanceTest(test: unknown, isRead: IsRead, scope: FailureScope): boolean {
   if (!isRecord(test)) return false;
   if (test['type'] === 'LogicalExpression' && test['operator'] === '&&') {
-    return isInstanceTest(test['left'], name, scope) || isInstanceTest(test['right'], name, scope);
+    return (
+      isInstanceTest(test['left'], isRead, scope) || isInstanceTest(test['right'], isRead, scope)
+    );
   }
-  return isInstanceOfClass(test, name, scope);
+  return isInstanceOfClass(test, isRead, scope);
 }
 
 function paramNamed(fn: NodeRecord, name: string): NodeRecord | undefined {
@@ -258,14 +258,13 @@ function isAnnotatedFailure(param: NodeRecord, scope: FailureScope): boolean {
   return isFailureType(annotation['typeAnnotation'], known);
 }
 
-function isAnnotatedParam(node: NodeRecord, name: string, scope: FailureScope): boolean {
-  let ancestor = parentOf(node);
-  while (ancestor !== undefined) {
-    const param = isFunctionNode(ancestor) ? paramNamed(ancestor, name) : undefined;
-    if (param !== undefined) return isAnnotatedFailure(param, scope);
-    ancestor = parentOf(ancestor);
-  }
-  return false;
+function isAnnotatedParam(variable: Variable, scope: FailureScope): boolean {
+  const [definition, ...others] = variable.defs;
+  if (definition?.type !== 'Parameter' || others.length > 0) return false;
+  const fn: unknown = definition.node;
+  if (!isRecord(fn) || !isFunctionNode(fn)) return false;
+  const param = paramNamed(fn, variable.name);
+  return param !== undefined && isAnnotatedFailure(param, scope);
 }
 
 function isFailureThis(node: NodeRecord, scope: FailureScope): boolean {
@@ -285,18 +284,29 @@ function isFailureThis(node: NodeRecord, scope: FailureScope): boolean {
   return false;
 }
 
-function isSameFileFailure(object: NodeRecord, scope: FailureScope): boolean {
+function isSameFileFailure(
+  object: NodeRecord,
+  scope: FailureScope,
+  sourceCode: SourceCode,
+): boolean {
   if (object['type'] === 'ThisExpression') return isFailureThis(object, scope);
-  if (object['type'] !== 'Identifier' || typeof object['name'] !== 'string') return false;
-  const name = object['name'];
+  const variable = bindingOf(sourceCode, object);
+  if (variable === undefined) return false;
+  const isRead: IsRead = (node) => bindingOf(sourceCode, node) === variable;
   return (
-    isAnnotatedParam(object, name, scope) ||
-    inGuardedBranch(object, (test) => isInstanceTest(test, name, scope))
+    isAnnotatedParam(variable, scope) ||
+    inGuardedBranch(object, (test) => isInstanceTest(test, isRead, scope))
   );
 }
 
-export function isProvenFailure(object: unknown, scope: FailureScope): boolean {
+export function isProvenFailure(
+  object: unknown,
+  scope: FailureScope,
+  sourceCode: SourceCode,
+): boolean {
   return (
-    isRecord(object) && (isFailureValue(object, scope.names) || isSameFileFailure(object, scope))
+    isRecord(object) &&
+    (isFailureValue(object, scope.names, sourceCode) ||
+      isSameFileFailure(object, scope, sourceCode))
   );
 }

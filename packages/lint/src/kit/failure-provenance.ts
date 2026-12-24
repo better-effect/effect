@@ -1,8 +1,9 @@
+import type { SourceCode, Variable } from '@oxlint/plugins';
 import { isRecord, literalOf, parentOf, rangeOf, stringTextOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { coreExportOf, isFunctionNode } from './core-ops.ts';
 import type { CoreNames } from './core-ops.ts';
-import { listOf } from './node-guards.ts';
+import { listOf, scopeAt, visibleVariable } from './node-guards.ts';
 
 const UNDERSCORE_TAG = '_tag';
 
@@ -22,32 +23,33 @@ export function keyName(member: NodeRecord): string | undefined {
   return property['type'] === 'Identifier' ? String(property['name']) : undefined;
 }
 
-function isKindOf(node: unknown, name: string): boolean {
-  if (!isRecord(node) || node['type'] !== 'MemberExpression') return false;
-  const object = node['object'];
-  return (
-    isRecord(object) &&
-    object['type'] === 'Identifier' &&
-    object['name'] === name &&
-    keyName(node) === 'kind'
-  );
+export function bindingOf(sourceCode: SourceCode, node: unknown): Variable | undefined {
+  if (!isRecord(node) || node['type'] !== 'Identifier') return undefined;
+  return visibleVariable(scopeAt(sourceCode, node), String(node['name']));
 }
 
-function isFailureTest(test: unknown, name: string): boolean {
+type IsOwner = (node: unknown) => boolean;
+
+function isKindOf(node: unknown, isOwner: IsOwner): boolean {
+  if (!isRecord(node) || node['type'] !== 'MemberExpression') return false;
+  return isOwner(node['object']) && keyName(node) === 'kind';
+}
+
+function isFailureTest(test: unknown, isOwner: IsOwner): boolean {
   if (!isRecord(test)) return false;
   if (test['type'] === 'LogicalExpression' && test['operator'] === '&&') {
-    return isFailureTest(test['left'], name) || isFailureTest(test['right'], name);
+    return isFailureTest(test['left'], isOwner) || isFailureTest(test['right'], isOwner);
   }
   if (test['type'] !== 'BinaryExpression') return false;
   if (test['operator'] !== '===' && test['operator'] !== '==') return false;
   return (
-    isKindComparison(test['left'], test['right'], name) ||
-    isKindComparison(test['right'], test['left'], name)
+    isKindComparison(test['left'], test['right'], isOwner) ||
+    isKindComparison(test['right'], test['left'], isOwner)
   );
 }
 
-function isKindComparison(kind: unknown, literal: unknown, name: string): boolean {
-  return isKindOf(kind, name) && literalOf(literal) === FAILURE_KIND;
+function isKindComparison(kind: unknown, literal: unknown, isOwner: IsOwner): boolean {
+  return isKindOf(kind, isOwner) && literalOf(literal) === FAILURE_KIND;
 }
 
 function guardsBranch(
@@ -78,7 +80,7 @@ export function inGuardedBranch(node: NodeRecord, holds: (test: unknown) => bool
   return false;
 }
 
-function inFailureCase(node: NodeRecord, name: string): boolean {
+function inFailureCase(node: NodeRecord, isOwner: IsOwner): boolean {
   let child = node;
   let ancestor = parentOf(child);
   while (ancestor !== undefined && !isFunctionNode(ancestor)) {
@@ -86,7 +88,7 @@ function inFailureCase(node: NodeRecord, name: string): boolean {
       const owner = parentOf(ancestor);
       if (
         owner?.['type'] === 'SwitchStatement' &&
-        isKindOf(owner['discriminant'], name) &&
+        isKindOf(owner['discriminant'], isOwner) &&
         literalOf(ancestor['test']) === FAILURE_KIND
       ) {
         return true;
@@ -98,8 +100,10 @@ function inFailureCase(node: NodeRecord, name: string): boolean {
   return false;
 }
 
-function inFailureBranch(node: NodeRecord, name: string): boolean {
-  return inGuardedBranch(node, (test) => isFailureTest(test, name)) || inFailureCase(node, name);
+function inFailureBranch(node: NodeRecord, isOwner: IsOwner): boolean {
+  return (
+    inGuardedBranch(node, (test) => isFailureTest(test, isOwner)) || inFailureCase(node, isOwner)
+  );
 }
 
 function isRecoverHandler(fn: NodeRecord, names: CoreNames): boolean {
@@ -117,29 +121,28 @@ function isRecoverHandler(fn: NodeRecord, names: CoreNames): boolean {
   );
 }
 
-function isHandlerParam(node: NodeRecord, name: string, names: CoreNames): boolean {
-  let ancestor = parentOf(node);
-  while (ancestor !== undefined) {
-    if (isFunctionNode(ancestor)) {
-      const params = listOf(ancestor['params']);
-      const index = params.findIndex((param) => isRecord(param) && param['name'] === name);
-      if (index === 0) return isRecoverHandler(ancestor, names);
-      if (index > 0) return false;
-    }
-    ancestor = parentOf(ancestor);
-  }
-  return false;
+function isHandlerParam(node: NodeRecord, names: CoreNames, sourceCode: SourceCode): boolean {
+  const variable = bindingOf(sourceCode, node);
+  const [definition, ...others] = variable?.defs ?? [];
+  if (definition?.type !== 'Parameter' || others.length > 0) return false;
+  const fn: unknown = definition.node;
+  if (!isRecord(fn) || !isFunctionNode(fn)) return false;
+  const first = listOf(fn['params'])[0];
+  return isRecord(first) && first['name'] === variable?.name && isRecoverHandler(fn, names);
 }
 
-export function isFailureValue(object: unknown, names: CoreNames): boolean {
+export function isFailureValue(
+  object: unknown,
+  names: CoreNames,
+  sourceCode: SourceCode,
+): boolean {
   if (!isRecord(object)) return false;
-  if (object['type'] === 'Identifier') return isHandlerParam(object, String(object['name']), names);
+  if (object['type'] === 'Identifier') return isHandlerParam(object, names, sourceCode);
   if (object['type'] !== 'MemberExpression' || keyName(object) !== 'error') return false;
-  const owner = object['object'];
+  const variable = bindingOf(sourceCode, object['object']);
   return (
-    isRecord(owner) &&
-    owner['type'] === 'Identifier' &&
-    inFailureBranch(object, String(owner['name']))
+    variable !== undefined &&
+    inFailureBranch(object, (owner) => bindingOf(sourceCode, owner) === variable)
   );
 }
 
@@ -156,8 +159,12 @@ export function isComparedRead(member: NodeRecord): boolean {
   return literalOf(parent['left'] === self ? parent['right'] : parent['left']) !== undefined;
 }
 
-export function isCertainFailureRead(member: NodeRecord, names: CoreNames): boolean {
-  return isComparedRead(member) && isFailureValue(member['object'], names);
+export function isCertainFailureRead(
+  member: NodeRecord,
+  names: CoreNames,
+  sourceCode: SourceCode,
+): boolean {
+  return isComparedRead(member) && isFailureValue(member['object'], names, sourceCode);
 }
 
 function isNamedErrorName(name: string | undefined): boolean {
