@@ -16,6 +16,13 @@ const DELETED_FILES: readonly string[] = [
   'tools/scripts/unused-disables-error.ts',
   'tools/scripts/airlocks/unused-disables-io.ts',
 ];
+const TEMPLATE_RULE = 'no-template-curly-in-string';
+const TEMPLATE_TEXT = "export const label = 'total: ${count}';\n";
+const TEMPLATE_FILES: readonly (readonly [file: string, reported: readonly string[]])[] = [
+  ['tools/total.ts', [TEMPLATE_RULE]],
+  ['tools/total.spec.ts', []],
+  ['tools/test/total.ts', []],
+];
 
 function parseObject(value: unknown): Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -112,5 +119,21 @@ describe('[lint-tools][DL-366] lint targets use ESLint and oxlint', () => {
     const rules = parseObject(child(config, 'rules'));
     expect(Reflect.get(rules, 'import/no-namespace')).toBeUndefined();
     expect(Reflect.get(rules, 'import/consistent-type-specifier-style')).toBeUndefined();
+  });
+
+  it('[LT-06] [regression] placeholder text in a plain string is reported in a source file and not in a spec file or a test folder', async () => {
+    const eslint = new ESLint({
+      cwd: ROOT,
+      overrideConfigFile: path.join(ROOT, 'eslint.config.ts'),
+      overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
+      ruleFilter: ({ ruleId }) => ruleId === TEMPLATE_RULE,
+    });
+    const found = await Promise.all(
+      TEMPLATE_FILES.map(async ([file]) => {
+        const results = await eslint.lintText(TEMPLATE_TEXT, { filePath: path.join(ROOT, file) });
+        return [file, results.flatMap(({ messages }) => messages.map(({ ruleId }) => ruleId))];
+      }),
+    );
+    expect(found).toStrictEqual(TEMPLATE_FILES);
   });
 });
