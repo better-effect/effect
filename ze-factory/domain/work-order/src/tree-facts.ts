@@ -84,6 +84,7 @@ export function factsOf(
           branch: input.branch,
           pull: pullHeadOf(input.snapshot),
           continues: claimed.continues,
+          runId: claimed.runId,
           leftovers: {
             owner: ownerOf(claimed.runId),
             instance: context.instance,

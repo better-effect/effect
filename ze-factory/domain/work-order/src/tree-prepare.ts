@@ -52,6 +52,7 @@ function preparedTree(
         mainClone: context.mainClone,
         nxCacheFolder: context.nxCacheFolder,
         runDir: claimed.runDir,
+        head: worktree.baseSha,
         signal: context.signal,
         times: context.prepare,
         changed,

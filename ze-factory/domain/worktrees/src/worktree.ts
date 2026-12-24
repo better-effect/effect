@@ -45,20 +45,44 @@ export function takenNamesOf(
   });
 }
 
-function continuedOf(git: GitPort, input: FactsInput): Op<Continued | undefined, GitError> {
-  return op<{ errors: GitError }>('continued-worktree')(async (ctx) => {
-    if (input.continues === undefined) return undefined;
+function treeOfRun(
+  git: GitPort,
+  input: FactsInput,
+  runID: string,
+): Op<Continued | undefined, GitError> {
+  return op<{ errors: GitError }>('worktree-of-run')(async (ctx) => {
     for (const tree of await ctx.use(git.worktrees())) {
       const name = tree.path.slice(tree.path.lastIndexOf('/') + 1);
       if (!nameMatches(input.state, input.issue, name)) continue;
       const mark = await ctx.use(git.readWorktreeMark(tree.path));
-      if (mark !== input.continues.runId) continue;
+      if (mark !== runID) continue;
       const busy = await ctx.use(git.processesIn(tree.path));
       if (busy.length === 0) {
         return { path: tree.path, name, branch: tree.branch };
       }
     }
     return undefined;
+  });
+}
+
+function continuedOf(git: GitPort, input: FactsInput): Op<Continued | undefined, GitError> {
+  return op<{ errors: GitError }>('continued-worktree')(async (ctx) =>
+    input.continues === undefined
+      ? undefined
+      : ctx.use(treeOfRun(git, input, input.continues.runId)),
+  );
+}
+
+function ownOf(git: GitPort, input: FactsInput): Op<Continued | undefined> {
+  return op('own-worktree')(async (ctx) => {
+    if (input.runId === undefined || input.continues !== undefined) return undefined;
+    const found = await ctx.use(attemptGit(treeOfRun(git, input, input.runId)));
+    if (!found.ok || found.value === undefined) return undefined;
+    const head = await ctx.use(attemptGit(git.head(found.value.path)));
+    const status = await ctx.use(attemptGit(git.status(found.value.path)));
+    return head.ok && status.ok && status.value.length === 0
+      ? { ...found.value, ownHead: head.value }
+      : undefined;
   });
 }
 
@@ -91,8 +115,9 @@ export function readWorktreeFacts(
     if (remoteSha !== undefined) await ctx.use(retryGit(() => git.fetch(input.branch), waits));
     const local = await ctx.use(git.localBranch(input.branch));
     const continued = await ctx.use(continuedOf(git, input));
+    const own = await ctx.use(ownOf(git, input));
     const left =
-      continued === undefined
+      continued === undefined && own === undefined
         ? await ctx.use(leftoversOf(git, input, remoteSha))
         : { resumed: undefined, pruned: [] };
     const taken = await ctx.use(takenNamesOf(git, files, input.root));
@@ -106,6 +131,7 @@ export function readWorktreeFacts(
       pull: input.pull,
       taken,
       continued,
+      ...(own === undefined ? {} : { own }),
       ...(left.resumed === undefined ? {} : { resumed: left.resumed }),
       ...(left.pruned.length === 0 ? {} : { pruned: left.pruned }),
       ...(left.kept === undefined || left.kept.length === 0 ? {} : { kept: left.kept }),
@@ -174,8 +200,9 @@ function reuseWorktree(
       madeByThisRun: false,
     };
     await ctx.use(input.record(record));
-    if (plan.resume?.fastForward !== undefined) {
-      await ctx.use(attemptGit(git.merge(plan.path, plan.resume.fastForward, 'ff-only')));
+    const forward = plan.fastForward ?? plan.resume?.fastForward;
+    if (forward !== undefined) {
+      await ctx.use(attemptGit(git.merge(plan.path, forward, 'ff-only')));
     }
     const caught = await ctx.use(catchUpOf(git, plan.path, plan.catchUp));
     const head = await ctx.use(attemptGit(git.head(plan.path)));

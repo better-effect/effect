@@ -1,0 +1,152 @@
+import { fakeClock, run } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { HOOK_FILE, MODULES_FILE } from '@better-effect/zf-worktrees';
+import { serialLock } from '@better-effect/zf-model';
+import {
+  fakeGit,
+  fakeTracker,
+  sampleOrder,
+  SAMPLE_REPOSITORY,
+  SAMPLE_RUN_DIR,
+  SAMPLE_TIME,
+  scriptedExec,
+  stopper,
+} from '@better-effect/zf-testkit';
+import { sampleClaimed } from '@better-effect/zf-claims/testkit';
+import { MARKER_TEXTS, valueOf } from '@better-effect/zf-process-rules/testkit';
+import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
+import type { MemoryFolder } from '@better-effect/zf-state/testkit';
+import { answerRequests } from '../src/input-requests.ts';
+import type { Answered, InputRequest } from '../src/input-requests.ts';
+import { REQUESTS_DONE_FILE } from '../src/requests-done.ts';
+
+const MAIN = 'c'.repeat(40);
+const DONE = `${SAMPLE_RUN_DIR}/${REQUESTS_DONE_FILE}`;
+const TEST: InputRequest = { kind: 'run-target', project: 'kernel', target: 'test' };
+const LINT: InputRequest = { kind: 'run-target', project: 'kernel', target: 'lint' };
+const RUN_TEST = 'pnpm nx run kernel:test --output-style=static';
+const RUN_LINT = 'pnpm nx run kernel:lint --output-style=static';
+
+interface Round {
+  readonly out: Answered;
+  readonly runs: readonly string[];
+  readonly recorded: readonly number[];
+}
+
+async function answered(
+  files: MemoryFolder,
+  rounds: number,
+  requests: readonly InputRequest[],
+  abortAt?: string,
+): Promise<Round> {
+  const stop = stopper();
+  const exec = scriptedExec(
+    {},
+    {
+      stdout: { 'pnpm nx show projects': 'kernel\n' },
+      onCall: (input) => {
+        const { cwd = '', args } = input;
+        if (args[0] === 'install') files.texts.set(`${cwd}/${MODULES_FILE}`, 'layout');
+        if (args.join(' ') === 'run prepare') files.texts.set(`${cwd}/${HOOK_FILE}`, 'hook');
+        if ([input.command, ...args].join(' ') === abortAt) stop.abort();
+      },
+    },
+  );
+  const seen: number[] = [];
+  const out = await run(
+    answerRequests(
+      {
+        tracker: fakeTracker(
+          { repository: SAMPLE_REPOSITORY, login: 'octo', issues: [] },
+          fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
+        ),
+        git: fakeGit({ head: MAIN, remote: { 'origin/main': MAIN } }),
+        exec,
+        files,
+        lock: serialLock(),
+        instance: 'inst-a',
+        mainClone: '/main',
+        worktreesFolder: '.worktrees',
+        nxCacheFolder: '.nx/cache',
+        builtFiles: [],
+        questionQueue: 730,
+        markerTexts: MARKER_TEXTS,
+        rows: [],
+        signal: stop.signal,
+        now: () => SAMPLE_TIME,
+        record: (patch) => {
+          if (patch.rounds !== undefined) seen.push(patch.rounds);
+          return recorded();
+        },
+      },
+      {
+        order: sampleOrder({
+          state: 'plan',
+          runDir: SAMPLE_RUN_DIR,
+          issue: { number: 12, title: 'the item', url: 'https://example.test/12' },
+          pull: null,
+          worktree: null,
+        }),
+        rounds,
+        pickPosted: true,
+        claimed: sampleClaimed({ state: 'plan', issue: 12 }),
+      },
+      requests,
+    ),
+  );
+  const keys = exec.calls.map((call) => [call.command, ...call.args].join(' '));
+  return {
+    out: valueOf(out),
+    runs: keys.filter((key) => key === RUN_TEST || key === RUN_LINT),
+    recorded: seen,
+  };
+}
+
+describe('done test requests: unit tests generated from this BDD description: Given a round of requests that a stop cut after the first run, When the round is answered again after the restart, Then the run with a report is not run again and the round keeps its number (RSM-48); When the round ended with its follow-up, Then the same request of the next round runs again, two equal requests of one round both run and a round with no run saves nothing (RSM-49); When the file of the done requests is broken or cannot be written, Then the requests run as in a new round (RSM-50)', () => {
+  it('[RSM-48] the run that has its report is skipped, the cut one runs, and the round is counted once (valid)', async () => {
+    const files = memoryFolder();
+    const cut = await answered(files, 0, [TEST, LINT], RUN_LINT);
+    expect(cut.out.kind).toBe('stopped');
+    expect(cut.runs).toStrictEqual([RUN_TEST, RUN_LINT]);
+    const again = await answered(files, 1, [TEST, LINT]);
+    expect(again.runs).toStrictEqual([RUN_LINT]);
+    expect(again.recorded).toStrictEqual([1]);
+    expect(again.out).toMatchObject({ kind: 'follow-up', k: 2 });
+    const follow = again.out.kind === 'follow-up' ? files.texts.get(again.out.path) : '';
+    expect(follow).toContain('r1-1-kernel-test.log');
+    expect(follow).toContain('r1-2-kernel-lint.log');
+  });
+
+  it('[RSM-49] the same request in the next round runs again (invalid)', async () => {
+    const files = memoryFolder();
+    await answered(files, 0, [TEST]);
+    const next = await answered(files, 1, [TEST]);
+    expect(next.runs).toStrictEqual([RUN_TEST]);
+    expect(next.recorded).toStrictEqual([2]);
+    const twice = await answered(memoryFolder(), 0, [TEST, TEST]);
+    expect(twice.runs).toStrictEqual([RUN_TEST, RUN_TEST]);
+    const read = memoryFolder();
+    await answered(read, 0, [{ kind: 'issue', number: 12 }]);
+    expect(read.texts.has(DONE)).toBe(false);
+  });
+
+  it('[RSM-50] a broken file or a failed write runs each request and ends the round (exceptional)', async () => {
+    const texts = ['broken', '{"round":0,"followUp":2,"done":[]}', '{"round":1,"followUp":2}'];
+    for (const text of texts) {
+      const files = memoryFolder({ [DONE]: text });
+      const round = await answered(files, 0, [TEST]);
+      expect(round.runs).toStrictEqual([RUN_TEST]);
+      expect(round.out.kind).toBe('follow-up');
+    }
+    const half = {
+      round: 1,
+      followUp: 2,
+      done: [{ request: `1 ${JSON.stringify(TEST)}`, gathered: {} }],
+    };
+    const files = memoryFolder({ [DONE]: JSON.stringify(half) });
+    expect((await answered(files, 1, [TEST])).runs).toStrictEqual([RUN_TEST]);
+    const full = memoryFolder();
+    full.failNext('writeText');
+    expect((await answered(full, 0, [TEST])).out.kind).toBe('follow-up');
+  });
+});
