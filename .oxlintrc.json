@@ -410,13 +410,6 @@
       }
     },
     {
-      "files": ["**/test/**", "**/*.spec.ts"],
-      "rules": {
-        "@better-effect/no-name-class-mismatch": "off",
-        "@better-effect/no-effect-data-shape": "off"
-      }
-    },
-    {
       "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
       "rules": {
         "@better-effect/no-raw-throw": "off"
