@@ -53,6 +53,8 @@ export function sourceBaseCheckLine(check: SourceCheck): string {
 }
 
 export const UNPREPARED_WHY = 'the scratch room is not installed and not built';
+export const LINT_ASK =
+  'To measure it, end with `needs-input` and the request `run-target` with the target `changed-lint`, the project `tools`, the base `origin/main` and a `patch` that holds the planned edits, or one new empty line at the end of each listed file. A count that nobody measured is no critical finding of a plan review: only a finding that the check prints is one.\n';
 
 export function baseCheckLine(file: string): string {
   return `NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--file ${file}"`;
