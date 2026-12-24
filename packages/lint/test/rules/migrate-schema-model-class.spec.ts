@@ -5,7 +5,7 @@ import { migrateSchemaRule } from '../../src/rules/migrate-schema.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 const HEAD_BARREL = "import { Model } from 'effect/unstable/schema';";
-const USER_CLASS = "class User extends Model.Class<User>('User')({ id: Schema.String }) {}";
+const USER_CLASS = "class User extends Model.Class<User>('User')({ id: userId }) {}";
 
 const valid: ValidCase[] = [
   {
@@ -48,7 +48,7 @@ const invalid: InvalidCase[] = [
     name: '[MCL-02] the bare call with a namespace import of the Model module is reported @DL-134',
     code: lines(
       "import * as Model from 'effect/unstable/schema/Model';",
-      "export const User = Model.Class<User>('User')({ id: Schema.String });",
+      "export const User = Model.Class<User>('User')({ id: userId });",
     ),
     errors: [reportAt('fallbackModelClass', 2, 21)],
     output: null,
@@ -57,7 +57,7 @@ const invalid: InvalidCase[] = [
     name: '[MCL-03] a named import of Class from the Model module is reported at the callee @DL-134',
     code: lines(
       "import { Class } from 'effect/unstable/schema/Model';",
-      "export const User = Class<User>('User')({ id: Schema.String });",
+      "export const User = Class<User>('User')({ id: userId });",
     ),
     errors: [reportAt('fallbackModelClass', 2, 21)],
     output: null,
@@ -66,7 +66,7 @@ const invalid: InvalidCase[] = [
     name: '[MCL-04] an alias of the barrel import is reported @DL-134',
     code: lines(
       "import { Model as M } from 'effect/unstable/schema';",
-      "class User extends M.Class<User>('User')({ id: Schema.String }) {}",
+      "class User extends M.Class<User>('User')({ id: userId }) {}",
     ),
     errors: [reportAt('fallbackModelClass', 2, 20)],
     output: null,
@@ -76,7 +76,7 @@ const invalid: InvalidCase[] = [
     code: lines(
       HEAD_BARREL,
       USER_CLASS,
-      "class Post extends Model.Class<Post>('Post')({ id: Schema.String }) {}",
+      "class Post extends Model.Class<Post>('Post')({ id: postId }) {}",
     ),
     errors: [reportAt('fallbackModelClass', 2, 20), reportAt('fallbackModelClass', 3, 20)],
     output: null,
