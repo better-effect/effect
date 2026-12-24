@@ -72,6 +72,8 @@ export type {
   SessionTimes,
   TrackerTimes,
 } from './director-config.ts';
+export { DEFAULT_START_CHECKS } from './start-checks-config.ts';
+export type { StartChecksConfig } from './start-checks-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';

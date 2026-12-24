@@ -11,12 +11,14 @@ import type {
   Answer,
   DirectorConfig,
   Flags,
+  JobName,
 } from '@better-effect/zf-model';
 import { leasesOf, jobIntervals } from '@better-effect/zf-jobs';
 import type { JobLease } from '@better-effect/zf-jobs';
 import { agentIDOf } from '@better-effect/zf-model';
 import type { DirectorFiles, IssueTrackerPort } from '@better-effect/zf-ports';
 import type { JobSummaryInput } from './summary.ts';
+import { eventTextOf } from './restart-answer.ts';
 
 export interface JobStart {
   readonly flags: Flags;
@@ -30,6 +32,8 @@ export interface JobDeps {
   readonly files: DirectorFiles;
   readonly tracker: IssueTrackerPort;
   readonly ask: AskDeps;
+  readonly restart?: boolean;
+  readonly event?: (line: string) => Op<void>;
 }
 export interface JobsRead {
   readonly answer: Answer;
@@ -43,6 +47,13 @@ function leasesRead(tracker: IssueTrackerPort, now: number): Op<readonly JobLeas
     const comments = await ctx.use(settle(tracker.comments(log.value.number)));
     return comments.kind === 'ok' ? leasesOf(comments.value, log.value.number, now) : undefined;
   });
+}
+
+function leftOutEvent(
+  write: (line: string) => Op<void>,
+  now: () => number,
+): (job: JobName, reason: string) => Op<void> {
+  return (job, reason) => write(eventTextOf(now(), 'job-left-out', { job, reason }));
 }
 
 export function readJobs(start: JobStart, deps: JobDeps): Op<JobsRead, CheckFailed | StateError> {
@@ -60,6 +71,8 @@ export function readJobs(start: JobStart, deps: JobDeps): Op<JobsRead, CheckFail
           usable: start.report.usable,
           setup: flags.setup,
           minutes: jobIntervals(limits ?? '').minutes,
+          ...(deps.restart === true ? { restart: true } : {}),
+          ...(deps.event === undefined ? {} : { leftOut: leftOutEvent(deps.event, deps.ask.now) }),
         },
         deps.ask,
       ),
