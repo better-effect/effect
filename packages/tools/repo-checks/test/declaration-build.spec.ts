@@ -86,7 +86,8 @@ function snapshot(folder: string): Snapshot {
     .toSorted(([left], [right]) => left.localeCompare(right));
 }
 
-const declarations = (files: Snapshot): Snapshot => files.filter(([name]) => name.endsWith('.d.ts'));
+const declarations = (files: Snapshot): Snapshot =>
+  files.filter(([name]) => name.endsWith('.d.ts'));
 
 const configOf = (folder: string): string => path.join(PACKAGES_DIR, folder, CONFIG_NAME);
 
@@ -108,8 +109,9 @@ function buildInfoOf(folder: string, config: unknown): Readonly<Record<string, u
   const shown = parseRecord(node([DECLARATION_BIN, '--showConfig', '--project', config], cwd));
   const options = shown['compilerOptions'];
   assert(isRecord(options), `${folder} has no compiler options`);
+  const file = options['tsBuildInfoFile'];
   return {
-    file: options['tsBuildInfoFile'] ?? null,
+    file: file === undefined || file === './' ? null : file,
     incremental: options['composite'] === true || options['incremental'] === true,
   };
 }

@@ -28,7 +28,7 @@ const RSLIB_BIN = path.join(ROOT, 'node_modules/@rslib/core/bin/rslib.js');
 const PROBE_DIR = 'packages/probe';
 const LIB_CONFIG = 'tsconfig.lib.json';
 const OTHER_BUILD_CONFIG = /^tsconfig\.(?!lib\.|spec\.).+\.json$/;
-const KERNEL_REFERENCE ={ path: '../kernel/tsconfig.lib.json' };
+const KERNEL_REFERENCE = { path: '../kernel/tsconfig.lib.json' };
 const LIB_CONFIG_FIXTURE = {
   extends: '../../tsconfig.base.json',
   compilerOptions: { rootDir: 'src', outDir: 'out-tsc/lib', composite: true },
