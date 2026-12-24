@@ -17,10 +17,99 @@ const otelTracer = report('fallbackTelemetry', {
   api: 'opentelemetry.OtelTracer',
   replacement: OTEL_TRACER,
 });
-const nodeSdkLayer = report('fallbackTelemetry', {
+const nodeSDKLayer = report('fallbackTelemetry', {
   api: 'opentelemetry/NodeSdk.layer',
   replacement: NODE_SDK,
 });
+
+type Replacements = readonly (readonly [member: string, replacement: string])[];
+
+const OPENTELEMETRY_BARREL: Replacements = [
+  [
+    'OtelLogger',
+    "`logs.getLogger('billing').emit({ severityNumber: SeverityNumber.WARN, body: 'slow query' })` (`logs`, `SeverityNumber` from `@opentelemetry/api-logs`)",
+  ],
+  [
+    'OtelMetrics',
+    "`metrics.getMeter('billing').createCounter('invoices.sent').add(1)` (`metrics` from `@opentelemetry/api`)",
+  ],
+  ['OtelTracer', OTEL_TRACER],
+  [
+    'Resource',
+    "`resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.0' })` (`@opentelemetry/resources`, `@opentelemetry/semantic-conventions`)",
+  ],
+];
+
+const OBSERVABILITY_BARREL: Replacements = [
+  [
+    'Otlp',
+    '`new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors }).start()` from `@opentelemetry/sdk-node`',
+  ],
+  ['OtlpExporter', '`new BatchSpanProcessor(new OTLPTraceExporter({ url, headers }))`'],
+  [
+    'OtlpLogger',
+    "`new BatchLogRecordProcessor(new OTLPLogExporter({ url }))`; emit with `logs.getLogger('billing').emit({ severityNumber, body })`",
+  ],
+  [
+    'OtlpMetrics',
+    '`new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter({ url }), exportIntervalMillis: 10_000 })`',
+  ],
+  [
+    'OtlpProxy',
+    "`app.post('/otlp/v1/:signal', (c) => proxy(collector + '/v1/' + c.req.param('signal'), { raw: c.req.raw, headers }))` with `hono/proxy`",
+  ],
+  [
+    'OtlpResource',
+    "`resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.2' })`",
+  ],
+  ['OtlpSerialization', '`@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP)'],
+  ['OtlpTracer', OTLP_TRACER],
+  [
+    'PrometheusMetrics',
+    '`new PrometheusExporter({ port: 9464 })` from `@opentelemetry/exporter-prometheus`, in `metricReaders`',
+  ],
+];
+
+const SETUP_MODULES: Replacements = [
+  ['NodeSdk', NODE_SDK],
+  [
+    'WebSdk',
+    'standard → `new TracerProvider({ resource, spanProcessors })` from `@opentelemetry/sdk-trace`, registered with `trace.setGlobalTracerProvider(provider)`; `MeterProvider` and `LoggerProvider` for the other signals',
+  ],
+];
+
+const barrelCases = (source: string, module: string, rows: Replacements): InvalidCase[] =>
+  rows.map(([member, replacement]) => {
+    const expected = report('fallbackTelemetry', { api: `${module}.${member}`, replacement });
+    return {
+      name: `[OTI-16] each use of ${member} from ${source} is reported with its replacement`,
+      code: lines(
+        `import { ${member} } from '${source}';`,
+        `export const first = ${member}.layer;`,
+        `export const second = ${member}.make;`,
+      ),
+      errors: [expected, expected],
+      output: null,
+    };
+  });
+
+const subpathCases = (source: string, module: string, rows: Replacements): InvalidCase[] =>
+  rows.map(([member, replacement]) => {
+    const expected = report('fallbackTelemetry', {
+      api: `${module}/${member}.layer`,
+      replacement,
+    });
+    return {
+      name: `[OTI-17] each use of the subpath ${source}/${member} is reported with its replacement`,
+      code: lines(
+        `import * as telemetry from '${source}/${member}';`,
+        'export const first = telemetry.layer;',
+        'export const second = telemetry.layer;',
+      ),
+      errors: [expected, expected],
+      output: null,
+    };
+  });
 
 const valid: ValidCase[] = [
   {
@@ -81,7 +170,7 @@ const invalid: InvalidCase[] = [
       "import * as NodeSdk from '@effect/opentelemetry/NodeSdk';",
       'export const sdk = NodeSdk.layer(() => ({}));',
     ),
-    errors: [nodeSdkLayer],
+    errors: [nodeSDKLayer],
     output: null,
   },
   {
@@ -90,7 +179,7 @@ const invalid: InvalidCase[] = [
       "import { layer } from '@effect/opentelemetry/NodeSdk';",
       'export const sdk = layer(() => ({}));',
     ),
-    errors: [nodeSdkLayer],
+    errors: [nodeSDKLayer],
     output: null,
   },
   {
@@ -99,7 +188,7 @@ const invalid: InvalidCase[] = [
       "import NodeSdk from '@effect/opentelemetry/NodeSdk';",
       'export const sdk = NodeSdk.layer(() => ({}));',
     ),
-    errors: [nodeSdkLayer],
+    errors: [nodeSDKLayer],
     output: null,
   },
   {
@@ -155,6 +244,13 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
+  ...barrelCases('@effect/opentelemetry', 'opentelemetry', OPENTELEMETRY_BARREL),
+  ...barrelCases('effect/unstable/observability', 'unstable/observability', OBSERVABILITY_BARREL),
+  ...subpathCases('@effect/opentelemetry', 'opentelemetry', [
+    ...OPENTELEMETRY_BARREL,
+    ...SETUP_MODULES,
+  ]),
+  ...subpathCases('effect/unstable/observability', 'unstable/observability', OBSERVABILITY_BARREL),
 ];
 
 runRuleCases(
