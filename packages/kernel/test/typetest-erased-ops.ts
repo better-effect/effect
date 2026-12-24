@@ -6,6 +6,7 @@ import {
   expectNotAssignable,
   typeOnly,
 } from './support/expect-type.ts';
+import { callWith } from './support/call.ts';
 
 class Boom extends NamedError('Boom')<{ id: string }> {}
 interface Db {
@@ -37,7 +38,7 @@ typeOnly(() => {
 });
 
 typeOnly(async () => {
-  await runnable({ anything: true });
+  await callWith(runnable, { deps: { anything: true } });
   await runnable({});
 });
 

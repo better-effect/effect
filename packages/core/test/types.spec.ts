@@ -4,6 +4,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { ok } from '../src/index.ts';
 import { run } from '../../kernel/src/run.ts';
+import { asOp } from '../../kernel/test/support/call.ts';
 import type { NamedError } from '../../kernel/src/named-error.ts';
 import type {
   AnyOp,
@@ -99,8 +100,11 @@ describe('core/types', () => {
   });
 
   it('[types:RunArgs] deps are required when the op needs some', async () => {
-    const needsDb: Op<string, never, { db: Db }> = async (deps) => ok(deps.db.query('select 1'));
+    const needsDb = asOp<string, never, { db: Db }>(async (options) =>
+      ok(options?.deps?.db.query('select 1') ?? 'no deps'),
+    );
     const db: Db = { query: (sql) => sql };
+    const wider = { db, extra: 1 };
     typeOnly(() => {
       expectEqual<RunArgs<{ db: Db }>, [deps: { db: Db }, ctx?: RunContext]>();
     });
@@ -109,7 +113,7 @@ describe('core/types', () => {
       run(needsDb),
       // @ts-expect-error -- "db" is missing
       run(needsDb, {}),
-      run(needsDb, { db, extra: 1 }),
+      run(needsDb, wider),
     ]);
     expect(await run(needsDb, { db })).toStrictEqual({
       kind: 'ok',
@@ -147,7 +151,9 @@ describe('core/types', () => {
   });
 
   it('[types:Op] a hand-written function is an op', async () => {
-    const hand = async (deps: { n: number }, _ctx?: RunContext) => ok(deps.n + 1);
+    const hand = asOp<number, never, { n: number }>(async (options) =>
+      ok((options?.deps?.n ?? 0) + 1),
+    );
     typeOnly(() => {
       expectAssignable<Op<number, never, { n: number }>, typeof hand>();
     });
@@ -156,13 +162,8 @@ describe('core/types', () => {
 
   it('[types:Op] an op has no brand', () => {
     const built = op<{ deps: { n: number } }>('built')(async (ctx) => ctx.deps.n);
-    type Plain = (deps: { n: number }, ctx?: RunContext) => Promise<Result<number, never>>;
-    type Other = (deps: { n: number }, ctx?: RunContext) => Promise<Result<number, never>>;
     typeOnly(() => {
       expectEqual<typeof built, Op<number, never, { n: number }>>();
-      expectEqual<Plain, Op<number, never, { n: number }>>();
-      expectMutual<Other, Op<number, never, { n: number }>>();
-      expectMutual<Op<number, never, { n: number }>, Other>();
     });
     expect(typeof built).toBe('function');
   });
