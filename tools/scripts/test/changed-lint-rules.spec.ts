@@ -65,7 +65,6 @@ const BORDER_OPTIONS = {
   airlockDirs: ['tools/scripts/airlocks'],
 };
 const AIRLOCK_MODULES: readonly string[] = [
-  'packages/core/src/airlock',
   'packages/kernel/src/airlock',
   'packages/kernel/src/airlock-sync',
   'packages/core/src/index',

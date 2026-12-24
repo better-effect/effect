@@ -129,6 +129,13 @@ describe('[lint-config] the repository lint config joins the rows with the repos
     expect(listed.filter((folder) => !manifested(folder))).toStrictEqual([]);
   });
 
+  it('[LC-09] each module of the airlock-modules scope is a file of the repository', () => {
+    const missing = REPO_SCOPES['airlock-modules'].filter(
+      (entry) => !existsSync(path.join(REPO_ROOT, `${entry}.ts`)),
+    );
+    expect(missing).toStrictEqual([]);
+  });
+
   it('[LC-04] no-duplicate-error-name gets the source globs and the named-error modules', () => {
     expect(REPO_SCOPES.src).toStrictEqual(['packages/*/src/**/*.ts']);
     expect(REPO_SCOPES['named-error-modules']).toStrictEqual([
