@@ -1,8 +1,9 @@
 import type { Context, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, programOf, rangeOf } from './ast.ts';
+import { asRecord, isRecord, nodesOf, parentOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { isImportedCallee } from './imports.ts';
 import { listOf, scopeAt, visibleVariable } from './node-guards.ts';
+import { asNode, programOf } from './ast.ts';
 
 const CORE_SOURCE = '@better-effect/core';
 
@@ -200,6 +201,21 @@ export function emptyParens(fn: NodeRecord, sourceText: string): [number, number
   const [bodyStart] = rangeOf(body);
   const match = /\(\s*\)/.exec(sourceText.slice(start, bodyStart));
   return match === null ? undefined : [start + match.index, start + match.index + match[0].length];
+}
+
+export function hasUseStrictDirective(fn: NodeRecord): boolean {
+  const body = fn['body'];
+  return (
+    isRecord(body) &&
+    nodesOf(body['body']).some((statement) => statement['directive'] === 'use strict')
+  );
+}
+
+export function emptyParensForPattern(
+  fn: NodeRecord,
+  sourceText: string,
+): [number, number] | undefined {
+  return hasUseStrictDirective(fn) ? undefined : emptyParens(fn, sourceText);
 }
 
 export function coreNamespaces(program: Node): ReadonlySet<string> {
