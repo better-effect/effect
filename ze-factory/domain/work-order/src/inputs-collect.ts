@@ -17,7 +17,7 @@ import { linkedIssuesText } from './linked-issues.ts';
 import { nextQuestionText } from './next-question.ts';
 import type { QuestionCache } from './next-question.ts';
 import { readBranch } from './branch-inputs.ts';
-import type { BranchFacts } from './branch-inputs.ts';
+import type { BranchFacts, RemoteHead } from './branch-inputs.ts';
 import { groupFacts, removedAtOf } from './queue-group.ts';
 import type { GroupFacts } from './queue-group.ts';
 import { historyText, threadsText, wantsHistory, wantsThreads } from './thread-inputs.ts';
@@ -47,14 +47,17 @@ function readLog(tracker: PullRequestPort, run: number): Op<string> {
   );
 }
 
-function readDiff(git: GitPort, input: CollectInput): Op<DiffRead | undefined> {
+function readDiff(git: GitPort, input: CollectInput, remote: RemoteHead): Op<DiffRead | undefined> {
   return op('read-diff')(async (ctx) => {
-    const remote = await ctx.use(attemptGit(git.remoteHead(input.branch)));
     if (!remote.ok) return { kind: 'unreadable', text: remote.detail };
     if (remote.value === undefined) return undefined;
     const range = `origin/main...origin/${input.branch}`;
-    const patch = await ctx.use(attemptGit(git.diff(input.mainClone, range, false)));
-    const names = await ctx.use(attemptGit(git.diff(input.mainClone, range, true)));
+    const { patch, names } = await ctx.use(
+      all({
+        patch: attemptGit(git.diff(input.mainClone, range, false)),
+        names: attemptGit(git.diff(input.mainClone, range, true)),
+      }),
+    );
     if (!patch.ok) return { kind: 'unreadable', text: patch.detail };
     if (!names.ok) return { kind: 'unreadable', text: names.detail };
     return {
@@ -124,9 +127,10 @@ interface DiffAndBranch {
 function diffAndBranch(git: GitPort, input: CollectInput): Op<DiffAndBranch> {
   return op('diff-and-branch')(async (ctx) => {
     if (input.state === 'decide') return { diff: undefined, branch: undefined };
-    const diff = await ctx.use(readDiff(git, input));
+    const remote = await ctx.use(attemptGit(git.remoteHead(input.branch)));
+    const diff = await ctx.use(readDiff(git, input, remote));
     const files = diff?.kind === 'diff' ? diff.files : [];
-    const branch = await ctx.use(readBranch(git, input, files));
+    const branch = await ctx.use(readBranch(git, { ...input, remote }, files));
     return { diff, branch };
   });
 }
