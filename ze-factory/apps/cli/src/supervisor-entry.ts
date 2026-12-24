@@ -8,7 +8,7 @@ import type {
   SpawnedSelf,
   SpawnSelfInput,
 } from '@better-effect/zf-host-node';
-import { CHILD_VARIABLE, RESTART_VARIABLE } from '@better-effect/zf-model';
+import { CHILD_VARIABLE, RESTART_VARIABLE, withoutDenied } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
 import { ContributeExit } from './main-wiring.ts';
 import { childArgs, supervise } from './supervisor.ts';
@@ -22,6 +22,8 @@ export interface SupervisorEntryInput {
   readonly event: (name: string, detail: Readonly<Record<string, JSONValue>>) => void;
   readonly say: (line: string) => void;
   readonly beforeStart?: SupervisorPorts['beforeStart'];
+  readonly afterEnd?: SupervisorPorts['afterEnd'];
+  readonly claimsLive?: SupervisorPorts['claimsLive'];
   readonly spawn?: (input: SpawnSelfInput) => SpawnedSelf;
   readonly entry?: readonly string[];
 }
@@ -30,7 +32,7 @@ export function childEnvOf(
   env: Readonly<Record<string, string | undefined>>,
   restart: number,
 ): Readonly<Record<string, string>> {
-  const kept = Object.entries(env).filter(
+  const kept = Object.entries(withoutDenied(env)).filter(
     (pair): pair is [string, string] => typeof pair[1] === 'string',
   );
   return {
@@ -88,6 +90,8 @@ export function supervisorEntry(input: SupervisorEntryInput): Op<number, Contrib
       const code = await ctx.use(
         supervise({
           ...(input.beforeStart === undefined ? {} : { beforeStart: input.beforeStart }),
+          ...(input.afterEnd === undefined ? {} : { afterEnd: input.afterEnd }),
+          ...(input.claimsLive === undefined ? {} : { claimsLive: input.claimsLive }),
           start: (restart) =>
             op('supervisor-child')(async (): Promise<ChildEnd> => {
               const child = spawn({

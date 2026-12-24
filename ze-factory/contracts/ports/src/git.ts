@@ -57,6 +57,8 @@ export interface ChangedPath {
   readonly path: string;
   readonly regular: boolean;
 }
+type PatchWhitespace = 'error' | 'nowarn';
+
 export interface GitPort {
   commonDir: (cwd: string) => Op<string, GitError>;
   fetch: (refspec?: string) => Op<void, GitError>;
@@ -88,10 +90,17 @@ export interface GitPort {
   readGitFile: (cwd: string, name: string) => Op<string | undefined, GitError>;
   writeGitFile: (cwd: string, name: string, text: string) => Op<void, GitError>;
   restorePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
-  applyPatch: (cwd: string, patch: string, reverse?: boolean) => Op<void, GitError>;
+  applyPatch: (
+    cwd: string,
+    patch: string,
+    reverse?: boolean,
+    whitespace?: PatchWhitespace,
+  ) => Op<void, GitError>;
   commitStaged: (cwd: string, message: string) => Op<void, GitError>;
   changedPaths: (cwd: string) => Op<readonly ChangedPath[], GitError>;
+  stagedPaths: (cwd: string) => Op<readonly ChangedPath[], GitError>;
   stagePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
+  restoreUnstaged: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
   removePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
   head: (cwd: string) => Op<string, GitError>;
   checkoutDetached: (cwd: string, sha: string) => Op<void, GitError>;

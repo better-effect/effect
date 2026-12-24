@@ -27,6 +27,7 @@ import type { FinishRequest, FinishResult } from './finish-types.ts';
 import type { Answered, Prepared } from '@better-effect/zf-work-order';
 import type {
   DialogOutcome,
+  FollowSend,
   SendInput,
   SendOutcome,
   EndInput,
@@ -155,9 +156,15 @@ export interface Steps {
   beatStartLine: (input: { readonly now: number }) => Op<StartBeatResult>;
   followSweepLog: (input: { readonly now: number }) => Op<FollowResult, StateError>;
   sendOrder: (input: SendInput) => Op<SendOutcome, StateError>;
-  sendFollowUp: (input: SendInput & { readonly followUp: FollowUp }) => Op<SendOutcome, StateError>;
+  sendFollowUp: (
+    input: SendInput & FollowSend & { readonly followUp: FollowUp },
+  ) => Op<SendOutcome, StateError>;
   answerDialog: (input: { readonly slot: string }) => Op<DialogOutcome, StateError>;
-  recoverAll: (input: { readonly now: number }) => Op<readonly RecoverAction[], StateError>;
+  holdAll: () => Op<ReadonlySet<string>>;
+  recoverAll: (input: {
+    readonly now: number;
+    readonly held?: ReadonlySet<string>;
+  }) => Op<readonly RecoverAction[], StateError>;
   claimForFreeSlots: (input: {
     readonly now: number;
     readonly exclude: readonly string[];

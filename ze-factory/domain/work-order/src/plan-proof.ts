@@ -133,7 +133,7 @@ function filesOf(run: string, proof: Proof): readonly InputFile[] {
     '',
     `The plan run \`${run}\` sent this patch, and the agent-director ran the specs with it. The patch is \`${PLAN_PROOF_REF}\`.`,
     `The specs: ${specs.map((spec) => `\`${spec}\``).join(', ')}.`,
-    `To run specs with this patch again, send a \`run-tests\` request with \`"patch":"${PLAN_PROOF_REF}"\`. Do not copy the text of the patch.`,
+    `To run specs or a target with this patch again, send a \`run-tests\` or a \`run-target\` request with \`"patch":"${PLAN_PROOF_REF}"\`. Do not copy the text of the patch.`,
     ...dropped,
     '',
     'The report of that run follows. Its logs are in the folder of the plan run and not in your inputs.',
@@ -147,7 +147,7 @@ function filesOf(run: string, proof: Proof): readonly InputFile[] {
     ),
     input(
       PLAN_PROOF_PATCH,
-      'The last patch that the agent-director ran for the planner. Text of a model: check it against the file list of the plan.',
+      'The last patch that the agent-director ran specs with for the planner. Text of a model: check it against the file list of the plan.',
       patch,
     ),
   ];
@@ -166,7 +166,8 @@ export function planProofInputs(
     if (found.folder === undefined) return none(found.why);
     const folder = found.folder;
     const asks = patchAsksOf(await ctx.use(resultsOf(site.files, folder)));
-    if (asks.length === 0) return none(`the plan run ${run} sent no patch`);
+    if (asks.length === 0)
+      return none(`the plan run ${run} sent no patch with a \`run-tests\` request`);
     const proof = await ctx.use(proofOf(site.files, folder, asks));
     return proof === undefined
       ? none(`no patch of the plan run ${run} applied and ran`)

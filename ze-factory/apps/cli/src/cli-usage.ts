@@ -8,7 +8,7 @@ export const USAGE: string = Object.freeze(
     '  --any-reviewer               a worker may review the plan or the code of any vendor (never its own work)',
     '  --allow-unpriced             start with a model that has no API list price: its traces hold cost=unpriced',
     '  --status                     print the state of the running agent-director',
-    '  --stop [now]                 ask the running agent-director to drain, or to stop now',
+    '  --stop [resume|now]          ask the running agent-director to drain, to restart and keep the runs, or to stop now',
     '  --check-core                 check the herdr-core contract and print each method or field that is missing',
     '  --report [--since <hours>]   print the report of the runs of the last hours (default 24) from the event log and the run folders; start nothing',
     '  --cleanup [--apply]          list the worktrees of the director that the cleanup would remove and those it keeps, with the reason; with --apply remove the ones that are owned, ended, clean and pushed (needs no running director)',
@@ -27,6 +27,6 @@ export const USAGE: string = Object.freeze(
     '  --max-prs <n>                open no new pull request after n (0 or more)',
     '  --help, -h                   print this text',
     '',
-    'Exit codes: 0 done, 1 a check failed, 2 usage, 3 not confirmed, 4 fault (also an invalid state file before go), 5 already running, 130 a third signal while it stops now.',
+    'Exit codes: 0 done, 1 a check failed, 2 usage, 3 not confirmed, 4 fault (also an invalid state file before go), 5 already running, 76 a stop for a resume, 130 a signal while it stops now.',
   ].join('\n'),
 );

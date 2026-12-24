@@ -102,7 +102,8 @@ function refOf(text: string | undefined): Parsed<string> {
 function stopOf(asked: boolean, positionals: readonly string[]): Parsed<Flags['stop']> {
   if (positionals.length === 0) return ok(asked ? 'drain' : undefined);
   const [word] = positionals;
-  if (asked && positionals.length === 1 && word === 'now') return ok('now');
+  const known = word === 'now' || word === 'resume' ? word : undefined;
+  if (asked && positionals.length === 1 && known !== undefined) return ok(known);
   return usage(`unexpected word: ${positionals.join(' ')}`);
 }
 
