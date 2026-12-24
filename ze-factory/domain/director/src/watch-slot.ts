@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { all } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
@@ -111,13 +112,15 @@ export function readWatchFacts(
   now: number,
 ): Op<WatchInput, StateError> {
   return op<{ errors: StateError }>('read-watch-facts')(async (ctx) => {
-    const agent = await ctx.use(agentViewOf(context, slot.agentName));
-    const screen = await ctx.use(screenOf(context, slot.agentName));
-    const read = await ctx.use(
-      context.files.readSafe(path.join(slot.runDir, RUN_FILES.result), RESULT_FILE_MAX),
+    const { agent, screen, read, head, changed } = await ctx.use(
+      all({
+        agent: agentViewOf(context, slot.agentName),
+        screen: screenOf(context, slot.agentName),
+        read: context.files.readSafe(path.join(slot.runDir, RUN_FILES.result), RESULT_FILE_MAX),
+        head: headOf(context, slot.worktree),
+        changed: context.files.newestChange(slot.runDir, DIRECTOR_OWN_FILES),
+      }),
     );
-    const head = await ctx.use(headOf(context, slot.worktree));
-    const changed = await ctx.use(context.files.newestChange(slot.runDir, DIRECTOR_OWN_FILES));
     return {
       now,
       agent,

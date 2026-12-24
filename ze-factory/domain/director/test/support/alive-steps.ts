@@ -59,6 +59,7 @@ function claimable(env: AliveEnv, input: { readonly exclude: readonly string[] }
       slot.run === null &&
       (slot.session.state === 'ready' || slot.session.state === 'cleared') &&
       !input.exclude.includes(slot.slot) &&
+      !(slot.harness === 'claude' && env.on('screen')) &&
       !slotHeld(state, slot) &&
       allowed(slot),
   );

@@ -22,6 +22,7 @@ import {
   LANE_STALE_MS,
   loadGate,
   listenSignals,
+  watchFile,
   startOfPid,
   terminalPrompter,
 } from '@better-effect/zf-host-node';
@@ -217,6 +218,7 @@ function entryOf(): Op<number, ContributeExit> {
               exec,
               files: loopFiles,
               signals,
+              watchFile,
               log,
               host: { pid: process.pid, hostName: hostname(), userHome: homedir(), load: coreLoad },
               env: base,

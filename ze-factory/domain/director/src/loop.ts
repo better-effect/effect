@@ -35,7 +35,7 @@ import { launchAhead } from './loop-ahead.ts';
 import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
 import { sameStart, startStateOf } from './loop-start.ts';
-import { countOf, nextTick, spawnerOf } from './loop-run.ts';
+import { countOf, nextTick, timeOf, spawnerOf } from './loop-run.ts';
 import { coreDownStep, coreIsHeld, faultStep, launchHoldProbes } from './holds.ts';
 import {
   launchClaim,
@@ -47,6 +47,8 @@ import {
 } from './loop-work.ts';
 import { launchStartBeat } from './start-beat.ts';
 import { noteGh } from './gh-note.ts';
+import { afterTask, wakeSlot } from './loop-wake.ts';
+import { closeResultWatches, syncResultWatches } from './loop-results.ts';
 import { flushTracker } from '@better-effect/zf-ports';
 import { refreshHeld, shareTracker } from './tracker-share.ts';
 import { ensureSlotsRetrying } from './start-retry.ts';
@@ -227,6 +229,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;
     launchWork(context, memory);
+    syncResultWatches(context, memory);
     launchClaim(context, memory);
     launchAhead(context, memory);
     launchHoldProbes(context, memory);
@@ -260,10 +263,18 @@ function ticks(
 ): Op<DirectorEnd, StateError> {
   return op<{ errors: StateError }>('loop-ticks')(async (task) => {
     memory.start = spawnerOf(tasks, memory, context);
+    memory.onResult = (slot) => {
+      wakeSlot(context, memory, slot);
+    };
+    memory.afterTask = (key, hadRun) => {
+      afterTask(context, memory, { key, hadRun });
+    };
     let end: DirectorEnd | undefined;
     let inRow = 0;
     while (end === undefined) {
       memory.tick += 1;
+      const tickAt = timeOf(context.deps.clock);
+      memory.wake.take();
       const outcome = await task.use(settle(tick(context, memory)));
       if (outcome.kind === 'ok') {
         end = outcome.value;
@@ -274,12 +285,16 @@ function ticks(
       }
       if (end !== undefined) continue;
       await task.use(faultStep(context, memory));
-      const naps = inRow >= FAILURES_BEFORE_REST ? REST_TICKS : 1;
+      const resting = inRow >= FAILURES_BEFORE_REST;
+      const naps = resting ? REST_TICKS : 1;
       const seen = countOf(context.deps);
       for (let nap = 0; nap < naps && countOf(context.deps) === seen; nap += 1) {
-        await task.use(nextTick(tasks, context.deps));
+        await task.use(nextTick(tasks, context.deps, resting ? {} : { wake: memory.wake, tickAt }));
       }
     }
+    closeResultWatches(memory);
+    memory.onResult = () => undefined;
+    memory.afterTask = () => undefined;
     for (const beat of memory.beats.values()) beat.stop();
     flushTracker(context.tracker);
     return end;

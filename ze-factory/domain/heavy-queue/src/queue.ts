@@ -22,6 +22,7 @@ import {
   told,
   waitingSinceOf,
 } from './queue-state.ts';
+import { turnWake } from './queue-wake.ts';
 import { followWindow } from './queue-follow.ts';
 import { DEFAULT_SEQUENCE_GAP_MS, sequences } from './queue-sequence.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
@@ -105,6 +106,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   let warned = false;
   let lastLongStart: number | undefined;
   const held = new Set<number>();
+  const turns = turnWake(clock);
   const windows = followWindow(options.followWindowMs ?? 0);
   const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
   const claiming = new Map<number, number>();
@@ -224,7 +226,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
           const turn = await ctx.use(step(job, cancelled));
           if (turn !== undefined) return turn;
           tellSlow(job, clock.now());
-          await clock.sleep(poll, { signal: ctx.signal });
+          await ctx.use(turns.nap(poll));
         }
       } finally {
         held.delete(job.id);
@@ -268,6 +270,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     chains.touch(job.sequence, clock.now());
     if (result === 'ok') windows.open(job.group, job.slot, clock.now());
     yieldUntil[job.group] = hasWaiting(state, job.group) ? clock.now() + poll : 0;
+    turns.wake();
   };
 
   return {
