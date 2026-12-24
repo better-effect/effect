@@ -8,7 +8,13 @@ import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, presets } from '../src/presets.ts';
 import type { PresetRules } from '../src/presets.ts';
 import { MIGRATE_EXTRA, RECOMMENDED_IDS, TYPES_ROWS, sorted } from './support/preset-members.ts';
-import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJson } from './support/preset-rows.ts';
+import {
+  MISSING_COMMAND,
+  PACKAGE_ROOT,
+  PRESET_NAMES,
+  fullId,
+  oxlintJson,
+} from './support/preset-rows.ts';
 
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const PNPM_ENV_KEYS: readonly string[] = ['PATH', 'HOME'];
@@ -31,7 +37,7 @@ function failed(reason: string, cause?: unknown): RuleList {
   return { kind: 'failed', message: `${OXLINT_RULES_COMMAND} ${reason}`, cause };
 }
 
-function ruleIdsOf(parsed: unknown): Set<string> {
+function ruleIDsOf(parsed: unknown): Set<string> {
   const ids = new Set<string>();
   const entries: readonly unknown[] = Array.isArray(parsed) ? parsed : [];
   for (const entry of entries) {
@@ -44,7 +50,7 @@ function ruleIdsOf(parsed: unknown): Set<string> {
   return ids;
 }
 
-async function oxlintRuleIds(run: CommandRun): Promise<RuleList> {
+async function oxlintRuleIDs(run: CommandRun): Promise<RuleList> {
   if (run.error !== undefined) return failed(`could not start: ${run.error.message}`, run.error);
   if (run.signal !== null) return failed(`was stopped by signal ${run.signal}`);
   if (run.status !== 0) return failed(`exited with status ${String(run.status)}`);
@@ -54,15 +60,15 @@ async function oxlintRuleIds(run: CommandRun): Promise<RuleList> {
     Promise.resolve(stdout).then((text): unknown => JSON.parse(text)),
   ]);
   if (parsing.status === 'rejected') return failed('did not print JSON', parsing.reason);
-  const ids = ruleIdsOf(parsing.value);
+  const ids = ruleIDsOf(parsing.value);
   if (ids.size === 0) return failed('listed no rules');
   return { kind: 'ids', ids };
 }
 
-async function oxlintBuiltinIds(
+async function oxlintBuiltinIDs(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ReadonlySet<string>> {
-  const list = await oxlintRuleIds(
+  const list = await oxlintRuleIDs(
     spawnSync('pnpm', ['oxlint', '--rules', '--format=json'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
@@ -75,14 +81,14 @@ async function oxlintBuiltinIds(
 
 describe('[presets] generated presets', () => {
   it('[presets] oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides', async () => {
-    const builtins = await oxlintBuiltinIds();
+    const builtins = await oxlintBuiltinIDs();
     const ours = new Set(Object.keys(rules).map(fullId));
     for (const name of ['recommended', 'migrate-from-effect']) {
       const json = oxlintJson(name);
       expect(Array.isArray(json.jsPlugins), `${name} jsPlugins`).toBe(true);
-      const ruleIds = Object.keys(json.rules);
-      expect(ruleIds.length, name).toBeGreaterThan(0);
-      for (const id of ruleIds)
+      const ruleIDs = Object.keys(json.rules);
+      expect(ruleIDs.length, name).toBeGreaterThan(0);
+      for (const id of ruleIDs)
         expect(ours.has(id) || builtins.has(id), `${name}: ${id}`).toBe(true);
     }
   });
@@ -94,7 +100,7 @@ describe('[presets] generated presets', () => {
         Object.entries(process.env).filter(([key]) => PNPM_ENV_KEYS.includes(key)),
       );
       const idsIn = async (env: NodeJS.ProcessEnv): Promise<readonly string[]> =>
-        sorted([...(await oxlintBuiltinIds(env))]);
+        sorted([...(await oxlintBuiltinIDs(env))]);
       const agent = await idsIn({ ...person, AI_AGENT: '1' });
       expect(agent).toContain('no-empty');
       expect(await idsIn(person)).toStrictEqual(agent);
@@ -104,19 +110,18 @@ describe('[presets] generated presets', () => {
   );
 
   it('[presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted', async () => {
-    const missing = spawnSync('be-no-such-command-712', [], { encoding: 'utf8' });
-    expect(await oxlintRuleIds(missing)).toStrictEqual({
+    const missing = spawnSync(MISSING_COMMAND, [], { encoding: 'utf8' });
+    expect(await oxlintRuleIDs(missing)).toStrictEqual({
       kind: 'failed',
-      message:
-        'oxlint --rules --format=json could not start: spawnSync be-no-such-command-712 ENOENT',
+      message: `oxlint --rules --format=json could not start: spawnSync ${MISSING_COMMAND} ENOENT`,
       cause: missing.error,
     });
-    expect(await oxlintRuleIds({ signal: 'SIGTERM', status: null, stdout: '' })).toMatchObject({
+    expect(await oxlintRuleIDs({ signal: 'SIGTERM', status: null, stdout: '' })).toMatchObject({
       kind: 'failed',
       message: 'oxlint --rules --format=json was stopped by signal SIGTERM',
     });
     const validList = '[{"scope":"eslint","value":"no-empty"}]';
-    expect(await oxlintRuleIds({ signal: null, status: 2, stdout: validList })).toMatchObject({
+    expect(await oxlintRuleIDs({ signal: null, status: 2, stdout: validList })).toMatchObject({
       kind: 'failed',
       message: 'oxlint --rules --format=json exited with status 2',
     });
@@ -124,7 +129,7 @@ describe('[presets] generated presets', () => {
 
   it('[presets] an empty or unreadable oxlint rule list fails with a message naming the command (invalid)', async () => {
     const reading = async (stdout: string | null): Promise<RuleList> =>
-      oxlintRuleIds({ signal: null, status: 0, stdout });
+      oxlintRuleIDs({ signal: null, status: 0, stdout });
     for (const stdout of [null, ' ']) {
       expect(await reading(stdout), String(stdout)).toMatchObject({
         kind: 'failed',

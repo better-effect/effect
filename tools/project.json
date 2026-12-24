@@ -160,8 +160,7 @@
         "{projectRoot}/scripts/test/support/no-stubs-fixtures.ts",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
         "{projectRoot}/scripts/test/support/red-scope.ts",
-        "{projectRoot}/scripts/test/support/red-scope-plan.ts",
-        "{projectRoot}/scripts/test/support/rename-repair.ts"
+        "{projectRoot}/scripts/test/support/red-scope-plan.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -463,6 +462,13 @@
       "options": {
         "command": "nx run tools-clean-room:run",
         "args": "--excludeTaskDependencies --output-style=static"
+      }
+    },
+    "knip": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "knip --no-progress"
       }
     },
     "jscpd": {

@@ -6,7 +6,7 @@ import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import type { FileChange, PolishGit, PolishHarness } from '../src/polish.ts';
 import type { CheckResult } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import { isRecord, readJson } from './support/json-read.ts';
+import { isRecord, readJSON } from './support/json-read.ts';
 import { CWD, SPEC_BEFORE, TEST_FILE } from './support/polish-fake.ts';
 import { valueOfOp } from './support/op-value.ts';
 
@@ -107,7 +107,7 @@ describe('[polish] inside upgrade', () => {
   }
 
   const reportOf = (w: ReturnType<typeof fakeWorld>): Record<string, unknown> =>
-    readJson(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}', isRecord, 'report.json');
+    readJSON(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}', isRecord, 'report.json');
 
   it('[DL-31 DL-56] upgrade runs the loop only when asked, and checks again afterwards', async () => {
     const w = fakeWorld({ files: FILES });

@@ -15,7 +15,14 @@ import {
   renderOxlintPreset,
 } from '../src/presets.ts';
 import type { BorrowedRule, FlatConfigEntry, PresetRules } from '../src/presets.ts';
-import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJson, row } from './support/preset-rows.ts';
+import {
+  MISSING_COMMAND,
+  PACKAGE_ROOT,
+  PRESET_NAMES,
+  fullId,
+  oxlintJson,
+  row,
+} from './support/preset-rows.ts';
 import { sorted } from './support/preset-members.ts';
 
 const TYPE_CHECKED_BASE: Readonly<Record<string, string | undefined>> = {
@@ -225,11 +232,10 @@ describe('[presets] generated presets', () => {
   );
 
   it('[presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted', async () => {
-    const missing = spawnSync('be-no-such-command-712', [], { encoding: 'utf8' });
+    const missing = spawnSync(MISSING_COMMAND, [], { encoding: 'utf8' });
     expect(await oxlintRuleIDs(missing)).toEqual({
       kind: 'failed',
-      message:
-        'oxlint --rules --format=json could not start: spawnSync be-no-such-command-712 ENOENT',
+      message: `oxlint --rules --format=json could not start: spawnSync ${MISSING_COMMAND} ENOENT`,
       cause: missing.error,
     });
     expect(await oxlintRuleIDs({ signal: 'SIGTERM', status: null, stdout: '' })).toMatchObject({
