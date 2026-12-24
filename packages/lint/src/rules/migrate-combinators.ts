@@ -28,7 +28,7 @@ type Bindings = ReadonlyMap<string, EffectBinding>;
 
 const GENERATOR_LEAVES: ReadonlySet<string> = new Set(['succeed', 'sync', 'fail']);
 
-const CALLBACK_RETURN_MEMBERS: ReadonlySet<string> = new Set(['uninterruptible']);
+const KEPT_CALLBACK_RETURNS: ReadonlySet<string> = new Set(['succeed', 'fail', 'flip', 'tap']);
 
 const POSITION_SENSITIVE_COMMENT: RegExp = Object.freeze(
   /^\s*(?:@ts-|(?:eslint|oxlint|rslint|biome|prettier|oxfmt)-)/,
@@ -121,13 +121,14 @@ export const migrateCombinatorsRule: YagniRule = Object.freeze(
         return member?.startsWith('run') === true;
       };
 
-      const namedOp = (messageId: string, text: string, call: NodeRecord): string => {
-        if (messageId !== 'autoOp' && messageId !== 'autoBody') return text;
-        return withOpName(text, opNameAt(call, context.filename, context.sourceCode.text));
-      };
+      const withName = (text: string, call: NodeRecord): string =>
+        withOpName(text, opNameAt(call, context.filename, context.sourceCode.text));
+
+      const namedOp = (messageId: string, text: string, call: NodeRecord): string =>
+        messageId === 'autoOp' || messageId === 'autoBody' ? withName(text, call) : text;
 
       const isSkipped = (node: Node, call: NodeRecord, member: string): boolean => {
-        if (!CALLBACK_RETURN_MEMBERS.has(member) && isOwnedCallbackReturn(node, bindings)) {
+        if (KEPT_CALLBACK_RETURNS.has(member) && isOwnedCallbackReturn(node, bindings)) {
           return true;
         }
         const parent = parentOf(call);
@@ -222,6 +223,7 @@ export const migrateCombinatorsRule: YagniRule = Object.freeze(
           member,
           args: nodesOf(call['arguments']),
           failureOf,
+          nameOp: (text) => withName(text, call),
         });
         if (plan === undefined) return;
         if (plan.kind === 'fallback') context.report({ node, messageId: 'fallbackCombinator' });

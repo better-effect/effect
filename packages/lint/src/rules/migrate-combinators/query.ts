@@ -14,6 +14,7 @@ import {
 } from './combinator-keys.ts';
 import type { Args, CallSpecParts, TextOf } from './query-parts.ts';
 import {
+  isBareOpCall,
   isMapMember,
   literalKeyText,
   migratedOpQuery,
@@ -247,6 +248,23 @@ function recoverKeys(args: Args): HandlerQueries | undefined {
   return keys.length === 0 ? undefined : keys;
 }
 
+function elseParts(
+  inner: string,
+  args: Args,
+  coreOf: CoreCallee,
+  text?: TextOf,
+): CallSpecParts | undefined {
+  const [, handler] = args;
+  if (args.length !== 2 || handler === undefined) return undefined;
+  if (handler['type'] === 'ArrowFunctionExpression' && isBareOpCall(handler['body'])) {
+    return { error: 'never', deps: `Deps<${inner}>` };
+  }
+  const query = handlerQuery(handler, coreOf, text);
+  return query === undefined
+    ? undefined
+    : { error: `ErrorOf<${query}>`, deps: `Deps<${inner}> & Deps<${query}>` };
+}
+
 export function recoveredParts(
   core: string,
   args: Args,
@@ -255,6 +273,7 @@ export function recoveredParts(
 ): CallSpecParts | undefined {
   const inner = innerQuery(args, coreOf, text);
   if (inner === undefined) return undefined;
+  if (core === 'orElse') return elseParts(inner, args, coreOf, text);
   const handlers =
     core === 'recover' ? recoverKeys(args) : recoverHandlers(core, args, coreOf, text);
   if (handlers === undefined) return undefined;

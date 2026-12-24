@@ -3,6 +3,7 @@ import type { CoreCallee } from '../../kit/core-callee.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import { COMBINATORS, RECOVERING } from './combinator-keys.ts';
 import type { CallSpec, CallSpecParts, TextOf } from './query-parts.ts';
+import { isBareOpCall } from './query-parts.ts';
 import { innerQuery, readQuery, recoveredParts } from './query.ts';
 import { nodesOf } from '../../kit/ast.ts';
 
@@ -39,13 +40,16 @@ export function callSpecOf(
   site?: NodeRecord,
   hoisted?: ReadonlySet<string>,
 ): CallSpec | undefined {
+  if (isBareOpCall(node)) return { error: '', deps: undefined };
   const core = coreOf(node['callee']);
   const args = nodesOf(node['arguments']);
   const recovering = core !== undefined && RECOVERING.has(core);
   const recovered = recovering
     ? scopedParts(recoveredParts(core, args, coreOf, text), site, hoisted)
     : undefined;
-  if (recovered !== undefined) return recovered;
+  if (recovered !== undefined) {
+    return { error: recovered.error === 'never' ? '' : recovered.error, deps: recovered.deps };
+  }
   const raw = readQuery(node, coreOf, text);
   const query = scopedAt(raw, site, hoisted);
   if (query !== undefined) return { error: `ErrorOf<${query}>`, deps: `Deps<${query}>` };
