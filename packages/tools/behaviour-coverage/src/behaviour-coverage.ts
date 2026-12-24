@@ -3,9 +3,11 @@ import { causeOf, ok, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { readText } from '@better-effect/tools-io';
 import { collectSpecIDs, fromIo, loadRowsByPackage, ROWS_SUFFIX } from './files.ts';
-import type { Failure, Options, Paths, Step } from './files.ts';
+import type { Failure, Options, Paths, RowsByPackage, Step } from './files.ts';
 import { computeCoverage, parseRows } from './ledger.ts';
 import type { PackageCoverage } from './ledger.ts';
+import { loadReports, missingExports } from './targets.ts';
+import type { Reports } from './targets.ts';
 import { changedPaths, DEFAULT_BASE, isTouched } from './touched.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 
@@ -71,28 +73,56 @@ interface Finding {
   readonly name: string;
   readonly id: string;
   readonly touched: boolean;
+  readonly missing: readonly string[];
+}
+
+interface Head {
+  readonly coverage: readonly PackageCoverage[];
+  readonly errors: readonly string[];
+  readonly rows: RowsByPackage;
+  readonly reports: Reports;
 }
 
 function findingsOf(
-  coverage: readonly PackageCoverage[],
+  head: Head,
   changed: ReadonlySet<string>,
   options: Options,
   paths: Paths,
 ): readonly Finding[] {
   const folder = paths.display(options.packagesRoot);
   const rowsDir = paths.display(options.rows);
-  return coverage.flatMap((item) => {
+  return head.coverage.flatMap((item) => {
     const touched = isTouched(
       changed,
       `${folder}/${item.name}`,
       `${rowsDir}/${item.name}${ROWS_SUFFIX}`,
     );
-    return item.uncovered.map((id) => ({ name: item.name, id, touched }));
+    const uncovered = new Set(item.uncovered);
+    const rows = head.rows.get(item.name) ?? [];
+    return rows
+      .filter((row) => row.kind === 'spec' && uncovered.has(row.id))
+      .map((row) => ({
+        name: item.name,
+        id: row.id,
+        touched,
+        missing: missingExports(row, item.name, head.reports),
+      }));
   });
 }
 
-function formatFinding({ name, id }: Finding): string {
+function formatFinding({ name, id, missing }: Finding): string {
+  if (missing.length > 0) {
+    return `${name}: spec row ${id} waits for the export ${missing.join(', ')}`;
+  }
   return `${name}: spec row ${id} has no test titled [${id}]`;
+}
+
+function isWaiting({ missing }: Finding): boolean {
+  return missing.length > 0;
+}
+
+function isFailure(finding: Finding): boolean {
+  return finding.touched && !isWaiting(finding);
 }
 
 function report(
@@ -101,13 +131,15 @@ function report(
   findings: readonly Finding[],
   json: boolean,
 ): void {
-  const warnings = findings.filter(({ touched }) => !touched);
-  const failures = findings.filter(({ touched }) => touched);
+  const waiting = findings.filter((finding) => isWaiting(finding));
+  const warnings = findings.filter((finding) => !finding.touched && !isWaiting(finding));
+  const failures = findings.filter((finding) => isFailure(finding));
   if (json) {
     console.log(
       JSON.stringify({
         packages: coverage,
         warnings: warnings.map(formatFinding),
+        waiting: waiting.map(formatFinding),
         failures: failures.map(formatFinding),
         ...(errors.length > 0 ? { errors } : {}),
       }),
@@ -119,11 +151,13 @@ function report(
       `${item.name}: ${String(item.covered)}/${String(item.spec)} spec rows covered, ${String(item.open)} open, ${String(item.na)} na`,
     );
   }
-  for (const finding of warnings) console.warn(`warning: ${formatFinding(finding)}`);
+  for (const finding of [...warnings, ...waiting]) {
+    console.warn(`warning: ${formatFinding(finding)}`);
+  }
   for (const finding of failures) console.error(formatFinding(finding));
   for (const message of errors) console.error(message);
   console.log(
-    `behaviour-coverage: ${String(warnings.length)} warnings in untouched packages, ${String(failures.length)} findings in touched packages`,
+    `behaviour-coverage: ${String(warnings.length)} warnings in untouched packages, ${String(failures.length)} findings in touched packages, ${String(waiting.length)} rows wait for an export`,
   );
 }
 
@@ -134,13 +168,8 @@ function finish(
   findings: readonly Finding[],
 ): number {
   report(coverage, found, findings, options.json);
-  const failed = found.length > 0 || findings.some(({ touched }) => touched);
+  const failed = found.length > 0 || findings.some((finding) => isFailure(finding));
   return failed ? EXIT_FAILED : EXIT_PASSED;
-}
-
-interface Head {
-  readonly coverage: readonly PackageCoverage[];
-  readonly errors: readonly string[];
 }
 
 function headCoverage(options: Options, paths: Paths): Step<Head> {
@@ -154,8 +183,10 @@ function headCoverage(options: Options, paths: Paths): Step<Head> {
   if (specIDs.kind !== 'ok') return specIDs;
   const loaded = loadRowsByPackage(options, paths);
   if (loaded.kind !== 'ok') return loaded;
+  const reports = loadReports(loaded.value, options, paths);
+  if (reports.kind !== 'ok') return reports;
   const coverage = computeCoverage({ rowsByPackage: loaded.value, specIDs: specIDs.value });
-  return ok({ coverage, errors });
+  return ok({ coverage, errors, rows: loaded.value, reports: reports.value });
 }
 
 function execute(options: Options, paths: Paths): Step<number> {
@@ -164,7 +195,7 @@ function execute(options: Options, paths: Paths): Step<number> {
   const head = headCoverage(options, paths);
   if (head.kind !== 'ok') return head;
   const { coverage, errors } = head.value;
-  const findings = findingsOf(coverage, changed.value, options, paths);
+  const findings = findingsOf(head.value, changed.value, options, paths);
   return ok(finish(options, coverage, errors, findings));
 }
 

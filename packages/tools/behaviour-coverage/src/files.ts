@@ -5,13 +5,15 @@ import { listEntries, mapIoError, pathExists, readText } from '@better-effect/to
 import type { ToolIoError } from '@better-effect/tools-io';
 import { BehaviourCoverageError } from './errors.ts';
 import type { RowParseError } from './errors.ts';
-import { parseRows, scanSpecIDs } from './ledger.ts';
-import type { LedgerRow } from './ledger.ts';
+import { parsePackageRows, scanSpecIDs } from './ledger.ts';
+import type { PackageRow } from './ledger.ts';
 import { testTitles } from './titles.ts';
 
 export type Failure = BehaviourCoverageError | RowParseError;
 
 export type Step<A> = Result<A, Failure>;
+
+export type RowsByPackage = ReadonlyMap<string, readonly PackageRow[]>;
 
 export const ROWS_SUFFIX = '.jsonl';
 export const SPEC_SUFFIX = '.spec.ts';
@@ -96,11 +98,8 @@ export function packageOfRows(name: string): string {
   return name.slice(0, -ROWS_SUFFIX.length);
 }
 
-export function loadRowsByPackage(
-  options: Options,
-  paths: Paths,
-): Step<ReadonlyMap<string, readonly LedgerRow[]>> {
-  const rowsByPackage = new Map<string, readonly LedgerRow[]>();
+export function loadRowsByPackage(options: Options, paths: Paths): Step<RowsByPackage> {
+  const rowsByPackage = new Map<string, readonly PackageRow[]>();
   const rowsDir = paths.resolve(options.rows);
   const rowsThere = pathExists(rowsDir);
   if (rowsThere.kind !== 'ok' || !rowsThere.value) {
@@ -114,7 +113,7 @@ export function loadRowsByPackage(
     const file = path.join(rowsDir, name);
     const text = fromIo(readText(file));
     if (text.kind !== 'ok') return text;
-    const rows = parseRows(text.value, path.relative(paths.cwd, file));
+    const rows = parsePackageRows(text.value, path.relative(paths.cwd, file));
     if (rows.kind !== 'ok') return rows;
     rowsByPackage.set(packageOfRows(name), rows.value);
   }
