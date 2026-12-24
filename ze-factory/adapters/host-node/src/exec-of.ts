@@ -1,4 +1,4 @@
-import { timeout } from '@better-effect/core';
+import { scope, timeout } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { execCall, HOST } from './airlocks/exec-call.ts';
@@ -7,7 +7,7 @@ import { KILL_GRACE_MS } from '@better-effect/zf-model';
 import type { ExecError, DeniedVariables, Environment } from '@better-effect/zf-model';
 import { timeoutFailure } from './exec-run.ts';
 import type { ExecHost } from './exec-run.ts';
-import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
+import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 
 export interface ExecOptions {
   readonly killGrace?: number;
@@ -15,14 +15,21 @@ export interface ExecOptions {
   readonly pipeGrace?: number;
 }
 
-function timedOut(input: ExecInput): Op<ExecOutput, ExecError> {
-  return op<{ errors: ExecError }>('exec-timed-out')(async (ctx) =>
-    Promise.resolve(ctx.fail(timeoutFailure(input))),
-  );
+function late(): Op<undefined> {
+  return op('exec-late')(async () => Promise.resolve(undefined));
 }
 
-function cleanEnd(output: ExecOutput): Op<ExecOutput, ExecError> {
-  return op<{ errors: ExecError }>('exec-clean-end')(async () => Promise.resolve(output));
+function endedInLimit(
+  call: Op<ExecOutput, ExecError>,
+  limit: number,
+): Op<ExecOutput | undefined, ExecError> {
+  return scope<ExecOutput | undefined, ExecError>(
+    async (commands) => {
+      const done = await commands.spawn(timeout(call, limit, { orElse: late })).done;
+      return done.kind === 'ok' ? done.value : undefined;
+    },
+    { onExit: 'join' },
+  );
 }
 
 function hostOf(options: ExecOptions): ExecHost {
@@ -34,17 +41,11 @@ export function execOf(base: Environment, options: ExecOptions = {}): Exec {
   return (input) =>
     op<{ errors: ExecError }>('exec')(async (ctx) => {
       const clean: { output: ExecOutput | undefined } = { output: undefined };
-      return ctx.use(
-        timeout(
-          execCall(base, grace, input, options.denied, hostOf(options), (output) => {
-            clean.output = output;
-          }),
-          input.timeout,
-          {
-            orElse: () => (clean.output === undefined ? timedOut(input) : cleanEnd(clean.output)),
-          },
-        ),
-      );
+      const call = execCall(base, grace, input, options.denied, hostOf(options), (output) => {
+        clean.output = output;
+      });
+      const output = await ctx.use(endedInLimit(call, input.timeout));
+      return output ?? clean.output ?? ctx.fail(timeoutFailure(input));
     });
 }
 
