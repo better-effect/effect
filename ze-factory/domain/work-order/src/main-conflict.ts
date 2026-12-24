@@ -21,7 +21,8 @@ const STEPS: readonly string[] = Object.freeze([
   '1. Write the text of the copy of main into the file of your worktree. Keep all of it.',
   '2. Add the change of your branch again. Change no line that main changed, and no line next to one. Otherwise git finds the conflict again.',
   '3. A generated file: write the text of main only. Ask for its generator with a `run-target` request.',
-  '4. A frozen test in green: change nothing in it. Go on as `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md` says.',
+  '4. A file that main deleted: do not edit it. Name it in `remove` of your `change`. Find the new place of its code on main and put your change there.',
+  '5. A frozen test in green: change nothing in it. Go on as `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md` says.',
   '',
   'Send the files with the `change` of your result. The next run of this item merges main before it starts.',
   'When a step needs the code of main now, send the `change` with `needs-input` first. In the result after it, end with the outcome `failed`, the reason `stopped` and the cause `environment: the conflict with main is cleared, the next run merges main`. The worktree stays for the next run, and the item gets no failed try.',
@@ -59,7 +60,7 @@ function rowOf(file: string, side: Side): string {
     case 'copy':
       return `- \`${file}\`: the copy of main is \`${side.path}\`.`;
     case 'none':
-      return `- \`${file}\`: main has no such file. You cannot clear this one.`;
+      return `- \`${file}\`: main deleted this file. Name it in \`remove\` of your \`change\`, and move your change to its new place.`;
     case 'unread':
       return `- \`${file}\`: the text of main could not be read: ${side.why}`;
     default:

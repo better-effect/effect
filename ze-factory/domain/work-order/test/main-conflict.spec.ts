@@ -47,7 +47,7 @@ async function textOf(
   return { text: made[0]?.text ?? '', files };
 }
 
-describe('conflict with main in the order: unit tests generated from this BDD description: Given a branch whose merge with main has a conflict and a session that may run no git command, When the order is made, Then the order names the files, an input says how the conflict is cleared with file tools and holds the text of main for each file, a file that main does not hold or that cannot be read is named as such, and a gate on a moved remote branch names one exit that needs no person', () => {
+describe('conflict with main in the order: unit tests generated from this BDD description: Given a branch whose merge with main has a conflict and a session that may run no git command, When the order is made, Then the order names the files, an input says how the conflict is cleared with file tools and holds the text of main for each file, a file that main deleted is to be named in remove, one that cannot be read is named as such, and a gate on a moved remote branch names one exit that needs no person', () => {
   it('[MCF-01] each file gets a copy of the text of main in the run folder, and the input names it (valid)', async () => {
     const git = fakeGit({ files: { 'origin/main:tools/project.json': '{"main":true}\n' } });
     const { text, files } = await textOf(git, ['tools/project.json']);
@@ -70,9 +70,12 @@ describe('conflict with main in the order: unit tests generated from this BDD de
     expect(mainConflictLines({ ...sampleOrder(), worktree: null })).toStrictEqual([]);
   });
 
-  it('[MCF-03] a file that main does not hold, a path that leaves the repository and a read that fails are named with no copy (invalid, exceptional)', async () => {
+  it('[MCF-03] a file that main deleted is cleared with remove, and a path that leaves the repository and a read that fails are named with no copy (valid, invalid, exceptional)', async () => {
     const gone = await textOf(fakeGit(), ['a.ts', '../b.ts']);
-    expect(gone.text).toContain('- `a.ts`: main has no such file. You cannot clear this one.');
+    expect(gone.text).toContain(
+      '- `a.ts`: main deleted this file. Name it in `remove` of your `change`',
+    );
+    expect(gone.text).not.toContain('cannot clear');
     expect(gone.text).toContain('- `../b.ts`: the text of main could not be read');
     const git = fakeGit();
     git.failNext('showFile', 'fatal: broken');
