@@ -5,7 +5,12 @@ import { err, ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { SweepError } from '../sweep-error.ts';
-import { createOxlintReplay, settled } from '../changed-lint-sweep.ts';
+import {
+  OXLINT_SUFFIX,
+  createOxlintReplay,
+  createSweeper,
+  settled,
+} from '../changed-lint-sweep.ts';
 import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 const STOPPED = 'stopped by the caller';
@@ -75,5 +80,15 @@ describe('[changed-lint-sweep] the one sweep error', () => {
     expect(answer.kind).toBe('failure');
     expect(answer.kind === 'failure' && answer.error).toBeInstanceOf(SweepError);
     expect(answer.kind === 'failure' && answer.error.message).toContain('oxlint cannot read');
+  });
+
+  it('[ACL-104] a sweeper with its own config folder reads the oxlint config there and not in the linted worktree', async () => {
+    const rule = 'unicorn/no-array-sort';
+    const config = JSON.stringify({ plugins: ['unicorn'], rules: { [rule]: 'error' } });
+    const own = rootWith({ '.oxlintrc.json': config });
+    const guest = rootWith({ '.oxlintrc.json': 'broken' });
+    const entry = `${rule}${OXLINT_SUFFIX}`;
+    expect(await createSweeper([], guest, own).hasAutofix('a.ts', entry)).toStrictEqual(ok(true));
+    expect((await createSweeper([], guest).hasAutofix('a.ts', entry)).kind).toBe('failure');
   });
 });

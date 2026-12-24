@@ -1,7 +1,8 @@
 import { all } from '@better-effect/core';
-import { op, settle } from '@better-effect/kernel';
+import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { beatInputOf, beatOnce } from './beat.ts';
+import type { BeatInput } from './beat.ts';
 import { giveBackRef, markersOf, tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
 import { recordClaimPost } from './claim.ts';
@@ -55,6 +56,7 @@ export interface RecoverPorts extends PendingPorts {
 }
 
 export const RECOVER_FACTS_WIDTH = 6;
+export const RECOVER_WIDTH = 6;
 export const REF_KEPT = 'claim-ref-kept';
 const REF_KEPT_WHY = 'the own claim ref is not deleted yet';
 const OUTAGE_CLASSES: readonly FailureClass[] = Object.freeze([
@@ -68,6 +70,10 @@ function ownClaim(markers: readonly ParsedMarker[], runID: string): ClaimMarker 
   return markers.find(
     (marker): marker is ClaimMarker => marker.kind === 'claim' && marker.run === runID,
   );
+}
+
+export function finishBeats(run: RunRecord): boolean {
+  return run.outcome === null && !run.finish.released;
 }
 
 function unreadPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
@@ -123,32 +129,55 @@ function ownPlan(slot: SlotRecord, facts: RecoverFacts): RecoverPlan {
   };
 }
 
+function closingOf(
+  markers: readonly ParsedMarker[],
+  runID: string,
+): Extract<ParsedMarker, { readonly kind: 'released' | 'trace' }> | undefined {
+  return markers.find(
+    (marker): marker is Extract<ParsedMarker, { readonly kind: 'released' | 'trace' }> =>
+      (marker.kind === 'released' || marker.kind === 'trace') && marker.run === runID,
+  );
+}
+
+function isOwned(markers: readonly ParsedMarker[], runID: string): boolean {
+  const newest = newestOf(markers);
+  return newest?.kind === 'claim' && newest.run === runID;
+}
+
+function lostPlan(slot: SlotRecord): RecoverPlan {
+  return {
+    action: {
+      kind: 'finish',
+      slot: slot.slot,
+      outcome: 'ownership-lost',
+      cause: 'ownership-lost',
+    },
+    record: { outcome: 'ownership-lost', cause: 'ownership-lost' },
+  };
+}
+
+function finishingPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
+  const action: RecoverAction = {
+    kind: 'finish',
+    slot: slot.slot,
+    outcome: undefined,
+    cause: 'resume',
+  };
+  if (!finishBeats(run) || closingOf(facts.markers, run.runId) !== undefined) return { action };
+  if (facts.readFailed || isOwned(facts.markers, run.runId)) return { action, lateBeat: true };
+  return lostPlan(slot);
+}
+
 export function recoverPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
   if (run.claimCommentId === null) return pendingPlan(slot, run, facts);
-  if (slot.phase === 'finishing') {
-    return { action: { kind: 'finish', slot: slot.slot, outcome: undefined, cause: 'resume' } };
-  }
+  if (slot.phase === 'finishing') return finishingPlan(slot, run, facts);
   if (facts.readFailed) return { action: { kind: 'wait', slot: slot.slot, why: 'markers unread' } };
-  const closing = facts.markers.find(
-    (marker) => (marker.kind === 'released' || marker.kind === 'trace') && marker.run === run.runId,
-  );
+  const closing = closingOf(facts.markers, run.runId);
   if (closing !== undefined) {
     const outcome = closing.kind === 'trace' ? closing.outcome : undefined;
     return { action: { kind: 'finish', slot: slot.slot, outcome, cause: 'already-closed' } };
   }
-  const newest = newestOf(facts.markers);
-  if (newest?.kind !== 'claim' || newest.run !== run.runId) {
-    return {
-      action: {
-        kind: 'finish',
-        slot: slot.slot,
-        outcome: 'ownership-lost',
-        cause: 'ownership-lost',
-      },
-      record: { outcome: 'ownership-lost', cause: 'ownership-lost' },
-    };
-  }
-  return ownPlan(slot, facts);
+  return isOwned(facts.markers, run.runId) ? ownPlan(slot, facts) : lostPlan(slot);
 }
 
 export function recoverDecision(
@@ -267,15 +296,18 @@ function applyDrop(
   });
 }
 
+export function beatInputFor(ports: RecoverPorts, slot: SlotRecord, run: RunRecord): BeatInput {
+  const claimed = recoveredClaimed(slot, run);
+  return beatInputOf({ ...ports, cell: ports.state }, claimed, () => undefined);
+}
+
 function lateBeat(
   ports: RecoverPorts,
   slot: SlotRecord,
   run: RunRecord,
 ): Op<'ok' | 'lost' | 'unknown'> {
   return op('recover-late-beat')(async (ctx) => {
-    const claimed = recoveredClaimed(slot, run);
-    const input = beatInputOf({ ...ports, cell: ports.state }, claimed, () => undefined);
-    const beat = await ctx.use(beatOnce(input));
+    const beat = await ctx.use(beatOnce(beatInputFor(ports, slot, run)));
     if (beat.kind === 'lost') return 'lost';
     return beat.kind === 'beaten' ? 'ok' : 'unknown';
   });
@@ -301,7 +333,7 @@ export function markFinishing(
   });
 }
 
-function afterContinue(ports: RecoverPorts, slot: SlotRecord): void {
+export function afterContinue(ports: RecoverPorts, slot: SlotRecord): void {
   const current = ports.state.get().slots.find((each) => each.slot === slot.slot);
   const kept = current?.run;
   if (current !== undefined && kept !== null && kept !== undefined) {
@@ -343,21 +375,37 @@ function refAndClaim(
   });
 }
 
+function beatenAction(
+  ports: RecoverPorts,
+  slot: SlotRecord,
+  run: RunRecord,
+  action: RecoverAction,
+): Op<RecoverAction, StateError> {
+  return op<{ errors: StateError }>('recover-beaten-action')(async (ctx) => {
+    const changed = await ctx.use(lateBeatAction(ports, slot, run));
+    if (changed === undefined) {
+      afterContinue(ports, slot);
+      return action;
+    }
+    return changed.kind === 'wait' && action.kind === 'finish' ? action : changed;
+  });
+}
+
 function carryOut(
   ports: RecoverPorts,
   slot: SlotRecord,
   run: RunRecord,
   plan: RecoverPlan,
+  held: boolean,
 ): Op<RecoverAction, StateError> {
   return op<{ errors: StateError }>('recover-carry-out')(async (ctx) => {
     const dropped = await ctx.use(refAndClaim(ports, slot, run, plan));
     if (dropped !== undefined) return dropped;
     if (plan.record !== undefined) await ctx.use(markFinishing(ports, slot.slot, plan.record));
-    if (plan.lateBeat === true) {
-      const changed = await ctx.use(lateBeatAction(ports, slot, run));
-      if (changed !== undefined) return changed;
+    if (plan.lateBeat === true && !held) {
+      return ctx.use(beatenAction(ports, slot, run, plan.action));
     }
-    if (plan.action.kind === 'continue') afterContinue(ports, slot);
+    if (plan.lateBeat === true || plan.action.kind === 'continue') afterContinue(ports, slot);
     return plan.action;
   });
 }
@@ -385,29 +433,59 @@ function factsOfAll(
   );
 }
 
+interface RecoverInput {
+  readonly now: number;
+  readonly held?: ReadonlySet<string>;
+}
+
+function recoverSlot(
+  ports: RecoverPorts,
+  slot: SlotRecord,
+  facts: RecoverFacts | undefined,
+  input: RecoverInput,
+): Op<RecoverAction | undefined, StateError> {
+  return op<{ errors: StateError }>('recover-slot')(async (ctx) => {
+    const { run } = slot;
+    if (run === null) {
+      if (slot.session.state !== 'used') return undefined;
+      await ctx.use(ports.clear(slot.slot));
+      return { kind: 'clear', slot: slot.slot };
+    }
+    if (facts === undefined) return undefined;
+    const startedAt = ports.clock.now();
+    const plan = recoverPlan(slot, run, { ...facts, now: input.now });
+    const held = input.held?.has(slot.slot) === true;
+    const action = await ctx.use(carryOut(ports, slot, run, plan, held));
+    ports.log.event({
+      slot: slot.slot,
+      runId: run.runId,
+      event: 'run-recovered',
+      detail: { kind: action.kind, phase: slot.phase, held, ms: ports.clock.now() - startedAt },
+    });
+    return action;
+  });
+}
+
 export function recoverAll(
   ports: RecoverPorts,
-  input: { readonly now: number },
+  input: RecoverInput,
 ): Op<readonly RecoverAction[], StateError> {
   return op<{ errors: StateError }>('recover-all')(async (ctx) => {
-    const actions: RecoverAction[] = [];
     const workers = ports.state.get().slots.filter((each) => each.role === 'worker');
     const running = workers.flatMap((slot) => (slot.run === null ? [] : [{ slot, run: slot.run }]));
     const gathered = await ctx.use(factsOfAll(ports, running));
-    for (const slot of workers) {
-      const run = slot.run;
-      if (run === null) {
-        if (slot.session.state === 'used') {
-          await ctx.use(ports.clear(slot.slot));
-          actions.push({ kind: 'clear', slot: slot.slot });
-        }
-        continue;
-      }
-      const at = running.findIndex((each) => each.slot.slot === slot.slot);
-      const facts = gathered[at];
-      if (facts === undefined) continue;
-      const plan = recoverPlan(slot, run, { ...facts, now: input.now });
-      actions.push(await ctx.use(carryOut(ports, slot, run, plan)));
+    const factsFor = new Map(running.map(({ slot }, at) => [slot.slot, gathered[at]]));
+    const ended = await ctx.use(
+      all(
+        workers.map((slot) => settle(recoverSlot(ports, slot, factsFor.get(slot.slot), input))),
+        { concurrency: RECOVER_WIDTH },
+      ),
+    );
+    const actions: RecoverAction[] = [];
+    for (const each of ended) {
+      if (each.kind === 'failure') return ctx.fail(each.error);
+      if (each.kind !== 'ok') return panic(causeOf(each));
+      if (each.value !== undefined) actions.push(each.value);
     }
     return actions;
   });

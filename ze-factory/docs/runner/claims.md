@@ -180,6 +180,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 ## A gap in the dependencies
 
 - A "Depends on" line in the body that names an open issue with no tracker dependency is a gap: add the dependency with `tracker:add-dependency`, then take the next line of the pick list. A number that names no issue, and a dependency that the tracker refuses as a cycle, are left out with the event `dependency-skipped`: they do not block the item.
+- The runner reads two forms of the line (`dependsOnLine` in `ze-factory/domain/claims/src/claim-io.ts`). In the plain form, a line that starts with `Depends on`, each number of the line counts. In the bold form of the issue template, `**Depends on:** #<n>, #<m> · **Blocks:** …`, only the list right after the bold words counts. A number in brackets, in a later sentence or in a later field does not count.
 
 ## Hotfix: the check of a push
 
@@ -197,6 +198,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - The runner makes the run id. The format is in `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`. It makes the run folder of the run with `vcs:scratchpad-dir` and writes the run id into it. A session never makes a run id.
 - A beat edits only the claim comment with the run id of the run. Never beat, release or finish a claim with another run id, also when it has the same agent id.
 - The runner beats every 4 minutes on its own timer, not on each tick. The beat reads the markers through the held view of the tracker: the snapshot of the held items, at most `ghBudget.heldEveryMs` (60 seconds) old (`docs/runner/effects-and-writes.md`, the section "Tracker budget: the held snapshot"). The only writes of a beat are the edit of its own lease and the create of its own missing ref. A late edit of the own comment does not make it the newest marker, so it cannot take a claim back. A lost claim is seen at the next beat after the snapshot shows it: at most 4 minutes and the snapshot age, inside `limits:beat`.
+- A run in the phase `finishing` beats too, also after a restart. The recovery at start gives it one late beat and a beat loop, and the slot task (`ensureBeat`) starts the beat when the recovery could not read the owner. Two runs get no beat: a run with a stored ending, and a run whose claim is released. Its gates can wait for a lane longer than the lease, so without the beat another runner takes the claim over.
 - When the create of a missing ref is refused, the beat reads the markers again from the plain view: the create drops the snapshot of its item. Each own write drops the snapshot of its item, so a beat never reads a snapshot from before its own last edit.
 - The lease edit goes through GraphQL when the snapshot gave the node id of the claim comment, and through REST when it did not or when GraphQL fails.
 
@@ -236,7 +238,7 @@ The owner of a claim is unknown when the read of the claim markers fails. The cl
 ## Runs: the fresh reads of a claim through GraphQL
 
 - The check after the ref create reads the issue and its comments in one GraphQL query: the issue, its labels, its last 100 comments with their node ids and `totalCount`, and its blockers (`freshItem` in `ze-factory/contracts/ports/src/fresh-items.ts`). The read after the own post and the read back of the claim read the comments the same way (`freshComments`).
-- The query is fresh: it is sent for each read and is never a kept answer. When the query fails, has no item (a partial answer) or the item has more than 100 comments, the read goes to REST as before, so no older marker is lost.
+- The query is fresh: it is sent for each read and is never a kept answer. When the query fails, has no item (a partial answer) or the item has no whole comment list (more than 1000 comments, or a failed page), the read goes to REST as before, so no older marker is lost.
 - The ownership gate of the finish reads the same way (`docs/runner/effects-and-writes.md`, the section "Tracker budget: the GraphQL reads of a run").
 
 ## The lease of another run of a slot

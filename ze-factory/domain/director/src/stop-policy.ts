@@ -30,7 +30,12 @@ export const FATAL_CLASSES: readonly string[] = Object.freeze([
 ]);
 export { STOP_CAUSE } from '@better-effect/zf-model';
 
-const RANK: Readonly<Record<StopKind, number>> = Object.freeze({ none: 0, drain: 1, now: 2 });
+export const RANK: Readonly<Record<StopKind, number>> = Object.freeze({
+  none: 0,
+  drain: 1,
+  resume: 2,
+  now: 3,
+});
 const MINUTE_MS = 60_000;
 
 export { NO_STOP };
@@ -39,22 +44,23 @@ function fileSignal(stopFile: string | undefined): StopSignal | undefined {
   if (stopFile === undefined) return undefined;
   const words = stopFile.trim().split(/\s+/u);
   const flagged = words[1] === 'flag';
+  const kind = words[0] === 'now' || words[0] === 'resume' ? words[0] : 'drain';
   return {
-    kind: words[0] === 'now' ? 'now' : 'drain',
+    kind,
     by: flagged ? 'stop-flag' : 'stop-file',
-    reason: words[0] === 'now' ? 'now' : 'drain',
+    reason: kind,
     why: flagged ? 'pnpm contribute --stop' : 'the stop file',
   };
 }
 
 function signalOf(counted: number): StopSignal | undefined {
   if (counted === 0) return undefined;
-  const now = counted >= 2;
+  const kind = counted >= 2 ? 'resume' : 'drain';
   return {
-    kind: now ? 'now' : 'drain',
+    kind,
     by: 'sigint',
-    reason: now ? 'now' : 'drain',
-    why: now ? 'a second signal' : 'a signal',
+    reason: kind,
+    why: kind === 'resume' ? 'a second signal' : 'a signal',
   };
 }
 
@@ -201,11 +207,11 @@ export function exitCodeOf(reason: EndReason): 0 | 4 | 75 {
 }
 
 export function stoppingLine(running: number, why: string): string {
-  return `contribute: stopping (${why}). ${String(running)} runs still work. Press Ctrl+C again to stop them now.`;
+  return `contribute: stopping (${why}). ${String(running)} runs still work. Press Ctrl+C again to leave them to the next start, or run pnpm contribute --stop now to end them.`;
 }
 
 export function drainingLine(why: string): string {
-  return `contribute: the runner already drains (${why}). Press Ctrl+C again to stop the runs now.`;
+  return `contribute: the runner already drains (${why}). Press Ctrl+C again to leave the runs to the next start.`;
 }
 
 export function minutesOf(run: RunRecord, now: number): number {
