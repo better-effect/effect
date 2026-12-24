@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { platformOf, removePath, SETUP_SYSTEM } from './airlocks/setup-system.ts';
-import { step } from '@better-effect/zf-harness-contract/otel';
+import { readPrior, step } from '@better-effect/zf-harness-contract/otel';
 import type { OtelTarget } from '@better-effect/zf-harness-contract/otel';
 import { SetupError } from './errors.ts';
 import {
@@ -125,6 +125,7 @@ export function setupOtel(
       system: SETUP_SYSTEM,
     };
     const wanted = orderWithout(order, skipsOf(args));
+    if (mode !== 'check') await ctx.use(readPrior(setup));
     if (mode === 'install') await ctx.use(install(setup, wanted));
     else if (mode === 'check') await ctx.use(check(setup, wanted));
     else if (mode === 'uninstall') await ctx.use(uninstall(setup, order));

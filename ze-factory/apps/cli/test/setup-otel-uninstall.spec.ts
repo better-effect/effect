@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { env } from 'node:process';
@@ -229,6 +237,28 @@ describe('[setup-otel-uninstall] uninstall removes key by key and gives back the
       write(codex, good);
       expect(setup(['--uninstall'])).toContain('The settings were removed key by key');
       expect(readFileSync(codex, 'utf8').trim()).toBe(CODEX.trim());
+    },
+    TIMEOUT,
+  );
+
+  it(
+    '[SOU-06] a record of the saved values that does not parse stops the install and the uninstall before the collector or a config changes, and the check says that a Codex block with no closing marker is damaged',
+    () => {
+      setup([]);
+      const { codex } = files();
+      const record = path.join(base, 'prior.json');
+      const installed = readFileSync(codex, 'utf8');
+      const collector = path.join(base, 'bin/otelcol-contrib');
+      write(record, '{');
+      for (const mode of [['--uninstall'], []]) {
+        setup(mode);
+        expect(readFileSync(codex, 'utf8')).toBe(installed);
+        expect(readFileSync(record, 'utf8')).toBe('{');
+        expect(existsSync(collector)).toBe(true);
+      }
+      const closing = markerLines(codex).at(-1) ?? '';
+      write(codex, installed.replace(`${closing}\n`, ''));
+      expect(setup(['--check'])).toContain('our block is missing or damaged');
     },
     TIMEOUT,
   );

@@ -49,6 +49,7 @@ export {
   mergeFile,
   mergeIfPresent,
   readDoc,
+  readPrior,
   rememberAbsent,
   restoreText,
   sameText,

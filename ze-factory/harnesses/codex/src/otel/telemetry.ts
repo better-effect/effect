@@ -6,6 +6,7 @@ import {
   hasTool,
   installedTarget,
   lostMarkers,
+  markerProblem,
   parseToml,
   rewriteRefusal,
   rememberAbsent,
@@ -63,7 +64,7 @@ function check(setup: OtelSetup): Op<void, SetupError> {
     const text = valueOf(setup.system.readText(file)) ?? '';
     const parsed = parseToml(text);
     if (parsed.kind === 'failure') setup.report.fail(`${NAME} (${file}: ${parsed.error.message})`);
-    else if (hasBlock(text) && codexTelemetryKept(text))
+    else if (hasBlock(text) && markerProblem(text) === undefined && codexTelemetryKept(text))
       setup.report.pass(`${NAME} (${file}, one [otel] table)`);
     else setup.report.fail(`${NAME} (${file}: our block is missing or damaged)`);
   });
