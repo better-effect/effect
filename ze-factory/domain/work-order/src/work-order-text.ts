@@ -11,6 +11,7 @@ import type { StatePack } from '@better-effect/zf-process-rules';
 import { PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
 import { DATA_RULE } from './order-rules.ts';
 import { markerLines } from './marker-lines.ts';
+import { pointerLines } from './pointer-lines.ts';
 import { TEST_REPORT_FILE } from './test-report.ts';
 import { threadLines } from './thread-lines.ts';
 
@@ -352,6 +353,7 @@ export function renderOrder(order: WorkOrder, pack?: StatePack): string {
           ]),
       ...measureLines(order),
     ],
+    pointerLines(order),
     ['', '## Rules', '', ...order.rules.map((rule, at) => `${String(at + 1)}. ${rule}`)],
     ['', ...answerLines(order)],
   ];

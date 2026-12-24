@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
-import type { WorkOrder, WorkState } from '@better-effect/zf-model';
+import type { OrderPointer, WorkOrder, WorkState } from '@better-effect/zf-model';
 import { allowedEffectsOf, packLines } from '@better-effect/zf-process-rules';
 import type { StatePack } from '@better-effect/zf-process-rules';
 import { sampleOrder } from '@better-effect/zf-testkit';
@@ -21,10 +21,19 @@ const PACK: StatePack = {
   sources: [{ path: 'process/routes/entry.md', digest: 'd'.repeat(64) }],
 };
 
+const POINTERS: readonly OrderPointer[] = [
+  { path: 'packages/a/src/x.ts', from: 'diff', ranges: ['4-9'], spec: 'packages/a/test/x.spec.ts' },
+  { path: 'packages/a/src/new.ts', from: 'issue', ranges: [], note: 'no such file yet' },
+];
+
+const READ_STATES: readonly WorkState[] = ['plan', 'plan-review', 'decide'];
+const CODE_STATES: readonly WorkState[] = ['red', 'green'];
+
 function orderFor(state: WorkState, patch: Partial<WorkOrder> = {}): WorkOrder {
-  const reads = state === 'plan' || state === 'plan-review' || state === 'decide';
+  const reads = READ_STATES.includes(state);
+  const bare = reads || state === 'merge';
   const base = sampleOrder();
-  const worktree = reads || state === 'merge' ? null : base.worktree;
+  const worktree = bare ? null : base.worktree;
   const allowedEffects = allowedEffectsOf(state);
   return sampleOrder({
     state,
@@ -36,11 +45,12 @@ function orderFor(state: WorkState, patch: Partial<WorkOrder> = {}): WorkOrder {
     originMain: base.mainSha,
     markerRows: [{ key: 'question', text: '`QUESTION`.' }],
     pack: PACK.sources,
+    ...(bare ? {} : { pointers: POINTERS }),
     rules: orderRulesOf(
       worktree?.path ?? null,
       [],
       orderKindOf({ worktree, allowedEffects }),
-      state === 'red' || state === 'green',
+      CODE_STATES.includes(state),
     ),
     ...patch,
   });

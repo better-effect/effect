@@ -55,6 +55,16 @@ The runner reads the tracker before it writes the order, and it saves each read 
 - Any other file (not a JSON file) over the bound ends with a last line `[cut: <n> more bytes; <where to read the rest>]`, and its entry in the order says `cut`. A failed log keeps its last 400 lines and cuts each line at 2000 characters. `linked-issues.json` cuts each title and marker line at 300 characters.
 - When a read of `pr-threads.json` or `body-history.json` fails, the file holds the class and the message in `error`, the list is `null`, and the run goes on. This is the rule of `next-question.json`.
 
+## The code pointers in the order
+
+The part "Where to look in the code" names the files of the work, so the model does not search for them. Code: `ze-factory/domain/work-order/src/code-pointers.ts` and `pointer-lines.ts`. The optional field `pointers` of `work-order.json` holds the same list.
+
+- From `diff.patch`: each file of the branch with the lines of its hunks after the change, at most 6 ranges for a file.
+- From the issue body, which holds the plan: each file name in backticks, with its line range when the text gives one. A short name becomes the full path with the list of the tracked files. A name with 2 or 3 matches gives each of them. A name with more matches is left out, or it says how many files end so. A path that does not exist in that tree says so. A name with `..` and an absolute path are dropped.
+- A source file also names its spec, when that file exists. The list holds at most 30 files, those of the diff first.
+- When git cannot list the files, a path of the issue stands with the note that nobody checked it. A pointer never stops an order. The states merge and decide have no pointers.
+- The part ends with three rules for a search: open a listed path directly, read a range of a large file, and ask for file names before the lines.
+
 ## The steps in the order
 
 The first part of an order copies the process files of its entry, so the model opens none of them. Code: `statePackOf` in `ze-factory/domain/process-rules/src/state-pack.ts`, `readPackDocs` in `pack-docs.ts`, `orderStepsOf` in `ze-factory/domain/work-order/src/order-pack.ts`.

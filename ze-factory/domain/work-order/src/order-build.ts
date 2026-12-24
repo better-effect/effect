@@ -6,6 +6,7 @@ import type {
   OrderEntry,
   OrderFacts,
   OrderInput,
+  OrderPointer,
   QueueState,
   WorkOrder,
   StateError,
@@ -93,6 +94,7 @@ export interface OrderParts {
   readonly inputs: readonly OrderInput[];
   readonly originMain?: string | undefined;
   readonly pack?: StatePack | undefined;
+  readonly pointers?: readonly OrderPointer[];
   readonly codes?: CodeLookup;
 }
 
@@ -145,15 +147,16 @@ function factsOf(parts: OrderParts): OrderFacts {
   };
 }
 
-type Supplied = Pick<WorkOrder, 'originMain' | 'markerRows' | 'pack'>;
+type Supplied = Pick<WorkOrder, 'originMain' | 'markerRows' | 'pack' | 'pointers'>;
 
 function suppliedOf(parts: OrderParts): Supplied {
-  const { originMain, context, claimed, pack, codes = () => undefined } = parts;
+  const { originMain, context, claimed, pack, pointers = [], codes = () => undefined } = parts;
   const { markerRows } = context;
   return {
     ...(originMain === undefined ? {} : { originMain }),
     ...(markerRows === undefined ? {} : { markerRows: markerRowsOf(claimed, markerRows, codes) }),
     ...(pack === undefined ? {} : { pack: pack.sources }),
+    ...(pointers.length === 0 ? {} : { pointers }),
   };
 }
 

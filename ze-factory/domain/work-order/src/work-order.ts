@@ -2,10 +2,16 @@ import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
-import type { ItemSnapshot, OrderInput, QueueState, StateError } from '@better-effect/zf-model';
+import type {
+  ItemSnapshot,
+  OrderInput,
+  OrderPointer,
+  QueueState,
+  StateError,
+} from '@better-effect/zf-model';
 import { collectInputs } from './inputs-collect.ts';
 import { questionCacheOf } from './next-question.ts';
-import { INPUTS_FOLDER, writeInputs } from './inputs.ts';
+import { DIFF_FILE, INPUTS_FOLDER, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import { MEASURE_STATES } from './measure-kit.ts';
 import { REPORT_STATES, reportedInputs } from './order-reports.ts';
@@ -29,6 +35,7 @@ import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
 import { prepareFaultFile } from './prepare-fault.ts';
 import { snapshotOf } from './order-snapshot.ts';
+import { codePointers } from './code-pointers.ts';
 import { orderStepsOf } from './order-pack.ts';
 import type { OrderSteps } from './order-pack.ts';
 import { writeOrder } from './order-write.ts';
@@ -140,7 +147,11 @@ function measuredOf(
 }
 
 type Inputs =
-  | { readonly kind: 'ready'; readonly inputs: readonly OrderInput[] }
+  | {
+      readonly kind: 'ready';
+      readonly inputs: readonly OrderInput[];
+      readonly pointers: readonly OrderPointer[];
+    }
   | { readonly kind: 'end'; readonly end: Prepared };
 
 function resumedFile(text: string): InputFile {
@@ -172,6 +183,19 @@ function collectOf(context: PrepareContext, input: Collecting): Collect {
   });
 }
 
+function pointersOf(
+  context: PrepareContext,
+  input: Finish,
+  list: readonly InputFile[],
+): Op<readonly OrderPointer[]> {
+  return codePointers(context.git, {
+    state: input.claimed.state,
+    tree: input.tree.worktree?.record.path ?? context.mainClone,
+    patch: list.find((file) => file.name === DIFF_FILE)?.text ?? '',
+    body: input.snapshot.issue.body,
+  });
+}
+
 function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError> {
   const { claimed, tree } = input;
   const record = tree.worktree?.record;
@@ -192,7 +216,8 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
     if (measured.kind === 'unwritable') {
       return { kind: 'end', end: failed('run-folder-unwritable', measured.detail, record) };
     }
-    return { kind: 'ready', inputs: [...written.value, ...measured.refs] };
+    const pointers = await ctx.use(pointersOf(context, input, list));
+    return { kind: 'ready', inputs: [...written.value, ...measured.refs], pointers };
   });
 }
 
@@ -216,6 +241,7 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
       entry: route.entry,
       worktree,
       inputs: ready.inputs,
+      pointers: ready.pointers,
     });
     const problems = orderProblems(order);
     if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);

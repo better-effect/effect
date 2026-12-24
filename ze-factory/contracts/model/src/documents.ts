@@ -137,6 +137,13 @@ export interface OrderMarkerRow {
   readonly key: string;
   readonly text: string;
 }
+export interface OrderPointer {
+  readonly path: string;
+  readonly from: 'diff' | 'issue';
+  readonly ranges: readonly string[];
+  readonly spec?: string;
+  readonly note?: string;
+}
 export interface OrderPackSource {
   readonly path: string;
   readonly digest: string;
@@ -200,6 +207,7 @@ export interface WorkOrder {
   readonly originMain?: string;
   readonly markerRows?: readonly OrderMarkerRow[];
   readonly pack?: readonly OrderPackSource[];
+  readonly pointers?: readonly OrderPointer[];
   readonly issue: { readonly number: number; readonly title: string; readonly url: string };
   readonly state: WorkState;
   readonly round: number | null;

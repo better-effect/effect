@@ -64,6 +64,7 @@ export interface InputFacts {
   readonly branch?: BranchFacts | undefined;
 }
 export const INPUTS_FOLDER = 'inputs';
+export const DIFF_FILE = 'diff.patch';
 const JSON_INDENT = 2;
 const ISSUE_COMMENTS_WHAT = `Every comment of the issue, oldest first, with the trust of its author.`;
 const CLAIM_KEYS: readonly string[] = Object.freeze(['claim', 'released']);
@@ -199,7 +200,7 @@ function diffFiles(diff: DiffRead | undefined): readonly InputFile[] {
   const what = 'The change of the branch against main, and its file list.';
   return diff.kind === 'diff'
     ? [
-        file('diff.patch', what, diff.patch),
+        file(DIFF_FILE, what, diff.patch),
         file('files-changed.txt', what, `${diff.files.join('\n')}\n`),
       ]
     : [file('files-changed.txt', what, `not readable: ${diff.text}\n`)];
@@ -288,7 +289,7 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
 }
 
 function whereOf(name: string): string {
-  if (name === 'diff.patch' || name === 'files-changed.txt') {
+  if (name === DIFF_FILE || name === 'files-changed.txt') {
     return 'read the rest in a scratch worktree with git diff';
   }
   if (name.startsWith('failed-logs/')) return 'open the link of the check in pr-checks.json';

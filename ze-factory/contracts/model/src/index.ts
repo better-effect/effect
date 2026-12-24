@@ -210,6 +210,7 @@ export type {
   OrderInput,
   OrderMarkerRow,
   OrderPackSource,
+  OrderPointer,
   PullCheck,
   PullSnapshot,
   GroupRun,
