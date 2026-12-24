@@ -112,6 +112,8 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/changed-lint*",
+        "{projectRoot}/scripts/doc-pages-model.ts",
+        "{projectRoot}/scripts/doc-pages-render.ts",
         "{projectRoot}/scripts/pr-size*.ts",
         "{projectRoot}/scripts/sweep-error.ts",
         "{projectRoot}/scripts/test/changed-lint*",
