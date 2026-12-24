@@ -87,7 +87,7 @@ function ownDecision(cls: NodeRecord): Flag | undefined {
   return undefined;
 }
 
-function messageIdOf(flag: Flag | undefined, name: string): string | undefined {
+function messageKeyOf(flag: Flag | undefined, name: string): string | undefined {
   if (flag === 'undeclared') return 'transientUndeclared';
   return flag === 'transient' && isDeadlockName(name) ? 'transientDeadlock' : undefined;
 }
@@ -138,7 +138,7 @@ function createTransientFlag(context: Context) {
   function reportTarget(target: Target): void {
     const key = nodeKey(target.at);
     if (reported.has(key)) return;
-    const messageId = messageIdOf(flagOf(target.subject, new Set()), target.name);
+    const messageId = messageKeyOf(flagOf(target.subject, new Set()), target.name);
     if (messageId === undefined) return;
     reported.add(key);
     context.report({ node: asNode(target.at), messageId, data: { name: target.name } });
