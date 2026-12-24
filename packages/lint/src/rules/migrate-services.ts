@@ -1,4 +1,4 @@
-import type { Fixer, Node, SourceCode } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf, nodesOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -9,7 +9,7 @@ import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
-import { factoryConstants, isStaticLayerMember } from './migrate-services/factory.ts';
+import { classRewrite } from './migrate-services/class-rewrite.ts';
 import {
   copiedParts,
   entryText,
@@ -29,19 +29,13 @@ import {
 } from './migrate-services/layer-maps.ts';
 import { importedRuntimeFix, managedRuntimeFix } from './migrate-services/managed-runtime.ts';
 import type { PlainDeps } from './migrate-services/layers.ts';
-import {
-  declarationText,
-  genericTagReplacement,
-  readServiceClass,
-} from './migrate-services/service-class.ts';
-import type { ServiceClass } from './migrate-services/service-class.ts';
+import { genericTagReplacement, readServiceClass } from './migrate-services/service-class.ts';
 import { layerTypeIsDeps, layerValueIsDeps } from './migrate-services/provided-deps.ts';
 import { staticFixes, staticHintsOf } from './migrate-services/statics.ts';
 import type { StaticHints } from './migrate-services/statics.ts';
 import { layerTypeFix, serviceDepsFix, typeArgCount } from './migrate-services/types.ts';
 import { unusedTypeParamsEdit } from './migrate-services/type-params.ts';
 import { messagesOf } from '../catalogue.ts';
-import { depKey } from '../kit/names.ts';
 import {
   asFunction,
   bodyReplacement,
@@ -49,7 +43,7 @@ import {
   isParameterAnnotation,
   returnedExpression,
 } from './migrate-services/returns.ts';
-import { childOf, isProgramNode } from '../kit/node-guards.ts';
+import { isProgramNode } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type Options = readonly [
@@ -70,45 +64,6 @@ const DEFAULT_OPTIONS: Options = Object.freeze([
     clockRuntimeExports: Object.freeze([]),
   }),
 ]);
-
-interface ClassRewrite {
-  readonly messageId: 'autoServiceInterface' | 'autoServiceFactory';
-  readonly text: string;
-}
-
-function isUnrewritableClass(
-  record: NodeRecord,
-  service: ServiceClass,
-  members: readonly NodeRecord[],
-): boolean {
-  const implemented = record['implements'];
-  if (Array.isArray(implemented) && implemented.length > 0) return true;
-  return service.kind === 'reference' && (service.defaultValue === undefined || members.length > 0);
-}
-
-function classRewrite(
-  sourceCode: SourceCode,
-  record: NodeRecord,
-  service: ServiceClass,
-  name: string,
-  bindings: Bindings,
-): ClassRewrite | undefined {
-  const members = nodesOf(childOf(record, 'body')?.['body']);
-  const declaration =
-    service.shape === undefined ? undefined : declarationText(sourceCode, record, service.shape);
-  if (declaration === undefined || isUnrewritableClass(record, service, members)) return undefined;
-  if (service.kind === 'reference' && service.defaultValue !== undefined) {
-    const entry = `export const ${depKey(name)}Default = { ${depKey(name)}: ${sourceCode.getText(asNode(service.defaultValue))} };`;
-    return { messageId: 'autoServiceInterface', text: `${declaration}\n${entry}` };
-  }
-  if (members.length === 0) return { messageId: 'autoServiceInterface', text: declaration };
-  const factories = members.every((member) => isStaticLayerMember(member, bindings))
-    ? factoryConstants(sourceCode, name, members, bindings)
-    : undefined;
-  return factories === undefined
-    ? undefined
-    : { messageId: 'autoServiceFactory', text: `${declaration}\n${factories}` };
-}
 
 export const migrateServicesRule: YagniRule = Object.freeze(
   defineYagniRule({
