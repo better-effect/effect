@@ -7,14 +7,14 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (op)',
     code: 'export const x = op(input);',
-    errors: [report('autoAddImport', { name: 'op', source: '@better-effect/core' })],
-    output: "import { op } from '@better-effect/core';\nexport const x = op(input);",
+    errors: [report('autoAddImport', { name: 'op', source: '@better-effect/kit/core' })],
+    output: "import { op } from '@better-effect/kit/core';\nexport const x = op(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (run)',
     code: 'export const x = run(input);',
-    errors: [report('autoAddImport', { name: 'run', source: '@better-effect/core' })],
-    output: "import { run } from '@better-effect/core';\nexport const x = run(input);",
+    errors: [report('autoAddImport', { name: 'run', source: '@better-effect/kit/core' })],
+    output: "import { run } from '@better-effect/kit/core';\nexport const x = run(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (airlock)',
@@ -22,16 +22,16 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'airlock',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import { airlock } from '@better-effect/core';\nexport const x = airlock(input);",
+    output: "import { airlock } from '@better-effect/kit/core';\nexport const x = airlock(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (map)',
     code: 'export const x = map(input);',
-    errors: [report('autoAddImport', { name: 'map', source: '@better-effect/core' })],
-    output: "import { map } from '@better-effect/core';\nexport const x = map(input);",
+    errors: [report('autoAddImport', { name: 'map', source: '@better-effect/kit/core' })],
+    output: "import { map } from '@better-effect/kit/core';\nexport const x = map(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (mapError)',
@@ -39,16 +39,17 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'mapError',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import { mapError } from '@better-effect/core';\nexport const x = mapError(input);",
+    output:
+      "import { mapError } from '@better-effect/kit/core';\nexport const x = mapError(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (tap)',
     code: 'export const x = tap(input);',
-    errors: [report('autoAddImport', { name: 'tap', source: '@better-effect/core' })],
-    output: "import { tap } from '@better-effect/core';\nexport const x = tap(input);",
+    errors: [report('autoAddImport', { name: 'tap', source: '@better-effect/kit/core' })],
+    output: "import { tap } from '@better-effect/kit/core';\nexport const x = tap(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (orElse)',
@@ -56,10 +57,10 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'orElse',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import { orElse } from '@better-effect/core';\nexport const x = orElse(input);",
+    output: "import { orElse } from '@better-effect/kit/core';\nexport const x = orElse(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (recover)',
@@ -67,10 +68,10 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'recover',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import { recover } from '@better-effect/core';\nexport const x = recover(input);",
+    output: "import { recover } from '@better-effect/kit/core';\nexport const x = recover(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (provide)',
@@ -78,10 +79,10 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'provide',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import { provide } from '@better-effect/core';\nexport const x = provide(input);",
+    output: "import { provide } from '@better-effect/kit/core';\nexport const x = provide(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (settle)',
@@ -89,10 +90,10 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'settle',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import { settle } from '@better-effect/core';\nexport const x = settle(input);",
+    output: "import { settle } from '@better-effect/kit/core';\nexport const x = settle(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (idempotent)',
@@ -100,11 +101,11 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'idempotent',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
     output:
-      "import { idempotent } from '@better-effect/core';\nexport const x = idempotent(input);",
+      "import { idempotent } from '@better-effect/kit/core';\nexport const x = idempotent(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (asResult)',
@@ -112,10 +113,11 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'asResult',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import { asResult } from '@better-effect/core';\nexport const x = asResult(input);",
+    output:
+      "import { asResult } from '@better-effect/kit/core';\nexport const x = asResult(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (shield)',
@@ -123,22 +125,22 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'shield',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import { shield } from '@better-effect/core';\nexport const x = shield(input);",
+    output: "import { shield } from '@better-effect/kit/core';\nexport const x = shield(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (scope)',
     code: 'export const x = scope(input);',
-    errors: [report('autoAddImport', { name: 'scope', source: '@better-effect/core' })],
-    output: "import { scope } from '@better-effect/core';\nexport const x = scope(input);",
+    errors: [report('autoAddImport', { name: 'scope', source: '@better-effect/kit/core' })],
+    output: "import { scope } from '@better-effect/kit/core';\nexport const x = scope(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (all)',
     code: 'export const x = all(input);',
-    errors: [report('autoAddImport', { name: 'all', source: '@better-effect/core' })],
-    output: "import { all } from '@better-effect/core';\nexport const x = all(input);",
+    errors: [report('autoAddImport', { name: 'all', source: '@better-effect/kit/core' })],
+    output: "import { all } from '@better-effect/kit/core';\nexport const x = all(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (allSettled)',
@@ -146,23 +148,23 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'allSettled',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
     output:
-      "import { allSettled } from '@better-effect/core';\nexport const x = allSettled(input);",
+      "import { allSettled } from '@better-effect/kit/core';\nexport const x = allSettled(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (race)',
     code: 'export const x = race(input);',
-    errors: [report('autoAddImport', { name: 'race', source: '@better-effect/core' })],
-    output: "import { race } from '@better-effect/core';\nexport const x = race(input);",
+    errors: [report('autoAddImport', { name: 'race', source: '@better-effect/kit/core' })],
+    output: "import { race } from '@better-effect/kit/core';\nexport const x = race(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (any)',
     code: 'export const x = any(input);',
-    errors: [report('autoAddImport', { name: 'any', source: '@better-effect/core' })],
-    output: "import { any } from '@better-effect/core';\nexport const x = any(input);",
+    errors: [report('autoAddImport', { name: 'any', source: '@better-effect/kit/core' })],
+    output: "import { any } from '@better-effect/kit/core';\nexport const x = any(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (timeout)',
@@ -170,10 +172,10 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'timeout',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import { timeout } from '@better-effect/core';\nexport const x = timeout(input);",
+    output: "import { timeout } from '@better-effect/kit/core';\nexport const x = timeout(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (resource)',
@@ -181,22 +183,23 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'resource',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import { resource } from '@better-effect/core';\nexport const x = resource(input);",
+    output:
+      "import { resource } from '@better-effect/kit/core';\nexport const x = resource(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (ok)',
     code: 'export const x = ok(input);',
-    errors: [report('autoAddImport', { name: 'ok', source: '@better-effect/core' })],
-    output: "import { ok } from '@better-effect/core';\nexport const x = ok(input);",
+    errors: [report('autoAddImport', { name: 'ok', source: '@better-effect/kit/core' })],
+    output: "import { ok } from '@better-effect/kit/core';\nexport const x = ok(input);",
   },
   {
     name: '[migrate-imports] a core function name with no binding is imported from the core package (err)',
     code: 'export const x = err(input);',
-    errors: [report('autoAddImport', { name: 'err', source: '@better-effect/core' })],
-    output: "import { err } from '@better-effect/core';\nexport const x = err(input);",
+    errors: [report('autoAddImport', { name: 'err', source: '@better-effect/kit/core' })],
+    output: "import { err } from '@better-effect/kit/core';\nexport const x = err(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (retry)',
@@ -204,10 +207,10 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'retry',
-        source: '@better-effect/schedule',
+        source: '@better-effect/kit/schedule',
       }),
     ],
-    output: "import { retry } from '@better-effect/schedule';\nexport const x = retry(input);",
+    output: "import { retry } from '@better-effect/kit/schedule';\nexport const x = retry(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (repeat)',
@@ -215,10 +218,11 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'repeat',
-        source: '@better-effect/schedule',
+        source: '@better-effect/kit/schedule',
       }),
     ],
-    output: "import { repeat } from '@better-effect/schedule';\nexport const x = repeat(input);",
+    output:
+      "import { repeat } from '@better-effect/kit/schedule';\nexport const x = repeat(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (exponential)',
@@ -226,23 +230,23 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'exponential',
-        source: '@better-effect/schedule',
+        source: '@better-effect/kit/schedule',
       }),
     ],
     output:
-      "import { exponential } from '@better-effect/schedule';\nexport const x = exponential(input);",
+      "import { exponential } from '@better-effect/kit/schedule';\nexport const x = exponential(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (memo)',
     code: 'export const x = memo(input);',
-    errors: [report('autoAddImport', { name: 'memo', source: '@better-effect/cache' })],
-    output: "import { memo } from '@better-effect/cache';\nexport const x = memo(input);",
+    errors: [report('autoAddImport', { name: 'memo', source: '@better-effect/kit/cache' })],
+    output: "import { memo } from '@better-effect/kit/cache';\nexport const x = memo(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (wire)',
     code: 'export const x = wire(input);',
-    errors: [report('autoAddImport', { name: 'wire', source: '@better-effect/wire' })],
-    output: "import { wire } from '@better-effect/wire';\nexport const x = wire(input);",
+    errors: [report('autoAddImport', { name: 'wire', source: '@better-effect/kit/wire' })],
+    output: "import { wire } from '@better-effect/kit/wire';\nexport const x = wire(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (fakeClock)',
@@ -250,10 +254,11 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'fakeClock',
-        source: '@better-effect/test',
+        source: '@better-effect/kit/test',
       }),
     ],
-    output: "import { fakeClock } from '@better-effect/test';\nexport const x = fakeClock(input);",
+    output:
+      "import { fakeClock } from '@better-effect/kit/test';\nexport const x = fakeClock(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (fakeDeps)',
@@ -261,10 +266,11 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'fakeDeps',
-        source: '@better-effect/test',
+        source: '@better-effect/kit/test',
       }),
     ],
-    output: "import { fakeDeps } from '@better-effect/test';\nexport const x = fakeDeps(input);",
+    output:
+      "import { fakeDeps } from '@better-effect/kit/test';\nexport const x = fakeDeps(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (expectOk)',
@@ -272,10 +278,11 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'expectOk',
-        source: '@better-effect/test',
+        source: '@better-effect/kit/test',
       }),
     ],
-    output: "import { expectOk } from '@better-effect/test';\nexport const x = expectOk(input);",
+    output:
+      "import { expectOk } from '@better-effect/kit/test';\nexport const x = expectOk(input);",
   },
   {
     name: '[migrate-imports] a function name of another package is imported from that package (expectFailure)',
@@ -283,11 +290,11 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'expectFailure',
-        source: '@better-effect/test',
+        source: '@better-effect/kit/test',
       }),
     ],
     output:
-      "import { expectFailure } from '@better-effect/test';\nexport const x = expectFailure(input);",
+      "import { expectFailure } from '@better-effect/kit/test';\nexport const x = expectFailure(input);",
   },
 ];
 

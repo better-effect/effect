@@ -119,7 +119,7 @@ describe('the public surface of the cli', () => {
     expect(llmsGuide).not.toContain('5 a harness gate was exceeded (only with --gate)');
   });
 
-  it('[AC9][regression] upgrade with no flags keeps the options its defaults gave', () => {
+  it('[AC9] upgrade with no flags keeps the options its defaults gave', () => {
     const parsed = parseUpgradeArgs([]);
 
     expect(parsed.ok).toBe(true);
@@ -127,7 +127,7 @@ describe('the public surface of the cli', () => {
       install: true,
       bench: true,
       reportDir: 'be-migration',
-      importStyle: 'packages',
+      importStyle: 'kit',
       timeout: 'wait-for-cleanup',
       airlockTransient: 'preserve',
       allowNodeMismatch: false,

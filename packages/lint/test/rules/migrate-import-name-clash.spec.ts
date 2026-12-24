@@ -6,6 +6,7 @@ import { migrateRunRule } from '../../src/rules/migrate-run.ts';
 
 const EFFECT = "import { Effect } from 'effect';";
 const CORE = "import { run as runOp } from '@better-effect/core';";
+const KIT_CORE = "import { run as runOp } from '@better-effect/kit/core';";
 const lines = (...rows: string[]): string => rows.join('\n');
 const FILENAME = 'src/sample.ts';
 
@@ -100,8 +101,8 @@ const importsInvalid: InvalidCase[] = [
   {
     name: '[T-1337] the alias is imported as the name it stands for',
     code: lines('const run = (n: number) => n;', 'export const out = runOp(p(1), {});'),
-    errors: [report('autoAddImport', { name: 'run as runOp', source: '@better-effect/core' })],
-    output: lines(CORE, 'const run = (n: number) => n;', 'export const out = runOp(p(1), {});'),
+    errors: [report('autoAddImport', { name: 'run as runOp', source: '@better-effect/kit/core' })],
+    output: lines(KIT_CORE, 'const run = (n: number) => n;', 'export const out = runOp(p(1), {});'),
     filename: FILENAME,
   },
   {
@@ -125,9 +126,9 @@ const importsInvalid: InvalidCase[] = [
   {
     name: '[T-1337] a counted alias is imported as the same name',
     code: lines('const run = 1;', 'export const out = runOp2(p, {});'),
-    errors: [report('autoAddImport', { name: 'run as runOp2', source: '@better-effect/core' })],
+    errors: [report('autoAddImport', { name: 'run as runOp2', source: '@better-effect/kit/core' })],
     output: lines(
-      "import { run as runOp2 } from '@better-effect/core';",
+      "import { run as runOp2 } from '@better-effect/kit/core';",
       'const run = 1;',
       'export const out = runOp2(p, {});',
     ),

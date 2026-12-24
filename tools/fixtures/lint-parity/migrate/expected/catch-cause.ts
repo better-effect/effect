@@ -1,5 +1,5 @@
-import type { Op } from '@better-effect/core';
-import { causeOf, op, settle } from '@better-effect/core';
+import type { Op } from '@better-effect/kit/core';
+import { causeOf, op, settle } from '@better-effect/kit/core';
 
 declare const write: Op<void, Error>;
 declare const report: (error: unknown) => void;

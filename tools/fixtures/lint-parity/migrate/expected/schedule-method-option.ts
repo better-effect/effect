@@ -1,4 +1,4 @@
-import { retry } from '@better-effect/schedule';
+import { retry } from '@better-effect/kit/schedule';
 declare const x: unknown;
 declare const fn: () => number;
 

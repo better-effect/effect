@@ -312,7 +312,11 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     const imported = [...kit.matchAll(/from '([^']+)'/gu)]
       .map((match) => match[1] ?? '')
       .toSorted();
-    expect([...new Set(imported)]).toEqual(['@better-effect/kit', 'node:fs/promises', 'node:path']);
+    expect([...new Set(imported)]).toEqual([
+      '@better-effect/kit/core',
+      'node:fs/promises',
+      'node:path',
+    ]);
   });
 
   it('[FS-03] a text file is read', TIMEOUT, async () => {

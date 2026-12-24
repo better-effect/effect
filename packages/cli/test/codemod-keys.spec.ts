@@ -132,7 +132,9 @@ describe('codemod', () => {
       for (const file of ['src/a.ts', 'src/b.ts']) {
         const text = await readFileText(dir, file);
         expect(text).toMatch(/retry\(idempotent\(timeout\(fetchRow, [\d_]+\)\), \{ times: 2,/);
-        expect(text).toMatch(/import \{[^}]*\bidempotent\b[^}]*\} from '@better-effect\/core'/);
+        expect(text).toMatch(
+          /import \{[^}]*\bidempotent\b[^}]*\} from '@better-effect\/kit\/core'/,
+        );
       }
       const plain = await readFileText(dir, 'src/c.ts');
       expect(plain).toContain('retry(fetchRow, { times: 2,');

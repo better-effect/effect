@@ -42,7 +42,7 @@ describe('codemod clock import', () => {
       expect(text).toContain('now()');
       expect(text).not.toContain('Clock');
       expect(text).not.toContain('Effect');
-      expect(text).toContain("import { op } from '@better-effect/core';");
+      expect(text).toContain("import { op } from '@better-effect/kit/core';");
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -64,7 +64,7 @@ describe('codemod clock import', () => {
     async () => {
       const { errors, text } = await convert(TYPE_USE);
       expect(errors).toStrictEqual([]);
-      expect(text).toContain("import type { Clock } from '@better-effect/core';");
+      expect(text).toContain("import type { Clock } from '@better-effect/kit/core';");
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

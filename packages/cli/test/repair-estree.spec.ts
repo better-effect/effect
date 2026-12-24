@@ -5,19 +5,16 @@ import { callSpecOf } from '@better-effect/lint';
 import type { NodeRecord } from '@better-effect/lint';
 import { coreCalleeOfFile, estreeView } from '../src/repair-estree.ts';
 import type { EstreeView } from '../src/repair-estree.ts';
+import { parseSource } from './support/parse-source.ts';
 
 const UNSUPPORTED = { type: 'Unsupported' };
 const SPREAD = { type: 'SpreadElement' };
-
-function parse(source: string): ts.SourceFile {
-  return ts.createSourceFile('a.ts', source, ts.ScriptTarget.Latest, true);
-}
 
 function useArgument(source: string): {
   readonly arg: ts.Expression;
   readonly file: ts.SourceFile;
 } {
-  const file = parse(source);
+  const file = parseSource(source);
   let arg: ts.Expression | undefined;
   const visit = (node: ts.Node): void => {
     if (
@@ -164,10 +161,10 @@ describe('estreeView: shapes the converter handles', () => {
 describe('coreCalleeOfFile: core callees by their import binding', () => {
   it('[T-1373] a named core import resolves to its export, aliased or not (valid)', () => {
     const coreOf = coreCalleeOfFile(
-      parse(
+      parseSource(
         [
           "import { all, recover as rescue } from '@better-effect/core';",
-          "import { race } from '@better-effect/kit';",
+          "import { race } from '@better-effect/kit/core';",
           "import { 'any' as first } from '@better-effect/core';",
         ].join('\n'),
       ),
@@ -255,7 +252,7 @@ describe('repair-estree: invalid input', () => {
       "import '@better-effect/core';",
     ];
     for (const source of lookAlikes) {
-      expect(coreCalleeOfFile(parse(source))(id('all'))).toBeUndefined();
+      expect(coreCalleeOfFile(parseSource(source))(id('all'))).toBeUndefined();
     }
 
     const { arg, file } = useArgument(
@@ -268,7 +265,7 @@ describe('repair-estree: invalid input', () => {
   });
 
   it('[T-1373] a callee that is not a named identifier record resolves to nothing (invalid)', () => {
-    const coreOf = coreCalleeOfFile(parse("import { all } from '@better-effect/core';"));
+    const coreOf = coreCalleeOfFile(parseSource("import { all } from '@better-effect/core';"));
     expect(coreOf(member(id('core'), id('all')))).toBeUndefined();
     expect(coreOf(undefined)).toBeUndefined();
     expect(coreOf(null)).toBeUndefined();
@@ -300,7 +297,7 @@ describe('repair-estree: exceptional input', () => {
   it('[T-1373] a file with no usable import declaration knows no core export (exceptional)', () => {
     const files = ['', 'const all = 1;\nuse(all);', 'import { all } from;\nuse(all);'];
     for (const source of files) {
-      const coreOf = coreCalleeOfFile(parse(source));
+      const coreOf = coreCalleeOfFile(parseSource(source));
       expect(coreOf(id('all'))).toBeUndefined();
       expect(coreOf(id('recover'))).toBeUndefined();
       expect(coreOf(id(''))).toBeUndefined();
@@ -308,7 +305,7 @@ describe('repair-estree: exceptional input', () => {
   });
 
   it('[T-1373] a node that never came from a source text (exceptional)', () => {
-    const view = estreeView(ts.factory.createIdentifier('detached'), parse('use(target);'));
+    const view = estreeView(ts.factory.createIdentifier('detached'), parseSource('use(target);'));
     expect(view.node).toEqual(id('detached'));
     expect(view.text(view.node)).toBe('');
   });

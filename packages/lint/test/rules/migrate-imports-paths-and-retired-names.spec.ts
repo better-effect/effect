@@ -99,7 +99,7 @@ const invalid: InvalidCase[] = [
         name: 'consoleLogger',
         source: './migrated/log.ts',
       }),
-      report('autoAddImport', { name: 'op', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'op', source: '@better-effect/kit/core' }),
       report('autoAddImport', {
         name: 'MigratedLogger',
         source: './migrated/log.ts',
@@ -110,7 +110,7 @@ const invalid: InvalidCase[] = [
       }),
     ],
     output: lines(
-      "import { op } from '@better-effect/core';",
+      "import { op } from '@better-effect/kit/core';",
       "import { parseDurationMs } from './migrated/duration.ts';",
       "import type { MigratedLogger } from './migrated/log.ts';",
       "import { consoleLogger } from './migrated/log.ts';",
@@ -146,10 +146,10 @@ const invalid: InvalidCase[] = [
         name: 'fakeClock',
         source: '@better-effect/kit/test',
       }),
-      report('autoAddImport', { name: 'run', source: '@better-effect/kit' }),
+      report('autoAddImport', { name: 'run', source: '@better-effect/kit/core' }),
     ],
     output: lines(
-      "import { run } from '@better-effect/kit';",
+      "import { run } from '@better-effect/kit/core';",
       "import { retry } from '@better-effect/kit/schedule';",
       "import { memo } from '@better-effect/kit/cache';",
       "import { wire } from '@better-effect/kit/wire';",
@@ -162,8 +162,9 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-imports] the default style keeps separate packages',
+    name: '[migrate-imports] [regression] the option packages keeps separate packages',
     code: 'export const a = retry(op1, { times: 2 });',
+    options: [{ importStyle: 'packages' }],
     errors: [
       report('autoAddImport', {
         name: 'retry',

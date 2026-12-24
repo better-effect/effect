@@ -8,7 +8,7 @@ const DEFAULTS = {
   reportDir: 'be-migration',
   timeout: 'wait-for-cleanup',
   airlockTransient: 'preserve',
-  importStyle: 'packages',
+  importStyle: 'kit',
   allowNodeMismatch: false,
 } as const;
 
@@ -32,7 +32,7 @@ describe('upgrade --polish parsing', () => {
     }
   });
 
-  it('[PO-01][regression] without a polish flag the options hold no polishHarness key', () => {
+  it('[PO-01] without a polish flag the options hold no polishHarness key', () => {
     const parsed = parseUpgradeArgs([]);
     expect(parsed).toStrictEqual({ ok: true, options: DEFAULTS });
     expect(parsed.ok && 'polishHarness' in parsed.options).toBe(false);

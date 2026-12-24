@@ -81,6 +81,11 @@ export async function linkWorkspace(dir: string, names: readonly string[]): Prom
   for (const name of names) {
     await symlink(join(PACKAGES_DIR, name), join(dir, 'node_modules', '@better-effect', name));
   }
+  if (!names.includes('kit')) {
+    const link = join(dir, 'node_modules', '@better-effect', 'kit');
+    await rm(link, { force: true });
+    await symlink(join(PACKAGES_DIR, 'kit'), link);
+  }
 }
 
 export const realPorts: Ports = { exec: nodeExec, fs: nodeFs, git: nodeGit };
@@ -125,12 +130,12 @@ export async function projectInfo(
   const read = await attempt(async (): Promise<unknown> =>
     JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')),
   );
-  const packageJson: Readonly<Record<string, unknown>> =
+  const manifest: Readonly<Record<string, unknown>> =
     read.kind === 'ok' && isRecord(read.value) ? read.value : {};
   return {
     cwd: dir,
     tsconfig: 'tsconfig.json',
-    packageJson,
+    packageJson: manifest,
     bundlerEntries: [],
     importStyle: 'packages',
     extension: '.ts',

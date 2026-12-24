@@ -8,14 +8,14 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (Op)',
     code: 'export type T = Op<X>;',
-    errors: [report('autoAddImport', { name: 'Op', source: '@better-effect/core' })],
-    output: "import type { Op } from '@better-effect/core';\nexport type T = Op<X>;",
+    errors: [report('autoAddImport', { name: 'Op', source: '@better-effect/kit/core' })],
+    output: "import type { Op } from '@better-effect/kit/core';\nexport type T = Op<X>;",
   },
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (AnyOp)',
     code: 'export type T = AnyOp<X>;',
-    errors: [report('autoAddImport', { name: 'AnyOp', source: '@better-effect/core' })],
-    output: "import type { AnyOp } from '@better-effect/core';\nexport type T = AnyOp<X>;",
+    errors: [report('autoAddImport', { name: 'AnyOp', source: '@better-effect/kit/core' })],
+    output: "import type { AnyOp } from '@better-effect/kit/core';\nexport type T = AnyOp<X>;",
   },
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (ValueOf)',
@@ -23,10 +23,10 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'ValueOf',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import type { ValueOf } from '@better-effect/core';\nexport type T = ValueOf<X>;",
+    output: "import type { ValueOf } from '@better-effect/kit/core';\nexport type T = ValueOf<X>;",
   },
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (ErrorOf)',
@@ -34,16 +34,16 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'ErrorOf',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import type { ErrorOf } from '@better-effect/core';\nexport type T = ErrorOf<X>;",
+    output: "import type { ErrorOf } from '@better-effect/kit/core';\nexport type T = ErrorOf<X>;",
   },
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (Deps)',
     code: 'export type T = Deps<X>;',
-    errors: [report('autoAddImport', { name: 'Deps', source: '@better-effect/core' })],
-    output: "import type { Deps } from '@better-effect/core';\nexport type T = Deps<X>;",
+    errors: [report('autoAddImport', { name: 'Deps', source: '@better-effect/kit/core' })],
+    output: "import type { Deps } from '@better-effect/kit/core';\nexport type T = Deps<X>;",
   },
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (Result)',
@@ -51,10 +51,10 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'Result',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
-    output: "import type { Result } from '@better-effect/core';\nexport type T = Result<X>;",
+    output: "import type { Result } from '@better-effect/kit/core';\nexport type T = Result<X>;",
   },
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (RunContext)',
@@ -62,17 +62,17 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'RunContext',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
     output:
-      "import type { RunContext } from '@better-effect/core';\nexport type T = RunContext<X>;",
+      "import type { RunContext } from '@better-effect/kit/core';\nexport type T = RunContext<X>;",
   },
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (Clock)',
     code: 'export type T = Clock<X>;',
-    errors: [report('autoAddImport', { name: 'Clock', source: '@better-effect/core' })],
-    output: "import type { Clock } from '@better-effect/core';\nexport type T = Clock<X>;",
+    errors: [report('autoAddImport', { name: 'Clock', source: '@better-effect/kit/core' })],
+    output: "import type { Clock } from '@better-effect/kit/core';\nexport type T = Clock<X>;",
   },
   {
     name: '[migrate-imports] NamedError, TimeoutLimitError and the release deadline constant are value imports from core',
@@ -84,19 +84,19 @@ const invalid: InvalidCase[] = [
     errors: [
       report('autoAddImport', {
         name: 'NamedError',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
       report('autoAddImport', {
         name: 'TimeoutLimitError',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
       report('autoAddImport', {
         name: 'DEFAULT_RELEASE_DEADLINE_MS',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
     ],
     output: lines(
-      "import { DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError } from '@better-effect/core';",
+      "import { DEFAULT_RELEASE_DEADLINE_MS, NamedError, TimeoutLimitError } from '@better-effect/kit/core';",
       "export class X extends NamedError('X') {}",
       'export const isLate = (e: unknown) => e instanceof TimeoutLimitError;',
       'export const bound = DEFAULT_RELEASE_DEADLINE_MS;',
@@ -113,25 +113,25 @@ const invalid: InvalidCase[] = [
       'export const f = (): Op<number> => job;',
     ),
     errors: [
-      report('autoAddImport', { name: 'op', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'op', source: '@better-effect/kit/core' }),
       report('autoAddImport', {
         name: 'resource',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
       report('autoAddImport', {
         name: 'timeout',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
       report('autoAddImport', {
         name: 'provide',
-        source: '@better-effect/core',
+        source: '@better-effect/kit/core',
       }),
-      report('autoAddImport', { name: 'scope', source: '@better-effect/core' }),
-      report('autoAddImport', { name: 'Op', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'scope', source: '@better-effect/kit/core' }),
+      report('autoAddImport', { name: 'Op', source: '@better-effect/kit/core' }),
     ],
     output: lines(
-      "import type { Op } from '@better-effect/core';",
-      "import { op, provide, resource, scope, timeout } from '@better-effect/core';",
+      "import type { Op } from '@better-effect/kit/core';",
+      "import { op, provide, resource, scope, timeout } from '@better-effect/kit/core';",
       'export const job = op<{ errors: Gone }>()(async ({ use, fail }) => {',
       '  await using r = await use(resource(open, close));',
       '  const v = await use(timeout(provide(step, { r }), 1_000));',

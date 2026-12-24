@@ -209,9 +209,9 @@ describe('migrate output writes named imports only', () => {
 
     expect(fixed(['migrate-imports'], use)).toBe(
       lines(
-        "import { op } from '@better-effect/core';",
-        "import type { ParseError } from '@better-effect/schema';",
-        "import { decode } from '@better-effect/schema';",
+        "import { op } from '@better-effect/kit/core';",
+        "import type { ParseError } from '@better-effect/kit/schema';",
+        "import { decode } from '@better-effect/kit/schema';",
         "import { z } from 'zod/mini';",
         use,
       ),
@@ -226,7 +226,7 @@ describe('migrate output writes named imports only', () => {
     });
   }
 
-  it('[MN-07] [regression] a namespace import of effect/Effect becomes named imports with bare uses', () => {
+  it('[MN-07] a namespace import of effect/Effect becomes named imports with bare uses', () => {
     const code = lines(
       FX,
       'export const a = (x) => Fx.mapError(x, f);',
@@ -235,19 +235,19 @@ describe('migrate output writes named imports only', () => {
 
     expect(fixed(MIGRATE_RULES, code)).toBe(
       lines(
-        "import { mapError, run, unwrap } from '@better-effect/core';",
+        "import { mapError, run, unwrap } from '@better-effect/kit/core';",
         'export const a = (x) => mapError(x, f);',
         'export const b = (p) => run(p, {}).then(unwrap);',
       ),
     );
   });
 
-  it('[MN-08] [regression] a name the file declares is imported under an alias, never as a namespace', () => {
+  it('[MN-08] a name the file declares is imported under an alias, never as a namespace', () => {
     const code = lines(FX, 'const run = 1;', 'export const a = (p) => Fx.runPromise(p);');
 
     expect(fixed(MIGRATE_RULES, code)).toBe(
       lines(
-        "import { run as runOp, unwrap } from '@better-effect/core';",
+        "import { run as runOp, unwrap } from '@better-effect/kit/core';",
         'const run = 1;',
         'export const a = (p) => runOp(p, {}).then(unwrap);',
       ),
