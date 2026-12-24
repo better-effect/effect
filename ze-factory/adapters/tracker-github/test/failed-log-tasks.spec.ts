@@ -1,0 +1,98 @@
+import { describe, expect, it } from '@rstest/core';
+import { failedLogOf } from '../src/failed-log.ts';
+
+const LIMIT = 400;
+
+function row(text: string, job = 'Gates'): string {
+  return `${job}\tRun step\t2026-12-24T03:26:46.4088584Z ${text}`;
+}
+
+function task(mark: '❌' | '✅', name: string, body: readonly string[]): readonly string[] {
+  return [`##[group]${mark} > nx run ${name}`, ...body, '##[endgroup]'];
+}
+
+function noise(count: number, name = 'noise'): readonly string[] {
+  return Array.from({ length: count }, (_, at) => `${name} ${String(at)}`);
+}
+
+function logOf(texts: readonly string[], job?: string): string {
+  return texts.map((text) => row(text, job)).join('\n');
+}
+
+const FORMAT = task('❌', 'tools:format-check', [
+  '> oxfmt --check .',
+  'tools/scripts/changed-lint-pages.ts (0ms)',
+  'Format issues found in above 1 files. Run without `--check` to fix.',
+]);
+
+describe('failed tasks of a CI log: unit tests generated from this BDD description: Given a long log of one job where Nx prints a group for each task, When the log is cut, Then the output of a failed task that stands before the last lines is kept in front of them, with a line that counts what is left out (FLT-01), a failed task in the last lines is not written twice (FLT-02), a long output keeps its first and last lines (FLT-03), each of several failed tasks and each of several jobs keeps its own (FLT-04, FLT-05), a group inside a failed group does not end it (FLT-06), and a group with no end or a passed task changes nothing else (FLT-07)', () => {
+  it('[FLT-01] the output of a failed task far before the end is kept in front of the last lines, within the limit (valid)', () => {
+    const cut = failedLogOf(logOf([...noise(600), ...FORMAT, ...noise(450, 'later')]), LIMIT);
+    const lines = cut.split('\n');
+    expect(lines.slice(0, FORMAT.length)).toStrictEqual(FORMAT.map((text) => row(text)));
+    expect(lines[FORMAT.length]).toMatch(/^\[\d+ lines left out\]$/u);
+    expect(lines.at(-1)).toBe(row('later 449'));
+    expect(lines.length).toBeLessThanOrEqual(LIMIT);
+  });
+
+  it('[FLT-02] a failed task inside the last lines is there one time, and the log is cut as before (valid)', () => {
+    const texts = [...noise(600), ...FORMAT, ...noise(50, 'later')];
+    const cut = failedLogOf(logOf(texts), LIMIT).split('\n');
+    expect(cut).toStrictEqual(texts.slice(-LIMIT).map((text) => row(text)));
+  });
+
+  it('[FLT-03] a long output of a failed task keeps its first lines, its last lines and the count between them (exceptional)', () => {
+    const long = task('❌', 'lint:test', noise(1000, 'case'));
+    const cut = failedLogOf(logOf([...long, ...noise(500, 'later')]), LIMIT).split('\n');
+    expect(cut[0]).toBe(row('##[group]❌ > nx run lint:test'));
+    expect(cut).toContain(row('case 999'));
+    expect(cut).not.toContain(row('case 500'));
+    expect(cut.filter((line) => line.endsWith('lines left out]'))).toHaveLength(2);
+    expect(cut.length).toBeLessThanOrEqual(LIMIT);
+  });
+
+  it('[FLT-04] each of many failed tasks keeps at least its first lines and its end (exceptional)', () => {
+    const names = Array.from({ length: 15 }, (_, at) => `p${String(at)}:lint`);
+    const all = names.flatMap((name) => task('❌', name, noise(100, name)));
+    const cut = failedLogOf(logOf([...all, ...noise(500, 'later')]), LIMIT).split('\n');
+    for (const name of names) {
+      expect(cut).toContain(row(`##[group]❌ > nx run ${name}`));
+      expect(cut).toContain(row(`${name} 99`));
+    }
+    expect(cut.at(-1)).toBe(row('later 499'));
+    expect(cut.length).toBeLessThanOrEqual(LIMIT);
+  });
+
+  it('[FLT-05] two failed jobs each keep the output of their own failed task under their header (valid)', () => {
+    const lint = task('❌', 'lint:lint', ['a.ts:1:1 error']);
+    const log = [
+      logOf([...FORMAT, ...noise(500)], 'Gates'),
+      logOf([...lint, ...noise(500)], 'Static checks'),
+    ].join('\n');
+    const cut = failedLogOf(log, LIMIT);
+    const [gates = '', checks = ''] = cut.split('== Static checks ==');
+    expect(gates).toContain('changed-lint-pages.ts');
+    expect(checks).toContain('a.ts:1:1 error');
+  });
+
+  it('[FLT-06] a group inside the group of a failed task does not end it (exceptional)', () => {
+    const inner = task('✅', 'tools-check:run', ['inner line']);
+    const outer = task('❌', 'tools:check', [...inner, 'the finding after the inner group']);
+    const cut = failedLogOf(logOf([...outer, ...noise(500)]), LIMIT);
+    expect(cut).toContain('the finding after the inner group');
+  });
+
+  it('[FLT-07] a passed task is not kept, and a failed group with no end is kept to the end of the log (invalid, exceptional)', () => {
+    const passed = task('✅', 'kit:build', ['built']);
+    const plain = failedLogOf(logOf([...passed, ...noise(500)]), LIMIT).split('\n');
+    expect(plain).toStrictEqual(
+      noise(LIMIT + 100)
+        .slice(-LIMIT)
+        .map((text) => row(text)),
+    );
+    const open = failedLogOf(logOf(['##[group]❌ > nx run a:b', ...noise(500)]), LIMIT).split('\n');
+    expect(open[0]).toBe(row('##[group]❌ > nx run a:b'));
+    expect(open.at(-1)).toBe(row('noise 499'));
+    expect(open.length).toBeLessThanOrEqual(LIMIT);
+  });
+});

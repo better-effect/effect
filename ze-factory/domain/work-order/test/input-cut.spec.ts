@@ -20,7 +20,7 @@ function items(count: number, length: number): readonly Item[] {
   return Array.from({ length: count }, (_unused, id) => ({ id, body: 'x'.repeat(length) }));
 }
 
-describe('input cut: unit tests generated from this BDD description: Given the text of an input file or a list of items of the tracker, When the text or list is cut to the limit of an input file, Then a list under the limit is kept whole with truncated false, a list over the limit has its bodies cut first and then keeps the first item and the newest items that fit with totalCount and truncated true, a text over the limit ends with a cut line that counts the bytes left out, a log keeps its last 400 lines and cuts a line at 2000 characters, an empty list is a valid list, and a list of 300 comments of 1500 bytes is measured as the real nested file so that it stays under the limit (WOIC-06)', () => {
+describe('input cut: unit tests generated from this BDD description: Given the text of an input file or a list of items of the tracker, When the text or list is cut to the limit of an input file, Then a list under the limit is kept whole with truncated false, a list over the limit has its bodies cut first and then keeps the first item and the newest items that fit with totalCount and truncated true, a text over the limit ends with a cut line that counts the bytes left out, a log keeps its last 1200 lines and cuts a line at 2000 characters, an empty list is a valid list, and a list of 300 comments of 1500 bytes is measured as the real nested file so that it stays under the limit (WOIC-06)', () => {
   it('[WOIC-01] a list under the limit keeps all items and truncated false (valid)', () => {
     const list = items(3, 10);
     expect(cutJSONList('comments', list, shortened)).toStrictEqual({
@@ -77,11 +77,11 @@ describe('input cut: unit tests generated from this BDD description: Given the t
     expect(byteLength('é')).toBe(2);
   });
 
-  it('[WOIC-06] a failed log keeps its last 400 lines, and a line of one megabyte is cut at 2000 characters (exceptional)', () => {
-    const lines = Array.from({ length: 1000 }, (_unused, at) => `line ${String(at + 1)}`);
+  it('[WOIC-06] a failed log keeps its last 1200 lines, more than the tracker port gives,, and a line of one megabyte is cut at 2000 characters (exceptional)', () => {
+    const lines = Array.from({ length: 2000 }, (_unused, at) => `line ${String(at + 1)}`);
     const kept = logTail(lines.join('\n')).split('\n');
-    expect(kept).toHaveLength(400);
-    expect(kept[0]).toBe('line 601');
+    expect(kept).toHaveLength(1200);
+    expect(kept[0]).toBe('line 801');
     const huge = logTail(`${'z'.repeat(1_000_000)}\nend`).split('\n');
     expect(huge[0]).toBe(`${'z'.repeat(LOG_LINE_MAX)} [cut]`);
     expect(huge[1]).toBe('end');

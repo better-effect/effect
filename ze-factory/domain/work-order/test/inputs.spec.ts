@@ -32,7 +32,7 @@ const ROWS: readonly TransitionRowView[] = [
   { key: 'a', file: 'f', from: ['green'], to: 'code-review', event: 'ready', text: 'TEXT-A' },
   { key: 'b', file: 'f', from: ['red'], to: 'red-review', event: undefined, text: 'TEXT-B' },
 ];
-const LOG = Array.from({ length: 1000 }, (_, at) => `line ${String(at + 1)}`).join('\n');
+const LOG = Array.from({ length: 2000 }, (_, at) => `line ${String(at + 1)}`).join('\n');
 const NAMES_CODE = [
   'issue.md',
   'issue-comments.json',
@@ -86,7 +86,7 @@ const CODE_ITEM = itemOf({
 });
 
 describe('inputs: unit tests generated from this BDD description: Given a snapshot, its markers and the rows of the transition table, When the input files are made and written, Then every file of the table is there in order and listed, a decide run gets no comment, marker or claim file, a failed read puts its error into the file and the run goes on, and a JSON list file is never cut by bytes, so a list of 300 comments is one valid JSON file with truncated and totalCount (ADIN-27, ADIN-28)', () => {
-  it('[ADIN-01] a code review item: every name in table order, the failed log is the last 400 of 1000 lines', async () => {
+  it('[ADIN-01] a code review item: every name in table order, the failed log is the last 1200 of 2000 lines', async () => {
     const tracker = trackerWith(() => settled(ok(LOG)));
     const list = valueOf(
       await run(
@@ -105,8 +105,8 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
     );
     expect(list.map((item) => item.name)).toStrictEqual(NAMES_CODE);
     const log = list.find((item) => item.name === 'failed-logs/123.log');
-    expect(log?.text.split('\n')).toHaveLength(400);
-    expect(log?.text.startsWith('line 601')).toBe(true);
+    expect(log?.text.split('\n')).toHaveLength(1200);
+    expect(log?.text.startsWith('line 801')).toBe(true);
   });
 
   it('[ADIN-02] a plan with no PR: no pr files, no diff and no log', async () => {
@@ -536,7 +536,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
     expect(folder.texts.get('/run/inputs/small.txt')).toBe('ok');
   });
 
-  it('[ADIN-26] a failed log with a line of one megabyte and 1000 lines is read as the last 400 lines with the long line cut at 2000 characters (exceptional)', async () => {
+  it('[ADIN-26] a failed log with a line of one megabyte and 2000 lines is read as the last 1200 lines with the long line cut at 2000 characters (exceptional)', async () => {
     const long = `${'z'.repeat(1_000_000)}\n${LOG}`;
     const tracker = trackerWith(() => settled(ok(long)));
     const list = valueOf(
@@ -555,8 +555,8 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       ),
     );
     const log = list.find((item) => item.name === 'failed-logs/123.log');
-    expect(log?.text.split('\n')).toHaveLength(400);
-    expect(log?.text.length).toBeLessThan(10_000);
+    expect(log?.text.split('\n')).toHaveLength(1200);
+    expect(log?.text.length).toBeLessThan(20_000);
     const wide = valueOf(
       await run(
         collectInputs(
