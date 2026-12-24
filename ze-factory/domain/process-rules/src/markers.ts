@@ -237,6 +237,11 @@ function ofStage(markers: readonly ParsedMarker[], stage: string): readonly Pars
   return markers.filter((marker) => marker.kind !== 'trace' && marker.stage === stage);
 }
 
+function isSuperseded(claim: ClaimMarker, markers: readonly ParsedMarker[]): boolean {
+  const overall = chainOf(markers).claim;
+  return overall !== undefined && overall.id !== claim.id;
+}
+
 export function sortRef(
   state: string,
   markers: readonly ParsedMarker[],
@@ -248,7 +253,8 @@ export function sortRef(
   if (closed) return 'released';
   const holder = holderOf(markers, now, leaseMs);
   if (holder?.id === claim.id) return 'owned';
-  return holder === undefined && !isLive(claim, now, leaseMs) ? 'expired' : 'ambiguous';
+  if (holder !== undefined || isLive(claim, now, leaseMs)) return 'ambiguous';
+  return isSuperseded(claim, markers) ? 'released' : 'expired';
 }
 
 function pausedStep(marker: ParsedMarker, agentID: string): 'count' | 'skip' | 'stop' {

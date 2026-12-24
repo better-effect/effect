@@ -1,7 +1,7 @@
 import { unreachable } from '@better-effect/core';
-import { fakeClock, run } from '@better-effect/kernel';
+import { fakeClock, op, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { WorkOrder, WorkState, WorktreeRecord } from '@better-effect/zf-model';
+import type { TrackerError, WorkOrder, WorkState, WorktreeRecord } from '@better-effect/zf-model';
 import { answerRequests, askedOf, requestFilesOf } from '@better-effect/zf-work-order';
 import type {
   Answered,
@@ -40,6 +40,7 @@ import {
   comment,
   MARKER_TEXTS,
   pullOf,
+  review,
   valueOf,
 } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
@@ -55,6 +56,7 @@ interface Seed {
   readonly rounds?: number;
   readonly pickPosted?: boolean;
   readonly worktree?: boolean;
+  readonly pull?: ReturnType<typeof pullOf>;
   readonly git?: GitSeed;
   readonly exec?: ScriptedExec;
   readonly onCall?: (controller: Stopper) => void;
@@ -95,7 +97,7 @@ function bed(seed: Seed = {}): Bed {
         sampleIssue({ number: ISSUE, labels: [`stage:${state}`], title: 'the item' }),
         sampleIssue({ number: OTHER, labels: ['stage:plan'], title: 'other thing' }),
       ],
-      pulls: [pullOf({ number: PULL, checks: [check('lint', 'failure')] })],
+      pulls: [seed.pull ?? pullOf({ number: PULL, checks: [check('lint', 'failure')] })],
       comments: {
         [ISSUE]: [comment(1, 'PLAN READY round=1 planner=a', 1)],
         [OTHER]: [comment(2, 'a remark', 2)],
@@ -515,5 +517,89 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(requests.map((request) => requestFilesOf(request, 2).length)).toStrictEqual([
       2, 5, 1, 1, 1,
     ]);
+  });
+
+  it('[ADIR-25] issue requests of one round are read side by side, at most four at once, and the files keep the order of the requests (valid)', async () => {
+    const b = bed();
+    const live = { now: 0, peak: 0 };
+    const slow = {
+      ...b.tracker,
+      issue: (number: number) =>
+        op<{ errors: TrackerError }>('slow-issue')(async (ctx) => {
+          live.now += 1;
+          live.peak = Math.max(live.peak, live.now);
+          await ctx.sleep(5);
+          live.now -= 1;
+          return ctx.use(b.tracker.issue(number));
+        }),
+    };
+    const requests: InputRequest[] = [
+      { kind: 'issue', number: OTHER },
+      { kind: 'pr', number: PULL },
+      { kind: 'search', query: 'a' },
+      { kind: 'issue', number: OTHER },
+      { kind: 'issue', number: ISSUE },
+    ];
+    const out = followUp(
+      await answer({ ...b, context: { ...b.context, tracker: slow } }, requests),
+    );
+    expect(live.peak).toBeGreaterThan(1);
+    expect(live.peak).toBeLessThanOrEqual(4);
+    expect(out.cause.kind === 'inputs' ? out.cause.asked : []).toStrictEqual(requests.map(askedOf));
+    expect(names(b).slice(0, 2)).toStrictEqual(['issue-30.md', 'issue-30-comments.json']);
+  });
+
+  it('[ADIR-26] a scratch request runs in its own line beside the reads, and the asked list and the scratch of the follow-up are kept (valid)', async () => {
+    const b = bed({ worktree: true });
+    const requests: InputRequest[] = [
+      { kind: 'issue', number: OTHER },
+      { kind: 'scratch-worktree', base: 'origin/main' },
+      { kind: 'search', query: 'a' },
+    ];
+    const out = followUp(await answer(b, requests));
+    expect(out.cause.kind === 'inputs' ? out.cause.asked : []).toStrictEqual(requests.map(askedOf));
+    expect(out.cause.kind === 'inputs' ? out.cause.scratch?.path : undefined).toContain(
+      '/scratch/',
+    );
+    expect(names(b)).toContain('issue-30.md');
+    expect(names(b)).toContain('search-1.json');
+  });
+
+  it('[ADIR-27] a stop in the serial line ends the round as stopped and writes no follow-up (exceptional)', async () => {
+    const b = bed({
+      worktree: true,
+      onCall: (controller) => {
+        controller.abort();
+      },
+    });
+    const out = await answer(b, [
+      { kind: 'issue', number: OTHER },
+      { kind: 'scratch-worktree', base: 'origin/main' },
+    ]);
+    expect(out).toStrictEqual({ kind: 'stopped' });
+  });
+
+  it('[ADIR-28] the reviews and the inline review comments of a PR with huge bodies are cut like the other lists and stay under 200000 bytes (exceptional)', async () => {
+    const big = 'x'.repeat(19_000);
+    const reviews = Array.from({ length: 80 }, (_, at) => review(at + 1, big));
+    const inline = Array.from({ length: 80 }, (_, at) => comment(at + 1, big));
+    const pull = { ...pullOf({ number: PULL }), reviews, reviewComments: inline };
+    const b = bed({ pull });
+    await answer(b, [{ kind: 'pr', number: PULL }]);
+    for (const name of ['pr-41-reviews.json', 'pr-41-review-comments.json']) {
+      const text = b.files.texts.get(`${INPUTS}/${name}`) ?? '';
+      expect(new TextEncoder().encode(text).length).toBeLessThan(200_000);
+      expect(text).toContain('"truncated": true');
+    }
+  });
+
+  it('[ADIR-29] a PR with a few short reviews keeps them whole with the list note (valid, regression)', async () => {
+    const pull = { ...pullOf({ number: PULL }), reviews: [review(1, 'fine')] };
+    const b = bed({ pull });
+    await answer(b, [{ kind: 'pr', number: PULL }]);
+    const text = b.files.texts.get(`${INPUTS}/pr-41-reviews.json`) ?? '';
+    expect(text).toContain('"totalCount": 1');
+    expect(text).toContain('"truncated": false');
+    expect(text).toContain('fine');
   });
 });

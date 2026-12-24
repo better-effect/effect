@@ -59,12 +59,12 @@ describe('convert-pr-to-draft effect: unit tests generated from this BDD descrip
     expect(converts(bench)).toBe(0);
   });
 
-  it('[EFCD-06] an outage of GitHub uses up the budget, ends blocked and leaves the PR as it was (exceptional)', async () => {
+  it('[EFCD-06] an outage of GitHub uses up the budget, ends kept and leaves the PR as it was (exceptional)', async () => {
     const bench = seedBench(seedOf());
     for (let n = 0; n < 3; n += 1) bench.tracker.failNext('convertToDraft', 'outage');
     const end = await runBench(bench);
     expect(end).toMatchObject({
-      kind: 'blocked',
+      kind: 'kept',
       index: 0,
       cause: 'outage',
       retry: 'retry in handle-a-refused-write: outage convert-pr-to-draft attempt 3 of 3',

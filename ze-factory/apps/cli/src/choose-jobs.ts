@@ -20,6 +20,8 @@ export interface JobsInput {
   readonly usable: readonly UsableHarness[];
   readonly setup: boolean;
   readonly minutes: Readonly<Record<JobName, number>>;
+  readonly restart?: boolean;
+  readonly leftOut?: (job: JobName, reason: string) => Op<void>;
 }
 export interface JobsAsked {
   readonly answer: Answer;
@@ -166,9 +168,41 @@ function settleClash(
   });
 }
 
+function leftOutOf(input: JobsInput, deps: AskDeps, job: JobName, reason: string): Op<void> {
+  return op('job-left-out')(async (ctx) => {
+    const line = input.answer.jobs.find((each) => each.job === job);
+    const what = line === undefined ? job : `${job} (${line.harness} ${line.model})`;
+    deps.prompter.say(`restart: the ${what} job is left out for this start: ${reason}`);
+    if (input.leftOut !== undefined) await ctx.use(input.leftOut(job, reason));
+  });
+}
+
+function restartChoices(input: JobsInput, deps: AskDeps): Op<readonly JobChoice[]> {
+  return op('restart-job-choices')(async (ctx) => {
+    const kept: JobChoice[] = [];
+    for (const job of JOB_NAMES.filter((each) => input.jobs.includes(each))) {
+      const found = savedChoice(input, job);
+      if (found !== undefined) kept.push(found);
+      else await ctx.use(leftOutOf(input, deps, job, 'its harness or model is not offered now'));
+    }
+    if (!vendorClash(kept)) return kept;
+    await ctx.use(leftOutOf(input, deps, 'watch', 'it runs on the vendor of the sweep'));
+    return kept.filter((choice) => choice.job !== 'watch');
+  });
+}
+
+function missingLine(input: JobsInput): JobName | undefined {
+  return JOB_NAMES.filter((job) => input.jobs.includes(job)).find(
+    (job) => !input.answer.jobs.some((line) => line.job === job),
+  );
+}
+
 export function askJobs(input: JobsInput, deps: AskDeps): Op<JobsAsked, CheckFailed | StateError> {
   return op<{ errors: CheckFailed | StateError }>('ask-jobs')(async (ctx) => {
     if (input.jobs.length === 0) return { answer: input.answer, choices: [] };
+    if (input.restart === true && missingLine(input) === undefined) {
+      return { answer: input.answer, choices: await ctx.use(restartChoices(input, deps)) };
+    }
     const wanted = JOB_NAMES.filter((job) => input.jobs.includes(job));
     let changed = false;
     const first: JobChoice[] = [];

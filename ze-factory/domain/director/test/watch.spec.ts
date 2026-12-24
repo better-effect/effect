@@ -399,6 +399,28 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     expect(over.decision).toStrictEqual({ kind: 'stuck', cause: 'unknown-state' });
   });
 
+  it('[ADWA-42] a result of this run under the status unknown ends the turn at once, also after the silence limit, while a result of another run does not (valid, invalid)', () => {
+    const run = runOf();
+    const start = lastOf(run, [statusInput(0, 'unknown')]).memory;
+    const late = 15 * MINUTE + SECOND;
+    const mine = observe(run, statusInput(late, 'unknown', { result: 'this-run' }), LIMITS, start);
+    expect(mine.decision).toStrictEqual({ kind: 'turn-ended' });
+    const unreadable = observe(
+      run,
+      statusInput(late, 'unknown', { result: 'unreadable' }),
+      LIMITS,
+      start,
+    );
+    expect(unreadable.decision).toStrictEqual({ kind: 'turn-ended' });
+    const other = observe(
+      run,
+      statusInput(late, 'unknown', { result: 'other-run' }),
+      LIMITS,
+      start,
+    );
+    expect(other.decision).toStrictEqual({ kind: 'stuck', cause: 'unknown-state' });
+  });
+
   it('[ADWA-40] STUCK_REASONS lists the seven stuck reasons once each, in one frozen list (valid)', () => {
     expect(STUCK_REASONS).toStrictEqual([
       'hung-model',

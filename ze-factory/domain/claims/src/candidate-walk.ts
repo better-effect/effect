@@ -7,7 +7,6 @@ import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { prefetchSnapshots } from './candidate-prefetch.ts';
 import type { Prefetched } from './candidate-prefetch.ts';
-import { readSnapshot } from './candidate-snapshot.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
 import type { ClaimInput, ClaimResult } from './claim.ts';
@@ -17,12 +16,10 @@ import {
   DEFER_CODE,
   TAKE_OVER_CODE,
   heldEvent,
-  noteOnce,
   skipped,
   unknownState,
 } from './candidate-skip.ts';
-import { escalationLimitsOf, escalationSkip } from './escalation.ts';
-import type { EscalationLimits } from './escalation.ts';
+import { escalationSkip } from './escalation.ts';
 import type { Independence, SlotRecord, StateError, VendorPolicy } from '@better-effect/zf-model';
 import type { SlotWorker } from '@better-effect/zf-eligibility';
 import { limitOf } from '@better-effect/zf-process-rules';
@@ -32,7 +29,9 @@ import { markFinishing } from './recover.ts';
 import type { Claimed, ClaimTick } from './claim-types.ts';
 import { startRefusedOf } from './candidate-gate-start.ts';
 import { op } from '@better-effect/kernel';
+import { checkLimitsOf } from './candidate-limits.ts';
 import { statesOf } from './pick-states.ts';
+import type { TickReads } from './tick-reads.ts';
 
 export interface Shared {
   readonly now: number;
@@ -40,6 +39,7 @@ export interface Shared {
   readonly details: Details;
   readonly wip: Wip;
   readonly reserved: Set<number>;
+  readonly reads: TickReads;
   readonly keepGoing?: () => boolean;
   readonly onClaimed?: (claimed: Claimed) => void;
 }
@@ -171,7 +171,9 @@ function passed(
         );
       }
     }
-    const result = await ctx.use(claimItem(ports, claimInput));
+    const result = await ctx.use(
+      claimItem({ ...ports, mainHead: ports.memory.mainHead }, claimInput),
+    );
     return ctx.use(afterClaim(ports, slot, line, result));
   });
 }
@@ -255,16 +257,6 @@ function decided(
   });
 }
 
-function limitsOf(ports: CandidatePorts, slot: SlotRecord): EscalationLimits {
-  const limits = escalationLimitsOf(ports.limitsText);
-  for (const key of limits.invalid) {
-    noteOnce(ports, `limit-invalid-${key}`, () => {
-      ports.log.event({ slot: slot.slot, event: 'limit-invalid', detail: { key } });
-    });
-  }
-  return limits;
-}
-
 function forgetAfterCheck(
   ports: CandidatePorts,
   shared: Shared,
@@ -318,7 +310,7 @@ function tryLine(
     shared.reserved.add(line.number);
     const read =
       input.prefetched.get(line.number) ??
-      (await ctx.use(readSnapshot(ports, { issue: line.number, pull: line.pull })));
+      (await ctx.use(shared.reads.snapshot(ports, { issue: line.number, pull: line.pull })));
     if (read.kind === 'failed') return unreadWalk(ports, { slot, line, read });
     const blocking =
       shared.board.issues.find((issue) => issue.number === line.number)?.blocking ?? 0;
@@ -335,7 +327,7 @@ function tryLine(
         now: shared.now,
         leaseMs: ports.leaseMs,
         repository: ports.state.get().repository,
-        escalation: limitsOf(ports, slot),
+        ...checkLimitsOf(ports, slot),
       }),
     );
     forgetAfterCheck(ports, shared, { line, deferral, check });
@@ -366,7 +358,9 @@ export function walkLines(
   return op<{ errors: StateError }>('candidate-walk-lines')(async (ctx) => {
     const { slot, runID } = input;
     const heldLines: Pick[] = [];
-    const prefetched = await ctx.use(prefetchSnapshots(ports, readable(ports, shared, input)));
+    const prefetched = await ctx.use(
+      prefetchSnapshots(ports, readable(ports, shared, input), undefined, shared.reads),
+    );
     const visit = async (line: Pick, held: boolean): Promise<LineWalk> => {
       const cheap = cheapSkip(line, slot, ports.state.get(), shared.reserved, {
         now: shared.now,
@@ -379,6 +373,7 @@ export function walkLines(
         heldLines.push(line);
         return { kind: 'next' };
       }
+      shared.reserved.add(line.number);
       return ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
     };
     for (const line of input.lines) {

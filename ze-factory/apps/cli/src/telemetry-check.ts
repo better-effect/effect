@@ -1,9 +1,8 @@
-import { map, orElse, timeout } from '@better-effect/core';
+import { map, orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { constant, lineOf } from './check-line.ts';
-import type { CheckLine } from './check-line.ts';
-import { CHECK_LIMIT_MS } from '@better-effect/zf-model';
+import { constant, lineOf, SHORT_LIMIT, within } from './check-line.ts';
+import type { CheckLimit, CheckLine } from './check-line.ts';
 import type { Command, DirectorConfig } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 
@@ -21,6 +20,7 @@ export interface TelemetryInput {
   readonly dryRun: boolean;
   readonly roster: readonly string[];
   readonly known: readonly string[];
+  readonly limit?: CheckLimit;
 }
 export interface TelemetryStep {
   readonly line: CheckLine;
@@ -59,13 +59,13 @@ function probe(
   input: TelemetryInput,
   exec: Exec,
   command: Command,
-  limit: number,
+  limit: CheckLimit,
 ): Op<readonly string[]> {
   const [program, ...args] = command;
   const unusable: readonly string[] = ['the command did not run'];
   if (program === undefined) return constant('telemetry-no-command', unusable);
   const ran = map(
-    exec({ command: program, args, cwd: input.mainClone, timeout: limit }),
+    exec({ command: program, args, cwd: input.mainClone, timeout: limit.ms }),
     (output): readonly string[] => {
       const failures = failuresOf(output.stdout, input.roster, input.known);
       if (failures.length > 0 || output.code === 0) return failures;
@@ -73,10 +73,10 @@ function probe(
       return [`the command exited with ${String(output.code)}`];
     },
   );
-  return timeout(
+  return within(
     orElse(ran, () => constant('telemetry-failed', unusable)),
+    ['the command did not answer in time'],
     limit,
-    { orElse: () => constant('telemetry-late', ['the command did not answer in time']) },
   );
 }
 
@@ -92,7 +92,8 @@ function stopLine(input: TelemetryInput, after: readonly string[]): CheckLine {
 
 export function telemetryStep(input: TelemetryInput, exec: Exec): Op<TelemetryStep> {
   return op('telemetry-step')(async (ctx): Promise<TelemetryStep> => {
-    const before = await ctx.use(probe(input, exec, input.config.telemetryCheck, CHECK_LIMIT_MS));
+    const limit = input.limit ?? SHORT_LIMIT;
+    const before = await ctx.use(probe(input, exec, input.config.telemetryCheck, limit));
     if (before.length === 0) {
       return { line: lineOf(CHECK_ID, NAME, 'OK', 'configured'), ok: true, enabled: undefined };
     }
@@ -101,8 +102,10 @@ export function telemetryStep(input: TelemetryInput, exec: Exec): Op<TelemetrySt
       const detail = `not configured; a run without --dry-run would enable it (${what})`;
       return { line: lineOf(CHECK_ID, NAME, 'WARN', detail), ok: false, enabled: undefined };
     }
-    await ctx.use(probe(input, exec, input.config.telemetrySetup, SETUP_LIMIT_MS));
-    const after = await ctx.use(probe(input, exec, input.config.telemetryCheck, CHECK_LIMIT_MS));
+    await ctx.use(
+      probe(input, exec, input.config.telemetrySetup, { ms: SETUP_LIMIT_MS, retries: 0 }),
+    );
+    const after = await ctx.use(probe(input, exec, input.config.telemetryCheck, limit));
     if (after.length > 0) return { line: stopLine(input, after), ok: false, enabled: undefined };
     return {
       line: lineOf(CHECK_ID, NAME, 'OK', `enabled now (${what})`),

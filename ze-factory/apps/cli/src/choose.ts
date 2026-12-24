@@ -1,8 +1,9 @@
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
+import { mapError } from '@better-effect/core';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
+import { SETUP_FIX, answerFailure, ask, choiceParser, isEndedInput } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
 import { decodeJobLines } from './choose-jobs.ts';
@@ -12,6 +13,7 @@ import {
   isoOf,
   MACHINE_PATTERN,
   PREFIX_PATTERN,
+  WORK_STATE_NAMES,
   answerProblems,
   isAnswer,
 } from '@better-effect/zf-model';
@@ -97,6 +99,12 @@ function lineProblem(line: AnswerLine, usable: readonly UsableHarness[]): string
     : `${String(line.workers)} workers is out of range`;
 }
 
+function lineKey(line: AnswerLine): string {
+  const states = line.states ?? [];
+  const every = states.length === 0 || WORK_STATE_NAMES.every((state) => states.includes(state));
+  return `${line.harness} ${line.model} ${every ? 'all' : [...states].toSorted().join(',')}`;
+}
+
 export function answerProblem(
   answer: Answer,
   login: string,
@@ -105,7 +113,7 @@ export function answerProblem(
   if (answer.login !== login) return `the saved answer is for ${answer.login}, not ${login}`;
   if (!MACHINE_PATTERN.test(answer.machine)) return 'the machine name is not valid';
   if (!PREFIX_PATTERN.test(answer.prefix)) return 'the prefix is not valid';
-  const keys = answer.lines.map((line) => `${line.harness} ${line.model}`);
+  const keys = answer.lines.map(lineKey);
   if (new Set(keys).size !== keys.length) return 'a harness and model appear twice';
   const total = answer.lines.reduce((sum, line) => sum + line.workers, 0);
   if (total < 1) return `${String(total)} workers is out of range`;
@@ -266,20 +274,40 @@ function savedJobsOf(text: string | undefined, saved: Answer | undefined): reado
     : [];
 }
 
+function refusalOf(
+  decoded: OpResult<Answer, CheckFailed> | undefined,
+  input: AskInput,
+): string | undefined {
+  if (decoded === undefined) return undefined;
+  if (decoded.kind !== 'ok') return decoded.error.message;
+  return answerProblem(decoded.value, input.login, input.usable);
+}
+
+function lastOf(saved: Answer | undefined, login: string): Answer | undefined {
+  return saved?.login === login ? saved : undefined;
+}
+
+export const REFUSED_PREFIX = 'the saved answer is refused: ';
+
 export function readOrAsk(input: AskInput, deps: AskDeps): Op<Answer, CheckFailed | StateError> {
   return op<{ errors: CheckFailed | StateError }>('read-or-ask')(async (ctx) => {
     const text = await ctx.use(deps.answers.read());
     const decoded = text === undefined ? undefined : decodeAnswer(text);
     const saved = decoded?.kind === 'ok' ? decoded.value : undefined;
-    if (
-      !input.setup &&
-      saved !== undefined &&
-      answerProblem(saved, input.login, input.usable) === undefined
-    ) {
-      return saved;
+    const refusal = refusalOf(decoded, input);
+    if (!input.setup && saved !== undefined && refusal === undefined) return saved;
+    const asking = questions(input, deps, savedJobsOf(text, saved), lastOf(saved, input.login));
+    if (input.setup || refusal === undefined) {
+      const answer = await ctx.use(asking);
+      await ctx.use(deps.answers.write(answer));
+      return answer;
     }
-    const last = saved?.login === input.login ? saved : undefined;
-    const answer = await ctx.use(questions(input, deps, savedJobsOf(text, saved), last));
+    deps.prompter.say(`contribute: ${REFUSED_PREFIX}${refusal}`);
+    const answer = await ctx.use(
+      mapError(asking, (error) =>
+        isEndedInput(error) ? answerFailure(`${REFUSED_PREFIX}${refusal}`, SETUP_FIX) : error,
+      ),
+    );
     await ctx.use(deps.answers.write(answer));
     return answer;
   });

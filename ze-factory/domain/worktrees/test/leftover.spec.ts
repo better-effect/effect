@@ -7,7 +7,13 @@ import type { GitPort, ProcessEntry, WorktreeEntry } from '@better-effect/zf-por
 import { fakeGit } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
-import { isOwnedMark, ownerOf, pruneLeftovers, remoteIssueBranches } from '../src/leftover.ts';
+import {
+  isOwnedMark,
+  issueOfName,
+  ownerOf,
+  pruneLeftovers,
+  remoteIssueBranches,
+} from '../src/leftover.ts';
 import type { LeftoverScope } from '../src/leftover.ts';
 import type { RunStanding } from '../src/standing.ts';
 import { makeWorktree, readWorktreeFacts } from '../src/worktree.ts';
@@ -190,6 +196,18 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
     expect(plan.kind === 'add' ? plan.name : '').toBe('red-12-2');
   });
 
+  it('[ADWT-53B] an empty owned leftover with a two-digit suffix is found and removed, and a name past -99 is no leftover of the issue (valid)', async () => {
+    const path10 = `${ROOT}/red-12-10`;
+    const git = worldOf([
+      { path: path10, mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/red-12-100`, mark: OLD_RUN, commits: 0 },
+    ]);
+    const facts = await inputOf(git).read();
+    expect(facts.pruned?.map((each) => each.name)).toStrictEqual(['red-12-10']);
+    expect(issueOfName('red-12-10')).toBe('12');
+    expect(issueOfName('red-12-100')).toBeUndefined();
+  });
+
   it('[ADWT-54] a commit that the remote branch holds is no work: a leftover whose head is behind the remote branch and holds nothing else is removed (valid)', async () => {
     const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 1 }], {
       remote: { 'issue-12': REMOTE },
@@ -338,7 +356,7 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
       { path: `${ROOT}/red-12-w14`, mark: OLD_RUN, commits: 0 },
       { path: `${ROOT}/red-13`, mark: OLD_RUN, commits: 0 },
       { path: `${ROOT}/green-12`, mark: OLD_RUN, commits: 0 },
-      { path: `${ROOT}/red-12-10`, mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/red-12-100`, mark: OLD_RUN, commits: 0 },
       { path: '/elsewhere/red-12-4', mark: OLD_RUN, commits: 0 },
       { path: `${ROOT}/scratch/x/red-12-5`, mark: OLD_RUN, commits: 0 },
     ]);

@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
@@ -16,6 +17,11 @@ import { stageOf } from './effect-own.ts';
 import type { MarkerKey } from '@better-effect/zf-process-rules';
 import type { SwapFacts } from './transitions.ts';
 
+interface PullSide {
+  readonly pull: ItemSnapshot['pull'];
+  readonly pullComments: ItemSnapshot['pullComments'];
+}
+
 export interface Gathered {
   readonly snapshot: ItemSnapshot;
   readonly facts: CheckFacts;
@@ -28,23 +34,42 @@ const AUTHOR_KEY_OF_STATE: Readonly<Record<string, MarkerKey>> = Object.freeze({
   'code-review': 'implementation-ready',
 });
 
+function knownPullOf(d: EffectDeps, i: EffectInput): number | undefined {
+  const slot = d.state.get().slots.find((item) => item.slot === i.slot);
+  return (slot?.run ?? i.run).pull ?? i.run.pull ?? undefined;
+}
+
+function pullSide(d: EffectDeps, i: EffectInput): Op<PullSide, TrackerError> {
+  const n = i.order.issue.number;
+  return op<{ errors: TrackerError }>('effect-pull-side')(async (ctx) => {
+    const { tracker } = d;
+    const number = knownPullOf(d, i) ?? (await ctx.use(tracker.openPullOf(`issue-${String(n)}`)));
+    if (number === undefined) return { pull: undefined, pullComments: [] };
+    const [pull, pullComments] = await ctx.use(
+      all([tracker.pull(number), tracker.comments(number)]),
+    );
+    return { pull, pullComments };
+  });
+}
+
 export function snapshotOf(d: EffectDeps, i: EffectInput): Op<ItemSnapshot, TrackerError> {
   const n = i.order.issue.number;
   return op<{ errors: TrackerError }>('effect-snapshot')(async (ctx) => {
     const { tracker } = d;
-    const issue = await ctx.use(tracker.issue(n));
-    const issueComments = await ctx.use(tracker.comments(n));
-    const pullNumber = i.run.pull ?? (await ctx.use(tracker.openPullOf(`issue-${String(n)}`)));
-    const pull = pullNumber === undefined ? undefined : await ctx.use(tracker.pull(pullNumber));
-    const pullComments =
-      pullNumber === undefined ? [] : await ctx.use(tracker.comments(pullNumber));
-    const blockers = await ctx.use(tracker.dependencies(n));
-    const claimRefs = await ctx.use(tracker.claimRefs());
+    const [issue, issueComments, blockers, claimRefs, side] = await ctx.use(
+      all([
+        tracker.issue(n),
+        tracker.comments(n),
+        tracker.dependencies(n),
+        tracker.claimRefs(),
+        pullSide(d, i),
+      ]),
+    );
     return {
       issue,
       issueComments,
-      pull,
-      pullComments,
+      pull: side.pull,
+      pullComments: side.pullComments,
       blockers,
       claimRefs,
       readAt: d.clock.now(),
@@ -100,16 +125,18 @@ function scratchBasesOf(d: EffectDeps, i: EffectInput): Op<readonly string[]> {
 
 export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError> {
   return op<{ errors: TrackerError }>('effect-gather')(async (ctx) => {
-    const snapshot = await ctx.use(snapshotOf(d, i));
-    const remote = await ctx.use(
-      attempt(d.git.remoteHead(`issue-${String(i.order.issue.number)}`)),
+    const [snapshot, remote, commits, scratchBases] = await ctx.use(
+      all([
+        snapshotOf(d, i),
+        attempt(d.git.remoteHead(`issue-${String(i.order.issue.number)}`)),
+        attempt(runCommitsOf(d, i)),
+        scratchBasesOf(d, i),
+      ]),
     );
-    const commits = await ctx.use(attempt(runCommitsOf(d, i)));
     const markers = itemMarkersOf(snapshot);
     const runCommits = commits.kind === 'ok' ? commits.value : [];
     const stamped = pushedHeadOf(d, i) ?? (remote.kind === 'ok' ? remote.value : undefined);
     const unpushed = await ctx.use(unpushedOf(d, i, runCommits, stamped));
-    const scratchBases = await ctx.use(scratchBasesOf(d, i));
     const authorKey = AUTHOR_KEY_OF_STATE[i.order.state];
     return {
       snapshot,

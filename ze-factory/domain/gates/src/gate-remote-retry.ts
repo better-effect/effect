@@ -9,7 +9,7 @@ export const REMOTE_WAITS_MS: readonly number[] = Object.freeze([2000, 10_000, 3
 
 const WHY_LIMIT = 300;
 const TRANSIENT: Readonly<RegExp> = Object.freeze(
-  /could not resolve host|connection (?:reset|refused|timed out|closed)|timed? ?out|returned error: (?:5\d\d|429)|early eof|rpc failed|remote end hung up|kex_exchange_identification|ssh: connect to host|temporary failure|network is unreachable|bad gateway|service unavailable|gateway time-?out|fetch failed|econnreset|etimedout|enotfound|eai_again|socket hang up|answered (?:5\d\d|429)|http (?:5\d\d|429)/iu,
+  /could not resolve host|connection (?:reset|refused|timed out|closed)|timed? ?out|returned error: (?:5\d\d|429)|early eof|rpc failed|remote end hung up|kex_exchange_identification|ssh: connect to host|temporary failure|network is unreachable|bad gateway|service unavailable|gateway time-?out|fetch failed|econnreset|etimedout|enotfound|eai_again|socket hang up|answered (?:5\d\d|429)|http (?:5\d\d|429)|cannot lock ref|unable to create '[^']*\.lock'/iu,
 );
 
 export function transientText(text: string): boolean {

@@ -1,8 +1,10 @@
-import type { ItemSnapshot } from '@better-effect/zf-model';
+import { firstLineOf } from '@better-effect/zf-model';
+import type { ItemSnapshot, TrackerComment } from '@better-effect/zf-model';
 import {
   approvedVerdict,
   itemMarkersOf,
   listsNoRedFiles,
+  markerKeyOfLine,
   newestOfKey,
 } from '@better-effect/zf-process-rules';
 import type { ItemMarker } from '@better-effect/zf-process-rules';
@@ -192,4 +194,13 @@ export function historyStage(s: ItemSnapshot): string | undefined {
       : undefined;
   };
   return intake();
+}
+
+export function hasStageHistory(comments: readonly TrackerComment[]): boolean {
+  return comments.some((comment) => {
+    const key = markerKeyOfLine(firstLineOf(comment.body));
+    return (
+      (key !== undefined && key !== 'never') || /^(?:ANSWER \(|SETTLED by )/u.test(comment.body)
+    );
+  });
 }
