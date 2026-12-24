@@ -21,7 +21,8 @@ import type {
 import { flagValue, nxRunArgs } from '../../../packages/tools/repo-checks/src/index.ts';
 
 const GUIDE = flagValue(nxRunArgs('packages/tools/plan-readers'), '--guide');
-const FIX = 'Fix: add a file block for each, or one line in "Readers" that says why it stays green.';
+const FIX =
+  'Fix: add a file block for each, or one line in "Readers" that says why it stays green.';
 
 const roots: string[] = [];
 
@@ -74,9 +75,7 @@ function diskSources(issue: string): Sources {
 }
 
 async function outcomeOf(args: readonly string[], root: string, issue = ''): Promise<Outcome> {
-  return valueOf(
-    await runOp(run(['--guide', GUIDE, ...args, '--root', root], diskSources(issue))),
-  );
+  return valueOf(await runOp(run(['--guide', GUIDE, ...args, '--root', root], diskSources(issue))));
 }
 
 function planFile(text: string): string {
