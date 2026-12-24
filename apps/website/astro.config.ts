@@ -15,7 +15,10 @@ export default defineConfig({
         { icon: 'github', label: 'GitHub repository', href: REPOSITORY_URL },
         { icon: 'rss', label: 'Releases (Atom feed)', href: RELEASES_FEED_URL },
       ],
-      sidebar: [{ label: 'Start here', items: [{ slug: 'docs' }] }],
+      sidebar: [
+        { label: 'Start here', items: [{ slug: 'docs' }] },
+        { label: 'Reference', items: [{ label: 'Lint rules', link: '/docs/rules/lint-rules/' }] },
+      ],
     }),
   ],
 });
