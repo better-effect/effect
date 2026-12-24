@@ -42,6 +42,7 @@ import { contribute } from './cli.ts';
 import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { runPlan } from './contribute-run.ts';
+import { claimsLive } from './live-claims.ts';
 import { finishLines } from './main-finish.ts';
 import { loadCheck, noteEnd, noteFailure } from './start-failure.ts';
 import type { FailureEvent } from './start-failure.ts';
@@ -308,16 +309,20 @@ function entryOf(): Op<number, ContributeExit> {
   });
 }
 
+const OWN_FILES = Object.freeze(
+  directorFiles({
+    home: homeOf(env, homedir()),
+    commonDir: path.join(cwd(), '.git'),
+    scratchFolder: NO_SCRATCH,
+    pid: process.pid,
+    isAlive,
+    startOf: startOfPid,
+  }),
+);
+
 const REPORT_LOG = Object.freeze(
   makeLog({
-    append: directorFiles({
-      home: homeOf(env, homedir()),
-      commonDir: path.join(cwd(), '.git'),
-      scratchFolder: NO_SCRATCH,
-      pid: process.pid,
-      isAlive,
-      startOf: startOfPid,
-    }).appendEvent,
+    append: OWN_FILES.appendEvent,
     clock: DEFAULT_CLOCK,
     out: CONSOLE.out,
     err: CONSOLE.err,
@@ -368,6 +373,7 @@ if (roleOf(env, argv.slice(2)) === 'supervisor') {
         entry: [process.execPath, ...process.execArgv, ...argv.slice(1, 2)],
         event: noteEvent,
       }),
+      claimsLive: claimsLive({ state: OWN_FILES.state, now: DEFAULT_CLOCK.now }),
       say: REPORT_LOG.warn,
     }),
     mainOptions(),
