@@ -163,13 +163,13 @@ describe('the read back after a claim: unit tests generated from this BDD descri
     expect(count(r, 'createRef')).toBe(2);
   });
 
-  it('[CNM-03] an own newest marker and an own ref stay claimed with no second create (valid)', async () => {
+  it('[CNM-03] [regression] an own newest marker and an own ref stay claimed with no second create (valid)', async () => {
     const r = rig({ comments: { [ISSUE]: [EXPIRED] }, refs: [REF] });
     expect((await takeOver(r.ports, SAMPLE_AGENT)).kind).toBe('claimed');
     expect(count(r, 'createRef')).toBe(1);
   });
 
-  it('[CNM-04] a list that does not show the own marker yet leaves the claim as it is (exceptional)', async () => {
+  it('[CNM-04] [regression] a list that does not show the own marker yet leaves the claim as it is (exceptional)', async () => {
     const r = rig({ comments: { [ISSUE]: [EXPIRED] }, refs: [REF] });
     const stale: ClaimPorts['tracker'] = {
       ...r.ports.tracker,
@@ -180,7 +180,7 @@ describe('the read back after a claim: unit tests generated from this BDD descri
     expect((await claim({ ...r.ports, tracker: stale }, input)).kind).toBe('claimed');
   });
 
-  it('[CNM-05] a read back that fails leaves the claim as it is, and the beat decides later (exceptional)', async () => {
+  it('[CNM-05] [regression] a read back that fails leaves the claim as it is, and the beat decides later (exceptional)', async () => {
     const r = rig();
     r.tracker.before('comments', () => undefined);
     r.tracker.before('comments', () => {
