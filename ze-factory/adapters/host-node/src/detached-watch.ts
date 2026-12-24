@@ -126,12 +126,10 @@ function goneNow(host: JobHost, live: LiveJob): boolean {
 
 function endOnFiles(host: JobHost, live: LiveJob): JobEnd | 'too-large' | undefined {
   const { folder, job } = live;
-  const exit = readExit(host, folder, job.id);
+  const gone = goneNow(host, live);
+  const exit = gone || live.own === undefined ? readExit(host, folder, job.id) : undefined;
   if (exit !== undefined) return { kind: 'exit', exit };
-  if (goneNow(host, live)) {
-    const late = readExit(host, folder, job.id);
-    return late === undefined ? { kind: 'lost' } : { kind: 'exit', exit: late };
-  }
+  if (gone) return { kind: 'lost' };
   const files = jobFilesOf(folder, job.id);
   const bytes = host.sizeOf(files.log) + host.sizeOf(files.errors);
   return bytes > EXEC_OUTPUT_LIMIT ? 'too-large' : undefined;

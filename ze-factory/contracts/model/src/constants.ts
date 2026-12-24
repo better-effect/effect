@@ -85,6 +85,7 @@ export const HOME_FILES = Object.freeze({
   bodies: 'bodies',
   etags: 'gh-etags.json',
   keptWorktrees: 'kept-worktrees.txt',
+  jobs: 'jobs',
 } as const);
 export const RUN_FILES = Object.freeze({
   order: 'work-order.json',
@@ -95,7 +96,6 @@ export const RUN_FILES = Object.freeze({
   inputs: 'inputs',
   bodies: 'bodies',
   logs: 'logs',
-  heavyJobs: 'jobs',
   runId: 'run-id',
   refCreated: 'ref-created',
   jobOrder: 'job-order.md',

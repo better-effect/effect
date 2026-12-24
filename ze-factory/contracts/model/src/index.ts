@@ -306,6 +306,8 @@ export {
   agentIDOf,
   endedText,
   homeOf,
+  jobFolderOf,
+  jobsRootOf,
   instanceIDOf,
   isHarnessID,
   isoOf,

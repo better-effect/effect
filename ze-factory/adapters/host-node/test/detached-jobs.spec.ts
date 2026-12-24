@@ -5,7 +5,7 @@ import type { Result } from '@better-effect/kernel';
 import { valueOp } from '@better-effect/zf-model';
 import type { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput, HeavyJobs } from '@better-effect/zf-ports';
-import { digestOf } from '../src/detached-job.ts';
+import { digestOf, jobText } from '../src/detached-job.ts';
 import type { DetachedJob } from '../src/detached-job.ts';
 import { detachedJobs } from '../src/detached-jobs.ts';
 import {
@@ -68,7 +68,7 @@ function matching(over: Partial<DetachedJob> = {}): DetachedJob {
 }
 
 function has(fake: FakeJobsHost, job: DetachedJob): boolean {
-  return fake.files.has(`${job.runDir}/jobs/${job.id}.job.json`);
+  return fake.files.has(`${HOME}/jobs/${job.runId}/${job.id}.job.json`);
 }
 
 function messageOf(result: Result<ExecOutput | undefined, ExecError>): string {
@@ -78,11 +78,11 @@ function messageOf(result: Result<ExecOutput | undefined, ExecError>): string {
 }
 
 async function adopted(bench: Bench, runs = RUNS): Promise<unknown> {
-  const done = await run(bench.jobs.adoptJobs({ root: '/runs', runs }));
+  const done = await run(bench.jobs.adoptJobs({ runs }));
   return done.kind === 'ok' ? done.value : unreachable(done.kind);
 }
 
-describe('detached jobs: unit tests generated from this BDD description: Given heavy children that a runner started with a job file, a log and an exit file, When the next runner reads the job files of its live runs, Then a job with an exit file gives its result at once, a live job with the same start time is awaited within the limit of its first start, a job of another process, of another head, with no process or with a torn exit file is run again, a stop ends the children and a resume stop leaves them, and an orphan of a run that is gone is ended', () => {
+describe('detached jobs: unit tests generated from this BDD description: Given heavy children that a runner started with a job file, a log and an exit file in the private folder of its home, When the next runner reads the job files of its live runs, Then a job with an exit file gives its result at once, a live job with the same start time is awaited within the limit of its first start, a job of another process, of another head, with no process or with a torn exit file is run again, a stop ends the children and a resume stop leaves them, an orphan of a run that is gone is ended, an exit file of a child of this runner counts only after the exit event of that child, and a job file or an exit file in a run folder is never read', () => {
   it('[DJA-01] a job with an exit file gives its code at once, its log goes to the log of the asker and its files are removed (valid)', async () => {
     const bench = benchOf();
     const job = matching();
@@ -260,7 +260,7 @@ describe('detached jobs: unit tests generated from this BDD description: Given h
     const bench = benchOf();
     const running = run(bench.jobs.execFor(OWNER)(GATE));
     await bench.fake.advance(1);
-    const [file = ''] = bench.fake.host.jobFiles('/runs');
+    const [file = ''] = bench.fake.host.jobFiles(HOME);
     const written: unknown = JSON.parse(bench.fake.files.get(file) ?? '{}');
     expect(written).toMatchObject({
       kind: 'gate',
@@ -280,8 +280,66 @@ describe('detached jobs: unit tests generated from this BDD description: Given h
     bench.fake.files.set(file.replace('.job.json', '.exit.json'), exitText(0));
     bench.fake.die(7001);
     expect(await running).toStrictEqual({ kind: 'ok', value: { code: 0, stdout: '', stderr: '' } });
-    expect(bench.fake.host.jobFiles('/runs')).toStrictEqual([]);
+    expect(bench.fake.host.jobFiles(HOME)).toStrictEqual([]);
     expect(bench.plain).toStrictEqual([]);
+  });
+
+  it('[DJA-18] an exit file of a child of this runner that still runs is no result: only the exit event of the child opens it, and a child that ends with no exit file is lost (invalid, exceptional)', async () => {
+    const bench = benchOf();
+    const seen = { ended: false };
+    const watched = async (): Promise<Result<ExecOutput, ExecError>> => {
+      const got = await run(bench.jobs.execFor(OWNER)(GATE));
+      seen.ended = true;
+      return got;
+    };
+    const running = watched();
+    await bench.fake.advance(1);
+    const [file = ''] = bench.fake.host.jobFiles(HOME);
+    const exitFile = file.replace('.job.json', '.exit.json');
+    bench.fake.files.set(exitFile, exitText(0));
+    await bench.fake.advance(LONG_ENOUGH_MS);
+    expect(seen.ended).toBe(false);
+    bench.fake.files.set(exitFile, exitText(3));
+    bench.fake.die(7001);
+    await bench.fake.advance(LONG_ENOUGH_MS);
+    expect(await running).toMatchObject({ kind: 'ok', value: { code: 3 } });
+    const lost = run(bench.jobs.execFor(OWNER)(GATE));
+    await bench.fake.advance(1);
+    bench.fake.die(7002);
+    await bench.fake.advance(LONG_ENOUGH_MS);
+    expect(messageOf(await lost)).toBe('pnpm: its detached job ended with no exit file');
+  });
+
+  it('[DJA-19] with no live run given, as with the key off, a forged job file in a run folder ends no process and is never read (invalid)', async () => {
+    const bench = benchOf();
+    const victim = matching();
+    const forged = `${RUN_DIR}/jobs/${victim.id}.job.json`;
+    bench.fake.process(victim.pid);
+    bench.fake.files.set(forged, jobText(victim));
+    expect(await adopted(bench, [])).toStrictEqual(NONE);
+    expect(await adopted(bench)).toStrictEqual(NONE);
+    expect(bench.fake.signals).toStrictEqual([]);
+    expect(bench.fake.host.isAlive(victim.pid)).toBe(true);
+    expect([...bench.fake.files.keys()]).toStrictEqual([forged]);
+  });
+
+  it('[DJA-20] a forged job file with a forged exit file in a run folder gives no result after a restart, and a job file in the folder of another run gives none (invalid)', async () => {
+    const bench = benchOf();
+    const job = matching();
+    bench.fake.files.set(`${RUN_DIR}/jobs/${job.id}.job.json`, jobText(job));
+    bench.fake.files.set(`${RUN_DIR}/jobs/${job.id}.exit.json`, exitText(0));
+    expect(await adopted(bench)).toStrictEqual(NONE);
+    expect(await run(bench.jobs.collect(OWNER, GATE))).toStrictEqual({
+      kind: 'ok',
+      value: undefined,
+    });
+    bench.fake.files.set(`${HOME}/jobs/r2/${job.id}.job.json`, jobText(job));
+    bench.fake.files.set(`${HOME}/jobs/r2/${job.id}.exit.json`, exitText(0));
+    expect(await adopted(bench)).toStrictEqual({ ...NONE, stale: 1 });
+    expect(await run(bench.jobs.collect(OWNER, GATE))).toStrictEqual({
+      kind: 'ok',
+      value: undefined,
+    });
   });
 
   it('[DJA-12] a command with an input text, with no readable head, with no process, with no start time or with a disk that is full runs in the plain way (exceptional)', async () => {
@@ -326,7 +384,7 @@ describe('detached jobs: unit tests generated from this BDD description: Given h
     for (let waited = 0; waited < 4; waited += 1) await bench.fake.advance(100);
     expect(messageOf(await running)).toBe('pnpm: stopped, the run no longer owns its worktree');
     expect(bench.fake.signals).toStrictEqual(['group 7001 SIGTERM', 'group 7001 SIGKILL']);
-    expect(bench.fake.host.jobFiles('/runs')).toStrictEqual([]);
+    expect(bench.fake.host.jobFiles(HOME)).toStrictEqual([]);
   });
 
   it('[DJA-17] an abort of the op ends the tree of its own job and of an adopted job, and removes their files (valid)', async () => {
@@ -340,7 +398,7 @@ describe('detached jobs: unit tests generated from this BDD description: Given h
     expect([cut.kind, own.kind]).toStrictEqual(['failure', 'failure']);
     expect(bench.fake.signals).toStrictEqual(['group 5000 SIGTERM', 'group 7001 SIGTERM']);
     expect(bench.fake.files.has(LOG)).toBe(true);
-    expect(bench.fake.host.jobFiles('/runs')).toStrictEqual([]);
+    expect(bench.fake.host.jobFiles(HOME)).toStrictEqual([]);
   });
 
   it('[DJA-14] a resume stop leaves its own job and an adopted job running with their files (valid)', async () => {
@@ -358,7 +416,7 @@ describe('detached jobs: unit tests generated from this BDD description: Given h
     expect(messageOf(await running)).toBe('pnpm: left to the next runner');
     await run(bench.jobs.close());
     expect(bench.fake.signals).toStrictEqual([]);
-    expect(bench.fake.host.jobFiles('/runs')).toHaveLength(2);
+    expect(bench.fake.host.jobFiles(HOME)).toHaveLength(2);
     expect(bench.fake.host.isAlive(7001)).toBe(true);
   });
 

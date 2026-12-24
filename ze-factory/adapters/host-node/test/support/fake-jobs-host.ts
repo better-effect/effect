@@ -4,6 +4,7 @@ import { unreachable } from '@better-effect/core';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import type { JobStart } from '../../src/airlocks/detached-io.ts';
 import type { DetachedHost } from '../../src/detached-host.ts';
+import { jobFolderOf } from '@better-effect/zf-model';
 import { JOB_SUFFIX, jobText } from '../../src/detached-job.ts';
 import type { DetachedJob } from '../../src/detached-job.ts';
 
@@ -11,7 +12,7 @@ export const START = 'Thu Dec 24 09:00:00 2026';
 export const OTHER_START = 'Thu Dec 24 09:30:00 2026';
 export const HOME = '/home/me/.runner';
 export const RUN_DIR = '/runs/r1';
-export const JOBS = `${RUN_DIR}/jobs`;
+export const JOBS = `${HOME}/jobs/r1`;
 export const NOW = 1_000_000;
 const OWN_PID = 900;
 
@@ -174,7 +175,8 @@ export function fakeJobsHost(): FakeJobsHost {
     append: (from, to) => {
       files.set(to, `${files.get(to) ?? ''}${files.get(from) ?? ''}`);
     },
-    jobFiles: () => [...files.keys()].filter((file) => file.endsWith(JOB_SUFFIX)),
+    jobFiles: (root) =>
+      [...files.keys()].filter((file) => file.startsWith(`${root}/`) && file.endsWith(JOB_SUFFIX)),
     spawn: (input) => {
       if (!flags.spawns) unreachable('no process');
       spawned.push(input);
@@ -202,7 +204,7 @@ export function fakeJobsHost(): FakeJobsHost {
     process: add,
     die,
     put: (job) => {
-      files.set(path.join(job.runDir, 'jobs', `${job.id}${JOB_SUFFIX}`), jobText(job));
+      files.set(path.join(jobFolderOf(HOME, job.runId), `${job.id}${JOB_SUFFIX}`), jobText(job));
     },
     exit: (id, text) => {
       files.set(`${JOBS}/${id}.exit.json`, text);

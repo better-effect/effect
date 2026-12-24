@@ -1,4 +1,4 @@
-import { GH_EMPTY_FOLDER, guardedEnv, NO_DENIED } from '@better-effect/zf-model';
+import { GH_EMPTY_FOLDER, guardedEnv, NO_DENIED, withoutDenied } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment } from '@better-effect/zf-model';
 
 export type RunGateName =
@@ -207,19 +207,23 @@ export function changedLintPassed(log: string): boolean {
   return counts.length > 0 && counts.every((count) => count === 0);
 }
 
+export function gateOwnEnv(mainClone: string, cacheFolder = '.nx/cache'): Environment {
+  return {
+    ...guardedEnv({}, `${mainClone}/${cacheFolder}/${GH_EMPTY_FOLDER}`),
+    AI_AGENT: 'agent-director',
+    NX_CACHE_DIRECTORY: `${mainClone}/${cacheFolder}`,
+    NX_DAEMON: 'false',
+    NX_NO_CLOUD: 'true',
+  };
+}
+
 export function gateEnv(
   base: Environment,
   mainClone: string,
   cacheFolder = '.nx/cache',
   denied: DeniedVariables = NO_DENIED,
 ): Environment {
-  return {
-    ...guardedEnv(base, `${mainClone}/${cacheFolder}/${GH_EMPTY_FOLDER}`, denied),
-    AI_AGENT: 'agent-director',
-    NX_CACHE_DIRECTORY: `${mainClone}/${cacheFolder}`,
-    NX_DAEMON: 'false',
-    NX_NO_CLOUD: 'true',
-  };
+  return { ...withoutDenied(base, denied), ...gateOwnEnv(mainClone, cacheFolder) };
 }
 
 export function sessionPushed(input: {
