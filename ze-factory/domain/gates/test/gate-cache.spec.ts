@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
 import { StateError } from '@better-effect/zf-model';
-import { FAKE_SHA } from '@better-effect/zf-testkit';
+import { FAKE_SHA, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import type { GitPort } from '@better-effect/zf-ports';
 import type { FakeGit } from '@better-effect/zf-testkit';
 import { CACHED_GATES } from '../src/gate-pass.ts';
@@ -11,6 +11,7 @@ import {
   MAIN_SHA,
   NOW,
   RUNNER,
+  WORKTREE,
   again,
   gate,
   gateNamesOf,
@@ -44,36 +45,44 @@ function dirtyFromCall(call: number): (git: FakeGit) => GitPort {
   });
 }
 
-describe('gate pass cache: unit tests generated from this BDD description: Given a runner fingerprint and a clean worktree, When the same head passes the gates again, Then the three cached gates are skipped with a note and an event, a failed result, a dirty tree, a head that moved during the gate, a stopped run and an undefined runner store nothing, any other value of the key misses, the gates that read other things are never cached, and the store lives in the memory of the process and is shared by all slots', () => {
-  it('[GPS-01] the second run on the same head, base and runner skips the three cached gates, adds one note for each and one event for each (valid)', async () => {
+describe('gate pass cache: unit tests generated from this BDD description: Given a runner fingerprint and a clean worktree, When the same head passes the gates again, Then the cached gates are skipped, the clean room only in the same run, with a note and an event, a failed result, a dirty tree, a head that moved during the gate, a stopped run and an undefined runner store nothing, any other value of the key misses, the gates that read other things are never cached, and the store lives in the memory of the process and is shared by all slots', () => {
+  it('[GPS-01] the second run on the same head, base and runner skips the cached gates, adds one note for each and one event for each (valid)', async () => {
     const first = setup({ runner: RUNNER, input: RED });
     expect((await again(first)).kind).toBe('pass');
-    expect(await storedGatesOf(first)).toStrictEqual(['vocabulary', 'preflight', 'red-lint-types']);
+    expect(await storedGatesOf(first)).toStrictEqual([
+      'clean-room',
+      'vocabulary',
+      'preflight',
+      'red-lint-types',
+    ]);
     const heavyFirst = heavyCalls(first).length;
     const second = await again(first);
     expect(second).toStrictEqual({
       kind: 'pass',
       head: FAKE_SHA,
       notes: [
+        `clean-room: passed earlier at ${ISO}`,
         `vocabulary: passed earlier at ${ISO}`,
         `preflight: passed earlier at ${ISO}`,
         `red-lint-types: passed earlier at ${ISO}`,
       ],
     });
     expect(heavyCalls(first)).toHaveLength(heavyFirst);
-    expect(first.log.events.filter((event) => event.event === 'gate-pass-reused')).toHaveLength(3);
-    expect(first.log.events.find((event) => event.event === 'gate-pass-reused')).toStrictEqual({
-      slot: 'mbp-worker-1',
-      event: 'gate-pass-reused',
-      detail: { issue: 3570, gate: 'vocabulary', head: FAKE_SHA, base: MAIN_SHA, passedAt: NOW },
-    });
+    expect(first.log.events.filter((event) => event.event === 'gate-pass-reused')).toHaveLength(4);
+    expect(first.log.events.find((event) => event.detail?.['gate'] === 'vocabulary')).toStrictEqual(
+      {
+        slot: 'mbp-worker-1',
+        event: 'gate-pass-reused',
+        detail: { issue: 3570, gate: 'vocabulary', head: FAKE_SHA, base: MAIN_SHA, passedAt: NOW },
+      },
+    );
   });
 
   it('[GPS-02] a pass is reused only for the same head, the same base, the same runner and the same preflight config: any other value misses (valid, invalid)', async () => {
     const passes = memoryPassStore();
     const seed = await gate({ runner: RUNNER, passes });
     expect(seed.result).toMatchObject({ kind: 'pass', notes: [] });
-    const reused = [`vocabulary: passed earlier at ${ISO}`];
+    const reused = [`clean-room: passed earlier at ${ISO}`, `vocabulary: passed earlier at ${ISO}`];
     const variants: readonly (readonly [Setup, readonly string[]])[] = [
       [{ git: { heads: { '/work/wt': OTHER_SHA } } }, []],
       [{ git: { remote: { 'origin/main': OTHER_SHA } } }, []],
@@ -96,7 +105,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout: PREFLIGHT_FAIL } }],
     });
     expect((await again(made)).kind).toBe('follow-up');
-    expect(await storedGatesOf(made)).toStrictEqual(['vocabulary', 'lint-types']);
+    expect(await storedGatesOf(made)).toStrictEqual(['clean-room', 'vocabulary', 'lint-types']);
     const heavy = heavyCalls(made).length;
     expect((await again(made)).kind).toBe('follow-up');
     expect(heavyCalls(made).slice(heavy)).toStrictEqual([]);
@@ -152,15 +161,17 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     expect(made.log.events.some((event) => event.event === 'gate-pass-reused')).toBe(false);
   });
 
-  it('[GPS-08] the gates that read the tracker, the remote or the main clone are never cached: they run on every round and no pass names them (valid)', async () => {
+  it('[GPS-08] the gates that read the tracker or the remote are never cached: they run on every round and no pass names them (valid)', async () => {
     const made = setup({ runner: RUNNER, input: RED });
     await again(made);
     await again(made);
     expect(gateNamesOf(made).filter((name) => name === 'red-scope')).toHaveLength(2);
-    expect(gateNamesOf(made).filter((name) => name === 'clean-room')).toHaveLength(2);
     const names = await storedGatesOf(made);
     expect(names.every((name) => CACHED_GATES.includes(name))).toBe(true);
     expect(CACHED_GATES).toStrictEqual([
+      'api-report',
+      'clean-room',
+      'red-repository',
       'vocabulary',
       'preflight',
       'red-proof',
@@ -177,7 +188,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     expect(seed.result).toMatchObject({ kind: 'pass', notes: [] });
     const second = await gate({ runner: RUNNER, passes, input: { slot: 'mbp-worker-2' } });
     expect(second.result).toMatchObject({ kind: 'pass' });
-    expect(second.result.kind === 'pass' ? second.result.notes : []).toHaveLength(3);
+    expect(second.result.kind === 'pass' ? second.result.notes : []).toHaveLength(4);
     expect(second.s.log.events.find((event) => event.event === 'gate-pass-reused')).toMatchObject({
       slot: 'mbp-worker-2',
     });
@@ -190,7 +201,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     const seed = await gate({ runner: RUNNER, passes, modules: 'layout: a' });
     expect(seed.result).toMatchObject({ kind: 'pass', notes: [] });
     const same = await gate({ runner: RUNNER, passes, modules: 'layout: a' });
-    expect(same.result.kind === 'pass' ? same.result.notes : []).toHaveLength(3);
+    expect(same.result.kind === 'pass' ? same.result.notes : []).toHaveLength(4);
     const changed = await gate({ runner: RUNNER, passes, modules: 'layout: b' });
     expect(changed.result).toMatchObject({ kind: 'pass', notes: [] });
     const before = (await storedGatesOf(changed.s)).length;
@@ -232,5 +243,46 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     expect((await again(made)).kind).toBe('pass');
     expect(await storedGatesOf(made)).toStrictEqual([]);
     expect(gateNamesOf(made)).toContain('preflight');
+  });
+
+  it('[GPS-21] main moved between two rounds: a gate that reads the change since the fork is reused, and red-proof and the preflight run again (valid, invalid)', async () => {
+    const passes = memoryPassStore();
+    const input = { ...RED, localGates: ['vocabulary', 'red-lint-types', 'preflight'] } as const;
+    const mergeBases = { [`${WORKTREE}|origin/main`]: MAIN_SHA };
+    await gate({ runner: RUNNER, passes, input, git: { mergeBases } });
+    const moved = { mergeBases, remote: { 'origin/main': OTHER_SHA } };
+    const second = await gate({ runner: RUNNER, passes, input, git: moved });
+    expect(second.result).toMatchObject({ kind: 'pass' });
+    expect(gateNamesOf(second.s)).toStrictEqual(['preflight']);
+    const merged = { ...moved, mergeBases: { [`${WORKTREE}|origin/main`]: OTHER_SHA } };
+    const third = await gate({ runner: RUNNER, passes, input, git: merged });
+    expect(gateNamesOf(third.s)).toStrictEqual(['vocabulary', 'red-lint-types']);
+  });
+
+  it('[GPS-22] a pass of the clean room counts only for the same run and the same commit of the main clone (valid, invalid)', async () => {
+    const passes = memoryPassStore();
+    const input = { localGates: ['clean-room'] } as const;
+    await gate({ runner: RUNNER, passes, input });
+    const ranIn = async (more: Setup): Promise<readonly string[]> =>
+      gateNamesOf((await gate({ runner: RUNNER, passes, input, ...more })).s);
+    expect(await ranIn({})).toStrictEqual([]);
+    expect(await ranIn({ input: { ...input, runID: 'run-2' } })).toStrictEqual(['clean-room']);
+    expect(await ranIn({ git: { heads: { [SAMPLE_MAIN_CLONE]: OTHER_SHA } } })).toStrictEqual([
+      'clean-room',
+    ]);
+  });
+
+  it('[GPS-23] a main clone with changes and a fork that cannot be read turn the cache off for the gates that need them (exceptional)', async () => {
+    const dirty = setup({
+      runner: RUNNER,
+      input: { localGates: ['clean-room'] },
+      git: { statuses: { [SAMPLE_MAIN_CLONE]: ['M tool.ts'] } },
+    });
+    await again(dirty);
+    expect(await storedGatesOf(dirty)).toStrictEqual([]);
+    const unread = setup({ runner: RUNNER, input: { localGates: ['vocabulary'] } });
+    unread.git.failNext('mergeBase', 'fatal: no merge base');
+    expect((await again(unread)).kind).toBe('pass');
+    expect(await storedGatesOf(unread)).toStrictEqual([]);
   });
 });

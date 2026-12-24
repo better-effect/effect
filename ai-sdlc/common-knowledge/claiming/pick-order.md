@@ -26,6 +26,11 @@ Compare the other lines key by key, in this order. The first key in which they d
 5. Blocking: the issue that blocks more issues in the tracker comes first.
 6. Age: the issue with the earlier creation time comes first.
 
+## At the limit of open PRs
+
+- When the repository holds its limit of open PRs, the runner sorts its lines by stage alone, the latest stage first. The claim of the slot itself stays first.
+- The limit and the lines that it stops: `ai-sdlc/common-knowledge/claiming/wip-limits.md`.
+
 ## What follows from the keys
 
 - An open PR comes before an issue without one, at any priority. An open PR of a P2 issue comes before a new P0 issue.
