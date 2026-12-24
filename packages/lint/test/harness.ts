@@ -81,7 +81,7 @@ export function eslintPluginOf(plugin: unknown): ESLint.Plugin {
   return plugin;
 }
 
-function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: InvalidCase[] } {
+export function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: InvalidCase[] } {
   const valid: ValidCase[] = [];
   const seen = new Set<string>();
   const add = (candidate: ValidCase): void => {
