@@ -72,8 +72,8 @@
   },
   "selfPaths": ["ze-factory", "packages/tools/preflight", "tools/config/preflight"],
   "heavyQueue": {
-    "width": 4,
-    "shortWidth": 3,
+    "width": 2,
+    "shortWidth": 5,
     "longGates": ["preflight"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
