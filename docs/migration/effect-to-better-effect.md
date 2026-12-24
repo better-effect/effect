@@ -170,7 +170,7 @@ How each Effect name is rewritten, with the outcome and the confidence of the re
 | `Effect.forever` | platform | fallback | low | IL |  |
 | `Effect.fork` | @better-effect/core | defaulted | medium | MG-01 | DV-05, DV-06 |
 | `Effect.forkChild` | @better-effect/core | defaulted | medium | MG-01 | DV-05, DV-06 |
-| `Effect.forkDetach` | platform | fallback | low | IL |  |
+| `Effect.forkDetach` | @better-effect/core | fallback | low | IL |  |
 | `Effect.forkIn` | @better-effect/core | fallback | low | IL |  |
 | `Effect.forkScoped` | @better-effect/core | fallback | low | IL |  |
 | `Effect.fromNullishOr` | platform | fallback | low | IL |  |
@@ -404,7 +404,7 @@ The built rules of the preset migrate-from-effect.
 | `no-ambient-clock` | `Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests<br>The op context has a clock that tests can control<br>The op context has a random source that tests can seed | Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context<br>Use `now()` from the op context<br>Use `random()` from the op context | warn | recommended, strict, migrate-from-effect |
 | `no-ambient-deps` | An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency | add it to the app's `deps.ts` and to the op's declared deps and read it from `deps` | warn | recommended, strict, migrate-from-effect |
 | `no-catch-all-in-op` | A bare `catch` turns every error, including defects, into a typed failure<br>This catch handles every error | use `recover` and list the error names you handle; let defects pass through<br>add a check on `name` and rethrow the rest | error | recommended, strict, migrate-from-effect |
-| `no-detached-work` | Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it | Use `s.spawn` inside a scope | error | recommended, strict, migrate-from-effect |
+| `no-detached-work` | Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it | Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink | error | recommended, strict, migrate-from-effect |
 | `no-duplicate-error-name` | Two failure classes carry the same `name` string, so they merge in `recover` and on the wire | rename one class; the `name` equals the class name | error | recommended, strict, migrate-from-effect |
 | `no-duration-string` | A duration is written as a string such as `"5 seconds"`, but durations are plain milliseconds | Write the number of milliseconds, for example `5_000` | error | recommended, strict, migrate-from-effect |
 | `no-effect-data-shape` | An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data | Use `T \| undefined` for a missing value, a `Result` (`ok` / `err`) for success and failure, and `{ kind }` for your own variants | error | recommended, strict, migrate-from-effect |
@@ -1241,7 +1241,7 @@ Defects stay defects (G6). Severity: error. Fix: use `recover` and list the erro
 
 ### rule-no-detached-work
 
-Work runs inside a structured scope (G5). Severity: error. Fix: Use `s.spawn` inside a scope.
+Work runs inside a structured scope (G5). Severity: error. Fix: Use `waitUntil(op)` on the op context so the app owns the work; where no op context exists, give `run` a `waitUntil` sink.
 
 ### rule-no-duration-string
 
