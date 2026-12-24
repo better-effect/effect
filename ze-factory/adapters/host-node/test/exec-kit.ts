@@ -13,6 +13,7 @@ import { endLiveExecGroups } from '../src/exec-of.ts';
 const POLL_MS = 20;
 const WAIT_MS = 30_000;
 const PID_FILE = '.pid';
+const LOOKUP_MS = 5000;
 
 export function fakeChild(): ChildProcess {
   return Object.assign(new ChildProcess(), {
@@ -59,7 +60,11 @@ export function longSleep(folder: string): readonly [string, string, string] {
 
 function commandOf(pid: number): string {
   const listed = settleSync(() =>
-    execFileSync('ps', ['-ww', '-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }),
+    execFileSync('ps', ['-ww', '-o', 'command=', '-p', String(pid)], {
+      encoding: 'utf8',
+      timeout: LOOKUP_MS,
+      killSignal: 'SIGKILL',
+    }),
   );
   return listed.kind === 'ok' ? listed.value : '';
 }

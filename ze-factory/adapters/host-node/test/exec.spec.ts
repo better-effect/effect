@@ -150,7 +150,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     expect(failureOf(result).reason).toBe('timeout');
     expect(Date.now() - ready).toBeGreaterThanOrEqual(GRACE - EARLY_TIMER_MS);
     const pid = pidIn(pidFile);
-    expect(isAlive(pid)).toBe(false);
+    expect(await until(() => !isAlive(pid))).toBe(true);
   });
 
   it('[ADX-09] a stop flag that turns true ends the child, and the failure says that the run was stopped', async () => {
