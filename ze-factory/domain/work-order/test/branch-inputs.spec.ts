@@ -184,7 +184,7 @@ describe('branch inputs: unit tests generated from this BDD description: Given t
     expect(bare.find((item) => item.name === BRANCH_FILE)?.text).toContain('nothing is pushed');
   });
 
-  it('[BRI-13] a code run with no remote branch still gets the sha of origin/main, and a sha that cannot be read is written as unknown (valid, exceptional)', async () => {
+  it('[BRI-15] a code run with no remote branch still gets the sha of origin/main, and a sha that cannot be read is written as unknown (valid, exceptional)', async () => {
     const seen = valueOf(await collect('green', fakeGit({ remote: { 'origin/main': BASE } })));
     const text = seen.find((item) => item.name === BRANCH_FILE)?.text ?? '';
     expect(text).toContain('nothing is pushed');
@@ -252,7 +252,7 @@ describe('branch inputs: unit tests generated from this BDD description: Given t
     expect(git.calls.filter((call) => call.method === 'remoteHead')).toHaveLength(0);
   });
 
-  it('[BRI-14] a remote branch that does not exist, given as undefined, gives the none facts with no further git call (exceptional)', async () => {
+  it('[BRI-14] a remote branch that does not exist, given as undefined, gives the none facts with the local read of origin/main as the only git call (exceptional)', async () => {
     const git = fakeGit();
     const none = await run(
       readBranch(
@@ -262,6 +262,8 @@ describe('branch inputs: unit tests generated from this BDD description: Given t
       ),
     );
     expect(valueOf(none).head).toBeUndefined();
-    expect(git.calls).toHaveLength(0);
+    expect(git.calls.map((call) => [call.method, call.args[0]])).toStrictEqual([
+      ['revParse', 'origin/main'],
+    ]);
   });
 });
