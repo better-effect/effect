@@ -53,14 +53,12 @@ export function sourceBaseCheckLine(check: SourceCheck): string {
 }
 
 export const UNPREPARED_WHY = 'the scratch room is not installed and not built';
-export const LINT_ASK =
-  'the scratch room is not installed and not built. When you need this check, end with `needs-input` and the request `{"kind":"run-target","target":"changed-lint","project":"tools","files":["<path of an existing file that the plan changes>"]}`: the agent-director installs the room, adds one empty line to each file, runs the check and removes the lines';
 
 export function baseCheckLine(file: string): string {
   return `NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--file ${file}"`;
 }
 
-export function isLintPath(path: string): boolean {
+function safe(path: string): boolean {
   return (
     SAFE_PATH.test(path) &&
     LINTABLE.test(path) &&
@@ -76,7 +74,7 @@ export function planFilesOf(issueText: string): readonly string[] {
     if (!inHow) continue;
     const heading = FILE_HEADING.exec(line);
     const path = heading?.[1];
-    if (path === undefined || heading?.[2] !== undefined || !isLintPath(path)) continue;
+    if (path === undefined || heading?.[2] !== undefined || !safe(path)) continue;
     if (!found.includes(path)) found.push(path);
   }
   return found.slice(0, MAX_FILES);

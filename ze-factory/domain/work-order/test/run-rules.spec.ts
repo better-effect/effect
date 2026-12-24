@@ -128,21 +128,6 @@ describe('rules of the requests run-tests and run-target: unit tests generated f
     expect(resultProblems(wrong).length).toBeGreaterThan(0);
   });
 
-  it('[RRU-09] changed-lint goes with the project tools and source files; another project, a path outside the repository and files of another target are refused (valid, invalid)', () => {
-    const lint = { target: 'changed-lint', project: 'tools' };
-    expect(runTargetProblems(lint)).toStrictEqual([]);
-    expect(runTargetProblems({ ...lint, files: ['packages/a/src/x.ts'] })).toStrictEqual([]);
-    expect(runTargetProblems({ ...lint, project: 'kernel' })[0]).toContain('not the project');
-    for (const file of ['../a/x.ts', '/a/x.ts', 'a/x.md', '-x/a.ts;ls']) {
-      expect(runTargetProblems({ ...lint, files: [file] })[0]).toContain('not a source file');
-    }
-    const other = { target: 'lint', project: 'kernel', files: ['packages/a/src/x.ts'] };
-    expect(runTargetProblems(other)[0]).toContain('lint takes no files');
-    const request = { kind: 'run-target', ...lint, files: ['packages/a/src/x.ts'] };
-    const base = sampleResult({ outcome: 'needs-input', effects: [] });
-    expect(resultProblems({ ...base, requests: [request] })).toStrictEqual([]);
-  });
-
   it('[RRU-08] the report and log names follow the round and the ordinal (valid)', () => {
     expect(namesOfRound(2)).toStrictEqual({ report: 'test-report-r2.md', prefix: 'r2-' });
     expect(namesOfRound(2, 3)).toStrictEqual({ report: 'test-report-r2-3.md', prefix: 'r2-3-' });

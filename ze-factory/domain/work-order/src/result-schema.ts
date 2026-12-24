@@ -224,9 +224,8 @@ export const RESULT_SCHEMA = Object.freeze(
           variant(
             {
               kind: { const: 'run-target' },
-              target: { enum: ['test', 'typecheck', 'lint', 'build', 'changed-lint'] },
+              target: { enum: ['test', 'typecheck', 'lint', 'build'] },
               project: text(100),
-              files: { type: 'array', maxItems: 60, items: text(FILE_MAX) },
             },
             ['target', 'project'],
           ),

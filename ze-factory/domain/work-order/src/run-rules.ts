@@ -1,15 +1,6 @@
 import type { ResultRequest } from '@better-effect/zf-model';
-import { isLintPath } from './measure-kit.ts';
 
-export const RUN_TARGETS: readonly string[] = Object.freeze([
-  'test',
-  'typecheck',
-  'lint',
-  'build',
-  'changed-lint',
-]);
-export const CHANGED_LINT_TARGET = 'changed-lint';
-const CHANGED_LINT_PROJECT = 'tools';
+export const RUN_TARGETS: readonly string[] = Object.freeze(['test', 'typecheck', 'lint', 'build']);
 export const MAX_RUN_SPECS = 10;
 export const PATCH_MAX = 262_144;
 const SPEC_PATTERN: Readonly<RegExp> = Object.freeze(/^[\w@][\w@.-]*(?:\/[\w@.-]+)*\.spec\.ts$/u);
@@ -17,7 +8,7 @@ const PROJECT_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9._-]{0,99}
 const AT_PATTERN: Readonly<RegExp> = Object.freeze(/^[0-9a-f]{7,40}$/u);
 
 export const RUN_TESTS_ALLOWED = `\`run-tests\` names 1 to ${String(MAX_RUN_SPECS)} spec paths, each relative to the root of the repository, each ending in \`.spec.ts\`, with no \`..\`, no absolute path and no word that starts with \`-\`. The optional \`at\` is a commit of the branch, written as 7 to 40 hex characters. The optional \`patch\` is a git unified diff of at most ${String(PATCH_MAX)} bytes: the agent-director applies it in a scratch worktree before the run.`;
-export const RUN_TARGET_ALLOWED = `\`run-target\` names one \`target\` of ${RUN_TARGETS.join(', ')} and one \`project\` that Nx lists (\`pnpm nx show projects\`). The target \`changed-lint\` goes only with the project \`tools\`, and only it takes \`files\`: existing source files, each relative to the root of the repository.`;
+export const RUN_TARGET_ALLOWED = `\`run-target\` names one \`target\` of ${RUN_TARGETS.join(', ')} and one \`project\` that Nx lists (\`pnpm nx show projects\`).`;
 
 export function specProblem(spec: string): string | undefined {
   if (spec.startsWith('/') || /^[A-Za-z]:/u.test(spec)) return `${spec}: an absolute path`;
@@ -55,7 +46,6 @@ export interface RunTestsFields {
 export interface RunTargetFields {
   readonly target: string;
   readonly project: string;
-  readonly files?: readonly string[] | undefined;
 }
 
 export function runTestsProblems(request: RunTestsFields): readonly string[] {
@@ -75,23 +65,10 @@ export function runTestsProblems(request: RunTestsFields): readonly string[] {
   return own.length === 0 ? [] : [`${own.join('; ')}. ${RUN_TESTS_ALLOWED}`];
 }
 
-function lintProblems(request: RunTargetFields): readonly (string | undefined)[] {
-  const { target, project, files } = request;
-  if (target !== CHANGED_LINT_TARGET) {
-    return [files === undefined ? undefined : `${target} takes no files`];
-  }
-  return [
-    project === CHANGED_LINT_PROJECT ? undefined : `${project}: not the project of changed-lint`,
-    ...(files ?? []).map((file) => (isLintPath(file) ? undefined : `${file}: not a source file`)),
-  ];
-}
-
 export function runTargetProblems(request: RunTargetFields): readonly string[] {
-  const own = [
-    targetProblem(request.target),
-    projectProblem(request.project),
-    ...lintProblems(request),
-  ].filter((item): item is string => item !== undefined);
+  const own = [targetProblem(request.target), projectProblem(request.project)].filter(
+    (item): item is string => item !== undefined,
+  );
   return own.length === 0 ? [] : [`${own.join('; ')}. ${RUN_TARGET_ALLOWED}`];
 }
 
