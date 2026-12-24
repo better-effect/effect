@@ -41,14 +41,21 @@ export function isOverdue(state: QueueState, job: HeavyJob): boolean {
   return job.passed >= state.maxPassed;
 }
 
+function isLongRerun(job: HeavyJob): boolean {
+  return job.group === 'long' && job.follows === true;
+}
+
 function inOrder(state: QueueState): readonly HeavyJob[] {
-  const overdue = state.waiting.filter((job) => isOverdue(state, job));
-  const early = state.waiting.filter((job) => !isOverdue(state, job));
+  const reruns = state.waiting.filter(isLongRerun);
+  const others = state.waiting.filter((job) => !isLongRerun(job));
+  const overdue = others.filter((job) => isOverdue(state, job));
+  const early = others.filter((job) => !isOverdue(state, job));
   const going = early.filter((job) => job.follows === true);
   const fresh = early.filter((job) => job.follows !== true);
   const oldestFirst = (jobs: readonly HeavyJob[]): readonly HeavyJob[] =>
     jobs.toSorted((a, b) => (a.since ?? a.queuedAt) - (b.since ?? b.queuedAt));
   return [
+    ...reruns,
     ...overdue,
     ...going,
     ...oldestFirst(fresh.filter((job) => job.background !== true)),
@@ -100,21 +107,12 @@ function startable(state: QueueState, group: HeavyGroup): readonly HeavyJob[] {
   return chosen;
 }
 
-const NOT_HELD = (): boolean => false;
-
-export function mayStart(
-  state: QueueState,
-  id: number,
-  width: number,
-  isHeld: (job: HeavyJob) => boolean = NOT_HELD,
-): boolean {
+export function mayStart(state: QueueState, id: number, width: number): boolean {
   const job = state.waiting.find((candidate) => candidate.id === id);
   if (job === undefined) return false;
-  const ready = startable(state, job.group).filter(
-    (other) => other.id === id || !isOverdue(state, other) || !isHeld(other),
-  );
+  const ready = startable(state, job.group);
   const overdueWaits = ready.some((candidate) => isOverdue(state, candidate));
-  if (overdueWaits && !isOverdue(state, job)) return false;
+  if (overdueWaits && !isOverdue(state, job) && !isLongRerun(job)) return false;
   const rank = ready.findIndex((candidate) => candidate.id === id);
   return rank >= 0 && rank < width - runningIn(state, job.group);
 }

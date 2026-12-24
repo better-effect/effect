@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { fakeClock, ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model';
 import type { HeavyLanes, LaneTaken } from '@better-effect/zf-ports';
 import { fakeLog } from '@better-effect/zf-testkit';
 import { heavyQueue } from '../src/queue.ts';
@@ -61,11 +60,10 @@ interface RigInput {
   readonly width?: number;
   readonly maxPassed?: number;
   readonly lanes?: HeavyLanes;
-  readonly clock?: ReturnType<typeof fakeClock>;
 }
 
 function rigOf(input: RigInput = {}) {
-  const clock = input.clock ?? fakeClock();
+  const clock = fakeClock();
   const log = fakeLog();
   const shown = { value: 0 };
   const width = input.width ?? 4;
@@ -119,19 +117,18 @@ async function heldOverdue(rig: ReturnType<typeof rigOf>): Promise<readonly Prom
   return jobs;
 }
 
-function slowLanes(width: number) {
+function refusingLanes(width: number) {
   const inner = fakeLanes(width);
   const asked: string[] = [];
-  const other = { holds: false, takeMs: 0 };
-  const lanes = (clock: ReturnType<typeof fakeClock>): HeavyLanes => ({
-    take: (holder) =>
-      op<{ errors: StateError }>('slow-take')(async (ctx) => {
-        asked.push(holder.slot);
-        if (!other.holds) return ctx.use(inner.take(holder));
-        await clock.sleep(other.takeMs);
-        return undefined;
-      }),
-  });
+  const other = { refuses: false };
+  const lanes: HeavyLanes = {
+    take: (holder) => {
+      asked.push(holder.slot);
+      return other.refuses && holder.follows !== true
+        ? async () => Promise.resolve(ok(undefined))
+        : inner.take(holder);
+    },
+  };
   return { asked, other, lanes };
 }
 
@@ -143,7 +140,7 @@ const RULE: GuardRule = { loadLimit: 0.75, staggerMs: 90_000, load: () => 0.5 };
 const VIEW: GuardView = { running: 1, lastStart: 0, now: 1000 };
 const NONE = Number.NEGATIVE_INFINITY;
 
-describe('long lane guard: unit tests generated from this BDD description: Given a heavy queue with a fake clock, fake lanes and a fake load, When a second preflight meets a running preflight under a load limit or a stagger time, or a job meets no guard, Then the second preflight waits while the load is at the limit or above it or the last start is too near, starts when the load drops or the time has passed, always starts when no preflight runs, is held and logged once, an overdue preflight that the guard holds keeps no follow-up job from a free lane, an overdue preflight that asks for a lane does, and a short job, a follow-up job and a queue with the guard off are never held', () => {
+describe('long lane guard: unit tests generated from this BDD description: Given a heavy queue with a fake clock, fake lanes and a fake load, When a second preflight meets a running preflight under a load limit or a stagger time, or a job meets no guard, Then the second preflight waits while the load is at the limit or above it or the last start is too near, starts when the load drops or the time has passed, always starts when no preflight runs, is held and logged once, an overdue preflight that the guard or the host holds keeps no follow-up job from a free lane but keeps a later preflight from asking, and a short job, a follow-up job and a queue with the guard off are never held', () => {
   it('[HVQ-51] with no load limit and no stagger, a second preflight starts at once at any load and logs no heavy-held (valid)', async () => {
     const rig = rigOf();
     rig.shown.value = 9;
@@ -389,29 +386,24 @@ describe('queue guard rule: unit tests generated from this BDD description: Give
     await Promise.all([...jobs, rerun]);
   });
 
-  it('[HVQ-67] while an overdue preflight asks for a lane that another runner holds, a follow-up job does not ask, also with the load above the limit (exceptional)', async () => {
-    const clock = fakeClock();
-    const slow = slowLanes(2);
-    const rig = rigOf({
-      loadLimit: 0.75,
-      width: 2,
-      maxPassed: 1,
-      clock,
-      lanes: slow.lanes(clock),
-    });
+  it('[HVQ-67] while the host refuses an overdue preflight because another runner holds a lane at a high load, a follow-up job takes the free lane and a later preflight does not ask (exceptional)', async () => {
+    const host = refusingLanes(2);
+    const rig = rigOf({ loadLimit: 0.75, width: 2, maxPassed: 1, lanes: host.lanes });
     const jobs = await heldOverdue(rig);
-    slow.other.holds = true;
-    slow.other.takeMs = POLL * 3;
+    host.other.refuses = true;
     await rig.clock.advance(LONG_RUN);
     await rig.polls(2);
     const rerun = run(rig.queue.run(preflight('four', true), NEVER, rig.sleeping(1, 'd')));
-    await rig.polls(9);
-    expect(slow.asked.filter((slot) => slot === 'two').length).toBeGreaterThan(1);
-    expect(slow.asked).not.toContain('four');
-    slow.other.holds = false;
-    await rig.polls(8);
-    expect(slow.asked.slice(-2)).toStrictEqual(['two', 'four']);
-    await Promise.all([...jobs, rerun]);
+    const later = run(rig.queue.run(preflight('five'), NEVER, rig.sleeping(1, 'e')));
+    await rig.polls(3);
+    expect(rig.events('four')).toStrictEqual(['heavy-queued', 'heavy-started', 'heavy-ended']);
+    expect(rig.events('two')).not.toContain('heavy-started');
+    expect(host.asked.filter((slot) => slot === 'two').length).toBeGreaterThan(1);
+    expect(host.asked).not.toContain('five');
+    host.other.refuses = false;
+    await rig.polls(6);
+    expect(host.asked.slice(-2)).toStrictEqual(['two', 'five']);
+    await Promise.all([...jobs, later, rerun]);
   });
 
   it('[HVQ-63] holdOf names stagger before load, load when the stagger has passed, and nothing when both are fine (valid)', () => {

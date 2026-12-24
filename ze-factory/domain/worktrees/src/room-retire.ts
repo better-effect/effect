@@ -34,7 +34,11 @@ function endOf(
   return op<{ errors: StateError }>('retire-one-room')(async (ctx) => {
     if (!inTime()) return { path, kind: 'left' };
     const own = await ctx.use(attemptGit(git.readWorktreeInstance(path)));
-    if (!own.ok || own.value !== instance) return undefined;
+    if (!own.ok) {
+      const reason = `the instance of the room ${path} cannot be read: ${own.detail}`;
+      return { path, kind: 'kept', reason };
+    }
+    if (own.value !== instance) return undefined;
     if (!inTime()) return { path, kind: 'left' };
     const mark = await ctx.use(attemptGit(git.readWorktreeMark(path)));
     const removed = await ctx.use(

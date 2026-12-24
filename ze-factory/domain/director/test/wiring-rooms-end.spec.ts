@@ -61,7 +61,7 @@ async function keep(
   await valueOf(input.base.git.markWorktree(path, 'older-run', instance));
 }
 
-describe('wiring rooms at the end: unit tests generated from this BDD description: Given a director whose workers kept the room of their slot between orders, When the run of the director ends by drain, stop or cap, Then the end report is returned as it is, every idle slot room of this runner is removed with the plain remove and logged as retired, a room with a change is kept and logged with its reason, a room of another runner and a room of a single run are never touched, and a git error while the rooms are listed does not change the end report and is logged as a failed retire with its reason, and one event tells the start with the number of rooms and the time limit and one event tells the end with the counts and the time (ADRE-01 to ADRE-05)', () => {
+describe('wiring rooms at the end: unit tests generated from this BDD description: Given a director whose workers kept the room of their slot between orders, When the run of the director ends by drain, stop or cap, Then the end report is returned as it is, every idle slot room of this runner is removed with the plain remove and logged as retired, a room with a change is kept and logged with its reason, a room whose owner cannot be read is kept, logged and counted, a room of another runner and a room of a single run are never touched, and a git error while the rooms are listed does not change the end report and is logged as a failed retire with its reason, and one event tells the start with the number of rooms and the time limit and one event tells the end with the counts and the time (ADRE-01 to ADRE-06)', () => {
   it('[ADRE-01] an idle slot room of this runner is removed with the plain remove and logged as retired, and the report is the same (valid)', async () => {
     const t = contextOf();
     await keep(t, t.room, instanceOf(t.c));
@@ -123,6 +123,19 @@ describe('wiring rooms at the end: unit tests generated from this BDD descriptio
     expect(await valueOf(endAllRetiringRooms(slow, ended()))).toStrictEqual(REPORT);
     expect(stepOf(late).at(-1)).toMatchObject({ detail: { removed: 0, kept: 0, left: 1 } });
     expect(late.base.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+  });
+
+  it('[ADRE-06] a room whose instance cannot be read is logged as kept with the reason and counted (exceptional)', async () => {
+    const t = contextOf();
+    await keep(t, t.room, instanceOf(t.c));
+    t.base.git.failNext('readWorktreeInstance', 'fatal: no config');
+    expect(await valueOf(endAllRetiringRooms(t.c, ended()))).toStrictEqual(REPORT);
+    const reason = `the instance of the room ${t.room} cannot be read: fatal: no config`;
+    expect(t.base.log.events.filter((event) => event.event.startsWith('room'))).toMatchObject([
+      { event: 'rooms-retire-started', detail: { rooms: 1 } },
+      { event: 'room-kept', detail: { path: t.room, reason } },
+      { event: 'rooms-retire-ended', detail: { ok: true, removed: 0, kept: 1, left: 0 } },
+    ]);
   });
 
   it('[ADRE-04] a git error while the worktrees are listed is logged as a failed retire with its reason, and the end report is the same (exceptional)', async () => {

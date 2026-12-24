@@ -27,7 +27,7 @@ import {
 import { followWindow } from './queue-follow.ts';
 import { DEFAULT_SEQUENCE_GAP_MS, sequences } from './queue-sequence.ts';
 import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
-import type { GuardRule, Hold } from './queue-guard.ts';
+import type { GuardRule } from './queue-guard.ts';
 import type { HeavyGroup, HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
 
 export const DEFAULT_POLL_MS = 500;
@@ -201,15 +201,12 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     log.line('contribute', line);
   };
 
-  const holdNow = (job: HeavyJob, now: number): Hold | undefined =>
-    holdOf(job, rule, {
+  const holds = (job: HeavyJob, now: number): boolean => {
+    const hold = holdOf(job, rule, {
       running: runningIn(state, job.group) + claiming.size,
       lastStart: Math.max(lastLongStart ?? NO_START, ...claiming.values()),
       now,
     });
-
-  const holds = (job: HeavyJob, now: number): boolean => {
-    const hold = holdNow(job, now);
     if (hold === undefined) {
       if (job.group === 'long' && job.follows !== true) claiming.set(job.id, now);
       return false;
@@ -227,9 +224,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     const reserved = isOverdue(state, latestOf(state, job))
       ? 0
       : windows.others(job.group, job.slot, now);
-    const isHeld = (other: HeavyJob): boolean =>
-      !claiming.has(other.id) && holdNow(other, now) !== undefined;
-    return mayStart(state, job.id, widthOf(job.group) - reserved, isHeld);
+    return mayStart(state, job.id, widthOf(job.group) - reserved);
   };
 
   const step = (job: HeavyJob, cancelled: () => boolean): Op<Turn | undefined> =>
