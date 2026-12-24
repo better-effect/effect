@@ -31,12 +31,7 @@ function stoppedOf(board: Board, worker: Worker, flow: FlowState): readonly Stop
   });
 }
 
-export function flowPage(
-  board: Board,
-  worker: Worker,
-  flow: FlowState,
-  limit: number,
-): FlowPage {
+export function flowPage(board: Board, worker: Worker, flow: FlowState, limit: number): FlowPage {
   const stopped = stoppedOf(board, worker, flow);
   const closed = new Set(stopped.map((each) => each.line.number));
   return {
