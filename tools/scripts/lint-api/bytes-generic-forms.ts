@@ -1,6 +1,7 @@
 import ts from 'typescript';
 import { isPublicMember, noteAliases, originOf, writtenType } from './bytes-walk.ts';
 import type { Walk } from './bytes-walk.ts';
+import { reachesAlone } from './bytes-key-overlap.ts';
 
 const LITERAL_KEYS =
   ts.TypeFlags.StringLiteral | ts.TypeFlags.NumberLiteral | ts.TypeFlags.UniqueESSymbol;
@@ -73,14 +74,32 @@ function appliesToKey(checker: ts.TypeChecker, member: ts.Type, info: ts.IndexIn
   return numberKey && (info.keyType.flags & ts.TypeFlags.String) !== 0;
 }
 
+function isPlainString(info: ts.IndexInfo): boolean {
+  return (info.keyType.flags & ts.TypeFlags.String) !== 0;
+}
+
+function decisive(
+  checker: ts.TypeChecker,
+  member: ts.Type,
+  applicable: readonly ts.IndexInfo[],
+): readonly ts.IndexInfo[] {
+  const narrower = (info: ts.IndexInfo): boolean =>
+    applicable.some((other) => other !== info && checker.isTypeAssignableTo(member, other.keyType));
+  return applicable.filter((info) => !(isPlainString(info) && narrower(info)));
+}
+
 function signatureValues(walk: Walk, object: ts.Type, member: ts.Type): readonly ts.Type[] {
-  const applicable = walk.checker
-    .getIndexInfosOfType(object)
-    .filter((info) => appliesToKey(walk.checker, member, info));
-  const [only] = applicable;
-  if (only === undefined || applicable.length !== 1) return [];
-  noteAliases(walk, writtenType(only.declaration));
-  return [only.type];
+  const infos = walk.checker.getIndexInfosOfType(object);
+  const applicable = infos.filter((info) => appliesToKey(walk.checker, member, info));
+  const [only, ...rest] = decisive(walk.checker, member, applicable);
+  const alone = only !== undefined && rest.length === 0 ? [only] : [];
+  const overlapping = infos.filter(
+    (info) => !applicable.includes(info) && reachesAlone(walk.checker, object, info, member),
+  );
+  return [...alone, ...overlapping].map((info) => {
+    noteAliases(walk, writtenType(info.declaration));
+    return info.type;
+  });
 }
 
 function admitted(walk: Walk, object: ts.Type, member: ts.Type): readonly ts.Symbol[] {
