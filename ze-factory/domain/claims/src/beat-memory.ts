@@ -28,6 +28,7 @@ export interface Memory {
   waiting: boolean;
   retryAt: number | undefined;
   leaseEnd: number;
+  beatenAt: number | undefined;
   tail: Promise<void>;
   tasks: Scope<never, object> | undefined;
   background: Promise<unknown> | undefined;
@@ -55,6 +56,7 @@ export function newMemory(leaseEnd: number): Memory {
     waiting: false,
     retryAt: undefined,
     leaseEnd,
+    beatenAt: undefined,
     tail: Promise.resolve(),
     tasks: undefined,
     background: undefined,
@@ -82,6 +84,7 @@ function beaten(memory: Memory, input: MemoryInput, leaseUntil: string): void {
   memory.waiting = false;
   memory.retryAt = undefined;
   memory.leaseEnd = leaseEndOf(leaseUntil, memory.leaseEnd);
+  memory.beatenAt = input.clock.now();
 }
 
 function waitStarted(memory: Memory, input: MemoryInput, cls: FailureClass): void {
@@ -141,9 +144,22 @@ export function applied(memory: Memory, input: MemoryInput, step: Step): BeatRes
   return result;
 }
 
+function untilNextBeat(memory: Memory, input: MemoryInput): number {
+  const every = input.intervalMs ?? BEAT_EVERY_MS;
+  if (memory.beatenAt === undefined) return every;
+  const rest = memory.beatenAt + every - input.clock.now();
+  return Math.max(0, Math.min(rest, every));
+}
+
+export function beatStands(memory: Memory, input: MemoryInput): boolean {
+  if (memory.status === 'unknown' || memory.beatenAt === undefined) return false;
+  const age = input.clock.now() - memory.beatenAt;
+  return age >= 0 && age < (input.intervalMs ?? BEAT_EVERY_MS);
+}
+
 export function waitOf(memory: Memory, input: MemoryInput): number {
   const now = input.clock.now();
-  if (memory.status !== 'unknown') return input.intervalMs ?? BEAT_EVERY_MS;
+  if (memory.status !== 'unknown') return untilNextBeat(memory, input);
   if (!ownerWaits(memory.failed)) {
     return retryWait({ base: BEAT_RETRY_MS, now, leaseEnd: memory.leaseEnd });
   }

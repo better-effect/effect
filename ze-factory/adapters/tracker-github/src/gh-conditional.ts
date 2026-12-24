@@ -41,9 +41,10 @@ function includable(args: readonly string[], shape: ReadShape): boolean | undefi
   return call.paged;
 }
 
-function headedGraph(args: readonly string[]): boolean {
+function headedPlain(args: readonly string[], write: boolean): boolean {
   const call = apiCallOf(args);
-  return call?.path === GRAPHQL_PATH && !call.paged;
+  if (call === undefined || call.paged) return false;
+  return call.path === GRAPHQL_PATH || write;
 }
 
 function plain(args: readonly string[], headed: boolean): Prepared {
@@ -64,7 +65,7 @@ export function prepare(
 ): Prepared {
   if (memory === undefined) return plain(args, false);
   const paged = includable(args, shape);
-  if (paged === undefined) return plain(args, headedGraph(args));
+  if (paged === undefined) return plain(args, headedPlain(args, shape.write));
   const key = args.join(KEY_JOIN);
   const found = memory.get(key);
   const header = found === undefined ? [] : ['-H', `If-None-Match: ${found.etag}`];

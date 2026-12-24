@@ -133,6 +133,17 @@ describe('snapshot reads: unit tests generated from this BDD description: Given 
     expect(m.calls('claimRefs')).toBe(2);
   });
 
+  it('[ADKR-10] holds is true for a line that was read a short time ago, and false for another line, another pull and after the fresh time (valid, invalid)', async () => {
+    const r = rigOf();
+    const reads = tickReads();
+    await reads.snapshot(r.ports, { issue: 1, pull: undefined })({});
+    expect(reads.holds(r.ports, { issue: 1, pull: undefined })).toBe(true);
+    expect(reads.holds(r.ports, { issue: 2, pull: undefined })).toBe(false);
+    expect(reads.holds(r.ports, { issue: 1, pull: 5 })).toBe(false);
+    await r.clock.advance(SNAPSHOT_FRESH_MS);
+    expect(reads.holds(r.ports, { issue: 1, pull: undefined })).toBe(false);
+  });
+
   it('[ADKR-08] a failed read is not kept for the next slot (exceptional)', async () => {
     const r = rigOf();
     const failing = meter(r, ['issue']);

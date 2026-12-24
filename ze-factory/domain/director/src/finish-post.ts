@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, withBudget } from '@better-effect/zf-model';
 import type { StateError, Usage } from '@better-effect/zf-model';
+import { freshComments } from '@better-effect/zf-ports';
 import { parseMarker } from '@better-effect/zf-process-rules';
 import { patchRun } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
@@ -74,7 +75,7 @@ export interface TraceOf {
 
 export function presenceOf(d: PostDeps, of: TraceOf, budgeted: boolean): Op<Presence> {
   return op('finish-has-trace')(async (ctx) => {
-    const read = () => d.tracker.comments(of.issue);
+    const read = () => freshComments(d.tracker, of.issue);
     const comments = await ctx.use(
       attempt(budgeted ? withBudget(read, { budgets: d.budgets, wait: d.wait }) : read()),
     );

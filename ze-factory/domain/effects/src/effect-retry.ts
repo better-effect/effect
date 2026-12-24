@@ -20,6 +20,7 @@ export type Written =
       readonly cls: FailureClass;
       readonly attempts: number;
       readonly detail?: string;
+      readonly retryAfterMs?: number | undefined;
     };
 
 export function retryLine(
@@ -92,7 +93,13 @@ export function writeRetrying(job: WriteJob, action: string): Op<Written, StateE
         }
       }
       if (count >= job.d.budgets[cls]) {
-        return { kind: 'used-up', cls, attempts: count, detail: detailOf(tried.error) };
+        return {
+          kind: 'used-up',
+          cls,
+          attempts: count,
+          detail: detailOf(tried.error),
+          retryAfterMs: trackerOf(tried.error).retryAfterMs,
+        };
       }
       await ctx.sleep(job.d.wait(trackerOf(tried.error), count));
     }

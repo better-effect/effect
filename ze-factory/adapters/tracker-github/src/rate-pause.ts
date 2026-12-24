@@ -10,6 +10,10 @@ const SECONDARY_TEXT: Readonly<RegExp> = Object.freeze(
 const RESET_FILTER =
   '[.resources.core, .resources.graphql] | map(select(.remaining == 0).reset) | max';
 
+export function isSecondary(text: string): boolean {
+  return SECONDARY_TEXT.test(text);
+}
+
 export interface PauseInput {
   readonly command: Command;
   readonly exec: Exec;
@@ -34,7 +38,7 @@ export function newPause(): RatePause {
 export function resetWait(input: PauseInput, text: string, named: number | undefined): Op<number> {
   return op('rate-reset-wait')(async (ctx) => {
     if (named !== undefined) return named;
-    if (SECONDARY_TEXT.test(text)) return SECONDARY_WAIT_MS;
+    if (isSecondary(text)) return SECONDARY_WAIT_MS;
     const [program = '', ...fixed] = input.command;
     const result = await ctx.use(
       asResult(

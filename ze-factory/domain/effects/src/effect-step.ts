@@ -20,7 +20,7 @@ import { guardOf } from './effect-guard.ts';
 import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { prepare } from './effect-prepare.ts';
-import { retryLine, writeRetrying } from './effect-retry.ts';
+import { detailOf, retryLine, writeRetrying } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
@@ -97,7 +97,13 @@ export function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | Unreadabl
     const got = await ctx.use(
       attempt(withBudget(() => gather(d, i), { budgets: d.budgets, wait: d.wait })),
     );
-    return got.kind === 'ok' ? got.value : { unreadable: got.error.class };
+    if (got.kind === 'ok') return got.value;
+    const { error } = got;
+    return {
+      unreadable: error.class,
+      detail: detailOf(error),
+      retryAfterMs: error.retryAfterMs,
+    };
   });
 }
 
@@ -211,7 +217,12 @@ function refusedWrite(s: Step, detail: string | undefined): Op<EffectEnd, StateE
 
 function usedUp(
   s: Step,
-  used: { readonly cls: FailureClass; readonly attempts: number; readonly detail?: string },
+  used: {
+    readonly cls: FailureClass;
+    readonly attempts: number;
+    readonly detail?: string;
+    readonly retryAfterMs?: number | undefined;
+  },
 ): Op<EffectEnd, StateError> {
   const { cls, detail } = used;
   const retry = retryLine(cls, s.effect.kind, used.attempts, s.d.budgets[cls]);
@@ -220,7 +231,15 @@ function usedUp(
     if (BLOCKED.includes(cls))
       return { kind: 'blocked', index: s.index, cause: cls, retry, stop: undefined, ...more };
     if (cls === 'rate-limited')
-      return { kind: 'kept', index: s.index, cause: cls, retry, stop: undefined, ...more };
+      return {
+        kind: 'kept',
+        index: s.index,
+        cause: cls,
+        retry,
+        stop: undefined,
+        retryAfterMs: used.retryAfterMs,
+        ...more,
+      };
     if (cls === 'invalid-transition' && s.effect.kind === 'file-issue') {
       return ctx.use(refusedWrite(s, detail));
     }

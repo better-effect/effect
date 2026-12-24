@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { closesLineOf } from '@better-effect/tools-pick/model';
 import type { TrackerError } from '@better-effect/zf-model';
 import { attempt } from '@better-effect/zf-model';
+import { sharedOf } from '@better-effect/zf-ports';
 import type { IssueTrackerPort, Log, PullLabels, PullRequestPort } from '@better-effect/zf-ports';
 
 export const STAGE_PREFIX = 'stage:';
@@ -64,13 +65,14 @@ export function copyStageToPull(
   input: StageCopyInput,
 ): Op<StageCopyEnd, TrackerError> {
   return op<{ errors: TrackerError }>('copy-stage-to-pull')(async (ctx) => {
+    const issueReader = input.source === 'swap' ? sharedOf(tracker) : tracker;
     const first =
       input.source === 'rebuild' ? await ctx.use(tracker.pullLabels(input.pull)) : undefined;
     const early = first === undefined ? undefined : keptOf(first, input.issue);
     if (early !== undefined) return early;
     const [issue, view] =
       first === undefined
-        ? await ctx.use(all([tracker.issue(input.issue), tracker.pullLabels(input.pull)]))
+        ? await ctx.use(all([issueReader.issue(input.issue), tracker.pullLabels(input.pull)]))
         : [await ctx.use(tracker.issue(input.issue)), first];
     const kept = keptOf(view, input.issue);
     if (kept !== undefined) return kept;

@@ -3,6 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { readSnapshot } from './candidate-snapshot.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
+import { prefetchItems } from '@better-effect/zf-ports';
 import type { ClaimPorts } from './claim-io.ts';
 import type { TickReads } from './tick-reads.ts';
 
@@ -23,6 +24,10 @@ export function prefetchSnapshots(
 ): Op<Prefetched> {
   return op('candidate-prefetch-snapshots')(async (ctx) => {
     const wanted = lines.slice(0, limit);
+    const numbers = wanted
+      .filter((line) => memo?.holds(ports, { issue: line.number, pull: line.pull }) !== true)
+      .map((line) => line.number);
+    await ctx.use(prefetchItems(ports.tracker, numbers, numbers));
     const reads = await ctx.use(
       allSettled(
         wanted.map((line) => {

@@ -40,6 +40,7 @@ export interface ClaimPorts {
   readonly leaseMs: number;
   readonly waitOf: (failure: TrackerError, attempt: number) => number;
   readonly mainHead?: MainHeadMemory;
+  readonly login?: string;
 }
 
 export type Got<A> =

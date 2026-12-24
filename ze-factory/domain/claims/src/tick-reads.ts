@@ -8,11 +8,18 @@ import type { ClaimPorts, Got } from './claim-io.ts';
 export const SNAPSHOT_FRESH_MS = 30_000;
 export const REFS_FRESH_MS = 15_000;
 
+export interface SnapshotKey {
+  readonly issue: number;
+  readonly pull: number | undefined;
+}
+
+function keyOf(input: SnapshotKey): string {
+  return `${String(input.issue)}:${String(input.pull)}`;
+}
+
 export interface TickReads {
-  readonly snapshot: (
-    ports: ClaimPorts,
-    input: { readonly issue: number; readonly pull: number | undefined },
-  ) => Op<SnapshotRead>;
+  readonly snapshot: (ports: ClaimPorts, input: SnapshotKey) => Op<SnapshotRead>;
+  readonly holds: (ports: ClaimPorts, input: SnapshotKey) => boolean;
 }
 
 interface Kept<A> {
@@ -34,9 +41,13 @@ export function tickReads(): TickReads {
       return got;
     });
   return {
+    holds: (ports, input) => {
+      const kept = snapshots.get(keyOf(input));
+      return kept !== undefined && ports.clock.now() - kept.at < SNAPSHOT_FRESH_MS;
+    },
     snapshot: (ports, input) =>
       op('candidate-memo-snapshot')(async (ctx) => {
-        const key = `${String(input.issue)}:${String(input.pull)}`;
+        const key = keyOf(input);
         const now = ports.clock.now();
         const kept = snapshots.get(key);
         if (kept !== undefined && now - kept.at < SNAPSHOT_FRESH_MS) return kept.read;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { fakeClock, op } from '@better-effect/kernel';
+import { fakeClock, ok, op } from '@better-effect/kernel';
 import type { PullSnapshot, TrackerError } from '@better-effect/zf-model';
 import type { StageCopyTracker } from '../src/stage-copy.ts';
 import {
@@ -141,6 +141,18 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
     expect(closedIssueOf('text\nCloses #42')).toBeUndefined();
     expect(closedIssueOf('Closes #42 and more')).toBeUndefined();
     expect(closedIssueOf('')).toBeUndefined();
+  });
+
+  it('[PRSV-21] the copy after a swap takes the issue from the shared view, and a rebuild reads the issue itself (valid, invalid)', async () => {
+    for (const source of ['swap', 'rebuild'] as const) {
+      const { tracker } = world({ issueLabels: ['stage:red'], pullLabels: ['stage:red'] });
+      const fresh = sampleIssue({ labels: ['stage:green'] });
+      const shared = { ...tracker, issue: () => async () => Promise.resolve(ok(fresh)) };
+      await copyStageToPull(Object.assign(tracker, { shared }), { ...INPUT, source })({});
+      expect(tracker.pullLabelsOf(PULL)).toStrictEqual(
+        source === 'swap' ? ['stage:green'] : ['stage:red'],
+      );
+    }
   });
 
   it('[PRSV-08] copyStageToPull on the fake tracker calls issue, pullLabels and labelPull once each, and the PR ends with scope:tools and stage:green (valid)', async () => {

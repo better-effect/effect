@@ -527,6 +527,17 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(METHODS(b)).not.toContain('addWorktree');
   });
 
+  it('[ADWO-20B] a pull read that the tracker limit refuses: rate-limited with the read in the detail and no addWorktree (exceptional)', async () => {
+    const b = bed({ state: 'code-review' });
+    b.tracker.failNext('pull', 'rate-limited');
+    const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+    expect(out.kind === 'failed' ? [out.cause, out.detail] : []).toStrictEqual([
+      'rate-limited',
+      'pull: rate-limited',
+    ]);
+    expect(METHODS(b)).not.toContain('addWorktree');
+  });
+
   it('[ADWO-21] an abort in the build: stopped and no work-order.json', async () => {
     const b = bed({ state: 'red' });
     const exec = scriptedExec(

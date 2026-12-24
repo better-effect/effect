@@ -58,7 +58,7 @@ The runner reads the tracker before it writes the order, and it saves each read 
 
 - The order first reads its item: the issue, its comments, its blockers, and its pull. The issue, the comments and the blockers come from one GraphQL query, and the pull from one more (`docs/runner/effects-and-writes.md`, the section "Tracker budget: the GraphQL reads of a run").
 - A read that fails with `outage` or `rate-limited` does not end the run. The order waits and reads the snapshot again, at most the retry budget of the class (`limits:retry`), with the wait of the tracker retries (`snapshotOf` in `ze-factory/domain/work-order/src/order-snapshot.ts`). Each new read logs the event `order-snapshot-retry` with the read that failed, the attempt and the wait.
-- Another class, or a budget that is used up, ends the order as before: the event `order-failed` and the cause `snapshot-unreadable`.
+- Another class, or a budget that is used up, ends the order as before: the event `order-failed` and the cause `snapshot-unreadable`. A rate limit that uses up the budget has the cause `rate-limited`.
 
 ## The kind of an order and its texts
 

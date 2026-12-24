@@ -13,7 +13,7 @@ import {
   sampleOrder,
 } from '@better-effect/zf-testkit';
 import { finishRun } from '../src/finish.ts';
-import { ownerWait, ownerWaitOfCause } from '../src/finish-owner-wait.ts';
+import { limitWait, ownerWait, ownerWaitOfCause } from '../src/finish-owner-wait.ts';
 import { finishWaitOver, settleFinishWait } from '../src/finish-retry.ts';
 import type { ActInput } from '../src/finish-stage.ts';
 import type { FinishResult } from '../src/finish-types.ts';
@@ -115,7 +115,7 @@ function actOf(stopping: ActInput['r']['stopping']): ActInput {
   };
 }
 
-describe('finish owner wait: unit tests generated from this BDD description: Given a run whose turn ended, When the read of its claim owner fails because the tracker is rate limited or down, Then the finish waits with the cause that names the class, writes nothing, ends nothing and keeps the result, the session and the worktree; When the tracker answers again and the claim is still the own one, Then the finish goes on and hands off; When another run holds the claim or a released marker ended it, Then the run ends as ownership-lost; When the class is a lost credential or a stop now is under way, Then the run ends failed as before; and the loop logs the wait once and the resume once', () => {
+describe('finish owner wait: unit tests generated from this BDD description: Given a run whose turn ended, When the read of its claim owner fails because the tracker is rate limited or down, Then the finish waits with the cause that names the class, writes nothing, ends nothing and keeps the result, the session and the worktree; When an effect write or read uses up its tries on a rate limit, Then the finish waits in the same way; When the tracker answers again and the claim is still the own one, Then the finish goes on and hands off; When another run holds the claim or a released marker ended it, Then the run ends as ownership-lost; When the class is a lost credential or a stop now is under way, Then the run ends failed as before; and the loop logs the wait once and the resume once', () => {
   it('[OWF-01] a rate-limited owner read past the lease gives wait with the class, no write, the run and its worktree kept (exceptional)', async () => {
     const bench = await started(handoff());
     failOwnerReads(bench, 'rate-limited', 3);
@@ -225,6 +225,41 @@ describe('finish owner wait: unit tests generated from this BDD description: Giv
     const end = await runFinish(bench, { cause: 'resume' });
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
     expect(firstWords(bench)).toStrictEqual(['CLAIM', 'PLAN', 'RELEASED', 'TRACE']);
+  });
+
+  it('[OWF-11] an effect write that uses up the rate-limit budget waits, keeps the run and the worktree, and the resume writes only what is open (exceptional, valid)', async () => {
+    for (const [method, before] of [
+      ['postComment', ['CLAIM']],
+      ['swapLabel', ['CLAIM', 'PLAN', 'RELEASED']],
+    ] as const) {
+      const bench = await started(handoff());
+      const times = bench.deps.budgets['rate-limited'];
+      for (let each = 0; each < times; each += 1) bench.tracker.failNext(method, 'rate-limited');
+      expect(await runFinish(bench)).toMatchObject({ kind: 'wait', why: 'rate-limited' });
+      expect(firstWords(bench)).toStrictEqual(before);
+      expect(bench.cell.get().slots[0]?.run?.outcome).toBeNull();
+      expect(removed(bench)).toBe(false);
+      expect(endedDetail(bench)).toStrictEqual([]);
+      const end = await runFinish(bench, { cause: 'resume' });
+      expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
+      expect(firstWords(bench)).toStrictEqual(['CLAIM', 'PLAN', 'RELEASED', 'TRACE']);
+      expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toStrictEqual(['stage:plan-review']);
+    }
+  });
+
+  it('[OWF-12] limitWait waits until the time that the tracker named, and not for another cause or a stop now (valid, invalid)', () => {
+    const act = actOf('none');
+    const until = act.d.clock.now() + 5000;
+    expect(limitWait(act, { cause: 'rate-limited', retryAfterMs: 5000 })).toStrictEqual({
+      kind: 'out',
+      value: { kind: 'wait', why: 'rate-limited', until },
+    });
+    expect(limitWait(act, { cause: 'rate-limited' })).toStrictEqual({
+      kind: 'out',
+      value: { kind: 'wait', why: 'rate-limited' },
+    });
+    expect(limitWait(act, { cause: 'outage' })).toBeUndefined();
+    expect(limitWait(actOf('now'), { cause: 'rate-limited' })).toBeUndefined();
   });
 
   it('[OWF-09] ownerWait waits for outage and rate-limited unless a stop now is under way, and ownerWaitOfCause reads the class from the cause (valid, invalid)', () => {

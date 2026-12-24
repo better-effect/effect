@@ -243,6 +243,21 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     expect(names(r, 'editComment')).toBe(1);
   });
 
+  it('[ADBT-31] a beat that another step sent moves the next timer beat, so the two do not both write (valid)', async () => {
+    const r = seeded();
+    const handle = startBeat(inputOf(r, []));
+    await flush();
+    await pass(r, BEAT_INTERVAL_MS - 1000);
+    await handle.beatNow()({});
+    expect(names(r, 'editComment')).toBe(1);
+    await pass(r, 1000);
+    expect(names(r, 'editComment')).toBe(1);
+    await pass(r, BEAT_INTERVAL_MS - 1000);
+    expect(names(r, 'editComment')).toBe(2);
+    expect(leaseOf(r, CLAIM_ID)).toBeGreaterThan(r.clock.now());
+    handle.stop();
+  });
+
   it('[ADBT-06] a record whose comment id is not the own claim gets no edit', async () => {
     const r = seeded();
     expect(await once(inputOf(r, [], { claimCommentId: 999 }))).toBe('unknown');

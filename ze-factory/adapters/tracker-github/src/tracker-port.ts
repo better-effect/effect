@@ -1,5 +1,6 @@
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import type { AuthorTrust } from '@better-effect/tools-pick';
+import { DEFAULT_GH_BUDGET } from '@better-effect/zf-model';
 import type { Command, GhBudgetConfig } from '@better-effect/zf-model';
 import type { Exec, TrackerMethods, TrackerPort } from '@better-effect/zf-ports';
 import { githubClaimRefs } from './github-claim-refs.ts';
@@ -9,6 +10,8 @@ import { githubMergeQueue } from './github-merge-queue.ts';
 import { githubPullRequests } from './github-pull-requests.ts';
 import type { GhRun } from './gh-tools.ts';
 import { ghPace } from './gh-pace.ts';
+import { graphLabels } from './graph-labels.ts';
+import { writeLane } from './write-lane.ts';
 import { runnerOf } from './tracker-run.ts';
 import { graphEdit, heldReader } from './held-items.ts';
 import type { HeldReader } from './held-items.ts';
@@ -26,7 +29,7 @@ export interface TrackerInput {
   readonly trustedLogins: readonly string[];
   readonly timeout?: number;
   readonly budget?: Pick<GhBudgetConfig, 'cacheEntries' | 'reservePercent'> &
-    Partial<Pick<GhBudgetConfig, 'etagSaveMs'>>;
+    Partial<Pick<GhBudgetConfig, 'etagSaveMs' | 'writeGapMs' | 'createsPerHour'>>;
   readonly etagFile?: string;
   readonly now?: () => number;
 }
@@ -38,11 +41,18 @@ function trustOf(input: TrackerInput): AuthorTrust {
 function methodsOf(input: TrackerInput, run: GhRun, held: HeldReader): TrackerMethods {
   const context = { run, repository: input.repository, trust: trustOf(input) };
   const issues = githubIssues(context);
+  const pulls = githubPullRequests(context);
+  const labelled = graphLabels(run, input.repository);
   return {
     ...issues,
     editComment: graphEdit(run, held, issues.editComment),
     ...githubClaimRefs({ ...context, remoteRefs: input.remoteRefs }),
-    ...githubPullRequests(context),
+    ...pulls,
+    swapLabel: (n, from, to) =>
+      from === to
+        ? issues.swapLabel(n, from, to)
+        : labelled(() => issues.swapLabel(n, from, to))(n, { add: [to], remove: [from] }),
+    labelPull: labelled(pulls.labelPull),
     ...githubMergeQueue(context),
   };
 }
@@ -65,7 +75,11 @@ export function trackerPort(input: TrackerInput): TrackerPort {
   const now = input.now ?? (() => DEFAULT_CLOCK.now());
   const store = storeOf(input, budget, now);
   const conditional = { entries: budget.cacheEntries, ...store };
-  const run = runnerOf({ ...common, conditional, pace });
+  const lane = writeLane({
+    gapMs: budget.writeGapMs ?? DEFAULT_GH_BUDGET.writeGapMs,
+    createsPerHour: budget.createsPerHour ?? DEFAULT_GH_BUDGET.createsPerHour,
+  });
+  const run = runnerOf({ ...common, conditional, pace, lane });
   const held = heldReader(run, input.repository, trustOf(input));
   return {
     ...methodsOf(input, run, held),

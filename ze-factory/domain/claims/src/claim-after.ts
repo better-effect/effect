@@ -1,7 +1,7 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { TrackerComment } from '@better-effect/zf-model';
+import type { IssueSnapshot, TrackerComment } from '@better-effect/zf-model';
 import { freshComments } from '@better-effect/zf-ports';
 import { newestOf } from '@better-effect/zf-process-rules';
 import { markersOf, refIsIn, tried } from './claim-io.ts';
@@ -14,16 +14,29 @@ export interface PostReads {
   readonly refs: Got<readonly string[]>;
 }
 
-export function readAfterPost(ports: ClaimPorts, issue: number): Op<PostReads> {
+function isAssigned(ports: ClaimPorts, assignees: readonly string[]): boolean {
+  const login = ports.login?.toLowerCase();
+  return login !== undefined && assignees.some((each) => each.toLowerCase() === login);
+}
+
+function assigned(ports: ClaimPorts, issue: IssueSnapshot): Op<boolean> {
+  return op('claim-assign')(async (ctx) => {
+    if (isAssigned(ports, issue.assignees)) return true;
+    return (await ctx.use(tried(ports, () => ports.tracker.assign(issue.number)))).ok;
+  });
+}
+
+export function readAfterPost(ports: ClaimPorts, item: IssueSnapshot): Op<PostReads> {
+  const issue = item.number;
   return op('claim-read-after-post')(async (ctx) => {
     const read = await ctx.use(
       all({
-        assigned: tried(ports, () => ports.tracker.assign(issue)),
+        assigned: assigned(ports, item),
         comments: tried(ports, () => freshComments(ports.tracker, issue)),
         refs: tried(ports, () => ports.tracker.claimRefs()),
       }),
     );
-    return { assigned: read.assigned.ok, comments: read.comments, refs: read.refs };
+    return { assigned: read.assigned, comments: read.comments, refs: read.refs };
   });
 }
 

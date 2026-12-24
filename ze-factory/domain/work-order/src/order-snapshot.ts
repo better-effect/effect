@@ -18,6 +18,10 @@ export type Snapshotted =
 
 const TRANSIENT: readonly FailureClass[] = Object.freeze(['outage', 'rate-limited']);
 
+export function unreadCauseOf(failure: FailureClass): string {
+  return failure === 'rate-limited' ? failure : 'snapshot-unreadable';
+}
+
 export type SnapshotContext = Pick<
   PrepareContext,
   'tracker' | 'now' | 'signal' | 'log' | 'snapshotRetry'

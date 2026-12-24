@@ -16,7 +16,7 @@ import {
 } from '@better-effect/zf-testkit';
 import type { FakeTracker } from '@better-effect/zf-testkit';
 import { linkedIssuesText } from '../src/linked-issues.ts';
-import { snapshotOf } from '../src/order-snapshot.ts';
+import { snapshotOf, unreadCauseOf } from '../src/order-snapshot.ts';
 import type { SnapshotContext } from '../src/order-snapshot.ts';
 
 const BUDGETS: RetryBudget = {
@@ -80,7 +80,7 @@ function failTimes(tracker: FakeTracker, cls: FailureClass, times: number): void
   for (let at = 0; at < times; at += 1) tracker.failNext('issue', cls);
 }
 
-describe('the snapshot of a work order: unit tests generated from this BDD description: Given a claimed item whose snapshot read may fail, When the order reads the snapshot, Then the issue, its comments and its blockers are first fetched in one GraphQL query, a transient failure (outage or rate limit) waits and reads again within the retry budget of its class with one event per retry, so the run does not end as failed for a lost call, and a failure that is not transient or that uses up the budget still ends the order as snapshot-unreadable', () => {
+describe('the snapshot of a work order: unit tests generated from this BDD description: Given a claimed item whose snapshot read may fail, When the order reads the snapshot, Then the issue, its comments and its blockers are first fetched in one GraphQL query, a transient failure (outage or rate limit) waits and reads again within the retry budget of its class with one event per retry, so the run does not end as failed for a lost call, and a failure that is not transient or that uses up the budget still ends the order as snapshot-unreadable, or as rate-limited when the tracker refused for its limit', () => {
   it('[OSR-01] one outage of the issue read waits and reads again, and the order goes on (valid)', async () => {
     const tracker = trackerOf();
     const waits: number[] = [];
@@ -120,6 +120,12 @@ describe('the snapshot of a work order: unit tests generated from this BDD descr
     failTimes(tracker, 'rate-limited', 1);
     expect(await read({ ...context, signal: stopped.signal })).toBe('issue: rate-limited');
     expect(waits).toStrictEqual([]);
+  });
+
+  it('[OSR-05] only a rate limit names itself as the cause of an unread snapshot (valid, invalid)', () => {
+    expect(unreadCauseOf('rate-limited')).toBe('rate-limited');
+    expect(unreadCauseOf('outage')).toBe('snapshot-unreadable');
+    expect(unreadCauseOf('unrecognized')).toBe('snapshot-unreadable');
   });
 
   it('[OSR-04] the linked issues are fetched in one query, and a missing linked issue gives an error row, not a failed order (valid)', async () => {
