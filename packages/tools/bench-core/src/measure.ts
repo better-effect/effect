@@ -103,13 +103,16 @@ function measureSamples(
       baseline: undefined,
       ours: undefined,
     };
+    // eslint-disable-next-line @typescript-eslint/require-await -- B2: both sides call this async function, and it has no await.
+    const tinyAsync = async (): Promise<number> => TINY_VALUE;
+    const tiny = setup.value.loop ? inputs.runtime.op('bench-tiny')(tinyAsync) : undefined;
     const ran = await runBench(
       setup.value.samples,
       async () => {
-        await run(runBaseline(pair, setup.value, failures), {}, { signal });
+        await run(runBaseline(pair, setup.value, tinyAsync, failures), {}, { signal });
       },
       async () => {
-        await runOurs(inputs, pair, setup.value, failures);
+        await runOurs(inputs, pair, setup.value, tiny, failures);
       },
       signal,
     );
@@ -143,14 +146,19 @@ function setupPair(inputs: MeasureInputs, pair: PairName): Op<SyncResult<PairSet
 function runBaseline(
   pair: PairName,
   setup: PairSetup,
+  tinyAsync: () => Promise<number>,
   failures: { baseline: BenchError | undefined; ours: BenchError | undefined },
 ): Op<void> {
   return op('benchmark baseline task')(async ({ signal: taskSignal }) => {
-    for (let index = 0; index < setup.operations; index += 1) {
-      if (setup.loop) {
-        const value = await Promise.resolve(TINY_VALUE);
+    if (setup.loop) {
+      for (let index = 0; index < setup.operations; index += 1) {
+        const value = await tinyAsync();
         failures.baseline ??= checkValue(pair, value, setup.expected);
-      } else if (setup.ioFile !== undefined) {
+      }
+      return;
+    }
+    if (setup.ioFile !== undefined) {
+      for (let index = 0; index < setup.operations; index += 1) {
         const value = await readBytes(setup.ioFile.file, taskSignal);
         const failure = errorOf(value);
         if (failure !== undefined) failures.baseline ??= failure;
@@ -165,11 +173,18 @@ async function runOurs(
   inputs: MeasureInputs,
   pair: PairName,
   setup: PairSetup,
+  tiny: Op<number> | undefined,
   failures: { baseline: BenchError | undefined; ours: BenchError | undefined },
 ): Promise<void> {
-  const task = setup.loop
-    ? inputs.runtime.op('bench-tiny')(async () => await Promise.resolve(TINY_VALUE))
-    : readBytesOp(inputs.runtime.op, setup.ioFile?.file ?? '');
+  if (setup.loop) {
+    if (tiny === undefined) return;
+    for (let index = 0; index < setup.operations; index += 1) {
+      const result = await inputs.runtime.run(tiny);
+      failures.ours ??= checkOk(pair, result, setup.expected);
+    }
+    return;
+  }
+  const task = readBytesOp(inputs.runtime.op, setup.ioFile?.file ?? '');
   for (let index = 0; index < setup.operations; index += 1) {
     const result = await inputs.runtime.run(task);
     failures.ours ??= checkOk(pair, result, setup.expected);
