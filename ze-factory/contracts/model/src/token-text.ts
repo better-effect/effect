@@ -4,10 +4,12 @@ export function withoutTokens(text: string, mask: string): string {
   const quoted =
     /((?:\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)=|["'](?:[A-Za-z][\w-]*(?:KEY|[Kk]ey)|[\w-]*(?:TOKEN|[Tt]oken|SECRET|[Ss]ecret|PASSWORD|[Pp]assword)|[Aa]uthorization)\\?["'] *: *)\\?["'])[^"'\\\n]+/gu;
   const named =
-    /([Aa]uthorization: *(?:[A-Za-z]+ +)?|[Bb]earer +(?=\S{16})|\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)=|\b[Xx]-[A-Za-z-]*(?:[Kk]ey|[Tt]oken|[Ss]ecret): *|:\/\/[^\s/:@]*:(?=[^\s/@]+@))[^\s"'@\\]+/gu;
+    /([Aa]uthorization: *(?:[A-Za-z]+ +)?|[Bb]earer +(?=\S{16})|\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)=|(?<!:\/\/)\b[Xx]-[A-Za-z-]*(?:[Kk]ey|[Tt]oken|[Ss]ecret): *)[^\s"'\\]+/gu;
+  const inLink = /(:\/\/[^\s/:@]*:(?=[^\s/@]+@))[^\s"'@\\]+/gu;
   const keepName = (_whole: string, name: string): string => `${name}${mask}`;
   return text
     .replaceAll(tokens, () => mask)
     .replaceAll(quoted, keepName)
+    .replaceAll(inLink, keepName)
     .replaceAll(named, keepName);
 }
