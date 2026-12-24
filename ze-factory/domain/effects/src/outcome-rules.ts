@@ -188,7 +188,7 @@ const ASKING: readonly string[] = Object.freeze([
   'ready-for-owner-merge',
 ]);
 const WAIT_WHY =
-  'add-label wait:owner needs a comment before it that asks the person, with the marker question, needs-a-person, models-disagree or ready-for-owner-merge. With no such comment nobody knows what to answer. When inputs/next-question.json holds an error, ask for your own issue again with the outcome needs-input: the runner then reads the number again. When the number still cannot be read, end as blocked with the cause and add no label';
+  'add-label wait:owner needs a comment before it that asks the person, with the marker question, needs-a-person, models-disagree or ready-for-owner-merge. With no such comment nobody knows what to answer. When the question is open already, name it and its issue in a needs-a-person comment and do not ask it again. When inputs/next-question.json holds an error, ask for your own issue again with the outcome needs-input: the runner then reads the number again. When the number still cannot be read, end as blocked with the cause and add no label';
 
 function waitProblems(effects: readonly ResultEffect[], done: number): readonly ResultProblem[] {
   return effects.flatMap((effect, index) => {
