@@ -177,10 +177,34 @@ function isBounded(checker: ts.TypeChecker, step: Step, written: ts.Type): boole
   return isOwnMember(step) && passesOn(checker, annotation);
 }
 
-function expandsAgain(checker: ts.TypeChecker, path: Path, step: Step): boolean {
+function closedTypeOf(checker: ts.TypeChecker, member: ts.Symbol): readonly ts.Type[] {
+  const declaration = declarationOf(member);
+  if (declaration === undefined) return [];
+  const written = checker.getNonNullableType(checker.getTypeAtLocation(declaration));
+  return checker.getNonNullableType(checker.getTypeOfSymbol(member)) === written ? [written] : [];
+}
+
+function isPartOfArgument(program: ts.Program, path: Path, inner: ts.Type): boolean {
+  const checker = program.getTypeChecker();
+  const found = new Set(path.arguments);
+  for (const type of found) {
+    if (type === inner) return true;
+    for (const member of checker.getPropertiesOfType(type)) {
+      const declaration = declarationOf(member);
+      if (declaration === undefined || !isOwnDeclaration(program, declaration)) continue;
+      if (!isPublicDeclaration(declaration)) continue;
+      for (const part of closedTypeOf(checker, member)) found.add(part);
+    }
+  }
+  return false;
+}
+
+function expandsAgain(program: ts.Program, path: Path, step: Step): boolean {
+  const checker = program.getTypeChecker();
   const written = checker.getNonNullableType(checker.getTypeAtLocation(step.declaration));
   const again = [step.declaration, ...namesOf(written)].some((one) => path.entered.has(one));
-  return again && !path.arguments.has(step.inner) && !isBounded(checker, step, written);
+  if (!again || isBounded(checker, step, written)) return false;
+  return !isPartOfArgument(program, path, step.inner);
 }
 
 function memberFound(
@@ -197,7 +221,7 @@ function memberFound(
   if (callable.length > 0) return callable;
   const inner = checker.getNonNullableType(checker.getTypeOfSymbol(member));
   const step = { holder: level.type, declaration, inner };
-  if (path.types.has(inner) || expandsAgain(checker, path, step)) return [];
+  if (path.types.has(inner) || expandsAgain(api.program, path, step)) return [];
   const deeper = entered(checker, path, { type: inner, declaration });
   return membersFound(api, { ...level, type: inner, prefix }, deeper);
 }
