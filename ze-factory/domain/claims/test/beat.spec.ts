@@ -498,4 +498,37 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     expect(await once(inputOf(r, []))).toBe('unknown');
     expect(r.cell.get().slots[0]?.run?.timing).toStrictEqual(timing);
   });
+
+  it('[ADBT-24] the standing is lost and the proof is gone before the beat sends esc and deletes the ref (exceptional)', async () => {
+    const r = seeded();
+    const standings: (string | undefined)[] = [];
+    const watched = { of: (): string | undefined => undefined };
+    const core = {
+      ...r.core,
+      keys: (...args: Parameters<typeof r.core.keys>) => {
+        standings.push(watched.of());
+        return r.core.keys(...args);
+      },
+    };
+    r.tracker.before('deleteRef', () => {
+      standings.push(watched.of());
+    });
+    const handle = startBeat(inputOf(r, [], { core }));
+    watched.of = () => handle.standing?.();
+    await handle.beatNow()({});
+    expect(handle.standing?.()).toBe('sound');
+    expect(handle.proof?.()).toBeDefined();
+    r.tracker.addComment(
+      ISSUE,
+      comment(
+        300,
+        isoOf(SAMPLE_TIME + MIN),
+        claimBody({ stage: 'plan', run: OTHER_RUN, leaseUntil: LEASE }),
+      ),
+    );
+    await handle.beatNow()({});
+    expect(standings).toStrictEqual(['lost', 'lost']);
+    expect(handle.proof?.()).toBeUndefined();
+    handle.stop();
+  });
 });

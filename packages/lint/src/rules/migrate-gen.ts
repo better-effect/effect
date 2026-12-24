@@ -11,6 +11,8 @@ import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import { guideUrl } from '../mapping.ts';
+import { memoNamesOnce } from './migrate-cache/memo-names.ts';
+import type { MemoNames } from './migrate-cache/memo-names.ts';
 import { pipeUseOf } from './migrate-pipe.ts';
 import { analyzeSite } from './migrate-gen/body.ts';
 import type { Analysis, BodyEnv } from './migrate-gen/body.ts';
@@ -104,6 +106,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
       let listed: readonly string[] = [];
       let opImports: ReadonlySet<string> | undefined;
       let memos: ReadonlySet<string> | undefined;
+      let memoNames: MemoNames = () => new Set();
       let lookups = new WeakMap<object, SiteLookup>();
       let analyses = new WeakMap<object, Analysis>();
       let program: NodeRecord | undefined;
@@ -133,6 +136,9 @@ export const migrateGenRule: YagniRule = Object.freeze(
             ...(program === undefined ? [] : cacheConstructions(program, bindings)),
           ]);
           return memos;
+        },
+        get memoNames() {
+          return memoNames;
         },
         get opImports() {
           return opImports;
@@ -303,6 +309,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
           syncTexts = undefined;
           program = asRecord(programNode);
           bindings = collectBindingsWithGlobals(context.sourceCode, programNode);
+          memoNames = memoNamesOnce(program, bindings);
           checkContexts(programNode);
         },
         CallExpression: checkCall,

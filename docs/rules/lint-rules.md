@@ -175,9 +175,9 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - This Effect combinator has a direct counterpart
   - Fix: Use the data-first function (`map`, `tap`, `provide`, `orElse`); see `#combinators`
 - A callback that returns an effect becomes an op body
-  - Fix: Write `op<Spec>('name')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`
+  - Fix: Write `op<Spec>('loadUser')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`
 - A standalone value, failure or defect is an op
-  - Fix: Write `op('name')(async ({ fail }) => fail(e))` for a failure and `op('name')(async () => { throw e; })` for a defect; see `#combinators`
+  - Fix: Write `op('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`
 - `flip` has no core counterpart
   - Fix: Import the generated `flip` helper; see `#flip`
 - `Effect.uninterruptible` becomes core `shield`, which lets the region finish when the caller aborts
@@ -246,7 +246,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 
 - A generator is an Effect-style op body
-  - Fix: Write `op<Spec>('name')(async ({ use }) => ...)` with `await use(...)`, a named `Effect.fn` keeps its span string as the op name; see `#generators`
+  - Fix: Write `op<Spec>('loadUser')(async ({ use }) => ...)` with `await use(...)`, a named `Effect.fn` keeps its span string as the op name; see `#generators`
 - This generator only runs synchronously and has no async step
   - Fix: Write a plain `function` that throws the tagged error; see `#generators`
 - The Effect type has a counterpart
@@ -364,7 +364,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - A finalizer of Effect has no counterpart
   - Fix: Write `try { ... } finally { await use(shield(cleanup)); }`; see `#resources`
 - A scope finalizer has no counterpart
-  - Fix: Put a resource with a no-op acquire in its place: `await using f = await use(resource(op('name')(async () => undefined), release))`; see `#resources`
+  - Fix: Put a resource with a no-op acquire in its place: `await using f = await use(resource(op('registerCleanup')(async () => undefined), release))`; see `#resources`
 - A scope is the body of an op
   - Fix: Drop `Effect.scoped`, because `await using` releases at the end of the body; see `#resources`
 - `release` receives only the value, never the exit
@@ -563,8 +563,8 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
-- A boolean property starts with `is`, or an initialism is written as a word (`Json`, `Id`)
-  - Fix: Name the state without `is` (`closed`, not `isClosed`), and write the initialism in capitals (`toJSON`, `userID`)
+- A boolean property starts with `is`, or an initialism is written as a word (`Json`, `Url`)
+  - Fix: Name the state without `is` (`closed`, not `isClosed`), and write the initialism in capitals (`toJSON`, `baseURL`)
 
 ## no-ambient-clock
 
