@@ -10,4 +10,5 @@ export interface TrackerBudget {
   readonly remaining: number;
   readonly resetAt: number;
   readonly low: boolean;
+  readonly graphqlRemaining?: number;
 }

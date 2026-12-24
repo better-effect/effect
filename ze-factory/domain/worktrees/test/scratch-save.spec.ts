@@ -65,7 +65,7 @@ function keptWith(reason: string): { kind: 'kept'; reason: string } {
   return { kind: 'kept', reason };
 }
 
-describe('saveThenRemoveScratch: unit tests generated from this BDD description. Given a detached scratch worktree that holds changes. When the runner checks that no operation is in progress, that the git folder is the one that the main clone lists, that no file hides an edit through assume-unchanged or skip-worktree, stages all changes into a copy of the index, checks that no nested repository, no path named .git, no staged-only version and no byte that a git attribute changed is there, lets git write the patch file itself, proves with a reverse apply into the staged index that the file on disk gives the tree of the head, and the sink seals the file with the base sha. Then the staged copy is dropped and the worktree is removed with force, and only then. Given an operation in progress, an untrusted git folder, a hidden edit, a nested repository, worktree or .git path, a staged-only version, a changed byte, an empty change, a patch that is not written, does not match or is not sealed, or any git step that fails. Then the worktree is kept, the reason is told, the staged copy is dropped and no removal is tried.', () => {
+describe('saveThenRemoveScratch: unit tests generated from this BDD description. Given a detached scratch worktree that holds changes. When the runner checks that no operation is in progress, that the git folder is the one that the main clone lists, that no file hides an edit through assume-unchanged or skip-worktree, stages all changes into a copy of the index, checks that no nested repository, no path named .git, no staged-only version and no byte that a git attribute changed is there, lets git write the patch file itself, proves with a reverse apply into the staged index that the file on disk gives the tree of the head, and the sink seals the file with the base sha. Then the staged copy is dropped and the worktree is removed with force, and only then. Given an operation in progress, an untrusted git folder, a hidden edit, a nested repository, worktree or .git path, a staged-only version, a changed byte, an empty change, a patch that is not written, does not match or is not sealed, or any git step that fails. Then the worktree is kept, the reason is told, the staged copy is dropped and no removal is tried. Given a staging that fails on a tree with a path named .git. Then the reason names that path.', () => {
   it('[ADSS-01] with no operation, no gitlink and a patch that git wrote and checked, the worktree is removed with force, last of all steps (valid)', async () => {
     const git = worldOf();
     const made = sinkWith();
@@ -374,5 +374,32 @@ describe('saveThenRemoveScratch: unit tests generated from this BDD description.
     const keptGit = worldOf({ rawCached: '' });
     await saved(keptGit);
     expect(methods(keptGit)).toContain('dropStage');
+  });
+
+  it('[ADSS-19] a staging that fails on a tree with a path named .git tells the .git path, and one with no such path or with a search that fails tells the staging error, and nothing is removed (invalid, exceptional)', async () => {
+    const nested = worldOf({ nested: { [PATH]: ['deep/.GIT'] } });
+    nested.failNext('stageCopy', "error: invalid path 'deep/.GIT'");
+    expect(await saved(nested)).toStrictEqual(
+      keptWith(`${PATH} holds a path named .git at deep/.GIT`),
+    );
+    expect(methods(nested)).toStrictEqual([
+      'operationIn',
+      'adminDir',
+      'indexTags',
+      'stageCopy',
+      'nestedGitPaths',
+    ]);
+    const plain = worldOf();
+    plain.failNext('stageCopy', 'broken');
+    expect(await saved(plain)).toStrictEqual(
+      keptWith(`the changes of ${PATH} cannot be staged: broken`),
+    );
+    const blind = worldOf({ nested: { [PATH]: ['deep/.GIT'] } });
+    blind.failNext('stageCopy', 'broken');
+    blind.failNext('nestedGitPaths', 'timed out');
+    expect(await saved(blind)).toStrictEqual(
+      keptWith(`the changes of ${PATH} cannot be staged: broken`),
+    );
+    expect(methods(blind)).not.toContain('removeWorktree');
   });
 });

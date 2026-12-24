@@ -16,9 +16,21 @@ export interface ClaimRefsContext extends GhContext {
 export const CLAIM_PATTERN = 'refs/heads/claim/*';
 
 const UNPROCESSABLE = 422;
+const REF_EXISTS: Readonly<RegExp> = Object.freeze(/\bReference already exists\b/iu);
+const REF_MISSING: Readonly<RegExp> = Object.freeze(/\bReference does not exist\b/iu);
 
 function refOf(ref: string): string {
   return ref.startsWith('refs/') ? ref : `refs/heads/${ref}`;
+}
+
+function refusedAs<B>(
+  said: Readonly<RegExp>,
+  value: B,
+): (error: TrackerError) => { value: B } | undefined {
+  return (error) => {
+    const status = error.status ?? UNPROCESSABLE;
+    return status === UNPROCESSABLE && said.test(error.message) ? { value } : undefined;
+  };
 }
 
 function lostRead(error: GitError): TrackerError {
@@ -44,13 +56,13 @@ export function githubClaimRefs(context: ClaimRefsContext): ClaimRefsPort {
       recovering<'created', 'exists'>(
         call(['api', `${api}/git/refs`, '-f', `ref=${refOf(ref)}`, '-f', `sha=${sha}`]),
         'created',
-        (error) => (error.status === UNPROCESSABLE ? { value: 'exists' } : undefined),
+        refusedAs(REF_EXISTS, 'exists' as const),
       ),
     deleteRef: (ref) =>
       recovering<'deleted', 'gone'>(
         call(['api', '-X', 'DELETE', `${api}/git/${refOf(ref)}`]),
         'deleted',
-        (error) => (error.status === UNPROCESSABLE ? { value: 'gone' } : undefined),
+        refusedAs(REF_MISSING, 'gone' as const),
       ),
   };
 }

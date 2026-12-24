@@ -14,6 +14,8 @@ export interface Scoped {
 }
 
 const FILES_SEPARATOR = ',';
+const FILES_WORD = '--files=';
+export const FILES_ARG_BYTES = 64 * 1024;
 const UNLISTABLE_NAME: Readonly<RegExp> = Object.freeze(/[,\r\n]/u);
 
 function wide(args: readonly string[], note?: string): Scoped {
@@ -39,9 +41,15 @@ function narrowed(
   if (rest.length === 0 || rest.some((file) => UNLISTABLE_NAME.test(file))) {
     return wide(group.args, 'affected scope stays wide: the changed files cannot be listed');
   }
-  const args = group.args.map((arg, index) =>
-    index === position ? `--files=${rest.join(FILES_SEPARATOR)}` : arg,
-  );
+  const listed = `${FILES_WORD}${rest.join(FILES_SEPARATOR)}`;
+  const bytes = Buffer.byteLength(listed);
+  if (bytes > FILES_ARG_BYTES) {
+    return wide(
+      group.args,
+      `affected scope stays wide: the --files argument would hold ${String(bytes)} bytes, more than ${String(FILES_ARG_BYTES)}`,
+    );
+  }
+  const args = group.args.map((arg, index) => (index === position ? listed : arg));
   const note = `affected scope is narrow: ${rule.lockfile} moved only workspace links, ${String(rest.length)} files are named in place of --base=${rule.base}`;
   return { args, note };
 }

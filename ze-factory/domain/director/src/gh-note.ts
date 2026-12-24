@@ -23,9 +23,10 @@ export function newGhNote(): GhNoteMemory {
 }
 
 function budgetFields(budget: TrackerBudget | undefined): Readonly<Record<string, number>> {
-  return budget === undefined
-    ? {}
-    : { remaining: budget.remaining, limit: budget.limit, resetAt: budget.resetAt };
+  if (budget === undefined) return {};
+  const { remaining, limit, resetAt, graphqlRemaining } = budget;
+  const core = { remaining, limit, resetAt };
+  return graphqlRemaining === undefined ? core : { ...core, graphqlRemaining };
 }
 
 function noteCalls(input: GhNoteInput, memory: GhNoteMemory): void {

@@ -1,9 +1,8 @@
-import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { ownerOf, readWorktreeFacts } from '@better-effect/zf-worktrees';
-import type { PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
-import type { GitError, ItemSnapshot, StateError, WorktreeRecord } from '@better-effect/zf-model';
+import { factsReadOf, ownerOf, readWorktreeFacts } from '@better-effect/zf-worktrees';
+import type { FactsRead, PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
+import type { ItemSnapshot, StateError, WorktreeRecord } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { PrepareContext } from './order-build.ts';
 
@@ -69,10 +68,6 @@ function pullHeadOf(snapshot: ItemSnapshot): PullHead | undefined {
   return pull === undefined ? undefined : { number: pull.number, headSha: pull.headSha };
 }
 
-export type FactsRead =
-  | { readonly ok: true; readonly value: WorktreeFacts }
-  | { readonly ok: false; readonly detail: string };
-
 export function factsOf(
   context: PrepareContext,
   claimed: Claimed,
@@ -80,32 +75,22 @@ export function factsOf(
 ): Op<FactsRead, StateError> {
   return op<{ errors: StateError }>('prepare-facts')(async (ctx) => {
     const facts = await ctx.use(
-      recover(
-        map(
-          readWorktreeFacts(context.git, context.files, {
-            mainClone: context.mainClone,
-            root: `${context.mainClone}/${context.worktreesFolder}`,
-            state: claimed.state,
-            issue: claimed.issue,
-            branch: input.branch,
-            pull: pullHeadOf(input.snapshot),
-            continues: claimed.continues,
-            leftovers: {
-              owner: ownerOf(claimed.runId),
-              instance: context.instance,
-              standing: context.standing,
-              lock: context.lock,
-            },
-          }),
-          (value): FactsRead => ({ ok: true, value }),
-        ),
-        {
-          GitError: (error: GitError): FactsRead => ({
-            ok: false,
-            detail: error.stderr === '' ? error.message : error.stderr,
-          }),
-          StateError: (error: StateError): FactsRead => ({ ok: false, detail: error.message }),
-        },
+      factsReadOf(
+        readWorktreeFacts(context.git, context.files, {
+          mainClone: context.mainClone,
+          root: `${context.mainClone}/${context.worktreesFolder}`,
+          state: claimed.state,
+          issue: claimed.issue,
+          branch: input.branch,
+          pull: pullHeadOf(input.snapshot),
+          continues: claimed.continues,
+          leftovers: {
+            owner: ownerOf(claimed.runId),
+            instance: context.instance,
+            standing: context.standing,
+            lock: context.lock,
+          },
+        }),
       ),
     );
     if (facts.ok) logLeftovers(context, claimed, facts.value);

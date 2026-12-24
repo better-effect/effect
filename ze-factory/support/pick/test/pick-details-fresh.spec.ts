@@ -205,3 +205,62 @@ describe('pick check runs: unit tests generated from this BDD description: Given
     expect((await done(openCache(memoryStore(), false))).kind).toBe('failure');
   });
 });
+
+describe('pick check runs with no cache: unit tests generated from this BDD description: Given a PR head with no check runs and a pick that runs with --no-cache, so that its cache reads GitHub again for each answer, When the pick asks twice whether the checks are done, Then the time when the list was first seen empty is kept in the store apart from the fresh reads, so that two fresh picks ten minutes apart reach the grace, an earlier pick does not, and a mark that is no number is written again', () => {
+  let folder = '';
+  let gh: FakeGh;
+  let clock: FakeClock = fakeClock({ now: START });
+
+  beforeEach(() => {
+    folder = mkdtempSync(path.join(tmpdir(), 'pick-checks-fresh-'));
+    gh = fakeGh(folder);
+    clock = fakeClock({ now: START });
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const done = async (cache: Cache): Promise<ReturnType<typeof runOp<string, GhFailure>>> =>
+    runOp(checkRunsDone('o/r', 'abc', cache, 'token', { command: gh.command }), {}, { clock });
+
+  it('[PKGR-01] two fresh picks ten minutes apart on the same store reach the grace and count the empty list as done (valid)', async () => {
+    const store = memoryStore();
+    gh.plan({ full: '' });
+    const first = await done(openCache(store, true));
+    expect(first.kind === 'failure' ? first.error.message : '').toBe(RUNNING_CHECKS);
+    await clock.advance(EMPTY_CHECKS_GRACE);
+    const second = await done(openCache(store, true));
+    expect(second.kind === 'ok' ? second.value : second.kind).toBe('completed');
+  });
+
+  it('[PKGR-02] a fresh pick one moment before the grace, and a fresh read of the same cache, still see running checks (invalid)', async () => {
+    const store = memoryStore();
+    const cache = openCache(store, true);
+    gh.plan({ full: '' });
+    await done(cache);
+    await clock.advance(EMPTY_CHECKS_GRACE - 1);
+    expect((await done(cache)).kind).toBe('failure');
+    expect((await done(openCache(store, true))).kind).toBe('failure');
+    await clock.advance(1);
+    expect((await done(cache)).kind).toBe('ok');
+  });
+
+  it('[PKGR-03] a stored mark that is no number is written again with the time now, so that the grace starts then and does not stay out of reach (exceptional)', async () => {
+    const store = memoryStore();
+    store.write('o/r/checks-empty-abc', 'not a time', START - EMPTY_CHECKS_GRACE);
+    gh.plan({ full: '' });
+    expect((await done(openCache(store, true))).kind).toBe('failure');
+    expect(store.values.get('o/r/checks-empty-abc')?.value).toBe(String(START));
+    await clock.advance(EMPTY_CHECKS_GRACE);
+    expect((await done(openCache(store, false))).kind).toBe('ok');
+  });
+  it('[PKGR-04] a cache with no first-time store falls back to its remember, so that a cache that keeps values still reaches the grace (valid)', async () => {
+    const full = openCache(memoryStore(), false);
+    const cache: Cache = { remember: full.remember, stats: full.stats };
+    gh.plan({ full: '' });
+    expect((await done(cache)).kind).toBe('failure');
+    await clock.advance(EMPTY_CHECKS_GRACE);
+    expect((await done(cache)).kind).toBe('ok');
+  });
+});
