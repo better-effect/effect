@@ -41,10 +41,7 @@ function instanceHolders(checker: ts.TypeChecker, target: ts.Symbol): readonly H
   return [{ type, properties: checker.getPropertiesOfType(type) }];
 }
 
-function valueHolders(
-  { target, value }: EntryExport,
-  checker: ts.TypeChecker,
-): readonly Holder[] {
+function valueHolders({ target, value }: EntryExport, checker: ts.TypeChecker): readonly Holder[] {
   if (!value || (target.flags & ts.SymbolFlags.Value) === 0) return [];
   const type = checker.getNonNullableType(checker.getTypeOfSymbol(target));
   const properties = checker.getPropertiesOfType(type);
