@@ -9,6 +9,7 @@ import { abortTasks, controlsOf, countOf, finishAll } from './loop-run.ts';
 import type { StopSignal } from './steps.ts';
 import { breakerStep, fatalStep, harnessScreenStep, teamStopStep } from './holds.ts';
 import { drainingLine, onceDone } from './stop-policy.ts';
+import { noteStopEnded } from './stop-note.ts';
 
 const RANK: Readonly<Record<StopSignal['kind'], number>> = Object.freeze({
   none: 0,
@@ -131,6 +132,7 @@ export function controlStep(
     const signal = strongest(strongest(read, capped), update);
     noteDrain(context, memory, signal);
     if (isNewStop(signal, memory.signal)) {
+      memory.stopAskedAt ??= now;
       memory.signal = signal;
       if (signal.cap) deps.log.event({ event: 'limit-reached', detail: { ...signal.cap } });
       await task.use(steps.applyStop({ signal }));
@@ -142,6 +144,8 @@ export function controlStep(
       contained(context, 'check-breakers', () => steps.checkBreakers({ now })),
     );
     for (const line of broken ?? []) deps.log.warn(line);
-    return task.use(stopStep(context, memory));
+    const end = await task.use(stopStep(context, memory));
+    if (end !== undefined) noteStopEnded(context, memory, end);
+    return end;
   });
 }

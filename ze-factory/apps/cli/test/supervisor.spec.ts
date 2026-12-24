@@ -95,6 +95,7 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
       code: null,
       signal: 'SIGSEGV',
       waitMs: 5000,
+      claimsLive: false,
     });
   });
 
@@ -243,6 +244,61 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
       PATH: '/bin',
       AGENT_DIRECTOR_CHILD: '1',
       AGENT_DIRECTOR_RESTART: '3',
+    });
+  });
+
+  it('[AD-SUP-20] a failed first check with live claims is tried again as a first start after 5 s, 10 s and so on up to 60 s, and ends the supervisor when no claim is live any more (valid, exceptional)', async () => {
+    const target = rig(() => endOf(1));
+    const heals: (ChildEnd | undefined)[] = [];
+    const code = await run(
+      supervise({
+        ...target.ports,
+        beforeStart: ({ last }) =>
+          op('fake-heal')(async () => {
+            heals.push(last);
+            return Promise.resolve();
+          }),
+        claimsLive: () => op('fake-live')(async () => Promise.resolve(target.clock.now < 200_000)),
+      }),
+    );
+    expect(code.kind === 'ok' ? code.value : undefined).toBe(1);
+    expect(target.waits).toStrictEqual([5000, 10_000, 20_000, 40_000, 60_000, 60_000]);
+    expect(new Set(target.starts)).toStrictEqual(new Set([0]));
+    expect(heals.every((last) => last === undefined)).toBe(true);
+    expect(target.events[1]).toStrictEqual({
+      name: 'supervisor-restart',
+      detail: { restart: 0, code: 1, signal: null, waitMs: 5000, claimsLive: true },
+    });
+  });
+
+  it('[AD-SUP-21] with live claims a crash waits at most 60 s, and a usage error, no go, a held lock and a stop of a person still end the first child (valid, invalid)', () => {
+    const input = { restart: 6, personStopped: false, backoffMs: 320_000 };
+    expect(nextStep(endOf(4), { ...input, claimsLive: true })).toStrictEqual({
+      kind: 'restart',
+      waitMs: 60_000,
+      backoffMs: 120_000,
+    });
+    expect(nextStep(endOf(4), { ...input, claimsLive: false })).toMatchObject({ waitMs: 320_000 });
+    for (const code of [2, 3, 5]) {
+      expect(nextStep(endOf(code), { ...input, restart: 0, claimsLive: true })).toStrictEqual({
+        kind: 'end',
+        code,
+      });
+    }
+    expect(
+      nextStep(endOf(1), { ...input, restart: 0, personStopped: true, claimsLive: true }),
+    ).toStrictEqual({ kind: 'end', code: 1 });
+  });
+
+  it('[AD-SUP-19] the child starts without the Nx root and the editor sockets of the shell, so a terminal of an editor can start the runner (exceptional)', () => {
+    const child = childEnvOf(
+      { PATH: '/bin', NX_WORKSPACE_ROOT_PATH: '/main', VSCODE_IPC_HOOK_CLI: '/tmp/x' },
+      0,
+    );
+    expect(child).toStrictEqual({
+      PATH: '/bin',
+      AGENT_DIRECTOR_CHILD: '1',
+      AGENT_DIRECTOR_RESTART: '0',
     });
   });
 });
