@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { choose } from './choose.ts';
+import { chooseWhole } from './choose.ts';
 import {
   candidates,
   claimRef,
@@ -51,7 +51,7 @@ export function pickReport(
     };
     const shortlist = verification
       ? await ctx.use(
-          choose(board, undefined, verification.details, PICK_LIMIT, trace, {
+          chooseWhole(board, undefined, verification.details, PICK_LIMIT, trace, {
             workers: verification.workers,
             matched: (id, ids) => {
               matched.set(id, ids);

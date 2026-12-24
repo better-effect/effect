@@ -93,6 +93,14 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
     expect(red.end?.lines.join('\n')).toContain('would take #7 (red)');
   });
 
+  it('[ADDR-13] an item in plan review is named once with its whole state, not once for each review category (valid)', async () => {
+    const rig = candidateRig({ issues: [redIssue(7, ['stage:plan-review'])] });
+    const { end } = await dry(rig.ports.source);
+    const text = end?.lines.join('\n') ?? '';
+    expect(text).toContain('mbp-worker-1 would take #7 (plan-review) item 7');
+    expect(text).not.toContain('plan-review:');
+  });
+
   it('[ADDR-11] a decide line goes to a slot whose model is not listed in decide.excludedModels, and the slot of a listed model has nothing to take (valid, invalid)', async () => {
     const rig = candidateRig({
       issues: [

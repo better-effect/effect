@@ -4,6 +4,7 @@ import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
+import type { OrderSpeedConfig } from './order-speed-config.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
@@ -229,6 +230,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly intake?: IntakeConfig;
   readonly startChecks?: StartChecksConfig;
   readonly prepareAhead?: PrepareAheadConfig;
+  readonly orderSpeed?: OrderSpeedConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;

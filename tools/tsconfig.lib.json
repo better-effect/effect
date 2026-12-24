@@ -26,6 +26,9 @@
       "path": "../packages/tools/package-check/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/entry/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/dependencies-migration/tsconfig.lib.json"
     },
     {

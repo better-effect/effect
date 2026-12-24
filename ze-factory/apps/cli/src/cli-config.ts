@@ -40,6 +40,7 @@ import { warmStartIn } from './cli-config-warm.ts';
 import { finishTailIn } from './cli-config-tail.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
+import { orderSpeedIn } from './cli-config-order-speed.ts';
 import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
 
 function namesIn(
@@ -257,6 +258,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     intake: intakeConfigOf(root, problems),
     ...prepareAheadIn(root, problems),
     ...startChecksIn(root, problems),
+    ...orderSpeedIn(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),
     planBase: namesOf(root, 'planBase', DEFAULT_PLAN_BASE, problems, (names) => names.length > 0),
