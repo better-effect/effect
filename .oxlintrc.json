@@ -313,7 +313,6 @@
         "allowDirs": ["packages/kernel"],
         "airlockDirs": ["tools/scripts/airlocks"],
         "airlockModules": [
-          "packages/core/src/airlock",
           "packages/kernel/src/airlock",
           "packages/kernel/src/airlock-sync",
           "packages/core/src/index"
@@ -336,7 +335,6 @@
       {
         "airlockDirs": ["tools/scripts/airlocks"],
         "airlockModules": [
-          "packages/core/src/airlock",
           "packages/kernel/src/airlock",
           "packages/kernel/src/airlock-sync",
           "packages/core/src/index"
