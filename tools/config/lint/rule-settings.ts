@@ -1,5 +1,7 @@
+import path from 'node:path';
 import { NAMING_OPTIONS } from '@better-effect/lint/internal';
 import type { InternalSetting } from '@better-effect/lint/internal';
+import { publicExportsOf } from '../../scripts/changed-lint-public.ts';
 import {
   CHANGED_SOURCES,
   KERNEL,
@@ -57,6 +59,10 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
 });
 const WARN_REASON = 'warn for the repository; enforced on touched files';
 const ROOT_WARN_ALL: InternalSetting = Object.freeze({ ...ROOT_WARN, reason: WARN_REASON });
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+const PUBLIC_EXPORTS_OPTIONS = Object.freeze([
+  Object.freeze({ publicExports: publicExportsOf(REPO_ROOT) }),
+]);
 
 const BAN_EVERYWHERE: readonly InternalSetting[] = Object.freeze([on(TS), CHANGED_ON]);
 const REPO_PATHS_OPTIONS = Object.freeze([
@@ -79,7 +85,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     { gate: 'root', level: 'error', options: GENERIC_ERROR_OPTIONS },
     { gate: 'changed', level: 'error', options: GENERIC_ERROR_OPTIONS },
   ],
-  'no-comments': [ROOT_WARN_ALL, CHANGED_ON],
+  'no-comments': [{ ...ROOT_WARN_ALL, options: PUBLIC_EXPORTS_OPTIONS }, CHANGED_ON],
   'see-link-resolves': [ROOT_ERROR],
   'suggest-extract': [ROOT_WARN_ALL, CHANGED_ON],
   'no-effect-import': [ROOT_ERROR],
