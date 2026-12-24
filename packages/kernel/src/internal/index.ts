@@ -1,3 +1,5 @@
+export { startAbandonable } from './abandon.ts';
+export type { Abandonable } from './abandon.ts';
 export { FailSignal, isFailSignal } from './fail-signal.ts';
 export { checkMs, isAborted, linkAbort, monotonicNow, resolveContext } from './context.ts';
 export type { ResolvedContext } from './context.ts';

@@ -6,7 +6,6 @@ import { giveBackRef, markersOf, tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
 import { recordClaimPost } from './claim.ts';
 import type {
-  FailureClass,
   StateError,
   Outcome,
   RunRecord,
@@ -26,7 +25,6 @@ export type { RecoverAction } from './claim-types.ts';
 export interface RecoverFacts {
   readonly markers: readonly ParsedMarker[];
   readonly readFailed: boolean;
-  readonly isOutage?: boolean;
   readonly agent: Agent | undefined;
   readonly coreId: string | null;
   readonly resultExists: boolean;
@@ -39,7 +37,6 @@ export interface RecoverPlan {
   readonly action: RecoverAction;
   readonly foundId?: number;
   readonly deleteRef?: boolean;
-  readonly keepRef?: boolean;
   readonly lateBeat?: boolean;
   readonly record?: { readonly outcome: Outcome; readonly cause: string };
 }
@@ -55,13 +52,6 @@ export interface RecoverPorts extends PendingPorts {
 }
 
 export const RECOVER_FACTS_WIDTH = 6;
-export const REF_KEPT = 'claim-ref-kept';
-const REF_KEPT_WHY = 'the own claim ref is not deleted yet';
-const OUTAGE_CLASSES: readonly FailureClass[] = Object.freeze([
-  'outage',
-  'rate-limited',
-  'credentials-lost',
-]);
 const CONTINUING: readonly string[] = Object.freeze(['free', 'claimed', 'ordered']);
 
 function ownClaim(markers: readonly ParsedMarker[], runID: string): ClaimMarker | undefined {
@@ -72,10 +62,9 @@ function ownClaim(markers: readonly ParsedMarker[], runID: string): ClaimMarker 
 
 function unreadPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
   const lapsed = facts.now - Date.parse(run.phaseAt) >= (facts.leaseMs ?? LEASE_MS);
-  if (!lapsed) return { action: { kind: 'wait', slot: slot.slot, why: 'markers unread' } };
-  return facts.refCreated && facts.isOutage === true
-    ? { action: { kind: 'wait', slot: slot.slot, why: REF_KEPT_WHY }, keepRef: true }
-    : { action: { kind: 'drop', slot: slot.slot, why: 'markers unread past the lease' } };
+  return lapsed
+    ? { action: { kind: 'drop', slot: slot.slot, why: 'markers unread past the lease' } }
+    : { action: { kind: 'wait', slot: slot.slot, why: 'markers unread' } };
 }
 
 function pendingPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
@@ -211,7 +200,6 @@ function factsOf(ports: PendingPorts, slot: SlotRecord, run: RunRecord): Op<Reco
     return {
       markers: comments.ok ? markersOf(comments.value) : [],
       readFailed: !comments.ok,
-      isOutage: !comments.ok && OUTAGE_CLASSES.includes(comments.error.class),
       agent: agent.kind === 'ok' ? agent.value : undefined,
       coreId: ports.state.get().coreId,
       resultExists: result.kind === 'ok' && result.value,
@@ -222,48 +210,23 @@ function factsOf(ports: PendingPorts, slot: SlotRecord, run: RunRecord): Op<Reco
   });
 }
 
-function keepRef(ports: PendingPorts, slot: SlotRecord, run: RunRecord): Op<void, StateError> {
-  return op<{ errors: StateError }>('recover-keep-ref')(async (ctx) => {
-    if (run.cause === REF_KEPT) return;
-    ports.log.event({
-      slot: slot.slot,
-      runId: run.runId,
-      event: REF_KEPT,
-      detail: { ref: run.claimRef },
-    });
-    await ctx.use(
-      patchSlot(ports.state, slot.slot, (record) =>
-        record.run === null ? record : { ...record, run: { ...record.run, cause: REF_KEPT } },
-      ),
-    );
-  });
-}
-
-export function keepsOnlyRef(run: RunRecord | null): boolean {
-  return run?.claimCommentId === null && run.cause === REF_KEPT;
-}
-
 function applyDrop(
   ports: PendingPorts,
   slot: SlotRecord,
   run: RunRecord,
   deleteRef: boolean,
-): Op<RecoverAction | undefined, StateError> {
+): Op<void, StateError> {
   return op<{ errors: StateError }>('recover-drop')(async (ctx) => {
-    if (deleteRef && (await ctx.use(giveBackRef(ports, run.claimRef))) === 'failed') {
-      await ctx.use(keepRef(ports, slot, run));
-      return { kind: 'wait', slot: slot.slot, why: REF_KEPT_WHY };
-    }
+    if (deleteRef) await ctx.use(giveBackRef(ports, run.claimRef));
     await ctx.use(
       patchSlot(ports.state, slot.slot, (record) => ({ ...record, run: null, phase: 'free' })),
     );
     if (run.worktree === null) {
       await ctx.use(ports.files.remove(run.runDir));
-      return undefined;
+      return;
     }
     const text = endedText(run.runId, isoOf(ports.clock.now()));
     await ctx.use(ports.files.write(run.runDir, RUN_FILES.ended, text));
-    return undefined;
   });
 }
 
@@ -332,10 +295,9 @@ function carryOut(
 ): Op<RecoverAction, StateError> {
   return op<{ errors: StateError }>('recover-carry-out')(async (ctx) => {
     if (plan.action.kind === 'drop') {
-      const kept = await ctx.use(applyDrop(ports, slot, run, plan.deleteRef === true));
-      return kept ?? plan.action;
+      await ctx.use(applyDrop(ports, slot, run, plan.deleteRef === true));
+      return plan.action;
     }
-    if (plan.keepRef === true) await ctx.use(keepRef(ports, slot, run));
     if (plan.foundId !== undefined)
       await ctx.use(recordClaimPost(ports.state, slot.slot, plan.foundId));
     if (plan.record !== undefined) await ctx.use(markFinishing(ports, slot.slot, plan.record));
@@ -358,11 +320,8 @@ export function resolvePending(
     const facts = await ctx.use(factsOf(ports, slot, run));
     const plan = pendingPlan(slot, run, facts);
     const found = plan.foundId;
-    if (plan.action.kind === 'drop') {
-      const kept = await ctx.use(applyDrop(ports, slot, run, plan.deleteRef === true));
-      return kept ?? plan.action;
-    }
-    if (plan.keepRef === true) await ctx.use(keepRef(ports, slot, run));
+    if (plan.action.kind === 'drop')
+      await ctx.use(applyDrop(ports, slot, run, plan.deleteRef === true));
     if (found !== undefined) await ctx.use(recordClaimPost(ports.state, slot.slot, found));
     return plan.action;
   });

@@ -1,5 +1,4 @@
 import { NO_STOP } from './loop-context.ts';
-import { keepsOnlyRef } from '@better-effect/zf-claims';
 import { stopOrderOf } from '@better-effect/zf-process-rules';
 import { isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
 import type {
@@ -83,11 +82,7 @@ export function onceDone(
   const workers = state.slots.filter((slot) => slot.role === 'worker');
   return (
     workers.length > 0 &&
-    workers.every(
-      (slot) =>
-        keepsOnlyRef(slot.run) ||
-        (slot.run === null && (slot.runsDone >= 1 || idleSeen.has(slot.slot))),
-    )
+    workers.every((slot) => slot.run === null && (slot.runsDone >= 1 || idleSeen.has(slot.slot)))
   );
 }
 
@@ -214,9 +209,7 @@ export function minutesOf(run: RunRecord, now: number): number {
 }
 
 export function holdsWork(slot: SlotRecord): boolean {
-  return slot.role === 'worker'
-    ? slot.run !== null && !keepsOnlyRef(slot.run)
-    : slot.phase !== 'free';
+  return slot.role === 'worker' ? slot.run !== null : slot.phase !== 'free';
 }
 
 function workingOf(slot: SlotRecord, now: number): readonly string[] {

@@ -47,6 +47,7 @@ import {
 } from './loop-work.ts';
 import { launchStartBeat } from './start-beat.ts';
 import { noteGh } from './gh-note.ts';
+import { flushTracker } from '@better-effect/zf-ports';
 import { refreshHeld, shareTracker } from './tracker-share.ts';
 import { ensureSlotsRetrying } from './start-retry.ts';
 import type { Scope } from '@better-effect/kernel';
@@ -280,6 +281,7 @@ function ticks(
       }
     }
     for (const beat of memory.beats.values()) beat.stop();
+    flushTracker(context.tracker);
     return end;
   });
 }

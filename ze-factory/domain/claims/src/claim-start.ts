@@ -13,6 +13,7 @@ import type {
   RunRecord,
 } from '@better-effect/zf-model';
 import { freshTiming, isoOf, leaseUntilOf, runIDOf, RUN_FILES } from '@better-effect/zf-model';
+import { freshItem } from '@better-effect/zf-ports';
 import { patchSlot } from '@better-effect/zf-state';
 
 import type { ClaimInput, ClaimResult } from './claim-io.ts';
@@ -27,7 +28,7 @@ export interface Fresh {
   readonly comments: readonly TrackerComment[];
   readonly headSha: string | undefined;
 }
-export type Verdict = 'go' | 'stay' | 'stay-moved' | 'stay-waits' | 'moved' | 'held' | 'waits';
+export type Verdict = 'go' | 'stay' | 'stay-moved' | 'moved' | 'held';
 
 export interface BlankRun {
   readonly runId: string;
@@ -170,19 +171,17 @@ export function readFresh(ports: ClaimPorts, input: ClaimInput): Op<Got<Fresh>> 
     const { pull } = input;
     const read = await ctx.use(
       all({
-        issue: tried(ports, () => ports.tracker.issue(input.issue)),
-        comments: tried(ports, () => ports.tracker.comments(input.issue)),
+        item: tried(ports, () => freshItem(ports.tracker, input.issue)),
         pull: pull === undefined ? noPull() : tried(ports, () => ports.tracker.pull(pull)),
       }),
     );
-    if (!read.issue.ok) return read.issue;
-    if (!read.comments.ok) return read.comments;
+    if (!read.item.ok) return read.item;
     if (!read.pull.ok) return read.pull;
     return {
       ok: true,
       value: {
-        issue: read.issue.value,
-        comments: read.comments.value,
+        issue: read.item.value.issue,
+        comments: read.item.value.comments,
         headSha: read.pull.value?.headSha,
       },
     };

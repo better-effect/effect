@@ -21,7 +21,7 @@ const BASE = Object.freeze({
   HTTPS_PROXY: 'http://proxy',
 });
 
-describe('git environment: unit tests generated from this BDD description: Given a runner environment that holds repository variables, tokens and node options, When a git call builds its environment, Then only the named variables are kept and the fixed words are set (ZGE-01), a call with a foreign GIT_DIR and GIT_INDEX_FILE still reads the right worktree (ZGE-02), a status of the runner leaves the index of the worktree untouched (ZGE-03), and a network call keeps the ssh agent and sets the one allowed protocol and the pinned ssh command (ZGE-04), and a caller env can add only the named variables and never changes a hardened one (ZGE-05)', () => {
+describe('git environment: unit tests generated from this BDD description: Given a runner environment that holds repository variables, tokens and node options, When a git call builds its environment, Then only the named variables are kept and the fixed words are set (ZGE-01), a call with a foreign GIT_DIR and GIT_INDEX_FILE still reads the right worktree (ZGE-02), a status of the runner leaves the index of the worktree untouched (ZGE-03), and a network call keeps the ssh agent and sets the one allowed protocol and the pinned ssh command (ZGE-04), and a caller env can add only the named variables and never changes a hardened one (ZGE-05), and the git identity of the base reaches a commit and an empty one is dropped (ZGE-06)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -150,6 +150,40 @@ describe('git environment: unit tests generated from this BDD description: Given
       expect(env['GITHUB_TOKEN']).toBeUndefined();
       expect(env['NX_CACHE_DIRECTORY']).toBeUndefined();
       expect(env['GIT_INDEX_FILE']).toBeUndefined();
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGE-06] the author and committer of the base env are kept and made the commit of the port, and an empty or missing identity variable is not set (valid, invalid)',
+    async () => {
+      const env = hardenedEnvironment({
+        ...BASE,
+        GIT_AUTHOR_NAME: 'Ann',
+        GIT_AUTHOR_EMAIL: 'ann@example.test',
+        GIT_COMMITTER_NAME: '',
+      });
+      expect(env['GIT_AUTHOR_NAME']).toBe('Ann');
+      expect(env['GIT_AUTHOR_EMAIL']).toBe('ann@example.test');
+      expect(env['GIT_COMMITTER_NAME']).toBeUndefined();
+      expect(env['GIT_COMMITTER_EMAIL']).toBeUndefined();
+      const main = repo(lab, 'main');
+      commit(lab, main, 'f.txt', 'one\n', 'first');
+      const own = {
+        ...lab.env,
+        GIT_AUTHOR_NAME: 'Robot',
+        GIT_AUTHOR_EMAIL: 'robot@example.test',
+        GIT_COMMITTER_NAME: 'Runner',
+        GIT_COMMITTER_EMAIL: 'runner@example.test',
+      };
+      const git = gitPort({ mainClone: main, exec: realExec(own), env: own });
+      writeFileSync(path.join(main, 'f.txt'), 'two\n');
+      sh(lab, main, 'add', 'f.txt');
+      const made = await run(git.commitStaged(main, 'by the port'));
+      expect(made.kind).toBe('ok');
+      expect(sh(lab, main, 'log', '-1', '--format=%an <%ae> %cn <%ce>')).toBe(
+        'Robot <robot@example.test> Runner <runner@example.test>',
+      );
     },
     LAB_TEST_MS,
   );

@@ -2,6 +2,7 @@ import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { TrackerComment } from '@better-effect/zf-model';
+import { freshComments } from '@better-effect/zf-ports';
 import { newestOf } from '@better-effect/zf-process-rules';
 import { markersOf, refIsIn, tried } from './claim-io.ts';
 import type { ClaimInput, ClaimPorts, Got } from './claim-io.ts';
@@ -18,7 +19,7 @@ export function readAfterPost(ports: ClaimPorts, issue: number): Op<PostReads> {
     const read = await ctx.use(
       all({
         assigned: tried(ports, () => ports.tracker.assign(issue)),
-        comments: tried(ports, () => ports.tracker.comments(issue)),
+        comments: tried(ports, () => freshComments(ports.tracker, issue)),
         refs: tried(ports, () => ports.tracker.claimRefs()),
       }),
     );
@@ -33,30 +34,17 @@ export function ownMarkerIsUntrusted(
   return comments.ok && comments.value.some((each) => each.id === commentID && !each.trusted);
 }
 
-function isOvertaken(
-  comments: Got<readonly TrackerComment[]>,
-  own: { readonly runId: string; readonly id: number },
-): boolean {
-  if (!comments.ok || !comments.value.some((each) => each.id === own.id)) return false;
-  const newest = newestOf(markersOf(comments.value));
-  return newest?.kind !== 'claim' || newest.run !== own.runId;
-}
-
 export function readBack(
   ports: ClaimPorts,
   input: ClaimInput,
   started: Started,
-  seen: Pick<PostReads, 'comments' | 'refs'> & {
-    readonly sha: string | undefined;
-    readonly commentId: number;
-  },
+  seen: { readonly sha: string | undefined; readonly refs: Got<readonly string[]> },
 ): Op<'claimed' | 'lost'> {
   return op('claim-read-back')(async (ctx) => {
     const { sha, refs } = seen;
-    if (isOvertaken(seen.comments, { runId: started.runId, id: seen.commentId })) return 'lost';
     if (!refs.ok || refIsIn(refs.value, started.ref) || sha === undefined) return 'claimed';
     const owns = async (): Promise<boolean | undefined> => {
-      const read = await ctx.use(tried(ports, () => ports.tracker.comments(input.issue)));
+      const read = await ctx.use(tried(ports, () => freshComments(ports.tracker, input.issue)));
       if (!read.ok) return undefined;
       const newest = newestOf(markersOf(read.value));
       return newest?.kind === 'claim' && newest.run === started.runId;

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { recover } from '@better-effect/core';
+import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
@@ -9,6 +9,8 @@ import type { RunFiles } from '@better-effect/zf-state';
 import { prepareWorktree } from './prepare.ts';
 import type { PrepareInput } from './prepare.ts';
 import { ROOM_FOLDER, makeRoom, ownerOfRoom, removeRoom } from './room.ts';
+import { setLeftRoomAside } from './room-aside.ts';
+import type { LeftAsideAsk, RoomMovedAside } from './room-aside.ts';
 import { carriedState, movedToMain } from './room-move.ts';
 import { MAIN_REF, SCRATCH_SUBFOLDER, scratchRootOf } from './worktree-plan.ts';
 
@@ -29,6 +31,7 @@ export interface RoomAsk {
   readonly built: readonly string[];
   readonly files: RunFiles;
   readonly prepare: RoomPrepare | undefined;
+  readonly aside?: LeftAsideAsk;
 }
 export interface RoomKept {
   readonly path: string;
@@ -42,6 +45,7 @@ export type RoomAcquired =
       readonly how: RoomHow;
       readonly prepared: boolean;
       readonly kept: readonly RoomKept[];
+      readonly aside?: RoomMovedAside;
     }
   | {
       readonly kind: 'prepare-failed';
@@ -49,9 +53,15 @@ export type RoomAcquired =
       readonly cause: string;
       readonly log: string;
       readonly kept: readonly RoomKept[];
+      readonly aside?: RoomMovedAside;
     }
   | { readonly kind: 'stopped'; readonly path: string }
-  | { readonly kind: 'failed'; readonly detail: string; readonly kept: readonly RoomKept[] };
+  | {
+      readonly kind: 'failed';
+      readonly detail: string;
+      readonly kept: readonly RoomKept[];
+      readonly aside?: RoomMovedAside;
+    };
 export type RoomEnd =
   | { readonly path: string; readonly kind: 'removed' }
   | { readonly path: string; readonly kind: 'kept'; readonly reason: string };
@@ -62,8 +72,14 @@ type Placed =
       readonly path: string;
       readonly how: RoomHow;
       readonly kept: readonly RoomKept[];
+      readonly aside?: RoomMovedAside;
     }
-  | { readonly kind: 'failed'; readonly detail: string; readonly kept: readonly RoomKept[] };
+  | {
+      readonly kind: 'failed';
+      readonly detail: string;
+      readonly kept: readonly RoomKept[];
+      readonly aside?: RoomMovedAside;
+    };
 
 export function isCarriedHow(how: RoomHow): boolean {
   return how === 'reused' || how === 'moved';
@@ -100,6 +116,41 @@ function madeAt(
   });
 }
 
+function afterAside(
+  git: GitPort,
+  lock: SerialLock,
+  input: { readonly ask: RoomAsk; readonly aside: RoomMovedAside },
+): Op<Placed, StateError> {
+  const { ask, aside } = input;
+  return op<{ errors: StateError }>('room-after-aside')(async (ctx) => {
+    const made = await ctx.use(madeAt(git, lock, { ask, path: ask.path, kept: [] }));
+    if (made.kind === 'placed') return { ...made, aside };
+    const kept = [{ path: ask.path, reason: made.detail }];
+    const fallback = await ctx.use(madeAt(git, lock, { ask, path: ask.fallback, kept }));
+    return { ...fallback, aside };
+  });
+}
+
+function asideOrFallback(
+  git: GitPort,
+  lock: SerialLock,
+  input: { readonly ask: RoomAsk; readonly reason: string },
+): Op<Placed, StateError> {
+  const { ask } = input;
+  return op<{ errors: StateError }>('room-aside-or-fallback')(async (ctx) => {
+    const left =
+      ask.aside === undefined
+        ? undefined
+        : await ctx.use(setLeftRoomAside(git, lock, { path: ask.path, ask: ask.aside }));
+    if (left?.kind === 'moved') {
+      return ctx.use(afterAside(git, lock, { ask, aside: { from: left.from, to: left.to } }));
+    }
+    const reason = left === undefined ? input.reason : `${input.reason}; ${left.reason}`;
+    const kept = [{ path: ask.path, reason }];
+    return ctx.use(madeAt(git, lock, { ask, path: ask.fallback, kept }));
+  });
+}
+
 function retired(git: GitPort, lock: SerialLock, ask: RoomAsk): Op<Placed, StateError> {
   return op<{ errors: StateError }>('room-retire-old')(async (ctx) => {
     const mark = await ctx.use(attemptGit(git.readWorktreeMark(ask.path)));
@@ -112,19 +163,39 @@ function retired(git: GitPort, lock: SerialLock, ask: RoomAsk): Op<Placed, State
     if (removed.kind === 'removed') {
       return ctx.use(madeAt(git, lock, { ask, path: ask.path, kept: [] }));
     }
-    const kept = [{ path: ask.path, reason: removed.reason }];
-    return ctx.use(madeAt(git, lock, { ask, path: ask.fallback, kept }));
+    return ctx.use(asideOrFallback(git, lock, { ask, reason: removed.reason }));
+  });
+}
+
+interface Reuse {
+  readonly name: string;
+  readonly how: 'reused' | 'moved';
+  readonly worked: () => Op<boolean, StateError>;
+}
+
+function placedOrRetired(
+  git: GitPort,
+  lock: SerialLock,
+  ask: RoomAsk,
+  reuse: Reuse,
+): Op<Placed, StateError> {
+  return op<{ errors: StateError }>(reuse.name)(async (ctx) => {
+    const worked = await ctx.use(reuse.worked());
+    return worked
+      ? { kind: 'placed', path: ask.path, how: reuse.how, kept: [] }
+      : ctx.use(retired(git, lock, ask));
   });
 }
 
 function remarked(git: GitPort, lock: SerialLock, ask: RoomAsk): Op<Placed, StateError> {
-  return op<{ errors: StateError }>('room-remark')(async (ctx) => {
-    const marked = await ctx.use(
-      attemptGit(lock.run(git.markWorktree(ask.path, ask.runID, ask.instance))),
-    );
-    return marked.ok
-      ? { kind: 'placed', path: ask.path, how: 'reused', kept: [] }
-      : ctx.use(retired(git, lock, ask));
+  return placedOrRetired(git, lock, ask, {
+    name: 'room-remark',
+    how: 'reused',
+    worked: () =>
+      map(
+        attemptGit(lock.run(git.markWorktree(ask.path, ask.runID, ask.instance))),
+        (marked) => marked.ok,
+      ),
   });
 }
 
@@ -134,13 +205,11 @@ function movedOrRetired(
   input: { readonly ask: RoomAsk; readonly main: string },
 ): Op<Placed, StateError> {
   const { ask, main } = input;
-  return op<{ errors: StateError }>('room-moved-or-retired')(async (ctx) => {
-    const moved = await ctx.use(
+  return placedOrRetired(git, lock, ask, {
+    name: 'room-moved-or-retired',
+    how: 'moved',
+    worked: () =>
       movedToMain(git, lock, { path: ask.path, main, runID: ask.runID, instance: ask.instance }),
-    );
-    return moved
-      ? { kind: 'placed', path: ask.path, how: 'moved', kept: [] }
-      : ctx.use(retired(git, lock, ask));
   });
 }
 
@@ -220,6 +289,31 @@ function markPrepared(git: GitPort, files: RunFiles, path: string): Op<boolean> 
   });
 }
 
+export type RoomPrepared =
+  | { readonly kind: 'ready'; readonly marked: boolean }
+  | { readonly kind: 'prepare-failed'; readonly cause: string; readonly log: string }
+  | { readonly kind: 'stopped' };
+
+export function prepareRoom(
+  git: GitPort,
+  files: RunFiles,
+  input: { readonly path: string; readonly prepare: RoomPrepare },
+): Op<RoomPrepared> {
+  const { path, prepare } = input;
+  return op('room-prepare')(async (ctx) => {
+    const done = await ctx.use(
+      prepareWorktree(prepare.exec, files, { ...prepare.input, worktree: path, git }),
+    );
+    if (done.kind === 'stopped') return { kind: 'stopped' };
+    if (done.kind === 'failed') return { kind: 'prepare-failed', cause: done.cause, log: done.log };
+    return { kind: 'ready', marked: await ctx.use(markPrepared(git, files, path)) };
+  });
+}
+
+function asideField(placed: Placed): { readonly aside?: RoomMovedAside } {
+  return placed.aside === undefined ? {} : { aside: placed.aside };
+}
+
 function prepareInPlace(
   git: GitPort,
   ask: RoomAsk,
@@ -228,21 +322,12 @@ function prepareInPlace(
   const { placed, prepare } = input;
   const { path } = placed;
   return op('room-prepare-in-place')(async (ctx) => {
-    const done = await ctx.use(
-      prepareWorktree(prepare.exec, ask.files, { ...prepare.input, worktree: path, git }),
-    );
+    const done = await ctx.use(prepareRoom(git, ask.files, { path, prepare }));
     if (done.kind === 'stopped') return { kind: 'stopped', path };
-    if (done.kind === 'failed') {
-      return {
-        kind: 'prepare-failed',
-        path,
-        cause: done.cause,
-        log: done.log,
-        kept: placed.kept,
-      };
-    }
-    const prepared = await ctx.use(markPrepared(git, ask.files, path));
-    return { kind: 'ready', path, how: placed.how, prepared, kept: placed.kept };
+    const aside = asideField(placed);
+    if (done.kind === 'prepare-failed') return { ...done, path, kept: placed.kept, ...aside };
+    const { how, kept } = placed;
+    return { kind: 'ready', path, how, prepared: done.marked, kept, ...aside };
   });
 }
 
@@ -261,7 +346,8 @@ export function acquireRoom(
     if (placed.kind === 'failed') return placed;
     const prepared = await ctx.use(isPrepared(git, ask, placed.path));
     if (prepared || ask.prepare === undefined) {
-      return { kind: 'ready', path: placed.path, how: placed.how, prepared, kept: placed.kept };
+      const { path, how, kept } = placed;
+      return { kind: 'ready', path, how, prepared, kept, ...asideField(placed) };
     }
     return ctx.use(prepareInPlace(git, ask, { prepare: ask.prepare, placed }));
   });

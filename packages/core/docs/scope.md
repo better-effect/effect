@@ -2,7 +2,7 @@
 
 ## `scope`
 
-No summary yet.
+Runs a body that can spawn children, and waits for them before it ends unless `abandonAfter` passes first.
 
 ```dts
 export declare function scope<A, E = never, R = {}>(body: (s: Scope<E, R>) => Promise<A>, options?: ScopeOptions): Op<A, E, R>;

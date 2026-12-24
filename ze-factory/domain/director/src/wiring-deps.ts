@@ -25,6 +25,7 @@ import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { homeOf, withWait } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { graceOf } from './wiring-grace.ts';
+import { orderConfigOf, orderTimesOf } from './wiring-order-tuning.ts';
 import { startRefusalOf } from './wiring-gate-start.ts';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
@@ -324,12 +325,8 @@ export function prepareContextOf(
     signal: input.signal,
     now: () => c.deps.clock.now(),
     ...graceOf(c),
-    measureMs: tuningOf(c).measureMs,
-    limits: tuningOf(c).rounds,
-    prepare: tuningOf(c).prepare,
-    roomPrepareStages: c.plan.config.roomPrepareStages,
-    planBase: c.plan.config.planBase,
-    ...(c.plan.config.orderSpeed === undefined ? {} : { orderSpeed: c.plan.config.orderSpeed }),
+    ...orderTimesOf(c),
+    ...orderConfigOf(c),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
   };
@@ -372,12 +369,8 @@ export function requestContextOf(
     signal,
     now: () => c.deps.clock.now(),
     record: patchOf(c, slot),
-    measureMs: tuningOf(c).measureMs,
-    limits: tuningOf(c).rounds,
-    prepare: tuningOf(c).prepare,
-    roomPrepareStages: c.plan.config.roomPrepareStages,
-    planBase: c.plan.config.planBase,
-    ...(c.plan.config.orderSpeed === undefined ? {} : { orderSpeed: c.plan.config.orderSpeed }),
+    ...orderTimesOf(c),
+    ...orderConfigOf(c),
   };
 }
 

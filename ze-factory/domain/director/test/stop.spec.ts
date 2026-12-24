@@ -547,27 +547,6 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.finished).toStrictEqual([]);
   });
 
-  it('[ADST-90] a drain and --once do not wait for a slot whose only open step is the delete of its own claim ref: the record stays for the next start (exceptional)', async () => {
-    const run = sampleRun({
-      issue: 7,
-      claimCommentId: null,
-      claimRef: 'claim/red-7',
-      phaseAt: isoOf(SAMPLE_TIME),
-    });
-    const pending = runningSlot('mbp-worker-1', 7, { phase: 'free', run });
-    const r = stopRig({ slots: [pending] });
-    await value(r.ports.files.write(run.runDir, 'ref-created', ''));
-    expect(onceDone(r.cell.get(), true, new Set())).toBe(false);
-    r.tracker.failNext('deleteRef', 'permission-denied');
-    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('empty');
-    expect(slotOf(r, 'mbp-worker-1')?.run?.claimRef).toBe('claim/red-7');
-    expect(onceDone(r.cell.get(), true, new Set())).toBe(true);
-    const beside = stopRig({
-      slots: [slotOf(r, 'mbp-worker-1') ?? pending, runningSlot('mbp-worker-2', 8)],
-    });
-    expect(onceDone(beside.cell.get(), true, new Set())).toBe(false);
-  });
-
   it('[ADST-29] the status line of a drain comes every 60 seconds, not more often', async () => {
     const r = stopRig();
     const status = () => r.log.lines.filter((text) => text.includes('still working'));
