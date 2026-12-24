@@ -5,7 +5,9 @@ import { migrateSchemaRule } from '../../src/rules/migrate-schema.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 const HEAD_BARREL = "import { Model } from 'effect/unstable/schema';";
+const HEAD_SCHEMA = "import { Schema } from 'effect';";
 const USER_CLASS = "class User extends Model.Class<User>('User')({ id: userId }) {}";
+const SCHEMA_FIELDS = '{ id: Schema.String, address: Schema.Struct({ street: Schema.String }) }';
 
 const valid: ValidCase[] = [
   {
@@ -48,6 +50,15 @@ const invalid: InvalidCase[] = [
     name: '[MCL-02] the bare call with a namespace import of the Model module is reported @DL-134',
     code: lines(
       "import * as Model from 'effect/unstable/schema/Model';",
+      "export const User = Model.Class<User>('User')({ id: userId });",
+    ),
+    errors: [reportAt('fallbackModelClass', 2, 21)],
+    output: null,
+  },
+  {
+    name: '[MCL-02] a default import of the Model module is reported @DL-134',
+    code: lines(
+      "import Model from 'effect/unstable/schema/Model';",
       "export const User = Model.Class<User>('User')({ id: userId });",
     ),
     errors: [reportAt('fallbackModelClass', 2, 21)],
@@ -104,6 +115,79 @@ const invalid: InvalidCase[] = [
       'const Payload = z.object({ id: z.string() });',
     ),
     followUp: true,
+  },
+  {
+    name: '[MCL-09] a Model.Class with Effect schema fields is reported once and keeps its text @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      `class User extends Model.Class<User>('User')(${SCHEMA_FIELDS}) {}`,
+    ),
+    errors: [reportAt('fallbackModelClass', 3, 20)],
+    output: null,
+  },
+  {
+    name: '[MCL-10] a bare Class call with Effect schema fields is reported once and keeps its text @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      "import { Class } from 'effect/unstable/schema/Model';",
+      `export const User = Class<User>('User')(${SCHEMA_FIELDS});`,
+    ),
+    errors: [reportAt('fallbackModelClass', 3, 21)],
+    output: null,
+  },
+  {
+    name: '[MCL-11] a field schema declared outside the class is still rewritten @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      'const id = Schema.String;',
+      "class User extends Model.Class<User>('User')({ id }) {}",
+    ),
+    errors: [reportAt('autoString', 3, 12), reportAt('fallbackModelClass', 4, 20)],
+    output: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      'const id = z.string();',
+      "class User extends Model.Class<User>('User')({ id }) {}",
+    ),
+    followUp: true,
+  },
+  {
+    name: '[MCL-11] a schema in the class body is still rewritten @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      "class User extends Model.Class<User>('User')({ id: Schema.String }) { static label = Schema.String; }",
+    ),
+    errors: [report('fallbackModelClass'), report('autoString')],
+    output: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      "class User extends Model.Class<User>('User')({ id: Schema.String }) { static label = z.string(); }",
+    ),
+    followUp: true,
+  },
+  {
+    name: '[MCL-12] an issue formatter that a Model.Class field calls is kept @DL-134',
+    code: lines(
+      "import { SchemaIssue } from 'effect';",
+      HEAD_BARREL,
+      'const format = SchemaIssue.makeFormatterStandardSchemaV1();',
+      "class User extends Model.Class<User>('User')({ id: pick((error: Failure) => format(error.issue)) }) {}",
+    ),
+    errors: [reportAt('fallbackIssueFormatter', 3, 1), reportAt('fallbackModelClass', 4, 20)],
+    output: null,
+  },
+  {
+    name: '[MCL-13] a Model.Class inside the fields of another one is reported too @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      "class User extends Model.Class<User>('User')({ address: Model.Class<Address>('Address')({ street: Schema.String }) }) {}",
+    ),
+    errors: [report('fallbackModelClass'), report('fallbackModelClass')],
+    output: null,
   },
 ];
 
