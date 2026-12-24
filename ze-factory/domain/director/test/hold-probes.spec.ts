@@ -220,4 +220,43 @@ describe('hold probes: unit tests generated from this BDD description: Given a h
     expect(JSON.stringify(result)).toContain('[token]');
     expect(JSON.stringify(result)).not.toContain('ghp_abc');
   });
+
+  it('[ADHD-32] environment passes when the login and the remote head answer, and fails when one of them does not, with no write (valid, invalid, regression)', async () => {
+    const rig = rigOf();
+    expect(await probed('environment', rig.ports)).toStrictEqual({ kind: 'passed' });
+    expect(rig.tracker.calls.map((call) => call.method)).toStrictEqual(['login']);
+    rig.tracker.failNext('login', 'outage');
+    expect(await probed('environment', rig.ports)).toMatchObject({ kind: 'failed' });
+    rig.git.failNext('remoteHead', 'fatal: unable to access');
+    expect(await probed('environment', rig.ports)).toMatchObject({ kind: 'failed' });
+    expect(await probed('environment', rig.ports)).toStrictEqual({ kind: 'passed' });
+    expect(writesOf(rig)).toStrictEqual([]);
+  });
+
+  it('[ADHD-33] a spent quota makes tracker-down and environment wait for the reset time with no call, and a reset that has passed or a quota that is left probes (valid, invalid)', async () => {
+    const base = rigOf();
+    const withBudget = (remaining: number, resetAt: number) =>
+      rigOf({
+        tracker: {
+          login: base.tracker.login,
+          issue: base.tracker.issue,
+          budget: () => ({ limit: 5000, remaining, resetAt, low: remaining < 500 }),
+        },
+      });
+    const resetAt = NOW + 7 * 60_000;
+    for (const cause of ['tracker-down', 'environment'] as const) {
+      expect(await probed(cause, withBudget(0, resetAt).ports)).toStrictEqual({
+        kind: 'later',
+        notBefore: resetAt,
+      });
+    }
+    expect(base.tracker.calls).toHaveLength(0);
+    expect(await probed('tracker-down', withBudget(0, NOW).ports)).toStrictEqual({
+      kind: 'passed',
+    });
+    expect(await probed('tracker-down', withBudget(1, resetAt).ports)).toStrictEqual({
+      kind: 'passed',
+    });
+    expect(base.tracker.calls.map((call) => call.method)).toStrictEqual(['login', 'login']);
+  });
 });

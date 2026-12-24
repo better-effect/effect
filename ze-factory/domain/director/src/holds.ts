@@ -53,6 +53,12 @@ const FIRST_LINE_MAX = 120;
 const LATER_MS = 15 * MINUTE_MS;
 const SCREEN_WINDOW_MS = 10 * MINUTE_MS;
 const PROBE_RESET: readonly HoldCause[] = Object.freeze(['model-failures', 'job-passes']);
+const CHEAP_PROBED: readonly HoldCause[] = Object.freeze(['environment']);
+const CLEAN_END_LIFTS: readonly HoldCause[] = Object.freeze([
+  'environment',
+  'tracker-down',
+  'git-remote-down',
+]);
 
 function withStarts(
   state: DirectorState,
@@ -233,7 +239,7 @@ function probeOne(
       );
       return;
     }
-    if (HALF_OPEN_CAUSES.includes(record.cause)) {
+    if (HALF_OPEN_CAUSES.includes(record.cause) && !CHEAP_PROBED.includes(record.cause)) {
       await task.use(updateHolds(context.cell, (holds) => probeStarted(holds, keyOf(record))));
       await task.use(openSlot(context, record));
       holdEvent(
@@ -383,6 +389,10 @@ function inScope(record: HoldRecord, end: EndFacts): boolean {
   );
 }
 
+function liftsOnCleanEnd(record: HoldRecord): boolean {
+  return record.scope === 'runner' && CLEAN_END_LIFTS.includes(record.cause);
+}
+
 export function settleHalfOpen(
   holds: readonly HoldRecord[],
   end: EndFacts,
@@ -391,8 +401,10 @@ export function settleHalfOpen(
 ): readonly HoldRecord[] {
   let next = holds;
   for (const record of holds) {
+    if (!inScope(record, end) || end.class === 'person') continue;
     const open = record.probing && HALF_OPEN_CAUSES.includes(record.cause);
-    if (!open || !inScope(record, end) || end.class === 'person') continue;
+    const proved = end.class === 'none' && liftsOnCleanEnd(record);
+    if (!open && !proved) continue;
     if (end.class === 'none') {
       next = holdLifted(next, keyOf(record));
     } else if (failsProbe(record.cause, end.class)) {

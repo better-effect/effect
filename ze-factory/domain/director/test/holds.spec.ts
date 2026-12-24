@@ -214,13 +214,13 @@ describe('holds: unit tests generated from this BDD description: Given the holds
       record('vendor:xai', 'provider-limited', { probing: true }),
       record('slot:w1', 'model-failures', { probing: true }),
       record('slot:w2', 'model-failures', { probing: true }),
-      record('runner', 'tracker-down'),
+      record('runner', 'disk-low'),
     ];
     const kept = settleHalfOpen(holds, end, NOW, BREAKERS).map((each) => [each.scope, each.cause]);
     expect(kept).toStrictEqual([
       ['vendor:xai', 'provider-limited'],
       ['slot:w2', 'model-failures'],
-      ['runner', 'tracker-down'],
+      ['runner', 'disk-low'],
     ]);
   });
 
@@ -333,6 +333,58 @@ describe('holds: unit tests generated from this BDD description: Given the holds
     expect(seen).toHaveLength(1);
     const [after] = holdsOf(parts.cell.get());
     expect(Date.parse(after?.nextProbeAt ?? '') - NOW).toBeLessThanOrEqual(31 * MINUTE);
+    await stopped(driven);
+  });
+
+  it('[ADHD-16] a good end outside the half-open window lifts the waiting runner holds environment, tracker-down and git-remote-down, and no other hold and no other end does (valid, invalid, regression)', () => {
+    const later = { nextProbeAt: isoOf(NOW + 20 * MINUTE) };
+    const holds = [
+      record('runner', 'environment', later),
+      record('runner', 'tracker-down', later),
+      record('runner', 'git-remote-down', later),
+      record('runner', 'failed-runs', later),
+      record('runner', 'team-stop', later),
+      record('runner', 'disk-low', later),
+      record('vendor:openai', 'provider-limited', later),
+      record('slot:w1', 'model-failures', later),
+    ];
+    const good = settleHalfOpen(
+      holds,
+      { slot: 'w1', vendor: 'openai', class: 'none' },
+      NOW,
+      BREAKERS,
+    );
+    expect(good.map((each) => [each.scope, each.cause])).toStrictEqual([
+      ['runner', 'failed-runs'],
+      ['runner', 'team-stop'],
+      ['runner', 'disk-low'],
+      ['vendor:openai', 'provider-limited'],
+      ['slot:w1', 'model-failures'],
+    ]);
+    for (const kind of ['model', 'environment', 'person'] as const) {
+      expect(
+        settleHalfOpen(holds, { slot: 'w1', vendor: 'openai', class: kind }, NOW, BREAKERS),
+      ).toBe(holds);
+    }
+  });
+
+  it('[ADHD-17] a due environment record is not half-open: it calls probeHold once, lifts on the first probe that passes and the claim step runs again (valid, regression)', async () => {
+    const claimed: number[] = [];
+    const seen: HoldRecord[] = [];
+    const parts = build(
+      {
+        claimForFreeSlots: claims(claimed),
+        probeHold: probeBy(() => ({ kind: 'passed' }), seen),
+      },
+      sampleState({ slots: [sampleSlot()], holds: [record('runner', 'environment')] }),
+    );
+    const driven = drive(parts);
+    expect(await driven.until(() => claimed.length > 0, 8)).toBe(true);
+    expect(seen.map((each) => each.cause)).toStrictEqual(['environment']);
+    expect(holdsOf(parts.cell.get())).toHaveLength(0);
+    const probes = parts.log.events.filter((event) => event.event === 'hold-probe');
+    expect(probes).toHaveLength(0);
+    expect(parts.log.events.filter((event) => event.event === 'hold-lifted')).toHaveLength(1);
     await stopped(driven);
   });
 });
