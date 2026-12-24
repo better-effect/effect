@@ -59,6 +59,7 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
         {
           ...HOST,
           processesOf: () => {
+            if (abort.aborted) return HOST.processesOf();
             if (!written('works')) return undefined;
             reads += 1;
             return HOST.processesOf();
