@@ -4,7 +4,7 @@ import { chooseWhole } from '@better-effect/tools-pick';
 import type { Pick } from '@better-effect/tools-pick';
 import { isoOf, runIDOf } from '@better-effect/zf-model';
 import type { SlotRecord, StateError } from '@better-effect/zf-model';
-import { PICK_LIMIT, missingFirst, orderLines } from './candidate-order.ts';
+import { PICK_LIMIT, heldLimitsOf, missingFirst, orderLines } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { noteOnce } from './candidate-skip.ts';
 import { walkLines } from './candidate-walk.ts';
@@ -61,10 +61,13 @@ function walkPages(
   return op<{ errors: StateError }>('candidate-walk-pages')(async (ctx) => {
     const worker = workerOf(slot, ports.policy, ports.noDecision, ports.slotStates?.(slot.slot));
     const runID = runIDOf(slot.agentId, shared.now);
+    const held = heldLimitsOf(shared.wip);
     const seen = new Set<string>();
     let limit = ports.first.length === 0 ? PICK_LIMIT : Number.MAX_SAFE_INTEGER;
     for (;;) {
-      const chosen = await ctx.use(chooseWhole(shared.board, worker, shared.details, limit));
+      const chosen = await ctx.use(
+        chooseWhole(shared.board, worker, shared.details, limit, undefined, undefined, held),
+      );
       if (shared.keepGoing?.() === false) return { walked: { kind: 'cut' }, picks: [] };
       const picks = chosen.filter((pick) => ports.states?.includes(pick.state) ?? true);
       const lines = orderLines(picks, ports.first).filter(

@@ -141,7 +141,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 1. The runner reads the board once for the tick and reads the limits `wip-plan` and `wip-code` from the limits file. An invalid limit holds the line: see the section on valid limits.
 2. For each line in the pick order it counts the guarded stages on that board. Below the limit, the line is free: the runner checks and claims it.
 3. At the limit or above it, the line is held. The runner does not run the pick tool again. It keeps the held line and goes on with the next lines.
-4. After every line that is not held is tried, the runner tries the held lines in their order. The hold is soft: a held line is better than no work.
+4. After every line that is not held is tried, the runner tries the held lines in their order. The hold is soft: a held line is better than no work. This holds over all pages of the list: the runner gives its limits to the pick tool, which sorts the held lines behind every line that is not held. An invalid limit counts as reached there.
 
 - An invalid limit writes the event `limit-invalid` for the line.
 - The board is the one read at the start of the tick. Two workers can pass the check at the same moment, and a stage can go one item over its limit. That is accepted: the limit is soft.

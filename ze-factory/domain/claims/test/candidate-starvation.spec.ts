@@ -207,4 +207,26 @@ describe('candidate starvation: unit tests generated from this BDD description: 
     expect(new Set(lines).size).toBe(items.length * 2);
     expect(lines).toHaveLength(items.length * 2);
   });
+
+  it('[ADCA-116] a line that no limit holds is claimed before a whole page of held lines, with a limit of the file and with an invalid one, and a held line is claimed when it is the only work (valid, invalid)', async () => {
+    const plans = numbersFrom(100, PICK_LIMIT + 5);
+    const boardWith = (limit: string, last: readonly number[]) => {
+      const reviews = [31, 32];
+      const numbers = [...reviews, ...plans, ...last];
+      return candidateRig({
+        limitsText: `- \`wip-plan\`: ${limit}. The WIP limit.\n- \`wip-code\`: 10. The WIP limit.\n`,
+        state: sampleState({ slots: [sampleSlot()], cooldowns: coolingOf(reviews) }),
+        numbers,
+        issues: [
+          ...reviews.map((number) => redIssue(number, ['stage:plan-review'])),
+          ...plans.map((number) => redIssue(number, ['stage:plan', 'priority:P1'])),
+          ...last.map((number) => redIssue(number)),
+        ],
+      });
+    };
+    for (const limit of ['2', 'many']) {
+      expect(claimedBy(await tick(boardWith(limit, [200])))).toStrictEqual([200]);
+      expect(claimedBy(await tick(boardWith(limit, [])))).toStrictEqual([100]);
+    }
+  });
 });
