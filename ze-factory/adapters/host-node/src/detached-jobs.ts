@@ -27,13 +27,9 @@ import {
 import type { JobEnd, LiveJob } from './detached-watch.ts';
 import { DETACHED_HOST } from './detached-host.ts';
 import type { DetachedHost, JobChild } from './detached-host.ts';
-import {
-  PIPE_GRACE_MS,
-  STOP_POLL_MS,
-  environmentOf,
-  failureOf,
-  timeoutFailure,
-} from './exec-run.ts';
+import { environmentOf } from './exec-environment.ts';
+import { failureOf, timeoutFailure } from './exec-failures.ts';
+import { PIPE_GRACE_MS, STOP_POLL_MS } from './exec-run.ts';
 
 export interface DetachedJobsInput {
   readonly base: Environment;
