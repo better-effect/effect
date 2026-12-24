@@ -14,6 +14,7 @@ export interface Scoped {
 }
 
 const FILES_SEPARATOR = ',';
+const UNLISTABLE_NAME: Readonly<RegExp> = Object.freeze(/[,\r\n]/u);
 
 function wide(args: readonly string[], note?: string): Scoped {
   return { args, note };
@@ -35,7 +36,7 @@ function narrowed(
   files: readonly string[],
 ): Scoped {
   const rest = files.filter((file) => file !== rule.lockfile);
-  if (rest.length === 0 || rest.some((file) => file.includes(FILES_SEPARATOR))) {
+  if (rest.length === 0 || rest.some((file) => UNLISTABLE_NAME.test(file))) {
     return wide(group.args, 'affected scope stays wide: the changed files cannot be listed');
   }
   const args = group.args.map((arg, index) =>

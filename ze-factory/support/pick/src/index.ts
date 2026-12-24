@@ -94,9 +94,10 @@ export type {
   Issue,
   Pick,
   PullRequest,
+  Sources,
   Worker,
 } from './model.ts';
-export { choose } from './choose.ts';
+export { choose, chooseWhole } from './choose.ts';
 export { pickableIn } from './pickable.ts';
 export {
   EXIT_FAILURE,
@@ -108,7 +109,7 @@ export {
   pick,
   USAGE,
 } from './pick.ts';
-export type { Options, Outcome, Sources } from './pick.ts';
+export type { Options, Outcome } from './pick.ts';
 export { DEFAULT_REPOSITORY, loadBoard, trackerDetails, trackerSources } from './tracker.ts';
 
 export {

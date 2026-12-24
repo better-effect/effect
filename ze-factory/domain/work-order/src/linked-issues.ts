@@ -9,6 +9,7 @@ import { LINKED_TEXT_MAX } from './input-cut.ts';
 import { commentMarkersOf, SKIPPED_KEYS } from '@better-effect/zf-process-rules';
 import type { MarkerText } from '@better-effect/zf-process-rules';
 import { errorText, readOf } from '@better-effect/zf-model';
+import { sharedOf } from '@better-effect/zf-ports';
 
 export type LinkSource = 'blocker' | 'body' | 'comment';
 export interface LinkedRef {
@@ -90,8 +91,8 @@ function readOne(
   return op('read-linked-issue')(async (ctx) => {
     const { issue, comments } = await ctx.use(
       all({
-        issue: readOf(tracker.issue(ref.number)),
-        comments: readOf(tracker.comments(ref.number)),
+        issue: readOf(sharedOf(tracker).issue(ref.number)),
+        comments: readOf(sharedOf(tracker).comments(ref.number)),
       }),
     );
     if (!issue.ok) return { number: ref.number, source: ref.source, error: errorText(issue.error) };

@@ -13,6 +13,7 @@ const PURE_VALUES: readonly string[] = [
   'URGENT_PRIORITIES',
   'WORK_STATES',
   'choose',
+  'chooseWhole',
   'claimRef',
   'SKIPPED_KINDS',
   'isModelDecision',

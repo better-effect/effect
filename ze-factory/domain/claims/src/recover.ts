@@ -19,6 +19,7 @@ import { LEASE_MS, endedText, isoOf, RUN_FILES } from '@better-effect/zf-model';
 import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
 import { patchSlot } from '@better-effect/zf-state';
 import type { Claimed, RecoverAction } from './claim-types.ts';
+import { sharedOf } from '@better-effect/zf-ports';
 
 export type { RecoverAction } from './claim-types.ts';
 
@@ -200,7 +201,7 @@ function factsOf(ports: PendingPorts, slot: SlotRecord, run: RunRecord): Op<Reco
   return op('recover-facts')(async (ctx) => {
     const read = await ctx.use(
       all({
-        comments: tried(ports, () => ports.tracker.comments(run.issue)),
+        comments: tried(ports, () => sharedOf(ports.tracker).comments(run.issue)),
         agent: settle(ports.core.agent(slot.slot)),
         result: settle(ports.files.exists(run.runDir, RUN_FILES.result)),
         created: settle(ports.files.exists(run.runDir, RUN_FILES.refCreated)),

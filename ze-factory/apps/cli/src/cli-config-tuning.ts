@@ -111,6 +111,8 @@ function sessionsOf(at: Section): SessionTimes {
     startSeconds: at.whole('startSeconds', was.startSeconds),
     startTries: at.whole('startTries', was.startTries),
     endRounds: at.whole('endRounds', was.endRounds),
+    submitTries: at.whole('submitTries', was.submitTries),
+    submitWaitSeconds: at.whole('submitWaitSeconds', was.submitWaitSeconds),
   };
 }
 

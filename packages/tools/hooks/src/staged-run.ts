@@ -18,7 +18,8 @@ async function staged(root: string, args: readonly string[]): Promise<number> {
     console.error(`staged-checks: ${STAGED_USAGE}`);
     return EXIT_SETUP;
   }
-  return main(taken.rest, root, defaultTools(root, settings.binFolder), process.env, settings);
+  const tools = defaultTools(root, settings.binFolder, settings.oxlintConfig);
+  return main(taken.rest, root, tools, process.env, settings);
 }
 
 runMain(

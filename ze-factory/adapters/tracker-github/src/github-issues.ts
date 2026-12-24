@@ -6,6 +6,7 @@ import { TrackerError } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import {
   BODY_FILE,
+  COMMENT_PAGE,
   afterWrite,
   ghTools,
   numberAtEnd,
@@ -218,9 +219,10 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
     dependencies: (n) =>
       pagedRows(
         'dependencies',
-        `${api}/issues/${String(n)}/dependencies/blocked_by`,
+        `${api}/issues/${String(n)}/dependencies/blocked_by?per_page=${String(COMMENT_PAGE)}`,
         (lines) => decodeAll(lines, toBlocker),
         '.[] | {number, state, labels: [.labels[].name]}',
+        COMMENT_PAGE,
       ),
     issuesCreatedBy: (login, since) =>
       pagedRows(

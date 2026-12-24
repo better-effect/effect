@@ -1,5 +1,6 @@
 import type { IntakeConfig } from './intake-config.ts';
 import type { StartChecksConfig } from './start-checks-config.ts';
+import type { GhBudgetConfig } from './gh-budget-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
@@ -109,6 +110,8 @@ export interface SessionTimes {
   readonly startSeconds: number;
   readonly startTries: number;
   readonly endRounds: number;
+  readonly submitTries: number;
+  readonly submitWaitSeconds: number;
 }
 export interface TrackerTimes {
   readonly callSeconds: number;
@@ -156,7 +159,14 @@ export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
   disk: Object.freeze({ minFreeGb: 20 }),
   git: Object.freeze({ callSeconds: 60, fetchSeconds: 120, pushMinutes: 30 }),
   gates: Object.freeze({}),
-  sessions: Object.freeze({ notReadySeconds: 300, startSeconds: 120, startTries: 2, endRounds: 2 }),
+  sessions: Object.freeze({
+    notReadySeconds: 300,
+    startSeconds: 120,
+    startTries: 2,
+    endRounds: 2,
+    submitTries: 2,
+    submitWaitSeconds: 10,
+  }),
   tracker: Object.freeze({ callSeconds: 60 }),
   measureMinutes: 10,
   base: Object.freeze({ follow: true, maxLagHours: 12, installOnMove: true }),
@@ -229,6 +239,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly finishTail?: FinishTailConfig;
   readonly intake?: IntakeConfig;
   readonly startChecks?: StartChecksConfig;
+  readonly ghBudget?: GhBudgetConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly trustedLogins: readonly string[];

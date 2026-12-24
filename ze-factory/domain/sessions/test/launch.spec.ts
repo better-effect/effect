@@ -1,7 +1,7 @@
 import { err, ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { CORE_CODES, CoreError, freshTiming, StateError, valueOp } from '@better-effect/zf-model';
-import type { Dialog, HarnessPlace } from '@better-effect/zf-harness-contract';
+import type { Dialog, HarnessPlace, InputBoxShape } from '@better-effect/zf-harness-contract';
 import type { HarnessID, RunRecord, SlotRecord, FollowUp } from '@better-effect/zf-model';
 import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
 import {
@@ -57,6 +57,21 @@ const WELCOME_DIALOG: Dialog = {
   when: 'run',
   step: 'Press enter once by hand when the welcome notice shows.',
 };
+const RULE = '─'.repeat(40);
+const BOX: InputBoxShape = {
+  open: /^─{3,}$/u,
+  first: /^❯(?:\s(.*))?$/u,
+  more: /^\s{2}(.*)$/u,
+  close: /^─{3,}$/u,
+  footerMax: 2,
+  busy: [/esc to interrupt/u],
+};
+const ORDER_LINE = `You are worker ${SAMPLE_AGENT}, model ${SAMPLE_MODEL}. Work order ${SAMPLE_RUN}: read the file ${ORDER_FILE} and do exactly what it says. ${ROUTE_NOTE} ${TEST_REQUEST}`;
+
+function boxed(text: string): string {
+  return ['done', RULE, `❯ ${text}`, RULE, '  ? for shortcuts'].join('\n');
+}
+
 const INPUTS: FollowUp = { kind: 'inputs', runId: SAMPLE_RUN, round: 2, file: ROUND_FILE };
 const NUDGE: FollowUp = {
   kind: 'nudge',
@@ -184,16 +199,17 @@ const blockOnPrompt: Layer = (inner, base) => ({
   },
 });
 
-function busyRecent(turn: boolean): Layer {
-  return (inner, base) => ({
+const unreadable: Layer = (inner) => {
+  let sent = false;
+  return {
     ...inner,
-    read: (name, lines) => {
-      if (lines === undefined) return inner.read(name, lines);
-      if (turn) base.setStatus(name, 'working');
-      return failing('busy');
+    send: (name, text) => {
+      sent = true;
+      return inner.send(name, text);
     },
-  });
-}
+    read: (name, lines) => (sent ? failing('busy') : inner.read(name, lines)),
+  };
+};
 
 interface Setup {
   readonly slot?: Partial<SlotRecord>;
@@ -229,7 +245,7 @@ function rigExtras(setup: Setup): Partial<RigOptions> {
   return {
     ...(setup.wrap === undefined ? {} : { wrap: setup.wrap }),
     ...(setup.place === undefined ? {} : { place: setup.place }),
-    ...(setup.harness === undefined ? {} : { harness: setup.harness }),
+    harness: setup.harness ?? { claude: { inputBox: BOX } },
     ...(setup.shell === undefined ? {} : { shell: setup.shell }),
   };
 }
@@ -319,7 +335,7 @@ function orderPrompts(core: FakeSessionHost): readonly (readonly unknown[])[] {
   );
 }
 
-describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, no key goes into a dialog that is not on the closed list, and a harness that exits at once with text on the screen ends the order as start-exited with its first line, with no second start and the slot free, while an exit with no text uses the second try (ADLA-46 to ADLA-48). Given a send, Then the text of an earlier order on the screen proves nothing (ADLA-58), a not_found answer writes nothing and waits (ADLA-59), and a blocked answer goes to the dialog path with no key (ADLA-60). Given an order of a code stage with a real worktree, Then the line says that the files of the worktree are edited with the file tools and that the director commits, and it holds no unsafe character (ADLA-63), and an order of another stage or of a scratch worktree keeps the text only line (ADLA-64)', () => {
+describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order or a follow-up is typed again once only when the idle input box of the harness is empty after the send, an enter goes only to the idle input box that holds the exact line, any other screen gets no key and ends the wait as send-unverified, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, no key goes into a dialog that is not on the closed list, and a harness that exits at once with text on the screen ends the order as start-exited with its first line, with no second start and the slot free, while an exit with no text uses the second try (ADLA-46 to ADLA-48). Given a send, Then the text of an earlier order on the screen proves nothing (ADLA-58), a not_found answer writes nothing and waits (ADLA-59), and a blocked answer goes to the dialog path with no key (ADLA-60). Given an order of a code stage with a real worktree, Then the line says that the files of the worktree are edited with the file tools and that the director commits, and it holds no unsafe character (ADLA-63), and an order of another stage or of a scratch worktree keeps the text only line (ADLA-64)', () => {
   it('[ADLA-01] an idle, cleared session gets the order and the turn starts', async () => {
     const held = bed();
     const result = await order(held);
@@ -356,10 +372,8 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(unsafeOf('x'.repeat(2_001))).toStrictEqual(['length']);
   });
 
-  it('[ADLA-03] a line that arrived but was not submitted gets one enter and no second prompt', async () => {
-    const held = bed({
-      wrap: layers(idleAfterPrompt(`> Work order ${SAMPLE_RUN}: read the file`), enterStarts),
-    });
+  it('[ADLA-03] a line that arrived but was not submitted, seen in the idle input box, gets one enter and no second prompt', async () => {
+    const held = bed({ wrap: layers(idleAfterPrompt(boxed(ORDER_LINE)), enterStarts) });
     const result = await order(held);
     expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
@@ -404,7 +418,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(needsYou(held.rig.core)).toHaveLength(1);
   });
 
-  it('[ADLA-57] a line that arrived but was not submitted on a plain screen gets one enter, as before (valid)', async () => {
+  it('[ADLA-57] a line on a plain screen that is not the input box of the harness gets no enter, and the send waits as send-unverified (invalid)', async () => {
     const held = bed({
       wrap: layers(
         idleAfterPrompt(`> Work order ${SAMPLE_RUN}: read the file\nready`),
@@ -412,8 +426,8 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       ),
     });
     const result = await order(held);
-    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
-    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
   });
 
   it('[ADLA-06] an agent that is gone is started in the place of the run and the same call sends the line (valid)', async () => {
@@ -550,16 +564,16 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
   it('[ADLA-30] a text that herdr-core accepts, a status that stays idle for 30 seconds and no run id on the screen send exactly one prompt', async () => {
     const held = bed({ wrap: layers(idleAfterPrompt('the last lines hold something else')) });
     const first = await order(held);
-    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
     expect(slotOf(held)?.phase).toBe('launched');
     expect(slotOf(held)?.session.state).toBe('used');
     const second = await order(held);
-    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
     await held.rig.clock.advance(300_000);
     const third = await order(held);
-    expect(valueOf(third)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-accepted' });
+    expect(valueOf(third)).toStrictEqual({ kind: 'failed', cause: 'send-unverified' });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
     expect(runOf(held)?.promptAttempts).toBe(1);
   });
@@ -602,14 +616,14 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(callsOf(held.rig.core, 'send')).toHaveLength(0);
   });
 
-  it('[ADLA-15] a prompt that gives no answer and a run id on the screen sends no second prompt', async () => {
+  it('[ADLA-15] a prompt that gives no answer and a run id on a screen that is not the input box sends no second prompt and no key', async () => {
     const held = bed();
     held.rig.core.failNext('send', 'no-answer');
     held.rig.core.setScreen(SAMPLE_SLOT, `> Work order ${SAMPLE_RUN}: read`);
     const result = await order(held);
-    expect(valueOf(result)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-accepted' });
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
-    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
     expect(slotOf(held)?.session.state).toBe('used');
   });
 
@@ -617,15 +631,15 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const held = bed();
     held.rig.core.failNext('send', 'no-answer');
     const first = await order(held);
-    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
     expect(slotOf(held)?.phase).toBe('launched');
     expect(runOf(held)?.promptAttempts).toBe(1);
     expect(runOf(held)?.promptSentAt).not.toBeNull();
     const second = await order(held);
-    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
     await held.rig.clock.advance(300_000);
     const third = await order(held);
-    expect(valueOf(third)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-accepted' });
+    expect(valueOf(third)).toStrictEqual({ kind: 'failed', cause: 'send-unverified' });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
   });
 
@@ -705,15 +719,12 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(runOf(held)?.dialogAnswers).toBe(0);
   });
 
-  it('[ADLA-21] a busy answer during the read of the proof reads the agent again and sends no second prompt', async () => {
-    const turned = bed({ wrap: layers(idleAfterPrompt(''), busyRecent(true)) });
-    const result = await order(turned);
-    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
-    expect(orderPrompts(turned.rig.core)).toHaveLength(1);
-    const stayed = bed({ wrap: layers(idleAfterPrompt(''), busyRecent(false)) });
+  it('[ADLA-21] a screen that cannot be read after the window gives no key and no second prompt: the send waits as send-unverified (exceptional)', async () => {
+    const stayed = bed({ wrap: layers(idleAfterPrompt(''), unreadable) });
     const waits = await order(stayed);
-    expect(valueOf(waits)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(valueOf(waits)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
     expect(orderPrompts(stayed.rig.core)).toHaveLength(1);
+    expect(callsOf(stayed.rig.core, 'keys')).toStrictEqual([]);
     expect(slotOf(stayed)?.phase).toBe('launched');
   });
 
@@ -725,7 +736,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(callsOf(held.rig.core, 'send')).toHaveLength(0);
   });
 
-  it('[ADLA-23] a nudge that never shows on the screen is sent twice and then fails', async () => {
+  it('[ADLA-23] a nudge that a screen with no input box does not show is not typed again: it waits as send-unverified, and the next call reads the screen again with no second send', async () => {
     const held = bed({
       wrap: layers(idleAfterPrompt('')),
       slot: {
@@ -739,14 +750,20 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       },
     });
     const result = await follow(held, NUDGE);
-    expect(valueOf(result)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-delivered' });
-    expect(callsOf(held.rig.core, 'send')).toStrictEqual([
-      [SAMPLE_SLOT, textOf(NUDGE)],
-      [SAMPLE_SLOT, textOf(NUDGE)],
-    ]);
-    expect(
-      held.deps.memory.followSends.get(`${SAMPLE_RUN}|Work order ${SAMPLE_RUN}, nudge 1`),
-    ).toBe(2);
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([[SAMPLE_SLOT, textOf(NUDGE)]]);
+    const key = `${SAMPLE_RUN}|Work order ${SAMPLE_RUN}, nudge 1`;
+    expect(held.deps.memory.followSends.get(key)).toBe(1);
+    expect(held.deps.memory.unproven.has(key)).toBe(true);
+    const again = await follow(held, NUDGE);
+    expect(valueOf(again)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(1);
+    await held.rig.clock.advance(300_000);
+    expect(valueOf(await follow(held, NUDGE))).toStrictEqual({
+      kind: 'failed',
+      cause: 'send-unverified',
+    });
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
   });
 
   it('[ADLA-24] a follow-up waits for the phase running, the used session and the follow-up file', async () => {
@@ -1138,12 +1155,12 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const held = bed();
     held.rig.core.failNext('send', CORE_CODES.noAnswer);
     const first = await order(held);
-    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
     expect(slotOf(held)?.phase).toBe('launched');
     expect(runOf(held)?.promptAttempts).toBe(1);
     const second = await order(held);
-    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
   });
   it('[ADLA-50] a start writes the environment into the session-env folder of the director home and types one short line that sources it (valid)', async () => {
@@ -1249,7 +1266,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     held.rig.core.failNext('send', 'no-answer');
     held.rig.core.setScreen(SAMPLE_SLOT, '> Work order octo/other-slot@20261201T000000Z: read');
     const result = await order(held);
-    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
     expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
     expect(slotOf(held)?.session.state).not.toBe('cleared');
   });
@@ -1374,11 +1391,12 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
   });
 
-  it('[ADLA-67] an idle harness whose turn counter did not move after the send is no proof, and the prompt still ends as not accepted (invalid)', async () => {
+  it('[ADLA-67] an idle harness whose turn counter did not move after the send is no proof, and on a screen that is not the input box no key goes in and the send waits unverified (invalid)', async () => {
     const held = bed({ wrap: layers(shortTurn(0)) });
     held.rig.core.setScreen(SAMPLE_SLOT, `> Work order ${SAMPLE_RUN}: read`);
     const result = await order(held);
-    expect(valueOf(result)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-accepted' });
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
   });
 
   it('[ADLA-68] a session host that cannot name the agent before the send gives no base, so only a working status proves the turn (exceptional)', async () => {
