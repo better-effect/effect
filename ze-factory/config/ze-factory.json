@@ -121,7 +121,7 @@
       "command": ["pnpm", "nx", "run", "$1:api-report-write"]
     },
     {
-      "when": "^(?:tools/config/lint|packages/lint/src)/",
+      "when": "^(?:(?:tools/config/lint|packages/lint/src|packages/tools/lint-config/src)/|tools/scripts/changed-lint-public\\.ts$|pnpm-workspace\\.yaml$|(?:packages|ze-factory)/.+/package\\.json$|packages/[a-z-]+/src/(?:internal/)?index\\.ts$)",
       "writes": ".oxlintrc.json",
       "command": ["pnpm", "run", "gen:lint-config"]
     }

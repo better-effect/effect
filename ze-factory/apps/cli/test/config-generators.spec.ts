@@ -11,7 +11,7 @@ function decoded(patch: Record<string, unknown>) {
   return decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
 }
 
-describe('the generators key of the config: unit tests generated from this BDD description: Given a config with or without the key generators, When the config is decoded, Then a good list is kept and an empty list turns the step off (CGN-01), a config with no key has no generators (CGN-02), the repository config writes the API report of a changed package and the oxlint config (CGN-03), and a key that is no list, a bad pattern, an absolute output and an empty command are refused by their place in the list (CGN-04)', () => {
+describe('the generators key of the config: unit tests generated from this BDD description: Given a config with or without the key generators, When the config is decoded, Then a good list is kept and an empty list turns the step off (CGN-01), a config with no key has no generators (CGN-02), the repository config writes the API report of a changed package and the oxlint config (CGN-03), and a key that is no list, a bad pattern, an absolute output and an empty command are refused by their place in the list (CGN-04), and each source that the generator of the oxlint config reads starts it (CGN-05)', () => {
   it('[CGN-01] a good list is kept as it is, and an empty list stays empty (valid)', () => {
     for (const generators of [[GOOD], [{ ...GOOD, repairs: '^a:b$' }], []]) {
       const found = decoded({ generators });
@@ -50,5 +50,31 @@ describe('the generators key of the config: unit tests generated from this BDD d
       const found = decoded({ generators });
       expect(found.kind === 'failure' ? found.error.message : 'ok').toContain(name);
     }
+  });
+
+  it('[CGN-05] the rules, the generator, the workspace file, a manifest and a public entry each start the oxlint config, and a source that it does not read starts nothing (valid, invalid)', () => {
+    const found = decodeConfig(readFileSync(REPO_CONFIG, 'utf8'));
+    const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
+    const starts = (file: string): boolean =>
+      generatorRunsOf(generators, [file]).some((run) => run.writes === '.oxlintrc.json');
+    const read = [
+      'tools/config/lint/scopes.ts',
+      'packages/lint/src/lint.plugin.ts',
+      'packages/tools/lint-config/src/discover.ts',
+      'tools/scripts/changed-lint-public.ts',
+      'pnpm-workspace.yaml',
+      'packages/tools/new-tool/package.json',
+      'ze-factory/domain/new-domain/package.json',
+      'packages/kernel/src/index.ts',
+      'packages/kernel/src/internal/index.ts',
+    ];
+    expect(read.filter((file) => !starts(file))).toStrictEqual([]);
+    const other = [
+      'packages/kernel/src/scope.ts',
+      'packages/tools/lint-config/test/run.spec.ts',
+      'packages/tools/pnpm-workspace.yaml',
+      'package.json',
+    ];
+    expect(other.filter(starts)).toStrictEqual([]);
   });
 });
