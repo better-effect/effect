@@ -1,4 +1,5 @@
-import { childNodes, isRecord, nodesOf, rangeOf, stringTextOf } from '../../kit/ast.ts';
+import type { SourceCode } from '@oxlint/plugins';
+import { asNode, childNodes, isRecord, nodesOf, rangeOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { childOf, listOf } from '../../kit/node-guards.ts';
 
@@ -42,17 +43,24 @@ function conditionAndMessage(text: string, body: NodeRecord): Condition | undefi
   return body['type'] === 'ConditionalExpression' ? ternaryCondition(text, body) : undefined;
 }
 
-export function filterParts(text: string, fn: unknown): FilterParts | undefined {
+function headText(sourceCode: SourceCode, fn: NodeRecord, body: NodeRecord): string | undefined {
+  const arrow = sourceCode.getTokenBefore(asNode(body), {
+    filter: (token) => token.value === '=>',
+  });
+  return arrow === null ? undefined : `${sourceCode.text.slice(rangeOf(fn)[0], arrow.range[1])} `;
+}
+
+export function filterParts(sourceCode: SourceCode, fn: unknown): FilterParts | undefined {
+  const text = sourceCode.text;
   if (!isRecord(fn) || fn['type'] !== 'ArrowFunctionExpression') return undefined;
   const body = fn['body'];
   if (!isRecord(body) || body['type'] === 'BlockStatement') return undefined;
   const parts = conditionAndMessage(text, body);
   if (parts === undefined) return undefined;
   if (parts.message.startsWith('`') && parts.message.includes('${')) return undefined;
-  const [fnStart] = rangeOf(fn);
-  const [bodyStart] = rangeOf(body);
   const [testStart, testEnd] = rangeOf(parts.test);
-  const head = text.slice(fnStart, bodyStart).replace(/\(\s*$/, '');
+  const head = headText(sourceCode, fn, body);
+  if (head === undefined) return undefined;
   return {
     fn: `${head}${text.slice(testStart, testEnd)}`,
     message: parts.message,

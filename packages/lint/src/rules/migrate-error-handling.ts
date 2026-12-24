@@ -245,7 +245,7 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
       ]);
 
       const checkCausePretty = (node: Node, call: NodeRecord): void => {
-        const plan = planDefectText(context.sourceCode.text, call, bindings);
+        const plan = planDefectText(context.sourceCode, call, bindings);
         if (plan.kind === 'fallback') {
           context.report({ node, messageId: 'fallbackCausePretty' });
           return;
