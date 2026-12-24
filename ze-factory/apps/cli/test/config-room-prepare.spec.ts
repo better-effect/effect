@@ -23,7 +23,7 @@ function stagesOf(patch: Readonly<Record<string, unknown>>): readonly string[] |
   return found.kind === 'ok' ? found.value.roomPrepareStages : undefined;
 }
 
-describe('config key roomPrepareStages: unit tests generated from this BDD description: Given the text of the config file with or without the key roomPrepareStages, When the start decodes the config, Then a list of known stage names is kept as written (an empty list means no room is prepared), an absent key keeps every stage prepared as before, the file of the repository prepares no room, and an unknown stage, a duplicate, a number or a text that is not a list is refused and named', () => {
+describe('config key roomPrepareStages: unit tests generated from this BDD description: Given the text of the config file with or without the key roomPrepareStages, When the start decodes the config, Then a list of known stage names is kept as written (an empty list means no room is prepared), an absent key keeps every stage prepared as before, the file of the repository prepares the room of a plan and of a plan review and of no other stage, and an unknown stage, a duplicate, a number or a text that is not a list is refused and named', () => {
   it('[AD-CLI-104] a list of known stages is kept as written (valid)', () => {
     expect(stagesOf({ roomPrepareStages: ['red-review', 'code-review'] })).toStrictEqual([
       'red-review',
@@ -35,10 +35,13 @@ describe('config key roomPrepareStages: unit tests generated from this BDD descr
     expect(stagesOf({ roomPrepareStages: [] })).toStrictEqual([]);
   });
 
-  it('[AD-CLI-106] the repository config prepares no room (valid)', () => {
+  it('[AD-CLI-106] the repository config prepares the room of a plan and of a plan review, the two stages with measurements (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
-    expect(found.kind === 'ok' ? found.value.roomPrepareStages : undefined).toStrictEqual([]);
+    expect(found.kind === 'ok' ? found.value.roomPrepareStages : undefined).toStrictEqual([
+      'plan',
+      'plan-review',
+    ]);
   });
 
   it('[AD-CLI-107] an unknown stage name, a duplicate, an empty name, a number or a non-list is refused and named (invalid)', () => {

@@ -33,7 +33,7 @@ function gitOf(seed: GitSeed = {}): FakeGit {
   });
 }
 
-function askOf(standing: RunStanding | undefined): RoomAsk {
+function askOf(standing: RunStanding | undefined, own: RunStanding = 'unknown'): RoomAsk {
   const base: RoomAsk = {
     runID: RUN,
     instance: INSTANCE,
@@ -52,7 +52,7 @@ function askOf(standing: RunStanding | undefined): RoomAsk {
         instance: INSTANCE,
         standing: (runID) =>
           op('test-standing')(async () =>
-            Promise.resolve<RunStanding>(runID === OLD_RUN ? standing : 'unknown'),
+            Promise.resolve<RunStanding>(runID === OLD_RUN ? standing : own),
           ),
       },
       toOf: (runID) =>
@@ -61,8 +61,12 @@ function askOf(standing: RunStanding | undefined): RoomAsk {
   };
 }
 
-async function acquired(git: FakeGit, standing: RunStanding | undefined): Promise<RoomAcquired> {
-  return valueOf(await run(acquireRoom(git, serialLock(), askOf(standing))));
+async function acquired(
+  git: FakeGit,
+  standing: RunStanding | undefined,
+  own: RunStanding = 'unknown',
+): Promise<RoomAcquired> {
+  return valueOf(await run(acquireRoom(git, serialLock(), askOf(standing, own))));
 }
 
 const moves = (git: FakeGit): readonly unknown[] =>
@@ -79,7 +83,7 @@ function pathOf(got: RoomAcquired): string {
   return got.kind === 'ready' ? got.path : got.kind;
 }
 
-describe('room set aside at acquire: unit tests generated from this BDD description: Given a slot room that an ended run of this runner left with changes before the run end set aside existed, When the next order of the slot acquires its room, Then the old room is moved with git worktree move under the run folder of the run that left it with a name made from a time stamp of the clock that the scratch cleanup reads, a clean room is made at the slot path and the move is named, while a room of a live run, of a run not known to have ended, of another runner, a room where a process works or an operation runs, a failed move and a failed clean room fall back to a room of the run and lose nothing, and an acquire with no set aside ask keeps the old fallback (ADRL-01 to ADRL-07)', () => {
+describe('room set aside at acquire: unit tests generated from this BDD description: Given a slot room that an ended run of this runner left with changes before the run end set aside existed, When the next order of the slot acquires its room, Then the old room is moved with git worktree move under the run folder of the run that left it with a name made from a time stamp of the clock that the scratch cleanup reads, a clean room is made at the slot path and the move is named, and a room of a run with no ended file and no slot moves the same way when the state shows the slot of the acquiring run, while a room of a live run, of a run not known to have ended when the state does not show the acquiring run, of another runner or login, a room where a process works or an operation runs, a failed move and a failed clean room fall back to a room of the run and lose nothing, and an acquire with no set aside ask keeps the old fallback (ADRL-01 to ADRL-09)', () => {
   it('[ADRL-01] a dirty slot room of an ended run moves aside, keeps its mark, and a clean room of the new run is made at the slot path (valid)', async () => {
     const git = gitOf();
     const got = await acquired(git, 'ended');
@@ -144,6 +148,32 @@ describe('room set aside at acquire: unit tests generated from this BDD descript
     expect(got.kind === 'ready' ? got.aside : undefined).toStrictEqual({ from: SLOT_ROOM, to: TO });
     expect(got.kind === 'ready' ? got.kept[0]?.reason : '').toContain('cannot add');
     expect(await listed(git)).toContain(TO);
+  });
+
+  it('[ADRL-08] a dirty slot room of a run with no ended file and no slot moves aside when the state shows the slot of the acquiring run, as after a runner that was killed (valid, regression)', async () => {
+    const git = gitOf();
+    const got = await acquired(git, 'unknown', 'live');
+    expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'made', kept: [] });
+    expect(got.kind === 'ready' ? got.aside : undefined).toStrictEqual({ from: SLOT_ROOM, to: TO });
+    expect(moves(git)).toStrictEqual([[SLOT_ROOM, TO]]);
+    expect(removes(git)).toBe(0);
+    expect(valueOf(await run(git.readWorktreeMark(TO)))).toBe(OLD_RUN);
+  });
+
+  it('[ADRL-09] a room of a run with no ended file stays when its run holds a slot, when its mark names another login, another runner or no instance, and when a process works in it (invalid)', async () => {
+    const live = gitOf();
+    const login = gitOf({ marks: { [SLOT_ROOM]: 'mona/mbp/hd-worker-1@20261224T050000Z' } });
+    const runner = gitOf({ instances: { [SLOT_ROOM]: 'inst-b' } });
+    const old = gitOf({ instances: {} });
+    const busy = gitOf({ processes: { [SLOT_ROOM]: [{ pid: 7, command: 'node probe.ts' }] } });
+    expect(pathOf(await acquired(live, 'live', 'live'))).toBe(RUN_ROOM);
+    for (const git of [login, runner, old, busy]) {
+      expect(pathOf(await acquired(git, 'unknown', 'live'))).toBe(RUN_ROOM);
+    }
+    for (const git of [live, login, runner, old, busy]) {
+      expect(moves(git)).toStrictEqual([]);
+      expect(await listed(git)).toContain(SLOT_ROOM);
+    }
   });
 
   it('[ADRL-07] an acquire with no set aside ask keeps the old fallback and moves nothing (valid)', async () => {

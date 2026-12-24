@@ -54,6 +54,12 @@ export function sourceBaseCheckLine(check: SourceCheck): string {
 
 export const UNPREPARED_WHY = 'the scratch room is not installed and not built';
 
+export function unpreparedWhy(fault: string | undefined): string {
+  return fault === undefined
+    ? UNPREPARED_WHY
+    : `${UNPREPARED_WHY}, because the agent-director could not install and build it before the order (${fault})`;
+}
+
 export function baseCheckLine(file: string): string {
   return `NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--file ${file}"`;
 }

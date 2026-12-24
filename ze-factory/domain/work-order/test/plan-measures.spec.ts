@@ -161,7 +161,7 @@ const keys = (b: Bed): string[] => b.exec.calls.map((c) => [c.command, ...c.args
 const text = (b: Bed, name: string): string => b.files.texts.get(`${INPUTS}/${name}`) ?? '';
 const added = (b: Bed): number => b.git.calls.filter((c) => c.method === 'addWorktree').length;
 
-describe('plan-measures: unit tests generated from this BDD description: Given a claimed plan or plan-review item with a saved issue body, a fake git, exec and run folder, When the order is prepared, Then the runner makes the scratch worktree at origin/main (and installs and builds it only when the config list roomPrepareStages is absent or names the state; otherwise the plan-base check runs from the main clone, changed-lint is not run, and the files say the room is not installed and not built), runs the plan-base check on the saved body and changed-lint on the existing files of the How section, writes each output with its command line and exit code, lists the files and the worktree in the inputs of the order, records a failed or impossible measurement without stopping the order, restores the files, and stops on an abort', () => {
+describe('plan-measures: unit tests generated from this BDD description: Given a claimed plan or plan-review item with a saved issue body, a fake git, exec and run folder, When the order is prepared, Then the runner makes the scratch worktree at origin/main (and installs and builds it only when the config list roomPrepareStages is absent or names the state; otherwise the plan-base check runs from the main clone, changed-lint is not run, and the files say the room is not installed and not built), runs the plan-base check on the saved body and changed-lint on the existing files of the How section, writes each output with its command line and exit code, lists the files and the worktree in the inputs of the order, keeps the room listed as not installed when the install or the build fails and then runs the plan-base check from the main clone and names the fault in the changed-lint file, records a failed or impossible measurement without stopping the order, restores the files, and stops on an abort', () => {
   it('[ADPM-01] plan: five prepare commands, the base check, the append, changed-lint and the restore, all in the scratch worktree', async () => {
     const { b } = await prepare();
     expect(keys(b)).toStrictEqual([...PREPARE, BASE_KEY, APPEND_KEY, LINT_KEY]);
@@ -321,18 +321,37 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     );
   });
 
-  it('[ADPM-15] the install fails with no transient text and gets one attempt: nothing is measured, each file says why, and the order is still made', async () => {
+  it('[ADPM-15] the install fails with no transient text and gets one attempt: the room stays listed as not installed, the base check runs from the main clone, changed-lint names the fault, and the order is still made (invalid)', async () => {
     const { b, out } = await prepare({
       codes: { 'pnpm install --frozen-lockfile --prefer-offline': [1, 1, 1] },
     });
-    expect(keys(b)).toHaveLength(1);
-    expect(text(b, 'plan-base-check.txt')).toBe(
-      `$ NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--file ${ISSUE_FILE}"\nexit code: none\nnot run: no scratch worktree: prepare-failed: pnpm install --frozen-lockfile --prefer-offline; see ${SAMPLE_RUN_DIR}/logs/prepare-1.log\n`,
+    expect(keys(b)).toStrictEqual(['pnpm install --frozen-lockfile --prefer-offline', SOURCE_KEY]);
+    expect(text(b, 'plan-base-check.txt')).toContain(
+      `$ ${SOURCE_KEY}\ncwd: ${SCRATCH}\nexit code: 0\n`,
+    );
+    expect(text(b, 'changed-lint.txt')).toBe(
+      `$ NX_DAEMON=false pnpm nx run tools:changed-lint --output-style=static\nexit code: none\nnot run: the scratch room is not installed and not built, because the agent-director could not install and build it before the order (prepare-failed: pnpm install --frozen-lockfile --prefer-offline; see ${SAMPLE_RUN_DIR}/logs/prepare-1.log)\n`,
     );
     expect(text(b, 'measurements.md')).toContain(
-      'No scratch worktree: prepare-failed: pnpm install --frozen-lockfile --prefer-offline',
+      `Scratch worktree: \`${SCRATCH}\`, detached at \`origin/main\`, not installed and not built (a \`run-tests\` or \`run-target\` request installs and builds it before its run).`,
     );
     expect(out.kind).toBe('ordered');
+  });
+
+  it('[ADPM-30] a room whose build failed before the order is listed as not prepared, so a later run request installs and builds it again (exceptional, regression)', async () => {
+    const { b } = await prepare({
+      state: 'plan-review',
+      roomPrepareStages: ['plan', 'plan-review'],
+      codes: { 'pnpm nx run-many -t build -p core': [1, 1, 1] },
+    });
+    const listed = (b.files.texts.get(`${SAMPLE_RUN_DIR}/scratch-worktrees.jsonl`) ?? '')
+      .split('\n')
+      .filter((line) => line !== '');
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toContain(`"path":"${SCRATCH}"`);
+    expect(listed[0]).toContain('"prepared":false');
+    expect(keys(b).at(-1)).toBe(SOURCE_KEY);
+    expect(keys(b)).not.toContain(LINT_KEY);
   });
 
   it('[ADPM-16] an abort during the base check stops the order with no measurement file', async () => {

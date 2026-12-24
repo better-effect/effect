@@ -133,7 +133,7 @@
     "{mainClone}",
     "--file"
   ],
-  "roomPrepareStages": [],
+  "roomPrepareStages": ["plan", "plan-review"],
   "frozenPaths": [
     "(^|/)(fixtures|fixture|__snapshots__)/",
     "(^|/)(?<!^packages/)test/",
