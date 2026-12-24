@@ -71,6 +71,10 @@ export function profiledFactories(
   );
 }
 
+function profilesHome(deps: Pick<ContributeDeps, 'env' | 'userHome'>): string {
+  return path.resolve(homeOf(deps.env, deps.userHome));
+}
+
 export function startFactories(
   config: Pick<DirectorConfig, 'harnesses' | 'profiles'>,
   deps: Pick<ContributeDeps, 'harnesses' | 'env' | 'userHome'>,
@@ -79,7 +83,7 @@ export function startFactories(
   const chosen = selectFactories(deps.harnesses, config.harnesses);
   if (chosen.kind !== 'ok') return chosen;
   const wanted = config.profiles?.harnesses ?? [];
-  return profiledFactories(chosen.value, wanted, homeOf(deps.env, deps.userHome), dryRun);
+  return profiledFactories(chosen.value, wanted, profilesHome(deps), dryRun);
 }
 
 function refused(id: HarnessID): (error: SetupError) => CheckFailed {
@@ -201,7 +205,7 @@ export function loginRun(
       const known = names.map((each) => each.id).join(', ');
       return ctx.fail(new UsageError({ message: `--login needs one of: ${known}` }));
     }
-    const folder = profileFolderOf(homeOf(deps.env, deps.userHome), id);
+    const folder = profileFolderOf(profilesHome(deps), id);
     await ctx.use(mapError(openProfile({ folder, profile }), refused(id)));
     const variables = Object.entries(profileEnvOf(profile, folder))
       .map(([name, value]) => `${name}=${shellQuote(value, 'posix')}`)

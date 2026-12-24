@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { ok, run, unreachable } from '@better-effect/kernel';
 import { inProfile } from '@better-effect/zf-harness-contract';
 import type { HarnessHost, HarnessPlugin } from '@better-effect/zf-harness-contract';
-import { EXTRAS_START } from '@better-effect/zf-harness-contract/otel';
+import { EXTRAS_END, EXTRAS_START } from '@better-effect/zf-harness-contract/otel';
 import { memorySetup } from '@better-effect/zf-harness-contract/testkit';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { codexHarness } from '../src/codex.ts';
@@ -49,7 +49,7 @@ async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, str
   return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
 }
 
-describe('codex profile: unit tests generated from this BDD description: Given a Codex plugin inside and outside a profile home of the director, When it starts and when the director prepares the profile, Then a start in the profile names the profile home and has no listing step (CDP-01), a plugin outside a profile starts as before (CDP-02), the login pointer is a link to the auth file of the person and never to the profile itself (CDP-03), the login test runs with the profile home (CDP-04), the prepare step runs one listing, turns the skills off in config.toml and keeps what Codex wrote there (CDP-05), a second prepare gives the same text (CDP-06), a failed listing keeps the earlier config and names the reason (CDP-07), more than 200 skills are all turned off (CDP-08), a refused path is named as an isolation that is not complete (CDP-09), and the kept test sees a removed or changed telemetry line but not a table that Codex added (CDP-10)', () => {
+describe('codex profile: unit tests generated from this BDD description: Given a Codex plugin inside and outside a profile home of the director, When it starts and when the director prepares the profile, Then a start in the profile names the profile home and has no listing step (CDP-01), a plugin outside a profile starts as before (CDP-02), the login pointer is a link to the auth file of the person and never to the profile itself (CDP-03), the login test runs with the profile home (CDP-04), the prepare step runs one listing, turns the skills off in config.toml and keeps what Codex wrote there (CDP-05), a second prepare gives the same text (CDP-06), a failed listing keeps the earlier config and names the reason (CDP-07), more than 200 skills are all turned off (CDP-08), a refused path is named as an isolation that is not complete (CDP-09), and the kept test sees a removed or changed telemetry line but not a table that Codex added (CDP-10), and a block with no closing marker leaves the file as it is (CDP-11)', () => {
   it('[CDP-01] a start in the profile has the home variable, the static words and no listing step (valid)', () => {
     const { plugin, calls } = rig();
     expect(plugin.session.startEnv('m')).toStrictEqual({ CODEX_HOME: FOLDER });
@@ -140,6 +140,20 @@ describe('codex profile: unit tests generated from this BDD description: Given a
     const inside = CODEX_BLOCK.replace('\n# <<<', '\n\n[projects."/x"]\n# <<<');
     expect(kept(inside)).toBe(true);
     expect(kept(CODEX_BLOCK.replace('4318', '9999'))).toBe(false);
+    expect(kept(CODEX_BLOCK.replace('[otel]', '[otel]\n[other]'))).toBe(false);
     expect(kept('')).toBe(false);
+  });
+
+  it('[CDP-11] a block with no closing marker is a failure, and the file stays (invalid, exceptional)', async () => {
+    const whole = profileConfigText('', [SKILL]);
+    for (const end of [EXTRAS_END, '# <<< better-effect otel']) {
+      const broken = `${whole.replace(end, '# lost')}\n[mine]\na = 1\n`;
+      const { plugin, calls } = rig({ stdout: promptOf([]) });
+      expect(await prepared(plugin, { [CONFIG]: broken })).toStrictEqual({
+        problem: 'failure',
+        text: broken,
+      });
+      expect(calls).toStrictEqual([]);
+    }
   });
 });

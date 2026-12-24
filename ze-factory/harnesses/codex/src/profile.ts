@@ -14,6 +14,7 @@ import {
   notIsolated,
   step,
   valueOf,
+  wholeMarkers,
   withoutExtras,
 } from '@better-effect/zf-harness-contract/otel';
 import type { SetupError } from '@better-effect/zf-harness-contract/otel';
@@ -41,12 +42,12 @@ function prepare(
   return op<{ errors: SetupError }>('codex-profile-prepare')(async (ctx) => {
     const { system, env } = input.setup;
     const file = path.join(env[CODEX_HOME_VARIABLE] ?? '', 'config.toml');
-    const before = valueOf(system.readText(file)) ?? '';
+    const before = await ctx.use(step(wholeMarkers(file, valueOf(system.readText(file)) ?? '')));
     const open = profileConfigText(before, []);
     if (open !== before) await ctx.use(step(system.writeText(file, open)));
     const words = codexPromptWords(codexBareWords(), []);
     const read = await ctx.use(codexSkillsRead(host, words, input.cwd, Number.POSITIVE_INFINITY));
-    const after = valueOf(system.readText(file)) ?? open;
+    const after = await ctx.use(step(wholeMarkers(file, valueOf(system.readText(file)) ?? open)));
     const next = read.ok ? profileConfigText(after, read.skills.items) : before;
     if (next !== after) await ctx.use(step(system.writeText(file, next)));
     if (!read.ok) return `the skills of ~/.agents/skills are not listed: ${read.why}`;

@@ -19,7 +19,9 @@ export {
   extrasBlock,
   holdsBlock,
   joinedParts,
+  markerProblem,
   notIsolated,
+  wholeMarkers,
   withoutExtras,
 } from './marked-block.ts';
 export {

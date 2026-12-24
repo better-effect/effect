@@ -3,6 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { ok, run, unreachable } from '@better-effect/kernel';
 import { inProfile } from '@better-effect/zf-harness-contract';
 import type { HarnessHost, HarnessPlugin } from '@better-effect/zf-harness-contract';
+import { EXTRAS_END } from '@better-effect/zf-harness-contract/otel';
 import { memorySessions, memorySetup } from '@better-effect/zf-harness-contract/testkit';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { GROK_BARE_ENV } from '../src/bare.ts';
@@ -61,7 +62,7 @@ async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, str
   return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
 }
 
-describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, leaves what belongs to the repo and names dropped hostile names as an isolation that is not complete (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), sessions are found in the profile and in the home of the person (GKP-07), and the kept test sees a removed or changed telemetry line (GKP-08)', () => {
+describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, leaves what belongs to the repo and names dropped hostile names as an isolation that is not complete (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), sessions are found in the profile and in the home of the person (GKP-07), and the kept test sees a removed or changed telemetry line (GKP-08), and a block with no closing marker leaves the file as it is (GKP-09)', () => {
   it('[GKP-01] a start in the profile has the home variable and the pointer to the login, and no key (valid)', () => {
     const { plugin, calls } = rig();
     expect(plugin.session.startEnv('m')).toStrictEqual({
@@ -163,6 +164,17 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     const own = GROK_BLOCK.split('\n').filter((line) => !line.startsWith('#'));
     expect(kept(['[telemetry]', ...own.map((line) => line.slice(10))].join('\n'))).toBe(true);
     expect(kept(GROK_BLOCK.replace('4318', '9999'))).toBe(false);
+    expect(kept(`[ui]\n${GROK_BLOCK}`)).toBe(false);
     expect(kept('')).toBe(false);
+  });
+
+  it('[GKP-09] a block with no closing marker is a failure, and the file stays (invalid)', async () => {
+    const broken = `${grokConfigText('', EXTRAS).replace(EXTRAS_END, '')}\n[mine]\na = 1\n`;
+    const { plugin, calls } = rig({ stdout: REPORT });
+    expect(await prepared(plugin, { [CONFIG]: broken })).toStrictEqual({
+      problem: 'failure',
+      text: broken,
+    });
+    expect(calls).toStrictEqual([]);
   });
 });

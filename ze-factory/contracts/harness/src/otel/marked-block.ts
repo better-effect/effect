@@ -1,7 +1,35 @@
+import { err, ok } from '@better-effect/kernel';
+import type { SyncResult } from '@better-effect/kernel';
+import { SetupError } from './errors.ts';
 import { linesOf } from './setup-files.ts';
 
 export const EXTRAS_START = '# >>> agent-director extras off';
 export const EXTRAS_END = '# <<< agent-director extras off';
+
+const MARKER: Readonly<RegExp> = Object.freeze(
+  /^# (>>>|<<<) ((?:agent-director|better-effect) .*?)(?: \([^)]*\))?\s*$/u,
+);
+const TABLE_HEAD: Readonly<RegExp> = Object.freeze(/^\s*\[/u);
+
+export function markerProblem(text: string): string | undefined {
+  let open: string | undefined;
+  for (const line of linesOf(text)) {
+    const [, side, name] = MARKER.exec(line) ?? [];
+    if (name === undefined) continue;
+    if (side === '>>>' ? open !== undefined : open !== name) {
+      return `the marker "${line}" has no partner`;
+    }
+    open = side === '>>>' ? name : undefined;
+  }
+  return open === undefined ? undefined : `the block "${open}" has no closing marker`;
+}
+
+export function wholeMarkers(file: string, text: string): SyncResult<string, SetupError> {
+  const problem = markerProblem(text);
+  if (problem === undefined) return ok(text);
+  const message = `${file} is left as it is: ${problem}. Correct the marker lines`;
+  return err(new SetupError({ message, code: 1 }));
+}
 
 export function withoutExtras(text: string): string {
   const kept: string[] = [];
@@ -23,11 +51,20 @@ export function joinedParts(parts: readonly string[]): string {
   return kept.length === 0 ? '' : `${kept.join('\n\n')}\n`;
 }
 
-export function holdsBlock(text: string, block: string): boolean {
-  const lines = linesOf(text);
-  return linesOf(block)
+function scopedLines(text: string): readonly string[] {
+  let table = '';
+  return linesOf(text)
     .filter((line) => !line.startsWith('#'))
-    .every((line) => lines.includes(line));
+    .map((line) => {
+      if (!TABLE_HEAD.test(line)) return `${table}\n${line}`;
+      table = line.replace(/#.*$/u, '').replaceAll(/\s/gu, '');
+      return table;
+    });
+}
+
+export function holdsBlock(text: string, block: string): boolean {
+  const lines = scopedLines(text);
+  return scopedLines(block).every((line) => lines.includes(line));
 }
 
 export function notIsolated(dropped: number): string | undefined {

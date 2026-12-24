@@ -17,6 +17,7 @@ import {
   parseLine,
   step,
   valueOf,
+  wholeMarkers,
   withoutExtras,
 } from '@better-effect/zf-harness-contract/otel';
 import type { SetupError } from '@better-effect/zf-harness-contract/otel';
@@ -103,7 +104,7 @@ function prepare(
   return op<{ errors: SetupError }>('grok-profile-prepare')(async (ctx) => {
     const { system, env } = input.setup;
     const file = path.join(env[GROK_HOME_VARIABLE] ?? '', 'config.toml');
-    const before = valueOf(system.readText(file)) ?? '';
+    const before = await ctx.use(step(wholeMarkers(file, valueOf(system.readText(file)) ?? '')));
     const rest = withoutExtras(before);
     if (linesOf(rest).some((line) => OWN_TABLE.test(line))) {
       return 'config.toml of the profile has its own [skills] or [plugins] table';
@@ -111,7 +112,7 @@ function prepare(
     const open = joinedParts([rest]);
     if (open !== before) await ctx.use(step(system.writeText(file, open)));
     const extras = await ctx.use(listedExtras(host));
-    const after = valueOf(system.readText(file)) ?? open;
+    const after = await ctx.use(step(wholeMarkers(file, valueOf(system.readText(file)) ?? open)));
     const next = extras === undefined ? before : grokConfigText(withoutExtras(after), extras);
     if (next !== after) await ctx.use(step(system.writeText(file, next)));
     return extras === undefined

@@ -3,7 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { profileEnvOf } from '@better-effect/zf-harness-contract';
 import type { HarnessProfile } from '@better-effect/zf-harness-contract';
-import { SetupReport, step } from '@better-effect/zf-harness-contract/otel';
+import { SetupReport, step, valueOf, wholeMarkers } from '@better-effect/zf-harness-contract/otel';
 import type { Env, OtelSetup, OtelTarget } from '@better-effect/zf-harness-contract/otel';
 import { SetupError } from '@better-effect/zf-harness-contract/otel';
 import { folderState, makePrivateFolder, pointLink } from './airlocks/profile-folder.ts';
@@ -47,6 +47,10 @@ function checkedFolder(folder: string): Op<boolean, SetupError> {
 
 export function guardProfile(folder: string): Op<boolean, SetupError> {
   return op<{ errors: SetupError }>('profile-guard')(async (ctx) => {
+    if (!path.isAbsolute(folder)) {
+      const message = `the profile folder ${folder} is no absolute path`;
+      return ctx.fail(new SetupError({ message, code: 1 }));
+    }
     await ctx.use(checkedFolder(path.dirname(folder)));
     return ctx.use(checkedFolder(folder));
   });
@@ -108,6 +112,8 @@ export function writeProfile(input: ProfileWrite): Op<string | undefined, SetupE
       lines.push(line);
     });
     const setup = setupOf(input, report);
+    const file = path.join(input.folder, PROFILE_CONFIG_FILE);
+    await ctx.use(step(wholeMarkers(file, valueOf(setup.system.readText(file)) ?? '')));
     await ctx.use(input.target.enable(setup));
     await ctx.use(input.target.check(setup));
     if (report.failed) {

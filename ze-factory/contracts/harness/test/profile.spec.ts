@@ -4,7 +4,7 @@ import type { LoginKind } from '@better-effect/zf-model';
 import type { ExecInput } from '@better-effect/zf-ports';
 import { beforeProfile, NO_BARE, noEnv, outputOf, pluginOf } from '../src/index.ts';
 import type { HarnessFactory, HarnessHost } from '../src/index.ts';
-import { holdsBlock, notIsolated } from '../src/otel/index.ts';
+import { holdsBlock, markerProblem, notIsolated } from '../src/otel/index.ts';
 import { fakeHarnesses } from '../src/testkit/index.ts';
 
 const HOME = '/director/profiles/kit';
@@ -65,7 +65,7 @@ function rig(profiled: boolean) {
   return { calls, host, factory };
 }
 
-describe('harness profile before it exists: unit tests generated from this BDD description: Given a harness whose profile folder is not made yet, When a dry run probes it, Then each program runs with no profile home while the plugin still names the profile (HPB-01), a login store that is not there is no login and runs no program (HPB-02), a harness with no profile has no login store (HPB-03), and the helpers of the marked block name a lost line and the count of the dropped items (HPB-04)', () => {
+describe('harness profile before it exists: unit tests generated from this BDD description: Given a harness whose profile folder is not made yet, When a dry run probes it, Then each program runs with no profile home while the plugin still names the profile (HPB-01), a login store that is not there is no login and runs no program (HPB-02), a harness with no profile has no login store (HPB-03), the helpers of the marked block name a lost line, a line in another table and the count of the dropped items (HPB-04), and a marker with no partner is named (HPB-05)', () => {
   it('[HPB-01] the probes run outside the folder and the plugin still has the profile home (valid)', async () => {
     const { calls, host, factory } = rig(true);
     const asked: string[] = [];
@@ -102,9 +102,30 @@ describe('harness profile before it exists: unit tests generated from this BDD d
 
   it('[HPB-04] a block with a lost line is not held, and dropped items are counted (valid, invalid)', () => {
     const block = '# start\na = 1\nb = 2\n# end';
-    expect(holdsBlock('b = 2\n[x]\na = 1\n', block)).toBe(true);
+    expect(holdsBlock('b = 2\na = 1\n[x]\n', block)).toBe(true);
+    expect(holdsBlock('b = 2\n[x]\na = 1\n', block)).toBe(false);
+    const table = '[x]\na = 1\nb = 2';
+    expect(holdsBlock('[y]\n[ x ] # note\na = 1\nb = 2\n[z]\n', table)).toBe(true);
+    expect(holdsBlock('[x]\n[y]\na = 1\nb = 2\n', table)).toBe(false);
     expect(holdsBlock('a = 1\nb = 3\n', block)).toBe(false);
     expect(notIsolated(0)).toBeUndefined();
     expect(notIsolated(2)).toContain('2 listed items');
+  });
+
+  it('[HPB-05] a marker with no partner is named, and whole blocks and other comments pass (valid, invalid, exceptional)', () => {
+    const start = '# >>> better-effect otel (pnpm setup-otel)';
+    const end = '# <<< better-effect otel';
+    const extras = ['# >>> agent-director extras off', '# <<< agent-director extras off'];
+    expect(markerProblem([start, 'a', end, ...extras, '# >>> mine'].join('\n'))).toBeUndefined();
+    expect(markerProblem('')).toBeUndefined();
+    for (const lines of [
+      [start, 'a'],
+      ['a', end],
+      [start, ...extras],
+      [start, extras[1]],
+      [extras[0], '# <<< agent-director extras of'],
+    ]) {
+      expect(markerProblem(lines.join('\n'))).toBeDefined();
+    }
   });
 });
