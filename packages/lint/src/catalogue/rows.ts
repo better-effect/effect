@@ -1220,6 +1220,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
           'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
         ],
+        transientDeadlock: [
+          'The deadlock or serialization failure `{{name}}` has `transient = true`, so each airlock that classifies into it retries it by default, and an airlock that wraps one SQL statement would repeat one statement of a lost transaction',
+          "Declare `readonly transient = false` in `{{name}}`, and name it in the `retryOnError` of the airlock that wraps the whole transaction, as in `retryOnError: ['{{name}}']`",
+        ],
       },
     }),
   ),
