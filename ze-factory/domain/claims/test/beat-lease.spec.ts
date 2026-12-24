@@ -86,7 +86,7 @@ async function pass(r: Rig, ms: number): Promise<void> {
   await flush();
 }
 
-describe('beat lease: unit tests generated from this BDD description: Given a beat that cannot read the ownership of its claim, When the reads fail, Then the beat keeps trying while the lease still has more than a minute left, ends the run once when the margin is reached, ends a lost credential after its budget, and caps its wait so that the last try is made before the margin', () => {
+describe('beat lease: unit tests generated from this BDD description: Given a beat that cannot read the ownership of its claim, When the reads fail, Then the beat keeps trying while the lease still has more than a minute left, ends the run once when the margin is reached for a class that is not outage or rate-limited, ends a lost credential after its budget, and caps its wait so that the last try is made before the margin', () => {
   it('[ADLB-01] leaseEndOf reads an ISO time and falls back for a missing or bad one (valid)', () => {
     expect(leaseEndOf(LEASE, 5)).toBe(LEASE_END);
     expect(leaseEndOf(undefined, 5)).toBe(5);
@@ -142,12 +142,12 @@ describe('beat lease: unit tests generated from this BDD description: Given a be
     handle.stop();
   });
 
-  it('[ADLB-07] reads that fail for the whole lease end the run once, before the lease ends and not before the margin (exceptional)', async () => {
+  it('[ADLB-07] unrecognized reads for the whole lease end the run once, before the lease ends and not before the margin (exceptional)', async () => {
     const r = seeded();
     const ends: BeatEnd[] = [];
     const endedAt: number[] = [];
     const handle = startBeat(inputOf(r, ends, endedAt));
-    for (let each = 0; each < 200; each += 1) r.tracker.failNext('comments', 'outage');
+    for (let each = 0; each < 200; each += 1) r.tracker.failNext('comments', 'unrecognized');
     for (let minute = 0; minute < 31; minute += 1) await pass(r, MIN);
     expect(ends).toHaveLength(1);
     expect(ends[0]?.kind).toBe('ownership-unknown');

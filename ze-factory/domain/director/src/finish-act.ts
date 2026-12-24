@@ -12,6 +12,7 @@ import { disputePatch } from './finish-dispute-patch.ts';
 import { gates } from './finish-gate-stage.ts';
 import { releaseClaim } from './finish-release.ts';
 import { GO } from './finish-stage.ts';
+import { ownerWait, ownerWaitOfCause } from './finish-owner-wait.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { scratchBasesOf } from './finish-scratch-bases.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
@@ -44,18 +45,19 @@ const ownership: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-ownership')(async (ctx) => {
     const gate = await ctx.use(ownershipGate(a.d, held.run));
     if (gate.kind === 'lost') return ctx.use(lostEnding(a.d, held, gate.holderState));
-    return gate.kind === 'verified'
-      ? GO
-      : {
-          kind: 'ending',
-          ending: endingOf({
-            outcome: 'failed',
-            releaseReason: 'stopped',
-            cause: `ownership-unknown: ${gate.cls}`,
-            noWrite: true,
-            keepWorktree: true,
-          }),
-        };
+    if (gate.kind === 'verified') return GO;
+    return (
+      ownerWait(a, gate) ?? {
+        kind: 'ending',
+        ending: endingOf({
+          outcome: 'failed',
+          releaseReason: 'stopped',
+          cause: `ownership-unknown: ${gate.cls}`,
+          noWrite: true,
+          keepWorktree: true,
+        }),
+      }
+    );
   });
 
 const sessionPush: Stage = (a, held) =>
@@ -250,7 +252,9 @@ const effects: Stage = (a, held) =>
         ...(a.push === undefined ? {} : { push: a.push }),
       }),
     );
-    return end.kind === 'done' ? GO : ctx.use(endOf(a, held, end));
+    if (end.kind === 'done') return GO;
+    const waiting = end.kind === 'failed-no-write' ? ownerWaitOfCause(a, end.cause) : undefined;
+    return waiting ?? ctx.use(endOf(a, held, end));
   });
 
 const STAGES: readonly Stage[] = Object.freeze([

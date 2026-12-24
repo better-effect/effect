@@ -120,6 +120,13 @@ export {
 } from './run-class.ts';
 export type { RunEndClass } from './run-class.ts';
 export {
+  OWNER_UNKNOWN_PREFIX,
+  OWNER_WAIT_CLASSES,
+  ownerUnknownCause,
+  ownerWaitClassOf,
+  ownerWaits,
+} from './owner-wait.ts';
+export {
   DECIDE_MODEL_PATTERN,
   DEFAULT_DECIDE,
   DEFAULT_QUESTIONS_TO_QUORUM,
