@@ -232,7 +232,8 @@ describe('migrate-run on a data-last match', () => {
     );
 
     expect(messages.map((message) => message.messageId)).toEqual(['autoRun']);
-    expect(messages[0]?.message).toContain("Effect's runner rejects on failure");
-    expect(messages[0]?.message).toContain('Write `unwrap(await run(op, deps))`');
+    expect(messages[0]?.message).toBe(
+      "Effect's runner rejects on failure, while `run` never rejects. Fix: Write `unwrap(await run(op, deps))` where the caller relied on the rejection; see `#running`",
+    );
   });
 });
