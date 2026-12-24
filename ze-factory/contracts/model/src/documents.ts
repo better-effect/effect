@@ -188,6 +188,7 @@ export interface OrderWorktree {
   readonly detached: boolean;
   readonly baseSha: string;
   readonly behindMain?: number;
+  readonly mergedMain?: string;
 }
 export interface OrderEntry {
   readonly kind: EntryKind;

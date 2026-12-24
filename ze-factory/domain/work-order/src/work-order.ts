@@ -16,6 +16,7 @@ import type { InputFile } from './inputs.ts';
 import { MEASURE_STATES } from './measure-kit.ts';
 import { REPORT_STATES, reportedInputs } from './order-reports.ts';
 import type { ReportFacts } from './order-reports.ts';
+import { planProofInputs } from './plan-proof.ts';
 import { measureInputs } from './plan-measures.ts';
 import type { Measured } from './plan-measures.ts';
 import type { ScratchTarget } from './scratch-request.ts';
@@ -203,7 +204,11 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
   return op<{ errors: StateError }>('order-inputs')(async (ctx) => {
     const list = tree.collected ?? (await ctx.use(collectOf(context, input)));
     const resumed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
-    const listed = tree.fault === undefined ? resumed : [prepareFaultFile(tree.fault), ...resumed];
+    const proof = await ctx.use(
+      planProofInputs({ files: context.files, ...claimed }, claimed.state, markers),
+    );
+    const known = [...resumed, ...proof];
+    const listed = tree.fault === undefined ? known : [prepareFaultFile(tree.fault), ...known];
     const written = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, listed)));
     if (!written.ok) {
       return { kind: 'end', end: failed('run-folder-unwritable', written.detail, record) };

@@ -132,6 +132,7 @@ export interface WatchInput {
   readonly memory: WatchMemory | undefined;
   readonly telemetry: TelemetryCell;
   readonly now: number;
+  readonly finishWaits?: boolean;
 }
 export interface RequestsInput {
   readonly slot: string;

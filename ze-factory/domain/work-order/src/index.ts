@@ -6,6 +6,7 @@ export { askedOf, requestFilesOf } from './request-kinds.ts';
 export type { Answered, InputRequest, RequestContext, RequestRun } from './request-kinds.ts';
 export { checkResult, decodeResult, problemsText, readResult } from './result.ts';
 export type { ResultContext, ResultProblem } from './result.ts';
+export { isChangeHandoff } from './result-change.ts';
 export {
   BODY_MAX,
   RESULT_FILE_MAX,

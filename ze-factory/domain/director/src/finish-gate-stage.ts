@@ -14,6 +14,8 @@ import type { ActInput, Stage } from './finish-stage.ts';
 import { GATE_TOOL_FAULT, gatesLeftOut, runGates } from '@better-effect/zf-gates';
 import type { GateDeps, GateResult } from '@better-effect/zf-gates';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
+import { isChangeHandoff } from '@better-effect/zf-work-order';
+import { handoffVerified } from './change-handoff.ts';
 
 function gateFollow(
   a: ActInput,
@@ -158,6 +160,9 @@ function localVerdict(
 ): Op<Step | undefined, StateError> {
   return op<{ errors: StateError }>('gate-receipt')(async (inner) => {
     if (outcome.kind !== 'pass' && outcome.kind !== 'nothing-to-push') return undefined;
+    if (outcome.kind === 'pass' && isChangeHandoff(a.result)) {
+      return inner.use(handoffVerified(a, held, outcome.head));
+    }
     if (outcome.kind === 'pass' && held.run.proposal) {
       const receipt = held.run.proposal;
       const slot = held.slot.slot;

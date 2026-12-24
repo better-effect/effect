@@ -1,3 +1,4 @@
+import { CHANGE_HANDOFF_LINE, CODE_CHANGE_TEXT } from './change-handoff-text.ts';
 import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder } from '@better-effect/zf-model';
 import { failedChecksText } from './failed-checks.ts';
@@ -5,6 +6,7 @@ import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
 import { LIST_NOTE } from './input-cut.ts';
 import { evidenceLines, exampleLines, swapExampleOf } from './result-example.ts';
+import { mergedMainLines } from './merged-main-text.ts';
 import { BODY_MAX } from './result-files.ts';
 import { packLines, routeSteps } from '@better-effect/zf-process-rules';
 import type { StatePack } from '@better-effect/zf-process-rules';
@@ -112,6 +114,7 @@ function whereLines(order: WorkOrder): readonly string[] {
     lines.push(
       `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. It is installed and built, and its hooks are installed.`,
       ...behindLines(order),
+      ...mergedMainLines(order),
       ...resumedLines(order),
       ...prepareFaultLines(order),
     );
@@ -245,8 +248,9 @@ function changeLines(order: WorkOrder): readonly string[] {
     return [];
   }
   return [
-    '- `change`, only with `needs-input`, no effects and no requests: `base` is the head that this order names, `message` is one commit subject on one line, at most 200 characters. Send no `patch`: the director stages every changed file of the worktree, commits it and runs the gates. A follow-up names the new head: use it as `base` of your next `change`. Your tools cannot delete a file: to delete files, add `remove` to `change`, a list of at most 100 paths from the root of the worktree. The director removes them before it stages the rest. A new package needs no lockfile edit and no `nx sync` from you: the director does both before it commits, and it refuses a new external dependency.',
-    `- Example of a change: \`{"outcome":"needs-input","effects":[],"change":{"base":"${base}","message":"Add the parser for the plan file"}}\`. The file has the other fields too.`,
+    '- `change`, with no requests: `base` is the head that this order names, `message` is one commit subject on one line, at most 200 characters. Send no `patch`: the director stages every changed file of the worktree, commits it and runs the gates. A follow-up names the new head: use it as `base` of your next `change`. Your tools cannot delete a file: to delete files, add `remove` to `change`, a list of at most 100 paths from the root of the worktree. The director removes them before it stages the rest. A new package needs no lockfile edit and no `nx sync` from you: the director does both before it commits, and it refuses a new external dependency.',
+    CHANGE_HANDOFF_LINE,
+    `- Example of a change with no hand-off: \`{"outcome":"needs-input","effects":[],"change":{"base":"${base}","message":"Add the parser for the plan file"}}\`. The file has the other fields too.`,
   ];
 }
 
@@ -327,11 +331,7 @@ export function renderOrder(order: WorkOrder, pack?: StatePack): string {
               : []),
             workflowCheck(order.workflow.name, order.state, order.workflow.expedited),
             'Never invent passing tests.',
-            ...(STAGES[order.state]?.code === true
-              ? [
-                  'For code changes edit the files of the worktree with your file tools. Then return the outcome `needs-input` with effects [] and a `change` object instead of requests. Set `change.base` to the head that this order names and `change.message` to one commit subject. Send no patch. The director stages every changed file of the worktree, commits it and runs the gates. It reports the gates in a follow-up. Only then return the normal push and review effects using the confirmed commit.',
-                ]
-              : []),
+            ...(STAGES[order.state]?.code === true ? [CODE_CHANGE_TEXT] : []),
           ]
         : []),
       '',

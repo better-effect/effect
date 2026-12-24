@@ -426,4 +426,13 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     valueOf(await run(prepareOrder({ ...b.context, planBase }, claimed)));
     expect(keys(b)).toStrictEqual([`node /main/tool.ts --cwd ${SCRATCH} --file ${ISSUE_FILE}`]);
   });
+
+  it('[ADPM-27] a plan review order lists the file of the plan proof, and a plan order does not (valid, invalid)', async () => {
+    const review = await prepare({ state: 'plan-review' });
+    expect(text(review.b, 'plan-proof.md')).toContain('none: no hand-off run of the plan');
+    const { out } = review;
+    const names = out.kind === 'ordered' ? out.order.inputs.map((item) => item.name) : [];
+    expect(names).toContain('plan-proof.md');
+    expect(text((await prepare()).b, 'plan-proof.md')).toBe('');
+  });
 });
