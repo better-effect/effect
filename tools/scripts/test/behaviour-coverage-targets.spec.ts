@@ -125,10 +125,10 @@ describe('behaviour-coverage targets', () => {
     }
   });
 
-  it('[BC-26] a row with two names waits until both exist, and names only the missing one', async () => {
-    const result = await touched('demo + lazy');
+  it('[BC-26] a row with two names waits until both exist, and names only the missing ones', async () => {
+    const result = await touched('lazy + other');
     expect(result.code).toBe(0);
-    expect(result.text).toContain(waitsFor('lazy'));
+    expect(result.text).toContain(waitsFor('lazy, other'));
     const both = await touched('demo + lazy', LAZY_DECLARATION);
     expect(both.code).toBe(1);
     expect(both.text).toContain(DUE);
@@ -146,11 +146,17 @@ describe('behaviour-coverage targets', () => {
     expect(due.text).toContain(DUE);
   });
 
-  it('[BC-28] a package with rows and no API report ends the run with exit 2 and the path', async () => {
-    const root = touchedTree('demo');
-    rmSync(path.join(root, reportFile('core')));
-    const result = await run(root);
-    expect(result.code).toBe(2);
-    expect(result.text).toContain(reportFile('core'));
-  });
+  it.each([
+    ['the package of the row', 'demo', 'core'],
+    ['a package in front of a name', 'demo + wire#lazy', 'wire'],
+  ])(
+    '[BC-28] a package with rows and no API report ends the run with exit 2 and the path for %s',
+    async (_name, target, packageName) => {
+      const root = touchedTree(target);
+      rmSync(path.join(root, reportFile(packageName)));
+      const result = await run(root);
+      expect(result.code).toBe(2);
+      expect(result.text).toContain(reportFile(packageName));
+    },
+  );
 });

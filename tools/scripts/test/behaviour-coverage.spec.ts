@@ -107,7 +107,7 @@ describe('behaviour-coverage', () => {
     expect(result.text).toContain('unknown ledger id B-does-not-exist');
   });
 
-  it('[BC-08] rows of kind open and na are reported but never required', async () => {
+  it('[BC-08] [regression] rows of kind open and na are reported but never required', async () => {
     const root = makeTree({
       rows: {
         core: [...specRows('B-a-01'), { id: 'B-a-02', kind: 'open' }, { id: 'B-a-03', kind: 'na' }],
@@ -122,7 +122,7 @@ describe('behaviour-coverage', () => {
     });
   });
 
-  it('[BC-09] a malformed row line is an error with its location', async () => {
+  it('[BC-09] [regression] a malformed row line is an error with its location', async () => {
     const root = makeTree({ rows: { core: specRows('B-a-01') } });
     writeFiles(root, {
       [CORE_ROWS]: `${rowLines(specRows('B-a-01'))}{ not json\n`,
