@@ -14,4 +14,5 @@ export const findReaders: (
 export const renderReport: (
   changed: readonly string[],
   missing: readonly Reader[],
+  guide: string,
 ) => readonly string[] = notImplemented;

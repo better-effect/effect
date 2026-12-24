@@ -18,6 +18,10 @@ import type {
   RepositoryIndex,
   Sources,
 } from '../../../packages/tools/plan-readers/src/index.ts';
+import { flagValue, nxRunArgs } from '../../../packages/tools/repo-checks/src/index.ts';
+
+const GUIDE = flagValue(nxRunArgs('packages/tools/plan-readers'), '--guide');
+const FIX = 'Fix: add a file block for each, or one line in "Readers" that says why it stays green.';
 
 const roots: string[] = [];
 
@@ -70,7 +74,9 @@ function diskSources(issue: string): Sources {
 }
 
 async function outcomeOf(args: readonly string[], root: string, issue = ''): Promise<Outcome> {
-  return valueOf(await runOp(run([...args, '--root', root], diskSources(issue))));
+  return valueOf(
+    await runOp(run(['--guide', GUIDE, ...args, '--root', root], diskSources(issue))),
+  );
 }
 
 function planFile(text: string): string {
@@ -107,7 +113,7 @@ function baseFiles(): Record<string, string> {
 }
 
 describe('plan-readers', () => {
-  it('[PLR-01] Given a plan that changes a file imported by a spec that is not in the plan, when the tool runs, then it exits 1 and names the spec and the import', async () => {
+  it('[PLR-01] a spec that imports a changed file and is not in the plan is reported with the import', async () => {
     const root = repository(baseFiles());
     const outcome = await outcomeOf(['--plan', planFile(planText([CHANGED]))], root);
     expect(outcome.code).toBe(1);
@@ -118,7 +124,7 @@ describe('plan-readers', () => {
     ).toBe(true);
   });
 
-  it('[PLR-02] Given a reader named on a stays green line, when the tool runs, then it does not report that reader', async () => {
+  it('[PLR-02] a reader named on a stays green line is not reported', async () => {
     const root = repository(baseFiles());
     const text = planText(
       [CHANGED, INDEX],
@@ -129,45 +135,62 @@ describe('plan-readers', () => {
     expect(outcome.code).toBe(0);
   });
 
-  it('[PLR-03] Given a changed file named in a tsconfig include, when the tool runs, then it reports the config file', async () => {
+  it('[PLR-03] a tsconfig whose include names the changed file is reported, and one that excludes it is not', async () => {
     const root = repository({
       ...baseFiles(),
       'packages/a/tsconfig.lib.json': JSON.stringify({ include: ['src/**/*.ts'] }),
+      'packages/a/tsconfig.spec.json': JSON.stringify({
+        include: ['src/**/*.ts'],
+        exclude: ['src/changed.ts'],
+      }),
     });
     const outcome = await outcomeOf(['--paths', CHANGED], root);
     expect(outcome.code).toBe(1);
-    expect(mentions(outcome, 'packages/a/tsconfig.lib.json')).toBe(true);
+    expect(outcome.lines).toContain(
+      '  packages/a/tsconfig.lib.json (names packages/a/src/**/*.ts)',
+    );
+    expect(mentions(outcome, 'packages/a/tsconfig.spec.json')).toBe(false);
   });
 
-  it('[PLR-04] Given a plan whose readers are all listed, when the tool runs, then it exits 0 and prints one line', async () => {
+  it('[PLR-04] a plan that lists every reader exits 0 and prints one line', async () => {
     const root = repository(baseFiles());
     const outcome = await outcomeOf(
       ['--plan', planFile(planText([CHANGED, INDEX, DIRECT_SPEC]))],
       root,
     );
     expect(outcome.code).toBe(0);
-    expect(outcome.lines).toHaveLength(1);
+    expect(outcome.lines).toEqual([
+      'plan-readers: the plan lists every reader of 3 changed files.',
+    ]);
   });
 
-  it('[PLR-05] Given a changed file that has other readers, when the tool reports, then the message has the count line, the Fix line, one line for each reader with its reason in brackets and the Guide line', () => {
+  it('[PLR-05] the report has the count line, the Fix line, a line for each reader and the Guide line', () => {
     const lines = renderReport(
       [CHANGED],
       [
         { path: DIRECT_SPEC, reason: 'imports ../src/changed.ts' },
         { path: INDEX, reason: 're-exports ./changed.ts' },
       ],
+      GUIDE,
     );
-    expect(lines).toHaveLength(5);
-    expect(lines[0]).toContain('2');
-    expect(lines[1]?.startsWith('Fix:')).toBe(true);
-    expect(lines[2]).toContain(DIRECT_SPEC);
-    expect(lines[2]).toContain('(imports ../src/changed.ts)');
-    expect(lines[3]).toContain(INDEX);
-    expect(lines[3]).toContain('(re-exports ./changed.ts)');
-    expect(lines[4]?.startsWith('Guide:')).toBe(true);
+    expect(lines).toEqual([
+      'plan-readers: packages/a/src/changed.ts has 2 readers that the plan does not list.',
+      FIX,
+      '  packages/a/src/index.ts (re-exports ./changed.ts)',
+      '  packages/a/test/direct.spec.ts (imports ../src/changed.ts)',
+      `Guide: ${GUIDE}`,
+    ]);
+    const several = renderReport(
+      [CHANGED, INDEX],
+      [{ path: DIRECT_SPEC, reason: 'imports ../src/changed.ts' }],
+      GUIDE,
+    );
+    expect(several[0]).toBe(
+      'plan-readers: 2 changed files have 1 reader that the plan does not list.',
+    );
   });
 
-  it('[PLR-06] Given a changed file named in a project.json, when the tool runs, then it reports the project.json', async () => {
+  it('[PLR-06] a project.json that names the changed file is reported', async () => {
     const root = repository({
       ...baseFiles(),
       'packages/a/project.json': JSON.stringify({
@@ -176,10 +199,10 @@ describe('plan-readers', () => {
     });
     const outcome = await outcomeOf(['--paths', CHANGED], root);
     expect(outcome.code).toBe(1);
-    expect(mentions(outcome, 'packages/a/project.json')).toBe(true);
+    expect(outcome.lines).toContain('  packages/a/project.json (names packages/a/src/changed.ts)');
   });
 
-  it('[PLR-07] Given a changed file of a package, when the tool runs, then it reports only the generated files whose generator reads the changed file', async () => {
+  it('[PLR-07] only the generated files whose generator reads the changed file are reported', async () => {
     const root = repository({
       ...baseFiles(),
       '.gitattributes': [
@@ -187,6 +210,7 @@ describe('plan-readers', () => {
         'packages/*/docs/*.md linguist-generated=true generator=nx:doc-pages',
         'packages/a/gen/** linguist-generated=true generator=script:package.json:gen:out',
         'packages/a/gen2/** linguist-generated=true generator=script:package.json:gen:other',
+        'packages/a/gen3/** linguist-generated=true generator=nx:gen-three',
         '',
       ].join('\n'),
       'package.json': JSON.stringify({
@@ -196,8 +220,13 @@ describe('plan-readers', () => {
           'gen:other': 'node packages/a/scripts/other.ts',
         },
       }),
+      'packages/a/project.json': JSON.stringify({
+        targets: { 'gen-three': { options: { command: 'node packages/a/scripts/three.ts' } } },
+      }),
+      'packages/a/src/lonely.ts': 'export const lonely = 1;\n',
       'packages/a/scripts/gen.ts': "import { alpha } from '../src/changed.ts';\nalpha;\n",
       'packages/a/scripts/other.ts': 'export const other = 1;\n',
+      'packages/a/scripts/three.ts': "import { lonely } from '../src/lonely.ts';\nlonely;\n",
       'packages/a/etc/a.api.md': 'report\n',
       'packages/a/docs/alpha.md': 'page\n',
       'packages/a/docs/provide-value.md': 'page\n',
@@ -205,6 +234,7 @@ describe('plan-readers', () => {
       'packages/a/docs/unrelated.md': 'page\n',
       'packages/a/gen/out.md': 'out\n',
       'packages/a/gen2/out.md': 'out\n',
+      'packages/a/gen3/out.md': 'out\n',
       'packages/b/package.json': JSON.stringify({
         name: '@better-effect/b',
         exports: { '.': { '@better-effect/source': './src/index.ts' } },
@@ -222,11 +252,20 @@ describe('plan-readers', () => {
     expect(mentions(outcome, 'packages/a/docs/hidden.md')).toBe(false);
     expect(mentions(outcome, 'packages/a/docs/unrelated.md')).toBe(false);
     expect(mentions(outcome, 'packages/a/gen2/**')).toBe(false);
+    expect(mentions(outcome, 'packages/a/gen3/**')).toBe(false);
     expect(mentions(outcome, 'packages/b/etc/b.api.md')).toBe(false);
     expect(mentions(outcome, 'packages/b/docs/bee.md')).toBe(false);
+
+    const unreached = await outcomeOf(['--paths', 'packages/a/src/lonely.ts'], root);
+    expect(mentions(unreached, 'packages/a/etc/a.api.md')).toBe(false);
+    expect(unreached.lines).toContain('  packages/a/gen3/** (generated by nx:gen-three, 1 file)');
+
+    const script = await outcomeOf(['--paths', 'packages/a/scripts/gen.ts'], root);
+    expect(mentions(script, 'packages/a/gen/**')).toBe(true);
+    expect(mentions(script, 'packages/a/gen2/**')).toBe(false);
   });
 
-  it('[PLR-08] Given a spec that imports an entry that re-exports the changed file through a chain with a cycle, when the tool runs, then it reports the spec that names an export and not the spec that names none', async () => {
+  it('[PLR-08] through a re-export chain with a cycle, only the spec that names an export is reported', async () => {
     const root = repository({
       ...baseFiles(),
       [INDEX]: "export * from './mid.ts';\n",
@@ -247,7 +286,7 @@ describe('plan-readers', () => {
     expect(mentions(outcome, 'packages/a/test/silent.spec.ts')).toBe(false);
   });
 
-  it('[PLR-09] Given a reader that the plan lists as a file of its own, when the tool runs, then the reader counts as listed and is not reported', async () => {
+  it('[PLR-09] a reader that the plan lists as a file of its own is not reported', async () => {
     const root = repository(baseFiles());
     const outcome = await outcomeOf(['--plan', planFile(planText([CHANGED, DIRECT_SPEC]))], root);
     expect(outcome.code).toBe(1);
@@ -255,20 +294,23 @@ describe('plan-readers', () => {
     expect(mentions(outcome, INDEX)).toBe(true);
   });
 
-  it('[PLR-10] Given a bad option, a missing plan file or an unreadable path, when the tool runs, then it exits 2 and prints the usage', async () => {
+  it('[PLR-10] a bad option, no guide, a missing plan or an unreadable path exits 2 with the usage', async () => {
     const root = repository(baseFiles());
     const missingPlan = path.join(tempFolder(), 'absent.md');
     const badOption = await outcomeOf(['--bogus', 'value'], root);
     const noInput = await outcomeOf([], root);
     const noFile = await outcomeOf(['--plan', missingPlan], root);
     const untracked = await outcomeOf(['--paths', 'packages/a/src/never-added.ts'], root);
-    for (const outcome of [badOption, noInput, noFile, untracked]) {
+    const noGuide = valueOf(
+      await runOp(run(['--paths', CHANGED, '--root', root], diskSources(''))),
+    );
+    for (const outcome of [badOption, noInput, noFile, untracked, noGuide]) {
       expect(outcome.code).toBe(2);
       expect(outcome.lines.join('\n')).toContain('usage');
     }
   });
 
-  it('[PLR-13] Given a heading with a backtick path, a trailing note, a list of short names, a group, a joined and path or a glob, when the plan is read, then each heading gives its paths', () => {
+  it('[PLR-13] each kind of heading gives its paths', () => {
     const tracked = new Set(['pnpm-lock.yaml', 'tsconfig.json']);
     const rows: readonly (readonly [string, readonly string[]])[] = [
       [
@@ -318,7 +360,7 @@ describe('plan-readers', () => {
     }
   });
 
-  it('[PLR-14] Given a heading that is not a file block, then it is ignored; given a heading with a path-shaped part and no path, then the tool prints unparsed heading and exits 1', async () => {
+  it('[PLR-14] a heading in words is ignored, and an open group is unparsed and exits 1', async () => {
     const ignored = parsePlan(planText(['RED', 'Readers', 'The plan in words']), new Set());
     expect(ignored.listed).toEqual([]);
     expect(ignored.unparsed).toEqual([]);
@@ -328,10 +370,14 @@ describe('plan-readers', () => {
     const root = repository(baseFiles());
     const outcome = await outcomeOf(['--plan', planFile(planText([open]))], root);
     expect(outcome.code).toBe(1);
-    expect(mentions(outcome, `unparsed heading: ${open}`)).toBe(true);
+    expect(outcome.lines).toEqual([
+      `unparsed heading: ${open}`,
+      'Fix: write each path of the heading in full, and close each "{".',
+      `Guide: ${GUIDE}`,
+    ]);
   });
 
-  it('[PLR-15] Given a Readers line that is a list item with a path and more text after it, when the plan is read, then the path is a reader that stays green', () => {
+  it('[PLR-15] a Readers item with a path and more text is a reader that stays green', () => {
     const text = [
       planText(['packages/a/src/changed.ts']),
       '### 🔎 Readers\n',
@@ -350,28 +396,34 @@ describe('plan-readers', () => {
     ]);
   });
 
-  it('[PLR-16] Given the plan text of this issue, when the tool runs with --plan, then it does not exit 2', async () => {
-    const text = [
-      planText([
+  it('[PLR-16] the plan text of this issue does not exit 2', async () => {
+    const text = planText(
+      [
         'tools/scripts/test/plan-readers.spec.ts',
         'packages/tools/plan-readers/src/{plan-readers.ts, plan.ts, readers.ts, repository.ts, errors.ts, index.ts}',
         'packages/tools/plan-readers/src/main.ts',
         'packages/tools/plan-readers/{package.json, project.json, tsconfig.json, tsconfig.lib.json}',
         'tools/project.json, tools/tsconfig.lib.json, pnpm-lock.yaml',
-      ]),
-      '### Readers\n',
-      '- `packages/tools/repo-checks/test/tools-test-groups.spec.ts`: stays green — it reads `tools/project.json` and checks that each spec has one group',
-      '- `packages/tools/repo-checks/test/tools-test-shards.spec.ts`: stays green — it reads the `test-*` targets and the CI shards',
-      '- `packages/tools/repo-checks/test/nx-inputs.spec.ts`: stays green — the new `inputs` line follows the pattern of the same group',
-      '- `tools/scripts/test/api-map-modules.spec.ts`: stays green — it reads `tools/tsconfig.lib.json` and the plan changes no compiler option',
-      '',
-    ].join('\n');
+        '`.oxlintrc.json`',
+      ],
+      [
+        '- `packages/tools/repo-checks/test/tools-test-groups.spec.ts`: stays green — it reads `tools/project.json` and checks that each spec has one group ([TG-01] … [TG-12]); the spec has the group entry and no other group matches it.',
+        '- `packages/tools/repo-checks/test/tools-test-shards.spec.ts`: stays green — it reads the `test-*` targets and the CI shards ([TS-01] … [TS-06]); the filter adds no target.',
+        '- `packages/tools/repo-checks/test/nx-inputs.spec.ts`: stays green — the `inputs` line follows the pattern of `{projectRoot}/scripts/test/plan-base-check*` in the same group, and no other input covers it.',
+        '- `packages/tools/repo-checks/test/lint-tools.spec.ts`: stays green — it reads the `lint` target of every `project.json` ([LT-02]); this plan changes only the `run` target of the package.',
+        '- `tools/scripts/test/entry-package.spec.ts`: stays green — it reads `tools/tsconfig.lib.json` and checks only that the reference of the `entry` package is there ([TEP-04]).',
+        '- `packages/tools/repo-checks/test/lint-config/repo-config-resolved.spec.ts`: stays green — [RC-23] compares the resolved rules with the generator; RED regenerates `.oxlintrc.json`.',
+        '- `packages/tools/repo-checks/test/lint-config/repo-scopes.spec.ts`: stays green — [RC-09] compares the checked-in config with the generator, and [LC-02] reads the workspace; RED regenerates the file.',
+        '- `packages/tools/repo-checks/test/lint-config/root-coverage.spec.ts`: stays green — [RCV-08] compares the committed config with the rendered config; RED regenerates the file.',
+        '- `packages/tools/repo-checks/test/*.spec.ts` and `tools/scripts/test/*.spec.ts`: the other specs that read `tools/project.json` stay green — each one reads a target of its own (such as `boundaries`, `jscpd`, `llms`, `pack`), and the plan changes only `test-pr-process`.',
+      ],
+    );
     const root = repository(baseFiles());
     const outcome = await outcomeOf(['--plan', planFile(text)], root);
     expect(outcome.code).not.toBe(2);
   });
 
-  it('[PLR-17] Given an entry that re-exports three files and 20 specs that import it, when the tool runs with --paths, then it prints the importers of the file and the two specs that name its export, not the other 18', async () => {
+  it('[PLR-17] of 20 specs on an entry, only the two that name an export of the changed file are reported', async () => {
     const specs: Record<string, string> = {};
     for (let index = 1; index <= 20; index += 1) {
       const name = `packages/c/test/s${String(index).padStart(2, '0')}.spec.ts`;
@@ -394,16 +446,17 @@ describe('plan-readers', () => {
     });
     const outcome = await outcomeOf(['--paths', 'packages/c/src/one.ts'], root);
     expect(outcome.code).toBe(1);
-    expect(mentions(outcome, 'packages/c/src/index.ts')).toBe(true);
-    expect(mentions(outcome, 'packages/c/test/s01.spec.ts')).toBe(true);
-    expect(mentions(outcome, 'packages/c/test/s02.spec.ts')).toBe(true);
-    for (let index = 3; index <= 20; index += 1) {
-      const name = `packages/c/test/s${String(index).padStart(2, '0')}.spec.ts`;
-      expect(mentions(outcome, name)).toBe(false);
-    }
+    expect(outcome.lines).toEqual([
+      'plan-readers: packages/c/src/one.ts has 3 readers that the plan does not list.',
+      FIX,
+      '  packages/c/src/index.ts (re-exports ./one.ts)',
+      '  packages/c/test/s01.spec.ts (names oneValue (via packages/c/src/index.ts))',
+      '  packages/c/test/s02.spec.ts (names oneValue (via packages/c/src/index.ts))',
+      `Guide: ${GUIDE}`,
+    ]);
   });
 
-  it('[PLR-18] Given a fixture repository with specs and source files, when readRepository builds the index, then words has one entry for each spec and none for another file, with the names used through a namespace import', async () => {
+  it('[PLR-18] the index holds the words of each spec file and of no other file', async () => {
     const root = repository({
       ...baseFiles(),
       'packages/a/test/space.spec.ts':
@@ -420,7 +473,7 @@ describe('plan-readers', () => {
     expect(words?.has('provide')).toBe(true);
   });
 
-  it('[PLR-19] Given a RepositoryIndex built in the spec, when findReaders runs, then it reports a spec whose words hold an export of 4 or more characters and none of the others', () => {
+  it('[PLR-19] findReaders reports a spec only for an export of 4 or more characters', () => {
     const importEdge = (from: string): RepositoryIndex['edges'][number] => ({
       from,
       to: 'src/index.ts',
@@ -449,6 +502,7 @@ describe('plan-readers', () => {
         ['test/two.spec.ts', new Set(['all', 'default'])],
         ['test/three.spec.ts', new Set(['other'])],
       ]),
+      configs: [],
       generated: [],
       entries: new Map(),
     };
@@ -457,6 +511,61 @@ describe('plan-readers', () => {
     );
     expect(specs).toEqual([
       { path: 'test/one.spec.ts', reason: 'names allSettled (via src/index.ts)' },
+    ]);
+  });
+
+  it('[PLR-20] the index holds the names of each config and the scripts of each generator', async () => {
+    const root = repository({
+      ...baseFiles(),
+      '.gitattributes': [
+        '/packages/a/gen3/** linguist-generated=true generator=nx:gen-three',
+        'packages/a/gen4/** linguist-generated=true generator=script:package.json:gen:chain',
+        '',
+      ].join('\n'),
+      'package.json': JSON.stringify({
+        name: 'root',
+        scripts: { 'gen:chain': 'nx run a-tool:gen-three' },
+      }),
+      'packages/a/project.json': JSON.stringify({
+        name: 'a-tool',
+        targets: {
+          run: {
+            inputs: ['{projectRoot}/src/**/*'],
+            options: { command: 'node {projectRoot}/src/changed.ts' },
+          },
+          'gen-three': { options: { commands: ['node packages/a/scripts/three.ts'] } },
+        },
+      }),
+      'packages/a/tsconfig.lib.json': JSON.stringify({
+        include: ['src/**/*.ts'],
+        exclude: ['src/skip/**'],
+      }),
+      'packages/a/scripts/three.ts': 'export const three = 3;\n',
+    });
+    const index = valueOf(await runOp(readRepository(root, diskSources(''))));
+    expect(index.configs).toEqual([
+      {
+        path: 'packages/a/project.json',
+        names: ['packages/a/scripts/three.ts', 'packages/a/src/changed.ts'],
+        excludes: [],
+      },
+      {
+        path: 'packages/a/tsconfig.lib.json',
+        names: ['packages/a/src/**/*.ts'],
+        excludes: ['packages/a/src/skip/**'],
+      },
+    ]);
+    expect(index.generated).toEqual([
+      {
+        pattern: 'packages/a/gen3/**',
+        generator: 'nx:gen-three',
+        scripts: ['packages/a/scripts/three.ts'],
+      },
+      {
+        pattern: 'packages/a/gen4/**',
+        generator: 'script:package.json:gen:chain',
+        scripts: ['packages/a/scripts/three.ts'],
+      },
     ]);
   });
 });

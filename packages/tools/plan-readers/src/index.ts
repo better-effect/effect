@@ -6,4 +6,4 @@ export type { Outcome, Sources } from './plan-readers.ts';
 export { findReaders, renderReport } from './readers.ts';
 export type { Reader } from './readers.ts';
 export { readRepository } from './repository.ts';
-export type { Edge, GeneratedRule, RepositoryIndex } from './repository.ts';
+export type { ConfigFile, Edge, GeneratedRule, RepositoryIndex } from './repository.ts';

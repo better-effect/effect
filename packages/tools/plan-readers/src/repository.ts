@@ -10,9 +10,16 @@ export interface Edge {
   readonly specifier: string;
 }
 
+export interface ConfigFile {
+  readonly path: string;
+  readonly names: readonly string[];
+  readonly excludes: readonly string[];
+}
+
 export interface GeneratedRule {
   readonly pattern: string;
   readonly generator: string;
+  readonly scripts: readonly string[];
 }
 
 export interface RepositoryIndex {
@@ -20,6 +27,7 @@ export interface RepositoryIndex {
   readonly edges: readonly Edge[];
   readonly exports: ReadonlyMap<string, readonly string[]>;
   readonly words: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly configs: readonly ConfigFile[];
   readonly generated: readonly GeneratedRule[];
   readonly entries: ReadonlyMap<string, string>;
 }

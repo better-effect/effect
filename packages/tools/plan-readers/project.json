@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/plan-readers/src/main.ts",
+        "command": "node packages/tools/plan-readers/src/main.ts --guide ai-sdlc/common-knowledge/planning/plan-sections.md",
         "cwd": "{workspaceRoot}"
       }
     },
