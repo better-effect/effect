@@ -8,6 +8,7 @@ import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
 import { PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
 import { DATA_RULE, orderKindOf } from './order-rules.ts';
 import type { OrderKind } from './order-rules.ts';
+import type { Brief } from './stage-brief.ts';
 import { TEST_REPORT_FILE } from './test-report.ts';
 import { threadLines } from './thread-lines.ts';
 
@@ -313,7 +314,7 @@ function verificationLines(order: WorkOrder): readonly string[] {
   ];
 }
 
-function answerLines(order: WorkOrder): readonly string[] {
+function answerLines(order: WorkOrder, brief: Brief | undefined): readonly string[] {
   const lines = [
     '## How you answer',
     '',
@@ -334,6 +335,11 @@ function answerLines(order: WorkOrder): readonly string[] {
     `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\` or \`build\`) and \`project\` (an Nx project name). The agent-director runs each spec or target and answers with a follow-up that names the report files. At most ${String(order.limits.inputRounds)} rounds in this run.`,
     '- `trace.read`: each process file that you read, in order, as a path relative to the main clone, for example `ai-sdlc/routes/in-red.md`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with `..` is refused. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
   ];
+  if (brief !== undefined) {
+    lines.push(
+      '- A document of the brief counts as read at its own path. List it in `trace.read` by that path, and do not list the brief.',
+    );
+  }
   if (order.state !== 'decide') {
     lines.push(
       '- A `needs-input` result holds no effect: the agent-director refuses it. Keep each effect for the result that you write after the inputs come.',
@@ -353,7 +359,17 @@ function answerLines(order: WorkOrder): readonly string[] {
   return lines;
 }
 
-export function renderOrder(order: WorkOrder): string {
+function entryLines(order: WorkOrder, brief: Brief | undefined): readonly string[] {
+  if (brief === undefined) {
+    return [`Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`];
+  }
+  const more = brief.holds.length - 1;
+  return [
+    `Read \`${brief.path}\` first and follow it from there. It holds the entry file \`${order.entry.path}\` and ${String(more)} more process documents of this state, each one whole, as the main clone has it at \`${order.mainSha}\`. Do not open a document that the brief holds. Open another process file in the main clone only when a step sends you to it and your case needs it.`,
+  ];
+}
+
+export function renderOrder(order: WorkOrder, brief?: Brief): string {
   const sections: (readonly string[])[] = [
     [`# Work order ${order.runId}`, ''],
     whoLines(order),
@@ -376,7 +392,7 @@ export function renderOrder(order: WorkOrder): string {
           ]
         : []),
       '',
-      `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,
+      ...entryLines(order, brief),
       `The agent-director chose this route line from the data of the tracker: ${oneLine(order.entry.line)}. Start at the entry file.`,
       ...baseLines(order),
       '',
@@ -392,7 +408,7 @@ export function renderOrder(order: WorkOrder): string {
       ...measureLines(order),
     ],
     ['', '## Rules', '', ...order.rules.map((rule, at) => `${String(at + 1)}. ${rule}`)],
-    ['', ...answerLines(order)],
+    ['', ...answerLines(order, brief)],
   ];
   return `${sections.flat().join('\n')}\n`;
 }

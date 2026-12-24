@@ -39,6 +39,19 @@ A result with the outcome `needs-input` lists requests. Two kinds ask the direct
 - Every run uses the agent environment of the gates, no token and no network. A command is run with an argument array, never through a shell string, and a run is bound by the measure limit.
 - The intake refuses an invalid request: a path that is not a relative `.spec.ts` path (`..`, an absolute path, a drive path, an option word, a dot folder), no spec or more than 10, an `at` that is not a commit, an empty `patch`, a target outside the closed list or a project that does not exist. The follow-up says what is allowed (`RUN_TESTS_ALLOWED`, `RUN_TARGET_ALLOWED` in `run-rules.ts`) and the refusal counts as an input round. A refused request later in the list is written into `inputs/` as a `refused: <why>` file, and the others run. A patch that does not apply, a commit that is not on the branch, a base conflict or a failed scratch worktree also becomes a `refused:` file with the reason.
 
+## The brief of a plan and of a plan review order
+
+A session of one night read 18 to 20 process documents before it started, and the same documents in most runs. The brief gives them in one file. Code: `ze-factory/domain/work-order/src/stage-brief.ts`.
+
+- When the director writes an order, it reads the entry file of the order and the documents that `BRIEF_PARTS` lists for that entry file, in the main clone. It writes them into `<run folder>/brief.md`, each one whole under a line with its path, in the listed order. It copies no text by hand: the documents stay the one source.
+- `BRIEF_PARTS` has a list for four entry files: `routes/in-plan.md` (the route, the steps of a new plan, the hand-off, the plan sections), `routes/in-plan-review-by-conclusion.md` (the review, its five checks, the verdict and the rules of a verdict), `responsibilities/plan-review/confirm-a-verification.md` and `responsibilities/plan-review/write-the-plan-verdict.md`. An order with another entry file gets no brief and the order text of before.
+- The brief also holds the lines of `common-knowledge/tracker/markers.md` for the marker keys that the state allows (`markerLinesOf`), and it says that the answer part of the order holds the rules of the result file.
+- The cap is `BRIEF_MAX` (28000 bytes). A document that does not fit, or that the director cannot read, is named under "Documents of this state that this brief does not hold", and a later smaller document can still be held. With the documents of this branch the brief of a plan order is about 25 KB and holds all 10 documents, and the brief of a plan review is about 26 KB and holds all 14.
+- An entry file that is missing, that cannot be read, or that is larger than the cap gives no brief. The order is then the order of before. A brief never fails an order.
+- The order with a brief says "Read `<run folder>/brief.md` first" in place of the entry file (`entryLines` in `work-order-text.ts`). It tells the model to open another process file only when a step sends it there, and to list a document of the brief in `trace.read` by its own path.
+- `work-order.json` does not name the brief, so the digest of an order does not change.
+- The proofs are SBR-01 to SBR-09 in `ze-factory/domain/work-order/test/stage-brief.spec.ts` and ADWO-116. SBR-08 reads the real documents: a listed path that no file has fails it.
+
 ## The route of a decision issue
 
 - Before the runner builds a decide order, it reads the newest decision marker of the issue (`decideRoute` in `ze-factory/domain/work-order/src/route.ts`).

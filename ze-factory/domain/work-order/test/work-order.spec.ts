@@ -1271,4 +1271,22 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
       { newest: 0, next: 2 },
     ]);
   });
+  it('[ADWO-116] a plan order whose entry file stands in the main clone gets brief.md in the run folder and names it; a plan order whose entry file cannot be read, and a red order, get no brief and the entry line of before (valid, invalid)', async () => {
+    const seeded = bed({ state: 'plan' });
+    seeded.files.texts.set('/main/ai-sdlc/routes/in-plan.md', '# Route: in plan\n');
+    const out = valueOf(await run(prepareOrder(seeded.context, seeded.claimed)));
+    expect(out.kind).toBe('ordered');
+    const brief = seeded.files.texts.get(`${SAMPLE_RUN_DIR}/brief.md`) ?? '';
+    expect(brief).toContain('===== `ai-sdlc/routes/in-plan.md` =====\n\n# Route: in plan\n');
+    expect(seeded.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(
+      `Read \`${SAMPLE_RUN_DIR}/brief.md\` first and follow it from there.`,
+    );
+    for (const state of ['plan', 'red'] as const) {
+      const { b } = await prepare({ state });
+      expect(b.files.texts.has(`${SAMPLE_RUN_DIR}/brief.md`)).toBe(false);
+      expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(
+        `Read \`/main/ai-sdlc/routes/in-${state}.md\` and follow it from there.`,
+      );
+    }
+  });
 });
