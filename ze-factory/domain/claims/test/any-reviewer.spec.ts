@@ -156,14 +156,14 @@ function levelOf(check: LineCheck): string {
 }
 
 describe('same-vendor reviewer at the claims level: unit tests generated from this BDD description: Given an item whose plan, red tests or code was written by one worker in round 1 and by another worker of the same vendor in round 2, and a models policy whose same-vendor reviewer line names that vendor, When checkLine reads the review state with no flag for any reviewer, Then a third worker of the vendor passes with the level same-vendor and not the level waived, each author is still skipped, a policy that names another vendor skips the third worker as before, and the flag for any reviewer keeps the level same-vendor where the policy gives it and waived where it does not', () => {
-  it('[ADCA-105] [regression] a third worker of a vendor that the policy names passes each review state with the level same-vendor (valid)', async () => {
+  it('[ADCA-109] [regression] a third worker of a vendor that the policy names passes each review state with the level same-vendor (valid)', async () => {
     const levels = await Promise.all(
       STAGES.map(async (stage) => levelOf(await checked(stage, THIRD, false, ['Anthropic']))),
     );
     expect(levels).toStrictEqual(['same-vendor', 'same-vendor', 'same-vendor']);
   });
 
-  it('[ADCA-106] the author of round 1 and the author of round 2 are skipped in each review state, also when the policy names their vendor (invalid)', async () => {
+  it('[ADCA-110] the author of round 1 and the author of round 2 are skipped in each review state, also when the policy names their vendor (invalid)', async () => {
     for (const author of [FIRST, SECOND]) {
       const kinds = await Promise.all(
         STAGES.map(async (stage) => (await checked(stage, author, false, ['Anthropic'])).kind),
@@ -172,7 +172,7 @@ describe('same-vendor reviewer at the claims level: unit tests generated from th
     }
   });
 
-  it('[ADCA-107] a policy that names another vendor skips the third worker as before (invalid)', async () => {
+  it('[ADCA-111] a policy that names another vendor skips the third worker as before (invalid)', async () => {
     const kinds = await Promise.all(
       STAGES.map(async (stage) => checked(stage, THIRD, false, ['OpenAI'])),
     );
@@ -186,7 +186,7 @@ describe('same-vendor reviewer at the claims level: unit tests generated from th
     );
   });
 
-  it('[ADCA-108] with the flag for any reviewer the level is same-vendor where the policy names the vendor and waived where it does not (valid)', async () => {
+  it('[ADCA-112] with the flag for any reviewer the level is same-vendor where the policy names the vendor and waived where it does not (valid)', async () => {
     const named = await Promise.all(
       STAGES.map(async (stage) => levelOf(await checked(stage, THIRD, true, ['Anthropic']))),
     );
