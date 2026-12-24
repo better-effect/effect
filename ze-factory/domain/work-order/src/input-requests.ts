@@ -258,9 +258,9 @@ export function answerRequests(
       };
     }
     await ctx.use(context.record({ rounds: round }));
-    const all = await ctx.use(answerAll(context, run, { requests, round }));
-    if (all.kind === 'stopped') return { kind: 'stopped' };
-    const { list, failed, askedList, scratch } = all;
+    const answered = await ctx.use(answerAll(context, run, { requests, round }));
+    if (answered.kind === 'stopped') return { kind: 'stopped' };
+    const { list, failed, askedList, scratch } = answered;
     const written = await ctx.use(
       recover(
         map(writeInputs(context.files, run.order.runDir, list), (refs) => ({

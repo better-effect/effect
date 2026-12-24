@@ -149,10 +149,10 @@ describe('parallel input reads: unit tests generated from this BDD description: 
         issues: [sampleIssue({ number: 12 })],
         pulls: [samplePull(41)],
         groupRuns: {
-          41: FAILED_RUNS.map((run) => ({
-            name: `job ${String(run)}`,
+          41: FAILED_RUNS.map((number) => ({
+            name: `job ${String(number)}`,
             conclusion: 'failure',
-            runId: run,
+            runId: number,
           })),
         },
       },
@@ -160,14 +160,14 @@ describe('parallel input reads: unit tests generated from this BDD description: 
     );
     return {
       ...tracker,
-      failedLog: (run: number) =>
+      failedLog: (number: number) =>
         op<{ errors: TrackerError }>('slow-log')(async (ctx) => {
           probe.active += 1;
           probe.most = Math.max(probe.most, probe.active);
           await ctx.sleep(5);
           probe.active -= 1;
-          await ctx.use(tracker.failedLog(run));
-          return `log of ${String(run)}`;
+          await ctx.use(tracker.failedLog(number));
+          return `log of ${String(number)}`;
         }),
     };
   }
@@ -176,7 +176,7 @@ describe('parallel input reads: unit tests generated from this BDD description: 
     tracker: ReturnType<typeof slowLogs>,
     queue?: QueueState,
   ): Promise<readonly InputFile[]> {
-    const checks = FAILED_RUNS.map((run) => check(`job ${String(run)}`, 'failure', run));
+    const checks = FAILED_RUNS.map((number) => check(`job ${String(number)}`, 'failure', number));
     const snapshot = itemOf({ labels: ['stage:green'], pull: pullOf({ checks }) });
     return valueOf(
       await run(
@@ -202,7 +202,10 @@ describe('parallel input reads: unit tests generated from this BDD description: 
     expect(probe.most).toBeLessThanOrEqual(4);
     const logs = files.filter((f) => f.name.startsWith('failed-logs/'));
     expect(logs.map((f) => [f.name, f.text.trim()])).toStrictEqual(
-      FAILED_RUNS.map((run) => [`failed-logs/${String(run)}.log`, `log of ${String(run)}`]),
+      FAILED_RUNS.map((number) => [
+        `failed-logs/${String(number)}.log`,
+        `log of ${String(number)}`,
+      ]),
     );
   });
 
