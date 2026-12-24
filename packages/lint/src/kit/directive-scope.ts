@@ -152,16 +152,20 @@ const startInOutput = ({ fixes }: Rewrite, fix: Fix): number =>
 const offsetInOutput = ({ fixes }: Rewrite, offset: number): number =>
   offset + shiftOf(fixes.filter(({ range }) => range[1] <= offset));
 
+const isSkippedInsertion = ({ range: [from, to], text }: Fix): boolean =>
+  from === to && text.split(LINE_BREAK).every((line) => SKIPPED_BY_TYPESCRIPT.test(line));
+
 function cutsDirective({ file, fixes, lines }: Rewrite, remark: Remark): boolean {
   const [start, end] = remark.span;
   const isInside = (offset: number): boolean => start < offset && offset < end;
   const governed = governsNextLine(remark) ? governedLine(file.text, lines, remark) : undefined;
-  return fixes.some(
-    ({ range: [from, to] }) =>
-      isInside(from) ||
-      isInside(to) ||
-      (governed !== undefined && end <= from && from < governed[0]),
-  );
+  const isHarmless = (fix: Fix): boolean =>
+    TYPESCRIPT_DIRECTIVE.test(remark.value) && isSkippedInsertion(fix);
+  return fixes.some((fix) => {
+    const [from, to] = fix.range;
+    const isBetween = governed !== undefined && end <= from && from < governed[0];
+    return isInside(from) || isInside(to) || (isBetween && !isHarmless(fix));
+  });
 }
 
 const occurrences = (text: string, part: string): number => text.split(part).length - 1;

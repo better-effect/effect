@@ -1,0 +1,88 @@
+import path from 'node:path';
+import { op, yieldNow } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import {
+  hasTool,
+  installedTarget,
+  rememberAbsent,
+  restoreText,
+  valueOf,
+  writeIfChanged,
+} from '@better-effect/zf-harness-contract/otel';
+import type { OtelSetup, OtelTarget, SetupError } from '@better-effect/zf-harness-contract/otel';
+import {
+  hasGrokBlock,
+  hasTelemetryTable,
+  ownTableHasOtel,
+  withGrokBlock,
+  withoutGrokBlock,
+} from './setup-grok.ts';
+import { GROK_BINARY } from '../binary.ts';
+
+const NAME = 'Grok';
+
+function configFolder(setup: OtelSetup): string {
+  return path.join(setup.paths.home, '.grok');
+}
+
+function configFile(setup: OtelSetup): string {
+  return path.join(configFolder(setup), 'config.toml');
+}
+
+function detect(setup: OtelSetup): Op<boolean> {
+  return hasTool(setup, GROK_BINARY, configFolder(setup));
+}
+
+function check(setup: OtelSetup): Op<void, SetupError> {
+  return op<{ errors: SetupError }>('setup-otel-check-grok')(async () => {
+    const { report } = setup;
+    const file = configFile(setup);
+    await yieldNow();
+    const text = valueOf(setup.system.readText(file)) ?? '';
+    if (hasGrokBlock(text)) report.pass(`${NAME} (${file}, otel block in the config)`);
+    else if (ownTableHasOtel(text))
+      report.pass(`${NAME} (${file}, otel keys in its own [telemetry] table)`);
+    else if (hasTelemetryTable(text))
+      report.fail(`${NAME} (${file} has its own [telemetry] table: set the otel_* keys by hand)`);
+    else report.fail(`${NAME} (${file}: our otel block is missing)`);
+  });
+}
+
+function enable(setup: OtelSetup): Op<void, SetupError> {
+  return op<{ errors: SetupError }>('setup-otel-enable-grok')(async (ctx) => {
+    const { report } = setup;
+    const file = configFile(setup);
+    const current = valueOf(setup.system.readText(file)) ?? '';
+    if (!hasGrokBlock(current) && ownTableHasOtel(current)) {
+      report.pass(`${NAME} (${file}, otel keys in its own [telemetry] table)`);
+      return;
+    }
+    const next = withGrokBlock(current);
+    if (next === undefined) {
+      report.fail(`${NAME} (${file} has its own [telemetry] table: set the otel_* keys by hand)`);
+      return;
+    }
+    await ctx.use(rememberAbsent(setup, file));
+    await ctx.use(writeIfChanged(setup, file, next, `${NAME} telemetry otel_* keys`));
+  });
+}
+
+function disable(setup: OtelSetup): Op<void, SetupError> {
+  return op<{ errors: SetupError }>('setup-otel-disable-grok')(async (ctx) => {
+    const file = configFile(setup);
+    const current = valueOf(setup.system.readText(file));
+    if (current === undefined || !hasGrokBlock(current)) return;
+    await ctx.use(restoreText(setup, file, withoutGrokBlock(current), `removed ${NAME} otel keys`));
+  });
+}
+
+export const grokTarget: OtelTarget = Object.freeze(
+  installedTarget({
+    id: 'grok',
+    displayName: NAME,
+    detect,
+    check,
+    enable,
+    disable,
+  }),
+);

@@ -1,0 +1,107 @@
+import { describe, expect, it } from '@rstest/core';
+import { op, panic, run } from '@better-effect/kernel';
+import type { Op, Result } from '@better-effect/kernel';
+import { serialLock } from '@better-effect/zf-model';
+import { slotRoomPathOf, roomPathOf } from '@better-effect/zf-worktrees';
+import {
+  SAMPLE_MAIN_CLONE,
+  SAMPLE_SLOT,
+  sampleConfig,
+  sampleKnowledge,
+  sampleSlot,
+  sampleState,
+} from '@better-effect/zf-testkit';
+import type { GitSeed } from '@better-effect/zf-testkit';
+import { newMemory } from '../src/loop-context.ts';
+import type { WiringContext } from '../src/loop-context.ts';
+import type { EndReport } from '../src/steps.ts';
+import { endAllRetiringRooms, instanceOf } from '../src/wiring-leftovers.ts';
+import { testDeps, testHeavy } from './support/context.ts';
+
+const MAIN = 'a'.repeat(40);
+const REPORT: EndReport = { exit: 0, endPosted: true, lines: ['stopped'] };
+const ended = (): Op<EndReport> => op('ended')(async () => Promise.resolve(REPORT));
+
+function contextOf(git: GitSeed = {}) {
+  const base = testDeps({
+    git: { remote: { 'origin/main': MAIN }, ...git },
+    state: sampleState({ slots: [sampleSlot()] }),
+    plan: { config: sampleConfig() },
+  });
+  const c: WiringContext = {
+    plan: base.plan,
+    deps: base.deps,
+    core: base.core,
+    tracker: base.tracker,
+    git: base.git,
+    cell: base.cell,
+    knowledge: sampleKnowledge(),
+    lock: serialLock(),
+    heavy: testHeavy(base),
+    memory: newMemory(),
+    commonDir: `${SAMPLE_MAIN_CLONE}/.git`,
+  };
+  const room = slotRoomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, SAMPLE_SLOT);
+  return { c, base, room };
+}
+
+async function valueOf<A, E>(operation: Op<A, E>): Promise<A> {
+  const result: Result<A, unknown> = await run(operation);
+  return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
+}
+
+async function keep(
+  input: ReturnType<typeof contextOf>,
+  path: string,
+  instance: string,
+): Promise<void> {
+  await valueOf(input.base.git.addWorktree({ kind: 'detached', path, commitish: 'origin/main' }));
+  await valueOf(input.base.git.markWorktree(path, 'older-run', instance));
+}
+
+describe('wiring rooms at the end: unit tests generated from this BDD description: Given a director whose workers kept the room of their slot between orders, When the run of the director ends by drain, stop or cap, Then the end report is returned as it is, every idle slot room of this runner is removed with the plain remove and logged as retired, a room with a change is kept and logged with its reason, a room of another runner and a room of a single run are never touched, and a git error while the rooms are listed does not change the end report (ADRE-04)', () => {
+  it('[ADRE-01] an idle slot room of this runner is removed with the plain remove and logged as retired, and the report is the same (valid)', async () => {
+    const t = contextOf();
+    await keep(t, t.room, instanceOf(t.c));
+    const report = await valueOf(endAllRetiringRooms(t.c, ended()));
+    expect(report).toStrictEqual(REPORT);
+    expect(t.base.git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([
+      { method: 'removeWorktree', args: [t.room, false] },
+    ]);
+    expect(t.base.log.events.find((event) => event.event === 'room-retired')?.detail).toStrictEqual(
+      { path: t.room },
+    );
+  });
+
+  it('[ADRE-02] a slot room with a change is kept and logged with its reason (invalid)', async () => {
+    const t = contextOf();
+    const room = t.room;
+    const dirty = contextOf({ statuses: { [room]: [' M AGENTS.md'] } });
+    await keep(dirty, room, instanceOf(dirty.c));
+    await valueOf(endAllRetiringRooms(dirty.c, ended()));
+    expect(dirty.base.git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual(
+      [],
+    );
+    expect(
+      dirty.base.log.events.find((event) => event.event === 'room-kept')?.detail,
+    ).toStrictEqual({ path: room, reason: `the room ${room} holds 1 changed paths` });
+  });
+
+  it('[ADRE-03] a slot room of another runner and the room of a single run are never touched (invalid)', async () => {
+    const t = contextOf();
+    await keep(t, t.room, 'other-instance');
+    const own = roomPathOf(t.c.plan.mainClone, t.c.plan.config.worktreesFolder, 'run-1');
+    await keep(t, own, instanceOf(t.c));
+    await valueOf(endAllRetiringRooms(t.c, ended()));
+    expect(t.base.git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([]);
+    expect(t.base.log.events.filter((event) => event.event.startsWith('room-'))).toStrictEqual([]);
+  });
+
+  it('[ADRE-04] a git error while the worktrees are listed changes nothing and the end report is the same (exceptional)', async () => {
+    const t = contextOf();
+    await keep(t, t.room, instanceOf(t.c));
+    t.base.git.failNext('worktrees', 'fatal: no list');
+    expect(await valueOf(endAllRetiringRooms(t.c, ended()))).toStrictEqual(REPORT);
+    expect(t.base.git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([]);
+  });
+});

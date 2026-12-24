@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../../../../lint/src/catalogue.ts';
 import {
@@ -6,6 +8,22 @@ import {
 } from '../../../../lint/test/support/catalogue-fix-format.ts';
 
 const RULE_NAME = 'strict-boolean-expressions';
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../../../..');
+const LITERAL_OP_NAME = "('name')";
+const RENDERED_PAGES: readonly string[] = [
+  'docs/migration/effect-to-better-effect.md',
+  'docs/rules/lint-rules.md',
+];
+
+const fixOf = (id: string, messageId: string): string | undefined =>
+  rowOf(id)?.messages[messageId]?.fix;
+
+const linesWithLiteralName = (page: string): readonly string[] =>
+  readFileSync(path.join(REPO_ROOT, page), 'utf8')
+    .split('\n')
+    .flatMap((line, index) =>
+      line.includes(LITERAL_OP_NAME) ? [`${page}:${String(index + 1)}`] : [],
+    );
 
 describe('strict-boolean-expressions preset', () => {
   it('[SBP-04] the catalogue row is a built borrowed type-aware row in strict-type-checked only, with a one-action message', () => {
@@ -46,5 +64,27 @@ describe('catalogue fix format: the shipped catalogue', () => {
     );
 
     expect(listed).toEqual([]);
+  });
+
+  it('[FF-31] no fix message of the catalogue shows an op with the literal op name @DL-97', () => {
+    const listed = CATALOGUE.flatMap((row) =>
+      Object.entries(row.messages)
+        .filter(([, message]) => message.fix.includes(LITERAL_OP_NAME))
+        .map(([messageId]) => `${row.id}.${messageId}`),
+    );
+    expect(listed).toStrictEqual([]);
+  });
+
+  it('[FF-32] the migration guide and the rules page show no op with the literal op name @DL-97', () => {
+    expect(RENDERED_PAGES.flatMap(linesWithLiteralName)).toStrictEqual([]);
+  });
+
+  it('[FF-33] the four rewritten fix messages show their descriptive op names @DL-97', () => {
+    const autoOp = fixOf('migrate-combinators', 'autoOp');
+    expect(fixOf('migrate-combinators', 'autoBody')).toContain("op<Spec>('loadUser')");
+    expect(autoOp).toContain("op('rejectOrder')");
+    expect(autoOp).toContain("op('stopOnBadConfig')");
+    expect(fixOf('migrate-gen', 'autoGen')).toContain("op<Spec>('loadUser')");
+    expect(fixOf('migrate-resources', 'autoFinalizer')).toContain("op('registerCleanup')");
   });
 });
