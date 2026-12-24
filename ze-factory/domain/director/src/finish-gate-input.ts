@@ -39,6 +39,7 @@ export function gateInputOf(
     mainClone: d.mainClone,
     runDir: held.run.runDir,
     round: held.run.gateRounds + 1,
+    roundsLeft: d.rounds.gateRounds - held.run.gateRounds,
     expectedRedFailures: result.expectedRedFailures === true,
     ...(d.localGates?.[state] === undefined ? {} : { localGates: d.localGates[state] }),
     repository: d.repository,

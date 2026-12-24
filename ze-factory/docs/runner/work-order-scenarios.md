@@ -38,6 +38,11 @@ The text of the work order is in [work-order.md](work-order.md). Kind: V is a va
 | reports       | code review with no frozen commit or a bad sha          | I    | `frozenDiffInput`                  | the file says why, no git call                                  | ADFD-03, ADFD-04  |
 | reports       | frozen commit or branch not local, or a git read fails  | X    | `frozenDiffInput`                  | the file says which commit is missing or why                    | ADFD-05, ADFD-06  |
 | rules         | review or read order says who runs commands             | V    | `REVIEW_TEST_RULE`                 | the director runs every command, no `check-result`              | ORK-05, ORK-06    |
+| rules         | an order of every kind says how to write the result     | V    | `RESULT_RULE`                      | one write of `result.json`, no temporary file, no rename        | ORK-05, ADWX-50   |
+| brief         | plan or plan review order with its entry file           | V    | `briefOf`, `writeOrder`            | `brief.md` holds the entry and its documents                    | SBR-02, ADWO-116  |
+| brief         | a document does not fit or cannot be read               | X    | `briefTextOf`                      | named and left out, the brief stays under the cap               | SBR-03, SBR-05    |
+| brief         | entry file missing, unreadable or with no list          | I    | `briefOf`, `briefPathsOf`          | no brief, the order of before                                   | SBR-04, SBR-05    |
+| brief         | a listed path that no file of the repository has        | X    | `BRIEF_PARTS`                      | the test on the real documents fails                            | SBR-08            |
 | requests      | `run-tests` with specs, `at`, `base` or `patch`         | V    | `gatherRun`, `runTreeOf`           | `test-report-r<n>.md` and the logs                              | ADRR-01, ADRR-14  |
 | requests      | `run-target` of an existing project                     | V    | `runTarget`                        | `target-runs/r<n>-<k>-<project>-<target>.log`                   | ADRR-07           |
 | requests      | path, commit, target or project that is not allowed     | I    | `runRequestProblemsOf`             | refused at the intake, follow-up with the allowed text          | RRU-02..RRU-06    |

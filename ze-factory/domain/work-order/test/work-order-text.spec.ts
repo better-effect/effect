@@ -41,7 +41,7 @@ function orderWith(patch: Parameters<typeof sampleOrder>[0] = {}): string {
   );
 }
 
-describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on, and an order of a code stage tells the model to edit the files of the worktree and to send change with base and message with no patch (ADWX-70, ADWX-71), and its gate follow-up names the edit exit (ADWX-72), and the change line says that a new package needs no lockfile edit and no sync from the model and that a new external dependency is refused (ADWX-73)', () => {
+describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on, and an order of a code stage tells the model to edit the files of the worktree and to send change with base and message with no patch (ADWX-70, ADWX-71), and its gate follow-up names the edit exit (ADWX-72), and the change line says that a new package needs no lockfile edit and no sync from the model and that a new external dependency is refused (ADWX-73), and an order with a merge in progress tells the model to resolve the markers in the listed files with no git command (ADWX-74)', () => {
   it('[ADWX-01] the six headings stand in the order of the template', () => {
     const text = orderWith();
     const at = HEADINGS.map((heading) => text.indexOf(heading));
@@ -225,18 +225,39 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).not.toContain('Take the side of main');
   });
 
-  it('[ADWX-40] a worktree that is behind main after a refused catch-up says how far, and a write order is told that this is no conflict and not to merge main itself (exceptional)', () => {
+  it('[ADWX-40] a worktree that is behind main after a refused catch-up says how far, and a write order is told that the director merges, that it runs no git command and that conflicts come as markers in the files (exceptional)', () => {
     const tree = sampleOrder().worktree;
     const worktree = tree === null ? null : { ...tree, behindMain: 2 };
     const write = orderWith({ worktree, allowedEffects: ['push'] });
     expect(write).toContain(
-      'Your worktree is 2 commits behind origin/main. The agent-director only fast-forwards it, and a branch with commits of its own is not moved, so this is no sign of a conflict. Do not merge main yourself: a commit or a merge that you make moves the head, and the agent-director ends the run. The gate main-merge checks that your head merges with main, and it names each conflict in a follow-up.',
+      'Your worktree is 2 commits behind origin/main. The agent-director merges origin/main into the worktree before a run, and this time it did not. You run no git command, so do not try to merge. The gate main-merge checks that your head merges with main. On a conflict the agent-director starts the merge in your worktree, and the follow-up lists the files that hold conflict markers. You resolve them by editing the files.',
     );
     expect(write).not.toContain('Merge origin/main and resolve');
     expect(write).not.toContain('could not merge main into it');
     const review = orderWith({ worktree, allowedEffects: [] });
     expect(review).toContain('The worktree is 2 commits behind origin/main.');
-    expect(review).not.toContain('Do not merge main');
+    expect(review).not.toContain('do not try to merge');
+  });
+
+  it('[ADWX-74] an order with the input of a merge in progress names the file, says that the conflicts are markers in the listed files and that the model resolves them by editing, and tells no git command (valid) [regression]', () => {
+    const tree = sampleOrder().worktree;
+    const worktree = tree === null ? null : { ...tree, behindMain: 2 };
+    const text = orderWith({
+      worktree,
+      allowedEffects: ['push'],
+      inputs: [
+        {
+          name: 'merge-in-progress.md',
+          path: 'inputs/merge-in-progress.md',
+          what: 'The merge.',
+        },
+      ],
+    });
+    expect(text).toContain(
+      'The agent-director merged origin/main into your worktree and did not conclude the merge. Read `inputs/merge-in-progress.md` first. The conflicts are in the worktree as markers in the files that it lists. Resolve them by editing the files, and remove every marker. You run no git command. Then send `change`: the agent-director concludes the merge commit.',
+    );
+    expect(text).not.toContain('commits behind origin/main');
+    expect(text).not.toContain('git merge');
   });
 
   it('[ADWX-41] a worktree that is not behind main adds no line, whether the count is 0 or missing (valid)', () => {
@@ -602,35 +623,31 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
   });
 
-  it('[ADWX-50] the answer part gives the check command with the main clone and the run folder of the order, and says what it does not check (valid)', () => {
+  it('[ADWX-50] [regression] the answer part tells the model to write the result file of the order in one write as its last action, with no temporary file and no rename, before the list of fields (valid)', () => {
     const order = sampleOrder();
     const text = orderWith({});
     const part = text.slice(text.indexOf('## How you answer'));
     expect(part).toContain(
-      `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good.`,
+      `Write \`${order.resultFile}\` with one write of the whole text, as your last action, then end your turn. The schema is \`${order.resultSchema}\`.`,
     );
     expect(part).toContain(
-      'It does not check marker fields, targets, the push or the gates: the agent-director does.',
+      'Write no `result.json.tmp` and rename no file: you run no command, and the agent-director reads the result only after your turn ends.',
     );
-    expect(part).toContain(
-      'When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check',
-    );
-    expect(part).toContain('This is no reason to end as blocked.');
-    expect(part.indexOf('check-result')).toBeLessThan(part.indexOf('- `version` 1'));
+    expect(part).not.toContain('rename it to');
+    expect(part.indexOf('with one write')).toBeLessThan(part.indexOf('- `version` 1'));
   });
 
-  it('[ADWX-51] the answer part lists the requests run-tests and run-target; a review or read order has no check-result command in its answer part and a write order keeps it (valid, invalid)', () => {
+  it('[ADWX-51] the answer part lists the requests run-tests and run-target; an order of every kind has no check-result command in its answer part and says that the intake checks the file (valid, invalid)', () => {
     const write = orderWith({});
     const part = write.slice(write.indexOf('## How you answer'));
     expect(part).toContain('`run-tests` with `specs`');
     expect(part).toContain('`run-target` with `target`');
-    for (const patch of [{ worktree: null }, { allowedEffects: ['comment'] }] as const) {
+    for (const patch of [{}, { worktree: null }, { allowedEffects: ['comment'] }] as const) {
       const text = orderWith(patch);
       const answer = text.slice(text.indexOf('## How you answer'));
       expect(answer).not.toContain('check-result');
       expect(answer).toContain('checks the file at the intake');
     }
-    expect(part).toContain('check-result');
   });
 
   it('[ADWX-52] an order with a test report input tells the model to read it and to ask the director for other runs (valid)', () => {

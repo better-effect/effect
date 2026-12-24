@@ -173,6 +173,7 @@ export function makeAhead(deps: AheadDeps, input: AheadMakeInput): Op<AheadMade,
         instance: input.instance,
         scratch: false,
         record: () => valueOp(undefined),
+        conflicts: 'refuse',
       }),
     );
     if (made.kind === 'none') return { kind: 'skipped', why: 'no worktree is needed' };

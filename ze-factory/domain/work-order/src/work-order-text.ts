@@ -1,11 +1,14 @@
-import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
+import { workflowCheck, isWorkflow, STAGES, WORKFLOWS } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
+import { BRANCH_FILE } from './branch-inputs.ts';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
 import { BODY_MAX } from './result-files.ts';
 import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
-import { PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
+import { MERGE_FILE, PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
 import { DATA_RULE, orderKindOf } from './order-rules.ts';
+import type { OrderKind } from './order-rules.ts';
+import type { Brief } from './stage-brief.ts';
 import { TEST_REPORT_FILE } from './test-report.ts';
 import { threadLines } from './thread-lines.ts';
 
@@ -71,6 +74,22 @@ function measured(order: WorkOrder): OrderInput | undefined {
   return order.inputs.find((item) => item.name === MEASURE_INDEX);
 }
 
+function baseLines(order: WorkOrder): readonly string[] {
+  if (order.state !== 'plan') return [];
+  const index = measured(order);
+  const branch = order.inputs.find((item) => item.name === BRANCH_FILE);
+  const places = [
+    ...(index === undefined
+      ? []
+      : [`the first paragraph of \`${index.path}\` ("The commit of \`origin/main\` is")`]),
+    ...(branch === undefined ? [] : [`the line \`origin/main:\` of \`${branch.path}\``]),
+  ];
+  if (places.length === 0) return [];
+  return [
+    `The \`Base:\` line of a plan holds the full sha of \`origin/main\`. Take it from ${places.join(', or when that names no sha from ')}. Search no other file for it, and ask for no scratch worktree to learn it.`,
+  ];
+}
+
 function resumedLines(order: WorkOrder): readonly string[] {
   const found = order.inputs.find((item) => item.name === RESUMED_FILE);
   return found === undefined
@@ -99,12 +118,18 @@ function pullLines(order: WorkOrder): readonly string[] {
 }
 
 function behindLines(order: WorkOrder): readonly string[] {
+  const merge = order.inputs.find((item) => item.name === MERGE_FILE);
+  if (merge !== undefined) {
+    return [
+      `The agent-director merged origin/main into your worktree and did not conclude the merge. Read \`${merge.path}\` first. The conflicts are in the worktree as markers in the files that it lists. Resolve them by editing the files, and remove every marker. You run no git command. Then send \`change\`: the agent-director concludes the merge commit.`,
+    ];
+  }
   const behind = order.worktree?.behindMain ?? 0;
   if (behind <= 0) return [];
   const commits = `${String(behind)} commits behind origin/main`;
   return order.allowedEffects.includes('push')
     ? [
-        `Your worktree is ${commits}. The agent-director only fast-forwards it, and a branch with commits of its own is not moved, so this is no sign of a conflict. Do not merge main yourself: a commit or a merge that you make moves the head, and the agent-director ends the run. The gate main-merge checks that your head merges with main, and it names each conflict in a follow-up.`,
+        `Your worktree is ${commits}. The agent-director merges origin/main into the worktree before a run, and this time it did not. You run no git command, so do not try to merge. The gate main-merge checks that your head merges with main. On a conflict the agent-director starts the merge in your worktree, and the follow-up lists the files that hold conflict markers. You resolve them by editing the files.`,
       ]
     : [`The worktree is ${commits}.`];
 }
@@ -250,14 +275,9 @@ function measureLines(order: WorkOrder): readonly string[] {
   ];
 }
 
-function checkLines(order: WorkOrder): readonly string[] {
-  if (orderKindOf(order) !== 'write') {
-    return [
-      'The agent-director checks the file at the intake: it prints each schema problem and each effect rule problem back to you in a follow-up. Run no command to check it.',
-    ];
-  }
+function checkLines(): readonly string[] {
   return [
-    `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good. It does not check marker fields, targets, the push or the gates: the agent-director does. When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check: the agent-director checks the result at the intake and sends each problem back. This is no reason to end as blocked.`,
+    'Write no `result.json.tmp` and rename no file: you run no command, and the agent-director reads the result only after your turn ends. Run no command to check the file. The agent-director checks the file at the intake: it prints each schema problem and each effect rule problem back to you in a follow-up.',
   ];
 }
 
@@ -272,16 +292,45 @@ function changeLines(order: WorkOrder): readonly string[] {
   ];
 }
 
-function answerLines(order: WorkOrder): readonly string[] {
+const EVIDENCE_EFFECTS: readonly string[] = Object.freeze([
+  'swap-state-label',
+  'push',
+  'close-issue',
+  'queue-pr',
+  'enqueue-pr',
+]);
+const EVIDENCE_OF: Readonly<Record<OrderKind, string>> = Object.freeze({
+  read: 'name each input file and each report of the director that you read, and what each showed',
+  review:
+    'name what you compared with what, each report of the director that you read, and what each showed',
+  write:
+    'name the commit that the director confirmed, the gates that its follow-up reported, and each report that you read',
+});
+
+function verificationLines(order: WorkOrder): readonly string[] {
+  if (order.workflow === undefined || !isWorkflow(order.workflow.name)) return [];
+  const kinds = EVIDENCE_EFFECTS.filter((kind) =>
+    order.allowedEffects.some((allowed) => allowed === kind),
+  );
+  if (kinds.length === 0) return [];
+  const named = kinds.map((kind) => `\`${kind}\``).join(', ');
+  const { proof } = WORKFLOWS[order.workflow.name];
+  return [
+    `- \`verification\`: one text of 1 to 2000 characters at the top level of the file, next to \`summary\`. A result that holds one of these effects needs it: ${named}. The agent-director refuses such a result when \`verification\` is missing or empty, with the words "Describe the evidence in verification". The check accepts any text that is not empty. Write the evidence that you checked: ${EVIDENCE_OF[orderKindOf(order)]}. For the kind of work ${order.workflow.name}: ${proof} Never write that a test passed when no report shows it. A result with none of these effects needs no \`verification\`.`,
+  ];
+}
+
+function answerLines(order: WorkOrder, brief: Brief | undefined): readonly string[] {
   const lines = [
     '## How you answer',
     '',
-    `Write \`${order.runDir}/result.json.tmp\`, rename it to \`${order.resultFile}\`, then end your turn. The schema is \`${order.resultSchema}\`.`,
-    ...checkLines(order),
+    `Write \`${order.resultFile}\` with one write of the whole text, as your last action, then end your turn. The schema is \`${order.resultSchema}\`.`,
+    ...checkLines(),
     '',
     `- \`version\` 1, \`runId\` \`${order.runId}\`.`,
     '- `outcome` with `releaseReason`: `completed` with `done`; `handed-off` with `handoff` or `waiting`; `blocked` with `blocked`; `failed` with `stopped`; `paused` and `needs-input` with none.',
     '- `step`: the responsibility file that you worked in last, without `.md`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.',
+    ...verificationLines(order),
     `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. Never \`claim\`, \`released\` or \`trace\`.`,
     ...commentLines(order),
     ...swapLines(order),
@@ -292,6 +341,11 @@ function answerLines(order: WorkOrder): readonly string[] {
     `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\` or \`build\`) and \`project\` (an Nx project name). The agent-director runs each spec or target and answers with a follow-up that names the report files. At most ${String(order.limits.inputRounds)} rounds in this run.`,
     '- `trace.read`: each process file that you read, in order, as a path relative to the main clone, for example `ai-sdlc/routes/in-red.md`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with `..` is refused. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
   ];
+  if (brief !== undefined) {
+    lines.push(
+      '- A document of the brief counts as read at its own path. List it in `trace.read` by that path, and do not list the brief.',
+    );
+  }
   if (order.state !== 'decide') {
     lines.push(
       '- A `needs-input` result holds no effect: the agent-director refuses it. Keep each effect for the result that you write after the inputs come.',
@@ -311,7 +365,17 @@ function answerLines(order: WorkOrder): readonly string[] {
   return lines;
 }
 
-export function renderOrder(order: WorkOrder): string {
+function entryLines(order: WorkOrder, brief: Brief | undefined): readonly string[] {
+  if (brief === undefined) {
+    return [`Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`];
+  }
+  const more = brief.holds.length - 1;
+  return [
+    `Read \`${brief.path}\` first and follow it from there. It holds the entry file \`${order.entry.path}\` and ${String(more)} more process documents of this state, each one whole, as the main clone has it at \`${order.mainSha}\`. Do not open a document that the brief holds. Open another process file in the main clone only when a step sends you to it and your case needs it.`,
+  ];
+}
+
+export function renderOrder(order: WorkOrder, brief?: Brief): string {
   const sections: (readonly string[])[] = [
     [`# Work order ${order.runId}`, ''],
     whoLines(order),
@@ -325,7 +389,7 @@ export function renderOrder(order: WorkOrder): string {
               order.state,
             ).join(', ')}`,
             workflowCheck(order.workflow.name, order.state, order.workflow.expedited),
-            'For a handoff, push, close or merge include verification, a short description of the evidence you checked. Never invent passing tests.',
+            'For a handoff, push, close or merge include the field `verification` in the result file, a short description of the evidence you checked: "How you answer" says what it must hold. Never invent passing tests.',
             ...(STAGES[order.state]?.code === true
               ? [
                   'For code changes edit the files of the worktree with your file tools. Then return the outcome `needs-input` with effects [] and a `change` object instead of requests. Set `change.base` to the head that this order names and `change.message` to one commit subject. Send no patch. The director stages every changed file of the worktree, commits it and runs the gates. It reports the gates in a follow-up. Only then return the normal push and review effects using the confirmed commit.',
@@ -334,8 +398,9 @@ export function renderOrder(order: WorkOrder): string {
           ]
         : []),
       '',
-      `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,
+      ...entryLines(order, brief),
       `The agent-director chose this route line from the data of the tracker: ${oneLine(order.entry.line)}. Start at the entry file.`,
+      ...baseLines(order),
       '',
       ...factLines(order),
     ],
@@ -349,7 +414,7 @@ export function renderOrder(order: WorkOrder): string {
       ...measureLines(order),
     ],
     ['', '## Rules', '', ...order.rules.map((rule, at) => `${String(at + 1)}. ${rule}`)],
-    ['', ...answerLines(order)],
+    ['', ...answerLines(order, brief)],
   ];
   return `${sections.flat().join('\n')}\n`;
 }

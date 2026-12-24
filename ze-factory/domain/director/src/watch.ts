@@ -30,6 +30,7 @@ export interface WatchInput {
   readonly agent: AgentView;
   readonly screen: string | undefined;
   readonly result: ResultState;
+  readonly resultStamp?: string;
   readonly telemetry: TelemetryRow | 'no-data';
   readonly head: string | undefined;
   readonly runFolderChangedAt: number | undefined;
@@ -58,6 +59,8 @@ export interface WatchMemory {
   readonly monoAt?: number | undefined;
   readonly missedTicks: number;
   readonly transcriptLines: number | undefined;
+  readonly resultStamp?: string | undefined;
+  readonly resultSteady?: boolean;
 }
 export type WatchDecision =
   | { readonly kind: 'skip' }
@@ -141,11 +144,21 @@ function withProgress(memory: WatchMemory, input: WatchInput): WatchMemory {
   };
 }
 
+function withResult(memory: WatchMemory, input: WatchInput): WatchMemory {
+  const stamp = input.result === 'unreadable' ? input.resultStamp : undefined;
+  return {
+    ...memory,
+    resultStamp: stamp,
+    resultSteady: stamp !== undefined && stamp === memory.resultStamp,
+  };
+}
+
 export function nextMemory(memory: WatchMemory, input: WatchInput): WatchMemory {
   if (input.agent.kind === 'no-answer') {
     return { ...memory, missedTicks: memory.missedTicks + 1 };
   }
-  return withProgress(withStatus(withScreen({ ...memory, missedTicks: 0 }, input), input), input);
+  const seen = withResult({ ...memory, missedTicks: 0 }, input);
+  return withProgress(withStatus(withScreen(seen, input), input), input);
 }
 
 export function summaryOf(run: RunView, status: string, now: number): string {
@@ -153,8 +166,10 @@ export function summaryOf(run: RunView, status: string, now: number): string {
   return `#${String(run.issue)} ${run.state} ${status} ${String(minutes)}m`;
 }
 
-function wrote(input: WatchInput): boolean {
-  return input.result === 'this-run' || input.result === 'unreadable';
+function wrote(input: WatchInput, memory: WatchMemory): boolean {
+  return (
+    input.result === 'this-run' || (input.result === 'unreadable' && memory.resultSteady === true)
+  );
 }
 
 function stuck(cause: StuckReason, memory: WatchMemory): Observed {
@@ -162,7 +177,7 @@ function stuck(cause: StuckReason, memory: WatchMemory): Observed {
 }
 
 function idleObserved(run: RunView, input: WatchInput, memory: WatchMemory): Observed | undefined {
-  if (wrote(input)) {
+  if (wrote(input, memory)) {
     return { decision: { kind: 'turn-ended' }, memory };
   }
   const waited = input.now - Math.max(memory.statusSince, run.promptSentAt) >= IDLE_GRACE_MS;
@@ -227,7 +242,7 @@ function errorObserved(input: WatchInput, memory: WatchMemory): Observed {
   const { telemetry } = input;
   const known = telemetry === 'no-data' ? undefined : providerObserved(telemetry, memory);
   if (known !== undefined) return known;
-  if (wrote(input)) {
+  if (wrote(input, memory)) {
     return { decision: { kind: 'turn-ended' }, memory };
   }
   return {
@@ -263,7 +278,7 @@ function statusObserved(
     case 'error':
       return errorObserved(input, memory);
     case 'unknown':
-      if (wrote(input)) {
+      if (wrote(input, memory)) {
         return { decision: { kind: 'turn-ended' }, memory };
       }
       return input.now - memory.statusSince > limits.silence

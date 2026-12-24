@@ -21,13 +21,27 @@ export {
   tsconfigPath,
 } from './sync-repair.ts';
 export { SCRATCH_SUBFOLDER, scratchPlan, scratchRootOf, worktreePlan } from './worktree-plan.ts';
-export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
+export type { PullHead, WorktreeFacts, WorktreeMade, WorktreePlan } from './worktree-plan.ts';
 export { factsReadOf } from './facts-read.ts';
 export type { FactsRead } from './facts-read.ts';
 export { shaBaseOf, shaOfBase } from './scratch-base.ts';
 export type { ScratchBase, ShaBase } from './scratch-base.ts';
 export { catchUpOf, makeWorktree, readWorktreeFacts, takenNamesOf } from './worktree.ts';
 export type { CaughtUp } from './worktree.ts';
+export {
+  MERGE_FILE,
+  MERGE_MARK,
+  MERGE_WHAT,
+  hasConflictMarkers,
+  markersText,
+  mergeBase,
+  mergeMessageOf,
+  mergeNoteText,
+  openMergeOf,
+  stageOpenMerge,
+  unmergedOf,
+} from './merge-base.ts';
+export type { BaseMerge, ConflictRule, MergeReads, MergeStaged, OpenMerge } from './merge-base.ts';
 export {
   AHEAD_FILE,
   AHEAD_ROWS,
@@ -61,6 +75,7 @@ export {
   inspectWork,
   holdsWork,
   remoteIssueBranches,
+  resumedAfterMerges,
 } from './leftover.ts';
 export { workIgnored } from './ignored.ts';
 export type { LeftoverScope, WorkRead } from './leftover.ts';

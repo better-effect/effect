@@ -1,14 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES, STOP_CAUSE, attempt } from '@better-effect/zf-model';
-import type {
-  ResultEffect,
-  ResultFile,
-  WorkOrder,
-  WorkState,
-  StateError,
-} from '@better-effect/zf-model';
+import { RUN_FILES, STOP_CAUSE, attempt, isoOf } from '@better-effect/zf-model';
+import type { ResultEffect, ResultFile, WorkOrder, StateError } from '@better-effect/zf-model';
 import { endingOf, roundOrFail, runnerFileOf } from './finish-common.ts';
 import { ENDING_FILE, storedEndingOf } from './finish-close-ending.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -17,8 +11,14 @@ import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
 import { isWorkOrder, decodeResult, problemsText, readResult } from '@better-effect/zf-work-order';
 import { checkSequence } from '@better-effect/zf-effects';
+import {
+  ACCEPTED_FACTS_FILE,
+  ACCEPTED_RESULT_FILE,
+  HEAD_UNKNOWN,
+  acceptedFactsText,
+} from '@better-effect/zf-claims';
 
-export const ACCEPTED_FILE = 'result-accepted.json';
+export const ACCEPTED_FILE = ACCEPTED_RESULT_FILE;
 
 export type Intake =
   | { readonly kind: 'result'; readonly result: ResultFile }
@@ -95,14 +95,38 @@ function directEnding(r: FinishRequest): Intake {
   };
 }
 
+function acceptedFacts(d: FinishDeps, held: Held, stageLabel: string): Op<string> {
+  return op('accepted-facts')(async (ctx) => {
+    const worktree = held.run.worktree?.path;
+    const read = worktree === undefined ? undefined : await ctx.use(attempt(d.git.head(worktree)));
+    const head = read?.kind === 'ok' ? read.value : HEAD_UNKNOWN;
+    return acceptedFactsText({
+      runId: held.run.runId,
+      issue: held.run.issue,
+      state: held.run.state,
+      agentId: held.slot.agentId,
+      model: held.slot.model,
+      at: isoOf(d.clock.now()),
+      head: read === undefined ? null : head,
+      stageLabel,
+    });
+  });
+}
+
 function checked(
   d: FinishDeps,
   held: Held,
   result: ResultFile,
-  state: WorkState,
+  order: WorkOrder,
 ): Op<Intake, StateError> {
   return op<{ errors: StateError }>('intake-checked')(async (ctx) => {
-    const problems = checkSequence(result.effects, d.table, result, state, held.run.effectsDone);
+    const problems = checkSequence(
+      result.effects,
+      d.table,
+      result,
+      order.state,
+      held.run.effectsDone,
+    );
     if (problems.length > 0) {
       const step = await ctx.use(
         roundOrFail(d, held.slot.slot, held.run, {
@@ -116,6 +140,8 @@ function checked(
       return step;
     }
     await ctx.use(d.files.write(held.run.runDir, ACCEPTED_FILE, JSON.stringify(result)));
+    const facts = await ctx.use(acceptedFacts(d, held, order.facts.stageLabel));
+    await ctx.use(d.files.write(held.run.runDir, ACCEPTED_FACTS_FILE, facts));
     return { kind: 'result', result };
   });
 }
@@ -149,7 +175,7 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
     }
     if (read.kind === 'ok') {
       const result = await ctx.use(quorumIntake(d, held, order, read.result));
-      return ctx.use(checked(d, held, result, order.state));
+      return ctx.use(checked(d, held, result, order));
     }
     const step = await ctx.use(
       roundOrFail(d, held.slot.slot, held.run, {

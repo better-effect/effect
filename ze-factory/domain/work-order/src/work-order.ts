@@ -17,6 +17,7 @@ import type { PrepareContext } from './order-build.ts';
 import { RESUMED_FILE, RESUMED_WHAT } from '@better-effect/zf-worktrees';
 import { failed } from './prepared.ts';
 import type { Prepared } from './prepared.ts';
+import { mergeFile } from './tree-facts.ts';
 import { treeOf } from './tree-prepare.ts';
 import type { Collect, Tree } from './tree-prepare.ts';
 import { routeInputOf, routeOf } from './route.ts';
@@ -29,6 +30,7 @@ import { orderProblems } from './work-order-schema.ts';
 import { prepareFaultFile } from './prepare-fault.ts';
 import { snapshotOf } from './order-snapshot.ts';
 import { writeOrder } from './order-write.ts';
+import { briefOf } from './stage-brief.ts';
 
 export { orderOf } from './order-build.ts';
 export { followUpOf, nextFollowUpIndex, writeFollowUp, writeOrder } from './order-write.ts';
@@ -166,6 +168,11 @@ function collectOf(context: PrepareContext, input: Collecting): Collect {
   });
 }
 
+function mergeFiles(tree: Finish['tree']): readonly InputFile[] {
+  const merged = tree.worktree?.merged;
+  return merged?.state === 'open' ? [mergeFile(merged)] : [];
+}
+
 function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError> {
   const { claimed, tree } = input;
   const record = tree.worktree?.record;
@@ -173,7 +180,8 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
   return op<{ errors: StateError }>('order-inputs')(async (ctx) => {
     const list = tree.collected ?? (await ctx.use(collectOf(context, input)));
     const resumed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
-    const listed = tree.fault === undefined ? resumed : [prepareFaultFile(tree.fault), ...resumed];
+    const faulted = tree.fault === undefined ? resumed : [prepareFaultFile(tree.fault), ...resumed];
+    const listed = [...mergeFiles(tree), ...faulted];
     const written = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, listed)));
     if (!written.ok) {
       return { kind: 'end', end: failed('run-folder-unwritable', written.detail, record) };
@@ -210,7 +218,8 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     const problems = orderProblems(order);
     if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
-    const stored = await ctx.use(unwritable(writeOrder(context.files, order)));
+    const brief = await ctx.use(briefOf(context.git, order, context.layout.folder));
+    const stored = await ctx.use(unwritable(writeOrder(context.files, order, brief)));
     if (!stored.ok) return failed('run-folder-unwritable', stored.detail, worktree?.record);
     return {
       kind: 'ordered',

@@ -22,6 +22,7 @@ function workerOfPlan(slot: SlotPlan, plan: StartPlan): Worker {
     vendor: slot.vendor,
     states: allowed === undefined ? own : own.filter((state) => allowed.includes(state)),
     sameVendorAllowed: plan.vendorPolicy.unknownAuthorsAllowed === true,
+    sameVendorReviewers: plan.vendorPolicy.sameVendorReviewers,
     vendorRules: plan.vendorPolicy.vendors ?? [],
   };
 }

@@ -17,6 +17,8 @@ import type { Claimed } from '@better-effect/zf-claims';
 import type { SendOutcome } from '@better-effect/zf-sessions';
 import { ownershipNow, ownershipOf } from './loop-owner.ts';
 import type { FinishRequest, FinishResult, OrderOutcome } from './steps.ts';
+import { activateAdopted, dropAdopted } from './adopted-finish.ts';
+import { openMergeOf } from '@better-effect/zf-worktrees';
 
 const MAX_CAUSE = 120;
 
@@ -193,6 +195,62 @@ function needsInput(
   });
 }
 
+function staleOf(result: FinishResult): readonly string[] {
+  if (result.kind !== 'follow-up' || result.followUp.kind === 'nudge') return [];
+  const { file, round } = result.followUp;
+  return [file.slice(file.lastIndexOf('/') + 1), `result-${String(round - 1)}.json`];
+}
+
+function sessionInstead(
+  context: LoopContext,
+  memory: LoopMemory,
+  slot: string,
+  result: FinishResult,
+): Op<boolean, StateError> {
+  return op<{ errors: StateError }>('slot-session-instead')(async (task) => {
+    const run = recordOf(context, slot)?.run;
+    if (run?.promptSentAt !== null) return false;
+    const { files, log } = context.deps;
+    const tree = run.worktree?.path;
+    const merge = tree === undefined ? undefined : await task.use(openMergeOf(context.git, tree));
+    const dropped = await task.use(
+      dropAdopted(
+        { files: files.runs, log },
+        {
+          slot,
+          runId: run.runId,
+          runDir: run.runDir,
+          issue: run.issue,
+          state: run.state,
+          released: run.finish.released,
+          merging: merge !== undefined,
+          stale: staleOf(result),
+        },
+      ),
+    );
+    if (dropped.kind === 'not-adopted') return false;
+    if (dropped.kind === 'end') {
+      await task.use(
+        finishSlot(context, memory, slot, {
+          from: 'release',
+          outcome: 'failed',
+          cause: dropped.cause,
+        }),
+      );
+      return true;
+    }
+    await task.use(
+      patchSlot(context.cell, slot, (record) => ({
+        ...record,
+        phase: 'ordered',
+        run: record.run === null ? null : { ...record.run, gateRounds: 0, intakeRounds: 0 },
+      })),
+    );
+    if (memory.signal.kind === 'none') await task.use(sendFirst(context, memory, slot));
+    return true;
+  });
+}
+
 export function routeFinish(
   context: LoopContext,
   memory: LoopMemory,
@@ -209,9 +267,11 @@ export function routeFinish(
         await task.use(endUsed(context, memory, slot));
         return;
       case 'follow-up':
+        if (await task.use(sessionInstead(context, memory, slot, result))) return;
         await task.use(sendFollow(context, memory, slot, result.followUp));
         return;
       case 'needs-input':
+        if (await task.use(sessionInstead(context, memory, slot, result))) return;
         await task.use(needsInput(context, memory, slot, result));
         return;
       case 'continued':
@@ -244,10 +304,12 @@ function ordered(
   result: Extract<OrderOutcome, { kind: 'ordered' }>,
 ): Step {
   return op<{ errors: StateError }>('slot-ordered')(async (task) => {
+    const { files, log } = context.deps;
+    const adopted = await task.use(activateAdopted({ files: files.runs, log }, claimed));
     await task.use(
       patchSlot(context.cell, claimed.slot, (record) => ({
         ...record,
-        phase: 'ordered',
+        phase: adopted ? 'finishing' : 'ordered',
         run:
           record.run === null
             ? null
@@ -262,6 +324,12 @@ function ordered(
     );
     const beat = memory.beats.get(claimed.slot);
     if (beat !== undefined) await task.use(settle(beat.beatNow()));
+    if (adopted) {
+      if (memory.signal.kind !== 'now') {
+        await task.use(finishSlot(context, memory, claimed.slot, { from: 'result' }));
+      }
+      return;
+    }
     if (memory.signal.kind === 'none') await task.use(sendFirst(context, memory, claimed.slot));
   });
 }

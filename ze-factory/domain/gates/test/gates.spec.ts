@@ -132,7 +132,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       gate: 'remote-moved',
       findings: [
         {
-          what: `The branch issue-3570 moved on the remote by 2 commits since your head ${FAKE_SHA.slice(0, 7)}. 1 of them are commits of other people: deadbee. Keep their work. Run git -C ${WORKTREE} merge --no-edit origin/issue-3570, then write the result again.`,
+          what: `The branch issue-3570 moved on the remote by 2 commits since your head ${FAKE_SHA.slice(0, 7)}. 1 of them are commits of other people: deadbee. Keep their work. The agent-director merged origin/issue-3570 into your worktree and did not commit it. You run no git command. Write the result again with \`change\`, the base ${FAKE_SHA} and no \`patch\`: the agent-director then concludes the merge commit.`,
           logs: [],
           exit: undefined,
         },
@@ -140,7 +140,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     });
   });
 
-  it('[GAT-06] a remote that moved and conflicts is a follow-up that names the files, with no merge and no abort call in the worktree (invalid)', async () => {
+  it('[GAT-06] a remote that moved and conflicts is a follow-up that names the files: the director starts the merge in the worktree, with no commit and no abort call (invalid)', async () => {
     const { result, s } = await gate({
       git: {
         ...movedBy(1),
@@ -158,22 +158,27 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       gate: 'remote-moved',
       findings: [
         {
-          what: `The branch issue-3570 moved on the remote by 1 commit since your head ${FAKE_SHA.slice(0, 7)}. The merge conflicts in: a.ts, b.ts. Merge it in your worktree and resolve each file.`,
+          what: `The branch issue-3570 moved on the remote by 1 commit since your head ${FAKE_SHA.slice(0, 7)}. The merge conflicts in: a.ts, b.ts. The agent-director started the merge of origin/issue-3570 in your worktree and left each conflict as markers in these files. You run no git command. Resolve each file by editing it, and remove every marker line. Write the result again with \`change\`, the base ${FAKE_SHA} and no \`patch\`: the agent-director then concludes the merge commit.`,
           logs: [],
           exit: undefined,
         },
       ],
     });
     const methods = s.git.calls.map((call) => call.method);
-    expect(methods).not.toContain('merge');
+    expect(s.git.calls.filter((call) => call.method === 'merge')).toStrictEqual([
+      { method: 'merge', args: [WORKTREE, 'origin/issue-3570', 'no-commit-no-ff'] },
+    ]);
+    expect(methods).not.toContain('commitStaged');
     expect(methods).not.toContain('abortMerge');
   });
 
-  it('[GAT-07] a remote that moved with a clean merge is a follow-up that tells the model to merge, and the runner makes no commit (valid)', async () => {
+  it('[GAT-07] a remote that moved with a clean merge is a follow-up that tells the model no git command: the director merges in the worktree and makes no commit (valid)', async () => {
     const { result, s } = await gate({ git: movedBy(1) });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'remote-moved' });
+    expect(whyOf(result)).not.toContain('git -C');
     const methods = s.git.calls.map((call) => call.method);
-    expect(methods).not.toContain('merge');
+    expect(methods).toContain('merge');
+    expect(methods).not.toContain('commitStaged');
     expect(methods).not.toContain('abortMerge');
     expect(methods).toContain('mergeCheck');
   });

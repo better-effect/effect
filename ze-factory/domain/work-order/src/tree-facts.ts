@@ -1,7 +1,16 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { factsReadOf, ownerOf, readWorktreeFacts } from '@better-effect/zf-worktrees';
-import type { FactsRead, PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
+import {
+  MERGE_FILE,
+  MERGE_WHAT,
+  factsReadOf,
+  mergeNoteText,
+  ownerOf,
+  readWorktreeFacts,
+} from '@better-effect/zf-worktrees';
+import type { BaseMerge, FactsRead, PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
+import { INPUTS_FOLDER } from './inputs.ts';
+import type { InputFile } from './inputs.ts';
 import type { ItemSnapshot, StateError, WorktreeRecord } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { PrepareContext } from './order-build.ts';
@@ -10,6 +19,7 @@ export interface MadeTree {
   readonly record: WorktreeRecord;
   readonly baseSha: string;
   readonly behindMain?: number;
+  readonly merged?: BaseMerge;
 }
 
 interface MadeFacts {
@@ -17,6 +27,16 @@ interface MadeFacts {
   readonly baseSha: string;
   readonly behindMain: number | undefined;
   readonly catchUpRefused: string | undefined;
+  readonly merged?: BaseMerge;
+}
+
+export function mergeFile(merged: BaseMerge): InputFile {
+  return {
+    name: MERGE_FILE,
+    path: `${INPUTS_FOLDER}/${MERGE_FILE}`,
+    what: MERGE_WHAT,
+    text: mergeNoteText(merged),
+  };
 }
 
 export function madeTreeOf(
@@ -25,6 +45,19 @@ export function madeTreeOf(
   made: MadeFacts,
 ): MadeTree {
   const behind = made.behindMain ?? 0;
+  if (made.merged !== undefined) {
+    context.log?.event({
+      slot: claimed.slot,
+      runId: claimed.runId,
+      event: 'catch-up-merged',
+      detail: {
+        path: made.record.path,
+        base: made.merged.base,
+        state: made.merged.state,
+        conflicts: made.merged.conflicts,
+      },
+    });
+  }
   if (made.catchUpRefused !== undefined) {
     context.log?.event({
       slot: claimed.slot,
@@ -41,6 +74,7 @@ export function madeTreeOf(
     record: made.record,
     baseSha: made.baseSha,
     ...(behind > 0 ? { behindMain: behind } : {}),
+    ...(made.merged === undefined ? {} : { merged: made.merged }),
   };
 }
 

@@ -2,7 +2,8 @@ import { describe, it, expect } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GitError, MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from '@better-effect/zf-model';
-import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
+import { SAMPLE_ISSUE, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
+import { MERGE_MARK, markersText } from '@better-effect/zf-worktrees';
 import {
   finishBench,
   GREEN_HANDOFF,
@@ -15,6 +16,7 @@ import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import {
   DIRTY_TEXT,
   MAX_EDIT_PATHS,
+  MERGE_PATHS_FILE,
   NO_CHANGE_TEXT,
   REPAIRED_TEXT,
   removeProblem,
@@ -125,7 +127,7 @@ function said(b: FinishBench): string {
   return b.followUps.map((each) => each.lines.join(' ')).join(' | ');
 }
 
-describe('proposal of an edited worktree: unit tests generated from this BDD description: Given a result of a code stage with a change that has a base and a message and no patch, When the director checks the proposal, Then the changed files of the dirty worktree are staged by path, committed with the message, the new head is confirmed and recorded and the gates follow (PRE-01), no changed file, more than 100 files, an unsafe path, a path that is no plain file or a control character in a path is refused with a follow-up that names the paths and no git write runs (PRE-02, PRE-03, PRE-04, PRE-05), a base that is not the head is stale and a verified proposal or the round limit stops a second commit (PRE-06, PRE-07), a failed read of the paths, a failed stage, a failed commit or a head that did not move ends the run with its own cause and leaves the worktree as it is (PRE-08), a replay of a committed change with a clean worktree goes on (PRE-09), a result with no change and a dirty worktree gets a follow-up that tells the model to send change or to restore the files, while a clean worktree, a result with requests and a result of a patch change keep their rules (PRE-10, PRE-11, PRE-12), a tree that holds only the files that the prepare repaired (the root lockfile and tsconfig files) is no dirty tree for a result with no change or with a patch, and it is committed with the change of the model when one comes, also when the change names only ordinary source files (PRE-21, PRE-22, PRE-23, PRE-24), a patch change stages the repaired files by path before its commit and no other path (PRE-26, PRE-27), a result that pushes with no change over repaired files gets a follow-up that tells the model to send a change, while a result with no push does not (PRE-25), and the path rules and the digest are pure (PRE-13, PRE-14), and the configured limit of gate rounds sets the round limit of the proposal: a run under it goes on, a run at it ends with patch-round-limit, and the default of 3 applies when no value is configured (PRE-17, PRE-18, PRE-19)', () => {
+describe('proposal of an edited worktree: unit tests generated from this BDD description: Given a result of a code stage with a change that has a base and a message and no patch, When the director checks the proposal, Then the changed files of the dirty worktree are staged by path, committed with the message, the new head is confirmed and recorded and the gates follow (PRE-01), no changed file, more than 100 files, an unsafe path, a path that is no plain file or a control character in a path is refused with a follow-up that names the paths and no git write runs (PRE-02, PRE-03, PRE-04, PRE-05), a base that is not the head is stale and a verified proposal or the round limit stops a second commit (PRE-06, PRE-07), a failed read of the paths, a failed stage, a failed commit or a head that did not move ends the run with its own cause and leaves the worktree as it is (PRE-08), a replay of a committed change with a clean worktree goes on (PRE-09), a result with no change and a dirty worktree gets a follow-up that tells the model to send change or to restore the files, while a clean worktree, a result with requests and a result of a patch change keep their rules (PRE-10, PRE-11, PRE-12), a tree that holds only the files that the prepare repaired (the root lockfile and tsconfig files) is no dirty tree for a result with no change or with a patch, and it is committed with the change of the model when one comes, also when the change names only ordinary source files (PRE-21, PRE-22, PRE-23, PRE-24), a patch change stages the repaired files by path before its commit and no other path (PRE-26, PRE-27), a result that pushes with no change over repaired files gets a follow-up that tells the model to send a change, while a result with no push does not (PRE-25), and the path rules and the digest are pure (PRE-13, PRE-14), and the configured limit of gate rounds sets the round limit of the proposal: a run under it goes on, a run at it ends with patch-round-limit, and the default of 3 applies when no value is configured (PRE-17, PRE-18, PRE-19), and a change over a merge that the director left in progress concludes the merge commit when no conflict marker is left, with the files of the model and without a count of the files of main, while a file with markers gets a follow-up and no commit and no push (PRE-29, PRE-30, PRE-31)', () => {
   it('[PRE-01] a dirty worktree with a change and no patch is staged by path, committed with the message and recorded with the new head (valid)', async () => {
     const b = committing(
       await started(
@@ -607,5 +609,135 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
     expect(digestOfEdit(one, after)).not.toBe(digestOfEdit(one, base));
     expect(digestOfEdit(one, after)).not.toBe(digestOfEdit([{ path: 'a', regular: true }], after));
     expect(digestOfEdit(one, after)).toMatch(/^[0-9a-f]{64}$/u);
+  });
+
+  it('[PRE-29] a change over a merge in progress whose conflicted file holds no marker concludes the merge: the director stages the resolved file, then the files of the model and not the files that only main staged, and commits with the message (valid) [regression]', async () => {
+    const fromMain = Array.from(
+      { length: MAX_EDIT_PATHS + 1 },
+      (_, i) => `M  main/f${String(i)}.ts`,
+    );
+    const status = ['UU src/a.ts', ' M src/own.ts', 'A  .github/new.yml', ...fromMain];
+    const b = committing(
+      await started(
+        seedOf({
+          git: { head: base, status, operation: MERGE_MARK },
+          texts: { [`${WORKTREE}/src/a.ts`]: 'resolved\n' },
+        }),
+      ),
+    );
+    await runFinish(b);
+    const staged = b.git.calls.filter((c) => c.method === 'stagePaths').map((c) => c.args[1]);
+    expect(staged).toStrictEqual([['src/a.ts'], ['src/a.ts', 'src/own.ts']]);
+    expect(argsOf(b, 'commitStaged')[1]).toBe(change.message);
+    expect(said(b)).not.toContain('You changed');
+    expect(said(b)).not.toContain('The director commits no file');
+    expect(proposalOf(b)).toMatchObject({ base, head: after });
+  });
+
+  it('[PRE-30] a change over a merge in progress whose file still holds conflict markers gets a follow-up that names the file: nothing is staged, nothing is committed and nothing is pushed (invalid) [regression]', async () => {
+    const marked = '<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> origin/main\n';
+    const b = committing(
+      await started(
+        seedOf({
+          git: { head: base, status: ['UU src/a.ts', 'M  main/b.ts'], operation: MERGE_MARK },
+          texts: { [`${WORKTREE}/src/a.ts`]: marked },
+        }),
+      ),
+    );
+    const end = await runFinish(b);
+    expect(end).toMatchObject({ kind: 'follow-up' });
+    expect(said(b)).toContain(markersText(['src/a.ts']));
+    expect(called(b, 'stagePaths')).toBe(false);
+    expect(called(b, 'commitStaged')).toBe(false);
+    expect(proposalOf(b)).toBeUndefined();
+    expect(b.git.shaPushes).toHaveLength(0);
+  });
+
+  it('[PRE-31] a change over a merge in progress with no conflict and no file of the model still concludes the merge commit, and is not refused as no change (valid) [regression]', async () => {
+    const b = committing(
+      await started(
+        seedOf({ git: { head: base, status: ['M  main/b.ts'], operation: MERGE_MARK } }),
+      ),
+    );
+    await runFinish(b);
+    expect(said(b)).not.toContain(NO_CHANGE_TEXT);
+    expect(called(b, 'commitStaged')).toBe(true);
+    expect(proposalOf(b)).toMatchObject({ base, head: after });
+  });
+
+  it('[PRE-32] a change over a merge in progress is not refused as already verified: the director takes the proposal as not verified, concludes the merge commit and records the new head, and with no merge the refusal stays (valid, invalid) [regression]', async () => {
+    const proposal = { base, head: base, digest: 'd', verified: true };
+    const b = committing(
+      await started(
+        seedOf({
+          run: { proposal },
+          git: { head: base, status: ['UU src/a.ts'], operation: MERGE_MARK },
+          texts: { [`${WORKTREE}/src/a.ts`]: 'resolved\n' },
+        }),
+      ),
+    );
+    await runFinish(b);
+    expect(said(b)).not.toContain('The director already verified');
+    expect(called(b, 'commitStaged')).toBe(true);
+    expect(proposalOf(b)).toMatchObject({ base, head: after });
+    const plain = await started(seedOf({ run: { proposal } }));
+    await runFinish(committing(plain));
+    expect(said(plain)).toContain('The director already verified');
+  });
+
+  it('[PRE-33] a result with no change that is not completed or handed-off over a merge in progress gets no dirty-tree follow-up, and a handed-off result over the same merge still gets it (valid, invalid) [regression]', async () => {
+    const git = { head: base, status: ['UU src/a.ts', 'M  main/b.ts'], operation: MERGE_MARK };
+    const blocked = await started(seedOf({ git }), BLOCKED);
+    await runFinish(blocked);
+    expect(said(blocked)).not.toContain(DIRTY_TEXT);
+    const pushSeed = seedOf({
+      git,
+      effects: GREEN_HANDOFF,
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+      noReleaseReason: false,
+    });
+    const pushing = finishBench(pushSeed);
+    await prepareFiles(
+      pushing,
+      {
+        ...pushSeed,
+        resultText: JSON.stringify({ ...pushing.input.result, verification: 'checked' }),
+      },
+      GREEN_READY_BODIES,
+    );
+    await runFinish(pushing);
+    expect(said(pushing)).toContain(DIRTY_TEXT);
+  });
+
+  it('[PRE-34] the director keeps the list of the paths that were unmerged in the run folder, and a later round checks each of them for markers, also a path that is no longer unmerged (valid, invalid) [regression]', async () => {
+    const marked = 'ours\n=======\ntheirs\n';
+    const list = `${SAMPLE_RUN_DIR}/${MERGE_PATHS_FILE}`;
+    const first = committing(
+      await started(
+        seedOf({
+          git: { head: base, status: ['UU src/a.ts', 'UU src/c.ts'], operation: MERGE_MARK },
+          texts: { [`${WORKTREE}/src/a.ts`]: marked, [`${WORKTREE}/src/c.ts`]: 'done\n' },
+        }),
+      ),
+    );
+    await runFinish(first);
+    expect(said(first)).toContain(markersText(['src/a.ts']));
+    expect(first.files.runFiles()[list]).toBe('["src/a.ts","src/c.ts"]');
+    const later = committing(
+      await started(
+        seedOf({
+          git: { head: base, status: ['M  src/a.ts', 'UU src/c.ts'], operation: MERGE_MARK },
+          texts: {
+            [`${WORKTREE}/src/a.ts`]: marked,
+            [`${WORKTREE}/src/c.ts`]: 'done\n',
+            [list]: '["src/a.ts","src/c.ts"]',
+          },
+        }),
+      ),
+    );
+    await runFinish(later);
+    expect(said(later)).toContain(markersText(['src/a.ts']));
+    expect(called(later, 'stagePaths')).toBe(false);
+    expect(called(later, 'commitStaged')).toBe(false);
   });
 });

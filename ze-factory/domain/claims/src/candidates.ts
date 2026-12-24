@@ -3,7 +3,7 @@ import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GhRateLimitError, chooseWhole } from '@better-effect/tools-pick';
-import type { Pick } from '@better-effect/tools-pick';
+import type { Pick, Worker } from '@better-effect/tools-pick';
 import { PICK_LIMIT, isFree, missingFirst, orderLines, slotReady } from './candidate-order.ts';
 import { slotHeld, probeAllowance } from './candidate-holds.ts';
 import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
@@ -18,6 +18,7 @@ import { resolvePending } from './recover.ts';
 import { servePool } from './serve-pool.ts';
 import { tickReads } from './tick-reads.ts';
 import { beginPass, countSkip, endPass } from './slot-pass.ts';
+import { boardCounts, listTrace, slotIdleEvent } from './pick-counts.ts';
 import {
   rebuildStageViews,
   STAGE_BUSY_CAP,
@@ -169,6 +170,10 @@ type BoardOutcome =
   | { readonly kind: 'read'; readonly read: BoardRead }
   | { readonly kind: 'failed'; readonly tick: ClaimTick };
 
+function pickWorker(ports: CandidatePorts, slot: SlotRecord): Worker {
+  return workerOf(slot, ports.policy, ports.noDecision, ports.slotStates?.(slot.slot));
+}
+
 function readBoard(
   ports: CandidatePorts,
   free: readonly SlotRecord[],
@@ -178,9 +183,14 @@ function readBoard(
     const read = await ctx.use(settle(timeout(ports.source.board(now), BOARD_LIMIT_MS)));
     if (read.kind === 'ok') {
       const loads = read.value.loads?.();
-      if (loads !== undefined) {
-        ports.log.event({ event: 'board-read', detail: { loads: loads.calls, hits: loads.hits } });
-      }
+      const workers = free.map((slot) => pickWorker(ports, slot));
+      ports.log.event({
+        event: 'board-read',
+        detail: {
+          ...(loads === undefined ? {} : { loads: loads.calls, hits: loads.hits }),
+          ...boardCounts(read.value.board, workers),
+        },
+      });
       return { kind: 'read', read: read.value };
     }
     if (read.kind === 'failure') {
@@ -217,13 +227,10 @@ function serveSlot(
   return op<{ errors: StateError }>('candidate-serve-slot')(async (ctx) => {
     const shared = slotShared(ports, pass);
     beginPass(ports.memory, slot.slot);
+    const worker = pickWorker(ports, slot);
+    const listed = listTrace();
     const chosen = await ctx.use(
-      chooseWhole(
-        shared.board,
-        workerOf(slot, ports.policy, ports.noDecision, ports.slotStates?.(slot.slot)),
-        shared.details,
-        PICK_LIMIT,
-      ),
+      chooseWhole(shared.board, worker, shared.details, PICK_LIMIT, listed.trace),
     );
     if (shared.keepGoing?.() === false) return { kind: 'cut' };
     const picks = chosen.filter((pick) => ports.states?.includes(pick.state) ?? true);
@@ -242,6 +249,14 @@ function serveSlot(
     }
     if (walked.kind === 'none') {
       ports.memory.idleSeen.add(slot.slot);
+      slotIdleEvent(ports, {
+        slot,
+        worker,
+        board: shared.board,
+        skipped: listed.skipped,
+        lines: lines.length,
+        walk: ports.memory.passes.get(slot.slot)?.skips,
+      });
       const retry = earliestDeferral(ports, picks, shared.now);
       const wait = Math.min(shared.now + ports.limits.pickWait, retry);
       await ctx.use(setPickTime(ports, [slot], wait));

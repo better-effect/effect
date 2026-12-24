@@ -11,6 +11,9 @@ import type { Step } from './gate-types.ts';
 const SHORT = 7;
 const NAMES_LIMIT = 30;
 const MAIN_BRANCH = 'main';
+const MAIN_REF = 'origin/main';
+const WHY_LIMIT = 200;
+const NO_GIT = 'You run no git command.';
 
 function fetchMain(g: Gate): Op<Remote<void>> {
   return op('gate-fetch-main')(async (ctx) => {
@@ -69,6 +72,48 @@ function movedText(input: {
     : `${own} ${String(foreign.length)} of them are commits of other people: ${namesOf(foreign.map(short))}. Keep their work.`;
 }
 
+interface MergeAsk {
+  readonly theirs: string;
+  readonly head: string;
+  readonly files: readonly string[] | undefined;
+}
+
+const MERGE_ROUNDS = 2;
+
+type MergeHow =
+  | { readonly kind: 'said'; readonly text: string }
+  | { readonly kind: 'fault'; readonly why: string };
+
+function roundsFor(g: Gate): boolean {
+  return g.i.roundsLeft === undefined || g.i.roundsLeft >= MERGE_ROUNDS;
+}
+
+function mergeHow(g: Gate, ask: MergeAsk): Op<MergeHow> {
+  return op('gate-director-merge')(async (ctx): Promise<MergeHow> => {
+    const { theirs, head, files } = ask;
+    const named = files === undefined ? '' : `The merge conflicts in: ${namesOf(files)}. `;
+    if (!roundsFor(g)) {
+      return {
+        kind: 'said',
+        text: `${named}The agent-director did not start the merge of ${theirs}, because this run has no round left for it. ${NO_GIT} The agent-director merges ${theirs} at the start of the next run of this item.`,
+      };
+    }
+    const started = await ctx.use(attempt(g.d.git.merge(g.i.worktree, theirs, 'no-commit-no-ff')));
+    if (started.kind === 'failed') {
+      const why = started.error.message.slice(0, WHY_LIMIT);
+      return { kind: 'fault', why: `git merge of ${theirs} could not start: ${why}` };
+    }
+    const again = `Write the result again with \`change\`, the base ${head} and no \`patch\`: the agent-director then concludes the merge commit.`;
+    return {
+      kind: 'said',
+      text:
+        files === undefined
+          ? `The agent-director merged ${theirs} into your worktree and did not commit it. ${NO_GIT} ${again}`
+          : `${named}The agent-director started the merge of ${theirs} in your worktree and left each conflict as markers in these files. ${NO_GIT} Resolve each file by editing it, and remove every marker line. ${again}`,
+    };
+  });
+}
+
 function trackingFault(g: Gate, branch: string, remote: string): Op<Step | undefined> {
   return op('gate-remote-tracking')(async (ctx) => {
     const theirs = `origin/${branch}`;
@@ -100,11 +145,10 @@ function movedFollowUp(g: Gate, branch: string, head: string, ahead: number): Op
     if (foreign.kind === 'failed') return toolFault('remote-moved', foreign.error.message);
     if (merge.kind === 'failed') return toolFault('remote-moved', merge.error.message);
     const moved = movedText({ branch, ahead, head, foreign: foreign.value });
-    const how =
-      merge.value.kind === 'clean'
-        ? `Run git -C ${g.i.worktree} merge --no-edit ${theirs}, then write the result again.`
-        : `The merge conflicts in: ${namesOf(merge.value.files)}. Merge it in your worktree and resolve each file.`;
-    return followUp('remote-moved', `${moved} ${how}`);
+    const files = merge.value.kind === 'clean' ? undefined : merge.value.files;
+    const how = await ctx.use(mergeHow(g, { theirs, head, files }));
+    if (how.kind === 'fault') return toolFault('remote-moved', how.why);
+    return followUp('remote-moved', `${moved} ${how.text}`);
   });
 }
 
@@ -147,12 +191,13 @@ export function mainMerge(g: Gate): Op<Step> {
     }
     const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
     if (head.kind === 'failed') return failed(`git: ${head.error.message}`);
-    const merge = await ctx.use(attempt(g.d.git.mergeCheck(head.value, 'origin/main')));
+    const merge = await ctx.use(attempt(g.d.git.mergeCheck(head.value, MAIN_REF)));
     if (merge.kind === 'failed') return toolFault('main-merge', merge.error.message);
     if (merge.value.kind === 'clean') return { kind: 'ok' };
-    return followUp(
-      'main-merge',
-      `Your branch conflicts with main in: ${namesOf(merge.value.files)}. Merge origin/main into your worktree (git -C ${g.i.worktree} merge --no-edit origin/main), resolve each file, run the tests of the files, then write the result again.`,
+    const how = await ctx.use(
+      mergeHow(g, { theirs: MAIN_REF, head: head.value, files: merge.value.files }),
     );
+    if (how.kind === 'fault') return toolFault('main-merge', how.why);
+    return followUp('main-merge', `Your branch conflicts with main. ${how.text}`);
   });
 }

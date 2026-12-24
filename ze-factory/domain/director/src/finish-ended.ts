@@ -16,6 +16,7 @@ export interface EndedFacts {
   readonly harness: string;
   readonly model: string;
   readonly minutes: number;
+  readonly adoptedFrom?: string;
 }
 
 const START_STAMP = Object.freeze(/@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u);
@@ -76,6 +77,7 @@ export function logEnded(log: Log, facts: EndedFacts, usage: Usage): void {
       cost: usage.cost,
       price: usage.price,
       usage: usage.usage,
+      ...(facts.adoptedFrom === undefined ? {} : { adoptedFrom: facts.adoptedFrom }),
     },
   });
   log.line(

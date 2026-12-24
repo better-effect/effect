@@ -320,7 +320,9 @@ describe('result: unit tests generated from this BDD description: Given the resu
     });
     const problems = checkResult(result, contextOf({ done }));
     expect(pathsOf(problems)).toStrictEqual(['/effects/1']);
-    expect(problems[0]?.message).toBe('effect 1 is already done: keep effects 0..1 unchanged');
+    expect(problems[0]?.message).toBe(
+      'effect 1 is already done: keep effects 0..1 unchanged. The file `result-accepted.json` in the run folder holds them',
+    );
   });
 
   it('[RES-21] expectedRedFailures in green is refused', () => {

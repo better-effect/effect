@@ -30,6 +30,7 @@ import type { Fresh, Started, Verdict } from './claim-start.ts';
 import { newestClaimOf, pausedVerdictOf, verdictOf } from './claim-verdict.ts';
 import { ownMarkerIsUntrusted, readAfterPost, readBack } from './claim-after.ts';
 import { mainHeadOf } from './main-head.ts';
+import { adoptForClaim } from './adopt-result.ts';
 import type { ClaimInput, ClaimResult } from './claim-io.ts';
 
 export type { ClaimInput, ClaimResult } from './claim-io.ts';
@@ -173,6 +174,8 @@ function finishClaim(
         why: 'another claim is newer after the read back',
       };
     }
+    const comments = after.comments.ok ? after.comments.value : fresh.comments;
+    await ctx.use(adoptForClaim(ports, input, started, comments));
     return { kind: 'claimed', claimed: claimedOf(input, started, posted.id, fresh, continues) };
   });
 }

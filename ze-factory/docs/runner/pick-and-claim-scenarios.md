@@ -45,16 +45,21 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 
 ## Step 3: what a slot may work
 
-| Scenario                                                | Kind        | Handled by                      | End state                                    | Test                      |
-| ------------------------------------------------------- | ----------- | ------------------------------- | -------------------------------------------- | ------------------------- |
-| `--any-reviewer`, an OpenAI reviewer of an OpenAI plan  | valid       | `levelOf`                       | the level `waived`                           | ADEL-60, ADEL-61          |
-| `--any-reviewer` and the record of the review           | invalid     | the order carries `waived`      | the verdict line holds `independence=waived` | ADEL-65                   |
-| `--any-reviewer` and no author model                    | invalid     | `noAuthorModel`                 | `waived`, or `granted` with a usable grant   | ADEL-39D                  |
-| `--any-reviewer` and an author marker with no worker id | invalid     | `knownContributors`             | `waived`                                     | ADEL-39B, ADEL-39C        |
-| A waived verdict and a grant                            | valid       | `grantUsable`                   | the grant stays usable                       | ADEL-64                   |
-| A waived verdict in a run with no waiver                | exceptional | `reviewedBefore`                | it counts as no verdict                      | ADEL-66, PK-94            |
-| The models file changes during a run                    | valid       | read once at the start          | the old policy holds until the next start    | doc                       |
-| A forged VERDICT, REVIEW GRANT or READY marker          | invalid     | the trust filter of the markers | ignored                                      | ADAT-04, ADAT-05, ADMK-64 |
+| Scenario                                                      | Kind        | Handled by                          | End state                                          | Test                               |
+| ------------------------------------------------------------- | ----------- | ----------------------------------- | -------------------------------------------------- | ---------------------------------- |
+| `--any-reviewer`, an OpenAI reviewer of an OpenAI plan        | valid       | `levelOf`                           | the level `waived`                                 | ADEL-60, ADEL-61                   |
+| `--any-reviewer` and the record of the review                 | invalid     | the order carries `waived`          | the verdict line holds `independence=waived`       | ADEL-65                            |
+| `--any-reviewer` and no author model                          | invalid     | `noAuthorModel`                     | `waived`, or `granted` with a usable grant         | ADEL-39D                           |
+| `--any-reviewer` and an author marker with no worker id       | invalid     | `knownContributors`                 | `waived`                                           | ADEL-39B, ADEL-39C                 |
+| A waived verdict and a grant                                  | valid       | `grantUsable`                       | the grant stays usable                             | ADEL-64                            |
+| The policy names the vendor of the reviewer and of the author | valid       | `reviewsOwnVendor`                  | the line is listed, and the level is `same-vendor` | PK-141, ADCA-109, ADEL-70          |
+| The policy names the vendor, and the worker wrote the work    | invalid     | `reviewReason`, `knownContributors` | the line is refused                                | PK-142, ADCA-110, ADEL-71          |
+| The policy does not name the vendor of the reviewer           | invalid     | `reviewsOwnVendor`                  | the line is refused, as before                     | PK-143, ADCA-111, ADEL-72, ADEL-73 |
+| `--any-reviewer` and a vendor that the policy names           | valid       | `levelOf`                           | the level stays `same-vendor`                      | PK-144, ADCA-112, ADEL-75          |
+| The merge of work of the own vendor, with the policy line     | invalid     | `reviewReason`                      | the merge stays refused                            | PK-145                             |
+| A waived verdict in a run with no waiver                      | exceptional | `reviewedBefore`                    | it counts as no verdict                            | ADEL-66, PK-94                     |
+| The models file changes during a run                          | valid       | read once at the start              | the old policy holds until the next start          | doc                                |
+| A forged VERDICT, REVIEW GRANT or READY marker                | invalid     | the trust filter of the markers     | ignored                                            | ADAT-04, ADAT-05, ADMK-64          |
 
 ## Step 4: claim
 

@@ -260,6 +260,7 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
       vendor,
       states: [state],
       sameVendorAllowed,
+      sameVendorReviewers: input.policy.sameVendorReviewers,
       leaseMs: input.leaseMs,
       vendorRules: input.policy.vendors ?? [],
     };

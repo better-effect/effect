@@ -14,7 +14,8 @@ import {
   parseTransitions,
   allowedEffectsOf as transitionEffectsOf,
 } from '@better-effect/zf-process-rules';
-import type { Claimed } from '@better-effect/zf-claims';
+import { ADOPTED_FILE, adoptedOf, adoptedText } from '@better-effect/zf-claims';
+import type { AdoptedRecord, Claimed } from '@better-effect/zf-claims';
 import { prepareOrder } from '../src/work-order.ts';
 import { nextFollowUpIndex, writeFollowUp } from '../src/order-write.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
@@ -928,7 +929,7 @@ describe('the target branch of an order: unit tests generated from this BDD desc
   });
 });
 
-describe('work-order tree facts: unit tests generated from this BDD description: Given a worktree that the runner makes, When the catch-up to origin/main is refused, Then the log names the path, the base and the commits behind, and the order carries the count; When a leftover worktree is kept, Then the log names it with the reason; When the prepare step runs, Then it gets the git port', () => {
+describe('work-order tree facts: unit tests generated from this BDD description: Given a worktree that the runner makes, When the catch-up to origin/main is refused, Then the log names the path, the base and the commits behind, and the order carries the count; When the director merges main into the worktree, Then the log names the base, the state of the merge and the conflicted paths, and an open merge gives the order its input file (ADWO-122, ADWO-123); When a leftover worktree is kept, Then the log names it with the reason; When the prepare step runs, Then it gets the git port', () => {
   it('[ADWO-86] the prepare step gets the git port of the context, so that it reads the tracked status of the worktree before and after (valid)', async () => {
     const { b } = await prepare({ state: 'red' });
     const reads = b.git.calls.filter(
@@ -950,6 +951,46 @@ describe('work-order tree facts: unit tests generated from this BDD description:
       detail: { path: RED_WORKTREE, base: 'origin/main', behind: 2 },
     });
     expect(out.kind === 'ordered' ? out.order.worktree?.behindMain : undefined).toBe(2);
+  });
+
+  it('[ADWO-122] a catch-up that leaves a merge of main in progress is logged with the base and the conflicted paths, is not logged as refused, and the order gets the input file of the merge (invalid) [regression]', async () => {
+    const { b, out } = await prepare({
+      state: 'red',
+      remote: true,
+      git: {
+        merge: 'conflict',
+        operation: 'MERGE_HEAD',
+        ranges: { [`${RED_WORKTREE} HEAD..origin/main`]: 2 },
+      },
+    });
+    const events = b.log.events.map((event) => event.event);
+    expect(events).not.toContain('catch-up-refused');
+    expect(b.log.events).toContainEqual({
+      slot: b.claimed.slot,
+      runId: b.claimed.runId,
+      event: 'catch-up-merged',
+      detail: { path: RED_WORKTREE, base: 'origin/main', state: 'open', conflicts: [] },
+    });
+    const inputs = out.kind === 'ordered' ? out.order.inputs : [];
+    expect(inputs[0]).toMatchObject({
+      name: 'merge-in-progress.md',
+      path: `${SAMPLE_RUN_DIR}/inputs/merge-in-progress.md`,
+    });
+  });
+
+  it('[ADWO-123] a catch-up that the director concluded with a merge commit is logged as committed, and the order gets no input file of a merge and no count behind (valid) [regression]', async () => {
+    const b = bed({ state: 'red', remote: true, git: { mergeLeaves: 'MERGE_HEAD' } });
+    b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+    expect(b.log.events).toContainEqual({
+      slot: b.claimed.slot,
+      runId: b.claimed.runId,
+      event: 'catch-up-merged',
+      detail: { path: RED_WORKTREE, base: 'origin/main', state: 'committed', conflicts: [] },
+    });
+    const order = out.kind === 'ordered' ? out.order : undefined;
+    expect(order?.inputs.map((item) => item.name)).not.toContain('merge-in-progress.md');
+    expect(order?.worktree?.behindMain).toBeUndefined();
   });
 
   it('[ADWO-98] a worktree that caught up to main logs no refusal and carries no count (valid)', async () => {
@@ -1270,5 +1311,149 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
       { newest: 0, next: 1 },
       { newest: 0, next: 2 },
     ]);
+  });
+  it('[ADWO-116] a plan order whose entry file stands in the main clone gets brief.md in the run folder and names it; a plan order whose entry file cannot be read, and a red order, get no brief and the entry line of before (valid, invalid)', async () => {
+    const seeded = bed({
+      state: 'plan',
+      git: { files: { [`${'f'.repeat(40)}:ai-sdlc/routes/in-plan.md`]: '# Route: in plan\n' } },
+    });
+    const out = valueOf(await run(prepareOrder(seeded.context, seeded.claimed)));
+    expect(out.kind).toBe('ordered');
+    const brief = seeded.files.texts.get(`${SAMPLE_RUN_DIR}/brief.md`) ?? '';
+    expect(brief).toContain('===== `ai-sdlc/routes/in-plan.md` =====\n\n# Route: in plan\n');
+    expect(seeded.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(
+      `Read \`${SAMPLE_RUN_DIR}/brief.md\` first and follow it from there.`,
+    );
+    for (const state of ['plan', 'red'] as const) {
+      const { b } = await prepare({ state });
+      expect(b.files.texts.has(`${SAMPLE_RUN_DIR}/brief.md`)).toBe(false);
+      expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(
+        `Read \`/main/ai-sdlc/routes/in-${state}.md\` and follow it from there.`,
+      );
+    }
+  });
+});
+
+const ADOPTED = `${SAMPLE_RUN_DIR}/${ADOPTED_FILE}`;
+
+async function checkedRecord(
+  seed: Seed,
+  head: string | null,
+): Promise<{ readonly b: Bed; readonly record: AdoptedRecord | undefined }> {
+  const b = bed(seed);
+  const record: AdoptedRecord = {
+    from: 'octo/mbp/mbp-worker-1@20261218T083000Z',
+    generation: 1,
+    head,
+    status: 'claimed',
+    bodies: [],
+  };
+  await run(b.files.writeText(ADOPTED, adoptedText(record)));
+  await run(prepareOrder(b.context, b.claimed));
+  return { b, record: adoptedOf(valueOf(await run(b.files.readText(ADOPTED)))) };
+}
+
+function waitingRecord(head: string | null): AdoptedRecord {
+  return {
+    from: 'octo/mbp/mbp-worker-1@20261218T083000Z',
+    generation: 1,
+    head,
+    status: 'claimed',
+    bodies: [],
+  };
+}
+
+function notAdopted(b: Bed): readonly unknown[] {
+  return b.log.events
+    .filter((event) => event.event === 'result-not-adopted')
+    .map((event) => event.detail?.['reason']);
+}
+
+describe('the head check of an adopted result: unit tests generated from this BDD description: Given a claimed run whose folder holds an adoption record, When the worktree of the order is ready, Then the record is confirmed when the head of the worktree is the head that the result was made on and the worktree is clean, or when the result and the run both have no worktree (ADWO-121, ADWO-118), and the record is refused with the reason and result-not-adopted is logged when the head moved, the worktree has changes, or only one side has a worktree (ADWO-117, ADWO-119, ADWO-120)', () => {
+  it('[ADWO-121] the head of the worktree is the head of the result and the worktree is clean: the record is confirmed (valid)', async () => {
+    const { b, record } = await checkedRecord({ state: 'red' }, HEAD);
+    expect(record?.status).toBe('confirmed');
+    expect(notAdopted(b)).toStrictEqual([]);
+  });
+
+  it('[ADWO-117] another head than the head of the result: the record is refused as head-moved (invalid)', async () => {
+    const { b, record } = await checkedRecord({ state: 'red' }, 'e'.repeat(40));
+    expect(record).toMatchObject({ status: 'refused', reason: 'head-moved' });
+    expect(notAdopted(b)).toStrictEqual(['head-moved']);
+  });
+
+  it('[ADWO-118] a stage with no worktree and a result with no head: the record is confirmed (valid)', async () => {
+    const { record } = await checkedRecord({ state: 'plan' }, null);
+    expect(record?.status).toBe('confirmed');
+  });
+
+  it('[ADWO-119] a worktree with changes is not the tree of the result: the record is refused as worktree-not-clean (invalid)', async () => {
+    const { b, record } = await checkedRecord(
+      { state: 'red', git: { status: [' M src/late.ts'] } },
+      HEAD,
+    );
+    expect(record).toMatchObject({ status: 'refused', reason: 'worktree-not-clean' });
+    expect(notAdopted(b)).toStrictEqual(['worktree-not-clean']);
+  });
+
+  it('[ADWO-120] a result with a head and a run with no worktree, or a result with no head and a run with a worktree, is refused (exceptional)', async () => {
+    const none = await checkedRecord({ state: 'plan' }, HEAD);
+    expect(none.record).toMatchObject({ status: 'refused', reason: 'worktree-missing' });
+    const fresh = await checkedRecord({ state: 'red' }, null);
+    expect(fresh.record).toMatchObject({ status: 'refused', reason: 'worktree-new' });
+  });
+
+  it('[ADWO-124] [regression] while the record waits for the head check the catch-up to origin/main is a fast-forward only: a branch that cannot fast-forward gets no merge commit, the head stays and the record is confirmed (valid)', async () => {
+    const b = bed({ state: 'red', remote: true, git: { mergeLeaves: 'MERGE_HEAD' } });
+    b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    await run(b.files.writeText(ADOPTED, adoptedText(waitingRecord(HEAD))));
+    await run(prepareOrder(b.context, b.claimed));
+    expect(adoptedOf(valueOf(await run(b.files.readText(ADOPTED))))?.status).toBe('confirmed');
+    expect(
+      b.git.calls.filter((call) => call.method === 'merge').map((call) => call.args[2]),
+    ).toStrictEqual(['ff-only']);
+    expect(METHODS(b)).not.toContain('commitStaged');
+    expect(notAdopted(b)).toStrictEqual([]);
+  });
+
+  it('[ADWO-125] [regression] when the head check refuses the record the normal catch-up runs before the order is written: the director merges origin/main and commits it (exceptional)', async () => {
+    const b = bed({ state: 'red', remote: true, git: { mergeLeaves: 'MERGE_HEAD' } });
+    b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    await run(b.files.writeText(ADOPTED, adoptedText(waitingRecord('e'.repeat(40)))));
+    b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+    expect(out.kind).toBe('ordered');
+    expect(notAdopted(b)).toStrictEqual(['head-moved']);
+    const methods = METHODS(b);
+    expect(methods).toContain('commitStaged');
+    expect(methods.indexOf('commitStaged')).toBeGreaterThan(methods.indexOf('status'));
+    expect(b.log.events.map((event) => event.event)).toContain('catch-up-merged');
+  });
+
+  it('[ADWO-126] [regression] when the late catch-up of a reused worktree makes a merge commit, the input file of the earlier work names the head after the merge and not the head before it (exceptional)', async () => {
+    const before = 'c'.repeat(40);
+    const after = 'd'.repeat(40);
+    const heads: Record<string, string> = { [LEFTOVER]: before };
+    const b = bed({
+      state: 'red',
+      git: { ...leftoverGit({ mark: LEFTOVER_RUN, commits: 1 }), heads, mergeLeaves: 'MERGE_HEAD' },
+    });
+    const git: Bed['git'] = {
+      ...b.git,
+      commitStaged: (cwd, message) => {
+        heads[LEFTOVER] = after;
+        return b.git.commitStaged(cwd, message);
+      },
+    };
+    b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    await run(b.files.writeText(ADOPTED, adoptedText(waitingRecord('e'.repeat(40)))));
+    b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    const out = valueOf(await run(prepareOrder({ ...b.context, git }, b.claimed)));
+    expect(out.kind).toBe('ordered');
+    expect(METHODS(b)).toContain('commitStaged');
+    const input = b.files.texts.get(INPUT_FILE) ?? '';
+    expect(input).toContain(`- Head: \`${after}\``);
+    expect(input).not.toContain(before);
+    expect(out.kind === 'ordered' ? out.note : '').toContain(`head ${after}`);
   });
 });

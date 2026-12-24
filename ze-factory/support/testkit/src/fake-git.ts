@@ -51,6 +51,7 @@ export interface GitSeed {
   readonly diffCached?: string | readonly string[];
   readonly diffWorking?: string | readonly string[];
   readonly operation?: string;
+  readonly mergeLeaves?: string;
   readonly operations?: Readonly<Record<string, string>>;
   readonly rawCached?: string;
   readonly rawReal?: string;
@@ -178,7 +179,11 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   };
   const unknownSha = (ref: string): boolean =>
     seed.known !== undefined && SHA_FORM.test(ref) && !seed.known.includes(ref);
-  const mergeOf = (): OpResult<'merged' | 'conflict', GitError> => ok(seed.merge ?? 'merged');
+  const merging = { open: false };
+  const mergeOf = (mode: MergeMode): OpResult<'merged' | 'conflict', GitError> => {
+    if (mode === 'no-commit-no-ff') merging.open = true;
+    return ok(seed.merge ?? 'merged');
+  };
   return {
     calls: b.calls,
     shaPushes,
@@ -211,7 +216,11 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     diffWorking: (cwd, paths = []) =>
       inv('diffWorking', [cwd, paths], () => ok(diffText(seed.diffWorking, 'working'))),
     operationIn: (cwd) =>
-      inv('operationIn', [cwd], () => ok(seed.operations?.[cwd] ?? seed.operation)),
+      inv('operationIn', [cwd], () =>
+        ok(
+          seed.operations?.[cwd] ?? seed.operation ?? (merging.open ? seed.mergeLeaves : undefined),
+        ),
+      ),
     adminDir: (folder) =>
       inv('adminDir', [folder], () => {
         const seeded = seed.admins?.[folder];
@@ -363,7 +372,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         }
         return done;
       }),
-    merge: (cwd, ref, mode: MergeMode) => inv('merge', [cwd, ref, mode], mergeOf),
+    merge: (cwd, ref, mode: MergeMode) => inv('merge', [cwd, ref, mode], () => mergeOf(mode)),
     countCommits: (cwd, range) =>
       inv('countCommits', [cwd, range], () =>
         ok(seed.ranges?.[`${cwd} ${range}`] ?? seed.commits ?? 0),

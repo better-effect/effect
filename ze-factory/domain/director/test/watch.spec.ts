@@ -34,6 +34,8 @@ function runOf(patch: Partial<RunView> = {}): RunView {
   };
 }
 
+const STEADY: Partial<WatchInput> = Object.freeze({ result: 'unreadable', resultStamp: '12:1000' });
+
 function inputOf(at: number, patch: Partial<WatchInput> = {}): WatchInput {
   return {
     now: START + at,
@@ -118,9 +120,9 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     expect(decisionOf(run, [statusInput(TICK, 'error', { result: 'this-run' })])).toStrictEqual({
       kind: 'turn-ended',
     });
-    expect(decisionOf(run, [statusInput(TICK, 'error', { result: 'unreadable' })])).toStrictEqual({
-      kind: 'turn-ended',
-    });
+    expect(
+      decisionOf(run, [statusInput(TICK, 'error', STEADY), statusInput(2 * TICK, 'error', STEADY)]),
+    ).toStrictEqual({ kind: 'turn-ended' });
     const first = lastOf(run, [statusInput(TICK, 'error')]);
     expect(first.decision).toStrictEqual({
       kind: 'provider-wait',
@@ -405,12 +407,8 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     const late = 15 * MINUTE + SECOND;
     const mine = observe(run, statusInput(late, 'unknown', { result: 'this-run' }), LIMITS, start);
     expect(mine.decision).toStrictEqual({ kind: 'turn-ended' });
-    const unreadable = observe(
-      run,
-      statusInput(late, 'unknown', { result: 'unreadable' }),
-      LIMITS,
-      start,
-    );
+    const seen = observe(run, statusInput(late - TICK, 'unknown', STEADY), LIMITS, start);
+    const unreadable = observe(run, statusInput(late, 'unknown', STEADY), LIMITS, seen.memory);
     expect(unreadable.decision).toStrictEqual({ kind: 'turn-ended' });
     const other = observe(
       run,
@@ -452,12 +450,32 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     expect(stuckCountAfter(2, undefined)).toBe(0);
   });
 
-  it('[ADWA-27] an unreadable result file while idle ends the turn', () => {
+  it('[ADWA-27] an unreadable result file while idle ends the turn when its size and time are the same on two ticks in a row', () => {
     expect(
-      decisionOf(runOf(), [statusInput(TICK, 'idle', { result: 'unreadable' })]),
+      decisionOf(runOf(), [
+        statusInput(TICK, 'idle', STEADY),
+        statusInput(2 * TICK, 'idle', STEADY),
+      ]),
     ).toStrictEqual({
       kind: 'turn-ended',
     });
+  });
+
+  it('[ADWA-43] [regression] an unreadable result file does not end the turn on the first tick, nor while its size or time still changes, nor after a tick with no file between (boundary, invalid)', () => {
+    const run = runOf();
+    const at = (tick: number, stamp?: string): WatchInput =>
+      statusInput(tick * TICK, 'idle', {
+        result: stamp === undefined ? 'none' : 'unreadable',
+        ...(stamp === undefined ? {} : { resultStamp: stamp }),
+      });
+    expect(decisionOf(run, [at(1, '10:1')]).kind).not.toBe('turn-ended');
+    expect(decisionOf(run, [at(1, '10:1'), at(2, '20:2')]).kind).not.toBe('turn-ended');
+    expect(decisionOf(run, [at(1, '10:1'), at(2), at(3, '10:1')]).kind).not.toBe('turn-ended');
+    expect(decisionOf(run, [at(1, '10:1'), at(2, '20:2'), at(3, '20:2')])).toStrictEqual({
+      kind: 'turn-ended',
+    });
+    const bare = statusInput(TICK, 'idle', { result: 'unreadable' });
+    expect(decisionOf(run, [bare, { ...bare, now: bare.now + TICK }]).kind).not.toBe('turn-ended');
   });
 
   it('[ADWA-28] runViewOf takes the start from the run id and the other times from the record', () => {

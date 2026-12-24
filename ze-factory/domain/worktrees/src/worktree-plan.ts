@@ -11,6 +11,7 @@ import type { StandingOf } from './standing.ts';
 import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
 import { shaOfBase } from './scratch-base.ts';
 import type { ScratchBase } from './scratch-base.ts';
+import type { BaseMerge, ConflictRule } from './merge-base.ts';
 
 export type { ScratchBase } from './scratch-base.ts';
 
@@ -86,6 +87,7 @@ export type WorktreeMade =
       readonly resumed?: string;
       readonly behindMain: number | undefined;
       readonly catchUpRefused: string | undefined;
+      readonly merged?: BaseMerge;
     }
   | {
       readonly kind: 'failed';
@@ -117,6 +119,8 @@ export interface MakeInput {
   readonly scratch: boolean;
   readonly record: (worktree: WorktreeRecord) => Op<void, StateError>;
   readonly waitsMs?: readonly number[];
+  readonly conflicts?: ConflictRule;
+  readonly forwardOnly?: boolean;
 }
 export interface ScratchInput {
   readonly state: WorkState;

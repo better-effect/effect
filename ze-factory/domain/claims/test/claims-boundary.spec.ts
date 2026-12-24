@@ -12,6 +12,7 @@ const PURE_VALUES: readonly string[] = [
   'REVIEW_STATES',
   'URGENT_PRIORITIES',
   'WORK_STATES',
+  'candidates',
   'choose',
   'chooseWhole',
   'claimRef',
@@ -19,6 +20,7 @@ const PURE_VALUES: readonly string[] = [
   'isModelDecision',
   'issueOfPull',
   'pullsByIssue',
+  'stateOf',
   'vendorOf',
 ];
 const importFromPick = (): RegExp =>

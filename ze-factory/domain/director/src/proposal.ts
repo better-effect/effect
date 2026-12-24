@@ -3,7 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
-import { repairedOnly, repairedPaths } from '@better-effect/zf-worktrees';
+import { openMergeOf, repairedOnly, repairedPaths } from '@better-effect/zf-worktrees';
 import { STAGES, WORKFLOWS, isWorkflow, allowedTarget } from '@better-effect/tools-pick';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
@@ -197,7 +197,8 @@ function checkProposal(
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('check-proposal')(async (inner) => {
     const { run } = held;
-    if (run.proposal?.verified === true)
+    const merging = (await inner.use(openMergeOf(a.d.git, path))) !== undefined;
+    if (run.proposal?.verified === true && !merging)
       return inner.use(
         retry(
           a,
