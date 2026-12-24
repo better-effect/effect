@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf, nodesOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, rangeOf, nodesOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -12,6 +12,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { classRewrite } from './migrate-services/class-rewrite.ts';
+import { layerTypeFixOf } from './migrate-services/layer-types.ts';
 import {
   copiedParts,
   entryText,
@@ -32,19 +33,12 @@ import {
 import { importedRuntimeFix, managedRuntimeFix } from './migrate-services/managed-runtime.ts';
 import type { PlainDeps } from './migrate-services/layers.ts';
 import { genericTagReplacement, readServiceClass } from './migrate-services/service-class.ts';
-import { layerTypeIsDeps, layerValueIsDeps } from './migrate-services/provided-deps.ts';
+import { layerValueIsDeps } from './migrate-services/provided-deps.ts';
 import { staticFixes, staticHintsOf } from './migrate-services/statics.ts';
 import type { StaticHints } from './migrate-services/statics.ts';
-import { layerTypeFix, serviceDepsFix, typeArgCount } from './migrate-services/types.ts';
-import { unusedTypeParamsEdit } from './migrate-services/type-params.ts';
+import { serviceDepsFix } from './migrate-services/types.ts';
 import { messagesOf } from '../catalogue.ts';
-import {
-  asFunction,
-  bodyReplacement,
-  FACTORY_MAP_TYPE,
-  isParameterAnnotation,
-  returnedExpression,
-} from './migrate-services/returns.ts';
+import { bodyReplacement } from './migrate-services/returns.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -243,91 +237,20 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         } else if (callee['type'] === 'MemberExpression') checkMemberCall(node, record, callee);
       };
 
-      const isRewritableLayer = (call: unknown): boolean => {
-        if (!isRecord(call)) return false;
-        const member = layerCallMember(call, bindings);
-        if (member === undefined) {
-          return pipeItems(context.sourceCode, call, bindings, plain) !== undefined;
-        }
-        if (LAYER_MERGE_MEMBERS.has(member)) {
-          return mergeItems(context.sourceCode, call, bindings, plain) !== undefined;
-        }
-        return (
-          LAYER_ENTRY_MEMBERS.has(member) &&
-          entryText(context.sourceCode, call, bindings) !== undefined
-        );
-      };
-
-      const droppedReturnType = (ref: NodeRecord): readonly [number, number] | undefined => {
-        const annotation = parentOf(ref);
-        const fn = annotation === undefined ? undefined : asFunction(parentOf(annotation));
-        if (annotation?.['type'] !== 'TSTypeAnnotation' || fn === undefined) return undefined;
-        if (fn['returnType'] !== annotation || typeArgCount(ref) < 2) return undefined;
-        if (!isRewritableLayer(returnedExpression(fn))) return undefined;
-        const [refStart, refEnd] = rangeOf(ref);
-        const colon = /:\s*$/.exec(context.sourceCode.text.slice(0, refStart));
-        return colon === null ? undefined : [colon.index, refEnd];
-      };
-
-      const referenceOf = (node: Node): NodeRecord | undefined => {
-        const parent = parentOf(asRecord(node));
-        return parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
-          ? parent
-          : undefined;
-      };
-
-      const isLayerRef = (ref: NodeRecord): boolean => {
-        const name = ref['typeName'];
-        if (!isRecord(name) || name['type'] !== 'TSQualifiedName') return false;
-        const use = resolveEffectMember(asNode(name), bindings);
-        return use?.module === 'Layer' && use.member === 'Layer';
-      };
-
-      const disappears = (ref: NodeRecord): boolean => {
-        if (!isLayerRef(ref)) return false;
-        if (droppedReturnType(ref) !== undefined) return true;
-        const fix = layerTypeFix(ref, layerTypeIsDeps(ref, bindings, hinted));
-        return fix === undefined && isParameterAnnotation(ref);
-      };
-
-      const fixedSignature = (
-        node: Node,
-        messageId: string,
-        ref: NodeRecord,
-        edit: { readonly range: readonly [number, number]; readonly text: string },
-      ): void => {
-        const typeParams = unusedTypeParamsEdit(context.sourceCode, ref, disappears);
-        const edits = typeParams === undefined ? [edit] : [typeParams, edit];
-        context.report({
-          node,
-          messageId,
-          fix: (fixer: Fixer) =>
-            edits.map((one) => fixer.replaceTextRange([one.range[0], one.range[1]], one.text)),
-        });
-      };
-
-      const checkLayerRef = (node: Node, ref: NodeRecord): void => {
-        const dropped = droppedReturnType(ref);
-        if (dropped !== undefined) {
-          fixedSignature(node, 'autoLayerReturnType', ref, { range: dropped, text: '' });
-          return;
-        }
-        const fix = layerTypeFix(ref, layerTypeIsDeps(ref, bindings, hinted));
-        if (fix !== undefined) fixed(node, 'autoLayerType', fix.range, fix.text);
-        else if (isParameterAnnotation(ref)) {
-          fixedSignature(node, 'autoLayerParamType', ref, {
-            range: rangeOf(ref),
-            text: FACTORY_MAP_TYPE,
-          });
-        } else context.report({ node, messageId: 'fallbackLayer' });
-      };
-
       const checkType = (node: Node): void => {
-        const use = resolveEffectMember(node, bindings);
-        if (use?.module !== 'Layer' || use.member !== 'Layer') return;
-        const ref = referenceOf(node);
-        if (ref === undefined) context.report({ node, messageId: 'fallbackLayer' });
-        else checkLayerRef(node, ref);
+        const scope = { sourceCode: context.sourceCode, bindings, plain, hinted };
+        const result = layerTypeFixOf(scope, node);
+        if (result === undefined) return;
+        const { messageId, edits } = result;
+        if (edits.length === 0) context.report({ node, messageId });
+        else {
+          context.report({
+            node,
+            messageId,
+            fix: (fixer: Fixer) =>
+              edits.map((one) => fixer.replaceTextRange([one.range[0], one.range[1]], one.text)),
+          });
+        }
       };
 
       const checkTypeReference = (node: Node): void => {

@@ -1,12 +1,14 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { childOf } from '../../kit/node-guards.ts';
 import { factoryConstants, isStaticLayerMember } from './factory.ts';
-import type { Bindings } from './layers.ts';
 import { declarationText } from './service-class.ts';
 import type { ServiceClass } from './service-class.ts';
+
+type Bindings = ReadonlyMap<string, EffectBinding>;
 
 export interface ClassRewrite {
   readonly messageId: 'autoServiceInterface' | 'autoServiceFactory';
