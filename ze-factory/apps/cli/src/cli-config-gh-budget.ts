@@ -1,6 +1,6 @@
-import { isRecord } from '@better-effect/kernel/guards';
 import { DEFAULT_GH_BUDGET } from '@better-effect/zf-model';
 import type { GhBudgetConfig } from '@better-effect/zf-model';
+import { sectionRecordIn } from './cli-config-section.ts';
 import { wholeIn } from './cli-config-tuning.ts';
 
 const KEY = 'ghBudget';
@@ -24,11 +24,6 @@ export function ghBudgetIn(
   root: unknown,
   problems: string[],
 ): { readonly ghBudget?: GhBudgetConfig } {
-  if (!isRecord(root) || !Object.hasOwn(root, KEY)) return {};
-  const section = root[KEY];
-  if (!isRecord(section)) {
-    problems.push(KEY);
-    return {};
-  }
-  return { ghBudget: sectionOf(section, problems) };
+  const section = sectionRecordIn(root, KEY, problems);
+  return section === undefined ? {} : { ghBudget: sectionOf(section, problems) };
 }
