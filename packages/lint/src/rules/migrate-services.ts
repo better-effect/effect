@@ -3,7 +3,9 @@ import { asNode, asRecord, isRecord, parentOf, rangeOf, nodesOf } from '../kit/a
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { resolveEffectMember } from '../kit/effect-bindings.ts';
+import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindings.ts';
+import { memoNamesOnce } from './migrate-cache/memo-names.ts';
+import type { MemoNames } from './migrate-cache/memo-names.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
@@ -97,6 +99,7 @@ export const migrateServicesRule: YagniRule = Object.freeze(
       let plain: PlainDeps = new Map();
       let clockRuntimeExports: ReadonlySet<string> = new Set();
       let staticHints: StaticHints = staticHintsOf([], []);
+      let memoNames: MemoNames = () => new Set();
 
       const replacing = (range: readonly [number, number], text: string) => (fixer: Fixer) =>
         fixer.replaceTextRange([range[0], range[1]], text);
@@ -178,8 +181,7 @@ export const migrateServicesRule: YagniRule = Object.freeze(
 
       const checkManagedRuntime = (node: Node, record: NodeRecord): void => {
         const fix = managedRuntimeFix(
-          context.sourceCode,
-          context.filename,
+          { sourceCode: context.sourceCode, filename: context.filename, memoNames },
           record,
           bindings,
           plain,
@@ -231,7 +233,10 @@ export const migrateServicesRule: YagniRule = Object.freeze(
           const curried = layerCallMember(record, bindings);
           if (curried !== undefined) checkLayerCall(node, record, curried);
         } else if (callee['type'] === 'Identifier') {
-          const handle = importedRuntimeFix(context.sourceCode, context.filename, record);
+          const handle = importedRuntimeFix(
+            { sourceCode: context.sourceCode, filename: context.filename, memoNames },
+            record,
+          );
           if (handle !== undefined) {
             fixed(asNode(handle.node), 'autoManagedRuntime', handle.range, handle.text);
           }
@@ -341,6 +346,7 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         Program(program: Node): void {
           if (!isProgramNode(program)) return;
           bindings = collectBindingsWithGlobals(context.sourceCode, program);
+          memoNames = memoNamesOnce(asRecord(program), collectEffectBindings(program));
           for (const fix of staticFixes(
             context.sourceCode,
             asRecord(program),
