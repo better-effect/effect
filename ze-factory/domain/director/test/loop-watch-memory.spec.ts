@@ -45,7 +45,7 @@ function note(memory: LoopMemory, runID: string, missedTicks: number): void {
 const running = sampleSlot({ phase: 'running', run: RUN });
 
 describe('loop watch memory: unit tests generated from this BDD description: Given a watch memory for each run, When a run left its slot, Then its entry goes at the next look and its missed ticks ask the core nothing (ADWE-01); When a run that works misses its answers, Then the core is asked at each look and core-silent is logged one time while the count stands still, and again after the core answered in between (ADWE-02); When the run is in its finish, Then its old count is no sign of a silent core and its entry stays (ADWE-03); When the core gives no answer for the configured seconds, Then the look still names the core as down (ADWE-04)', () => {
-  it('[ADWE-01] the entries of ended runs go, and their missed ticks give no event and no call to the core (valid)', async () => {
+  it('[ADWE-01] [regression] the entries of ended runs go, and their missed ticks give no event and no call to the core (valid)', async () => {
     const r = rig([running, sampleSlot({ slot: 'mbp-worker-2', phase: 'free' })]);
     note(r.memory, RUN.runId, 0);
     note(r.memory, ENDED, MISSED_TICKS_LIMIT);
@@ -80,7 +80,7 @@ describe('loop watch memory: unit tests generated from this BDD description: Giv
     expect(r.asked()).toBe(0);
   });
 
-  it('[ADWE-04] a core that gives no answer is still named as down after the configured seconds, and an ended run does not hide it (exceptional)', async () => {
+  it('[ADWE-04] [regression] a core that gives no answer is still named as down after the configured seconds, and an ended run does not hide it (exceptional)', async () => {
     const r = rig([running]);
     note(r.memory, RUN.runId, 1);
     note(r.memory, ENDED, MISSED_TICKS_LIMIT);
