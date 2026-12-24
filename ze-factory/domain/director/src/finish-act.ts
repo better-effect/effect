@@ -2,7 +2,13 @@ import { proposal } from './proposal.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf, timedBy } from '@better-effect/zf-model';
-import type { EffectKind, HoldScope, ResultEffect, StateError } from '@better-effect/zf-model';
+import type {
+  EffectKind,
+  HoldScope,
+  ReleaseReason,
+  ResultEffect,
+  StateError,
+} from '@better-effect/zf-model';
 import {
   ownerProven,
   ownershipGate,
@@ -10,7 +16,7 @@ import {
   runEffects,
   releasePlan,
 } from '@better-effect/zf-effects';
-import type { EffectDeps, EffectEnd, PushPlan } from '@better-effect/zf-effects';
+import type { EffectDeps, EffectEnd, PushPlan, ReleaseOutcome } from '@better-effect/zf-effects';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
@@ -130,6 +136,22 @@ const prCap: Stage = (a, held) =>
     Promise.resolve(capReached(a, held) ? capEnding() : GO),
   );
 
+const RELEASED: readonly ReleaseOutcome[] = Object.freeze(['released', 'already']);
+
+function releaseEarly(
+  a: ActInput,
+  held: Held,
+  reason: ReleaseReason,
+): Op<ReleaseOutcome, StateError> {
+  return op<{ errors: StateError }>('finish-release-early')(async (ctx) => {
+    const outcome = await ctx.use(
+      releaseClaim(a.d, held.slot.slot, held.run, reason, dirtyHandoff(a.result.effects)),
+    );
+    if (RELEASED.includes(outcome) && a.r.stopping !== 'now') a.d.early?.start();
+    return outcome;
+  });
+}
+
 function effectDeps(a: ActInput, held: Held): EffectDeps {
   const { d } = a;
   return {
@@ -137,8 +159,7 @@ function effectDeps(a: ActInput, held: Held): EffectDeps {
     meter: d.meterOf?.(held.slot.slot),
     proof: () => d.beatOf(held.slot.slot)?.proof?.(),
     scratchBases: (run) => scratchBasesOf(d, run),
-    release: (reason) =>
-      releaseClaim(d, held.slot.slot, held.run, reason, dirtyHandoff(a.result.effects)),
+    release: (reason) => releaseEarly(a, held, reason),
     beatNow: () => {
       const beat = d.beatOf(held.slot.slot);
       return beat === undefined

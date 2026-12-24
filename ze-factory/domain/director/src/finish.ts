@@ -4,6 +4,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CAP_DRAIN_CAUSE, timedBy } from '@better-effect/zf-model';
 import type { StateError, WorkOrder } from '@better-effect/zf-model';
+import { withEarlyEnd } from './finish-end-session.ts';
 import { act } from './finish-act.ts';
 import { close } from './finish-close.ts';
 import { closeRound, heldOf } from './finish-common.ts';
@@ -92,7 +93,7 @@ export function finishRun(d: FinishDeps, r: FinishRequest): Op<FinishResult, Sta
     if (heldOf(d, r.slot) === undefined) return { kind: 'no-run' };
     d.running.add(r.slot);
     try {
-      return await ctx.use(inner(d, r));
+      return await ctx.use(withEarlyEnd(d, r.slot, (deps) => inner(deps, r)));
     } finally {
       d.running.delete(r.slot);
     }

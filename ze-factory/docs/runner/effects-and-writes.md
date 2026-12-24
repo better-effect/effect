@@ -12,6 +12,13 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 4. Post the trace note with the run id and the outcome. Skip when a `trace` marker with the run id is on the item. The trace note is the last receipt: it proves that steps 2 and 3 are done.
 5. Free the slot. The harness of the run ended by its exit keys before step 3, as `ze-factory/docs/runner/sessions.md` says. When it did not end, the worktree stays and the slot needs a person.
 
+### The session ends beside the effects
+
+- No follow-up goes to a session after its claim is released: a refusal after the release ends the run. So when the effects release the claim, the runner ends the session at once, beside the effects that are left and the checks of the close (`withEarlyEnd` in `ze-factory/domain/director/src/finish-end-session.ts`). The close waits for that end and does not end the session again. An early end that fails is tried again by the close.
+- Before the release the session is never ended early, because a refused effect sends a new round to it. A stop now starts no early end.
+- The slot is free only when the finish is recorded. So a finish that fails is never lost.
+- The self-check and the count of the commits that are not pushed run at the same time. The checks before a worktree removal also run at the same time, and the first reason in the old order is the one that is named.
+
 ### The detached tail
 
 - The config key `finishTail.detach` turns on the detached tail. The code default is off: then the steps run in the order above, all inside the slot. The repository config `ze-factory/config/ze-factory.json` turns it on. The reader is `ze-factory/apps/cli/src/cli-config-tail.ts`.

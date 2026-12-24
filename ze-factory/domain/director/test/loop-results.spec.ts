@@ -19,6 +19,7 @@ import { build, drive, WATCH_MEMORY } from './support/drive.ts';
 import type { Driven } from './support/drive.ts';
 import { done } from './support/quiet-steps.ts';
 
+const SETTLE_TURNS = 100;
 const GOOD = JSON.stringify({ runId: SAMPLE_RUN });
 
 interface Rig {
@@ -110,7 +111,7 @@ function rigOf(input: RigInput = {}): Rig {
   };
   const driven = drive(parts);
   const settle = async (): Promise<void> => {
-    for (let count = 0; count < 12; count += 1) await parts.clock.advance(0);
+    for (let count = 0; count < SETTLE_TURNS; count += 1) await parts.clock.advance(0);
   };
   return {
     driven,
