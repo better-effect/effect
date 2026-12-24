@@ -25,6 +25,7 @@ import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { DEFAULT_CLAIM_WALK, homeOf, privateFolderOf, withWait } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
+import { poolPlanOf } from './pool-plan.ts';
 import { graceOf } from './wiring-grace.ts';
 import { orderConfigOf, orderTimesOf } from './wiring-order-tuning.ts';
 import { startRefusalOf } from './wiring-gate-start.ts';
@@ -180,7 +181,8 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
 export function candidatePortsOf(c: WiringContext): CandidatePorts {
   const candidates = c.memory.candidates;
   const startRefusal = startRefusalOf(c);
-  const lineStates = slotStatesOf(c.plan.answer);
+  const { answer, seats } = poolPlanOf(c.plan);
+  const lineStates = slotStatesOf(answer);
   return {
     ...claimPortsOf(c),
     core: c.core,
@@ -191,6 +193,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     first: c.plan.flags.first,
     once: c.plan.flags.once,
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
+    ...(seats === undefined ? {} : { seats }),
     slotStates: (slot) => lineStates.get(slot),
     noDecision: c.plan.config.decide.excludedModels,
     ...(c.plan.config.flow === undefined ? {} : { flow: c.plan.config.flow }),

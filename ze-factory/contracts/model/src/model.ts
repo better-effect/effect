@@ -268,6 +268,7 @@ export interface RunRecord {
   readonly unknownSince: string | null;
   readonly timing?: RunTiming;
   readonly targetBranch?: string;
+  readonly pooledAt?: string | null;
 }
 export interface SlotRecord {
   readonly slot: string;

@@ -2,7 +2,7 @@ import type { Op } from '@better-effect/kernel';
 import type { Board, Details, Pick } from '@better-effect/tools-pick';
 import { checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
-import { cheapSkip, holdOf } from './candidate-order.ts';
+import { cheapSkip, holdOf, samePullSkip } from './candidate-order.ts';
 import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { PREFETCH_LIMIT, prefetchSnapshots } from './candidate-prefetch.ts';
@@ -260,8 +260,10 @@ function quickSkip(
   line: Pick,
 ): Skip | undefined {
   const window = { now: shared.now, ms: ports.limits.itemFailureWindow };
+  const state = ports.state.get();
   return (
-    cheapSkip(line, slot, ports.state.get(), shared.reserved, window) ??
+    cheapSkip(line, slot, state, shared.reserved, window) ??
+    (ports.seats === undefined ? undefined : samePullSkip(line, state)) ??
     knownRefusal(ports.memory, { board: shared.board, line, worker: slot.agentId, now: shared.now })
   );
 }

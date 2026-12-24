@@ -9,6 +9,7 @@ import { act } from './finish-act.ts';
 import { close } from './finish-close.ts';
 import { closeRound, heldOf } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
+import { enterPool, finishingFrom } from './finish-pool.ts';
 import { madeOrderOf, madeRequest } from './finish-made.ts';
 import { intakeOf, orderOf } from './finish-intake.ts';
 import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
@@ -59,7 +60,7 @@ function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError
   return op<{ errors: StateError }>('finish-run-inner')(async (ctx) => {
     const held = heldOf(d, first.slot);
     if (held === undefined) return { kind: 'no-run' };
-    await ctx.use(patchSlot(d.state, first.slot, (record) => ({ ...record, phase: 'finishing' })));
+    await ctx.use(patchSlot(d.state, first.slot, finishingFrom));
     const stored = await ctx.use(orderOf(d, held.run.runDir));
     if (resultOfChanged(first, held, stored)) return ctx.use(closeChanged(d, first));
     const r = await ctx.use(madeRequest(d, first, held, stored !== undefined));
@@ -72,6 +73,7 @@ function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError
       return ctx.use(close({ d, r, slot: r.slot, ending: capCutOf(d, intake.ending) }));
     if (order === undefined) return { kind: 'no-run' };
     await ctx.use(closeRound(d, r.slot));
+    await ctx.use(enterPool(d, r.slot, intake.result));
     const step = await ctx.use(act({ d, r, order, result: intake.result }));
     if (step.kind === 'out') return step.value;
     if (step.kind === 'ending') {

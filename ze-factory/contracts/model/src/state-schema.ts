@@ -158,8 +158,17 @@ const RUN = Object.freeze(
       unknownSince: orNull('string'),
       timing: TIMING,
       targetBranch: text(),
+      pooledAt: orNull('string'),
     },
-    ['timing', 'targetBranch', 'intakeRounds', 'proposal', 'orderDigest', 'plainOrderDigest'],
+    [
+      'timing',
+      'targetBranch',
+      'intakeRounds',
+      'proposal',
+      'orderDigest',
+      'plainOrderDigest',
+      'pooledAt',
+    ],
     true,
   ),
 );

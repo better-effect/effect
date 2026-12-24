@@ -23,6 +23,7 @@ This file says what the runner keeps on disk between ticks and between starts. P
 ## The state file
 
 - `state.json` holds the repository, the main clone, the base ref, the login, the machine and the prefix, the start id, the start sha, the caps and the counters, the cooldowns, the hold, the holds, the sweep log issue and its comment ids, and one record for each slot with its run.
+- A run in the finishing pool has the optional field `pooledAt`, the time when its result was accepted. A run is in the pool only when its slot is in the phase `finishing` and the field holds a time. A start keeps the field and goes on with the finish. A runner from before the field refuses a state file that has it. So a person who goes back to such a runner first sets `finish.holdSlot` to `true` and lets the runs with the field end.
 - The file has a version. The runner reads versions 2 and 3 and writes version 3. A file of an older version or of a newer one is refused with a message and a fix line.
 - A file that is not JSON, that holds a field the runner does not know or that misses a field is invalid. The runner never repairs a state file.
 - The runner writes the file whole. It writes a temp file, syncs it to the disk (fsync), renames the old `state.json` to `state.json.bak` when it exists, and renames the temp file to `state.json`. A crash in the middle of a write leaves a temp file and a whole old state, or no `state.json` and a whole `state.json.bak`. A write that fails (the sync, the backup or the rename) leaves the old file in place.
