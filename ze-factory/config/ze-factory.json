@@ -89,7 +89,8 @@
       "clean-room",
       "vocabulary",
       "red-proof",
-      "red-lint-types"
+      "red-lint-types",
+      "red-repository"
     ],
     "green": [
       "clean-tree",
@@ -99,7 +100,8 @@
       "frozen-paths",
       "clean-room",
       "vocabulary",
-      "lint-types"
+      "lint-types",
+      "api-report"
     ]
   },
   "sessionChecks": {
@@ -111,6 +113,19 @@
       "{mainClone}/ze-factory/apps/session-check/src/main.ts"
     ]
   },
+  "generators": [
+    {
+      "when": "^packages/([a-z][a-z-]*)/src/",
+      "repairs": "^([a-z][a-z-]*):api-report$",
+      "writes": "packages/$1/etc/$1.api.md",
+      "command": ["pnpm", "nx", "run", "$1:api-report-write"]
+    },
+    {
+      "when": "^(?:(?:tools/config/lint|packages/lint/src|packages/tools/lint-config/src)/|tools/scripts/changed-lint-public\\.ts$|pnpm-workspace\\.yaml$|(?:packages|ze-factory)/.+/package\\.json$|packages/[a-z-]+/src/(?:internal/)?index\\.ts$)",
+      "writes": ".oxlintrc.json",
+      "command": ["pnpm", "run", "gen:lint-config"]
+    }
+  ],
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },

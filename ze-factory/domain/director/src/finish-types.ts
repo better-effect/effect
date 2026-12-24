@@ -23,6 +23,7 @@ import type {
   SerialLock,
   RunRecord,
   HarnessID,
+  GeneratorConfig,
   LocalGatesConfig,
   StopKind,
 } from '@better-effect/zf-model';
@@ -113,6 +114,7 @@ export interface FinishDeps extends Omit<
   }) => Op<FollowUp, StateError>;
   readonly usageOf: (input: UsageInput) => Op<Usage>;
   readonly localGates?: LocalGatesConfig;
+  readonly generators?: readonly GeneratorConfig[];
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
   readonly usageUnknown: Set<string>;

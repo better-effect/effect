@@ -41,6 +41,7 @@ export interface GitSeed {
   readonly ignored?: Readonly<Record<string, readonly string[]>>;
   readonly statuses?: Readonly<Record<string, readonly string[]>>;
   readonly changedPaths?: Readonly<Record<string, readonly ChangedPath[]>>;
+  readonly stagedPaths?: readonly ChangedPath[];
   readonly marks?: Readonly<Record<string, string>>;
   readonly instances?: Readonly<Record<string, string>>;
   readonly logs?: Readonly<Record<string, readonly string[]>>;
@@ -279,7 +280,9 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
             })),
         ),
       ),
+    stagedPaths: (cwd) => inv('stagedPaths', [cwd], () => ok(seed.stagedPaths ?? [])),
     stagePaths: (cwd, paths) => inv('stagePaths', [cwd, paths], () => done),
+    restoreUnstaged: (cwd, paths) => inv('restoreUnstaged', [cwd, paths], () => done),
     removePaths: (cwd, paths) => inv('removePaths', [cwd, paths], () => done),
     ignored: (cwd) => inv('ignored', [cwd], () => ok(seed.ignored?.[cwd] ?? [])),
     head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),

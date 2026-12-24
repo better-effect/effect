@@ -356,7 +356,10 @@ export function act(input: ActInput): Op<Step, StateError> {
     for (const [name, stage] of STAGES) {
       const held = heldOf(a.d, a.r.slot);
       if (held === undefined) return { kind: 'out', value: { kind: 'no-run' } };
-      const work = stage(push === undefined ? a : { ...a, push }, held);
+      const work = stage(
+        { ...a, notes: [...notes], ...(push === undefined ? {} : { push }) },
+        held,
+      );
       const step = await ctx.use(timedBy(a.d.meterOf?.(a.r.slot), `finish:${name}`, work));
       if (step.kind === 'ending')
         return { kind: 'ending', ending: withResultTrace(a, step.ending) };
