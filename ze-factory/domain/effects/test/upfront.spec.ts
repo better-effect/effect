@@ -136,15 +136,15 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
     const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
     for (let n = 0; n < 8; n += 1) bench.tracker.failNext('issue', 'outage');
     const end = await runBench(bench, BODIES);
-    expect(end).toMatchObject({ kind: 'failed-no-write', cause: 'snapshot-unreadable', index: 0 });
+    expect(end).toMatchObject({ kind: 'kept', cause: 'snapshot-unreadable', index: 0 });
     expect(writes(bench)).toStrictEqual([]);
   });
 
-  it('[UPF-15] a first snapshot read that fails while later reads work writes nothing and ends failed-no-write (exceptional)', async () => {
+  it('[UPF-15] a first snapshot read that fails while later reads work writes nothing and ends kept (exceptional)', async () => {
     const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
     for (let n = 0; n < 3; n += 1) bench.tracker.failNext('issue', 'outage');
     const end = await runBench(bench, BODIES);
-    expect(end).toMatchObject({ kind: 'failed-no-write', cause: 'snapshot-unreadable' });
+    expect(end).toMatchObject({ kind: 'kept', cause: 'snapshot-unreadable' });
     expect(writes(bench)).toStrictEqual([]);
     const again = await runBench(bench, BODIES);
     expect(again).toMatchObject({ kind: 'done', effectsDone: 4 });
