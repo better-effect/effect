@@ -93,7 +93,7 @@ describe('keepingComments', () => {
     expect(run).toThrow('probe fix failed');
   });
 
-  it('[KM-11] behaves the same in the oxlint host', () => {
+  it('[KM-11] [regression] behaves the same in the oxlint host', () => {
     OxlintRuleTester.describe = (_title, run) => {
       run();
     };
@@ -122,7 +122,7 @@ describe('keepingComments', () => {
         ],
       });
       withheld('next(a)', `old(a ${IGNORE_COMMENT});`);
-      withheld('next(dividend / divisor /* note */)', 'old(dividend, divisor /* note */);');
+      withheld('next(a++ / divisor /* note */)', 'old(dividend, divisor /* note */);');
     }).not.toThrow();
   });
 

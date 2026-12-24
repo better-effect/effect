@@ -21,12 +21,12 @@ describe('commentsIn', () => {
   });
 
   for (const text of [
-    '/* one */ a / b /* two */',
+    '/* one */ a++ / b /* two */',
     '/* one */ "open /* two */',
     '/* one */ /* open',
     '/* one */ `open ${a} /* two */',
   ]) {
-    it(`[RC-04] stops where it cannot read on and keeps what it proved: ${text}`, () => {
+    it(`[RC-04] [regression] stops where it cannot read on and keeps what it proved: ${text}`, () => {
       expect(commentsIn(text)).toStrictEqual({ comments: ['/* one */'], complete: false });
     });
   }
@@ -57,5 +57,40 @@ describe('commentsIn', () => {
 
   it('[RC-08] finds a comment after one hundred thousand opening braces', () => {
     expect(commentsIn(`${'{'.repeat(100_000)}/* z */`).comments).toStrictEqual(['/* z */']);
+  });
+
+  it('[SLM-01] reads on past a division or a regular expression', () => {
+    const texts = [
+      'a / b /* c */',
+      'f(x)[0] / 2 /* c */',
+      '`${a / b}` / 2 /* c */',
+      'f(/[/* no */]/u) /* c */',
+      'x = /[`*/"]/ /* c */',
+      'a ? /x/ : b /* c */',
+      'if_(a) / b /* c */',
+      '; if (a) /x/.test(b) /* c */',
+      'a.return / b /* c */',
+      '() => { return /x/; /* c */ }',
+    ];
+    expect(texts.map(commentsIn)).toStrictEqual(
+      texts.map(() => ({ comments: ['/* c */'], complete: true })),
+    );
+  });
+
+  it('[SLM-02] [regression] stops at a slash whose meaning is open', () => {
+    const texts = [
+      '/ b /* c */',
+      '(a) / b /* c */',
+      'return / b /* c */',
+      'a++ / b /* c */',
+      '} / b /* c */',
+      'x! / b /* c */',
+      'await /x/ /* c */',
+      'a\n/b/ /* c */',
+      'f<A> / b /* c */',
+    ];
+    expect(texts.map(commentsIn)).toStrictEqual(
+      texts.map(() => ({ comments: [], complete: false })),
+    );
   });
 });
