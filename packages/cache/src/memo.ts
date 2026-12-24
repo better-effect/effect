@@ -1,5 +1,5 @@
 import { causeOf, err, ok, panic, scope, settle } from '@better-effect/core';
-import type { Err, Ok, Op, Result, RunContext } from '@better-effect/core';
+import type { Clock, Err, Ok, Op, Result, RunContext } from '@better-effect/core';
 
 type Done<A, E> = Ok<A> | Err<E>;
 
@@ -24,6 +24,7 @@ export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
   readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
   readonly capacity?: number;
   readonly inFlight?: 'share' | 'separate';
+  readonly clock?: Clock;
 }
 
 export type MemoOptions<
