@@ -103,9 +103,8 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
     expect(listed[0]?.pull?.number).toBe(31);
   });
 
-  it('[PK-81] a PR of an outside author with Fixes #n, or with Closes #n on line 2, maps to no issue (invalid)', () => {
+  it('[PK-81] [regression] a PR with Fixes #n, with more text on the closing line or with an empty body maps to no issue (invalid)', () => {
     expect(issueOfPull(pull(30, 'Fixes #1', 'issue-1', false))).toBeUndefined();
-    expect(issueOfPull(pull(30, 'text\nCloses #1', 'issue-1', true))).toBeUndefined();
     expect(issueOfPull(pull(30, 'Closes #1 and more', 'issue-1', true))).toBeUndefined();
     expect(issueOfPull(pull(30, '', 'issue-1', true))).toBeUndefined();
     expect(closesLineOf('Closes #12\r\nmore')).toBe(12);
@@ -137,6 +136,39 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
     expect(pullsByIssue([fork]).get(5)).toBeUndefined();
     const listed = candidates(board([issue(5, ['stage:red'])], [fork]), WORKER);
     expect(listed[0]?.pull).toBeUndefined();
+  });
+
+  it('[PK-141] a closing line below line 1 names the issue, and a closing line on line 1 wins over a later line (valid)', () => {
+    expect(issueOfPull(pull(30, 'text\nCloses #7', 'page-fix', true))).toBe(7);
+    expect(closesLineOf('text\r\n\r\nCloses #7\r\nmore')).toBe(7);
+    expect(closesLineOf('text\nCloses #7\nmore\ncloses #7  ')).toBe(7);
+    expect(closesLineOf('Closes #7\nCloses #8')).toBe(7);
+  });
+
+  it('[PK-142] below line 1, two named issues give none, and a line in a code block, with more text or with Fixes does not count (valid, invalid, exceptional)', () => {
+    expect(closesLineOf('text\nCloses #7\nCloses #8')).toBeUndefined();
+    expect(closesLineOf('text\n```\nCloses #8\n```\nCloses #7')).toBe(7);
+    expect(closesLineOf('text\n~~~md\nCloses #8\n~~~\nCloses #7')).toBe(7);
+    expect(closesLineOf('```\nCloses #8\n```\nCloses #7')).toBe(7);
+    expect(closesLineOf('text\n```\nCloses #8')).toBeUndefined();
+    expect(closesLineOf('text\nCloses #8 and more\nFixes #9\nCloses #7')).toBe(7);
+  });
+
+  it('[PK-143] [regression] a fork PR, or an outside PR on another branch, with a closing line below line 1 maps to no issue (invalid)', () => {
+    const body = 'text\nCloses #5';
+    expect(issueOfPull(pull(10, body, 'issue-5', true, false))).toBeUndefined();
+    expect(issueOfPull(pull(10, body, 'issue-5', false, false))).toBeUndefined();
+    expect(issueOfPull(pull(10, body, 'page-fix', false))).toBeUndefined();
+    expect(issueOfPull(pull(10, body, 'issue-8', false))).toBeUndefined();
+  });
+
+  it('[PK-144] the candidate line of an issue in green names a trusted PR on another branch with its closing line at the end of the body (valid)', () => {
+    const adopted = pull(30, 'The change.\n\nMore text.\n\nCloses #3', 'page-fix', true);
+    const listed = candidates(board([issue(3, ['stage:green'])], [adopted]), {
+      ...WORKER,
+      states: ['green'],
+    });
+    expect(listed[0]?.pull?.number).toBe(30);
   });
 
   it('[PK-89] withOwnLogin trusts the login of the runner with any association, keeps the listed logins, and an empty login adds nothing (valid, invalid)', () => {

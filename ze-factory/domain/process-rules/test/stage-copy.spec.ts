@@ -117,17 +117,10 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
     });
   });
 
-  it('[PRSV-20] closedIssueOf gives the same answers as the pick parser for line 1, CRLF, line 2 and trailing text (valid, invalid)', () => {
+  it('[PRSV-20] closedIssueOf gives the same answers as the pick parser for line 1, CRLF, a later line and trailing text (valid, invalid)', () => {
     const bodies = ['Closes #5', 'Closes #5\r\nx', 'x\nCloses #5', 'Closes #5 x', 'Fixes #5', ''];
     for (const body of bodies) expect(closedIssueOf(body)).toBe(closesLineOf(body));
-    expect(bodies.map(closedIssueOf)).toStrictEqual([
-      5,
-      5,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    expect(bodies.map(closedIssueOf)).toStrictEqual([5, 5, 5, undefined, undefined, undefined]);
   });
 
   it('[PRSV-06] closedIssueOf reads Closes #42 on line 1, also with CRLF (valid)', () => {
@@ -136,9 +129,9 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
     expect(closedIssueOf('Closes #42')).toBe(42);
   });
 
-  it('[PRSV-07] closedIssueOf reads nothing for Fixes #42, a Closes line that is not line 1, trailing text and an empty body (invalid)', () => {
+  it('[PRSV-07] closedIssueOf reads a Closes line below line 1, and nothing for Fixes #42, trailing text and an empty body (valid, invalid)', () => {
     expect(closedIssueOf('Fixes #42')).toBeUndefined();
-    expect(closedIssueOf('text\nCloses #42')).toBeUndefined();
+    expect(closedIssueOf('text\nCloses #42')).toBe(42);
     expect(closedIssueOf('Closes #42 and more')).toBeUndefined();
     expect(closedIssueOf('')).toBeUndefined();
   });

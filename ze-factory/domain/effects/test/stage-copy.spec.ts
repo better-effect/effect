@@ -107,8 +107,10 @@ describe('stage copy after a write: unit tests generated from this BDD descripti
     );
   });
 
-  it('[EFSC-04] a PR whose line 1 is not Closes #<n> gets no labelPull, and stage-copy-skipped names not-closing (invalid)', async () => {
-    const bench = seedBench(swapSeed({ pulls: [pullOf({ body: `Text\n${CLOSES}` })] }));
+  it('[EFSC-04] [regression] a PR with no Closes #<n> line gets no labelPull, and stage-copy-skipped names not-closing (invalid)', async () => {
+    const bench = seedBench(
+      swapSeed({ pulls: [pullOf({ body: `Text\nRefs #${String(ISSUE)}` })] }),
+    );
     const end = await runBench(bench, { [BODY]: PLAN_READY });
     expect(end).toMatchObject({ kind: 'done', effectsDone: 2 });
     expect(stageCalls(bench)).toStrictEqual(['pullLabels']);
