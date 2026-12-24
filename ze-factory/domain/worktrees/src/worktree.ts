@@ -13,6 +13,8 @@ import { sameSha, attemptGit } from '@better-effect/zf-model';
 import { NETWORK_WAITS_MS, retryGit, tryGitAgain } from './git-retry.ts';
 import { readLeftovers, resumedAfterMerges } from './leftover.ts';
 import type { LeftoverRead } from './leftover.ts';
+import { mergeBase } from './merge-base.ts';
+import type { BaseMerge, ConflictRule } from './merge-base.ts';
 import type {
   Continued,
   FactsInput,
@@ -141,17 +143,29 @@ function failed(
 export interface CaughtUp {
   readonly behindMain: number | undefined;
   readonly catchUpRefused: string | undefined;
+  readonly merged?: BaseMerge;
 }
 
 const CAUGHT_UP: CaughtUp = Object.freeze({ behindMain: 0, catchUpRefused: undefined });
 
-export function catchUpOf(git: GitPort, path: string, base: string | undefined): Op<CaughtUp> {
+export function catchUpOf(
+  git: GitPort,
+  path: string,
+  base: string | undefined,
+  rule: ConflictRule = 'leave',
+): Op<CaughtUp> {
   return op('catch-up-to-main')(async (ctx) => {
     if (base === undefined) return CAUGHT_UP;
-    const merged = await ctx.use(attemptGit(git.merge(path, base, 'ff-only')));
-    if (merged.ok && merged.value === 'merged') return CAUGHT_UP;
+    const forwarded = await ctx.use(attemptGit(git.merge(path, base, 'ff-only')));
+    if (forwarded.ok && forwarded.value === 'merged') return CAUGHT_UP;
+    const merged = await ctx.use(mergeBase(git, path, base, rule));
+    if (merged?.state === 'committed') return { ...CAUGHT_UP, merged };
     const behind = await ctx.use(attemptGit(git.countCommits(path, `HEAD..${base}`)));
-    return { behindMain: behind.ok ? behind.value : undefined, catchUpRefused: base };
+    return {
+      behindMain: behind.ok ? behind.value : undefined,
+      catchUpRefused: merged === undefined ? base : undefined,
+      ...(merged === undefined ? {} : { merged }),
+    };
   });
 }
 
@@ -177,7 +191,7 @@ function reuseWorktree(
     if (plan.resume?.fastForward !== undefined) {
       await ctx.use(attemptGit(git.merge(plan.path, plan.resume.fastForward, 'ff-only')));
     }
-    const caught = await ctx.use(catchUpOf(git, plan.path, plan.catchUp));
+    const caught = await ctx.use(catchUpOf(git, plan.path, plan.catchUp, input.conflicts));
     const head = await ctx.use(attemptGit(git.head(plan.path)));
     const resume =
       plan.resume === undefined ? undefined : await ctx.use(resumedAfterMerges(git, plan.resume));
@@ -237,7 +251,7 @@ function addWorktree(
         return failed('worktree-add-failed', `fast-forward to ${plan.fastForward} refused`, record);
       }
     }
-    const caught = await ctx.use(catchUpOf(git, path, plan.catchUp));
+    const caught = await ctx.use(catchUpOf(git, path, plan.catchUp, input.conflicts));
     const head = await ctx.use(attemptGit(git.head(path)));
     if (!head.ok) return failed('worktree-add-failed', head.detail, record);
     const wrong = headProblem(plan, head.value);

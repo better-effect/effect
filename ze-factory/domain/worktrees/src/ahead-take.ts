@@ -196,7 +196,8 @@ export function adoptAhead(
       note: `prepared ahead for ${input.name}`,
       ...caught,
     };
-    return { kind: 'made', made, fresh: sameSha(head.value, input.preparedSha) };
+    const fresh = caught.merged === undefined && sameSha(head.value, input.preparedSha);
+    return { kind: 'made', made, fresh };
   });
 }
 

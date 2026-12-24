@@ -41,7 +41,7 @@ function orderWith(patch: Parameters<typeof sampleOrder>[0] = {}): string {
   );
 }
 
-describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on, and an order of a code stage tells the model to edit the files of the worktree and to send change with base and message with no patch (ADWX-70, ADWX-71), and its gate follow-up names the edit exit (ADWX-72), and the change line says that a new package needs no lockfile edit and no sync from the model and that a new external dependency is refused (ADWX-73)', () => {
+describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on, and an order of a code stage tells the model to edit the files of the worktree and to send change with base and message with no patch (ADWX-70, ADWX-71), and its gate follow-up names the edit exit (ADWX-72), and the change line says that a new package needs no lockfile edit and no sync from the model and that a new external dependency is refused (ADWX-73), and an order with a merge in progress tells the model to resolve the markers in the listed files with no git command (ADWX-74)', () => {
   it('[ADWX-01] the six headings stand in the order of the template', () => {
     const text = orderWith();
     const at = HEADINGS.map((heading) => text.indexOf(heading));
@@ -225,18 +225,39 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).not.toContain('Take the side of main');
   });
 
-  it('[ADWX-40] a worktree that is behind main after a refused catch-up says how far, and a write order is told that this is no conflict and not to merge main itself (exceptional)', () => {
+  it('[ADWX-40] a worktree that is behind main after a refused catch-up says how far, and a write order is told that the director merges, that it runs no git command and that conflicts come as markers in the files (exceptional)', () => {
     const tree = sampleOrder().worktree;
     const worktree = tree === null ? null : { ...tree, behindMain: 2 };
     const write = orderWith({ worktree, allowedEffects: ['push'] });
     expect(write).toContain(
-      'Your worktree is 2 commits behind origin/main. The agent-director only fast-forwards it, and a branch with commits of its own is not moved, so this is no sign of a conflict. Do not merge main yourself: a commit or a merge that you make moves the head, and the agent-director ends the run. The gate main-merge checks that your head merges with main, and it names each conflict in a follow-up.',
+      'Your worktree is 2 commits behind origin/main. The agent-director merges origin/main into the worktree before a run, and this time it did not. You run no git command, so do not try to merge. The gate main-merge checks that your head merges with main. On a conflict the agent-director starts the merge in your worktree, and the follow-up lists the files that hold conflict markers. You resolve them by editing the files.',
     );
     expect(write).not.toContain('Merge origin/main and resolve');
     expect(write).not.toContain('could not merge main into it');
     const review = orderWith({ worktree, allowedEffects: [] });
     expect(review).toContain('The worktree is 2 commits behind origin/main.');
-    expect(review).not.toContain('Do not merge main');
+    expect(review).not.toContain('do not try to merge');
+  });
+
+  it('[ADWX-74] an order with the input of a merge in progress names the file, says that the conflicts are markers in the listed files and that the model resolves them by editing, and tells no git command (valid) [regression]', () => {
+    const tree = sampleOrder().worktree;
+    const worktree = tree === null ? null : { ...tree, behindMain: 2 };
+    const text = orderWith({
+      worktree,
+      allowedEffects: ['push'],
+      inputs: [
+        {
+          name: 'merge-in-progress.md',
+          path: 'inputs/merge-in-progress.md',
+          what: 'The merge.',
+        },
+      ],
+    });
+    expect(text).toContain(
+      'The agent-director merged origin/main into your worktree and did not conclude the merge. Read `inputs/merge-in-progress.md` first. The conflicts are in the worktree as markers in the files that it lists. Resolve them by editing the files, and remove every marker. You run no git command. Then send `change`: the agent-director concludes the merge commit.',
+    );
+    expect(text).not.toContain('commits behind origin/main');
+    expect(text).not.toContain('git merge');
   });
 
   it('[ADWX-41] a worktree that is not behind main adds no line, whether the count is 0 or missing (valid)', () => {

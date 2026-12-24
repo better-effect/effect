@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { ChangedPath } from '@better-effect/zf-ports';
-import { RESUMED_FILE, repairedOnly } from '@better-effect/zf-worktrees';
+import { RESUMED_FILE, repairedOnly, stageOpenMerge } from '@better-effect/zf-worktrees';
 import { patchRun } from './finish-common.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput } from './finish-stage.ts';
@@ -134,18 +134,20 @@ function removed(a: ActInput, held: Held, input: EditInput): Op<Step, StateError
 function stagedEdit(
   a: ActInput,
   held: Held,
-  input: EditInput & { readonly found: readonly ChangedPath[] },
+  input: EditInput & { readonly found: readonly ChangedPath[]; readonly merging: boolean },
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('edit-staged')(async (inner) => {
     const { d } = a;
-    const { path, head, change, found } = input;
-    const problem = editProblem(found);
+    const { path, head, change, found, merging } = input;
+    const problem = merging && found.length === 0 ? undefined : editProblem(found);
     if (problem !== undefined) return inner.use(retry(a, held, problem));
     const files = found.map((each) => each.path);
     await inner.use(formatChanged(a, held, { path, files }));
     const left = await inner.use(attempt(d.git.changedPaths(path)));
     if (left.kind !== 'ok') return stop('director-commit-failed');
-    if (left.value.length === 0) return inner.use(retry(a, held, FORMATTED_AWAY_TEXT));
+    if (left.value.length === 0 && !merging) {
+      return inner.use(retry(a, held, FORMATTED_AWAY_TEXT));
+    }
     const staged = await inner.use(attempt(d.git.stagePaths(path, files)));
     if (staged.kind !== 'ok') return stop('director-commit-failed');
     const upkept = await inner.use(workspaceUpkeep(a, held, { path, files }));
@@ -170,11 +172,18 @@ export function editProposal(a: ActInput, held: Held, input: EditInput): Op<Step
     if (change.base !== head) return inner.use(staleOrReplay(a, held, input));
     const cleared = await inner.use(removed(a, held, input));
     if (cleared.kind !== 'go') return cleared;
+    const merge = await inner.use(stageOpenMerge(a.d, path));
+    if (merge.kind === 'markers') return inner.use(retry(a, held, merge.text));
+    if (merge.kind === 'failed') return stop('director-commit-failed');
     const found = await inner.use(attempt(a.d.git.changedPaths(path)));
     if (found.kind !== 'ok') return stop('director-commit-failed');
+    if (merge.kind === 'merge') {
+      const own = found.value.filter((each) => !merge.theirs.includes(each.path));
+      return inner.use(stagedEdit(a, held, { ...input, found: own, merging: true }));
+    }
     if (found.value.length === 0 && resumedWork(a, held)) {
       return inner.use(adopted(a, held, input));
     }
-    return inner.use(stagedEdit(a, held, { ...input, found: found.value }));
+    return inner.use(stagedEdit(a, held, { ...input, found: found.value, merging: false }));
   });
 }

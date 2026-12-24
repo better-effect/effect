@@ -29,6 +29,20 @@ export type { ScratchBase, ShaBase } from './scratch-base.ts';
 export { catchUpOf, makeWorktree, readWorktreeFacts, takenNamesOf } from './worktree.ts';
 export type { CaughtUp } from './worktree.ts';
 export {
+  MERGE_FILE,
+  MERGE_MARK,
+  MERGE_WHAT,
+  hasConflictMarkers,
+  markersText,
+  mergeBase,
+  mergeMessageOf,
+  mergeNoteText,
+  openMergeOf,
+  stageOpenMerge,
+  unmergedOf,
+} from './merge-base.ts';
+export type { BaseMerge, ConflictRule, MergeReads, MergeStaged, OpenMerge } from './merge-base.ts';
+export {
   AHEAD_FILE,
   AHEAD_ROWS,
   AHEAD_SLOT,

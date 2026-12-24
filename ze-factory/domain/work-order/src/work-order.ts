@@ -17,6 +17,7 @@ import type { PrepareContext } from './order-build.ts';
 import { RESUMED_FILE, RESUMED_WHAT } from '@better-effect/zf-worktrees';
 import { failed } from './prepared.ts';
 import type { Prepared } from './prepared.ts';
+import { mergeFile } from './tree-facts.ts';
 import { treeOf } from './tree-prepare.ts';
 import type { Collect, Tree } from './tree-prepare.ts';
 import { routeInputOf, routeOf } from './route.ts';
@@ -167,6 +168,11 @@ function collectOf(context: PrepareContext, input: Collecting): Collect {
   });
 }
 
+function mergeFiles(tree: Finish['tree']): readonly InputFile[] {
+  const merged = tree.worktree?.merged;
+  return merged?.state === 'open' ? [mergeFile(merged)] : [];
+}
+
 function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError> {
   const { claimed, tree } = input;
   const record = tree.worktree?.record;
@@ -174,7 +180,8 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
   return op<{ errors: StateError }>('order-inputs')(async (ctx) => {
     const list = tree.collected ?? (await ctx.use(collectOf(context, input)));
     const resumed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
-    const listed = tree.fault === undefined ? resumed : [prepareFaultFile(tree.fault), ...resumed];
+    const faulted = tree.fault === undefined ? resumed : [prepareFaultFile(tree.fault), ...resumed];
+    const listed = [...mergeFiles(tree), ...faulted];
     const written = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, listed)));
     if (!written.ok) {
       return { kind: 'end', end: failed('run-folder-unwritable', written.detail, record) };

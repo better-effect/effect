@@ -4,7 +4,7 @@ import { WORKTREE, gate, movedBy, whyOf } from './support/gate-bench.ts';
 
 const CONFIG_REFUSED = 'git config refuses the merge driver merge.custom.driver';
 
-describe('the remote-moved gate: unit tests generated from this BDD description: Given a branch whose remote head differs from the worktree head, When the gate checks it, Then the counts and the merge check run in the main clone with the head sha (GRM-01), a GREEN head is checked for a merge with main and a RED head is not (GMM-01 to GMM-04), an adopted PR is compared with its own branch, and the recorded branch comes before the branch of the PR (GRM-02, GRM-05), a tracking ref that is not the live remote head after the fetch is a runner fault (GRM-06), an error of the merge check ends the gates with gate-tool-fault and gives the model no round (GRM-03, GRM-04), and the runner never merges, commits or aborts in the worktree', () => {
+describe('the remote-moved gate: unit tests generated from this BDD description: Given a branch whose remote head differs from the worktree head, When the gate checks it, Then the counts and the merge check run in the main clone with the head sha (GRM-01), a GREEN head is checked for a merge with main and a RED head is not (GMM-01 to GMM-04), an adopted PR is compared with its own branch, and the recorded branch comes before the branch of the PR (GRM-02, GRM-05), a tracking ref that is not the live remote head after the fetch is a runner fault (GRM-06), an error of the merge check ends the gates with gate-tool-fault and gives the model no round (GRM-03, GRM-04), and on a conflict with main the director starts the merge in the worktree and never commits or aborts it there, and the follow-up tells the model no git command (GMM-02, GMM-07)', () => {
   it('[GRM-01] the counts and the merge check run in the main clone with the head sha (valid)', async () => {
     const { s } = await gate({ git: movedBy(1) });
     const calls = s.git.calls.filter((call) =>
@@ -76,8 +76,8 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
     ]);
   });
 
-  it('[GMM-02] a GREEN head that conflicts with main is a follow-up that names the files (invalid)', async () => {
-    const { result } = await gate({
+  it('[GMM-02] a GREEN head that conflicts with main is a follow-up that names the files and tells no git command: the director starts the merge in the worktree with no commit (invalid)', async () => {
+    const { result, s } = await gate({
       git: {
         mergeChecks: {
           [`${FAKE_SHA}|origin/main`]: {
@@ -93,12 +93,35 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
       gate: 'main-merge',
       findings: [
         {
-          what: `Your branch conflicts with main in: a.ts, b.ts. Merge origin/main into your worktree (git -C ${WORKTREE} merge --no-edit origin/main), resolve each file, run the tests of the files, then write the result again.`,
+          what: `Your branch conflicts with main. The merge conflicts in: a.ts, b.ts. The agent-director started the merge of origin/main in your worktree and left each conflict as markers in these files. You run no git command. Resolve each file by editing it, and remove every marker line. Write the result again with \`change\` and the base ${FAKE_SHA}: the agent-director then concludes the merge commit.`,
           logs: [],
           exit: undefined,
         },
       ],
     });
+    expect(whyOf(result)).not.toContain('git -C');
+    expect(s.git.calls.filter((call) => call.method === 'merge')).toStrictEqual([
+      { method: 'merge', args: [WORKTREE, 'origin/main', 'no-commit-no-ff'] },
+    ]);
+    expect(s.git.calls.map((call) => call.method)).not.toContain('commitStaged');
+  });
+
+  it('[GMM-07] a merge that the director cannot start gives a follow-up that names the reason and the next run, and tells no git command (exceptional) [regression]', async () => {
+    const { result } = await gate({
+      git: {
+        mergeChecks: {
+          [`${FAKE_SHA}|origin/main`]: { kind: 'conflict', tree: FAKE_TREE, files: ['a.ts'] },
+        },
+      },
+      tweak: (git) => {
+        git.failNext('merge', 'error: the worktree is locked', 'git merge: the worktree is locked');
+        return git;
+      },
+    });
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'main-merge' });
+    expect(whyOf(result)).toBe(
+      'Your branch conflicts with main. The merge conflicts in: a.ts. The agent-director could not start the merge of origin/main in your worktree: git merge: the worktree is locked. You run no git command. The agent-director merges origin/main at the start of the next run of this item.',
+    );
   });
 
   it('[GMM-03] a RED run does not run the main merge check (valid)', async () => {

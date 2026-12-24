@@ -645,7 +645,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     expect(valueOf(await run(makeWorktree(failing, serialLock(), input))).kind).toBe('made');
   });
 
-  it('[ADWT-24D] a branch that has diverged from origin/main refuses the fast-forward only catch-up: the merge is tried, the worktree is made and recorded at its own head (invalid)', async () => {
+  it('[ADWT-24D] a branch that has diverged from origin/main refuses the fast-forward only catch-up: the fast-forward and then the real merge are tried, and when no merge is left in progress the worktree is made and recorded at its own head (invalid)', async () => {
     const git = fakeGit({ merge: 'conflict' });
     const records: string[] = [];
     const made = valueOf(
@@ -666,9 +666,15 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       'addWorktree',
       'markWorktree',
       'merge',
+      'status',
+      'merge',
+      'operationIn',
       'countCommits',
       'head',
     ]);
+    expect(
+      git.calls.filter((call) => call.method === 'merge').map((call) => call.args[2]),
+    ).toStrictEqual(['ff-only', 'no-commit-no-ff']);
     expect(records).toStrictEqual(['red-12']);
     expect(made.kind === 'made' ? [made.record.name, made.baseSha] : []).toStrictEqual([
       'red-12',

@@ -5,7 +5,7 @@ import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
 import { BODY_MAX } from './result-files.ts';
 import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
-import { PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
+import { MERGE_FILE, PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
 import { DATA_RULE, orderKindOf } from './order-rules.ts';
 import type { OrderKind } from './order-rules.ts';
 import type { Brief } from './stage-brief.ts';
@@ -118,12 +118,18 @@ function pullLines(order: WorkOrder): readonly string[] {
 }
 
 function behindLines(order: WorkOrder): readonly string[] {
+  const merge = order.inputs.find((item) => item.name === MERGE_FILE);
+  if (merge !== undefined) {
+    return [
+      `The agent-director merged origin/main into your worktree and did not conclude the merge. Read \`${merge.path}\` first. The conflicts are in the worktree as markers in the files that it lists. Resolve them by editing the files, and remove every marker. You run no git command. Then send \`change\`: the agent-director concludes the merge commit.`,
+    ];
+  }
   const behind = order.worktree?.behindMain ?? 0;
   if (behind <= 0) return [];
   const commits = `${String(behind)} commits behind origin/main`;
   return order.allowedEffects.includes('push')
     ? [
-        `Your worktree is ${commits}. The agent-director only fast-forwards it, and a branch with commits of its own is not moved, so this is no sign of a conflict. Do not merge main yourself: a commit or a merge that you make moves the head, and the agent-director ends the run. The gate main-merge checks that your head merges with main, and it names each conflict in a follow-up.`,
+        `Your worktree is ${commits}. The agent-director merges origin/main into the worktree before a run, and this time it did not. You run no git command, so do not try to merge. The gate main-merge checks that your head merges with main. On a conflict the agent-director starts the merge in your worktree, and the follow-up lists the files that hold conflict markers. You resolve them by editing the files.`,
       ]
     : [`The worktree is ${commits}.`];
 }
