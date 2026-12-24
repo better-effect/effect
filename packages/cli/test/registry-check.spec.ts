@@ -320,43 +320,44 @@ describe('registry check', () => {
     [
       'a rejected registry request',
       new Error('ECONNRESET'),
-      'could not read a-broken from the registry: ECONNRESET',
+      'could not read a-pkg from the registry: ECONNRESET',
     ],
     [
       'a missing versions map',
       { time: {} },
-      'the registry answer for a-broken has no versions or no time map',
+      'the registry answer for a-pkg has no versions or no time map',
     ],
     [
       'a missing time map',
       { versions: { '1.0.0': { license: 'MIT' } } },
-      'the registry answer for a-broken has no versions or no time map',
+      'the registry answer for a-pkg has no versions or no time map',
     ],
     [
       'no matching published version',
       packumentOf([{ version: '2.0.0', license: 'MIT' }]),
-      'no published version of a-broken satisfies 1.0.0',
+      'no published version of a-pkg satisfies 1.0.0',
     ],
     [
       'an unreadable release date',
       { versions: { '1.0.0': { license: 'MIT' } }, time: { '1.0.0': 'not-a-date' } },
-      'the registry answer for a-broken has no readable release date for 1.0.0',
+      'the registry answer for a-pkg has no readable release date for 1.0.0',
     ],
   ])('[RCK-09] continues after %s', async (_title, brokenAnswer, message) => {
-    const { findings } = await check(
+    const { findings, asked } = await check(
       {
-        'a-broken': brokenAnswer,
-        'b-restricted': packumentOf([{ version: '1.0.0', license: 'BlueOak-1.0.0' }]),
+        'a-pkg': brokenAnswer,
+        'b-pkg': packumentOf([{ version: '1.0.0', license: 'BlueOak-1.0.0' }]),
       },
-      { now: NOW, additions: { 'a-broken': '1.0.0', 'b-restricted': '1.0.0' } },
+      { now: NOW, additions: { 'a-pkg': '1.0.0', 'b-pkg': '1.0.0' } },
     );
+    expect(asked).toEqual(['a-pkg', 'b-pkg']);
     expect(findings).toEqual([
-      finding('a-broken', undefined, 'registry', message),
+      finding('a-pkg', undefined, 'registry', message),
       finding(
-        'b-restricted',
+        'b-pkg',
         '1.0.0',
         'licence',
-        `b-restricted@1.0.0 declares the licence BlueOak-1.0.0; allowed: ${ALLOWED}`,
+        `b-pkg@1.0.0 declares the licence BlueOak-1.0.0; allowed: ${ALLOWED}`,
       ),
     ]);
   });
