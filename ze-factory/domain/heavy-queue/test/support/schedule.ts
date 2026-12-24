@@ -6,7 +6,7 @@ import { fakeLog } from '@better-effect/zf-testkit';
 import { memoryLanes } from '../../src/memory-lanes.ts';
 import { heavyQueue } from '../../src/queue.ts';
 import type { HeavyGroup, HeavyRequest } from '../../src/queue-state.ts';
-import { checkIdle } from './schedule-idle.ts';
+import { checkIdle, checkTurn } from './schedule-idle.ts';
 import {
   TICK,
   GROUPS,
@@ -57,6 +57,7 @@ function lanesOf(w: World, group: HeavyGroup): HeavyLanes & { readonly raw: Heav
   const take = (holder: LaneHolder): Op<LaneTaken | undefined, StateError> =>
     op<{ errors: StateError }>('asked-take')(async (ctx) => {
       const job = w.jobs[Number(holder.label)] ?? broken(w, `unknown job ${holder.label}`);
+      checkTurn(w, job);
       ask(w, job);
       if (w.rules.takeMs > 0) await w.clock.sleep(w.rules.takeMs);
       const refused = hostRefuses(w, group, job.follows);
@@ -115,6 +116,7 @@ function drawJob(w: World): Job {
     passedByFresh: 0,
     passing: [],
     owedSince: w.clock.now(),
+    askedAt: w.clock.now(),
   };
 }
 

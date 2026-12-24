@@ -155,7 +155,7 @@ function added(state: QueueState, request: HeavyRequest) {
 }
 
 describe('no job starves in the heavy queue: unit tests generated from this BDD description: Given slots whose models ask for one command after the other with the flag follows, as in the live run of 2026-12-24, When a newly claimed slot queues the first step of its prepare, Then at most a fixed number of later jobs may start before it, a short lane never stays empty for a slot that might come back, a background job has the same bound, a job that was passed too often also takes a lane that a follow window holds, a job whose own slot runs is not counted as passed, an overdue job that takes a reserved lane uses that reservation up, so the reservations never exceed the lanes, while an overdue job can start no job that is not overdue asks for a lane, so another runner that holds lanes does not make it wait longer, an overdue job that leaves the queue holds nobody back, and the start event tells the kind, the label and how often the job was passed (HVQ-100 to HVQ-113)', () => {
-  it('[HVQ-100] a room prepare starts within two minutes while eight slots keep the three short lanes full with commands that follow (valid)', async () => {
+  it('[HVQ-121] a room prepare starts within two minutes while eight slots keep the three short lanes full with commands that follow (valid)', async () => {
     const rig = rigOf();
     const team = busyTeam(rig);
     await rig.pass(10 * SECOND);
@@ -170,7 +170,7 @@ describe('no job starves in the heavy queue: unit tests generated from this BDD 
     expect(starts[0]?.detail?.['passed']).toBeLessThan(DEFAULT_MAX_PASSED + SHORT_LANES);
   });
 
-  it('[HVQ-101] a short lane that a slot freed goes to the next waiting slot after one poll, whatever the follow window is (valid)', async () => {
+  it('[HVQ-122] a short lane that a slot freed goes to the next waiting slot after one poll, whatever the follow window is (valid)', async () => {
     const rig = rigOf();
     const slots = ['a', 'b', 'c'];
     const first = slots.map(async (slot) =>
@@ -183,7 +183,7 @@ describe('no job starves in the heavy queue: unit tests generated from this BDD 
     await Promise.all([...first, prepare]);
   });
 
-  it('[HVQ-102] a bound of 0 starts the jobs in the order in which they queued, also before a job that follows (valid)', () => {
+  it('[HVQ-123] a bound of 0 starts the jobs in the order in which they queued, also before a job that follows (valid)', () => {
     const fresh = added(emptyQueue(0), PREPARE);
     const follow = added(fresh.state, command('a'));
     expect(mayStart(follow.state, fresh.job.id, 1)).toBe(true);
@@ -191,7 +191,7 @@ describe('no job starves in the heavy queue: unit tests generated from this BDD 
     expect(aheadOf(follow.state, follow.job.id)).toBe(1);
   });
 
-  it('[HVQ-103] a following job may pass a waiting job up to the bound and then waits behind it (valid, invalid)', () => {
+  it('[HVQ-124] a following job may pass a waiting job up to the bound and then waits behind it (valid, invalid)', () => {
     let state = emptyQueue(2);
     const fresh = added(state, PREPARE);
     state = fresh.state;

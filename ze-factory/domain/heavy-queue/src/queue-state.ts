@@ -2,7 +2,7 @@ import type { JSONValue } from '@better-effect/zf-model';
 import type { HeavyKind, LaneGroup } from '@better-effect/zf-ports';
 
 export type { HeavyKind } from '@better-effect/zf-ports';
-export type HeavyGroup = LaneGroup;
+export type HeavyGroup = Exclude<LaneGroup, 'check'>;
 export type HeavyResult = 'ok' | 'failed';
 
 export interface HeavyRequest {
@@ -14,6 +14,7 @@ export interface HeavyRequest {
   readonly follows?: boolean;
   readonly background?: boolean;
   readonly sequence?: object;
+  readonly claimedAt?: number;
 }
 export interface HeavyJob extends HeavyRequest {
   readonly id: number;
@@ -137,15 +138,17 @@ function startable(
   const busy = busyIn(state, group);
   const taken = new Set(busy.map((job) => job.slot));
   const chosen: HeavyJob[] = [];
+  const used = new Set(busy.filter((job) => job.follows === true).map((job) => job.slot));
   const lanesFor = (job: HeavyJob): number => {
     const own = job.follows === true ? job.slot : undefined;
-    const kept = reserved.filter((slot) => slot !== own && !taken.has(slot)).length;
+    const kept = reserved.filter((slot) => slot !== own && !used.has(slot)).length;
     return width - busy.length - chosen.length - (isOverdue(state, job) ? 0 : kept);
   };
   for (const job of inOrder(state)) {
     if (!sameGroup(job, group) || taken.has(job.slot)) continue;
     if (lanesFor(job) <= 0 || mustWait(state, job)) continue;
     taken.add(job.slot);
+    if (job.follows === true) used.add(job.slot);
     chosen.push(job);
   }
   return chosen;

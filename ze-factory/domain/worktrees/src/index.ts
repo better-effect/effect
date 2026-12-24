@@ -111,6 +111,7 @@ export { isTidyCandidate, sliceFrom } from './tidy-slice.ts';
 export type { TidyShape, TidySlice } from './tidy-slice.ts';
 export { noteTidy } from './tidy-note.ts';
 export type { TidyNote, TidyNoter, TidyOutcome } from './tidy-note.ts';
+export { headIsOnlyMainMerge } from './main-merge.ts';
 export { unpushedCount } from './unpushed.ts';
 export type { Unpushed } from './unpushed.ts';
 export { hiddenReason, nestedGitReason } from './scratch-keep.ts';

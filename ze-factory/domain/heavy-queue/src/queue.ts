@@ -113,6 +113,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const stoodBack = new Map<number, number>();
   const windows = followWindow(options.followWindowMs ?? 0);
   const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
+  const openedAt = clock.now();
   const rule: GuardRule = {
     loadLimit: options.loadLimit ?? 0,
     staggerMs: options.staggerMs ?? 0,
@@ -141,10 +142,15 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     ...(job.follows === true ? { follows: true } : {}),
   });
 
+  const sinceOf = (request: HeavyRequest, now: number): number | undefined => {
+    const since = chains.enter(request.sequence, now);
+    const { claimedAt } = request;
+    return claimedAt !== undefined && claimedAt < openedAt ? claimedAt : since;
+  };
+
   const admit = (request: HeavyRequest): HeavyJob => {
     const now = clock.now();
-    const since = chains.enter(request.sequence, now);
-    const entered = enqueue(state, request, now, groupOf(request), since);
+    const entered = enqueue(state, request, now, groupOf(request), sinceOf(request, now));
     state = entered.state;
     emit(entered.job, 'heavy-queued', queuedDetail(entered.job, aheadOf(state, entered.job.id)));
     return entered.job;
@@ -154,7 +160,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     Math.max(0, widthOf(group) - runningIn(state, group));
 
   const reserve = (job: HeavyJob, now: number): void => {
-    if (job.group !== 'long' || windows.count(job.group, now) >= unusedOf(job.group)) return;
+    if (windows.count(job.group, now) >= unusedOf(job.group)) return;
     windows.open(job.group, job.slot, now);
   };
 

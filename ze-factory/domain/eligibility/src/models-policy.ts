@@ -152,10 +152,6 @@ export function mayChoose(
   if (unused !== undefined) return { ok: false, why: `the team uses no ${unused}` };
   const vendor = vendorByPrefix(policy, bare);
   if (vendor === undefined) return { ok: false, why: `unknown vendor: \`${model}\`` };
-  const reviewVendor = vendorByPrefix(policy, policy.reviewModel);
-  if (vendor === reviewVendor && bare !== policy.reviewModel) {
-    return { ok: false, why: `only the review model \`${policy.reviewModel}\` runs as GPT` };
-  }
   return { ok: true, vendor };
 }
 

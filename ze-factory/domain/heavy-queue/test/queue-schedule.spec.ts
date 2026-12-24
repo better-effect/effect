@@ -22,7 +22,7 @@ function added(state: QueueState, slot: string, group: HeavyGroup, follows = fal
   return { state: entered.state, job: entered.job };
 }
 
-describe('schedules of the heavy queue: unit tests generated from this BDD description: Given seeded random schedules of long and short jobs, reruns, cancels, load changes, slow lane files and another runner that takes and releases lanes, over 1 to 3 lanes for each group and 2 to 4 slots, When the queue works through them, Then in one group a slot never has two jobs that run or ask for a lane, the jobs that run or ask never exceed the width, no job that is owed a free lane waits more than 5 polls for it, whatever the other lanes do, a job asks for a lane that a window reserves only when it follows a job of that slot or is overdue, also when the slot of the window queues a fresh job, every job starts or is cancelled, and later jobs that are no long rerun pass a job at most maxPassed times, and the pure rule holds a claim of a slot whatever the ranking says and ranks only jobs that could start, and a fresh job of the slot of a window gets no more from it than another slot (HVQ-114 to HVQ-117 and HVQ-119)', () => {
+describe('schedules of the heavy queue: unit tests generated from this BDD description: Given seeded random schedules of long and short jobs, reruns, cancels, load changes, slow lane files and another runner that takes and releases lanes, over 1 to 3 lanes for each group and 2 to 4 slots, When the queue works through them, Then in one group a slot never has two jobs that run or ask for a lane, the jobs that run or ask never exceed the width, no job that is owed a free lane waits more than 5 polls for it, whatever the other lanes do, a job asks for a lane that a window reserves only when it follows a job of that slot or is overdue, also when the slot of the window queues a fresh job, a job asks for a lane only when it is one of the first jobs in the order that the free lanes and the windows allow, every job starts or is cancelled, and later jobs that are no long rerun pass a job at most maxPassed times, and the pure rule holds a claim of a slot whatever the ranking says and ranks only jobs that could start, and a fresh job of the slot of a window gets no more from it than another slot (HVQ-114 to HVQ-117 and HVQ-119), and a fresh job releases the reservation of its slot only when it starts (HVQ-125)', () => {
   it.each([1, 101, 201, 301])(
     '[HVQ-114] 100 random schedules from seed %i keep every rule of the queue (valid, invalid, exceptional)',
     async (first) => {
@@ -83,6 +83,22 @@ describe('schedules of the heavy queue: unit tests generated from this BDD descr
     expect(mayStart(alone.state, alone.job.id, 2, ['a'])).toBe(true);
     const overdue = added(emptyQueue(0), 'a', 'long');
     expect(mayStart(overdue.state, overdue.job.id, 1, ['a'])).toBe(true);
+  });
+
+  it('[HVQ-125] a fresh job that may take the free lane beside its own reservation keeps that reservation until it starts, so a later job of another slot does not take the lane first (invalid, valid)', () => {
+    const older = added(emptyQueue(8), 'a', 'long');
+    const later = added(older.state, 'b', 'long');
+    expect(mayStart(later.state, older.job.id, 2, ['a'])).toBe(true);
+    expect(mayStart(later.state, later.job.id, 2, ['a'])).toBe(false);
+    expect(mayStart(later.state, later.job.id, 3, ['a'])).toBe(true);
+    const asked = claim(later.state, older.job.id, 0);
+    expect(mayStart(asked, later.job.id, 2, ['a'])).toBe(false);
+    expect(mayStart(start(asked, older.job.id), later.job.id, 2, [])).toBe(true);
+    const rerun = added(added(emptyQueue(8), 'b', 'long').state, 'a', 'long', true);
+    expect(mayStart(rerun.state, rerun.job.id, 2, ['a'])).toBe(true);
+    expect(mayStart(rerun.state, rerun.job.id - 1, 2, ['a'])).toBe(true);
+    const asking = claim(rerun.state, rerun.job.id, 0);
+    expect(mayStart(asking, rerun.job.id - 1, 2, ['a'])).toBe(true);
   });
 
   it('[HVQ-117] jobs that ask count for the width and as passes, so two later jobs cannot pass a job beyond the bound at the same time (exceptional)', () => {

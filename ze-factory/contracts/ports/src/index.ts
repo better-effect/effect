@@ -15,6 +15,14 @@ export type {
   StateStore,
   StopFilePort,
 } from './files.ts';
+export type {
+  AdoptInput,
+  AdoptReport,
+  HeavyJobOwner,
+  HeavyJobRun,
+  HeavyJobs,
+  RunningJob,
+} from './heavy-jobs.ts';
 export type { HeavyKind, HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
 export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
 export type {

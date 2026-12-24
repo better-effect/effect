@@ -87,8 +87,8 @@ function crossingGit(
   };
 }
 
-describe('retire of the slot rooms: unit tests generated from this BDD description: Given a runner that ends and the rooms that its slots kept, When the runner retires the rooms, Then only the rooms of its own slots with its own instance mark are read and removed with the plain remove, a few rooms are checked at the same time, each end is told at once, a room with a change is kept with its reason, no check and no removal starts after the time limit and those rooms are left, a room that another run or runner marked while its removal waited for the git lock is kept, a room whose mark is no ended run of this director is kept, and a list or an instance that cannot be read removes nothing (ADRT-01 to ADRT-07 and ADRT-51 to ADRT-53), and a configured folder with redundant path parts names the same rooms as the list of git (ADRT-54 to ADRT-55)', () => {
-  it('[ADRT-01] every clean room of the slots is removed with the plain remove, and the number found and each end are told (valid)', async () => {
+describe('retire of the slot rooms: unit tests generated from this BDD description: Given a runner that ends and the rooms that its slots kept, When the runner retires the rooms, Then only the rooms of its own slots with its own instance mark are read and removed with the plain remove, a few rooms are checked at the same time, each end is told at once, a room with a change is kept with its reason, no check and no removal starts after the time limit and those rooms are left, a room that another run or runner marked while its removal waited for the git lock is kept, a room whose mark is no ended run of this director is kept, and a list or an instance that cannot be read removes nothing (ADRT-61 to ADRT-67 and ADRT-51 to ADRT-53), and a configured folder with redundant path parts names the same rooms as the list of git (ADRT-54 to ADRT-55)', () => {
+  it('[ADRT-61] every clean room of the slots is removed with the plain remove, and the number found and each end are told (valid)', async () => {
     const git = gitWith(SLOTS);
     const told: (number | RoomEnd)[] = [];
     const ends = valueOf(
@@ -108,7 +108,7 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
     expect(removals(git)).toContainEqual([FIRST, false]);
   });
 
-  it('[ADRT-02] a room of a slot of no part of this run, a room of one run and a room of another runner are not touched (invalid)', async () => {
+  it('[ADRT-62] a room of a slot of no part of this run, a room of one run and a room of another runner are not touched (invalid)', async () => {
     const other = roomOf('hd-worker-2');
     const stranger = roomOf('someone');
     const runRoom = roomPathOf(MAIN_CLONE, '.worktrees', RUN);
@@ -130,7 +130,7 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
     expect(read).toStrictEqual([]);
   });
 
-  it('[ADRT-03] a room with a change is kept with its reason (invalid)', async () => {
+  it('[ADRT-63] a room with a change is kept with its reason (invalid)', async () => {
     const git = gitWith(['hd-worker-1'], { statuses: { [FIRST]: ['?? notes.md'] } });
     expect(valueOf(await run(retireRooms(git, serialLock(), inputOf())))).toStrictEqual([
       { path: FIRST, kind: 'kept', reason: `the room ${FIRST} holds 1 changed paths` },
@@ -138,7 +138,7 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
     expect(removals(git)).toStrictEqual([]);
   });
 
-  it('[ADRT-04] rooms are checked in parallel up to the bound (valid)', async () => {
+  it('[ADRT-64] rooms are checked in parallel up to the bound (valid)', async () => {
     const git = gitWith(SLOTS);
     let active = 0;
     let peak = 0;
@@ -158,7 +158,7 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
     expect(peak).toBeLessThanOrEqual(RETIRE_PARALLEL * 2);
   });
 
-  it('[ADRT-05] after the time limit no room is read, a check that runs stops at its next step, and no removal starts (exceptional)', async () => {
+  it('[ADRT-65] after the time limit no room is read, a check that runs stops at its next step, and no removal starts (exceptional)', async () => {
     const git = gitWith(SLOTS);
     const late = valueOf(
       await run(retireRooms(git, serialLock(), inputOf({ inTime: () => false }))),
@@ -183,7 +183,7 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
     });
   });
 
-  it('[ADRT-06] a list that cannot be read fails with the git error, a room whose instance cannot be read is kept with the reason, and neither removes a room (exceptional)', async () => {
+  it('[ADRT-66] a list that cannot be read fails with the git error, a room whose instance cannot be read is kept with the reason, and neither removes a room (exceptional)', async () => {
     const broken = gitWith(['hd-worker-1']);
     broken.failNext('worktrees', 'fatal: no list');
     const found: number[] = [];
@@ -308,7 +308,7 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
     );
   });
 
-  it('[ADRT-07] the git call that crosses the time limit is the last one, whichever call it is, and the room is left (exceptional)', async () => {
+  it('[ADRT-67] the git call that crosses the time limit is the last one, whichever call it is, and the room is left (exceptional)', async () => {
     for (const [at, last] of CHECK_CALLS.entries()) {
       const clock = fakeClock();
       const git = gitWith(['hd-worker-1']);

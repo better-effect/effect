@@ -54,14 +54,11 @@ function totalOf(connection: Row | undefined): number | undefined {
   return connection === undefined ? undefined : numberField(connection, 'totalCount');
 }
 
-export function commentsOf(
-  row: Row,
+export function commentRowsOf(
+  connection: Row | undefined,
   trust: AuthorTrust,
   learn: Learn,
 ): readonly TrackerComment[] | undefined {
-  const connection = recordField(row, 'comments');
-  const total = totalOf(connection);
-  if (total === undefined || total > HELD_COMMENTS) return undefined;
   const comments: TrackerComment[] = [];
   for (const node of nodesOf(connection)) {
     const comment = toComment(restComment(node), trust);
@@ -70,7 +67,19 @@ export function commentsOf(
     if (id !== undefined) learn(comment.id, id);
     comments.push(comment);
   }
-  return comments.length === total ? comments : undefined;
+  return comments;
+}
+
+export function commentsOf(
+  row: Row,
+  trust: AuthorTrust,
+  learn: Learn,
+): readonly TrackerComment[] | undefined {
+  const connection = recordField(row, 'comments');
+  const total = totalOf(connection);
+  if (total === undefined || total > HELD_COMMENTS) return undefined;
+  const comments = commentRowsOf(connection, trust, learn);
+  return comments?.length === total ? comments : undefined;
 }
 
 function blockerOf(node: unknown): Blocker | undefined {

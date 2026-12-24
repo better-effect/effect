@@ -22,6 +22,7 @@ export interface Job {
   passedByFresh: number;
   passing: readonly Job[];
   owedSince: number;
+  askedAt: number;
 }
 interface Window {
   readonly slot: string;
@@ -129,9 +130,10 @@ export function ask(w: World, job: Job): void {
       !slotIsBusy(w, other),
   );
   job.phase = 'asking';
+  job.askedAt = w.clock.now();
 }
 
-function openLocal(w: World, group: HeavyGroup): number {
+export function openLocal(w: World, group: HeavyGroup): number {
   return w.sides[group].width - busyIn(w, group).length;
 }
 
@@ -148,16 +150,17 @@ function unusedLanes(w: World, group: HeavyGroup): number {
   return Math.max(0, w.sides[group].width - running.length);
 }
 
-function isOverdue(w: World, job: Job): boolean {
+export function isOverdue(w: World, job: Job): boolean {
   const pending = w.jobs.filter((other) => other.phase === 'asking' && other.passing.includes(job));
   return job.passed + pending.length >= w.rules.maxPassed;
 }
 
 export function lanesKeptFrom(w: World, job: Job, owed: readonly string[] = []): number {
   if (isOverdue(w, job)) return 0;
-  const busy = new Set([...owed, ...busyIn(w, job.group).map((other) => other.slot)]);
+  const reruns = busyIn(w, job.group).filter((other) => other.follows);
+  const used = new Set([...owed, ...reruns.map((other) => other.slot)]);
   return liveWindows(w, job.group).filter(
-    (window) => !(job.follows && window.slot === job.slot) && !busy.has(window.slot),
+    (window) => !(job.follows && window.slot === job.slot) && !used.has(window.slot),
   ).length;
 }
 
@@ -183,7 +186,7 @@ export function begin(w: World, job: Job): void {
   const side = w.sides[job.group];
   const left = liveWindows(w, job.group).filter((window) => window.slot !== job.slot);
   side.windows = left.slice(Math.max(0, left.length - unusedLanes(w, job.group)));
-  if (!job.follows) side.lastFreshStart = w.clock.now();
+  if (!job.follows) side.lastFreshStart = job.askedAt;
 }
 
 export function hostRefuses(w: World, group: HeavyGroup, follows: boolean): boolean {

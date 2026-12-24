@@ -163,7 +163,7 @@ describe('ahead pass: unit tests generated from this BDD description: Given a pr
       branch: 'issue-7',
     });
     expect(events(rig, 'ahead-made')).toHaveLength(1);
-    expect(rig.exec.calls).toHaveLength(5);
+    expect(rig.exec.calls).toHaveLength(4);
     expect(
       rig.r.tracker.calls.filter((call) => /post|label|ref|edit|delete/iu.test(call.method)),
     ).toStrictEqual([]);

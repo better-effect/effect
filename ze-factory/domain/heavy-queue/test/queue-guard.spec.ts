@@ -372,7 +372,7 @@ describe('long lane guard: unit tests generated from this BDD description: Given
 });
 
 describe('queue guard rule: unit tests generated from this BDD description: Given a guard rule with a load limit, a stagger time and a load reader, When holdOf looks at a job with a count of running long jobs and the time of the last long start, Then it names the reason stagger or load for a long job that must wait, returns nothing for a short job, a follow-up job, a lone long job or a rule that is off, and heldDetail rounds the load to two digits', () => {
-  it('[HVQ-66] a follow-up job takes the free lane beside an overdue preflight that the load holds, and the preflight starts when the load drops (valid)', async () => {
+  it('[HVQ-126] a follow-up job takes the free lane beside an overdue preflight that the load holds, and the preflight starts when the load drops (valid)', async () => {
     const rig = rigOf({ loadLimit: 0.75, width: 2, maxPassed: 1 });
     const jobs = await heldOverdue(rig);
     const rerun = run(rig.queue.run(preflight('four', true), NEVER, rig.sleeping(1, 'd')));
@@ -386,7 +386,7 @@ describe('queue guard rule: unit tests generated from this BDD description: Give
     await Promise.all([...jobs, rerun]);
   });
 
-  it('[HVQ-67] while the host refuses an overdue preflight because another runner holds a lane at a high load, a follow-up job takes the free lane and a later preflight does not ask (exceptional)', async () => {
+  it('[HVQ-127] while the host refuses an overdue preflight because another runner holds a lane at a high load, a follow-up job takes the free lane and a later preflight does not ask (exceptional)', async () => {
     const host = refusingLanes(2);
     const rig = rigOf({ loadLimit: 0.75, width: 2, maxPassed: 1, lanes: host.lanes });
     const jobs = await heldOverdue(rig);
