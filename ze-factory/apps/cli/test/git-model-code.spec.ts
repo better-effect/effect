@@ -136,6 +136,7 @@ describe('git calls in a model worktree: unit tests generated from this BDD desc
       mainClone: lab.main,
       exec,
       network: { kind: 'url', url: '/remote.git' },
+      fetchFreshMs: 0,
     });
     await git.countCommits(lab.main, 'origin/main..HEAD')({});
     await git.fetch()({});
