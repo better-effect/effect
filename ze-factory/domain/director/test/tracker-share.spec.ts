@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
-import { mayOf, sharedOf } from '@better-effect/zf-ports';
+import { heldOf, mayOf, sharedOf } from '@better-effect/zf-ports';
 import { SAMPLE_REPOSITORY, fakeTracker, sampleIssue } from '@better-effect/zf-testkit';
 import type { FakeTracker } from '@better-effect/zf-testkit';
 import { shareTracker } from '../src/tracker-share.ts';
@@ -200,5 +200,40 @@ describe('the shared reads of one tick: unit tests generated from this BDD descr
     expect(fake.calls.filter((call) => call.method === 'comments')).toHaveLength(2);
     expect(share.port.budget?.()).toBeUndefined();
     expect(mayOf(share.port)).not.toBe(share.port);
+  });
+});
+
+describe('the priority of the held view: unit tests generated from this BDD description: Given a tracker port with a first view for the calls that go before all others, When a beat reads through the held view, Then a read that the snapshot does not answer goes through the first view, every other read stays on the normal view, and a port with no first view serves both', () => {
+  it('[TSF-01] a held read goes through the first view and a normal read does not (valid)', async () => {
+    const plain = rigOf();
+    const fast = rigOf();
+    const share = shareTracker(
+      { ...plain.fake, first: fast.fake },
+      { now: () => START, shareMs: 0 },
+    );
+    await value(heldOf(share.port).comments(12));
+    expect([plain.count('comments'), fast.count('comments')]).toStrictEqual([0, 1]);
+    await value(share.port.comments(12));
+    expect([plain.count('comments'), fast.count('comments')]).toStrictEqual([1, 1]);
+    expect('first' in share.port).toBe(false);
+  });
+
+  it('[TSF-02] a port with no first view serves the held read itself (invalid)', async () => {
+    const rig = rigOf();
+    await value(heldOf(rig.share.port).comments(12));
+    expect(rig.count('comments')).toBe(1);
+  });
+
+  it('[TSF-03] a failure of the first view is the failure of the held read (exceptional)', async () => {
+    const plain = rigOf();
+    const fast = rigOf();
+    fast.fake.failNext('comments', 'rate-limited');
+    const share = shareTracker(
+      { ...plain.fake, first: fast.fake },
+      { now: () => START, shareMs: 0 },
+    );
+    const result = await heldOf(share.port).comments(12)({});
+    expect(result.kind).toBe('failure');
+    expect(plain.count('comments')).toBe(0);
   });
 });

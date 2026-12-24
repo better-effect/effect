@@ -16,6 +16,7 @@ import { checkLabel } from './effect-labels.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
 import { draftHandOffProblem } from './effect-draft.ts';
+import { reviewOnlyFailure } from './effect-failed-check.ts';
 import { reviewProblem } from './effect-review.ts';
 import { threadProblem } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
@@ -113,7 +114,9 @@ function checkComment(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdi
   const line = checkMarkerLine(key, env.body);
   if (line !== undefined) return refuse(line);
   return refuse(
-    unpushedWhy(key, env) ?? (full ? checkMarkerBody(key, env.body, env.g.facts) : undefined),
+    unpushedWhy(key, env) ??
+      reviewOnlyFailure(key, env.state, env.g) ??
+      (full ? checkMarkerBody(key, env.body, env.g.facts) : undefined),
   );
 }
 
