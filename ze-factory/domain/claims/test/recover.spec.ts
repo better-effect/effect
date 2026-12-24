@@ -511,7 +511,10 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect(s.r.cell.get().slots[0]?.run?.claimRef).toBe(REF);
     const folder = await s.ports.files.exists(sampleRun().runDir, 'ref-created')({});
     expect(folder.kind === 'ok' ? folder.value : undefined).toBe(true);
-    expect(s.r.log.events.map((each) => each.event)).toStrictEqual(['claim-ref-kept']);
+    expect(s.r.log.events.map((each) => each.event)).toStrictEqual([
+      'claim-ref-kept',
+      'run-recovered',
+    ]);
     expect(keepsOnlyRef(s.r.cell.get().slots[0]?.run ?? null)).toBe(true);
     expect((await resolve(s))?.kind).toBe('drop');
     expect(s.r.tracker.refs()).toStrictEqual([]);
