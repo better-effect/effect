@@ -71,10 +71,8 @@ describe('candidate scope: unit tests generated from this BDD description: Given
       r.log.events
         .filter((event) => event.event === 'line-skipped')
         .map((event) => [event.detail?.['code'], event.detail?.['why']]),
-    ).toStrictEqual([
-      ['blocker', 'dependency added from the Depends on line'],
-      ['live-claim', 'checked by another slot in this tick'],
-    ]);
+    ).toStrictEqual([['blocker', 'dependency added from the Depends on line']]);
+    expect(r.memory.passes.get('mbp-worker-2')?.skips).toStrictEqual(new Map([['live-claim', 1]]));
   });
 
   it('[ADCA-72] a line that the eligibility could not judge for one slot goes back to the other slots (exceptional)', async () => {

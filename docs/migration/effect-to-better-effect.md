@@ -1405,7 +1405,7 @@ Bad input is a typed failure (G1). Severity: warn. Fix: Use `await use(decode(sc
 
 ### rule-no-traced-single-op
 
-A named op is traced once, by its own span (DL-68, DL-232). Severity: warn (error in strict and migrate-from-effect). When the span name is computed by a call, the rule reports without a fix. Fix: remove `withSpan`; the op name already gives you a span.
+A named op is traced once, by its own span (DL-68, DL-232). Severity: warn (error in strict and migrate-from-effect). When the span name is computed by a call, the rule reports without a fix. For a call of a factory in the same file that returns only named ops, the rule offers an editor suggestion and no autofix. Fix: remove `withSpan`; the op name already gives you a span.
 
 ### rule-no-unannotated-factory
 

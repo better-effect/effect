@@ -23,7 +23,7 @@ import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import { detachedOf, runExecOf } from './loop-jobs.ts';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { homeOf, privateFolderOf, withWait } from '@better-effect/zf-model';
+import { DEFAULT_CLAIM_WALK, homeOf, privateFolderOf, withWait } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { graceOf } from './wiring-grace.ts';
 import { orderConfigOf, orderTimesOf } from './wiring-order-tuning.ts';
@@ -192,6 +192,8 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
     slotStates: (slot) => lineStates.get(slot),
     noDecision: c.plan.config.decide.excludedModels,
+    ...(c.plan.config.flow === undefined ? {} : { flow: c.plan.config.flow }),
+    freshReads: c.plan.config.claimWalk?.freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
     memory: candidates,
     startFinding: {
       at: () => c.memory.startCheckFailedAt,
