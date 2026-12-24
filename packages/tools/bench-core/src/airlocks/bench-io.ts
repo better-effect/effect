@@ -296,15 +296,25 @@ export async function makeIoFile(
   );
 }
 
-export async function readBytes(
+export async function readBaseline(
   file: string,
+  reads: number,
+  onRead: (bytes: number) => void,
   signal: AbortSignal,
-): Promise<number> {
-  return (await readFile(file, { signal })).byteLength;
+): Promise<Result<void, BenchError>> {
+  return await runOp(
+    door(async () => {
+      for (let index = 0; index < reads; index += 1) {
+        onRead((await readFile(file, { signal })).byteLength);
+      }
+    }),
+    {},
+    { signal },
+  );
 }
 
 export function readBytesOp(makeOp: CoreRuntime['op'], file: string): Op<number> {
-  return makeOp('bench-read')(async ({ signal }) => await readBytes(file, signal));
+  return makeOp('bench-read')(async ({ signal }) => (await readFile(file, { signal })).byteLength);
 }
 
 export async function removeIoDirectory(directory: string): Promise<Result<void, BenchError>> {

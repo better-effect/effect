@@ -12,7 +12,7 @@ import type {
 } from './model.ts';
 import {
   makeIoFile,
-  readBytes,
+  readBaseline,
   readBytesOp,
   readMeasureInputs,
   removeIoDirectory,
@@ -158,12 +158,14 @@ function runBaseline(
       return;
     }
     if (setup.ioFile !== undefined) {
-      const sample = await runFileCall(async () => {
-        for (let index = 0; index < setup.operations; index += 1) {
-          const value = await readBytes(setup.ioFile.file, taskSignal);
-          failures.baseline ??= checkValue(pair, value, setup.expected);
-        }
-      });
+      const sample = await readBaseline(
+        setup.ioFile.file,
+        setup.operations,
+        (bytes) => {
+          failures.baseline ??= checkValue(pair, bytes, setup.expected);
+        },
+        taskSignal,
+      );
       failures.baseline ??= errorOf(sample);
     }
   });
