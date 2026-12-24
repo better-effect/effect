@@ -82,6 +82,8 @@ interface Found {
   readonly retryAfterMs: number | undefined;
 }
 
+const FORBIDDEN = 403;
+
 type Outcome =
   | { readonly kind: 'done'; readonly stdout: string }
   | {
@@ -169,10 +171,20 @@ function outcomeAndRate(
   now: number,
 ): { readonly outcome: Outcome; readonly rate: GhRate | undefined } {
   if (answer.kind !== 'answer') return { outcome: answer, rate: undefined };
-  return {
-    outcome: outcomeOf(ok(answer.output), write, now, answer.retryAfterMs),
-    rate: answer.rate,
-  };
+  const outcome = outcomeOf(ok(answer.output), write, now, answer.retryAfterMs);
+  return { outcome: throttledOf(outcome, answer.retryAfterMs), rate: answer.rate };
+}
+
+function throttledOf(outcome: Outcome, headed: number | undefined): Outcome {
+  if (outcome.kind !== 'failed' || headed === undefined) return outcome;
+  const { found } = outcome;
+  if (found.class !== 'permission-denied' || found.status !== FORBIDDEN) return outcome;
+  return { ...outcome, found: { ...found, class: 'rate-limited' } };
+}
+
+function longestOf(retryAfter: number | undefined, reset: number | undefined): number | undefined {
+  if (retryAfter === undefined || reset === undefined) return retryAfter ?? reset;
+  return Math.max(retryAfter, reset);
 }
 
 function resetHint(rate: GhRate | undefined, now: number): number | undefined {
@@ -275,7 +287,7 @@ function limitedWait(
       pause.extend(ctx.now() + reset);
       return { wait: Math.max(wait, reset), held: false };
     }
-    const named = outcome.found.retryAfterMs ?? resetHint(rate, ctx.now());
+    const named = longestOf(outcome.found.retryAfterMs, resetHint(rate, ctx.now()));
     const wait = await ctx.use(resetWait(input, outcome.text, named));
     pause.extend(ctx.now() + wait);
     return { wait, held: false };

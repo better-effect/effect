@@ -261,6 +261,30 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     expect(rig.spawns).toHaveLength(1);
   });
 
+  it('[TLN-17] a 403 with a Retry-After header and a plain text is a limit and no refusal: it holds the writes only and the write is sent again, and a 403 with no such header stays a refusal (exceptional, invalid)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(refusedAs(403, 'Forbidden', `${rateHead(4000)}Retry-After: 20\r\n`));
+    const write = rig.call(POST, { write: true });
+    await rig.clock.advance(0);
+    expect(await rig.call(READ, { write: false })).toBe('ok:fine');
+    await rig.clock.advance(20_000);
+    expect(await write).toBe('ok:fine');
+    rig.answers.push(refusedAs(403, 'Forbidden', rateHead(4000)));
+    const refused = rig.call(POST, { write: true });
+    await rig.clock.advance(60_000);
+    expect(await refused).toMatch(/^permission-denied/);
+  });
+
+  it('[TLN-18] a primary limit with an empty budget and a shorter Retry-After stops reads and writes until the reset of the budget (exceptional)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(
+      refusedAs(403, 'API rate limit exceeded', `${rateHead(0)}Retry-After: 30\r\n`),
+    );
+    expect(await rig.call(POST, { write: true })).toBe('rate-limited:600000');
+    expect(await rig.call(READ, { write: false })).toBe('rate-limited:600000');
+    expect(rig.spawns).toHaveLength(1);
+  });
+
   it('[TLN-16] a limit on the close after its comment sends only the close again (exceptional)', async () => {
     const rig = rigOf(folder);
     const context = { run: rig.run, repository: 'o/r', trust: { trustedLogins: [] } };
