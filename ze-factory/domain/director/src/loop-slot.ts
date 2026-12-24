@@ -13,6 +13,7 @@ import {
   startBeatOf,
 } from './loop-finish.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
+import { noteResultWait, timedStep } from './loop-meter.ts';
 import { heldFollow } from './loop-follow.ts';
 import { recoveredClaimed } from '@better-effect/zf-claims';
 import { patchSlot } from '@better-effect/zf-state';
@@ -101,6 +102,7 @@ function onOutcome(
       }
       case 'turn-ended':
         remember(memory, run, outcome.memory);
+        await task.use(noteResultWait(context, memory, slot, run));
         await task.use(finishSlot(context, memory, slot, { from: 'result' }));
         return;
       case 'end': {
@@ -128,12 +130,17 @@ function watchRun(context: LoopContext, memory: LoopMemory, record: SlotRecord):
     const now = context.deps.clock.now();
     const before = memory.watch.get(run.runId);
     const outcome = await task.use(
-      context.steps.watchSlot({
-        slot: record.slot,
-        memory: before,
-        telemetry: rowFor(memory.telemetry, record.agentId, now),
-        now,
-      }),
+      timedStep(
+        memory,
+        record.slot,
+        'watch',
+        context.steps.watchSlot({
+          slot: record.slot,
+          memory: before,
+          telemetry: rowFor(memory.telemetry, record.agentId, now),
+          now,
+        }),
+      ),
     );
     await task.use(onOutcome(context, memory, record, run, outcome));
     if (outcome.kind !== 'end') {

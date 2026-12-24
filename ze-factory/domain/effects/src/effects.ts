@@ -1,5 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { timedBy } from '@better-effect/zf-model';
 import { entryFor } from '@better-effect/zf-state';
 import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
@@ -64,7 +65,7 @@ function releaseBefore(d: EffectDeps, i: EffectInput, index: number): Op<Before,
   return op<{ errors: StateError }>('release-before-swap')(async (ctx) => {
     const reason = i.plan.reason;
     if (reason === undefined) return { end: undefined, released: false };
-    const outcome = await ctx.use(d.release(reason));
+    const outcome = await ctx.use(timedBy(d.meter, 'effects:release', d.release(reason)));
     if (outcome === 'lost') {
       return { end: { kind: 'ownership-lost', index, holderState: undefined }, released: false };
     }
@@ -100,7 +101,7 @@ function gateBefore(
   backed: Backed,
 ): Op<EffectEnd | undefined> {
   return op('gate-before-effect')(async (ctx) => {
-    const gate = await ctx.use(ownershipGate(d, run, backed));
+    const gate = await ctx.use(timedBy(d.meter, 'effects:owner', ownershipGate(d, run, backed)));
     if (gate.kind === 'lost') {
       return { kind: 'ownership-lost', index, holderState: gate.holderState };
     }

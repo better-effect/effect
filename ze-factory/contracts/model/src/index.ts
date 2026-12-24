@@ -351,6 +351,8 @@ export {
   text,
   whole,
 } from './schema-kit.ts';
+export { opMeter, timedBy } from './op-times.ts';
+export type { OpMeter } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { SerialLock } from './serial-lock.ts';
 export { sameSha } from './sha.ts';

@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isoOf, withBudget } from '@better-effect/zf-model';
+import { attempt, isoOf, timedBy, withBudget } from '@better-effect/zf-model';
 import type { ResultEffect, StateError, FailureClass, RunRecord } from '@better-effect/zf-model';
 import { checkEarly, checkEffect } from './effect-check.ts';
 import type { CheckEnv, PlannedVerdict, Refusal } from './effect-check.ts';
@@ -95,7 +95,11 @@ export function refusalEnd(index: number, r: Refusal): EffectEnd {
 export function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | Unreadable> {
   return op('effect-gathered')(async (ctx) => {
     const got = await ctx.use(
-      attempt(withBudget(() => gather(d, i), { budgets: d.budgets, wait: d.wait })),
+      timedBy(
+        d.meter,
+        'effects:gather',
+        attempt(withBudget(() => gather(d, i), { budgets: d.budgets, wait: d.wait })),
+      ),
     );
     return got.kind === 'ok' ? got.value : { unreadable: got.error.class };
   });
@@ -293,7 +297,13 @@ function writeStep(
         ...(bodySig === undefined ? {} : { bodySig }),
       }),
     );
-    const done = await ctx.use(writeRetrying(job, `${effect.kind}-${String(index)}`));
+    const done = await ctx.use(
+      timedBy(
+        d.meter,
+        `effects:${String(index)}:${effect.kind}`,
+        writeRetrying(job, `${effect.kind}-${String(index)}`),
+      ),
+    );
     if (done.kind === 'lost') {
       return { kind: 'ownership-lost', index, holderState: done.holderState };
     }
@@ -305,7 +315,7 @@ function writeStep(
         index,
         phase: 'done',
         kind: effect.kind,
-        at,
+        at: isoOf(d.clock.now()),
         receipt: done.receipt,
       }),
     );

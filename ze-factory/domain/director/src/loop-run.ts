@@ -5,6 +5,7 @@ import type { StateError, EndReason } from '@better-effect/zf-model';
 import type { LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
 import { contain, problemOf } from './loop-contain.ts';
 import { runControlsOf } from './loop-memory.ts';
+import { endMeter, runIDOf, startMeter } from './loop-meter.ts';
 import { KILL_GRACE_MS, TICK_MS } from '@better-effect/zf-model';
 import { HURRY_STEP_MS, liveClaimLine, runTable } from './stop-policy.ts';
 import type { EndReport, LiveClaim, RunControls } from './steps.ts';
@@ -31,7 +32,10 @@ function guarded(
   context: LoopContext,
 ): Op<void> {
   return op(`guard-${key}`)(async (task) => {
+    const runID = runIDOf(context, key);
+    const meter = startMeter(context, memory, key);
     const problem = problemOf(await task.use(settle(step)));
+    endMeter(context, memory, key, { meter, runID });
     if (problem !== undefined) await task.use(contain(key, problem, memory, context));
     memory.tasks.delete(key);
   });

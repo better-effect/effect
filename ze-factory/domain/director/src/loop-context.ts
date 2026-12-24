@@ -23,6 +23,7 @@ import type {
   SerialLock,
   GhBudgetConfig,
   FollowUp,
+  OpMeter,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
@@ -148,6 +149,7 @@ export interface LoopMemory {
   tasks: Map<string, Task<void, never>>;
   start: (key: string, step: Op<void, StateError>) => void;
   spawn: <A>(work: Op<A>) => Task<A, never>;
+  readonly meters: Map<string, OpMeter>;
   beats: Map<string, BeatHandle>;
   ended: Map<string, BeatEnd>;
   watch: Map<string, WatchMemory>;
@@ -234,6 +236,7 @@ export function newMemory(): LoopMemory {
     start: () => undefined,
     spawn: () =>
       panic(new WiringFault({ message: 'the loop spawns no task before its first tick' })),
+    meters: new Map(),
     beats: new Map(),
     ended: new Map(),
     watch: new Map(),

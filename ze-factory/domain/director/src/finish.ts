@@ -2,7 +2,7 @@ import { orderDigest } from './proposal.ts';
 import { endingOf } from './finish-common.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CAP_DRAIN_CAUSE } from '@better-effect/zf-model';
+import { CAP_DRAIN_CAUSE, timedBy } from '@better-effect/zf-model';
 import type { StateError, WorkOrder } from '@better-effect/zf-model';
 import { act } from './finish-act.ts';
 import { close } from './finish-close.ts';
@@ -67,7 +67,9 @@ function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError
     const r = await ctx.use(madeRequest(d, first, held, stored !== undefined));
     if (orderChanged(r, held, stored)) return ctx.use(closeChanged(d, r));
     const order = stored ?? assigned(d, held, r);
-    const intake = await ctx.use(intakeOf(d, r, held, order));
+    const intake = await ctx.use(
+      timedBy(d.meterOf?.(r.slot), 'finish:intake', intakeOf(d, r, held, order)),
+    );
     if (intake.kind === 'out') return intake.value;
     if (intake.kind === 'ending')
       return ctx.use(close({ d, r, slot: r.slot, ending: capCutOf(d, intake.ending) }));

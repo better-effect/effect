@@ -6,8 +6,9 @@ import {
   RUN_FILES,
   RUNNER_FAULT_CLASS,
   runEndClassOf,
+  timedBy,
 } from '@better-effect/zf-model';
-import type { StateError, FailureClass, Usage } from '@better-effect/zf-model';
+import type { StateError, FailureClass, OpMeter, Usage } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
 import { ENDING_FILE, endingText } from './finish-close-ending.ts';
@@ -31,6 +32,11 @@ const FATAL: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permi
 function fatalOf(cause: string | undefined): FailureClass | typeof RUNNER_FAULT_CLASS | undefined {
   return isRunnerFaultCause(cause) ? RUNNER_FAULT_CLASS : FATAL.find((cls) => cls === cause);
 }
+
+function meterOf(c: CloseInput): OpMeter | undefined {
+  return c.d.meterOf?.(c.slot);
+}
+
 function unpushedOf(d: FinishDeps, held: Held): Op<number> {
   return op('finish-unpushed')(async (ctx) => {
     const path = held.run.worktree?.path;
@@ -272,9 +278,12 @@ function prepare(c: CloseInput): Op<Prepared, StateError> {
     const check =
       held.run.worktree === null
         ? { kind: 'no-worktree' as const }
-        : await ctx.use(selfCheck(d, held.run));
-    const text = selfCheckText(check, await ctx.use(unpushedOf(d, held)));
-    const released = await ctx.use(releaseStep(c, held, check));
+        : await ctx.use(timedBy(meterOf(c), 'close:check', selfCheck(d, held.run)));
+    const unpushed = await ctx.use(timedBy(meterOf(c), 'close:unpushed', unpushedOf(d, held)));
+    const text = selfCheckText(check, unpushed);
+    const released = await ctx.use(
+      timedBy(meterOf(c), 'close:release', releaseStep(c, held, check)),
+    );
     if (released.kind === 'out') return { kind: 'done', value: released.value };
     if (released.kind === 'again') {
       return { kind: 'done', value: await ctx.use(close({ ...c, ending: released.ending })) };
@@ -314,10 +323,12 @@ export function close(c: CloseInput): Op<FinishResult, StateError> {
       if (redo !== undefined) return ctx.use(close(redo));
     }
     const fresh = heldOf(c.d, c.slot) ?? held;
-    const stopped = await ctx.use(endStep(c, fresh));
-    const ends = await ctx.use(endsOf(c, fresh, stopped));
+    const stopped = await ctx.use(timedBy(meterOf(c), 'close:session', endStep(c, fresh)));
+    const ends = await ctx.use(timedBy(meterOf(c), 'close:worktrees', endsOf(c, fresh, stopped)));
     const posting = heldOf(c.d, c.slot) ?? fresh;
-    const usage = await ctx.use(traceStep(c, posting, { check: text, ends }));
+    const usage = await ctx.use(
+      timedBy(meterOf(c), 'close:trace', traceStep(c, posting, { check: text, ends })),
+    );
     const settled = heldOf(c.d, c.slot) ?? fresh;
     return continues(c) ? ctx.use(continued(c, settled)) : ctx.use(finished(c, settled, usage));
   });

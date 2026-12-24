@@ -14,6 +14,7 @@ import type {
   RunRecord,
   WorkState,
   ItemSnapshot,
+  OpMeter,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
@@ -50,6 +51,7 @@ export interface EffectDeps {
   readonly eligibility: (snapshot: ItemSnapshot, order: WorkOrder) => Eligibility;
   readonly release: (reason: NonNullable<ReleasePlan['reason']>) => Op<ReleaseOutcome, StateError>;
   readonly beatNow: () => Op<unknown>;
+  readonly meter?: OpMeter | undefined;
   readonly scratchBases?: (run: RunRecord) => Op<readonly string[]>;
 }
 export type PushPlan =

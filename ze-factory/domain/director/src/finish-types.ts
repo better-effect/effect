@@ -16,6 +16,7 @@ import type {
   DeniedVariables,
   Command,
   FailureClass,
+  OpMeter,
   RUNNER_FAULT_CLASS,
   Outcome,
   ReleaseReason,
@@ -82,7 +83,11 @@ export interface GateRuntime {
   readonly runner: () => Op<string | undefined>;
   readonly remoteWaitsMs?: readonly number[];
 }
-export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'scratchBases'> {
+export interface FinishDeps extends Omit<
+  EffectDeps,
+  'release' | 'beatNow' | 'scratchBases' | 'meter'
+> {
+  readonly meterOf?: (slot: string) => OpMeter | undefined;
   readonly gitLock?: SerialLock;
   readonly exec: Exec;
   readonly denied: DeniedVariables;

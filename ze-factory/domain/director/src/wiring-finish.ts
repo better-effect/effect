@@ -105,6 +105,7 @@ export function finishDepsOf(
     exec: c.deps.exec,
     core: c.core,
     beatOf: (slot) => c.memory.beats.get(slot),
+    meterOf: (slot) => c.memory.meters.get(slot),
     followUp: gateFollowUp(c),
     usageOf: (request) => usageOfRun(c, request),
     later: (key, work) => {

@@ -1,7 +1,7 @@
 import { proposal } from './proposal.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf } from '@better-effect/zf-model';
+import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf, timedBy } from '@better-effect/zf-model';
 import type { EffectKind, HoldScope, ResultEffect, StateError } from '@better-effect/zf-model';
 import { ownershipGate, readLedger, runEffects, releasePlan } from '@better-effect/zf-effects';
 import type { EffectDeps, EffectEnd, PushPlan } from '@better-effect/zf-effects';
@@ -141,6 +141,7 @@ function effectDeps(a: ActInput, held: Held): EffectDeps {
   const { d } = a;
   return {
     ...d,
+    meter: d.meterOf?.(held.slot.slot),
     scratchBases: (run) => scratchBasesOf(d, run),
     release: (reason) =>
       releaseClaim(d, held.slot.slot, held.run, reason, dirtyHandoff(a.result.effects)),
@@ -273,15 +274,15 @@ const effects: Stage = (a, held) =>
     return waiting ?? ctx.use(endOf(a, held, end));
   });
 
-const STAGES: readonly Stage[] = Object.freeze([
-  ownership,
-  sessionPush,
-  prCap,
-  proposal,
-  cleanBefore,
-  disputePatch,
-  gates,
-  effects,
+const STAGES: readonly (readonly [string, Stage])[] = Object.freeze([
+  Object.freeze(['ownership', ownership] as const),
+  Object.freeze(['session-push', sessionPush] as const),
+  Object.freeze(['pr-cap', prCap] as const),
+  Object.freeze(['proposal', proposal] as const),
+  Object.freeze(['clean-before', cleanBefore] as const),
+  Object.freeze(['dispute-patch', disputePatch] as const),
+  Object.freeze(['gates', gates] as const),
+  Object.freeze(['effects', effects] as const),
 ]);
 
 function closing(a: ActInput, notes: readonly string[]): Op<Step, StateError> {
@@ -332,10 +333,11 @@ export function act(a: ActInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-act')(async (ctx) => {
     const notes: string[] = [];
     let push: PushPlan | undefined;
-    for (const stage of STAGES) {
+    for (const [name, stage] of STAGES) {
       const held = heldOf(a.d, a.r.slot);
       if (held === undefined) return { kind: 'out', value: { kind: 'no-run' } };
-      const step = await ctx.use(stage(push === undefined ? a : { ...a, push }, held));
+      const work = stage(push === undefined ? a : { ...a, push }, held);
+      const step = await ctx.use(timedBy(a.d.meterOf?.(a.r.slot), `finish:${name}`, work));
       if (step.kind === 'ending')
         return { kind: 'ending', ending: withResultTrace(a, step.ending) };
       if (step.kind !== 'go') return step;
