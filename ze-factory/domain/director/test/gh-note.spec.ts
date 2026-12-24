@@ -31,7 +31,7 @@ function inputOf(events: LogEvent[], parts: Partial<GhNoteInput>): GhNoteInput {
   };
 }
 
-describe('gh notes of a tick: unit tests generated from this BDD description: Given the gh counter, its tally and the budget of the tracker, When a tick ends, Then one gh-calls event carries the calls, the total, the count per kind, the 304 answers and the known budget, and the budget events say low once per window and ok once on recovery', () => {
+describe('gh notes of a tick: unit tests generated from this BDD description: Given the gh counter, its tally and the budget of the tracker, When a tick ends, Then one gh-calls event carries the calls, the total, the count per kind, the 304 answers and the known budget, the budget events say low once per window and ok once on recovery, and one gh-write-lane event tells how long the writes waited', () => {
   it('[GHT-01] a tick with calls logs one gh-calls event with the kinds, the 304 count and the remaining budget (valid)', () => {
     const events: LogEvent[] = [];
     const memory = newGhNote();
@@ -83,6 +83,21 @@ describe('gh notes of a tick: unit tests generated from this BDD description: Gi
       'gh-budget-ok',
       'gh-budget-low',
     ]);
+  });
+
+  it('[GHT-05] a tick in which a write waited or was refused logs one gh-write-lane event, and a tick with neither logs none (valid, invalid)', () => {
+    const events: LogEvent[] = [];
+    const lane = {
+      writes: 3,
+      waited: 2,
+      waitedMs: 3000,
+      longestMs: 2000,
+      refused: 0,
+      createsInHour: 9,
+    };
+    noteGh(inputOf(events, { tick: 4, lane }), newGhNote());
+    noteGh(inputOf(events, { lane: { ...lane, waited: 0 } }), newGhNote());
+    expect(events).toStrictEqual([{ event: 'gh-write-lane', detail: { tick: 4, ...lane } }]);
   });
 
   it('[GHT-04] a counter with no tally and no budget still logs the calls and the total only (exceptional)', () => {

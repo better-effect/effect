@@ -550,7 +550,9 @@
             "RetrySafe",
             "retry"
           ],
+          "packages/schema/src/decode-json.ts": ["decodeJSON"],
           "packages/schema/src/decode.ts": ["Decoder", "decode"],
+          "packages/schema/src/encode-json.ts": ["encodeJSON"],
           "packages/schema/src/encode.ts": ["Encoder", "codec", "encode"],
           "packages/schema/src/json-schema.ts": ["jsonSchema"],
           "packages/schema/src/parse-error.ts": ["ParseError", "formatIssues"],

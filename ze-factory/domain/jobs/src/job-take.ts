@@ -27,7 +27,7 @@ import type {
 } from './job-lease.ts';
 import { confirmLease, postLease } from './job-post.ts';
 import { openLog, readLeases } from './lease-read.ts';
-import { tried } from '@better-effect/zf-model';
+import { isUnsent, tried } from '@better-effect/zf-model';
 
 const EXPIRY_GRACE_MS = 1000;
 
@@ -88,11 +88,21 @@ function saySandby(
   });
 }
 
+function dropBusyRef(ports: LeasePorts, input: CreateInput, ref: string): Op<LeaseState> {
+  return op('lease-drop-busy-ref')(async (ctx) => {
+    const { mem, now } = input;
+    const deleted = await ctx.use(tried(ports.tracker.deleteRef(ref)));
+    if (!deleted.ok && isUnsent(deleted.error)) return standby(mem, now, 'ref-busy');
+    mem.refDeletedAt = now;
+    return standby(mem, now, 'ref-busy', REF_WAIT_MS);
+  });
+}
+
 function makeRef(ports: LeasePorts, input: CreateInput, sha: string): Op<RefStep> {
   return op('lease-make-ref')(async (ctx) => {
     const { self, mem, now, decision } = input;
     const ref = jobRef(self.job);
-    const first = await ctx.use(tried(ports.tracker.createRef(ref, sha)));
+    const first = await ctx.use(tried(ports.tracker.createRef(ref, sha, 1)));
     if (!first.ok) {
       ports.log.event({
         slot: self.slot,
@@ -108,7 +118,7 @@ function makeRef(ports: LeasePorts, input: CreateInput, sha: string): Op<RefStep
     }
     if (decision.own !== undefined) {
       await ctx.use(tried(ports.tracker.deleteRef(ref)));
-      const again = await ctx.use(tried(ports.tracker.createRef(ref, sha)));
+      const again = await ctx.use(tried(ports.tracker.createRef(ref, sha, 1)));
       return again.ok && again.value === 'created' ? 'created' : standby(mem, now, 'ref-busy');
     }
     if (decision.newest === undefined && mem.refBusyAt === undefined) {
@@ -120,9 +130,7 @@ function makeRef(ports: LeasePorts, input: CreateInput, sha: string): Op<RefStep
       mem.refBusyAt = undefined;
       return standby(mem, now, 'ref-busy');
     }
-    await ctx.use(tried(ports.tracker.deleteRef(ref)));
-    mem.refDeletedAt = now;
-    return standby(mem, now, 'ref-busy', REF_WAIT_MS);
+    return ctx.use(dropBusyRef(ports, input, ref));
   });
 }
 
@@ -137,11 +145,14 @@ function undo(ports: LeasePorts, input: CreateInput, id: number | undefined): Op
 function publish(ports: LeasePorts, input: CreateInput): Op<LeaseState, StateError> {
   return op<{ errors: StateError }>('lease-publish')(async (ctx) => {
     const { self, mem, memory, now, log } = input;
-    const id = await ctx.use(postLease(ports, memory, { self, issue: log, now, run: undefined }));
-    if (id === undefined) {
+    const posted = await ctx.use(
+      postLease(ports, memory, { self, issue: log, now, run: undefined }),
+    );
+    if (posted.kind === 'failed') {
       await ctx.use(undo(ports, input, undefined));
       return standby(mem, now, 'failed');
     }
+    const { id } = posted;
     const leaseUntil = leaseEnd(now);
     await ctx.use(
       setRun(ports, self.slot, (run) =>
@@ -191,7 +202,8 @@ export function takeLease(ports: LeasePorts, input: TakeInput): Op<LeaseState, S
   return op<{ errors: StateError }>('lease-take')(async (ctx) => {
     const { self, memory, now } = input;
     const mem = slotMemory(memory, self.slot);
-    const log = await ctx.use(openLog(ports, memory, now));
+    const open = await ctx.use(tried(openLog(ports, memory, now)));
+    const log = open.ok ? open.value : undefined;
     if (log === undefined) return standby(mem, now, 'no-log');
     const read = await ctx.use(tried(readLeases(ports, memory, [log], now)));
     if (!read.ok) return standby(mem, now, 'no-log');

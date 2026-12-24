@@ -152,6 +152,7 @@
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
+  "profiles": { "harnesses": [] },
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
   "claimWalk": { "freshReads": 40 },
   "finishTail": { "detach": true },
@@ -160,7 +161,9 @@
     "cacheEntries": 1000,
     "reservePercent": 15,
     "shareMs": 15000,
-    "heldEveryMs": 60000
+    "heldEveryMs": 60000,
+    "writeGapMs": 1000,
+    "createsPerHour": 400
   },
   "trustedLogins": [],
   "preflight": [

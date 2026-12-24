@@ -31,7 +31,8 @@
     "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
-    "@better-effect/zf-ports": "workspace:*"
+    "@better-effect/zf-ports": "workspace:*",
+    "smol-toml": "catalog:"
   },
   "engines": {
     "node": ">=24"
