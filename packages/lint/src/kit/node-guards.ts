@@ -1,4 +1,4 @@
-import type { ESTree, Scope, SourceCode, Variable } from '@oxlint/plugins';
+import type { ESTree, Reference, Scope, SourceCode, Variable } from '@oxlint/plugins';
 import { isArray } from '@better-effect/kernel/guards';
 import { isHostNode, isNode } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
@@ -51,6 +51,16 @@ export function visibleVariable(
     const variable = current.set.get(name);
     if (variable !== undefined) return variable;
     current = current.upper;
+  }
+  return undefined;
+}
+
+export function referenceTo(identifier: unknown, innermost: Scope | null): Reference | undefined {
+  for (let scope: Scope | null = innermost; scope !== null; scope = scope.upper) {
+    const found = scope.references.find(
+      (candidate: Reference) => candidate.identifier === identifier,
+    );
+    if (found !== undefined) return found;
   }
   return undefined;
 }

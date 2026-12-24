@@ -3,7 +3,7 @@ import { isRecord, literalOf, parentOf, rangeOf, stringTextOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { coreExportOf, isFunctionNode } from './core-ops.ts';
 import type { CoreNames } from './core-ops.ts';
-import { listOf, scopeAt, visibleVariable } from './node-guards.ts';
+import { listOf, referenceTo, scopeAt } from './node-guards.ts';
 
 const UNDERSCORE_TAG = '_tag';
 
@@ -25,7 +25,7 @@ export function keyName(member: NodeRecord): string | undefined {
 
 export function bindingOf(sourceCode: SourceCode, node: unknown): Variable | undefined {
   if (!isRecord(node) || node['type'] !== 'Identifier') return undefined;
-  return visibleVariable(scopeAt(sourceCode, node), String(node['name']));
+  return referenceTo(node, scopeAt(sourceCode, node))?.resolved ?? undefined;
 }
 
 type IsOwner = (node: unknown) => boolean;
