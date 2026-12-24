@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -37,6 +38,8 @@ export const ENV_BASE = 'PR_SIZE_BASE';
 export const ENV_PR = 'PR_NUMBER';
 export const ENV_QUEUE_REF = 'PR_SIZE_QUEUE_REF';
 export const ENV_REPOSITORY = 'GITHUB_REPOSITORY';
+export const ENV_LABELS = 'PR_SIZE_LABELS';
+export const EXEMPT_LABEL = 'epic-merge';
 export const QUEUE_REMOTE = 'origin';
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
@@ -47,6 +50,7 @@ const PR_NUMBER = /^[1-9][0-9]*$/u;
 const WARNING_MARK = 'is above 1000;';
 const FAILURE_MARK = 'is above the limit of';
 const REFUSAL_MARK = 'Formatter-only claim does not hold';
+const EXEMPT_MARK = 'lifts the limit of';
 
 export interface Reconciliation {
   readonly total: number;
@@ -265,11 +269,53 @@ function measure(context: Context, formatter: string): Result<Measurement> {
   });
 }
 
+const REPOSITORY_NAME = /^[\w.-]+\/[\w.-]+$/u;
+
+export type LabelReader = (repository: string, pr: number, env: PrSizeEnvironment) => string;
+
+export const ghLabels: LabelReader = (repository, pr, env) => {
+  const result = spawnSync(
+    'gh',
+    ['api', '--paginate', `repos/${repository}/issues/${String(pr)}/labels`, '--jq', '.[].name'],
+    { env, encoding: 'utf8' },
+  );
+  return result.status === 0 ? result.stdout.replaceAll('\n', ',') : '';
+};
+
+export function labelsOf(
+  env: PrSizeEnvironment,
+  identity: PrIdentity,
+  read: LabelReader = ghLabels,
+): string {
+  const given = env[ENV_LABELS];
+  if (given !== undefined) return given;
+  const repository = env[ENV_REPOSITORY] ?? '';
+  if (identity.pr === undefined || !REPOSITORY_NAME.test(repository)) return '';
+  return read(repository, identity.pr, env);
+}
+
+export const isExempt = (labels: string): boolean =>
+  labels
+    .split(',')
+    .map((name) => name.trim())
+    .includes(EXEMPT_LABEL);
+
+function verdictOf(env: PrSizeEnvironment, identity: PrIdentity, added: number): Verdict {
+  const verdict = evaluate({ added });
+  if (verdict.code === EXIT_PASS || !isExempt(labelsOf(env, identity))) return verdict;
+  return {
+    code: EXIT_PASS,
+    lines: [
+      `pr-size: ${String(added)} added lines; the label ${EXEMPT_LABEL} ${EXEMPT_MARK} ${String(PR_SIZE_MAX_LINES)} for this pull request`,
+    ],
+  };
+}
+
 function report(
   context: Context,
   { identity, claims, renames, counted, renamed, specLines }: Measurement,
 ): number {
-  const verdict = evaluate({ added: counted.total });
+  const verdict = verdictOf(context.env, identity, counted.total);
   const note =
     identity.note === undefined
       ? []
