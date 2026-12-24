@@ -10,6 +10,7 @@ import type {
 import type { GitPort } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { sameSha, attemptGit } from '@better-effect/zf-model';
+import { NETWORK_WAITS_MS, retryGit, tryGitAgain } from './git-retry.ts';
 import { readLeftovers, resumedAfterMerges } from './leftover.ts';
 import type { LeftoverRead } from './leftover.ts';
 import type {
@@ -20,12 +21,13 @@ import type {
   WorktreeMade,
   WorktreePlan,
 } from './worktree-plan.ts';
+import { NAME_SUFFIX_PATTERN } from './worktree-plan.ts';
 
 export { standOnBase } from './base-stand.ts';
 export type { BaseStand, StandInput } from './base-stand.ts';
 
 function nameMatches(state: WorkState, issue: number, name: string): boolean {
-  return new RegExp(`^${state}-${String(issue)}(?:-[2-9])?$`, 'u').test(name);
+  return new RegExp(`^${state}-${String(issue)}${NAME_SUFFIX_PATTERN}$`, 'u').test(name);
 }
 
 export function takenNamesOf(
@@ -50,8 +52,9 @@ function continuedOf(git: GitPort, input: FactsInput): Op<Continued | undefined,
       const name = tree.path.slice(tree.path.lastIndexOf('/') + 1);
       if (!nameMatches(input.state, input.issue, name)) continue;
       const mark = await ctx.use(git.readWorktreeMark(tree.path));
+      if (mark !== input.continues.runId) continue;
       const busy = await ctx.use(git.processesIn(tree.path));
-      if (mark === input.continues.runId && busy.length === 0) {
+      if (busy.length === 0) {
         return { path: tree.path, name, branch: tree.branch };
       }
     }
@@ -83,8 +86,9 @@ export function readWorktreeFacts(
   input: FactsInput,
 ): Op<WorktreeFacts, GitError | StateError> {
   return op<{ errors: GitError | StateError }>('read-worktree-facts')(async (ctx) => {
-    const remoteSha = await ctx.use(git.remoteHead(input.branch));
-    if (remoteSha !== undefined) await ctx.use(git.fetch(input.branch));
+    const waits = input.waitsMs ?? NETWORK_WAITS_MS;
+    const remoteSha = await ctx.use(retryGit(() => git.remoteHead(input.branch), waits));
+    if (remoteSha !== undefined) await ctx.use(retryGit(() => git.fetch(input.branch), waits));
     const local = await ctx.use(git.localBranch(input.branch));
     const continued = await ctx.use(continuedOf(git, input));
     const left =
@@ -191,10 +195,12 @@ function reuseWorktree(
 function fetchFirst(
   git: GitPort,
   plan: Extract<WorktreePlan, { kind: 'add' }>,
+  waits: readonly number[],
 ): Op<WorktreeMade | undefined, StateError> {
   return op<{ errors: StateError }>('fetch-before-add')(async (ctx) => {
-    if (plan.fetch === undefined) return undefined;
-    const fetched = await ctx.use(attemptGit(git.fetch(plan.fetch)));
+    const { fetch } = plan;
+    if (fetch === undefined) return undefined;
+    const fetched = await ctx.use(tryGitAgain(() => git.fetch(fetch), waits));
     return fetched.ok ? undefined : failed('worktree-add-failed', fetched.detail, undefined);
   });
 }
@@ -216,7 +222,7 @@ function addWorktree(
 ): Op<WorktreeMade, StateError> {
   return op<{ errors: StateError }>('add-worktree')(async (ctx) => {
     const { path } = plan.add;
-    const refused = await ctx.use(fetchFirst(git, plan));
+    const refused = await ctx.use(fetchFirst(git, plan, input.waitsMs ?? NETWORK_WAITS_MS));
     if (refused !== undefined) return refused;
     const added = await ctx.use(attemptGit(lock.run(git.addWorktree(plan.add))));
     if (!added.ok) return failed('worktree-add-failed', added.detail, undefined);

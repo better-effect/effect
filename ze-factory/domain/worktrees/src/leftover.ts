@@ -13,7 +13,7 @@ import { holdsWork, inspectWork } from './leftover-work.ts';
 import { noteTidy } from './tidy-note.ts';
 import { resumeNote, resumeText } from './leftover-text.ts';
 import type { ResumeFacts } from './leftover-text.ts';
-import { DETACHED_STATES, NO_WORKTREE_STATES } from './worktree-plan.ts';
+import { DETACHED_STATES, NAME_SUFFIX_PATTERN, NO_WORKTREE_STATES } from './worktree-plan.ts';
 import type { Pruned, Resumed } from './worktree-plan.ts';
 
 export { RESUMED_FILE, RESUMED_WHAT } from './leftover-text.ts';
@@ -49,11 +49,11 @@ export function ownerOf(runID: string): string {
 
 export function issueOfName(name: string): string | undefined {
   const states = WORK_STATE_NAMES.filter((state) => !NO_WORKTREE_STATES.includes(state));
-  return new RegExp(`^(?:${states.join('|')})-(\\d+)(?:-[2-9])?$`, 'u').exec(name)?.[1];
+  return new RegExp(`^(?:${states.join('|')})-(\\d+)${NAME_SUFFIX_PATTERN}$`, 'u').exec(name)?.[1];
 }
 
 function nameFits(state: WorkState, issue: number, name: string): boolean {
-  return new RegExp(`^${state}-${String(issue)}(?:-[2-9])?$`, 'u').test(name);
+  return new RegExp(`^${state}-${String(issue)}${NAME_SUFFIX_PATTERN}$`, 'u').test(name);
 }
 
 function newestOf(found: readonly Candidate[]): Candidate | undefined {

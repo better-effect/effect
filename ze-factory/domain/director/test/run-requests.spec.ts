@@ -1,4 +1,4 @@
-import { fakeClock, run } from '@better-effect/kernel';
+import { fakeClock, op, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { answerRequests } from '@better-effect/zf-work-order';
 import type {
@@ -8,7 +8,7 @@ import type {
   RequestRun,
 } from '@better-effect/zf-work-order';
 import { HOOK_FILE } from '@better-effect/zf-worktrees';
-import { serialLock } from '@better-effect/zf-model';
+import { GitError, serialLock } from '@better-effect/zf-model';
 import {
   fakeGit,
   fakeTracker,
@@ -158,7 +158,7 @@ describe('run requests: unit tests generated from this BDD description: Given a 
     const b = bed();
     await answer(b, [{ kind: 'run-tests', specs: [SPEC], patch: PATCH }]);
     const applied = b.git.calls.filter((call) => call.method === 'applyPatch');
-    expect(applied).toHaveLength(1);
+    expect(applied.map((call) => call.args[2] === true)).toStrictEqual([false, true]);
     expect(applied[0]?.args[1]).toBe(PATCH);
     const where = JSON.stringify(applied[0]?.args[0]);
     expect(where).toContain('/scratch/');
@@ -317,5 +317,91 @@ describe('run requests: unit tests generated from this BDD description: Given a 
     await answer(b, [{ kind: 'run-tests', specs: [SPEC], base: 'issue-branch-merged-with-main' }]);
     expect(text(b, 'test-report-r1.md')).toContain('conflicts in: packages/a.ts');
     expect(b.exec.calls.filter((call) => call.command === 'node')).toHaveLength(0);
+  });
+
+  it('[ADRR-17] a patch is applied in reverse after its run, so a second patched request finds the scratch clean and makes no second tree (valid)', async () => {
+    const b = bed();
+    await answer(b, [
+      { kind: 'run-tests', specs: [SPEC], patch: PATCH },
+      { kind: 'run-tests', specs: [SPEC], patch: PATCH },
+    ]);
+    const applied = b.git.calls.filter((call) => call.method === 'applyPatch');
+    expect(applied.map((call) => call.args[2] === true)).toStrictEqual([false, true, false, true]);
+    expect(adds(b)).toHaveLength(1);
+    expect(text(b, 'test-report-r1.md')).toContain('with the patch of your request applied');
+  });
+
+  it('[ADRR-18] a reverse apply that fails changes nothing in the report, and a run with no patch adds no reverse call (exceptional, valid)', async () => {
+    const b = bed();
+    const failing = {
+      ...b.git,
+      applyPatch: (cwd: string, patch: string, reverse?: boolean) =>
+        reverse === true
+          ? op<{ errors: GitError }>('failing-reverse')(async (ctx) =>
+              Promise.resolve(
+                ctx.fail(new GitError({ message: 'reverse failed', args: [], stderr: 'x' })),
+              ),
+            )
+          : b.git.applyPatch(cwd, patch),
+    };
+    const out = await answer({ ...b, context: { ...b.context, git: failing } }, [
+      { kind: 'run-tests', specs: [SPEC], patch: PATCH },
+    ]);
+    expect(out.kind).toBe('follow-up');
+    expect(text(b, 'test-report-r1.md')).toContain('with the patch of your request applied');
+    const plain = bed();
+    await answer(plain, [{ kind: 'run-tests', specs: [SPEC] }]);
+    expect(plain.git.calls.filter((call) => call.method === 'applyPatch')).toHaveLength(0);
+  });
+
+  it('[ADRR-19] a scratch of the base merged with main that holds a change is not given again, so a second request gets a clean merge (exceptional)', async () => {
+    const b = bed({ git: { status: [' M packages/a.ts'] } });
+    const request: InputRequest = {
+      kind: 'run-tests',
+      specs: [SPEC],
+      base: 'issue-branch-merged-with-main',
+    };
+    await answer(b, [request, request]);
+    expect(b.git.calls.filter((call) => call.method === 'mergedCommit')).toHaveLength(2);
+    expect(adds(b)).toHaveLength(2);
+  });
+
+  const GRAPH = `${TREE}/.nx/workspace-data/project-graph.json`;
+  const graphOf = (names: readonly string[]): string =>
+    JSON.stringify({
+      nodes: Object.fromEntries(
+        names.map((name) => [name, { data: { root: `packages/${name}` } }]),
+      ),
+    });
+
+  it('[ADRR-20] a project that the saved graph names runs without the extra nx show projects call (valid)', async () => {
+    const b = bed();
+    b.files.texts.set(GRAPH, graphOf(['kernel', 'core']));
+    await answer(b, [{ kind: 'run-target', target: 'lint', project: 'kernel' }]);
+    expect(b.exec.calls.some((call) => call.args.includes('projects'))).toBe(false);
+    expect(b.exec.calls.some((call) => call.args.includes('kernel:lint'))).toBe(true);
+  });
+
+  it('[ADRR-21] a project that the saved graph does not name is still checked with nx show projects and refused when it is not listed (invalid)', async () => {
+    const b = bed({ stdout: { 'pnpm nx show projects': 'kernel\ncore\n' } });
+    b.files.texts.set(GRAPH, graphOf(['kernel']));
+    await answer(b, [{ kind: 'run-target', target: 'test', project: 'nope' }]);
+    expect(text(b, 'target-runs/r1-1-nope-test.log')).toContain('Nx has no project nope');
+    expect(b.exec.calls.some((call) => call.args.includes('projects'))).toBe(true);
+  });
+
+  it('[ADRR-22] a project that is new since the graph was saved is found by the listing and runs (exceptional)', async () => {
+    const b = bed({ stdout: { 'pnpm nx show projects': '["kernel","fresh"]' } });
+    b.files.texts.set(GRAPH, graphOf(['kernel']));
+    await answer(b, [{ kind: 'run-target', target: 'test', project: 'fresh' }]);
+    expect(b.exec.calls.some((call) => call.args.includes('fresh:test'))).toBe(true);
+  });
+
+  it('[ADRR-23] a graph file that is no JSON falls back to the listing (exceptional)', async () => {
+    const b = bed({ stdout: { 'pnpm nx show projects': '["kernel"]' } });
+    b.files.texts.set(GRAPH, 'not json');
+    await answer(b, [{ kind: 'run-target', target: 'test', project: 'kernel' }]);
+    expect(b.exec.calls.some((call) => call.args.includes('projects'))).toBe(true);
+    expect(b.exec.calls.some((call) => call.args.includes('kernel:test'))).toBe(true);
   });
 });
