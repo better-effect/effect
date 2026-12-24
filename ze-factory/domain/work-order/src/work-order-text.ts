@@ -145,7 +145,8 @@ function whereLines(order: WorkOrder): readonly string[] {
 const NO_PR_STATES: readonly string[] = Object.freeze(['red', 'green', 'code-review', 'merge']);
 const GATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
   red: 'clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types',
-  green: 'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary',
+  green:
+    'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, lint-types',
 });
 const CI_NOTES: Readonly<Record<string, string>> = Object.freeze({
   red: ' The gate red-proof runs only the specs that your RED commits change. Each new case must fail on a stub or on an assertion. The full preflight runs in CI at GREEN.',
