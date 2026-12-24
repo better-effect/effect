@@ -8,7 +8,13 @@ import { STAGES, WORKFLOWS, isWorkflow, allowedTarget } from '@better-effect/too
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
-import { DIRTY_TEXT, REPAIRED_TEXT, editProposal, strayEdits } from './proposal-edit.ts';
+import {
+  DIRTY_TEXT,
+  REPAIRED_TEXT,
+  editProposal,
+  formattedHandoff,
+  strayEdits,
+} from './proposal-edit.ts';
 import {
   commitRecorded,
   headProblem,
@@ -182,7 +188,9 @@ function handoff(a: ActInput, held: Held, path: string, head: string): Op<Step, 
             'A proposed patch must pass director checks and include a push before handoff.',
           ),
         );
-      return GO;
+      const first = run.proposal === undefined && run.effectsDone === 0;
+      const pushing = result.effects.some((e) => e.kind === 'push');
+      return first && pushing ? inner.use(formattedHandoff(a, held, path)) : GO;
     }
 
     return inner.use(checkProposal(a, held, path, head, change));
