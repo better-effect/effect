@@ -43,6 +43,7 @@ export interface RunnerInput {
   readonly conditional?: { readonly entries: number; readonly memory?: EtagMemory };
   readonly pace?: GhPace;
   readonly lane?: WriteLane;
+  readonly pause?: RatePause;
 }
 
 function failure(
@@ -362,7 +363,7 @@ function sentInTurn(
 }
 
 export function runnerOf(input: RunnerInput): GhRun {
-  const pause = newPause();
+  const pause = input.pause ?? newPause();
   const entries = input.conditional?.entries;
   const memory =
     input.conditional?.memory ?? (entries === undefined ? undefined : etagMemory(entries));

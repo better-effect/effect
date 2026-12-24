@@ -8,6 +8,7 @@ import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { classOf } from '../src/index.ts';
 import {
+  EVERY_BUCKET,
   PAUSE_MAX_MS,
   SECONDARY_WAIT_MS,
   isSecondary,
@@ -163,6 +164,25 @@ describe('gh rate limit pause: unit tests generated from this BDD description: G
     expect(isWriteLimit('API rate limit already exceeded for user ID 1.', 429, left(10))).toBe(
       false,
     );
+  });
+
+  it('[RSM-25] a pause set from outside holds the next call, and its end can be read back (valid)', async () => {
+    const rig = rigOf(folder);
+    const pause = newPause();
+    pause.extend(START + 60_000, EVERY_BUCKET);
+    pause.extend(START + 10_000, EVERY_BUCKET);
+    pause.extend(START + 90_000, 'search');
+    expect(pause.until()).toStrictEqual({ [EVERY_BUCKET]: START + 60_000, search: START + 90_000 });
+    const run = runnerOf({
+      command: ['gh'],
+      bodyFolder: folder,
+      exec: () => async () => Promise.resolve(ok({ code: 0, stdout: 'fine', stderr: '' })),
+      timeout: 1000,
+      pause,
+    });
+    expect(await call({ ...rig, run })).toBe('rate-limited:60000:false');
+    rig.clock.now = START + 60_000;
+    expect(await call({ ...rig, run })).toBe('ok:fine');
   });
 });
 

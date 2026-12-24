@@ -16,13 +16,16 @@ import type {
   DeniedVariables,
   Command,
   FailureClass,
+  OpMeter,
   RUNNER_FAULT_CLASS,
   Outcome,
   ReleaseReason,
   SerialLock,
   RunRecord,
   HarnessID,
+  GeneratorConfig,
   LocalGatesConfig,
+  StopKind,
 } from '@better-effect/zf-model';
 import type { EffectDeps } from '@better-effect/zf-effects';
 import type { GateCommands, GatePassStore } from '@better-effect/zf-gates';
@@ -40,7 +43,7 @@ export interface UsageInput {
   readonly run: RunRecord;
   readonly endedAt: number;
 }
-export type Stopping = 'none' | 'drain' | 'now';
+export type Stopping = StopKind;
 export interface MadeResult {
   readonly outcome: 'completed' | 'handed-off' | 'blocked';
   readonly releaseReason: ReleaseReason;
@@ -83,7 +86,19 @@ export interface GateRuntime {
   readonly jobs?: HeavyJobs;
   readonly remoteWaitsMs?: readonly number[];
 }
-export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'scratchBases'> {
+export type SessionEnd =
+  | { readonly kind: 'free' }
+  | { readonly kind: 'held'; readonly why: string };
+export interface EarlyEnd {
+  readonly start: () => void;
+  readonly ended: () => Promise<SessionEnd | undefined>;
+}
+export interface FinishDeps extends Omit<
+  EffectDeps,
+  'release' | 'beatNow' | 'scratchBases' | 'meter'
+> {
+  readonly meterOf?: (slot: string) => OpMeter | undefined;
+  readonly early?: EarlyEnd;
   readonly gitLock?: SerialLock;
   readonly exec: Exec;
   readonly denied: DeniedVariables;
@@ -99,6 +114,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'sc
   }) => Op<FollowUp, StateError>;
   readonly usageOf: (input: UsageInput) => Op<Usage>;
   readonly localGates?: LocalGatesConfig;
+  readonly generators?: readonly GeneratorConfig[];
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
   readonly usageUnknown: Set<string>;
@@ -114,6 +130,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'sc
   readonly mainClone: string;
   readonly questionsToQuorum?: boolean;
   readonly worktreesFolder: string;
+  readonly privateDirOf?: (runID: string) => string;
   readonly cooldownMs: number;
   readonly failureWindowMs: number;
   readonly pausedRounds: number;

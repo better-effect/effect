@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import type { ChildEnd } from '@better-effect/zf-host-node';
 import { CHILD_VARIABLE, EXIT } from '@better-effect/zf-model';
 import type { Environment, JSONValue } from '@better-effect/zf-model';
+import { LIVE_MAX_BACKOFF_MS } from './live-claims.ts';
 
 export type Role = 'supervisor' | 'child' | 'direct';
 
@@ -43,6 +44,7 @@ export interface StepInput {
   readonly restart: number;
   readonly personStopped: boolean;
   readonly backoffMs: number;
+  readonly claimsLive?: boolean;
 }
 
 export type Step =
@@ -58,6 +60,7 @@ function endsHere(end: ChildEnd, input: StepInput): number | undefined {
   if (input.personStopped) return code ?? EXIT.interrupted;
   if (code === null) return undefined;
   if (FINAL_CODES.includes(code)) return code;
+  if (code === EXIT.check && input.claimsLive === true) return undefined;
   return input.restart === 0 && FIRST_FINAL_CODES.includes(code) ? code : undefined;
 }
 
@@ -67,7 +70,12 @@ export function nextStep(end: ChildEnd, input: StepInput): Step {
   if (end.code === EXIT.selfUpdate && !quickAgain(end, input)) {
     return { kind: 'restart', waitMs: UPDATE_WAIT_MS, backoffMs: FIRST_BACKOFF_MS };
   }
-  const waitMs = end.livedMs >= STABLE_MS ? FIRST_BACKOFF_MS : input.backoffMs;
+  if (end.code === EXIT.resume) {
+    return { kind: 'restart', waitMs: 0, backoffMs: FIRST_BACKOFF_MS };
+  }
+  const longest = input.claimsLive === true ? LIVE_MAX_BACKOFF_MS : MAX_BACKOFF_MS;
+  const grown = end.livedMs >= STABLE_MS ? FIRST_BACKOFF_MS : input.backoffMs;
+  const waitMs = Math.min(grown, longest);
   return { kind: 'restart', waitMs, backoffMs: Math.min(waitMs * 2, MAX_BACKOFF_MS) };
 }
 
@@ -77,9 +85,23 @@ export interface SupervisorPorts {
     readonly last: ChildEnd | undefined;
   }) => Op<void>;
   readonly start: (restart: number) => Op<ChildEnd>;
+  readonly afterEnd?: (end: ChildEnd) => Op<void>;
+  readonly claimsLive?: () => Op<boolean>;
   readonly sleep: (ms: number) => Op<void>;
   readonly personStopped: () => boolean;
   readonly event: (name: string, detail: Readonly<Record<string, JSONValue>>) => void;
+}
+
+function isFirstCheck(end: ChildEnd, restart: number): boolean {
+  return restart === 0 && end.code === EXIT.check;
+}
+
+function endedOf(ports: SupervisorPorts, end: ChildEnd): Op<boolean> {
+  return op('supervise-ended')(async (ctx) => {
+    if (ports.afterEnd !== undefined) await ctx.use(ports.afterEnd(end));
+    if (ports.claimsLive === undefined || end.code === EXIT.ok) return false;
+    return ctx.use(ports.claimsLive());
+  });
 }
 
 export function supervise(ports: SupervisorPorts): Op<number> {
@@ -97,24 +119,28 @@ export function supervise(ports: SupervisorPorts): Op<number> {
         }
       }
       const end = await ctx.use(ports.start(restart));
-      last = end;
-      const step = nextStep(end, { restart, personStopped: ports.personStopped(), backoffMs });
+      const next = isFirstCheck(end, restart) ? restart : restart + 1;
+      last = next === restart ? undefined : end;
+      const claimsLive = await ctx.use(endedOf(ports, end));
+      const personStopped = ports.personStopped();
+      const step = nextStep(end, { restart, personStopped, backoffMs, claimsLive });
       if (step.kind === 'end') {
         ports.event('supervisor-end', { code: step.code, signal: end.signal, restart });
         return step.code;
       }
       ports.event('supervisor-restart', {
-        restart: restart + 1,
+        restart: next,
         code: end.code,
         signal: end.signal,
         waitMs: step.waitMs,
+        claimsLive,
       });
       await ctx.use(ports.sleep(step.waitMs));
       if (ports.personStopped()) {
         ports.event('supervisor-end', { code: EXIT.interrupted, signal: null, restart });
         return EXIT.interrupted;
       }
-      restart += 1;
+      restart = next;
       backoffMs = step.backoffMs;
     }
   });

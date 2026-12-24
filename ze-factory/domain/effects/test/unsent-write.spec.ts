@@ -75,6 +75,22 @@ async function ended(bench: Bench, deps: EffectDeps): Promise<EffectEnd | string
   return done.kind === 'ok' ? done.value : done.kind;
 }
 
+function lateOwner(bench: Bench): EffectDeps {
+  const { tracker } = bench.deps;
+  const comments = tracker.comments;
+  return {
+    ...bench.deps,
+    tracker: {
+      ...tracker,
+      comments: (...args) =>
+        intentsOf(bench) > 0
+          ? async () => Promise.resolve(err(failure('paused')))
+          : comments(...args),
+    },
+    standing: () => 'lost',
+  };
+}
+
 function intentsOf(bench: Bench): number {
   return ledgerOf(bench.files.runFiles()[`${bench.runDir}/effects.jsonl`]).filter(
     (entry) => entry.phase === 'intent',
@@ -242,5 +258,13 @@ describe('writes that were never sent: unit tests generated from this BDD descri
     expect(bench.attempts.counts()).toStrictEqual({});
     await openByOther(bench);
     expect(await ended(bench, bench.deps)).toMatchObject({ kind: 'refused', index: 0 });
+  });
+
+  it('[UWR-13] an owner that cannot be read right before the first send ends with no write and leaves no intent (exceptional)', async () => {
+    const bench = await redBench();
+    const end = await ended(bench, lateOwner(bench));
+    expect(end).toMatchObject({ kind: 'failed-no-write', index: 0 });
+    expect(bench.tracker.calls.some((call) => call.method === 'openPull')).toBe(false);
+    expect(intentsOf(bench)).toBe(0);
   });
 });

@@ -107,6 +107,24 @@ describe('finish after a stop before the parent link: unit tests generated from 
     expect(order.indexOf('addSubIssue')).toBeLessThan(order.lastIndexOf('deleteRef'));
   });
 
+  it('[FLR-07] a good proof of the beat skips the owner gate, but the link still reads the owner fresh: it is made for the own run and not for the item of another run (valid, invalid)', async () => {
+    for (const taken of [false, true]) {
+      const bench = dyingAtLink(await started());
+      await runFinish(bench);
+      if (taken) bench.tracker.addComment(SAMPLE_ISSUE, claimComment(990_000, OTHER_RUN));
+      const now = bench.deps.clock.now();
+      const beat = bench.deps.beatOf(bench.input.slot);
+      if (beat === undefined) return panic(new Error('no beat'));
+      const sound: typeof beat = {
+        ...beat,
+        proof: () => ({ at: now, leaseEnd: now + 1_800_000 }),
+        standing: () => 'sound',
+      };
+      await runFinish({ ...bench, deps: { ...bench.deps, beatOf: () => sound } });
+      expect(countOf(bench, 'addSubIssue')).toBe(taken ? 0 : 1);
+    }
+  });
+
   it('[FLR-03] a finish with no stop links once (valid)', async () => {
     const bench = await started();
     await runFinish(bench);

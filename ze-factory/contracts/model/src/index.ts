@@ -6,6 +6,8 @@ export {
   localGatesProblem,
 } from './local-gates.ts';
 export type { LocalGatesConfig, LocalGateStage } from './local-gates.ts';
+export { generatorRunsForTasks, generatorRunsOf } from './generators.ts';
+export type { GeneratorConfig, GeneratorRun } from './generators.ts';
 export type {
   Blocker,
   Board,
@@ -308,6 +310,8 @@ export {
   homeOf,
   jobFolderOf,
   jobsRootOf,
+  privateFolderOf,
+  privateRootOf,
   instanceIDOf,
   isHarnessID,
   isoOf,
@@ -381,6 +385,8 @@ export {
   text,
   whole,
 } from './schema-kit.ts';
+export { opMeter, timedBy } from './op-times.ts';
+export type { OpMeter } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { SerialLock } from './serial-lock.ts';
 export { sameSha } from './sha.ts';

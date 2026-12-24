@@ -1,5 +1,5 @@
 export { ownershipGate, readOwner } from './effect-own.ts';
-export type { OwnerRead } from './effect-own.ts';
+export type { Gate, OwnerRead } from './effect-own.ts';
 export type {
   EffectDeps,
   EffectEnd,
@@ -8,6 +8,7 @@ export type {
   ReleaseOutcome,
 } from './effect-types.ts';
 export { settleLinks } from './effect-link.ts';
+export { ownerProven } from './owner-proof.ts';
 export { readLedger } from './ledger-safe.ts';
 export { runEffects } from './effects.ts';
 export { allowedEffectsOf, checkSequence, releasePlan, tableOf } from './transitions.ts';

@@ -72,8 +72,8 @@ function refsFailing(message: string): RemoteRefs {
 
 const context = (run: GhRun) => ({ run, repository: REPOSITORY, trust: NO_TRUSTED_LOGINS });
 
-describe('github tracker modules: unit tests generated from this BDD description: Given the four github modules and the factory that composes them, When each module is built with a scripted gh runner, Then it holds only the methods of its concern, sends the gh arguments of its methods, and a second host can replace one module', () => {
-  it('[ADTG-01] the composed trackerPort holds exactly the methods of TrackerPort and the held read (valid)', () => {
+describe('github tracker modules: unit tests generated from this BDD description: Given the four github modules and the factory that composes them, When each module is built with a scripted gh runner, Then it holds only the methods of its concern, sends the gh arguments of its methods, a second host can replace one module, and the pauses that an earlier start saved hold their own bucket (RSM-87)', () => {
+  it('[ADTG-01] the composed trackerPort holds exactly the methods of TrackerPort and the reads and the pause of the runner (valid)', () => {
     const port = trackerPort({
       repository: REPOSITORY,
       trustedLogins: [],
@@ -83,8 +83,33 @@ describe('github tracker modules: unit tests generated from this BDD description
       exec: () => async () => Promise.resolve(ok({ code: 0, stdout: '', stderr: '' })),
     });
     expect(Object.keys(port).toSorted()).toStrictEqual(
-      [...Object.keys(TRACKER_METHODS), 'heldItems'].toSorted(),
+      [...Object.keys(TRACKER_METHODS), 'heldItems', 'pauseUntil', 'pausedUntil'].toSorted(),
     );
+  });
+
+  it('[RSM-87] the pauses of an earlier start come back for their own rate limit bucket only (valid, invalid)', async () => {
+    const spawned: (readonly string[])[] = [];
+    const port = trackerPort({
+      repository: REPOSITORY,
+      trustedLogins: [],
+      command: ['gh'],
+      remoteRefs: () => async () => Promise.resolve(ok([])),
+      bodyFolder: '/bodies',
+      exec: ({ args }) => {
+        spawned.push(args);
+        return async () => Promise.resolve(ok({ code: 0, stdout: '[]', stderr: '' }));
+      },
+    });
+    expect(port.pausedUntil?.()).toStrictEqual({});
+    const far = Date.now() + 3_600_000;
+    port.pauseUntil?.({ search: far });
+    expect(port.pausedUntil?.()).toStrictEqual({ search: far });
+    await settled(port.comments(7));
+    expect(spawned.length).toBeGreaterThan(0);
+    const seen = spawned.length;
+    port.pauseUntil?.({ all: far });
+    expect(await settled(port.comments(7))).toContain('rate-limited');
+    expect(spawned).toHaveLength(seen);
   });
 
   it('[ADTG-02] each module holds exactly the methods of its own concern (valid)', () => {

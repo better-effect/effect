@@ -7,6 +7,7 @@ import { decodeConfig } from './cli-config.ts';
 import { DONE } from './cli-types.ts';
 import type { ContributeDeps, ContributeEnd } from './cli-types.ts';
 import { cleanupMode } from './cleanup-mode.ts';
+import { dryStart } from './dry-start.ts';
 import { reportLines, sinceOf } from './report-run.ts';
 import { statusLines } from './summary.ts';
 
@@ -33,17 +34,38 @@ export function readConfig(
   });
 }
 
+const ASKED = Object.freeze({
+  drain: 'drain',
+  resume: 'stop for a resume',
+  now: 'stop now',
+});
+
+const REFUSED: ContributeEnd = Object.freeze({ kind: 'done', code: 1 });
+
+export function dryStartLine(pid: number): string {
+  return `contribute: the code on disk cannot take the runs back, so agent-director ${String(pid)} goes on and nothing was stopped:`;
+}
+
 function stopRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd, StateError> {
   return op<{ errors: StateError }>('stop-run')(async (ctx) => {
-    const word = flags.stop === 'now' ? 'now' : 'drain';
+    const word = flags.stop ?? 'drain';
     const pid = await ctx.use(deps.files.state.holder());
     if (pid === undefined) {
       deps.prompter.say(noDirectorLine(homeOf(deps.env, deps.userHome)));
       return DONE;
     }
+    if (word === 'resume') {
+      const config = flags.config === undefined ? undefined : readConfig(flags, deps);
+      const problems = await ctx.use(dryStart(deps, config));
+      if (problems.length > 0) {
+        deps.prompter.say(dryStartLine(pid));
+        for (const problem of problems) deps.prompter.say(`  ${problem}`);
+        return REFUSED;
+      }
+    }
     await ctx.use(deps.files.stop.write(`${word} flag\n`));
-    const asked = word === 'now' ? 'stop now' : 'drain';
-    deps.prompter.say(`contribute: asked agent-director ${String(pid)} to ${asked}.`);
+    deps.wake?.(pid);
+    deps.prompter.say(`contribute: asked agent-director ${String(pid)} to ${ASKED[word]}.`);
     return DONE;
   });
 }

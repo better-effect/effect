@@ -1,7 +1,10 @@
 import { GH_EMPTY_FOLDER, guardedEnv, NO_DENIED, withoutDenied } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment } from '@better-effect/zf-model';
+import { CI_GATE_COMMANDS, withCiGates } from './gate-ci-names.ts';
+import type { CiGateName } from './gate-ci-names.ts';
 
 export type RunGateName =
+  | CiGateName
   | 'clean-tree'
   | 'has-commits'
   | 'remote-moved'
@@ -73,7 +76,7 @@ export function gatesFor(
 ): readonly RunGateName[] {
   return local === undefined
     ? gatesOf(state)
-    : listedGatesOf(state).filter((name) => local.includes(name));
+    : withCiGates(state, listedGatesOf(state)).filter((name) => local.includes(name));
 }
 
 export function gatesLeftOut(
@@ -181,6 +184,7 @@ export const LINT_TYPES_REPOSITORY_COMMAND: readonly string[] = Object.freeze([
   '--output-style=static',
 ]);
 export const GATE_COMMANDS: Readonly<Partial<Record<GateName, readonly string[]>>> = Object.freeze({
+  ...CI_GATE_COMMANDS,
   vocabulary: VOCABULARY_COMMAND,
   'red-lint-types': RED_LINT_TYPES_COMMAND,
   'lint-types': Object.freeze([...LINT_TYPES_REPOSITORY_COMMAND, ...LINT_TYPES_AFFECTED_COMMAND]),

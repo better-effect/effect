@@ -1,12 +1,18 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { timedBy } from '@better-effect/zf-model';
 import { entryFor } from '@better-effect/zf-state';
 import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { changedApplied } from './effect-applied.ts';
-import { ownershipGate, unknownCauseOf } from './effect-own.ts';
-import type { Backed } from './effect-own.ts';
-import { knownAfter } from './effect-known.ts';
+import {
+  claimMarkersOf,
+  currentRun,
+  ownerOf,
+  ownershipGate,
+  unknownCauseOf,
+} from './effect-own.ts';
+import { knownAfter, knownBefore, youngOf } from './effect-known.ts';
 import type { Gathered } from './effect-gather.ts';
 import { resolveEffects } from './effect-resolve.ts';
 import type { Resolved } from './effect-resolve.ts';
@@ -15,9 +21,10 @@ import type { ThreadRead } from './effect-thread.ts';
 import { upfront } from './effect-upfront.ts';
 import { isUnreadable, unreadableEnd } from './effect-unreadable.ts';
 import { headReceipt } from './effect-push-plan.ts';
-import { currentRun, gathered, landedEntry, oneEffect, precheck } from './effect-step.ts';
-import type { Step } from './effect-step.ts';
-import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
+import { gathered, landedEntry, oneEffect, precheck } from './effect-step.ts';
+import type { FirstRun, Step } from './effect-step.ts';
+import { needsFreshOwner, ownerProven } from './owner-proof.ts';
+import type { Backed, EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
 import type { ResultEffect, StateError, RunRecord } from '@better-effect/zf-model';
 
 export { readBack } from './effect-back.ts';
@@ -73,7 +80,7 @@ function releaseBefore(d: EffectDeps, i: EffectInput, index: number): Op<Before,
   return op<{ errors: StateError }>('release-before-swap')(async (ctx) => {
     const reason = i.plan.reason;
     if (reason === undefined) return { end: undefined, released: false };
-    const outcome = await ctx.use(d.release(reason));
+    const outcome = await ctx.use(timedBy(d.meter, 'effects:release', d.release(reason)));
     if (outcome === 'lost') {
       return { end: { kind: 'ownership-lost', index, holderState: undefined }, released: false };
     }
@@ -101,9 +108,11 @@ function gateBefore(
   run: RunRecord,
   index: number,
   backed: Backed,
+  fresh: boolean,
 ): Op<EffectEnd | undefined> {
   return op('gate-before-effect')(async (ctx) => {
-    const gate = await ctx.use(ownershipGate(d, run, backed));
+    if (!fresh && ownerProven(d, run, backed.proof)) return undefined;
+    const gate = await ctx.use(timedBy(d.meter, 'effects:owner', ownershipGate(d, run, backed)));
     if (gate.kind === 'lost') {
       return { kind: 'ownership-lost', index, holderState: gate.holderState };
     }
@@ -129,10 +138,11 @@ function beforeEffect(s: Step, released: boolean, backed: Backed): Op<Before, St
       if (checked.end !== undefined) return { end: checked.end, released };
       const made = await ctx.use(releaseBefore(d, i, index));
       if (made.end !== undefined) return made;
-      const end = await ctx.use(gateBefore(d, currentRun(d, i), index, backed));
-      return { end, released: true, g: checked.g };
+      const end = await ctx.use(gateBefore(d, currentRun(d, i), index, backed, true));
+      return { end, released: true, g: youngOf(checked.g, d.clock.now()) };
     }
-    return { end: await ctx.use(gateBefore(d, run, index, backed)), released };
+    const fresh = released || needsFreshOwner(s.effect.kind);
+    return { end: await ctx.use(gateBefore(d, run, index, backed, fresh)), released };
   });
 }
 
@@ -153,10 +163,19 @@ function begin(d: EffectDeps, given: EffectInput, backed: Backed): Op<Begun, Sta
     const changed = await ctx.use(changedApplied(d, given));
     if (changed !== undefined) return stop(changed);
     if (start >= raw.length) return stop(undefined);
-    const lost = await ctx.use(gateBefore(d, currentRun(d, given), start, backed));
+    const lost = await ctx.use(
+      gateBefore(d, currentRun(d, given), start, backed, given.run.finish.released),
+    );
     if (lost !== undefined) return stop(lost);
     const g = await ctx.use(gathered(d, given));
-    if (isUnreadable(g)) return stop(unreadableEnd(d, start, g, false));
+    if (isUnreadable(g)) {
+      const unknown = await ctx.use(gateBefore(d, currentRun(d, given), start, backed, true));
+      return stop(unknown ?? unreadableEnd(d, start, g, false));
+    }
+    if (ownerOf(claimMarkersOf(g.snapshot.issueComments), given.run.runId).kind === 'lost') {
+      const gone = await ctx.use(gateBefore(d, currentRun(d, given), start, backed, true));
+      if (gone !== undefined) return stop(gone);
+    }
     const resolved = await ctx.use(resolveEffects(d, given, start, g));
     logResolved(d, given.slot, resolved);
     const i: EffectInput = { ...given, plan: resolved.plan };
@@ -182,7 +201,7 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
     const begun = await ctx.use(begin(d, given, backed));
     if (begun.end !== undefined) return begun.end;
     const { i, effects, start, threads } = begun;
-    const first = { guarded: false };
+    const first: FirstRun = { guarded: false };
     let released = i.run.finish.released;
     let known = begun.g;
     for (let index = start; index < effects.length; index += 1) {
@@ -190,7 +209,17 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
       if (effect === undefined) break;
       const run = currentRun(d, i);
       const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, run.runDir));
-      const step: Step = { d, i, index, effect, ledger, run, threads, known };
+      const step: Step = {
+        d,
+        i,
+        index,
+        effect,
+        ledger,
+        run,
+        threads,
+        known: knownBefore(known, effect),
+        backed,
+      };
       if (effect.kind === 'push' && i.push?.kind === 'nothing-to-push') {
         await ctx.use(skipPush(step));
         known = undefined;
@@ -199,10 +228,11 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
       const before = await ctx.use(beforeEffect(step, released, backed));
       if (before.end !== undefined) return before.end;
       released = before.released;
-      const warm = before.g ?? known;
+      const warm = before.g ?? step.known;
+      first.landed = undefined;
       const stop = await ctx.use(oneEffect({ ...step, known: warm }, first));
       if (stop !== undefined) return stop.end;
-      known = knownAfter(warm, effect, entryFor(ledger, index).done !== undefined);
+      known = knownAfter(warm, effect, entryFor(ledger, index).done !== undefined, first.landed);
     }
     return { kind: 'done', effectsDone: effects.length, released };
   });
