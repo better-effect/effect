@@ -227,17 +227,17 @@ describe('item escalation: unit tests generated from this BDD description: Given
 
   it('[ADES-09] escalationRuleOf reads 3 and 7 days, and a broken line gives the default and the key in invalid (invalid)', () => {
     const line =
-      '- `item-escalation`: 3 failed or expired runs of an item in one stage within 7 days, over all machines.\n- `review-rounds`: 6. text';
+      '- `item-escalation`: 3 failed or expired runs of an item in one stage within 7 days, over all machines.\n- `review-rounds`: 5. text';
     expect(escalationRuleOf(line)).toStrictEqual({ runs: 3, windowMs: 7 * DAY });
     expect(escalationLimitsOf(line)).toStrictEqual({
       rule: DEFAULT_ESCALATION,
-      rounds: 6,
+      rounds: 5,
       invalid: [],
     });
     expect(escalationRuleOf('- `item-escalation`: often.')).toBeUndefined();
     expect(escalationLimitsOf('')).toStrictEqual({
       rule: DEFAULT_ESCALATION,
-      rounds: 6,
+      rounds: 5,
       invalid: ['item-escalation', 'review-rounds'],
     });
   });
@@ -263,47 +263,137 @@ describe('item escalation: unit tests generated from this BDD description: Given
       limits: DEFAULT_LIMITS,
     });
 
-  it('[ADES-10] 6 verdicts that request changes in one review stage escalate with the rounds line, and 5 do not (valid, invalid)', () => {
-    const six = [1, 2, 3, 4, 5, 6].map((id) => verdict(id, 'red-review', 10 - id));
-    expect(rounds('red-review', six.slice(1))).toBeUndefined();
-    expect(rounds('red-review', six)).toStrictEqual({
+  it('[ADES-10] 5 verdicts that request changes in one review stage escalate with the rounds line, and 4 do not (valid, invalid)', () => {
+    const five = [1, 2, 3, 4, 5].map((id) => verdict(id, 'red-review', 10 - id));
+    expect(rounds('red-review', five.slice(1))).toBeUndefined();
+    expect(rounds('red-review', five)).toStrictEqual({
       kind: 'escalate',
-      why: '6 review rounds in red-review',
+      why: '5 review rounds in red-review',
       stage: 'red-review',
-      count: 6,
-      lines: ['NEEDS-HUMAN escalation stage=red-review rounds=6'],
+      count: 5,
+      lines: ['NEEDS-HUMAN escalation stage=red-review rounds=5'],
     });
-    expect(rounds('plan-review', six)).toBeUndefined();
+    expect(rounds('plan-review', five)).toBeUndefined();
   });
 
-  it('[ADES-11] 6 DISPUTE markers escalate in any stage, and the newest escalation of any stage resets the count (valid)', () => {
-    const six = [1, 2, 3, 4, 5, 6].map((id) => dispute(id, 20 - id));
-    expect(rounds('red', six)?.lines).toStrictEqual(['NEEDS-HUMAN escalation stage=red rounds=6']);
+  it('[ADES-11] 5 DISPUTE markers escalate in any stage, and the newest escalation of any stage resets the count (valid)', () => {
+    const five = [1, 2, 3, 4, 5].map((id) => dispute(id, 20 - id));
+    expect(rounds('red', five)?.lines).toStrictEqual(['NEEDS-HUMAN escalation stage=red rounds=5']);
     const reset = comment(
       9,
       isoOf(SAMPLE_TIME - 3_600_000),
-      'NEEDS-HUMAN escalation stage=red rounds=6',
+      'NEEDS-HUMAN escalation stage=red rounds=5',
     );
-    expect(rounds('red', [...six, reset])).toBeUndefined();
+    expect(rounds('red', [...five, reset])).toBeUndefined();
   });
 
   it('[ADES-15] disputes that a person cleared by an escalation do not fire again in the next stage (invalid)', () => {
-    const six = [1, 2, 3, 4, 5, 6].map((id) => dispute(id, 20 - id));
+    const five = [1, 2, 3, 4, 5].map((id) => dispute(id, 20 - id));
     const cleared = comment(
       9,
       isoOf(SAMPLE_TIME - 3_600_000),
-      'NEEDS-HUMAN escalation stage=green rounds=6',
+      'NEEDS-HUMAN escalation stage=green rounds=5',
     );
     for (const stage of ['plan', 'red', 'code-review', 'merge']) {
-      expect(rounds(stage, [...six, cleared])).toBeUndefined();
+      expect(rounds(stage, [...five, cleared])).toBeUndefined();
     }
   });
 
   it('[ADES-12] a verdict or a DISPUTE of an untrusted author counts for nothing (invalid)', () => {
-    const forged = [1, 2, 3, 4, 5, 6].map((id) => ({
+    const forged = [1, 2, 3, 4, 5].map((id) => ({
       ...verdict(id, 'red-review', 10 - id),
       trusted: false,
     }));
     expect(rounds('red-review', forged)).toBeUndefined();
+  });
+
+  const approval = (id: number, stage: string, age: number) =>
+    comment(
+      id,
+      isoOf(SAMPLE_TIME - age * 3_600_000),
+      `VERDICT: APPROVED\nstage=${stage} reviewer=x sha=abc`,
+    );
+
+  it('[ADES-17] the rounds count from the newest approval of the stage: 5 before it and 1 after it do not escalate, and 5 after it do (valid, invalid)', () => {
+    const before = [1, 2, 3, 4, 5].map((id) => verdict(id, 'plan-review', 40 - id));
+    const approved = approval(6, 'plan-review', 20);
+    const after = [7, 8, 9, 10, 11].map((id) => verdict(id, 'plan-review', 20 - id));
+    expect(rounds('plan-review', before)?.count).toBe(5);
+    expect(rounds('plan-review', [...before, approved, ...after.slice(0, 1)])).toBeUndefined();
+    expect(rounds('plan-review', [...before, approved, ...after.slice(0, 4)])).toBeUndefined();
+    expect(rounds('plan-review', [...before, approved, ...after])?.count).toBe(5);
+  });
+
+  it('[ADES-18] an approval of another stage and an approval of an untrusted author do not start the count again (invalid)', () => {
+    const five = [1, 2, 3, 4, 5].map((id) => verdict(id, 'plan-review', 40 - id));
+    expect(rounds('plan-review', [...five, approval(6, 'red-review', 20)])?.count).toBe(5);
+    const forged = { ...approval(6, 'plan-review', 20), trusted: false };
+    expect(rounds('plan-review', [...five, forged])?.count).toBe(5);
+  });
+
+  it('[ADES-19] the later one of the approval and the escalation starts the count, in both orders (exceptional)', () => {
+    const escalated = (id: number, age: number) =>
+      comment(
+        id,
+        isoOf(SAMPLE_TIME - age * 3_600_000),
+        'NEEDS-HUMAN escalation stage=plan-review rounds=5',
+      );
+    const between = [11, 12, 13].map((id) => verdict(id, 'plan-review', 40 - id));
+    const late = [21, 22].map((id) => verdict(id, 'plan-review', 30 - id));
+    const approvalFirst = [approval(1, 'plan-review', 39), ...between, escalated(20, 15), ...late];
+    const escalationFirst = [
+      escalated(1, 39),
+      ...between,
+      approval(20, 'plan-review', 15),
+      ...late,
+    ];
+    expect(rounds('plan-review', approvalFirst)).toBeUndefined();
+    expect(rounds('plan-review', escalationFirst)).toBeUndefined();
+  });
+
+  it('[ADES-20] an approval does not start the count of the disputes again (invalid)', () => {
+    const five = [1, 2, 3, 4, 5].map((id) => dispute(id, 20 - id));
+    expect(rounds('plan-review', [...five, approval(6, 'plan-review', 2)])?.count).toBe(5);
+  });
+
+  it('[ADES-21] the plan reviews of #1538: 8 requests for changes and 3 disputes over its life, and none after the approval of 21 Dec, do not escalate on 24 Dec (exceptional)', () => {
+    const at = (id: number, iso: string, body: string) => comment(id, iso, body);
+    const review = (round: number, iso: string, word: string) =>
+      at(
+        round,
+        iso,
+        `VERDICT: ${word}\nROUND: ${String(round)}\nstage=plan-review round=${String(round)} reviewer=x model=m sha=-`,
+      );
+    const asked = 'CHANGES_REQUESTED';
+    const history = [
+      review(1, '2026-12-11T20:57:08Z', asked),
+      review(2, '2026-12-11T21:28:37Z', asked),
+      review(3, '2026-12-11T21:48:58Z', asked),
+      review(4, '2026-12-11T22:06:23Z', asked),
+      review(5, '2026-12-12T01:40:52Z', 'APPROVED'),
+      review(6, '2026-12-12T03:33:38Z', asked),
+      review(7, '2026-12-13T00:17:38Z', asked),
+      review(8, '2026-12-14T11:53:23Z', asked),
+      review(9, '2026-12-14T12:37:33Z', 'APPROVED'),
+      at(20, '2026-12-16T16:11:36Z', `DISPUTE round=1 worker=${AGENT} model=m head=h`),
+      review(10, '2026-12-21T00:05:25Z', asked),
+      review(11, '2026-12-21T11:11:19Z', 'APPROVED'),
+      at(21, '2026-12-21T18:28:27Z', `DISPUTE round=1 worker=${AGENT} model=m head=h`),
+      at(22, '2026-12-24T00:50:31Z', `DISPUTE round=3 worker=${AGENT} model=m head=h`),
+      at(23, '2026-12-24T06:53:56Z', 'PLAN READY round=17 planner=x model=opus'),
+    ];
+    const items = itemMarkersOf(sampleSnapshot({ issueComments: history }));
+    const check = (limit: number) =>
+      escalationCheck({
+        markers: [],
+        items,
+        state: 'plan-review',
+        now: Date.parse('2026-12-24T06:56:27Z'),
+        limits: { ...DEFAULT_LIMITS, rounds: limit },
+      });
+    expect(items.filter((item) => item.key === 'verdict-changes-requested')).toHaveLength(8);
+    expect(check(DEFAULT_LIMITS.rounds)).toBeUndefined();
+    expect(check(4)).toBeUndefined();
+    expect(check(3)).toMatchObject({ kind: 'escalate', count: 3 });
   });
 });
