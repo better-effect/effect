@@ -169,14 +169,20 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired', () =>
     expect(accepted.filter((file) => !isLintTarget(file, scope))).toEqual([]);
     expect(rejected.filter((file) => isLintTarget(file, scope))).toEqual([]);
   });
-  it('[HK-11] the hooks config names the toolchain folder, the base, the push targets, the build project and the red scope script', () => {
+  it('[HK-11] the hooks config names the toolchain folder, the base, the push targets, the build project, the red scope script and the Oxlint config', () => {
     const settings = hookSettingsOf(path.join(REPO_ROOT, HOOKS_CONFIG_FILE));
     expect(settings).toMatchObject({
       binFolder: 'node_modules/.bin',
       base: 'origin/main',
       pushTargets: 'lint,typecheck',
       buildProject: 'lint',
+      oxlintConfig: 'tools/config/hooks/oxlint.json',
     });
     expect(existsSync(path.join(REPO_ROOT, settings?.redScopeScript ?? 'missing'))).toBe(true);
+    const oxlintConfig: unknown =
+      settings === undefined ? undefined : Reflect.get(settings, 'oxlintConfig');
+    expect(
+      existsSync(path.join(REPO_ROOT, typeof oxlintConfig === 'string' ? oxlintConfig : 'missing')),
+    ).toBe(true);
   });
 });

@@ -229,6 +229,7 @@
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
         "packages/tools/dependencies-migration/src/**/*.ts",
+        "packages/tools/entry/src/**/*.ts",
         "packages/tools/global-changes/src/**/*.ts",
         "packages/tools/hooks/src/**/*.ts",
         "packages/tools/io/src/**/*.ts",
