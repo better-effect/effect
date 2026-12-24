@@ -1,11 +1,12 @@
-import { map, recover } from '@better-effect/core';
+import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { GitError, SerialLock } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
+import { NETWORK_WAITS_MS, tryGitAgain } from './git-retry.ts';
 
 export const CHANGED_SHOWN = 5;
-export const BASE_FETCH_WAITS_MS: readonly number[] = Object.freeze([2_000, 5_000]);
+export const BASE_FETCH_WAITS_MS: readonly number[] = NETWORK_WAITS_MS;
 
 export interface BaseStand {
   readonly mainSha: string;
@@ -71,32 +72,14 @@ function pinned(
   });
 }
 
-function fetchOnce(git: GitPort): Op<BaseFetched> {
-  return recover(
-    map(git.fetch(), (): BaseFetched => ({ ok: true })),
-    {
-      GitError: (error): BaseFetched => ({
-        ok: false,
-        error,
-        detail: error.stderr === '' ? error.message : error.stderr,
-      }),
-    },
-  );
-}
-
 export function fetchBase(
   git: GitPort,
   waits: readonly number[] = BASE_FETCH_WAITS_MS,
 ): Op<BaseFetched> {
-  return op('fetch-base')(async (ctx) => {
-    let last = await ctx.use(fetchOnce(git));
-    for (const wait of waits) {
-      if (last.ok) return last;
-      await ctx.sleep(wait);
-      last = await ctx.use(fetchOnce(git));
-    }
-    return last;
-  });
+  return map(
+    tryGitAgain(() => git.fetch(), waits),
+    (done): BaseFetched => (done.ok ? { ok: true } : done),
+  );
 }
 
 function localStand(

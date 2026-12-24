@@ -539,7 +539,9 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     expect(none.calls.map((call) => call.method)).not.toContain('fetch');
     const broken = fakeGit({ remote: { 'issue-12': SHA } });
     broken.failNext('fetch', 'fatal: unable to access origin');
-    const failure = failureOf(await run(readWorktreeFacts(broken, memoryFolder(), input)));
+    const failure = failureOf(
+      await run(readWorktreeFacts(broken, memoryFolder(), { ...input, waitsMs: [] })),
+    );
     expect(failure.message).toBe('fake fetch failed');
   });
 
@@ -855,5 +857,103 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     git.failNext('countCommits', 'cannot count');
     const caught = valueOf(await run(catchUpOf(git, '/main/.worktrees/red-12', 'origin/main')));
     expect(caught).toStrictEqual({ behindMain: undefined, catchUpRefused: 'origin/main' });
+  });
+
+  it('[ADWT-119] a network error of the remote head or of the branch fetch is tried again after a wait, and the facts are the same as with no error (valid)', async () => {
+    const input = {
+      mainClone: '/main',
+      root: ROOT,
+      state: 'red',
+      issue: 12,
+      branch: 'issue-12',
+      pull: undefined,
+      continues: undefined,
+      waitsMs: [0, 0],
+    } as const;
+    const blip = fakeGit({ remote: { 'issue-12': SHA } });
+    blip.failNext('remoteHead', 'fatal: unable to access origin');
+    blip.failNext('fetch', 'fatal: Could not resolve host');
+    const facts = valueOf(await run(readWorktreeFacts(blip, memoryFolder(), input)));
+    expect(facts.remoteSha).toBe(SHA);
+    const calls = blip.calls.map((call) => call.method);
+    expect(calls.filter((method) => method === 'remoteHead')).toHaveLength(2);
+    expect(calls.filter((method) => method === 'fetch')).toHaveLength(2);
+  });
+
+  it('[ADWT-120] a remote head that fails on every try fails the facts with the last git error, after the waits, and reads nothing else (invalid)', async () => {
+    const input = {
+      mainClone: '/main',
+      root: ROOT,
+      state: 'red',
+      issue: 12,
+      branch: 'issue-12',
+      pull: undefined,
+      continues: undefined,
+      waitsMs: [0, 0],
+    } as const;
+    const down = fakeGit({ remote: { 'issue-12': SHA } });
+    for (const stderr of ['a', 'b', 'c']) down.failNext('remoteHead', stderr);
+    const failure = failureOf(await run(readWorktreeFacts(down, memoryFolder(), input)));
+    expect(failure.stderr).toBe('c');
+    const calls = down.calls.map((call) => call.method);
+    expect(calls.filter((method) => method === 'remoteHead')).toHaveLength(3);
+    expect(calls).not.toContain('fetch');
+    expect(calls).not.toContain('localBranch');
+  });
+
+  it('[ADWT-121] a fetch of the pull head that fails with a network error is tried again, and one that names a missing remote ref is not (valid, invalid)', async () => {
+    const make = async (stderr: string): Promise<readonly string[]> => {
+      const git = fakeGit();
+      git.failNext('fetch', stderr);
+      const made = valueOf(
+        await run(
+          makeWorktree(git, serialLock(), {
+            plan: worktreePlan(facts({ state: 'code-review' })),
+            runId: RUN,
+            instance: INSTANCE,
+            scratch: false,
+            record: () => recorded(),
+            waitsMs: [0],
+          }),
+        ),
+      );
+      return git.calls.map((call) => call.method).slice(0, made.kind === 'none' ? 0 : 3);
+    };
+    expect(await make('fatal: unable to access origin')).toStrictEqual([
+      'fetch',
+      'fetch',
+      'addWorktree',
+    ]);
+    expect(await make("fatal: couldn't find remote ref pull/41/head")).toStrictEqual(['fetch']);
+  });
+
+  it('[ADWT-122] a name-matching worktree with the mark of another run is not scanned for processes, and the one with the mark of the run is (valid)', async () => {
+    const other = `${ROOT}/red-12`;
+    const own = `${ROOT}/red-12-2`;
+    const git = fakeGit({
+      worktrees: [
+        { path: other, head: SHA, branch: 'issue-12' },
+        { path: own, head: SHA, branch: 'issue-12' },
+      ],
+    });
+    await run(git.markWorktree(other, 'other/run@1', INSTANCE));
+    await run(git.markWorktree(own, RUN, INSTANCE));
+    const read = valueOf(
+      await run(
+        readWorktreeFacts(git, memoryFolder(), {
+          mainClone: '/main',
+          root: ROOT,
+          state: 'red',
+          issue: 12,
+          branch: 'issue-12',
+          pull: undefined,
+          continues: { runId: RUN, step: 's', head: 'h' },
+          waitsMs: [],
+        }),
+      ),
+    );
+    expect(read.continued?.name).toBe('red-12-2');
+    const scanned = git.calls.filter((call) => call.method === 'processesIn');
+    expect(scanned.map((call) => call.args[0])).toStrictEqual([own]);
   });
 });

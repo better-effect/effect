@@ -108,6 +108,7 @@ export interface FactsInput {
   readonly pull: PullHead | undefined;
   readonly continues: Continuation | undefined;
   readonly leftovers?: LeftoverOptions;
+  readonly waitsMs?: readonly number[];
 }
 export interface MakeInput {
   readonly plan: WorktreePlan;
@@ -115,6 +116,7 @@ export interface MakeInput {
   readonly instance: string;
   readonly scratch: boolean;
   readonly record: (worktree: WorktreeRecord) => Op<void, StateError>;
+  readonly waitsMs?: readonly number[];
 }
 export interface ScratchInput {
   readonly state: WorkState;
