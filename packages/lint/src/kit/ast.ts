@@ -1,6 +1,11 @@
 import { isArray } from '@better-effect/kernel/guards';
 import type { ESTree, Node } from '@oxlint/plugins';
 
+/**
+ * A syntax tree node, read as a record of unknown properties.
+ *
+ * @see https://better-effect.dev/api/lint/NodeRecord
+ */
 export type NodeRecord = Readonly<Record<string, unknown>>;
 
 const RANGE_LENGTH = 2;
