@@ -253,8 +253,13 @@ function forgetAfterCheck(
   if (refused) shared.reserved.delete(line.number);
 }
 
-function waitsForChecks(check: LineCheck): boolean {
-  return check.kind === 'skip' && check.why === NO_CHECKS_WHY;
+function rememberLasting(
+  ports: CandidatePorts,
+  asked: Parameters<typeof rememberRefusal>[1],
+): void {
+  const { check } = asked;
+  if (check.kind === 'skip' && check.why === NO_CHECKS_WHY) return;
+  rememberRefusal(ports.memory, asked);
 }
 
 function quickSkip(
@@ -333,15 +338,13 @@ function tryLine(
     );
     forgetAfterCheck(ports, shared, { line, deferral, check });
     if (check.kind === 'unknown') noteUnclear(ports, line, check);
-    if (!waitsForChecks(check)) {
-      rememberRefusal(ports.memory, {
-        board: shared.board,
-        line,
-        worker: slot.agentId,
-        now: shared.now,
-        check,
-      });
-    }
+    rememberLasting(ports, {
+      board: shared.board,
+      line,
+      worker: slot.agentId,
+      now: shared.now,
+      check,
+    });
     return ctx.use(decided(ports, { ...input, check, snapshot: read.snapshot, now: shared.now }));
   });
 }
