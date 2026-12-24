@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { faultOf, missingToolFault, toolFault, verdictLess } from './gate-fault.ts';
 import { findingOf, findingsFollowUp } from './gate-findings.ts';
-import { gateEnv } from './gate-parse.ts';
+import { gateEnv, gateOwnEnv } from './gate-parse.ts';
 import { retriedRemote, unreachable } from './gate-remote-retry.ts';
 import { runOf } from './gate-run.ts';
 import type { Ran, RunSite } from './gate-run.ts';
@@ -64,6 +64,7 @@ export function planBaseGate(d: GateDeps, i: PlanBaseInput, copy: string): Op<St
     const site: RunSite = {
       d,
       env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied),
+      ownEnv: gateOwnEnv(i.mainClone, i.commands.cacheFolder),
       i: { ...i, worktree: i.mainClone },
     };
     const ran = await ctx.use(

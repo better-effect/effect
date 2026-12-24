@@ -5,7 +5,7 @@ This file says what the runner keeps on disk between ticks and between starts. P
 ## The home folder
 
 - The home folder is `~/.better-effect/agent-director`, or the folder that `AGENT_DIRECTOR_HOME` names. Nothing of it is in the repository.
-- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop` and `answer.json`. The folder and each file are private to the user.
+- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop` and `answer.json`. The folder `jobs/` holds the files of the detached heavy jobs (`docs/runner/start-and-stop.md`, the section "Detached heavy jobs"). The folder and each file are private to the user.
 - One runner runs for each home folder. Two runners on one machine use two home folders.
 - Each line that names a home folder for the person (`--stop`, `--status`, the refusal of a second runner) names the folder that is in use.
 
@@ -74,6 +74,7 @@ What a new start resets:
 - Once an hour the job removes the run folders past their retention. A run folder is a folder under `<main clone>/.git/<scratchFolder>/` that holds a `run-id` file, at most four levels below that root.
 - The job looks in `scratchFolder` and in each folder of `earlierScratchFolders` (config key, folders below `.git`; the repository lists `ai-sdlc-scratchpad`, where the runs before the move to `.worktrees/runs` have their run folders).
 - A run folder goes when it is older than `retention.runFolderDays` (14). A folder whose `ending.json` names the outcome `failed` or `blocked` goes after `retention.failedRunFolderDays` (30). The age is the newest change time of the files in the folder. A garbled `ending.json` counts as not failed.
+- With a run folder the job removes the private job folder of that run, `<home>/jobs/<run id>/`, first. When that fails, the run folder stays for the next pass.
 - The job never removes the run folder of a run that the state holds. It never removes a run folder that holds a `scratch-worktrees` folder with a `.git` entry inside. That legacy scratch worktree belongs to a person.
 - A removal is logged as the event `run-folder-removed` with the folder, the mark `failed` and the age in days. One `housekeeping` event ends each pass. Its `steps` field gives the milliseconds of each step that ran.
 - The job deletes no branch. It counts the local branches and the branches merged into the base ref, and logs the two numbers.

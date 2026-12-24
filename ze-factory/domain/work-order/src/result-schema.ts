@@ -37,7 +37,12 @@ export const RESULT_SCHEMA = Object.freeze(
       summary: { type: 'string', maxLength: 500 },
       cause: { type: 'string', maxLength: 500 },
       expectedRedFailures: { type: 'boolean' },
-      verification: { type: 'string', maxLength: 2000 },
+      verification: {
+        type: 'string',
+        maxLength: 2000,
+        description:
+          'Required, and not empty, when effects holds swap-state-label, push, queue-pr, enqueue-pr or close-issue: the evidence that you checked.',
+      },
       change: {
         type: 'object',
         additionalProperties: false,
