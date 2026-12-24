@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
@@ -12,6 +13,11 @@ const BYTES_PER_CHARACTER = 4;
 const SAVED_HEADER_ROOM = 4096;
 export const SAVED_BODY_LIMIT = PLAN_BODY_LIMIT * BYTES_PER_CHARACTER + SAVED_HEADER_ROOM;
 const HANDOFF_ROW = 'plan-handoff';
+const BASE_LINE: Readonly<RegExp> = Object.freeze(
+  /^(\s*(?:[-*]\s*)?(?:\*\*)?Base:(?:\*\*)?\s*`?)([0-9a-f]{7,40})(?![0-9a-f])/u,
+);
+const MEASURED: Readonly<RegExp> = Object.freeze(/measured on/iu);
+export const BASE_MOVED_EVENT = 'plan-base-moved';
 
 export interface PlanGate {
   readonly bodyName: string | undefined;
@@ -48,6 +54,67 @@ function unreadable(
       );
 }
 
+export function planBaseOf(text: string): string | undefined {
+  for (const line of text.split('\n')) {
+    const found = BASE_LINE.exec(line);
+    if (found?.[2] !== undefined) return found[2];
+  }
+  return undefined;
+}
+
+function movedLine(line: string, sha: string): string {
+  const from = BASE_LINE.exec(line)?.[2] ?? '';
+  const next = line.replace(BASE_LINE, (_all, lead: string) => `${lead}${sha}`);
+  if (MEASURED.test(line)) return next;
+  const end = next.endsWith('\r') ? '\r' : '';
+  const kept = end === '' ? next : next.slice(0, -1);
+  return `${kept} (measured on ${from}; the runner moved the Base: no listed file changed on main)${end}`;
+}
+
+export function withPlanBase(text: string, sha: string): string {
+  const lines = text.split('\n');
+  const at = lines.findIndex((line) => BASE_LINE.test(line));
+  return lines.map((line, index) => (index === at ? movedLine(line, sha) : line)).join('\n');
+}
+
+function rewritable(a: ActInput, held: Held, wanted: PlanGate, next: string): boolean {
+  const at = a.result.effects.findLastIndex((effect) => effect.kind === 'edit-issue-body');
+  return (
+    wanted.bodyName !== undefined &&
+    at >= held.run.effectsDone &&
+    Buffer.byteLength(next, 'utf8') <= PLAN_BODY_LIMIT
+  );
+}
+
+function baseFollowed(
+  a: ActInput,
+  held: Held,
+  input: { readonly wanted: PlanGate; readonly text: string; readonly main: string },
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('finish-plan-base-moved')(async (ctx) => {
+    const { wanted, text, main } = input;
+    const base = planBaseOf(text);
+    if (base === undefined || main.startsWith(base)) return;
+    const next = withPlanBase(text, main);
+    const rewritten = rewritable(a, held, wanted, next);
+    if (rewritten && wanted.bodyName !== undefined) {
+      const file = path.join(held.run.runDir, wanted.bodyName);
+      await ctx.use(a.d.files.write(path.dirname(file), path.basename(file), next));
+    }
+    a.d.log.event({
+      slot: held.slot.slot,
+      event: BASE_MOVED_EVENT,
+      detail: {
+        issue: held.run.issue,
+        from: base,
+        main,
+        rewritten,
+        note: `base moved, listed files unchanged, checked at ${main}`,
+      },
+    });
+  });
+}
+
 export function planBaseStep(
   a: ActInput,
   held: Held,
@@ -64,12 +131,16 @@ export function planBaseStep(
     const round = held.run.gateRounds + 1;
     const copy = `plan-base-${String(round)}.md`;
     await ctx.use(a.d.files.write(`${runDir}/logs`, copy, read.text));
-    return ctx.use(
+    const step = await ctx.use(
       planBaseGate(
         deps,
         { runDir, round, mainClone: a.d.mainClone, commands: a.d.commands },
         `${runDir}/logs/${copy}`,
       ),
     );
+    if (step.kind === 'ok' && step.main !== undefined) {
+      await ctx.use(baseFollowed(a, held, { wanted, text: read.text, main: step.main }));
+    }
+    return step;
   });
 }
