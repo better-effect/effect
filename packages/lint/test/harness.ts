@@ -81,6 +81,14 @@ export function eslintPluginOf(plugin: unknown): ESLint.Plugin {
   return plugin;
 }
 
+const REGRESSION_TAG = '[regression]';
+
+function idempotentName(entry: InvalidCase): string {
+  const source = entry.name ?? entry.code;
+  const name = `idempotent: output of ${source}`;
+  return source.includes(REGRESSION_TAG) ? name : `${REGRESSION_TAG} ${name}`;
+}
+
 export function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: InvalidCase[] } {
   const valid: ValidCase[] = [];
   const seen = new Set<string>();
@@ -95,7 +103,7 @@ export function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid
     if (typeof entry.output !== 'string' || entry.followUp === true || entry.output === entry.code)
       continue;
     add({
-      name: `idempotent: output of ${entry.name ?? entry.code}`,
+      name: idempotentName(entry),
       code: entry.output,
       ...(entry.options === undefined ? {} : { options: entry.options }),
       ...(entry.filename === undefined ? {} : { filename: entry.filename }),
