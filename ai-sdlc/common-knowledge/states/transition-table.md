@@ -4,6 +4,7 @@
 
 - The table lists every permitted transition of an item. One row is one transition.
 - A row moves the stage label, closes the issue, or posts a marker and keeps the label.
+- Besides its rows, each state has the exits of `ai-sdlc/common-knowledge/states/in-any-state.md`.
 - The routes follow the table. A route line that makes a transition does what its row says, and nothing more.
 - The table has two parts. This file holds the rules, the decision rows and the rows from the backlog to red review. `ai-sdlc/common-knowledge/states/transition-table-green-to-merge.md` holds the rows of green, code review and merge, and the rows that start in more than one state.
 - The stage record reads the event of each row, as `ai-sdlc/common-knowledge/tracker/stage-record.md` says. The label decides the pick and the route. When the record gives another stage than the target of a row, the label stays at the target of the row, and the heal pass notes the difference.
@@ -71,24 +72,19 @@ The route lines that move no stage:
 ## Events
 
 - Each row names its event: the marker that it posts on success. It posts the event once.
-- The fields of the event come from the reads of the row. For example, the `sha=` field of <fact>tracker.markers:tests-ready</fact> is the remote head that <action>vcs:read-remote-head</action> printed.
+- The fields of the event come from the reads of the row. For example, the `sha=` field of <fact>tracker.markers:tests-ready</fact> is the head that the `push` effect of the runner read.
 - The event names a marker by its key, as `ai-sdlc/common-knowledge/tracker/markers.md` does. A tool can write the key in camel case: `tests-ready` is TestsReady.
 - A rejected row posts no event. It can post the comment of a stop hand-off, but that comment is the event of another row.
 - A repair row posts no event. The event of the missed transition is on the item already.
-- Before you post an event, read the item. When the same marker of this round, posted after the claim marker of your run, is there, do not post it again.
-- Sample: a RED hand-off reads the remote head `abc123` and posts one tests-ready marker with `sha=abc123`. A second attempt after a timeout reads the issue, finds that marker, and posts none. A RED run whose remote head lacks its last commit posts no tests-ready marker.
+- Sample: a RED result holds a `push` effect and a `comment` effect with the marker `tests-ready`. The runner pushes, reads the remote head `abc123` and posts one tests-ready marker with `sha=abc123`. A second attempt after a timeout reads the issue, finds that marker, and posts none. A RED run whose remote head lacks its last commit posts no tests-ready marker.
 
 ## Postconditions
 
-- The default postconditions of each row:
-  - The event of the row is on the item once, after the claim marker of the run.
-  - The issue holds exactly one stage label, the To state of the row. A row whose To is "closed" leaves no stage label, and the issue is closed.
-  - The run that held the claim posted a `released` marker with its run id and the reason of the row, and its claim ref is gone. A released ref that the run could not delete goes later, as the claim refs file says for a released ref. A row of the sweep or of the question desk holds no claim and releases nothing.
-  - Each line of the After field of the row holds.
+- The runner checks the default postconditions of each row: the event, the stage label and the release.
+- Each line of the After field of the row holds.
 - A row is complete when each postcondition holds.
 - A row is pending when its event is on the item and another postcondition does not hold. A pending row is no new state. The label still names the source.
 - The route of the source label finds the event as the newest marker and takes the repair row. The repair row writes only the missing postconditions.
-- A run that does a row again reads each postcondition first and skips each one that holds, as the section "Finish once" of `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. When all hold, it reports the row complete and writes nothing.
 - Sample: a RED run posts tests-ready and releases, and its swap does not land. The row is pending. The next red run takes the repair row `red-handoff-swap-repair`. It swaps the label and posts no marker. A replay after that reads the marker, the label `stage:red-review` and the release. It reports the row complete and writes nothing.
 
 ## Recovery
@@ -96,7 +92,7 @@ The route lines that move no stage:
 - Each write of a row follows the recovery of its failure class, `ai-sdlc/common-knowledge/failures/failure-classes.md`.
 - After a lost response, read the authority of the postcondition that the write sets, before a second attempt. When the read shows the write, the write is done: go on to the next write of the row. When it does not, verify your ownership and attempt again within the budget.
 - When the read shows a fact that changes a guard of the row, for example a new head, do not attempt again. Start the route of the state again at its first line.
-- The recovery of the queue is in the row `merge-queue`.
+- The runner reads the queue state back after a lost response of the queue request. The recovery is in the row `merge-queue`.
 - A missed move of each stage is repaired one way, and a second pass writes nothing: `ai-sdlc/common-knowledge/states/reconciliation-of-a-missed-move.md`.
 
 ## Known differences with the stage record
@@ -114,7 +110,7 @@ In these moves the route moves the label, but no stage marker records the move. 
 
 - `take-into-plan`: backlog to plan.
   - From: no stage label, and no stage marker in the history.
-  - Entry: the sweep step that takes issues into planning.
+  - Entry: the sweep step or the triage step that takes issues into planning, or the runner step of the triage that takes the mechanical candidates.
   - Inputs: the dependencies of the issue, the person wait, the priority label, the kind of the issue.
   - Guards: no open dependency, no person wait. No epic, decision, tracking issue, release work or issue that a person builds. Plan holds fewer pickable issues than <fact>limits:intake</fact>.
   - Event: none. The label alone gives the stage of an item with no stage marker.
@@ -137,14 +133,14 @@ In these moves the route moves the label, but no stage marker records the move. 
 - `agreed-pick`: decide to approval.
   - From: decide.
   - Entry: `by-state` "the issue is in decide".
-  - Guards: after its own post, two counted picks of two vendors name the same option, and its own pick is the newer of the two (the decision quorum file). A void pick does not count. The class of the decision is reversible.
+  - Guards: after its own post, two counted picks of two vendors name the same option, and its own pick is the newer of the two (the decision quorum file). A void pick does not count. The question is not on the list of what models never decide.
   - Event: <fact>tracker.markers:pick</fact>, then <fact>tracker.markers:decided-by-models</fact>.
   - To: approval.
-  - After: on each item that waited for it, the "decided by" line replaces the dependency. The decision issue stays open.
+  - After: each item that waits for it reads the decision as decided at once. The dependency stays until a person closes the decision issue. The decision issue stays open.
 - `picks-differ`: decide to decide, waiting on a person.
   - From: decide.
   - Entry: `by-state` "the issue is in decide".
-  - Guards: after its own post, two counted picks name two options, and its own pick is the newer. Or the question is on the list of what models never decide, also when two counted picks agree on a class that is not reversible. A void pick or an unreachable quorum never gives this row.
+  - Guards: after its own post, two counted picks name two options, and its own pick is the newer. Or the question is on the list of what models never decide, also when two counted picks agree on it. A void pick or an unreachable quorum never gives this row.
   - Event: <fact>tracker.markers:models-disagree</fact>.
   - To: decide.
   - After: the issue holds <fact>tracker.labels:waiting-on-a-person</fact>. The items that wait for it keep their dependency.
@@ -263,7 +259,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - After: as `plan-approve-no-red`.
 - `plan-changes`: plan review to plan.
   - From: plan review.
-  - Entry: `in-plan-review` "verified", when the reviewer disagrees. `in-plan-review-by-conclusion` both lines, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated".
+  - Entry: `in-plan-review` "verified", when the reviewer disagrees. `in-plan-review-by-conclusion` both lines, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated". `after-a-verdict` "Otherwise", after the decision issues of the disputed findings.
   - Guards: at least one critical finding.
   - Event: <fact>tracker.markers:verdict-changes-requested</fact>, with the round.
   - To: plan.
@@ -274,11 +270,11 @@ In these moves the route moves the label, but no stage marker records the move. 
   - From: red.
   - Entry: `in-red` "a verdict that requests changes", both lines of "a plan verdict that approves" that write or prove tests, the second `SETTLED` line, "conflict" and "Otherwise". `in-red-by-kind-of-plan` "a test repair", "a cleanup repair" and "Otherwise".
   - Inputs: the plan verdict that approves, the approved plan, and the remote head.
-  - Guards: the tests compile and fail for the right reason. Each criterion has a case. The commits hold only the test files and the stubs of the plan. The draft PR is open. The claim is still yours before the push. The remote head holds your last commit.
-  - Event: <fact>tracker.markers:tests-ready</fact>. Its `sha=` is the remote head that <action>vcs:read-remote-head</action> printed. On an issue with <fact>tracker.labels:system-change</fact>, it adds `no-verify=<gate>`.
+  - Guards: the tests compile and fail for the right reason. The local gate `red-proof` proves this on the specs that the commits change. The full preflight runs in CI at GREEN. Each criterion has a case. The commits hold only the test files and the stubs of the plan. The draft PR is open. The claim is still yours before the push. The remote head holds your last commit.
+  - Event: <fact>tracker.markers:tests-ready</fact>. Its `sha=` is the head that the `push` effect of the runner read. On an issue with <fact>tracker.labels:system-change</fact>, it adds `no-verify=<gate>`.
   - To: red review.
   - After: the release comes before the swap, with the reason `handoff`. The work branch stays. The tests-frozen line is unchanged.
-  - Recovery: a push that fails on conflicts in files that only GREEN changes ends the row with no event. Release with the reason `blocked`.
+  - Recovery: a push that fails on conflicts in files that only GREEN changes ends the row with no event. Release with the reason `blocked`, with the effect `add-label` of the label <fact>tracker.labels:waiting-on-a-person</fact> as its record.
 - `red-handoff-swap-repair`: red to red review.
   - From: red.
   - Entry: `in-red` "tests ready".
@@ -293,7 +289,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - To: green.
 - `red-to-plan`: red to plan.
   - From: red.
-  - Entry: `in-red` "SETTLED and the step that it names changes the approved plan" and "plan gap". The plan gap of the RED steps that actualize the plan or accept a dispute.
+  - Entry: `in-red` "SETTLED and the step that it names changes the approved plan" and "plan gap". The plan gap of the RED steps that actualize the plan or accept a dispute. The plan gap file of red and green: `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md`.
   - Event: <fact>tracker.markers:plan-gap</fact> for a new gap. None on the `in-red` lines: their marker is on the item already.
   - To: plan.
   - After: the PR is a draft. The branch and the PR stay.
@@ -334,7 +330,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - After: the tests-frozen line names that sha. The findings that are not critical are in one follow-up issue.
 - `tests-changes`: red review to red.
   - From: red review.
-  - Entry: each line of `in-red-review-by-kind-of-work`, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated".
+  - Entry: each line of `in-red-review-by-kind-of-work`, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated". `after-a-verdict` "Otherwise", after the decision issues of the disputed findings.
   - Guards: at least one critical finding, and its fix is no plan gap.
   - Event: <fact>tracker.markers:verdict-changes-requested</fact> on the PR.
   - To: red.

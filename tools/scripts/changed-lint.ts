@@ -16,6 +16,7 @@ import {
 import type { SweepRange } from './changed-lint-files.ts';
 import { oxlintDirectiveSet } from './changed-lint-oxlint-directives.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
+import { pagePathsOf } from './changed-lint-pages.ts';
 import { changedBlocks, changedHints, changedSet } from './changed-lint-rules.ts';
 import {
   OXLINT_SUFFIX,
@@ -139,7 +140,12 @@ async function configOf(root: string): Promise<Configured> {
       reason: `the rule plugins of ${LINT_ENTRY} and tools/lint-local cannot be read`,
     };
   }
-  const sources = { ours: entry.default, local, publicExports: publicExportsOf(root) };
+  const sources = {
+    ours: entry.default,
+    local,
+    publicExports: publicExportsOf(root),
+    pagePaths: pagePathsOf(root),
+  };
   const blocks = await changedBlocks([]);
   const hints = await changedHints();
   const rules = changedSet({ ...sources, blocks });

@@ -1,0 +1,35 @@
+{
+  "name": "@better-effect/tools-otel-report",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The otel-report tool reads the local OpenTelemetry files and prints one row for each agent session: its state, its verdict, its counts and the process files that it read.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*",
+    "@better-effect/tools-pick": "workspace:*",
+    "@better-effect/tools-process-docs": "workspace:*",
+    "@better-effect/zf-harness-contract": "workspace:*",
+    "@better-effect/zf-model": "workspace:*",
+    "@better-effect/zf-ports": "workspace:*",
+    "@better-effect/zf-pricing": "workspace:*"
+  },
+  "devDependencies": {
+    "@better-effect/zf-testkit": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

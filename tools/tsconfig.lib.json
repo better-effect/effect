@@ -20,15 +20,6 @@
       "path": "../packages/tools/plan-base-check/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/worker-report/tsconfig.lib.json"
-    },
-    {
-      "path": "../packages/ai-sdlc/tools/process-docs/tsconfig.lib.json"
-    },
-    {
-      "path": "../packages/tools/otel-report/tsconfig.lib.json"
-    },
-    {
       "path": "../packages/tools/lint-parity/tsconfig.lib.json"
     },
     {
@@ -41,7 +32,7 @@
       "path": "../packages/tools/dependencies-migration/tsconfig.lib.json"
     },
     {
-      "path": "../packages/ai-sdlc/tools/pick/tsconfig.lib.json"
+      "path": "../ze-factory/support/pick/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/clean-room/tsconfig.lib.json"

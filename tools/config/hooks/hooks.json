@@ -1,6 +1,6 @@
 {
   "lintScope": {
-    "pattern": "^(?:packages/[^/]+/.+|tools/(?:scripts|lint-local|lint-fixtures/(?:test|clean))/.+|tools/rstest\\.config)\\.ts$",
+    "pattern": "^(?:packages/[^/]+/.+|ze-factory/.+|tools/(?:scripts|lint-local|lint-fixtures/(?:test|clean))/.+|tools/rstest\\.config)\\.ts$",
     "flags": "s"
   },
   "binFolder": "node_modules/.bin",

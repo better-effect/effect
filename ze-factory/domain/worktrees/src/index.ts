@@ -1,0 +1,116 @@
+export { standOnBase } from './base-stand.ts';
+export { BASE_FETCH_WAITS_MS } from './base-stand.ts';
+export type { BaseStand } from './base-stand.ts';
+export { HOOK_FILE, prepareEnv, prepareWorktree } from './prepare.ts';
+export { PREPARE_FAULT_FILE, PREPARE_FAULT_WHAT } from './prepare-branch-fault.ts';
+export type { PrepareTimes, StopSignal } from './prepare.ts';
+export {
+  LINK_ARGS,
+  LOCKFILE,
+  LOCKFILE_ONLY_ARGS,
+  LOCKFILE_STEP_MS,
+  lockfileMismatch,
+} from './lockfile-repair.ts';
+export {
+  SYNC_ARGS,
+  SYNC_MISMATCH,
+  SYNC_STEP_MS,
+  repairedOnly,
+  repairedPaths,
+  syncMismatch,
+  tsconfigPath,
+} from './sync-repair.ts';
+export { SCRATCH_SUBFOLDER, scratchPlan, scratchRootOf, worktreePlan } from './worktree-plan.ts';
+export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
+export { factsReadOf } from './facts-read.ts';
+export type { FactsRead } from './facts-read.ts';
+export { shaBaseOf, shaOfBase } from './scratch-base.ts';
+export type { ScratchBase, ShaBase } from './scratch-base.ts';
+export { catchUpOf, makeWorktree, readWorktreeFacts, takenNamesOf } from './worktree.ts';
+export type { CaughtUp } from './worktree.ts';
+export {
+  AHEAD_FILE,
+  AHEAD_ROWS,
+  AHEAD_SLOT,
+  AHEAD_STATES,
+  MANIFEST_PATHS,
+  aheadMarkOf,
+  aheadNoteText,
+  isAheadMark,
+  parseAheadNote,
+} from './ahead-text.ts';
+export type { AheadNote } from './ahead-text.ts';
+export { adoptAhead, aheadProblem, dropAhead, scanAhead } from './ahead-take.ts';
+export type {
+  AdoptAsk,
+  AdoptInput,
+  AheadDropped,
+  AheadFound,
+  AheadTaken,
+  AheadTree,
+  MadeTree,
+  ScanInput,
+} from './ahead-take.ts';
+export { makeAhead } from './ahead.ts';
+export type { AheadDeps, AheadMade, AheadMakeInput } from './ahead.ts';
+export { RESUMED_FILE, RESUMED_WHAT } from './leftover-text.ts';
+export { isBuildDaemon, stopBuildDaemons } from './daemon.ts';
+export {
+  ownerOf,
+  pruneLeftovers,
+  inspectWork,
+  holdsWork,
+  remoteIssueBranches,
+} from './leftover.ts';
+export { workIgnored } from './ignored.ts';
+export type { LeftoverScope, WorkRead } from './leftover.ts';
+export type { Pruned } from './worktree-plan.ts';
+export { endedText, runStandingOf } from './standing.ts';
+export type { RunStanding, StandingInput, StandingOf } from './standing.ts';
+export { makeRoom, removeRoom, roomPathOf, ROOM_FOLDER } from './room.ts';
+export { pruneRooms } from './room-prune.ts';
+export {
+  ASIDE_PREFIX,
+  asideNameOf,
+  asideStampNameOf,
+  asideStampOf,
+  setLeftRoomAside,
+  setRoomAside,
+} from './room-aside.ts';
+export type { AsideAsk, LeftAside, LeftAsideAsk, RoomAside, RoomMovedAside } from './room-aside.ts';
+export type { RoomInput, RoomMade, RoomOwner, RoomRemoved } from './room.ts';
+export { healMainClone } from './main-clone-heal.ts';
+export type { HealInput, HealOutcome } from './main-clone-heal.ts';
+export { parseStrayStatus, STRAYS_FOLDER, strayFolderOf, strayPlanOf } from './stray-plan.ts';
+export type { StrayEntry, StrayPlan, StrayPlanResult } from './stray-plan.ts';
+export {
+  acquireRoom,
+  retireRooms,
+  slotRoomPathOf,
+  isCarriedHow,
+  isSlotRoomPath,
+  MODULES_FILE,
+  prepareRoom,
+  ROOM_PREPARED_FILE,
+} from './room-reuse.ts';
+export type {
+  RoomAcquired,
+  RoomAsk,
+  RoomEnd,
+  RoomHow,
+  RoomKept,
+  RoomPrepare,
+  RoomPrepared,
+} from './room-reuse.ts';
+export { LEGACY_SCRATCH_FOLDER, pruneScratches } from './scratch-prune.ts';
+export type { ScratchPruneEnd, ScratchPruneInput } from './scratch-prune.ts';
+export { saveThenRemoveScratch } from './scratch-save.ts';
+export type { PatchSink, ScratchSaveInput, ScratchSaved } from './scratch-save.ts';
+export { operationReason } from './operation.ts';
+export { isTidyCandidate, sliceFrom } from './tidy-slice.ts';
+export type { TidyShape, TidySlice } from './tidy-slice.ts';
+export { noteTidy } from './tidy-note.ts';
+export type { TidyNote, TidyNoter, TidyOutcome } from './tidy-note.ts';
+export { unpushedCount } from './unpushed.ts';
+export type { Unpushed } from './unpushed.ts';
+export { hiddenReason, nestedGitReason } from './scratch-keep.ts';

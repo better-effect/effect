@@ -107,17 +107,34 @@ describe('[changed-lint-files] the files a change touches', () => {
     expect(outside.filter(inScope)).toStrictEqual([]);
   });
 
-  it('[CLF-12] sources of an AI SDLC tool package and the AI SDLC tool tests are in scope, their config is not', () => {
+  it('[CLF-12] sources and tests of the support packages pick and process-docs under ze-factory/support are in scope, their config is not, and the old place is no longer a source', () => {
     const inside = [
-      'packages/ai-sdlc/tools/pick/src/x.ts',
-      'packages/ai-sdlc/tools/pick/src/airlocks/b.ts',
-      'packages/ai-sdlc/tools/test/x.spec.ts',
-      'packages/ai-sdlc/tools/test/support/y.ts',
+      'ze-factory/support/pick/src/x.ts',
+      'ze-factory/support/pick/src/airlocks/b.ts',
+      'ze-factory/support/process-docs/test/x.spec.ts',
+      'ze-factory/support/pick/test/support/y.ts',
     ];
     const outside = [
-      'packages/ai-sdlc/tools/rstest.config.ts',
-      'packages/ai-sdlc/tools/pick/project.json',
-      'packages/ai-sdlc/tools/test/fixtures/x.ts',
+      'ze-factory/support/pick/rstest.config.ts',
+      'ze-factory/support/pick/project.json',
+      'ze-factory/legacy/test/x.spec.ts',
+      'packages/ai-sdlc/tools/pick/src/x.ts',
+    ];
+    expect(inside.filter(inScope)).toStrictEqual(inside);
+    expect(outside.filter(inScope)).toStrictEqual([]);
+  });
+
+  it('[CLF-13] sources and tests of a ze-factory package are in scope, their config, manifests and a third level are not', () => {
+    const inside = [
+      'ze-factory/contracts/model/test/x.spec.ts',
+      'ze-factory/contracts/model/src/airlocks/b.ts',
+    ];
+    const outside = [
+      'ze-factory/contracts/model/rstest.config.ts',
+      'ze-factory/contracts/model/project.json',
+      'ze-factory/README.md',
+      'ze-factory/a/b/c/src/x.ts',
+      'ze-factory/x.ts',
     ];
     expect(inside.filter(inScope)).toStrictEqual(inside);
     expect(outside.filter(inScope)).toStrictEqual([]);

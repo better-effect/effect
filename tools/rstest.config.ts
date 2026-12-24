@@ -16,6 +16,7 @@ export default defineConfig({
     include: [
       path.resolve(import.meta.dirname, '../docs'),
       path.resolve(import.meta.dirname, '../packages'),
+      path.resolve(import.meta.dirname, '../ze-factory'),
     ],
   },
   resolve: {

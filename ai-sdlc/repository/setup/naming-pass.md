@@ -4,19 +4,14 @@ The naming pass looks for public names that compete: two names for one meaning, 
 
 ## When
 
-- A scheduled task of the session tool, one pass every 15 minutes. A person approves and creates the task. These are its settings:
+- A person starts a session for it, one pass at a time. The runner has no job for it. These are its settings:
 
 - **Working directory:** one dedicated, persistent worktree of `better-effect/effect`, with dependencies installed
-- **Schedule:** `*/15 * * * *` UTC
-- **Model:** the model that the models setup file names for a scheduled pass
+- **Model:** a model that the models config file names
 - **Prompt:** "Read AGENTS.md. Run a naming pass."
 - **Permissions:** read the repository. Create issues, comment on them and set their labels. No push, no pull request, no settings
 
-- The schedule starts no workflow.
-
 ## Do
-
-Start with "run the team".
 
 1. Update the worktree: `git fetch --prune origin && git checkout --detach origin/main`.
 
