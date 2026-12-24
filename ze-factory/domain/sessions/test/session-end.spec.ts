@@ -519,4 +519,18 @@ describe('session end: unit tests generated from this BDD description: Given a s
     expect(valueOf(result)).toBe('ended');
     expect(eventNames(rig)).not.toContain('session-end-failed');
   });
+
+  it('[ADEN-45] the notice of a saved transcript is kept once per slot: a new file of the slot replaces the old notice and the notice of another slot stays (valid, exceptional)', async () => {
+    const rig = rigOf(usedSlot(), agentOf());
+    rig.deps.notices.add('transcript:another-slot:/runs/x/transcript.txt');
+    await end(rig, { transcript: TRANSCRIPT });
+    const second = '/runs/two/transcript.txt';
+    await end(rig, { transcript: second });
+    const kept = [...rig.deps.notices].filter((key) => key.startsWith('transcript:'));
+    expect(kept.toSorted()).toStrictEqual([
+      'transcript:another-slot:/runs/x/transcript.txt',
+      `transcript:${FIRST}:${second}`,
+    ]);
+    expect(eventNames(rig).filter((name) => name === 'transcript-saved')).toHaveLength(2);
+  });
 });

@@ -60,6 +60,8 @@ function transcribed(deps: SessionDeps, input: EndInput): Op<void> {
     const file = input.transcript;
     const key = `transcript:${input.slot}:${file ?? ''}`;
     if (file === undefined || deps.notices.has(key)) return;
+    const own = `transcript:${input.slot}:`;
+    for (const each of deps.notices) if (each.startsWith(own)) deps.notices.delete(each);
     deps.notices.add(key);
     await ctx.use(saveTranscript(deps, input.slot, file));
   });

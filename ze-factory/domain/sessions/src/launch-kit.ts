@@ -28,6 +28,7 @@ export function notReadyMsOf(deps: SessionDeps): number {
 }
 export const MAX_ORDER_SENDS = 2;
 export const MAX_FOLLOW_SENDS = 2;
+export const MAX_ORDER_REFUNDS = 3;
 export const READ_LINES = 60;
 
 export interface LaunchMemory {
@@ -36,6 +37,7 @@ export interface LaunchMemory {
   readonly followSends: Map<string, number>;
   readonly starts: Map<string, number>;
   readonly startWhy: Map<string, string>;
+  readonly refunds: Map<string, number>;
   readonly denials: Map<string, DenialMemory>;
   readonly turnAtSend: Map<string, number>;
   readonly launchKeys: Map<string, string>;
@@ -63,6 +65,7 @@ export function launchMemory(): LaunchMemory {
     followSends: new Map<string, number>(),
     starts: new Map<string, number>(),
     startWhy: new Map<string, string>(),
+    refunds: new Map<string, number>(),
     turnAtSend: new Map<string, number>(),
     denials: new Map<string, DenialMemory>(),
     launchKeys: new Map<string, string>(),

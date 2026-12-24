@@ -7,6 +7,7 @@ import { answerDialog } from './launch-dialog.ts';
 import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import { launchKeyOf, rememberLaunch } from './launch-key.ts';
+import { forgetEndedRuns } from './launch-memory.ts';
 import { startOutcomeOf } from './launch-start-outcome.ts';
 import { endSession } from './session-end.ts';
 import { dialogsOf, liveCore, recordOf, startedHere } from './session-kit.ts';
@@ -285,6 +286,7 @@ const CHECKS: readonly Check[] = Object.freeze([
 
 export function gate(deps: LaunchDeps, input: GateInput): Op<Ready, StateError> {
   return op<{ errors: StateError }>('launch-gate')(async (ctx): Promise<Ready> => {
+    forgetEndedRuns(deps, deps.memory);
     const opened = opening(deps, input);
     if (!opened.open) return { go: false, outcome: opened.outcome };
     for (const check of CHECKS) {

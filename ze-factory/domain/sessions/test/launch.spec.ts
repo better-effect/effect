@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { CORE_CODES, freshTiming, StateError, valueOp } from '@better-effect/zf-model';
+import { CORE_CODES, CoreError, freshTiming, StateError, valueOp } from '@better-effect/zf-model';
 import type { Dialog, HarnessPlace } from '@better-effect/zf-harness-contract';
 import type { HarnessID, RunRecord, SlotRecord, FollowUp } from '@better-effect/zf-model';
 import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
@@ -1429,5 +1429,65 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       kind: 'waiting',
       why: 'no folder for the run',
     });
+  });
+
+  it('[ADLA-72] two sends that the host proves unwritten give the count back, so the third call still sends the order and the turn starts (exceptional)', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', CORE_CODES.notFound);
+    held.rig.core.failNext('send', CORE_CODES.notFound);
+    expect(valueOf(await order(held))).toMatchObject({ kind: 'waiting' });
+    expect(runOf(held)?.promptAttempts).toBe(0);
+    expect(valueOf(await order(held))).toMatchObject({ kind: 'waiting' });
+    expect(runOf(held)?.promptAttempts).toBe(0);
+    expect(valueOf(await order(held))).toStrictEqual({ kind: 'started', beat: true });
+    expect(runOf(held)?.promptAttempts).toBe(1);
+  });
+
+  it('[ADLA-73] a guard failure marked unwritten gives the count back too (valid)', async () => {
+    const held = bed({
+      wrap: (base) => ({
+        ...base,
+        send: (name, text) =>
+          text.includes(SAMPLE_RUN)
+            ? async () =>
+                Promise.resolve(
+                  err(new CoreError({ message: 'guard', code: 'no-answer', unwritten: true })),
+                )
+            : base.send(name, text),
+      }),
+    });
+    expect(valueOf(await order(held))).toMatchObject({ kind: 'waiting' });
+    expect(runOf(held)?.promptAttempts).toBe(0);
+    expect(slotOf(held)?.phase).toBe('ordered');
+  });
+
+  it('[ADLA-74] the refunds are bounded: after three, a host that keeps refusing ends the order as prompt-not-delivered (invalid)', async () => {
+    const held = bed();
+    for (let at = 0; at < 6; at += 1) held.rig.core.failNext('send', CORE_CODES.notFound);
+    const outcomes: (string | undefined)[] = [];
+    for (let at = 0; at < 6; at += 1) {
+      const result = valueOf(await order(held));
+      outcomes.push(result?.kind === 'failed' ? result.cause : result?.kind);
+    }
+    expect(outcomes.slice(0, 3)).toStrictEqual(['waiting', 'waiting', 'waiting']);
+    expect(outcomes).toContain('prompt-not-delivered');
+    expect(runOf(held)?.promptAttempts).toBeGreaterThanOrEqual(2);
+  });
+
+  it('[ADLA-75] a send that may have been written keeps its count, and a follow-up keeps its own counter (exceptional)', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', CORE_CODES.noAnswer);
+    await order(held);
+    expect(runOf(held)?.promptAttempts).toBe(1);
+    expect(held.deps.memory.refunds.size).toBe(0);
+  });
+
+  it('[ADLA-76] the gate drops the memory of a run that no slot holds any more, and keeps the memory of the run it works on (valid)', async () => {
+    const held = bed();
+    held.deps.memory.starts.set('octo/gone@20261201T100000Z', 2);
+    held.deps.memory.firstTry.set('octo/gone@20261201T100000Z|proof', 1);
+    await order(held);
+    expect([...held.deps.memory.starts.keys()]).not.toContain('octo/gone@20261201T100000Z');
+    expect([...held.deps.memory.firstTry.keys()]).not.toContain('octo/gone@20261201T100000Z|proof');
   });
 });
