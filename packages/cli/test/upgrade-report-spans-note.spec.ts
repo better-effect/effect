@@ -262,6 +262,21 @@ describe('upgrade report: the note about more spans', () => {
     const dir = await project({ 'src/index.ts': OLD });
     expectNote(await migrate(dir, { after: { 'src/created.ts': ONE_OP } }));
   });
+
+  it('[SN-15] [regression] a changed TSX file with an op whose body returns JSX gives one note', async () => {
+    const out = await rewritten({
+      'src/view.tsx': `${CORE}export const view = op('view')(() => <div />);\n`,
+    });
+    expectNote(out);
+    expect(JSON.stringify(out.report).split(NOTE)).toHaveLength(2);
+  });
+
+  it('[SN-16] [regression] a changed .ts file with an angle-bracket assertion next to an op gives the note', async () => {
+    const out = await rewritten({
+      'src/index.ts': `${CORE}declare const value: unknown;\nexport const count = <number>value;\nexport const load = op('load')(async () => count);\n`,
+    });
+    expectNote(out);
+  });
 });
 
 const PARTS: ReportParts = {

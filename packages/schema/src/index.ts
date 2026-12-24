@@ -1,7 +1,9 @@
 export { decode } from './decode.ts';
 export type { Decoder } from './decode.ts';
+export { decodeJSON } from './decode-json.ts';
 export { codec, encode } from './encode.ts';
 export type { Encoder } from './encode.ts';
+export { encodeJSON } from './encode-json.ts';
 export { jsonSchema } from './json-schema.ts';
 export { ParseError, formatIssues } from './parse-error.ts';
 export type {
