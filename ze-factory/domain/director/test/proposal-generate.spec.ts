@@ -30,6 +30,7 @@ interface Script {
   readonly status: readonly string[];
   readonly writes?: readonly string[];
   readonly output?: ExecRule['output'];
+  readonly gateFails?: boolean;
   readonly generators?: readonly GeneratorConfig[];
   readonly exists?: readonly string[];
   readonly index?: readonly ChangedPath[];
@@ -47,9 +48,19 @@ async function finished(script: Script): Promise<FinishBench> {
     effects: [],
     noReleaseReason: true,
     result: { outcome: 'needs-input' },
-    localGates: { green: ['clean-tree', 'has-commits'] },
+    localGates: {
+      green: ['clean-tree', 'has-commits', ...(script.gateFails === true ? ['vocabulary'] : [])],
+    },
     rules: [
       { match: WRITE.split(' '), ...(script.output ? { output: script.output } : {}) },
+      ...(script.gateFails === true
+        ? [
+            {
+              match: ['pnpm', 'nx', 'run-many'],
+              output: { code: 1, stdout: 'Failed tasks:\n\n- tools:vocabulary' },
+            },
+          ]
+        : []),
       { match: ['node'] },
       { match: ['pnpm'] },
     ],
@@ -118,7 +129,7 @@ function commitsOf(bench: FinishBench): number {
   return bench.git.calls.filter((call) => call.method === 'commitStaged').length;
 }
 
-describe('generated files of a change: unit tests generated from this BDD description: Given a config with generators and a change of the worktree, When the director commits the change, Then it runs the generator of a changed source and stages the file that it wrote with the change (PGN-01), stages nothing more when the file did not change (PGN-02), runs nothing for a change that no generator reads, for a file that the package does not have and with no generators (PGN-03, PGN-04, PGN-05), commits and logs when a generator fails (PGN-06), and ends the run when git cannot be read after the generator (PGN-07), brings back the output of a failed generator, tells the model why and stages only the output of the good one (PGN-08, PGN-09), and ends the run when that output cannot be brought back (PGN-10), and makes no commit when the index holds a file that is no edit, no upkeep file and no output, when a file of it is no plain file, or when the head moved (PGN-11, PGN-12)', () => {
+describe('generated files of a change: unit tests generated from this BDD description: Given a config with generators and a change of the worktree, When the director commits the change, Then it runs the generator of a changed source and stages the file that it wrote with the change (PGN-01), stages nothing more when the file did not change (PGN-02), runs nothing for a change that no generator reads, for a file that the package does not have and with no generators (PGN-03, PGN-04, PGN-05), commits and logs when a generator fails (PGN-06), and ends the run when git cannot be read after the generator (PGN-07), brings back the output of a failed generator, tells the model why and stages only the output of the good one (PGN-08, PGN-09), and ends the run when that output cannot be brought back (PGN-10), and makes no commit when the index holds a file that is no edit, no upkeep file and no output, when a file of it is no plain file, or when the head moved (PGN-11, PGN-12), and a gate that fails after a failed generator names both in its findings (PGN-13)', () => {
   it('[PGN-01] a changed source gets its new report in the same commit, and only the listed output is staged (valid)', async () => {
     const bench = await finished({
       status: [SOURCE],
@@ -236,5 +247,18 @@ describe('generated files of a change: unit tests generated from this BDD descri
   it('[PGN-12] an index that cannot be read ends the run with no commit (exceptional)', async () => {
     const bench = await finished({ status: [SOURCE], generators: ONE, failIndex: true });
     expect(commitsOf(bench)).toBe(0);
+  });
+
+  it('[PGN-13] a gate that fails after a failed generator lists the generator as a finding of the follow-up, because the follow-up file holds the findings only (invalid)', async () => {
+    const bench = await finished({
+      status: [SOURCE],
+      generators: ONE,
+      output: { code: 1, stderr: 'boom' },
+      gateFails: true,
+    });
+    const findings = bench.followUps[0]?.gate?.findings ?? [];
+    expect(bench.followUps[0]?.gate?.name).toBe('vocabulary');
+    expect(findings.at(-1)?.what).toContain(WRITE);
+    expect(findings).toHaveLength(2);
   });
 });

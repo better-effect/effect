@@ -28,6 +28,7 @@ function gateFollow(
     path: file,
     what: `the log of the gate ${gate.gate}`,
   }));
+  const notes = (a.notes ?? []).map((what) => ({ what, logs: [], exit: undefined }));
   const whats = gate.findings.map((found) => found.what).join('; ');
   return roundOrFail(a.d, held.slot.slot, held.run, {
     cause: `gate-failed: ${gate.gate}`,
@@ -38,7 +39,7 @@ function gateFollow(
       ...(a.notes ?? []),
     ],
     files,
-    gate: { name: gate.gate, findings: gate.findings },
+    gate: { name: gate.gate, findings: [...gate.findings, ...notes] },
   });
 }
 
