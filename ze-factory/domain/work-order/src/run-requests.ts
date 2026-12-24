@@ -4,6 +4,7 @@ import { attemptGit } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { askedOf, input } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext, RequestRun } from './request-kinds.ts';
+import { namedPatch, PATCH_APPLIED } from './plan-proof.ts';
 import { namesOfRound, runTargetProblems, runTestsProblems, targetLogName } from './run-rules.ts';
 import { runTreeOf } from './run-tree.ts';
 import type { RunTree } from './run-tree.ts';
@@ -55,7 +56,7 @@ function gatherTests(
   const names = namesOfRound(slot.round, slot.ordinal);
   return op('gather-run-tests')(async (ctx) => {
     const head = await ctx.use(headOf(context, tree.path));
-    const patch = tree.patched ? ', with the patch of your request applied' : '';
+    const patch = tree.patched ? `, ${PATCH_APPLIED}` : '';
     const where = `${tree.label}, at \`${head}\`${patch}`;
     const runs = await ctx.use(runSpecs(context, { tree: tree.path, where }, request.specs));
     if (runs === undefined) return { files: [], failed: [], stopped: true };
@@ -108,6 +109,25 @@ function gatherTarget(
 }
 
 export function gatherRun(
+  context: RequestContext,
+  run: RequestRun,
+  asked: RunRequest,
+  slot: RunSlot,
+): Op<RunGathered, StateError> {
+  return op<{ errors: StateError }>('gather-named-run')(async (ctx) => {
+    if (asked.kind !== 'run-tests') return ctx.use(gatherOne(context, run, asked, slot));
+    const read = await ctx.use(namedPatch(context.files, run.order.runDir, asked.patch));
+    if (read.kind === 'missing') {
+      return refused(asked, namesOfRound(slot.round, slot.ordinal).report, read.why);
+    }
+    const { patch, ...rest } = asked;
+    const named = read.patch ?? patch;
+    const request = named === undefined ? rest : { ...rest, patch: named };
+    return ctx.use(gatherOne(context, run, request, slot));
+  });
+}
+
+function gatherOne(
   context: RequestContext,
   run: RequestRun,
   request: RunRequest,

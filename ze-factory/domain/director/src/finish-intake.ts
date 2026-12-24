@@ -12,6 +12,7 @@ import type {
 import { endingOf, roundOrFail, runnerFileOf } from './finish-common.ts';
 import { ENDING_FILE, storedEndingOf } from './finish-close-ending.ts';
 import type { Held, Step } from './finish-common.ts';
+import { settledBaseOf } from './change-handoff.ts';
 import { quorumIntake } from './finish-quorum.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
@@ -132,6 +133,7 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
         runDir: held.run.runDir,
         allowed: order.allowedEffects,
         done,
+        settledBase: settledBaseOf(held.run),
         pickPosted: done.some((effect) => effect.kind === 'comment' && effect.marker === 'pick'),
         prefixes: [order.mainClone, ...(order.worktree === null ? [] : [order.worktree.path])],
       }),

@@ -34,10 +34,10 @@ describe('the state texts of a work order: unit tests generated from this BDD de
   it('[WOA-01B] a green order lists the local gates without the preflight and says that CI runs the preflight on the pushed head and a red CI sends the item back to green (valid)', () => {
     const green = textOf({ state: 'green' });
     expect(green).toContain(
-      'runs the gates of green: clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary. A failed gate',
+      'runs the gates of green: clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, lint-types. A failed gate',
     );
     expect(green).toContain(
-      'The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
+      'The gate lint-types runs the lint, the type check, changed-lint and the format check. The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
     );
     expect(textOf({ state: 'red' })).not.toContain('not in the runner');
   });

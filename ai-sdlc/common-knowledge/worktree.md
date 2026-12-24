@@ -10,6 +10,7 @@
 - A measurement that needs a temporary edit goes into the `patch` of a `run-tests` request. The director applies it in a scratch worktree and discards it. Put each other temporary file into the run folder. Do not use the shared system temp folder.
 - A measurement needs no commit: the director runs the changed-lint check and the other gates on the uncommitted tree.
 - Do not link the dependency folder of the main clone into a worktree: the workspace packages then resolve into the main clone, and the checks read the code of the main clone.
+- In red and green, the runner merges main into your branch before your run when the branch has commits of its own and the merge has no conflict. Your work order then names the merge commit. Keep it. Do not merge main again. A merge with a conflict stays your work.
 - The worktree uses the pinned versions of the toolchain setup file.
 
 <setup>
