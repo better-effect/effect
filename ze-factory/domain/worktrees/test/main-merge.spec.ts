@@ -34,7 +34,7 @@ function methods(git: FakeGit): readonly string[] {
   return git.calls.map((call) => call.method);
 }
 
-describe('clean merge of main: unit tests generated from this BDD description: Given a worktree with commits of its own that is behind main, When the runner catches it up, Then a merge with no conflict is made as a commit and the worktree moves to it by fast-forward, and a conflict, a changed file, an operation in progress or a failed git call leaves the worktree as it is', () => {
+describe('clean merge of main: unit tests generated from this BDD description: Given a worktree with commits of its own that is behind main, When the runner catches it up, Then a merge with no conflict is made as a commit and the worktree moves to it by fast-forward, a changed file that main did not touch stays, and a conflict, an operation in progress or a failed git call leaves the worktree as it is', () => {
   it('[ADMM-01] a clean merge is committed and the worktree moves to the merge commit (valid)', async () => {
     const git = gitOf();
     expect(await merged(git)).toStrictEqual({ sha: MERGED, commits: 3 });
@@ -49,11 +49,28 @@ describe('clean merge of main: unit tests generated from this BDD description: G
     expect(methods(git)).not.toContain('merge');
   });
 
-  it('[ADMM-03] a changed file or an operation in progress stops the merge before any commit is made (invalid)', async () => {
-    for (const git of [gitOf({ status: [' M a.ts'] }), gitOf({ operation: 'merge' })]) {
-      expect(await merged(git)).toBeUndefined();
-      expect(methods(git)).not.toContain('mergedCommit');
-    }
+  it('[ADMM-03] an operation in progress stops the merge before any commit is made (invalid)', async () => {
+    const git = gitOf({ operation: 'merge' });
+    expect(await merged(git)).toBeUndefined();
+    expect(methods(git)).not.toContain('mergedCommit');
+  });
+
+  it('[ADMM-07] a changed file does not stop the merge: the fast-forward of git keeps it, and a refused fast-forward leaves the worktree as it is (valid, invalid)', async () => {
+    expect(await merged(gitOf({ status: [' M a.ts'] }))).toStrictEqual({ sha: MERGED, commits: 3 });
+    expect(await merged(gitOf({ status: [' M a.ts'], merge: 'conflict' }))).toBeUndefined();
+  });
+
+  it('[ADMM-08] a merge of main with a conflict names each conflicted file beside the refusal (invalid)', async () => {
+    const git = gitOf({
+      commits: 4,
+      mergedCommits: { [`${HEAD}|${BASE}`]: { sha: MERGED, conflicts: ['a.ts', 'b.ts'] } },
+      merge: 'conflict',
+    });
+    expect(await valueOf(catchUpOf(git, PATH, BASE))).toStrictEqual({
+      behindMain: 4,
+      catchUpRefused: BASE,
+      mainConflicts: ['a.ts', 'b.ts'],
+    });
   });
 
   it('[ADMM-04] a worktree that is not behind, or whose distance is unknown, is not read at all (invalid)', async () => {
@@ -64,7 +81,7 @@ describe('clean merge of main: unit tests generated from this BDD description: G
   });
 
   it('[ADMM-05] each git call that fails leaves the worktree as it is (exceptional)', async () => {
-    for (const method of ['status', 'operationIn', 'head', 'mergedCommit', 'merge'] as const) {
+    for (const method of ['operationIn', 'head', 'mergedCommit', 'merge'] as const) {
       const git = gitOf();
       git.failNext(method, 'fatal: broken');
       expect(await merged(git)).toBeUndefined();

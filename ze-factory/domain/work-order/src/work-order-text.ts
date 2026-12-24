@@ -3,6 +3,7 @@ import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
+import { mainConflictLines } from './main-conflict.ts';
 import { mergedMainLines } from './merged-main-text.ts';
 import { BODY_MAX } from './result-files.ts';
 import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
@@ -102,6 +103,8 @@ function pullLines(order: WorkOrder): readonly string[] {
 
 function behindLines(order: WorkOrder): readonly string[] {
   const behind = order.worktree?.behindMain ?? 0;
+  const conflicts = mainConflictLines(order);
+  if (conflicts.length > 0) return conflicts;
   if (behind <= 0) return [];
   const commits = `${String(behind)} commits behind origin/main`;
   return order.allowedEffects.includes('push')

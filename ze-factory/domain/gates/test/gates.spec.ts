@@ -132,7 +132,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       gate: 'remote-moved',
       findings: [
         {
-          what: `The branch issue-3570 moved on the remote by 2 commits since your head ${FAKE_SHA.slice(0, 7)}. 1 of them are commits of other people: deadbee. Keep their work. Run git -C ${WORKTREE} merge --no-edit origin/issue-3570, then write the result again.`,
+          what: `The branch issue-3570 moved on the remote by 2 commits since your head ${FAKE_SHA.slice(0, 7)}. 1 of them are commits of other people: deadbee. Keep their work. The merge has no conflict, and the agent-director makes it before the next run of this item.`,
           logs: [],
           exit: undefined,
         },
@@ -158,7 +158,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       gate: 'remote-moved',
       findings: [
         {
-          what: `The branch issue-3570 moved on the remote by 1 commit since your head ${FAKE_SHA.slice(0, 7)}. The merge conflicts in: a.ts, b.ts. Merge it in your worktree and resolve each file.`,
+          what: `The branch issue-3570 moved on the remote by 1 commit since your head ${FAKE_SHA.slice(0, 7)}. The merge conflicts in: a.ts, b.ts. The next run of this item starts at the remote branch, and your commits stay in ${WORKTREE}.`,
           logs: [],
           exit: undefined,
         },

@@ -35,6 +35,8 @@ function short(sha: string): string {
   return sha.slice(0, SHORT);
 }
 
+const MAIN_TEXT =
+  'The text of main is in the `inputs/main-side` folder of your run when `inputs/main-conflicts.md` lists the file. Otherwise ask for a `scratch-worktree` with the base `origin/main` and read the file there.';
 const COMMITS_UNREAD = 'git: the commits of the branch cannot be read';
 
 export function hasCommits(g: Gate): Op<Step> {
@@ -102,8 +104,8 @@ function movedFollowUp(g: Gate, branch: string, head: string, ahead: number): Op
     const moved = movedText({ branch, ahead, head, foreign: foreign.value });
     const how =
       merge.value.kind === 'clean'
-        ? `Run git -C ${g.i.worktree} merge --no-edit ${theirs}, then write the result again.`
-        : `The merge conflicts in: ${namesOf(merge.value.files)}. Merge it in your worktree and resolve each file.`;
+        ? `The merge has no conflict, and the agent-director makes it before the next run of this item.`
+        : `The merge conflicts in: ${namesOf(merge.value.files)}. The next run of this item starts at the remote branch, and your commits stay in ${g.i.worktree}.`;
     return followUp('remote-moved', `${moved} ${how}`);
   });
 }
@@ -152,7 +154,7 @@ export function mainMerge(g: Gate): Op<Step> {
     if (merge.value.kind === 'clean') return { kind: 'ok' };
     return followUp(
       'main-merge',
-      `Your branch conflicts with main in: ${namesOf(merge.value.files)}. Merge origin/main into your worktree (git -C ${g.i.worktree} merge --no-edit origin/main), resolve each file, run the tests of the files, then write the result again.`,
+      `Your branch conflicts with main in: ${namesOf(merge.value.files)}. You may not merge. Clear the conflict with your file tools: write the text of main into each file, then add your change again, but not on a line that main changed and not next to one. ${MAIN_TEXT} A frozen test: change nothing in it and dispute it. Then send the files as \`change\`.`,
     );
   });
 }

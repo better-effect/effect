@@ -329,7 +329,7 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
     expect(facts.taken.has('red-12')).toBe(true);
   });
 
-  it('[ADWT-57] a leftover whose branch has diverged from the remote is reused, not merged, and the input file says that the remote holds commits that it lacks (invalid)', async () => {
+  it('[ADWT-57] a leftover whose branch has diverged from the remote with no conflict is reused, the read merges nothing, and the text for a merge that is not made tells the worker to end the run (invalid)', async () => {
     const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 2 }], {
       remote: { 'issue-12': REMOTE },
       ranges: {
@@ -343,7 +343,8 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
     expect(facts.resumed?.text).toContain(
       'The remote branch `origin/issue-12` holds 3 commits that this worktree does not hold, so the two have diverged.',
     );
-    expect(facts.resumed?.text).toContain('never rebase or reset it');
+    expect(facts.resumed?.text).toContain('End with the outcome `failed`');
+    expect(facts.resumed?.text).not.toContain('yourself');
     expect(methods(git)).not.toContain('merge');
     expect(methods(git)).not.toContain('removeWorktree');
   });

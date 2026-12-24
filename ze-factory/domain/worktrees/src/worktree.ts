@@ -11,8 +11,9 @@ import type { GitPort } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { sameSha, attemptGit } from '@better-effect/zf-model';
 import { NETWORK_WAITS_MS, retryGit, tryGitAgain } from './git-retry.ts';
-import { mergeCleanMain } from './main-merge.ts';
+import { mergeCleanMain, tryMerge } from './main-merge.ts';
 import type { MergedMain } from './main-merge.ts';
+import { divergedRemoteOf } from './leftover-diverged.ts';
 import { readLeftovers, resumedAfterMerges } from './leftover.ts';
 import type { LeftoverRead } from './leftover.ts';
 import type {
@@ -144,6 +145,7 @@ export interface CaughtUp {
   readonly behindMain: number | undefined;
   readonly catchUpRefused: string | undefined;
   readonly mergedMain?: MergedMain;
+  readonly mainConflicts?: readonly string[];
 }
 
 const CAUGHT_UP: CaughtUp = Object.freeze({ behindMain: 0, catchUpRefused: undefined });
@@ -155,10 +157,13 @@ export function catchUpOf(git: GitPort, path: string, base: string | undefined):
     if (merged.ok && merged.value === 'merged') return CAUGHT_UP;
     const behind = await ctx.use(attemptGit(git.countCommits(path, `HEAD..${base}`)));
     const behindMain = behind.ok ? behind.value : undefined;
-    const mergedMain = await ctx.use(mergeCleanMain(git, { path, base, behind: behindMain }));
-    return mergedMain === undefined
-      ? { behindMain, catchUpRefused: base }
-      : { ...CAUGHT_UP, mergedMain };
+    const tried = await ctx.use(tryMerge(git, { path, base, behind: behindMain }));
+    if (tried.kind === 'merged') return { ...CAUGHT_UP, mergedMain: tried.merged };
+    return {
+      behindMain,
+      catchUpRefused: base,
+      ...(tried.kind === 'conflict' ? { mainConflicts: tried.files } : {}),
+    };
   });
 }
 
@@ -183,6 +188,11 @@ function reuseWorktree(
     await ctx.use(input.record(record));
     if (plan.resume?.fastForward !== undefined) {
       await ctx.use(attemptGit(git.merge(plan.path, plan.resume.fastForward, 'ff-only')));
+    }
+    const diverged = divergedRemoteOf(plan.resume);
+    if (diverged !== undefined) {
+      const behind = plan.resume?.facts.behind;
+      await ctx.use(mergeCleanMain(git, { path: plan.path, base: diverged, behind }));
     }
     const caught = await ctx.use(catchUpOf(git, plan.path, plan.catchUp));
     const head = await ctx.use(attemptGit(git.head(plan.path)));

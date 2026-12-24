@@ -43,7 +43,7 @@ function remoteLines(facts: ResumeFacts): readonly string[] {
   ];
   if (facts.behind > 0 && facts.own > 0) {
     lines.push(
-      `- The remote branch \`${remote}\` holds ${String(facts.behind)} commits that this worktree does not hold, so the two have diverged. The agent-director did not merge them. Merge \`${remote}\` into this worktree yourself, and never rebase or reset it.`,
+      `- The remote branch \`${remote}\` holds ${String(facts.behind)} commits that this worktree does not hold, so the two have diverged. The agent-director could not merge them, and you may not. Do not work on this head: the push is refused. End with the outcome \`failed\`, the reason \`stopped\` and the cause \`environment: the worktree has diverged from ${remote}\`.`,
     );
   }
   return lines;

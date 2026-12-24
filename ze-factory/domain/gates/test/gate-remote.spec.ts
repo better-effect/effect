@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { FAKE_SHA, FAKE_TREE, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
-import { WORKTREE, gate, movedBy, whyOf } from './support/gate-bench.ts';
+import { gate, movedBy, whyOf } from './support/gate-bench.ts';
 
 const CONFIG_REFUSED = 'git config refuses the merge driver merge.custom.driver';
 
@@ -88,17 +88,14 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
         },
       },
     });
-    expect(result).toStrictEqual({
+    expect(result).toMatchObject({
       kind: 'follow-up',
       gate: 'main-merge',
-      findings: [
-        {
-          what: `Your branch conflicts with main in: a.ts, b.ts. Merge origin/main into your worktree (git -C ${WORKTREE} merge --no-edit origin/main), resolve each file, run the tests of the files, then write the result again.`,
-          logs: [],
-          exit: undefined,
-        },
-      ],
+      findings: [{ logs: [], exit: undefined }],
     });
+    expect(whyOf(result)).toMatch(
+      /Your branch conflicts with main in: a\.ts, b\.ts\. You may not merge\. .*Then send the files as `change`\./u,
+    );
   });
 
   it('[GMM-03] a RED run does not run the main merge check (valid)', async () => {

@@ -1,10 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attemptGit, startedAtOf, WORK_STATE_NAMES } from '@better-effect/zf-model';
+import { attemptGit, WORK_STATE_NAMES } from '@better-effect/zf-model';
 import type { WorkState } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { candidateOf, inspectedCandidate, nameOf } from './leftover-candidate.ts';
 import type { Candidate } from './leftover-candidate.ts';
+import { chosenLeftover } from './leftover-diverged.ts';
 import { removeEmpty } from './leftover-remove.ts';
 import type { RemoveScope } from './leftover-remove.ts';
 import { idleOf, ownedEnded } from './leftover-owner.ts';
@@ -54,16 +55,6 @@ export function issueOfName(name: string): string | undefined {
 
 function nameFits(state: WorkState, issue: number, name: string): boolean {
   return new RegExp(`^${state}-${String(issue)}${NAME_SUFFIX_PATTERN}$`, 'u').test(name);
-}
-
-function newestOf(found: readonly Candidate[]): Candidate | undefined {
-  let best: Candidate | undefined;
-  for (const each of found) {
-    if (best === undefined || (startedAtOf(each.mark) ?? 0) > (startedAtOf(best.mark) ?? 0)) {
-      best = each;
-    }
-  }
-  return best;
 }
 
 function resumedOf(target: LeftoverTarget, found: Candidate): Resumed {
@@ -135,7 +126,13 @@ export function readLeftovers(
     }
     const holding = DETACHED_STATES.includes(target.state)
       ? undefined
-      : newestOf(found.filter((each) => holdsWork(each.work)));
+      : await ctx.use(
+          chosenLeftover(git, {
+            holding: found.filter((each) => holdsWork(each.work)),
+            branch: target.branch,
+            kept,
+          }),
+        );
     return {
       resumed: holding === undefined ? undefined : resumedOf(target, holding),
       pruned,

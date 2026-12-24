@@ -1,0 +1,130 @@
+import { run } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { valueOf } from '@better-effect/zf-process-rules/testkit';
+import { memoryFolder } from '@better-effect/zf-state/testkit';
+import { fakeGit, fakeLog, sampleOrder } from '@better-effect/zf-testkit';
+import type { FakeGit } from '@better-effect/zf-testkit';
+import type { WorkOrder, WorkState } from '@better-effect/zf-model';
+import { gateExitsText } from '../src/follow-up-text.ts';
+import {
+  CONFLICT_FILE,
+  mainConflictInputs,
+  mainConflictLines,
+  MAIN_SIDES_MAX,
+} from '../src/main-conflict.ts';
+import { madeTreeOf, orderTreeOf } from '../src/tree-facts.ts';
+import { orderProblems } from '../src/work-order-schema.ts';
+import { renderOrder } from '../src/work-order-text.ts';
+
+const RUN_DIR = '/runs/r';
+const SIDES = `${RUN_DIR}/inputs/main-side`;
+const RECORD = Object.freeze({
+  path: '/main/.worktrees/red-12',
+  name: 'red-12',
+  branch: null,
+  detached: true,
+  scratch: false,
+  madeByThisRun: false,
+});
+
+function orderOf(state: WorkState, conflicts: readonly string[]): WorkOrder {
+  const order = sampleOrder();
+  const tree = order.worktree;
+  return {
+    ...order,
+    state,
+    worktree: tree === null ? null : { ...tree, behindMain: 5, mainConflicts: conflicts },
+  };
+}
+
+async function textOf(
+  git: FakeGit,
+  conflicts: readonly string[],
+): Promise<{ readonly text: string; readonly files: ReturnType<typeof memoryFolder> }> {
+  const files = memoryFolder();
+  const made = valueOf(await run(mainConflictInputs({ git, files }, RUN_DIR, conflicts)));
+  expect(made.map((item) => item.name)).toStrictEqual([CONFLICT_FILE]);
+  return { text: made[0]?.text ?? '', files };
+}
+
+describe('conflict with main in the order: unit tests generated from this BDD description: Given a branch whose merge with main has a conflict and a session that may run no git command, When the order is made, Then the order names the files, an input says how the conflict is cleared with file tools and holds the text of main for each file, a file that main does not hold or that cannot be read is named as such, and a gate on a moved remote branch names one exit that needs no person', () => {
+  it('[MCF-01] each file gets a copy of the text of main in the run folder, and the input names it (valid)', async () => {
+    const git = fakeGit({ files: { 'origin/main:tools/project.json': '{"main":true}\n' } });
+    const { text, files } = await textOf(git, ['tools/project.json']);
+    expect(text).toContain(
+      `- \`tools/project.json\`: the copy of main is \`${SIDES}/tools/project.json\`.`,
+    );
+    expect(text).toContain('Change no line that main changed, and no line next to one.');
+    expect(text).toContain('the cause `environment: the conflict with main is cleared');
+    expect(valueOf(await run(files.readText(`${SIDES}/tools/project.json`)))).toBe(
+      '{"main":true}\n',
+    );
+  });
+
+  it('[MCF-02] no conflict writes no input and adds no line (valid)', async () => {
+    const files = memoryFolder();
+    expect(
+      valueOf(await run(mainConflictInputs({ git: fakeGit(), files }, RUN_DIR, []))),
+    ).toStrictEqual([]);
+    expect(mainConflictLines(sampleOrder())).toStrictEqual([]);
+    expect(mainConflictLines({ ...sampleOrder(), worktree: null })).toStrictEqual([]);
+  });
+
+  it('[MCF-03] a file that main does not hold, a path that leaves the repository and a read that fails are named with no copy (invalid, exceptional)', async () => {
+    const gone = await textOf(fakeGit(), ['a.ts', '../b.ts']);
+    expect(gone.text).toContain('- `a.ts`: main has no such file. You cannot clear this one.');
+    expect(gone.text).toContain('- `../b.ts`: the text of main could not be read');
+    const git = fakeGit();
+    git.failNext('showFile', 'fatal: broken');
+    const { text } = await textOf(git, ['a.ts']);
+    expect(text).toContain('- `a.ts`: the text of main could not be read: fatal: broken');
+  });
+
+  it('[MCF-04] a long list holds a bounded number of copies and says how many files are left (invalid)', async () => {
+    const names = Array.from({ length: MAIN_SIDES_MAX + 2 }, (_, at) => `f${String(at)}.ts`);
+    const git = fakeGit();
+    const { text } = await textOf(git, names);
+    expect(git.calls.filter((call) => call.method === 'showFile')).toHaveLength(MAIN_SIDES_MAX);
+    expect(text).toContain('- 2 more files, with no copy here.');
+  });
+
+  it('[MCF-05] the order of red says that no gate checks the merge, the order of green says that the push is refused, and neither tells the session to merge (valid)', () => {
+    const red = renderOrder(orderOf('red', ['a.ts', 'b.ts']));
+    expect(red).toContain('5 commits behind origin/main, and a merge conflicts in: a.ts, b.ts.');
+    expect(red).toContain('No gate of red checks this merge');
+    expect(red).not.toContain('this is no sign of a conflict');
+    const green = renderOrder(orderOf('green', ['a.ts']));
+    expect(green).toContain('The gate main-merge refuses the push while the conflict is there');
+    const many = Array.from({ length: 12 }, (_, at) => `f${String(at)}.ts`);
+    expect(mainConflictLines(orderOf('red', many))[0]).toContain('f9.ts and 2 more.');
+  });
+
+  it('[MCF-06] the files go from the made worktree into the event and into a valid order (valid)', () => {
+    const log = fakeLog();
+    const made = madeTreeOf(
+      { log },
+      { slot: 'w-1', runId: 'o/m/w-1@20261224T100000Z' },
+      {
+        record: RECORD,
+        baseSha: 'a'.repeat(40),
+        behindMain: 5,
+        catchUpRefused: 'origin/main',
+        mainConflicts: ['a.ts'],
+      },
+    );
+    expect(log.events[0]).toMatchObject({
+      event: 'catch-up-refused',
+      detail: { path: RECORD.path, base: 'origin/main', behind: 5, conflicts: 1 },
+    });
+    expect(orderTreeOf(made)).toMatchObject({ behindMain: 5, mainConflicts: ['a.ts'] });
+    expect(orderProblems(orderOf('red', ['a.ts']))).toStrictEqual([]);
+  });
+
+  it('[MCF-07] the exit of the gate remote-moved is one failed end with no wait for a person, and another gate keeps its exits (valid)', () => {
+    const text = gateExitsText('remote-moved', true);
+    expect(text).toContain('end with the outcome `failed`');
+    expect(text).toContain('`environment: remote-moved`');
+    expect(text).not.toContain('gate not mine');
+    expect(gateExitsText('main-merge', true)).toContain('gate not mine: main-merge:');
+  });
+});

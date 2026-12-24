@@ -88,6 +88,7 @@ export type WorktreeMade =
       readonly behindMain: number | undefined;
       readonly catchUpRefused: string | undefined;
       readonly mergedMain?: MergedMain;
+      readonly mainConflicts?: readonly string[];
     }
   | {
       readonly kind: 'failed';

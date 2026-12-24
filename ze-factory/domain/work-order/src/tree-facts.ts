@@ -11,6 +11,7 @@ export interface MadeTree {
   readonly baseSha: string;
   readonly behindMain?: number;
   readonly mergedMain?: string;
+  readonly mainConflicts?: readonly string[];
 }
 
 interface MadeFacts {
@@ -19,14 +20,14 @@ interface MadeFacts {
   readonly behindMain: number | undefined;
   readonly catchUpRefused: string | undefined;
   readonly mergedMain?: { readonly sha: string; readonly commits: number };
+  readonly mainConflicts?: readonly string[];
 }
 
-export function madeTreeOf(
+function logCatchUp(
   context: Pick<PrepareContext, 'log'>,
   claimed: Pick<Claimed, 'slot' | 'runId'>,
   made: MadeFacts,
-): MadeTree {
-  const behind = made.behindMain ?? 0;
+): void {
   if (made.catchUpRefused !== undefined) {
     context.log?.event({
       slot: claimed.slot,
@@ -36,6 +37,7 @@ export function madeTreeOf(
         path: made.record.path,
         base: made.catchUpRefused,
         behind: made.behindMain ?? null,
+        ...(made.mainConflicts === undefined ? {} : { conflicts: made.mainConflicts.length }),
       },
     });
   }
@@ -47,17 +49,27 @@ export function madeTreeOf(
       detail: { path: made.record.path, ...made.mergedMain },
     });
   }
+}
+
+export function madeTreeOf(
+  context: Pick<PrepareContext, 'log'>,
+  claimed: Pick<Claimed, 'slot' | 'runId'>,
+  made: MadeFacts,
+): MadeTree {
+  const behind = made.behindMain ?? 0;
+  logCatchUp(context, claimed, made);
   return {
     record: made.record,
     baseSha: made.baseSha,
     ...(behind > 0 ? { behindMain: behind } : {}),
     ...(made.mergedMain === undefined ? {} : { mergedMain: made.mergedMain.sha }),
+    ...(made.mainConflicts === undefined ? {} : { mainConflicts: made.mainConflicts }),
   };
 }
 
 export function orderTreeOf(tree: MadeTree | undefined): WorkOrder['worktree'] {
   if (tree === undefined) return null;
-  const { record, baseSha, behindMain = 0, mergedMain } = tree;
+  const { record, baseSha, behindMain = 0, mergedMain, mainConflicts } = tree;
   return {
     path: record.path,
     branch: record.branch,
@@ -65,6 +77,7 @@ export function orderTreeOf(tree: MadeTree | undefined): WorkOrder['worktree'] {
     baseSha,
     ...(behindMain > 0 ? { behindMain } : {}),
     ...(mergedMain === undefined ? {} : { mergedMain }),
+    ...(mainConflicts === undefined ? {} : { mainConflicts }),
   };
 }
 

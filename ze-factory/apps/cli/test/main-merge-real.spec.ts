@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
@@ -42,11 +42,14 @@ interface World {
   readonly own: string;
 }
 
-function world(root: string, onMain: { readonly file: string; readonly text: string }): World {
+function world(
+  root: string,
+  onMain: { readonly file: string; readonly text: string; readonly base?: string },
+): World {
   const main = path.join(root, 'main');
   const tree = path.join(root, 'green-1');
   sh(root, 'init', '-q', '-b', 'main', main);
-  commitFile(main, 'a.ts', 'a\n');
+  commitFile(main, 'a.ts', onMain.base ?? 'a\n');
   sh(main, 'worktree', 'add', '-q', '-b', 'issue-1', tree);
   const own = commitFile(tree, 'a.ts', 'own\n');
   commitFile(main, onMain.file, onMain.text);
@@ -60,7 +63,7 @@ async function caughtUp(w: World): Promise<CaughtUp> {
   return result.kind === 'ok' ? result.value : panic(new Error(`ended as ${result.kind}`));
 }
 
-describe('the clean merge of main on a real repository: unit tests generated from this BDD description: Given a worktree with a commit of its own and a newer main, When the runner catches it up through the real git port, Then a clean merge moves the branch to a merge commit with both parents (MMR-01), and a conflict leaves the head, the index and the files as they were (MMR-02)', () => {
+describe('the clean merge of main on a real repository: unit tests generated from this BDD description: Given a worktree with a commit of its own and a newer main, When the runner catches it up through the real git port, Then a clean merge moves the branch to a merge commit with both parents (MMR-01), a conflict leaves the head, the index and the files as they were (MMR-02), a changed file that main did not touch is kept over the merge (MMR-03), one that main changed stops it (MMR-04), and a file rewritten with the text of main plus an own line away from the change of main has no conflict any more (MMR-05)', () => {
   let root = '';
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'zf-main-merge-')));
@@ -94,9 +97,58 @@ describe('the clean merge of main on a real repository: unit tests generated fro
     '[MMR-02] a conflict changes nothing in the worktree and stays with the session (invalid)',
     async () => {
       const w = world(root, { file: 'a.ts', text: 'main\n' });
-      expect(await caughtUp(w)).toStrictEqual({ behindMain: 1, catchUpRefused: 'origin/main' });
+      expect(await caughtUp(w)).toStrictEqual({
+        behindMain: 1,
+        catchUpRefused: 'origin/main',
+        mainConflicts: ['a.ts'],
+      });
       expect(sh(w.tree, 'rev-parse', 'HEAD')).toBe(w.own);
       expect(sh(w.tree, 'status', '--porcelain')).toBe('');
+    },
+    CASE_MS,
+  );
+
+  it(
+    '[MMR-03] a changed file, a staged file and a new file that main did not touch stay over the merge (valid)',
+    async () => {
+      const w = world(root, { file: 'b.ts', text: 'b\n' });
+      writeFileSync(path.join(w.tree, 'a.ts'), 'changed\n');
+      writeFileSync(path.join(w.tree, 'staged.ts'), 'staged\n');
+      sh(w.tree, 'add', 'staged.ts');
+      writeFileSync(path.join(w.tree, 'new.ts'), 'new\n');
+      expect(await caughtUp(w)).toMatchObject({ behindMain: 0, catchUpRefused: undefined });
+      expect(
+        sh(w.tree, 'status', '--porcelain')
+          .split('\n')
+          .map((line) => line.trim()),
+      ).toStrictEqual(['M a.ts', 'A  staged.ts', '?? new.ts']);
+      expect(readFileSync(path.join(w.tree, 'a.ts'), 'utf8')).toBe('changed\n');
+    },
+    CASE_MS,
+  );
+
+  it(
+    '[MMR-04] a new file of the worktree that main also added stops the merge, and nothing is lost (invalid)',
+    async () => {
+      const w = world(root, { file: 'b.ts', text: 'b\n' });
+      writeFileSync(path.join(w.tree, 'b.ts'), 'mine\n');
+      expect(await caughtUp(w)).toStrictEqual({ behindMain: 1, catchUpRefused: 'origin/main' });
+      expect(sh(w.tree, 'rev-parse', 'HEAD')).toBe(w.own);
+      expect(readFileSync(path.join(w.tree, 'b.ts'), 'utf8')).toBe('mine\n');
+    },
+    CASE_MS,
+  );
+
+  it(
+    '[MMR-05] the text of main plus an own line that does not touch a line of main clears the conflict, and an own line next to it does not (valid, invalid)',
+    async () => {
+      const w = world(root, { file: 'a.ts', base: 'a\nb\nc\n', text: 'main\nb\nc\n' });
+      expect((await caughtUp(w)).mainConflicts).toStrictEqual(['a.ts']);
+      commitFile(w.tree, 'a.ts', 'main\nown\nb\nc\n');
+      expect((await caughtUp(w)).mainConflicts).toStrictEqual(['a.ts']);
+      commitFile(w.tree, 'a.ts', 'main\nb\nc\nown\n');
+      expect(await caughtUp(w)).toMatchObject({ behindMain: 0, catchUpRefused: undefined });
+      expect(readFileSync(path.join(w.tree, 'a.ts'), 'utf8')).toBe('main\nb\nc\nown\n');
     },
     CASE_MS,
   );

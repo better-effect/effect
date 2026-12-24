@@ -173,6 +173,7 @@ export interface OrderWorktree {
   readonly baseSha: string;
   readonly behindMain?: number;
   readonly mergedMain?: string;
+  readonly mainConflicts?: readonly string[];
 }
 export interface OrderEntry {
   readonly kind: EntryKind;
