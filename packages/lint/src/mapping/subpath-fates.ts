@@ -113,7 +113,7 @@ const byModule: ReadonlyMap<string, ModuleFate> = new Map(
   SUBPATH_FATES.map((fate) => [fate.module, fate]),
 );
 const areaByModule: ReadonlyMap<string, ModuleFate> = new Map(
-  SUBPATH_FATES.filter((fate) => !fate.module.startsWith('effect/encoding/')).map((fate) => [
+  SUBPATH_FATES.filter((fate) => !fate.module.startsWith('effect/encoding')).map((fate) => [
     fate.module,
     fate,
   ]),
