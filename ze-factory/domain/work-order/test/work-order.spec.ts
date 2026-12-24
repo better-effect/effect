@@ -253,7 +253,7 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     ]);
   });
 
-  it('[ADWO-116] prepareOrder for every state never copies content from an earlier run folder (regression)', async () => {
+  it('[ADWO-118] [regression] prepareOrder for every state never copies content from an earlier run folder', async () => {
     const secret = 'fixture-secret-from-an-earlier-run';
     const earlierRunDir = `${SAMPLE_RUN_DIR}-earlier`;
     const states: readonly WorkState[] = ['plan', 'red', 'red-review', 'green', 'code-review'];
