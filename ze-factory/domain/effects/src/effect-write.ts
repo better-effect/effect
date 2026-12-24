@@ -159,13 +159,31 @@ function draftWrite(job: WriteJob, pr: number): Out {
   });
 }
 
+function readyWrite(job: WriteJob, pr: number): Out {
+  return op<{ errors: TrackerError }>('write-mark-ready')(async (ctx) => {
+    const { tracker } = job.d;
+    const pull = await ctx.use(tracker.pull(pr));
+    if (pull.draft) await ctx.use(tracker.markReady(pr));
+    return {};
+  });
+}
+
+function updateWrite(job: WriteJob, pr: number): Out {
+  return op<{ errors: TrackerError }>('write-update-branch')(async (ctx) => {
+    const { tracker } = job.d;
+    const pull = await ctx.use(tracker.pull(pr));
+    if (pull.mergeState.toUpperCase() === 'BEHIND') await ctx.use(tracker.updateBranch(pr));
+    return {};
+  });
+}
+
 function pullA(job: WriteJob, e: PullA): Out {
   const { tracker } = job.d;
   switch (e.kind) {
     case 'open-pr':
       return openPr(job, e);
     case 'mark-pr-ready':
-      return withPull(job, (pr) => unit(tracker.markReady(pr)));
+      return withPull(job, (pr) => readyWrite(job, pr));
     case 'convert-pr-to-draft':
       return withPull(job, (pr) => draftWrite(job, pr));
     case 'edit-pr-body':
@@ -189,7 +207,7 @@ function pullB(job: WriteJob, e: PullB): Out {
     case 'dismiss-review':
       return withPull(job, (pr) => unit(tracker.dismissReview(pr, e.review, e.message)));
     case 'update-branch':
-      return withPull(job, (pr) => unit(tracker.updateBranch(pr)));
+      return withPull(job, (pr) => updateWrite(job, pr));
     case 'queue-pr':
       return withPull(job, (pr) => unit(tracker.queuePull(pr, job.prHead)));
     case 'enqueue-pr':

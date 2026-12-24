@@ -25,6 +25,7 @@ export interface FailureReport {
   readonly specs: readonly SpecFailure[];
   readonly unread: readonly string[];
   readonly otherTasks: readonly string[];
+  readonly notRun: readonly string[];
 }
 
 export interface LogPlace {
@@ -323,5 +324,6 @@ export function failureReportOf(log: string, place: LogPlace): FailureReport {
     specs: merged(specs),
     unread,
     otherTasks: failedNames.filter((name) => !isTestTask(name)),
+    notRun: notRunOf(lines).filter((name) => !failedNames.includes(name)),
   };
 }

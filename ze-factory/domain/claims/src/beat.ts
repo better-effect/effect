@@ -1,5 +1,6 @@
 import { op, run, scope, settle } from '@better-effect/kernel';
 import type { Clock, Op, Scope } from '@better-effect/kernel';
+import { giveUpDue, leaseEndOf, retryWait } from './beat-lease.ts';
 import { markersOf, refAfterLoss, refIsIn, tried } from './claim-io.ts';
 import type {
   TrackerError,
@@ -266,6 +267,7 @@ interface Memory {
   failures: number;
   failed: FailureClass | undefined;
   gaveUp: boolean;
+  leaseEnd: number;
   tail: Promise<void>;
   tasks: Scope<never, object> | undefined;
   background: Promise<unknown> | undefined;
@@ -283,6 +285,7 @@ function applied(memory: Memory, input: BeatInput, step: Step): BeatResult {
     memory.status = 'verified';
     memory.failures = 0;
     memory.failed = undefined;
+    memory.leaseEnd = leaseEndOf(result.leaseUntil, memory.leaseEnd);
   } else if (result.kind === 'lost') {
     memory.status = 'lost';
     abortLoop(memory, 'ownership lost');
@@ -290,8 +293,14 @@ function applied(memory: Memory, input: BeatInput, step: Step): BeatResult {
     memory.status = 'unknown';
     memory.failures += 1;
     memory.failed = step.failed;
-    const budget = step.failed === undefined ? 1 : input.retry[step.failed];
-    if (memory.failures >= budget && !memory.gaveUp) {
+    const due = giveUpDue({
+      failed: step.failed,
+      failures: memory.failures,
+      budget: input.retry['credentials-lost'],
+      now: input.clock.now(),
+      leaseEnd: memory.leaseEnd,
+    });
+    if (due && !memory.gaveUp) {
       memory.gaveUp = true;
       input.log.event({
         slot: input.slot,
@@ -312,7 +321,8 @@ function applied(memory: Memory, input: BeatInput, step: Step): BeatResult {
 function waitOf(memory: Memory, input: BeatInput): number {
   if (memory.status !== 'unknown') return input.intervalMs ?? BEAT_INTERVAL_MS;
   const slow = memory.failed !== undefined && SLOW_CLASSES.includes(memory.failed);
-  return slow ? input.breakerMs : UNKNOWN_RETRY_MS;
+  const base = slow ? input.breakerMs : UNKNOWN_RETRY_MS;
+  return retryWait({ base, now: input.clock.now(), leaseEnd: memory.leaseEnd });
 }
 
 export function startBeat(input: BeatInput): BeatHandle {
@@ -322,6 +332,10 @@ export function startBeat(input: BeatInput): BeatHandle {
     failures: 0,
     failed: undefined,
     gaveUp: false,
+    leaseEnd: leaseEndOf(
+      input.cell.get().slots.find((slot) => slot.slot === input.slot)?.run?.leaseUntil,
+      input.clock.now() + input.leaseMs,
+    ),
     tail: Promise.resolve(),
     tasks: undefined,
     background: undefined,

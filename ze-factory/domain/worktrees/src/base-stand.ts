@@ -21,6 +21,8 @@ export interface StandInput {
   readonly follow?: boolean;
   readonly mayMove?: boolean;
   readonly watched?: readonly string[];
+  readonly ignored?: (path: string) => boolean;
+  readonly fetched?: boolean;
 }
 
 function followed(
@@ -33,7 +35,9 @@ function followed(
     const target = await ctx.use(git.revParse(input.baseRef));
     const watched = input.watched ?? input.selfPaths;
     if (target === undefined) return { mainSha: head, dirty, newerSelf: false, behind: false };
-    const changed = await ctx.use(git.changedFiles(input.startSha, target, watched));
+    const found = await ctx.use(git.changedFiles(input.startSha, target, watched));
+    const { ignored } = input;
+    const changed = ignored === undefined ? found : found.filter((path) => !ignored(path));
     const newerSelf = changed.length > 0;
     const shown = changed.slice(0, CHANGED_SHOWN);
     if (head === target || dirty.length > 0) {
@@ -65,7 +69,7 @@ function pinned(
 
 export function standOnBase(git: GitPort, input: StandInput): Op<BaseStand, GitError> {
   return op<{ errors: GitError }>('stand-on-base')(async (ctx) => {
-    await ctx.use(git.fetch());
+    if (input.fetched !== true) await ctx.use(git.fetch());
     const dirty = await ctx.use(git.status(input.mainClone));
     return ctx.use(input.follow === true ? followed(git, input, dirty) : pinned(git, input, dirty));
   });

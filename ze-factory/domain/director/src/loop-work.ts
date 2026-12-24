@@ -9,7 +9,7 @@ import {
   slotParked,
   vendorHeld,
 } from '@better-effect/zf-model';
-import type { HoldRecord, StateError, SlotRecord } from '@better-effect/zf-model';
+import type { DirectorState, HoldRecord, StateError, SlotRecord } from '@better-effect/zf-model';
 import { recoveredClaimed } from '@better-effect/zf-claims';
 import { holdsOf } from '@better-effect/zf-state';
 import type { Claimed, ClaimTick } from '@better-effect/zf-claims';
@@ -18,6 +18,7 @@ import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { prepareClaimed, recordOf, startBeatOf } from './loop-finish.ts';
 import { countOf } from './loop-run.ts';
 import { slotTask } from './loop-slot.ts';
+import { finishWaitOver } from './finish-retry.ts';
 import { noteStartTiming } from './start-timing.ts';
 import { coreHealthOf } from './watch.ts';
 
@@ -52,8 +53,9 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
       return drivenInPeace(record.phase, memory);
     case 'launched':
     case 'running':
-    case 'finishing':
       return true;
+    case 'finishing':
+      return finishWaitOver(memory, record.slot, now);
     default:
       return record.phase satisfies never;
   }
@@ -192,9 +194,19 @@ function timeNow(context: LoopContext): number {
   return clock.monotonic === undefined ? clock.now() : clock.monotonic();
 }
 
+export function missedOf(state: DirectorState, memory: LoopMemory): number {
+  const live = new Set(state.slots.flatMap((slot) => (slot.run === null ? [] : [slot.run.runId])));
+  let missed = 0;
+  for (const [runID, watch] of memory.watch) {
+    if (live.has(runID)) missed = Math.max(missed, watch.missedTicks);
+    else memory.watch.delete(runID);
+  }
+  return missed;
+}
+
 export function healthStep(context: LoopContext, memory: LoopMemory): Op<string | undefined> {
   return op('loop-health')(async (task) => {
-    const missed = Math.max(0, ...[...memory.watch.values()].map((watch) => watch.missedTicks));
+    const missed = missedOf(context.cell.get(), memory);
     memory.missedTicks = missed;
     if (missed < HEALTH_MISSED) {
       memory.coreDownSince = undefined;

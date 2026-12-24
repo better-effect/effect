@@ -66,6 +66,7 @@ describe('failure report of the group affected: unit tests generated from this B
       ],
       unread: [],
       otherTasks: [],
+      notRun: [],
     });
   });
 
@@ -216,7 +217,12 @@ describe('failure report of the group affected: unit tests generated from this B
   });
 
   it('[GSP-09] reads an empty log as no failure, a path with a space, a hyperlink around a path, and a line of 200000 characters in less than half a second (exceptional)', () => {
-    expect(failureReportOf('', PLACE)).toStrictEqual({ specs: [], unread: [], otherTasks: [] });
+    expect(failureReportOf('', PLACE)).toStrictEqual({
+      specs: [],
+      unread: [],
+      otherTasks: [],
+      notRun: [],
+    });
     const spaced = taskLog('tools:test', reportOf([assertion('test/my thing.spec.ts')]));
     expect(failureReportOf(spaced, PLACE).specs.map((spec) => spec.path)).toStrictEqual([
       'test/my thing.spec.ts',

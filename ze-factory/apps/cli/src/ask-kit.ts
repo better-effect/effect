@@ -23,6 +23,10 @@ export function answerFailure(message: string, fix: string): CheckFailed {
 export const endedInput = (): CheckFailed =>
   answerFailure('the input ended', 'run pnpm contribute --setup in a terminal');
 
+export function isEndedInput(error: CheckFailed): boolean {
+  return error.check === ANSWER_CHECK && error.message === endedInput().message;
+}
+
 export function ask<T>(
   prompter: Prompter,
   question: string,

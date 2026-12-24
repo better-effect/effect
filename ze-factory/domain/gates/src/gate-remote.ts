@@ -3,12 +3,23 @@ import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import { toolFault } from './gate-fault.ts';
 import { retriedRemote, unreachable } from './gate-remote-retry.ts';
+import type { Remote } from './gate-remote-retry.ts';
 import { failed, followUp } from './gate-run.ts';
 import type { Gate } from './gate-run.ts';
 import type { Step } from './gate-types.ts';
 
 const SHORT = 7;
 const NAMES_LIMIT = 30;
+const MAIN_BRANCH = 'main';
+
+function fetchMain(g: Gate): Op<Remote<void>> {
+  return op('gate-fetch-main')(async (ctx) => {
+    if (g.facts?.mainFetched === true) return { kind: 'ok', value: undefined };
+    const fetched = await ctx.use(retriedRemote(g.d, () => g.d.git.fetch(MAIN_BRANCH)));
+    if (fetched.kind === 'ok' && g.facts !== undefined) g.facts.mainFetched = true;
+    return fetched;
+  });
+}
 
 export function branchOf(g: Gate): string {
   return g.i.branch ?? g.i.pull?.branch ?? `issue-${String(g.i.issue)}`;
@@ -75,6 +86,7 @@ function trackingFault(g: Gate, branch: string, remote: string): Op<Step | undef
 function movedFollowUp(g: Gate, branch: string, head: string, ahead: number): Op<Step> {
   return op('gate-remote-moved-follow-up')(async (ctx) => {
     const theirs = `origin/${branch}`;
+    await ctx.use(fetchMain(g));
     const foreign = await ctx.use(
       attempt(
         g.d.git.listCommits(g.i.mainClone, {
@@ -107,7 +119,7 @@ export function remoteMoved(g: Gate): Op<Step> {
         : failed(`git: ${remote.error.message}`);
     }
     if (remote.value === undefined) return { kind: 'ok' };
-    const fetched = await ctx.use(retriedRemote(g.d, () => git.fetch()));
+    const fetched = await ctx.use(retriedRemote(g.d, () => git.fetch(branch)));
     if (fetched.kind === 'failed') {
       return fetched.transient
         ? unreachable('remote-moved', `git fetch: ${fetched.error.message}`)
@@ -128,7 +140,7 @@ export function remoteMoved(g: Gate): Op<Step> {
 
 export function mainMerge(g: Gate): Op<Step> {
   return op('gate-main-merge')(async (ctx) => {
-    const fetched = await ctx.use(retriedRemote(g.d, () => g.d.git.fetch()));
+    const fetched = await ctx.use(fetchMain(g));
     if (fetched.kind === 'failed') {
       const why = `git fetch: ${fetched.error.message}`;
       return fetched.transient ? unreachable('main-merge', why) : toolFault('main-merge', why);

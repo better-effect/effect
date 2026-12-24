@@ -155,6 +155,14 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     ]);
   });
 
+  it('[ADWH-11] a pnpm command of the request context asks to follow, so a live session is answered before a fresh prepare, and a prepare command does not (valid, invalid)', async () => {
+    const { c, exec: calls } = contextOf();
+    const input: ExecInput = { command: 'pnpm', args: ['nx', 'show'], timeout: 1000 };
+    await run(requestContextOf(c, OTHER_SLOT, { aborted: false }).exec(input));
+    await run(prepareExec(c, SAMPLE_SLOT, SAMPLE_ISSUE)(input));
+    expect(calls.calls.map((call) => call.follows)).toStrictEqual([true, undefined]);
+  });
+
   it('[ADWH-03] with width 1 two slots that prepare together never run two heavy commands at once (valid)', async () => {
     const { c } = contextOf();
     const probe = overlapExec();

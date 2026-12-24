@@ -30,8 +30,16 @@ describe('run class: unit tests generated from this BDD description: Given the o
       expect([cause, runEndClassOf('failed', cause)]).toStrictEqual([cause, 'environment']);
   });
 
-  it('[ADRN-04] permission-denied that the probe did not confirm is a model end, with the model causes result-invalid, no-result and hung-model (valid)', () => {
-    for (const cause of ['permission-denied', 'result-invalid', 'no-result', 'hung-model']) {
+  it('[ADRN-04] permission-denied that the probe did not confirm is a model end, with the model causes result-invalid, no-result, hung-tool and active-run (valid)', () => {
+    for (const cause of [
+      'permission-denied',
+      'result-invalid',
+      'no-result',
+      'hung-tool',
+      'active-run',
+      'stuck',
+      'pass-too-long',
+    ]) {
       expect([cause, runEndClassOf('failed', cause)]).toStrictEqual([cause, 'model']);
     }
   });
@@ -82,5 +90,12 @@ describe('run class: unit tests generated from this BDD description: Given the o
     expect(rows.map(([cause]) => environmentHoldCauseOf(cause))).toStrictEqual(
       rows.map(([, hold]) => hold),
     );
+  });
+
+  it('[ADRN-09] a stall that the runner sees from the herdr-core status, the telemetry or the silence of the provider is an environment end, not a failure of the model (valid)', () => {
+    for (const cause of ['unknown-state', 'silent-run', 'hung-model']) {
+      expect([cause, runEndClassOf('failed', cause)]).toStrictEqual([cause, 'environment']);
+      expect([cause, isUncountedCause(cause)]).toStrictEqual([cause, true]);
+    }
   });
 });

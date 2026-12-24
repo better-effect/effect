@@ -4,6 +4,7 @@ import { messageOf } from '@better-effect/zf-model';
 import type { StateError, EndReason } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
 import { capDrainBound } from './loop-cap-drain.ts';
+import { selfDrainBound } from './loop-self-drain.ts';
 import { abortTasks, controlsOf, countOf, finishAll } from './loop-run.ts';
 import type { StopSignal } from './steps.ts';
 import { breakerStep, fatalStep, harnessScreenStep, teamStopStep } from './holds.ts';
@@ -136,6 +137,7 @@ export function controlStep(
     }
     memory.signal = signal.kind === 'none' ? memory.signal : signal;
     await task.use(capDrainBound(context, memory, now));
+    await task.use(selfDrainBound(context, memory, now));
     const broken = await task.use(
       contained(context, 'check-breakers', () => steps.checkBreakers({ now })),
     );

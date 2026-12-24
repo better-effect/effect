@@ -19,8 +19,8 @@ import {
   sourceLine,
 } from './session-env.ts';
 import type { EnvLineInput } from './session-env.ts';
+import { endHarness } from './session-harness-exit.ts';
 import {
-  endHarness,
   holdKey,
   liveCore,
   nowIso,

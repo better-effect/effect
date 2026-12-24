@@ -94,6 +94,8 @@ interface TeamPorts {
   readonly markerHeads: readonly string[];
 }
 
+const TEAM_STOP_RETRY_MS = 60_000;
+
 function fetchTeam(
   ports: TeamPorts,
   whole: boolean,
@@ -121,7 +123,10 @@ export function readTeamStop(
     }
     const whole = forced || fullDue(memory, input.now);
     const fetched = await ctx.use(fetchTeam(ports, whole));
-    if (fetched === undefined) return memory.teamStop;
+    if (fetched === undefined) {
+      memory.lastTeamReadAt = input.now - TEAM_STOP_READ_EVERY_MS + TEAM_STOP_RETRY_MS;
+      return memory.teamStop;
+    }
     memory.lastTeamReadAt = input.now;
     memory.teamReadSince = newestUpdate(fetched.comments, whole ? undefined : memory.teamReadSince);
     const found = teamStopLine(
