@@ -2,15 +2,15 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { profileEnvOf } from '@better-effect/zf-harness-contract';
-import type { HarnessProfile } from '@better-effect/zf-harness-contract';
 import { readMarked, SetupReport, step } from '@better-effect/zf-harness-contract/otel';
 import type { Env, OtelSetup, OtelTarget } from '@better-effect/zf-harness-contract/otel';
 import { SetupError } from '@better-effect/zf-harness-contract/otel';
-import { folderState, makePrivateFolder, pointLink } from './airlocks/profile-folder.ts';
+import { folderState, linkLook, makePrivateFolder, pointLink } from './airlocks/profile-folder.ts';
 import type { FolderState } from './airlocks/profile-folder.ts';
 import { SETUP_SYSTEM } from './airlocks/setup-system.ts';
+import { DIRECTOR_PART, linkProblem, loginLinkOf } from './login-link.ts';
+import type { ProfileHome } from './login-link.ts';
 
-export const DIRECTOR_PART = '.agent-director';
 export const PROFILE_CONFIG_FILE = 'config.toml';
 
 const REFUSED: Readonly<Record<Exclude<FolderState, 'missing' | 'ready'>, string>> = Object.freeze({
@@ -20,10 +20,6 @@ const REFUSED: Readonly<Record<Exclude<FolderState, 'missing' | 'ready'>, string
   'open-mode': 'is open to other users (it needs mode 0700)',
 });
 
-export interface ProfileHome {
-  readonly folder: string;
-  readonly profile: HarnessProfile;
-}
 export interface ProfileCheck extends ProfileHome {
   readonly target: OtelTarget;
 }
@@ -56,16 +52,27 @@ export function guardProfile(folder: string): Op<boolean, SetupError> {
   });
 }
 
+export function lookProfile(home: ProfileHome): Op<boolean, SetupError> {
+  return op<{ errors: SetupError }>('profile-look')(async (ctx) => {
+    const made = await ctx.use(guardProfile(home.folder));
+    const login = loginLinkOf(home);
+    const problem =
+      login === undefined ? undefined : linkProblem(await ctx.use(step(linkLook(login))), login);
+    return problem === undefined ? made : ctx.fail(new SetupError({ message: problem, code: 1 }));
+  });
+}
+
 export function openProfile({ folder, profile }: ProfileHome): Op<void, SetupError> {
   return op<{ errors: SetupError }>('profile-open')(async (ctx) => {
     if (!(await ctx.use(guardProfile(folder)))) {
       await ctx.use(step(makePrivateFolder(folder)));
       await ctx.use(guardProfile(folder));
     }
-    const { pointer } = profile;
-    if (pointer.kind === 'link') {
-      await ctx.use(step(pointLink(path.join(folder, pointer.name), pointer.file)));
-    }
+    const login = loginLinkOf({ folder, profile });
+    if (login === undefined) return;
+    const look = await ctx.use(step(pointLink(login)));
+    const problem = linkProblem(look, login);
+    if (problem !== undefined) return ctx.fail(new SetupError({ message: problem, code: 1 }));
   });
 }
 

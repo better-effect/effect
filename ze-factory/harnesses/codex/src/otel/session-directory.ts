@@ -1,10 +1,16 @@
 import { join } from 'node:path';
 import {
-  harnessHomeOf,
   headDirectory,
   SESSION_NAME,
+  sessionRootsOf,
 } from '@better-effect/zf-harness-contract/otel';
-import type { SessionDirectory, SessionFiles } from '@better-effect/zf-harness-contract/otel';
+import type { Env, SessionDirectory, SessionFiles } from '@better-effect/zf-harness-contract/otel';
+import { CODEX_FOLDER, CODEX_HOME_VARIABLE } from '../binary.ts';
+
+export function codexSessionRoots(env: Env, userHome: string): readonly string[] {
+  const harness = { id: 'codex', variable: CODEX_HOME_VARIABLE, folder: CODEX_FOLDER };
+  return sessionRootsOf(harness, env, userHome);
+}
 
 export const CODEX_DAY_FOLDERS = 31;
 
@@ -27,10 +33,8 @@ function newestFirst(
 export function dayFolders(
   files: SessionFiles,
   home: string,
-  profileHome?: string,
+  root = join(home, CODEX_FOLDER, 'sessions'),
 ): readonly string[] {
-  const codexHome = harnessHomeOf({ named: profileHome, userHome: home, folder: '.codex' });
-  const root = join(codexHome, 'sessions');
   return newestFirst(files, root, YEAR_NAME)
     .flatMap((year) =>
       newestFirst(files, join(root, year), PART_NAME).flatMap((month) =>
@@ -42,17 +46,11 @@ export function dayFolders(
     .slice(0, CODEX_DAY_FOLDERS);
 }
 
-export const codexSessionDirectory: SessionDirectory = (
-  files,
-  home,
-  session,
-  _now,
-  profileHome,
-) => {
+export const codexSessionDirectory: SessionDirectory = (files, home, session, _now, root) => {
   if (!SESSION_NAME.test(session)) return undefined;
   return headDirectory(
     files,
-    dayFolders(files, home, profileHome)
+    dayFolders(files, home, root)
       .flatMap((folder) => files.list(folder).map((name) => join(folder, name)))
       .find((file) => file.endsWith(`${session}.jsonl`)),
   );

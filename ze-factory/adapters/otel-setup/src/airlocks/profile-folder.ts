@@ -1,12 +1,25 @@
-import { lstatSync, mkdirSync, readlinkSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
+import { ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
+import { PRIVATE_FILE } from '@better-effect/zf-harness-contract/otel';
 import type { SetupError } from '@better-effect/zf-harness-contract/otel';
+import { linkStays, loginLinkOf, lookOf } from '../login-link.ts';
+import type { LinkFacts, LinkLook, LoginLink, ProfileHome } from '../login-link.ts';
 import { attempt } from './setup-system.ts';
 
 type Answer<A> = SyncResult<A, SetupError>;
 export type FolderState = 'missing' | 'ready' | 'link' | 'no-folder' | 'other-owner' | 'open-mode';
-export type LinkState = 'linked' | 'own-login' | 'no-login';
 
 const PRIVATE_FOLDER = 0o700;
 const MODE_BITS = 0o777;
@@ -29,19 +42,54 @@ export function makePrivateFolder(folder: string): Answer<void> {
   });
 }
 
-export function pointLink(link: string, target: string): Answer<LinkState> {
+function linkFacts({ link, goal, record }: LoginLink): Answer<LinkFacts> {
   return attempt(() => {
-    const goal = path.resolve(target);
     const found = lstatSync(link, NO_THROW);
-    if (found !== undefined && !found.isSymbolicLink()) return 'own-login';
-    const ours = found !== undefined && readlinkSync(link) === goal;
-    if (statSync(goal, NO_THROW) === undefined) {
-      if (ours) unlinkSync(link);
-      return 'no-login';
+    const login = statSync(goal, NO_THROW) !== undefined;
+    if (found?.isSymbolicLink() !== true) {
+      const kind = found === undefined ? 'none' : 'file';
+      return { kind, target: link, made: false, self: false, login };
     }
-    if (ours) return 'linked';
-    if (found !== undefined) unlinkSync(link);
+    const target = readlinkSync(link);
+    const known = statSync(record, NO_THROW)?.isFile() === true;
+    const own = statSync(path.dirname(link));
+    const asked = statSync(path.dirname(goal), NO_THROW);
+    const sameFolder = own.ino === asked?.ino && own.dev === asked.dev;
+    return {
+      kind: 'link',
+      target,
+      made: known && readFileSync(record, 'utf8') === target,
+      self: sameFolder && path.basename(link) === path.basename(goal),
+      login,
+    };
+  });
+}
+
+export function linkLook(login: LoginLink): Answer<LinkLook> {
+  const facts = linkFacts(login);
+  return facts.kind === 'ok' ? ok(lookOf(facts.value, login)) : facts;
+}
+
+export function loginMoves(home: ProfileHome): Answer<boolean> {
+  const login = loginLinkOf(home);
+  if (login === undefined) return ok(false);
+  const look = linkLook(login);
+  return look.kind === 'ok' ? ok(look.value === 'none' || look.value === 'stale') : look;
+}
+
+export function pointLink(login: LoginLink): Answer<LinkLook> {
+  const facts = linkFacts(login);
+  if (facts.kind !== 'ok') return facts;
+  const look = lookOf(facts.value, login);
+  if (linkStays(look, facts.value)) return ok(look);
+  return attempt(() => {
+    const { link, goal, record } = login;
+    if (look !== 'none') unlinkSync(link);
+    rmSync(record, { force: true });
+    if (!facts.value.login) return 'none';
+    mkdirSync(path.dirname(record), { recursive: true, mode: PRIVATE_FOLDER });
+    writeFileSync(record, goal, { mode: PRIVATE_FILE });
     symlinkSync(goal, link);
-    return 'linked';
+    return 'current';
   });
 }

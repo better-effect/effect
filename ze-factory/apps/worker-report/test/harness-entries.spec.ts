@@ -8,7 +8,6 @@ import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import { sessionDirectory } from '../src/airlocks/session-files.ts';
 import { costView } from '../src/cost.ts';
-import { harnessHomesIn } from '../src/director-rows.ts';
 import { isAlive, parseProcessList } from '../src/index.ts';
 
 const NOW = Date.parse('2026-12-20T10:00:00Z');
@@ -106,7 +105,7 @@ describe('harness entries in worker-report: unit tests generated from this BDD d
     mkdirSync(other, { recursive: true });
     writeFileSync(path.join(other, `rollout-${mine}.jsonl`), '{"cwd":"/work/profile"}\n');
     const inProfile = (sessionID: string) =>
-      sessionDirectory(OTEL_ENTRIES, home, 'codex', sessionID, NOW, [profile]);
+      sessionDirectory(OTEL_ENTRIES, home, 'codex', sessionID, NOW, { AGENT_DIRECTOR_HOME: home });
     expect(inProfile(mine)).toStrictEqual({ kind: 'ok', value: '/work/profile' });
     expect(inProfile(name)).toStrictEqual({ kind: 'ok', value: '/work/x' });
     const seen: string[] = [];
@@ -162,7 +161,8 @@ describe('harness entries in worker-report: unit tests generated from this BDD d
     mkdirSync(profile, { recursive: true });
     writeFileSync(path.join(profile, 'sessions'), 'no folder');
     const name = '019b0000-aaaa-7000-8000-000000000004';
-    const find = () => sessionDirectory(OTEL_ENTRIES, home, 'codex', name, NOW, [profile]);
+    const find = () =>
+      sessionDirectory(OTEL_ENTRIES, home, 'codex', name, NOW, { AGENT_DIRECTOR_HOME: home });
     expect(find().kind).toBe('failure');
     const day = path.join(home, '.codex', 'sessions', '2026', '12', '20');
     mkdirSync(day, { recursive: true });
@@ -170,27 +170,30 @@ describe('harness entries in worker-report: unit tests generated from this BDD d
     expect(find()).toStrictEqual({ kind: 'ok', value: '/work/home' });
   });
 
-  it('[HER-06] the homes are the profile and the one that CODEX_HOME or GROK_HOME names, and a session there is found (valid, invalid, exceptional)', () => {
+  it('[HER-06] a session is found in the home that CODEX_HOME or GROK_HOME names, in the standard home too, and with GROK_SESSIONS only there (valid, invalid, exceptional)', () => {
     const base = mkdtempSync(path.join(tmpdir(), 'worker-report-named-'));
     folders.push(base);
     const named = path.join(base, 'named');
-    const homes = (env: Record<string, string>, harness: string) =>
-      harnessHomesIn(OTEL_ENTRIES, { AGENT_DIRECTOR_HOME: '/director', ...env }, harness);
-    expect(homes({ GROK_HOME: named }, 'grok')).toStrictEqual(['/director/profiles/grok', named]);
-    expect(homes({ CODEX_HOME: named }, 'codex')).toStrictEqual([
-      '/director/profiles/codex',
-      named,
-    ]);
-    expect(homes({ GROK_HOME: ' ' }, 'grok')).toStrictEqual(['/director/profiles/grok']);
-    expect(homes({ GROK_HOME: named }, 'ghost')).toStrictEqual(['/director/profiles/ghost']);
     const find = (harness: string, name: string, env: Record<string, string>) =>
-      sessionDirectory(OTEL_ENTRIES, base, harness, name, NOW, homes(env, harness));
+      sessionDirectory(OTEL_ENTRIES, base, harness, name, NOW, {
+        AGENT_DIRECTOR_HOME: path.join(base, 'director'),
+        ...env,
+      });
+    const missing = { kind: 'ok', value: undefined };
     mkdirSync(path.join(named, 'sessions', '%2Fwork%2Fgrok', 'ses-1'), { recursive: true });
+    mkdirSync(path.join(base, '.grok', 'sessions', '%2Fwork%2Fold', 'ses-3'), { recursive: true });
     expect(find('grok', 'ses-1', { GROK_HOME: named })).toStrictEqual({
       kind: 'ok',
       value: '/work/grok',
     });
-    expect(find('grok', 'ses-1', {})).toStrictEqual({ kind: 'ok', value: undefined });
+    expect(find('grok', 'ses-3', { GROK_HOME: named })).toStrictEqual({
+      kind: 'ok',
+      value: '/work/old',
+    });
+    expect(find('grok', 'ses-1', {})).toStrictEqual(missing);
+    const only = { GROK_SESSIONS: path.join(named, 'sessions') };
+    expect(find('grok', 'ses-1', only)).toStrictEqual({ kind: 'ok', value: '/work/grok' });
+    expect(find('grok', 'ses-3', only)).toStrictEqual(missing);
     const day = path.join(named, 'sessions', '2026', '12', '20');
     mkdirSync(day, { recursive: true });
     writeFileSync(path.join(day, 'rollout-ses-2.jsonl'), '{"cwd":"/work/codex"}\n');

@@ -93,14 +93,14 @@ export function readDoc(setup: OtelSetup, file: string): Op<Doc, SetupError> {
   });
 }
 
-function readPrior(setup: OtelSetup): Op<Prior, SetupError> {
+export function readPrior(setup: OtelSetup): Op<Prior, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-read-prior')(async (ctx) => {
     const doc = await ctx.use(readDoc(setup, setup.paths.prior));
     return priorOf(doc);
   });
 }
 
-function writePrior(setup: OtelSetup, prior: Prior): Op<void, SetupError> {
+export function writePrior(setup: OtelSetup, prior: Prior): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-write-prior')(async (ctx) => {
     await ctx.use(
       step(

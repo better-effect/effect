@@ -143,7 +143,7 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
       [`${FOLDER}/sessions/%2Fin-profile/ses/updates.jsonl`]: '',
       [`${HOME}/.grok/sessions/%2Fin-home/ses/updates.jsonl`]: '',
     });
-    expect(grokSessionDirectory(files, HOME, 'ses', 0, FOLDER)).toBe('/in-profile');
+    expect(grokSessionDirectory(files, HOME, 'ses', 0, `${FOLDER}/sessions`)).toBe('/in-profile');
     expect(grokSessionDirectory(files, HOME, 'ses', 0)).toBe('/in-home');
     const roots: string[] = [];
     const usage = {
@@ -159,6 +159,9 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     for (const source of grokSources({ GROK_SESSIONS: '/only' }, usage)) await run(source(0));
     expect(grokSources({}, usage)).toHaveLength(0);
     expect(roots).toStrictEqual([`${HOME}/.grok/sessions`, `${FOLDER}/sessions`, '/only']);
+    roots.length = 0;
+    for (const source of grokSources({ ...env, GROK_HOME: '/own' }, usage)) await run(source(0));
+    expect(roots).toStrictEqual(['/own/sessions', `${HOME}/.grok/sessions`, `${FOLDER}/sessions`]);
   });
 
   it('[GKP-08] the kept test reads the telemetry keys, also in an own table (valid, invalid)', () => {

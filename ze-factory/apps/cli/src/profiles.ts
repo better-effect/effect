@@ -13,11 +13,13 @@ import type { SetupError } from '@better-effect/zf-harness-contract/otel';
 import { CheckFailed, homeOf, profileFolderOf, tried, UsageError } from '@better-effect/zf-model';
 import type { DirectorConfig, Flags, HarnessID, StateError } from '@better-effect/zf-model';
 import {
-  guardProfile,
+  loginMoves,
+  lookProfile,
   openProfile,
   SETUP_SYSTEM,
   writeProfile,
 } from '@better-effect/zf-otel-setup';
+import type { ProfileHome } from '@better-effect/zf-otel-setup';
 import { shellQuote } from '@better-effect/zf-sessions';
 import { deniedOfFactories, selectFactories } from './cli-harnesses.ts';
 import { lineOf } from './check-line.ts';
@@ -40,8 +42,14 @@ function pathIs(target: string, wanted: 'file' | 'missing'): boolean {
   return state.kind === 'ok' && state.value === wanted;
 }
 
-function placedIn(factory: HarnessFactory, folder: string, dryRun: boolean): HarnessFactory {
-  return dryRun && pathIs(folder, 'missing')
+function placedIn(
+  factory: HarnessFactory,
+  { folder, profile }: ProfileHome,
+  dryRun: boolean,
+): HarnessFactory {
+  if (!dryRun) return inProfile(factory, folder);
+  const moves = loginMoves({ folder, profile });
+  return pathIs(folder, 'missing') || (moves.kind === 'ok' && moves.value)
     ? beforeProfile(factory, folder, (file) => pathIs(file, 'file'))
     : inProfile(factory, folder);
 }
@@ -63,9 +71,10 @@ export function profiledFactories(
   }
   return ok(
     factories.map((factory, at) => {
-      const id = plugins[at]?.id;
-      return id !== undefined && wanted.includes(id)
-        ? placedIn(factory, profileFolderOf(directorHome, id), dryRun)
+      const plugin = plugins[at];
+      const profile = plugin?.session.profile;
+      return plugin !== undefined && profile !== undefined && wanted.includes(plugin.id)
+        ? placedIn(factory, { folder: profileFolderOf(directorHome, plugin.id), profile }, dryRun)
         : factory;
     }),
   );
@@ -112,11 +121,13 @@ function profileLine(
     if (profile === undefined || profileHome === undefined) return undefined;
     const name = `${id} profile`;
     if (input.dryRun) {
-      const made = await ctx.use(mapError(guardProfile(profileHome), refused(id)));
+      const made = await ctx.use(
+        mapError(lookProfile({ folder: profileHome, profile }), refused(id)),
+      );
       return lineOf(CHECK_ID, name, 'OK', made ? 'the folder is there' : 'would be made');
     }
-    const problem = await ctx.use(
-      mapError(
+    const written = await ctx.use(
+      tried(
         writeProfile({
           folder: profileHome,
           profile,
@@ -126,14 +137,15 @@ function profileLine(
           now: deps.now(),
           cwd: input.mainClone,
         }),
-        refused(id),
       ),
     );
+    const problem = written.ok ? written.value : written.error.message;
     if (problem === undefined) return lineOf(CHECK_ID, name, 'OK', 'written');
     const detail = { harness: id, problem };
     await ctx.use(
       tried(deps.files.appendEvent(eventTextOf(deps.now(), PROFILE_PROBLEM_EVENT, detail))),
     );
+    if (!written.ok) return ctx.fail(refused(id)(written.error));
     return lineOf(CHECK_ID, name, 'WARN', problem);
   });
 }

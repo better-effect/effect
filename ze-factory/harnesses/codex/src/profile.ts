@@ -25,7 +25,7 @@ import {
 import type { OwnedKeys, SetupError } from '@better-effect/zf-harness-contract/otel';
 import { codexPromptWords, codexSkillsRead } from './bare-discovery.ts';
 import { codexBareWords } from './bare.ts';
-import { CODEX_BINARY, CODEX_HOME_VARIABLE } from './binary.ts';
+import { CODEX_BINARY, CODEX_FOLDER, CODEX_HOME_VARIABLE } from './binary.ts';
 import { CODEX_BLOCK, codexTelemetryKept, OTEL_OWNED, withoutOtel } from './otel/setup-codex.ts';
 
 export const CODEX_AUTH_FILE = 'auth.json';
@@ -89,7 +89,7 @@ export function codexProfile(host: ProfileHost): HarnessProfile {
   const home = harnessHomeOf({
     named: host.env[CODEX_HOME_VARIABLE],
     userHome: host.userHome,
-    folder: '.codex',
+    folder: CODEX_FOLDER,
   });
   return {
     variable: CODEX_HOME_VARIABLE,

@@ -14,14 +14,18 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { op, run } from '@better-effect/kernel';
+import { ok, op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { NO_BARE } from '@better-effect/zf-harness-contract';
 import type { HarnessProfile, LoginPointer } from '@better-effect/zf-harness-contract';
 import { step } from '@better-effect/zf-harness-contract/otel';
-import type { OtelTarget } from '@better-effect/zf-harness-contract/otel';
+import type { OtelTarget, SetupError } from '@better-effect/zf-harness-contract/otel';
+import { loginMoves } from '../src/airlocks/profile-folder.ts';
+import type { ProfileHome } from '../src/login-link.ts';
 import {
   checkProfile,
   guardProfile,
+  lookProfile,
   openProfile,
   PROFILE_CONFIG_FILE,
   writeProfile,
@@ -88,7 +92,7 @@ async function messageOf(folder: string): Promise<string> {
   return result.kind === 'failure' ? result.error.message : result.kind;
 }
 
-describe('profile home: unit tests generated from this BDD description: Given a temp home of the director and a fake login file of a person, When the director opens and writes the profile home of a harness, Then the folder is made with mode 0700 and the login is a link that follows a replaced file (PFH-01), a login of the profile itself stays (PFH-02), a missing login file makes no link and a link to another file is corrected (PFH-03), a pointer by a variable makes no file (PFH-04), a folder that is a link, a file or open to others is refused and nothing is written (PFH-05), the telemetry goes into the profile with the problem of the prepare step as the answer (PFH-06), a telemetry check that fails is a failure (PFH-07), a relative login path gives a link with the absolute path (PFH-08), and the check of a profile names a missing folder, a failed or skipped check and a damaged block, and writes nothing (PFH-09), and a relative folder or a config with a marker that has no partner is refused before any write (PFH-10), and a config that is there but cannot be read is not replaced (PFH-11), and the link of the director goes when the login of the person is gone, but no other link does (PFH-12)', () => {
+describe('profile home: unit tests generated from this BDD description: Given a temp home of the director and a fake login file of a person, When the director opens and writes the profile home of a harness, Then the folder is made with mode 0700 and the login is a link that follows a replaced file (PFH-01), a login of the profile itself stays (PFH-02), a missing login file makes no link until the login is there (PFH-03), a pointer by a variable makes no file (PFH-04), a folder that is a link, a file or open to others is refused and nothing is written (PFH-05), the telemetry goes into the profile with the problem of the prepare step as the answer (PFH-06), a telemetry check that fails is a failure (PFH-07), a relative login path gives a link with the absolute path (PFH-08), and the check of a profile names a missing folder, a failed or skipped check and a damaged block, and writes nothing (PFH-09), and a relative folder or a config with a marker that has no partner is refused before any write (PFH-10), and a config that is there but cannot be read is not replaced (PFH-11), and the link of the director goes when the login of the person is gone, but no other link does (PFH-12), and when the home of the login changes the link follows it or goes, a link that the director cannot prove is refused with its path, and the login of the profile itself is never a target (PFH-13)', () => {
   it('[PFH-01] the folder is private and the login is a link that follows a replaced file (valid)', async () => {
     const { folder, auth } = place();
     expect((await run(openProfile({ folder, profile: linkTo(auth) }))).kind).toBe('ok');
@@ -114,14 +118,13 @@ describe('profile home: unit tests generated from this BDD description: Given a 
     expect(readFileSync(auth, 'utf8')).toBe(FAKE);
   });
 
-  it('[PFH-03] a missing login makes no link, and a link to another file is corrected (invalid, exceptional)', async () => {
+  it('[PFH-03] a missing login makes no link, and the link comes with the login (invalid, valid)', async () => {
     const { base, folder, auth } = place();
     const absent = path.join(base, 'nobody.json');
     expect((await run(openProfile({ folder, profile: linkTo(absent) }))).kind).toBe('ok');
     const link = path.join(folder, 'auth.json');
     expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
-    symlinkSync(absent, link);
-    await run(openProfile({ folder, profile: linkTo(auth) }));
+    expect((await run(openProfile({ folder, profile: linkTo(auth) }))).kind).toBe('ok');
     expect(readlinkSync(link)).toBe(auth);
   });
 
@@ -189,9 +192,9 @@ describe('profile home: unit tests generated from this BDD description: Given a 
     expect(readlinkSync(link)).toBe(auth);
     expect(readFileSync(link, 'utf8')).toBe(FAKE);
     rmSync(link);
-    symlinkSync(path.relative(process.cwd(), auth), link);
-    await run(openProfile({ folder, profile }));
-    expect(readlinkSync(link)).toBe(auth);
+    symlinkSync(path.relative(folder, auth), link);
+    expect(await opened()).toBe('ok');
+    expect(readFileSync(link, 'utf8')).toBe(FAKE);
   });
 
   it('[PFH-09] the check of a profile names what is wrong and writes nothing (valid, invalid, exceptional)', async () => {
@@ -259,7 +262,7 @@ describe('profile home: unit tests generated from this BDD description: Given a 
     expect(readFileSync(config, 'utf8')).toBe('mine');
   });
 
-  it('[PFH-12] the link goes when its login is gone, a link to another file and an own login stay (invalid, exceptional)', async () => {
+  it('[PFH-12] the link goes when its login is gone, a link to another file is refused and an own login stays (invalid, exceptional)', async () => {
     const { base, folder, auth } = place();
     const link = path.join(folder, 'auth.json');
     const open = async () => (await run(openProfile({ folder, profile: linkTo(auth) }))).kind;
@@ -269,11 +272,47 @@ describe('profile home: unit tests generated from this BDD description: Given a 
     expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
     const other = path.join(base, 'other.json');
     symlinkSync(other, link);
-    expect(await open()).toBe('ok');
+    expect(await open()).toBe('failure');
     expect(readlinkSync(link)).toBe(other);
     rmSync(link);
     writeFileSync(link, 'own');
     expect(await open()).toBe('ok');
     expect(readFileSync(link, 'utf8')).toBe('own');
+  });
+
+  it('[PFH-13] a link to the login of an earlier home follows the new home or goes, and an unknown link is refused (valid, invalid, exceptional)', async () => {
+    const { base, folder, auth } = place();
+    const link = path.join(folder, 'auth.json');
+    const next = path.join(base, 'next', 'auth.json');
+    const at = (file: string) => ({ folder, profile: linkTo(file) });
+    const why = async (file: string, act: (home: ProfileHome) => Op<unknown, SetupError>) => {
+      const result = await run(act(at(file)));
+      return result.kind === 'failure' ? result.error.message : result.kind;
+    };
+    expect(await why(auth, openProfile)).toBe('ok');
+    expect([loginMoves(at(auth)), loginMoves(at(next))]).toStrictEqual([ok(false), ok(true)]);
+    expect(await why(next, lookProfile)).toBe('ok');
+    expect(readlinkSync(link)).toBe(auth);
+    expect(await why(next, openProfile)).toBe('ok');
+    expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
+    symlinkSync(auth, link);
+    expect(await why(next, openProfile)).toContain(`${link} does not point at ${next}`);
+    rmSync(link);
+    mkdirSync(path.dirname(next));
+    writeFileSync(next, FAKE);
+    await run(openProfile(at(auth)));
+    expect(await why(next, openProfile)).toBe('ok');
+    expect(readlinkSync(link)).toBe(next);
+    expect(await why(link, openProfile)).toContain('the one of the profile itself');
+    symlinkSync(folder, path.join(base, 'alias'));
+    expect(await why(path.join(base, 'alias', 'auth.json'), openProfile)).toContain('itself');
+    expect(readlinkSync(link)).toBe(next);
+    rmSync(link);
+    symlinkSync(auth, link);
+    for (const act of [lookProfile, openProfile]) {
+      expect(await why(next, act)).toContain(`${link} does not point at ${next}`);
+    }
+    expect(readlinkSync(link)).toBe(auth);
+    expect(readFileSync(auth, 'utf8')).toBe(FAKE);
   });
 });

@@ -10,6 +10,7 @@ export {
   headDirectory,
   HEAD_SIZE,
   SESSION_NAME,
+  sessionRootsOf,
 } from './session-files.ts';
 export type { SessionDirectory, SessionFiles } from './session-files.ts';
 export { withoutJsoncExtras } from './setup-jsonc.ts';
@@ -57,6 +58,8 @@ export {
   writeIfChanged,
 } from './setup-files.ts';
 export type { DocChange } from './setup-files.ts';
+export { readIfThere, rememberBlock, removeBlocks, savedBlocks } from './block-homes.ts';
+export type { BlockRemoval, SavedTexts } from './block-homes.ts';
 export {
   envHas,
   envSet,

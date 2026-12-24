@@ -71,7 +71,7 @@ export interface HarnessTelemetry {
   readonly services: readonly string[];
   readonly processNames: readonly string[];
   readonly sessionDirectory: SessionDirectory;
-  readonly homeVariable?: string;
+  readonly sessionRoots?: (env: Env, userHome: string) => readonly string[];
   readonly quirks: HarnessQuirks;
   readonly tokens: TokenReports;
   readonly logs: LogReader | undefined;

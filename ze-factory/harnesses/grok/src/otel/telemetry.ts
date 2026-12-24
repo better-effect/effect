@@ -5,9 +5,12 @@ import {
   hasTool,
   installedTarget,
   parseToml,
+  readIfThere,
   rewriteRefusal,
   rememberAbsent,
-  restoreText,
+  rememberBlock,
+  removeBlocks,
+  savedBlocks,
   valueOf,
   writeIfChanged,
 } from '@better-effect/zf-harness-contract/otel';
@@ -21,16 +24,21 @@ import {
   withoutGrokBlock,
 } from './setup-grok.ts';
 import { GROK_BINARY } from '../binary.ts';
-import { grokHomeOf } from '../home.ts';
+import { GROK_FOLDER, grokHomeOf } from '../home.ts';
 
 const NAME = 'Grok';
+const BLOCKS = 'grok-block';
 
 function configFolder(setup: OtelSetup): string {
-  return grokHomeOf(setup.env, setup.paths.home);
+  return path.resolve(grokHomeOf(setup.env, setup.paths.home));
+}
+
+function configIn(folder: string): string {
+  return path.join(folder, 'config.toml');
 }
 
 function configFile(setup: OtelSetup): string {
-  return path.join(configFolder(setup), 'config.toml');
+  return configIn(configFolder(setup));
 }
 
 function detect(setup: OtelSetup): Op<boolean> {
@@ -60,7 +68,12 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-enable-grok')(async (ctx) => {
     const { report } = setup;
     const file = configFile(setup);
-    const current = valueOf(setup.system.readText(file)) ?? '';
+    const read = readIfThere(setup.system, file);
+    if (read.kind !== 'ok') {
+      report.fail(`${NAME} (${file} cannot be read)`);
+      return;
+    }
+    const current = read.value ?? '';
     if (!hasGrokBlock(current) && grokTelemetryKept(current)) {
       report.pass(`${NAME} (${file}, otel keys in its own [telemetry] table)`);
       return;
@@ -76,6 +89,7 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
       report.fail(refusal);
       return;
     }
+    await ctx.use(rememberBlock(setup, BLOCKS, file, undefined));
     await ctx.use(rememberAbsent(setup, file));
     await ctx.use(writeIfChanged(setup, file, next, `${NAME} telemetry otel_* keys`));
   });
@@ -83,17 +97,19 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
 
 function disable(setup: OtelSetup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-disable-grok')(async (ctx) => {
-    const file = configFile(setup);
-    const current = valueOf(setup.system.readText(file));
-    if (current === undefined || !hasGrokBlock(current)) return;
-    const next = withoutGrokBlock(current);
-    const rewrite = { file, before: current, after: next, owned: TELEMETRY_OWNED };
-    const refusal = rewriteRefusal(NAME, rewrite);
-    if (refusal !== undefined) {
-      setup.report.fail(refusal);
-      return;
-    }
-    await ctx.use(restoreText(setup, file, next, `removed ${NAME} otel keys`));
+    const saved = await ctx.use(savedBlocks(setup, BLOCKS));
+    const standard = configIn(path.join(setup.paths.home, GROK_FOLDER));
+    await ctx.use(
+      removeBlocks(setup, {
+        name: NAME,
+        what: `removed ${NAME} otel keys`,
+        section: BLOCKS,
+        owned: TELEMETRY_OWNED,
+        files: [configFile(setup), standard, ...saved.keys()],
+        hasBlock: hasGrokBlock,
+        without: withoutGrokBlock,
+      }),
+    );
   });
 }
 

@@ -6,6 +6,8 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -51,6 +53,7 @@ function begin(
     readonly rules?: readonly ExecRule[];
     readonly args?: readonly string[];
     readonly restart?: number;
+    readonly env?: Readonly<Record<string, string>>;
   } = {},
 ) {
   const base = over.base ?? home();
@@ -64,7 +67,7 @@ function begin(
   const run = started([...STUB_RUN, ...(over.args ?? [])], ['go'], {
     exec,
     files,
-    env: { AGENT_DIRECTOR_HOME: path.join(base, 'director') },
+    env: { AGENT_DIRECTOR_HOME: path.join(base, 'director'), ...over.env },
     userHome: path.join(base, 'person'),
     ...(over.restart === undefined ? {} : { restart: over.restart }),
   });
@@ -77,7 +80,7 @@ function eventsOf(lines: readonly string[]): readonly string[] {
   return lines.filter((line) => line.includes('"profile-'));
 }
 
-describe('profile homes: unit tests generated from this BDD description: Given a config with and without harnesses in profiles, temp homes and a fake login, When the start or the login entry runs, Then the key decodes to a list or names itself when it is wrong (PRF-01), a start with no profile makes no folder and asks Codex with no home (PRF-02), a start with a logged-in profile makes the profile, writes the telemetry there, points at the login and starts in it (PRF-03), a missing login stops the start with the login entry and logs its event, but not a restart (PRF-04), a harness with no profile or an unknown one is a usage error (PRF-05), an open profile folder stops the start (PRF-06), a dry run makes nothing (PRF-07), the login entry prints the command and runs nothing (PRF-08), a wrong login word is refused (PRF-09), a first dry run asks no program in the missing profile and takes the login from the store that the profile will point at and logs no event (PRF-10), the setup command skips each harness with a profile (PRF-11), and an isolation that is not complete is a warning and an event (PRF-12), and a relative home of the director gives an absolute profile home to the folder, the probes, the session and the login entry (PRF-13)', () => {
+describe('profile homes: unit tests generated from this BDD description: Given a config with and without harnesses in profiles, temp homes and a fake login, When the start or the login entry runs, Then the key decodes to a list or names itself when it is wrong (PRF-01), a start with no profile makes no folder and asks Codex with no home (PRF-02), a start with a logged-in profile makes the profile, writes the telemetry there, points at the login and starts in it (PRF-03), a missing login stops the start with the login entry and logs its event, but not a restart (PRF-04), a harness with no profile or an unknown one is a usage error (PRF-05), an open profile folder stops the start (PRF-06), a dry run makes nothing (PRF-07), the login entry prints the command and runs nothing (PRF-08), a wrong login word is refused (PRF-09), a first dry run asks no program in the missing profile and takes the login from the store that the profile will point at and logs no event (PRF-10), the setup command skips each harness with a profile (PRF-11), and an isolation that is not complete is a warning and an event (PRF-12), and a relative home of the director gives an absolute profile home to the folder, the probes, the session and the login entry (PRF-13), and a changed home of the login is never answered by the old link: a dry run asks outside the profile and an unknown link stops the start with its path (PRF-14)', () => {
   it('[PRF-01] the key profiles decodes to a list, and a wrong value names the key (valid, invalid)', () => {
     const decoded = (profiles: unknown) =>
       decodeConfig(JSON.stringify({ ...sampleConfig(), profiles }));
@@ -279,5 +282,33 @@ describe('profile homes: unit tests generated from this BDD description: Given a
     const env = { AGENT_DIRECTOR_HOME: path.relative(process.cwd(), path.join(real, 'director')) };
     const login = await started(['--login', 'codex'], [], { env });
     expect(login.prompter.said).toContain(`  CODEX_HOME='${folder}' codex login`);
+  });
+
+  it('[PRF-14] after a change of CODEX_HOME the old link gives no login, and an unknown link stops the start (invalid, exceptional)', async () => {
+    const base = home();
+    const first = begin({ base, profiles: ON });
+    expect((await first.run).result.kind).toBe('ok');
+    const link = path.join(first.folder, 'auth.json');
+    const moved = { base, profiles: ON, env: { CODEX_HOME: path.join(base, 'next') } };
+    const dry = begin({ ...moved, args: ['--dry-run'] });
+    const seen = (await dry.run).result;
+    expect(seen.kind === 'failure' ? seen.error : undefined).toMatchObject({
+      message: 'codex has no subscription login in its profile',
+    });
+    expect(dry.exec.calls.some((call) => call.args.join(' ') === 'login status')).toBe(false);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    const real = await begin({ ...moved, rules: [NO_LOGIN] }).run;
+    expect(eventsOf(real.files.events).join('\n')).toContain(PROFILE_LOGIN_EVENT);
+    expect(existsSync(link)).toBe(false);
+    symlinkSync(path.join(base, 'person', '.codex', 'auth.json'), link);
+    const stopped = await begin(moved).run;
+    expect(stopped.result.kind === 'failure' ? stopped.result.error : undefined).toMatchObject({
+      name: 'CheckFailed',
+      check: 'codex profile',
+    });
+    const events = eventsOf(stopped.files.events).join('\n');
+    expect(events).toContain(PROFILE_PROBLEM_EVENT);
+    expect(events).toContain(link);
+    unlinkSync(link);
   });
 });

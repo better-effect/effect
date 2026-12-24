@@ -2,14 +2,16 @@ import path from 'node:path';
 import { op, yieldNow } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
-  fileIs,
+  harnessHomeOf,
   hasTool,
   installedTarget,
   parseToml,
-  PRIVATE_FILE,
+  readIfThere,
   rewriteRefusal,
   rememberAbsent,
-  restoreText,
+  rememberBlock,
+  removeBlocks,
+  savedBlocks,
   step,
   trimmed,
   valueOf,
@@ -24,18 +26,22 @@ import {
   otelOnly,
   withoutOtel,
 } from './setup-codex.ts';
-import { CODEX_BINARY, CODEX_HOME_VARIABLE } from '../binary.ts';
+import { CODEX_BINARY, CODEX_FOLDER, CODEX_HOME_VARIABLE } from '../binary.ts';
 
 const NAME = 'Codex';
-const PRIOR_FILE = 'prior-codex-otel.toml';
+const BLOCKS = 'codex-block';
+const LEGACY_FILE = 'prior-codex-otel.toml';
+const UNKNOWN_HOME =
+  'keeps the [otel] text of a Codex home that is not known here: name that home in CODEX_HOME and run this again, or put the text back by hand and delete the file';
 
-function configFile(setup: OtelSetup): string {
-  const folder = setup.env[CODEX_HOME_VARIABLE] ?? path.join(setup.paths.home, '.codex');
+function configIn(folder: string): string {
   return path.join(folder, 'config.toml');
 }
 
-function priorFile(setup: OtelSetup): string {
-  return path.join(setup.paths.base, PRIOR_FILE);
+function configFile(setup: OtelSetup): string {
+  const named = setup.env[CODEX_HOME_VARIABLE];
+  const { home } = setup.paths;
+  return configIn(path.resolve(harnessHomeOf({ named, userHome: home, folder: CODEX_FOLDER })));
 }
 
 function detect(setup: OtelSetup): Op<boolean> {
@@ -57,9 +63,13 @@ function check(setup: OtelSetup): Op<void, SetupError> {
 
 function enable(setup: OtelSetup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-enable-codex')(async (ctx) => {
-    const { system } = setup;
     const file = configFile(setup);
-    const current = valueOf(system.readText(file));
+    const read = readIfThere(setup.system, file);
+    if (read.kind !== 'ok') {
+      setup.report.fail(`${NAME} (${file} cannot be read)`);
+      return;
+    }
+    const current = read.value;
     const rest = withoutOtel(current ?? '');
     const next = rest === '' ? CODEX_BLOCK : `${rest}\n\n${CODEX_BLOCK}`;
     const rewrite = { file, before: current ?? '', after: next, owned: OTEL_OWNED };
@@ -68,12 +78,8 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
       setup.report.fail(refusal);
       return;
     }
-    if (
-      current !== undefined &&
-      !fileIs(system.fileState(priorFile(setup)), 'file') &&
-      !hasBlock(current)
-    )
-      await ctx.use(step(system.writeText(priorFile(setup), otelOnly(current), PRIVATE_FILE)));
+    const saved = current !== undefined && hasBlock(current) ? undefined : otelOnly(current ?? '');
+    await ctx.use(rememberBlock(setup, BLOCKS, file, saved));
     await ctx.use(rememberAbsent(setup, file));
     await ctx.use(writeIfChanged(setup, file, next, `${NAME} [otel]`));
   });
@@ -81,22 +87,33 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
 
 function disable(setup: OtelSetup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-disable-codex')(async (ctx) => {
-    const { system } = setup;
-    const file = configFile(setup);
-    const current = valueOf(system.readText(file));
-    if (current !== undefined && hasBlock(current)) {
-      const prior = trimmed(valueOf(system.readText(priorFile(setup))) ?? '');
-      const rest = withoutOtel(current);
-      const next = prior === '' ? rest : `${rest}\n\n${prior}`;
-      const rewrite = { file, before: current, after: next, owned: OTEL_OWNED };
-      const refusal = rewriteRefusal(NAME, rewrite);
-      if (refusal !== undefined) {
-        setup.report.fail(refusal);
-        return;
-      }
-      await ctx.use(restoreText(setup, file, next, `removed ${NAME} [otel]`));
-    }
-    await ctx.use(step(system.removePath(priorFile(setup))));
+    const { system, paths, report } = setup;
+    const saved = await ctx.use(savedBlocks(setup, BLOCKS));
+    const standard = configIn(path.join(paths.home, CODEX_FOLDER));
+    const files = [...new Set([configFile(setup), standard, ...saved.keys()])];
+    const legacyFile = path.join(paths.base, LEGACY_FILE);
+    const legacy = valueOf(system.readText(legacyFile));
+    const unsaved = files.filter(
+      (file) => saved.get(file) === undefined && hasBlock(valueOf(system.readText(file)) ?? ''),
+    );
+    const heir = unsaved.length === 1 ? unsaved[0] : undefined;
+    const clean = await ctx.use(
+      removeBlocks(setup, {
+        name: NAME,
+        what: `removed ${NAME} [otel]`,
+        section: BLOCKS,
+        owned: OTEL_OWNED,
+        files,
+        hasBlock,
+        without: (text, file) => {
+          const prior = trimmed(saved.get(file) ?? (file === heir ? legacy : undefined) ?? '');
+          return prior === '' ? withoutOtel(text) : `${withoutOtel(text)}\n\n${prior}`;
+        },
+      }),
+    );
+    if (legacy === undefined || !clean) return;
+    if (heir === undefined) report.fail(`${NAME} (${legacyFile} ${UNKNOWN_HOME})`);
+    else await ctx.use(step(system.removePath(legacyFile)));
   });
 }
 
