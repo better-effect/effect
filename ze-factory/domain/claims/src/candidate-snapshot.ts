@@ -175,7 +175,7 @@ export function snapshotDetails(
     comments: () => op('snapshot-comments')(async () => Promise.resolve(commentsOf(s))),
     checksDone: (sha) =>
       op('snapshot-checks-done')(async (ctx) => {
-        if (pull === undefined || sha !== pull.headSha) return false;
+        if (pull?.headSha !== sha) return false;
         return hasNoChecks(s) ? ctx.use(isGraceOver(sha)) : checksAreDone(pull);
       }),
     blockers: () => op('snapshot-blockers')(async () => Promise.resolve(s.blockers)),
