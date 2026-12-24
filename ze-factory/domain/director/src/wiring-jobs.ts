@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -39,16 +40,23 @@ function keepRoom(
   });
 }
 
+export function isSamePath(one: string, other: string): boolean {
+  return resolve(one) === resolve(other);
+}
+
 function clearRoom(
   c: WiringContext,
   input: { readonly slot: string; readonly path: string; readonly runID: string },
 ): Op<void, StateError> {
-  const { slot, path, runID } = input;
+  const { slot, runID } = input;
+  const place = input.path;
   return op<{ errors: StateError }>('wiring-job-room')(async (ctx) => {
     const trees = await ctx.use(attemptGit(c.git.worktrees()));
-    if (trees.ok && !trees.value.some((tree) => tree.path === path)) return;
-    const room = await ctx.use(removeRoom(c.git, c.lock, path, { runID, instance: instanceOf(c) }));
-    if (room.kind === 'kept') keepRoom(c, { slot, path, reason: room.reason });
+    if (trees.ok && !trees.value.some((tree) => isSamePath(tree.path, place))) return;
+    const room = await ctx.use(
+      removeRoom(c.git, c.lock, place, { runID, instance: instanceOf(c) }),
+    );
+    if (room.kind === 'kept') keepRoom(c, { slot, path: place, reason: room.reason });
   });
 }
 
