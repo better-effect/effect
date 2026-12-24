@@ -15,6 +15,8 @@ const DECODE = 'src/decode.ts';
 const ROUTE = 'src/route.ts';
 const DERIVED =
   'op<{ errors: ErrorOf<ReturnType<typeof decode>>; deps: Deps<ReturnType<typeof decode>> }>';
+const WAITS_ON_DECODE =
+  'The spec of this op waits on a callee that is not an op yet: `decode`. Fix: Run `better-effect check --fix` again; a callee that this report still names after that run never becomes an op, so write it as an `op` by hand and give a callback parameter its `Op` type; see `#generators`';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 const EFFECT = "import { Effect } from 'effect';";
@@ -97,8 +99,7 @@ describe('a codemod run over a caller that waits on a callee', () => {
       expect(rows.map((row) => row.file)).toStrictEqual([ROUTE]);
       expect(second.residual).toStrictEqual(first.residual);
       expect([second.decode, second.route]).toStrictEqual([first.decode, first.route]);
-      expect(rows[0]?.message).toContain('`decode`');
-      expect(rows[0]?.message).toContain('never becomes an op');
+      expect(rows[0]?.message).toBe(WAITS_ON_DECODE);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -111,9 +112,7 @@ describe('a codemod run over a caller that waits on a callee', () => {
       expect(rows.map((row) => row.file)).toStrictEqual([ROUTE]);
       expect(second.residual).toStrictEqual(first.residual);
       expect([second.decode, second.route]).toStrictEqual([first.decode, first.route]);
-      expect(rows[0]?.message).toContain('`decode`');
-      expect(rows[0]?.message).toContain('never becomes an op');
-      expect(rows[0]?.message).toContain('`Op` type');
+      expect(rows[0]?.message).toBe(WAITS_ON_DECODE);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
