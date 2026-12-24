@@ -43,26 +43,6 @@ const CLOSING_SLASH = `<${TRIVIA}\\/(?![*/])`;
 const SELF_CLOSING_SLASH = `(?<!\\*)\\/(?![*/])${TRIVIA}>`;
 const MAY_HOLD_JSX = Object.freeze(new RegExp(`${CLOSING_SLASH}|${SELF_CLOSING_SLASH}`, 'u'));
 
-function templateEnd(text: string, from: number, open: Opening[]): number | undefined {
-  const chunk = new RegExp(TEMPLATE_CHUNK, 'uy');
-  chunk.lastIndex = from;
-  const found = chunk.exec(text);
-  if (found === null) return undefined;
-  if (found.groups?.['end'] === '${') open.push('substitution');
-  return chunk.lastIndex;
-}
-
-function afterMark(text: string, at: number, open: Opening[]): number | undefined {
-  const mark = text.charAt(at);
-  const next = at + 1;
-  if (mark === '{') {
-    open.push('block');
-    return next;
-  }
-  if (mark === '}' && open.pop() !== 'substitution') return next;
-  return templateEnd(text, next, open);
-}
-
 interface Reading {
   readonly text: string;
   readonly open: Opening[];
@@ -100,6 +80,31 @@ function passedToken(reading: Reading, found: RegExpExecArray): Step | undefined
   if (word !== undefined) return { end, context: passedWord(context, word) };
   if (sign !== undefined) return { end, context: passedSign(context, sign) };
   return { end, context: passedValue(context) };
+}
+
+function templateEnd(text: string, from: number, open: Opening[]): number | undefined {
+  const chunk = new RegExp(TEMPLATE_CHUNK, 'uy');
+  chunk.lastIndex = from;
+  const found = chunk.exec(text);
+  if (found === null) return undefined;
+  if (found.groups?.['end'] === '${') open.push('substitution');
+  return chunk.lastIndex;
+}
+
+function afterMark(text: string, at: number, open: Opening[]): number | undefined {
+  const mark = text.charAt(at);
+  const next = at + 1;
+  if (mark === '{') {
+    open.push('block');
+    return next;
+  }
+  if (mark === '}' && open.pop() !== 'substitution') return next;
+  return templateEnd(text, next, open);
+}
+
+export function endsInLineComment(text: string): boolean {
+  const last = commentsIn(text).comments.at(-1);
+  return last !== undefined && last.startsWith('//') && text.endsWith(last);
 }
 
 export function commentsIn(text: string): ReadComments {
