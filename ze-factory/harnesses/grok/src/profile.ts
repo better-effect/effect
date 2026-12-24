@@ -9,15 +9,16 @@ import type {
   ProfilePrepareInput,
 } from '@better-effect/zf-harness-contract';
 import {
+  definitionsOf,
   extrasBlock,
   extrasOf,
-  isExtrasTable,
+  isUnder,
   joinedParts,
-  linesOf,
   notIsolated,
   parseLine,
   step,
   readMarked,
+  tomlText,
   withoutExtras,
 } from '@better-effect/zf-harness-contract/otel';
 import type { SetupError } from '@better-effect/zf-harness-contract/otel';
@@ -28,8 +29,9 @@ import { GROK_AUTH_VARIABLE, GROK_HOME_VARIABLE, grokAuthFileOf } from './home.t
 
 export const GROK_PROFILE_NOTICE =
   'Grok starts in a profile home that the director owns. Nothing of your ~/.grok loads except the login, which the profile points at. Grok reads ~/.agents/skills and the plugins that ~/.claude/settings.json enables in every home, so the start of the director lists them once and turns each one off in the profile. One that you add later loads until the next start of the director. It still loads the permission rules of the ~/.claude settings files, and the skills and the config of the repo.';
-const OWN_TABLE = 'config.toml of the profile has its own [skills] or [plugins] table';
-const SAFE_TEXT: Readonly<RegExp> = Object.freeze(/^[^\p{Cc}"\\]+$/u);
+const OWN_TABLE = 'config.toml of the profile has its own skills or plugins settings';
+const EXTRA_KEYS: readonly string[] = Object.freeze(['skills.ignore', 'plugins.disabled']);
+const EXTRA_TABLES: readonly string[] = Object.freeze(['skills', 'plugins']);
 
 export interface GrokExtras {
   readonly skillFolders: readonly string[];
@@ -67,17 +69,16 @@ export function grokExtrasOf(stdout: string, userHome: string): GrokListed | und
   const root = path.join(userHome, '.agents', 'skills');
   const folders = rowsOf(report, 'skills').flatMap((row) => skillFolder(row, root));
   const names = rowsOf(report, 'plugins').flatMap(pluginName);
-  const safe = (items: readonly string[]) => items.filter((item) => SAFE_TEXT.test(item));
-  const kept = { folders: safe(folders), names: safe(names) };
+  const named = names.filter((name) => name !== '');
   return {
-    skillFolders: [...new Set([root, ...kept.folders])].toSorted(),
-    plugins: [...new Set(kept.names)].toSorted(),
-    dropped: folders.length + names.length - kept.folders.length - kept.names.length,
+    skillFolders: [...new Set([root, ...folders])].toSorted(),
+    plugins: [...new Set(named)].toSorted(),
+    dropped: names.length - named.length,
   };
 }
 
 function listText(items: readonly string[]): string {
-  return `[${items.map((item) => `"${item}"`).join(', ')}]`;
+  return `[${items.map(tomlText).join(', ')}]`;
 }
 
 export function grokConfigText(rest: string, extras: GrokExtras): string {
@@ -97,8 +98,19 @@ function listedExtras(host: ProfileHost): Op<GrokListed | undefined> {
   });
 }
 
-function hasOwnTable(rest: string): boolean {
-  return linesOf(rest).some(isExtrasTable);
+function ownTable(table: readonly string[]): boolean {
+  return definitionsOf(table.join('\n')).every(({ kind, path: name }) =>
+    (kind === 'key' ? EXTRA_KEYS : EXTRA_TABLES).includes(name),
+  );
+}
+
+function hasOwnExtras(rest: string): boolean {
+  return definitionsOf(rest).some(
+    ({ kind, scope, path: name }) =>
+      EXTRA_TABLES.includes(name) ||
+      EXTRA_KEYS.some((key) => isUnder(name, key)) ||
+      (kind === 'key' && scope === '' && EXTRA_TABLES.some((table) => isUnder(name, table))),
+  );
 }
 
 function prepare(
@@ -109,16 +121,18 @@ function prepare(
     const { system, env } = input.setup;
     const file = path.join(env[GROK_HOME_VARIABLE] ?? '', 'config.toml');
     const before = await ctx.use(step(readMarked(system, file)));
-    const rest = withoutExtras(before);
-    if (hasOwnTable(rest)) return OWN_TABLE;
+    const rest = withoutExtras(before, ownTable);
+    if (hasOwnExtras(rest)) return OWN_TABLE;
     const open = joinedParts([rest]);
     if (open !== before) await ctx.use(step(system.writeText(file, open)));
     const extras = await ctx.use(listedExtras(host));
     const after = await ctx.use(step(readMarked(system, file)));
-    const kept = withoutExtras(after);
-    if (hasOwnTable(kept)) return OWN_TABLE;
+    const kept = withoutExtras(after, ownTable);
+    if (hasOwnExtras(kept)) return OWN_TABLE;
     const next =
-      extras === undefined ? joinedParts([kept, extrasOf(before)]) : grokConfigText(kept, extras);
+      extras === undefined
+        ? joinedParts([kept, extrasOf(before, ownTable)])
+        : grokConfigText(kept, extras);
     if (next !== after) await ctx.use(step(system.writeText(file, next)));
     return extras === undefined
       ? 'grok inspect gave no list of skills and plugins'

@@ -5,6 +5,7 @@ import type { ExecInput } from '@better-effect/zf-ports';
 import { beforeProfile, NO_BARE, noEnv, outputOf, pluginOf } from '../src/index.ts';
 import type { HarnessFactory, HarnessHost } from '../src/index.ts';
 import {
+  definitionsOf,
   EXTRAS_END,
   EXTRAS_START,
   extrasOf,
@@ -13,6 +14,7 @@ import {
   notIsolated,
   readMarked,
   SetupError,
+  tomlText,
   withoutExtras,
 } from '../src/otel/index.ts';
 import { fakeHarnesses, memorySystem } from '../src/testkit/index.ts';
@@ -75,7 +77,7 @@ function rig(profiled: boolean) {
   return { calls, host, factory };
 }
 
-describe('harness profile before it exists: unit tests generated from this BDD description: Given a harness whose profile folder is not made yet, When a dry run probes it, Then each program runs with no profile home while the plugin still names the profile (HPB-01), a login store that is not there is no login and runs no program (HPB-02), a harness with no profile has no login store (HPB-03), the helpers of the marked block name a lost line, a line in another table and the count of the dropped items (HPB-04), a marker with no partner is named (HPB-05), the removal of a block knows each marker that the check knows and keeps a table that a harness put into the block (HPB-06), and a config that is there but cannot be read is a failure while a missing one is empty (HPB-07)', () => {
+describe('harness profile before it exists: unit tests generated from this BDD description: Given a harness whose profile folder is not made yet, When a dry run probes it, Then each program runs with no profile home while the plugin still names the profile (HPB-01), a login store that is not there is no login and runs no program (HPB-02), a harness with no profile has no login store (HPB-03), the helpers of the marked block name a lost line, a line in another table and the count of the dropped items (HPB-04), a marker with no partner is named (HPB-05), the removal of a block knows each marker that the check knows and keeps a table that a harness put into the block (HPB-06), and a config that is there but cannot be read is a failure while a missing one is empty (HPB-07), and each TOML line gives its full path and each text is escaped (HPB-08)', () => {
   it('[HPB-01] the probes run outside the folder and the plugin still has the profile home (valid)', async () => {
     const { calls, host, factory } = rig(true);
     const asked: string[] = [];
@@ -141,16 +143,17 @@ describe('harness profile before it exists: unit tests generated from this BDD d
 
   it('[HPB-06] the removal knows each marker that the check knows and keeps a foreign table (valid, exceptional)', () => {
     const own = ['[skills]', 'ignore = []'];
+    const isSkills = ([head]: readonly string[]) => head === '[skills]';
     const trust = ['[projects."/x"]', 'trust_level = "trusted"'];
     for (const tail of ['', ' ', '\t', '\r', ' (note)']) {
       const text = [`${EXTRAS_START}${tail}`, ...own, `${EXTRAS_END}${tail}`, ...trust].join('\n');
       expect(markerProblem(text)).toBeUndefined();
-      expect(withoutExtras(text)).toBe(trust.join('\n'));
-      expect(extrasOf(text)).toBe([EXTRAS_START, ...own, EXTRAS_END].join('\n'));
+      expect(withoutExtras(text, isSkills)).toBe(trust.join('\n'));
+      expect(extrasOf(text, isSkills)).toBe([EXTRAS_START, ...own, EXTRAS_END].join('\n'));
     }
     const inside = [EXTRAS_START, ...own, ...trust, EXTRAS_END].join('\n');
-    expect(withoutExtras(inside)).toBe(trust.join('\n'));
-    expect(extrasOf('a = 1')).toBe('');
+    expect(withoutExtras(inside, isSkills)).toBe(trust.join('\n'));
+    expect(extrasOf('a = 1', isSkills)).toBe('');
   });
 
   it('[HPB-07] a missing config is empty, and each other read problem is a failure (valid, invalid, exceptional)', () => {
@@ -162,5 +165,18 @@ describe('harness profile before it exists: unit tests generated from this BDD d
     expect(readMarked(system, '/folder').kind).toBe('failure');
     expect(readMarked({ ...system, readText: () => denied }, '/a')).toStrictEqual(denied);
     expect(readMarked({ ...system, fileState: () => denied }, '/none')).toStrictEqual(denied);
+  });
+
+  it('[HPB-08] a line gives its full path, and a text with hostile characters is escaped (valid, invalid, exceptional)', () => {
+    const text = '# a = 1\nx . "y" = 1\n\n[ t ] # note\nk = 2\n[[l.m]]\nno key\n';
+    expect(definitionsOf(text)).toStrictEqual([
+      { kind: 'key', scope: '', path: 'x.y' },
+      { kind: 'table', scope: 't', path: 't' },
+      { kind: 'key', scope: 't', path: 't.k' },
+      { kind: 'list', scope: 'l.m', path: 'l.m' },
+    ]);
+    expect(definitionsOf('')).toStrictEqual([]);
+    expect(tomlText('/a b')).toBe('"/a b"');
+    expect(tomlText('a"b\\c\n\u007F')).toBe(String.raw`"a\"b\\c\n\u007F"`);
   });
 });

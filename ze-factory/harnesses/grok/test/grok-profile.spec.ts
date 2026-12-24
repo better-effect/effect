@@ -31,12 +31,13 @@ const REPORT = JSON.stringify({
     { name: 'sleeping', scope: 'user', enabled: false },
     { name: 'team', scope: 'project', enabled: true },
     { name: 'a"b', scope: 'user', enabled: true },
+    { scope: 'user', enabled: true },
   ],
 });
 const EXTRAS = {
-  dropped: 2,
-  skillFolders: [ROOT, `${ROOT}/pack/one`, `${ROOT}/tdd`],
-  plugins: ['mine'],
+  dropped: 1,
+  skillFolders: [ROOT, `${ROOT}/a"b`, `${ROOT}/pack/one`, `${ROOT}/tdd`],
+  plugins: ['a"b', 'mine'],
 };
 
 function rig(output: Partial<ExecOutput> = {}, env: HarnessHost['env'] = {}) {
@@ -62,7 +63,7 @@ async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, str
   return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
 }
 
-describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, leaves what belongs to the repo and names dropped hostile names as an isolation that is not complete (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), sessions are found in the profile and in the home of the person (GKP-07), and the kept test sees a removed or changed telemetry line (GKP-08), and a block with no closing marker leaves the file as it is (GKP-09), and a failed listing keeps the earlier list and a table that Grok put into the block (GKP-10), and a root key that Grok put into the telemetry block stays (GKP-11)', () => {
+describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, leaves what belongs to the repo and names an item with no name as an isolation that is not complete (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), sessions are found in the profile and in the home of the person (GKP-07), and the kept test sees a removed or changed telemetry line (GKP-08), and a block with no closing marker leaves the file as it is (GKP-09), and a failed listing keeps the earlier list and a table that Grok put into the block (GKP-10), and a root key that Grok put into the telemetry block stays (GKP-11), an own dotted, inline or bracket definition of skills or plugins leaves the file as it is (GKP-12), a subtable that Grok put into the block stays (GKP-13), and each path is escaped (GKP-14)', () => {
   it('[GKP-01] a start in the profile has the home variable and the pointer to the login, and no key (valid)', () => {
     const { plugin, calls } = rig();
     expect(plugin.session.startEnv('m')).toStrictEqual({
@@ -93,12 +94,14 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     }
     const { plugin, calls } = rig({ stdout: REPORT });
     const { problem, text } = await prepared(plugin, { [CONFIG]: '[marketplace]\na = true\n' });
-    expect(problem).toContain('the isolation is not complete: 2 listed items');
+    expect(problem).toContain('the isolation is not complete: 1 listed items');
     const clean = await prepared(rig({ stdout: '{"skills":[],"plugins":[]}' }).plugin, {});
     expect(clean.problem).toBeUndefined();
     expect(text).toBe(grokConfigText('[marketplace]\na = true', EXTRAS));
-    expect(text).toContain(`ignore = ["${ROOT}", "${ROOT}/pack/one", "${ROOT}/tdd"]`);
-    expect(text).toContain('disabled = ["mine"]');
+    expect(text).toContain(
+      `ignore = ["${ROOT}", "${ROOT}/a\\"b", "${ROOT}/pack/one", "${ROOT}/tdd"]`,
+    );
+    expect(text).toContain(String.raw`disabled = ["a\"b", "mine"]`);
     expect(calls.map((call) => call.args)).toStrictEqual([['inspect', '--json']]);
     expect(calls[0]?.env?.['GROK_HOME']).toBe(FOLDER);
   });
@@ -120,7 +123,7 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     const { plugin, calls } = rig({ stdout: REPORT });
     const refused = await prepared(plugin, { [CONFIG]: own });
     expect(refused.text).toBe(own);
-    expect(refused.problem).toContain('its own [skills] or [plugins] table');
+    expect(refused.problem).toContain('its own skills or plugins settings');
     expect(calls).toStrictEqual([]);
   });
 
@@ -192,5 +195,40 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     const written = `${GROK_BLOCK.replace(end, `${keys}\n${end}`)}\n\n[ui]\na = 1`;
     expect(withGrokBlock(written)).toBe(`${GROK_BLOCK}\n\n${keys}\n\n[ui]\na = 1`);
     expect(withoutGrokBlock(GROK_BLOCK)).toBe('');
+  });
+
+  it('[GKP-12] an own definition of skills or plugins leaves the file as it is (invalid)', async () => {
+    const clashes = [
+      'skills.ignore = ["/custom"]',
+      'plugins = {}',
+      '"plugins" . paths = []',
+      '[skills] # mine\npaths = []',
+      '[plugins.disabled]\na = 1',
+    ];
+    for (const own of clashes) {
+      const { plugin, calls } = rig({ stdout: REPORT });
+      const { problem, text } = await prepared(plugin, { [CONFIG]: own });
+      expect(problem).toContain('its own skills or plugins settings');
+      expect(text).toBe(own);
+      expect(calls).toStrictEqual([]);
+    }
+  });
+
+  it('[GKP-13] a subtable in the block stays, and a key that Grok added to a table of the block stops the rewrite (exceptional)', async () => {
+    const mine = '[plugins.example]\na = 1';
+    const first = grokConfigText('', EXTRAS);
+    const written = first.replace(EXTRAS_END, `${mine}\n${EXTRAS_END}`);
+    const kept = await prepared(rig({ stdout: REPORT }).plugin, { [CONFIG]: written });
+    expect(kept.text).toBe(grokConfigText(mine, EXTRAS));
+    const added = first.replace(EXTRAS_END, `paths = []\n${EXTRAS_END}`);
+    const refused = await prepared(rig({ stdout: REPORT }).plugin, { [CONFIG]: added });
+    expect(refused.problem).toContain('its own skills or plugins settings');
+    expect(refused.text).toBe(added);
+  });
+
+  it('[GKP-14] a home path with a quote and a backslash is escaped (exceptional)', () => {
+    const extras = grokExtrasOf('{"skills":[],"plugins":[]}', '/a"b\\c');
+    if (extras === undefined) return unreachable('the listing is empty');
+    expect(grokConfigText('', extras)).toContain(String.raw`ignore = ["/a\"b\\c/.agents/skills"]`);
   });
 });

@@ -11,7 +11,6 @@ const MARKER: Readonly<RegExp> = Object.freeze(
   /^# (>>>|<<<) ((?:agent-director|better-effect) .*?)(?: \([^)]*\))?\s*$/su,
 );
 const TABLE_HEAD: Readonly<RegExp> = Object.freeze(/^\s*\[/u);
-const EXTRAS_TABLE: Readonly<RegExp> = Object.freeze(/^\s*\[+\s*(?:skills|plugins)\s*[\].]/u);
 
 interface Marker {
   readonly opens: boolean;
@@ -20,6 +19,10 @@ interface Marker {
 export interface BlockSplit {
   readonly inside: readonly string[];
   readonly outside: readonly string[];
+}
+
+export function isTableHead(line: string): boolean {
+  return TABLE_HEAD.test(line);
 }
 
 function markerOf(line: string): Marker | undefined {
@@ -34,25 +37,28 @@ export function hasBlockStart(text: string, name: string): boolean {
   });
 }
 
-export function splitBlock(
-  text: string,
-  name: string,
-  ownTable: (line: string) => boolean,
-): BlockSplit {
+export type OwnTable = (table: readonly string[]) => boolean;
+
+export function splitBlock(text: string, name: string, ownTable: OwnTable): BlockSplit {
   const inside: string[] = [];
   const outside: string[] = [];
-  let mine = false;
+  let table: string[] = [];
   let inBlock = false;
+  const flush = (): void => {
+    if (table.length > 0) (ownTable(table) ? inside : outside).push(...table);
+    table = [];
+  };
   for (const line of linesOf(text)) {
     const marker = markerOf(line);
     if (marker?.name === name) {
+      flush();
       inBlock = marker.opens;
-      mine = marker.opens;
-      continue;
-    }
-    if (inBlock && TABLE_HEAD.test(line)) mine = ownTable(line);
-    (mine ? inside : outside).push(line);
+    } else if (inBlock) {
+      if (isTableHead(line)) flush();
+      table.push(line);
+    } else outside.push(line);
   }
+  flush();
   return { inside, outside };
 }
 
@@ -82,16 +88,12 @@ export function readMarked(system: SetupSystem, file: string): Answer<string> {
   return problem === undefined ? read : refused(`${problem}. Correct the marker lines`);
 }
 
-export function isExtrasTable(line: string): boolean {
-  return EXTRAS_TABLE.test(line);
+export function withoutExtras(text: string, ownTable: OwnTable): string {
+  return splitBlock(text, EXTRAS_NAME, ownTable).outside.join('\n').trimEnd();
 }
 
-export function withoutExtras(text: string): string {
-  return splitBlock(text, EXTRAS_NAME, isExtrasTable).outside.join('\n').trimEnd();
-}
-
-export function extrasOf(text: string): string {
-  return extrasBlock(splitBlock(text, EXTRAS_NAME, isExtrasTable).inside);
+export function extrasOf(text: string, ownTable: OwnTable): string {
+  return extrasBlock(splitBlock(text, EXTRAS_NAME, ownTable).inside);
 }
 
 export function extrasBlock(lines: readonly string[]): string {

@@ -14,11 +14,19 @@ import {
   writeIfChanged,
 } from '@better-effect/zf-harness-contract/otel';
 import type { OtelSetup, OtelTarget, SetupError } from '@better-effect/zf-harness-contract/otel';
-import { CODEX_BLOCK, hasBlock, otelOnly, otelTableCount, withoutOtel } from './setup-codex.ts';
+import {
+  CODEX_BLOCK,
+  hasBlock,
+  hasOtelKey,
+  otelOnly,
+  otelTableCount,
+  withoutOtel,
+} from './setup-codex.ts';
 import { CODEX_BINARY } from '../binary.ts';
 
 const NAME = 'Codex';
 const PRIOR_FILE = 'prior-codex-otel.toml';
+const OWN_KEY = 'has an own otel key above the first table: move it into an [otel] table';
 
 function configFile(setup: OtelSetup): string {
   const folder = setup.env['CODEX_HOME'] ?? path.join(setup.paths.home, '.codex');
@@ -39,7 +47,9 @@ function check(setup: OtelSetup): Op<void, SetupError> {
     await yieldNow();
     const text = valueOf(setup.system.readText(file)) ?? '';
     const tables = otelTableCount(text);
-    if (hasBlock(text) && tables === 1) setup.report.pass(`${NAME} (${file}, one [otel] table)`);
+    if (hasOtelKey(text)) setup.report.fail(`${NAME} (${file} ${OWN_KEY})`);
+    else if (hasBlock(text) && tables === 1)
+      setup.report.pass(`${NAME} (${file}, one [otel] table)`);
     else
       setup.report.fail(`${NAME} (${file}: our block missing or ${String(tables)} [otel] tables)`);
   });
@@ -50,6 +60,10 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
     const { system } = setup;
     const file = configFile(setup);
     const current = valueOf(system.readText(file));
+    if (hasOtelKey(current ?? '')) {
+      setup.report.fail(`${NAME} (${file} ${OWN_KEY})`);
+      return;
+    }
     if (
       current !== undefined &&
       !fileIs(system.fileState(priorFile(setup)), 'file') &&

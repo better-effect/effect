@@ -21,13 +21,16 @@ export {
   hasBlockStart,
   holdsBlock,
   joinedParts,
-  isExtrasTable,
+  isTableHead,
   markerProblem,
   readMarked,
   splitBlock,
   notIsolated,
   withoutExtras,
 } from './marked-block.ts';
+export type { OwnTable } from './marked-block.ts';
+export { definitionsOf, isUnder, tomlText } from './toml-lines.ts';
+export type { TomlDefinition } from './toml-lines.ts';
 export {
   fileIs,
   hasTool,

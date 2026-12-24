@@ -41,8 +41,12 @@ function foreignKeys(inside: readonly string[]): readonly string[] {
     : inside.slice(at).filter((line) => !own(line));
 }
 
+function ownTelemetry([head = '']: readonly string[]): boolean {
+  return !TABLE_HEAD.test(head) || TELEMETRY_TABLE.test(head);
+}
+
 function outsideBlock(text: string): readonly string[] {
-  const { inside, outside } = splitBlock(text, BLOCK_NAME, (line) => TELEMETRY_TABLE.test(line));
+  const { inside, outside } = splitBlock(text, BLOCK_NAME, ownTelemetry);
   return [...foreignKeys(inside), ...outside];
 }
 
