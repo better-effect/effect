@@ -101,8 +101,6 @@ export const proposal: Stage = (a, held) =>
     if (a.r.from !== 'result') return GO;
     const { run } = held;
     const change = result.change;
-    const issue = reviewProblem(order, result);
-    if (issue !== undefined) return ctx.use(retry(a, held, issue));
     if (!order.workflow) return change ? stop('patch-without-workflow') : GO;
     const coding = codeStage(order.state);
     const work = run.worktree;

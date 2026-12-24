@@ -11,6 +11,7 @@ import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
 import { disputePatch } from './finish-dispute-patch.ts';
 import { gates } from './finish-gate-stage.ts';
 import { releaseClaim } from './finish-release.ts';
+import { capEnding, capReached, resultRules } from './finish-rules.ts';
 import { GO } from './finish-stage.ts';
 import { ownerWait, ownerWaitOfCause } from './finish-owner-wait.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
@@ -116,26 +117,10 @@ const sessionPush: Stage = (a, held) =>
     };
   });
 
-function capEnding(): Step {
-  return {
-    kind: 'ending',
-    ending: endingOf({
-      outcome: 'stopped',
-      releaseReason: 'stopped',
-      cause: PR_CAP_CAUSE,
-      keepWorktree: true,
-    }),
-  };
-}
-
 const prCap: Stage = (a, held) =>
-  op<{ errors: StateError }>('finish-pr-cap')(async () => {
-    const { caps, counters } = a.d.state.get();
-    const opensAt = a.result.effects.findIndex((effect) => effect.kind === 'open-pr');
-    const waiting = opensAt >= 0 && opensAt >= held.run.effectsDone;
-    const reached = caps.maxPrs !== null && counters.prsOpened >= caps.maxPrs;
-    return Promise.resolve(waiting && reached ? capEnding() : GO);
-  });
+  op<{ errors: StateError }>('finish-pr-cap')(async () =>
+    Promise.resolve(capReached(a, held) ? capEnding() : GO),
+  );
 
 function effectDeps(a: ActInput, held: Held): EffectDeps {
   const { d } = a;
@@ -275,6 +260,7 @@ const effects: Stage = (a, held) =>
   });
 
 const STAGES: readonly (readonly [string, Stage])[] = Object.freeze([
+  Object.freeze(['rules', resultRules] as const),
   Object.freeze(['ownership', ownership] as const),
   Object.freeze(['session-push', sessionPush] as const),
   Object.freeze(['pr-cap', prCap] as const),

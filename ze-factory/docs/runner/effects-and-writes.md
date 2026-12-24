@@ -40,6 +40,10 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 - A check whose read fails counts as a check that failed. Before a claim, the line is a rejected candidate: take the next line of the pick list. During a step, stop the step, and follow the recovery of the class of the read.
 
+## Rules that need no network come first
+
+- After the intake and before the first read of the tracker or the remote, the finish checks the rules that need only the result and the work order: the workflow, the stage, the target of the swap and the `verification` text (`resultRules` in `ze-factory/domain/director/src/finish-rules.ts`). A refusal here sends the follow-up at once and makes no call. A PR cap that is reached keeps its own end.
+
 ## Ownership before each write
 
 - A run that holds a claim on an item needs its ownership before each effect of its result file. The runner checks it before each effect, with `ownershipGate` in `ze-factory/domain/effects/src/effect-own.ts`. It checks it again when a write fails and its retries are used up. The trace note is the one write with no check: it changes no ownership.
