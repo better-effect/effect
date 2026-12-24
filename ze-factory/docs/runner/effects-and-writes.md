@@ -270,7 +270,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The stage label of an issue is the authority of the stage label of its PR. The PR holds a copy.
 - After `swap-state-label` and after `open-pr`, the runner copies the stage label. The code is `ze-factory/domain/effects/src/effect-follow.ts` and `ze-factory/domain/process-rules/src/stage-copy.ts`.
 - After a swap, the target is the PR of the run: its pull number, or else the open PR of the branch `issue-<n>`. After `open-pr`, the target is the new PR.
-- The runner reads the issue and the PR. It copies only when the PR is open and line 1 of its body is `Closes #<n>`.
+- The runner reads the issue and the PR. It copies only when the PR is open and its body names the issue with a line `Closes #<n>` (the rule of `ze-factory/docs/runner/claims.md`).
 - It adds the stage label of the issue to the PR. It removes each other stage label from the PR. It keeps each label that is no stage label.
 - An issue with no stage label gives a PR with no stage label: the copy removes each stage label of the PR and adds none. An issue with two stage labels gives no copy.
 - The copy is no effect. A model never lists it. The ledger has no line for it. The runner does it after the `done` line of the effect.
@@ -281,7 +281,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The rebuild repairs at most 5 PRs in one pass.
 - The rebuild runs in a pass that has a free slot and no hold. A pass that made a new claim repairs at most 1 PR, with a limit of 5 seconds (`STAGE_BUSY_CAP` and `STAGE_BUSY_LIMIT_MS`). A runner with enough work claims in nearly every pass. A rule that skipped each pass with a claim let a PR keep a wrong or missing stage label for days: a live run showed 21 of 43 open PRs with no stage label. A pass with no claim repairs up to 5. A pass with no free slot reads no board, so it repairs nothing.
 - The rebuild covers the PRs whose issue is open and on the board page.
-- A PR of any author whose first line is `Closes #<n>` gets the label, and it loses its stage labels when the issue has none.
+- A PR of any author whose body names the issue with a line `Closes #<n>` gets the label, and it loses its stage labels when the issue has none.
 - The rebuild stops at its first failed write. A PR whose repair failed waits and is tried again: the wait is 10 minutes after the first failure, doubles with each failure and stops at 6 hours. A change of its `updated_at` makes a new key, so the PR is tried at once. The whole pass has a limit of 30 seconds. On the limit, or on a thrown error, the runner logs `stage-rebuild-timeout` or `stage-rebuild-failed` and returns. The result of the claim pass never changes.
 - The limit can cut a write of the labels of one PR in the middle, so the PR holds both its old and its new stage label. The next pass repairs it. A cut marks no key as seen and counts no failure. The next pass reads the labels of the PR again, and it removes the old label that is left. `ze-factory/domain/claims/test/stage-rebuild-busy.spec.ts` proves this in the test ADSR-20.
 - The first ticks after a start set the label on each open PR that has none.
