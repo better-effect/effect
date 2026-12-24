@@ -153,7 +153,7 @@ describe('behaviour-coverage targets', () => {
     '[BC-28] a package with rows and no API report ends the run with exit 2 and the path for %s',
     async (_name, target, packageName) => {
       const root = touchedTree(target);
-      rmSync(path.join(root, reportFile(packageName)));
+      rmSync(path.join(root, reportFile(packageName)), { force: true });
       const result = await run(root);
       expect(result.code).toBe(2);
       expect(result.text).toContain(reportFile(packageName));
