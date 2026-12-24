@@ -5,6 +5,8 @@ import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 import { ExecError, NO_DENIED, withoutDenied } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment } from '@better-effect/zf-model';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
+import type { CpuTimeOf } from './cpu-time.ts';
+import { endsInHang } from './hang-check.ts';
 import { descendantsOf, parseProcesses, treeSnapshot, verifiedTargets } from './process-tree.ts';
 import type { ProcessEntry } from './process-tree.ts';
 
@@ -22,6 +24,7 @@ export interface ExecHost {
   readonly signalGroup: (pid: number, signal: NodeJS.Signals | 0) => 'sent' | 'gone';
   readonly signalPid: (pid: number, signal: NodeJS.Signals | 0) => 'sent' | 'gone';
   readonly processesOf: () => string | undefined;
+  readonly cpuTimeOf?: CpuTimeOf;
   readonly ownPid: number;
   readonly groups: LiveGroups;
   readonly pause: (ms: number) => void;
@@ -296,7 +299,8 @@ async function pollStop(running: Running, flag: { readonly aborted: boolean }): 
 
 function readTree(running: Running): string | undefined {
   const pid = running.child.pid;
-  return pid === undefined ? undefined : treeSnapshot(running.host.processesOf(), pid);
+  if (pid === undefined) return undefined;
+  return treeSnapshot(running.host.processesOf(), pid, running.host.cpuTimeOf);
 }
 
 function isDone(running: Running): boolean {
@@ -304,20 +308,14 @@ function isDone(running: Running): boolean {
 }
 
 async function pollHang(running: Running, checkMs: number): Promise<void> {
-  const polls = Math.max(1, Math.ceil(checkMs / STOP_POLL_MS));
-  let seen = readTree(running);
-  while (!isDone(running)) {
-    for (let poll = 0; poll < polls && !isDone(running); poll += 1) {
-      await DEFAULT_CLOCK.sleep(STOP_POLL_MS);
-    }
-    if (isDone(running)) return;
-    const now = readTree(running);
-    if (now !== undefined && now === seen) {
-      stop(running, hangFailure(running.input, checkMs));
-      return;
-    }
-    seen = now;
-  }
+  const hung = await endsInHang({
+    checkMs,
+    pollMs: STOP_POLL_MS,
+    read: () => readTree(running),
+    isDone: () => isDone(running),
+    sleep: async (ms) => DEFAULT_CLOCK.sleep(ms),
+  });
+  if (hung) stop(running, hangFailure(running.input, checkMs));
 }
 
 export async function runChild(
