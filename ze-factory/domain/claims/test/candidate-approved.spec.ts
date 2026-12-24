@@ -1,9 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
+import { map } from '@better-effect/core';
 import { panic } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { APPROVED_HINT, UNMOVED_HINT } from '@better-effect/tools-pick';
 import type { Pick } from '@better-effect/tools-pick';
-import { checkLine } from '../src/candidate-check.ts';
+import { checkLine, NO_CHECKS_WHY } from '../src/candidate-check.ts';
 import type { CheckInput, LineCheck } from '../src/candidate-check.ts';
+import { claimForFreeSlots } from '../src/candidates.ts';
 import { cheapSkip } from '../src/candidate-order.ts';
 import { vendorPolicyOf } from '@better-effect/zf-eligibility';
 import type { ModelsPolicy } from '@better-effect/zf-eligibility';
@@ -143,6 +146,75 @@ describe('candidate of an approved code review: unit tests generated from this B
     const pull = { ...pullOf(), checks: [], mergeState: 'dirty' };
     const result = await checked({ ...input, snapshot: { ...input.snapshot, pull } });
     expect(result.kind).toBe('pass');
+  });
+
+  it('[ADCA-132] a head that had no check for longer than the grace of the pick passes, and the pick is asked for the head of the PR (valid, exceptional)', async () => {
+    const input = inputOf('VERDICT: APPROVED', OTHER, 'gpt-6-luna');
+    const pull = { ...pullOf(), checks: [] };
+    const asked: string[] = [];
+    const answer = async (isOver: boolean) =>
+      checked({
+        ...input,
+        snapshot: { ...input.snapshot, pull },
+        isGraceOver: (sha) => async () => {
+          asked.push(sha);
+          return Promise.resolve({ kind: 'ok', value: isOver });
+        },
+      });
+    expect((await answer(true)).kind).toBe('pass');
+    expect(new Set(asked)).toStrictEqual(new Set([HEAD]));
+    expect(await answer(false)).toMatchObject({ kind: 'skip', why: NO_CHECKS_WHY });
+  });
+
+  it('[ADCA-133] the walk asks the pick for the grace: an approved item with no check is claimed after it and skipped inside it (valid, invalid)', async () => {
+    const walked = async (isOver: boolean) => {
+      const pull = { ...pullOf(), checks: [] };
+      const r = candidateRig({
+        issues: [redIssue(7, ['stage:code-review'])],
+        pulls: [pull],
+        comments: {
+          7: [
+            comment(
+              1,
+              '2026-12-18T09:00:10Z',
+              `GREEN READY round=1 worker=${AUTHOR} model=gpt-6-luna sha=${HEAD}`,
+            ),
+          ],
+        },
+        boardPulls: [
+          {
+            number: pull.number,
+            draft: false,
+            branch: pull.branch,
+            headSha: HEAD,
+            body: pull.body,
+            trusted: true,
+            sameRepository: true,
+          },
+        ],
+      });
+      const offered = r.ports.source;
+      const source: typeof offered = {
+        ...offered,
+        board: (now) =>
+          map(offered.board(now), (read) => {
+            let calls = 0;
+            const checksDone = (): Op<boolean> => async () => {
+              calls += 1;
+              return Promise.resolve({ kind: 'ok', value: isOver || calls === 1 });
+            };
+            return { ...read, details: { ...read.details, checksDone } };
+          }),
+      };
+      await claimForFreeSlots({ ...r.ports, source }, { now: r.clock.now(), exclude: [] })({});
+      const skips = r.log.events.filter((event) => event.event === 'line-skipped');
+      return {
+        claims: r.tracker.commentsOf(7).filter((each) => each.body.startsWith('CLAIM ')).length,
+        why: skips.map((event) => event.detail?.['why']),
+      };
+    };
+    expect(await walked(true)).toStrictEqual({ claims: 1, why: [] });
+    expect((await walked(false)).why).toContain(NO_CHECKS_WHY);
   });
 
   it('[ADCA-101] a verdict that requests changes is refused for a reviewer of another vendor (invalid)', async () => {
