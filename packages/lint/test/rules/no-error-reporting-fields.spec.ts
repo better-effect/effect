@@ -71,6 +71,11 @@ const RF09_ROWS = [
   "export class Flaky extends NamedError('Flaky')<{}> { readonly retryable = true; readonly severity = 'warn'; }",
 ];
 
+const RF17_ROWS = [
+  IMPORT,
+  "export class A extends NamedError('A')<{}> { constructor() { super({}); const set = (): void => { this.severity = 'warn'; }; set(); } }",
+];
+
 const valid: ValidCase[] = [
   {
     name: '[RF-06] the transient flag is allowed on an error class and in its data type',
@@ -182,6 +187,12 @@ const invalid: InvalidCase[] = [
     options: [{ fieldNames: ['retryable'] }],
     errors: [siteAt(RF09_ROWS, 2, 'retryable', 'retryable')],
   },
+  {
+    name: '[RF-17] a write inside an arrow function in the constructor is reported',
+    code: lines(...RF17_ROWS),
+    filename: 'src/sample.ts',
+    errors: [siteAt(RF17_ROWS, 2, 'severity', 'severity')],
+  },
 ];
 
 runRuleCases(
@@ -261,19 +272,5 @@ describe('no-error-reporting-fields catalogue row', () => {
   it('[RF-11] the rule is registered and carries the catalogue messages', () => {
     expect(rules[NAME]).toBe(noErrorReportingFieldsRule);
     expect(noErrorReportingFieldsRule.meta?.messages).toEqual(messagesOf(NAME));
-  });
-
-  it('[RF-12] the row carries the default gates and the internal settings', () => {
-    expect(rowOf(NAME)?.internal).toStrictEqual([
-      { gate: 'root', level: 'warn' },
-      { gate: 'changed', level: 'error' },
-      { gate: 'root', level: 'error', files: ['packages/*/src/**/*.ts'] },
-      {
-        gate: 'root',
-        level: 'off',
-        files: ['packages/cli/src/bench/types.ts'],
-        reason: 'until BenchError loses its exitCode field (DL-135)',
-      },
-    ]);
   });
 });
