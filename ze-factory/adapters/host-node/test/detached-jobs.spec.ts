@@ -82,7 +82,7 @@ async function adopted(bench: Bench, runs = RUNS): Promise<unknown> {
   return done.kind === 'ok' ? done.value : unreachable(done.kind);
 }
 
-describe('detached jobs: unit tests generated from this BDD description: Given heavy children that a runner started with a job file, a log and an exit file, When the next runner reads the job files of its live runs, Then a job with an exit file gives its result at once, a live job with the same start time is awaited within the limit of its first start, a job of another process, of another head, with no process or with a torn exit file is run again, a stop ends the children and a resume stop leaves them, and an orphan of a run that is gone is ended', () => {
+describe('detached jobs: unit tests generated from this BDD description: Given heavy children that a runner started with a job file, a log and an exit file, When the next runner reads the job files of its live runs, Then a job with an exit file gives its result at once, a live job with the same start time is awaited within the limit of its first start, a job of another process, of another head, with no process or with a torn exit file is run again, a stop ends the children and a resume stop leaves them, an orphan of a run that is gone is ended, and an exit file of a child of this runner counts only after the exit event of that child', () => {
   it('[DJA-01] a job with an exit file gives its code at once, its log goes to the log of the asker and its files are removed (valid)', async () => {
     const bench = benchOf();
     const job = matching();
@@ -282,6 +282,32 @@ describe('detached jobs: unit tests generated from this BDD description: Given h
     expect(await running).toStrictEqual({ kind: 'ok', value: { code: 0, stdout: '', stderr: '' } });
     expect(bench.fake.host.jobFiles('/runs')).toStrictEqual([]);
     expect(bench.plain).toStrictEqual([]);
+  });
+
+  it('[DJA-18] an exit file of a child of this runner that still runs is no result: only the exit event of the child opens it, and a child that ends with no exit file is lost (invalid, exceptional)', async () => {
+    const bench = benchOf();
+    const seen = { ended: false };
+    const watched = async (): Promise<Result<ExecOutput, ExecError>> => {
+      const got = await run(bench.jobs.execFor(OWNER)(GATE));
+      seen.ended = true;
+      return got;
+    };
+    const running = watched();
+    await bench.fake.advance(1);
+    const [file = ''] = bench.fake.host.jobFiles('/');
+    const exitFile = file.replace('.job.json', '.exit.json');
+    bench.fake.files.set(exitFile, exitText(0));
+    await bench.fake.advance(LONG_ENOUGH_MS);
+    expect(seen.ended).toBe(false);
+    bench.fake.files.set(exitFile, exitText(3));
+    bench.fake.die(7001);
+    await bench.fake.advance(LONG_ENOUGH_MS);
+    expect(await running).toMatchObject({ kind: 'ok', value: { code: 3 } });
+    const lost = run(bench.jobs.execFor(OWNER)(GATE));
+    await bench.fake.advance(1);
+    bench.fake.die(7002);
+    await bench.fake.advance(LONG_ENOUGH_MS);
+    expect(messageOf(await lost)).toBe('pnpm: its detached job ended with no exit file');
   });
 
   it('[DJA-12] a command with an input text, with no readable head, with no process, with no start time or with a disk that is full runs in the plain way (exceptional)', async () => {

@@ -132,6 +132,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - The job file holds the job id, the kind, the slot, the run, the command, the cwd, the head sha, a digest of the command with its variables, the pid, the start time of the process, the time of the start, the limit, the home of the runner and the epoch of the runner (its pid and start time). It holds no value of a variable.
 - A small shell wrapper starts the command. It waits for the job file first and gives up after about 30 seconds, so a runner that dies between the spawn and the job file leaves no child. When the command ends, the wrapper writes the exit code, the signal and the end time to a temp file and renames it to the exit file. An exit code above 128 counts as an end by a signal.
 - The runner waits with a watch of the folder and reads the files every 5 seconds as a fallback.
+- For a child that this runner started, the exit file counts only after the exit event of the child. An exit file beside a child that still runs is ignored.
 - At a start, before the first claim and the first heavy command, the runner reads the job files below the scratch root. It takes only the jobs of its own home whose writer is dead:
   - The run is not in the state, or the job was already stopping: the runner ends the tree and removes the files.
   - A whole exit file: the result waits for its asker.
