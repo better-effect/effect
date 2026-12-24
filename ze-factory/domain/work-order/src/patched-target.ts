@@ -5,8 +5,8 @@ import type { StateError } from '@better-effect/zf-model';
 import { shaBaseOf } from '@better-effect/zf-worktrees';
 import type { ScratchBase } from '@better-effect/zf-worktrees';
 import { MEASURE_BASE } from './measure-kit.ts';
-import { listedScratches, listScratch } from './scratch-request.ts';
-import type { ListedScratch, ScratchContext } from './scratch-request.ts';
+import { listedScratches, listScratch, scratchListDirOf } from './scratch-request.ts';
+import type { ListedScratch, ScratchContext, ScratchListing } from './scratch-request.ts';
 
 export function patchedBuildBase(
   context: Pick<ScratchContext, 'git' | 'mainClone'>,
@@ -19,23 +19,23 @@ export function patchedBuildBase(
   });
 }
 
-type Listing = Pick<ScratchContext, 'files'>;
-
 function relisted(
-  context: Listing,
+  context: ScratchListing,
   place: { readonly runDir: string; readonly path: string },
   change: Partial<ListedScratch>,
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('relisted-scratch')(async (ctx) => {
-    const listed = await ctx.use(listedScratches(context.files, place.runDir));
+    const listed = await ctx.use(
+      listedScratches(context.files, scratchListDirOf(context, place.runDir)),
+    );
     const used = listed.findLast((entry) => entry.path === place.path);
     if (used === undefined) return;
-    await ctx.use(listScratch(context.files, place.runDir, { ...used, ...change }));
+    await ctx.use(listScratch(context, place.runDir, { ...used, ...change }));
   });
 }
 
 export function forgetPatchedBuild(
-  context: Listing,
+  context: ScratchListing,
   runDir: string,
   path: string,
 ): Op<void, StateError> {
@@ -43,7 +43,7 @@ export function forgetPatchedBuild(
 }
 
 export function giveUpScratch(
-  context: Listing,
+  context: ScratchListing,
   runDir: string,
   path: string,
 ): Op<void, StateError> {

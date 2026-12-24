@@ -278,7 +278,7 @@ function waitNoted(c: WiringContext, slot: string): (waitMs: number) => Op<void,
     );
 }
 
-function privateDirOf(c: WiringContext, runID: string): string {
+export function privateDirOf(c: WiringContext, runID: string): string {
   return privateFolderOf(homeOf(c.deps.env, c.deps.host.userHome), runID);
 }
 

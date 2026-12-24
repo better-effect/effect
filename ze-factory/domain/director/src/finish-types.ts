@@ -129,6 +129,7 @@ export interface FinishDeps extends Omit<
   readonly mainClone: string;
   readonly questionsToQuorum?: boolean;
   readonly worktreesFolder: string;
+  readonly privateDirOf?: (runID: string) => string;
   readonly cooldownMs: number;
   readonly failureWindowMs: number;
   readonly pausedRounds: number;

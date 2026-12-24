@@ -22,7 +22,7 @@ import { tableOf } from '@better-effect/zf-effects';
 import { writeRoundFollowUp, parseWorkOrder, RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
-import { recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
+import { privateDirOf, recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
@@ -157,6 +157,7 @@ export function finishDepsOf(
     mainClone: c.plan.mainClone,
     questionsToQuorum: c.plan.config.decide.questionsToQuorum,
     worktreesFolder: c.plan.config.worktreesFolder,
+    privateDirOf: (runID) => privateDirOf(c, runID),
     cooldownMs: limits.itemCooldown,
     failureWindowMs: limits.itemFailureWindow,
     pausedRounds: pausedRoundsOf(c),
