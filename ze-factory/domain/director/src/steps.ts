@@ -203,6 +203,7 @@ export interface Steps {
   postHoldEscalation: (input: { readonly record: HoldRecord; readonly now: number }) => Op<boolean>;
   housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;
   prepareAhead?: (input: { readonly now: number }) => Op<AheadReport, StateError>;
+  recoverTails?: () => Op<number, StateError>;
   clearIfUsed: (input: {
     readonly slot: string;
     readonly next: EndInput['next'];

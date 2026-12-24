@@ -45,7 +45,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
   it('[AD-CFT-02] a config with every tuning key given decodes each value as written (valid)', () => {
     const given = {
       breakers: {
-        environmentFailures: { count: 7, windowMinutes: 40 },
+        environmentFailures: { count: 7, windowMinutes: 40, scaleWithWorkers: true },
         gateFaultsInRow: 3,
         coreDownSeconds: 90,
         holdBaseSeconds: 30,
@@ -85,7 +85,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the preflight hang time (valid)', () => {
+  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the preflight hang time and the bound of the self update drain (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind).toBe('ok');
@@ -93,6 +93,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     expect(tuningOf(found.value)).toStrictEqual({
       ...DEFAULT_TUNING,
       gates: { preflight: { limitMinutes: 120, hangMinutes: 15 } },
+      base: { ...DEFAULT_TUNING.base, selfUpdateDrainMinutes: 30 },
     });
   });
 
@@ -121,6 +122,9 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     expect(problemOf({ breakers: { environmentFailures: 3 } })).toBe(
       invalidText('breakers.environmentFailures'),
     );
+    expect(problemOf({ breakers: { environmentFailures: { scaleWithWorkers: 'yes' } } })).toBe(
+      invalidText('breakers.environmentFailures.scaleWithWorkers'),
+    );
   });
 
   it('[AD-CFT-07] a gate time that is not a number is refused by the gate name (invalid)', () => {
@@ -140,20 +144,18 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-09] negative, fractional and too large values are refused, and the ceilings pass (exceptional)', () => {
+  it('[AD-CFT-09] negative and fractional values are refused, and a value above the old ceilings passes (exceptional)', () => {
     expect(problemOf({ disk: { minFreeGb: -1 } })).toBe(invalidText('disk.minFreeGb'));
     expect(problemOf({ git: { callSeconds: 1.5 } })).toBe(invalidText('git.callSeconds'));
-    expect(problemOf({ measureMinutes: 10_081 })).toBe(invalidText('measureMinutes'));
-    expect(problemOf({ retention: { runFolderDays: 3651 } })).toBe(
-      invalidText('retention.runFolderDays'),
-    );
-    expect(problemOf({ base: { maxLagHours: 721 } })).toBe(invalidText('base.maxLagHours'));
-    expect(problemOf({ disk: { minFreeGb: 10_000 }, measureMinutes: 10_080 })).toBeUndefined();
+    expect(problemOf({ measureMinutes: 10_081 })).toBeUndefined();
+    expect(problemOf({ retention: { runFolderDays: 3651 } })).toBeUndefined();
+    expect(problemOf({ base: { maxLagHours: 721 } })).toBeUndefined();
+    expect(problemOf({ disk: { minFreeGb: 10_001 }, measureMinutes: 99_999_999 })).toBeUndefined();
   });
 
-  it('[AD-CFT-10] eventsKeep 51 is refused and 50 passes (invalid)', () => {
-    expect(problemOf({ retention: { eventsKeep: 51 } })).toBe(invalidText('retention.eventsKeep'));
-    expect(problemOf({ retention: { eventsKeep: 50 } })).toBeUndefined();
+  it('[AD-CFT-10] eventsKeep 51 and 5000 pass and 0 is refused (invalid)', () => {
+    expect(problemOf({ retention: { eventsKeep: 51 } })).toBeUndefined();
+    expect(problemOf({ retention: { eventsKeep: 5000 } })).toBeUndefined();
     expect(problemOf({ retention: { eventsKeep: 0 } })).toBe(invalidText('retention.eventsKeep'));
   });
 
@@ -161,6 +163,25 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     expect(problemOf({ base: { follow: 'yes' } })).toBe(invalidText('base.follow'));
     expect(problemOf({ base: { installOnMove: 1 } })).toBe(invalidText('base.installOnMove'));
     expect(problemOf({ base: { follow: false } })).toBeUndefined();
+  });
+
+  it('[AD-CFT-14] base.selfUpdateDrainMinutes is absent by default, takes any whole number from 1 up with no ceiling, and refuses 0, a fraction and a text (valid, invalid, exceptional)', () => {
+    const baseOf = (value: unknown): unknown => {
+      const found = decodeConfig(
+        JSON.stringify({ ...sampleConfig(), base: { selfUpdateDrainMinutes: value } }),
+      );
+      return found.kind === 'ok' ? found.value.base.selfUpdateDrainMinutes : 'refused';
+    };
+    const plain = decodeConfig(JSON.stringify(sampleConfig()));
+    expect(plain.kind === 'ok' && plain.value.base.selfUpdateDrainMinutes).toBeUndefined();
+    expect(baseOf(30)).toBe(30);
+    expect(baseOf(10_000_000)).toBe(10_000_000);
+    expect(baseOf(0)).toBe('refused');
+    expect(baseOf(1.5)).toBe('refused');
+    expect(baseOf('30')).toBe('refused');
+    expect(problemOf({ base: { selfUpdateDrainMinutes: 0 } })).toBe(
+      invalidText('base.selfUpdateDrainMinutes'),
+    );
   });
 
   it('[AD-CFT-12] several wrong keys are all named in the order of the file (exceptional)', () => {

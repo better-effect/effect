@@ -5,10 +5,11 @@ import { REPOSITORY_LOCAL_VARIABLES } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
 import type { Command, Environment } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
-import { hardenedEnvironment, withHardenedWords } from './git-hardened.ts';
+import { hardenedEnvironment, networkWordsOf, withHardenedWords } from './git-hardened.ts';
 import type { NetworkWords } from './git-hardened.ts';
 
 export const GIT_LIMIT_MS = 60_000;
+export const TIMED_OUT = 'timed out';
 
 export interface GitCall {
   readonly args: readonly string[];
@@ -51,7 +52,9 @@ export function rawOf(exec: Exec, command: Command, callMs: number = GIT_LIMIT_M
       );
       if (result.kind === 'ok') return result.value;
       if (result.kind !== 'failure') return panic(causeOf(result));
-      return ctx.fail(gitFailure(call.args, '', errorMessage(result.error)));
+      const cause = errorMessage(result.error);
+      const text = result.error.reason === 'timeout' ? `${TIMED_OUT}: ${cause}` : cause;
+      return ctx.fail(gitFailure(call.args, '', text));
     });
 }
 
@@ -74,7 +77,7 @@ export function hardenedRaw(raw: GitRaw, base: Environment): GitRaw {
   return (call) =>
     raw({
       ...call,
-      args: withHardenedWords(call.args),
+      args: withHardenedWords(call.args, networkWordsOf(call.network, call.args)),
       env: { ...hardenedEnvironment(base, call.network), ...callerEnvironment(call.env) },
     });
 }

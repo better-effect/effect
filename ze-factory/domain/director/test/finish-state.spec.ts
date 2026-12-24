@@ -122,11 +122,10 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(skipWhyOf(timed, { now: NOW, ms: ITEM_FAILURE_WINDOW_MS })).toBeUndefined();
   });
 
-  it('[FST-06] ownership-unknown, continue-refused, provider-wait and gate-tool-fault are environment ends: they add to the environment list and one director count and no model count (valid, invalid)', () => {
+  it('[FST-06] ownership-unknown, continue-refused and gate-tool-fault are environment ends: they add to the environment list and one director count and no model count (valid, invalid)', () => {
     for (const cause of [
       'ownership-unknown: outage',
       'continue-refused: no run',
-      'provider-wait',
       'gate-tool-fault: preflight: crashed',
     ]) {
       const state = after(start(), { cause }, NOW);
@@ -202,6 +201,17 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(state.slots.map((slot) => slot.failedInRow)).toStrictEqual([0]);
     expect(state.counters.failedAt).toStrictEqual([]);
     expect(state.counters.environmentEnds).toStrictEqual([{ at: isoOf(NOW), cause: 'outage' }]);
+  });
+
+  it('[FSTV-01] a provider-wait end gives the item its environment cooldown but is not added to environmentEnds, because the vendor hold handles it, and an outage end next to it is (valid, exceptional)', () => {
+    const waited = after(start(), { cause: 'provider-wait' }, NOW);
+    expect(waited.counters.environmentEnds).toBeUndefined();
+    expect(waited.counters.failedAt).toStrictEqual([]);
+    expect(only(waited)).toMatchObject({ director: { count: 1, cause: 'provider-wait' } });
+    const mixed = after(waited, { cause: 'outage' }, NOW + 1000);
+    expect(mixed.counters.environmentEnds).toStrictEqual([
+      { at: isoOf(NOW + 1000), cause: 'outage' },
+    ]);
   });
 
   it('[FST-13] the environment ends of one item give cooldowns of 5, 10 and 20 minutes, and never more than 4 hours (valid)', () => {

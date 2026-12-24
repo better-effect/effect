@@ -1,5 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_TUNING, holdPolicyOf, probeStarted, startedHold } from '@better-effect/zf-model';
+import {
+  DEFAULT_TUNING,
+  holdPolicyOf,
+  probeStarted,
+  startedHold,
+  vendorScopeOf,
+} from '@better-effect/zf-model';
 import type { HoldCause, HoldRecord, HoldScope } from '@better-effect/zf-model';
 import { SAMPLE_TIME, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { isFree } from '../src/candidate-order.ts';
@@ -132,5 +138,24 @@ describe('claims under holds: unit tests generated from this BDD description: Gi
       sampleState({ slots, holds: hold('runner', 'environment', true) }),
     );
     expect(slots.filter((slot) => allowed(slot))).toHaveLength(1);
+  });
+
+  it('[CPKV-01] a hold on the vendor of models.md written with capitals holds the slot of that vendor and no other, and its probe lets one slot through (valid, invalid)', () => {
+    const scope = vendorScopeOf('Anthropic');
+    const first = sampleSlot({ slot: 'w1', vendor: 'Anthropic' });
+    const second = sampleSlot({ slot: 'w2', vendor: 'Anthropic' });
+    const other = sampleSlot({ slot: 'w3', vendor: 'OpenAI' });
+    const held = sampleState({
+      slots: [first, other],
+      holds: hold(scope, 'provider-limited'),
+    });
+    expect(isFree(first, AGENT, held, INPUT)).toBe(false);
+    expect(isFree(other, AGENT, held, INPUT)).toBe(true);
+    const probing = sampleState({
+      slots: [first, second],
+      holds: hold(scope, 'provider-limited', true),
+    });
+    const allowed = probeAllowance(probing);
+    expect([allowed(first), allowed(second)]).toStrictEqual([true, false]);
   });
 });

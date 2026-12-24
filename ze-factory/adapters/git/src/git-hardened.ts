@@ -35,15 +35,35 @@ function missingWords(args: readonly string[]): readonly string[] {
   return missing;
 }
 
-export function withHardenedWords(args: readonly string[]): readonly string[] {
+export function withHardenedWords(
+  args: readonly string[],
+  extra: readonly string[] = [],
+): readonly string[] {
   const first = args.findIndex((word) => !PIN_WORD.test(word));
   const at = first === -1 ? args.length : first;
-  return [...args.slice(0, at), ...missingWords(args), ...args.slice(at)];
+  return [...args.slice(0, at), ...missingWords(args), ...extra, ...args.slice(at)];
 }
 
 export interface NetworkWords {
   readonly protocol: 'https' | 'ssh' | 'file';
   readonly sshCommand?: string;
+}
+
+export const LOW_SPEED_LIMIT = 1000;
+export const LOW_SPEED_SECONDS = 60;
+const LOW_SPEED_WORDS: readonly string[] = Object.freeze([
+  '-c',
+  `http.lowSpeedLimit=${String(LOW_SPEED_LIMIT)}`,
+  '-c',
+  `http.lowSpeedTime=${String(LOW_SPEED_SECONDS)}`,
+]);
+
+export function networkWordsOf(
+  network: NetworkWords | undefined,
+  args: readonly string[],
+): readonly string[] {
+  if (network?.protocol !== 'https') return [];
+  return args.some((word) => word.startsWith('http.lowSpeed')) ? [] : LOW_SPEED_WORDS;
 }
 
 const KEPT_NAMES: readonly string[] = Object.freeze([

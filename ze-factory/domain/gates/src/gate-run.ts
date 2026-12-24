@@ -11,8 +11,12 @@ export interface RunSite {
   readonly i: Pick<GateInput, 'runDir' | 'round' | 'worktree'>;
   readonly env: Environment;
 }
+export interface RoundFacts {
+  mainFetched: boolean;
+}
 export interface Gate extends RunSite {
   readonly i: GateInput;
+  readonly facts?: RoundFacts;
 }
 export const GATE_HANG_MS = 300_000;
 const MINUTE_MS = 60_000;

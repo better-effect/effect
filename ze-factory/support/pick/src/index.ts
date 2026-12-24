@@ -75,6 +75,13 @@ export {
   WORK_STATES,
 } from './model.ts';
 export { vendorRulesFromFile } from './models-file.ts';
+export {
+  CLAUDE_FAMILIES,
+  familyOf,
+  idOfModel,
+  isFamilyName,
+  sameModelOrFamily,
+} from './model-family.ts';
 export { VENDOR_LINE, vendorNamed, vendorOf, vendorRulesOf } from './vendors.ts';
 export type { VendorRule } from './vendors.ts';
 export type {
@@ -103,15 +110,14 @@ export {
   USAGE,
 } from './pick.ts';
 export type { Options, Outcome } from './pick.ts';
+export { DEFAULT_REPOSITORY, loadBoard, trackerDetails, trackerSources } from './tracker.ts';
+
 export {
-  DEFAULT_REPOSITORY,
   GH_RATE_LIMIT_DELAY,
   GH_RATE_LIMIT_RETRIES,
+  GH_TRANSIENT_DELAYS,
+  GH_TRANSIENT_JITTER,
   ghCallWithRetry,
-  loadBoard,
-  trackerDetails,
-  trackerSources,
-} from './tracker.ts';
-
+} from './gh-retry.ts';
 export { pickReport } from './report.ts';
 export type { PickReportRow } from './report.ts';

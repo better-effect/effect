@@ -8,10 +8,9 @@ export interface PrepareAheadConfig {
   readonly minFreeGb: number;
 }
 
-export const AHEAD_COUNT_MAX = 20;
-export const AHEAD_EVERY_RANGE: readonly [number, number] = Object.freeze([10, 3600]);
-export const AHEAD_AGE_RANGE: readonly [number, number] = Object.freeze([10, 1440]);
-export const AHEAD_DISK_RANGE: readonly [number, number] = Object.freeze([1, 10_000]);
+export const AHEAD_EVERY_MIN = 10;
+export const AHEAD_AGE_MIN = 10;
+export const AHEAD_DISK_MIN = 1;
 export const AHEAD_STATE_NAMES: readonly AheadState[] = Object.freeze(['red', 'green']);
 
 export const DEFAULT_PREPARE_AHEAD: PrepareAheadConfig = Object.freeze({

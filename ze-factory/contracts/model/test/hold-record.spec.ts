@@ -19,6 +19,7 @@ import {
   slotParked,
   startedHold,
   vendorHeld,
+  vendorScopeOf,
 } from '../src/index.ts';
 import type { HoldPolicy, HoldRecord } from '../src/index.ts';
 
@@ -201,5 +202,28 @@ describe('hold record: unit tests generated from this BDD description: Given hol
     expect(
       escalationDue({ ...record, escalatedAt: isoOf(NOW + hours) }, NOW + 2 * hours, hours),
     ).toBe(false);
+  });
+
+  it('[ADHO-17] the vendor scope is the lower-case slug of the vendor name that models.md gives, so the scope fits the state schema (valid)', () => {
+    expect(vendorScopeOf('Anthropic')).toBe('vendor:anthropic');
+    expect(vendorScopeOf('OpenAI')).toBe('vendor:openai');
+    expect(vendorScopeOf('xAI')).toBe('vendor:xai');
+    expect(vendorScopeOf('Z.ai')).toBe('vendor:z-ai');
+    expect(vendorScopeOf('claude')).toBe('vendor:claude');
+  });
+
+  it('[ADHO-18] a vendor name with no usable character gets the fallback and a long name is cut to 40 characters (invalid, exceptional)', () => {
+    expect(vendorScopeOf('')).toBe('vendor:unknown');
+    expect(vendorScopeOf('...')).toBe('vendor:unknown');
+    expect(vendorScopeOf(' Zhipu AI / GLM ')).toBe('vendor:zhipu-ai-glm');
+    expect(vendorScopeOf('A'.repeat(90))).toBe(`vendor:${'a'.repeat(40)}`);
+    expect(vendorScopeOf('x; rm -rf /')).toBe('vendor:x-rm-rf');
+  });
+
+  it('[ADHO-19] vendorHeld finds a hold by the vendor name in any letter case and does not mix vendors (valid)', () => {
+    const held = started([], { scope: vendorScopeOf('Anthropic'), cause: 'provider-limited' });
+    expect(vendorHeld(held, 'Anthropic')).toBe(true);
+    expect(vendorHeld(held, 'anthropic')).toBe(true);
+    expect(vendorHeld(held, 'OpenAI')).toBe(false);
   });
 });

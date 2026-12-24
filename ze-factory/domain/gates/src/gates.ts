@@ -31,6 +31,7 @@ import {
 import type { GateName, RunGateName } from './gate-parse.ts';
 import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
+import { redOnly } from './gate-red-only.ts';
 import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
@@ -190,6 +191,7 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   'main-merge': (g) => mainMerge(g),
   'frozen-paths': (g) => frozenPaths(g),
   preflight: (g) => preflight(g),
+  'red-proof': (g) => redOnly(g),
   'red-lint-types': (g) => plain(g, 'red-lint-types', RED_LINT_TYPES_COMMAND),
   'clean-room': (g) => cleanRoom(g),
   'red-scope': (g, head) => redScope(g, head),
@@ -254,7 +256,12 @@ function settled(
 
 export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
   return op<{ errors: StateError }>('run-gates')(async (ctx) => {
-    const g: Gate = { d, i, env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied) };
+    const g: Gate = {
+      d,
+      i,
+      env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied),
+      facts: { mainFetched: false },
+    };
     const notes: string[] = [];
     const progress: Progress = { started: undefined, last: undefined, first: true };
     for (const name of gatesFor(i.state, i.localGates)) {

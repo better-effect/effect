@@ -1,5 +1,3 @@
-const TRAILING_COMMA = ',(\\s*[}\\]])';
-
 function stringEnd(text: string, start: number): number {
   let index = start + 1;
   while (index < text.length && text[index] !== '"') index += text[index] === '\\' ? 2 : 1;
@@ -16,6 +14,19 @@ function blockEnd(text: string, start: number): number {
   return end === -1 ? text.length : end + 2;
 }
 
+function closesAhead(text: string, start: number): boolean {
+  let index = start + 1;
+  while (index < text.length) {
+    const char = text.charAt(index);
+    const next = text[index + 1];
+    if (char === '/' && next === '/') index = lineEnd(text, index);
+    else if (char === '/' && next === '*') index = blockEnd(text, index);
+    else if (/\s/u.test(char)) index += 1;
+    else return char === '}' || char === ']';
+  }
+  return false;
+}
+
 export function withoutJsoncExtras(text: string): string {
   let out = '';
   let index = 0;
@@ -30,10 +41,12 @@ export function withoutJsoncExtras(text: string): string {
       index = lineEnd(text, index);
     } else if (char === '/' && next === '*') {
       index = blockEnd(text, index);
+    } else if (char === ',' && closesAhead(text, index)) {
+      index += 1;
     } else {
       out += char;
       index += 1;
     }
   }
-  return out.replaceAll(new RegExp(TRAILING_COMMA, 'g'), '$1');
+  return out;
 }

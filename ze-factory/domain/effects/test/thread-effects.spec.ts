@@ -211,12 +211,12 @@ describe('thread effects: unit tests generated from this BDD description: Given 
     expect(writes(bench, 'resolveThread')).toBe(0);
   });
 
-  it('[EFTH-13] an outage of the write uses up the budget, ends blocked with a retry line and leaves an intent line with no done line (exceptional)', async () => {
+  it('[EFTH-13] an outage of the write uses up the budget, ends kept with a retry line and leaves an intent line with no done line (exceptional)', async () => {
     const bench = seedBench(seedOf({ effects: [resolve()] }));
     for (let n = 0; n < 3; n += 1) bench.tracker.failNext('resolveThread', 'outage');
     const end = await runBench(bench);
     expect(end).toMatchObject({
-      kind: 'blocked',
+      kind: 'kept',
       index: 0,
       cause: 'outage',
       retry: 'retry in handle-a-refused-write: outage resolve-thread attempt 3 of 3',

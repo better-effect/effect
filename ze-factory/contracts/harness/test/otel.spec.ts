@@ -68,7 +68,7 @@ function recorded(name: string, calls: string[]): () => Op<void> {
 
 const VARS = { KIT_ENABLE: '1' };
 
-describe('otel contract: unit tests generated from this BDD description: Given the OTel types and the pure helpers of the harness contract and an in-memory system, When records, attributes, model names, settings texts and setup steps go in, Then the OTLP readers give the attributes, the times and the lists and ignore bad input (OTL-01), the event kit gives blank events and zero for a bad number (OTL-02), the settings text loses its comments and trailing commas and a bad line gives nothing (OTL-04), the text helpers cut trailing newlines (OTL-05), the setup report prints its lines and remembers a change and a failure (OTL-06), a write backs up the old text once and an unchanged text writes nothing (OTL-07), a merge keeps the prior value and gives it back (OTL-08), a missing tool is skipped by an installed target and a found tool is checked (OTL-09), and the in-memory system reads, writes, removes and reports a missing file with its name (OTL-10)', () => {
+describe('otel contract: unit tests generated from this BDD description: Given the OTel types and the pure helpers of the harness contract and an in-memory system, When records, attributes, model names, settings texts and setup steps go in, Then the OTLP readers give the attributes, the times and the lists and ignore bad input (OTL-01), the event kit gives blank events and zero for a bad number (OTL-02), the settings text loses its comments and trailing commas and a bad line gives nothing (OTL-04), a comma inside a string is never touched (OTL-11), the text helpers cut trailing newlines (OTL-05), the setup report prints its lines and remembers a change and a failure (OTL-06), a write backs up the old text once and an unchanged text writes nothing (OTL-07), a merge keeps the prior value and gives it back (OTL-08), a missing tool is skipped by an installed target and a found tool is checked (OTL-09), and the in-memory system reads, writes, removes and reports a missing file with its name (OTL-10)', () => {
   it('[OTL-01] the attribute list, the nanoseconds, the list of records and the service name are read, and bad values give the empty answer (valid, invalid)', () => {
     expect(
       attributesOf([
@@ -136,6 +136,18 @@ describe('otel contract: unit tests generated from this BDD description: Given t
     ).toBe('{\n  \n  "a": "x // y", \n  "b": [1, 2]\n}');
     expect(parseLine('{"a":1}')).toStrictEqual({ a: 1 });
     expect(parseLine('not json')).toBeUndefined();
+  });
+
+  it('[OTL-11] a comma before a closing bracket inside a string stays, a trailing comma before a comment and a bracket goes, and an open text ends cleanly (valid, invalid, exceptional)', () => {
+    expect(withoutJsoncExtras('{"c": "jq [.a, .b,]", "d": "x, }"}')).toBe(
+      '{"c": "jq [.a, .b,]", "d": "x, }"}',
+    );
+    expect(withoutJsoncExtras('{"a": [1,\n // note\n /* more */ ], "b": 2,\n}')).toBe(
+      '{"a": [1\n \n  ], "b": 2\n}',
+    );
+    expect(withoutJsoncExtras('{"a": 1, "b": 2}')).toBe('{"a": 1, "b": 2}');
+    expect(withoutJsoncExtras('[1,')).toBe('[1,');
+    expect(withoutJsoncExtras('[1, // tail')).toBe('[1, ');
   });
 
   it('[OTL-05] the text helpers split lines without the last empty one and compare texts without the trailing newlines (valid)', () => {

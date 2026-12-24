@@ -25,7 +25,7 @@ import {
   startOfPid,
   terminalPrompter,
 } from '@better-effect/zf-host-node';
-import { EXIT, HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
+import { HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
@@ -42,10 +42,13 @@ import { contribute } from './cli.ts';
 import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { runPlan } from './contribute-run.ts';
+import { finishLines } from './main-finish.ts';
 import { reportLines } from './report-run.ts';
 import { restartOf } from './restart-kit.ts';
 import { supervisorEntry } from './supervisor-entry.ts';
 import { roleOf } from './supervisor.ts';
+import { baseRefOf, healer } from './supervisor-heal.ts';
+import { healOpenOf } from './supervisor-heal-open.ts';
 import {
   boardInputOf,
   ContributeExit,
@@ -258,20 +261,9 @@ function entryOf(): Op<number, ContributeExit> {
         );
         await ctx.use(log.flush());
         const summary = await ctx.use(
-          reportLines(
-            { files: loopFiles, env: base, userHome: homedir(), now: () => DEFAULT_CLOCK.now() },
-            {
-              from: startedAt,
-              root: path.join(end.plan.mainClone, '.git', end.plan.config.scratchFolder),
-              short: true,
-            },
-          ),
-        );
-        show('out', summary);
-        show(ended.exit === 0 ? 'out' : 'err', ended.lines);
-        if (ended.exit === EXIT.selfUpdate) {
-          await ctx.use(
-            moveAfterDrain({
+          finishLines({
+            exit: ended.exit,
+            move: moveAfterDrain({
               dryRun: false,
               installOnMove: end.plan.config.base.installOnMove,
               git: git(end.plan.mainClone, end.plan.repository),
@@ -282,8 +274,21 @@ function entryOf(): Op<number, ContributeExit> {
                 show('out', [line]);
               },
             }),
-          );
-        }
+            report: reportLines(
+              { files: loopFiles, env: base, userHome: homedir(), now: () => DEFAULT_CLOCK.now() },
+              {
+                from: startedAt,
+                root: path.join(end.plan.mainClone, '.git', end.plan.config.scratchFolder),
+                short: true,
+              },
+            ),
+            skipped: (reason) => {
+              log.event({ event: 'summary-skipped', detail: { reason } });
+            },
+          }),
+        );
+        show('out', summary);
+        show(ended.exit === 0 ? 'out' : 'err', ended.lines);
         await ctx.use(log.flush());
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
@@ -324,6 +329,17 @@ function mainOptions(): {
   };
 }
 
+function supervisorHeal(): ReturnType<typeof healer> {
+  return healer({
+    open: healOpenOf({ exec: execOf(env), env, cwd: cwd() }),
+    baseRef: baseRefOf(argv.slice(2)),
+    event: (event, detail) => {
+      REPORT_LOG.event({ event, detail });
+    },
+    say: REPORT_LOG.warn,
+  });
+}
+
 if (roleOf(env, argv.slice(2)) === 'supervisor') {
   runMain(
     supervisorEntry({
@@ -331,6 +347,7 @@ if (roleOf(env, argv.slice(2)) === 'supervisor') {
       env,
       target: process,
       clock: DEFAULT_CLOCK,
+      beforeStart: supervisorHeal(),
       event: (event, detail) => {
         REPORT_LOG.event({ event, detail });
       },

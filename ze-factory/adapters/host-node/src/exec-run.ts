@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import type { Readable } from 'node:stream';
-import { DEFAULT_CLOCK } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, settleSync } from '@better-effect/kernel';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 import { ExecError, NO_DENIED, withoutDenied } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment } from '@better-effect/zf-model';
@@ -58,6 +58,7 @@ interface Running {
   closed: boolean;
   exited: boolean;
   pipesClosed: boolean;
+  logBroken: boolean;
   killer: Promise<void> | undefined;
   bytes: number;
   stdout: string;
@@ -116,6 +117,18 @@ function hangFailure(input: ExecInput, checkMs: number): ExecError {
   });
 }
 
+function logFailure(input: ExecInput, thrown: unknown): ExecError {
+  return new ExecError({
+    message: `${input.command}: its log cannot be written: ${errorMessage(thrown)}`,
+    command: commandOf(input),
+    reason: 'failed',
+  });
+}
+
+function supervised(input: ExecInput): boolean {
+  return input.gate !== undefined || input.heavy === true;
+}
+
 function stoppedFailure(input: ExecInput): ExecError {
   return new ExecError({
     message: `${input.command}: stopped, the run no longer owns its worktree`,
@@ -172,6 +185,16 @@ function stop(running: Running, failure: ExecError | undefined): void {
   running.killer = killLater(running);
 }
 
+function appendOrStop(running: Running, file: string, chunk: string): void {
+  if (running.logBroken) return;
+  const written = settleSync(() => {
+    running.host.append(file, chunk);
+  });
+  if (written.kind === 'ok') return;
+  running.logBroken = true;
+  stop(running, logFailure(running.input, written.defect));
+}
+
 function collect(running: Running, which: 'stdout' | 'stderr', chunk: string): void {
   running.bytes += Buffer.byteLength(chunk);
   if (running.bytes > EXEC_OUTPUT_LIMIT) {
@@ -179,7 +202,7 @@ function collect(running: Running, which: 'stdout' | 'stderr', chunk: string): v
   } else if (running.input.logFile === undefined) {
     running[which] += chunk;
   } else {
-    running.host.append(running.input.logFile, chunk);
+    appendOrStop(running, running.input.logFile, chunk);
   }
 }
 
@@ -197,12 +220,20 @@ async function exiting(child: ChildProcess): Promise<number | null> {
   });
 }
 
+function endOrphans(running: Running): void {
+  const pid = running.child.pid;
+  if (pid === undefined || running.host.signalGroup(pid, 0) === 'gone') return;
+  running.host.signalGroup(pid, 'SIGTERM');
+  running.killer ??= killLater(running);
+}
+
 async function pipesDone(running: Running): Promise<void> {
   const limit = running.host.pipeGrace ?? PIPE_GRACE_MS;
   for (let waited = 0; waited < limit && !running.pipesClosed; waited += PIPE_POLL_MS) {
     await DEFAULT_CLOCK.sleep(PIPE_POLL_MS);
   }
   if (running.pipesClosed) return;
+  if (supervised(running.input)) endOrphans(running);
   running.child.stdout?.destroy();
   running.child.stderr?.destroy();
 }
@@ -227,6 +258,7 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
     closed: false,
     exited: false,
     pipesClosed: false,
+    logBroken: false,
     killer: undefined,
     bytes: 0,
     stdout: '',
@@ -237,7 +269,7 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
   if (child.pid !== undefined) host.groups.add(child.pid);
   child.once('exit', () => {
     running.exited = true;
-    if (child.pid !== undefined) host.groups.remove(child.pid);
+    if (child.pid !== undefined && !supervised(input)) host.groups.remove(child.pid);
   });
   child.once('close', () => {
     running.pipesClosed = true;
@@ -312,6 +344,7 @@ export async function runChild(
     return output;
   } finally {
     running.closed = true;
+    if (running.child.pid !== undefined) host.groups.remove(running.child.pid);
     signal.removeEventListener('abort', onAbort);
     await polling;
     await hanging;

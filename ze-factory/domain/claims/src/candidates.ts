@@ -13,7 +13,10 @@ import { walkLines, wipOf, workerOf } from './candidate-walk.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import { clampCooldowns, isoOf, runIDOf } from '@better-effect/zf-model';
+import { claimParallelOf } from './claim-parallel.ts';
 import { resolvePending } from './recover.ts';
+import { servePool } from './serve-pool.ts';
+import { tickReads } from './tick-reads.ts';
 import { beginPass, countSkip, endPass } from './slot-pass.ts';
 import {
   rebuildStageViews,
@@ -237,35 +240,27 @@ function outageTick(
   });
 }
 
-function announced(shared: Shared, claimed: Claimed): Claimed {
-  shared.onClaimed?.(claimed);
-  return claimed;
-}
-
 function serveSlots(
   ports: CandidatePorts,
   shared: Shared,
   free: readonly SlotRecord[],
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-serve-slots')(async (ctx) => {
-    const claimed: Claimed[] = [];
-    const idle: string[] = [];
-    for (const slot of free) {
-      if (!room(ports.state.get())) break;
-      if (shared.keepGoing?.() === false) break;
-      const walked = await ctx.use(serveSlot(ports, shared, slot));
-      if (walked.kind === 'outage') {
-        const done = { claimed, idle, failure: walked.failure };
-        return ctx.use(outageTick(ports, { shared, free, ...done }));
-      }
-      if (walked.kind === 'fatal') {
-        return { claimed, idle, resumed: [], boardFailure: undefined, fatal: walked.fatal };
-      }
-      if (walked.kind === 'cut') break;
-      if (walked.kind === 'claimed') claimed.push(announced(shared, walked.claimed));
-      if (walked.kind === 'none') idle.push(slot.slot);
+    const width = claimParallelOf(ports.limitsText, ports.state.get().caps.maxItems);
+    const pooled = await ctx.use(
+      servePool(shared, {
+        free,
+        width,
+        hasRoom: () => room(ports.state.get()),
+        serve: (slot) => serveSlot(ports, shared, slot),
+      }),
+    );
+    const { claimed, idle, terminal } = pooled;
+    if (terminal?.kind === 'outage') {
+      return ctx.use(outageTick(ports, { shared, free, claimed, idle, failure: terminal.failure }));
     }
-    return { claimed, idle, resumed: [], boardFailure: undefined, fatal: undefined };
+    const fatal = terminal?.kind === 'fatal' ? terminal.fatal : undefined;
+    return { claimed, idle, resumed: [], boardFailure: undefined, fatal };
   });
 }
 
@@ -293,6 +288,7 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
       details: outcome.read.details,
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
+      reads: tickReads(),
       ...(input.keepGoing === undefined ? {} : { keepGoing: input.keepGoing }),
       ...(input.onClaimed === undefined ? {} : { onClaimed: input.onClaimed }),
     };

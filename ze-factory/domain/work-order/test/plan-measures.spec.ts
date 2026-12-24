@@ -179,7 +179,7 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
   it('[ADPM-04] the index names the scratch worktree and the status of each measurement', async () => {
     const { b } = await prepare();
     expect(text(b, 'measurements.md')).toBe(
-      `# Measurements of the agent-director\n\nScratch worktree: \`${SCRATCH}\`, detached at \`origin/main\`, installed and built.\n\n- \`inputs/plan-base-check.txt\`: ran, exit code 0\n- \`inputs/changed-lint.txt\`: ran, exit code 0\n`,
+      `# Measurements of the agent-director\n\nScratch worktree: \`${SCRATCH}\`, detached at \`origin/main\`, installed and built. The commit of \`origin/main\` is \`${'c'.repeat(40)}\`: write this sha in the \`Base:\` line of a plan.\n\n- \`inputs/plan-base-check.txt\`: ran, exit code 0\n- \`inputs/changed-lint.txt\`: ran, exit code 0\n`,
     );
   });
 
@@ -352,7 +352,7 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
       '$ NX_DAEMON=false pnpm nx run tools:changed-lint --output-style=static\nexit code: none\nnot run: the scratch room is not installed and not built\n',
     );
     expect(text(b, 'measurements.md')).toBe(
-      `# Measurements of the agent-director\n\nScratch worktree: \`${SCRATCH}\`, detached at \`origin/main\`, not installed and not built.\n\n- \`inputs/plan-base-check.txt\`: ran, exit code 0\n- \`inputs/changed-lint.txt\`: not run: the scratch room is not installed and not built\n`,
+      `# Measurements of the agent-director\n\nScratch worktree: \`${SCRATCH}\`, detached at \`origin/main\`, not installed and not built. The commit of \`origin/main\` is \`${'c'.repeat(40)}\`: write this sha in the \`Base:\` line of a plan.\n\n- \`inputs/plan-base-check.txt\`: ran, exit code 0\n- \`inputs/changed-lint.txt\`: not run: the scratch room is not installed and not built\n`,
     );
     expect(out.kind).toBe('ordered');
   });

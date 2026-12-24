@@ -34,6 +34,7 @@ export interface ReadStatus {
   readonly failure: ReadFailure | undefined;
   readonly limit: RateLimit | undefined;
   readonly nextAt: number | undefined;
+  readonly failures: number;
 }
 
 export interface EtagMemory {
@@ -50,6 +51,7 @@ export interface ReaderMemory {
   readonly pullsTotal: number | undefined;
   readonly etag: EtagMemory | undefined;
   readonly lastFullAt: number | undefined;
+  readonly lastGraphAt: number | undefined;
   readonly status: ReadStatus;
 }
 

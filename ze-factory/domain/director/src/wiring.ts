@@ -17,16 +17,15 @@ import type { WiringContext } from './loop-context.ts';
 import type { SweepDeps } from '@better-effect/zf-jobs';
 import { postEndLine } from '@better-effect/zf-jobs';
 import { startBeatStepsOf } from './wiring-start-beat.ts';
-import { healMainClone, standOnBase } from '@better-effect/zf-worktrees';
+import { healMainClone } from '@better-effect/zf-worktrees';
 import {
   prepareOrder,
   answerRequests,
   parseWorkOrder,
   RUNNER_FILE_MAX,
 } from '@better-effect/zf-work-order';
-import { followOf } from './base-follow.ts';
+import { standStepOf } from './wiring-stand.ts';
 import { selfUpdateSignal } from './self-update.ts';
-import { watchedPaths } from './watched-paths.ts';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
@@ -48,6 +47,7 @@ import {
 } from './wiring-deps.ts';
 import { housekeepingOf } from './wiring-housekeeping.ts';
 import { finishDepsOf } from './wiring-finish.ts';
+import { recoverTailsOf } from './wiring-tail.ts';
 import { postHoldEscalationOf, probeHoldOf } from './wiring-holds.ts';
 import { endAllRetiringRooms } from './wiring-leftovers.ts';
 import { plannedPlaceFor } from './wiring-planned.ts';
@@ -138,16 +138,7 @@ export function stepsOf(c: WiringContext): Steps {
   const stop = stopPortsOf(c, { session, finish });
   const beat = startBeatOf(c);
   const files = runFilesFor(c);
-  const stand: Steps['standOnBase'] = (input) =>
-    c.lock.run(
-      standOnBase(c.git, {
-        mainClone: c.plan.mainClone,
-        baseRef: c.plan.flags.baseRef,
-        startSha: input.startSha,
-        selfPaths: c.plan.config.selfPaths,
-        ...followOf(c, watchedPaths(c.plan.config)),
-      }),
-    );
+  const stand = standStepOf(c);
   const heal: Steps['healMainClone'] = (input) =>
     c.lock.run(
       healMainClone({
@@ -173,6 +164,7 @@ export function stepsOf(c: WiringContext): Steps {
     sendFollowUp: (input) => sendFollowUp(launch, input),
     answerDialog: (input) => answerDialog(launch, input),
     recoverAll: (input) => recoverAll(recover, input),
+    recoverTails: recoverTailsOf(c, finish),
     claimForFreeSlots: (input) => claimForFreeSlots(candidates, input),
     startBeat: (input) => beat(input.claimed, input.onEnd),
     readTeamStop: (input) => readTeamStop(stop, input),

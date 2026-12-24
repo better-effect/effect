@@ -28,6 +28,7 @@ import {
   withdrawnAfter,
 } from './approved-open.ts';
 import { everyApproved, openCategories, REVIEW_CATEGORIES, stageOf } from './categories.ts';
+import { conflictedAmong, warmDetails } from './choose-warm.ts';
 import { markersOf, newest } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
@@ -147,24 +148,10 @@ function conflictFirst(
   trace?: PickTrace,
 ): Op<readonly Candidate[]> {
   return op('conflict-first')(async (ctx) => {
-    const conflicted = details.conflicted;
-
-    const first: Candidate[] = [];
-    for (const candidate of listed) {
-      if (candidate.pull === undefined || candidate.pull.draft) continue;
-      const known = candidate.pull.signals?.conflict;
-      if (
-        known === true ||
-        (known === undefined &&
-          conflicted !== undefined &&
-          (await ctx.use(conflicted(candidate.pull))))
-      ) {
-        first.push(candidate);
-        trace?.conflict(candidate.issue.number);
-      }
-    }
-    const firstSet = new Set(first);
-    return [...first, ...listed.filter((candidate) => !firstSet.has(candidate))].toSorted(
+    const conflicted = await ctx.use(conflictedAmong(listed, details));
+    const first = listed.filter((candidate) => conflicted.has(candidate));
+    for (const candidate of first) trace?.conflict(candidate.issue.number);
+    return [...first, ...listed.filter((candidate) => !conflicted.has(candidate))].toSorted(
       (a, b) => repairRank(a) - repairRank(b),
     );
   });
@@ -455,11 +442,17 @@ function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
       conflictFirst(candidates(board, worker, trace, wip), details, trace),
     );
     trace?.ranked?.(listed);
+    const claimed = listed.filter((candidate) =>
+      stagesOf(candidate.state).some((stage) =>
+        board.claimRefs.has(claimRef(stage, candidate.issue.number)),
+      ),
+    );
+    const warmed = await ctx.use(warmDetails(claimed, listed, details));
     const found = new Map<number, readonly Pick[]>();
     const picksFor = async (candidate: Candidate): Promise<readonly Pick[]> => {
       const known = found.get(candidate.issue.number);
       if (known !== undefined) return known;
-      const picks = await ctx.use(picksOf(candidate, board, worker, details, input));
+      const picks = await ctx.use(picksOf(candidate, board, worker, warmed, input));
       found.set(candidate.issue.number, picks);
       return picks;
     };
@@ -472,11 +465,6 @@ function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
       seen.add(key);
       (pick.hint === OWN_HINT ? own : others).push(pick);
     };
-    const claimed = listed.filter((candidate) =>
-      stagesOf(candidate.state).some((stage) =>
-        board.claimRefs.has(claimRef(stage, candidate.issue.number)),
-      ),
-    );
     for (const candidate of claimed) {
       for (const pick of await picksFor(candidate)) if (pick.hint === OWN_HINT) add(pick);
     }

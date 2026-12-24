@@ -3,6 +3,7 @@ import type { BoardSource } from '@better-effect/zf-ports';
 import type { Deferral } from './candidate-check.ts';
 import type { VendorPolicy } from '@better-effect/zf-eligibility';
 import type { Limits, SkipCode } from '@better-effect/zf-model';
+import type { MainHeadMemory } from './claim-types.ts';
 import type { PendingPorts } from './recover.ts';
 import type { SlotPass } from './slot-pass.ts';
 
@@ -24,6 +25,8 @@ export interface CandidateMemory {
   readonly stageFailed: Map<string, StageFailure>;
   readonly rebuild: { at: number };
   readonly own: { untrusted: boolean };
+  readonly startLast: { at: number | undefined };
+  readonly mainHead: MainHeadMemory;
 }
 
 export interface CandidatePorts extends PendingPorts {
@@ -56,5 +59,7 @@ export function createCandidateMemory(): CandidateMemory {
     stageFailed: new Map(),
     rebuild: { at: 0 },
     own: { untrusted: false },
+    startLast: { at: undefined },
+    mainHead: { at: 0, read: undefined },
   };
 }

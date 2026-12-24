@@ -36,6 +36,7 @@ import type { Marker } from '@better-effect/zf-process-rules';
 import { unknownCheckWords } from './snapshot.ts';
 import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
+import { branchChangesOf, prepareFaultFile } from './prepare-fault.ts';
 import { snapshotOf } from './order-snapshot.ts';
 import { writeOrder } from './order-write.ts';
 
@@ -121,6 +122,7 @@ type Tree =
       readonly worktree: MadeTree | undefined;
       readonly note: string | undefined;
       readonly resumed: string | undefined;
+      readonly fault?: string | undefined;
     }
   | { readonly kind: 'end'; readonly end: Prepared };
 
@@ -142,6 +144,7 @@ function preparedTree(
       return { kind: 'end', end: { kind: 'stopped', worktree: worktree?.record } };
     }
     if (worktree === undefined || input.skip) return { kind: 'ready', worktree, note, resumed };
+    const changed = await ctx.use(branchChangesOf(context.git, worktree.record.path));
     const prepared = await ctx.use(
       prepareWorktree(context.exec, context.files, {
         git: context.git,
@@ -151,6 +154,7 @@ function preparedTree(
         runDir: claimed.runDir,
         signal: context.signal,
         times: context.prepare,
+        changed,
       }),
     );
     if (prepared.kind === 'stopped') {
@@ -159,7 +163,7 @@ function preparedTree(
     if (prepared.kind === 'failed') {
       return { kind: 'end', end: failed(prepared.cause, prepared.log, worktree.record) };
     }
-    return { kind: 'ready', worktree, note, resumed };
+    return { kind: 'ready', worktree, note, resumed, fault: prepared.branchFault };
   });
 }
 
@@ -305,7 +309,8 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
         questionQueue: context.questionQueue,
       }),
     );
-    const listed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
+    const resumed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
+    const listed = tree.fault === undefined ? resumed : [prepareFaultFile(tree.fault), ...resumed];
     const written = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, listed)));
     if (!written.ok) {
       return { kind: 'end', end: failed('run-folder-unwritable', written.detail, record) };

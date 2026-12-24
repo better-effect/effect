@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { closesLineOf } from '@better-effect/tools-pick';
@@ -67,8 +68,10 @@ export function copyStageToPull(
       input.source === 'rebuild' ? await ctx.use(tracker.pullLabels(input.pull)) : undefined;
     const early = first === undefined ? undefined : keptOf(first, input.issue);
     if (early !== undefined) return early;
-    const issue = await ctx.use(tracker.issue(input.issue));
-    const view = first ?? (await ctx.use(tracker.pullLabels(input.pull)));
+    const [issue, view] =
+      first === undefined
+        ? await ctx.use(all([tracker.issue(input.issue), tracker.pullLabels(input.pull)]))
+        : [await ctx.use(tracker.issue(input.issue)), first];
     const kept = keptOf(view, input.issue);
     if (kept !== undefined) return kept;
     const repair = stageRepairOf(issue.labels, view.labels);

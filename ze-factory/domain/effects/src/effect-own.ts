@@ -48,24 +48,36 @@ export function readOwner(tracker: IssueTrackerPort, run: RunRecord): Op<OwnerRe
   );
 }
 
+function holdsRef(refs: readonly string[], ref: string): boolean {
+  const full = ref.startsWith('refs/') ? ref : `refs/heads/${ref}`;
+  return refs.some((each) => each === ref || each === full);
+}
+
+export interface Backed {
+  done: boolean;
+}
+
 function refBack(d: OwnerDeps, run: RunRecord): Op<void> {
   return op('own-ref-back')(async (ctx) => {
     const refs = await ctx.use(attempt(d.tracker.claimRefs()));
-    if (refs.kind === 'failed' || refs.value.includes(run.claimRef)) return;
+    if (refs.kind === 'failed' || holdsRef(refs.value, run.claimRef)) return;
     const main = await ctx.use(attempt(d.git.remoteHead('main')));
     const sha = main.kind === 'ok' && main.value !== undefined ? main.value : run.head;
     if (sha !== '') await ctx.use(attempt(d.tracker.createRef(run.claimRef, sha)));
   });
 }
 
-export function ownershipGate(d: OwnerDeps, run: RunRecord): Op<Gate> {
+export function ownershipGate(d: OwnerDeps, run: RunRecord, backed?: Backed): Op<Gate> {
   return op('ownership-gate')(async (ctx) => {
     const read = await ctx.use(
       attempt(withBudget(() => readOwner(d.tracker, run), { budgets: d.budgets, wait: d.wait })),
     );
     if (read.kind === 'failed') return { kind: 'unknown-used-up', cls: read.error.class };
     if (read.value.kind === 'lost') return { kind: 'lost', holderState: read.value.holderState };
-    if (read.value.kind === 'own') await ctx.use(refBack(d, run));
+    if (read.value.kind === 'own' && backed?.done !== true) {
+      await ctx.use(refBack(d, run));
+      if (backed !== undefined) backed.done = true;
+    }
     return { kind: 'verified' };
   });
 }

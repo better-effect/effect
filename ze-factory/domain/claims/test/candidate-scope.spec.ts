@@ -81,7 +81,7 @@ describe('candidate scope: unit tests generated from this BDD description: Given
     const r = rigOf(['PLAN READY round=1'], ['stage:plan-review']);
     const result = await tick(r);
     expect(result.claimed).toStrictEqual([]);
-    expect(reads(r)).toBe(2);
+    expect(reads(r)).toBe(1);
     expect(codes(r)).toStrictEqual(['unknown', 'unknown']);
   });
 

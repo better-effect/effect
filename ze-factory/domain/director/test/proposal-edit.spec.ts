@@ -298,6 +298,22 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
     expect(called(b, 'stagePaths')).toBe(false);
   });
 
+  it('[PRE-28] a change that arrives during a drain is staged and committed like any other change, and only a stop now or a stopped slot refuses it (valid, invalid)', async () => {
+    const draining = await started(seedOf());
+    draining.flags.stopping = true;
+    const drained = committing(draining);
+    expect(await runFinish(drained)).toMatchObject({ kind: 'follow-up' });
+    expect(called(drained, 'stagePaths')).toBe(true);
+    expect(traceOf(drained)).not.toContain('cause: stopped-by-a-person');
+    const now = await started(seedOf());
+    now.flags.stopped = true;
+    now.flags.stopping = true;
+    const cut = committing(now);
+    expect(await runFinish(cut)).toMatchObject({ kind: 'finished' });
+    expect(called(cut, 'stagePaths')).toBe(false);
+    expect(traceOf(cut)).toContain('cause: stopped-by-a-person');
+  });
+
   it('[PRE-17] with a configured limit of 6 a run that did 3 rounds goes on to the stage of the change (valid)', async () => {
     const b = limited(committing(await started(seedOf({ run: { gateRounds: 3 } }))), 6);
     await runFinish(b);

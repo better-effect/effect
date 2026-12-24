@@ -4,7 +4,7 @@ import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
 import { BODY_MAX } from './result-files.ts';
 import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
-import { RESUMED_FILE } from '@better-effect/zf-worktrees';
+import { PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
 import { DATA_RULE, orderKindOf } from './order-rules.ts';
 import { TEST_REPORT_FILE } from './test-report.ts';
 import { threadLines } from './thread-lines.ts';
@@ -80,6 +80,15 @@ function resumedLines(order: WorkOrder): readonly string[] {
       ];
 }
 
+function prepareFaultLines(order: WorkOrder): readonly string[] {
+  const found = order.inputs.find((item) => item.name === PREPARE_FAULT_FILE);
+  return found === undefined
+    ? []
+    : [
+        `The prepare failed on your branch: fix it. Read \`${found.path}\` first. It names the files of your branch that broke the build. Fix them and commit before the step of your order.`,
+      ];
+}
+
 function pullLines(order: WorkOrder): readonly string[] {
   const { pull } = order;
   if (pull === null)
@@ -123,6 +132,7 @@ function whereLines(order: WorkOrder): readonly string[] {
       `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. It is installed and built, and its hooks are installed.`,
       ...behindLines(order),
       ...resumedLines(order),
+      ...prepareFaultLines(order),
     );
   }
   lines.push(...pullLines(order));
@@ -134,10 +144,11 @@ function whereLines(order: WorkOrder): readonly string[] {
 
 const NO_PR_STATES: readonly string[] = Object.freeze(['red', 'green', 'code-review', 'merge']);
 const GATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
-  red: 'clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, preflight, red-lint-types',
+  red: 'clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types',
   green: 'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary',
 });
 const CI_NOTES: Readonly<Record<string, string>> = Object.freeze({
+  red: ' The gate red-proof runs only the specs that your RED commits change. Each new case must fail on a stub or on an assertion. The full preflight runs in CI at GREEN.',
   green:
     ' The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
 });

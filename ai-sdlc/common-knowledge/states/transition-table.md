@@ -270,7 +270,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - From: red.
   - Entry: `in-red` "a verdict that requests changes", both lines of "a plan verdict that approves" that write or prove tests, the second `SETTLED` line, "conflict" and "Otherwise". `in-red-by-kind-of-plan` "a test repair", "a cleanup repair" and "Otherwise".
   - Inputs: the plan verdict that approves, the approved plan, and the remote head.
-  - Guards: the tests compile and fail for the right reason. Each criterion has a case. The commits hold only the test files and the stubs of the plan. The draft PR is open. The claim is still yours before the push. The remote head holds your last commit.
+  - Guards: the tests compile and fail for the right reason. The local gate `red-proof` proves this on the specs that the commits change. The full preflight runs in CI at GREEN. Each criterion has a case. The commits hold only the test files and the stubs of the plan. The draft PR is open. The claim is still yours before the push. The remote head holds your last commit.
   - Event: <fact>tracker.markers:tests-ready</fact>. Its `sha=` is the head that the `push` effect of the runner read. On an issue with <fact>tracker.labels:system-change</fact>, it adds `no-verify=<gate>`.
   - To: red review.
   - After: the release comes before the swap, with the reason `handoff`. The work branch stays. The tests-frozen line is unchanged.

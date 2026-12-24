@@ -843,6 +843,9 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../../../packages/tools/io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../support/pick
       '@better-effect/tools-process-docs':
         specifier: workspace:*
         version: link:../../support/process-docs
@@ -1287,6 +1290,9 @@ importers:
 
   ze-factory/domain/effects:
     dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
