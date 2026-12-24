@@ -8,6 +8,7 @@ The scenarios of the work order, with the kind, the end state and the test id, s
 
 - In plan and plan review, the runner makes a scratch worktree at `origin/main` before the order. It installs and builds there, and runs the plan-base check (`build:plan-base-check`) on the saved body of the issue, and the changed-lint check on the files of the plan.
 - It writes the results into `inputs/`. `inputs/measurements.md` names the worktree. The model reads these files first and runs a measurement again only after it changes the plan text.
+- `inputs/measurements.md` names the commit of `origin/main` of the scratch worktree. A plan order says so where it tells the model what to do (`baseLines` in `ze-factory/domain/work-order/src/work-order-text.ts`): the `Base:` line of a plan takes the sha from the first paragraph of that file, or from the line `origin/main:` of `inputs/branch.md` when that file names none. The proof is WOA-10.
 
 ## Reports before the session in red review, code review and green
 

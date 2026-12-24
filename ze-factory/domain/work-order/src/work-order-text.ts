@@ -1,5 +1,6 @@
 import { workflowCheck, isWorkflow, STAGES, WORKFLOWS } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
+import { BRANCH_FILE } from './branch-inputs.ts';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
 import { BODY_MAX } from './result-files.ts';
@@ -70,6 +71,22 @@ function whoLines(order: WorkOrder): readonly string[] {
 
 function measured(order: WorkOrder): OrderInput | undefined {
   return order.inputs.find((item) => item.name === MEASURE_INDEX);
+}
+
+function baseLines(order: WorkOrder): readonly string[] {
+  if (order.state !== 'plan') return [];
+  const index = measured(order);
+  const branch = order.inputs.find((item) => item.name === BRANCH_FILE);
+  const places = [
+    ...(index === undefined
+      ? []
+      : [`the first paragraph of \`${index.path}\` ("The commit of \`origin/main\` is")`]),
+    ...(branch === undefined ? [] : [`the line \`origin/main:\` of \`${branch.path}\``]),
+  ];
+  if (places.length === 0) return [];
+  return [
+    `The \`Base:\` line of a plan holds the full sha of \`origin/main\`. Take it from ${places.join(', or when that names no sha from ')}. Search no other file for it, and ask for no scratch worktree to learn it.`,
+  ];
 }
 
 function resumedLines(order: WorkOrder): readonly string[] {
@@ -361,6 +378,7 @@ export function renderOrder(order: WorkOrder): string {
       '',
       `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,
       `The agent-director chose this route line from the data of the tracker: ${oneLine(order.entry.line)}. Start at the entry file.`,
+      ...baseLines(order),
       '',
       ...factLines(order),
     ],
