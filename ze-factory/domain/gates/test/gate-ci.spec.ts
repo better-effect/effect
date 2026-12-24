@@ -1,0 +1,104 @@
+import { describe, expect, it } from '@rstest/core';
+import { SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
+import { API_REPORT_COMMAND, RED_REPOSITORY_COMMAND } from '../src/gate-ci-names.ts';
+import { gatesFor, gatesLeftOut } from '../src/gate-parse.ts';
+import { gate, gateNamesOf, logsOf, whyOf } from './support/gate-bench.ts';
+import type { Setup } from './support/gate-bench.ts';
+
+const GREEN = { localGates: ['clean-tree', 'has-commits', 'api-report'] } as const;
+const RED = {
+  state: 'red',
+  localGates: ['clean-tree', 'has-commits', 'red-repository'],
+} as const;
+
+function logOf(tasks: readonly string[], sections: Readonly<Record<string, string>>): string {
+  return [
+    ...Object.entries(sections).flatMap(([task, text]) => [`> nx run ${task}`, '', text, '']),
+    ' NX   Running targets for project tools failed',
+    '',
+    'Failed tasks:',
+    '',
+    ...tasks.map((task) => `- ${task}`),
+  ].join('\n');
+}
+
+function failing(command: readonly string[], stdout: string): NonNullable<Setup['rules']> {
+  return [{ match: [...command], output: { code: 1, stdout } }];
+}
+
+const LINT = 'tools:changed-lint';
+const SPEC_LINE = 'packages/cli/test/pending.spec.ts:100:3 local/exact-message-assertion Assert it';
+const SOURCE_LINE = 'packages/cli/src/deps.ts:48:3 local/no-param Rename it';
+
+describe('gates of the CI jobs: unit tests generated from this BDD description: Given a list of local gates that names api-report or red-repository, When the runner runs the gates, Then GREEN checks the API reports and RED checks the format and the changed lint (GCI-01, GCI-02), a failed report names the exports with no warning line (GCI-03), a format error stops RED (GCI-04), a lint finding stops RED only in a file that GREEN may not edit (GCI-05, GCI-06), and a command that gives no verdict is a fault of the runner (GCI-07)', () => {
+  it('[GCI-01] each gate runs only in its state and only when the list names it, and the preflight stays last (valid)', () => {
+    expect(gatesFor('green', ['preflight', 'api-report', 'vocabulary'])).toStrictEqual([
+      'vocabulary',
+      'api-report',
+      'preflight',
+    ]);
+    expect(gatesFor('red', ['red-repository', 'red-lint-types', 'api-report'])).toStrictEqual([
+      'red-lint-types',
+      'red-repository',
+    ]);
+    expect(gatesFor('green', undefined)).not.toContain('api-report');
+    expect(gatesFor('red', undefined)).not.toContain('red-repository');
+    expect(gatesLeftOut('green', ['clean-tree'])).not.toContain('api-report');
+  });
+
+  it('[GCI-02] a pass runs one heavy command for each gate (valid)', async () => {
+    const green = await gate({ input: GREEN });
+    expect(green.result.kind).toBe('pass');
+    expect(gateNamesOf(green.s)).toStrictEqual(['api-report']);
+    const red = await gate({ input: RED });
+    expect(red.result.kind).toBe('pass');
+    expect(gateNamesOf(red.s)).toStrictEqual(['red-repository']);
+    expect(red.s.exec.calls.every((call) => call.heavy === true)).toBe(true);
+  });
+
+  it('[GCI-03] an export with no doc block comes back with its name, and the warnings of old exports do not (invalid)', async () => {
+    const stdout = logOf(['kernel:api-report'], {
+      'kernel:api-report':
+        'warning: old.d.ts:2: Missing documentation for "Old"\nscope.d.ts:2: Missing documentation for "ScopeOptions"',
+    });
+    const { result } = await gate({ input: GREEN, rules: failing(API_REPORT_COMMAND, stdout) });
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'api-report' });
+    expect(whyOf(result)).toContain('kernel:api-report');
+    expect(whyOf(result)).toContain('"ScopeOptions"');
+    expect(whyOf(result)).not.toContain('"Old"');
+    expect(logsOf(result)).toStrictEqual([`${SAMPLE_RUN_DIR}/logs/gate-1-api-report.log`]);
+  });
+
+  it('[GCI-04] a format error of RED names the file (invalid)', async () => {
+    const stdout = logOf(['tools:format-check'], {
+      'tools:format-check': 'tools/scripts/test/plan-readers.spec.ts (4ms)',
+    });
+    const { result } = await gate({ input: RED, rules: failing(RED_REPOSITORY_COMMAND, stdout) });
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'red-repository' });
+    expect(whyOf(result)).toContain('plan-readers.spec.ts');
+  });
+
+  it('[GCI-05] a lint finding in a spec stops RED, and only that finding is named (invalid)', async () => {
+    const stdout = logOf([LINT], { [LINT]: `${SOURCE_LINE}\n${SPEC_LINE}` });
+    const { result } = await gate({ input: RED, rules: failing(RED_REPOSITORY_COMMAND, stdout) });
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'red-repository' });
+    expect(whyOf(result)).toContain(SPEC_LINE);
+    expect(whyOf(result)).not.toContain('deps.ts');
+  });
+
+  it('[GCI-06] a lint finding in a source file only is a note: the plan can give that repair to GREEN (valid)', async () => {
+    const stdout = logOf([LINT], { [LINT]: SOURCE_LINE });
+    const { result } = await gate({ input: RED, rules: failing(RED_REPOSITORY_COMMAND, stdout) });
+    expect(result.kind === 'pass' ? result.notes.join(' ') : '').toContain('GREEN repairs them');
+  });
+
+  it('[GCI-07] a command that is killed or runs too long is a fault of the runner and no follow-up (exceptional)', async () => {
+    const killed = await gate({ input: RED, rules: failing(RED_REPOSITORY_COMMAND, 'killed') });
+    expect(killed.result.kind === 'failed' ? killed.result.cause : '').toContain('gate-tool-fault');
+    const late = await gate({
+      input: GREEN,
+      rules: [{ match: [...API_REPORT_COMMAND], error: 'timeout' }],
+    });
+    expect(late.result.kind === 'failed' ? late.result.cause : '').toContain('api-report');
+  });
+});

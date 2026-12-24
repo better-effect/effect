@@ -89,7 +89,8 @@
       "clean-room",
       "vocabulary",
       "red-proof",
-      "red-lint-types"
+      "red-lint-types",
+      "red-repository"
     ],
     "green": [
       "clean-tree",
@@ -98,7 +99,8 @@
       "main-merge",
       "frozen-paths",
       "clean-room",
-      "vocabulary"
+      "vocabulary",
+      "api-report"
     ]
   },
   "generators": [

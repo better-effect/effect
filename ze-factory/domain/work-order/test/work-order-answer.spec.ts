@@ -18,7 +18,7 @@ describe('the state texts of a work order: unit tests generated from this BDD de
   it('[WOA-01] a red or green order names its gates and the follow-ups that they share, and another state names only the refused effect and the wrong file (valid)', () => {
     const red = textOf({ state: 'red' });
     expect(red).toContain(
-      'After your result the agent-director runs the gates of red: clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types. A failed gate or a refused effect comes back to you as a follow-up. These share at most 3 follow-ups in one run. The gate red-proof runs only the specs that your RED commits change. Each new case must fail on a stub or on an assertion. The full preflight runs in CI at GREEN. A wrong result file has its own budget: at most 5 follow-ups in one run, which use up no round of the others.',
+      'After your result the agent-director runs the gates of red: clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types, red-repository. A failed gate or a refused effect comes back to you as a follow-up. These share at most 3 follow-ups in one run. The gate red-proof runs only the specs that your RED commits change. Each new case must fail on a stub or on an assertion. The full preflight runs in CI at GREEN. A wrong result file has its own budget: at most 5 follow-ups in one run, which use up no round of the others.',
     );
     const green = textOf({ state: 'green' });
     expect(green).toContain(
@@ -34,7 +34,7 @@ describe('the state texts of a work order: unit tests generated from this BDD de
   it('[WOA-01B] a green order lists the local gates without the preflight and says that CI runs the preflight on the pushed head and a red CI sends the item back to green (valid)', () => {
     const green = textOf({ state: 'green' });
     expect(green).toContain(
-      'runs the gates of green: clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary. A failed gate',
+      'runs the gates of green: clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, api-report. A failed gate',
     );
     expect(green).toContain(
       'The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
@@ -45,7 +45,7 @@ describe('the state texts of a work order: unit tests generated from this BDD de
   it('[WOA-01C] a red order lists red-proof in place of the preflight and says that red-proof runs only the changed specs and the full preflight runs in CI at GREEN (valid)', () => {
     const red = textOf({ state: 'red' });
     expect(red).toContain(
-      'runs the gates of red: clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types. A failed gate',
+      'runs the gates of red: clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types, red-repository. A failed gate',
     );
     expect(red).toContain(
       'The gate red-proof runs only the specs that your RED commits change. Each new case must fail on a stub or on an assertion. The full preflight runs in CI at GREEN.',
