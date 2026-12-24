@@ -134,6 +134,10 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - GitHub failing at the START line: the runner logs the event `start-line-later` and goes on with the recovery. It posts the line again every 5 minutes (the event `start-line-posted-later`). The start does not end.
 - The slot start (`ensureSlots`) that fails with no state fault is tried again with waits of 5 seconds, 10 seconds and so on up to 5 minutes (the event `ensure-slots-retry`). A signal or the stop file during a wait ends the runner with exit 0 and the reason `drain`. When no slot is usable after the start, the runner warns once (`contribute: no slot is usable yet; the runner tries the starts again`) and goes on: the retry of the slot starts brings slots up. A fault of the knowledge read at the start still ends with exit 1, and the supervisor tries again.
 
+## The events of a stop
+
+- The end of a drain and of a stop now writes the event `stop-ended` (`ze-factory/domain/director/src/stop-note.ts`) with `kind`, `reason`, `exit`, `ms` and `live`. `ms` is the time since the runner saw the first ask. `live` is the number of claims that are still live. A drain that a stop now replaced has the kind `now` and keeps the time of the first ask.
+
 ## Supervisor and restart
 
 - `pnpm contribute` is a supervisor. It starts the runner as a child process of the same program and starts it again when the child ends with no person's stop. It installs nothing outside the repository and the home folder of the runner: no launchd job and no system service.

@@ -165,6 +165,7 @@ export interface LoopMemory {
   signal: StopSignal;
   capDrainSince: number | undefined;
   selfDrainSince: number | undefined;
+  stopAskedAt?: number;
   fatal: string | undefined;
   fault: string | undefined;
   lastTry: Map<string, number>;
