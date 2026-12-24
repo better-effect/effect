@@ -13,6 +13,7 @@ import type { ConsoleLines } from '@better-effect/tools-test-support/console-cap
 interface Row {
   readonly id: string;
   readonly kind: 'spec' | 'open' | 'na';
+  readonly target?: string;
 }
 
 export type Files = Readonly<Record<string, string>>;
@@ -41,6 +42,8 @@ const GIT_VARIABLE_PREFIX = 'GIT_';
 export const DEMO = 'B-core-demo';
 export const PENDING = 'B-core-pending';
 export const DEMO_SPEC = 'core/test/demo.spec.ts';
+export const DEMO_EXPORT = 'demo';
+export const DEMO_DECLARATION = `export function ${DEMO_EXPORT}(): void;`;
 export const CORE_ROWS = `${DEFAULT_ROWS_DIR}/core.jsonl`;
 
 const tempDirs: string[] = [];
@@ -64,8 +67,20 @@ export function writeFiles(root: string, files: Files): void {
   }
 }
 
+export function targetRows(target: string, ...ids: readonly string[]): readonly Row[] {
+  return ids.map((id) => ({ id, kind: 'spec', target }));
+}
+
 export function specRows(...ids: readonly string[]): readonly Row[] {
-  return ids.map((id) => ({ id, kind: 'spec' }));
+  return targetRows(DEMO_EXPORT, ...ids);
+}
+
+export function reportFile(name: string): string {
+  return `${DEFAULT_PACKAGES_ROOT}/${name}/etc/${name}.api.md`;
+}
+
+export function apiReport(...declarations: readonly string[]): string {
+  return `## API Report File for "demo"\n\n\`\`\`ts\n\n${declarations.join('\n\n')}\n\n\`\`\`\n`;
 }
 
 export function rowLines(rows: readonly Row[]): string {
@@ -86,7 +101,11 @@ export function treeFiles(options: TreeOptions): Files {
   const rowFiles = Object.fromEntries(
     Object.entries(options.rows).map(([name, rows]) => [`${name}.jsonl`, rowLines(rows)]),
   );
+  const reports = Object.fromEntries(
+    Object.keys(options.rows).map((name) => [reportFile(name), apiReport(DEMO_DECLARATION)]),
+  );
   return {
+    ...reports,
     ...prefixed(DEFAULT_ROWS_DIR, rowFiles),
     ...prefixed(DEFAULT_PACKAGES_ROOT, options.specs ?? {}),
     [DEFAULT_LEDGER]: rowLines(Object.values(options.rows).flat()),
