@@ -19,7 +19,14 @@ const WIRE_ENTRY = 'packages/wire/src/index.ts';
 const CLI_FOLDER = 'packages/cli/';
 const SOURCE_CONDITION = '@better-effect/source';
 const RETRY_FILE = 'packages/schedule/src/retry.ts';
-const RETRY_NAMES = ['DEFAULT_RETRY_AFTER', 'RetryOptions', 'RetrySafe', 'retry'];
+const RETRY_NAMES = [
+  'DEFAULT_RETRY_AFTER',
+  'DEFAULT_RETRY_TIMES',
+  'RetryOptions',
+  'RetrySafe',
+  'Spacing',
+  'retry',
+];
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
 const MIRROR_TYPES = [
   'StandardPathSegment',

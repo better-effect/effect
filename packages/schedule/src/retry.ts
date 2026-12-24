@@ -1,4 +1,5 @@
 import { op, panic } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type { Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
 import {
   isNonNegativeFinite,
@@ -26,26 +27,40 @@ const INVALID_POLICY_RESULT_MESSAGE =
 
 type RetryAfter<E> = false | ((error: E) => number | undefined);
 
-interface RetryBase<A, E> {
-  readonly delay?: number;
-  readonly retryAfter?: RetryAfter<E>;
+/**
+ * The number of extra tries `retry` makes when `times` is left out.
+ *
+ * @see https://better-effect.dev/api/schedule/DEFAULT_RETRY_TIMES
+ */
+export const DEFAULT_RETRY_TIMES = 3;
+
+/**
+ * The wait between tries, given as a fixed `delay` or as a `policy`, never both.
+ *
+ * @see https://better-effect.dev/api/schedule/Spacing
+ */
+export type Spacing<E, A> =
+  | { readonly delay?: number; readonly policy?: never }
+  | { readonly delay?: never; readonly policy?: Policy<E, A> };
+
+/**
+ * The options of `retry`: how many extra tries, how long to wait and what to retry.
+ *
+ * @see https://better-effect.dev/api/schedule/RetryOptions
+ */
+export type RetryOptions<A, E> = Spacing<E, A> & {
+  readonly times?: number;
+  readonly retryAfter?: false | ((error: E) => number | undefined);
   readonly retryOnError?: RetryOnError<E>;
-  readonly retryIf?: (value: A) => boolean | Promise<boolean>;
+  readonly retryIf?: (value: A) => boolean | PromiseLike<boolean>;
   readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
-}
+};
 
-export type RetryOptions<A, E> = RetryBase<A, E> &
-  (
-    | {
-        readonly times: number;
-        readonly policy?: Policy<E, A>;
-      }
-    | {
-        readonly times?: number;
-        readonly policy: Policy<E, A>;
-      }
-  );
-
+/**
+ * Requires the `idempotent` marker on an op that can fail with a time limit before it is retried.
+ *
+ * @see https://better-effect.dev/api/schedule/RetrySafe
+ */
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
   ? []
   : [Extract<ErrorOf<O>, { readonly name: 'TimeoutLimitError' }>] extends [never]
@@ -71,6 +86,11 @@ function holdsFields(value: unknown): value is object {
   return (typeof value === 'object' && value !== null) || typeof value === 'function';
 }
 
+/**
+ * Reads the wait a failure asks for from its own non-negative finite `retryAfter` field.
+ *
+ * @see https://better-effect.dev/api/schedule/DEFAULT_RETRY_AFTER
+ */
 export const DEFAULT_RETRY_AFTER = (failure: unknown): number | undefined => {
   if (!holdsFields(failure) || !Object.hasOwn(failure, 'retryAfter')) return undefined;
   const ms: unknown = Reflect.get(failure, 'retryAfter');
@@ -111,7 +131,7 @@ interface Waits<A, E> {
 }
 
 interface Wants<A, E> {
-  readonly retryIf: ((value: A) => boolean | Promise<boolean>) | undefined;
+  readonly retryIf: ((value: A) => boolean | PromiseLike<boolean>) | undefined;
   readonly retryOnError: RetryOnError<E> | undefined;
 }
 
@@ -137,12 +157,20 @@ async function wantsAgain<A, E>(
   return wanted(retryOnError, result.error);
 }
 
+/**
+ * Runs an op again after a retryable failure or value, up to the count and the policy.
+ *
+ * @see https://better-effect.dev/api/schedule/retry
+ */
 export function retry<O extends AnyOp>(
   target: O,
-  options: RetryOptions<ValueOf<O>, ErrorOf<O>>,
+  options?: RetryOptions<ValueOf<O>, ErrorOf<O>>,
   ..._idempotency: RetrySafe<O>
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
-export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
+export function retry<A, E, R>(
+  target: Op<A, E, R>,
+  options: RetryOptions<A, E> = notImplemented(),
+): Op<A, E, R> {
   const { times, delay, onAttempt, policy, retryAfter, retryIf } = options;
   const retryOnError = tagsOf(options.retryOnError);
   const waits: Waits<A, E> = { delay, policy, retryAfter };

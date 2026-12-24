@@ -134,7 +134,7 @@ describe('schedule/retry', () => {
     expect(outcome).toEqual({ kind: 'defect', defect: broken });
   });
 
-  it('[B-Schedule-coreconc03-06] [regression] count limit and elapsed limit, whichever first, inclusive', async () => {
+  it('[B-Schedule-coreconc03-06] count limit and elapsed limit, whichever first, inclusive', async () => {
     const clock = fakeClock();
     const counted = scripted(sequence([failWith(fail(1))]));
     await driven(clock, run(retry(counted.op, { times: 2, delay: 0 }), {}, { clock }));
@@ -148,7 +148,11 @@ describe('schedule/retry', () => {
     const inclusive = fakeClock();
     const atLimit = scripted(sequence([failWith(fail(1))]));
     const atLog: number[] = [];
-    const atPending = run(retry(atLimit.op, { policy: within(atLog) }), {}, { clock: inclusive });
+    const atPending = run(
+      retry(atLimit.op, { times: 10, policy: within(atLog) }),
+      {},
+      { clock: inclusive },
+    );
     await flush();
     await inclusive.advance(500);
     await inclusive.advance(500);
@@ -163,7 +167,7 @@ describe('schedule/retry', () => {
     );
     const beyondLog: number[] = [];
     const beyondPending = run(
-      retry(slowThird.op, { policy: within(beyondLog) }),
+      retry(slowThird.op, { times: 10, policy: within(beyondLog) }),
       {},
       { clock: beyond },
     );
@@ -188,34 +192,32 @@ describe('schedule/retry', () => {
     await driven(mixed, cappedPending, 10);
     expect(capped.runs()).toBe(2);
 
-    const unlimited = fakeClock();
+    const until30 = (info: Seen): number | undefined => (info.attempt < 30 ? 0 : undefined);
+    const defaulted = fakeClock();
     const thirty = scripted(sequence([failWith(fail(1))]));
+    await driven(defaulted, run(retry(thirty.op, { policy: until30 }), {}, { clock: defaulted }));
+    expect(thirty.runs()).toBe(4);
+
+    const raised = fakeClock();
+    const forty = scripted(sequence([failWith(fail(1))]));
     await driven(
-      unlimited,
-      run(
-        retry(thirty.op, {
-          policy: (info) => (info.attempt < 30 ? 0 : undefined),
-        }),
-        {},
-        { clock: unlimited },
-      ),
+      raised,
+      run(retry(forty.op, { times: 40, policy: until30 }), {}, { clock: raised }),
     );
-    expect(thirty.runs()).toBe(30);
+    expect(forty.runs()).toBe(30);
   });
 
-  it('[new] no default times and no default wait (supersedes the PT-20 jittered default)', async () => {
-    const s = scripted(sequence([failWith(fail(1))]));
-    typeOnly(() => [
-      // @ts-expect-error -- options are required
-      retry(s.op),
-      // @ts-expect-error -- `times` or `policy` is required
-      retry(s.op, {}),
-      // @ts-expect-error -- a filter alone is not a limit
-      retry(s.op, { retryOnError: 'Fail' }),
-    ]);
-    expect(typeof retry(s.op, { times: 1 })).toBe('function');
+  it('[new] times defaults to 3 and there is no default wait', async () => {
+    const s = scripted<string, Fail>((attempt) =>
+      attempt < 30 ? failWith(fail(attempt)) : succeed('done'),
+    );
+    typeOnly(() => [retry(s.op), retry(s.op, {}), retry(s.op, { retryOnError: 'Fail' })]);
+    const clock = fakeClock();
+    expect(await run(retry(s.op), {}, { clock })).toEqual({ kind: 'failure', error: fail(4) });
+    expect(s.runs()).toBe(4);
+    expect(clock.pending).toEqual([]);
     const exported = Object.keys(await import('../src/index.ts'));
-    expect(exported).not.toContain('DEFAULT_RETRY_TIMES');
+    expect(exported).toContain('DEFAULT_RETRY_TIMES');
     expect(exported).not.toContain('DEFAULT_RETRY_POLICY');
   });
 });
