@@ -15,7 +15,7 @@ import {
 } from './git-hardened.ts';
 import { checkedOf, gitFailure, hardenedRaw, optionalOf, rawOf, trimmed } from './git-call.ts';
 import type { GitCall, GitRaw } from './git-call.ts';
-import { fetchMethods } from './git-fetch.ts';
+import { fetchMethods, staleAfter } from './git-fetch.ts';
 import { remoteTools } from './git-network.ts';
 import type { GitNetwork } from './git-network.ts';
 import {
@@ -62,6 +62,8 @@ export interface GitInput {
   readonly lsof?: Command;
   readonly ps?: Command;
   readonly times?: GitTimes;
+  readonly fetchFreshMs?: number;
+  readonly now?: () => number;
 }
 
 export function mainCloneOf(input: {
@@ -163,13 +165,15 @@ export function gitPort(input: GitInput): GitPort {
     raw: bare,
     guard,
   });
-  const { fetch, remoteHead, remoteRefs } = fetchMethods({
+  const { fetch, remoteHead, remoteRefs, stale } = fetchMethods({
     mainClone,
     raw,
     out,
     guard,
     remote: network.remote,
     ...(input.times === undefined ? {} : { fetchMs: input.times.fetchSeconds * 1000 }),
+    freshMs: input.fetchFreshMs,
+    now: input.now,
   });
   const localBranch: GitPort['localBranch'] = (branch) =>
     op<{ errors: GitError }>('git-local-branch')(async (ctx) => {
@@ -298,15 +302,18 @@ export function gitPort(input: GitInput): GitPort {
     }),
     ...editMethods({ checked }),
     configFindings,
-    pushSha: pushShaOf({
-      mainClone,
-      raw,
-      out,
-      guard,
-      remote: network.remote,
-      ...(input.times === undefined ? {} : { pushMs: input.times.pushMinutes * 60_000 }),
-      ...(input.defaultBranch === undefined ? {} : { defaultBranch: input.defaultBranch }),
-    }),
+    pushSha: staleAfter(
+      pushShaOf({
+        mainClone,
+        raw,
+        out,
+        guard,
+        remote: network.remote,
+        ...(input.times === undefined ? {} : { pushMs: input.times.pushMinutes * 60_000 }),
+        ...(input.defaultBranch === undefined ? {} : { defaultBranch: input.defaultBranch }),
+      }),
+      stale,
+    ),
     mergeCheck: mergeCheckOf({ mainClone, raw, guard }),
     listCommits: listCommitsOf(out),
     parentsOf: parentsOfCommit(out),

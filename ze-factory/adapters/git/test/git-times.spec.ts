@@ -10,7 +10,7 @@ function timeoutsOf(seen: readonly ExecInput[], word: string): (number | undefin
   return seen.filter((call) => call.args.includes(word)).map((call) => call.timeout);
 }
 
-describe('git times: unit tests generated from this BDD description: Given a main clone, a bare remote and a port built with or without times, When the port reads the remote head, fetches and pushes a sha, Then each call asks the exec for the time of its kind, and a port with no times keeps the limits of 60 seconds, 120 seconds and 30 minutes', () => {
+describe('git times: unit tests generated from this BDD description: Given a main clone, a bare remote and a port built with or without times, When the port reads the remote head, fetches and pushes a sha, Then each call asks the exec for the time of its kind, and a port with no times keeps the limits of 60 seconds, 30 seconds for the first try of a network read and 30 minutes', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -20,7 +20,7 @@ describe('git times: unit tests generated from this BDD description: Given a mai
   });
 
   it(
-    '[ZGT-01] a port with no times asks 60 seconds for a plain call, 120 seconds for ls-remote and fetch and 30 minutes for a push (valid)',
+    '[ZGT-01] a port with no times asks 60 seconds for a plain call, 30 seconds for the first try of ls-remote and 30 minutes for a push (valid)',
     async () => {
       const remote = path.join(lab.root, 'remote.git');
       sh(lab, lab.root, 'init', '-q', '--bare', '-b', 'main', remote);
@@ -38,7 +38,7 @@ describe('git times: unit tests generated from this BDD description: Given a mai
       });
       await run(port.remoteHead('main'));
       await run(port.pushSha({ sha, branch: 'issue-7' }));
-      expect(new Set(timeoutsOf(seen, 'ls-remote'))).toStrictEqual(new Set([120_000]));
+      expect(new Set(timeoutsOf(seen, 'ls-remote'))).toStrictEqual(new Set([30_000]));
       expect(new Set(timeoutsOf(seen, 'push'))).toStrictEqual(new Set([1_800_000]));
       expect(new Set(timeoutsOf(seen, 'rev-parse'))).toStrictEqual(new Set([60_000]));
     },

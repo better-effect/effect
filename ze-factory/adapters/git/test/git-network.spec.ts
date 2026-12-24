@@ -166,7 +166,8 @@ describe('git network calls: unit tests generated from this BDD description: Giv
       );
       sh(lab, world.main, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
       sh(lab, world.other, 'push', '-q', 'origin', '--delete', 'issue-9');
-      expect((await run(port.fetch())).kind).toBe('ok');
+      const later = world.git({ kind: 'url', url: world.remote });
+      expect((await run(later.fetch())).kind).toBe('ok');
       expect(
         spawnSync('git', ['rev-parse', '--verify', 'refs/remotes/origin/issue-9'], {
           cwd: world.main,
