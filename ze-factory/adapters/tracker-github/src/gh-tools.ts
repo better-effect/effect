@@ -16,6 +16,7 @@ export interface GhRunOptions {
   readonly pageRows?: number;
   readonly priority?: CallPriority;
   readonly partial?: boolean;
+  readonly createsAfter?: number;
 }
 export type GhRun = (args: readonly string[], options: GhRunOptions) => Op<string, TrackerError>;
 
@@ -30,8 +31,12 @@ export interface GhTools {
   readonly owner: string;
   readonly name: string;
   readonly read: (args: readonly string[]) => Op<string, TrackerError>;
-  readonly call: (args: readonly string[]) => Op<string, TrackerError>;
-  readonly withBody: (args: readonly string[], body: string) => Op<string, TrackerError>;
+  readonly call: (args: readonly string[], createsAfter?: number) => Op<string, TrackerError>;
+  readonly withBody: (
+    args: readonly string[],
+    body: string,
+    createsAfter?: number,
+  ) => Op<string, TrackerError>;
   readonly done: (made: Op<string, TrackerError>) => Op<void, TrackerError>;
   readonly text: (what: string, args: readonly string[]) => Op<string, TrackerError>;
   readonly decoded: <A>(
@@ -119,24 +124,6 @@ export function recovering<A, B>(
   });
 }
 
-export function afterWrite<A>(made: Op<A, TrackerError>): Op<A, TrackerError> {
-  return op<{ errors: TrackerError }>('tracker-after-write')(async (ctx) => {
-    const result = await ctx.use(asResult(made));
-    if (result.kind === 'ok') return result.value;
-    if (result.kind !== 'failure') return panic(causeOf(result));
-    const { message, status, retryAfterMs } = result.error;
-    return ctx.fail(
-      new TrackerError({
-        message,
-        class: 'ambiguous-write',
-        status,
-        write: true,
-        ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-      }),
-    );
-  });
-}
-
 export function ghTools(context: GhContext): GhTools {
   const { run, repository, trust } = context;
   const api = `repos/${repository}`;
@@ -206,8 +193,10 @@ export function ghTools(context: GhContext): GhTools {
     owner,
     name,
     read,
-    call: (args) => run(args, { write: true }),
-    withBody: (args, body) => run(args, { write: true, body }),
+    call: (args, createsAfter = 0) =>
+      run(args, { write: true, ...(createsAfter > 0 ? { createsAfter } : {}) }),
+    withBody: (args, body, createsAfter = 0) =>
+      run(args, { write: true, body, ...(createsAfter > 0 ? { createsAfter } : {}) }),
     done: (made) =>
       op<{ errors: TrackerError }>('tracker-write')(async (ctx) => {
         await ctx.use(made);

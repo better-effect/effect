@@ -1,9 +1,11 @@
-import { run } from '@better-effect/kernel';
+import { err, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { MEMORY_BIN, MEMORY_HOME, memorySetup } from '@better-effect/zf-harness-contract/testkit';
+import { SetupError } from '@better-effect/zf-harness-contract/otel';
 import type { LogRecord } from '@better-effect/zf-harness-contract/otel';
 import { codexEvent } from '../src/otel/events.ts';
 import { codexTarget, codexTelemetry } from '../src/otel/index.ts';
+import { CODEX_BLOCK } from '../src/otel/setup-codex.ts';
 import { codexUsage } from '../src/otel/usage.ts';
 
 const NOW = Date.parse('2026-12-20T10:00:00Z');
@@ -37,7 +39,7 @@ const COMPLETED = {
   output_token_count: 9,
 };
 
-describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line, and a config with the block of the old shell script passes the check, gets one block with the new marker on enable and loses every marker line on disable (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06, CDO-07, CDO-08, CDO-09)', () => {
+describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line, and a config with the block of the old shell script passes the check, gets one block with the new marker on enable and loses every marker line on disable, and a block whose settings are lost, changed or false fails the check until enable repairs it (CDO-10), and each Codex home gets its own otel table back when the home variable changes between two installs and the removal (CDO-11), while the saved text of an old install goes only to a home that is sure (CDO-12), and a config that cannot be read is not written (CDO-13), and a block that lost a marker keeps the saved text until it is whole again (CDO-14), and two names of one home give its text back once (CDO-15), and a config with no markers keeps its record while a setting of the director is there (CDO-16) (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06, CDO-07, CDO-08, CDO-09)', () => {
   it('[CDO-01] the entry names the harness, its vendor, both service names, its session key and both quirks (valid)', () => {
     expect(codexTelemetry.harness).toBe('codex');
     expect(codexTelemetry.vendor).toBe('openai');
@@ -145,9 +147,7 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     expect(empty.lines).toStrictEqual(['SKIP Codex is not installed']);
     const bare = memorySetup({ [CONFIG]: SEED });
     await run(codexTarget.check(bare.setup));
-    expect(bare.lines).toStrictEqual([
-      `FAIL Codex (${CONFIG}: our block missing or 0 [otel] tables)`,
-    ]);
+    expect(bare.lines).toStrictEqual([`FAIL Codex (${CONFIG}: our block is missing or damaged)`]);
     expect(bare.setup.report.failed).toBe(true);
   });
 
@@ -209,5 +209,163 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     await run(codexTarget.disable(bed.setup));
     expect(markerLines(bed.files.get(CONFIG))).toStrictEqual([]);
     expect(bed.files.get(CONFIG)?.trim()).toBe(SEED.trim());
+  });
+
+  it('[CDO-10] a block marker with a lost, changed or false otel setting fails the check, and enable repairs it (invalid)', async () => {
+    const start = '# >>> better-effect otel (pnpm setup-otel)';
+    const end = '# <<< better-effect otel';
+    const damaged = [
+      `${start}\notel = false\n${end}\n`,
+      `${start}\n[otel]\nenvironment = "better-effect"\n${end}\n`,
+      `${CODEX_BLOCK.replace('4318', '9999')}\n`,
+    ];
+    for (const text of damaged) {
+      const bed = memorySetup({ [CONFIG]: text });
+      await run(codexTarget.check(bed.setup));
+      expect(bed.lines).toStrictEqual([`FAIL Codex (${CONFIG}: our block is missing or damaged)`]);
+      await run(codexTarget.enable(bed.setup));
+      await run(codexTarget.check(bed.setup));
+      expect(bed.lines.at(-1)).toBe(`OK   Codex (${CONFIG}, one [otel] table)`);
+    }
+  });
+
+  it('[CDO-11] two homes each get their own otel table back, also when no variable names them at the removal (valid, exceptional)', async () => {
+    const own = (name: string) => `model = "${name}"\n\n[otel]\nenvironment = "${name}"\n`;
+    const seed = {
+      [CONFIG]: own('standard'),
+      '/a/config.toml': own('a'),
+      '/b/config.toml': own('b'),
+    };
+    const bed = memorySetup(seed);
+    const named = (home: string) => ({ ...bed.setup, env: { CODEX_HOME: home } });
+    for (const setup of [named(' '), named('/a'), named('/b/'), named('/b')]) {
+      await run(codexTarget.enable(setup));
+    }
+    for (const file of Object.keys(seed)) expect(bed.files.get(file)).toContain('# >>> better');
+    await run(codexTarget.disable(bed.setup));
+    for (const [file, text] of Object.entries(seed)) expect(bed.files.get(file)).toBe(text);
+    expect(bed.setup.report.failed).toBe(false);
+    await run(codexTarget.enable(named('/a')));
+    for (const text of [own('later'), 'model = "a"\n', own('a')]) {
+      bed.files.set('/a/config.toml', text);
+      await run(codexTarget.enable(named('/a')));
+      const refused = text === own('later');
+      expect(bed.files.get('/a/config.toml')?.includes('# >>> better')).toBe(!refused);
+      expect(bed.setup.report.failed).toBe(true);
+    }
+    await run(codexTarget.disable(named('/b')));
+    expect(bed.files.get('/a/config.toml')).toBe(own('a'));
+  });
+
+  it('[CDO-12] the saved text of an old install goes to the one home with a block, and nothing changes when no home, two homes or a damaged home fit (valid, invalid, exceptional)', async () => {
+    const legacy = `${MEMORY_HOME}/.better-effect/otel/prior-codex-otel.toml`;
+    const mine = '[otel]\nenvironment = "mine"\n';
+    const moved = { env: { CODEX_HOME: '/b' } };
+    const one = memorySetup({ [CONFIG]: OLD_CONFIG, [legacy]: mine }, moved);
+    await run(codexTarget.disable(one.setup));
+    expect(one.files.get(CONFIG)).toBe(`${SEED}\n${mine}`);
+    expect(one.files.has(legacy)).toBe(false);
+    const damaged = OLD_CONFIG.replace(/# >>>.*\n/u, '');
+    const pair = { [CONFIG]: OLD_CONFIG, [legacy]: mine };
+    for (const [seed, why] of [
+      [{ [legacy]: mine }, 'it is not clear which one'],
+      [{ ...pair, '/b/config.toml': OLD_CONFIG }, 'it is not clear which one'],
+      [{ ...pair, '/b/config.toml': damaged }, '/b/config.toml is left as it is: the marker'],
+    ] as const) {
+      const bed = memorySetup(seed, moved);
+      await run(codexTarget.disable(bed.setup));
+      expect(bed.lines).toHaveLength(1);
+      expect(bed.lines[0]).toContain(why);
+      expect(Object.fromEntries(bed.files)).toStrictEqual(seed);
+      bed.files.delete('/b/config.toml');
+      bed.files.set(CONFIG, OLD_CONFIG);
+      await run(codexTarget.disable(bed.setup));
+      expect(bed.files.get(CONFIG)).toBe(`${SEED}\n${mine}`);
+      expect(bed.files.has(legacy)).toBe(false);
+    }
+  });
+
+  it('[CDO-13] a config that is there but cannot be read is not written (exceptional)', async () => {
+    const bed = memorySetup({ [CONFIG]: SEED });
+    const denied = err(new SetupError({ message: 'denied', code: 1 }));
+    const system = { ...bed.setup.system, readText: () => denied };
+    await run(codexTarget.enable({ ...bed.setup, system }));
+    expect(bed.lines).toStrictEqual([`FAIL Codex (${CONFIG} is left as it is: it cannot be read)`]);
+    expect([...bed.files]).toStrictEqual([[CONFIG, SEED]]);
+  });
+
+  it('[CDO-14] a block that lost a marker is not removed, not written again and keeps the saved text for the retry (invalid, exceptional)', async () => {
+    const own = `${SEED}\n[otel]\nenvironment = "mine"\n`;
+    const bed = memorySetup({ [CONFIG]: own });
+    const prior = () => bed.files.get(bed.setup.paths.prior);
+    await run(codexTarget.enable(bed.setup));
+    const [whole = '', saved] = [bed.files.get(CONFIG), prior()];
+    expect(saved).toContain('mine');
+    for (const lost of [/# >>>.*\n/u, /# <<<.*\n/u]) {
+      const text = whole.replace(lost, '');
+      bed.files.set(CONFIG, text);
+      for (const act of [codexTarget.disable, codexTarget.enable]) {
+        await run(act(bed.setup));
+        expect(bed.lines.at(-1)).toContain('is left as it is');
+        expect([bed.files.get(CONFIG), prior()]).toStrictEqual([text, saved]);
+      }
+    }
+    const bare = whole.replaceAll(/# (?:>>>|<<<).*\n/gu, '');
+    bed.files.set(CONFIG, bare);
+    for (const act of [codexTarget.disable, codexTarget.enable]) {
+      await run(act(bed.setup));
+      expect(bed.lines.at(-1)).toContain('lost the markers of the director');
+      expect([bed.files.get(CONFIG), prior()]).toStrictEqual([bare, saved]);
+    }
+    bed.files.set(CONFIG, whole);
+    await run(codexTarget.disable(bed.setup));
+    expect(bed.files.get(CONFIG)).toBe(own);
+    expect(prior()).not.toContain('mine');
+  });
+
+  it('[CDO-15] a standard home that is a link to the named home gets its own text back once (exceptional)', async () => {
+    const own = `${SEED}\n[otel]\nenvironment = "mine"\n`;
+    const bed = memorySetup(
+      { [CONFIG]: own },
+      { executable: (target) => target === `${MEMORY_BIN}/codex` },
+    );
+    const real = (file: string) => (file === '/a/config.toml' ? CONFIG : file);
+    const { fileState, readText, writeText } = bed.setup.system;
+    const system: typeof bed.setup.system = {
+      ...bed.setup.system,
+      fileState: (file) => fileState(real(file)),
+      readText: (file) => readText(real(file)),
+      writeText: (file, text, mode) => writeText(real(file), text, mode),
+    };
+    const setup = { ...bed.setup, system };
+    for (const env of [{}, { CODEX_HOME: '/a' }]) {
+      await run(codexTarget.enable({ ...setup, env: { CODEX_HOME: '/a' } }));
+      expect(bed.files.get(CONFIG)).toContain('# >>> better-effect otel');
+      await run(codexTarget.disable({ ...setup, env }));
+      expect(bed.files.get(CONFIG)).toBe(own);
+    }
+    expect(bed.setup.report.failed).toBe(false);
+  });
+
+  it('[CDO-16] a config with no markers keeps its record while any [otel] setting of the director is there (invalid)', async () => {
+    const bed = memorySetup({ [CONFIG]: SEED });
+    await run(codexTarget.enable(bed.setup));
+    const prior = bed.files.get(bed.setup.paths.prior);
+    const bare = (bed.files.get(CONFIG) ?? '').replaceAll(/# (?:>>>|<<<).*\n/gu, '');
+    for (const text of [
+      bare.replace('log_user_prompt = true', 'log_user_prompt = false'),
+      `${SEED}\n[otel]\nenvironment = "x"\n`,
+    ]) {
+      bed.files.set(CONFIG, text);
+      for (const act of [codexTarget.disable, codexTarget.enable]) {
+        await run(act(bed.setup));
+        expect(bed.lines.at(-1)).toContain('lost the markers of the director');
+        expect(bed.files.get(CONFIG)).toBe(text);
+        expect(bed.files.get(bed.setup.paths.prior)).toBe(prior);
+      }
+    }
+    bed.files.set(CONFIG, SEED);
+    await run(codexTarget.disable(bed.setup));
+    expect(bed.files.get(bed.setup.paths.prior)).not.toContain(CONFIG);
   });
 });
