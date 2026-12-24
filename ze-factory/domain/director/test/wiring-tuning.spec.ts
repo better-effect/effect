@@ -78,6 +78,8 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
       startSeconds: 120,
       startTries: 2,
       endRounds: 2,
+      submitTries: 2,
+      submitWaitSeconds: 10,
     });
     expect(tuning.slotPark).toStrictEqual({ baseMs: 15 * MINUTE, maxMs: 4 * HOUR });
     expect(tuning.jobPark).toStrictEqual({ baseMs: 60 * MINUTE, maxMs: 4 * HOUR });
@@ -90,7 +92,14 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
 
   it('[ADWF-02] a changed config reaches the session deps, the prepare context, the stop ports and the gate times (valid)', () => {
     const config = sampleConfig({
-      sessions: { notReadySeconds: 10, startSeconds: 20, startTries: 5, endRounds: 4 },
+      sessions: {
+        notReadySeconds: 10,
+        startSeconds: 20,
+        startTries: 5,
+        endRounds: 4,
+        submitTries: 7,
+        submitWaitSeconds: 45,
+      },
       measureMinutes: 3,
       gates: { preflight: { limitMinutes: 90, hangMinutes: 15 } },
       breakers: { ...DEFAULT_TUNING.breakers, slotParkBaseMinutes: 1, jobParkBaseMinutes: 2 },

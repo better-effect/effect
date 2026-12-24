@@ -20,7 +20,7 @@
 <do>
 
 - Add only type declarations and stubs, in the source files that the plan lists.
-- When a declaration changes a public API: write the generated API report and a changeset. Write the report with <action>build:api-report-write</action> for each package whose public API changes. Write the doc pages with <action>build:doc-pages</action> and the API map with <action>build:api-map</action> too, and keep what they change for the test commit: their gates fail at RED when the exports change. They are generated files, so the RED scope check allows them. Name them in the RED READY comment.
+- When a declaration changes a public API: write the generated API report and a changeset. Write the report with <action>build:api-report-write</action> for each package whose public API changes. Write the doc pages with <action>build:doc-pages</action> too, and keep what they change for the test commit: their gates fail at RED when the exports change. They are generated files, so the RED scope check allows them. Name them in the RED READY comment.
 - The runner runs the `typecheck`, `lint` and `build` targets of each affected project before the push, and sends each failure back as a follow-up. Run no target for the stubs yourself.
 - When the runner sends a follow-up for the gate `red-scope` that refuses a file that the plan lists: drop the effect `push` and report a plan gap as `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md` says. Ask for the file in the red-files block of the plan.
 

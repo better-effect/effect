@@ -1,6 +1,7 @@
 import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { mayOf } from '@better-effect/zf-ports';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { issueOfPull, pullsByIssue } from '@better-effect/tools-pick';
 import type { Board } from '@better-effect/zf-model';
@@ -73,7 +74,7 @@ function rebuildPass(ports: RebuildPorts, board: Board, cap: number): Op<void> {
     for (const drift of open.slice(0, cap)) {
       const end = await ctx.use(
         copyStageLogged(
-          { tracker: ports.tracker, log: ports.log },
+          { tracker: mayOf(ports.tracker), log: ports.log },
           { issue: drift.issue, pull: drift.pull, source: 'rebuild' },
         ),
       );
