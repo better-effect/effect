@@ -236,7 +236,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
     expect(list.some((item) => item.text.includes('PICK option=b'))).toBe(false);
   });
 
-  it('[ADIN-07] failedRuns skips Verdict, CI, a check with no run id and a check that did not fail', () => {
+  it('[ADIN-07] failedRuns skips Verdict and CI beside a failed job, a check with no run id and a check that did not fail', () => {
     const ids = failedRuns([
       check('Verdict', 'failure', 1),
       check('CI', 'failure', 2),

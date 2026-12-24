@@ -12,7 +12,7 @@ import type {
 } from '@better-effect/zf-model';
 import { LINKED_FILE, LINKED_WHAT } from './linked-issues.ts';
 import type { GroupFacts } from './queue-group.ts';
-import { FAILED_EXCLUDED } from './route.ts';
+import { loggedFailures } from './failed-checks.ts';
 import type { Marker } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checkStateOf } from './snapshot.ts';
@@ -77,13 +77,7 @@ export function lastLines(text: string, count: number): string {
 }
 
 export function failedRuns(checks: readonly PullCheck[]): readonly number[] {
-  const ids = checks
-    .filter(
-      (check) =>
-        checkStateOf(check) === 'failure' &&
-        !FAILED_EXCLUDED.includes(check.name) &&
-        check.runId !== null,
-    )
+  const ids = loggedFailures(checks)
     .map((check) => check.runId)
     .filter((id): id is number => id !== null);
   return [...new Set(ids)];

@@ -23,7 +23,8 @@ import type {
   MergeQueuePort,
   PullRequestPort,
 } from '@better-effect/zf-ports';
-import { FAILED_EXCLUDED, RUNNING_EXCLUDED, STAGE_PREFIX } from './route.ts';
+import { failedChecksOf } from './failed-checks.ts';
+import { RUNNING_EXCLUDED, STAGE_PREFIX } from './route.ts';
 import {
   frozenOf,
   newestMarkerOf,
@@ -117,9 +118,7 @@ function factsOf(parts: OrderParts): OrderFacts {
       snapshot.pull === undefined || snapshot.pull.mergeState === ''
         ? null
         : snapshot.pull.mergeState,
-    failedChecks: checksOfState(snapshot.pull, 'failure').filter(
-      (name) => !FAILED_EXCLUDED.includes(name),
-    ),
+    failedChecks: failedChecksOf(snapshot.pull),
     runningChecks: checksOfState(snapshot.pull, 'pending').filter(
       (name) => !RUNNING_EXCLUDED.includes(name),
     ).length,

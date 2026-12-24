@@ -1,5 +1,6 @@
 import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
+import { failedChecksText } from './failed-checks.ts';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
 import { BODY_MAX } from './result-files.ts';
@@ -178,7 +179,7 @@ function factLines(order: WorkOrder): readonly string[] {
     `- Stage label: \`${facts.stageLabel}\``,
     `- ${newest}`,
     `- Merge state: ${facts.mergeState ?? NONE}`,
-    `- Failed checks: ${facts.failedChecks.length === 0 ? NONE : facts.failedChecks.join(', ')}. Checks that still run: ${String(facts.runningChecks)}`,
+    `- Failed checks: ${failedChecksText(facts.failedChecks)}. Checks that still run: ${String(facts.runningChecks)}`,
     `- Frozen commit: ${facts.frozenSha ?? NONE}`,
   ];
   if (facts.independence !== null) {
