@@ -112,14 +112,12 @@ describe('check and disable comments', { timeout: PIPELINE_TEST_TIMEOUT_MS }, ()
 
     const findings = await findingsOf(text);
 
-    expect(findings).toStrictEqual([
-      {
-        rule: 'CK-01',
-        file: 'src/a.ts',
-        line: 2,
-        message: expect.stringMatching(/^Could not be analysed: /),
-      },
-    ]);
+    expect(
+      findings.map((found) => ({
+        ...found,
+        message: found.message.startsWith('Could not be analysed: '),
+      })),
+    ).toStrictEqual([{ rule: 'CK-01', file: 'src/a.ts', line: 2, message: true }]);
   });
 
   it('[UR-08] a fix leaves a line that a disable under the public name covers', async () => {
