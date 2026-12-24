@@ -1,6 +1,7 @@
 import { isoOf } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
 import type { LoopMemory } from './loop-context.ts';
+import { ownershipOf } from './loop-owner.ts';
 import type { FinishResult } from './finish-types.ts';
 
 const FIRST_WAIT_MS = 30_000;
@@ -14,16 +15,36 @@ export function noteFinishWait(
 ): void {
   const before = memory.finishRetry.get(slot);
   const wait = before === undefined ? FIRST_WAIT_MS : Math.min(before.wait * 2, LONGEST_WAIT_MS);
-  memory.finishRetry.set(slot, { at: Math.max(now + wait, until ?? 0), wait });
+  memory.finishRetry.set(slot, {
+    at: Math.max(now + wait, until ?? 0),
+    wait,
+    owner: ownershipOf(memory, slot),
+    notBefore: until ?? 0,
+  });
 }
 
 export function clearFinishWait(memory: LoopMemory, slot: string): void {
   memory.finishRetry.delete(slot);
 }
 
+export function finishWokenBy(
+  memory: LoopMemory,
+  slot: string,
+  now: number,
+): 'own' | 'lost' | undefined {
+  const held = memory.finishRetry.get(slot);
+  if (held === undefined || now >= held.at) return undefined;
+  const owner = ownershipOf(memory, slot);
+  if (owner === 'unknown') {
+    if (held.owner !== 'unknown') memory.finishRetry.set(slot, { ...held, owner });
+    return undefined;
+  }
+  return owner === held.owner || now < held.notBefore ? undefined : owner;
+}
+
 export function finishWaitOver(memory: LoopMemory, slot: string, now: number): boolean {
   const held = memory.finishRetry.get(slot);
-  return held === undefined || now >= held.at;
+  return held === undefined || now >= held.at || finishWokenBy(memory, slot, now) !== undefined;
 }
 
 function forgetSaid(memory: LoopMemory, slot: string): void {

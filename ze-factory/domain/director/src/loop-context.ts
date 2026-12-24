@@ -189,7 +189,15 @@ export interface LoopMemory {
   coreDownSince: number | undefined;
   silentSaid: boolean;
   releaseSaid: Set<string>;
-  finishRetry: Map<string, { readonly at: number; readonly wait: number }>;
+  finishRetry: Map<
+    string,
+    {
+      readonly at: number;
+      readonly wait: number;
+      readonly owner: 'own' | 'lost' | 'unknown';
+      readonly notBefore: number;
+    }
+  >;
   startCheckFailedAt: number | undefined;
   holdTask: Task<void, never> | undefined;
   housekeepingTask: Task<void, never> | undefined;

@@ -18,7 +18,7 @@ import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { prepareClaimed, recordOf, startBeatOf } from './loop-finish.ts';
 import { countOf } from './loop-run.ts';
 import { slotTask } from './loop-slot.ts';
-import { finishWaitOver } from './finish-retry.ts';
+import { finishWaitOver, finishWokenBy } from './finish-retry.ts';
 import { noteStartTiming } from './start-timing.ts';
 import { coreHealthOf } from './watch.ts';
 import type { CoreHealth } from './watch.ts';
@@ -61,6 +61,18 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
   }
 }
 
+function sayWoken(context: LoopContext, memory: LoopMemory, record: SlotRecord, now: number): void {
+  if (record.phase !== 'finishing') return;
+  const owner = finishWokenBy(memory, record.slot, now);
+  if (owner === undefined) return;
+  context.deps.log.event({
+    slot: record.slot,
+    ...(record.run === null ? {} : { runId: record.run.runId }),
+    event: 'finish-woken',
+    detail: { owner },
+  });
+}
+
 export function launchWork(context: LoopContext, memory: LoopMemory): void {
   const now = context.deps.clock.now();
   const holds = holdsOf(context.cell.get());
@@ -71,6 +83,7 @@ export function launchWork(context: LoopContext, memory: LoopMemory): void {
     if (record.phase === 'free' && record.session.state === 'not-started') {
       memory.lastTry.set(record.slot, now);
     }
+    sayWoken(context, memory, record, now);
     memory.start(record.slot, slotTask(record, memory, context));
   }
 }

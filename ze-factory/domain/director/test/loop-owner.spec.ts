@@ -1,12 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
 import type { BeatEnd, BeatHandle } from '@better-effect/zf-claims';
 import { map } from '@better-effect/core';
-import { run } from '@better-effect/kernel';
+import { op, run } from '@better-effect/kernel';
 import { RUN_FILES, isDirectorSideCause } from '@better-effect/zf-model';
-import type { SlotRecord } from '@better-effect/zf-model';
+import type { SlotRecord, StateError } from '@better-effect/zf-model';
+import { patchSlot } from '@better-effect/zf-state';
 import { sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import type { FinishRequest, Steps } from '../src/steps.ts';
-import { SECOND, build, drive, twoSlots } from './support/drive.ts';
+import { SECOND, build, drive, endsOnce, twoSlots } from './support/drive.ts';
 import { done } from './support/quiet-steps.ts';
 
 const slotAt = (phase: SlotRecord['phase'], patch: Partial<SlotRecord> = {}): SlotRecord =>
@@ -222,6 +223,39 @@ describe('loop owner: unit tests generated from this BDD description: Given a ru
     expect(await driven.until(() => log.starts() >= 2)).toBe(true);
     for (let count = 0; count < 3; count += 1) await driven.tick();
     expect(requests.map((request) => request.from)).toStrictEqual(['result']);
+  });
+
+  it('[ADLP-31D] a finishing slot whose finish waits runs the finish again at the next tick when its beat reads the owner again, logs finish-woken once, and then waits its full time (valid, invalid)', async () => {
+    const beat: { status: ReturnType<BeatHandle['ownership']> } = { status: 'unknown' };
+    const requests: FinishRequest[] = [];
+    const parts = build(
+      {
+        startBeat: () => ({
+          beatNow: () => done({ kind: 'unknown', failures: 1 } as const),
+          ownership: () => beat.status,
+          stop: () => undefined,
+        }),
+        watchSlot: endsOnce(),
+        finishRun: (request) =>
+          op<{ errors: StateError }>('test-finish-waits')(async (ctx) => {
+            requests.push(request);
+            await ctx.use(
+              patchSlot(parts.cell, request.slot, (record) => ({ ...record, phase: 'finishing' })),
+            );
+            return { kind: 'wait', why: 'ownership-unknown: outage' };
+          }),
+      },
+      sampleState({ slots: [slotAt('running')] }),
+    );
+    const driven = drive(parts);
+    expect(await driven.until(() => requests.length >= 2)).toBe(true);
+    expect(await driven.until(() => requests.length >= 3, 2)).toBe(false);
+    beat.status = 'verified';
+    expect(await driven.until(() => requests.length >= 3, 1)).toBe(true);
+    expect(await driven.until(() => requests.length >= 4, 3)).toBe(false);
+    const woken = parts.log.events.filter((event) => event.event === 'finish-woken');
+    expect(woken).toHaveLength(1);
+    expect(woken[0]).toMatchObject({ slot: 'mbp-worker-1', detail: { owner: 'own' } });
     parts.signals.send('SIGINT');
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
