@@ -1,4 +1,5 @@
 import { settle } from '../outcome.ts';
+import { unwrap } from '../result.ts';
 import type { Result } from '../result.ts';
 import type { Op, RunContext } from '../types.ts';
 import { linkAbort } from './context.ts';
@@ -6,7 +7,11 @@ import { linkAbort } from './context.ts';
 export const ADOPT_RUN: unique symbol = Symbol.for('@better-effect/kernel/adopt');
 
 export class Adoption {
-  constructor(readonly adopt: (name: string, work: Promise<unknown>) => void) {}
+  readonly adopt: (name: string, work: Promise<unknown>) => void;
+
+  constructor(adopt: (name: string, work: Promise<unknown>) => void) {
+    this.adopt = adopt;
+  }
 }
 
 export interface Abandonable<A, E> {
@@ -29,7 +34,7 @@ export function startAbandonable<A, E, R>(
   work.then(
     (settled) => {
       unlink();
-      answered.resolve(settled.value);
+      answered.resolve(unwrap(settled));
     },
     unlink,
   );
