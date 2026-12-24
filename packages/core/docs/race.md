@@ -1,6 +1,6 @@
 # race
 
-No summary yet.
+Runs a list of ops, ends with the first one that succeeds or fails, and aborts the others.
 
 ```dts
 export declare function race<const T extends readonly AnyOp[]>(ops: T): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
