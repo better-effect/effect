@@ -130,6 +130,15 @@ describe('shipped prices: unit tests generated from this BDD description: Given 
       }
     }
   });
+  it('[PRC-F2] [regression] the small model of the quota check of Claude Code has a price, so a run that is started as haiku is not unpriced, and an unknown haiku still has none (valid, invalid)', () => {
+    const quota = { model: 'claude-haiku-4-5-20251001', tokensCached: 0 };
+    expect(usageCost(shipped(), { ...quota, tokensIn: 1_000_000, tokensOut: 100_000 })).toBeCloseTo(
+      1.5,
+      9,
+    );
+    expect(priceOf(shipped(), 'haiku')).not.toBe(priceOf(shipped(), quota.model));
+    expect(priceOf(shipped(), 'claude-haiku-9-9')).toBeUndefined();
+  });
   it('[PRC-F1] a family name is priced like the newest exact id of its family, and an exact id keeps its own row (valid)', () => {
     const table = shipped();
     expect(priceOf(table, 'opus')).toBe(priceOf(table, 'claude-opus-5-6'));
