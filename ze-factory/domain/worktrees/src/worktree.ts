@@ -11,6 +11,8 @@ import type { GitPort } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { sameSha, attemptGit } from '@better-effect/zf-model';
 import { NETWORK_WAITS_MS, retryGit, tryGitAgain } from './git-retry.ts';
+import { mergeCleanMain } from './main-merge.ts';
+import type { MergedMain } from './main-merge.ts';
 import { readLeftovers, resumedAfterMerges } from './leftover.ts';
 import type { LeftoverRead } from './leftover.ts';
 import type {
@@ -141,6 +143,7 @@ function failed(
 export interface CaughtUp {
   readonly behindMain: number | undefined;
   readonly catchUpRefused: string | undefined;
+  readonly mergedMain?: MergedMain;
 }
 
 const CAUGHT_UP: CaughtUp = Object.freeze({ behindMain: 0, catchUpRefused: undefined });
@@ -151,7 +154,11 @@ export function catchUpOf(git: GitPort, path: string, base: string | undefined):
     const merged = await ctx.use(attemptGit(git.merge(path, base, 'ff-only')));
     if (merged.ok && merged.value === 'merged') return CAUGHT_UP;
     const behind = await ctx.use(attemptGit(git.countCommits(path, `HEAD..${base}`)));
-    return { behindMain: behind.ok ? behind.value : undefined, catchUpRefused: base };
+    const behindMain = behind.ok ? behind.value : undefined;
+    const mergedMain = await ctx.use(mergeCleanMain(git, { path, base, behind: behindMain }));
+    return mergedMain === undefined
+      ? { behindMain, catchUpRefused: base }
+      : { ...CAUGHT_UP, mergedMain };
   });
 }
 
