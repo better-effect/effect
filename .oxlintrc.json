@@ -175,6 +175,7 @@
             "DEFAULT_EXIT_TIMEOUT",
             "DEFAULT_SIGNALS",
             "MainArgs",
+            "MainContext",
             "MainOptions",
             "MainSignal",
             "runMain"

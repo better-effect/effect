@@ -1,6 +1,6 @@
 # MainArgs
 
-No summary yet.
+The rest arguments of runMain: the options are optional when the program needs no deps.
 
 ```dts
 export type MainArgs<A, E, R> = {} extends R ? [

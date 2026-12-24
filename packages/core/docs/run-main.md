@@ -1,6 +1,6 @@
 # runMain
 
-No summary yet.
+Runs an op as the entry of a process and exits with the code that its result sets.
 
 ```dts
 export declare function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;

@@ -1,6 +1,6 @@
 # MainSignal
 
-No summary yet.
+A termination signal that runMain can listen to.
 
 ```dts
 export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK';

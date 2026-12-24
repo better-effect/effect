@@ -5,12 +5,18 @@ import { checkMs } from './internal/context.ts';
 import { TimeoutLimitError } from './named-error.ts';
 import type { Result } from './result.ts';
 import { run } from './run.ts';
-import type { Op } from './types.ts';
+import type { Op, RunContext } from './types.ts';
 
+/** A termination signal that runMain can listen to. @see https://better-effect.dev/api/core/MainSignal */
 export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK';
 
+/** The context fields that runMain gives to every op of the program. @see https://better-effect.dev/api/core/MainContext */
+export type MainContext = Omit<RunContext, 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
+
+/** The options that set how runMain runs a program and ends the process. @see https://better-effect.dev/api/core/MainOptions */
 export interface MainOptions<A, E, R> {
   readonly deps?: R;
+  readonly context?: MainContext;
   readonly exitCode?: (failure: E) => number;
   readonly report?: false | ((result: Result<A, E>) => void);
   readonly onShutdown?: () => void | PromiseLike<void>;
@@ -18,16 +24,19 @@ export interface MainOptions<A, E, R> {
   readonly signals?: readonly MainSignal[];
 }
 
+/** The rest arguments of runMain: the options are optional when the program needs no deps. @see https://better-effect.dev/api/core/MainArgs */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type MainArgs<A, E, R> = {} extends R
   ? [options?: MainOptions<A, E, R>]
   : [options: MainOptions<A, E, R> & { readonly deps: R }];
 
+/** The signals that runMain listens to when the signals option is not set. @see https://better-effect.dev/api/core/DEFAULT_SIGNALS */
 export const DEFAULT_SIGNALS: readonly MainSignal[] = Object.freeze<MainSignal[]>([
   'SIGINT',
   'SIGTERM',
 ]);
 
+/** The milliseconds that runMain waits for shutdown before it exits, when exitTimeout is not set. @see https://better-effect.dev/api/core/DEFAULT_EXIT_TIMEOUT */
 export const DEFAULT_EXIT_TIMEOUT = 10_000;
 
 const SIGNAL_NUMBERS: Readonly<Record<MainSignal, number>> = Object.freeze({
@@ -295,6 +304,7 @@ function crashed(host: HostProcess, thrown: unknown): void {
   host.exitCode = FAILURE_EXIT_CODE;
 }
 
+/** Runs an op as the entry of a process and exits with the code that its result sets. @see https://better-effect.dev/api/core/runMain */
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
 export function runMain(
   main: Op<unknown, unknown, object>,

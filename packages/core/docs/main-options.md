@@ -1,10 +1,11 @@
 # MainOptions
 
-No summary yet.
+The options that set how runMain runs a program and ends the process.
 
 ```dts
 export interface MainOptions<A, E, R> {
     readonly deps?: R;
+    readonly context?: MainContext;
     readonly exitCode?: (failure: E) => number;
     readonly report?: false | ((result: Result<A, E>) => void);
     readonly onShutdown?: () => void | PromiseLike<void>;

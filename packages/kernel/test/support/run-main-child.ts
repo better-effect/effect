@@ -4,6 +4,8 @@ import { op } from '../../src/op.ts';
 import { panic } from '../../src/panic.ts';
 import type { Result } from '../../src/result.ts';
 import { runMain } from '../../src/run-main.ts';
+import type { MainContext } from '../../src/run-main.ts';
+import type { RunHook } from '../../src/types.ts';
 
 class Boom extends NamedError('Boom')<{ readonly message: string }> {}
 class ConfigInvalid extends NamedError('ConfigInvalid')<{ readonly message: string }> {}
@@ -185,6 +187,70 @@ function startHungDisposal(reportThrows: boolean): void {
   });
 }
 
+const recordingHook: RunHook = (name, deps, ctx, next) => {
+  emit({ event: 'hook', name, live: ctx.signal?.aborted === false });
+  return next(deps);
+};
+
+const innerOp = op('inner')(async () => {
+  await Promise.resolve();
+  return 'in';
+});
+
+const outerOp = op('outer')(async (context) => context.use(innerOp));
+
+const fieldsOp = op('fields')(async (context) => {
+  await Promise.resolve();
+  emit({ event: 'fields', now: context.now(), random: context.random() });
+});
+
+const signalledOp = op('signalled')(async (context) => {
+  emit({ event: 'op-started', aborted: context.signal.aborted });
+  process.kill(process.pid, 'SIGTERM');
+  await context.sleep(SLOW_MS);
+});
+
+function startContextFields(): void {
+  runMain(fieldsOp, {
+    context: {
+      clock: { now: () => 42, sleep: async () => Promise.resolve() },
+      random: () => 0.25,
+    },
+  });
+}
+
+function startContextCallerKeys(): void {
+  const context: MainContext = Object.assign(
+    { random: () => 0.25 },
+    {
+      signal: AbortSignal.abort(),
+      shutdown: AbortSignal.abort(),
+      waitUntil: (): void => panic(new Boom({ message: 'waituntil-marker' })),
+      detachGraceMs: -1,
+    },
+  );
+  runMain(signalledOp, { context, report });
+}
+
+function startContextThrows(): void {
+  const context: MainContext = Object.defineProperty({}, 'runHook', {
+    enumerable: true,
+    get: () => panic(new Boom({ message: 'context-marker' })),
+  });
+  try {
+    runMain(instantOp, { context });
+    emit({ event: 'started' });
+  } catch (error) {
+    emit({ event: 'threw', name: nameOf(error), listeners: listeners() });
+  }
+}
+
+function startContextMutated(): void {
+  const context = { runHook: recordingHook };
+  runMain(outerOp, { context, report });
+  Reflect.deleteProperty(context, 'runHook');
+}
+
 type Scenario = (argument: string) => void;
 
 function startFailMapped(): void {
@@ -276,6 +342,13 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = Object.freeze({
   hung: (argument) => {
     startHungDisposal(argument === 'report-throws');
   },
+  'context-hook': () => {
+    runMain(outerOp, { context: { runHook: recordingHook }, report });
+  },
+  'context-fields': startContextFields,
+  'context-caller-keys': startContextCallerKeys,
+  'context-throws': startContextThrows,
+  'context-mutated': startContextMutated,
 });
 
 watchProcess([]);
