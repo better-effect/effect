@@ -362,6 +362,18 @@ export function gitPort(input: GitInput): GitPort {
         await ctx.use(checkedInMain(['worktree', 'remove', ...(force ? ['--force'] : []), folder]));
         tools.forget(folder);
       }),
+    moveWorktree: (from, to) =>
+      op<{ errors: GitError }>('git-move-worktree')(async (ctx) => {
+        const taken = pathExists(to);
+        if (!path.isAbsolute(from) || !path.isAbsolute(to) || taken.kind !== 'ok' || taken.value) {
+          const why = 'the paths must be absolute and the target must not exist';
+          return ctx.fail(gitFailure(['worktree', 'move', from, to], '', why));
+        }
+        const own = await ctx.use(settle(tools.pinOf(from)));
+        if (own.kind === 'ok') await ctx.use(refuseWith(mainClone, own.value, from));
+        await ctx.use(checkedInMain(['worktree', 'move', from, to]));
+        tools.forget(from);
+      }),
     countCommits: (cwd, range) =>
       map(out({ args: ['rev-list', '--count', range], cwd }), (count) => Number(trimmed(count))),
     log: (cwd, range) =>

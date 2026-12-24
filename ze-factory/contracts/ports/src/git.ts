@@ -109,6 +109,7 @@ export interface GitPort {
   readWorktreeInstance: (path: string) => Op<string | undefined, GitError>;
   processesIn: (path: string) => Op<readonly ProcessEntry[], GitError>;
   removeWorktree: (path: string, force: boolean) => Op<void, GitError>;
+  moveWorktree: (from: string, to: string) => Op<void, GitError>;
   merge: (cwd: string, ref: string, mode: MergeMode) => Op<'merged' | 'conflict', GitError>;
   countCommits: (cwd: string, range: string) => Op<number, GitError>;
   ownCommits: (cwd: string, base: string) => Op<readonly string[], GitError>;

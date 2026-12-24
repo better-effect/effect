@@ -24,6 +24,7 @@ import type { CloseInput, FinishDeps, FinishResult } from './finish-types.ts';
 import { endedText, roomPathOf, slotRoomPathOf, unpushedCount } from '@better-effect/zf-worktrees';
 import { branchOf, endScratches, removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
+import { setRoomsAside } from './finish-room-aside.ts';
 
 const FATAL: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permission-denied']);
 
@@ -282,6 +283,23 @@ function prepare(c: CloseInput): Op<Prepared, StateError> {
   });
 }
 
+function asideOf(c: CloseInput, held: Held): Op<readonly WorktreeEnd[]> {
+  return setRoomsAside(c.d, { slot: held.slot.slot, role: held.slot.role, run: held.run });
+}
+
+function endsOf(
+  c: CloseInput,
+  fresh: Held,
+  stopped: Ended,
+): Op<readonly WorktreeEnd[], StateError> {
+  return op<{ errors: StateError }>('finish-ends')(async (ctx) => {
+    if (stopped.kind === 'held') return ctx.use(keptWhole(c, fresh, stopped.why));
+    const ends = await ctx.use(removal(c, heldOf(c.d, c.slot) ?? fresh));
+    if (continues(c)) return ends;
+    return [...ends, ...(await ctx.use(asideOf(c, heldOf(c.d, c.slot) ?? fresh)))];
+  });
+}
+
 function continues(c: CloseInput): boolean {
   return c.ending.outcome === 'paused' && !c.ending.kept && c.r.stopping === 'none';
 }
@@ -297,10 +315,7 @@ export function close(c: CloseInput): Op<FinishResult, StateError> {
     }
     const fresh = heldOf(c.d, c.slot) ?? held;
     const stopped = await ctx.use(endStep(c, fresh));
-    const ends =
-      stopped.kind === 'held'
-        ? await ctx.use(keptWhole(c, fresh, stopped.why))
-        : await ctx.use(removal(c, heldOf(c.d, c.slot) ?? fresh));
+    const ends = await ctx.use(endsOf(c, fresh, stopped));
     const posting = heldOf(c.d, c.slot) ?? fresh;
     const usage = await ctx.use(traceStep(c, posting, { check: text, ends }));
     const settled = heldOf(c.d, c.slot) ?? fresh;

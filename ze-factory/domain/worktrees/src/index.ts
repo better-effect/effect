@@ -67,6 +67,8 @@ export { endedText, runStandingOf } from './standing.ts';
 export type { RunStanding, StandingInput, StandingOf } from './standing.ts';
 export { makeRoom, removeRoom, roomPathOf, ROOM_FOLDER } from './room.ts';
 export { pruneRooms } from './room-prune.ts';
+export { ASIDE_PREFIX, asideNameOf, setRoomAside } from './room-aside.ts';
+export type { AsideAsk, RoomAside } from './room-aside.ts';
 export type { RoomInput, RoomMade, RoomOwner, RoomRemoved } from './room.ts';
 export { healMainClone } from './main-clone-heal.ts';
 export type { HealInput, HealOutcome } from './main-clone-heal.ts';
