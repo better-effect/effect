@@ -1,4 +1,4 @@
-import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
+import { workflowCheck, isWorkflow, STAGES, WORKFLOWS } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
@@ -6,6 +6,7 @@ import { BODY_MAX } from './result-files.ts';
 import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
 import { PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
 import { DATA_RULE, orderKindOf } from './order-rules.ts';
+import type { OrderKind } from './order-rules.ts';
 import { TEST_REPORT_FILE } from './test-report.ts';
 import { threadLines } from './thread-lines.ts';
 
@@ -272,6 +273,34 @@ function changeLines(order: WorkOrder): readonly string[] {
   ];
 }
 
+const EVIDENCE_EFFECTS: readonly string[] = Object.freeze([
+  'swap-state-label',
+  'push',
+  'close-issue',
+  'queue-pr',
+  'enqueue-pr',
+]);
+const EVIDENCE_OF: Readonly<Record<OrderKind, string>> = Object.freeze({
+  read: 'name each input file and each report of the director that you read, and what each showed',
+  review:
+    'name what you compared with what, each report of the director that you read, and what each showed',
+  write:
+    'name the commit that the director confirmed, the gates that its follow-up reported, and each report that you read',
+});
+
+function verificationLines(order: WorkOrder): readonly string[] {
+  if (order.workflow === undefined || !isWorkflow(order.workflow.name)) return [];
+  const kinds = EVIDENCE_EFFECTS.filter((kind) =>
+    order.allowedEffects.some((allowed) => allowed === kind),
+  );
+  if (kinds.length === 0) return [];
+  const named = kinds.map((kind) => `\`${kind}\``).join(', ');
+  const { proof } = WORKFLOWS[order.workflow.name];
+  return [
+    `- \`verification\`: one text of 1 to 2000 characters at the top level of the file, next to \`summary\`. A result that holds one of these effects needs it: ${named}. The agent-director refuses such a result when \`verification\` is missing or empty, with the words "Describe the evidence in verification". The check accepts any text that is not empty. Write the evidence that you checked: ${EVIDENCE_OF[orderKindOf(order)]}. For the kind of work ${order.workflow.name}: ${proof} Never write that a test passed when no report shows it. A result with none of these effects needs no \`verification\`.`,
+  ];
+}
+
 function answerLines(order: WorkOrder): readonly string[] {
   const lines = [
     '## How you answer',
@@ -282,6 +311,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     `- \`version\` 1, \`runId\` \`${order.runId}\`.`,
     '- `outcome` with `releaseReason`: `completed` with `done`; `handed-off` with `handoff` or `waiting`; `blocked` with `blocked`; `failed` with `stopped`; `paused` and `needs-input` with none.',
     '- `step`: the responsibility file that you worked in last, without `.md`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.',
+    ...verificationLines(order),
     `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. Never \`claim\`, \`released\` or \`trace\`.`,
     ...commentLines(order),
     ...swapLines(order),
@@ -325,7 +355,7 @@ export function renderOrder(order: WorkOrder): string {
               order.state,
             ).join(', ')}`,
             workflowCheck(order.workflow.name, order.state, order.workflow.expedited),
-            'For a handoff, push, close or merge include verification, a short description of the evidence you checked. Never invent passing tests.',
+            'For a handoff, push, close or merge include the field `verification` in the result file, a short description of the evidence you checked: "How you answer" says what it must hold. Never invent passing tests.',
             ...(STAGES[order.state]?.code === true
               ? [
                   'For code changes edit the files of the worktree with your file tools. Then return the outcome `needs-input` with effects [] and a `change` object instead of requests. Set `change.base` to the head that this order names and `change.message` to one commit subject. Send no patch. The director stages every changed file of the worktree, commits it and runs the gates. It reports the gates in a follow-up. Only then return the normal push and review effects using the confirmed commit.',

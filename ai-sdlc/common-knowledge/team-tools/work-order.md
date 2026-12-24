@@ -15,8 +15,9 @@
 
 ## The result file
 
-- The fields: `version`, `runId`, `outcome`, `releaseReason`, `step`, `summary`, `cause`, `expectedRedFailures`, `effects`, `requests` and `trace`. `releaseReason`, `cause`, `expectedRedFailures` and `requests` are optional. The schema file in the run folder gives the type and the limit of each field. The schema allows no other field.
+- The fields: `version`, `runId`, `outcome`, `releaseReason`, `step`, `summary`, `cause`, `verification`, `expectedRedFailures`, `effects`, `requests`, `change` and `trace`. `releaseReason`, `cause`, `verification`, `expectedRedFailures`, `requests` and `change` are optional. The schema file in the run folder gives the type and the limit of each field. The schema allows no other field.
 - `step` is the name of the file that you worked in last, without `.md`. It holds only the letters `a` to `z`, digits and dashes.
+- `verification` is one text of 1 to 2000 characters. A result that holds a `swap-state-label`, a `push`, a `close-issue`, a `queue-pr` or an `enqueue-pr` effect needs it. The runner refuses such a result when the field is missing or empty, with the words "Describe the evidence in verification". The check accepts any text that is not empty. Write the evidence that you checked for the hand-off: each input file and each report of the director that you read, and what each showed. The work order names the evidence that the kind of the work asks for. Never write that a test passed when no report shows it. A result with none of these effects needs no `verification`.
 - `trace` holds `read`, the process files in reading order as paths relative to the main clone (the runner cuts the prefix of the main clone and of the worktree from an absolute path), and `offPath`, one entry for each guess, search or stop, with the file and what was missing (`ai-sdlc/common-knowledge/tracing/trace-note.md`).
 
 ## The outcomes and the release reasons
