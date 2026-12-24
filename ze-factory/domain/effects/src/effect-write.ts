@@ -15,7 +15,7 @@ import {
 import type { IssueA, IssueB, Out, PullA, PullB } from './effect-kinds.ts';
 import { pushWrite } from './effect-push.ts';
 import { threadWrite } from './effect-thread.ts';
-import { TrackerError } from '@better-effect/zf-model';
+import { TrackerError, attempt } from '@better-effect/zf-model';
 
 function noPull(): TrackerError {
   return new TrackerError({
@@ -102,13 +102,35 @@ function issueA(job: WriteJob, e: IssueA): Out {
   }
 }
 
+function linkedAfter(link: Op<void, TrackerError>): Op<void, TrackerError> {
+  return op<{ errors: TrackerError }>('write-sub-issue')(async (ctx) => {
+    const tried = await ctx.use(attempt(link));
+    if (tried.kind === 'ok') return;
+    const { error } = tried;
+    if (error.class !== 'rate-limited') return ctx.fail(error);
+    const { message, status, retryAfterMs } = error;
+    return ctx.fail(
+      new TrackerError({
+        message,
+        class: 'ambiguous-write',
+        status,
+        write: true,
+        ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+      }),
+    );
+  });
+}
+
 function fileIssue(job: WriteJob, e: EffectOf<'file-issue'>): Out {
   return op<{ errors: TrackerError }>('write-file-issue')(async (ctx) => {
     const { tracker } = job.d;
-    const made = await ctx.use(
-      tracker.fileIssue({ title: e.title, body: job.body, labels: e.labels }),
-    );
-    if (e.parent !== undefined) await ctx.use(tracker.addSubIssue(e.parent, made.restId));
+    const input = { title: e.title, body: job.body, labels: e.labels };
+    if (e.parent === undefined) {
+      const alone = await ctx.use(tracker.fileIssue(input));
+      return { issue: alone.number, key: e.id };
+    }
+    const made = await ctx.use(tracker.fileIssue({ ...input, linkFollows: true }));
+    await ctx.use(linkedAfter(tracker.addSubIssue(e.parent, made.restId)));
     return { issue: made.number, key: e.id };
   });
 }

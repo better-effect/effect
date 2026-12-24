@@ -13,6 +13,7 @@ export interface NewIssue {
   readonly title: string;
   readonly body: string;
   readonly labels: readonly string[];
+  readonly linkFollows?: boolean;
 }
 export interface IssueTrackerPort {
   login: () => Op<string, TrackerError>;

@@ -175,6 +175,27 @@ describe('the held items read in one GraphQL query: unit tests generated from th
     expect(restCalls).toStrictEqual([1, 1, 77]);
   });
 
+  it('[GQH-05B] a lease edit that a rate limit refuses fails as rate-limited and makes no second write through REST (exceptional)', async () => {
+    let restCalls = 0;
+    const rest = (): Op<void, TrackerError> => async () => {
+      restCalls += 1;
+      return Promise.resolve(ok(undefined));
+    };
+    const replies = runOf(() => answer({ i12: issueRow(12, [node(1)]) }));
+    const reader = heldReader(replies.run, 'o/r', TRUST);
+    await settled(reader.heldItems([12]));
+    const error = new TrackerError({
+      message: 'held',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+    });
+    const limited = () => async () => Promise.resolve(err(error));
+    const got = await graphEdit(limited, reader, rest)(1, 'lease')({});
+    expect(got.kind === 'failure' ? got.error.class : got.kind).toBe('rate-limited');
+    expect(restCalls).toBe(0);
+  });
+
   it('[GQH-06] the tracker port gives heldItems with and without a budget, and both views send the held query to gh (valid)', async () => {
     const spawned: ExecInput[] = [];
     const exec: Exec = (input) => {

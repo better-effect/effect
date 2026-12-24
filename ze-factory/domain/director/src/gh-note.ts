@@ -1,8 +1,9 @@
-import type { GhTally, Log, TrackerBudget } from '@better-effect/zf-ports';
+import type { GhTally, Log, TrackerBudget, WriteLaneReport } from '@better-effect/zf-ports';
 
 export const GH_CALLS_EVENT = 'gh-calls';
 export const GH_BUDGET_LOW_EVENT = 'gh-budget-low';
 export const GH_BUDGET_OK_EVENT = 'gh-budget-ok';
+export const GH_WRITE_LANE_EVENT = 'gh-write-lane';
 
 export interface GhNoteMemory {
   seen: number;
@@ -16,6 +17,7 @@ export interface GhNoteInput {
   readonly total: number | undefined;
   readonly tally: (() => GhTally) | undefined;
   readonly budget: TrackerBudget | undefined;
+  readonly lane?: WriteLaneReport | undefined;
 }
 
 export function newGhNote(): GhNoteMemory {
@@ -61,7 +63,13 @@ function noteBudget(input: GhNoteInput, memory: GhNoteMemory): void {
   }
 }
 
+function noteLane({ lane, log, tick }: GhNoteInput): void {
+  if (lane === undefined || lane.waited + lane.refused === 0) return;
+  log.event({ event: GH_WRITE_LANE_EVENT, detail: { tick, ...lane } });
+}
+
 export function noteGh(input: GhNoteInput, memory: GhNoteMemory): void {
   noteCalls(input, memory);
+  noteLane(input);
   noteBudget(input, memory);
 }

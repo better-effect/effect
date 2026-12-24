@@ -16,6 +16,7 @@ export interface GhRunOptions {
   readonly pageRows?: number;
   readonly priority?: CallPriority;
   readonly partial?: boolean;
+  readonly createsAfter?: number;
 }
 export type GhRun = (args: readonly string[], options: GhRunOptions) => Op<string, TrackerError>;
 
@@ -31,7 +32,11 @@ export interface GhTools {
   readonly name: string;
   readonly read: (args: readonly string[]) => Op<string, TrackerError>;
   readonly call: (args: readonly string[]) => Op<string, TrackerError>;
-  readonly withBody: (args: readonly string[], body: string) => Op<string, TrackerError>;
+  readonly withBody: (
+    args: readonly string[],
+    body: string,
+    createsAfter?: number,
+  ) => Op<string, TrackerError>;
   readonly done: (made: Op<string, TrackerError>) => Op<void, TrackerError>;
   readonly text: (what: string, args: readonly string[]) => Op<string, TrackerError>;
   readonly decoded: <A>(
@@ -207,7 +212,8 @@ export function ghTools(context: GhContext): GhTools {
     name,
     read,
     call: (args) => run(args, { write: true }),
-    withBody: (args, body) => run(args, { write: true, body }),
+    withBody: (args, body, createsAfter = 0) =>
+      run(args, { write: true, body, ...(createsAfter > 0 ? { createsAfter } : {}) }),
     done: (made) =>
       op<{ errors: TrackerError }>('tracker-write')(async (ctx) => {
         await ctx.use(made);

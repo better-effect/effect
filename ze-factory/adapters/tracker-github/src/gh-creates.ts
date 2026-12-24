@@ -21,12 +21,18 @@ function closesWithText(args: readonly string[]): boolean {
   return args[0] === 'issue' && args[1] === 'close' && args.includes('--comment');
 }
 
+function mergesNothing(args: readonly string[]): boolean {
+  return args[0] === 'pr' && args[1] === 'merge' && args.includes('--disable-auto');
+}
+
 export function createsContent(args: readonly string[]): boolean {
   const call = apiCallOf(args);
   if (call === undefined) {
+    if (mergesNothing(args)) return false;
     return COMMANDS.has(args.slice(0, 2).join(' ')) || closesWithText(args);
   }
-  if (call.path === GRAPHQL) return args.some((arg) => CREATE_MUTATION.test(arg));
+  if (call.path === GRAPHQL)
+    return args.some((arg) => arg.startsWith('query=') && CREATE_MUTATION.test(arg));
   if (call.method === 'POST') return CREATE_PATH.test(call.path);
   return call.method === 'DELETE' && UNLINK_PATH.test(call.path);
 }

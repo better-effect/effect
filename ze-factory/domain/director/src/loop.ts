@@ -213,6 +213,7 @@ function noteGhCalls(context: LoopContext, memory: LoopMemory): void {
       total: context.deps.ghCalls?.(),
       tally: context.deps.ghTally,
       budget: context.tracker.budget?.(),
+      lane: context.tracker.laneReport?.(),
     },
     memory.gh,
   );

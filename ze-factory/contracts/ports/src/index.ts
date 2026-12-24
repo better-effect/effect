@@ -61,4 +61,4 @@ export type { HeldItem, HeldItems, ItemsOptions } from './held-items.ts';
 export { flushTracker, freshComments, freshItem, prefetchItems } from './fresh-items.ts';
 export type { FreshItem } from './fresh-items.ts';
 export type { TrackerMethods, TrackerPacing, TrackerPort } from './tracker.ts';
-export type { CallPriority, GhTally, TrackerBudget } from './gh-budget.ts';
+export type { CallPriority, GhTally, TrackerBudget, WriteLaneReport } from './gh-budget.ts';

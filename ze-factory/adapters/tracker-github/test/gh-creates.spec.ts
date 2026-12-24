@@ -3,7 +3,7 @@ import { createsContent } from '../src/gh-creates.ts';
 
 const REPO = 'repos/o/r';
 
-describe('content creates: unit tests generated from this BDD description: Given the arguments of a gh write, When the lane asks if the write creates content, Then a new comment, review, issue, pull request, merge or issue link counts, by command, by REST path or by GraphQL mutation, and an edit, a label, a ref, a read or an empty call does not', () => {
+describe('content creates: unit tests generated from this BDD description: Given the arguments of a gh write, When the lane asks if the write creates content, Then a new comment, review, issue, pull request, merge or issue link counts, by command, by REST path or by GraphQL mutation, and an edit, a label, a ref, a status, a stop of the auto merge, a read or an empty call does not', () => {
   it('[GCR-01] each command and call that makes content or links issues counts (valid)', () => {
     const creates = [
       ['issue', 'create', '-R', 'o/r'],
@@ -26,10 +26,15 @@ describe('content creates: unit tests generated from this BDD description: Given
     expect(creates.filter((args) => !createsContent(args))).toStrictEqual([]);
   });
 
-  it('[GCR-02] an edit, a label, a ref and a close with no text do not count (invalid)', () => {
+  it('[GCR-02] an edit, a label, a ref, a status, a stop of the auto merge, a close with no text and a text that names a mutation do not count (invalid)', () => {
     const others = [
       ['issue', 'edit', '7', '--add-label', 'x'],
       ['issue', 'close', '7'],
+      ['pr', 'merge', '7', '-R', 'o/r', '--disable-auto'],
+      ['pr', 'ready', '7'],
+      ['api', `${REPO}/statuses/abc`, '-f', 'state=success'],
+      ['api', '-X', 'PUT', `${REPO}/pulls/7/reviews/9/dismissals`, '-f', 'event=DISMISS'],
+      ['api', 'graphql', '-f', 'query=mutation{x}', '-f', 'body=addComment(1)'],
       ['pr', 'edit', '7'],
       ['api', '-X', 'PATCH', `${REPO}/issues/comments/9`],
       ['api', '-X', 'POST', `${REPO}/issues/7/labels`],

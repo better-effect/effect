@@ -78,6 +78,7 @@ export const PACING_KEYS: readonly string[] = Object.freeze([
   'shared',
   'held',
   'budget',
+  'laneReport',
   'heldItems',
 ]);
 

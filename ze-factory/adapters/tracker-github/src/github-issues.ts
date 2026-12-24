@@ -143,6 +143,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
             input.labels.join(','),
           ],
           input.body,
+          input.linkFollows === true ? 1 : 0,
         ),
       );
       const number = numberAtEnd(output) ?? ctx.fail(unreadable('issue url', true));

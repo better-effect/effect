@@ -1,7 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { ClaimRefsPort } from './claim-refs-port.ts';
-import type { TrackerBudget } from './gh-budget.ts';
+import type { TrackerBudget, WriteLaneReport } from './gh-budget.ts';
 import type { HeldItems, ItemsOptions } from './held-items.ts';
 import type { IssueTrackerPort } from './issue-tracker-port.ts';
 import type { MergeQueuePort } from './merge-queue-port.ts';
@@ -14,6 +14,7 @@ export interface TrackerPacing {
   readonly shared?: TrackerMethods;
   readonly held?: TrackerMethods;
   readonly budget?: () => TrackerBudget | undefined;
+  readonly laneReport?: () => WriteLaneReport;
   readonly heldItems?: (
     numbers: readonly number[],
     options?: ItemsOptions,
@@ -29,6 +30,7 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'shared',
   'held',
   'budget',
+  'laneReport',
   'heldItems',
   'prefetch',
   'flush',

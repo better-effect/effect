@@ -5,6 +5,15 @@ export interface GhTally {
   readonly notModified: number;
 }
 
+export interface WriteLaneReport {
+  readonly writes: number;
+  readonly waited: number;
+  readonly waitedMs: number;
+  readonly longestMs: number;
+  readonly refused: number;
+  readonly createsInHour: number;
+}
+
 export interface TrackerBudget {
   readonly limit: number;
   readonly remaining: number;

@@ -188,6 +188,26 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.tracker.calls.some((call) => call.method === 'addSubIssue')).toBe(true);
   });
 
+  it('[EFX-09B] a rate limit on the parent link reads the made issue back and files no second issue (exceptional)', async () => {
+    const bench = seedBench({
+      state: 'plan',
+      effects: [
+        {
+          kind: 'file-issue',
+          id: 'f1',
+          title: 'A follow-up',
+          bodyFile: BODY,
+          labels: ['scope:tools'],
+          parent: ISSUE,
+        },
+      ],
+    });
+    bench.tracker.failNext('addSubIssue', 'rate-limited');
+    const end = await runBench(bench, { [BODY]: 'The follow-up body.' });
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
+    expect(bench.tracker.calls.filter((call) => call.method === 'fileIssue')).toHaveLength(1);
+  });
+
   it('[EFX-10] creates the own claim ref again when it is gone before the effect', async () => {
     const bench = seedBench({
       state: 'decide',

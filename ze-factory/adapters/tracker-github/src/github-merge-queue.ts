@@ -76,7 +76,12 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
       }),
     enqueuePull: (pr, head) =>
       op<{ errors: TrackerError }>('enqueue-pull')(async (ctx) => {
-        await ctx.use(call(['pr', 'merge', String(pr), '-R', repository, '--disable-auto']));
+        await ctx.use(
+          context.run(['pr', 'merge', String(pr), '-R', repository, '--disable-auto'], {
+            write: true,
+            createsAfter: 1,
+          }),
+        );
         const view = await ctx.use(
           read(['pr', 'view', String(pr), '-R', repository, '--json', 'id,headRefOid']),
         );

@@ -2,12 +2,19 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { fakeClock, ok } from '@better-effect/kernel';
+import { err, fakeClock, ok, run } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
+import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
-import type { GhRunOptions } from '../src/gh-tools.ts';
-import { MAY_WRITE_WAIT_MAX_MS, WRITE_TRIES, runnerOf } from '../src/tracker-run.ts';
-import { HOLD_BASE_MS, writeLane } from '../src/write-lane.ts';
+import { githubMergeQueue } from '../src/github-merge-queue.ts';
+import type { GhRun, GhRunOptions } from '../src/gh-tools.ts';
+import {
+  MAY_WRITE_WAIT_MAX_MS,
+  WRITE_TRIES,
+  WRITE_WAIT_MAX_MS,
+  runnerOf,
+} from '../src/tracker-run.ts';
+import { HOUR_MS, writeLane } from '../src/write-lane.ts';
 
 const POST = ['api', '-X', 'POST', 'repos/o/r/issues/7/comments', '-f', 'body=x'];
 const READ = ['api', 'repos/o/r/issues/7'];
@@ -26,40 +33,45 @@ interface Spawn {
 
 interface Rig {
   readonly clock: FakeClock;
+  readonly run: GhRun;
   readonly answers: ExecOutput[];
+  readonly fails: ExecError[];
   readonly spawns: Spawn[];
   readonly args: (readonly string[])[];
   readonly call: (args: readonly string[], options: GhRunOptions) => Promise<string>;
 }
 
-function rigOf(folder: string): Rig {
+function rigOf(folder: string, createsPerHour = 0): Rig {
   const clock = fakeClock();
   const answers: ExecOutput[] = [];
+  const fails: ExecError[] = [];
   const spawns: Spawn[] = [];
   const seen: (readonly string[])[] = [];
   const exec: Exec = (input) => async () => {
     seen.push(input.args);
     spawns.push({ at: clock.now(), write: input.args.includes('POST') });
+    const failed = fails.shift();
+    if (failed !== undefined) return Promise.resolve(err(failed));
     return Promise.resolve(ok(answers.shift() ?? { code: 0, stdout: 'fine', stderr: '' }));
   };
-  const run = runnerOf({
+  const gh = runnerOf({
     command: ['gh'],
     bodyFolder: folder,
     exec,
     timeout: 1000,
     conditional: { entries: 10 },
-    lane: writeLane({ gapMs: 1000, createsPerHour: 0 }),
+    lane: writeLane({ gapMs: 1000, createsPerHour }),
   });
   const call: Rig['call'] = async (args, options) => {
-    const got = await run(args, options)({}, { clock });
+    const got = await gh(args, options)({}, { clock });
     if (got.kind === 'ok') return `ok:${got.value}`;
     if (got.kind !== 'failure') return got.kind;
     return `${got.error.class}:${String(got.error.retryAfterMs)}`;
   };
-  return { clock, answers, spawns, args: seen, call };
+  return { clock, run: gh, answers, fails, spawns, args: seen, call };
 }
 
-describe('gh runner with a write lane: unit tests generated from this BDD description: Given a gh runner that holds a write lane, When writes and reads run, Then writes go a gap apart and reads do not wait, a secondary limit on a write holds the writes only and the write is sent again after the named time, a write that is refused each time or may not wait fails as rate-limited with its wait, and a primary limit still stops every call', () => {
+describe('gh runner with a write lane: unit tests generated from this BDD description: Given a gh runner that holds a write lane, When writes and reads run, Then writes go a gap apart and reads do not wait, a secondary limit on a write holds the writes only and the write is sent again after the named time, a write that is refused each time or may not wait fails as rate-limited with its wait, a primary limit still stops every call and uses no create of the hour, and all sends of one write share one longest wait', () => {
   let folder = '';
 
   beforeEach(() => {
@@ -96,11 +108,11 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
 
   it('[TLN-03] a write that is refused each time stops after its tries with the wait of the last hold (invalid)', async () => {
     const rig = rigOf(folder);
-    for (let each = 0; each < WRITE_TRIES; each += 1) rig.answers.push(blocked());
+    for (let each = 0; each < WRITE_TRIES; each += 1) rig.answers.push(blocked(20));
     const write = rig.call(POST, { write: true });
     await rig.clock.advance(0);
-    await rig.clock.advance(10 * HOLD_BASE_MS);
-    expect(await write).toBe(`rate-limited:${String(4 * HOLD_BASE_MS)}`);
+    await rig.clock.advance(60_000);
+    expect(await write).toBe('rate-limited:20000');
     expect(rig.spawns).toHaveLength(WRITE_TRIES);
   });
 
@@ -120,5 +132,70 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     expect(await rig.call(POST, { write: true })).toBe('rate-limited:30000');
     expect(await rig.call(READ, { write: false })).toBe('rate-limited:30000');
     expect(rig.spawns).toHaveLength(1);
+  });
+
+  it('[TLN-06] a comment that a primary pause refuses, or that has no gh to send it, takes no create of the hour (invalid)', async () => {
+    const rig = rigOf(folder, 1);
+    rig.answers.push({ code: 1, stdout: '', stderr: `${PRIMARY}\nRetry-After: 30` });
+    expect(await rig.call(READ, { write: false })).toBe('rate-limited:30000');
+    expect(await rig.call(POST, { write: true })).toBe('rate-limited:30000');
+    expect(rig.spawns).toHaveLength(1);
+    await rig.clock.advance(30_000);
+    rig.fails.push(new ExecError({ message: 'no gh', command: ['gh'], reason: 'not-installed' }));
+    expect(await rig.call(POST, { write: true })).not.toContain('ok');
+    await rig.clock.advance(1000);
+    expect(await rig.call(POST, { write: true })).toBe('ok:fine');
+    await rig.clock.advance(1000);
+    expect(await rig.call(POST, { write: true })).toContain('rate-limited');
+  });
+
+  it('[TLN-09] an enqueue does not stop the auto merge when the hour has no place for its last step, and it runs whole when one place is left (invalid, valid)', async () => {
+    const rig = rigOf(folder, 1);
+    const queue = githubMergeQueue({
+      run: rig.run,
+      repository: 'o/r',
+      trust: { trustedLogins: [] },
+    });
+    const enqueue = async (): Promise<string> => {
+      const made = run(queue.enqueuePull(7, 'a'.repeat(40)), {}, { clock: rig.clock });
+      await rig.clock.advance(0);
+      await rig.clock.advance(1000);
+      return (await made).kind;
+    };
+    expect(await rig.call(POST, { write: true })).toBe('ok:fine');
+    expect(await enqueue()).toBe('failure');
+    expect(rig.spawns).toHaveLength(1);
+    await rig.clock.advance(HOUR_MS);
+    rig.answers.push(
+      { code: 0, stdout: '', stderr: '' },
+      { code: 0, stdout: '{"id":"PR_7","headRefOid":"b"}', stderr: '' },
+    );
+    expect(await enqueue()).toBe('ok');
+    expect(rig.args.slice(1).map((args) => args.slice(0, 2).join(' '))).toStrictEqual([
+      'pr merge',
+      'pr view',
+      'api -i',
+    ]);
+  });
+
+  it('[TLN-07] the sends of one write share one longest wait, so a second long hold fails at once (exceptional)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(blocked(150), blocked(150));
+    const write = rig.call(POST, { write: true });
+    await rig.clock.advance(0);
+    await rig.clock.advance(150_000);
+    expect(await write).toBe('rate-limited:150000');
+    expect(rig.clock.now()).toBeLessThan(WRITE_WAIT_MAX_MS);
+    expect(rig.spawns).toHaveLength(2);
+  });
+
+  it('[TLN-08] a low-value write that waits 3 seconds and then meets a 4 second hold stops, for its 5 seconds count once (invalid)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(blocked(3), blocked(4));
+    const write = rig.call(POST, { write: true, priority: 'may' });
+    await rig.clock.advance(0);
+    await rig.clock.advance(3000);
+    expect(await write).toBe('rate-limited:4000');
+    expect(rig.spawns).toHaveLength(2);
   });
 });

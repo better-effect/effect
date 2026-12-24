@@ -92,6 +92,9 @@ export function graphEdit(run: GhRun, held: HeldReader, rest: EditComment): Edit
       if (node === undefined) return ctx.use(rest(id, body));
       const tried = await ctx.use(settle(run(held.editArgs(node), { write: true, body })));
       if (tried.kind === 'ok' && editedByGraph(tried.value)) return undefined;
+      if (tried.kind === 'failure' && tried.error.class === 'rate-limited') {
+        return ctx.fail(tried.error);
+      }
       return ctx.use(rest(id, body));
     });
 }

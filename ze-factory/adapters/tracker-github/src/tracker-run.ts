@@ -118,12 +118,12 @@ function outcomeOf(result: SettledResult, write: boolean, now: number, headed?: 
 }
 
 function spawned(
-  input: RunnerInput,
+  gate: Gate,
   memory: EtagMemory | undefined,
-  args: readonly string[],
-  options: GhRunOptions,
+  notSent: () => void,
 ): Op<Settled | Outcome, TrackerError> {
   return op<{ errors: TrackerError }>('tracker-spawn')(async (ctx) => {
+    const { input, args, options } = gate;
     const [program = '', ...fixed] = input.command;
     const file =
       options.body === undefined ? undefined : bodyPath(input.bodyFolder, ctx.random(), ctx.now());
@@ -132,6 +132,7 @@ function spawned(
         ? undefined
         : prepared(input.bodyFolder, file, options.body);
     if (blocked !== undefined) {
+      notSent();
       const found = { class: 'unrecognized', status: undefined } as const;
       return ctx.fail(failure(program, args, blocked, found, options.write));
     }
@@ -147,7 +148,10 @@ function spawned(
         ),
       );
       const done = settled(result);
-      if (done.kind === 'failure') return outcomeOf(done, options.write, ctx.now());
+      if (done.kind === 'failure') {
+        if (done.error.reason === 'not-installed') notSent();
+        return outcomeOf(done, options.write, ctx.now());
+      }
       return settleAnswer(call, done.value, memory);
     } finally {
       cleanUp(file);
@@ -214,19 +218,38 @@ function observed(
   if (rate !== undefined) pace?.observe(rate, now, args);
 }
 
-function laneBlocked(gate: Gate): Op<TrackerError | undefined> {
-  return op('tracker-lane')(async (ctx) => {
+type Admitted =
+  | { readonly kind: 'go'; readonly notSent: () => void }
+  | { readonly kind: 'blocked'; readonly error: TrackerError };
+
+const FREE: Admitted = Object.freeze({ kind: 'go', notSent: () => undefined });
+
+function admitted(gate: Gate, deadline: number): Op<Admitted> {
+  return op('tracker-admitted')(async (ctx) => {
     const { input, args, options } = gate;
-    if (!options.write || input.lane === undefined) return undefined;
-    const maxWaitMs = options.priority === 'may' ? MAY_WRITE_WAIT_MAX_MS : WRITE_WAIT_MAX_MS;
-    const turn = await ctx.use(input.lane.enter({ creates: createsContent(args), maxWaitMs }));
-    if (turn.kind === 'go') return undefined;
+    if (!options.write || input.lane === undefined) {
+      const error = blockedNow(gate, ctx.now());
+      return error === undefined ? FREE : { kind: 'blocked', error };
+    }
+    const turn = await ctx.use(
+      input.lane.enter({
+        creates: createsContent(args),
+        createsAfter: options.createsAfter ?? 0,
+        maxWaitMs: Math.max(deadline - ctx.now(), 0),
+        stops: (now) => blockedNow(gate, now),
+      }),
+    );
+    if (turn.kind === 'go') return turn;
+    if (turn.kind === 'stopped') return { kind: 'blocked', error: turn.by };
     const found = {
       class: 'rate-limited',
       status: undefined,
       retryAfterMs: turn.waitMs,
     } as const;
-    return failure(input.command[0] ?? '', args, LANE_TEXT, found, true);
+    return {
+      kind: 'blocked',
+      error: failure(input.command[0] ?? '', args, LANE_TEXT, found, true),
+    };
   });
 }
 
@@ -254,10 +277,14 @@ function limitedWait(
   });
 }
 
-function onceTried(gate: Gate, memory: EtagMemory | undefined): Op<Tried, TrackerError> {
+function onceTried(
+  gate: Gate,
+  memory: EtagMemory | undefined,
+  notSent: () => void,
+): Op<Tried, TrackerError> {
   return op<{ errors: TrackerError }>('tracker-once')(async (ctx) => {
     const { input, args, options } = gate;
-    const answer = await ctx.use(spawned(input, memory, args, options));
+    const answer = await ctx.use(spawned(gate, memory, notSent));
     observed(input.pace, answer, ctx.now(), args);
     if (answer.kind === 'hit') return { kind: 'done', stdout: answer.body };
     const partial = partialOf(answer, options);
@@ -284,12 +311,14 @@ export function runnerOf(input: RunnerInput): GhRun {
   return (args, options) =>
     op<{ errors: TrackerError }>('tracker-call')(async (ctx) => {
       const gate: Gate = { input, pause, args, options };
+      const longest = options.priority === 'may' ? MAY_WRITE_WAIT_MAX_MS : WRITE_WAIT_MAX_MS;
+      const deadline = ctx.now() + longest;
       for (let tries = 1; ; tries += 1) {
-        const blocked = (await ctx.use(laneBlocked(gate))) ?? blockedNow(gate, ctx.now());
-        if (blocked !== undefined) return ctx.fail(blocked);
-        const tried = await ctx.use(onceTried(gate, memory));
+        const turn = await ctx.use(admitted(gate, deadline));
+        if (turn.kind === 'blocked') return ctx.fail(turn.error);
+        const tried = await ctx.use(onceTried(gate, memory, turn.notSent));
         if (tried.kind === 'done') {
-          if (options.write) input.lane?.passed();
+          if (options.write) input.lane?.passed(ctx.now());
           return tried.stdout;
         }
         if (!tried.held || tries >= WRITE_TRIES) return ctx.fail(tried.error);

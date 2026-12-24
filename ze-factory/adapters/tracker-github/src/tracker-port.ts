@@ -85,6 +85,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     ...methodsOf(input, run, held),
     may: methodsOf(input, (args, options) => run(args, { ...options, priority: 'may' }), held),
     budget: () => pace.budget(now()),
+    laneReport: () => lane.report(now()),
     heldItems: held.heldItems,
     ...(store === undefined ? {} : { flush: () => void store.flush() }),
   };
