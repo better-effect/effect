@@ -20,6 +20,7 @@ import {
 } from './support.ts';
 import type { Finding } from './support.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
+import { isTelemetrySource, telemetryReferences, telemetryReplacement } from './telemetry.ts';
 
 export interface DeadDeclaration {
   readonly declaration: NodeRecord;
@@ -104,6 +105,10 @@ export function scanDeclarations(
   for (const statement of body) {
     if (statement['type'] !== 'ImportDeclaration') continue;
     const source = stringValue(statement['source']);
+    if (isTelemetrySource(source)) {
+      telemetryReferences(sourceCode, statement, referenceIds);
+      continue;
+    }
     if (!isEffectSource(source)) continue;
     const dead = scanDeclaration(sourceCode, statement, source, findings, referenceIds);
     if (dead !== undefined) deadDeclarations.push(dead);
@@ -165,7 +170,8 @@ export function scanUnresolved(
   return firstUse;
 }
 
-function memberMessage(module: string, entry: MappingEntry | undefined): string {
+function memberMessage(module: string, member: string, entry: MappingEntry | undefined): string {
+  if (telemetryReplacement(module, member) !== undefined) return 'fallbackTelemetry';
   const own = entry === undefined ? MODULE_MEMBER_MESSAGES.get(module) : undefined;
   return own ?? 'fallbackMember';
 }
@@ -183,11 +189,15 @@ export function scanManualMembers(
       continue;
     }
     const anchor: GuideAnchor = entry?.anchor ?? fateOf(use.module)?.anchor ?? 'not-yet-covered';
+    const replacement = telemetryReplacement(use.module, use.member);
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
-      messageId: memberMessage(use.module, entry),
-      data: { api: `${use.module}.${use.member}`, anchor },
+      messageId: memberMessage(use.module, use.member, entry),
+      data:
+        replacement === undefined
+          ? { api: `${use.module}.${use.member}`, anchor }
+          : { api: `${use.module}.${use.member}`, replacement },
     });
   }
 }

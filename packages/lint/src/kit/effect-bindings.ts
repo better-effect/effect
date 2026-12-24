@@ -18,6 +18,7 @@ export interface EffectMember {
 
 const ROOT_SOURCE = 'effect';
 const SUBPATH_PREFIX = 'effect/';
+const TELEMETRY_ROOT = '@effect/opentelemetry';
 
 function bindingOf(
   specifier: NodeRecord,
@@ -38,8 +39,14 @@ function bindingOf(
 function importBindings(statement: NodeRecord): readonly EffectBinding[] {
   const source = nameOrValueOf(statement['source']);
   if (source === undefined) return [];
-  const subpath = source.startsWith(SUBPATH_PREFIX) ? source.slice(SUBPATH_PREFIX.length) : '';
-  if (source !== ROOT_SOURCE && subpath === '') return [];
+  const isEffectSource = source === ROOT_SOURCE || source.startsWith(SUBPATH_PREFIX);
+  const isTelemetrySource = source === TELEMETRY_ROOT || source.startsWith(`${TELEMETRY_ROOT}/`);
+  if (!isEffectSource && !isTelemetrySource) return [];
+  const subpath = source.startsWith(SUBPATH_PREFIX)
+    ? source.slice(SUBPATH_PREFIX.length)
+    : source.startsWith(`${TELEMETRY_ROOT}/`)
+      ? source.slice(TELEMETRY_ROOT.length + 1)
+      : '';
   const found: EffectBinding[] = [];
   for (const specifier of nodesOf(statement['specifiers'])) {
     const local = nameOrValueOf(specifier['local']);

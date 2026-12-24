@@ -185,6 +185,10 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         '`{{api}}` has no automatic migration',
         'Rewrite `{{api}}` by hand; see `#{{anchor}}`',
       ],
+      fallbackTelemetry: [
+        '`{{api}}` has no automatic migration',
+        'Rewrite `{{api}}` by hand: {{replacement}}; see `#not-yet-covered`',
+      ],
       fallbackManagedRuntime: [
         '`{{api}}` has no automatic migration',
         'Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`',
