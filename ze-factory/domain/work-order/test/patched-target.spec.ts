@@ -21,6 +21,7 @@ import { MARKER_TEXTS, valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
 import type { MemoryFolder } from '@better-effect/zf-state/testkit';
 import { forgetPatchedBuild, patchedBuildBase } from '../src/patched-target.ts';
+import { LINT_ASK } from '../src/measure-kit.ts';
 import { answerRequests } from '../src/input-requests.ts';
 import type { Answered, InputRequest, RequestContext, RequestRun } from '../src/input-requests.ts';
 import { roomScratchOf } from '../src/room-scratch.ts';
@@ -137,7 +138,7 @@ const patches = (b: Bed): readonly (readonly unknown[])[] =>
   b.git.calls.filter((call) => call.method === 'applyPatch').map((call) => call.args);
 const LOG = targetLogName(1, 1, 'kernel', 'test');
 
-describe('patched target: unit tests generated from this BDD description: Given a plan order whose slot room stands at origin/main, When the model asks for a run-target request with a patch, Then the director runs the target with the patch in a scratch worktree of its own at the sha of origin/main and takes the patch out (PTG-01), lists that worktree as not prepared so the next request installs and builds it again (PTG-02), a request with no patch still runs in the slot room (PTG-03), a patch that does not apply runs nothing and says why (PTG-04), a sha of origin/main that cannot be read is refused (PTG-05), another base stays as it is (PTG-06), and a path that the run did not list changes no record (PTG-07)', () => {
+describe('patched target: unit tests generated from this BDD description: Given a plan order whose slot room stands at origin/main, When the model asks for a run-target request with a patch, Then the director runs the target with the patch in a scratch worktree of its own at the sha of origin/main and takes the patch out (PTG-01), lists that worktree as not prepared so the next request installs and builds it again (PTG-02), a request with no patch still runs in the slot room (PTG-03), a patch that does not apply runs nothing and says why (PTG-04), a sha of origin/main that cannot be read is refused (PTG-05), another base stays as it is (PTG-06), a path that the run did not list changes no record (PTG-07), and the patch of a measurement goes in with no whitespace check (PTG-08)', () => {
   it('[PTG-01] the patched target runs outside the slot room, and the patch is applied and then taken out (valid)', async () => {
     const b = bed();
     await roomMade(b);
@@ -206,5 +207,13 @@ describe('patched target: unit tests generated from this BDD description: Given 
     const before = b.files.texts.get(LIST);
     valueOf(await run(forgetPatchedBuild(b.context, SAMPLE_RUN_DIR, '/elsewhere')));
     expect(b.files.texts.get(LIST)).toBe(before);
+  });
+
+  it('[PTG-08] the patch goes into the scratch worktree with no whitespace check, so the empty line at the end of a file that LINT_ASK recommends applies (valid)', async () => {
+    const b = bed();
+    await roomMade(b);
+    expect(LINT_ASK).toContain('one new empty line at the end of each listed file');
+    await answer(b, [PATCHED]);
+    expect(patches(b)[0]?.slice(1)).toStrictEqual([PATCH, false, 'nowarn']);
   });
 });

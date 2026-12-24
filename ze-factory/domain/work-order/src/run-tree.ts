@@ -112,7 +112,7 @@ function choiceOf(
 
 function patchedTree(context: RequestContext, path: string, patch: string): Op<string | undefined> {
   return op('run-tree-patch')(async (ctx) => {
-    const applied = await ctx.use(attemptGit(context.git.applyPatch(path, patch)));
+    const applied = await ctx.use(attemptGit(context.git.applyPatch(path, patch, false, 'nowarn')));
     return applied.ok ? undefined : applied.detail;
   });
 }
