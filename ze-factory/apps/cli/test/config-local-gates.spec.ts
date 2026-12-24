@@ -31,6 +31,7 @@ describe('the localGates key of the config: unit tests generated from this BDD d
       'frozen-paths',
       'clean-room',
       'vocabulary',
+      'lint-types',
     ]);
     expect(gates?.red).toStrictEqual([
       'clean-tree',

@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import type { Command, Environment, StateError } from '@better-effect/zf-model';
+import type { Command, Environment, GateFinding, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
 import {
@@ -32,7 +32,8 @@ import type { GateName, RunGateName } from './gate-parse.ts';
 import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
 import { redOnly } from './gate-red-only.ts';
-import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
+import { lintTypes } from './gate-lint-types.ts';
+import { RED_SCOPE_UNREAD_EXIT, findingOf, findingsFollowUp } from './gate-findings.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
 import type { GateDeps, GateInput, GateResult, Step } from './gate-types.ts';
@@ -49,13 +50,20 @@ function cleanTree(g: Gate): Op<Step> {
   });
 }
 
-function plain(g: Gate, name: GateName, command: Command): Op<Step> {
+function plain(
+  g: Gate,
+  name: GateName,
+  command: Command,
+  describe?: (g: Gate, ran: Ran) => readonly GateFinding[],
+): Op<Step> {
   return op('gate-plain')(async (ctx) => {
     const ran = await ctx.use(runOf(g, name, command, { heavy: true }));
     const fault = faultOf(name, ran);
     if (fault !== undefined) return fault;
     if (ran.code === 0) return { kind: 'ok' };
     if (nxFailedIn(ran.stdout)) {
+      const described = describe?.(g, ran) ?? [];
+      if (described.length > 0) return findingsFollowUp(name, described);
       return followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log]);
     }
     const own = await ctx.use(nxBranchError(g, ran.stdout));
@@ -193,6 +201,8 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   preflight: (g) => preflight(g),
   'red-proof': (g) => redOnly(g),
   'red-lint-types': (g) => plain(g, 'red-lint-types', RED_LINT_TYPES_COMMAND),
+  'lint-types': (g) =>
+    lintTypes(g, (command, describe) => plain(g, 'lint-types', command, describe)),
   'clean-room': (g) => cleanRoom(g),
   'red-scope': (g, head) => redScope(g, head),
   vocabulary: (g) => plain(g, 'vocabulary', VOCABULARY_COMMAND),

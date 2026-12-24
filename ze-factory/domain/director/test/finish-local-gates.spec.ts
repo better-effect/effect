@@ -53,6 +53,7 @@ const GREEN_LOCAL: LocalGatesConfig = {
     'frozen-paths',
     'clean-room',
     'vocabulary',
+    'lint-types',
   ],
 };
 

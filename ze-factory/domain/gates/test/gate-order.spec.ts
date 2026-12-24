@@ -81,6 +81,7 @@ describe('gate order: unit tests generated from this BDD description: Given the 
       'frozen-paths',
       'clean-room',
       'vocabulary',
+      'lint-types',
       'preflight',
     ]);
   });

@@ -186,13 +186,17 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     const passes = memoryPasses();
     const first = await started(pushSeed({ passes, runner: RUNNER }));
     expect(await runFinish(first)).toMatchObject({ kind: 'finished' });
-    expect(passes.all.map((pass) => pass.gate)).toStrictEqual(['vocabulary', 'preflight']);
+    expect(passes.all.map((pass) => pass.gate)).toStrictEqual([
+      'vocabulary',
+      'lint-types',
+      'preflight',
+    ]);
     const second = await started(pushSeed({ passes, runner: RUNNER }));
     expect(await runFinish(second)).toMatchObject({ kind: 'finished' });
     expect(second.queued.map((request) => request.label)).toStrictEqual(['gate-1-clean-room.log']);
     const trace = second.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
     const iso = new Date(passes.all[0]?.passedAt ?? 0).toISOString();
-    for (const gate of ['vocabulary', 'preflight']) {
+    for (const gate of ['vocabulary', 'lint-types', 'preflight']) {
       expect(trace).toContain(`${gate}: passed earlier at ${iso}`);
     }
     expect(first.queued).toHaveLength(3);

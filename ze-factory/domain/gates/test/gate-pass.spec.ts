@@ -84,7 +84,11 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     ] as const) {
       expect(passConfigOf(name, input)).toBeUndefined();
     }
-    expect(Object.keys(GATE_COMMANDS).toSorted()).toStrictEqual(['red-lint-types', 'vocabulary']);
+    expect(Object.keys(GATE_COMMANDS).toSorted()).toStrictEqual([
+      'lint-types',
+      'red-lint-types',
+      'vocabulary',
+    ]);
   });
 
   it('[GPS-11B] the preflight config hash follows the configured command (valid, invalid)', () => {

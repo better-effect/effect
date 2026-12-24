@@ -79,7 +79,10 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
       [{ git: { remote: { 'origin/main': OTHER_SHA } } }, []],
       [{ runner: 'runner-tree-2' }, []],
       [{ input: { state: 'red', pull: RED.pull } }, reused],
-      [{ input: { expectedRedFailures: true } }, reused],
+      [
+        { input: { expectedRedFailures: true } },
+        [...reused, `lint-types: passed earlier at ${ISO}`],
+      ],
     ];
     for (const [variant, notes] of variants) {
       const { result } = await gate({ runner: RUNNER, passes, ...variant });
@@ -93,7 +96,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout: PREFLIGHT_FAIL } }],
     });
     expect((await again(made)).kind).toBe('follow-up');
-    expect(await storedGatesOf(made)).toStrictEqual(['vocabulary']);
+    expect(await storedGatesOf(made)).toStrictEqual(['vocabulary', 'lint-types']);
     const heavy = heavyCalls(made).length;
     expect((await again(made)).kind).toBe('follow-up');
     expect(heavyCalls(made).slice(heavy)).toStrictEqual([]);
@@ -157,7 +160,13 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     expect(gateNamesOf(made).filter((name) => name === 'clean-room')).toHaveLength(2);
     const names = await storedGatesOf(made);
     expect(names.every((name) => CACHED_GATES.includes(name))).toBe(true);
-    expect(CACHED_GATES).toStrictEqual(['vocabulary', 'preflight', 'red-proof', 'red-lint-types']);
+    expect(CACHED_GATES).toStrictEqual([
+      'vocabulary',
+      'preflight',
+      'red-proof',
+      'red-lint-types',
+      'lint-types',
+    ]);
     expect(CACHED_GATES).not.toContain('main-merge');
     expect(CACHED_GATES).not.toContain('frozen-paths');
   });
@@ -168,7 +177,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     expect(seed.result).toMatchObject({ kind: 'pass', notes: [] });
     const second = await gate({ runner: RUNNER, passes, input: { slot: 'mbp-worker-2' } });
     expect(second.result).toMatchObject({ kind: 'pass' });
-    expect(second.result.kind === 'pass' ? second.result.notes : []).toHaveLength(2);
+    expect(second.result.kind === 'pass' ? second.result.notes : []).toHaveLength(3);
     expect(second.s.log.events.find((event) => event.event === 'gate-pass-reused')).toMatchObject({
       slot: 'mbp-worker-2',
     });
@@ -181,7 +190,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     const seed = await gate({ runner: RUNNER, passes, modules: 'layout: a' });
     expect(seed.result).toMatchObject({ kind: 'pass', notes: [] });
     const same = await gate({ runner: RUNNER, passes, modules: 'layout: a' });
-    expect(same.result.kind === 'pass' ? same.result.notes : []).toHaveLength(2);
+    expect(same.result.kind === 'pass' ? same.result.notes : []).toHaveLength(3);
     const changed = await gate({ runner: RUNNER, passes, modules: 'layout: b' });
     expect(changed.result).toMatchObject({ kind: 'pass', notes: [] });
     const before = (await storedGatesOf(changed.s)).length;
