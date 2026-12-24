@@ -142,6 +142,11 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - An invalid limit writes the event `limit-invalid` for the line.
 - The board is the one read at the start of the tick. Two workers can pass the check at the same moment, and a stage can go one item over its limit. That is accepted: the limit is soft.
 
+## The reasons of the pick list
+
+- The pick list drops an item before the runner sees a line, so `line-skipped` does not name it. When a slot claims nothing, the event `pick-refused` holds each reason of the list with its count (`ze-factory/domain/claims/src/pick-refusals.ts`). A slot writes the event once for each set of reasons.
+- Many items under `Author and reviewer share a vendor` mean that no line of the start has a reviewer for them.
+
 ## Flow limits: open PRs and approved plans
 
 - The key `flow` of the config holds three limits (`ze-factory/domain/claims/src/flow-cap.ts`): `maxOpenPrs`, `softOpenPrs` and `planBuffer`. 0 turns a limit off.

@@ -94,6 +94,7 @@ export type {
   HeldLimits,
   Issue,
   Pick,
+  PickTrace,
   PullRequest,
   Sources,
   Worker,

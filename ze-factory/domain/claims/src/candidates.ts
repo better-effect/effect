@@ -22,6 +22,7 @@ import { flowStateOf, latestFirst } from './flow-cap.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import { clampCooldowns, isoOf, runIDOf } from '@better-effect/zf-model';
+import { noteRefusals, pickRefusals } from './pick-refusals.ts';
 import { claimParallelOf } from './claim-parallel.ts';
 import { resolvePending } from './recover.ts';
 import { servePool } from './serve-pool.ts';
@@ -198,12 +199,14 @@ function serveSlot(
 ): Op<SlotWalk, StateError> {
   return op<{ errors: StateError }>('candidate-serve-slot')(async (ctx) => {
     beginPass(ports.memory, slot.slot);
+    const refusals = pickRefusals();
     const chosen = await ctx.use(
       chooseWhole(
         shared.board,
         workerOf(slot, ports.policy, ports.noDecision, ports.slotStates?.(slot.slot)),
         shared.details,
         PICK_LIMIT,
+        refusals.trace,
       ),
     );
     if (shared.keepGoing?.() === false) return { kind: 'cut' };
@@ -222,6 +225,7 @@ function serveSlot(
       await ctx.use(setPickTime(ports, [slot], shared.now + ports.limits.pickWait));
     }
     if (walked.kind === 'none') {
+      noteRefusals(ports, slot.slot, refusals);
       ports.memory.idleSeen.add(slot.slot);
       const retry = earliestDeferral(ports, picks, shared.now);
       const wait = Math.min(shared.now + ports.limits.pickWait, retry);
