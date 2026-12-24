@@ -1,8 +1,8 @@
 import type { JSONValue } from '@better-effect/zf-model';
 import type { LaneGroup } from '@better-effect/zf-ports';
 
-export type HeavyKind = 'gate' | 'prepare';
-export type HeavyGroup = LaneGroup;
+export type HeavyKind = 'gate' | 'prepare' | 'check';
+export type HeavyGroup = Exclude<LaneGroup, 'check'>;
 export type HeavyResult = 'ok' | 'failed';
 
 export interface HeavyRequest {

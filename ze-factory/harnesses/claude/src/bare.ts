@@ -9,7 +9,7 @@ import type {
 import { claudeConfigDir } from './settings-path.ts';
 
 export const CLAUDE_BARE_NOTICE =
-  'Claude Code starts with its skills, slash commands, hooks, MCP servers, claude.ai connectors, auto memory and the CLAUDE.md of your home turned off. It still loads the plugins that your user settings enable (their agents and language servers), the permission rules and the env block of your user settings, and the bypass mode that you accepted there. A session that only reads and answers may read the main clone with no question. A start with no user settings would ask for that bypass mode again.';
+  'Claude Code starts with its skills, slash commands, hooks, MCP servers, claude.ai connectors, auto memory, prompt suggestions and the CLAUDE.md of your home turned off. It still loads the plugins that your user settings enable (their agents and language servers), the permission rules and the env block of your user settings, and the bypass mode that you accepted there. A session that only reads and answers may read the main clone with no question. A start with no user settings would ask for that bypass mode again.';
 export const CLAUDE_USER_SOURCES = 'user';
 export const CLAUDE_USER_AND_PROJECT_SOURCES = 'user,project';
 
@@ -33,6 +33,7 @@ export function claudeBareSettings(host: Home, place?: HarnessPlace): string {
   return JSON.stringify({
     disableAllHooks: true,
     autoMemoryEnabled: false,
+    promptSuggestionEnabled: false,
     disableClaudeAiConnectors: true,
     syncClaudeAiPlugins: false,
     syncClaudeAiSkills: false,

@@ -44,6 +44,7 @@ import type { Claimed } from '@better-effect/zf-claims';
 import type { OrderTuning } from './order-tuning.ts';
 import type { MadeTree } from './tree-facts.ts';
 import { orderKindOf, orderRulesOf } from './order-rules.ts';
+import { sessionCheckRuleFor } from './session-check-rule.ts';
 import type { Op } from '@better-effect/kernel';
 
 export interface PrepareContext extends OrderTuning {
@@ -180,6 +181,7 @@ export function orderOf(parts: OrderParts): WorkOrder {
       context.hostRules,
       orderKindOf({ worktree: worktree ?? null, allowedEffects: allowedEffectsOf(claimed.state) }),
       STAGES[claimed.state]?.code === true,
+      sessionCheckRuleFor(context, worktree),
     ),
   };
 }

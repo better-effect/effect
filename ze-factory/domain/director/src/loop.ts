@@ -227,6 +227,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;
     launchWork(context, memory);
+    context.steps.sessionChecks?.();
     launchClaim(context, memory);
     launchAhead(context, memory);
     launchHoldProbes(context, memory);

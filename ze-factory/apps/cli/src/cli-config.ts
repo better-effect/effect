@@ -33,6 +33,7 @@ import type {
   PermissionPromptsConfig,
   WorkState,
 } from '@better-effect/zf-model';
+import { namesIn } from './cli-config-names.ts';
 import { localGatesOf } from './cli-config-gates.ts';
 import { followWindowIn } from './cli-config-follow.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
@@ -41,24 +42,9 @@ import { finishTailIn } from './cli-config-tail.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
+import { sessionChecksIn } from './cli-config-session-checks.ts';
 import { ghBudgetIn } from './cli-config-gh-budget.ts';
 import { fractionIn, tuningIn, wholeIn } from './cli-config-tuning.ts';
-
-function namesIn(
-  source: unknown,
-  key: string,
-  fallback: readonly string[],
-): readonly string[] | undefined {
-  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
-  const found = source[key];
-  if (!isArray(found)) return undefined;
-  const names: string[] = [];
-  for (const item of found) {
-    if (!isString(item) || item === '') return undefined;
-    names.push(item);
-  }
-  return names;
-}
 
 function stagesOf(root: unknown, problems: string[]): readonly WorkState[] {
   const found = namesIn(root, 'roomPrepareStages', DEFAULT_ROOM_PREPARE_STAGES);
@@ -260,6 +246,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...prepareAheadIn(root, problems),
     ...startChecksIn(root, problems),
     ...orderSpeedIn(root, problems),
+    ...sessionChecksIn(root, problems),
     ...ghBudgetIn(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),

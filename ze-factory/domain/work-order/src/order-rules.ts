@@ -97,11 +97,17 @@ function beforeRulesOf(kind: OrderKind, code: boolean): readonly string[] {
   });
 }
 
+function testRulesOf(kind: OrderKind, editing: boolean, check?: string): readonly string[] {
+  if (!editing) return [TEST_RULE[kind]];
+  return check === undefined ? [CODE_GATES_RULE] : [CODE_GATES_RULE, check];
+}
+
 export function orderRulesOf(
   worktreePath: string | null,
   hostRules: readonly string[],
   kind: OrderKind = worktreePath === null ? 'read' : 'write',
   code = false,
+  sessionCheckRule?: string,
 ): readonly string[] {
   const editing = code && kind === 'write';
   const before = beforeRulesOf(kind, editing);
@@ -112,7 +118,7 @@ export function orderRulesOf(
       ? []
       : [editing ? codeTreeRuleOf(worktreePath) : mainCloneRuleOf(worktreePath)]),
     ...hostRules,
-    editing ? CODE_GATES_RULE : TEST_RULE[kind],
+    ...testRulesOf(kind, editing, sessionCheckRule),
     RESULT_FOR[kind],
   ]);
 }
