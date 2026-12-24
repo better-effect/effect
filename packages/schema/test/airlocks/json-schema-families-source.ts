@@ -49,6 +49,11 @@ const cases = [
   { id: 'JS16', samples: ['aaa', 'bbb'] },
 ] as const;
 
+const DATE_CODEC = {
+  decode: (text: string) => new Date(text),
+  encode: (date: Date) => date.toISOString(),
+};
+
 function caseFor(family: 'zod' | 'zod-mini' | 'valibot', id: string) {
   if (family === 'zod') {
     let schema;
@@ -60,7 +65,7 @@ function caseFor(family: 'zod' | 'zod-mini' | 'valibot', id: string) {
       case 'JS06': schema = zod.enum(['a', 'b']); break;
       case 'JS07': schema = zod.string().nullable(); break;
       case 'JS08': schema = zod.string().transform(Number); break;
-      case 'JS09': schema = zod.iso.datetime(); break;
+      case 'JS09': schema = zod.codec(zod.iso.datetime(), zod.date(), DATE_CODEC); break;
       case 'JS10': schema = zod.string().refine((value) => value.length >= 2); break;
       case 'JS11': schema = zod.date(); break;
       case 'JS12': schema = zod.tuple([zod.string().min(2).max(3), zod.number()]); break;
@@ -78,7 +83,7 @@ function caseFor(family: 'zod' | 'zod-mini' | 'valibot', id: string) {
       case 'JS06': schema = mini.enum(['a', 'b']); break;
       case 'JS07': schema = mini.nullable(mini.string()); break;
       case 'JS08': schema = mini.pipe(mini.string(), mini.transform(Number)); break;
-      case 'JS09': schema = mini.iso.datetime(); break;
+      case 'JS09': schema = mini.codec(mini.iso.datetime(), mini.date(), DATE_CODEC); break;
       case 'JS10': schema = mini.string().check(mini.refine((value) => value.length >= 2)); break;
       case 'JS11': schema = mini.date(); break;
       case 'JS12': schema = mini.tuple([mini.string().check(mini.minLength(2), mini.maxLength(3)), mini.number()]); break;
@@ -95,12 +100,12 @@ function caseFor(family: 'zod' | 'zod-mini' | 'valibot', id: string) {
     case 'JS06': schema = picklist(['a', 'b']); break;
     case 'JS07': schema = nullable(string()); break;
     case 'JS08': schema = pipe(string(), transform(Number)); break;
-    case 'JS09': schema = pipe(string(), isoTimestamp()); break;
+    case 'JS09': schema = pipe(string(), isoTimestamp(), transform((text) => new Date(text))); break;
     case 'JS10': schema = pipe(string(), check((value) => value.length >= 2)); break;
     case 'JS11': schema = date(); break;
     case 'JS12': schema = tuple([pipe(string(), minLength(2), maxLength(3)), number()]); break;
-    // The converter accepts a numeric key schema at runtime, though record's public type excludes it.
-    case 'JS13': schema = record(number() as never, string()); break;
+    // @ts-expect-error -- the key type of record is text; the case asks the converter about a number key
+    case 'JS13': schema = record(number(), string()); break;
     case 'JS14': schema = union([] as const); break;
     case 'JS15': schema = pipe(string(), transform((text) => JSON.parse(text))); break;
     default: schema = pipe(string(), regex(/^a+$/i));
@@ -134,7 +139,7 @@ for (const family of ['zod', 'zod-mini', 'valibot'] as const) {
     let buildError: string | undefined;
     try { built = caseFor(family, entry.id); } catch (error) { buildError = error instanceof Error ? error.message : String(error); }
     for (const target of ['draft-2020-12', 'draft-07'] as const) {
-      let document: unknown;
+      let document: ReturnType<typeof jsonSchema> | undefined;
       let strict: { kind: string; message?: string } = { kind: 'same' };
       let compileError: string | undefined;
       if (built !== undefined) {

@@ -25,6 +25,7 @@ export interface CaseSpec {
   readonly families: readonly Family[];
   readonly samples: readonly Sample[];
   readonly sampleAcceptance?: Readonly<Partial<Record<Family, readonly boolean[]>>>;
+  readonly documentAcceptance?: Readonly<Partial<Record<Family, readonly boolean[]>>>;
   readonly expected: Readonly<Record<Family, ExpectedDocument>>;
   readonly strict: Readonly<Record<Family, ExpectedStrict>>;
 }
@@ -81,6 +82,7 @@ const CASES: readonly CaseSpec[] = [
     source: 'B-Schema-schema06-13',
     families: ['zod', 'zod-mini', 'valibot'],
     sampleAcceptance: { valibot: [true, false, false, false] },
+    documentAcceptance: { valibot: [false, true, true, false] },
     samples: [
       { value: '😀', accepted: false },
       { value: '😀😀', accepted: true },
@@ -210,9 +212,10 @@ const CASES: readonly CaseSpec[] = [
   },
   {
     id: 'JS09',
-    title: 'ISO timestamp',
+    title: 'ISO timestamp codec',
     source: 'D-33',
     families: ['zod', 'zod-mini', 'valibot'],
+    documentAcceptance: { valibot: [true, true] },
     samples: [
       { value: '2024-01-02T03:04:05Z', accepted: true },
       { value: 'nope', accepted: false },
@@ -233,6 +236,7 @@ const CASES: readonly CaseSpec[] = [
     title: 'custom check',
     source: 'D-33',
     families: ['zod', 'zod-mini', 'valibot'],
+    documentAcceptance: { zod: [true, true], 'zod-mini': [true, true], valibot: [true, true] },
     samples: [
       { value: 'ab', accepted: true },
       { value: 'a', accepted: false },
@@ -273,6 +277,7 @@ const CASES: readonly CaseSpec[] = [
     title: 'tuple arity',
     source: 'D-33',
     families: ['zod', 'zod-mini', 'valibot'],
+    sampleAcceptance: { valibot: [true, true] },
     samples: [
       { value: ['ab', 1], accepted: true },
       { value: ['ab', 1, 2], accepted: false },
@@ -280,12 +285,14 @@ const CASES: readonly CaseSpec[] = [
     expected: {
       zod: {
         'draft-2020-12': {
+          type: 'array',
           prefixItems: [TEXT, { type: 'number' }],
           items: false,
           minItems: 2,
           maxItems: 2,
         },
         'draft-07': {
+          type: 'array',
           items: [TEXT, { type: 'number' }],
           additionalItems: false,
           minItems: 2,
@@ -294,12 +301,14 @@ const CASES: readonly CaseSpec[] = [
       },
       'zod-mini': {
         'draft-2020-12': {
+          type: 'array',
           prefixItems: [TEXT, { type: 'number' }],
           items: false,
           minItems: 2,
           maxItems: 2,
         },
         'draft-07': {
+          type: 'array',
           items: [TEXT, { type: 'number' }],
           additionalItems: false,
           minItems: 2,
@@ -307,8 +316,8 @@ const CASES: readonly CaseSpec[] = [
         },
       },
       valibot: {
-        'draft-2020-12': { prefixItems: [TEXT, { type: 'number' }], minItems: 2 },
-        'draft-07': { items: [TEXT, { type: 'number' }], minItems: 2 },
+        'draft-2020-12': { type: 'array', prefixItems: [TEXT, { type: 'number' }], minItems: 2 },
+        'draft-07': { type: 'array', items: [TEXT, { type: 'number' }], minItems: 2 },
       },
     },
     strict: { zod: { kind: 'same' }, 'zod-mini': { kind: 'same' }, valibot: { kind: 'same' } },
@@ -318,6 +327,7 @@ const CASES: readonly CaseSpec[] = [
     title: 'number record key',
     source: 'Q-B-schema06-03',
     families: ['valibot'],
+    documentAcceptance: { valibot: [true] },
     samples: [{ value: { '1': 'a' }, accepted: false }],
     expected: {
       zod: { 'draft-2020-12': {} },
@@ -368,6 +378,7 @@ const CASES: readonly CaseSpec[] = [
     title: 'case insensitive pattern',
     source: 'Q-B-schema06-03',
     families: ['valibot'],
+    documentAcceptance: { valibot: [true, true] },
     samples: [
       { value: 'aaa', accepted: true },
       { value: 'bbb', accepted: false },
@@ -386,6 +397,11 @@ const CASES: readonly CaseSpec[] = [
 ];
 
 export const JSON_SCHEMA_CASES = CASES;
+export const STRICTER_DOCUMENTS: readonly {
+  readonly family: Family;
+  readonly id: string;
+  readonly value: unknown;
+}[] = [{ family: 'valibot', id: 'JS02', value: '😀' }];
 export const JSON_SCHEMA_FAMILIES: readonly Family[] = ['zod', 'zod-mini', 'valibot'];
 export const JSON_SCHEMA_TARGETS: readonly Target[] = ['draft-2020-12', 'draft-07'];
 export const TO_JSON_SCHEMA_VERSION = '1.8.0';

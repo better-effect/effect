@@ -7,6 +7,7 @@ import {
   AJV_VERSION,
   JSON_SCHEMA_CASES,
   JSON_SCHEMA_TARGETS,
+  STRICTER_DOCUMENTS,
   TO_JSON_SCHEMA_VERSION,
   readReport,
 } from './support/json-schema-cases.ts';
@@ -67,36 +68,38 @@ function bodyOf(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).filter(([key]) => key !== '$schema'));
 }
 
-function acceptanceFor(id: string, family: Family, index: number, fallback: boolean): boolean {
-  const testCase = JSON_SCHEMA_CASES.find((entry) => entry.id === id);
-  return testCase?.sampleAcceptance?.[family]?.[index] ?? fallback;
-}
-
 function assertSamples(
   testCase: (typeof JSON_SCHEMA_CASES)[number],
   row: ReportRow,
   family: Family,
 ): void {
+  if (!row.built) return;
   expect(row.samples).toHaveLength(testCase.samples.length);
   for (const [index, sample] of row.samples.entries()) {
     const pinned = testCase.samples[index];
     ok(pinned !== undefined, `missing pinned sample ${String(index)} for ${testCase.id}`);
     expect(sample.value).toEqual(pinned.value);
-    expect(sample.valid).toBe(acceptanceFor(testCase.id, family, index, pinned.accepted));
-    if (!sample.valid) continue;
-    expect(sample.matches).toBe(!(family === 'valibot' && testCase.id === 'JS02' && index === 0));
+    const accepted = testCase.sampleAcceptance?.[family]?.[index] ?? pinned.accepted;
+    expect(sample.valid).toBe(accepted);
+    expect(sample.matches).toBe(testCase.documentAcceptance?.[family]?.[index] ?? accepted);
   }
 }
 
 function assertDocument(row: ReportRow, target: Target, expected: unknown): void {
   expect(row.built).toBe(row.strict.kind !== 'build-error');
   if (!row.built) return;
+  const documents: readonly unknown[] = Array.isArray(row.document) ? row.document : [row.document];
   expect(bodyOf(row.document)).toEqual(expected);
-  expect(isRecord(row.document) && row.document['$schema']).toBe(TARGET_SCHEMAS[target]);
+  for (const document of documents) {
+    expect(isRecord(document) && document['$schema']).toBe(TARGET_SCHEMAS[target]);
+  }
 }
 
-function assertPattern(row: ReportRow): void {
-  expect(isRecord(row.document) && typeof row.document['pattern'] === 'string').toBe(true);
+function withoutPattern(row: ReportRow): ReportRow {
+  ok(isRecord(row.document), `${row.family} ${row.id} has no document`);
+  const { pattern, ...document } = row.document;
+  expect(typeof pattern).toBe('string');
+  return { ...row, document };
 }
 
 function assertCase(testCase: (typeof JSON_SCHEMA_CASES)[number]): void {
@@ -108,8 +111,8 @@ function assertCase(testCase: (typeof JSON_SCHEMA_CASES)[number]): void {
         testCase.expected[family][target] ?? testCase.expected[family]['draft-2020-12'];
       const strict = testCase.strict[family];
       expect(row.strict).toEqual(strict);
-      assertDocument(row, target, expected);
-      if (testCase.id === 'JS09' && family === 'zod' && row.built) assertPattern(row);
+      const hasPattern = testCase.id === 'JS09' && family === 'zod';
+      assertDocument(hasPattern ? withoutPattern(row) : row, target, expected);
       expect(row.compileErrors ?? []).toHaveLength(testCase.id === 'JS14' ? 2 : 0);
       assertSamples(testCase, row, family);
     }
@@ -149,6 +152,19 @@ describe('JSON Schema conformance', () => {
       }).not.toThrow();
     });
   }
+
+  it('[JS21] [D-33] only the listed samples are accepted by a validator and rejected by its document', () => {
+    for (const target of JSON_SCHEMA_TARGETS) {
+      const stricter = report()
+        .rows.filter((row) => row.target === target && row.built)
+        .flatMap(({ family, id, samples }) =>
+          samples
+            .filter((sample) => sample.valid && !sample.matches)
+            .map(({ value }) => ({ family, id, value })),
+        );
+      expect(stricter).toEqual(STRICTER_DOCUMENTS);
+    }
+  });
 
   it('[JS17] [B-Schema-schema06-03] decode and jsonSchema accept each family wrapper on the same object', () => {
     expect(report().shared).toEqual([
