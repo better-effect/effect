@@ -58,6 +58,7 @@ function gateDepsOf(
         kind: 'gate',
         slot,
         issue: held.run.issue,
+        claimedAt: held.run.phaseAt,
         cancelled: () => d.stopped(slot),
         noteWait: (waitMs) => {
           tally.waitedMs += waitMs;

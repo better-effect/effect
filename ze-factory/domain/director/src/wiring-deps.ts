@@ -296,6 +296,7 @@ export function prepareContextOf(
         kind: 'prepare',
         slot: input.claimed.slot,
         issue: input.claimed.issue,
+        claimedAt: record?.run?.phaseAt,
         cancelled: () => false,
         noteWait: waitNoted(c, input.claimed.slot),
       },

@@ -108,6 +108,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const windows = followWindow(options.followWindowMs ?? 0);
   const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
   const claiming = new Map<number, number>();
+  const openedAt = clock.now();
   const rule: GuardRule = {
     loadLimit: options.loadLimit ?? 0,
     staggerMs: options.staggerMs ?? 0,
@@ -136,10 +137,15 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     ...(job.follows === true ? { follows: true } : {}),
   });
 
+  const sinceOf = (request: HeavyRequest, now: number): number | undefined => {
+    const since = chains.enter(request.sequence, now);
+    const { claimedAt } = request;
+    return claimedAt !== undefined && claimedAt < openedAt ? claimedAt : since;
+  };
+
   const admit = (request: HeavyRequest): HeavyJob => {
     const now = clock.now();
-    const since = chains.enter(request.sequence, now);
-    const entered = enqueue(state, request, now, groupOf(request), since);
+    const entered = enqueue(state, request, now, groupOf(request), sinceOf(request, now));
     state = entered.state;
     emit(entered.job, 'heavy-queued', queuedDetail(entered.job, aheadOf(state, entered.job.id)));
     return entered.job;
