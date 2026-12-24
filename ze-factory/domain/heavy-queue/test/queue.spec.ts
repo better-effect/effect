@@ -131,7 +131,11 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
         event: 'heavy-queued',
         detail: { kind: 'gate', label: 'preflight', issue: 7, ahead: 0 },
       },
-      { slot: 'one', event: 'heavy-started', detail: { waitMs: 0, lane: 0 } },
+      {
+        slot: 'one',
+        event: 'heavy-started',
+        detail: { waitMs: 0, lane: 0, kind: 'gate', label: 'preflight', passed: 0 },
+      },
       {
         slot: 'one',
         event: 'heavy-ended',
@@ -330,7 +334,7 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     expect(log.events.at(1)).toStrictEqual({
       slot: 'one',
       event: 'heavy-started',
-      detail: { waitMs: 0, lane: -1 },
+      detail: { waitMs: 0, lane: -1, kind: 'gate', label: 'pnpm preflight', passed: 0 },
     });
   });
 
@@ -429,7 +433,11 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
         event: 'heavy-queued',
         detail: { kind: 'prepare', label: 'two-install', issue: 7, ahead: 0 },
       },
-      { slot: 'two', event: 'heavy-started', detail: { waitMs: 0, lane: 0 } },
+      {
+        slot: 'two',
+        event: 'heavy-started',
+        detail: { waitMs: 0, lane: 0, kind: 'prepare', label: 'two-install', passed: 0 },
+      },
       {
         slot: 'two',
         event: 'heavy-ended',

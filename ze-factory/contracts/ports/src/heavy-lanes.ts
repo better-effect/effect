@@ -3,10 +3,12 @@ import type { StateError } from '@better-effect/zf-model';
 
 export type LaneGroup = 'long' | 'short';
 
+export type HeavyKind = 'gate' | 'prepare' | 'request' | 'upkeep';
+
 export interface LaneHolder {
   readonly pid: number;
   readonly home: string;
-  readonly kind: 'gate' | 'prepare';
+  readonly kind: HeavyKind;
   readonly slot: string;
   readonly issue: number;
   readonly label: string;

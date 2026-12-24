@@ -12,6 +12,8 @@ import {
   endedDetail,
   enqueue,
   hasWaiting,
+  isOverdue,
+  latestOf,
   drop,
   mayStart,
   queuedDetail,
@@ -54,6 +56,7 @@ export interface HeavyQueueOptions {
   readonly staggerMs?: number;
   readonly followWindowMs?: number;
   readonly sequenceGapMs?: number;
+  readonly maxPassed?: number;
 }
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
@@ -100,7 +103,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     group === 'long' ? options.width : (options.shortWidth ?? DEFAULT_SHORT_WIDTH);
   const poll = options.pollMs ?? DEFAULT_POLL_MS;
   const beat = options.beatMs ?? DEFAULT_BEAT_MS;
-  let state = emptyQueue();
+  let state = emptyQueue(options.maxPassed);
   const yieldUntil: Record<HeavyGroup, number> = { long: 0, short: 0 };
   let warned = false;
   let lastLongStart: number | undefined;
@@ -146,10 +149,15 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   };
 
   const begin = (job: HeavyJob, taken: LaneTaken, now: number): Turn => {
+    const latest = latestOf(state, job);
     state = start(state, job.id);
     windows.close(job.group, job.slot);
     if (job.group === 'long' && job.follows !== true) lastLongStart = now;
-    emit(job, 'heavy-started', startedDetail(now - job.queuedAt, taken.lane));
+    emit(
+      job,
+      'heavy-started',
+      startedDetail(latest, { waitMs: now - job.queuedAt, lane: taken.lane }),
+    );
     return { kind: 'turn', taken };
   };
 
@@ -204,8 +212,10 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const mayRun = (job: HeavyJob, now: number): boolean => {
     const own = job.follows === true && windows.owns(job.group, job.slot, now);
     if (!own && now < yieldUntil[job.group]) return false;
-    const width = widthOf(job.group) - windows.others(job.group, job.slot, now);
-    return mayStart(state, job.id, width);
+    const reserved = isOverdue(state, latestOf(state, job))
+      ? 0
+      : windows.others(job.group, job.slot, now);
+    return mayStart(state, job.id, widthOf(job.group) - reserved);
   };
 
   const step = (job: HeavyJob, cancelled: () => boolean): Op<Turn | undefined> =>
@@ -266,7 +276,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     );
     await run(taken.release());
     chains.touch(job.sequence, clock.now());
-    if (result === 'ok') windows.open(job.group, job.slot, clock.now());
+    if (result === 'ok' && job.group === 'long') windows.open(job.group, job.slot, clock.now());
     yieldUntil[job.group] = hasWaiting(state, job.group) ? clock.now() + poll : 0;
   };
 

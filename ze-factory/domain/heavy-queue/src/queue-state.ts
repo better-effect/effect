@@ -1,7 +1,7 @@
 import type { JSONValue } from '@better-effect/zf-model';
-import type { LaneGroup } from '@better-effect/zf-ports';
+import type { HeavyKind, LaneGroup } from '@better-effect/zf-ports';
 
-export type HeavyKind = 'gate' | 'prepare';
+export type { HeavyKind } from '@better-effect/zf-ports';
 export type HeavyGroup = LaneGroup;
 export type HeavyResult = 'ok' | 'failed';
 
@@ -21,33 +21,43 @@ export interface HeavyJob extends HeavyRequest {
   readonly group: HeavyGroup;
   readonly queuedAt: number;
   readonly told: boolean;
+  readonly passed: number;
 }
 export interface QueueState {
   readonly waiting: readonly HeavyJob[];
   readonly running: readonly HeavyJob[];
   readonly nextID: number;
+  readonly maxPassed: number;
 }
 export interface Enqueued {
   readonly state: QueueState;
   readonly job: HeavyJob;
 }
 
+export const DEFAULT_MAX_PASSED = 8;
 const MS_PER_MINUTE = 60_000;
 
+export function isOverdue(state: QueueState, job: HeavyJob): boolean {
+  return job.passed >= state.maxPassed;
+}
+
 function inOrder(state: QueueState): readonly HeavyJob[] {
-  const going = state.waiting.filter((job) => job.follows === true);
-  const fresh = state.waiting.filter((job) => job.follows !== true);
+  const overdue = state.waiting.filter((job) => isOverdue(state, job));
+  const early = state.waiting.filter((job) => !isOverdue(state, job));
+  const going = early.filter((job) => job.follows === true);
+  const fresh = early.filter((job) => job.follows !== true);
   const oldestFirst = (jobs: readonly HeavyJob[]): readonly HeavyJob[] =>
     jobs.toSorted((a, b) => (a.since ?? a.queuedAt) - (b.since ?? b.queuedAt));
   return [
+    ...overdue,
     ...going,
     ...oldestFirst(fresh.filter((job) => job.background !== true)),
     ...oldestFirst(fresh.filter((job) => job.background === true)),
   ];
 }
 
-export function emptyQueue(): QueueState {
-  return { waiting: [], running: [], nextID: 1 };
+export function emptyQueue(maxPassed: number = DEFAULT_MAX_PASSED): QueueState {
+  return { waiting: [], running: [], nextID: 1, maxPassed };
 }
 
 export function enqueue(
@@ -63,6 +73,7 @@ export function enqueue(
     group,
     queuedAt: now,
     told: false,
+    passed: 0,
     ...(since === undefined ? {} : { since }),
   };
   return { state: { ...state, waiting: [...state.waiting, job], nextID: state.nextID + 1 }, job };
@@ -100,12 +111,25 @@ export function hasWaiting(state: QueueState, group: HeavyGroup): boolean {
   return state.waiting.some((job) => sameGroup(job, group));
 }
 
+function afterPass(state: QueueState, starting: HeavyJob): readonly HeavyJob[] {
+  const busy = new Set(
+    state.running.filter((job) => sameGroup(job, starting.group)).map((job) => job.slot),
+  );
+  return state.waiting
+    .filter((job) => job.id !== starting.id)
+    .map((job) =>
+      job.id < starting.id && sameGroup(job, starting.group) && !busy.has(job.slot)
+        ? { ...job, passed: job.passed + 1 }
+        : job,
+    );
+}
+
 export function start(state: QueueState, id: number): QueueState {
   const job = state.waiting.find((candidate) => candidate.id === id);
   if (job === undefined) return state;
   return {
     ...state,
-    waiting: state.waiting.filter((candidate) => candidate.id !== id),
+    waiting: afterPass(state, job),
     running: [...state.running, job],
   };
 }
@@ -158,8 +182,15 @@ export function queuedDetail(job: HeavyJob, ahead: number): Record<string, JSONV
   return { kind: job.kind, label: job.label, issue: job.issue, ahead };
 }
 
-export function startedDetail(waitMs: number, lane: number): Record<string, JSONValue> {
-  return { waitMs, lane };
+export function latestOf(state: QueueState, job: HeavyJob): HeavyJob {
+  return state.waiting.find((candidate) => candidate.id === job.id) ?? job;
+}
+
+export function startedDetail(
+  job: HeavyJob,
+  started: { readonly waitMs: number; readonly lane: number },
+): Record<string, JSONValue> {
+  return { ...started, kind: job.kind, label: job.label, passed: job.passed };
 }
 
 export function endedDetail(
