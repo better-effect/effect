@@ -873,8 +873,8 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     const blip = fakeGit({ remote: { 'issue-12': SHA } });
     blip.failNext('remoteHead', 'fatal: unable to access origin');
     blip.failNext('fetch', 'fatal: Could not resolve host');
-    const facts = valueOf(await run(readWorktreeFacts(blip, memoryFolder(), input)));
-    expect(facts.remoteSha).toBe(SHA);
+    const read = valueOf(await run(readWorktreeFacts(blip, memoryFolder(), input)));
+    expect(read.remoteSha).toBe(SHA);
     const calls = blip.calls.map((call) => call.method);
     expect(calls.filter((method) => method === 'remoteHead')).toHaveLength(2);
     expect(calls.filter((method) => method === 'fetch')).toHaveLength(2);
