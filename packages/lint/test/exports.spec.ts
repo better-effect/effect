@@ -5,6 +5,7 @@ import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
 import { noIoOutsideOpRule } from '../src/rules/no-io-outside-op.ts';
 import { noForeignFailRule } from '../src/rules/no-foreign-fail.ts';
+import { noUncheckedPathRule } from '../src/rules/no-unchecked-path.ts';
 import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
 
@@ -138,6 +139,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-top-level-await': true,
   'no-unannotated-factory': true,
   'no-unbounded-capacity': true,
+  'no-unchecked-path': true,
   'no-unbounded-repeat': true,
   'no-underscore-tag': true,
   'no-unfiltered-retry': true,
@@ -241,6 +243,10 @@ describe('lint public entry', () => {
 
   it('[registry] no-io-outside-op is registered as the no-io-outside-op rule module', () => {
     expect(registry['no-io-outside-op']).toBe(noIoOutsideOpRule);
+  });
+
+  it('[NUP-21] no-unchecked-path is registered as the no-unchecked-path rule module', () => {
+    expect(registry['no-unchecked-path']).toBe(noUncheckedPathRule);
   });
 
   it('[registry] no-foreign-fail is registered as the no-foreign-fail rule module', () => {

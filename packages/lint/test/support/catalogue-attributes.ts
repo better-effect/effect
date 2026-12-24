@@ -244,6 +244,16 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'A function that does I/O is an op, started by `run` (DL-484)',
   },
+  'no-unchecked-path': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'A path that a user supplies goes through `resolveWithin` before it reaches `fs` (DL-247)',
+  },
 };
 
 export const CK05_IDS: readonly string[] = [

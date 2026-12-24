@@ -196,6 +196,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-hand-rolled-cache': 'D1 DL-34',
   'fallible-returns-result': 'D1 DL-557 and #3528',
   'no-io-outside-op': 'D1 DL-484 and #3123',
+  'no-unchecked-path': 'D1 DL-247 and #1402',
 };
 
 export function textsOf(id: string): readonly string[] {
@@ -220,6 +221,7 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'no-magic-option-values',
   'no-weakmap-side-table',
   'no-io-outside-op',
+  'no-unchecked-path',
 ];
 
 export type MessageTable = Readonly<

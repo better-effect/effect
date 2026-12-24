@@ -204,6 +204,14 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
+  it('[NUP-20] no-unchecked-path is an error on all files at both gates, and it is in no user preset', () => {
+    expect(settingsOfID('no-unchecked-path')).toStrictEqual([
+      { gate: 'root', level: 'error' },
+      { gate: 'changed', level: 'error' },
+    ]);
+    expect(rowOf('no-unchecked-path')?.presets).toStrictEqual([]);
+  });
+
   it('[RC-18] the options of the root settings of no-empty and consistent-type-imports equal the ones of borrowed.recommended', () => {
     const noEmpty = rootOptionsOf('no-empty');
     expect(noEmpty).toStrictEqual([{ allowEmptyCatch: false }]);

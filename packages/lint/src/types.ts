@@ -66,6 +66,7 @@ export type RuleName =
   | 'no-promise-all-in-op'
   | 'no-raw-library-call'
   | 'no-raw-throw'
+  | 'no-unchecked-path'
   | 'no-renamed-api'
   | 'no-result-in-factory'
   | 'no-retry-if'
