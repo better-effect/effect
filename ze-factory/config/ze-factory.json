@@ -124,6 +124,20 @@
       "when": "^(?:(?:tools/config/lint|packages/lint/src|packages/tools/lint-config/src)/|(?:.+/)?changed-lint-public\\.ts$|pnpm-workspace\\.yaml$|(?:packages|ze-factory)/.+/package\\.json$|packages/[a-z-]+/src/(?:internal/)?index\\.ts$)",
       "writes": ".oxlintrc.json",
       "command": ["pnpm", "run", "gen:lint-config"]
+    },
+    {
+      "when": "^packages/([a-z][a-z-]*)/src/",
+      "writes": "packages/$1/docs/",
+      "command": [
+        "pnpm",
+        "nx",
+        "run",
+        "tools:doc-pages",
+        "--output-style=static",
+        "--",
+        "--package",
+        "$1"
+      ]
     }
   ],
   "healMainClone": false,
