@@ -1,14 +1,16 @@
 import { stripVTControlCharacters } from 'node:util';
 
 export const FAILED_LOG_FLOOR = 60;
-export const GROUP_LINES_MAX = 80;
 export const GROUP_LINES_MIN = 10;
 export const END_LINES = 15;
+export const TASKS_PER_LINE = 8;
+export const NO_OUTPUT_NOTE = '(output cut)';
 
 const FAILED_GROUP: Readonly<RegExp> = Object.freeze(/^##\[group\]❌\s*(?:> )?(?:nx run )?(.+)$/u);
 const GROUP_END = '##[endgroup]';
 const STAMP: Readonly<RegExp> = Object.freeze(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/u);
 const NOISE = 'warning: ';
+const FRAME_LINES = 2;
 const ESCAPE = '\u001B';
 const CARET = '^[';
 
@@ -78,33 +80,80 @@ function partOf(job: string, rows: readonly string[]): Part {
   return { job, rows, lines, groups: groupsOf(lines) };
 }
 
-function groupLimitOf(parts: readonly Part[], limit: number): number {
-  const count = parts.reduce((sum, part) => sum + part.groups.length, 0);
-  const taken = parts.reduce(
-    (sum, part) => sum + (part.groups.length === 0 ? FAILED_LOG_FLOOR : END_LINES) + 2,
-    0,
+function smallestOf(group: Group): number {
+  return Math.min(group.lines.length, GROUP_LINES_MIN);
+}
+
+function groupLimitsOf(groups: readonly Group[], room: number): ReadonlyMap<Group, number> {
+  const kept: Group[] = [];
+  let used = 0;
+  for (const group of groups) {
+    const cost = smallestOf(group) + FRAME_LINES;
+    if (used + cost > room) continue;
+    used += cost;
+    kept.push(group);
+  }
+  const limits = new Map<Group, number>();
+  let left = room - kept.length * FRAME_LINES;
+  for (const group of kept.toSorted((one, two) => one.lines.length - two.lines.length)) {
+    const share = Math.floor(left / (kept.length - limits.size));
+    const given = Math.min(group.lines.length, share);
+    limits.set(group, given);
+    left -= given;
+  }
+  return limits;
+}
+
+function tailOf(part: Part, share: number): readonly string[] {
+  const wanted = part.groups.length === 0 ? FAILED_LOG_FLOOR : END_LINES;
+  const count = Math.max(0, Math.min(wanted, share));
+  const shown = part.lines.filter((line) => line !== '');
+  return shown.slice(Math.max(0, shown.length - count));
+}
+
+function taskListOf(part: Part, limits: ReadonlyMap<Group, number>): readonly string[] {
+  const names = part.groups.map((group) =>
+    limits.has(group) ? group.task : `${group.task} ${NO_OUTPUT_NOTE}`,
   );
-  const share = Math.floor((limit - taken) / Math.max(count, 1)) - 2;
-  return Math.min(GROUP_LINES_MAX, Math.max(GROUP_LINES_MIN, share));
+  const rows = Math.ceil(names.length / TASKS_PER_LINE);
+  return Array.from({ length: rows }, (_, row) => {
+    const some = names.slice(row * TASKS_PER_LINE, (row + 1) * TASKS_PER_LINE);
+    return `failed tasks of ${part.job}: ${some.join(', ')}`;
+  });
 }
 
 function groupedLog(parts: readonly Part[], limit: number): string {
-  const each = groupLimitOf(parts, limit);
-  return parts
-    .flatMap(({ job, lines, groups }) => {
-      const shown = lines.filter((line) => line !== '');
-      if (groups.length === 0) return [`== ${job} ==`, ...shown.slice(-FAILED_LOG_FLOOR)];
-      return [
-        `== ${job} ==`,
-        ...groups.flatMap((group) => [
-          `-- failed task ${group.task} --`,
-          ...shownOf(group.lines, each),
-        ]),
-        '-- the last lines of the job --',
-        ...shown.slice(-END_LINES),
-      ];
-    })
-    .join('\n');
+  const share = Math.floor(limit / 2 / parts.length) - FRAME_LINES;
+  const tails = new Map(parts.map((part) => [part, tailOf(part, share)]));
+  const taken = parts.reduce(
+    (sum, part) =>
+      sum +
+      Math.ceil(part.groups.length / TASKS_PER_LINE) +
+      FRAME_LINES +
+      (tails.get(part)?.length ?? 0),
+    0,
+  );
+  const limits = groupLimitsOf(
+    parts.flatMap((part) => part.groups),
+    limit - taken,
+  );
+  const lines = [
+    ...parts.flatMap((part) => taskListOf(part, limits)),
+    ...parts.flatMap((part) => [
+      `== ${part.job} ==`,
+      ...part.groups.flatMap((group) => {
+        const each = limits.get(group);
+        return each === undefined
+          ? []
+          : [`-- failed task ${group.task} --`, ...shownOf(group.lines, each)];
+      }),
+      ...(part.groups.length === 0 ? [] : ['-- the last lines of the job --']),
+      ...(tails.get(part) ?? []),
+    ]),
+  ];
+  return lines.length <= limit
+    ? lines.join('\n')
+    : [...lines.slice(0, limit - 1), `[cut: ${String(lines.length - limit + 1)} lines]`].join('\n');
 }
 
 export function failedLogOf(log: string, limit: number): string {
