@@ -5,7 +5,7 @@ import { failedChecksText } from './failed-checks.ts';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
 import { LIST_NOTE } from './input-cut.ts';
-import { evidenceLines, exampleLines, swapExampleOf } from './result-example.ts';
+import { changeBaseOf, evidenceLines, exampleLines, swapExampleOf } from './result-example.ts';
 import { mergedMainLines } from './merged-main-text.ts';
 import { BODY_MAX } from './result-files.ts';
 import { packLines, routeSteps } from '@better-effect/zf-process-rules';
@@ -243,10 +243,8 @@ function measureLines(order: WorkOrder): readonly string[] {
 }
 
 function changeLines(order: WorkOrder): readonly string[] {
-  const base = order.worktree?.baseSha;
-  if (order.workflow === undefined || STAGES[order.state]?.code !== true || base === undefined) {
-    return [];
-  }
+  const base = changeBaseOf(order);
+  if (base === undefined) return [];
   return [
     '- `change`, with no requests: `base` is the head that this order names, `message` is one commit subject on one line, at most 200 characters. Send no `patch`: the director stages every changed file of the worktree, commits it and runs the gates. A follow-up names the new head: use it as `base` of your next `change`. Your tools cannot delete a file: to delete files, add `remove` to `change`, a list of at most 100 paths from the root of the worktree. The director removes them before it stages the rest. A new package needs no lockfile edit and no `nx sync` from you: the director does both before it commits, and it refuses a new external dependency.',
     CHANGE_HANDOFF_LINE,
