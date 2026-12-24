@@ -204,7 +204,7 @@ function detailed(detail: string | undefined): { readonly detail?: string } {
 
 function refusedWrite(s: Step, detail: string | undefined): Op<EffectEnd, StateError> {
   return op<{ errors: StateError }>('effect-refused-write')(async (ctx) => {
-    await ctx.use(dropIntent(s.d.files, s.i.run.runDir, s.index));
+    await ctx.use(dropIntent(s.d.files, s.i.run.runDir, s.index, 'all'));
     await ctx.use(
       s.d.attempts.clear(s.i.order.issue.number, `${s.effect.kind}-${String(s.index)}`),
     );
@@ -222,6 +222,7 @@ function usedUp(
   used: {
     readonly cls: FailureClass;
     readonly attempts: number;
+    readonly unwritten?: boolean;
     readonly detail?: string;
     readonly retryAfterMs?: number | undefined;
   },
@@ -230,6 +231,9 @@ function usedUp(
   const retry = retryLine(cls, s.effect.kind, used.attempts, s.d.budgets[cls]);
   const more = detailed(detail);
   return op<{ errors: StateError }>('effect-used-up')(async (ctx) => {
+    if (used.unwritten === true) {
+      await ctx.use(dropIntent(s.d.files, s.i.run.runDir, s.index, 'newest'));
+    }
     if (BLOCKED.includes(cls))
       return { kind: 'blocked', index: s.index, cause: cls, retry, stop: undefined, ...more };
     if (cls === 'rate-limited')

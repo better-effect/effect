@@ -1,4 +1,5 @@
 import { op } from '@better-effect/kernel';
+import { afterSent } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
 import { foundComment } from './effect-back.ts';
 import { targetOf } from './effect-kinds.ts';
@@ -21,7 +22,8 @@ export function closeWrite(job: WriteJob, e: EffectOf<'close-issue'>): Out {
     const text = textOf(job, e);
     const posted = await ctx.use(foundComment(job, n, (body) => body === text));
     if (posted === undefined) await ctx.use(tracker.postComment(n, text));
-    await ctx.use(tracker.closeIssue(n, e.reason));
+    const close = tracker.closeIssue(n, e.reason);
+    await ctx.use(posted === undefined ? afterSent(close) : close);
     return {};
   });
 }

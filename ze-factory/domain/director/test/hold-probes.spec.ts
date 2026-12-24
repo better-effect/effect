@@ -1,7 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
 import { fakeClock, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CHECK_LIMIT_MS, DEFAULT_TUNING, holdPolicyOf, startedHold } from '@better-effect/zf-model';
+import {
+  CHECK_LIMIT_MS,
+  DEFAULT_TUNING,
+  TrackerError,
+  holdPolicyOf,
+  startedHold,
+} from '@better-effect/zf-model';
 import type { HoldCause, HoldRecord } from '@better-effect/zf-model';
 import {
   SAMPLE_TIME,
@@ -219,5 +225,37 @@ describe('hold probes: unit tests generated from this BDD description: Given a h
     const result = await probed('tracker-down', rig.ports);
     expect(JSON.stringify(result)).toContain('[token]');
     expect(JSON.stringify(result)).not.toContain('ghp_abc');
+  });
+
+  it('[ADHD-32] a probe whose read was never sent counts as no failed probe: it comes later, at the time that the tracker named (exceptional)', async () => {
+    const limited = (
+      refused: TrackerError['refused'],
+      retryAfterMs?: number,
+    ): Op<string, TrackerError> => {
+      const error = new TrackerError({
+        message: 'limit',
+        class: 'rate-limited',
+        status: undefined,
+        write: false,
+        refused,
+        retryAfterMs,
+      });
+      return async () => Promise.resolve({ kind: 'failure', error });
+    };
+    const base = rigOf();
+    const of = async (login: Op<string, TrackerError>): Promise<ProbeResult> =>
+      probed(
+        'tracker-down',
+        rigOf({ tracker: { login: () => login, issue: base.tracker.issue } }).ports,
+      );
+    expect(await of(limited('paused', 5000))).toStrictEqual({
+      kind: 'later',
+      notBefore: NOW + 5000,
+    });
+    expect(await of(limited('budget-low'))).toStrictEqual({
+      kind: 'later',
+      notBefore: NOW + 900_000,
+    });
+    expect(await of(limited(undefined, 5000))).toMatchObject({ kind: 'failed' });
   });
 });

@@ -2,7 +2,7 @@ import { asResult, ok, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { makeDirectory, removePath, writeFile } from '@better-effect/tools-io';
-import { TrackerError } from '@better-effect/zf-model';
+import { partSentOf, TrackerError } from '@better-effect/zf-model';
 import type { ExecError, Command } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { classOf, retryAfterMsOf, statusOf } from './tracker-decode.ts';
@@ -352,7 +352,8 @@ export function runnerOf(input: RunnerInput): GhRun {
       const deadline = ctx.now() + longest;
       for (let tries = 1; ; tries += 1) {
         const turn = await ctx.use(admitted(gate, deadline));
-        if (turn.kind === 'blocked') return ctx.fail(turn.error);
+        if (turn.kind === 'blocked')
+          return ctx.fail(tries > 1 ? partSentOf(turn.error) : turn.error);
         const tried = await ctx.use(onceTried(gate, memory, turn.notSent));
         if (tried.kind === 'done') {
           if (options.write) input.lane?.passed(ctx.now());

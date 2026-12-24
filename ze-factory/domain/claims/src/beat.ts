@@ -11,6 +11,7 @@ import {
   BEAT_EVERY_MS,
   BEAT_RETRY_MS,
   isoOf,
+  isUnsent,
   leaseUntilOf,
   withStep,
 } from '@better-effect/zf-model';
@@ -223,6 +224,7 @@ function verifiedStep(
         result: { kind: 'unknown', failures: 1 },
         failed: edited.class,
         retryAfterMs: edited.retryAfterMs,
+        unsent: isUnsent(edited),
       };
     }
     const stored = await ctx.use(
@@ -247,6 +249,7 @@ function unknownStep(error: TrackerError): Op<Step> {
       result: { kind: 'unknown', failures: 1 } as const,
       failed: error.class,
       retryAfterMs: error.retryAfterMs,
+      unsent: isUnsent(error),
     }),
   );
 }

@@ -27,7 +27,7 @@ import type {
 } from './job-lease.ts';
 import { confirmLease, postLease } from './job-post.ts';
 import { openLog, readLeases } from './lease-read.ts';
-import { tried } from '@better-effect/zf-model';
+import { isUnsent, tried } from '@better-effect/zf-model';
 
 const EXPIRY_GRACE_MS = 1000;
 
@@ -88,6 +88,16 @@ function saySandby(
   });
 }
 
+function dropBusyRef(ports: LeasePorts, input: CreateInput, ref: string): Op<LeaseState> {
+  return op('lease-drop-busy-ref')(async (ctx) => {
+    const { mem, now } = input;
+    const deleted = await ctx.use(tried(ports.tracker.deleteRef(ref)));
+    if (!deleted.ok && isUnsent(deleted.error)) return standby(mem, now, 'ref-busy');
+    mem.refDeletedAt = now;
+    return standby(mem, now, 'ref-busy', REF_WAIT_MS);
+  });
+}
+
 function makeRef(ports: LeasePorts, input: CreateInput, sha: string): Op<RefStep> {
   return op('lease-make-ref')(async (ctx) => {
     const { self, mem, now, decision } = input;
@@ -120,9 +130,7 @@ function makeRef(ports: LeasePorts, input: CreateInput, sha: string): Op<RefStep
       mem.refBusyAt = undefined;
       return standby(mem, now, 'ref-busy');
     }
-    await ctx.use(tried(ports.tracker.deleteRef(ref)));
-    mem.refDeletedAt = now;
-    return standby(mem, now, 'ref-busy', REF_WAIT_MS);
+    return ctx.use(dropBusyRef(ports, input, ref));
   });
 }
 

@@ -28,7 +28,7 @@ import type {
 } from './job-lease.ts';
 import { confirmLease, postLease } from './job-post.ts';
 import { forget, openLog, readLeases } from './lease-read.ts';
-import { tried } from '@better-effect/zf-model';
+import { isUnsent, tried } from '@better-effect/zf-model';
 
 export interface BeatInput {
   readonly self: LeaseSelf;
@@ -38,8 +38,8 @@ export interface BeatInput {
   readonly force: boolean;
 }
 
-function unknown(ports: LeasePorts, input: BeatInput): LeaseState {
-  beatUnknown(slotMemory(input.memory, input.self.slot), input.now);
+function unknown(ports: LeasePorts, input: BeatInput, unsent = false): LeaseState {
+  beatUnknown(slotMemory(input.memory, input.self.slot), input.now, unsent);
   ports.log.event({ slot: input.self.slot, event: 'lease-unknown' });
   return { kind: 'unknown' };
 }
@@ -87,14 +87,17 @@ function moveLease(
   });
 }
 
-function keepRef(ports: LeasePorts, self: LeaseSelf): Op<void> {
+function keepRef(ports: LeasePorts, self: LeaseSelf): Op<boolean> {
   return op('lease-keep-ref')(async (ctx) => {
     const refs = await ctx.use(tried(ports.tracker.claimRefs()));
-    if (!refs.ok || refIsIn(refs.value, jobRef(self.job))) return;
+    if (!refs.ok) return !isUnsent(refs.error);
+    if (refIsIn(refs.value, jobRef(self.job))) return true;
     const sha = await ctx.use(tried(ports.git.remoteHead('main')));
-    if (!sha.ok || sha.value === undefined) return;
+    if (!sha.ok || sha.value === undefined) return true;
     const made = await ctx.use(tried(ports.tracker.createRef(jobRef(self.job), sha.value)));
-    if (!made.ok) ports.log.event({ slot: self.slot, event: 'lease-ref-failed' });
+    if (made.ok) return true;
+    ports.log.event({ slot: self.slot, event: 'lease-ref-failed' });
+    return !isUnsent(made.error);
   });
 }
 
@@ -128,11 +131,10 @@ function editBeat(
     const edited = await ctx.use(
       tried(ports.tracker.editComment(own.id, lineFor(self, { leaseUntil, run: own.run }))),
     );
-    if (!edited.ok) return unknown(ports, input);
+    if (!edited.ok) return unknown(ports, input, isUnsent(edited.error));
     const mem = slotMemory(memory, self.slot);
     if (mem.refCheckedAt === undefined || now - mem.refCheckedAt >= REF_CHECK_MS) {
-      mem.refCheckedAt = now;
-      await ctx.use(keepRef(ports, self));
+      if (await ctx.use(keepRef(ports, self))) mem.refCheckedAt = now;
     }
     await ctx.use(
       setRun(ports, self.slot, (held) => (held === null ? null : { ...held, leaseUntil })),

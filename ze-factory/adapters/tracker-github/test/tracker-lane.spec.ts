@@ -392,6 +392,29 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     expect(held).toMatchObject({ kind: 'failure', error: { refused: 'paused' } });
   });
 
+  it('[TLN-26] a write that GitHub refused once and the lane then refuses is part sent, and so is the last step of an enqueue (exceptional)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(refusedAs(429, 'Too Many Requests', 'Retry-After: 3600\r\n'));
+    const again = await run(rig.run(POST, { write: true }), {}, { clock: rig.clock });
+    expect(again).toMatchObject({ kind: 'failure', error: { refused: 'lane', partSent: true } });
+    const full = rigOf(folder, 1);
+    const queue = githubMergeQueue({
+      run: full.run,
+      repository: 'o/r',
+      trust: { trustedLogins: [] },
+    });
+    const view = { code: 0, stdout: '{"id":"PR_7","headRefOid":"b"}', stderr: '' };
+    full.answers.push(view, view, view);
+    const made = run(queue.enqueuePull(7, 'a'.repeat(40)), {}, { clock: full.clock });
+    const other = full.call(POST, { write: true });
+    for (let each = 0; each < 3; each += 1) await full.clock.advance(1000);
+    expect(await other).toMatch(/^ok:/);
+    expect(await made).toMatchObject({
+      kind: 'failure',
+      error: { refused: 'lane', partSent: true },
+    });
+  });
+
   it('[TLN-22] a 200 answer that carries an error is still classed by its text (invalid)', async () => {
     const rig = rigOf(folder);
     const body = '{"errors":[{"type":"FORBIDDEN"}]}';

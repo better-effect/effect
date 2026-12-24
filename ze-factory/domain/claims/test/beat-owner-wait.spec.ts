@@ -216,4 +216,34 @@ describe('beat owner wait: unit tests generated from this BDD description: Given
     expect(ownerWaitMs({ ...base, now: at + MIN, retryAt: undefined })).toBe(5 * MIN);
     expect(ownerWaitMs({ base: 0, leaseEnd, now: at + MIN, retryAt: undefined })).toBe(30_000);
   });
+
+  it('[OWB-07] beats whose lease edit was never sent count no failure: one lost credential after them does not end the run (exceptional)', async () => {
+    const r = seeded();
+    const ends: BeatEnd[] = [];
+    const error = new TrackerError({
+      message: 'write lane',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+      refused: 'lane',
+      retryAfterMs: MIN,
+    });
+    let refusals = 3;
+    const editComment: BeatInput['tracker']['editComment'] = (id, body) => {
+      refusals -= 1;
+      return refusals < 0
+        ? r.tracker.editComment(id, body)
+        : async () => Promise.resolve({ kind: 'failure', error });
+    };
+    const handle = startBeat(inputOf(r, ends, { tracker: { ...r.tracker, editComment } }));
+    for (let each = 0; each < 3; each += 1) {
+      const held = await handle.beatNow()({});
+      expect(held).toMatchObject({ kind: 'ok', value: { kind: 'unknown', failures: 0 } });
+    }
+    r.tracker.failNext('comments', 'credentials-lost');
+    expect(await handle.beatNow()({})).toMatchObject({ value: { kind: 'unknown', failures: 1 } });
+    expect(ends).toStrictEqual([]);
+    expect(await handle.beatNow()({})).toMatchObject({ value: { kind: 'beaten' } });
+    handle.stop();
+  });
 });

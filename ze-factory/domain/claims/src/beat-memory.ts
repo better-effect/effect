@@ -18,6 +18,7 @@ export interface Step {
   readonly failed: FailureClass | undefined;
   readonly at?: number;
   readonly retryAfterMs?: number | undefined;
+  readonly unsent?: boolean;
 }
 
 export interface Memory {
@@ -114,7 +115,7 @@ function gaveUp(memory: Memory, input: MemoryInput, failed: FailureClass | undef
 function unknownRead(memory: Memory, input: MemoryInput, step: Step): BeatResult {
   const now = input.clock.now();
   memory.status = 'unknown';
-  memory.failures += 1;
+  if (step.unsent !== true) memory.failures += 1;
   memory.failed = step.failed;
   memory.retryAt = step.retryAfterMs === undefined ? undefined : now + step.retryAfterMs;
   const due = giveUpDue({

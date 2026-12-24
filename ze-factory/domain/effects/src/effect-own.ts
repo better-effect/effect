@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import {
   WORK_STATE_NAMES,
   attempt,
+  isUnsent,
   ownerUnknownCause,
   ownerWaits,
   withBudget,
@@ -68,13 +69,16 @@ export interface Backed {
   done: boolean;
 }
 
-function refBack(d: OwnerDeps, run: RunRecord): Op<void> {
+function refBack(d: OwnerDeps, run: RunRecord): Op<boolean> {
   return op('own-ref-back')(async (ctx) => {
     const refs = await ctx.use(attempt(d.tracker.claimRefs()));
-    if (refs.kind === 'failed' || holdsRef(refs.value, run.claimRef)) return;
+    if (refs.kind === 'failed') return !isUnsent(refs.error);
+    if (holdsRef(refs.value, run.claimRef)) return true;
     const main = await ctx.use(attempt(d.git.remoteHead('main')));
     const sha = main.kind === 'ok' && main.value !== undefined ? main.value : run.head;
-    if (sha !== '') await ctx.use(attempt(d.tracker.createRef(run.claimRef, sha)));
+    if (sha === '') return true;
+    const made = await ctx.use(attempt(d.tracker.createRef(run.claimRef, sha)));
+    return made.kind === 'ok' || !isUnsent(made.error);
   });
 }
 
@@ -93,8 +97,8 @@ export function ownershipGate(d: OwnerDeps, run: RunRecord, backed?: Backed): Op
     }
     if (read.value.kind === 'lost') return { kind: 'lost', holderState: read.value.holderState };
     if (read.value.kind === 'own' && backed?.done !== true) {
-      await ctx.use(refBack(d, run));
-      if (backed !== undefined) backed.done = true;
+      const done = await ctx.use(refBack(d, run));
+      if (backed !== undefined) backed.done = done;
     }
     return { kind: 'verified' };
   });

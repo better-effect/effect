@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { afterSent } from '@better-effect/zf-model';
 import type { TrackerError } from '@better-effect/zf-model';
 import type { MergeQueuePort } from '@better-effect/zf-ports';
 import { ghTools } from './gh-tools.ts';
@@ -83,7 +84,7 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
           }),
         );
         const view = await ctx.use(
-          read(['pr', 'view', String(pr), '-R', repository, '--json', 'id,headRefOid']),
+          afterSent(read(['pr', 'view', String(pr), '-R', repository, '--json', 'id,headRefOid'])),
         );
         const parsed = parseJson(view);
         const row = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : undefined;
@@ -92,16 +93,18 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
         if (id === undefined || sha === undefined)
           return ctx.fail(unreadable('pull request id', true));
         await ctx.use(
-          call([
-            'api',
-            'graphql',
-            '-f',
-            `query=${ENQUEUE_MUTATION}`,
-            '-f',
-            `id=${id}`,
-            '-f',
-            `sha=${sha}`,
-          ]),
+          afterSent(
+            call([
+              'api',
+              'graphql',
+              '-f',
+              `query=${ENQUEUE_MUTATION}`,
+              '-f',
+              `id=${id}`,
+              '-f',
+              `sha=${sha}`,
+            ]),
+          ),
         );
       }),
   };

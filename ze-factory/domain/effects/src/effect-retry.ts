@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, GitError, TrackerError } from '@better-effect/zf-model';
+import { attempt, GitError, isUnsent, TrackerError } from '@better-effect/zf-model';
 import type { Receipt } from '@better-effect/zf-state';
 import type { WriteFailure, WriteJob } from './effect-types.ts';
 import { detailOf } from './effect-detail.ts';
@@ -20,6 +20,7 @@ export type Written =
       readonly kind: 'used-up';
       readonly cls: FailureClass;
       readonly attempts: number;
+      readonly unwritten?: boolean;
       readonly detail?: string;
       readonly retryAfterMs?: number | undefined;
     };
@@ -60,9 +61,19 @@ function contentWhy(error: WriteFailure): string | undefined {
     .slice(0, CONTENT_LINE_LIMIT);
 }
 
-function triesOf(job: WriteJob, error: WriteFailure): number {
-  const unsent = error instanceof TrackerError && error.refused !== undefined;
-  return unsent ? 1 : job.d.budgets[classOf(error)];
+function isSpent(job: WriteJob, error: WriteFailure, sent: number): boolean {
+  const held = error instanceof TrackerError && error.refused !== undefined;
+  return held || sent >= job.d.budgets[classOf(error)];
+}
+
+function wroteNothing(job: WriteJob, error: WriteFailure): boolean {
+  return isUnsent(error) || (job.effect.kind === 'open-pr' && classOf(error) === 'rate-limited');
+}
+
+function sentCount(job: WriteJob, action: string, error: WriteFailure): Op<number, StateError> {
+  const issue = job.i.order.issue.number;
+  const { attempts } = job.d;
+  return isUnsent(error) ? attempts.read(issue, action) : attempts.count(issue, action);
 }
 
 function earlyEnd(error: WriteFailure): Written | undefined {
@@ -73,12 +84,13 @@ function earlyEnd(error: WriteFailure): Written | undefined {
 }
 
 export function writeRetrying(job: WriteJob, action: string): Op<Written, StateError> {
-  const issue = job.i.order.issue.number;
   return op<{ errors: StateError }>('write-retrying')(async (ctx) => {
+    const errors: WriteFailure[] = [];
     for (;;) {
-      const count = await ctx.use(job.d.attempts.count(issue, action));
       const tried = await ctx.use(attempt(writeEffect(job)));
       if (tried.kind === 'ok') return { kind: 'ok', receipt: tried.value };
+      errors.push(tried.error);
+      const count = await ctx.use(sentCount(job, action, tried.error));
       const early = earlyEnd(tried.error);
       if (early !== undefined) return early;
       const cls = classOf(tried.error);
@@ -92,11 +104,12 @@ export function writeRetrying(job: WriteJob, action: string): Op<Written, StateE
           return { kind: 'used-up', cls: gate.cls, attempts: count };
         }
       }
-      if (count >= triesOf(job, tried.error)) {
+      if (isSpent(job, tried.error, count)) {
         return {
           kind: 'used-up',
           cls,
           attempts: count,
+          unwritten: errors.every((error) => wroteNothing(job, error)),
           detail: detailOf(tried.error),
           retryAfterMs: trackerOf(tried.error).retryAfterMs,
         };

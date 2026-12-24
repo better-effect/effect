@@ -16,7 +16,7 @@ import type { IssueA, IssueB, Out, PullA, PullB } from './effect-kinds.ts';
 import { closeWrite } from './effect-close.ts';
 import { pushWrite } from './effect-push.ts';
 import { threadWrite } from './effect-thread.ts';
-import { TrackerError } from '@better-effect/zf-model';
+import { afterSent, TrackerError } from '@better-effect/zf-model';
 
 function noPull(): TrackerError {
   return new TrackerError({
@@ -64,10 +64,10 @@ function stageSwap(job: WriteJob, e: EffectOf<'swap-state-label'>): Out {
   return op<{ errors: TrackerError }>('write-swap')(async (ctx) => {
     const { tracker } = job.d;
     await ctx.use(tracker.swapLabel(n, `${STAGE}${e.from}`, `${STAGE}${e.to}`));
-    const issue = await ctx.use(tracker.issue(n));
+    const issue = await ctx.use(afterSent(tracker.issue(n)));
     for (const label of issue.labels) {
       if (label.startsWith(STAGE) && label !== `${STAGE}${e.to}`) {
-        await ctx.use(tracker.removeLabel(n, label));
+        await ctx.use(afterSent(tracker.removeLabel(n, label)));
       }
     }
     return {};
