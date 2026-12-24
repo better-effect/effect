@@ -19,7 +19,7 @@ export const NO_CHANGE_TEXT = 'You changed no file of the worktree.';
 export const FORMATTED_AWAY_TEXT =
   'The director formats your files before it commits them. After that no change was left: the files are as they were before your edit.';
 export const FORMATTED_COMMITS_TEXT =
-  'The director formatted files of your earlier commits, because the format check of CI fails on them. Send `change` with `base` and `message` so that the director commits them, then hand off.';
+  'The director formatted files of your earlier commits, because the format check of CI fails on them. Send `change` with `base` and `message` and no `patch` so that the director commits them, then hand off.';
 export const DIRTY_TEXT =
   'The worktree holds changes. Send `change` with `base` and `message` so that the director commits them, or restore the files.';
 export const REPAIRED_TEXT =
@@ -34,10 +34,15 @@ function named(paths: readonly string[]): string {
   return `${shown.join(', ')}${more}`;
 }
 
-export function editProblem(paths: readonly ChangedPath[]): string | undefined {
+export function editProblem(
+  paths: readonly ChangedPath[],
+  own: readonly string[] = [],
+): string | undefined {
   if (paths.length === 0) return NO_CHANGE_TEXT;
-  if (paths.length > MAX_EDIT_PATHS) {
-    return `You changed ${String(paths.length)} files. The director commits at most ${String(MAX_EDIT_PATHS)} files. Restore the files that this task does not need.`;
+  const known = new Set(own);
+  const counted = paths.filter((each) => !known.has(each.path)).length;
+  if (counted > MAX_EDIT_PATHS) {
+    return `You changed ${String(counted)} files. The director commits at most ${String(MAX_EDIT_PATHS)} files. Restore the files that this task does not need.`;
   }
   const odd = paths.filter((each) => !each.regular).map((each) => each.path);
   if (odd.length > 0) {
@@ -168,10 +173,10 @@ function stagedEdit(
   return op<{ errors: StateError }>('edit-staged')(async (inner) => {
     const { d } = a;
     const { path, head, change, found } = input;
-    const problem = editProblem(found);
+    const own = await inner.use(ownFiles(a, path));
+    const problem = editProblem(found, own);
     if (problem !== undefined) return inner.use(retry(a, held, problem));
     const edited = found.map((each) => each.path);
-    const own = await inner.use(ownFiles(a, path));
     await inner.use(formatChanged(a, held, { path, files: [...new Set([...edited, ...own])] }));
     const left = await inner.use(attempt(d.git.changedPaths(path)));
     if (left.kind !== 'ok') return stop('director-commit-failed');

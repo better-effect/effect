@@ -15,6 +15,7 @@ import {
   formattedHandoff,
   strayEdits,
 } from './proposal-edit.ts';
+import { formatOthers, patchedPaths } from './proposal-format.ts';
 import {
   commitRecorded,
   headProblem,
@@ -270,9 +271,12 @@ function commitProposal(
       );
     const status = await inner.use(attempt(a.d.git.status(path)));
     if (status.kind !== 'ok') return stop('director-commit-failed');
-    const repaired = repairedPaths(status.value);
-    if (repaired.length > 0) {
-      const staged = await inner.use(attempt(a.d.git.stagePaths(path, repaired)));
+    const patched = patchedPaths(patch);
+    const others = await inner.use(formatOthers(a, held, { path, patched }));
+    if (others === undefined) return stop('director-commit-failed');
+    const extra = [...new Set([...repairedPaths(status.value), ...others])];
+    if (extra.length > 0) {
+      const staged = await inner.use(attempt(a.d.git.stagePaths(path, extra)));
       if (staged.kind !== 'ok') return stop('director-commit-failed');
     }
     return inner.use(commitRecorded(a, held, { path, head, change, digestOf: () => digest }));

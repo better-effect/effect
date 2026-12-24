@@ -69,3 +69,24 @@ export function ownFiles(a: ActInput, cwd: string): Op<readonly string[]> {
     return own.filter((file) => !frozen.includes(file) && !unsafePath(file));
   });
 }
+
+export function patchedPaths(patch: string): readonly string[] {
+  return [...patch.matchAll(/^diff --git a\/(.+) b\/\1$/gmu)].flatMap((found) => found[1] ?? []);
+}
+
+export function formatOthers(
+  a: ActInput,
+  held: Held,
+  input: { readonly path: string; readonly patched: readonly string[] },
+): Op<readonly string[] | undefined> {
+  return op('format-others')(async (inner) => {
+    const own = await inner.use(ownFiles(a, input.path));
+    const files = own.filter((file) => !input.patched.includes(file));
+    if (files.length === 0) return files;
+    await inner.use(formatChanged(a, held, { path: input.path, files }));
+    const left = await inner.use(attempt(a.d.git.changedPaths(input.path)));
+    if (left.kind !== 'ok') return undefined;
+    const changed = new Set(left.value.map((each) => each.path));
+    return files.filter((file) => changed.has(file));
+  });
+}
