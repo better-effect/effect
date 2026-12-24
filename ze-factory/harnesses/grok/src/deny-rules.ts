@@ -4,6 +4,8 @@ import type { HarnessPlace } from '@better-effect/zf-harness-contract';
 
 export const GROK_DENY = '--deny';
 const PLAIN_START: Readonly<RegExp> = Object.freeze(/^[\w.]{2}/u);
+const PLAIN_NAME: Readonly<RegExp> = Object.freeze(/^[\w.@-]+$/u);
+const WHOLE_NAME_MOST = 16;
 
 function topOf(folder: string, inside: string): string | undefined {
   const relative = path.relative(folder, inside);
@@ -12,14 +14,21 @@ function topOf(folder: string, inside: string): string | undefined {
     : relative.split(path.sep)[0];
 }
 
+function othersThan(top: string): readonly string[] {
+  const whole = PLAIN_NAME.test(top) && top.length <= WHOLE_NAME_MOST;
+  const starts = Array.from(
+    { length: whole ? top.length : 2 },
+    (_, at) => `${top.slice(0, at)}[!${top.slice(at, at + 1)}]*`,
+  );
+  return whole ? [...starts, `${top}?*`] : starts;
+}
+
 function entriesOf(folder: string, writable: readonly string[]): readonly string[] {
   const tops = new Set(writable.flatMap((each) => topOf(folder, each) ?? []));
   const [top] = tops;
   if (top === undefined) return [folder];
   if (tops.size > 1 || !PLAIN_START.test(top)) return [];
-  const others = [`[!${top.slice(0, 1)}]*`, `${top.slice(0, 1)}[!${top.slice(1, 2)}]*`].map(
-    (name) => path.join(folder, name),
-  );
+  const others = othersThan(top).map((name) => path.join(folder, name));
   return [...others, ...entriesOf(path.join(folder, top), writable)];
 }
 

@@ -74,6 +74,24 @@ describe('grok text reply place: unit tests generated from this BDD description:
       'Edit(/main/[!.]*/**)',
       'Edit(/main/.[!w]*)',
       'Edit(/main/.[!w]*/**)',
+      'Edit(/main/.w[!o]*)',
+      'Edit(/main/.w[!o]*/**)',
+      'Edit(/main/.wo[!r]*)',
+      'Edit(/main/.wo[!r]*/**)',
+      'Edit(/main/.wor[!k]*)',
+      'Edit(/main/.wor[!k]*/**)',
+      'Edit(/main/.work[!t]*)',
+      'Edit(/main/.work[!t]*/**)',
+      'Edit(/main/.workt[!r]*)',
+      'Edit(/main/.workt[!r]*/**)',
+      'Edit(/main/.worktr[!e]*)',
+      'Edit(/main/.worktr[!e]*/**)',
+      'Edit(/main/.worktre[!e]*)',
+      'Edit(/main/.worktre[!e]*/**)',
+      'Edit(/main/.worktree[!s]*)',
+      'Edit(/main/.worktree[!s]*/**)',
+      'Edit(/main/.worktrees?*)',
+      'Edit(/main/.worktrees?*/**)',
       'Edit(/main/.git)',
       'Edit(/main/.git/**)',
       `Edit(${TREE}/.git)`,
@@ -83,7 +101,7 @@ describe('grok text reply place: unit tests generated from this BDD description:
     expect(words.filter((word) => word === GROK_DENY)).toHaveLength(rules.length);
   });
 
-  it('[GKP-08] a review with one writable run folder in the main clone denies the other entries at each level down to that folder, so a review room beside the runs folder is denied although the place does not name it (valid)', () => {
+  it('[GKP-08] a review with one writable run folder in the main clone denies the other entries at each level down to that folder, so a review room beside the runs folder is denied although the place does not name it, also when its folder starts with the same letters, and a name of more than 16 letters is told apart by its first two letters only (valid, exceptional)', () => {
     const run = '/main/.worktrees/runs/one';
     const place = { ...READ_ONLY, root: run, writable: [run], readOnly: ['/main', '/main/.git'] };
     const rules = grokDenyWords(place).filter((word) => word !== GROK_DENY);
@@ -92,17 +110,52 @@ describe('grok text reply place: unit tests generated from this BDD description:
       'Edit(/main/[!.]*/**)',
       'Edit(/main/.[!w]*)',
       'Edit(/main/.[!w]*/**)',
+      'Edit(/main/.w[!o]*)',
+      'Edit(/main/.w[!o]*/**)',
+      'Edit(/main/.wo[!r]*)',
+      'Edit(/main/.wo[!r]*/**)',
+      'Edit(/main/.wor[!k]*)',
+      'Edit(/main/.wor[!k]*/**)',
+      'Edit(/main/.work[!t]*)',
+      'Edit(/main/.work[!t]*/**)',
+      'Edit(/main/.workt[!r]*)',
+      'Edit(/main/.workt[!r]*/**)',
+      'Edit(/main/.worktr[!e]*)',
+      'Edit(/main/.worktr[!e]*/**)',
+      'Edit(/main/.worktre[!e]*)',
+      'Edit(/main/.worktre[!e]*/**)',
+      'Edit(/main/.worktree[!s]*)',
+      'Edit(/main/.worktree[!s]*/**)',
+      'Edit(/main/.worktrees?*)',
+      'Edit(/main/.worktrees?*/**)',
       'Edit(/main/.worktrees/[!r]*)',
       'Edit(/main/.worktrees/[!r]*/**)',
       'Edit(/main/.worktrees/r[!u]*)',
       'Edit(/main/.worktrees/r[!u]*/**)',
+      'Edit(/main/.worktrees/ru[!n]*)',
+      'Edit(/main/.worktrees/ru[!n]*/**)',
+      'Edit(/main/.worktrees/run[!s]*)',
+      'Edit(/main/.worktrees/run[!s]*/**)',
+      'Edit(/main/.worktrees/runs?*)',
+      'Edit(/main/.worktrees/runs?*/**)',
       'Edit(/main/.worktrees/runs/[!o]*)',
       'Edit(/main/.worktrees/runs/[!o]*/**)',
       'Edit(/main/.worktrees/runs/o[!n]*)',
       'Edit(/main/.worktrees/runs/o[!n]*/**)',
+      'Edit(/main/.worktrees/runs/on[!e]*)',
+      'Edit(/main/.worktrees/runs/on[!e]*/**)',
+      'Edit(/main/.worktrees/runs/one?*)',
+      'Edit(/main/.worktrees/runs/one?*/**)',
       'Edit(/main/.git)',
       'Edit(/main/.git/**)',
     ]);
+    const long = `/main/.worktrees/runs/${'a'.repeat(17)}`;
+    const words = grokDenyWords({ ...place, root: long, writable: [long] });
+    expect(words).toContain('Edit(/main/.worktrees/runs/a[!a]*)');
+    expect(words).not.toContain('Edit(/main/.worktrees/runs/aa[!a]*)');
+    const scratch = '/main/.worktrees/scratch-runs/one';
+    const beside = grokDenyWords({ ...place, root: scratch, writable: [scratch] });
+    expect(beside).toContain('Edit(/main/.worktrees/scratch[!-]*/**)');
   });
 
   it('[GKP-06] a read-only folder that holds no writable folder is denied whole (valid)', () => {
