@@ -1,10 +1,11 @@
 import { Buffer } from 'node:buffer';
-import { describe, expect, it } from '@rstest/core';
+import { describe, expect, it, rs } from '@rstest/core';
 import { run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { decode, decodeJSON, ParseError } from '../src/index.ts';
 import { expectType } from './support/expect-type.ts';
 import { defectOf, failureOf, throwNow, valueOf } from '../../kernel/test/support/ops.ts';
+import { thenableOf } from '../../kernel/test/support/thenable.ts';
 import { countingValidator, validator } from './support/validators.ts';
 import { Event } from './airlocks/zod-fixtures.ts';
 
@@ -64,16 +65,12 @@ describe('schema/decodeJSON', () => {
   });
 
   it('[DJ-06] a thenable output is the ok value and is not awaited @DL-455', async () => {
-    let awaited = 0;
-    const thenable = {
-      then: () => {
-        awaited += 1;
-      },
-    };
-    const schema = validator<unknown, typeof thenable>(() => ({ value: thenable }));
+    const thenable = thenableOf(1);
+    const then = rs.spyOn(thenable, 'then');
+    const schema = validator<unknown, PromiseLike<number>>(() => ({ value: thenable }));
     const outcome = await run(decodeJSON(schema)('1'));
     expect(valueOf(outcome) === thenable).toBe(true);
-    expect(awaited).toBe(0);
+    expect(then).not.toHaveBeenCalled();
   });
 
   it('[DJ-07] a non-validator is refused at call time with a TypeError that names decodeJSON @DL-455', () => {

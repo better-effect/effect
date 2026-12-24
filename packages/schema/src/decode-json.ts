@@ -12,5 +12,5 @@ export const decodeJSON: <S extends StandardSchema>(
   schema: S,
 ) => (text: string) => Op<InferOutput<S>, ParseError> = panic.bind(
   undefined,
-  new Error('not implemented (RED placeholder)'),
+  new TypeError('not implemented (RED placeholder)'),
 );
