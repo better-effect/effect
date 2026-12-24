@@ -1,22 +1,26 @@
 import { describe, expect, it } from '@rstest/core';
 import { err } from '@better-effect/kernel';
-import { GitError, TICK_MS } from '@better-effect/zf-model';
+import { GitError, serialLock, TICK_MS } from '@better-effect/zf-model';
 import type { DirectorState } from '@better-effect/zf-model';
 import { holdsOf } from '@better-effect/zf-state';
 import {
   sampleConfig,
   sampleFlags,
+  sampleKnowledge,
   sampleRun,
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
 import type { BaseStand } from '@better-effect/zf-worktrees';
-import { pageReadersOf, readersOf } from '../src/base-follow.ts';
+import { followOf, pageReadersOf, readersOf } from '../src/base-follow.ts';
+import type { FollowInput } from '../src/base-follow.ts';
 import { BASE_CHECK_MS } from '../src/base-step.ts';
+import { newMemory } from '../src/loop-context.ts';
+import type { WiringContext } from '../src/loop-context.ts';
 import type { Steps } from '../src/steps.ts';
 import { drive, TEXTS } from './support/drive.ts';
 import { done, quietSteps } from './support/quiet-steps.ts';
-import { testDeps } from './support/context.ts';
+import { testDeps, testHeavy } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 
 const SHA = 'a'.repeat(40);
@@ -64,6 +68,32 @@ function rig(
   return { parts, asked: () => asked };
 }
 
+const ENTRY = 'RULES.md';
+const FOLDER = 'handbook';
+const WATCHED: readonly string[] = ['ze-factory'];
+const ignored = (path: string): boolean => path === 'ignored.md';
+
+function followFor(slots: DirectorState['slots']): FollowInput {
+  const base = testDeps({
+    state: sampleState({ slots }),
+    plan: { config: { ...config(12), processEntry: ENTRY, processFolder: FOLDER } },
+  });
+  const c: WiringContext = {
+    plan: base.plan,
+    deps: base.deps,
+    core: base.core,
+    tracker: base.tracker,
+    git: base.git,
+    cell: base.cell,
+    knowledge: sampleKnowledge(),
+    lock: serialLock(),
+    heavy: testHeavy(base),
+    memory: newMemory(),
+    commonDir: '/clone/.git',
+  };
+  return followOf(c, WATCHED, ignored);
+}
+
 function baseHold(parts: TestDeps) {
   return holdsOf(parts.cell.get()).find((record) => record.cause === 'base-move');
 }
@@ -74,7 +104,7 @@ async function ended(parts: TestDeps, driven: ReturnType<typeof drive>): Promise
   await driven.until(() => driven.end() !== undefined);
 }
 
-describe('base follow: unit tests generated from this BDD description: Given a loop in a run without --base-ref and a base step that says if the clone is behind, When the loop ticks, Then the readers of the main clone are the finishing slots, the job slots and the worker slots with no worktree, the clone is checked every ten minutes, a lag over the limit starts the hold base-move on the runner, the hold ends when the clone is current, a self update waiting is no lag, and a pinned run never asks (ADBF-10)', () => {
+describe('base follow: unit tests generated from this BDD description: Given a loop in a run without --base-ref and a base step that says if the clone is behind, When the loop ticks, Then the readers of the main clone are the finishing slots, the job slots and the worker slots with no worktree, the clone is checked every ten minutes, a lag over the limit starts the hold base-move on the runner, the hold ends when the clone is current, a self update waiting is no lag, a pinned run never asks (ADBF-10), and a worker that reads only the process pages gives the two paths of the config to the base step (ADBF-13)', () => {
   it('[ADBF-04] the readers are the finishing slots, the busy job slots and the workers with no worktree, and a claimed or free slot reads nothing (valid)', () => {
     const slots = [
       sampleSlot({ slot: 'a', phase: 'free' }),
@@ -101,6 +131,18 @@ describe('base follow: unit tests generated from this BDD description: Given a l
       sampleSlot({ slot: 'g', phase: 'free' }),
     ];
     expect(pageReadersOf(sampleState({ slots: other }))).toBe(0);
+  });
+
+  it('[ADBF-13] a worker with a worktree gives the entry and the folder of the config as pages and lets the clone move, no such worker gives no page, and a reader of the whole clone stops the move (valid, invalid)', () => {
+    const code = sampleSlot({ slot: 'a', phase: 'running', run: CODE_RUN });
+    const main = sampleSlot({ slot: 'b', phase: 'running', run: MAIN_RUN });
+    const free = sampleSlot({ slot: 'c', phase: 'free' });
+    const rest = { follow: true, watched: WATCHED, ignored };
+    const pages = [ENTRY, FOLDER];
+    expect(followFor([code, free])).toStrictEqual({ ...rest, mayMove: true, pages });
+    expect(followFor([free])).toStrictEqual({ ...rest, mayMove: true, pages: [] });
+    expect(followFor([main])).toStrictEqual({ ...rest, mayMove: false, pages: [] });
+    expect(followFor([code, main])).toStrictEqual({ ...rest, mayMove: false, pages });
   });
 
   it('[ADBF-12] while the hold base-move lives, a worker that reads the process pages keeps the clone from being asked at each tick (valid)', async () => {
