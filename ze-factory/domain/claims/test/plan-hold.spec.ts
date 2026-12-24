@@ -68,7 +68,7 @@ describe('plan hold: unit tests generated from this BDD description: Given a pla
     expect(r.tracker.calls.map((call) => call.method)).not.toContain('createRef');
   });
 
-  it('[PHD-02] a P0, a hotfix and a plan under the limit are taken (valid)', async () => {
+  it('[PHD-02] [regression] a P0, a hotfix and a plan under the limit are taken (valid)', async () => {
     expect(plansOf(await tick(rigOf(['priority:P0'])))).toStrictEqual([7]);
     expect(plansOf(await tick(rigOf(['priority:hotfix'])))).toStrictEqual([7]);
     const under = rigOf(['priority:P1'], { numbers: [7, 8] });
@@ -82,7 +82,7 @@ describe('plan hold: unit tests generated from this BDD description: Given a pla
     expect(plansOf(await tick(none, withBoard(none, [])))).toStrictEqual([]);
   });
 
-  it('[PHD-04] a plan that a person named with --only is taken while plan review is full (valid)', async () => {
+  it('[PHD-04] [regression] a plan that a person named with --only is taken while plan review is full (valid)', async () => {
     const caps = {
       only: [7],
       maxItems: null,
@@ -94,7 +94,7 @@ describe('plan hold: unit tests generated from this BDD description: Given a pla
     expect(plansOf(await tick(r))).toStrictEqual([7]);
   });
 
-  it('[PHD-05] an invalid limit does not stop the planning and is named in an event (invalid)', async () => {
+  it('[PHD-05] [regression] an invalid limit does not stop the planning and is named in an event (invalid)', async () => {
     const r = rigOf(['priority:P1'], { limitsText: '- `wip-code`: 10. x\n' });
     expect(plansOf(await tick(r))).toStrictEqual([7]);
     expect(r.log.events.find((event) => event.event === 'limit-invalid')?.detail).toMatchObject({
