@@ -27,6 +27,7 @@ export type Gate =
     };
 type OwnerDeps = Pick<EffectDeps, 'git' | 'budgets' | 'wait'> & {
   readonly clock: { readonly now: () => number };
+  readonly standing?: EffectDeps['standing'];
   readonly tracker: IssueTrackerPort & ClaimRefsPort;
 };
 
@@ -67,7 +68,7 @@ function holdsRef(refs: readonly string[], ref: string): boolean {
 
 export interface Backed {
   done: boolean;
-  proof?: OwnerProof;
+  proof?: OwnerProof | undefined;
 }
 
 function refBack(d: OwnerDeps, run: RunRecord): Op<void> {
@@ -80,10 +81,18 @@ function refBack(d: OwnerDeps, run: RunRecord): Op<void> {
   });
 }
 
-function backStep(d: OwnerDeps, run: RunRecord, at: number, backed: Backed | undefined): Op<void> {
+function isSound(d: OwnerDeps): boolean {
+  return d.standing?.() === 'sound';
+}
+
+function backStep(
+  d: OwnerDeps,
+  run: RunRecord,
+  backed: Backed | undefined,
+  proof: OwnerProof | undefined,
+): Op<void> {
   return op('own-back-step')(async (ctx) => {
-    const leaseEnd = Date.parse(run.leaseUntil);
-    if (backed !== undefined && at < leaseEnd) backed.proof = { at, leaseEnd };
+    if (backed !== undefined) backed.proof = proof;
     if (backed?.done === true) return;
     await ctx.use(refBack(d, run));
     if (backed !== undefined) backed.done = true;
@@ -93,6 +102,8 @@ function backStep(d: OwnerDeps, run: RunRecord, at: number, backed: Backed | und
 export function ownershipGate(d: OwnerDeps, run: RunRecord, backed?: Backed): Op<Gate> {
   return op('ownership-gate')(async (ctx) => {
     const at = d.clock.now();
+    const leaseEnd = Date.parse(run.leaseUntil);
+    const before = isSound(d) && at < leaseEnd;
     const read = await ctx.use(
       attempt(withBudget(() => readOwner(d.tracker, run), { budgets: d.budgets, wait: d.wait })),
     );
@@ -105,7 +116,10 @@ export function ownershipGate(d: OwnerDeps, run: RunRecord, backed?: Backed): Op
       };
     }
     if (read.value.kind === 'lost') return { kind: 'lost', holderState: read.value.holderState };
-    if (read.value.kind === 'own') await ctx.use(backStep(d, run, at, backed));
+    if (read.value.kind === 'own') {
+      const proof = before && isSound(d) ? { at, leaseEnd } : undefined;
+      await ctx.use(backStep(d, run, backed, proof));
+    }
     return { kind: 'verified' };
   });
 }

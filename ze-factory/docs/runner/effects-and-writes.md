@@ -58,7 +58,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The margin rule (`ownerProven` in `ze-factory/domain/effects/src/owner-proof.ts`). Another run takes a claim only after its lease ends. So a check that saw the claim of the run needs no repeat while the lease has a margin. A proof is the last verified beat, or the last fresh gate of the same finish. It holds the time before its read and the end of the lease. It is good when all of these are true:
   - It is at most 270 seconds old (one beat interval and one retry).
   - The lease has at least 8 minutes left (two beat intervals).
-  - The lease had not lapsed when the proof was made. A beat after a lapsed lease gives no proof; the next beat does.
+  - The lease did not lapse before or while the proof was made. The beat keeps this fact, because the lease end in the state is already renewed after a late beat. A lease counts as lapsed 60 seconds before its end, so a small clock difference between two machines does no harm. The end of the edit of the beat decides, not its read. After a lapse no gate and no beat gives a proof, until a beat in time reads the claim at least 30 seconds after the late one.
   - The beat of the run stands behind it (`standing` of the beat is `sound`): the beat runs, and its last read is not `unknown` or `lost`. A beat that withdraws its own proof also withdraws the proof of an older gate. A lost beat withdraws both before it sends `esc` or deletes the ref. A run with no beat has no proof.
   - The claim is not released.
   - The tracker budget is not used up, so a used-up budget still makes the finish wait.

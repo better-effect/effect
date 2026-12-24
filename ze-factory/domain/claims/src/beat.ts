@@ -280,12 +280,10 @@ export function beatOnce(input: BeatInput): Op<BeatResult> {
 }
 
 export function startBeat(input: BeatInput): BeatHandle {
-  const memory = newMemory(
-    leaseEndOf(
-      input.cell.get().slots.find((slot) => slot.slot === input.slot)?.run?.leaseUntil,
-      input.clock.now() + input.leaseMs,
-    ),
-  );
+  const startedAt = input.clock.now();
+  const lease = input.cell.get().slots.find((slot) => slot.slot === input.slot)?.run?.leaseUntil;
+  const memory = newMemory(leaseEndOf(lease, startedAt + input.leaseMs));
+  if (Number.isNaN(leaseEndOf(lease, Number.NaN))) memory.brokenAt = startedAt;
   const ended = (): boolean => memory.status === 'lost' || memory.stopped || memory.gaveUp;
   const beatNow = (): Op<BeatResult> =>
     op('beat-now')(async (ctx) => {
@@ -327,7 +325,7 @@ export function startBeat(input: BeatInput): BeatHandle {
     beatNow,
     ownership: () => memory.status,
     proof: () => proofOf(memory),
-    standing: () => standingOf(memory),
+    standing: () => standingOf(memory, input.clock.now()),
     stop: () => {
       memory.stopped = true;
       abortLoop(memory, 'beat stopped');

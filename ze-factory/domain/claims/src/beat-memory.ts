@@ -8,7 +8,7 @@ import {
 } from '@better-effect/zf-model';
 import type { FailureClass } from '@better-effect/zf-model';
 import type { Log, OwnerProof, OwnerStanding } from '@better-effect/zf-ports';
-import { giveUpDue, leaseEndOf, ownerWaitMs, retryWait } from './beat-lease.ts';
+import { giveUpAt, giveUpDue, leaseEndOf, ownerWaitMs, retryWait } from './beat-lease.ts';
 import type { BeatEnd, BeatResult } from './claim-types.ts';
 
 export const QUICK_UNKNOWN_READS = 2;
@@ -29,6 +29,7 @@ export interface Memory {
   retryAt: number | undefined;
   leaseEnd: number;
   proof: OwnerProof | undefined;
+  brokenAt: number | undefined;
   tail: Promise<void>;
   tasks: Scope<never, object> | undefined;
   background: Promise<unknown> | undefined;
@@ -57,6 +58,7 @@ export function newMemory(leaseEnd: number): Memory {
     retryAt: undefined,
     leaseEnd,
     proof: undefined,
+    brokenAt: undefined,
     tail: Promise.resolve(),
     tasks: undefined,
     background: undefined,
@@ -134,9 +136,33 @@ export function proofOf(memory: Memory): OwnerProof | undefined {
   return memory.stopped || memory.status !== 'verified' ? undefined : memory.proof;
 }
 
-export function standingOf(memory: Memory): OwnerStanding {
+function leaseHolds(memory: Memory, now: number): boolean {
+  return now < giveUpAt(memory.leaseEnd);
+}
+
+export function standingOf(memory: Memory, now: number): OwnerStanding {
   if (memory.status === 'lost') return 'lost';
-  return memory.stopped || memory.status !== 'verified' ? 'broken' : 'sound';
+  const known = !memory.stopped && memory.status === 'verified';
+  return known && memory.brokenAt === undefined && leaseHolds(memory, now) ? 'sound' : 'broken';
+}
+
+function renewed(
+  memory: Memory,
+  input: MemoryInput,
+  leaseUntil: string,
+  readAt: number | undefined,
+): void {
+  const now = input.clock.now();
+  const held = leaseHolds(memory, now);
+  beaten(memory, input, leaseUntil);
+  if (!held) {
+    memory.brokenAt = now;
+    return;
+  }
+  const { brokenAt } = memory;
+  if (readAt === undefined || (brokenAt !== undefined && readAt - brokenAt < BEAT_RETRY_MS)) return;
+  memory.brokenAt = undefined;
+  memory.proof = { at: readAt, leaseEnd: memory.leaseEnd };
 }
 
 export function markLost(memory: Memory): void {
@@ -151,11 +177,9 @@ export function applied(
   readAt?: number,
 ): BeatResult {
   const { result } = step;
-  const unbroken = readAt !== undefined && readAt < memory.leaseEnd;
   memory.proof = undefined;
   if (result.kind === 'beaten') {
-    beaten(memory, input, result.leaseUntil);
-    if (unbroken) memory.proof = { at: readAt, leaseEnd: memory.leaseEnd };
+    renewed(memory, input, result.leaseUntil, readAt);
   } else if (result.kind === 'lost') {
     markLost(memory);
     abortLoop(memory, 'ownership lost');
