@@ -143,6 +143,39 @@ const STYLE_ITEMS: readonly string[] = Object.freeze([
 
 const STYLE_HEADING = 'Style and simplification';
 
+const REFACTOR_ITEMS: readonly string[] = Object.freeze([
+  '`asyncAwaitToGen`',
+  '`asyncAwaitToGenTryPromise`',
+  '`asyncAwaitToFn`',
+  '`asyncAwaitToFnTryPromise`',
+  '`debugPerformance`',
+  '`effectGenToFn`',
+  '`functionToArrow`',
+  '`layerMagic`',
+  '`makeSchemaOpaque`',
+  '`makeSchemaOpaqueWithNs`',
+  '`pipeableToDatafirst`',
+  '`removeUnnecessaryEffectGen`',
+  '`structuralTypeToSchema`',
+  '`toggleLazyConst`',
+  '`togglePipeStyle`',
+  '`toggleReturnTypeAnnotation`',
+  '`toggleTypeAnnotation`',
+  '`typeToEffectSchema`',
+  '`typeToEffectSchemaClass`',
+  '`wrapWithEffectGen`',
+  '`wrapWithPipe`',
+  '`writeTagClassAccessors`',
+  '`function calls to pipe (LS list)`',
+  '`service class to tag with static layer (LS list)`',
+  '`codegen: annotate exported constants (LS)`',
+  '`codegen: service accessors (LS)`',
+  '`codegen: type to schema (LS)`',
+  '`misc: renaming a class renames its identifier (LS)`',
+]);
+
+const REFACTOR_HEADING = 'Refactors and code generators';
+
 const BORROWED_RULE_IDS: readonly string[] = Object.freeze(['no-empty']);
 
 const RULE_ID = /^[a-z]+(?:-[a-z]+)+$/u;
@@ -220,6 +253,13 @@ const GOOD_ROWS: readonly Row[] = UPSTREAM_ITEMS.map((item) => ({
 }));
 
 const GOOD_STYLE_ROWS: readonly Row[] = STYLE_ITEMS.map((item) => ({
+  item,
+  disposition: 'not needed',
+  reason: 'a reason',
+  followUp: '',
+}));
+
+const GOOD_REFACTOR_ROWS: readonly Row[] = REFACTOR_ITEMS.map((item) => ({
   item,
   disposition: 'not needed',
   reason: 'a reason',
@@ -395,5 +435,43 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(row?.reason).toBe(
       'the source text and compiler errors already give the `wire` graph, so a command would print a second copy',
     );
+  });
+
+  it('[ET-14] the "Refactors and code generators" table maps each of the 28 items exactly once, with a known disposition and an issue for each open row', () => {
+    expect(REFACTOR_ITEMS).toHaveLength(28);
+    expect(problemsOf(REFACTOR_ITEMS, rowsOf(read(PAGE), REFACTOR_HEADING))).toEqual([]);
+  });
+
+  it('[ET-15] the refactor table has one "covered by" row, and each rule id that it names has its rule file', () => {
+    const covered = rowsOf(read(PAGE), REFACTOR_HEADING).filter(
+      (row) => row.disposition === 'covered by',
+    );
+    expect(covered).toHaveLength(1);
+    expect(ruleProblems(covered, ruleFileExists)).toEqual([]);
+  });
+
+  it('[ET-16] [regression] a refactor table with a missing, doubled, unknown, unsettled or issue-less row is reported, and rowsOf reads only its own section', () => {
+    const [first] = GOOD_REFACTOR_ROWS;
+    const target = first?.item ?? '';
+    const others = GOOD_REFACTOR_ROWS.slice(1);
+    const changed = (change: Partial<Row>): readonly Row[] =>
+      GOOD_REFACTOR_ROWS.map((row) => (row.item === target ? { ...row, ...change } : row));
+    const strange = GOOD_REFACTOR_ROWS.slice(0, 1).map((row) => ({ ...row, item: 'other' }));
+    const problems = (rows: readonly Row[]): readonly string[] => problemsOf(REFACTOR_ITEMS, rows);
+    expect(problems(GOOD_REFACTOR_ROWS)).toEqual([]);
+    expect(problems(others)).toEqual([`${target}: not exactly once`]);
+    expect(problems([...GOOD_REFACTOR_ROWS, ...changed({}).slice(0, 1)])).toEqual([
+      `${target}: not exactly once`,
+    ]);
+    expect(problems([...GOOD_REFACTOR_ROWS, ...strange])).toEqual(['other: not an upstream item']);
+    expect(problems(changed({ disposition: 'later' }))).toEqual([`${target}: disposition later`]);
+    expect(problems(changed({ disposition: 'open' }))).toEqual([
+      `${target}: open without an issue`,
+    ]);
+    const table = (heading: string, item: string): string =>
+      `## ${heading}\n\n| Upstream item | Disposition |\n| --- | --- |\n| ${item} | open | | #1 |\n`;
+    const sample = `${table(STYLE_HEADING, '`alpha`')}\n${table(REFACTOR_HEADING, '`beta`')}`;
+    expect(rowsOf(sample, REFACTOR_HEADING).map((row) => row.item)).toEqual(['`beta`']);
+    expect(rowsOf(sample, STYLE_HEADING).map((row) => row.item)).toEqual(['`alpha`']);
   });
 });
