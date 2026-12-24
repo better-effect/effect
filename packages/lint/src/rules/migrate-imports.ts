@@ -45,7 +45,7 @@ function collectFindings(
 
   const deadDeclarations = scanDeclarations(sourceCode, body, findings, referenceIds);
   const firstUse = scanUnresolved(sourceCode, bindings, findings, referenceIds);
-  scanManualMembers(referenceIds, bindings, findings);
+  scanManualMembers(context, referenceIds, bindings, findings);
   reexportFindings(program, findings);
 
   const declarations = body.filter((statement) => statement['type'] === 'ImportDeclaration');
