@@ -1,4 +1,5 @@
-import { asResult, op, panic } from '@better-effect/kernel';
+import { asResult, ok, op, panic } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { makeDirectory, removePath, writeFile } from '@better-effect/tools-io';
 import { TrackerError } from '@better-effect/zf-model';
@@ -7,7 +8,12 @@ import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { classOf, retryAfterMsOf, statusOf } from './tracker-decode.ts';
 import { BODY_FILE } from './gh-tools.ts';
 import { newPause, resetWait } from './rate-pause.ts';
-import type { GhRun } from './gh-tools.ts';
+import type { GhRun, GhRunOptions } from './gh-tools.ts';
+import { prepare, settleAnswer, writtenItem } from './gh-conditional.ts';
+import type { Prepared, Settled } from './gh-conditional.ts';
+import type { GhRate } from './gh-answer.ts';
+import { etagMemory } from './etag-memory.ts';
+import type { EtagMemory } from './etag-memory.ts';
 
 export const MESSAGE_LIMIT = 300;
 const LINE_LIMIT = 200;
@@ -19,6 +25,7 @@ export interface RunnerInput {
   readonly bodyFolder: string;
   readonly exec: Exec;
   readonly timeout: number;
+  readonly conditional?: { readonly entries: number };
 }
 
 function failure(
@@ -51,6 +58,11 @@ function substitute(args: readonly string[], file: string | undefined): readonly
   return file === undefined ? args : args.map((arg) => arg.replaceAll(BODY_FILE, file));
 }
 
+type SettledResult = Exclude<
+  Result<ExecOutput, ExecError>,
+  { readonly kind: 'defect' | 'aborted' }
+>;
+
 interface Found {
   readonly class: TrackerError['class'];
   readonly status: number | undefined;
@@ -66,11 +78,7 @@ type Outcome =
       readonly text: string;
     };
 
-function outcomeOf(
-  result: Exclude<Result<ExecOutput, ExecError>, { readonly kind: 'defect' | 'aborted' }>,
-  write: boolean,
-  now: number,
-): Outcome {
+function outcomeOf(result: SettledResult, write: boolean, now: number): Outcome {
   if (result.kind === 'failure') {
     const text = result.error.message;
     const found = {
@@ -96,9 +104,75 @@ function outcomeOf(
   };
 }
 
+function spawned(
+  input: RunnerInput,
+  memory: EtagMemory | undefined,
+  args: readonly string[],
+  options: GhRunOptions,
+): Op<Settled | Outcome, TrackerError> {
+  return op<{ errors: TrackerError }>('tracker-spawn')(async (ctx) => {
+    const [program = '', ...fixed] = input.command;
+    const file =
+      options.body === undefined ? undefined : bodyPath(input.bodyFolder, ctx.random(), ctx.now());
+    const blocked =
+      file === undefined || options.body === undefined
+        ? undefined
+        : prepared(input.bodyFolder, file, options.body);
+    if (blocked !== undefined) {
+      const found = { class: 'unrecognized', status: undefined } as const;
+      return ctx.fail(failure(program, args, blocked, found, options.write));
+    }
+    const call: Prepared = prepare(args, options, memory);
+    try {
+      const result = await ctx.use(
+        asResult(
+          input.exec({
+            command: program,
+            args: [...fixed, ...substitute(call.args, file)],
+            timeout: input.timeout,
+          }),
+        ),
+      );
+      const done = settled(result);
+      if (done.kind === 'failure') return outcomeOf(done, options.write, ctx.now());
+      return settleAnswer(call, done.value, memory);
+    } finally {
+      cleanUp(file, args, options.write, memory);
+    }
+  });
+}
+
+function cleanUp(
+  file: string | undefined,
+  args: readonly string[],
+  write: boolean,
+  memory: EtagMemory | undefined,
+): void {
+  if (file !== undefined) removePath(file);
+  const item = write ? writtenItem(args) : undefined;
+  if (item !== undefined) memory?.dropItem(item);
+}
+
+function outcomeAndRate(
+  answer: Exclude<Settled, { readonly kind: 'hit' }> | Outcome,
+  write: boolean,
+  now: number,
+): { readonly outcome: Outcome; readonly rate: GhRate | undefined } {
+  if (answer.kind !== 'answer') return { outcome: answer, rate: undefined };
+  return { outcome: outcomeOf(ok(answer.output), write, now), rate: answer.rate };
+}
+
+function resetHint(rate: GhRate | undefined, now: number): number | undefined {
+  if (rate?.remaining !== 0) return undefined;
+  const wait = rate.resetAt - now;
+  return wait > 0 ? wait : undefined;
+}
+
 export function runnerOf(input: RunnerInput): GhRun {
-  const [program = '', ...fixed] = input.command;
+  const [program = ''] = input.command;
   const pause = newPause();
+  const entries = input.conditional?.entries;
+  const memory = entries === undefined ? undefined : etagMemory(entries);
   return (args, options) =>
     op<{ errors: TrackerError }>('tracker-call')(async (ctx) => {
       const waiting = pause.remaining(ctx.now());
@@ -106,54 +180,23 @@ export function runnerOf(input: RunnerInput): GhRun {
         const found = { class: 'rate-limited', status: undefined, retryAfterMs: waiting } as const;
         return ctx.fail(failure(program, args, PAUSED_TEXT, found, options.write));
       }
-      const file =
-        options.body === undefined
-          ? undefined
-          : bodyPath(input.bodyFolder, ctx.random(), ctx.now());
-      const blocked =
-        file === undefined || options.body === undefined
-          ? undefined
-          : prepared(input.bodyFolder, file, options.body);
-      if (blocked !== undefined) {
-        return ctx.fail(
-          failure(
-            program,
-            args,
-            blocked,
-            { class: 'unrecognized', status: undefined },
-            options.write,
-          ),
-        );
+      const answer = await ctx.use(spawned(input, memory, args, options));
+      if (answer.kind === 'hit') return answer.body;
+      const { outcome, rate } = outcomeAndRate(answer, options.write, ctx.now());
+      if (outcome.kind === 'done') return outcome.stdout;
+      const { found } = outcome;
+      if (found.class !== 'rate-limited') {
+        return ctx.fail(failure(program, args, outcome.detail, found, options.write));
       }
-      try {
-        const result = await ctx.use(
-          asResult(
-            input.exec({
-              command: program,
-              args: [...fixed, ...substitute(args, file)],
-              timeout: input.timeout,
-            }),
-          ),
-        );
-        const outcome = outcomeOf(settled(result), options.write, ctx.now());
-        if (outcome.kind === 'done') return outcome.stdout;
-        const { found } = outcome;
-        if (found.class !== 'rate-limited') {
-          return ctx.fail(failure(program, args, outcome.detail, found, options.write));
-        }
-        const wait = await ctx.use(resetWait(input, outcome.text, found.retryAfterMs));
-        pause.extend(ctx.now() + wait);
-        const limited = { ...found, retryAfterMs: wait };
-        return ctx.fail(failure(program, args, outcome.detail, limited, options.write));
-      } finally {
-        if (file !== undefined) removePath(file);
-      }
+      const named = found.retryAfterMs ?? resetHint(rate, ctx.now());
+      const wait = await ctx.use(resetWait(input, outcome.text, named));
+      pause.extend(ctx.now() + wait);
+      const limited = { ...found, retryAfterMs: wait };
+      return ctx.fail(failure(program, args, outcome.detail, limited, options.write));
     });
 }
 
-function settled(
-  result: Result<ExecOutput, ExecError>,
-): Exclude<Result<ExecOutput, ExecError>, { readonly kind: 'defect' | 'aborted' }> {
+function settled(result: Result<ExecOutput, ExecError>): SettledResult {
   if (result.kind === 'defect') return panic(result.defect);
   if (result.kind === 'aborted') return panic(result.reason);
   return result;

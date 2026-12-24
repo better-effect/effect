@@ -68,9 +68,14 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A reply that names its own wait (`Retry-After` in seconds, or `x-ratelimit-reset` as an epoch time) sets the wait, up to the same ceiling.
 - A 403 whose text names an abuse detection or a secondary rate limit is a rate limit, not a lost permission. It waits and tries again.
 
-## Tracker budget: the count
+## Tracker budget: the count and the conditional reads
 
 - The event `gh-calls` of a tick has the calls of the tick, the total, `kinds` (the count per call shape, such as `issues.get`, `issues.comments`, `pulls.get`, `git.refs.post`, `graphql` or `issue.list`), `notModified` (the answers 304) and, when it is known, `remaining`, `limit` and `resetAt` of the REST budget. A key holds no number, no name and no body text (`ghKindOf` in `ze-factory/adapters/tracker-github/src/gh-kind.ts`).
+- A REST read (`gh api` with GET, no `graphql`) asks with `--include`. The adapter keeps the ETag and the body of a 200 answer in an LRU memory of `ghBudget.cacheEntries` entries (`ze-factory/adapters/tracker-github/src/etag-memory.ts`). The next read of the same arguments sends `If-None-Match`. A 304 answer gives the kept body, though gh ends with code 1. GitHub does not count a 304 against the primary rate limit.
+- A paged read is kept only when it has one page that is not full: the comments of an item (`per_page=100`). Other paged reads are not asked with `--include`.
+- The `since` of a comments read steps down to 5 minutes, so that the same arguments come back. The adapter drops the rows that are older than the asked time, so the caller gets the same rows as before.
+- A write to an issue or a pull drops the kept entries of that number. A write is never kept. A failed read drops its entry.
+- A rate limit answer with `X-RateLimit-Remaining: 0` names the reset itself, so the pause needs no read of `rate_limit`.
 
 ## Outage breaker: a sample of a beat
 

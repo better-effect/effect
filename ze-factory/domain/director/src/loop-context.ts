@@ -20,6 +20,7 @@ import type {
   Limits,
   StartPlan,
   SerialLock,
+  GhBudgetConfig,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
@@ -93,7 +94,11 @@ export interface LoopDeps {
   readonly harnesses: readonly HarnessPlugin[];
   readonly steps: (context: WiringContext) => Steps;
   readonly core: (command: Command) => SessionHost;
-  readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
+  readonly tracker: (
+    repository: string,
+    trustedLogins: readonly string[],
+    budget?: GhBudgetConfig,
+  ) => TrackerPort;
   readonly git: (mainClone: string, repository: string, extras?: GitExtras) => GitPort;
   readonly tools: ToolEntries;
   readonly cell?: StateCell;

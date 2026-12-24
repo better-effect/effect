@@ -2,6 +2,7 @@ import path from 'node:path';
 import { op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import {
+  DEFAULT_GH_BUDGET,
   KILL_GRACE_MS,
   failLine,
   gitExtrasOf,
@@ -105,7 +106,11 @@ function begin(
     if (deps.cell === undefined) await task.use(deps.files.state.write(first));
     else await task.use(cell.update(() => first));
     const core = deps.core(plan.core);
-    const tracker = deps.tracker(plan.repository, plan.config.trustedLogins);
+    const tracker = deps.tracker(
+      plan.repository,
+      plan.config.trustedLogins,
+      plan.config.ghBudget ?? DEFAULT_GH_BUDGET,
+    );
     const wiring: WiringContext = {
       plan,
       deps,
