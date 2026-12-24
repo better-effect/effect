@@ -5,12 +5,13 @@ import {
   holdPolicyOf,
   isoOf,
   probeStarted,
+  runEndClassOf,
   startedHold,
 } from '@better-effect/zf-model';
 import type { HoldCause, HoldRecord, HoldScope } from '@better-effect/zf-model';
 import { holdsOf } from '@better-effect/zf-state';
 import { SAMPLE_TIME, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
-import { settleHalfOpen, quietHolds } from '../src/holds.ts';
+import { provesEnvironment, settleHalfOpen, quietHolds } from '../src/holds.ts';
 import type { ProbeResult, Steps } from '../src/steps.ts';
 import { build, drive } from './support/drive.ts';
 import type { Driven } from './support/drive.ts';
@@ -350,7 +351,7 @@ describe('holds: unit tests generated from this BDD description: Given the holds
     ];
     const good = settleHalfOpen(
       holds,
-      { slot: 'w1', vendor: 'openai', class: 'none' },
+      { slot: 'w1', vendor: 'openai', class: 'none', proves: true },
       NOW,
       BREAKERS,
     );
@@ -361,6 +362,9 @@ describe('holds: unit tests generated from this BDD description: Given the holds
       ['vendor:openai', 'provider-limited'],
       ['slot:w1', 'model-failures'],
     ]);
+    expect(
+      settleHalfOpen(holds, { slot: 'w1', vendor: 'openai', class: 'none' }, NOW, BREAKERS),
+    ).toBe(holds);
     for (const kind of ['model', 'environment', 'person'] as const) {
       expect(
         settleHalfOpen(holds, { slot: 'w1', vendor: 'openai', class: kind }, NOW, BREAKERS),
@@ -386,5 +390,24 @@ describe('holds: unit tests generated from this BDD description: Given the holds
     expect(probes).toHaveLength(0);
     expect(parts.log.events.filter((event) => event.event === 'hold-lifted')).toHaveLength(1);
     await stopped(driven);
+  });
+
+  it('[ADHD-18] [regression] only a completed or handed-off end proves the environment: an end as ownership-lost, paused, blocked or failed lifts no waiting runner hold (valid, invalid)', () => {
+    const later = { nextProbeAt: isoOf(NOW + 20 * MINUTE) };
+    const holds = [record('runner', 'tracker-down', later), record('runner', 'environment', later)];
+    expect(provesEnvironment('completed')).toBe(true);
+    expect(provesEnvironment('handed-off')).toBe(true);
+    for (const outcome of ['ownership-lost', 'paused', 'blocked', 'failed', 'stopped'] as const) {
+      expect(provesEnvironment(outcome)).toBe(false);
+      const end = {
+        slot: 'w1',
+        vendor: 'openai',
+        class: runEndClassOf(outcome, undefined),
+        proves: provesEnvironment(outcome),
+      };
+      expect(settleHalfOpen(holds, end, NOW, BREAKERS)).toBe(holds);
+    }
+    const done = { slot: 'w1', vendor: 'openai', class: 'none', proves: true } as const;
+    expect(settleHalfOpen(holds, done, NOW, BREAKERS)).toStrictEqual([]);
   });
 });

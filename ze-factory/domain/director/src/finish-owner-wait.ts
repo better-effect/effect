@@ -16,6 +16,7 @@ export interface OwnerUnknown {
 }
 
 export const SNAPSHOT_UNREADABLE = 'snapshot-unreadable';
+const TRANSIENT_EXTRA_LEASES = 2;
 
 const READ_WAIT_CLASSES: readonly FailureClass[] = Object.freeze([
   'outage',
@@ -53,11 +54,16 @@ export function readWaitEnd(run: RunRecord): number {
   return Number.isFinite(since) ? since + LEASE_MS : 0;
 }
 
+export function transientWaitEnd(run: RunRecord): number {
+  return readWaitEnd(run) + TRANSIENT_EXTRA_LEASES * LEASE_MS;
+}
+
 export function readWait(a: ActInput, held: Held, end: EffectEnd): Step | undefined {
   const cls = readFailureOf(end);
   if (!('cause' in end) || cls === undefined || !READ_WAIT_CLASSES.includes(cls)) return undefined;
   if (a.r.stopping === 'now') return undefined;
-  if (!ownerWaits(cls) && a.d.clock.now() >= readWaitEnd(held.run)) return undefined;
+  const waitEnd = ownerWaits(cls) ? transientWaitEnd(held.run) : readWaitEnd(held.run);
+  if (a.d.clock.now() >= waitEnd) return undefined;
   const why = `${SNAPSHOT_UNREADABLE}: ${cls}`;
   a.d.log.event({
     slot: held.slot.slot,

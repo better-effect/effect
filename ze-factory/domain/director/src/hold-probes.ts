@@ -15,11 +15,14 @@ const GATED_STATES: readonly string[] = Object.freeze(['red', 'green', 'plan']);
 const HOUR_MS = 3_600_000;
 const UNKNOWN_CAUSE_WAIT_MS = 900_000;
 const GIB = 2 ** 30;
+const REMOTE_PREFIX: Readonly<RegExp> = Object.freeze(/^origin\//u);
+const BRANCH_NAME: Readonly<RegExp> = Object.freeze(/^[\w./-]+$/u);
+const FALLBACK_BRANCH = 'main';
 
 export interface ProbePorts {
   readonly now: number;
   readonly tracker: Pick<IssueTrackerPort, 'login' | 'issue'> & Pick<TrackerPacing, 'budget'>;
-  readonly git: Pick<GitPort, 'remoteHead'>;
+  readonly git: Pick<GitPort, 'remoteRefs'>;
   readonly files: Pick<DirectorFiles, 'freeBytes'>;
   readonly startRefusal: ((state: string) => Op<string | undefined>) | undefined;
   readonly mainClone: string;
@@ -71,7 +74,9 @@ function permissionProbe(ports: ProbePorts): Op<ProbeResult> {
 }
 
 function remoteProbe(ports: ProbePorts): Op<ProbeResult> {
-  return reached(ports.git.remoteHead(ports.baseRef), () => undefined);
+  const branch = ports.baseRef.replace(REMOTE_PREFIX, '');
+  const name = BRANCH_NAME.test(branch) ? branch : FALLBACK_BRANCH;
+  return reached(ports.git.remoteRefs(`refs/heads/${name}`), () => undefined);
 }
 
 function environmentProbe(ports: ProbePorts): Op<ProbeResult> {

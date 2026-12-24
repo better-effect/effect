@@ -2,6 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
+import { readLedger } from '@better-effect/zf-effects';
 import { planBaseGate } from '@better-effect/zf-gates';
 import type { GateDeps, GateStep } from '@better-effect/zf-gates';
 import type { Held } from './finish-common.ts';
@@ -77,13 +78,22 @@ export function withPlanBase(text: string, sha: string): string {
   return lines.map((line, index) => (index === at ? movedLine(line, sha) : line)).join('\n');
 }
 
-function rewritable(a: ActInput, held: Held, wanted: PlanGate, next: string): boolean {
-  const at = a.result.effects.findLastIndex((effect) => effect.kind === 'edit-issue-body');
-  return (
-    wanted.bodyName !== undefined &&
-    at >= held.run.effectsDone &&
-    Buffer.byteLength(next, 'utf8') <= PLAN_BODY_LIMIT
-  );
+function rewritable(
+  a: ActInput,
+  held: Held,
+  wanted: PlanGate,
+  next: string,
+): Op<boolean, StateError> {
+  return op<{ errors: StateError }>('finish-plan-base-rewritable')(async (ctx) => {
+    const at = a.result.effects.findLastIndex((effect) => effect.kind === 'edit-issue-body');
+    const open =
+      wanted.bodyName !== undefined &&
+      at >= held.run.effectsDone &&
+      Buffer.byteLength(next, 'utf8') <= PLAN_BODY_LIMIT;
+    if (!open) return false;
+    const ledger = await ctx.use(readLedger(a.d.files, held.run.runDir));
+    return !ledger.some((entry) => entry.index === at);
+  });
 }
 
 function baseFollowed(
@@ -96,7 +106,7 @@ function baseFollowed(
     const base = planBaseOf(text);
     if (base === undefined || main.startsWith(base)) return;
     const next = withPlanBase(text, main);
-    const rewritten = rewritable(a, held, wanted, next);
+    const rewritten = await ctx.use(rewritable(a, held, wanted, next));
     if (rewritten && wanted.bodyName !== undefined) {
       const file = path.join(held.run.runDir, wanted.bodyName);
       await ctx.use(a.d.files.write(path.dirname(file), path.basename(file), next));

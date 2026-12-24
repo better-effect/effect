@@ -24,6 +24,7 @@ import type {
   HoldPolicy,
   HoldScope,
   HoldRecord,
+  Outcome,
   RunEndClass,
   RunnerHoldCause,
   SlotRecord,
@@ -374,6 +375,13 @@ export interface EndFacts {
   readonly slot: string;
   readonly vendor: string;
   readonly class: RunEndClass;
+  readonly proves?: boolean;
+}
+
+const PROVING_OUTCOMES: readonly Outcome[] = Object.freeze(['completed', 'handed-off']);
+
+export function provesEnvironment(outcome: Outcome): boolean {
+  return PROVING_OUTCOMES.includes(outcome);
 }
 
 function failsProbe(cause: HoldCause, kind: RunEndClass): boolean {
@@ -389,7 +397,8 @@ function inScope(record: HoldRecord, end: EndFacts): boolean {
   );
 }
 
-function liftsOnCleanEnd(record: HoldRecord): boolean {
+function liftsOnCleanEnd(record: HoldRecord, end: EndFacts): boolean {
+  if (end.proves !== true) return false;
   return record.scope === 'runner' && CLEAN_END_LIFTS.includes(record.cause);
 }
 
@@ -403,7 +412,7 @@ export function settleHalfOpen(
   for (const record of holds) {
     if (!inScope(record, end) || end.class === 'person') continue;
     const open = record.probing && HALF_OPEN_CAUSES.includes(record.cause);
-    const proved = end.class === 'none' && liftsOnCleanEnd(record);
+    const proved = end.class === 'none' && liftsOnCleanEnd(record, end);
     if (!open && !proved) continue;
     if (end.class === 'none') {
       next = holdLifted(next, keyOf(record));

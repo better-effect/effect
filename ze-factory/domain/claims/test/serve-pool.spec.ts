@@ -7,7 +7,7 @@ import { TrackerError, isoOf } from '@better-effect/zf-model';
 import type { IssueSnapshot, SlotRecord, StateError } from '@better-effect/zf-model';
 import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { claimParallelOf } from '../src/claim-parallel.ts';
-import { SLOT_WALK_LIMIT_MS, claimForFreeSlots } from '../src/candidates.ts';
+import { CLAIM_PASS_LIMIT_MS, SLOT_WALK_LIMIT_MS, claimForFreeSlots } from '../src/candidates.ts';
 import type { Shared, SlotWalk } from '../src/candidate-walk.ts';
 import type { Claimed, ClaimTick } from '../src/claim-types.ts';
 import { tickReads } from '../src/tick-reads.ts';
@@ -112,9 +112,13 @@ function peakRig(
   let inflight = 0;
   let peak = 0;
   const asked: number[] = [];
+  const slow = { done: false };
   const issue = (n: number): Op<IssueSnapshot, TrackerError> =>
     op<{ errors: TrackerError }>('metered-issue')(async (ctx) => {
-      if (slowMs > 0 && asked.length === 0) await r.clock.advance(slowMs);
+      if (slowMs > 0 && !slow.done) {
+        slow.done = true;
+        await r.clock.advance(slowMs);
+      }
       asked.push(n);
       inflight += 1;
       peak = Math.max(peak, inflight);
@@ -334,6 +338,33 @@ describe('serve pool: unit tests generated from this BDD description: Given the 
     const waits = r.cell.get().slots.filter((slot) => slot.run === null);
     expect(waits.map((slot) => slot.nextPickAt)).toStrictEqual([
       isoOf(now + r.ports.limits.breaker),
+    ]);
+  });
+
+  it('[ADPQ-19] [regression] a pass that is over its ten minutes starts no new slot walk: the slots that did not start keep no wait, and the next pass starts at the first of them (exceptional)', async () => {
+    const { r } = peakRig(4, [], CLAIM_PASS_LIMIT_MS + 1000);
+    const serial = { ...r, ports: { ...r.ports, limitsText: WIP_TEXT } };
+    const result = await tick(serial);
+    expect(result.claimed).toStrictEqual([]);
+    expect(result.idle).toStrictEqual([]);
+    expect(result.boardFailure).toBeUndefined();
+    expect(r.cell.get().slots.map((slot) => slot.nextPickAt)).toStrictEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(r.memory.rotation.from).toBe('mbp-worker-1');
+  });
+
+  it('[ADPQ-20] [regression] the breaker wait of a deferred slot starts at the time the pass ends, not at the time it started (exceptional)', async () => {
+    const { r } = peakRig(4, [1], 60_000);
+    const now = r.clock.now();
+    const result = await claimForFreeSlots(r.ports, { now, exclude: [] })({});
+    expect(result.kind).toBe('ok');
+    const waits = r.cell.get().slots.filter((slot) => slot.run === null);
+    expect(waits.map((slot) => slot.nextPickAt)).toStrictEqual([
+      isoOf(now + 60_000 + r.ports.limits.breaker),
     ]);
   });
 

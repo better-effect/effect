@@ -118,8 +118,22 @@ describe('hold probes: unit tests generated from this BDD description: Given a h
   it('[ADHD-23] git-remote-down passes when the remote head can be read and fails when it cannot (valid, invalid)', async () => {
     const rig = rigOf();
     expect(await probed('git-remote-down', rig.ports)).toStrictEqual({ kind: 'passed' });
-    rig.git.failNext('remoteHead', 'fatal: unable to access');
+    rig.git.failNext('remoteRefs', 'fatal: unable to access');
     expect(await probed('git-remote-down', rig.ports)).toMatchObject({ kind: 'failed' });
+  });
+
+  it('[ADHD-34] [regression] the remote half of a probe asks the remote for the base branch with remoteRefs, which has no memory, and never reads remoteHead (valid, exceptional)', async () => {
+    const rig = rigOf({ baseRef: 'origin/main' });
+    expect(await probed('git-remote-down', rig.ports)).toStrictEqual({ kind: 'passed' });
+    expect(await probed('environment', rig.ports)).toStrictEqual({ kind: 'passed' });
+    const odd = rigOf({ baseRef: 'origin/odd name' });
+    expect(await probed('git-remote-down', odd.ports)).toStrictEqual({ kind: 'passed' });
+    const calls = [...rig.git.calls, ...odd.git.calls].map((call) => [call.method, ...call.args]);
+    expect(calls).toStrictEqual([
+      ['remoteRefs', 'refs/heads/main'],
+      ['remoteRefs', 'refs/heads/main'],
+      ['remoteRefs', 'refs/heads/main'],
+    ]);
   });
 
   it('[ADHD-24] gate-tools passes when no gate start gives a finding and fails with the first finding (valid, invalid)', async () => {
@@ -227,7 +241,7 @@ describe('hold probes: unit tests generated from this BDD description: Given a h
     expect(rig.tracker.calls.map((call) => call.method)).toStrictEqual(['login']);
     rig.tracker.failNext('login', 'outage');
     expect(await probed('environment', rig.ports)).toMatchObject({ kind: 'failed' });
-    rig.git.failNext('remoteHead', 'fatal: unable to access');
+    rig.git.failNext('remoteRefs', 'fatal: unable to access');
     expect(await probed('environment', rig.ports)).toMatchObject({ kind: 'failed' });
     expect(await probed('environment', rig.ports)).toStrictEqual({ kind: 'passed' });
     expect(writesOf(rig)).toStrictEqual([]);

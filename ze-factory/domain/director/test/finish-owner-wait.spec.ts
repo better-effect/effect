@@ -19,6 +19,7 @@ import {
   ownerWaitOfCause,
   readFailureOf,
   readWaitEnd,
+  transientWaitEnd,
 } from '../src/finish-owner-wait.ts';
 import { finishWaitOver, settleFinishWait } from '../src/finish-retry.ts';
 import type { ActInput } from '../src/finish-stage.ts';
@@ -370,5 +371,28 @@ describe('finish owner wait: unit tests generated from this BDD description: Giv
       Date.parse('2026-12-18T10:00:00Z') + LEASE_MS,
     );
     expect(readWaitEnd({ ...run, lastActivityAt: null, phaseAt: 'no date' })).toBe(0);
+  });
+
+  it('[OWF-15] [regression] an outage in the snapshot read of one item waits for three leases after the last activity and then ends the run paused with the result kept, so the slot frees (exceptional, invalid)', async () => {
+    const seedAt = (lastActivityAt: string): FinishSeed => ({
+      ...handoff(),
+      effects: [NOTE, READY, SWAP],
+      run: { leaseUntil: LAPSED, lastActivityAt },
+    });
+    const clock = finishBench(handoff()).deps.clock.now();
+    const inside = await started(seedAt(isoOf(clock - 3 * LEASE_MS + 60_000)), NOTE_BODIES);
+    failSnapshotAfterComment(inside, 'outage');
+    expect(await runFinish(inside)).toStrictEqual({ kind: 'wait', why: UNREADABLE_OUTAGE });
+    expect(endedDetail(inside)).toStrictEqual([]);
+    const over = await started(seedAt(isoOf(clock - 3 * LEASE_MS)), NOTE_BODIES);
+    failSnapshotAfterComment(over, 'outage');
+    const end = await runFinish(over);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'paused' } });
+    expect(endedDetail(over)).toMatchObject([{ outcome: 'paused', cause: 'snapshot-unreadable' }]);
+    expect(over.cell.get().slots[0]?.run).toBeNull();
+    const run = finishBench(handoff()).input.run;
+    expect(transientWaitEnd({ ...run, lastActivityAt: '2026-12-18T10:00:00Z' })).toBe(
+      Date.parse('2026-12-18T10:00:00Z') + 3 * LEASE_MS,
+    );
   });
 });

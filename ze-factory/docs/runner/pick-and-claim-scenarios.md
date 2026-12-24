@@ -18,6 +18,8 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 | The tracker limits the rate in a walk | exceptional | `servePool` and `outageTick`    | no new slot walk starts. Every slot that did not claim waits `breaker`                | ADPQ-14          |
 | The walk of one slot takes 5 minutes  | exceptional | `slotShared` in `serveSlot`     | that slot takes no new line. The pass serves the next slots                           | ADPQ-16          |
 | 22 slots are free and 22 lines wait   | valid       | `servePool`                     | one pass serves every slot, `claim-parallel` slots at a time                          | ADPQ-15          |
+| The pass takes more than 10 minutes   | exceptional | `serveSlots`                    | no new slot walk starts. The slots that did not start are first in the next pass      | ADPQ-19          |
+| A slot is deferred late in a pass     | exceptional | `serveSlots`                    | its `breaker` wait starts at the end of the pass                                      | ADPQ-20          |
 | The same slots are free in each pass  | valid       | `rotated` and `nextStart`       | the first slot of the pass moves on. A slot that was not served comes first           | ADPQ-18, ADPQ-16 |
 | A forged CLAIM comment of an outsider | invalid     | `trusted` in the pick           | the line stays pickable                                                               | PK-84, ADAT-01   |
 

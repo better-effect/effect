@@ -93,6 +93,7 @@ function setPickTime(
 
 export const BOARD_LIMIT_MS = 300_000;
 export const SLOT_WALK_LIMIT_MS = 300_000;
+export const CLAIM_PASS_LIMIT_MS = 600_000;
 
 const EMPTY: ClaimTick = Object.freeze({
   claimed: Object.freeze([]),
@@ -274,11 +275,12 @@ function serveSlots(
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-serve-slots')(async (ctx) => {
     const width = claimParallelOf(ports.limitsText, ports.state.get().caps.maxItems);
+    const passEnd = ports.clock.now() + CLAIM_PASS_LIMIT_MS;
     const pooled = await ctx.use(
       servePool(shared, {
         free,
         width,
-        hasRoom: () => room(ports.state.get()),
+        hasRoom: () => room(ports.state.get()) && ports.clock.now() < passEnd,
         serve: (slot) => serveSlot(ports, shared, slot),
       }),
     );
@@ -288,7 +290,7 @@ function serveSlots(
       return ctx.use(outageTick(ports, { shared, free, claimed, idle, failure: terminal.failure }));
     }
     if (deferred.length > 0) {
-      await ctx.use(setPickTime(ports, deferred, shared.now + ports.limits.breaker));
+      await ctx.use(setPickTime(ports, deferred, ports.clock.now() + ports.limits.breaker));
     }
     const fatal = terminal?.kind === 'fatal' ? terminal.fatal : undefined;
     const down = deferred.length > 0 && deferred.length + left.length === free.length;

@@ -19,7 +19,7 @@ import type { WorktreeMode } from './finish-state.ts';
 import { traceStep } from './finish-tail.ts';
 import { endedFactsOf, logEnded } from './finish-ended.ts';
 import { holdsOf } from '@better-effect/zf-state';
-import { settleEnd } from './holds.ts';
+import { provesEnvironment, settleEnd } from './holds.ts';
 import type { CloseInput, FinishDeps, FinishResult } from './finish-types.ts';
 import { endedText, roomPathOf, slotRoomPathOf, unpushedCount } from '@better-effect/zf-worktrees';
 import { branchOf, endScratches, removeWorktree } from './finish-worktree.ts';
@@ -170,6 +170,7 @@ function finished(
           slot: c.slot,
           vendor: held.slot.vendor,
           class: runEndClassOf(ending.outcome, ending.cause),
+          proves: provesEnvironment(ending.outcome),
         },
         now,
       ),

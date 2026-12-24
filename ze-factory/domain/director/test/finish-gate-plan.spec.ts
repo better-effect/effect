@@ -2,6 +2,7 @@ import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_ISSUE, SAMPLE_RUN_DIR, SAMPLE_SHA } from '@better-effect/zf-testkit';
 import type { ResultEffect } from '@better-effect/zf-model';
+import { LEDGER_FILE } from '@better-effect/zf-state';
 import {
   planBaseOf,
   planGateWanted,
@@ -253,6 +254,24 @@ describe('the plan-base gate in the finish: unit tests generated from this BDD d
     expect(large.followUps).toStrictEqual([]);
     expect(movedEvents(large)).toMatchObject([{ rewritten: false }]);
     expect(await bodyFile(large)).toBe(full);
+  });
+
+  it('[GPD-14] [regression] a moved Base rewrites nothing when the ledger holds a write intent for the body edit, so the retry signs the body that the first write sent (exceptional)', async () => {
+    const bench = await started(seedOf([editBody, readyComment, handoffSwap]), {
+      [BODY]: READY,
+      [NEW_BODY]: PLAN_TEXT,
+    });
+    const intent = {
+      index: 0,
+      phase: 'intent',
+      kind: 'edit-issue-body',
+      at: '2026-12-18T10:00:00Z',
+      receipt: {},
+    };
+    await run(bench.files.runs.write(SAMPLE_RUN_DIR, LEDGER_FILE, `${JSON.stringify(intent)}\n`));
+    await runFinish(bench);
+    expect(movedEvents(bench)).toMatchObject([{ from: '7566a135', rewritten: false }]);
+    expect(await bodyFile(bench)).toBe(PLAN_TEXT);
   });
 
   it('[GPD-11] a Base that names the sha of main, in full or as a prefix, passes as before: no rewrite and no record (valid)', async () => {

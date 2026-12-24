@@ -14,6 +14,7 @@ import {
 } from './loop-finish.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { heldFollow } from './loop-follow.ts';
+import { dropBeat } from './loop-memory.ts';
 import { recoveredClaimed } from '@better-effect/zf-claims';
 import { patchSlot } from '@better-effect/zf-state';
 import { rowFor } from './loop-telemetry.ts';
@@ -206,6 +207,7 @@ function gaveUp(
         event: 'result-kept',
         detail: { cause: why },
       });
+      dropBeat(memory, current.slot);
     }
     await task.use(
       finishSlot(
