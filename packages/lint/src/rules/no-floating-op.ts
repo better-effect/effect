@@ -7,6 +7,7 @@ import { droppedCallOf } from '../kit/call-shapes.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { declaredVariablesAt } from '../kit/node-guards.ts';
+import { packageSource } from '../kit/package-source.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
 import { aliasTargetOf, isTypeParameterType, substitutionBaseOf } from '../kit/type-flags.ts';
@@ -74,7 +75,7 @@ function isOpType(
 }
 
 const isCoreSpecifier = (node: unknown): node is TsNode =>
-  isRecord(node) && node['text'] === CORE_MODULE;
+  isRecord(node) && packageSource(node['text']) === CORE_MODULE;
 
 function opExportOf(checker: TypeChecker, specifier: TsNode): readonly TsSymbol[] {
   const core = checker.getSymbolAtLocation(specifier);

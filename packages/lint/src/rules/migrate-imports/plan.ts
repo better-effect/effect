@@ -13,6 +13,7 @@ import {
   sourceFor,
   specifiersOf,
   stringValue,
+  styleOfFile,
 } from './support.ts';
 import type { ImportGroup, ImportStyle } from './support.ts';
 import type { GeneratedName, KnownName } from '../../mapping.ts';
@@ -117,6 +118,10 @@ export function planAdditions(
   const plan: AdditionPlan = { newGroups: new Map(), mergeGroups: new Map(), addFindings: [] };
   const fromFile = sourceRelativePath(context.filename, context.cwd);
   const generatedStyle = generatedImportStyle(context.sourceCode);
+  const fileStyle = styleOfFile(
+    declarations.map((declaration) => stringValue(declaration['source'])),
+    style,
+  );
   for (const [name, identifier] of firstUse) {
     if (isZodNamespaceUse(identifier, name)) {
       addToGroup(plan, identifier, name, {
@@ -129,7 +134,7 @@ export function planAdditions(
     }
     const known = knownFor(name);
     if (known !== undefined) {
-      addKnown(plan, declarations, identifier, known, name, style);
+      addKnown(plan, declarations, identifier, known, name, fileStyle);
       continue;
     }
     const generated = GENERATED_BY_NAME.get(name);

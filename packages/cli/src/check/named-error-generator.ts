@@ -42,6 +42,12 @@ export const MISSING_NAMED_ERROR_ID = 'missing-named-error';
 
 export const NAMED_ERROR_SOURCE = '@better-effect/core';
 
+const KIT_PREFIX = '@better-effect/kit/';
+
+const KIT_CORE_SOURCE = `${KIT_PREFIX}core`;
+
+const CORE_SOURCES: readonly string[] = Object.freeze([NAMED_ERROR_SOURCE, KIT_CORE_SOURCE]);
+
 const NAMED_ERROR = 'NamedError';
 
 const OP_CONTEXT = 'OpContext';
@@ -165,13 +171,19 @@ function failMembersOf(loaded: Loaded, coreFile: string): ReadonlySet<Node> {
   return new Set<Node>(member?.declarations ?? []);
 }
 
+interface CoreModules {
+  readonly sources: readonly string[];
+  readonly failDeclarations: ReadonlySet<Node>;
+}
+
 function failDeclarationsOf(
   loaded: Loaded,
   file: SourceFile,
+  source: string,
   known: Map<string, ReadonlySet<Node>>,
-): ReadonlySet<Node> {
+): ReadonlySet<Node> | undefined {
   const resolved = resolveModuleName(
-    NAMED_ERROR_SOURCE,
+    source,
     file.fileName,
     loaded.options,
     loaded.host,
@@ -179,12 +191,27 @@ function failDeclarationsOf(
     undefined,
     file.impliedNodeFormat,
   ).resolvedModule;
-  if (resolved === undefined) return new Set<Node>();
+  if (resolved === undefined) return undefined;
   const cached = known.get(resolved.resolvedFileName);
   if (cached !== undefined) return cached;
   const declarations = failMembersOf(loaded, resolved.resolvedFileName);
   known.set(resolved.resolvedFileName, declarations);
   return declarations;
+}
+
+function coreModulesOf(
+  loaded: Loaded,
+  file: SourceFile,
+  known: Map<string, ReadonlySet<Node>>,
+): CoreModules {
+  const found = CORE_SOURCES.flatMap((source) => {
+    const declarations = failDeclarationsOf(loaded, file, source, known);
+    return declarations === undefined ? [] : [{ source, declarations }];
+  });
+  return {
+    sources: found.map((module) => module.source),
+    failDeclarations: new Set(found.flatMap((module) => [...module.declarations])),
+  };
 }
 
 function declaresFail(failDeclarations: ReadonlySet<Node>, declaration: Node): boolean {
@@ -233,12 +260,23 @@ function statementStart(file: SourceFile, node: Node): number {
   return current.getStart(file, true);
 }
 
+function specifierOf(statement: Node): string | undefined {
+  return isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier)
+    ? statement.moduleSpecifier.text
+    : undefined;
+}
+
 function isCoreImport(statement: Node): statement is ImportDeclaration {
-  return (
-    isImportDeclaration(statement) &&
-    isStringLiteral(statement.moduleSpecifier) &&
-    statement.moduleSpecifier.text === NAMED_ERROR_SOURCE
-  );
+  const specifier = specifierOf(statement);
+  return specifier !== undefined && CORE_SOURCES.includes(specifier);
+}
+
+function newImportSource(file: SourceFile, resolved: readonly string[]): string {
+  const specifiers = file.statements.flatMap((statement) => specifierOf(statement) ?? []);
+  const core = specifiers.find((specifier) => CORE_SOURCES.includes(specifier));
+  if (core !== undefined) return core;
+  if (specifiers.some((specifier) => specifier.startsWith(KIT_PREFIX))) return KIT_CORE_SOURCE;
+  return resolved[0] ?? NAMED_ERROR_SOURCE;
 }
 
 function isValueNamedErrorImport(declaration: Node | undefined): boolean {
@@ -252,7 +290,7 @@ function isValueNamedErrorImport(declaration: Node | undefined): boolean {
   );
 }
 
-function importInsertion(file: SourceFile, eol: string): Insertion {
+function importInsertion(file: SourceFile, resolved: readonly string[], eol: string): Insertion {
   const target = file.statements
     .filter(isCoreImport)
     .find(
@@ -266,7 +304,7 @@ function importInsertion(file: SourceFile, eol: string): Insertion {
   const first =
     bindings !== undefined && isNamedImports(bindings) ? bindings.elements[0] : undefined;
   if (first !== undefined) return { position: first.getStart(file), text: `${NAMED_ERROR}, ` };
-  const line = `import { ${NAMED_ERROR} } from '${NAMED_ERROR_SOURCE}';`;
+  const line = `import { ${NAMED_ERROR} } from '${newImportSource(file, resolved)}';`;
   const last = file.statements.filter(isImportDeclaration).at(-1);
   if (last !== undefined) return { position: last.getEnd(), text: `${eol}${line}` };
   const [firstStatement] = file.statements;
@@ -308,14 +346,19 @@ function applyInsertions(text: string, insertions: readonly Insertion[]): string
   return result + text.slice(cursor);
 }
 
-function editedText(loaded: Loaded, file: SourceFile, sites: readonly Site[]): string | undefined {
+function editedText(
+  loaded: Loaded,
+  file: SourceFile,
+  sites: readonly Site[],
+  resolved: readonly string[],
+): string | undefined {
   const symbol = loaded.checker.resolveName(NAMED_ERROR, file, ANY_MEANING, false);
   const bound = symbol !== undefined;
   if (bound && !isValueNamedErrorImport(symbol.declarations?.[0])) return undefined;
   const eol = file.text.includes('\r\n') ? '\r\n' : '\n';
   const classes = classInsertions(loaded, file, sites, eol);
   if (classes.length === 0) return undefined;
-  const imports = bound ? [] : [importInsertion(file, eol)];
+  const imports = bound ? [] : [importInsertion(file, resolved, eol)];
   return applyInsertions(file.text, [...imports, ...classes]);
 }
 
@@ -336,9 +379,9 @@ function editsOf(context: FixContext, loaded: Loaded): readonly FileEdit[] {
     .filter((file) => isEditable(context, file))
     .toSorted((left, right) => (left.fileName < right.fileName ? -1 : 1));
   return files.flatMap((file) => {
-    const failDeclarations = failDeclarationsOf(loaded, file, known);
-    const sites = sitesOf(loaded.checker, failDeclarations, file);
-    const text = sites.length === 0 ? undefined : editedText(loaded, file, sites);
+    const core = coreModulesOf(loaded, file, known);
+    const sites = sitesOf(loaded.checker, core.failDeclarations, file);
+    const text = sites.length === 0 ? undefined : editedText(loaded, file, sites, core.sources);
     return text === undefined ? [] : [{ file: keyOf(context.cwd, file.fileName), text }];
   });
 }

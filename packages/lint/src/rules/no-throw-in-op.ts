@@ -16,6 +16,7 @@ import { addToObjectPattern } from '../kit/edits.ts';
 import type { Edit } from '../kit/edits.ts';
 import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
 import { declarationEdits, reachesContextFail } from '../kit/op-spec.ts';
+import { packageSource } from '../kit/package-source.ts';
 import { messagesOf } from '../catalogue.ts';
 
 export const DEFAULT_TAGGED_MODULES: readonly string[] = Object.freeze([]);
@@ -118,7 +119,7 @@ function isCoreValueImport(statement: unknown): statement is NodeRecord {
   const source = statement['source'];
   return (
     isRecord(source) &&
-    source['value'] === '@better-effect/core' &&
+    packageSource(source['value']) === '@better-effect/core' &&
     statement['importKind'] !== 'type' &&
     Array.isArray(statement['specifiers'])
   );

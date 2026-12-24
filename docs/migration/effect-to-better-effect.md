@@ -1173,6 +1173,8 @@ Effect generators become async op bodies and plain functions. Severity: error. F
 
 Effect imports are added, removed and reported. Severity: error. Fix: Import `{{name}}` from `{{source}}`.
 
+By default the rule imports each name from the kit subpath of its package, such as `@better-effect/kit/core`. Set the rule option `importStyle: 'packages'` to import from the separate packages, such as `@better-effect/core`. A file that already imports only from kit subpaths, or only from separate packages, keeps its style, whatever the option says.
+
 ### rule-migrate-logging
 
 Effect log calls and logger layers become the declared logger dependency. Severity: error. Fix: Use the declared dependency `deps.log.info(message, fields)` of type `MigratedLogger`; see `#logging`.

@@ -10,6 +10,7 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames } from '../kit/imports.ts';
 import { listOf } from '../kit/node-guards.ts';
+import { packageSource } from '../kit/package-source.ts';
 import { wireMapOf, unannotatedParams } from './no-unannotated-factory/factories.ts';
 
 export const DEFAULT_DEPS_TYPE_NAME = 'AppDeps';
@@ -53,7 +54,9 @@ export const noUnannotatedFactoryRule: YagniRule = Object.freeze(
           const names = betterEffectNames(program);
           const namespaces = betterEffectNamespaces(program);
           const factoriesLocal = [...importedNames(program)].find(
-            ([, entry]) => entry.source === '@better-effect/wire' && entry.imported === 'Factories',
+            ([, entry]) =>
+              packageSource(entry.source) === '@better-effect/wire' &&
+              entry.imported === 'Factories',
           )?.[0];
           const declared = declaresType(asRecord(program), depsTypeName);
           const walk = (node: NodeRecord): void => {
