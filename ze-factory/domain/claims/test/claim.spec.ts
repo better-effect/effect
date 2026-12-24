@@ -560,6 +560,23 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     expect(r.tracker.refs()).toStrictEqual([]);
   });
 
+  it('[ADCL-28L] a first ref create names the comment that follows, the read back does not, and a refused create posts and deletes nothing (valid, exceptional)', async () => {
+    const r = rig();
+    r.tracker.before('claimRefs', async () => {
+      await r.tracker.deleteRef(REF)({});
+    });
+    expect((await claim(r)).kind).toBe('claimed');
+    const creates = r.tracker.calls.filter((call) => call.method === 'createRef');
+    expect(creates.map((call) => call.args[2])).toStrictEqual([1, undefined]);
+    const full = rig();
+    for (let each = 0; each < full.ports.retry['rate-limited']; each += 1) {
+      full.tracker.failNext('createRef', 'rate-limited');
+    }
+    expect((await claim(full)).kind).toBe('rejected');
+    expect(methods(full)).not.toContain('postComment');
+    expect(methods(full)).not.toContain('deleteRef');
+  });
+
   it('[ADCL-28] a ref that cannot be given back leaves a pending claim', async () => {
     const r = rig();
     r.tracker.failNext('postComment', 'permission-denied');

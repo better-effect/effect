@@ -52,9 +52,12 @@ export function githubClaimRefs(context: ClaimRefsContext): ClaimRefsPort {
         if (read.kind === 'ok') return read.value;
         return read.kind === 'failure' ? ctx.fail(lostRead(read.error)) : panic(causeOf(read));
       }),
-    createRef: (ref, sha) =>
+    createRef: (ref, sha, createsAfter) =>
       recovering<'created', 'exists'>(
-        call(['api', `${api}/git/refs`, '-f', `ref=${refOf(ref)}`, '-f', `sha=${sha}`]),
+        call(
+          ['api', `${api}/git/refs`, '-f', `ref=${refOf(ref)}`, '-f', `sha=${sha}`],
+          createsAfter,
+        ),
         'created',
         refusedAs(REF_EXISTS, 'exists' as const),
       ),

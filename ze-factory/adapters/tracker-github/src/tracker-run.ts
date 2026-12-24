@@ -184,11 +184,12 @@ function outcomeAndRate(
   if (answer.kind !== 'answer') return { outcome: answer, throttle: undefined };
   const { throttle } = answer;
   const outcome = outcomeOf(ok(answer.output), write, now, throttle);
-  return { outcome: throttledOf(outcome, throttle?.retryAfterMs), throttle };
+  return { outcome: throttledOf(outcome, throttle), throttle };
 }
 
-function throttledOf(outcome: Outcome, headed: number | undefined): Outcome {
-  if (outcome.kind !== 'failed' || headed === undefined) return outcome;
+function throttledOf(outcome: Outcome, throttle: GhThrottle | undefined): Outcome {
+  const limited = throttle?.retryAfterMs !== undefined || throttle?.remaining === 0;
+  if (outcome.kind !== 'failed' || !limited) return outcome;
   const { found } = outcome;
   if (found.class !== 'permission-denied' || found.status !== FORBIDDEN) return outcome;
   return { ...outcome, found: { ...found, class: 'rate-limited' } };

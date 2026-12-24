@@ -69,7 +69,7 @@ function slotsOf(lane: Lane, creates: boolean, createsAfter: number): number {
 
 function budgetAt(lane: Lane, slots: number, now: number): number {
   const { createsPerHour } = lane.config;
-  if (createsPerHour <= 0) return now;
+  if (createsPerHour <= 0 || slots === 0) return now;
   lane.created = lane.created.filter((stamp) => now - stamp.at < HOUR_MS);
   const over = lane.created.length + slots - 1 - createsPerHour;
   return over < 0 ? now : (lane.created[over]?.at ?? now) + HOUR_MS;
@@ -77,16 +77,10 @@ function budgetAt(lane: Lane, slots: number, now: number): number {
 
 function waitOf(lane: Lane, ticket: Ticket, now: number): number {
   const ahead = lane.queue.slice(0, lane.queue.indexOf(ticket));
-  let need = 0;
-  const before = ahead.filter((each) => {
-    need += each.slots;
-    return ticket.slots > 0 || each.slots === 0 || budgetAt(lane, need, now) <= now;
-  });
+  const before = ahead.filter((each) => budgetAt(lane, each.slots, now) <= now);
   const from = Math.max(lane.nextAt, lane.heldUntil, now);
   const spaced = from + before.length * Math.max(lane.config.gapMs, TURN_MIN_MS);
-  const slots = ahead.reduce((sum, each) => sum + each.slots, ticket.slots);
-  const budget = ticket.slots > 0 ? budgetAt(lane, slots, now) : now;
-  return Math.max(spaced, budget) - now;
+  return Math.max(spaced, budgetAt(lane, ticket.slots, now)) - now;
 }
 
 function taken(lane: Lane, ticket: Ticket, now: number): () => void {

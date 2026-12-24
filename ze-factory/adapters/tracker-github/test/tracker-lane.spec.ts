@@ -369,6 +369,20 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     expect(await plain.call(POST, { write: true })).toMatch(/^permission-denied/);
   });
 
+  it('[TLN-24] a 403 with a plain text and an empty primary budget stops reads and writes until the reset, with no Retry-After, for a write and for a read (exceptional)', async () => {
+    for (const [args, write] of [
+      [POST, true],
+      [READ, false],
+    ] as const) {
+      const rig = rigOf(folder);
+      rig.answers.push(refusedAs(403, 'Forbidden', rateHead(0)));
+      expect(await rig.call(args, { write })).toBe('rate-limited:600000');
+      expect(await rig.call(READ, { write: false })).toBe('rate-limited:600000');
+      expect(await rig.call(POST, { write: true })).toBe('rate-limited:600000');
+      expect(rig.spawns).toHaveLength(1);
+    }
+  });
+
   it('[TLN-22] a 200 answer that carries an error is still classed by its text (invalid)', async () => {
     const rig = rigOf(folder);
     const body = '{"errors":[{"type":"FORBIDDEN"}]}';
@@ -376,7 +390,7 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     expect(await rig.call(POST, { write: true })).toMatch(/^permission-denied/);
   });
 
-  it('[TLN-23] the ref delete of a release does not start while the hour has no place for its comment, and another ref delete goes (invalid, valid)', async () => {
+  it('[TLN-23] the ref delete of a release and the ref create of a claim do not start while the hour has no place for their comment, and other ref writes go (invalid, valid)', async () => {
     const rig = rigOf(folder, 1);
     const refs = githubClaimRefs({
       run: rig.run,
@@ -391,8 +405,13 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
       kind: 'failure',
       error: { class: 'rate-limited', retryAfterMs: HOUR_MS - 1000 },
     });
+    const claim = await run(refs.createRef('claim/red-7', 'abc', 1), {}, { clock: rig.clock });
+    expect(claim).toMatchObject({ kind: 'failure', error: { class: 'rate-limited' } });
     expect(rig.spawns).toHaveLength(1);
     const other = await run(refs.deleteRef('claim/red-8'), {}, { clock: rig.clock });
     expect(other.kind).toBe('ok');
+    await rig.clock.advance(1000);
+    const back = await run(refs.createRef('claim/red-8', 'abc'), {}, { clock: rig.clock });
+    expect(back.kind).toBe('ok');
   });
 });

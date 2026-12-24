@@ -92,7 +92,7 @@ function makeRef(ports: LeasePorts, input: CreateInput, sha: string): Op<RefStep
   return op('lease-make-ref')(async (ctx) => {
     const { self, mem, now, decision } = input;
     const ref = jobRef(self.job);
-    const first = await ctx.use(tried(ports.tracker.createRef(ref, sha)));
+    const first = await ctx.use(tried(ports.tracker.createRef(ref, sha, 1)));
     if (!first.ok) {
       ports.log.event({
         slot: self.slot,
@@ -108,7 +108,7 @@ function makeRef(ports: LeasePorts, input: CreateInput, sha: string): Op<RefStep
     }
     if (decision.own !== undefined) {
       await ctx.use(tried(ports.tracker.deleteRef(ref)));
-      const again = await ctx.use(tried(ports.tracker.createRef(ref, sha)));
+      const again = await ctx.use(tried(ports.tracker.createRef(ref, sha, 1)));
       return again.ok && again.value === 'created' ? 'created' : standby(mem, now, 'ref-busy');
     }
     if (decision.newest === undefined && mem.refBusyAt === undefined) {

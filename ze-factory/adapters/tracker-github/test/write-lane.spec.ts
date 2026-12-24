@@ -239,4 +239,27 @@ describe('write lane: unit tests generated from this BDD description: Given one 
     expect(await step).toBe('go');
     expect(bench.entries.map((entry) => entry.name)).toStrictEqual(['one', 'edit', 'step']);
   });
+
+  it('[WLN-13] a write does not count what the earlier ones may create later: a comment behind a step waits for its turn only, and goes when the step or an earlier create gives up (valid, exceptional)', async () => {
+    for (const creates of [false, true]) {
+      const lane = writeLane({ gapMs: 1000, createsPerHour: 1 });
+      const bench = benchOf(lane);
+      await bench.enter('edit');
+      const cut = run(
+        timeout(
+          lane.enter({ creates, createsAfter: 1, maxWaitMs: LONG, stops: () => undefined }),
+          500,
+        ),
+        {},
+        { clock: bench.clock },
+      );
+      const comment = bench.enter('comment', { creates: true, maxWaitMs: 2000 });
+      await bench.clock.advance(0);
+      await bench.clock.advance(500);
+      expect((await cut).kind).toBe('failure');
+      await bench.clock.advance(1500);
+      expect(await comment).toBe('go');
+      expect(await bench.enter('next', { creates: true, maxWaitMs: 2000 })).toContain('refused');
+    }
+  });
 });
