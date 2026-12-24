@@ -537,6 +537,37 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     await driven.until(() => driven.end() !== undefined);
   });
 
+  it('[ADLP-12H] a drain for a newer runner has the same bound: the runs are stopped now, the reason stays self-update so that the supervisor starts the new code, and no cap event is logged (valid)', async () => {
+    const signals: StopSignal[] = [];
+    const reasons: string[] = [];
+    const parts = build(
+      {
+        ...capDrainSteps(signals),
+        capsReached: () => undefined,
+        selfUpdateDue: () =>
+          done({ kind: 'drain', by: undefined, reason: 'self-update', why: 'a newer runner' }),
+        endAll: (input) => {
+          reasons.push(input.reason);
+          return done({ exit: 75, endPosted: true, lines: ['ended'] });
+        },
+      },
+      sampleState({ slots: [running()] }),
+    );
+    const driven = drive(parts);
+    await driven.until(() => false, CAP_DRAIN_TICKS - 8);
+    expect(parts.steps.calls).not.toContain('stopNow');
+    expect(await driven.until(() => driven.end() !== undefined, 16)).toBe(true);
+    expect(signals.map((signal) => [signal.kind, signal.reason, signal.why])).toStrictEqual([
+      ['drain', 'self-update', 'a newer runner'],
+      ['now', 'self-update', 'the drain for the newer runner took longer than 60 minutes'],
+    ]);
+    expect(reasons).toStrictEqual(['self-update']);
+    expect(driven.end()).toMatchObject({ reason: 'self-update', exit: 75 });
+    expect(parts.log.events.filter((event) => event.event.endsWith('drain-timeout'))).toStrictEqual(
+      [{ event: 'self-update-drain-timeout', detail: { minutes: 60, runs: 1 } }],
+    );
+  });
+
   it('[ADLP-12F] the bound is the cap-drain limit of the limits file, and a cap drain with no live run ends by itself at once (valid)', async () => {
     const short = testDeps({
       steps: { ...quietSteps(), ...capDrainSteps([], 'running') },
