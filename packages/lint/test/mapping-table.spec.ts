@@ -7,7 +7,7 @@ import {
   guideUrl,
   lookup,
 } from '../src/mapping.ts';
-import type { RuleId } from '../src/mapping.ts';
+import type { RuleID } from '../src/mapping/entry-types.ts';
 
 const PR55_APIS: readonly string[] = [
   'Data.TaggedError',
@@ -65,7 +65,7 @@ const PR55_APIS: readonly string[] = [
   'Function.pipe',
 ];
 
-const RULE_IDS: ReadonlySet<RuleId> = new Set<RuleId>([
+const RULE_IDS: ReadonlySet<RuleID> = new Set<RuleID>([
   'migrate-imports',
   'migrate-pipe',
   'migrate-tagged-error',
