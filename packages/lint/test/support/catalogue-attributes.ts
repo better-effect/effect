@@ -68,7 +68,7 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'no-comments': {
     severity: 'error',
     needs: 'syntax',
-    fix: 'none',
+    fix: 'fix',
     engine: 'L1',
     status: 'built',
     presets: [],
