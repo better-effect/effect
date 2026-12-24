@@ -15,6 +15,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { addToObjectPattern } from '../kit/edits.ts';
 import type { Edit } from '../kit/edits.ts';
 import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
+import { isJavaScriptFile } from '../kit/javascript-file.ts';
 import { declarationEdits, reachesContextFail } from '../kit/op-spec.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -285,6 +286,7 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
         fn: NodeRecord,
         className: string,
       ): readonly Edit[] => {
+        if (isJavaScriptFile(context.filename)) return [];
         const declaration = tagged.has(className) ? classes.get(className) : undefined;
         if (declaration === undefined) return [];
         const callee = childOf(argument, 'callee');
