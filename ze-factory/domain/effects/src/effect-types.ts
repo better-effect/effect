@@ -88,6 +88,12 @@ export type EffectEnd =
 export type EffectOf<K extends ResultEffect['kind']> = ResultEffect & { readonly kind: K };
 export type { FailureClass };
 
+export interface Backed {
+  done: boolean;
+  proof?: OwnerProof | undefined;
+  verifiedAt?: number | undefined;
+}
+
 export interface WriteJob {
   readonly d: EffectDeps;
   readonly i: EffectInput;
@@ -99,4 +105,5 @@ export interface WriteJob {
   readonly prHead: string | undefined;
   readonly claimAt?: string | undefined;
   readonly signed?: readonly string[] | undefined;
+  readonly backed?: Backed | undefined;
 }

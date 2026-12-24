@@ -10,7 +10,7 @@ import {
 import type { TrackerError, FailureClass, RunRecord, WorkState } from '@better-effect/zf-model';
 import { freshComments } from '@better-effect/zf-ports';
 import type { ClaimRefsPort, IssueTrackerPort, OwnerProof } from '@better-effect/zf-ports';
-import type { EffectDeps } from './effect-types.ts';
+import type { Backed, EffectDeps, EffectInput } from './effect-types.ts';
 import { newestOf, parseMarker } from '@better-effect/zf-process-rules';
 import type { MarkerComment, ParsedMarker, Stage } from '@better-effect/zf-process-rules';
 
@@ -30,6 +30,11 @@ type OwnerDeps = Pick<EffectDeps, 'git' | 'budgets' | 'wait'> & {
   readonly standing?: EffectDeps['standing'];
   readonly tracker: IssueTrackerPort & ClaimRefsPort;
 };
+
+export function currentRun(d: Pick<EffectDeps, 'state'>, i: EffectInput): RunRecord {
+  const slot = d.state.get().slots.find((item) => item.slot === i.slot);
+  return slot?.run ?? i.run;
+}
 
 export function workStateOf(text: string): WorkState | undefined {
   return WORK_STATE_NAMES.find((name) => name === text);
@@ -64,11 +69,6 @@ export function readOwner(tracker: IssueTrackerPort, run: RunRecord): Op<OwnerRe
 function holdsRef(refs: readonly string[], ref: string): boolean {
   const full = ref.startsWith('refs/') ? ref : `refs/heads/${ref}`;
   return refs.some((each) => each === ref || each === full);
-}
-
-export interface Backed {
-  done: boolean;
-  proof?: OwnerProof | undefined;
 }
 
 function refBack(d: OwnerDeps, run: RunRecord): Op<void> {
@@ -116,6 +116,7 @@ export function ownershipGate(d: OwnerDeps, run: RunRecord, backed?: Backed): Op
       };
     }
     if (read.value.kind === 'lost') return { kind: 'lost', holderState: read.value.holderState };
+    if (backed !== undefined) backed.verifiedAt = at;
     if (read.value.kind === 'own') {
       const proof = before && isSound(d) ? { at, leaseEnd } : undefined;
       await ctx.use(backStep(d, run, backed, proof));

@@ -5,8 +5,13 @@ import { entryFor } from '@better-effect/zf-state';
 import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { changedApplied } from './effect-applied.ts';
-import { claimMarkersOf, ownerOf, ownershipGate, unknownCauseOf } from './effect-own.ts';
-import type { Backed } from './effect-own.ts';
+import {
+  claimMarkersOf,
+  currentRun,
+  ownerOf,
+  ownershipGate,
+  unknownCauseOf,
+} from './effect-own.ts';
 import { knownAfter, knownBefore, youngOf } from './effect-known.ts';
 import type { Gathered } from './effect-gather.ts';
 import { resolveEffects } from './effect-resolve.ts';
@@ -16,10 +21,10 @@ import type { ThreadRead } from './effect-thread.ts';
 import { upfront } from './effect-upfront.ts';
 import { isUnreadable, unreadableEnd } from './effect-unreadable.ts';
 import { headReceipt } from './effect-push-plan.ts';
-import { currentRun, gathered, landedEntry, oneEffect, precheck } from './effect-step.ts';
+import { gathered, landedEntry, oneEffect, precheck } from './effect-step.ts';
 import type { FirstRun, Step } from './effect-step.ts';
 import { needsFreshOwner, ownerProven } from './owner-proof.ts';
-import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
+import type { Backed, EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
 import type { ResultEffect, StateError, RunRecord } from '@better-effect/zf-model';
 
 export { readBack } from './effect-back.ts';
@@ -210,6 +215,7 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
         run,
         threads,
         known: knownBefore(known, effect),
+        backed,
       };
       if (effect.kind === 'push' && i.push?.kind === 'nothing-to-push') {
         await ctx.use(skipPush(step));

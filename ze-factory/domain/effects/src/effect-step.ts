@@ -22,7 +22,7 @@ import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { prepare } from './effect-prepare.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
-import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
+import type { Backed, EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
 import { pushProblem } from './effect-push-plan.ts';
@@ -43,11 +43,6 @@ export function isGuarded(effect: ResultEffect): boolean {
 }
 
 export type Stop = { readonly end: EffectEnd } | undefined;
-
-export function currentRun(d: EffectDeps, i: EffectInput): RunRecord {
-  const slot = d.state.get().slots.find((item) => item.slot === i.slot);
-  return slot?.run ?? i.run;
-}
 
 function record(
   d: EffectDeps,
@@ -143,6 +138,7 @@ export interface Step {
   readonly run: RunRecord;
   readonly threads?: ThreadRead | undefined;
   readonly known?: Gathered | undefined;
+  readonly backed?: Backed | undefined;
 }
 
 export interface Prechecked {
@@ -314,6 +310,10 @@ function writeStep(
     if (done.kind === 'lost') {
       return { kind: 'ownership-lost', index, holderState: done.holderState };
     }
+    if (done.kind === 'unowned') {
+      const cause = done.cause;
+      return { kind: 'failed-no-write', index, cause, retry: undefined, stop: undefined };
+    }
     if (done.kind === 'defect') return failedEnd(index, done.cause);
     if (done.kind === 'content-refused') return ctx.use(contentBlocked(s, done.why));
     if (done.kind === 'used-up') return ctx.use(usedUp(s, done));
@@ -353,6 +353,7 @@ function jobOf(
     prHead: g.snapshot.pull?.headSha,
     claimAt: claimAtOf(g, s.run),
     signed,
+    backed: s.backed,
   };
 }
 
