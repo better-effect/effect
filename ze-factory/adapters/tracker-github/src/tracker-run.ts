@@ -84,7 +84,7 @@ type Outcome =
       readonly text: string;
     };
 
-function outcomeOf(result: SettledResult, write: boolean, now: number): Outcome {
+function outcomeOf(result: SettledResult, write: boolean, now: number, headed?: number): Outcome {
   if (result.kind === 'failure') {
     const text = result.error.message;
     const found = {
@@ -100,7 +100,7 @@ function outcomeOf(result: SettledResult, write: boolean, now: number): Outcome 
   const found = {
     class: classOf(output, write),
     status: statusOf(text),
-    retryAfterMs: retryAfterMsOf(text, now),
+    retryAfterMs: headed ?? retryAfterMsOf(text, now),
   };
   return {
     kind: 'failed',
@@ -158,7 +158,10 @@ function outcomeAndRate(
   now: number,
 ): { readonly outcome: Outcome; readonly rate: GhRate | undefined } {
   if (answer.kind !== 'answer') return { outcome: answer, rate: undefined };
-  return { outcome: outcomeOf(ok(answer.output), write, now), rate: answer.rate };
+  return {
+    outcome: outcomeOf(ok(answer.output), write, now, answer.retryAfterMs),
+    rate: answer.rate,
+  };
 }
 
 function resetHint(rate: GhRate | undefined, now: number): number | undefined {
