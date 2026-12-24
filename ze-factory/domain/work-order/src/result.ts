@@ -14,6 +14,7 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import type { RunFolderPort } from '@better-effect/zf-ports';
+import { ACCEPTED_RESULT_FILE } from '@better-effect/zf-claims';
 import { blockedProblems } from './result-blocked.ts';
 import {
   RESULT_FILE_MAX,
@@ -291,7 +292,7 @@ function prefixProblems(result: ResultFile, ctx: ResultContext): readonly Result
       : [
           {
             path: `/effects/${String(index)}`,
-            message: `effect ${String(index)} is already done: keep effects 0..${String(ctx.done.length - 1)} unchanged`,
+            message: `effect ${String(index)} is already done: keep effects 0..${String(ctx.done.length - 1)} unchanged. The file \`${ACCEPTED_RESULT_FILE}\` in the run folder holds them`,
           },
         ],
   );

@@ -152,7 +152,7 @@ export function markersText(files: readonly string[]): string {
   const shown = files.slice(0, LISTED_FILES).map((file) => JSON.stringify(file));
   const more =
     files.length > LISTED_FILES ? ` and ${String(files.length - LISTED_FILES)} more` : '';
-  return `A merge is in progress in the worktree. These files still hold conflict markers: ${shown.join(', ')}${more}. Resolve each conflict by editing the file, and remove every marker line. Then send \`change\` again. The director concludes the merge commit only when no marker is left, and it pushes nothing before that.`;
+  return `A merge is in progress in the worktree. These files still hold conflict markers: ${shown.join(', ')}${more}. Resolve each conflict by editing the file, and remove every marker line. A line of exactly seven \`=\` counts as a marker: write a heading underline with another length. Then send \`change\` again, with \`base\` and no \`patch\`. The director concludes the merge commit only when no marker is left, and it pushes nothing before that.`;
 }
 
 function markedOf(d: MergeReads, path: string, files: readonly string[]): Op<readonly string[]> {
@@ -216,7 +216,7 @@ export function mergeNoteText(merge: BaseMerge): string {
     'In each file, a conflict is between the lines `<<<<<<<` and `>>>>>>>`. The part above `=======` is the side of your branch. The part below it is the side of main.',
     'Edit each file with your file tools so that it holds the right content. Remove every marker line.',
     'A file that one side deleted has no markers: keep it, or name it in `remove` of `change`.',
-    'Then send `change` with `base` and `message`. The agent-director checks that no marker is left, stages the files and concludes the merge commit.',
+    'Then send `change` with `base` and `message`, and with no `patch`: the agent-director refuses a patch over an open merge. The agent-director checks that no marker is left, stages the files and concludes the merge commit.',
     'Name each file that you resolved in the result.',
     '',
   ].join('\n');

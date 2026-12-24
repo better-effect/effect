@@ -75,6 +75,7 @@ export {
   inspectWork,
   holdsWork,
   remoteIssueBranches,
+  resumedAfterMerges,
 } from './leftover.ts';
 export { workIgnored } from './ignored.ts';
 export type { LeftoverScope, WorkRead } from './leftover.ts';

@@ -7,6 +7,7 @@ import {
   catchUpOf,
   makeWorktree,
   prepareWorktree,
+  resumedAfterMerges,
   worktreePlan,
 } from '@better-effect/zf-worktrees';
 import type { WorktreeFacts, WorktreeMade, WorktreePlan } from '@better-effect/zf-worktrees';
@@ -122,7 +123,16 @@ function caughtUpLate(
     const { path } = made.record;
     const caught = await ctx.use(catchUpOf(context.git, path, base));
     const head = await ctx.use(attempt(context.git.head(path)));
-    return { ...made, baseSha: head.kind === 'ok' ? head.value : made.baseSha, ...caught };
+    const resume =
+      plan.kind === 'reuse' && plan.resume !== undefined
+        ? await ctx.use(resumedAfterMerges(context.git, plan.resume))
+        : undefined;
+    return {
+      ...made,
+      baseSha: head.kind === 'ok' ? head.value : made.baseSha,
+      ...(resume === undefined ? {} : { note: resume.note, resumed: resume.text }),
+      ...caught,
+    };
   });
 }
 

@@ -103,7 +103,7 @@ function mergeHow(g: Gate, ask: MergeAsk): Op<MergeHow> {
       const why = started.error.message.slice(0, WHY_LIMIT);
       return { kind: 'fault', why: `git merge of ${theirs} could not start: ${why}` };
     }
-    const again = `Write the result again with \`change\` and the base ${head}: the agent-director then concludes the merge commit.`;
+    const again = `Write the result again with \`change\`, the base ${head} and no \`patch\`: the agent-director then concludes the merge commit.`;
     return {
       kind: 'said',
       text:

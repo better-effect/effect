@@ -26,8 +26,10 @@ import type { AdoptedStatus } from '@better-effect/zf-claims';
 import type { ResultEffect } from '@better-effect/zf-model';
 import { activateAdopted, dropAdopted } from '../src/adopted-finish.ts';
 import type { FinishRequest } from '../src/steps.ts';
-import { build, drive } from './support/drive.ts';
-import { done } from './support/quiet-steps.ts';
+import { TEXTS, build, drive } from './support/drive.ts';
+import { testDeps } from './support/context.ts';
+import { MERGE_MARK } from '@better-effect/zf-worktrees';
+import { done, quietSteps } from './support/quiet-steps.ts';
 import { MADE_FILE, madeOrderOf } from '../src/finish-made.ts';
 import { heldOf } from '../src/finish-common.ts';
 import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS, isDirectorSideCause } from '@better-effect/zf-model';
@@ -172,6 +174,12 @@ const RUN = { slot: SAMPLE_SLOT, runId: SAMPLE_RUN, runDir: SAMPLE_RUN_DIR, issu
 function doneLine(index: number, kind: string): string {
   const entry = { index, phase: 'done', kind, at: '2026-12-18T09:00:00Z', receipt: {} };
   return `${JSON.stringify(entry)}\n`;
+}
+
+function intentLine(index: number, kind: string): string {
+  const entry = { index, phase: 'intent', kind, at: '2026-12-18T09:00:00Z', receipt: {} };
+  return `${JSON.stringify(entry)}
+`;
 }
 
 async function staged(ledger: string, status: AdoptedStatus = 'confirmed'): Promise<FinishBench> {
@@ -347,7 +355,7 @@ describe('finish of an adopted result: unit tests generated from this BDD descri
       run(
         dropAdopted(
           { files: bench.files.runs, log: bench.log },
-          { ...RUN, state: 'plan', released: false, stale: [], ...patch },
+          { ...RUN, state: 'plan', released: false, merging: false, stale: [], ...patch },
         ),
       );
     const kept = await staged(doneLine(0, 'comment'));
@@ -381,6 +389,101 @@ describe('finish of an adopted result: unit tests generated from this BDD descri
     expect(clean.files.runFiles()[`${SAMPLE_RUN_DIR}/effects.jsonl`]).toBeUndefined();
     const claimed = await staged('', 'claimed');
     expect(await drop(claimed, {})).toStrictEqual({ kind: 'ok', value: { kind: 'not-adopted' } });
+  });
+
+  it('[MAD-15] [regression] a dropped adoption whose ledger holds an intent with no done line ends at once with adopted-result-refused and keeps the ledger, because the write may be on the tracker and a new session would post it a second time; a ledger with no line is removed (exceptional, boundary)', async () => {
+    const drop = async (bench: FinishBench) =>
+      run(
+        dropAdopted(
+          { files: bench.files.runs, log: bench.log },
+          { ...RUN, state: 'plan', released: false, merging: false, stale: [] },
+        ),
+      );
+    const open = await staged(intentLine(0, 'comment'));
+    await activated(open);
+    expect(await drop(open)).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'end', cause: 'adopted-result-refused' },
+    });
+    expect(open.files.runFiles()[`${SAMPLE_RUN_DIR}/effects.jsonl`]).toBe(intentLine(0, 'comment'));
+    const later = await staged(doneLine(0, 'comment') + intentLine(1, 'swap-state-label'));
+    await activated(later);
+    expect(await drop(later)).toMatchObject({ value: { kind: 'end' } });
+    const settled = await staged(intentLine(0, 'comment') + doneLine(0, 'comment'));
+    await activated(settled);
+    expect(await drop(settled)).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'session', effectsDone: 1 },
+    });
+    const empty = await staged('');
+    await activated(empty);
+    expect(await drop(empty)).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'session', effectsDone: 0 },
+    });
+    expect(empty.files.runFiles()[`${SAMPLE_RUN_DIR}/effects.jsonl`]).toBeUndefined();
+  });
+
+  it('[MAD-16] [regression] an adopted finish that asks for a follow-up while a merge is open in the worktree ends the run with adopted-result-refused: no order goes out without the files of the merge, and the follow-up of the gate is not removed (exceptional)', async () => {
+    const requests: FinishRequest[] = [];
+    const tree = '/main/.worktrees/green-12';
+    const worktree = {
+      path: tree,
+      name: 'green-12',
+      branch: 'issue-12',
+      detached: false,
+      scratch: false,
+      madeByThisRun: false,
+    };
+    const parts = testDeps({
+      steps: {
+        ...quietSteps(),
+        finishRun: (request) => {
+          requests.push(request);
+          if (requests.length > 1) return done({ kind: 'wait' as const, why: 'test' });
+          return done({
+            kind: 'follow-up' as const,
+            followUp: {
+              kind: 'gate' as const,
+              runId: SAMPLE_RUN,
+              round: 1,
+              file: `${SAMPLE_RUN_DIR}/work-order-1.md`,
+            },
+          });
+        },
+      },
+      texts: TEXTS,
+      state: sampleState({
+        slots: [sampleSlot({ phase: 'claimed', run: sampleRun({ state: 'green', worktree }) })],
+      }),
+      git: { operations: { [tree]: MERGE_MARK } },
+    });
+    const { runs } = parts.deps.files;
+    const record = {
+      from: EARLIER,
+      generation: 1,
+      head: null,
+      status: 'confirmed' as const,
+      bodies: [],
+    };
+    await run(runs.write(SAMPLE_RUN_DIR, ADOPTED_RESULT_FILE, '{}'));
+    await run(runs.write(SAMPLE_RUN_DIR, ADOPTED_LEDGER_FILE, ''));
+    await run(runs.write(SAMPLE_RUN_DIR, 'work-order-1.md', 'the files of the merge'));
+    await run(runs.write(SAMPLE_RUN_DIR, ADOPTED_FILE, adoptedText(record)));
+    const driven = drive(parts);
+    expect(await driven.until(() => requests.length > 1)).toBe(true);
+    expect(requests[1]).toMatchObject({
+      from: 'release',
+      outcome: 'failed',
+      cause: 'adopted-result-refused',
+    });
+    expect(parts.steps.calls).not.toContain('sendOrder');
+    expect(parts.steps.calls).not.toContain('sendFollowUp');
+    const kept = await run(runs.readSafe(SAMPLE_RUN_DIR, 'work-order-1.md', 1000));
+    expect(kept).toMatchObject({ kind: 'ok', value: { kind: 'text' } });
+    parts.signals.send('SIGINT');
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
   });
 
   it('[MAD-14] [regression] the run-ended event of a run that adopted a result names the earlier run in adoptedFrom, and a run with no adoption has no such field (valid, invalid)', async () => {

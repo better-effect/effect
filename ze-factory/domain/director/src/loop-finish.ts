@@ -18,6 +18,7 @@ import type { SendOutcome } from '@better-effect/zf-sessions';
 import { ownershipNow, ownershipOf } from './loop-owner.ts';
 import type { FinishRequest, FinishResult, OrderOutcome } from './steps.ts';
 import { activateAdopted, dropAdopted } from './adopted-finish.ts';
+import { openMergeOf } from '@better-effect/zf-worktrees';
 
 const MAX_CAUSE = 120;
 
@@ -210,6 +211,8 @@ function sessionInstead(
     const run = recordOf(context, slot)?.run;
     if (run?.promptSentAt !== null) return false;
     const { files, log } = context.deps;
+    const tree = run.worktree?.path;
+    const merge = tree === undefined ? undefined : await task.use(openMergeOf(context.git, tree));
     const dropped = await task.use(
       dropAdopted(
         { files: files.runs, log },
@@ -220,6 +223,7 @@ function sessionInstead(
           issue: run.issue,
           state: run.state,
           released: run.finish.released,
+          merging: merge !== undefined,
           stale: staleOf(result),
         },
       ),

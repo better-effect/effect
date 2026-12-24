@@ -1429,4 +1429,31 @@ describe('the head check of an adopted result: unit tests generated from this BD
     expect(methods.indexOf('commitStaged')).toBeGreaterThan(methods.indexOf('status'));
     expect(b.log.events.map((event) => event.event)).toContain('catch-up-merged');
   });
+
+  it('[ADWO-126] [regression] when the late catch-up of a reused worktree makes a merge commit, the input file of the earlier work names the head after the merge and not the head before it (exceptional)', async () => {
+    const before = 'c'.repeat(40);
+    const after = 'd'.repeat(40);
+    const heads: Record<string, string> = { [LEFTOVER]: before };
+    const b = bed({
+      state: 'red',
+      git: { ...leftoverGit({ mark: LEFTOVER_RUN, commits: 1 }), heads, mergeLeaves: 'MERGE_HEAD' },
+    });
+    const git: Bed['git'] = {
+      ...b.git,
+      commitStaged: (cwd, message) => {
+        heads[LEFTOVER] = after;
+        return b.git.commitStaged(cwd, message);
+      },
+    };
+    b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    await run(b.files.writeText(ADOPTED, adoptedText(waitingRecord('e'.repeat(40)))));
+    b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    const out = valueOf(await run(prepareOrder({ ...b.context, git }, b.claimed)));
+    expect(out.kind).toBe('ordered');
+    expect(METHODS(b)).toContain('commitStaged');
+    const input = b.files.texts.get(INPUT_FILE) ?? '';
+    expect(input).toContain(`- Head: \`${after}\``);
+    expect(input).not.toContain(before);
+    expect(out.kind === 'ordered' ? out.note : '').toContain(`head ${after}`);
+  });
 });

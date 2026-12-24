@@ -132,7 +132,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       gate: 'remote-moved',
       findings: [
         {
-          what: `The branch issue-3570 moved on the remote by 2 commits since your head ${FAKE_SHA.slice(0, 7)}. 1 of them are commits of other people: deadbee. Keep their work. The agent-director merged origin/issue-3570 into your worktree and did not commit it. You run no git command. Write the result again with \`change\` and the base ${FAKE_SHA}: the agent-director then concludes the merge commit.`,
+          what: `The branch issue-3570 moved on the remote by 2 commits since your head ${FAKE_SHA.slice(0, 7)}. 1 of them are commits of other people: deadbee. Keep their work. The agent-director merged origin/issue-3570 into your worktree and did not commit it. You run no git command. Write the result again with \`change\`, the base ${FAKE_SHA} and no \`patch\`: the agent-director then concludes the merge commit.`,
           logs: [],
           exit: undefined,
         },
@@ -158,7 +158,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       gate: 'remote-moved',
       findings: [
         {
-          what: `The branch issue-3570 moved on the remote by 1 commit since your head ${FAKE_SHA.slice(0, 7)}. The merge conflicts in: a.ts, b.ts. The agent-director started the merge of origin/issue-3570 in your worktree and left each conflict as markers in these files. You run no git command. Resolve each file by editing it, and remove every marker line. Write the result again with \`change\` and the base ${FAKE_SHA}: the agent-director then concludes the merge commit.`,
+          what: `The branch issue-3570 moved on the remote by 1 commit since your head ${FAKE_SHA.slice(0, 7)}. The merge conflicts in: a.ts, b.ts. The agent-director started the merge of origin/issue-3570 in your worktree and left each conflict as markers in these files. You run no git command. Resolve each file by editing it, and remove every marker line. Write the result again with \`change\`, the base ${FAKE_SHA} and no \`patch\`: the agent-director then concludes the merge commit.`,
           logs: [],
           exit: undefined,
         },

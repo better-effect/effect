@@ -167,6 +167,10 @@ describe('merge of the base into a worktree: unit tests generated from this BDD 
     expect(staged).toStrictEqual({ kind: 'markers', text: markersText(['b.ts', 'c.ts']) });
     expect(markersText(['b.ts'])).toContain('These files still hold conflict markers: "b.ts".');
     expect(markersText(['b.ts'])).toContain('it pushes nothing before that');
+    expect(markersText(['b.ts'])).toContain(
+      'A line of exactly seven `=` counts as a marker: write a heading underline with another length.',
+    );
+    expect(markersText(['b.ts'])).toContain('with `base` and no `patch`');
     expect(git.calls.map((call) => call.method)).not.toContain('stagePaths');
   });
 

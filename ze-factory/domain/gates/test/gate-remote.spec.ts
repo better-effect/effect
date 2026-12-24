@@ -93,7 +93,7 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
       gate: 'main-merge',
       findings: [
         {
-          what: `Your branch conflicts with main. The merge conflicts in: a.ts, b.ts. The agent-director started the merge of origin/main in your worktree and left each conflict as markers in these files. You run no git command. Resolve each file by editing it, and remove every marker line. Write the result again with \`change\` and the base ${FAKE_SHA}: the agent-director then concludes the merge commit.`,
+          what: `Your branch conflicts with main. The merge conflicts in: a.ts, b.ts. The agent-director started the merge of origin/main in your worktree and left each conflict as markers in these files. You run no git command. Resolve each file by editing it, and remove every marker line. Write the result again with \`change\`, the base ${FAKE_SHA} and no \`patch\`: the agent-director then concludes the merge commit.`,
           logs: [],
           exit: undefined,
         },

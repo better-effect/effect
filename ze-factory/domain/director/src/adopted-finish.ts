@@ -59,9 +59,27 @@ function stagedOf(files: RunFolderPort, runDir: string): Op<Staged | undefined, 
   });
 }
 
+interface LedgerFacts {
+  readonly entries: number;
+  readonly done: number;
+  readonly open: number;
+}
+
+function ledgerFacts(ledger: string): LedgerFacts {
+  const entries = ledgerOf(ledger);
+  const done = new Set(
+    entries.filter((entry) => entry.phase === 'done').map((entry) => entry.index),
+  );
+  const open = new Set(
+    entries
+      .filter((entry) => entry.phase === 'intent' && !done.has(entry.index))
+      .map((entry) => entry.index),
+  );
+  return { entries: entries.length, done: done.size, open: open.size };
+}
+
 function doneCount(ledger: string): number {
-  const done = ledgerOf(ledger).filter((entry) => entry.phase === 'done');
-  return new Set(done.map((entry) => entry.index)).size;
+  return ledgerFacts(ledger).done;
 }
 
 export function activateAdopted(ports: AdoptedPorts, run: Run): Op<boolean, StateError> {
@@ -95,6 +113,7 @@ const CODE_STATES: readonly string[] = Object.freeze(['red', 'green']);
 export interface DropRun extends Run {
   readonly state: string;
   readonly released: boolean;
+  readonly merging: boolean;
   readonly stale: readonly string[];
 }
 
@@ -122,13 +141,17 @@ export function dropAdopted(ports: AdoptedPorts, run: DropRun): Op<Dropped, Stat
       event: 'result-not-adopted',
       detail: { issue: run.issue, from: record.from, reason: NEEDS_SESSION },
     });
-    const done = doneCount((await ctx.use(textOf(files, run.runDir, LEDGER_FILE))) ?? '');
+    const ledger = ledgerFacts((await ctx.use(textOf(files, run.runDir, LEDGER_FILE))) ?? '');
     await ctx.use(removed(files, run, [ACCEPTED_FACTS_FILE]));
-    if (run.released || (done > 0 && CODE_STATES.includes(run.state))) {
+    const { done } = ledger;
+    const unsafe = run.released || run.merging || ledger.open > 0;
+    if (unsafe || (done > 0 && CODE_STATES.includes(run.state))) {
       return { kind: 'end', cause: ADOPTION_REFUSED_CAUSE };
     }
     await ctx.use(removed(files, run, [RUN_FILES.result, ...run.stale]));
-    if (done === 0) await ctx.use(removed(files, run, [LEDGER_FILE, ACCEPTED_RESULT_FILE]));
+    if (ledger.entries === 0) {
+      await ctx.use(removed(files, run, [LEDGER_FILE, ACCEPTED_RESULT_FILE]));
+    }
     return { kind: 'session', effectsDone: done };
   });
 }
