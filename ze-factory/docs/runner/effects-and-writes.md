@@ -82,11 +82,21 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 - The director wraps its tracker port once (`shareTracker` in `ze-factory/domain/director/src/tracker-share.ts`). The wrapper keeps the answers of `issue`, `comments`, `dependencies`, `pull`, `pullComments` and `pullLabels`, keyed by the request.
 - A reader that can use an answer of this tick asks through the shared view (`sharedOf(port)`). Two readers of the same request in one tick cause one call. A read that is still in flight is joined.
-- The shared readers are the snapshot of a pick line, the snapshot of a work order with its linked issues and its input requests, and the gather of the effects.
+- The shared readers are the snapshot of a pick line, the snapshot of a work order with its linked issues and its input requests, the gather of the effects, and the read of the markers by the recovery at start.
 - Each other read uses the plain view. It always calls the tracker, and its answer refreshes the shared entry. So the ownership gate, the beat, the claim, the release and every read-back never take a kept answer.
 - A write through the wrapper drops the entries of its item when the write ends, also when it fails. The item is the number of the issue or the pull. An edit or a delete of a comment drops the item of that comment. A comment that the wrapper has not seen drops all entries. A create or a delete of a claim ref drops the item that the ref names. A write with no number, such as a new issue or a commit status, drops all entries.
 - A read that was in flight when a write ended is not used after the write.
 - Each tick starts with an empty share. An entry is also used only for `ghBudget.shareMs` (15 seconds) after its call started. A failed read is not kept. `shareMs: 0` turns the share off.
+
+## Tracker budget: the held snapshot
+
+- The items that the slots hold are read in one GraphQL query: one alias per item, with the issue, its labels, its assignees and its last 100 comments (`heldReader` in `ze-factory/adapters/tracker-github/src/held-items.ts`). The loop asks for it at the start of a tick, and once before the recovery at start (`refreshHeld` in `ze-factory/domain/director/src/tracker-share.ts`).
+- The query runs at most every `ghBudget.heldEveryMs` (60 seconds), less one share time, so a snapshot is never older than `heldEveryMs` when it is used. A failed query waits a whole interval. `heldEveryMs: 0` turns it off.
+- GitHub counts the cost of a query by its connections, not by its rows: 21 items ask for about 64 connections, so one query costs 1 point. At 60 seconds that is about 60 points an hour of the separate GraphQL budget. Even when each requested row counted, 21 items with 100 comments, 50 labels and 20 assignees would cost about 36 points, so at most about 2,200 points an hour; the measured `graphql` count of the `gh-calls` event shows the real number of queries.
+- The snapshot answers `issue(n)` and `comments(n)` of the held view (`heldOf(port)`) up to `heldEveryMs` old, and of the shared view up to `ghBudget.shareMs` old. The plain view never takes it. So the ownership gate, the claim, the release and every read-back still read the tracker.
+- An item with more than 100 comments gets no comment list from the snapshot: its comments come from REST, so an older claim marker is never lost. A failed query keeps no snapshot: the reads go to REST.
+- A write to an item drops its snapshot, like any shared entry. A write that ends while the query is in flight keeps its item out of that snapshot.
+- The beat reads the markers through the held view (`docs/runner/claims.md`, the section "Runs: the run id and the beat"). The node id of each comment of the snapshot is kept. An edit of a comment whose node id is known goes through the GraphQL mutation `updateIssueComment`. When the mutation fails or its answer has no comment, the edit goes through REST. The edit is the same text, so a second edit changes nothing.
 
 ## Tracker budget: pacing
 

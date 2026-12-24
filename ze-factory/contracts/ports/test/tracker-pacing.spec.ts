@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { mayOf, sharedOf } from '../src/index.ts';
+import { heldOf, mayOf, sharedOf } from '../src/index.ts';
 
 interface Reads {
   readonly issue: () => string;
@@ -70,5 +70,28 @@ describe('the shared view of a tracker port: unit tests generated from this BDD 
       shared: reads('shared'),
     };
     expect(sharedOf(port).comments()).toBe('shared-comments');
+  });
+});
+
+describe('the held view of a tracker port: unit tests generated from this BDD description: Given a port that may carry a held view next to its shared view, its may view and its held read, When the beat asks for the held view, Then it gets the view when the view has every method of the port, and the port itself when there is no view or the view lacks a method', () => {
+  it('[SHR-17] a port with a full held view gives it, and the held read does not count as a missing method (valid)', () => {
+    const port = {
+      ...reads('must'),
+      shared: reads('shared'),
+      held: reads('held'),
+      heldItems: () => 'snapshot',
+    };
+    expect(heldOf(port).comments()).toBe('held-comments');
+    expect(sharedOf(port).comments()).toBe('shared-comments');
+  });
+
+  it('[SHR-18] a port with no held view gives the port itself (invalid)', () => {
+    const port = { ...reads('must'), shared: reads('shared') };
+    expect(heldOf(port)).toBe(port);
+  });
+
+  it('[SHR-19] a held view that is no object gives the port itself (exceptional)', () => {
+    const port = { ...reads('must'), held: undefined };
+    expect(heldOf(port)).toBe(port);
   });
 });

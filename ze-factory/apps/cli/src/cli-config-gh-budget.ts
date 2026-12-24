@@ -15,6 +15,7 @@ function sectionOf(source: Record<string, unknown>, problems: string[]): GhBudge
     cacheEntries: whole('cacheEntries', 0),
     reservePercent: whole('reservePercent', 0),
     shareMs: whole('shareMs', 0),
+    heldEveryMs: whole('heldEveryMs', 0),
   };
 }
 
