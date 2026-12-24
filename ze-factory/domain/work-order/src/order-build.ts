@@ -42,6 +42,7 @@ import type {
 } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { OrderTuning } from './order-tuning.ts';
+import { orderTreeOf } from './tree-facts.ts';
 import type { MadeTree } from './tree-facts.ts';
 import { orderKindOf, orderRulesOf } from './order-rules.ts';
 import type { Op } from '@better-effect/kernel';
@@ -157,16 +158,7 @@ export function orderOf(parts: OrderParts): WorkOrder {
       pull === undefined
         ? null
         : { number: pull.number, branch: pull.branch, headSha: pull.headSha, draft: pull.draft },
-    worktree:
-      worktree === undefined
-        ? null
-        : {
-            path: worktree.record.path,
-            branch: worktree.record.branch,
-            detached: worktree.record.detached,
-            baseSha: worktree.baseSha,
-            ...((worktree.behindMain ?? 0) > 0 ? { behindMain: worktree.behindMain } : {}),
-          },
+    worktree: orderTreeOf(worktree),
     runDir: claimed.runDir,
     resultFile: `${claimed.runDir}/${RUN_FILES.result}`,
     resultSchema: `${claimed.runDir}/${RUN_FILES.schema}`,

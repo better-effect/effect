@@ -1,0 +1,83 @@
+import { describe, expect, it } from '@rstest/core';
+import { panic, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { fakeGit } from '@better-effect/zf-testkit';
+import type { FakeGit } from '@better-effect/zf-testkit';
+import { mergeCleanMain } from '../src/main-merge.ts';
+import type { MergedMain } from '../src/main-merge.ts';
+import { catchUpOf } from '../src/worktree.ts';
+
+const PATH = '/main/.worktrees/green-12';
+const BASE = 'origin/main';
+const HEAD = 'a'.repeat(40);
+const MERGED = 'b'.repeat(40);
+const INPUT = Object.freeze({ path: PATH, base: BASE, behind: 3 });
+
+async function valueOf<A>(operation: Op<A, unknown>): Promise<A> {
+  const result = await run(operation);
+  return result.kind === 'ok' ? result.value : panic(new Error(`ended as ${result.kind}`));
+}
+
+function gitOf(over: Parameters<typeof fakeGit>[0] = {}): FakeGit {
+  return fakeGit({
+    head: HEAD,
+    mergedCommits: { [`${HEAD}|${BASE}`]: { sha: MERGED, conflicts: [] } },
+    ...over,
+  });
+}
+
+async function merged(git: FakeGit, behind = 3): Promise<MergedMain | undefined> {
+  return valueOf(mergeCleanMain(git, { ...INPUT, behind }));
+}
+
+function methods(git: FakeGit): readonly string[] {
+  return git.calls.map((call) => call.method);
+}
+
+describe('clean merge of main: unit tests generated from this BDD description: Given a worktree with commits of its own that is behind main, When the runner catches it up, Then a merge with no conflict is made as a commit and the worktree moves to it by fast-forward, and a conflict, a changed file, an operation in progress or a failed git call leaves the worktree as it is', () => {
+  it('[ADMM-01] a clean merge is committed and the worktree moves to the merge commit (valid)', async () => {
+    const git = gitOf();
+    expect(await merged(git)).toStrictEqual({ sha: MERGED, commits: 3 });
+    expect(git.calls.at(-1)).toMatchObject({ method: 'merge', args: [PATH, MERGED, 'ff-only'] });
+  });
+
+  it('[ADMM-02] a merge with a conflict moves nothing: the conflict stays with the session (invalid)', async () => {
+    const git = gitOf({
+      mergedCommits: { [`${HEAD}|${BASE}`]: { sha: MERGED, conflicts: ['a.ts'] } },
+    });
+    expect(await merged(git)).toBeUndefined();
+    expect(methods(git)).not.toContain('merge');
+  });
+
+  it('[ADMM-03] a changed file or an operation in progress stops the merge before any commit is made (invalid)', async () => {
+    for (const git of [gitOf({ status: [' M a.ts'] }), gitOf({ operation: 'merge' })]) {
+      expect(await merged(git)).toBeUndefined();
+      expect(methods(git)).not.toContain('mergedCommit');
+    }
+  });
+
+  it('[ADMM-04] a worktree that is not behind, or whose distance is unknown, is not read at all (invalid)', async () => {
+    const git = gitOf();
+    expect(await merged(git, 0)).toBeUndefined();
+    expect(await valueOf(mergeCleanMain(git, { ...INPUT, behind: undefined }))).toBeUndefined();
+    expect(git.calls).toStrictEqual([]);
+  });
+
+  it('[ADMM-05] each git call that fails leaves the worktree as it is (exceptional)', async () => {
+    for (const method of ['status', 'operationIn', 'head', 'mergedCommit', 'merge'] as const) {
+      const git = gitOf();
+      git.failNext(method, 'fatal: broken');
+      expect(await merged(git)).toBeUndefined();
+    }
+  });
+
+  it('[ADMM-06] a refused fast-forward with a clean merge gives behind 0, no refusal and the merge commit (valid)', async () => {
+    const git = gitOf({ commits: 4 });
+    git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    expect(await valueOf(catchUpOf(git, PATH, BASE))).toStrictEqual({
+      behindMain: 0,
+      catchUpRefused: undefined,
+      mergedMain: { sha: MERGED, commits: 4 },
+    });
+  });
+});

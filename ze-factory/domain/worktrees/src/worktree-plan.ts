@@ -6,6 +6,7 @@ import type {
   WorkState,
   WorktreeRecord,
 } from '@better-effect/zf-model';
+import type { MergedMain } from './main-merge.ts';
 import type { ResumeFacts } from './leftover-text.ts';
 import type { StandingOf } from './standing.ts';
 import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
@@ -86,6 +87,7 @@ export type WorktreeMade =
       readonly resumed?: string;
       readonly behindMain: number | undefined;
       readonly catchUpRefused: string | undefined;
+      readonly mergedMain?: MergedMain;
     }
   | {
       readonly kind: 'failed';

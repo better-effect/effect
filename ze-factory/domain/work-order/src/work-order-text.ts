@@ -2,6 +2,7 @@ import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
+import { mergedMainLines } from './merged-main-text.ts';
 import { BODY_MAX } from './result-files.ts';
 import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
 import { PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
@@ -131,6 +132,7 @@ function whereLines(order: WorkOrder): readonly string[] {
     lines.push(
       `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. It is installed and built, and its hooks are installed.`,
       ...behindLines(order),
+      ...mergedMainLines(order),
       ...resumedLines(order),
       ...prepareFaultLines(order),
     );

@@ -1,0 +1,103 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { panic, run } from '@better-effect/kernel';
+import { gitPort } from '@better-effect/zf-git';
+import { execOf } from '@better-effect/zf-host-node';
+import { catchUpOf } from '@better-effect/zf-worktrees';
+import type { CaughtUp } from '@better-effect/zf-worktrees';
+
+const ENVIRONMENT = Object.freeze({
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.test',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.test',
+});
+const CASE_MS = 180_000;
+
+function sh(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: ENVIRONMENT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
+
+function commitFile(cwd: string, file: string, text: string): string {
+  writeFileSync(path.join(cwd, file), text);
+  sh(cwd, 'add', file);
+  sh(cwd, 'commit', '-q', '-m', file);
+  return sh(cwd, 'rev-parse', 'HEAD');
+}
+
+interface World {
+  readonly main: string;
+  readonly tree: string;
+  readonly own: string;
+}
+
+function world(root: string, onMain: { readonly file: string; readonly text: string }): World {
+  const main = path.join(root, 'main');
+  const tree = path.join(root, 'green-1');
+  sh(root, 'init', '-q', '-b', 'main', main);
+  commitFile(main, 'a.ts', 'a\n');
+  sh(main, 'worktree', 'add', '-q', '-b', 'issue-1', tree);
+  const own = commitFile(tree, 'a.ts', 'own\n');
+  commitFile(main, onMain.file, onMain.text);
+  sh(main, 'update-ref', 'refs/remotes/origin/main', 'main');
+  return { main, tree, own };
+}
+
+async function caughtUp(w: World): Promise<CaughtUp> {
+  const git = gitPort({ mainClone: w.main, exec: execOf(ENVIRONMENT) });
+  const result = await run(catchUpOf(git, w.tree, 'origin/main'));
+  return result.kind === 'ok' ? result.value : panic(new Error(`ended as ${result.kind}`));
+}
+
+describe('the clean merge of main on a real repository: unit tests generated from this BDD description: Given a worktree with a commit of its own and a newer main, When the runner catches it up through the real git port, Then a clean merge moves the branch to a merge commit with both parents (MMR-01), and a conflict leaves the head, the index and the files as they were (MMR-02)', () => {
+  let root = '';
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(path.join(tmpdir(), 'zf-main-merge-')));
+  });
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it(
+    '[MMR-01] a clean merge moves the branch to a commit whose parents are the own head and main (valid)',
+    async () => {
+      const w = world(root, { file: 'b.ts', text: 'b\n' });
+      const caught = await caughtUp(w);
+      const head = sh(w.tree, 'rev-parse', 'issue-1');
+      expect(caught).toStrictEqual({
+        behindMain: 0,
+        catchUpRefused: undefined,
+        mergedMain: { sha: head, commits: 1 },
+      });
+      expect(sh(w.tree, 'rev-parse', 'HEAD^1', 'HEAD^2').split('\n')).toStrictEqual([
+        w.own,
+        sh(w.main, 'rev-parse', 'main'),
+      ]);
+      expect(sh(w.tree, 'status', '--porcelain')).toBe('');
+      expect(sh(w.tree, 'ls-files')).toBe('a.ts\nb.ts');
+    },
+    CASE_MS,
+  );
+
+  it(
+    '[MMR-02] a conflict changes nothing in the worktree and stays with the session (invalid)',
+    async () => {
+      const w = world(root, { file: 'a.ts', text: 'main\n' });
+      expect(await caughtUp(w)).toStrictEqual({ behindMain: 1, catchUpRefused: 'origin/main' });
+      expect(sh(w.tree, 'rev-parse', 'HEAD')).toBe(w.own);
+      expect(sh(w.tree, 'status', '--porcelain')).toBe('');
+    },
+    CASE_MS,
+  );
+});
