@@ -138,10 +138,18 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 - GitHub counts the budgets per login. Two runners with one login share 5,000 REST calls an hour, and neither sees the calls of the other. Give each runner its own login with the key `github` of the config.
 - `github.tokenEnv` is the name of an environment variable that holds the token. The name can be the same on each machine, and the value differs. The start reads the variable once, keeps the token in memory and deletes the variable from its own environment, so no worker session and no gate gets it.
-- `github.user` and `github.host` name a login that gh knows on this machine. The runner reads its token with `gh auth token --hostname <host> --user <user>`. The default host is `github.com`. After an answer with HTTP 401 the runner reads the token again. `tokenEnv` together with `user` or `host` is a config error.
+- `github.user` and `github.host` name a login that gh knows on this machine. The runner reads its token with `gh auth token --hostname <host> --user <user>`. The host is `github.com`, and each other host is a config error: every call of the runner goes to github.com, so the token of another host would go to the wrong place. After an answer with HTTP 401 the runner reads the token again. `tokenEnv` together with `user` or `host` is a config error.
 - The runner passes the token to gh in the variable `GH_TOKEN` of that one process, never in its arguments. The tracker, the pick board, the read of the default branch and the gates that need a token use the same login. git keeps its own credentials.
 - A named login with no token fails as `credentials-lost`. The runner does not fall back to the shared login. The text of a failed gh call is masked: the token and each text with the shape of a GitHub token become `***`. The code is `ze-factory/adapters/tracker-github/src/gh-login.ts`.
 - The login is part of the agent id and of the trusted authors. Each runner must see the other login as a collaborator, or in `trustedLogins`. Change the login only when the runner holds no claim.
+
+## Tracker budget: the client in the process
+
+- The config key `github.client` is `gh` when it is absent: each call of the tracker is one gh process. With `http`, the runner sends the reads itself with the `fetch` of node, which keeps its connections open (`httpExec` in `ze-factory/adapters/tracker-github/src/http-exec.ts`).
+- The client stands behind the same port as gh. It takes the arguments of the gh call and gives the output that gh would give, so the count, the ETag memory, the pause, the pacing and the decoding do not change.
+- These calls go over HTTP: a `gh api` read with no filter, with a path filter (`.head.sha`), with a row filter (`.[]`) or with the filter of the blockers, also with pages, and a GraphQL query with no filter or a path filter. Every write, every GraphQL mutation, each other filter and each other gh command (`gh issue`, `gh pr`, `gh run`) go to gh.
+- gh is also the fallback: when no answer came, when the answer is a redirect or HTTP 401, when the filter does not fit the body, or when no token was read. After an HTTP 401 the client reads the token again for the next call. A call that reaches its time limit ends as a timeout and is not sent again by the client.
+- The client reads the token once and keeps it in memory. It is only in the header of a request to `https://api.github.com`. A next page on another host is not followed.
 
 ## Outage breaker: a sample of a beat
 

@@ -85,6 +85,14 @@ describe('the GitHub login of a runner: unit tests generated from this BDD descr
     }
   });
 
+  it('[GHL-09] the client in the process is on only when the config names it, and it names no login (valid, invalid)', async () => {
+    expect(rigOf(undefined).login.inProcess()).toBe(false);
+    expect(rigOf({ client: 'gh' }).login.inProcess()).toBe(false);
+    const rig = rigOf({ client: 'http' });
+    expect([rig.login.inProcess(), rig.login.named()]).toStrictEqual([true, false]);
+    expect(await tokenOf(rig)).toBe('shared');
+  });
+
   it('[GHL-04] another program never gets the token (invalid)', async () => {
     const rig = rigOf({ tokenEnv: 'RUNNER_TOKEN' }, { RUNNER_TOKEN: OWN });
     await ghOf(rig, 'git');

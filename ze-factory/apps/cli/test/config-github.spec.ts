@@ -26,15 +26,18 @@ describe('config key github: unit tests generated from this BDD description: Giv
     const named = { host: 'github.com', user: 'octo-bot' };
     expect(githubOf(named)).toStrictEqual(named);
     expect(githubOf({})).toStrictEqual({});
+    for (const client of ['gh', 'http']) expect(githubOf({ client })).toStrictEqual({ client });
   });
 
   it('[AD-CGH-03] an odd value, both sources or an unknown key names the key (invalid)', () => {
     const bad: readonly [Record<string, unknown>, string][] = [
       [{ host: 'https://github.com' }, 'github.host'],
+      [{ host: 'acme.ghe.com', user: 'octo' }, 'github.host'],
       [{ user: '-octo' }, 'github.user'],
       [{ tokenEnv: 7 }, 'github.tokenEnv'],
       [{ tokenEnv: 'A', user: 'octo' }, 'github.tokenEnv'],
       [{ token: 'x' }, 'github'],
+      [{ client: 'curl' }, 'github.client'],
     ];
     for (const [block, name] of bad) {
       expect(messageOf(block)).toBe(`the config file has no valid ${name}`);

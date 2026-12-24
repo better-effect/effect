@@ -21,6 +21,7 @@ export interface GhLoginInput {
 export interface GhLogin {
   readonly use: (config: GithubConfig | undefined) => void;
   readonly named: () => boolean;
+  readonly inProcess: () => boolean;
   readonly token: () => Op<string, TrackerError>;
   readonly wrap: (inner: Exec) => Exec;
 }
@@ -103,6 +104,7 @@ export function ghLogin(input: GhLoginInput): GhLogin {
   const fallback = input.fallback ?? ghAuthToken(input.env);
   let source: GithubConfig | undefined;
   let kept = '';
+  let http = false;
   const token = (): Op<string, TrackerError> =>
     op<{ errors: TrackerError }>('gh-login')(async (ctx) => {
       if (source === undefined) return ctx.use(fallback());
@@ -113,6 +115,7 @@ export function ghLogin(input: GhLoginInput): GhLogin {
     });
   return {
     use: (config) => {
+      http = config?.client === 'http';
       const next = sourceOf(config);
       const variable = next?.tokenEnv;
       if (variable !== undefined && variable === source?.tokenEnv) return;
@@ -121,6 +124,7 @@ export function ghLogin(input: GhLoginInput): GhLogin {
       if (variable !== undefined) input.forget(variable);
     },
     named: () => source !== undefined,
+    inProcess: () => http,
     token,
     wrap: (inner) => (call) => {
       if (source === undefined || call.command !== 'gh') return inner(call);

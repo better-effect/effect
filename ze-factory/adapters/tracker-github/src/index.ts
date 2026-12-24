@@ -11,5 +11,6 @@ export { githubIssues } from './github-issues.ts';
 export { githubMergeQueue } from './github-merge-queue.ts';
 export { githubPullRequests } from './github-pull-requests.ts';
 export { classOf, retryAfterMsOf } from './tracker-decode.ts';
+export { httpCallOf, httpExec } from './http-exec.ts';
 export { trackerPort } from './tracker-port.ts';
 export type { TrackerInput } from './tracker-port.ts';

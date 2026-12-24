@@ -30,7 +30,14 @@ import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
 import { makeLog } from '@better-effect/zf-state';
-import { ghLogin, pickBoardSource, ghCounter, trackerPort } from '@better-effect/zf-tracker-github';
+import {
+  ghLogin,
+  pickBoardSource,
+  ghCounter,
+  httpCallOf,
+  httpExec,
+  trackerPort,
+} from '@better-effect/zf-tracker-github';
 import { programLookup } from './cli-harnesses.ts';
 import { moveAfterDrain } from './main-install.ts';
 import { contribute } from './cli.ts';
@@ -103,6 +110,11 @@ function entryOf(): Op<number, ContributeExit> {
       },
     });
     const ghExec = login.wrap(exec);
+    const trackerExec = httpExec(ghExec, {
+      call: httpCallOf(),
+      token: login.token,
+      enabled: login.inProcess,
+    });
     const home = homeOf(base, homedir());
     const nothing = op('nothing')(async () => Promise.resolve(undefined));
     const mainClone = await ctx.use(
@@ -139,7 +151,7 @@ function entryOf(): Op<number, ContributeExit> {
         trackerInputOf(
           {
             home,
-            exec: counter.wrap(ghExec),
+            exec: counter.wrap(trackerExec),
             remoteRefs: git(mainClone, repository).remoteRefs,
           },
           repository,
