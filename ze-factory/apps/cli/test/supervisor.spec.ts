@@ -245,6 +245,18 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
       AGENT_DIRECTOR_RESTART: '3',
     });
   });
+
+  it('[AD-SUP-19] the child starts without the Nx root and the editor sockets of the shell, so a terminal of an editor can start the runner (exceptional)', () => {
+    const child = childEnvOf(
+      { PATH: '/bin', NX_WORKSPACE_ROOT_PATH: '/main', VSCODE_IPC_HOOK_CLI: '/tmp/x' },
+      0,
+    );
+    expect(child).toStrictEqual({
+      PATH: '/bin',
+      AGENT_DIRECTOR_CHILD: '1',
+      AGENT_DIRECTOR_RESTART: '0',
+    });
+  });
 });
 
 interface FakeChild {

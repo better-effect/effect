@@ -30,7 +30,7 @@ import type { StartDeps } from '@better-effect/zf-gates';
 export type { CheckID, CheckLevel, CheckLine } from './check-line.ts';
 export type { UsableHarness } from './harness-checks.ts';
 export { LOGIN_FIX } from './check-core-gh.ts';
-export { cleanEnvironmentLine, ENV_FIX, SHELL_FIX, shellLine } from './check-env-lines.ts';
+export { cleanEnvironmentLine, SHELL_FIX, shellLine } from './check-env-lines.ts';
 
 export const BASE_REF_FIX = 'git fetch origin, or pass --base-ref with a ref that holds this file';
 export const DIRTY_LINES = 10;

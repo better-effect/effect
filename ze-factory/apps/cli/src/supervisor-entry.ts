@@ -8,7 +8,7 @@ import type {
   SpawnedSelf,
   SpawnSelfInput,
 } from '@better-effect/zf-host-node';
-import { CHILD_VARIABLE, RESTART_VARIABLE } from '@better-effect/zf-model';
+import { CHILD_VARIABLE, RESTART_VARIABLE, withoutDenied } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
 import { ContributeExit } from './main-wiring.ts';
 import { childArgs, supervise } from './supervisor.ts';
@@ -30,7 +30,7 @@ export function childEnvOf(
   env: Readonly<Record<string, string | undefined>>,
   restart: number,
 ): Readonly<Record<string, string>> {
-  const kept = Object.entries(env).filter(
+  const kept = Object.entries(withoutDenied(env)).filter(
     (pair): pair is [string, string] => typeof pair[1] === 'string',
   );
   return {
