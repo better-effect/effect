@@ -1,4 +1,5 @@
 export { writeRoundFollowUp } from './follow-up-write.ts';
+export { refreshMainConflicts } from './main-conflict.ts';
 export { answerRequests } from './input-requests.ts';
 export type { PrepareContext } from './order-build.ts';
 export { isWorkOrder, jobResultProblems } from './order-schema.ts';

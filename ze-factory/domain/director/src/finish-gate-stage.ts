@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { patchSlot } from '@better-effect/zf-state';
+import { patchSlot, runFilesOf } from '@better-effect/zf-state';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GATE_REMOTE_UNREACHABLE, STOP_CAUSE, withGates, withWait } from '@better-effect/zf-model';
@@ -15,7 +15,7 @@ import { runExecOf } from './loop-jobs.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { GATE_TOOL_FAULT, gatesLeftOut, runGates } from '@better-effect/zf-gates';
 import type { GateDeps, GateResult } from '@better-effect/zf-gates';
-import { isChangeHandoff } from '@better-effect/zf-work-order';
+import { isChangeHandoff, refreshMainConflicts } from '@better-effect/zf-work-order';
 import { handoffVerified } from './change-handoff.ts';
 
 function gateFollow(
@@ -74,6 +74,8 @@ function gateDepsOf(
       { jobs: d.gating.jobs, run: held.run },
     ),
     git: d.git,
+    mainSides: (files) =>
+      refreshMainConflicts({ git: d.git, files: runFilesOf(d.files) }, held.run.runDir, files),
     readText: d.readText,
     exists: d.exists,
     clearLog: (file) => d.files.write(path.dirname(file), path.basename(file), ''),

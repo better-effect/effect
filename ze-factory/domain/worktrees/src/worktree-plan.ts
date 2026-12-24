@@ -66,6 +66,7 @@ export type WorktreePlan =
       readonly resume?: Resumed;
       readonly catchUp?: string;
       readonly fastForward?: string;
+      readonly fallback?: WorktreePlan;
     }
   | {
       readonly kind: 'add';
@@ -91,6 +92,8 @@ export type WorktreeMade =
       readonly behindMain: number | undefined;
       readonly catchUpRefused: string | undefined;
       readonly mergedMain?: MergedMain;
+      readonly mainConflicts?: readonly string[];
+      readonly aside?: Pruned;
     }
   | {
       readonly kind: 'failed';
@@ -114,6 +117,7 @@ export interface FactsInput {
   readonly continues: Continuation | undefined;
   readonly runId?: string;
   readonly leftovers?: LeftoverOptions;
+  readonly holdHead?: boolean;
   readonly waitsMs?: readonly number[];
 }
 export interface MakeInput {
@@ -258,6 +262,35 @@ function reviewPlan(facts: WorktreeFacts, name: string): WorktreePlan {
   };
 }
 
+function freshPlan(facts: WorktreeFacts): WorktreePlan {
+  const name = nameOf(`${facts.state}-${String(facts.issue)}`, facts.taken);
+  if (name === undefined) return { kind: 'no-name' };
+  if (DETACHED_STATES.includes(facts.state)) return reviewPlan(facts, name);
+  if (facts.local === undefined) {
+    if (facts.remoteSha === undefined) {
+      return {
+        kind: 'add',
+        row: 3,
+        name,
+        add: {
+          kind: 'new-branch',
+          path: `${facts.root}/${name}`,
+          branch: facts.branch,
+          base: MAIN_REF,
+        },
+        fastForward: undefined,
+        fetch: undefined,
+        expectHead: undefined,
+        detached: false,
+        branch: facts.branch,
+        note: undefined,
+      };
+    }
+    return branchAdd(facts, name, 4, undefined, MAIN_REF);
+  }
+  return ownedPlan(facts, name, facts.local);
+}
+
 function ownPlan(facts: WorktreeFacts, own: Continued): WorktreePlan | undefined {
   const { ownHead } = own;
   if (ownHead === undefined) return undefined;
@@ -293,6 +326,7 @@ function reusedPlan(facts: WorktreeFacts): WorktreePlan | undefined {
       branch: facts.resumed.branch ?? null,
       resume: facts.resumed,
       catchUp: MAIN_REF,
+      ...(facts.remoteSha === undefined ? {} : { fallback: freshPlan(facts) }),
     };
   }
   return undefined;
@@ -300,34 +334,7 @@ function reusedPlan(facts: WorktreeFacts): WorktreePlan | undefined {
 
 export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
   if (NO_WORKTREE_STATES.includes(facts.state)) return { kind: 'none' };
-  const reused = reusedPlan(facts);
-  if (reused !== undefined) return reused;
-  const name = nameOf(`${facts.state}-${String(facts.issue)}`, facts.taken);
-  if (name === undefined) return { kind: 'no-name' };
-  if (DETACHED_STATES.includes(facts.state)) return reviewPlan(facts, name);
-  if (facts.local === undefined) {
-    if (facts.remoteSha === undefined) {
-      return {
-        kind: 'add',
-        row: 3,
-        name,
-        add: {
-          kind: 'new-branch',
-          path: `${facts.root}/${name}`,
-          branch: facts.branch,
-          base: MAIN_REF,
-        },
-        fastForward: undefined,
-        fetch: undefined,
-        expectHead: undefined,
-        detached: false,
-        branch: facts.branch,
-        note: undefined,
-      };
-    }
-    return branchAdd(facts, name, 4, undefined, MAIN_REF);
-  }
-  return ownedPlan(facts, name, facts.local);
+  return reusedPlan(facts) ?? freshPlan(facts);
 }
 
 export function scratchPlan(input: ScratchInput): WorktreePlan {

@@ -11,8 +11,10 @@ import type { GitPort } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { sameSha, attemptGit } from '@better-effect/zf-model';
 import { NETWORK_WAITS_MS, retryGit, tryGitAgain } from './git-retry.ts';
-import { mergeCleanMain } from './main-merge.ts';
+import { tryMerge } from './main-merge.ts';
 import type { MergedMain } from './main-merge.ts';
+import { asideAt, setAside } from './leftover-aside.ts';
+import { divergedRemoteOf } from './leftover-diverged.ts';
 import { readLeftovers, resumedAfterMerges } from './leftover.ts';
 import type { LeftoverRead } from './leftover.ts';
 import type {
@@ -58,6 +60,7 @@ function treeOfRun(
       if (!nameMatches(input.state, input.issue, name)) continue;
       const mark = await ctx.use(git.readWorktreeMark(tree.path));
       if (mark !== runID) continue;
+      if ((await ctx.use(asideAt(git, tree.path))) !== undefined) continue;
       const busy = await ctx.use(git.processesIn(tree.path));
       if (busy.length === 0) {
         return { path: tree.path, name, branch: tree.branch };
@@ -103,6 +106,7 @@ function leftoversOf(
     issue: input.issue,
     branch: input.branch,
     remoteSha,
+    ...(input.holdHead === undefined ? {} : { holdHead: input.holdHead }),
   });
 }
 
@@ -170,6 +174,7 @@ export interface CaughtUp {
   readonly behindMain: number | undefined;
   readonly catchUpRefused: string | undefined;
   readonly mergedMain?: MergedMain;
+  readonly mainConflicts?: readonly string[];
 }
 
 const CAUGHT_UP: CaughtUp = Object.freeze({ behindMain: 0, catchUpRefused: undefined });
@@ -186,19 +191,61 @@ export function catchUpOf(
     if (merged.ok && merged.value === 'merged') return CAUGHT_UP;
     const behind = await ctx.use(attemptGit(git.countCommits(path, `HEAD..${base}`)));
     const behindMain = behind.ok ? behind.value : undefined;
-    const mergedMain = holdHead
+    if (holdHead) return { behindMain, catchUpRefused: base };
+    const tried = await ctx.use(tryMerge(git, { path, base, behind: behindMain }));
+    if (tried.kind === 'merged') return { ...CAUGHT_UP, mergedMain: tried.merged };
+    return {
+      behindMain,
+      catchUpRefused: base,
+      ...(tried.kind === 'conflict' ? { mainConflicts: tried.files } : {}),
+    };
+  });
+}
+
+type ReusePlan = Extract<WorktreePlan, { kind: 'reuse' }>;
+
+function remoteRefused(git: GitPort, plan: ReusePlan): Op<string | undefined> {
+  const { path, resume } = plan;
+  return op('leftover-remote-refused')(async (ctx) => {
+    if (resume === undefined) return undefined;
+    if (resume.fastForward !== undefined) {
+      const moved = await ctx.use(attemptGit(git.merge(path, resume.fastForward, 'ff-only')));
+      const stands = (moved.ok && moved.value === 'merged') || resume.facts.behind === 0;
+      return stands
+        ? undefined
+        : `git refused the fast-forward to ${resume.fastForward}, for example because of a changed file`;
+    }
+    const base = divergedRemoteOf(resume);
+    if (base === undefined) return undefined;
+    const tried = await ctx.use(tryMerge(git, { path, base, behind: resume.facts.behind }));
+    return tried.kind === 'merged'
       ? undefined
-      : await ctx.use(mergeCleanMain(git, { path, base, behind: behindMain }));
-    return mergedMain === undefined
-      ? { behindMain, catchUpRefused: base }
-      : { ...CAUGHT_UP, mergedMain };
+      : `it diverged from ${base} and git refused the merge, for example because of a changed file`;
+  });
+}
+
+function reuseOrFresh(
+  git: GitPort,
+  lock: SerialLock,
+  input: MakeInput,
+  plan: ReusePlan,
+): Op<WorktreeMade, StateError> {
+  return op<{ errors: StateError }>('reuse-or-fresh-worktree')(async (ctx) => {
+    const why = await ctx.use(remoteRefused(git, plan));
+    if (why === undefined) return ctx.use(reuseWorktree(git, input, plan));
+    if (plan.fallback === undefined) return failed('worktree-add-failed', why, undefined);
+    await ctx.use(setAside(git, plan.path, why));
+    const made = await ctx.use(makeWorktree(git, lock, { ...input, plan: plan.fallback }));
+    return made.kind === 'made'
+      ? { ...made, aside: { path: plan.path, name: plan.name, why } }
+      : made;
   });
 }
 
 function reuseWorktree(
   git: GitPort,
   input: MakeInput,
-  plan: Extract<WorktreePlan, { kind: 'reuse' }>,
+  plan: ReusePlan,
 ): Op<WorktreeMade, StateError> {
   return op<{ errors: StateError }>('reuse-worktree')(async (ctx) => {
     const marked = await ctx.use(
@@ -214,9 +261,8 @@ function reuseWorktree(
       madeByThisRun: false,
     };
     await ctx.use(input.record(record));
-    const forward = plan.fastForward ?? plan.resume?.fastForward;
-    if (forward !== undefined) {
-      await ctx.use(attemptGit(git.merge(plan.path, forward, 'ff-only')));
+    if (plan.fastForward !== undefined) {
+      await ctx.use(attemptGit(git.merge(plan.path, plan.fastForward, 'ff-only')));
     }
     const caught = await ctx.use(catchUpOf(git, plan.path, plan.catchUp, input.holdHead));
     const head = await ctx.use(attemptGit(git.head(plan.path)));
@@ -302,7 +348,7 @@ export function makeWorktree(
       case 'refused':
         return failed('worktree-add-failed', plan.detail, undefined);
       case 'reuse':
-        return ctx.use(reuseWorktree(git, input, plan));
+        return ctx.use(reuseOrFresh(git, lock, input, plan));
       case 'add':
         return ctx.use(addWorktree(git, lock, input, plan));
       default:

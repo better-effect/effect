@@ -6,6 +6,7 @@ import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
 import { LIST_NOTE } from './input-cut.ts';
 import { changeBaseOf, evidenceLines, exampleLines, swapExampleOf } from './result-example.ts';
+import { mainConflictLines } from './main-conflict.ts';
 import { mergedMainLines } from './merged-main-text.ts';
 import { BODY_MAX } from './result-files.ts';
 import { packLines, routeSteps } from '@better-effect/zf-process-rules';
@@ -83,6 +84,8 @@ function pullLines(order: WorkOrder): readonly string[] {
 
 function behindLines(order: WorkOrder): readonly string[] {
   const behind = order.worktree?.behindMain ?? 0;
+  const conflicts = mainConflictLines(order);
+  if (conflicts.length > 0) return conflicts;
   if (behind <= 0) return [];
   const commits = `${String(behind)} commits behind origin/main`;
   return order.allowedEffects.includes('push')
