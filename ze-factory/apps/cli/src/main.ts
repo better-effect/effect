@@ -24,10 +24,11 @@ import {
   loadGate,
   listenSignals,
   watchFile,
+  WAKE_SIGNAL,
   startOfPid,
   terminalPrompter,
 } from '@better-effect/zf-host-node';
-import { HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
+import { EXIT, HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
@@ -171,6 +172,9 @@ function entryOf(): Op<number, ContributeExit> {
       cwd: cwd(),
       host: hostname(),
       now: () => DEFAULT_CLOCK.now(),
+      wake: (pid) => {
+        settleSync(() => process.kill(pid, WAKE_SIGNAL));
+      },
       restart: restartOf(base),
       exec,
       prompter,
@@ -324,8 +328,9 @@ function entryOf(): Op<number, ContributeExit> {
           }),
         );
         show('out', summary);
-        show(ended.exit === 0 ? 'out' : 'err', ended.lines);
+        show(ended.exit === 0 || ended.exit === EXIT.resume ? 'out' : 'err', ended.lines);
         await ctx.use(log.flush());
+        if (ended.exit === EXIT.resume) settleSync(() => endLiveExecGroups(FORCE_END_MS));
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
         await ctx.use(jobs.close());

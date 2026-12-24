@@ -83,14 +83,15 @@ export type EndReason =
   | 'error'
   | 'crash'
   | 'no-slot'
-  | 'self-update';
-export type StopKind = 'none' | 'drain' | 'now';
+  | 'self-update'
+  | 'resume';
+export type StopKind = 'none' | 'drain' | 'resume' | 'now';
 export type LoginKind = 'subscription' | 'api-key' | 'none' | 'unknown';
 export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'unknown';
 export type { Independence } from './independence.ts';
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export type RetryBudget = Readonly<Record<FailureClass, number>>;
-export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 130;
+export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 76 | 130;
 
 const MILLISECONDS: Readonly<RegExp> = Object.freeze(/\.\d{3}Z$/u);
 
@@ -175,6 +176,14 @@ export function jobsRootOf(home: string): string {
 
 export function jobFolderOf(home: string, runID: string): string {
   return path.join(jobsRootOf(home), ...runID.split('/'));
+}
+
+export function privateRootOf(home: string): string {
+  return path.join(home, HOME_FILES.runsPrivate);
+}
+
+export function privateFolderOf(home: string, runID: string): string {
+  return path.join(privateRootOf(home), ...runID.split('/'));
 }
 
 export interface Caps {
@@ -326,7 +335,7 @@ export interface Flags {
   readonly anyReviewer: boolean;
   readonly allowUnpriced: boolean;
   readonly status: boolean;
-  readonly stop: 'drain' | 'now' | undefined;
+  readonly stop: 'drain' | 'resume' | 'now' | undefined;
   readonly checkCore: boolean;
   readonly report: boolean;
   readonly cleanup: boolean;

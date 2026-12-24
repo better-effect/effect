@@ -19,6 +19,7 @@ export interface Continued {
   readonly path: string;
   readonly name: string;
   readonly branch: string | undefined;
+  readonly ownHead?: string | undefined;
 }
 export interface Resumed {
   readonly path: string;
@@ -48,6 +49,7 @@ export interface WorktreeFacts {
   readonly pull: PullHead | undefined;
   readonly taken: ReadonlySet<string>;
   readonly continued: Continued | undefined;
+  readonly own?: Continued | undefined;
   readonly resumed?: Resumed | undefined;
   readonly pruned?: readonly Pruned[] | undefined;
   readonly kept?: readonly Pruned[] | undefined;
@@ -63,6 +65,7 @@ export type WorktreePlan =
       readonly branch: string | null;
       readonly resume?: Resumed;
       readonly catchUp?: string;
+      readonly fastForward?: string;
     }
   | {
       readonly kind: 'add';
@@ -109,6 +112,7 @@ export interface FactsInput {
   readonly branch: string;
   readonly pull: PullHead | undefined;
   readonly continues: Continuation | undefined;
+  readonly runId?: string;
   readonly leftovers?: LeftoverOptions;
   readonly waitsMs?: readonly number[];
 }
@@ -254,8 +258,25 @@ function reviewPlan(facts: WorktreeFacts, name: string): WorktreePlan {
   };
 }
 
-export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
-  if (NO_WORKTREE_STATES.includes(facts.state)) return { kind: 'none' };
+function ownPlan(facts: WorktreeFacts, own: Continued): WorktreePlan | undefined {
+  const { ownHead } = own;
+  if (ownHead === undefined) return undefined;
+  const base = { kind: 'reuse', name: own.name, path: own.path } as const;
+  if (DETACHED_STATES.includes(facts.state)) {
+    return ownHead === facts.pull?.headSha ? { ...base, branch: null } : undefined;
+  }
+  if (own.branch !== facts.branch) return undefined;
+  return {
+    ...base,
+    branch: own.branch,
+    catchUp: MAIN_REF,
+    ...(facts.remoteSha === undefined ? {} : { fastForward: `origin/${facts.branch}` }),
+  };
+}
+
+function reusedPlan(facts: WorktreeFacts): WorktreePlan | undefined {
+  const own = facts.own === undefined ? undefined : ownPlan(facts, facts.own);
+  if (own !== undefined) return own;
   if (facts.continued !== undefined) {
     return {
       kind: 'reuse',
@@ -274,6 +295,13 @@ export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
       catchUp: MAIN_REF,
     };
   }
+  return undefined;
+}
+
+export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
+  if (NO_WORKTREE_STATES.includes(facts.state)) return { kind: 'none' };
+  const reused = reusedPlan(facts);
+  if (reused !== undefined) return reused;
   const name = nameOf(`${facts.state}-${String(facts.issue)}`, facts.taken);
   if (name === undefined) return { kind: 'no-name' };
   if (DETACHED_STATES.includes(facts.state)) return reviewPlan(facts, name);

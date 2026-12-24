@@ -73,7 +73,7 @@ function flagsOf(args: readonly string[]): ReturnType<typeof parseFlags> {
 }
 
 describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, a config that names a harness that is not registered stops the flow before any port is used, the heavy queue section of the config defaults to width 1 and 10 minutes and refuses a width that is no whole number from 1 up, and nothing is written before go', () => {
-  it('[AD-CLI-01] every flag parses into Flags; --stop gives drain and --stop now gives now (valid)', () => {
+  it('[AD-CLI-01] every flag parses into Flags; --stop gives drain, --stop resume gives resume and --stop now gives now (valid)', () => {
     expect(flagsOf([])).toStrictEqual({ kind: 'ok', value: sampleFlags() });
     expect(
       flagsOf([
@@ -129,6 +129,10 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(flagsOf(['--stop'])).toStrictEqual({
       kind: 'ok',
       value: sampleFlags({ stop: 'drain' }),
+    });
+    expect(flagsOf(['--stop', 'resume'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ stop: 'resume' }),
     });
     expect(flagsOf(['--stop', 'now'])).toStrictEqual({
       kind: 'ok',
@@ -310,6 +314,23 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     if (error instanceof DirectorRunning) expect(error.pid).toBe(777);
     expect(found.w.core.calls).toStrictEqual([]);
     expect(found.w.tracker.calls).toStrictEqual([]);
+  });
+
+  it('[RSM-20] --stop resume writes the word resume and wakes the runner by its pid; with no runner it writes and wakes nothing (valid, invalid)', async () => {
+    const woken: number[] = [];
+    const wake = (pid: number): void => {
+      woken.push(pid);
+    };
+    const none = await started(['--stop', 'resume'], [], { wake });
+    expect(await run(none.files.stop.read())).toStrictEqual({ kind: 'ok', value: undefined });
+    expect(woken).toStrictEqual([]);
+    const running = fakeFiles({ lockPid: 777 });
+    const asked = await started(['--stop', 'resume'], [], { files: running, wake });
+    expect(asked.prompter.said).toStrictEqual([
+      'contribute: asked agent-director 777 to stop for a resume.',
+    ]);
+    expect(await run(running.stop.read())).toStrictEqual({ kind: 'ok', value: 'resume flag\n' });
+    expect(woken).toStrictEqual([777]);
   });
 
   it('[AD-CLI-42] --stop with no runner names the home folder, also a home that AGENT_DIRECTOR_HOME sets (invalid)', async () => {
@@ -879,7 +900,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     );
     expect(USAGE).not.toContain('stop after n pull requests');
     expect(USAGE).toContain(
-      'Exit codes: 0 done, 1 a check failed, 2 usage, 3 not confirmed, 4 fault (also an invalid state file before go), 5 already running, 130 a third signal while it stops now.',
+      'Exit codes: 0 done, 1 a check failed, 2 usage, 3 not confirmed, 4 fault (also an invalid state file before go), 5 already running, 76 a stop for a resume, 130 a signal while it stops now.',
     );
   });
 

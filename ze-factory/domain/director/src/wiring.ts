@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import { endAll, stopNow, applyStop, checkBreakers, drain, readTeamStop } from './stop.ts';
 import { capsReached, mayLiftHold, stopKind } from './stop-policy.ts';
-import { claimForFreeSlots, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
+import { claimForFreeSlots, holdAll, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
 import { StateError, RUN_FILES, homeOf, valueOp } from '@better-effect/zf-model';
 import { finishRun } from './finish.ts';
 import {
@@ -165,6 +165,7 @@ export function stepsOf(c: WiringContext): Steps {
     sendOrder: (input) => sendOrder(launch, input),
     sendFollowUp: (input) => sendFollowUp(launch, input),
     answerDialog: (input) => answerDialog(launch, input),
+    holdAll: () => holdAll(recover),
     recoverAll: (input) => recoverAll(recover, input),
     recoverTails: recoverTailsOf(c, finish),
     claimForFreeSlots: (input) => claimForFreeSlots(candidates, input),

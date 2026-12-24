@@ -201,9 +201,13 @@ describe('patched target: unit tests generated from this BDD description: Given 
   });
 
   it('[PTG-05] a sha of origin/main that cannot be read refuses the request (exceptional)', async () => {
-    const b = bed();
-    await roomMade(b);
-    b.git.failNext('revParse', 'no ref', 'no ref');
+    const made = bed();
+    await roomMade(made);
+    const revParse: FakeGit['revParse'] = () =>
+      op<{ errors: GitError }>('no-ref')(async (ctx) =>
+        Promise.resolve(ctx.fail(new GitError({ message: 'no ref', args: [], stderr: 'no ref' }))),
+      );
+    const b = { ...made, context: { ...made.context, git: { ...made.git, revParse } } };
     await answer(b, [PATCHED]);
     expect(runs(b)).toStrictEqual([]);
     expect(text(b, LOG)).toContain('refused: origin/main cannot be read');

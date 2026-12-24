@@ -9,6 +9,8 @@ import type { PullRequestPort } from './pull-request-port.ts';
 
 export type TrackerMethods = IssueTrackerPort & ClaimRefsPort & PullRequestPort & MergeQueuePort;
 
+export type PauseEnds = Readonly<Record<string, number>>;
+
 export interface TrackerPacing {
   readonly may?: TrackerMethods;
   readonly first?: TrackerMethods;
@@ -22,6 +24,8 @@ export interface TrackerPacing {
   ) => Op<HeldItems, TrackerError>;
   readonly prefetch?: (numbers: readonly number[], options?: ItemsOptions) => Op<void>;
   readonly flush?: () => void;
+  readonly pausedUntil?: () => PauseEnds;
+  readonly pauseUntil?: (ends: PauseEnds) => void;
 }
 
 export type TrackerPort = TrackerMethods & TrackerPacing;
@@ -36,6 +40,8 @@ const PACING_KEYS: readonly string[] = Object.freeze([
   'heldItems',
   'prefetch',
   'flush',
+  'pausedUntil',
+  'pauseUntil',
 ]);
 
 function sameShape<P extends object>(view: unknown, port: P): view is P {

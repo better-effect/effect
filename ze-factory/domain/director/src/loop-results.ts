@@ -131,3 +131,9 @@ export function closeResultWatches(memory: LoopMemory): void {
   for (const held of memory.resultWatches.values()) held.close();
   memory.resultWatches.clear();
 }
+
+export function quietSlots(memory: LoopMemory): void {
+  closeResultWatches(memory);
+  memory.onResult = () => undefined;
+  memory.afterTask = () => undefined;
+}

@@ -170,6 +170,7 @@ export interface LoopMemory {
   usageUnknown: Set<string>;
   endTranscript: Map<string, string>;
   follows: Map<string, FollowUp>;
+  begun: Map<string, { readonly followUp: FollowUp; readonly turn: number | undefined }>;
   defects: Map<string, number>;
   defected: Map<string, string>;
   readonly candidates: CandidateMemory;
@@ -223,6 +224,9 @@ export interface LoopMemory {
   timed: Set<string>;
   housekeepingFailedSaid: boolean;
   tailsRecovered: boolean;
+  recoveredAt: number | undefined;
+  resuming: boolean;
+  ending: boolean;
 }
 
 export interface LoopContext {
@@ -234,6 +238,7 @@ export interface LoopContext {
   readonly git: GitPort;
   readonly cell: StateCell;
   readonly knowledge: Knowledge;
+  readonly heavy?: HeavyQueue;
   readonly steps: Steps;
 }
 
@@ -264,6 +269,7 @@ export function newMemory(): LoopMemory {
     usageUnknown: new Set(),
     endTranscript: new Map(),
     follows: new Map(),
+    begun: new Map(),
     defects: new Map(),
     defected: new Map(),
     candidates: createCandidateMemory(),
@@ -322,6 +328,9 @@ export function newMemory(): LoopMemory {
     timed: new Set(),
     housekeepingFailedSaid: false,
     tailsRecovered: false,
+    recoveredAt: undefined,
+    resuming: false,
+    ending: false,
   };
 }
 

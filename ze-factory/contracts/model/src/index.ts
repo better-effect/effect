@@ -308,6 +308,8 @@ export {
   homeOf,
   jobFolderOf,
   jobsRootOf,
+  privateFolderOf,
+  privateRootOf,
   instanceIDOf,
   isHarnessID,
   isoOf,

@@ -29,6 +29,7 @@ export {
   ignoreHangups,
   listenSignals,
   listenSupervisorSignals,
+  WAKE_SIGNAL,
 } from './signal-listener.ts';
 export type { SignalHooks, SignalTarget, SupervisorSignals } from './signal-listener.ts';
 export { SPAWN_FAILED, spawnSelf } from './airlocks/spawn-self.ts';

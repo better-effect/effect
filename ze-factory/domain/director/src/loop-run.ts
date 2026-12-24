@@ -9,6 +9,7 @@ import { endMeter, runIDOf, startMeter } from './loop-meter.ts';
 import { KILL_GRACE_MS, TICK_MS } from '@better-effect/zf-model';
 import { WAKE_GAP_MS } from './wake.ts';
 import type { Wake } from './wake.ts';
+import { keepJobs } from './stop-seams.ts';
 import { HURRY_STEP_MS, liveClaimLine, runTable } from './stop-policy.ts';
 import type { EndReport, LiveClaim, RunControls } from './steps.ts';
 
@@ -175,6 +176,7 @@ export function finishAll(
   return op('loop-end-all')(async (task) => {
     const { clock, log } = context.deps;
     const startedAt = clock.now();
+    keepJobs(context.deps, reason);
     await stopStartBeat(memory, clock);
     await awaitTasks(context, memory, hurry);
     const ending = context.steps.endAll({

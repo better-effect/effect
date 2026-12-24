@@ -75,6 +75,21 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
     });
   });
 
+  it('[RSM-21] exit 76 restarts at once with the first backoff, also after a short life, and a person stop ends with 76 (valid, exceptional)', async () => {
+    for (const restart of [0, 7]) {
+      expect(
+        nextStep(endOf(76), { restart, personStopped: false, backoffMs: 40_000 }),
+      ).toStrictEqual({ kind: 'restart', waitMs: 0, backoffMs: 5000 });
+    }
+    expect(nextStep(endOf(76), { restart: 1, personStopped: true, backoffMs: 5000 })).toStrictEqual(
+      { kind: 'end', code: 76 },
+    );
+    const codes = [4, 76, 4, 0];
+    const target = rig((restart) => endOf(codes[restart] ?? 0));
+    expect(await codeOf(target)).toBe(0);
+    expect(target.waits).toStrictEqual([5000, 0, 5000]);
+  });
+
   it('[AD-SUP-02] exit 4 restarts after 5 s, then after 10 s, then after 20 s (valid)', async () => {
     const target = rig((restart) => (restart < 3 ? endOf(4) : endOf(0)));
     expect(await codeOf(target)).toBe(0);

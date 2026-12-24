@@ -3,6 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   attempt,
+  isoOf,
   isRunnerFaultCause,
   RUN_FILES,
   RUNNER_FAULT_CLASS,
@@ -247,7 +248,13 @@ function prepare(c: CloseInput): Op<Prepared, StateError> {
       })),
     );
     await ctx.use(
-      attempt(d.files.write(held.run.runDir, ENDING_FILE, endingText(held.run.runId, ending))),
+      attempt(
+        d.files.write(
+          held.run.runDir,
+          ENDING_FILE,
+          endingText(held.run.runId, ending, isoOf(d.clock.now())),
+        ),
+      ),
     );
     const { check, unpushed } = await ctx.use(
       all({

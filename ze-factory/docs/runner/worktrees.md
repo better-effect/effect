@@ -47,6 +47,7 @@ The runner reads these facts of a leftover with git: the head, the status, the c
 
 ### What the runner does
 
+- The runner first looks for a worktree with the mark of the same run. It finds one when a restart cut the prepare of the run. It uses that worktree again when no process works in it, `git status` names no file, and it stands on the branch of the item (a review: at the head of the pull request). It then catches up as a leftover does. In each other case it plans as for a first prepare.
 - It prepares a worktree for item N in state S. Review states never resume a leftover. The runner looks at the owned leftovers of the same item and state.
 - A leftover that holds work is reused. When more than one holds work, the one of the newest run is reused and the others stay.
   - The runner marks it with the new run id and sets it up again (the prepare steps).
@@ -122,6 +123,8 @@ What the data of 2026-12-23 showed (118 worktrees of the director left after the
 ## The prepare steps
 
 The runner runs these steps in this order in each new worktree and scratch worktree: `install`, `build-lint`, `sync-website`, `install-hooks`. The step `build-lint` runs the two actions `build-lint-plugin` and `build-core` in one command, `pnpm nx run-many -t build -p lint,core`. Why: the build tool needs most of its time to start when the cache holds the result, and two commands paid for it twice and took two turns in the heavy queue. The steps `install` and `install-hooks` are actions of the build tool setup (`install-hooks` is `build:install-hooks`), and `sync-website` runs `pnpm nx run website:sync`. The text that each step had for a worker follows.
+
+A step that is done is not run a second time for the same run. After each step that passed, the runner writes its command to `prepare-done.json` in the private folder of the run (`ze-factory/docs/runner/state.md`), with the path and the head of the worktree (`ze-factory/domain/worktrees/src/prepare-done.ts`). After a restart it skips those steps in the same worktree at the same head, and the log of the step says so. Another head or another worktree runs all steps. A file that cannot be read runs all steps too. A file of that name in the run folder is not read, because a session can write there.
 
 - `install`: Run it in the root of the worktree that will run the next command, for example the pick worktree, never in the root of the main clone. Check the current folder first.
 - `install-hooks`: Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.

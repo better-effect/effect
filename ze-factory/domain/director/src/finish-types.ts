@@ -24,6 +24,7 @@ import type {
   RunRecord,
   HarnessID,
   LocalGatesConfig,
+  StopKind,
 } from '@better-effect/zf-model';
 import type { EffectDeps } from '@better-effect/zf-effects';
 import type { GateCommands, GatePassStore } from '@better-effect/zf-gates';
@@ -41,7 +42,7 @@ export interface UsageInput {
   readonly run: RunRecord;
   readonly endedAt: number;
 }
-export type Stopping = 'none' | 'drain' | 'now';
+export type Stopping = StopKind;
 export interface MadeResult {
   readonly outcome: 'completed' | 'handed-off' | 'blocked';
   readonly releaseReason: ReleaseReason;

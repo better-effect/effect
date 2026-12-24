@@ -70,6 +70,9 @@ export function nextStep(end: ChildEnd, input: StepInput): Step {
   if (end.code === EXIT.selfUpdate && !quickAgain(end, input)) {
     return { kind: 'restart', waitMs: UPDATE_WAIT_MS, backoffMs: FIRST_BACKOFF_MS };
   }
+  if (end.code === EXIT.resume) {
+    return { kind: 'restart', waitMs: 0, backoffMs: FIRST_BACKOFF_MS };
+  }
   const longest = input.claimsLive === true ? LIVE_MAX_BACKOFF_MS : MAX_BACKOFF_MS;
   const grown = end.livedMs >= STABLE_MS ? FIRST_BACKOFF_MS : input.backoffMs;
   const waitMs = Math.min(grown, longest);
