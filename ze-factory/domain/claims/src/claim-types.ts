@@ -57,3 +57,8 @@ export type RecoverAction =
     }
   | { readonly kind: 'drop' | 'wait'; readonly slot: string; readonly why: string }
   | { readonly kind: 'clear'; readonly slot: string };
+
+export interface MainHeadMemory {
+  at: number;
+  read: Promise<string | undefined> | undefined;
+}

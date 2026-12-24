@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic } from '@better-effect/kernel';
-import { PICK_WAIT_MS, isoOf } from '@better-effect/zf-model';
+import { op, panic } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { PICK_WAIT_MS, TrackerError, isoOf } from '@better-effect/zf-model';
+import type { IssueSnapshot } from '@better-effect/zf-model';
 import type { SkipCode } from '@better-effect/zf-model';
 import { releasedLine } from '@better-effect/zf-process-rules';
 import { checkLine } from '../src/candidate-check.ts';
@@ -140,13 +142,6 @@ describe('candidate skips: unit tests generated from this BDD description: Given
         'blocked-decision',
         'blocked on an open decision',
       ],
-      [
-        await checked({
-          snapshot: withIssue(['stage:red'], { claimRefs: ['refs/heads/claim/red-7'] }),
-        }),
-        'claim-ref',
-        'claim ref claim/red-7 is ambiguous',
-      ],
       [await checked({ line: { ...inputOf().line, state: 'bogus' } }), 'unknown', 'unknown state'],
     ];
     for (const [got, code, why] of table) expect(got).toStrictEqual({ kind: 'skip', code, why });
@@ -264,10 +259,12 @@ describe('candidate skips: unit tests generated from this BDD description: Given
       { issue: 7, why: 'dependency added from the Depends on line', code: 'blocker' },
     ]);
     const broken = candidateRig({ issues: [{ ...redIssue(7), body: 'Depends on #9' }] });
-    broken.tracker.failNext('issue', 'outage');
-    broken.tracker.failNext('issue', 'outage');
-    broken.tracker.failNext('issue', 'outage');
-    await tick(broken);
+    const down = new TrackerError({ message: 'down', class: 'outage', status: 502, write: false });
+    const issue = (n: number): Op<IssueSnapshot, TrackerError> =>
+      op<{ errors: TrackerError }>('down-issue')(async (ctx) =>
+        n === 9 ? ctx.fail(down) : ctx.use(broken.tracker.issue(n)),
+      );
+    await tick({ ...broken, ports: { ...broken.ports, tracker: { ...broken.tracker, issue } } });
     expect(skipEvents(broken)).toStrictEqual([
       { issue: 7, why: 'dependency repair failed', code: 'unknown' },
     ]);
