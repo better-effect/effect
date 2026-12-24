@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { scopedArgs } from '../src/affected-scope.ts';
+import { FILES_ARG_BYTES, scopedArgs } from '../src/affected-scope.ts';
 import type { ScopeSource } from '../src/affected-scope.ts';
 import type { PreflightGroup } from '../src/preflight-model.ts';
 import { gitScopeSource } from '../src/scope-git.ts';
@@ -194,5 +194,47 @@ describe('affected scope: unit tests generated from this BDD description: Given 
     const { root } = linkedRepo();
     expect(gitScopeSource(root).changedSince('HEAD')).toEqual([]);
     expect(scopedArgs(group, gitScopeSource(root)).args).toEqual(ARGS);
+  });
+});
+
+describe('affected scope size: unit tests generated from this BDD description: Given a lockfile that moved only workspace links and a long list of changed files, When the preflight builds the one --files argument, Then it measures the UTF-8 bytes of that argument, names the files while the argument stays within FILES_ARG_BYTES, and keeps --base with a note when the argument would be larger, so that spawn never fails with E2BIG on the 128 KiB limit of one argument', () => {
+  const PREFIX = '--files=';
+  const filesOfSize = (bytes: number, unit: string): readonly string[] => {
+    const name = (at: number): string => `${unit}${String(at).padStart(5, '0')}`;
+    const each = Buffer.byteLength(name(0)) + 1;
+    const count = Math.floor((bytes - Buffer.byteLength(PREFIX)) / each) - 1;
+    const files = Array.from({ length: count }, (_, at) => name(at));
+    const used = Buffer.byteLength(PREFIX) + count * each - 1;
+    return [...files, 'x'.repeat(bytes - used - 1)];
+  };
+
+  it('[AFSZ-01] the bound is a named constant well under the 128 KiB limit of one argument (valid)', () => {
+    expect(FILES_ARG_BYTES).toBeLessThanOrEqual(96 * 1024);
+    expect(FILES_ARG_BYTES).toBeGreaterThan(1024);
+  });
+
+  it('[AFSZ-02] a list whose argument is exactly at the bound is named in --files (valid)', () => {
+    const files = filesOfSize(FILES_ARG_BYTES, 'packages/a/f');
+    const made = scopedArgs(group, sourceOf({ changed: [LOCK, ...files] }));
+    const arg = made.args[4] ?? '';
+    expect(arg.startsWith(PREFIX)).toBe(true);
+    expect(Buffer.byteLength(arg)).toBe(FILES_ARG_BYTES);
+  });
+
+  it('[AFSZ-03] a list one byte over the bound keeps --base and says why (invalid)', () => {
+    const files = filesOfSize(FILES_ARG_BYTES + 1, 'packages/a/f');
+    const made = scopedArgs(group, sourceOf({ changed: [LOCK, ...files] }));
+    expect(made.args).toEqual(ARGS);
+    expect(made.note).toBe(
+      `affected scope stays wide: the --files argument would hold ${String(FILES_ARG_BYTES + 1)} bytes, more than ${String(FILES_ARG_BYTES)}`,
+    );
+  });
+
+  it('[AFSZ-04] the size counts UTF-8 bytes, not characters, so that a list of non-ASCII names under the bound in characters but over it in bytes keeps --base (exceptional)', () => {
+    const files = filesOfSize(FILES_ARG_BYTES + 3, 'packages/\u00e9/f');
+    const joined = `${PREFIX}${files.join(',')}`;
+    expect(joined.length).toBeLessThan(FILES_ARG_BYTES);
+    const made = scopedArgs(group, sourceOf({ changed: [LOCK, ...files] }));
+    expect(made.args).toEqual(ARGS);
   });
 });
