@@ -48,6 +48,22 @@ describe('claim tick budget: unit tests generated from this BDD description: Giv
     ]);
   });
 
+  it('[ADCA-105] [regression] the wait after a rate limit counts from the time the limit was seen and not from the start of the pass, so a pass that lasted minutes still leaves the whole breaker gap (exceptional)', async () => {
+    const r = candidateRig({ numbers: [7], issues: [redIssue(7)] });
+    const started = r.clock.now();
+    const spent = { done: false };
+    for (let index = 0; index < 60; index += 1) r.tracker.failNext('issue', 'rate-limited');
+    r.tracker.before('issue', async () => {
+      if (spent.done) return;
+      spent.done = true;
+      await r.clock.advance(3 * 60_000);
+    });
+    const result = await tick(r);
+    expect(result.boardFailure).toBe('rate-limited');
+    expect(r.clock.now()).toBeGreaterThanOrEqual(started + 3 * 60_000);
+    expect(nextPicks(r)).toStrictEqual([isoOf(r.clock.now() + r.ports.limits.breaker)]);
+  });
+
   it('[ADCA-78] a walk stops taking new lines after the tick budget and never inside a claim (exceptional)', async () => {
     const r = candidateRig({
       state: twoSlots(),

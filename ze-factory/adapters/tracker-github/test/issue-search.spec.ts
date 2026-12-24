@@ -149,6 +149,9 @@ describe('the search of issues and pull requests: unit tests generated from this
     expect(text('is:issue is:closed x')).toBe('repo:octo/repo is:issue is:closed x in:title,body');
     expect(text('x state:closed in:comments')).toBe('repo:octo/repo x state:closed in:comments');
     expect(text('"Q12" in:title is:open')).toBe('repo:octo/repo "Q12" in:title is:open');
+    expect(text('"Q12" in:title is:open is:issue')).toBe(
+      'repo:octo/repo "Q12" in:title is:open is:issue',
+    );
     expect(text('label:kind:bug x')).toBe('repo:octo/repo label:kind:bug x is:open in:title,body');
     expect(text('"is:closed in:body" y')).toBe(
       'repo:octo/repo "is:closed in:body" y is:open in:title,body',

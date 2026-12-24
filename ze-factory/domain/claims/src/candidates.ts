@@ -263,7 +263,7 @@ function outageTick(
   return op<{ errors: StateError }>('candidate-outage-tick')(async (ctx) => {
     const { claimed, idle, failure } = input;
     const waiting = input.free.filter((each) => !claimed.some((made) => made.slot === each.slot));
-    await ctx.use(setPickTime(ports, waiting, input.shared.now + ports.limits.breaker));
+    await ctx.use(setPickTime(ports, waiting, ports.clock.now() + ports.limits.breaker));
     return { claimed, idle, resumed: [], boardFailure: failure, fatal: undefined };
   });
 }
