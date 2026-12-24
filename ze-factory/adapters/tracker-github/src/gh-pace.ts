@@ -59,8 +59,13 @@ function remainingOf(sample: Sample, now: number): number {
   return now >= sample.resetAt ? sample.limit : sample.remaining;
 }
 
-function graphFact(graph: Sample | undefined, now: number): { readonly graphqlRemaining?: number } {
-  return graph === undefined ? {} : { graphqlRemaining: remainingOf(graph, now) };
+function graphFact(
+  graph: Sample | undefined,
+  now: number,
+): Pick<TrackerBudget, 'graphqlRemaining' | 'graphqlResetAt'> {
+  return graph === undefined
+    ? {}
+    : { graphqlRemaining: remainingOf(graph, now), graphqlResetAt: graph.resetAt };
 }
 
 export function ghPace(reservePercent: number): GhPace {

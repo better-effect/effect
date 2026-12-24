@@ -221,6 +221,7 @@ describe('core and graphql budgets apart: unit tests generated from this BDD des
       resetAt: RESET,
       low: true,
       graphqlRemaining: 3742,
+      graphqlResetAt: RESET,
     });
     pace.observe(rate(261), START + 2000, ISSUE);
     expect(pace.budget(START + 2000)?.remaining).toBe(261);
@@ -284,6 +285,7 @@ describe('core and graphql budgets apart: unit tests generated from this BDD des
       resetAt: RESET,
       low: true,
       graphqlRemaining: 3742,
+      graphqlResetAt: RESET,
     });
     const paged = [...GRAPH, '--paginate'];
     const pages = await run(paged, { write: false })({}, { clock: time });

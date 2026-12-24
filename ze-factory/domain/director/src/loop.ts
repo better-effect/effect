@@ -205,11 +205,13 @@ function setup(
   });
 }
 
-function noteGhCalls(context: LoopContext, memory: LoopMemory): void {
+function noteGhCalls(context: LoopContext, memory: LoopMemory, last = false): void {
   noteGh(
     {
       log: context.deps.log,
       tick: memory.tick,
+      now: context.deps.clock.now(),
+      last,
       total: context.deps.ghCalls?.(),
       tally: context.deps.ghTally,
       budget: context.tracker.budget?.(),
@@ -282,6 +284,7 @@ function ticks(
     }
     for (const beat of memory.beats.values()) beat.stop();
     flushTracker(context.tracker);
+    noteGhCalls(context, memory, true);
     return end;
   });
 }

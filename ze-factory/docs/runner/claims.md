@@ -232,7 +232,7 @@ The owner of a claim is unknown when the read of the claim markers fails. The cl
 ## Runs: the fresh reads of a claim through GraphQL
 
 - The check after the ref create reads the issue and its comments in one GraphQL query: the issue, its labels, its last 100 comments with their node ids and `totalCount`, and its blockers (`freshItem` in `ze-factory/contracts/ports/src/fresh-items.ts`). The read after the own post and the read back of the claim read the comments the same way (`freshComments`).
-- The query is fresh: it is sent for each read and is never a kept answer. When the query fails, has no item (a partial answer) or the item has more than 100 comments, the read goes to REST as before, so no older marker is lost.
+- The query is fresh: it is sent for each read and is never a kept answer. When the query fails, has no item (a partial answer) or the item has no whole comment list (more than 1000 comments, or a failed page), the read goes to REST as before, so no older marker is lost.
 - The ownership gate of the finish reads the same way (`docs/runner/effects-and-writes.md`, the section "Tracker budget: the GraphQL reads of a run").
 
 ## The lease of another run of a slot
