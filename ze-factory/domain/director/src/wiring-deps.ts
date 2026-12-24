@@ -328,6 +328,7 @@ export function prepareContextOf(
     log: c.deps.log,
     signal: input.signal,
     now: () => c.deps.clock.now(),
+    leaseUntil: () => recordOf(c, input.claimed.slot)?.run?.leaseUntil,
     ...graceOf(c),
     ...orderTimesOf(c),
     ...orderConfigOf(c),

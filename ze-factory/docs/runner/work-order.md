@@ -121,6 +121,7 @@ The first part of an order copies the process files of its entry, so the model o
 
 - The order first reads its item: the issue, its comments, its blockers, and its pull. The issue, the comments and the blockers come from one GraphQL query, and the pull from one more (`docs/runner/effects-and-writes.md`, the section "Tracker budget: the GraphQL reads of a run").
 - A read that fails with `outage` or `rate-limited` does not end the run. The order waits and reads the snapshot again, at most the retry budget of the class (`limits:retry`), with the wait of the tracker retries (`snapshotOf` in `ze-factory/domain/work-order/src/order-snapshot.ts`). Each new read logs the event `order-snapshot-retry` with the read that failed, the attempt and the wait.
+- A rate limit that names its reset is waited out with no try of the budget. The wait must end 5 minutes before the lease of the claim ends (`RESET_LEASE_MARGIN_MS`), read from the run record at each failure. A later reset uses the retry budget, so no order starts a session on a lapsed claim.
 - Another class, or a budget that is used up, ends the order as before: the event `order-failed` and the cause `snapshot-unreadable`.
 
 ## The kind of an order and its texts

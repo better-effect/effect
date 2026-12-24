@@ -3,7 +3,7 @@ import { fakeClock, ok, run } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import type { ItemsOptions } from '@better-effect/zf-ports';
-import { TrackerError } from '@better-effect/zf-model';
+import { LEASE_MS, TrackerError, isoOf } from '@better-effect/zf-model';
 import type { FailureClass, RetryBudget } from '@better-effect/zf-model';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import {
@@ -17,7 +17,12 @@ import {
 } from '@better-effect/zf-testkit';
 import type { FakeTracker } from '@better-effect/zf-testkit';
 import { linkedIssuesText } from '../src/linked-issues.ts';
-import { RESET_SLICE_MS, RESET_WAIT_MAX_MS, snapshotOf } from '../src/order-snapshot.ts';
+import {
+  RESET_LEASE_MARGIN_MS,
+  RESET_SLICE_MS,
+  RESET_WAIT_MAX_MS,
+  snapshotOf,
+} from '../src/order-snapshot.ts';
 import type { SnapshotContext } from '../src/order-snapshot.ts';
 
 const BUDGETS: RetryBudget = {
@@ -176,7 +181,7 @@ async function readAt(limited: Limited, context: SnapshotContext): Promise<strin
   return got.kind === 'read' ? 'read' : got.detail;
 }
 
-describe('the snapshot of a work order at a rate limit: unit tests generated from this BDD description: Given a snapshot read that fails with a rate limit and names its reset, When the order reads the snapshot, Then it waits until the reset and reads once more without using the retry budget, a reset that lies past the longest wait uses the retry budget and ends as before, and a stop ends the wait', () => {
+describe('the snapshot of a work order at a rate limit: unit tests generated from this BDD description: Given a snapshot read that fails with a rate limit and names its reset, When the order reads the snapshot, Then it waits until the reset and reads once more without using the retry budget, a reset that lies past the longest wait uses the retry budget and ends as before, a stop ends the wait, and no wait goes past the end of the claim lease minus a margin', () => {
   it('[OSW-01] a reset in 20 minutes is waited out with one more read, and no try of the budget is used (valid)', async () => {
     const limited = limitedFor(20 * 60_000);
     const waits: number[] = [];
@@ -208,5 +213,31 @@ describe('the snapshot of a work order at a rate limit: unit tests generated fro
     };
     expect(await readAt(limited, { ...context, signal })).toBe('issue: rate-limited');
     expect(limited.clock.now()).toBe(SAMPLE_TIME + RESET_SLICE_MS);
+  });
+
+  it('[OSW-04] a reset is waited out only when it leaves the margin of the lease that the run holds now (valid, invalid)', async () => {
+    const left = 10 * 60_000;
+    const leaseUntil = () => isoOf(SAMPLE_TIME + left + RESET_LEASE_MARGIN_MS);
+    for (const [waitMs, end] of [
+      [left, 'read'],
+      [left + 1, 'issue: rate-limited'],
+    ] as const) {
+      const limited = limitedFor(waitMs);
+      const { context } = contextOf(limited.tracker, []);
+      expect(await readAt(limited, { ...context, leaseUntil })).toBe(end);
+    }
+  });
+
+  it('[OSW-05] a lapsed lease allows no wait, and a lease that is unknown or no date keeps the longest wait, which ends before a new lease does (exceptional)', async () => {
+    expect(RESET_WAIT_MAX_MS).toBe(LEASE_MS - RESET_LEASE_MARGIN_MS);
+    for (const [lease, end] of [
+      [isoOf(SAMPLE_TIME - 1), 'issue: rate-limited'],
+      [undefined, 'read'],
+      ['none', 'read'],
+    ] as const) {
+      const limited = limitedFor(60_000);
+      const { context } = contextOf(limited.tracker, []);
+      expect(await readAt(limited, { ...context, leaseUntil: () => lease })).toBe(end);
+    }
   });
 });

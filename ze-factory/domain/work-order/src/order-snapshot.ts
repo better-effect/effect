@@ -23,13 +23,14 @@ export type Snapshotted =
 
 type Unreadable = Extract<Snapshotted, { readonly kind: 'unreadable' }>;
 
-export const RESET_WAIT_MAX_MS = LEASE_MS;
+export const RESET_LEASE_MARGIN_MS = 5 * 60_000;
+export const RESET_WAIT_MAX_MS = LEASE_MS - RESET_LEASE_MARGIN_MS;
 export const RESET_SLICE_MS = 5000;
 const TRANSIENT: readonly FailureClass[] = Object.freeze(['outage', 'rate-limited']);
 
 export type SnapshotContext = Pick<
   PrepareContext,
-  'tracker' | 'now' | 'signal' | 'log' | 'snapshotRetry'
+  'tracker' | 'now' | 'signal' | 'log' | 'snapshotRetry' | 'leaseUntil'
 >;
 
 function snapshotOnce(context: SnapshotContext, claimed: Claimed): Op<Snapshotted> {
@@ -68,11 +69,17 @@ function waitMsOf(context: SnapshotContext, failure: FailureClass, attempt: numb
   return Math.max(0, retry.wait(error, attempt));
 }
 
+function leaseLeftMs(context: SnapshotContext): number {
+  const end = Date.parse(context.leaseUntil?.() ?? '');
+  return Number.isNaN(end) ? RESET_WAIT_MAX_MS : end - context.now() - RESET_LEASE_MARGIN_MS;
+}
+
 function resetMsOf(context: SnapshotContext, read: Unreadable, waited: number): number | undefined {
   const { retryAfterMs = 0 } = read;
   if (context.snapshotRetry === undefined || context.signal.aborted) return undefined;
   if (read.failure !== 'rate-limited' || retryAfterMs <= 0) return undefined;
-  return waited + retryAfterMs > RESET_WAIT_MAX_MS ? undefined : retryAfterMs;
+  const left = Math.min(RESET_WAIT_MAX_MS - waited, leaseLeftMs(context));
+  return retryAfterMs > left ? undefined : retryAfterMs;
 }
 
 function untilReset(context: SnapshotContext, wait: number): Op<void> {
