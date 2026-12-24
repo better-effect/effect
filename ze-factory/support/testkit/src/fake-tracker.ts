@@ -117,6 +117,9 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     pullLabelsOf: (n) => book.of(n),
     statuses: () => statuses,
     addComment,
+    setLabels: (n, labels) => {
+      patchIssue(n, { labels });
+    },
     login: () => inv('login', [], () => ok(seed.login)),
     canWrite: () => inv('canWrite', [], () => ok(seed.canWrite ?? true)),
     issue: (n) => inv('issue', [n], () => withIssue(n, false, (issue) => issue)),
