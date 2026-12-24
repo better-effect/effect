@@ -1,0 +1,36 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../registry/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/pricing/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/harness/tsconfig.lib.json"
+    },
+    {
+      "path": "../../adapters/git/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/pick/tsconfig.lib.json"
+    },
+    {
+      "path": "../../adapters/telemetry/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/core/tsconfig.lib.json"
+    }
+  ]
+}

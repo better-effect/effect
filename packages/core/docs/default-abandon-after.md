@@ -1,6 +1,6 @@
 # DEFAULT_ABANDON_AFTER
 
-No summary yet.
+The `abandonAfter` value that `scope` uses when the caller gives none.
 
 ```dts
 export declare const DEFAULT_ABANDON_AFTER: number;
