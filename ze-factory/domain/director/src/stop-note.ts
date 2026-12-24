@@ -6,7 +6,7 @@ export function noteStopEnded(context: LoopContext, memory: LoopMemory, end: Dir
     .get()
     .slots.filter(
       ({ role, run }) =>
-        role === 'worker' && run !== null && run.claimCommentId !== null && !run.finish.released,
+        role === 'worker' && run?.finish.released === false && run.claimCommentId !== null,
     );
   deps.log.event({
     event: 'stop-ended',
