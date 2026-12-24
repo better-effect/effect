@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES } from '@better-effect/zf-model';
+import { RUN_FILES, jobFolderOf } from '@better-effect/zf-model';
 import type { DirectorState, StateError } from '@better-effect/zf-model';
 import type { Log, RunFolderInfo, RunFolderPort } from '@better-effect/zf-ports';
 import { DAY_MS } from './housekeeping.ts';
@@ -17,6 +17,7 @@ export interface RunFolderRule {
 export interface RunFolderInput extends RunFolderRule {
   readonly runs: RunFolderPort;
   readonly root: string;
+  readonly home: string;
   readonly log: Log;
 }
 
@@ -46,6 +47,14 @@ function holdsLegacyScratch(runs: RunFolderPort, dir: string): Op<boolean, State
   });
 }
 
+function removeRun(input: RunFolderInput, dir: string): Op<void, StateError> {
+  return op<{ errors: StateError }>('housekeeping-remove-run')(async (task) => {
+    const runID = path.relative(input.root, dir);
+    if (runID !== '') await task.use(input.runs.remove(jobFolderOf(input.home, runID)));
+    await task.use(input.runs.remove(dir));
+  });
+}
+
 export function removeOldRunFolders(input: RunFolderInput): Op<number, StateError> {
   return op<{ errors: StateError }>('housekeeping-run-folders')(async (task) => {
     const rows = await task.use(input.runs.listRuns(input.root));
@@ -53,7 +62,7 @@ export function removeOldRunFolders(input: RunFolderInput): Op<number, StateErro
     for (const row of runFoldersPastRetention(rows, input)) {
       const kept = await task.use(settle(holdsLegacyScratch(input.runs, row.dir)));
       if (kept.kind !== 'ok' || kept.value) continue;
-      const gone = await task.use(settle(input.runs.remove(row.dir)));
+      const gone = await task.use(settle(removeRun(input, row.dir)));
       if (gone.kind !== 'ok') continue;
       removed += 1;
       input.log.event({

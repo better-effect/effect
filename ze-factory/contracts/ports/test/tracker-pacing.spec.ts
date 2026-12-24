@@ -77,6 +77,7 @@ describe('the held view of a tracker port: unit tests generated from this BDD de
   it('[SHR-17] a port with a full held view gives it, and the held read does not count as a missing method (valid)', () => {
     const port = {
       ...reads('must'),
+      first: reads('first'),
       shared: reads('shared'),
       held: reads('held'),
       heldItems: () => 'snapshot',
