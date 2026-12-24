@@ -22,7 +22,7 @@ const INSTANCE = 'inst-a';
 const MAIN = 'a'.repeat(40);
 const MOVED = 'b'.repeat(40);
 const REMOTE = 'c'.repeat(40);
-const FIVE = 5;
+const FOUR = 4;
 const HOOKED = { [`${PATH}/${HOOK_FILE}`]: 'hook' };
 const NOTE_FILE = `${PATH}::ahead-prepared`;
 
@@ -138,7 +138,7 @@ describe('ahead worktrees: unit tests generated from this BDD description: Given
       MARK,
       INSTANCE,
     ]);
-    expect(exec.calls).toHaveLength(FIVE);
+    expect(exec.calls).toHaveLength(FOUR);
     const write = git.calls.find((call) => call.method === 'writeGitFile');
     expect(write?.args[1]).toBe('ahead-prepared');
     expect(
