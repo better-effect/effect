@@ -1,4 +1,4 @@
-import type { Fixer, Node, Scope } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, nodesOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { listOf, scopeAt } from '../kit/node-guards.ts';
@@ -10,7 +10,7 @@ import {
 import { coreNames, isOpBody } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { isImportedCallee } from '../kit/imports.ts';
+import { isImportedCallee, variableNamed } from '../kit/imports.ts';
 import { propertyKeyName } from '../kit/options.ts';
 import { thousandfold } from './no-suspicious-duration/seconds.ts';
 
@@ -79,7 +79,6 @@ export const noSuspiciousDurationRule: YagniRule = Object.freeze(
           const namespaces = betterEffectNamespaces(program);
           const opNames = coreNames(program);
           const sourceCode = context.sourceCode;
-          const scopeOf = (node: NodeRecord): Scope | null => scopeAt(sourceCode, node);
           const importedExport = (callee: unknown): string | undefined => {
             const found = beCallee(callee, names, namespaces);
             if (found === undefined || !isRecord(callee)) return undefined;
@@ -94,13 +93,8 @@ export const noSuspiciousDurationRule: YagniRule = Object.freeze(
             ) {
               return false;
             }
-            for (let scope = scopeOf(callee); scope !== null; scope = scope.upper) {
-              const variable = scope.set.get('sleep');
-              if (variable === undefined) continue;
-              const def = variable.defs.at(0);
-              return def?.type === 'Parameter' && isRecord(def.node) && isOpBody(def.node, opNames);
-            }
-            return false;
+            const def = variableNamed(scopeAt(sourceCode, callee), 'sleep')?.defs.at(0);
+            return def?.type === 'Parameter' && isRecord(def.node) && isOpBody(def.node, opNames);
           };
           const check = (value: unknown): void => {
             if (!isRecord(value) || value['type'] !== 'Literal') return;
