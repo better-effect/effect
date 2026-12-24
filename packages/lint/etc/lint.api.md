@@ -108,7 +108,7 @@ export interface CatalogueRow {
 
 // Warning: (ae-forgotten-export) The symbol "CheckDefaults" needs to be exported by the entry point lint.plugin.d.ts
 //
-// @public (undocumented)
+// @public
 export const CHECK_DEFAULTS: CheckDefaults;
 
 // @public (undocumented)
@@ -324,7 +324,9 @@ export function rowOf(id: string): CatalogueRow | undefined;
 
 // @public
 export interface RuleHints {
+    // (undocumented)
     readonly memoExports: readonly string[];
+    // (undocumented)
     readonly providedDepsExports: readonly string[];
 }
 
