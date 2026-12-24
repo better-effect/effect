@@ -1,5 +1,7 @@
 import { run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
+import { TrackerError } from '@better-effect/zf-model';
 import type { ResultEffect } from '@better-effect/zf-model';
 import { ledgerOf } from '@better-effect/zf-state';
 import { ownerOf } from '../src/effect-own.ts';
@@ -349,6 +351,30 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     const end = await runBench(bench);
     expect(end).toMatchObject({ kind: 'blocked', cause: 'permission-denied' });
     expect(bench.tracker.calls.filter((call) => call.method === 'addLabel')).toHaveLength(1);
+  });
+
+  it('[EFX-22L] an effect write that the lane refuses is not tried again in the finish and keeps the run with the time of the lane (exceptional)', async () => {
+    const bench = seedBench({ state: 'decide', labels: ['stage:decide'], effects: waitOwner(1) });
+    let tries = 0;
+    const error = new TrackerError({
+      message: 'write lane',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+      retryAfterMs: 3_600_000,
+      refused: 'lane',
+    });
+    const addLabel = (): Op<void, TrackerError> => async () => {
+      tries += 1;
+      return Promise.resolve({ kind: 'failure', error });
+    };
+    const deps = { ...bench.deps, tracker: { ...bench.deps.tracker, addLabel } };
+    const end = await run(runEffects(deps, bench.input));
+    expect(end).toMatchObject({
+      kind: 'ok',
+      value: { kind: 'kept', cause: 'rate-limited', retryAfterMs: 3_600_000 },
+    });
+    expect(tries).toBe(1);
   });
 
   it('[EFX-22] keeps the claim with a retry line when rate-limited is used up', async () => {

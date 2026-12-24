@@ -1090,7 +1090,6 @@ describe('finish: invalid input and refusals', () => {
     for (let n = 0; n < 3; n += 1) bench.tracker.failNext('deleteRef', 'outage');
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
-    expect(bench.beatLog).toContain('stop');
     expect(count(bench, 'RELEASED')).toBe(0);
     expect(count(bench, 'TRACE')).toBe(1);
     expect(slotOf(bench)?.run).toBeNull();

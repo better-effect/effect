@@ -173,17 +173,12 @@ function writeRelease(
   });
   return op<{ errors: TrackerError }>('write-release')(async (ctx) => {
     await ctx.use(d.tracker.deleteRef(run.claimRef, 1));
-    const posted = await ctx.use(
-      attempt(
-        writeOrFound(
-          () => d.tracker.postComment(run.issue, body),
-          () => releasedMarkerOf(d, run, reason),
-        ),
+    await ctx.use(
+      writeOrFound(
+        () => d.tracker.postComment(run.issue, body),
+        () => releasedMarkerOf(d, run, reason),
       ),
     );
-    if (posted.kind === 'ok') return;
-    if (posted.error.class === 'ambiguous-write') d.beatOf(slot)?.stop();
-    return ctx.fail(posted.error);
   });
 }
 
@@ -228,17 +223,13 @@ export function releaseClaim(
       const check = await ctx.use(selfCheck(d, run));
       if (NOT_READY.includes(check.kind)) return 'not-clean';
     }
+    const budgets = { ...d.budgets, 'rate-limited': 1 };
     const done = await ctx.use(
-      attempt(
-        withBudget(() => releaseOnce(d, slot, run, reason), { budgets: d.budgets, wait: d.wait }),
-      ),
+      attempt(withBudget(() => releaseOnce(d, slot, run, reason), { budgets, wait: d.wait })),
     );
-    if (done.kind === 'failed') {
-      const { error } = done;
-      if (error.class === 'rate-limited') return { retryAfterMs: error.retryAfterMs };
-      if (error.write) d.beatOf(slot)?.stop();
-      return 'unknown';
-    }
+    if (done.kind === 'failed' && done.error.class !== 'rate-limited') return 'unknown';
+    d.releaseBy.delete(run.runId);
+    if (done.kind === 'failed') return { retryAfterMs: done.error.retryAfterMs };
     if (done.value === 'lost') return 'lost';
     await ctx.use(markReleased(d, slot, run));
     return done.value === 'released' ? 'already' : 'released';

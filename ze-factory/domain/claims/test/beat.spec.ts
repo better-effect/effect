@@ -468,6 +468,27 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     expect(names(r, 'editComment')).toBe(0);
   });
 
+  it('[ADBT-37] a released marker of the own run stops the beat with no esc and no end while the run finishes, and one with lease-expired is still lost (valid, exceptional)', async () => {
+    for (const [reason, result, kinds] of [
+      ['handoff', 'stopped', []],
+      ['lease-expired', 'lost', ['ownership-lost']],
+    ] as const) {
+      const body = `RELEASED stage=red worker=${SAMPLE_AGENT} lease-until=none reason=${reason} run=${SAMPLE_RUN}`;
+      const r = seeded({ extra: [comment(301, isoOf(SAMPLE_TIME + MIN), body)] });
+      await patchSlot(r.cell, SAMPLE_SLOT, (slot) => ({ ...slot, phase: 'finishing' }))({});
+      const ends: BeatEnd[] = [];
+      const handle = startBeat(inputOf(r, ends));
+      await flush();
+      expect(await handle.beatNow()({})).toMatchObject({ kind: 'ok', value: { kind: result } });
+      expect(ends.map((end) => end.kind)).toStrictEqual(kinds);
+      expect(r.core.calls.filter((call) => call.method === 'keys')).toHaveLength(kinds.length);
+      const reads = names(r, 'comments');
+      await pass(r, 3 * BEAT_INTERVAL_MS);
+      expect(names(r, 'comments')).toBe(reads);
+      expect(names(r, 'editComment')).toBe(0);
+    }
+  });
+
   it('[ADBT-11] three failed reads write nothing, and the next good read beats at once', async () => {
     const r = seeded();
     const input = inputOf(r, []);

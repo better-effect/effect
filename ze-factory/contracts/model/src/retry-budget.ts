@@ -42,7 +42,7 @@ export function withBudget<A>(
   input: BudgetInput,
 ): Op<A, TrackerError> {
   return retry(attemptOf(make), {
-    retryOnError: (failure) => input.budgets[failure.class] > 1,
+    retryOnError: (failure) => failure.refused === undefined && input.budgets[failure.class] > 1,
     policy: (info) =>
       info.error !== undefined && info.attempt < input.budgets[info.error.class]
         ? input.wait(info.error, info.attempt)

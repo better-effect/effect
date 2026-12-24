@@ -297,6 +297,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       Promise.resolve(ok(file === PLAN_BASE_TOOL || file === PLAN_BASE_GUIDE)),
     gating,
     running,
+    releaseBy: new Map(),
     mainClone: SAMPLE_MAIN_CLONE,
     questionsToQuorum: seed.questionsToQuorum === true,
     worktreesFolder: '.worktrees',

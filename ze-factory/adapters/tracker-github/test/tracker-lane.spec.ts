@@ -383,6 +383,15 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     }
   });
 
+  it('[TLN-25] a call that a pause stops says that it was not sent, and a limit from GitHub does not (valid, invalid)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(refusedAs(403, 'Forbidden', rateHead(0)));
+    const sent = await run(rig.run(READ, { write: false }), {}, { clock: rig.clock });
+    const held = await run(rig.run(READ, { write: false }), {}, { clock: rig.clock });
+    expect(sent.kind === 'failure' ? sent.error.refused : 'none').toBeUndefined();
+    expect(held).toMatchObject({ kind: 'failure', error: { refused: 'paused' } });
+  });
+
   it('[TLN-22] a 200 answer that carries an error is still classed by its text (invalid)', async () => {
     const rig = rigOf(folder);
     const body = '{"errors":[{"type":"FORBIDDEN"}]}';
@@ -403,7 +412,7 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     const held = await run(refs.deleteRef('claim/red-7', 1), {}, { clock: rig.clock });
     expect(held).toMatchObject({
       kind: 'failure',
-      error: { class: 'rate-limited', retryAfterMs: HOUR_MS - 1000 },
+      error: { class: 'rate-limited', retryAfterMs: HOUR_MS - 1000, refused: 'lane' },
     });
     const claim = await run(refs.createRef('claim/red-7', 'abc', 1), {}, { clock: rig.clock });
     expect(claim).toMatchObject({ kind: 'failure', error: { class: 'rate-limited' } });

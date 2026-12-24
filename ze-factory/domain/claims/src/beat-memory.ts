@@ -141,6 +141,9 @@ export function applied(memory: Memory, input: MemoryInput, step: Step): BeatRes
     abortLoop(memory, 'ownership lost');
   } else if (result.kind === 'unknown') {
     return unknownRead(memory, input, step);
+  } else {
+    memory.stopped = true;
+    abortLoop(memory, 'claim released');
   }
   return result;
 }

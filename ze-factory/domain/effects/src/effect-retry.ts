@@ -60,6 +60,11 @@ function contentWhy(error: WriteFailure): string | undefined {
     .slice(0, CONTENT_LINE_LIMIT);
 }
 
+function triesOf(job: WriteJob, error: WriteFailure): number {
+  const unsent = error instanceof TrackerError && error.refused !== undefined;
+  return unsent ? 1 : job.d.budgets[classOf(error)];
+}
+
 function earlyEnd(error: WriteFailure): Written | undefined {
   const why = contentWhy(error);
   if (why !== undefined) return { kind: 'content-refused', why };
@@ -87,7 +92,7 @@ export function writeRetrying(job: WriteJob, action: string): Op<Written, StateE
           return { kind: 'used-up', cls: gate.cls, attempts: count };
         }
       }
-      if (count >= job.d.budgets[cls]) {
+      if (count >= triesOf(job, tried.error)) {
         return {
           kind: 'used-up',
           cls,

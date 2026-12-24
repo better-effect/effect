@@ -45,7 +45,7 @@ function failure(
   program: string,
   args: readonly string[],
   detail: string,
-  failed: Pick<TrackerError, 'class' | 'status' | 'retryAfterMs'>,
+  failed: Pick<TrackerError, 'class' | 'status' | 'retryAfterMs' | 'refused'>,
   write: boolean,
 ): TrackerError {
   const line = (detail.trim().split('\n')[0] ?? '').slice(0, LINE_LIMIT);
@@ -60,6 +60,7 @@ function failure(
     status: failed.status,
     write,
     ...(failed.retryAfterMs === undefined ? {} : { retryAfterMs: failed.retryAfterMs }),
+    ...(failed.refused === undefined ? {} : { refused: failed.refused }),
   });
 }
 
@@ -218,13 +219,17 @@ function blockedNow(gate: Gate, now: number): TrackerError | undefined {
   const [program = ''] = input.command;
   const waiting = gate.pause.remaining(now);
   if (waiting > 0) {
-    const found = { class: 'rate-limited', status: undefined, retryAfterMs: waiting } as const;
+    const found = {
+      class: 'rate-limited',
+      status: undefined,
+      retryAfterMs: waiting,
+      refused: 'paused',
+    } as const;
     return failure(program, args, PAUSED_TEXT, found, options.write);
   }
   if (input.pace?.refuses(options.priority ?? 'must', args, now) !== true) return undefined;
-  const found = { class: 'rate-limited', status: undefined } as const;
-  const { message } = failure(program, args, BUDGET_LOW_TEXT, found, options.write);
-  return new TrackerError({ ...found, message, write: options.write, refused: 'budget-low' });
+  const found = { class: 'rate-limited', status: undefined, refused: 'budget-low' } as const;
+  return failure(program, args, BUDGET_LOW_TEXT, found, options.write);
 }
 
 function partialOf(answer: Settled | Outcome, options: GhRunOptions): string | undefined {
@@ -270,6 +275,7 @@ function admitted(gate: Gate, deadline: number): Op<Admitted> {
       class: 'rate-limited',
       status: undefined,
       retryAfterMs: turn.waitMs,
+      refused: 'lane',
     } as const;
     return {
       kind: 'blocked',

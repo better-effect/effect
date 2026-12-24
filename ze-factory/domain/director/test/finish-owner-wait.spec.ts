@@ -82,11 +82,53 @@ function failOwnerReads(bench: FinishBench, cls: TrackerError['class'], times: n
 }
 
 function limitRelease(bench: FinishBench, method: 'deleteRef' | 'postComment'): void {
-  for (let each = 0; each < bench.deps.budgets['rate-limited']; each += 1) {
-    bench.tracker.before('deleteRef', () => {
-      bench.tracker.failNext(method, 'rate-limited');
-    });
-  }
+  bench.tracker.before('deleteRef', () => {
+    bench.tracker.failNext(method, 'rate-limited');
+  });
+}
+
+type ReleaseWrite = 'deleteRef' | 'postComment';
+type Fault = Pick<TrackerError, 'class' | 'refused'>;
+
+const HOUR = 3_600_000;
+const LIVE = '2999-01-01T00:00:00Z';
+const REFUSED: Fault = { class: 'rate-limited', refused: 'lane' };
+
+function faultyDeps(
+  bench: FinishBench,
+  method: ReleaseWrite,
+  fault: Fault,
+): { readonly deps: FinishBench['deps']; readonly waits: string[]; readonly tries: () => number } {
+  const waits: string[] = [];
+  let tries = 0;
+  const { tracker } = bench.deps;
+  const error = new TrackerError({
+    message: 'no release',
+    status: undefined,
+    write: true,
+    ...fault,
+    ...(fault.class === 'rate-limited' ? { retryAfterMs: HOUR } : {}),
+  });
+  const failed = (): Op<never, TrackerError> => async () => {
+    tries += 1;
+    return Promise.resolve({ kind: 'failure', error });
+  };
+  const deps: FinishBench['deps'] = {
+    ...bench.deps,
+    wait: (failure) => {
+      waits.push(failure.class);
+      return 0;
+    },
+    tracker: {
+      ...tracker,
+      ...(method === 'deleteRef' ? { deleteRef: failed } : {}),
+      postComment: (n, body) =>
+        method === 'postComment' && body.startsWith('RELEASED')
+          ? failed()
+          : tracker.postComment(n, body),
+    },
+  };
+  return { deps, waits, tries: () => tries };
 }
 
 function removed(bench: FinishBench): boolean {
@@ -293,6 +335,52 @@ describe('finish owner wait: unit tests generated from this BDD description: Giv
     const end = await runFinish(bench, { stopping: 'now' });
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
     expect(firstWords(bench)).not.toContain('RELEASED');
+  });
+
+  it('[OWF-15] a lost answer of the RELEASED line with a read back that fails and then a rate limit waits with the beat on, and the resume ends with one RELEASED, landed or not (exceptional)', async () => {
+    for (const applied of [true, false]) {
+      const bench = await started(CLOSING);
+      bench.tracker.before('deleteRef', () => {
+        bench.tracker.failNext('postComment', 'ambiguous-write', { applied });
+        bench.tracker.failNext('comments', 'outage');
+        bench.tracker.failNext('comments', 'rate-limited');
+      });
+      expect(await runFinish(bench)).toMatchObject({ kind: 'wait', why: 'rate-limited' });
+      expect(bench.beatLog).not.toContain('stop');
+      const end = await runFinish(bench, { cause: 'resume' });
+      expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'completed' } });
+      expect(firstWords(bench)).toStrictEqual(['CLAIM', 'RELEASED', 'TRACE']);
+      expect(bench.beatLog).toContain('stop');
+    }
+  });
+
+  it('[OWF-16] each failure of each release write waits with the beat on, never sleeps on a rate limit, and a stop now ends at once with no RELEASED (exceptional)', async () => {
+    for (const method of ['deleteRef', 'postComment'] as const) {
+      for (const [fault, why, tries] of [
+        [REFUSED, 'rate-limited', 1],
+        [{ class: 'rate-limited' }, 'rate-limited', 1],
+        [{ class: 'ambiguous-write' }, 'the owner is unknown', 3],
+        [{ class: 'permission-denied' }, 'the owner is unknown', 1],
+      ] as const) {
+        const waiting = await started({ ...CLOSING, run: { leaseUntil: LIVE } });
+        const faulty = faultyDeps(waiting, method, fault);
+        const request = { slot: waiting.input.slot, from: 'result' } as const;
+        const end = await run(finishRun(faulty.deps, { ...request, stopping: 'none' }));
+        const value = end.kind === 'ok' && end.value.kind === 'wait' ? end.value : undefined;
+        expect(value?.why).toContain(why);
+        expect(waiting.beatLog).not.toContain('stop');
+        expect([faulty.tries(), faulty.waits]).toStrictEqual([
+          tries,
+          Array.from({ length: tries - 1 }, () => fault.class),
+        ]);
+        const stopping = await started({ ...CLOSING, run: { leaseUntil: LIVE } });
+        const stopped = faultyDeps(stopping, method, fault);
+        const ended = await run(finishRun(stopped.deps, { ...request, stopping: 'now' }));
+        expect(ended).toMatchObject({ kind: 'ok', value: { kind: 'finished' } });
+        expect(stopped.waits).not.toContain('rate-limited');
+        expect(firstWords(stopping)).not.toContain('RELEASED');
+      }
+    }
   });
 
   it('[OWF-12] limitWait waits until the time that the tracker named, and not for another cause or a stop now (valid, invalid)', () => {

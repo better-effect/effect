@@ -39,7 +39,7 @@ export class TrackerError extends NamedError('TrackerError')<{
   readonly status: number | undefined;
   readonly write: boolean;
   readonly retryAfterMs?: number | undefined;
-  readonly refused?: 'budget-low';
+  readonly refused?: 'budget-low' | 'lane' | 'paused' | undefined;
 }> {}
 
 export class GitError extends NamedError('GitError')<{

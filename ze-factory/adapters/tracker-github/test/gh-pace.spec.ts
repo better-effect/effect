@@ -165,9 +165,9 @@ describe('REST budget pacing: unit tests generated from this BDD description: Gi
       stderr: 'gh: API rate limit exceeded for user ID 1. (HTTP 403)',
     });
     expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:none');
-    expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:none');
+    expect(await outcome(rig, rig.port.issue(1))).toBe('rate-limited:paused');
     expect(rig.port.may === undefined ? 'none' : await outcome(rig, rig.port.may.issue(1))).toBe(
-      'rate-limited:none',
+      'rate-limited:paused',
     );
     expect(rig.spawned).toHaveLength(1);
   });

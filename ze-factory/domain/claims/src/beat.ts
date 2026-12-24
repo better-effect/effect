@@ -37,7 +37,12 @@ const ONE = Object.freeze({ retry: SINGLE_TRY, waitOf: () => 0 });
 
 export type OwnershipRead =
   | { readonly kind: 'verified'; readonly claim: ClaimMarker; readonly refPresent: boolean }
-  | { readonly kind: 'lost'; readonly holder: ClaimMarker | undefined; readonly why: string }
+  | {
+      readonly kind: 'lost';
+      readonly holder: ClaimMarker | undefined;
+      readonly why: string;
+      readonly released?: true;
+    }
   | { readonly kind: 'unknown'; readonly error: TrackerError; readonly read: 'markers' | 'ref' };
 
 export interface BeatInput {
@@ -109,7 +114,12 @@ export function readOwnership(
     if (newest === undefined) return { kind: 'lost', holder: undefined, why: 'no claim marker' };
     if (newest.kind === 'released') {
       return newest.run === input.runId
-        ? { kind: 'lost', holder: undefined, why: 'a released marker names this run' }
+        ? {
+            kind: 'lost',
+            holder: undefined,
+            why: 'a released marker names this run',
+            ...(newest.reason === 'lease-expired' ? {} : { released: true }),
+          }
         : { kind: 'lost', holder: undefined, why: 'no claim of this run is newest' };
     }
     if (newest.run !== input.runId) {
@@ -241,11 +251,22 @@ function unknownStep(error: TrackerError): Op<Step> {
   );
 }
 
+function finishing(input: BeatInput): boolean {
+  const slot = input.cell.get().slots.find((each) => each.slot === input.slot);
+  return slot?.phase === 'finishing';
+}
+
+function releasedStep(input: BeatInput): Step {
+  input.log.event({ slot: input.slot, runId: input.runId, event: 'beat-released' });
+  return { result: { kind: 'stopped' }, failed: undefined };
+}
+
 function stepOf(input: BeatInput): Op<Step> {
   return op('beat-step')(async (ctx) => {
     const own = await ctx.use(readOwnership(heldOf(input.tracker), input));
     switch (own.kind) {
       case 'lost':
+        if (own.released === true && finishing(input)) return releasedStep(input);
         return ctx.use(lostStep(input, own.holder, own.why));
       case 'unknown':
         return ctx.use(unknownStep(own.error));
