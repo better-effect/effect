@@ -68,6 +68,44 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A reply that names its own wait (`Retry-After` in seconds, or `x-ratelimit-reset` as an epoch time) sets the wait, up to the same ceiling.
 - A 403 whose text names an abuse detection or a secondary rate limit is a rate limit, not a lost permission. It waits and tries again.
 
+## Tracker budget: the count and the conditional reads
+
+- The event `gh-calls` of a tick has the calls of the tick, the total, `kinds` (the count per call shape, such as `issues.get`, `issues.comments`, `pulls.get`, `git.refs.post`, `graphql` or `issue.list`), `notModified` (the answers 304) and, when it is known, `remaining`, `limit` and `resetAt` of the REST budget. A key holds no number, no name and no body text (`ghKindOf` in `ze-factory/adapters/tracker-github/src/gh-kind.ts`).
+- A REST read (`gh api` with GET, no `graphql`) asks with `--include`. The adapter keeps the ETag and the body of a 200 answer in an LRU memory of `ghBudget.cacheEntries` entries (`ze-factory/adapters/tracker-github/src/etag-memory.ts`). The next read of the same arguments sends `If-None-Match`. A 304 answer gives the kept body, though gh ends with code 1. GitHub does not count a 304 against the primary rate limit.
+- The comments of an item are read page by page (`per_page=100`, then `&page=2` and on), with no `--paginate`. Each page is its own conditional read with its own ETag. The read stops at the first page that is not full. So a long item answers 304 on every page that did not change.
+- Other paged reads name `per_page=100`: the dependencies, and the reviews, the review comments, the commits, the check runs and the statuses of a pull. Such a read is kept only when it has one page that is not full. A paged read with no page size is not asked with `--include`.
+- The `since` of a comments read steps down to 5 minutes, so that the same arguments come back. The adapter drops the rows that are older than the asked time, so the caller gets the same rows as before.
+- A write keeps the kept entries. The next read still sends `If-None-Match`, and the server answers 200 with the new body when the write changed it. So a label write does not cost a full read of the comments. A write is never kept. A failed read drops its entry.
+- A rate limit answer with `X-RateLimit-Remaining: 0` names the reset itself, so the pause needs no read of `rate_limit`.
+
+## Tracker budget: shared reads of a tick
+
+- The director wraps its tracker port once (`shareTracker` in `ze-factory/domain/director/src/tracker-share.ts`). The wrapper keeps the answers of `issue`, `comments`, `dependencies`, `pull`, `pullComments` and `pullLabels`, keyed by the request.
+- A reader that can use an answer of this tick asks through the shared view (`sharedOf(port)`). Two readers of the same request in one tick cause one call. A read that is still in flight is joined.
+- The shared readers are the snapshot of a pick line, the snapshot of a work order with its linked issues and its input requests, the gather of the effects, and the read of the markers by the recovery at start.
+- Each other read uses the plain view. It always calls the tracker, and its answer refreshes the shared entry. So the ownership gate, the beat, the claim, the release and every read-back never take a kept answer.
+- A write through the wrapper drops the entries of its item when the write ends, also when it fails. The item is the number of the issue or the pull. An edit or a delete of a comment drops the item of that comment. A comment that the wrapper has not seen drops all entries. A create or a delete of a claim ref drops the item that the ref names. A write with no number, such as a new issue or a commit status, drops all entries.
+- A read that was in flight when a write ended is not used after the write.
+- Each tick starts with an empty share. An entry is also used only for `ghBudget.shareMs` (15 seconds) after its call started. A failed read is not kept. `shareMs: 0` turns the share off.
+
+## Tracker budget: the held snapshot
+
+- The items that the slots hold are read in one GraphQL query: one alias per item, with the issue, its labels, its assignees and its last 100 comments (`heldReader` in `ze-factory/adapters/tracker-github/src/held-items.ts`). The loop asks for it at the start of a tick, and once before the recovery at start (`refreshHeld` in `ze-factory/domain/director/src/tracker-share.ts`).
+- The query runs at most every `ghBudget.heldEveryMs` (60 seconds), less one share time, so a snapshot is never older than `heldEveryMs` when it is used. A failed query waits a whole interval. `heldEveryMs: 0` turns it off.
+- GitHub counts the cost of a query by its connections, not by its rows: 21 items ask for about 64 connections, so one query costs 1 point. At 60 seconds that is about 60 points an hour of the separate GraphQL budget. Even when each requested row counted, 21 items with 100 comments, 50 labels and 20 assignees would cost about 36 points, so at most about 2,200 points an hour; the measured `graphql` count of the `gh-calls` event shows the real number of queries.
+- The snapshot answers `issue(n)` and `comments(n)` of the held view (`heldOf(port)`) up to `heldEveryMs` old, and of the shared view up to `ghBudget.shareMs` old. The plain view never takes it. So the ownership gate, the claim, the release and every read-back still read the tracker.
+- An item with more than 100 comments gets no comment list from the snapshot: its comments come from REST, so an older claim marker is never lost. A failed query keeps no snapshot: the reads go to REST.
+- A write to an item drops its snapshot, like any shared entry. A write that ends while the query is in flight keeps its item out of that snapshot.
+- The beat reads the markers through the held view (`docs/runner/claims.md`, the section "Runs: the run id and the beat"). The node id of each comment of the snapshot is kept. An edit of a comment whose node id is known goes through the GraphQL mutation `updateIssueComment`. When the mutation fails or its answer has no comment, the edit goes through REST. The edit is the same text, so a second edit changes nothing.
+
+## Tracker budget: pacing
+
+- The adapter reads `X-RateLimit-Limit`, `-Remaining` and `-Reset` of each REST answer with a head (`ze-factory/adapters/tracker-github/src/gh-pace.ts`). The port gives this as `budget()`: the limit, the remaining calls, the reset time and `low`.
+- The budget is low when the remaining calls are under `ghBudget.reservePercent` of the limit, or when the spend per minute since the first answer of this window (at least one minute) would use up the calls above the reserve before the reset. When the reset time passes, the budget is not low.
+- A call has a priority, `must` or `may`. The port gives a `may` view of its methods, and `mayOf(port)` in `ze-factory/contracts/ports/src/tracker.ts` picks it (a port with no view, such as a fake, gives itself). While the budget is low, a `may` call to REST fails at once with the class `rate-limited` and `refused: 'budget-low'`, and no gh runs. A `may` call to GraphQL and every `must` call still go.
+- The `may` callers are low-value polls that already live with a failed read: the start beat edit (`domain/jobs/src/start-beat.ts`), the list of the open sweep log (`domain/jobs/src/sweep-follow.ts`), the reads and the label copy of the stage rebuild (`domain/claims/src/stage-rebuild.ts`), the team stop read (`domain/director/src/stop.ts`) and the three checks of the intake before its write (`domain/jobs/src/intake-take.ts`). The ownership gate, the claim release, the label swap, the push comments and the read-back of the intake stay `must`.
+- The loop logs `gh-budget-low` once per window of the limit and `gh-budget-ok` once when the budget is no longer low (`domain/director/src/gh-note.ts`).
+
 ## Outage breaker: a sample of a beat
 
 - During the cooldown, a run wants to beat with a REST edit. It sends no request. It beats with the GraphQL form, because that scope is closed. A pick run in another worktree sends no request either.
@@ -199,6 +237,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - Before a verdict or a ready marker goes out, the runner reads the item again. A new head, a new author marker or a new contributor ends the run as `failed`, with no verdict.
 - A refused effect, a failed gate or a wrong result file comes back to you as a follow-up, at most `limits:gate-rounds` times in one run.
 - A push by the session itself ends the run as `failed` with the cause `session-pushed`. The slot is parked with the cause `session-pushed`, and its label says `parked: session-pushed`. It rests for its wait, then claims once. The item gets the label "needs you". The commits stay on the branch. A person removes them or keeps them. The next run sees them as foreign commits, as the section "The push of a result" says.
+- The runner knows its own push. The `intent` line of a push in the ledger holds the sha that the runner is about to push (`receipt.head`). When the runner dies after the push and before it stores the head, the next finish finds the sha in the ledger, logs `own-push-found` and goes on to the effects. It pushes nothing more. A commit of the run on the remote that no ledger line names is a push by the session.
 - The runner reads a plan as one with no RED files when the `red-files` block of the plan-ready comment names no path and either the plan or that comment states "RED files: none", or the plan names no test file. A `red-files` block that names a path always means RED files.
 
 ## Tracker writes of the runner for an effect
@@ -281,7 +320,7 @@ Kinds: V is a valid case, I an invalid one, X an exceptional one. The code is in
 | ---------------------- | -------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------ | ---------------- |
 | E1 intake              | `result.json`, the bodies, `work-order.json` | read through `readSafe`, check the schema, the files and the outcome rules | `result-accepted.json`, or a follow-up     | runner           |
 | E2 ownership           | the comments of the item                     | `ownershipGate`                                                            | go, `ownership-lost` or no write           | runner           |
-| E3 session push        | the base sha and the remote head             | `sessionPush`                                                              | go or `failed` `session-pushed`            | runner           |
+| E3 session push        | the base sha, the remote head, the ledger    | `sessionPush`                                                              | go or `failed` `session-pushed`            | runner           |
 | E4 clean check         | the worktree                                 | `cleanBefore` with the self-check                                          | go or a follow-up                          | runner           |
 | E5 gates and push plan | the gated head                               | gates, then `push: gated`                                                  | the sha to push                            | gates and runner |
 | E6 effects             | the list of effects                          | check all, then write each with its ledger line                            | receipts in `effects.jsonl`                | runner           |
@@ -321,6 +360,8 @@ Scenarios of the finish:
 | E2   | the comments cannot be read                                     | X    | failed with no write, trace tried once                                                                                                                      |
 | E2   | owner lost during an ambiguous retry                            | X    | `ownership-lost`, no resend                                                                                                                                 |
 | E3   | session pushed itself                                           | I    | failed `session-pushed`, slot needs a person                                                                                                                |
+| E3   | crash after the own push, before the head is stored (OWP-01)    | X    | the ledger names the sha: go, no second push, handed off                                                                                                    |
+| E3   | crash before the own push reached the remote (OWP-02)           | X    | one push, handed off                                                                                                                                        |
 | E4   | dirty files                                                     | I    | follow-up                                                                                                                                                   |
 | E4   | plan-gap hand-off with files not committed                      | V    | released, worktree kept, no push                                                                                                                            |
 | E4   | dispute hand-off with commits not pushed                        | V    | released, worktree kept, `dispute-<sha>.patch` in the run folder                                                                                            |

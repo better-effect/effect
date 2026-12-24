@@ -31,9 +31,9 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     '[CL-3] no change and a docs-only change lint nothing',
     () => {
       const fixture = repository({ 'packages/cache/src/old.ts': FINDING });
-      expectPass(run(fixture), 'changed-lint: 0 files');
+      expectPass(run(fixture), 'changed-lint: 0 files, 0 findings');
       commitAll(fixture.root, { 'docs/note.md': 'note\n' }, fixture.environment);
-      expectPass(run(fixture), 'changed-lint: 0 files');
+      expectPass(run(fixture), 'changed-lint: 0 files, 0 findings');
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -43,7 +43,7 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     () => {
       const fixture = changed({ [MEMO]: FINDING });
       fixtureGit(fixture.root, ['update-ref', 'refs/heads/reviewed', 'HEAD'], fixture.environment);
-      expectPass(run(fixture, '--base', 'reviewed'), 'changed-lint: 0 files');
+      expectPass(run(fixture, '--base', 'reviewed'), 'changed-lint: 0 files, 0 findings');
       expect(pathsOf(expectFindings(run(fixture), 1))).toStrictEqual([MEMO]);
     },
     PROCESS_TIMEOUT_MS,

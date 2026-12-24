@@ -333,7 +333,7 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     handle.stop();
   });
 
-  it('[ADBT-12] a failed read in the last minute of the lease ends with ownership-unknown once, names the failure class and writes nothing', async () => {
+  it('[ADBT-12] an unrecognized read in the last minute of the lease ends with ownership-unknown once, names the failure class and writes nothing', async () => {
     const r = seeded();
     const ends: BeatEnd[] = [];
     await patchSlot(r.cell, SAMPLE_SLOT, (slot) => ({
@@ -341,9 +341,11 @@ describe('beat: unit tests generated from this BDD description: Given a run that
       run: slot.run === null ? null : { ...slot.run, leaseUntil: isoOf(SAMPLE_TIME + 30_000) },
     }))({});
     const handle = startBeat(inputOf(r, ends));
-    for (let each = 0; each < 4; each += 1) r.tracker.failNext('comments', 'outage');
+    for (let each = 0; each < 4; each += 1) r.tracker.failNext('comments', 'unrecognized');
     for (let each = 0; each < 4; each += 1) await handle.beatNow()({});
-    expect(ends).toStrictEqual([{ kind: 'ownership-unknown', why: 'ownership-unknown: outage' }]);
+    expect(ends).toStrictEqual([
+      { kind: 'ownership-unknown', why: 'ownership-unknown: unrecognized' },
+    ]);
     expect(names(r, 'editComment')).toBe(0);
     expect(names(r, 'postComment')).toBe(0);
     expect(names(r, 'deleteRef')).toBe(0);

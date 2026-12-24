@@ -73,7 +73,7 @@ function refsFailing(message: string): RemoteRefs {
 const context = (run: GhRun) => ({ run, repository: REPOSITORY, trust: NO_TRUSTED_LOGINS });
 
 describe('github tracker modules: unit tests generated from this BDD description: Given the four github modules and the factory that composes them, When each module is built with a scripted gh runner, Then it holds only the methods of its concern, sends the gh arguments of its methods, and a second host can replace one module', () => {
-  it('[ADTG-01] the composed trackerPort holds exactly the methods of TrackerPort (valid)', () => {
+  it('[ADTG-01] the composed trackerPort holds exactly the methods of TrackerPort and the held read (valid)', () => {
     const port = trackerPort({
       repository: REPOSITORY,
       trustedLogins: [],
@@ -82,7 +82,9 @@ describe('github tracker modules: unit tests generated from this BDD description
       bodyFolder: '/bodies',
       exec: () => async () => Promise.resolve(ok({ code: 0, stdout: '', stderr: '' })),
     });
-    expect(Object.keys(port).toSorted()).toStrictEqual(Object.keys(TRACKER_METHODS).toSorted());
+    expect(Object.keys(port).toSorted()).toStrictEqual(
+      [...Object.keys(TRACKER_METHODS), 'heldItems'].toSorted(),
+    );
   });
 
   it('[ADTG-02] each module holds exactly the methods of its own concern (valid)', () => {

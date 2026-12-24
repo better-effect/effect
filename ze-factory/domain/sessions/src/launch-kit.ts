@@ -20,11 +20,13 @@ import type { LaunchCause, OrderOverride, SendOutcome } from './launch-types.ts'
 
 export const PROOF_POLL_MS = 3_000;
 export const PROOF_WINDOW_MS = 30_000;
-export const ENTER_WINDOW_MS = 15_000;
 export const NOT_READY_MS = 300_000;
 
 export function notReadyMsOf(deps: SessionDeps): number {
   return deps.times.notReadySeconds * 1000;
+}
+export function submitWaitMsOf(deps: SessionDeps): number {
+  return deps.times.submitWaitSeconds * 1000;
 }
 export const MAX_ORDER_SENDS = 2;
 export const MAX_FOLLOW_SENDS = 2;
@@ -42,6 +44,8 @@ export interface LaunchMemory {
   readonly turnAtSend: Map<string, number>;
   readonly launchKeys: Map<string, string>;
   readonly warmOutcomes: Map<string, SendOutcome>;
+  readonly boxBefore: Map<string, string>;
+  readonly unproven: Map<string, number>;
 }
 export interface DenialMemory {
   readonly seenAt: number;
@@ -70,6 +74,8 @@ export function launchMemory(): LaunchMemory {
     denials: new Map<string, DenialMemory>(),
     launchKeys: new Map<string, string>(),
     warmOutcomes: new Map<string, SendOutcome>(),
+    boxBefore: new Map<string, string>(),
+    unproven: new Map<string, number>(),
   };
 }
 

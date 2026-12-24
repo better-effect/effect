@@ -44,9 +44,9 @@ function beatLog(): BeatLog {
   };
 }
 
-const GIVE_UP: BeatEnd = { kind: 'ownership-unknown', why: 'ownership-unknown: outage' };
+const GIVE_UP: BeatEnd = { kind: 'ownership-unknown', why: 'ownership-unknown: unrecognized' };
 
-describe('loop owner: unit tests generated from this BDD description: Given a run in claimed, ordered, launched or running that has no beat, When its slot task starts, Then the loop starts a beat whose first read decides, and a beat that gives up ends the run as failed with a director-side cause', () => {
+describe('loop owner: unit tests generated from this BDD description: Given a run in claimed, ordered, launched or running that has no beat, When its slot task starts, Then the loop starts a beat whose first read decides, and a beat that gives up (a class that is not outage or rate-limited) ends the run as failed with a director-side cause', () => {
   it('[ADLP-28] a run that recovery left with unread markers gets a beat at its first task, and its first read decides before the order is sent (exceptional)', async () => {
     const log = beatLog();
     const state = sampleState({ slots: [slotAt('ordered')] });
@@ -90,7 +90,7 @@ describe('loop owner: unit tests generated from this BDD description: Given a ru
     await driven.until(() => driven.end() !== undefined);
   });
 
-  it('[ADLP-30] a beat that gives up in phase ordered ends the run as failed with ownership-unknown: outage, and the other slot keeps working (exceptional)', async () => {
+  it('[ADLP-30] a beat that gives up in phase ordered ends the run as failed with ownership-unknown: unrecognized, and the other slot keeps working (exceptional)', async () => {
     const log = beatLog();
     const requests: FinishRequest[] = [];
     const parts = build(
@@ -117,7 +117,7 @@ describe('loop owner: unit tests generated from this BDD description: Given a ru
       slot: 'mbp-worker-1',
       from: 'release',
       outcome: 'failed',
-      cause: 'ownership-unknown: outage',
+      cause: 'ownership-unknown: unrecognized',
     });
     expect(isDirectorSideCause(requests[0]?.cause)).toBe(true);
     const watched = parts.steps.calls.filter((call) => call === 'watchSlot').length;
@@ -153,7 +153,9 @@ describe('loop owner: unit tests generated from this BDD description: Given a ru
     expect(await driven.until(() => log.ends.length >= 2)).toBe(true);
     log.ends[0]?.(GIVE_UP);
     expect(await driven.until(() => requests.length > 0)).toBe(true);
-    expect(requests.map((request) => request.cause)).toStrictEqual(['ownership-unknown: outage']);
+    expect(requests.map((request) => request.cause)).toStrictEqual([
+      'ownership-unknown: unrecognized',
+    ]);
     expect(sends).toBe(0);
     parts.signals.send('SIGINT');
     parts.signals.send('SIGINT');

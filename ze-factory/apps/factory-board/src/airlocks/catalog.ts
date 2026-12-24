@@ -11,7 +11,7 @@ import type { Op } from '@better-effect/kernel';
 import { airlock, run } from '@better-effect/kernel';
 import {
   trackerSources,
-  choose,
+  chooseWhole,
   candidates,
   pickReport,
   LATE_ROUND,
@@ -204,7 +204,7 @@ export function workspaceReader(): Op<ReadWorkspace, BoardError> {
       const reasons = new Map<number, string>();
       const conflicts = new Set<number>();
       const result = await run(
-        choose(data.board, profile, data.details, PICK_LIMIT, {
+        chooseWhole(data.board, profile, data.details, PICK_LIMIT, {
           skip: (id, why) => {
             reasons.set(id, why);
           },

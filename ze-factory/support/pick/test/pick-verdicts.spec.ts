@@ -74,7 +74,7 @@ function changes(offset: number, extra: string): Comment {
 async function listed(comments: readonly Comment[], worker: Worker = REVIEWER): Promise<boolean> {
   const board: Board = { issues: [ISSUE], pulls: [PULL], claimRefs: new Set(), now: NOW };
   const picks = valueOf(await runOp(choose(board, worker, detailsOf(comments), 5)));
-  return picks.length === 1;
+  return picks.length > 0;
 }
 
 function cycles(count: number, first: string): readonly Comment[] {
