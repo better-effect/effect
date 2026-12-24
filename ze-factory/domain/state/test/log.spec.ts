@@ -170,6 +170,7 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
       }),
       JSON.stringify(JSON.stringify({ password: 'n'.repeat(12) })),
       `x-api-key: ${'o'.repeat(12)}`,
+      `run with DB_PASSWORD=ab@${'p'.repeat(12)} set`,
     ];
     log.event({ event: 'failed', detail: { why: secrets } });
     log.say(`pushed with ${github}`);
@@ -188,6 +189,7 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
           '{"env":{"GH_TOKEN":"***","HOME":"/home/x"},"apiKey":"***"}',
           String.raw`"{\"password\":\"***\"}"`,
           'x-api-key: ***',
+          'run with DB_PASSWORD=*** set',
         ],
       },
     });
