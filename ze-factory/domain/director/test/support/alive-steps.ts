@@ -1,8 +1,11 @@
 import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { probeAllowance, slotHeld } from '@better-effect/zf-claims';
 import { runEndClassOf } from '@better-effect/zf-model';
 import type { SlotRecord, StateError } from '@better-effect/zf-model';
 import { sampleLimits, sampleRun } from '@better-effect/zf-testkit';
+import { holdPolicyOf } from '@better-effect/zf-model';
+import { parkSlot } from '@better-effect/zf-state';
 import { afterRun } from '../../src/finish-state.ts';
 import { settleEnd } from '../../src/holds.ts';
 import type { Steps, WatchMemory } from '../../src/steps.ts';
@@ -15,6 +18,7 @@ import { done } from './quiet-steps.ts';
 export const STEP_MS = 5 * MINUTE_MS;
 export const RUN_MS = 30 * MINUTE_MS;
 export const BURST_SLOT = 'w2';
+const DIALOG = 'Do you trust the files in this folder?\n❯ 1. Yes\n  2. No';
 const ISSUES = 200;
 const LIMITS = sampleLimits();
 
@@ -59,7 +63,6 @@ function claimable(env: AliveEnv, input: { readonly exclude: readonly string[] }
       slot.run === null &&
       (slot.session.state === 'ready' || slot.session.state === 'cleared') &&
       !input.exclude.includes(slot.slot) &&
-      !(slot.harness === 'claude' && env.on('screen')) &&
       !slotHeld(state, slot) &&
       allowed(slot),
   );
@@ -149,6 +152,22 @@ function watchStep(env: AliveEnv): Steps['watchSlot'] {
   return (input) => done(watchOutcome(env, input));
 }
 
+export function parkAsSessionStart(env: AliveEnv, slot: string): Op<void, StateError> {
+  const { cell, plan, core } = env.parted();
+  return op<{ errors: StateError }>('alive-park-screen')(async (ctx) => {
+    core.setScreen(slot, DIALOG);
+    await ctx.use(
+      parkSlot(cell, {
+        slot,
+        cause: 'start-screen',
+        evidence: 'a trust dialog',
+        now: env.nowOf(),
+        policy: holdPolicyOf(plan.config.breakers, `slot:${slot}`, 'start-screen'),
+      }),
+    );
+  });
+}
+
 function finishStep(env: AliveEnv): Steps['finishRun'] {
   return (request) =>
     op<{ errors: StateError }>('alive-finish')(async (ctx) => {
@@ -189,6 +208,9 @@ function finishStep(env: AliveEnv): Steps['finishRun'] {
         class: runEndClassOf(end.outcome, end.cause),
       };
       await ctx.use(settleEnd({ state: cell, log, breakers: plan.config.breakers }, facts, now));
+      if (record.harness === 'claude' && env.on('screen')) {
+        await ctx.use(parkAsSessionStart(env, request.slot));
+      }
       env.tracks.delete(request.slot);
       if (!failed) env.doneDays.push(Math.floor(env.elapsed() / DAY_MS));
       return {
