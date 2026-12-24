@@ -15,7 +15,7 @@ import type { WriteLane } from './write-lane.ts';
 import type { GhRun, GhRunOptions } from './gh-tools.ts';
 import { prepare, settleAnswer } from './gh-conditional.ts';
 import type { Prepared, Settled } from './gh-conditional.ts';
-import type { GhRate } from './gh-answer.ts';
+import type { GhThrottle } from './gh-answer.ts';
 import { etagMemory } from './etag-memory.ts';
 import { graphDataOf } from './graph-ids.ts';
 import type { EtagMemory } from './etag-memory.ts';
@@ -169,10 +169,11 @@ function outcomeAndRate(
   answer: Exclude<Settled, { readonly kind: 'hit' }> | Outcome,
   write: boolean,
   now: number,
-): { readonly outcome: Outcome; readonly rate: GhRate | undefined } {
-  if (answer.kind !== 'answer') return { outcome: answer, rate: undefined };
-  const outcome = outcomeOf(ok(answer.output), write, now, answer.retryAfterMs);
-  return { outcome: throttledOf(outcome, answer.retryAfterMs), rate: answer.rate };
+): { readonly outcome: Outcome; readonly throttle: GhThrottle | undefined } {
+  if (answer.kind !== 'answer') return { outcome: answer, throttle: undefined };
+  const { throttle } = answer;
+  const outcome = outcomeOf(ok(answer.output), write, now, throttle?.retryAfterMs);
+  return { outcome: throttledOf(outcome, throttle?.retryAfterMs), throttle };
 }
 
 function throttledOf(outcome: Outcome, headed: number | undefined): Outcome {
@@ -187,9 +188,9 @@ function longestOf(retryAfter: number | undefined, reset: number | undefined): n
   return Math.max(retryAfter, reset);
 }
 
-function resetHint(rate: GhRate | undefined, now: number): number | undefined {
-  if (rate?.remaining !== 0) return undefined;
-  const wait = rate.resetAt - now;
+function resetHint(throttle: GhThrottle | undefined, now: number): number | undefined {
+  if (throttle?.remaining !== 0 || throttle.resetAt === undefined) return undefined;
+  const wait = throttle.resetAt - now;
   return wait > 0 ? wait : undefined;
 }
 
@@ -274,20 +275,21 @@ type FailedOutcome = Extract<Outcome, { readonly kind: 'failed' }>;
 function limitedWait(
   gate: Gate,
   outcome: FailedOutcome,
-  rate: GhRate | undefined,
+  throttle: GhThrottle | undefined,
 ): Op<{ readonly wait: number; readonly held: boolean }> {
   return op('tracker-limited')(async (ctx) => {
     const { input, options, pause } = gate;
     const { lane } = input;
-    const writeLimit = isWriteLimit(outcome.text, outcome.found.status, rate?.remaining);
+    const writeLimit = isWriteLimit(outcome.text, outcome.found.status, throttle);
     if (lane !== undefined && options.write && writeLimit) {
       const wait = lane.hold(ctx.now(), outcome.found.retryAfterMs);
-      const reset = resetHint(rate, ctx.now());
+      const unnamed = throttle?.remaining === 0 && throttle.resetAt === undefined;
+      const reset = unnamed ? wait : resetHint(throttle, ctx.now());
       if (reset === undefined) return { wait, held: true };
       pause.extend(ctx.now() + reset);
       return { wait: Math.max(wait, reset), held: false };
     }
-    const named = longestOf(outcome.found.retryAfterMs, resetHint(rate, ctx.now()));
+    const named = longestOf(outcome.found.retryAfterMs, resetHint(throttle, ctx.now()));
     const wait = await ctx.use(resetWait(input, outcome.text, named));
     pause.extend(ctx.now() + wait);
     return { wait, held: false };
@@ -306,7 +308,7 @@ function onceTried(
     if (answer.kind === 'hit') return { kind: 'done', stdout: answer.body };
     const partial = partialOf(answer, options);
     if (partial !== undefined) return { kind: 'done', stdout: partial };
-    const { outcome, rate } = outcomeAndRate(answer, options.write, ctx.now());
+    const { outcome, throttle } = outcomeAndRate(answer, options.write, ctx.now());
     if (outcome.kind === 'done') return outcome;
     const [program = ''] = input.command;
     const { found, detail } = outcome;
@@ -314,7 +316,7 @@ function onceTried(
       const error = failure(program, args, detail, found, options.write);
       return { kind: 'failed', error, held: false };
     }
-    const { wait, held } = await ctx.use(limitedWait(gate, outcome, rate));
+    const { wait, held } = await ctx.use(limitedWait(gate, outcome, throttle));
     const limited = { ...found, retryAfterMs: wait };
     return { kind: 'failed', error: failure(program, args, detail, limited, options.write), held };
   });

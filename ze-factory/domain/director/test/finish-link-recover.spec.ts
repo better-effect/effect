@@ -1,0 +1,92 @@
+import { describe, expect, it } from '@rstest/core';
+import { op, panic } from '@better-effect/kernel';
+import type { ResultEffect, TrackerError } from '@better-effect/zf-model';
+import { claimComment } from '@better-effect/zf-effects/testkit';
+import { SAMPLE_AGENT, SAMPLE_ISSUE, SAMPLE_MODEL } from '@better-effect/zf-testkit';
+import { finishBench, prepareFiles, runFinish } from '../src/testkit/finish-bench.ts';
+import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
+
+const READY_BODY = 'bodies/0.md';
+const ISSUE_BODY = 'bodies/1.md';
+const OTHER_RUN = 'mbp-other@20261218T104000Z';
+const EFFECTS: readonly ResultEffect[] = [
+  {
+    kind: 'file-issue',
+    id: 'f1',
+    title: 'A follow-up',
+    bodyFile: ISSUE_BODY,
+    labels: ['scope:tools'],
+    parent: SAMPLE_ISSUE,
+  },
+  { kind: 'comment', on: 'issue', marker: 'plan-ready', bodyFile: READY_BODY },
+  { kind: 'swap-state-label', from: 'plan', to: 'plan-review', row: 'plan-handoff' },
+];
+const SEED: FinishSeed = {
+  state: 'plan',
+  effects: EFFECTS,
+  result: { outcome: 'handed-off', releaseReason: 'handoff' },
+};
+
+async function started(): Promise<FinishBench> {
+  const bench = finishBench(SEED);
+  await prepareFiles(bench, SEED, {
+    [READY_BODY]: `PLAN READY round=1 planner=${SAMPLE_AGENT} model=${SAMPLE_MODEL}`,
+    [ISSUE_BODY]: 'The follow-up body.',
+  });
+  return bench;
+}
+
+function dyingAtLink(bench: FinishBench): FinishBench {
+  let armed = true;
+  const { tracker } = bench.deps;
+  return {
+    ...bench,
+    deps: {
+      ...bench.deps,
+      tracker: {
+        ...tracker,
+        addSubIssue: (parent, child) =>
+          op<{ errors: TrackerError }>('dying-link')(async (ctx) => {
+            const dies = armed;
+            armed = false;
+            if (dies) panic(new Error('the director died'));
+            await ctx.use(tracker.addSubIssue(parent, child));
+          }),
+      },
+    },
+  };
+}
+
+function countOf(bench: FinishBench, method: string): number {
+  return bench.tracker.calls.filter((call) => call.method === method).length;
+}
+
+describe('finish after a stop before the parent link: unit tests generated from this BDD description: Given a director that dies after the done line of a file-issue and before its parent link, When the next finish starts, Then it links the saved child, files no second issue and goes on, also when another run holds the item by then', () => {
+  it('[FLR-01] the next finish links the child once and hands off (exceptional)', async () => {
+    const bench = dyingAtLink(await started());
+    await runFinish(bench);
+    expect(countOf(bench, 'addSubIssue')).toBe(0);
+    expect(bench.cell.get().slots[0]?.run?.effectsDone).toBe(1);
+    await runFinish(bench);
+    expect(countOf(bench, 'addSubIssue')).toBe(1);
+    expect(countOf(bench, 'fileIssue')).toBe(1);
+    expect(countOf(bench, 'swapLabel')).toBe(1);
+  });
+
+  it('[FLR-02] a run that lost its item still links its child and writes no more effects (exceptional)', async () => {
+    const bench = dyingAtLink(await started());
+    await runFinish(bench);
+    bench.tracker.addComment(SAMPLE_ISSUE, claimComment(990_000, OTHER_RUN));
+    await runFinish(bench);
+    expect(countOf(bench, 'addSubIssue')).toBe(1);
+    expect(countOf(bench, 'fileIssue')).toBe(1);
+    expect(countOf(bench, 'swapLabel')).toBe(0);
+  });
+
+  it('[FLR-03] a finish with no stop links once (valid)', async () => {
+    const bench = await started();
+    await runFinish(bench);
+    expect(countOf(bench, 'addSubIssue')).toBe(1);
+    expect(countOf(bench, 'swapLabel')).toBe(1);
+  });
+});

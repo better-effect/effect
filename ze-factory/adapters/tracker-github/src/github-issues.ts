@@ -2,7 +2,7 @@ import { err, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { TrackerError } from '@better-effect/zf-model';
+import { attempt, TrackerError } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import {
   BODY_FILE,
@@ -177,6 +177,36 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
         ),
       );
     });
+  const hasSubIssue = (parent: number, childRestID: number): Op<boolean, TrackerError> =>
+    op<{ errors: TrackerError }>('has-sub-issue')(async (ctx) => {
+      const listed = await ctx.use(
+        pagedRows(
+          'sub-issues',
+          `${api}/issues/${String(parent)}/sub_issues?per_page=100`,
+          (lines) =>
+            decodeAll(lines, (row) => (isRecord(row) ? numberField(row, 'id') : undefined)),
+          '.[] | {id}',
+        ),
+      );
+      return listed.includes(childRestID);
+    });
+  const addSubIssue: IssueTrackerPort['addSubIssue'] = (parent, childRestID) =>
+    op<{ errors: TrackerError }>('add-sub-issue')(async (ctx) => {
+      const sent = await ctx.use(
+        attempt(
+          call([
+            'api',
+            `${api}/issues/${String(parent)}/sub_issues`,
+            '-F',
+            `sub_issue_id=${String(childRestID)}`,
+          ]),
+        ),
+      );
+      if (sent.kind === 'ok') return;
+      if (sent.error.class !== 'invalid-transition') return ctx.fail(sent.error);
+      const there = await ctx.use(attempt(hasSubIssue(parent, childRestID)));
+      if (there.kind !== 'ok' || !there.value) return ctx.fail(sent.error);
+    });
   const removeDependency: IssueTrackerPort['removeDependency'] = (n, blocker) =>
     op<{ errors: TrackerError }>('remove-dependency')(async (ctx) => {
       const id = await ctx.use(idOf(blocker));
@@ -290,15 +320,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
       done(
         withBody(['issue', 'edit', String(n), '-R', repository, '--body-file', BODY_FILE], body),
       ),
-    addSubIssue: (parent, childRestID) =>
-      done(
-        call([
-          'api',
-          `${api}/issues/${String(parent)}/sub_issues`,
-          '-F',
-          `sub_issue_id=${String(childRestID)}`,
-        ]),
-      ),
+    addSubIssue,
     closeIssue: (n, reason) =>
       done(call(['issue', 'close', String(n), '-R', repository, '--reason', reason])),
   };

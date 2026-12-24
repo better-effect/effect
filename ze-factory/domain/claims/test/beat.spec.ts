@@ -317,6 +317,54 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     handle.stop();
   });
 
+  it('[ADBT-34] an edit that waits 3 minutes in the write lane does not move the next ownership read: it comes one interval after the time of the lease (exceptional)', async () => {
+    const r = seeded();
+    const waits = {
+      ...r.tracker,
+      editComment: (id: number, body: string) =>
+        op<{ errors: TrackerError }>('lane-edit')(async (ctx) => {
+          await r.clock.sleep(3 * MIN);
+          await ctx.use(r.tracker.editComment(id, body));
+        }),
+    };
+    const handle = startBeat(inputOf(r, [], { tracker: waits }));
+    await flush();
+    await pass(r, BEAT_INTERVAL_MS);
+    expect(names(r, 'comments')).toBe(1);
+    await pass(r, 3 * MIN);
+    expect(names(r, 'editComment')).toBe(1);
+    await pass(r, BEAT_INTERVAL_MS - 3 * MIN - 1000);
+    expect(names(r, 'comments')).toBe(1);
+    await pass(r, 1000);
+    expect(names(r, 'comments')).toBe(2);
+    handle.stop();
+  });
+
+  it('[ADBT-35] an explicit beat that spans the wake of the timer holds the next beat back only until one interval after its own lease time (exceptional)', async () => {
+    const r = seeded();
+    const waits = {
+      ...r.tracker,
+      editComment: (id: number, body: string) =>
+        op<{ errors: TrackerError }>('lane-edit')(async (ctx) => {
+          await r.clock.sleep(3 * MIN);
+          await ctx.use(r.tracker.editComment(id, body));
+        }),
+    };
+    const handle = startBeat(inputOf(r, [], { tracker: waits }));
+    await flush();
+    await pass(r, BEAT_INTERVAL_MS - MIN);
+    const explicit = runOp(handle.beatNow(), {}, { clock: r.clock });
+    await flush();
+    await pass(r, MIN);
+    await pass(r, 2 * MIN);
+    expect((await explicit).kind).toBe('ok');
+    await flush();
+    expect(names(r, 'comments')).toBe(1);
+    await pass(r, BEAT_INTERVAL_MS - 3 * MIN);
+    expect(names(r, 'comments')).toBe(2);
+    handle.stop();
+  });
+
   it('[ADBT-06] a record whose comment id is not the own claim gets no edit', async () => {
     const r = seeded();
     expect(await once(inputOf(r, [], { claimCommentId: 999 }))).toBe('unknown');

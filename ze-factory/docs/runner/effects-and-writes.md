@@ -67,7 +67,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A failed tracker call waits before the next try. The wait starts at 2 seconds, grows by 5 times for each try (2, 10, 50 and 250 seconds) and stops at the time of the breaker (`trackerWaitMs` in `ze-factory/contracts/model/src/retry-budget.ts`).
 - A reply that names its own wait (`Retry-After` in seconds, or `x-ratelimit-reset` as an epoch time) sets the wait, up to the same ceiling.
 - A 403 whose text names an abuse detection or a secondary rate limit is a rate limit, not a lost permission. It waits and tries again.
-- A 403 of a REST write that carries a `Retry-After` header is a rate limit too, whatever its text says. A 403 with no such header and no such text stays a lost permission.
+- A 403 of a REST write that carries a `Retry-After` header is a rate limit too, whatever its text says. It holds the writes only, also when the headers of the primary budget are missing. An empty budget in a header, or the text of the primary limit, stops the reads too. A 403 with no such header and no such text stays a lost permission.
 - When a primary limit shows an empty budget and also a `Retry-After`, the wait is the longer of the two, so no call goes out before the budget is back.
 - A 422 whose text names a secondary rate limit or a submit that came too quickly is a rate limit too.
 - A claim ref create that GitHub refuses with HTTP 422 `Reference already exists` gives `exists`. A ref delete that GitHub refuses with HTTP 422 `Reference does not exist` gives `gone`. The adapter reads the message in the gh error line or in the answer body (`githubClaimRefs` in `ze-factory/adapters/tracker-github/src/github-claim-refs.ts`). Any other 422 fails with its class, so a refused delete never counts as a gone ref. The good path makes no extra call.
@@ -83,7 +83,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A REST write (`gh api` with POST, PATCH, PUT or DELETE) asks with `--include` too, only to read its rate headers. So its `Retry-After` is known. A write through a gh command, such as `gh pr create`, gives no headers.
 - A write keeps the kept entries. The next read still sends `If-None-Match`, and the server answers 200 with the new body when the write changed it. So a label write does not cost a full read of the comments. A write is never kept. A failed read drops its entry.
 - A rate limit answer with `X-RateLimit-Remaining: 0` names the reset itself, so the pause needs no read of `rate_limit`.
-- The adapter gives back the body of an answer asked with `--include`, but it keeps the wait of its head (`retryAfterOf` in `ze-factory/adapters/tracker-github/src/gh-answer.ts`). A `Retry-After` of a positive whole number of seconds sets the wait of the failure, for a REST read and for a GraphQL call. So a secondary rate limit with `Retry-After: 120` waits 120 seconds, not the default 60. With no `Retry-After`, an exhausted budget waits until the `X-RateLimit-Reset` of the head.
+- The adapter gives back the body of an answer asked with `--include`, but it keeps the wait of its head (`throttleOf` in `ze-factory/adapters/tracker-github/src/gh-answer.ts`). A `Retry-After` of a positive whole number of seconds sets the wait of the failure, for a REST read and for a GraphQL call. So a secondary rate limit with `Retry-After: 120` waits 120 seconds, not the default 60. With no `Retry-After`, an exhausted budget waits until the `X-RateLimit-Reset` of the head.
 
 ## Tracker budget: shared reads of a tick
 
@@ -237,6 +237,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 - The stage label of an issue is the authority of the stage label of its PR. The PR holds a copy.
 - After `file-issue` with a parent, the runner adds the parent link. The receipt of the issue is in the ledger before, so a failed link never files a second issue. The link has the retry budget of its class. A link that still fails does not fail the run: the runner logs `sub-issue-link-failed` with the issue, the parent and the cause.
+- The `done` line of the issue in the ledger holds its number and the parent (`receipt.parent`). A landed link adds a line with the phase `linked`. Each finish first links every made issue that has no such line (`settleLinks` in `ze-factory/domain/effects/src/effect-link.ts`), also when the run has lost its item. So a stop between the issue and its link leaves no orphan, and no second issue is filed. When GitHub refuses the link and the list of the parent already holds the issue, the link counts as done.
 - After `swap-state-label` and after `open-pr`, the runner copies the stage label. The code is `ze-factory/domain/effects/src/effect-follow.ts` and `ze-factory/domain/process-rules/src/stage-copy.ts`.
 - After a swap, the target is the PR of the run: its pull number, or else the open PR of the branch `issue-<n>`. After `open-pr`, the target is the new PR.
 - The runner reads the issue and the PR. It copies only when the PR is open and line 1 of its body is `Closes #<n>`.

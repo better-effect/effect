@@ -2,6 +2,7 @@ import { asResult, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Command } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
+import type { GhThrottle } from './gh-answer.ts';
 
 export const SECONDARY_WAIT_MS = 60_000;
 const SECONDARY_TEXT: Readonly<RegExp> = Object.freeze(
@@ -19,11 +20,12 @@ export function isSecondary(text: string): boolean {
 export function isWriteLimit(
   text: string,
   status: number | undefined,
-  remaining: number | undefined,
+  throttle: Pick<GhThrottle, 'retryAfterMs' | 'remaining'> | undefined,
 ): boolean {
   if (isSecondary(text)) return true;
-  if (PRIMARY_TEXT.test(text)) return false;
-  return status === TOO_MANY_REQUESTS || (remaining !== undefined && remaining > 0);
+  if (PRIMARY_TEXT.test(text) || throttle?.remaining === 0) return false;
+  const headed = throttle?.retryAfterMs !== undefined || throttle?.remaining !== undefined;
+  return status === TOO_MANY_REQUESTS || headed;
 }
 
 export interface PauseInput {

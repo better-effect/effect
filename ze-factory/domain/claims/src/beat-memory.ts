@@ -16,6 +16,7 @@ export const QUICK_UNKNOWN_READS = 2;
 export interface Step {
   readonly result: BeatResult;
   readonly failed: FailureClass | undefined;
+  readonly at?: number;
   readonly retryAfterMs?: number | undefined;
 }
 
@@ -69,7 +70,7 @@ export function abortLoop(memory: Memory, why: string): void {
   if (tasks !== undefined) memory.aborting = run(op('beat-abort')(async () => tasks.abort(why)));
 }
 
-function beaten(memory: Memory, input: MemoryInput, leaseUntil: string): void {
+function beaten(memory: Memory, input: MemoryInput, leaseUntil: string, at: number): void {
   if (memory.waiting) {
     input.log.event({
       slot: input.slot,
@@ -84,7 +85,7 @@ function beaten(memory: Memory, input: MemoryInput, leaseUntil: string): void {
   memory.waiting = false;
   memory.retryAt = undefined;
   memory.leaseEnd = leaseEndOf(leaseUntil, memory.leaseEnd);
-  memory.beatenAt = input.clock.now();
+  memory.beatenAt = at;
 }
 
 function waitStarted(memory: Memory, input: MemoryInput, cls: FailureClass): void {
@@ -134,7 +135,7 @@ function unknownRead(memory: Memory, input: MemoryInput, step: Step): BeatResult
 export function applied(memory: Memory, input: MemoryInput, step: Step): BeatResult {
   const { result } = step;
   if (result.kind === 'beaten') {
-    beaten(memory, input, result.leaseUntil);
+    beaten(memory, input, result.leaseUntil, step.at ?? input.clock.now());
   } else if (result.kind === 'lost') {
     memory.status = 'lost';
     abortLoop(memory, 'ownership lost');

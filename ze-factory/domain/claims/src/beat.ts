@@ -190,12 +190,12 @@ function verifiedStep(
       input.log.event({ slot: input.slot, runId: input.runId, event: 'beat-comment-mismatch' });
       return { result: { kind: 'unknown', failures: 1 }, failed: 'unrecognized' };
     }
+    const now = input.clock.now();
     if (!own.refPresent) {
       const made = await ctx.use(recreateRef(input));
       if (made === 'lost')
         return ctx.use(lostStep(input, undefined, 'the claim ref is held by another claim'));
     }
-    const now = input.clock.now();
     const leaseUntil = leaseUntilOf(now, input.leaseMs);
     const progress = input.progress();
     const line = claimLine({
@@ -227,7 +227,7 @@ function verifiedStep(
     if (stored.kind !== 'ok') {
       input.log.event({ slot: input.slot, runId: input.runId, event: 'beat-state-not-written' });
     }
-    return { result: { kind: 'beaten', leaseUntil }, failed: undefined };
+    return { result: { kind: 'beaten', leaseUntil }, failed: undefined, at: now };
   });
 }
 

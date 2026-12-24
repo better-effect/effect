@@ -25,6 +25,7 @@ import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
+import { withParent } from './effect-link.ts';
 import { pushProblem } from './effect-push-plan.ts';
 import { CONTENT_REFUSED_WORD } from './git-words.ts';
 
@@ -320,18 +321,19 @@ function writeStep(
     if (done.kind === 'defect') return failedEnd(index, done.cause);
     if (done.kind === 'content-refused') return ctx.use(contentBlocked(s, done.why));
     if (done.kind === 'used-up') return ctx.use(usedUp(s, done));
+    const receipt = withParent(effect, done.receipt);
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {
         index,
         phase: 'done',
         kind: effect.kind,
         at,
-        receipt: done.receipt,
+        receipt,
       }),
     );
-    await ctx.use(record(d, i, index, done.receipt));
+    await ctx.use(record(d, i, index, receipt));
     await ctx.use(d.attempts.clear(i.order.issue.number, `${effect.kind}-${String(index)}`));
-    await ctx.use(followOn(job, done.receipt));
+    await ctx.use(followOn(job, receipt));
     if (effect.kind === 'push') await ctx.use(d.beatNow());
     return undefined;
   });
@@ -384,8 +386,9 @@ function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', 
     }
     const back = await ctx.use(attempt(readBack(job)));
     if (back.kind !== 'ok' || back.value === undefined) return 'open';
-    await ctx.use(landedEntry(s, back.value, true));
-    await ctx.use(followOn(job, back.value));
+    const receipt = withParent(s.effect, back.value);
+    await ctx.use(landedEntry(s, receipt, true));
+    await ctx.use(followOn(job, receipt));
     return undefined;
   });
 }
