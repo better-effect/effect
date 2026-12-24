@@ -10,4 +10,7 @@ import type { InferOutput, StandardSchema } from './types.ts';
  */
 export const encodeJSON: <S extends StandardSchema>(
   schema: S,
-) => (value: InferOutput<S>) => Op<string, ParseError> = panic;
+) => (value: InferOutput<S>) => Op<string, ParseError> = panic.bind(
+  undefined,
+  new Error('not implemented (RED placeholder)'),
+);

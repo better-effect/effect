@@ -13,11 +13,17 @@ export function codec<S extends StandardSchema>(schema: S, encodeWith: (value: I
 // @public (undocumented)
 export function decode<S extends StandardSchema>(schema: S): Decoder<InferOutput<S>>;
 
+// @public
+export const decodeJSON: <S extends StandardSchema>(schema: S) => (text: string) => Op<InferOutput<S>, ParseError>;
+
 // @public (undocumented)
 export type Decoder<Out> = (input: unknown) => Op<Out, ParseError>;
 
 // @public (undocumented)
 export function encode<S extends StandardSchema>(schema: S): Encoder<InferInput<S>, InferOutput<S>>;
+
+// @public
+export const encodeJSON: <S extends StandardSchema>(schema: S) => (value: InferOutput<S>) => Op<string, ParseError>;
 
 // @public (undocumented)
 export type Encoder<In, Out> = (value: Out) => Op<In, ParseError>;
