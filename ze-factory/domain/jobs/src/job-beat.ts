@@ -56,9 +56,11 @@ function moveLease(
     );
     if (id === undefined) return unknown(ports, input);
     const verdict = await ctx.use(confirmLease(ports, memory, { self, id, issue: moved.log, now }));
-    if (verdict === 'held' || verdict === 'vendor') {
+    if (verdict !== 'mine') {
       await ctx.use(tried(ports.tracker.deleteComment(id)));
-      return { kind: 'lost', why: `another holder on the new log (${verdict})` };
+      return verdict === 'unread'
+        ? unknown(ports, input)
+        : { kind: 'lost', why: `another holder on the new log (${verdict})` };
     }
     await ctx.use(
       tried(
