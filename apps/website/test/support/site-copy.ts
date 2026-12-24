@@ -20,15 +20,15 @@ type Build = (config: {
   readonly logLevel: 'error';
 }) => Promise<unknown>;
 
-export type SiteCopy = {
+export interface SiteCopy {
   readonly root: string;
   readonly rulesFile: string;
-};
+}
 
-export type SiteCopies = {
+export interface SiteCopies {
   readonly copy: () => SiteCopy;
   readonly removeAll: () => void;
-};
+}
 
 function isRecord(value: unknown): value is object {
   return typeof value === 'object' && value !== null;

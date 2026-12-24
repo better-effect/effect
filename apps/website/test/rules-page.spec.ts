@@ -45,11 +45,11 @@ afterAll(() => {
 
 describe('website rules page', () => {
   it('[WRP-01] every section of the generated rules file is a heading of the rules page', () => {
-    const ruleIds = capturesOf(RULE_SECTION, generatedRules);
-    const headingIds = capturesOf(SECTION_HEADING, rulesPage);
-    expect(ruleIds.length).toBeGreaterThan(0);
+    const ruleNames = capturesOf(RULE_SECTION, generatedRules);
+    const anchors = capturesOf(SECTION_HEADING, rulesPage);
+    expect(ruleNames.length).toBeGreaterThan(0);
     expect(PAGE_HEADING.exec(rulesPage)?.[1]).toBe(EXPECTED_TITLE);
-    expect(ruleIds.filter((ruleId) => !headingIds.includes(ruleId))).toEqual([]);
+    expect(ruleNames.filter((ruleName) => !anchors.includes(ruleName))).toEqual([]);
   });
 
   it('[WRP-02] a section added to the rules file is on the page of the next build', () => {
