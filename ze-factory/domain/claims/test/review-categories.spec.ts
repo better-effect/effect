@@ -31,7 +31,7 @@ async function tick(r: CandidateRig): Promise<ClaimTick> {
 }
 
 describe('runner and review categories: unit tests generated from this BDD description: Given an item in plan review, When a person reviewed or claimed one category of it by hand, Then the runner still claims the review as a whole, a category verdict does not count as the verdict of the review, and a live category claim holds the item', () => {
-  it('[ADRC-01] claims the whole plan review when no category has a verdict (valid)', async () => {
+  it('[RVCT-01] claims the whole plan review when no category has a verdict (valid)', async () => {
     const r = planRig();
     const result = await tick(r);
     expect(
@@ -39,14 +39,14 @@ describe('runner and review categories: unit tests generated from this BDD descr
     ).toStrictEqual([{ issue: 7, state: 'plan-review', claimRef: 'claim/plan-review-7' }]);
   });
 
-  it('[ADRC-02] claims the whole plan review when one category requested changes or approved (valid)', async () => {
+  it('[RVCT-02] claims the whole plan review when one category requested changes or approved (valid)', async () => {
     for (const word of ['CHANGES_REQUESTED', 'APPROVED']) {
       const result = await tick(planRig(verdict(word)));
       expect(result.claimed.map(({ state }) => state)).toStrictEqual(['plan-review']);
     }
   });
 
-  it('[ADRC-03] leaves the item while a live claim of one category holds it (invalid)', async () => {
+  it('[RVCT-03] leaves the item while a live claim of one category holds it (invalid)', async () => {
     const claim = `CLAIM stage=plan-review:facts worker=${OTHER_AGENT} model=grok-4.7 lease-until=${LIVE_LEASE} step=review-a-plan head=none run=${OTHER_AGENT}@20261218T095000Z`;
     const r = planRig(claim);
     const result = await tick(r);

@@ -27,7 +27,7 @@ DL-479 splits a plan review and a code review into categories. This page says wh
 | --------------------------------------------------------------- | ------- | ------------- | -------------------------------------------- | ---------------- |
 | The pick command lists a plan review or a code review           | valid   | `choose`      | one line for each open category              | PKC-01 to PKC-06 |
 | `--states` names a category that its state does not have        | invalid | `validStage`  | the usage line                               | PKC-11           |
-| The runner reads a plan review with no category verdict         | valid   | `chooseWhole` | the runner claims `claim/plan-review-<n>`    | ADRC-01          |
-| The runner reads a plan review with the verdict of one category | valid   | `chooseWhole` | the runner claims the whole review           | ADRC-02          |
-| The runner reads an item with a live claim of one category      | invalid | `holderOf`    | the line is skipped                          | ADRC-03          |
+| The runner reads a plan review with no category verdict         | valid   | `chooseWhole` | the runner claims `claim/plan-review-<n>`    | RVCT-01          |
+| The runner reads a plan review with the verdict of one category | valid   | `chooseWhole` | the runner claims the whole review           | RVCT-02          |
+| The runner reads an item with a live claim of one category      | invalid | `holderOf`    | the line is skipped                          | RVCT-03          |
 | The dry run reads a plan review                                 | valid   | `chooseWhole` | the item is named once, with its whole state | ADDR-13          |
