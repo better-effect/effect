@@ -6,6 +6,8 @@ export {
   localGatesProblem,
 } from './local-gates.ts';
 export type { LocalGatesConfig, LocalGateStage } from './local-gates.ts';
+export { generatorRunsForTasks, generatorRunsOf } from './generators.ts';
+export type { GeneratorConfig, GeneratorRun } from './generators.ts';
 export type {
   Blocker,
   Board,
@@ -76,12 +78,40 @@ export type {
 } from './director-config.ts';
 export { DEFAULT_START_CHECKS } from './start-checks-config.ts';
 export type { StartChecksConfig } from './start-checks-config.ts';
+export {
+  CHANGED_LINT_CHECK,
+  DEFAULT_SESSION_CHECKS,
+  SESSION_CHECKS_MAX,
+  SESSION_CHECK_REQUEST_BYTES,
+  SESSION_CHECK_TARGETS,
+  SESSION_CHECK_VERDICTS,
+  sessionCheckFiles,
+  sessionCheckNumber,
+  sessionCheckOfText,
+  sessionCheckOfWords,
+  sessionCheckResultOf,
+} from './session-check.ts';
+export type {
+  SessionCheckAsk,
+  SessionCheckFiles,
+  SessionCheckRead,
+  SessionCheckResult,
+  SessionCheckVerdict,
+  SessionChecksConfig,
+} from './session-check.ts';
+export { DEFAULT_FLOW } from './flow-config.ts';
+export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
-export { DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
+export { CREATES_MIN, DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
 export type { GhBudgetConfig } from './gh-budget-config.ts';
+export type { GithubConfig } from './github-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
+export { DEFAULT_DETACHED_JOBS } from './detached-jobs-config.ts';
+export type { DetachedJobsConfig } from './detached-jobs-config.ts';
+export { DEFAULT_CLAIM_WALK } from './claim-walk-config.ts';
+export type { ClaimWalkConfig } from './claim-walk-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {
@@ -208,6 +238,9 @@ export type {
   OrderEntry,
   OrderFacts,
   OrderInput,
+  OrderMarkerRow,
+  OrderPackSource,
+  OrderPointer,
   PullCheck,
   PullSnapshot,
   GroupRun,
@@ -279,6 +312,10 @@ export {
   agentIDOf,
   endedText,
   homeOf,
+  jobFolderOf,
+  jobsRootOf,
+  privateFolderOf,
+  privateRootOf,
   instanceIDOf,
   isHarnessID,
   isoOf,
@@ -338,6 +375,7 @@ export {
   trackerWaitMs,
   withBudget,
   withReadBack,
+  writeOrFound,
 } from './retry-budget.ts';
 export {
   choice,
@@ -351,6 +389,8 @@ export {
   text,
   whole,
 } from './schema-kit.ts';
+export { opMeter, timedBy } from './op-times.ts';
+export type { OpMeter } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { SerialLock } from './serial-lock.ts';
 export { sameSha } from './sha.ts';
@@ -372,3 +412,4 @@ export type { Tried } from './try-op.ts';
 export { checkStateOf, knownCheckWord } from './check-state.ts';
 export type { CheckState } from './check-state.ts';
 export { environmentCountOf } from './environment-limit.ts';
+export { afterSent, isUnsent, partSentOf } from './unsent.ts';
