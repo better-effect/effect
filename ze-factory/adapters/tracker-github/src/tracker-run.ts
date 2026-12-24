@@ -268,7 +268,11 @@ function limitedWait(
     const { input, options, pause } = gate;
     const { lane } = input;
     if (lane !== undefined && options.write && isSecondary(outcome.text)) {
-      return { wait: lane.hold(ctx.now(), outcome.found.retryAfterMs), held: true };
+      const wait = lane.hold(ctx.now(), outcome.found.retryAfterMs);
+      const reset = resetHint(rate, ctx.now());
+      if (reset === undefined) return { wait, held: true };
+      pause.extend(ctx.now() + reset);
+      return { wait: Math.max(wait, reset), held: false };
     }
     const named = outcome.found.retryAfterMs ?? resetHint(rate, ctx.now());
     const wait = await ctx.use(resetWait(input, outcome.text, named));

@@ -21,24 +21,11 @@ const IDS = bodyOf({
 const NO_LABEL = bodyOf({
   data: { repository: { item: { id: 'I_7' }, l0: null, l1: { id: 'L_red' } } },
 });
-const SAME = { n0: { id: 'L_green' } };
-
-function landed(
-  added: object,
-  removed: object | null,
-  before: readonly string[] = ['L_red'],
-): Answer {
-  const labels = { nodes: before.map((id) => ({ id })) };
-  return bodyOf({
-    data: {
-      add: { labelable: { labels, repository: added } },
-      remove: removed === null ? null : { labelable: { labels, repository: removed } },
-    },
-  });
-}
-
-const DONE = landed(SAME, { n0: { id: 'L_red' } });
-const HALF = landed(SAME, null);
+const RENAMED = bodyOf({
+  data: { repository: { item: { id: 'I_7' }, l0: { id: 'L_green_2' }, l1: { id: 'L_red' } } },
+});
+const DONE = bodyOf({ data: { add: { labelable: {} }, remove: { labelable: {} } } });
+const HALF = bodyOf({ data: { add: { labelable: {} }, remove: null } });
 
 interface Bench {
   readonly sent: { readonly args: readonly string[]; readonly write: boolean }[];
@@ -71,12 +58,12 @@ function benchOf(answers: Answer[]): Bench {
   return { sent, rest, change };
 }
 
-describe('labels in one request: unit tests generated from this BDD description: Given a change that adds and removes labels of an item, When the change is sent, Then one lookup finds the ids once and one mutation adds and removes, a missing label or a refused or half answer falls back to the old calls, a label that was renamed since its id was kept is found in the answer and the wrong change is undone, and a rate limit, an outage or an unsure write fails with no second write', () => {
-  it('[GLB-01] a swap is one lookup and one write, and the next swap with known ids is one write only (valid)', async () => {
-    const bench = benchOf([IDS, DONE, DONE]);
+describe('labels in one request: unit tests generated from this BDD description: Given a change that adds and removes labels of an item, When the change is sent, Then one lookup finds the ids by name for this change alone and one mutation adds and removes, so a renamed label is never written with an old id, a missing label or a refused or half answer falls back to the old calls, and a rate limit, an outage or an unsure write fails with no second write', () => {
+  it('[GLB-01] each swap is one lookup and one write, also the second swap of the same labels (valid)', async () => {
+    const bench = benchOf([IDS, DONE, IDS, DONE]);
     expect(await bench.change(7, SWAP)).toBe('ok');
     expect(await bench.change(7, SWAP)).toBe('ok');
-    expect(bench.sent.map((each) => each.write)).toStrictEqual([false, true, true]);
+    expect(bench.sent.map((each) => each.write)).toStrictEqual([false, true, false, true]);
     const text = bench.sent[1]?.args.join(' ') ?? '';
     expect(text).toContain('addLabelsToLabelable');
     expect(text).toContain('removeLabelsFromLabelable');
@@ -101,7 +88,7 @@ describe('labels in one request: unit tests generated from this BDD description:
     expect(bench.rest).toStrictEqual([7]);
   });
 
-  it('[GLB-04] a half answer or a refused mutation forgets the ids and goes to the old calls (invalid)', async () => {
+  it('[GLB-04] a half answer or a refused mutation goes to the old calls (invalid)', async () => {
     const bench = benchOf([IDS, HALF, IDS, { fails: 'invalid-transition' }]);
     expect(await bench.change(7, SWAP)).toBe('ok');
     expect(await bench.change(7, SWAP)).toBe('ok');
@@ -109,50 +96,27 @@ describe('labels in one request: unit tests generated from this BDD description:
     expect(bench.rest).toStrictEqual([7, 7]);
   });
 
-  it('[GLB-06] a kept id whose label has another name now is seen in the answer, the wrong change is undone, and the change goes by name (exceptional)', async () => {
-    const renamed = landed({ n0: { id: 'L_new' } }, { n0: null }, ['L_green', 'L_red']);
-    const bench = benchOf([IDS, DONE, renamed, DONE, IDS, DONE]);
+  it('[GLB-06] a label that was renamed and made again between two swaps is written with its new id, and no write names the old id (exceptional)', async () => {
+    const bench = benchOf([IDS, DONE, RENAMED, DONE]);
     expect(await bench.change(7, SWAP)).toBe('ok');
     expect(await bench.change(7, SWAP)).toBe('ok');
-    expect(bench.sent.map((each) => each.write)).toStrictEqual([false, true, true, true]);
-    expect(bench.sent[3]?.args).toContain('add0=L_red');
-    expect(bench.sent[3]?.args).toContain('remove0=L_green');
-    expect(bench.rest).toStrictEqual([7]);
-    expect(await bench.change(7, SWAP)).toBe('ok');
-    expect(bench.sent[4]?.write).toBe(false);
+    expect(bench.sent[3]?.args).toContain('add0=L_green_2');
+    expect(bench.sent[3]?.args).not.toContain('add0=L_green');
+    expect(bench.rest).toStrictEqual([]);
   });
 
-  it('[GLB-07] a renamed label that the item did not have before the removal is not added back (invalid)', async () => {
-    const gone = landed(SAME, { n0: null }, ['L_green']);
-    const bench = benchOf([IDS, gone]);
+  it('[GLB-07] a label that was renamed and not made again gets no mutation, so a label that the item has under the new name stays (exceptional)', async () => {
+    const bench = benchOf([IDS, DONE, NO_LABEL]);
     expect(await bench.change(7, SWAP)).toBe('ok');
-    expect(bench.sent).toHaveLength(2);
+    expect(await bench.change(7, SWAP)).toBe('ok');
+    expect(bench.sent.map((each) => each.write)).toStrictEqual([false, true, false]);
     expect(bench.rest).toStrictEqual([7]);
   });
 
-  it('[GLB-08] a change that only removes looks its ids up each time, for its answer cannot show the state before (valid)', async () => {
-    const only: LabelChange = { add: [], remove: ['stage:red'] };
-    const found = bodyOf({
-      data: { repository: { item: { id: 'I_7' }, l0: { id: 'L_red' } } },
-    });
-    const bench = benchOf([found, DONE, found, DONE]);
-    expect(await bench.change(7, only)).toBe('ok');
-    expect(await bench.change(7, only)).toBe('ok');
-    expect(bench.sent.map((each) => each.write)).toStrictEqual([false, true, false, true]);
-  });
-
-  it('[GLB-10] an answer that does not say the names of now is no rename: nothing is undone and the change goes by name (exceptional)', async () => {
-    const mute = bodyOf({ data: { add: { labelable: {} }, remove: { labelable: {} } } });
-    const bench = benchOf([IDS, mute]);
-    expect(await bench.change(7, SWAP)).toBe('ok');
-    expect(bench.sent).toHaveLength(2);
-    expect(bench.rest).toStrictEqual([7]);
-  });
-
-  it('[GLB-09] an undo that a rate limit refuses fails with its class and makes no change by name (exceptional)', async () => {
-    const renamed = landed({ n0: null }, { n0: { id: 'L_red' } });
-    const bench = benchOf([IDS, renamed, { fails: 'rate-limited' }]);
+  it('[GLB-08] a failed lookup of a rate limit fails with its class and writes nothing (exceptional)', async () => {
+    const bench = benchOf([{ fails: 'rate-limited' }]);
     expect(await bench.change(7, SWAP)).toBe('rate-limited');
+    expect(bench.sent).toHaveLength(1);
     expect(bench.rest).toStrictEqual([]);
   });
 

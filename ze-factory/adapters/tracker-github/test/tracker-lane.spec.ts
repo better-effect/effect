@@ -21,9 +21,19 @@ const READ = ['api', 'repos/o/r/issues/7'];
 const QUICK = 'gh: was submitted too quickly (HTTP 403)';
 const PRIMARY = 'gh: API rate limit exceeded for user ID 1. (HTTP 403)';
 
-function blocked(retryAfter?: number): ExecOutput {
-  const named = retryAfter === undefined ? '' : `Retry-After: ${String(retryAfter)}\r\n`;
+function blocked(retryAfter?: number, budget?: Budget): ExecOutput {
+  const rate =
+    budget === undefined
+      ? ''
+      : `X-Ratelimit-Limit: 5000\r\nX-Ratelimit-Remaining: ${String(budget.remaining)}\r\nX-Ratelimit-Reset: ${String(budget.reset)}\r\n`;
+  const after = retryAfter === undefined ? '' : `Retry-After: ${String(retryAfter)}\r\n`;
+  const named = `${rate}${after}`;
   return { code: 1, stdout: `HTTP/2.0 403 Forbidden\r\n${named}\r\n{}`, stderr: QUICK };
+}
+
+interface Budget {
+  readonly remaining: number;
+  readonly reset: number;
 }
 
 interface Spawn {
@@ -71,7 +81,7 @@ function rigOf(folder: string, createsPerHour = 0): Rig {
   return { clock, run: gh, answers, fails, spawns, args: seen, call };
 }
 
-describe('gh runner with a write lane: unit tests generated from this BDD description: Given a gh runner that holds a write lane, When writes and reads run, Then writes go a gap apart and reads do not wait, a secondary limit on a write holds the writes only and the write is sent again after the named time, a write that is refused each time or may not wait fails as rate-limited with its wait, a primary limit still stops every call and uses no create of the hour, and all sends of one write share one longest wait', () => {
+describe('gh runner with a write lane: unit tests generated from this BDD description: Given a gh runner that holds a write lane, When writes and reads run, Then writes go a gap apart and reads do not wait, a secondary limit on a write holds the writes only and the write is sent again after the named time, a write that is refused each time or may not wait fails as rate-limited with its wait, a primary limit, also one that only the headers of a secondary limit show, still stops every call and uses no create of the hour, and all sends of one write share one longest wait', () => {
   let folder = '';
 
   beforeEach(() => {
@@ -176,6 +186,38 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
       'pr view',
       'api -i',
     ]);
+  });
+
+  it('[TLN-10] a secondary limit whose headers show an empty primary budget stops the reads until the reset and sends the write no second time (exceptional)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(blocked(20, { remaining: 0, reset: 600 }));
+    expect(await rig.call(POST, { write: true })).toBe('rate-limited:600000');
+    expect(await rig.call(READ, { write: false })).toBe('rate-limited:600000');
+    await rig.clock.advance(599_000);
+    expect(await rig.call(POST, { write: true })).toBe('rate-limited:1000');
+    expect(rig.spawns).toHaveLength(1);
+    await rig.clock.advance(1000);
+    expect(await rig.call(READ, { write: false })).toBe('ok:fine');
+    expect(await rig.call(POST, { write: true })).toBe('ok:fine');
+  });
+
+  it('[TLN-11] an empty primary budget with a Retry-After past its reset frees the reads at the reset and the writes after the Retry-After (exceptional)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(blocked(900, { remaining: 0, reset: 60 }));
+    expect(await rig.call(POST, { write: true })).toBe('rate-limited:900000');
+    await rig.clock.advance(60_000);
+    expect(await rig.call(READ, { write: false })).toBe('ok:fine');
+    expect(await rig.call(POST, { write: true })).toBe('rate-limited:840000');
+  });
+
+  it('[TLN-12] a secondary limit with primary calls left holds the writes only (valid)', async () => {
+    const rig = rigOf(folder);
+    rig.answers.push(blocked(20, { remaining: 4000, reset: 600 }));
+    const write = rig.call(POST, { write: true });
+    await rig.clock.advance(0);
+    expect(await rig.call(READ, { write: false })).toBe('ok:fine');
+    await rig.clock.advance(20_000);
+    expect(await write).toBe('ok:fine');
   });
 
   it('[TLN-07] the sends of one write share one longest wait, so a second long hold fails at once (exceptional)', async () => {
