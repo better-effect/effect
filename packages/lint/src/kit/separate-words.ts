@@ -9,11 +9,16 @@ interface Placed<Edited> {
 }
 
 const LONGEST_CHARACTER = 2;
+const LAST_SINGLE_UNIT_CODE_POINT = 0xff_ff;
 const WORD_AT_START: RegExp = Object.freeze(/^[\p{ID_Continue}$]/u);
-const WORD_AT_END: RegExp = Object.freeze(/[\p{ID_Continue}$]$/u);
+
+const lastCharacterOf = (text: string): string => {
+  const tail = text.slice(-LONGEST_CHARACTER);
+  return (tail.codePointAt(0) ?? 0) > LAST_SINGLE_UNIT_CODE_POINT ? tail : tail.slice(-1);
+};
 
 const joins = (before: string, after: string): boolean =>
-  WORD_AT_END.test(before.slice(-LONGEST_CHARACTER)) && WORD_AT_START.test(after);
+  WORD_AT_START.test(lastCharacterOf(before)) && WORD_AT_START.test(after);
 
 const joinsNewly = (source: string, offset: number, before: string, after: string): boolean =>
   joins(before, after) && !joins(source.slice(0, offset), source.slice(offset));
