@@ -4,6 +4,7 @@ import { MEMORY_BIN, MEMORY_HOME, memorySetup } from '@better-effect/zf-harness-
 import type { LogRecord } from '@better-effect/zf-harness-contract/otel';
 import { codexEvent } from '../src/otel/events.ts';
 import { codexTarget, codexTelemetry } from '../src/otel/index.ts';
+import { CODEX_BLOCK } from '../src/otel/setup-codex.ts';
 import { codexUsage } from '../src/otel/usage.ts';
 
 const NOW = Date.parse('2026-12-20T10:00:00Z');
@@ -37,7 +38,7 @@ const COMPLETED = {
   output_token_count: 9,
 };
 
-describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line, and a config with the block of the old shell script passes the check, gets one block with the new marker on enable and loses every marker line on disable (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06, CDO-07, CDO-08, CDO-09)', () => {
+describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line, and a config with the block of the old shell script passes the check, gets one block with the new marker on enable and loses every marker line on disable, and a block whose settings are lost, changed or false fails the check until enable repairs it (CDO-10) (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06, CDO-07, CDO-08, CDO-09)', () => {
   it('[CDO-01] the entry names the harness, its vendor, both service names, its session key and both quirks (valid)', () => {
     expect(codexTelemetry.harness).toBe('codex');
     expect(codexTelemetry.vendor).toBe('openai');
@@ -145,9 +146,7 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     expect(empty.lines).toStrictEqual(['SKIP Codex is not installed']);
     const bare = memorySetup({ [CONFIG]: SEED });
     await run(codexTarget.check(bare.setup));
-    expect(bare.lines).toStrictEqual([
-      `FAIL Codex (${CONFIG}: our block or its [otel] table is missing)`,
-    ]);
+    expect(bare.lines).toStrictEqual([`FAIL Codex (${CONFIG}: our block is missing or damaged)`]);
     expect(bare.setup.report.failed).toBe(true);
   });
 
@@ -209,5 +208,23 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     await run(codexTarget.disable(bed.setup));
     expect(markerLines(bed.files.get(CONFIG))).toStrictEqual([]);
     expect(bed.files.get(CONFIG)?.trim()).toBe(SEED.trim());
+  });
+
+  it('[CDO-10] a block marker with a lost, changed or false otel setting fails the check, and enable repairs it (invalid)', async () => {
+    const start = '# >>> better-effect otel (pnpm setup-otel)';
+    const end = '# <<< better-effect otel';
+    const damaged = [
+      `${start}\notel = false\n${end}\n`,
+      `${start}\n[otel]\nenvironment = "better-effect"\n${end}\n`,
+      `${CODEX_BLOCK.replace('4318', '9999')}\n`,
+    ];
+    for (const text of damaged) {
+      const bed = memorySetup({ [CONFIG]: text });
+      await run(codexTarget.check(bed.setup));
+      expect(bed.lines).toStrictEqual([`FAIL Codex (${CONFIG}: our block is missing or damaged)`]);
+      await run(codexTarget.enable(bed.setup));
+      await run(codexTarget.check(bed.setup));
+      expect(bed.lines.at(-1)).toBe(`OK   Codex (${CONFIG}, one [otel] table)`);
+    }
   });
 });

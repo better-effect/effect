@@ -45,12 +45,14 @@ function check(setup: OtelSetup): Op<void, SetupError> {
     const text = valueOf(setup.system.readText(file)) ?? '';
     const parsed = parseToml(text);
     if (parsed.kind === 'failure') report.fail(`${NAME} (${file}: ${parsed.error.message})`);
-    else if (hasGrokBlock(text)) report.pass(`${NAME} (${file}, otel block in the config)`);
-    else if (grokTelemetryKept(text))
-      report.pass(`${NAME} (${file}, otel keys in its own [telemetry] table)`);
-    else if (hasTelemetryTable(text))
+    else if (grokTelemetryKept(text)) {
+      const where = hasGrokBlock(text)
+        ? 'otel block in the config'
+        : 'otel keys in its own [telemetry] table';
+      report.pass(`${NAME} (${file}, ${where})`);
+    } else if (hasTelemetryTable(text))
       report.fail(`${NAME} (${file} has its own [telemetry] table: set the otel_* keys by hand)`);
-    else report.fail(`${NAME} (${file}: our otel block is missing)`);
+    else report.fail(`${NAME} (${file}: our otel block is missing or damaged)`);
   });
 }
 

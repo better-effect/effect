@@ -87,13 +87,14 @@ describe('profile homes: unit tests generated from this BDD description: Given a
     };
     expect(list({ harnesses: ['codex', 'grok'] })).toStrictEqual({ harnesses: ['codex', 'grok'] });
     expect(list({})).toStrictEqual({ harnesses: [] });
-    for (const harnesses of [['codex', 'codex'], [1], 'codex', {}, ['Not A Name']]) {
+    for (const harnesses of [['codex', 'codex'], [1], 'codex', {}, ['Not A Name'], null]) {
       const found = decoded({ harnesses });
       expect(found.kind === 'failure' ? found.error.message : '').toBe(
         'the config file has no valid profiles.harnesses',
       );
     }
     expect(list([])).toBe('failure');
+    expect(list(null)).toBe('failure');
     const shipped = readFileSync(path.join(import.meta.dirname, '../../../config/ze-factory.json'));
     const real = decodeConfig(shipped.toString('utf8'));
     expect(real.kind === 'ok' ? real.value.profiles : real.kind).toStrictEqual({ harnesses: [] });

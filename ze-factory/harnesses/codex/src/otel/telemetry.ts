@@ -16,7 +16,14 @@ import {
   writeIfChanged,
 } from '@better-effect/zf-harness-contract/otel';
 import type { OtelSetup, OtelTarget, SetupError } from '@better-effect/zf-harness-contract/otel';
-import { CODEX_BLOCK, hasBlock, OTEL_OWNED, otelOnly, withoutOtel } from './setup-codex.ts';
+import {
+  CODEX_BLOCK,
+  codexTelemetryKept,
+  hasBlock,
+  OTEL_OWNED,
+  otelOnly,
+  withoutOtel,
+} from './setup-codex.ts';
 import { CODEX_BINARY } from '../binary.ts';
 
 const NAME = 'Codex';
@@ -42,9 +49,9 @@ function check(setup: OtelSetup): Op<void, SetupError> {
     const text = valueOf(setup.system.readText(file)) ?? '';
     const parsed = parseToml(text);
     if (parsed.kind === 'failure') setup.report.fail(`${NAME} (${file}: ${parsed.error.message})`);
-    else if (hasBlock(text) && parsed.kind === 'ok' && parsed.value['otel'] !== undefined)
+    else if (hasBlock(text) && codexTelemetryKept(text))
       setup.report.pass(`${NAME} (${file}, one [otel] table)`);
-    else setup.report.fail(`${NAME} (${file}: our block or its [otel] table is missing)`);
+    else setup.report.fail(`${NAME} (${file}: our block is missing or damaged)`);
   });
 }
 

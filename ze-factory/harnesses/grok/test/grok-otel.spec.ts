@@ -5,6 +5,7 @@ import { OtelReportError } from '@better-effect/zf-harness-contract/otel';
 import type { LogRecord, UsageFiles } from '@better-effect/zf-harness-contract/otel';
 import { grokLogEvent } from '../src/otel/events.ts';
 import { grokTarget, grokTelemetry } from '../src/otel/index.ts';
+import { GROK_BLOCK } from '../src/otel/setup-grok.ts';
 import { grokEvents } from '../src/otel/session-events.ts';
 
 const NOW = Date.parse('2026-12-20T10:00:00Z');
@@ -25,7 +26,7 @@ function filesOf(found: 'none' | 'broken'): UsageFiles {
   };
 }
 
-describe('grok otel: unit tests generated from this BDD description: Given the Grok event mapper, the usage sources and the setup target, When a record, an env or a config file goes in, Then the event, the sources and the printed lines match what the adapter gave before the move, and a config with its own telemetry table or an unreadable store gives a failure line or no event (GKO-01, GKO-02, GKO-03, GKO-04, GKO-05, GKO-06, GKO-07, GKO-08)', () => {
+describe('grok otel: unit tests generated from this BDD description: Given the Grok event mapper, the usage sources and the setup target, When a record, an env or a config file goes in, Then the event, the sources and the printed lines match what the adapter gave before the move, and a config with its own telemetry table or an unreadable store gives a failure line or no event, and a block whose keys are lost or changed fails the check until enable repairs it (GKO-09) (GKO-01, GKO-02, GKO-03, GKO-04, GKO-05, GKO-06, GKO-07, GKO-08)', () => {
   it('[GKO-01] the entry names the harness, its vendor, its service and its session key, and has no trace reader (valid)', () => {
     expect(grokTelemetry.harness).toBe('grok');
     expect(grokTelemetry.vendor).toBe('xai');
@@ -161,6 +162,23 @@ describe('grok otel: unit tests generated from this BDD description: Given the G
       const event = end({ modelCalls });
       expect(event).toBeDefined();
       expect(event).not.toHaveProperty('requests');
+    }
+  });
+
+  it('[GKO-09] a block marker with a lost or changed otel key fails the check, and enable repairs it (invalid)', async () => {
+    const damaged = [
+      GROK_BLOCK.replace('otel_enabled = true', 'otel_enabled = false'),
+      GROK_BLOCK.replace('telemetry.otel_protocol = "http/protobuf"\n', ''),
+    ];
+    for (const text of damaged) {
+      const bed = memorySetup({ [CONFIG]: `${text}\n` });
+      await run(grokTarget.check(bed.setup));
+      expect(bed.lines).toStrictEqual([
+        `FAIL Grok (${CONFIG}: our otel block is missing or damaged)`,
+      ]);
+      await run(grokTarget.enable(bed.setup));
+      await run(grokTarget.check(bed.setup));
+      expect(bed.lines.at(-1)).toBe(`OK   Grok (${CONFIG}, otel block in the config)`);
     }
   });
 });

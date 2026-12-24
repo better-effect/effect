@@ -11,7 +11,7 @@ export function profilesIn(
 ): { readonly profiles?: ProfilesConfig } {
   const section = sectionRecordIn(root, KEY, problems);
   if (section === undefined) return {};
-  const found = section['harnesses'] ?? [];
+  const found = section['harnesses'] === undefined ? [] : section['harnesses'];
   const names = isArray(found) ? found.filter(isHarnessID) : [];
   if (isArray(found) && names.length === found.length && new Set(names).size === names.length) {
     return { profiles: { harnesses: names } };
