@@ -105,6 +105,7 @@ describe('core/run', () => {
   it('[S-core-02] [regression] run resolves a defect when a context getter throws', async () => {
     const thrown = new Error('clock getter');
     const context: RunContext = Object.defineProperty({}, 'clock', {
+      enumerable: true,
       get: () => {
         return throwNow(thrown);
       },
@@ -116,11 +117,12 @@ describe('core/run', () => {
   it('[PC-053:03] run returns a defect when the deps getter throws', async () => {
     const thrown = new Error('deps getter');
     const context: RunContext = Object.defineProperty({}, 'deps', {
+      enumerable: true,
       get: () => {
         return throwNow(thrown);
       },
     });
-    const one = op('one')(async () => await Promise.resolve(1));
+    const one = asOp<number>(async () => Promise.resolve(ok(1)));
     expectDefect(await run(one, {}, context), thrown);
   });
 

@@ -241,7 +241,7 @@ describe('core/op', () => {
     const outcome = unwrap(await run(settle(querying), broken));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && outcome.defect).toBeInstanceOf(TypeError);
-    expect(await idle(broken)).toEqual(ok('idle'));
+    expect(await callWith(idle, { deps: broken })).toEqual(ok('idle'));
   });
 
   it('[B-Effect-coreconc02-01] deps are passed by reference, never copied or frozen', async () => {

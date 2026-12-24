@@ -100,8 +100,11 @@ describe('core/types', () => {
   });
 
   it('[types:RunArgs] deps are required when the op needs some', async () => {
-    const needsDb: Op<string, never, { db: Db }> = async (deps) => ok(deps.db.query('select 1'));
+    const needsDb = asOp<string, never, { db: Db }>(async (options) =>
+      ok(options?.deps?.db.query('select 1') ?? 'no deps'),
+    );
     const db: Db = { query: (sql) => sql };
+    const wider = { db, extra: 1 };
     typeOnly(() => {
       expectEqual<RunArgs<{ db: Db }>, [deps: { db: Db }, ctx?: RunContext]>();
     });
@@ -110,7 +113,7 @@ describe('core/types', () => {
       run(needsDb),
       // @ts-expect-error -- "db" is missing
       run(needsDb, {}),
-      run(needsDb, { db, extra: 1 }),
+      run(needsDb, wider),
     ]);
     expect(await run(needsDb, { db })).toStrictEqual({
       kind: 'ok',

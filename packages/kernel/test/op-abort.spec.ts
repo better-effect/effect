@@ -9,7 +9,7 @@ import { manualClock } from './support/manual-clock.ts';
 import { trackTimers } from './support/host-timers.ts';
 import { early, flush, flushAll, settledPlain, throwNow, untilAborted } from './support/ops.ts';
 import { settledProbe } from './support/unhandled.ts';
-import { NONE, NotFound } from './support/op-fixtures.ts';
+import { NotFound } from './support/op-fixtures.ts';
 import { callWith } from './support/call.ts';
 
 function abortable(): AbortController {
@@ -183,7 +183,7 @@ describe('core/op', () => {
         await gate.promise;
         return throwNow(lateFailure);
       });
-      const calling = early(rejecting(NONE, { signal: callController.signal }));
+      const calling = early(callWith(rejecting, { signal: callController.signal }));
       const settling = settledPlain(rejecting, {
         signal: settleController.signal,
       });

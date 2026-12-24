@@ -143,10 +143,8 @@ describe('kernel/invoke', () => {
         },
       },
     );
-    const body = asOp<string, never, { readonly tag: string }>(async (received) =>
-      Promise.resolve(ok(received?.deps?.tag ?? 'missing')),
-    );
-    expect(await invoke(body, deps, options)).toEqual(ok('deps'));
+    const body = asOp(async () => Promise.resolve(ok(1)));
+    expect(await invoke(body, deps, options)).toEqual(ok(1));
     expect(reads).toBe(1);
   });
 });

@@ -20,10 +20,10 @@ describe('core/op', () => {
       });
     const built = factory(1);
     expect(counter).toBe(0);
-    const wrapped: Op<number, never, object> = async (deps, ctx) => {
-      const result = await built(deps, ctx);
+    const wrapped = asOp(async (options) => {
+      const result = await callWith(built, options);
       return result.kind === 'ok' ? ok(result.value + 1) : result;
-    };
+    });
     expect(typeof wrapped).toBe('function');
     expect(counter).toBe(0);
   });
@@ -138,7 +138,7 @@ describe('core/op', () => {
     const result = await callWith(main, options);
     expect(result).toEqual(ok(['d', true, true]));
     expect(Object.is(seenDeps, deps)).toBe(true);
-    expect(seenOptions).toBe(options);
+    expect(seenOptions).toMatchObject({ ...options, attempt: 1 });
   });
 
   it("[B-Effect-coreconc01-14] the body's return value becomes the ok result", async () => {
