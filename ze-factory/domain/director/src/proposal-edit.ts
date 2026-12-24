@@ -4,8 +4,15 @@ import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { ChangedPath } from '@better-effect/zf-ports';
-import { RESUMED_FILE, repairedOnly, stageOpenMerge } from '@better-effect/zf-worktrees';
-import { patchRun } from './finish-common.ts';
+import {
+  RESUMED_FILE,
+  openMergeOf,
+  repairedOnly,
+  stageOpenMerge,
+} from '@better-effect/zf-worktrees';
+import { parseJson } from '@better-effect/tools-io';
+import { isArray, isString } from '@better-effect/kernel/guards';
+import { patchRun, runnerFileOf } from './finish-common.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput } from './finish-stage.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -22,6 +29,8 @@ export const DIRTY_TEXT =
   'The worktree holds changes. Send `change` with `base` and `message` so that the director commits them, or restore the files.';
 export const REPAIRED_TEXT =
   'The worktree holds files that the director repaired, the lockfile or tsconfig files. Send `change` with `base` and `message` so that the director commits them with the push, or end with no push.';
+export const MERGE_PATHS_FILE = 'merge-conflicts.json';
+const WORK_OUTCOMES: readonly string[] = Object.freeze(['completed', 'handed-off']);
 const LISTED_PATHS = 10;
 const REMOVE_DETAIL = 300;
 
@@ -63,6 +72,10 @@ export function strayEdits(a: ActInput, held: Held, path: string): Op<Step, Stat
     if ((a.result.requests ?? []).length > 0) return GO;
     const status = await inner.use(attempt(a.d.git.status(path)));
     if (status.kind !== 'ok' || status.value.length === 0 || repairedOnly(status.value)) return GO;
+    if (!WORK_OUTCOMES.includes(a.result.outcome)) {
+      const merge = await inner.use(openMergeOf(a.d.git, path));
+      if (merge !== undefined) return GO;
+    }
     return inner.use(retry(a, held, DIRTY_TEXT));
   });
 }
@@ -164,6 +177,25 @@ function stagedEdit(
   });
 }
 
+function storedPaths(text: string | undefined): readonly string[] {
+  const parsed = parseJson(text ?? '');
+  return parsed.kind === 'ok' && isArray(parsed.value) ? parsed.value.filter(isString) : [];
+}
+
+function conflictedOf(a: ActInput, held: Held, path: string): Op<readonly string[], StateError> {
+  return op<{ errors: StateError }>('edit-conflicted')(async (inner) => {
+    const merge = await inner.use(openMergeOf(a.d.git, path));
+    if (merge === undefined) return [];
+    const { runDir } = held.run;
+    const stored = storedPaths(await inner.use(runnerFileOf(a.d, runDir, MERGE_PATHS_FILE)));
+    const all = [...new Set([...stored, ...merge.unmerged])].toSorted();
+    if (all.length > stored.length) {
+      await inner.use(a.d.files.write(runDir, MERGE_PATHS_FILE, JSON.stringify(all)));
+    }
+    return all;
+  });
+}
+
 export function editProposal(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('edit-proposal')(async (inner) => {
     const { path, head, change } = input;
@@ -172,7 +204,8 @@ export function editProposal(a: ActInput, held: Held, input: EditInput): Op<Step
     if (change.base !== head) return inner.use(staleOrReplay(a, held, input));
     const cleared = await inner.use(removed(a, held, input));
     if (cleared.kind !== 'go') return cleared;
-    const merge = await inner.use(stageOpenMerge(a.d, path));
+    const conflicted = await inner.use(conflictedOf(a, held, path));
+    const merge = await inner.use(stageOpenMerge(a.d, path, conflicted));
     if (merge.kind === 'markers') return inner.use(retry(a, held, merge.text));
     if (merge.kind === 'failed') return stop('director-commit-failed');
     const found = await inner.use(attempt(a.d.git.changedPaths(path)));

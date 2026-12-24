@@ -106,8 +106,8 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
     expect(s.git.calls.map((call) => call.method)).not.toContain('commitStaged');
   });
 
-  it('[GMM-07] a merge that the director cannot start gives a follow-up that names the reason and the next run, and tells no git command (exceptional) [regression]', async () => {
-    const { result } = await gate({
+  it('[GMM-07] a merge that the director cannot start ends the gates with gate-tool-fault, so the model gets no follow-up that it cannot answer (exceptional) [regression]', async () => {
+    const ended = await gate({
       git: {
         mergeChecks: {
           [`${FAKE_SHA}|origin/main`]: { kind: 'conflict', tree: FAKE_TREE, files: ['a.ts'] },
@@ -118,10 +118,31 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
         return git;
       },
     });
-    expect(result).toMatchObject({ kind: 'follow-up', gate: 'main-merge' });
-    expect(whyOf(result)).toBe(
-      'Your branch conflicts with main. The merge conflicts in: a.ts. The agent-director could not start the merge of origin/main in your worktree: git merge: the worktree is locked. You run no git command. The agent-director merges origin/main at the start of the next run of this item.',
+    expect(ended.result).toStrictEqual({
+      kind: 'failed',
+      cause:
+        'gate-tool-fault: main-merge: git merge of origin/main could not start: git merge: the worktree is locked',
+    });
+  });
+
+  it('[GMM-08] a conflict with main when the run has fewer than two rounds left starts no merge, and the follow-up says so and names the next run; with two rounds left the merge starts (boundary) [regression]', async () => {
+    const git = {
+      mergeChecks: {
+        [`${FAKE_SHA}|origin/main`]: {
+          kind: 'conflict' as const,
+          tree: FAKE_TREE,
+          files: ['a.ts'],
+        },
+      },
+    };
+    const last = await gate({ git, input: { roundsLeft: 1 } });
+    expect(last.result).toMatchObject({ kind: 'follow-up', gate: 'main-merge' });
+    expect(whyOf(last.result)).toBe(
+      'Your branch conflicts with main. The merge conflicts in: a.ts. The agent-director did not start the merge of origin/main, because this run has no round left for it. You run no git command. The agent-director merges origin/main at the start of the next run of this item.',
     );
+    expect(last.s.git.calls.map((call) => call.method)).not.toContain('merge');
+    const two = await gate({ git, input: { roundsLeft: 2 } });
+    expect(two.s.git.calls.filter((call) => call.method === 'merge')).toHaveLength(1);
   });
 
   it('[GMM-03] a RED run does not run the main merge check (valid)', async () => {

@@ -2,7 +2,7 @@ import { describe, it, expect } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GitError, MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from '@better-effect/zf-model';
-import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
+import { SAMPLE_ISSUE, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { MERGE_MARK, markersText } from '@better-effect/zf-worktrees';
 import {
   finishBench,
@@ -16,6 +16,7 @@ import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import {
   DIRTY_TEXT,
   MAX_EDIT_PATHS,
+  MERGE_PATHS_FILE,
   NO_CHANGE_TEXT,
   REPAIRED_TEXT,
   removeProblem,
@@ -662,5 +663,81 @@ describe('proposal of an edited worktree: unit tests generated from this BDD des
     expect(said(b)).not.toContain(NO_CHANGE_TEXT);
     expect(called(b, 'commitStaged')).toBe(true);
     expect(proposalOf(b)).toMatchObject({ base, head: after });
+  });
+
+  it('[PRE-32] a change over a merge in progress is not refused as already verified: the director takes the proposal as not verified, concludes the merge commit and records the new head, and with no merge the refusal stays (valid, invalid) [regression]', async () => {
+    const proposal = { base, head: base, digest: 'd', verified: true };
+    const b = committing(
+      await started(
+        seedOf({
+          run: { proposal },
+          git: { head: base, status: ['UU src/a.ts'], operation: MERGE_MARK },
+          texts: { [`${WORKTREE}/src/a.ts`]: 'resolved\n' },
+        }),
+      ),
+    );
+    await runFinish(b);
+    expect(said(b)).not.toContain('The director already verified');
+    expect(called(b, 'commitStaged')).toBe(true);
+    expect(proposalOf(b)).toMatchObject({ base, head: after });
+    const plain = await started(seedOf({ run: { proposal } }));
+    await runFinish(committing(plain));
+    expect(said(plain)).toContain('The director already verified');
+  });
+
+  it('[PRE-33] a result with no change that is not completed or handed-off over a merge in progress gets no dirty-tree follow-up, and a handed-off result over the same merge still gets it (valid, invalid) [regression]', async () => {
+    const git = { head: base, status: ['UU src/a.ts', 'M  main/b.ts'], operation: MERGE_MARK };
+    const blocked = await started(seedOf({ git }), BLOCKED);
+    await runFinish(blocked);
+    expect(said(blocked)).not.toContain(DIRTY_TEXT);
+    const pushSeed = seedOf({
+      git,
+      effects: GREEN_HANDOFF,
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+      noReleaseReason: false,
+    });
+    const pushing = finishBench(pushSeed);
+    await prepareFiles(
+      pushing,
+      {
+        ...pushSeed,
+        resultText: JSON.stringify({ ...pushing.input.result, verification: 'checked' }),
+      },
+      GREEN_READY_BODIES,
+    );
+    await runFinish(pushing);
+    expect(said(pushing)).toContain(DIRTY_TEXT);
+  });
+
+  it('[PRE-34] the director keeps the list of the paths that were unmerged in the run folder, and a later round checks each of them for markers, also a path that is no longer unmerged (valid, invalid) [regression]', async () => {
+    const marked = 'ours\n=======\ntheirs\n';
+    const list = `${SAMPLE_RUN_DIR}/${MERGE_PATHS_FILE}`;
+    const first = committing(
+      await started(
+        seedOf({
+          git: { head: base, status: ['UU src/a.ts', 'UU src/c.ts'], operation: MERGE_MARK },
+          texts: { [`${WORKTREE}/src/a.ts`]: marked, [`${WORKTREE}/src/c.ts`]: 'done\n' },
+        }),
+      ),
+    );
+    await runFinish(first);
+    expect(said(first)).toContain(markersText(['src/a.ts']));
+    expect(first.files.runFiles()[list]).toBe('["src/a.ts","src/c.ts"]');
+    const later = committing(
+      await started(
+        seedOf({
+          git: { head: base, status: ['M  src/a.ts', 'UU src/c.ts'], operation: MERGE_MARK },
+          texts: {
+            [`${WORKTREE}/src/a.ts`]: marked,
+            [`${WORKTREE}/src/c.ts`]: 'done\n',
+            [list]: '["src/a.ts","src/c.ts"]',
+          },
+        }),
+      ),
+    );
+    await runFinish(later);
+    expect(said(later)).toContain(markersText(['src/a.ts']));
+    expect(called(later, 'stagePaths')).toBe(false);
+    expect(called(later, 'commitStaged')).toBe(false);
   });
 });

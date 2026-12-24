@@ -78,19 +78,39 @@ interface MergeAsk {
   readonly files: readonly string[] | undefined;
 }
 
-function mergeHow(g: Gate, ask: MergeAsk): Op<string> {
-  return op('gate-director-merge')(async (ctx) => {
+const MERGE_ROUNDS = 2;
+
+type MergeHow =
+  | { readonly kind: 'said'; readonly text: string }
+  | { readonly kind: 'fault'; readonly why: string };
+
+function roundsFor(g: Gate): boolean {
+  return g.i.roundsLeft === undefined || g.i.roundsLeft >= MERGE_ROUNDS;
+}
+
+function mergeHow(g: Gate, ask: MergeAsk): Op<MergeHow> {
+  return op('gate-director-merge')(async (ctx): Promise<MergeHow> => {
     const { theirs, head, files } = ask;
     const named = files === undefined ? '' : `The merge conflicts in: ${namesOf(files)}. `;
+    if (!roundsFor(g)) {
+      return {
+        kind: 'said',
+        text: `${named}The agent-director did not start the merge of ${theirs}, because this run has no round left for it. ${NO_GIT} The agent-director merges ${theirs} at the start of the next run of this item.`,
+      };
+    }
     const started = await ctx.use(attempt(g.d.git.merge(g.i.worktree, theirs, 'no-commit-no-ff')));
     if (started.kind === 'failed') {
       const why = started.error.message.slice(0, WHY_LIMIT);
-      return `${named}The agent-director could not start the merge of ${theirs} in your worktree: ${why}. ${NO_GIT} The agent-director merges ${theirs} at the start of the next run of this item.`;
+      return { kind: 'fault', why: `git merge of ${theirs} could not start: ${why}` };
     }
     const again = `Write the result again with \`change\` and the base ${head}: the agent-director then concludes the merge commit.`;
-    return files === undefined
-      ? `The agent-director merged ${theirs} into your worktree and did not commit it. ${NO_GIT} ${again}`
-      : `${named}The agent-director started the merge of ${theirs} in your worktree and left each conflict as markers in these files. ${NO_GIT} Resolve each file by editing it, and remove every marker line. ${again}`;
+    return {
+      kind: 'said',
+      text:
+        files === undefined
+          ? `The agent-director merged ${theirs} into your worktree and did not commit it. ${NO_GIT} ${again}`
+          : `${named}The agent-director started the merge of ${theirs} in your worktree and left each conflict as markers in these files. ${NO_GIT} Resolve each file by editing it, and remove every marker line. ${again}`,
+    };
   });
 }
 
@@ -127,7 +147,8 @@ function movedFollowUp(g: Gate, branch: string, head: string, ahead: number): Op
     const moved = movedText({ branch, ahead, head, foreign: foreign.value });
     const files = merge.value.kind === 'clean' ? undefined : merge.value.files;
     const how = await ctx.use(mergeHow(g, { theirs, head, files }));
-    return followUp('remote-moved', `${moved} ${how}`);
+    if (how.kind === 'fault') return toolFault('remote-moved', how.why);
+    return followUp('remote-moved', `${moved} ${how.text}`);
   });
 }
 
@@ -176,6 +197,7 @@ export function mainMerge(g: Gate): Op<Step> {
     const how = await ctx.use(
       mergeHow(g, { theirs: MAIN_REF, head: head.value, files: merge.value.files }),
     );
-    return followUp('main-merge', `Your branch conflicts with main. ${how}`);
+    if (how.kind === 'fault') return toolFault('main-merge', how.why);
+    return followUp('main-merge', `Your branch conflicts with main. ${how.text}`);
   });
 }
