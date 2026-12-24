@@ -92,6 +92,7 @@ export type { StrayEntry, StrayPlan, StrayPlanResult } from './stray-plan.ts';
 export {
   acquireRoom,
   retireRooms,
+  SLOT_ROOM_PREFIX,
   slotRoomPathOf,
   isCarriedHow,
   isSlotRoomPath,
@@ -117,6 +118,8 @@ export { isTidyCandidate, sliceFrom } from './tidy-slice.ts';
 export type { TidyShape, TidySlice } from './tidy-slice.ts';
 export type { AsidePrune } from './leftover-aside-prune.ts';
 export { noteTidy } from './tidy-note.ts';
+export { foreignReason } from './leftover-owner.ts';
+export type { WorkedFolders } from './leftover-owner.ts';
 export type { TidyNote, TidyNoter, TidyOutcome } from './tidy-note.ts';
 export { headIsOnlyMainMerge } from './main-merge.ts';
 export { unpushedCount } from './unpushed.ts';

@@ -12,6 +12,7 @@ import { chosenLeftover } from './leftover-diverged.ts';
 import { removeEmpty } from './leftover-remove.ts';
 import type { RemoveScope } from './leftover-remove.ts';
 import { idleOf, ownedEnded } from './leftover-owner.ts';
+import type { WorkedFolders } from './leftover-owner.ts';
 import { operationReason } from './operation.ts';
 import { holdsWork, inspectWork } from './leftover-work.ts';
 import { noteTidy } from './tidy-note.ts';
@@ -22,7 +23,7 @@ import type { Pruned, Resumed } from './worktree-plan.ts';
 
 export { RESUMED_FILE, RESUMED_WHAT } from './leftover-text.ts';
 export { holdsWork, inspectWork } from './leftover-work.ts';
-export { isOwnedMark, ownedIdle } from './leftover-owner.ts';
+export { foreignReason, isOwnedMark, ownedIdle } from './leftover-owner.ts';
 export { WORKTREE_CONFIG_WORD, inspectedCandidate } from './leftover-candidate.ts';
 export { removeEmpty } from './leftover-remove.ts';
 export type { Candidate } from './leftover-candidate.ts';
@@ -42,6 +43,7 @@ export interface PruneInput {
   readonly keep: ReadonlySet<string>;
   readonly kept?: Pruned[];
   readonly aside?: AsidePrune;
+  readonly worked?: WorkedFolders | undefined;
 }
 export interface LeftoverRead {
   readonly resumed: Resumed | undefined;
@@ -249,14 +251,15 @@ function pruneOne(
   git: GitPort,
   scope: LeftoverScope,
   entry: WorktreeEntry,
-  input: Pick<PruneInput, 'kept' | 'aside'>,
+  input: Pick<PruneInput, 'kept' | 'aside' | 'worked'>,
 ): Op<Pruned | undefined> {
-  const { kept, aside } = input;
+  const { kept, aside, worked } = input;
   return op('prune-one-leftover')(async (ctx) => {
     const candidate = await ctx.use(readLeftover(git, scope, entry, kept));
     if (candidate === undefined) return undefined;
     if (holdsWork(candidate.work)) return ctx.use(pruneWork(git, scope, candidate, aside));
-    if ((await ctx.use(idleOf(git, scope, entry, candidate.mark))) === undefined) return undefined;
+    const idle = await ctx.use(idleOf(git, scope, entry, candidate.mark, worked));
+    if (idle === undefined) return undefined;
     const gone = await ctx.use(removeEmpty(git, scope, candidate, kept));
     if (gone === undefined) {
       noteTidy(scope, { path: entry.path, outcome: 'kept-unread', why: 'it was not removed' });

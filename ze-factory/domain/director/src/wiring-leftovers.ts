@@ -21,6 +21,7 @@ import type {
   ScratchPruneEnd,
   StandingOf,
   TidyNoter,
+  WorkedFolders,
 } from '@better-effect/zf-worktrees';
 import type { WiringContext } from './loop-context.ts';
 import { sinkFactoryOf } from './wiring-scratch-patch.ts';
@@ -41,6 +42,8 @@ export interface StartPruneInput {
   readonly note?: TidyNoter;
   readonly lockLight?: boolean;
   readonly aside?: AsidePrune;
+  readonly worked?: WorkedFolders;
+  readonly keepChanges?: ReadonlySet<string>;
 }
 
 export function liveWorktreePaths(state: DirectorState): ReadonlySet<string> {
@@ -67,6 +70,7 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
       pruneLeftovers(input.git, scope, {
         root: input.root,
         keep,
+        worked: input.worked,
         ...(input.aside === undefined ? {} : { aside: input.aside }),
       }),
     );
@@ -77,6 +81,8 @@ export function pruneAtStart(input: StartPruneInput): Op<PruneCounts> {
         keep,
         legacyRoot: input.legacyRoot,
         sinkOf: input.sinkOf,
+        worked: input.worked,
+        keepChanges: input.keepChanges,
       }),
     );
     for (const each of [...issues, ...rooms]) {

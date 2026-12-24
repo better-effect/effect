@@ -4,6 +4,9 @@ export type TidyOutcome =
   | 'kept-unpushed'
   | 'kept-not-owned'
   | 'kept-in-use'
+  | 'kept-recent'
+  | 'kept-changes'
+  | 'not-judged'
   | 'kept-unread';
 
 export interface TidyNote {

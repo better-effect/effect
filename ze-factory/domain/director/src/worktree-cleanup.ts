@@ -5,16 +5,18 @@ import type { GitError, StateError } from '@better-effect/zf-model';
 import type { Log, WorktreeEntry } from '@better-effect/zf-ports';
 import { sliceFrom } from '@better-effect/zf-worktrees';
 import type { TidyNote, TidyNoter, TidyOutcome } from '@better-effect/zf-worktrees';
+import { noteOrUnjudged } from './worktree-tidy.ts';
 import { dailyDue } from './daily-checks.ts';
 import { CLEANUP_KEPT_RECHECK_MS } from './housekeeping.ts';
 import type { PruneCounts } from './housekeeping.ts';
 
-export const CLEANUP_PASS_LIMIT = 25;
+export const CLEANUP_PASS_LIMIT = 50;
 export const CLEANUP_LOW_DISK_FACTOR = 4;
 export const CLEANUP_EVENT = 'worktree-cleanup';
 
 export interface TidyInput {
   readonly slice: readonly string[];
+  readonly entries: readonly WorktreeEntry[];
   readonly skip: ReadonlySet<string>;
   readonly note: TidyNoter;
   readonly now: number;
@@ -26,7 +28,9 @@ export interface CleanupPorts {
   readonly tidy: (input: TidyInput) => Op<PruneCounts, StateError | GitError>;
   readonly writeList: (text: string) => Op<void, StateError>;
   readonly listFile: string;
-  readonly fingerprint: (entry: WorktreeEntry) => Op<string | undefined>;
+  readonly admins: () => Op<ReadonlyMap<string, string>, GitError>;
+  readonly foreign: (admin: string) => Op<string | undefined, StateError>;
+  readonly fingerprint: (entry: WorktreeEntry, admin: string) => Op<string | undefined>;
   readonly live: () => ReadonlySet<string>;
 }
 export interface KeptStamp {
@@ -52,6 +56,10 @@ export interface CleanupReport {
   readonly keptNotOwned: number;
   readonly keptInUse: number;
   readonly keptUnread: number;
+  readonly keptRecent: number;
+  readonly keptChanges: number;
+  readonly notJudged: number;
+  readonly waiting: number;
   readonly needPerson: number;
   readonly remembered: number;
   readonly live: number;
@@ -63,10 +71,13 @@ const PERSON: readonly TidyOutcome[] = Object.freeze([
   'kept-not-owned',
 ]);
 
+const REMEMBERED: readonly TidyOutcome[] = Object.freeze([...PERSON, 'kept-changes']);
+
 const NONE_REMOVED: PruneCounts = Object.freeze({ worktrees: 0, scratch: 0 });
 
 interface Plan {
   readonly candidates: readonly string[];
+  readonly foreign: number;
   readonly due: readonly string[];
   readonly remembered: number;
   readonly live: number;
@@ -121,16 +132,11 @@ function settled(
   for (const path of input.slice) {
     memory.known.delete(path);
     memory.stamps.delete(path);
-    const note = input.fresh.get(path) ?? {
-      path,
-      name: path.slice(path.lastIndexOf('/') + 1),
-      outcome: 'kept-in-use' as const,
-      why: 'a live run or a recent worktree',
-    };
+    const note = noteOrUnjudged(input.fresh, path);
     notes.push(note);
     if (note.outcome !== 'removed') memory.known.set(path, note);
     const print = plan.prints.get(path);
-    if (print !== undefined && PERSON.includes(note.outcome)) {
+    if (print !== undefined && REMEMBERED.includes(note.outcome)) {
       memory.stamps.set(path, { print, at: input.now });
     }
   }
@@ -140,14 +146,40 @@ function settled(
 function printsOf(
   ports: CleanupPorts,
   entries: readonly WorktreeEntry[],
+  admins: ReadonlyMap<string, string>,
 ): Op<ReadonlyMap<string, string>> {
   return op('worktree-cleanup-prints')(async (task) => {
     const prints = new Map<string, string>();
     for (const entry of entries) {
-      const read = await task.use(settle(ports.fingerprint(entry)));
+      const admin = admins.get(entry.path);
+      if (admin === undefined) continue;
+      const read = await task.use(settle(ports.fingerprint(entry, admin)));
       if (read.kind === 'ok' && read.value !== undefined) prints.set(entry.path, read.value);
     }
     return prints;
+  });
+}
+
+function foreignNotes(
+  ports: CleanupPorts,
+  entries: readonly WorktreeEntry[],
+  admins: ReadonlyMap<string, string>,
+): Op<ReadonlyMap<string, TidyNote>> {
+  return op('worktree-cleanup-foreign')(async (task) => {
+    const notes = new Map<string, TidyNote>();
+    for (const { path } of entries) {
+      const admin = admins.get(path);
+      if (admin === undefined) continue;
+      const read = await task.use(settle(ports.foreign(admin)));
+      if (read.kind !== 'ok' || read.value === undefined) continue;
+      notes.set(path, {
+        path,
+        name: path.slice(path.lastIndexOf('/') + 1),
+        outcome: 'kept-not-owned',
+        why: read.value,
+      });
+    }
+    return notes;
   });
 }
 
@@ -164,7 +196,11 @@ function stillKept(stamp: KeptStamp | undefined, print: string | undefined, now:
 function planOf(
   ports: CleanupPorts,
   memory: CleanupMemory,
-  input: { readonly entries: readonly WorktreeEntry[]; readonly now: number },
+  input: {
+    readonly entries: readonly WorktreeEntry[];
+    readonly admins: ReadonlyMap<string, string>;
+    readonly now: number;
+  },
 ): Op<Plan> {
   return op('worktree-cleanup-plan')(async (task) => {
     const found = input.entries.filter(ports.isCandidate);
@@ -177,7 +213,10 @@ function planOf(
       }
     }
     const live = ports.live();
-    const idle = found.filter((entry) => !live.has(entry.path));
+    const calm = found.filter((entry) => !live.has(entry.path));
+    const foreign = await task.use(foreignNotes(ports, calm, input.admins));
+    for (const [path, note] of foreign) memory.known.set(path, note);
+    const idle = calm.filter((entry) => !foreign.has(entry.path));
     for (const entry of found) {
       if (live.has(entry.path)) {
         memory.known.delete(entry.path);
@@ -189,6 +228,7 @@ function planOf(
         printsOf(
           ports,
           idle.filter((entry) => memory.stamps.has(entry.path)),
+          input.admins,
         ),
       ),
     );
@@ -197,9 +237,10 @@ function planOf(
     );
     return {
       candidates,
+      foreign: foreign.size,
       due: due.map((entry) => entry.path),
       remembered: idle.length - due.length,
-      live: found.length - idle.length,
+      live: found.length - calm.length,
       prints,
     };
   });
@@ -224,15 +265,16 @@ function publish(ports: CleanupPorts, memory: CleanupMemory, now: number): Op<vo
 
 function withPrints(
   ports: CleanupPorts,
-  entries: readonly WorktreeEntry[],
-  plan: Plan,
-  chosen: ReadonlySet<string>,
+  input: {
+    readonly entries: readonly WorktreeEntry[];
+    readonly admins: ReadonlyMap<string, string>;
+    readonly plan: Plan;
+  },
 ): Op<Plan> {
+  const { entries, admins, plan } = input;
   return op('worktree-cleanup-slice-prints')(async (task) => {
-    const missing = entries.filter(
-      (entry) => chosen.has(entry.path) && !plan.prints.has(entry.path),
-    );
-    const more = await task.use(printsOf(ports, missing));
+    const missing = entries.filter((entry) => !plan.prints.has(entry.path));
+    const more = await task.use(printsOf(ports, missing, admins));
     return { ...plan, prints: new Map([...plan.prints, ...more]) };
   });
 }
@@ -247,10 +289,13 @@ export function worktreeCleanupOf(
   return (input) =>
     op<{ errors: StateError | GitError }>('worktree-cleanup')(async (task) => {
       const entries = await task.use(ports.entries());
-      const first = await task.use(planOf(ports, memory, { entries, now: input.now }));
+      const listed = await task.use(settle(ports.admins()));
+      const admins = listed.kind === 'ok' ? listed.value : new Map<string, string>();
+      const first = await task.use(planOf(ports, memory, { entries, admins, now: input.now }));
       const slice = sliceFrom(first.due, memory.cursor, input.limit);
       const chosen = new Set(slice.take);
-      const plan = await task.use(withPrints(ports, entries, first, chosen));
+      const taken = entries.filter((entry) => chosen.has(entry.path));
+      const plan = await task.use(withPrints(ports, { entries: taken, admins, plan: first }));
       const fresh = new Map<string, TidyNote>();
       const counts =
         slice.take.length === 0
@@ -258,6 +303,7 @@ export function worktreeCleanupOf(
           : await task.use(
               ports.tidy({
                 slice: slice.take,
+                entries: taken,
                 skip: new Set(plan.candidates.filter((path) => !chosen.has(path))),
                 note: (note) => fresh.set(note.path, note),
                 now: input.now,
@@ -275,9 +321,13 @@ export function worktreeCleanupOf(
         removedScratch: counts.scratch,
         keptDirty: countOf(notes, 'kept-dirty'),
         keptUnpushed: countOf(notes, 'kept-unpushed'),
-        keptNotOwned: countOf(notes, 'kept-not-owned'),
+        keptNotOwned: plan.foreign + countOf(notes, 'kept-not-owned'),
         keptInUse: countOf(notes, 'kept-in-use'),
         keptUnread: countOf(notes, 'kept-unread'),
+        keptRecent: countOf(notes, 'kept-recent'),
+        keptChanges: countOf(notes, 'kept-changes'),
+        notJudged: countOf(notes, 'not-judged'),
+        waiting: plan.due.length - slice.take.length,
         needPerson: needPersonOf(memory.known),
         remembered: plan.remembered,
         live: plan.live,
@@ -298,6 +348,10 @@ export const NO_CLEANUP: CleanupReport = Object.freeze({
   keptNotOwned: 0,
   keptInUse: 0,
   keptUnread: 0,
+  keptRecent: 0,
+  keptChanges: 0,
+  notJudged: 0,
+  waiting: 0,
   needPerson: 0,
   remembered: 0,
   live: 0,

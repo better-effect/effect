@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { map } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { HOME_FILES, holdPolicyOf, homeOf, sameHold, startedHold } from '@better-effect/zf-model';
@@ -8,6 +9,7 @@ import type { RunFiles, StateCell } from '@better-effect/zf-state';
 import {
   LEGACY_SCRATCH_FOLDER,
   SCRATCH_SUBFOLDER,
+  foreignReason,
   isTidyCandidate,
 } from '@better-effect/zf-worktrees';
 import type { AsidePrune } from '@better-effect/zf-worktrees';
@@ -22,11 +24,13 @@ import type { HousekeepingPorts } from './housekeeping-steps.ts';
 import type { WiringContext } from './loop-context.ts';
 import type { Steps } from './steps.ts';
 import { fingerprintOf } from './cleanup-fingerprint.ts';
-import { liveWorktreePaths, startPruneOf } from './wiring-leftovers.ts';
+import { instanceOf, liveWorktreePaths, startPruneOf } from './wiring-leftovers.ts';
 import { aheadPaths } from './ahead-state.ts';
 import { tidyPass } from './worktree-tidy.ts';
 import { newCleanupMemory, worktreeCleanupOf } from './worktree-cleanup.ts';
 import type { CleanupPorts, TidyInput } from './worktree-cleanup.ts';
+
+const MARK_FILE = 'run-id';
 
 function tidyOf(
   c: WiringContext,
@@ -47,7 +51,7 @@ function tidyOf(
   return tidyPass(
     { ...base, note: input.note, lockLight: true, aside },
     {
-      slice: input.slice,
+      entries: input.entries,
       skip: input.skip,
       recent: {
         roots: [
@@ -76,10 +80,19 @@ export function cleanupPortsOf(c: WiringContext, files: RunFiles): CleanupPorts 
     tidy: (input) => tidyOf(c, files, input),
     writeList: (text) => c.deps.files.runs.write(home, HOME_FILES.keptWorktrees, text),
     listFile: path.join(home, HOME_FILES.keptWorktrees),
-    fingerprint: (entry) =>
+    admins: () => c.git.adminDirs(),
+    foreign: (admin) =>
+      map(c.deps.files.runs.read(admin, MARK_FILE), (text) =>
+        foreignReason(
+          { owner: `${c.cell.get().login}/${c.cell.get().machine}/`, instance: instanceOf(c) },
+          text,
+        ),
+      ),
+    fingerprint: (entry, admin) =>
       fingerprintOf(
-        { git: c.git, modifiedAt: (dir, name) => c.deps.files.runs.modifiedAt(dir, name) },
+        { modifiedAt: (dir, name) => c.deps.files.runs.modifiedAt(dir, name) },
         entry,
+        admin,
       ),
     live: () => new Set([...liveWorktreePaths(c.cell.get()), ...aheadPaths(c.memory.ahead)]),
   };

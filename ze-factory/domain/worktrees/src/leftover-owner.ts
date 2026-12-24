@@ -14,6 +14,8 @@ export interface OwnerScope {
   readonly note?: TidyNoter;
 }
 
+export type WorkedFolders = (path: string) => boolean;
+
 type Verdict = { readonly mark: string } | { readonly outcome: TidyOutcome; readonly why: string };
 
 export function isOwnedMark(owner: string, mark: string | undefined): boolean {
@@ -26,7 +28,11 @@ function notOwned(why: string): Verdict {
   return { outcome: 'kept-not-owned', why };
 }
 
-function instanceVerdict(scope: OwnerScope, found: string | undefined, mark: string): Verdict {
+function instanceVerdict(
+  scope: Pick<OwnerScope, 'instance'>,
+  found: string | undefined,
+  mark: string,
+): Verdict {
   if (scope.instance !== '' && found === scope.instance) return { mark };
   return notOwned(
     found === undefined
@@ -35,14 +41,33 @@ function instanceVerdict(scope: OwnerScope, found: string | undefined, mark: str
   );
 }
 
+function markReason(owner: string, mark: string | undefined): string | undefined {
+  if (mark === undefined) return 'it has no run mark';
+  return isOwnedMark(owner, mark)
+    ? undefined
+    : 'its mark names another login or machine, or is no run id';
+}
+
+export function foreignReason(
+  scope: Pick<OwnerScope, 'owner' | 'instance'>,
+  text: string | undefined,
+): string | undefined {
+  const [mark, instance] = (text ?? '').split('\n').map((line) => {
+    const word = line.trim();
+    return word === '' ? undefined : word;
+  });
+  const why = markReason(scope.owner, mark);
+  if (why !== undefined || mark === undefined) return why;
+  const verdict = instanceVerdict(scope, instance, mark);
+  return 'why' in verdict ? verdict.why : undefined;
+}
+
 function verdictOf(git: GitPort, scope: OwnerScope, entry: WorktreeEntry): Op<Verdict> {
   return op('owned-ended-verdict')(async (ctx) => {
     const mark = await ctx.use(attemptGit(git.readWorktreeMark(entry.path)));
     if (!mark.ok) return { outcome: 'kept-unread', why: mark.detail };
-    if (mark.value === undefined) return notOwned('it has no run mark');
-    if (!isOwnedMark(scope.owner, mark.value)) {
-      return notOwned('its mark names another login or machine, or is no run id');
-    }
+    const why = markReason(scope.owner, mark.value);
+    if (why !== undefined || mark.value === undefined) return notOwned(why ?? '');
     const instance = await ctx.use(attemptGit(git.readWorktreeInstance(entry.path)));
     if (!instance.ok) return { outcome: 'kept-unread', why: instance.detail };
     const owned = instanceVerdict(scope, instance.value, mark.value);
@@ -86,9 +111,12 @@ export function idleOf(
   scope: OwnerScope,
   entry: WorktreeEntry,
   mark: string,
+  worked?: WorkedFolders,
 ): Op<string | undefined> {
   return op('idle-worktree')(async (ctx) =>
-    marked(scope, entry, await ctx.use(idleVerdict(git, entry, mark))),
+    worked?.(entry.path) === false
+      ? mark
+      : marked(scope, entry, await ctx.use(idleVerdict(git, entry, mark))),
   );
 }
 
