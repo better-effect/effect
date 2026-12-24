@@ -46,6 +46,13 @@ const READS = new Set([
   'login',
 ]);
 
+const CLOSING: FinishSeed = {
+  state: 'plan',
+  effects: [],
+  result: { outcome: 'completed', releaseReason: 'done' },
+  run: { leaseUntil: LAPSED },
+};
+
 function handoff(comments: readonly TrackerComment[] = []): FinishSeed {
   return {
     state: 'plan',
@@ -72,6 +79,14 @@ function firstWords(bench: FinishBench): readonly string[] {
 
 function failOwnerReads(bench: FinishBench, cls: TrackerError['class'], times: number): void {
   for (let each = 0; each < times; each += 1) bench.tracker.failNext('comments', cls);
+}
+
+function limitRelease(bench: FinishBench, method: 'deleteRef' | 'postComment'): void {
+  for (let each = 0; each < bench.deps.budgets['rate-limited']; each += 1) {
+    bench.tracker.before('deleteRef', () => {
+      bench.tracker.failNext(method, 'rate-limited');
+    });
+  }
 }
 
 function removed(bench: FinishBench): boolean {
@@ -115,7 +130,7 @@ function actOf(stopping: ActInput['r']['stopping']): ActInput {
   };
 }
 
-describe('finish owner wait: unit tests generated from this BDD description: Given a run whose turn ended, When the read of its claim owner fails because the tracker is rate limited or down, Then the finish waits with the cause that names the class, writes nothing, ends nothing and keeps the result, the session and the worktree; When an effect write or read uses up its tries on a rate limit, Then the finish waits in the same way; When the tracker answers again and the claim is still the own one, Then the finish goes on and hands off; When another run holds the claim or a released marker ended it, Then the run ends as ownership-lost; When the class is a lost credential or a stop now is under way, Then the run ends failed as before; and the loop logs the wait once and the resume once', () => {
+describe('finish owner wait: unit tests generated from this BDD description: Given a run whose turn ended, When the read of its claim owner fails because the tracker is rate limited or down, Then the finish waits with the cause that names the class, writes nothing, ends nothing and keeps the result, the session and the worktree; When an effect write or read uses up its tries on a rate limit, Then the finish waits in the same way; When the release meets a rate limit, Then the finish waits with the beat alive and the resume posts one RELEASED; When the tracker answers again and the claim is still the own one, Then the finish goes on and hands off; When another run holds the claim or a released marker ended it, Then the run ends as ownership-lost; When the class is a lost credential or a stop now is under way, Then the run ends failed as before; and the loop logs the wait once and the resume once', () => {
   it('[OWF-01] a rate-limited owner read past the lease gives wait with the class, no write, the run and its worktree kept (exceptional)', async () => {
     const bench = await started(handoff());
     failOwnerReads(bench, 'rate-limited', 3);
@@ -245,6 +260,39 @@ describe('finish owner wait: unit tests generated from this BDD description: Giv
       expect(firstWords(bench)).toStrictEqual(['CLAIM', 'PLAN', 'RELEASED', 'TRACE']);
       expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toStrictEqual(['stage:plan-review']);
     }
+  });
+
+  it('[OWF-13] a release write that uses up the rate-limit budget waits with the beat alive, and the resume posts one RELEASED (exceptional, valid)', async () => {
+    for (const [seed, words, outcome] of [
+      [handoff(), ['CLAIM', 'PLAN'], 'handed-off'],
+      [CLOSING, ['CLAIM'], 'completed'],
+    ] as const) {
+      for (const method of ['deleteRef', 'postComment'] as const) {
+        const bench = await started(seed);
+        bench.tracker.before('deleteRef', () => {
+          bench.tracker.failNext('deleteRef', 'outage');
+        });
+        limitRelease(bench, method);
+        expect(await runFinish(bench)).toMatchObject({ kind: 'wait', why: 'rate-limited' });
+        expect(firstWords(bench)).toStrictEqual(words);
+        expect(bench.beatLog).toContain('hold');
+        expect(bench.beatLog).not.toContain('stop');
+        expect(bench.cell.get().slots[0]?.run?.finish.released).toBe(false);
+        expect(removed(bench)).toBe(false);
+        const end = await runFinish(bench, { cause: 'resume' });
+        expect(end).toMatchObject({ kind: 'finished', summary: { outcome } });
+        expect(firstWords(bench)).toStrictEqual([...words, 'RELEASED', 'TRACE']);
+        expect(bench.beatLog).toContain('stop');
+      }
+    }
+  });
+
+  it('[OWF-14] a stop now does not wait for a release that is rate limited, and posts no RELEASED (exceptional)', async () => {
+    const bench = await started(CLOSING);
+    limitRelease(bench, 'postComment');
+    const end = await runFinish(bench, { stopping: 'now' });
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(firstWords(bench)).not.toContain('RELEASED');
   });
 
   it('[OWF-12] limitWait waits until the time that the tracker named, and not for another cause or a stop now (valid, invalid)', () => {

@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, withBudget, withReadBack } from '@better-effect/zf-model';
+import { attempt, withBudget, writeOrFound } from '@better-effect/zf-model';
 import { readOwner } from '@better-effect/zf-effects';
-import type { ReleaseOutcome } from '@better-effect/zf-effects';
+import type { OwnerRead, ReleaseOutcome } from '@better-effect/zf-effects';
 import type { StateError, TrackerError, ReleaseReason, RunRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
 import { parseMarker, releasedLine } from '@better-effect/zf-process-rules';
@@ -144,10 +144,6 @@ function agentOf(d: FinishDeps, slot: string): string {
   return d.state.get().slots.find((record) => record.slot === slot)?.agentId ?? slot;
 }
 
-function ownerRead(d: FinishDeps, run: RunRecord) {
-  return attempt(withBudget(() => readOwner(d.tracker, run), { budgets: d.budgets, wait: d.wait }));
-}
-
 function releasedMarkerOf(
   d: FinishDeps,
   run: RunRecord,
@@ -162,27 +158,12 @@ function releasedMarkerOf(
   });
 }
 
-function postOnce(d: FinishDeps, run: RunRecord, reason: ReleaseReason, body: string): Op<boolean> {
-  return op('post-released-once')(async (ctx) => {
-    const posted = await ctx.use(
-      attempt(
-        withReadBack(
-          () => d.tracker.postComment(run.issue, body),
-          () => releasedMarkerOf(d, run, reason),
-          { budgets: d.budgets, wait: d.wait },
-        ),
-      ),
-    );
-    return posted.kind === 'ok';
-  });
-}
-
-function postReleased(
+function writeRelease(
   d: FinishDeps,
   slot: string,
   run: RunRecord,
   reason: ReleaseReason,
-): Op<boolean> {
+): Op<void, TrackerError> {
   const body = releasedLine({
     stage: run.state,
     worker: agentOf(d, slot),
@@ -190,15 +171,36 @@ function postReleased(
     reason,
     run: run.runId,
   });
-  return op('post-released')(async (ctx) => {
-    const deleted = await ctx.use(
+  return op<{ errors: TrackerError }>('write-release')(async (ctx) => {
+    await ctx.use(d.tracker.deleteRef(run.claimRef, 1));
+    const posted = await ctx.use(
       attempt(
-        withBudget(() => d.tracker.deleteRef(run.claimRef), { budgets: d.budgets, wait: d.wait }),
+        writeOrFound(
+          () => d.tracker.postComment(run.issue, body),
+          () => releasedMarkerOf(d, run, reason),
+        ),
       ),
     );
-    if (deleted.kind === 'failed') return false;
-    return ctx.use(postOnce(d, run, reason, body));
+    if (posted.kind === 'ok') return;
+    if (posted.error.class === 'ambiguous-write') d.beatOf(slot)?.stop();
+    return ctx.fail(posted.error);
   });
+}
+
+function releaseOnce(
+  d: FinishDeps,
+  slot: string,
+  run: RunRecord,
+  reason: ReleaseReason,
+): Op<OwnerRead['kind'], TrackerError> {
+  const beat = d.beatOf(slot);
+  const work = op<{ errors: TrackerError }>('release-once')(async (ctx) => {
+    const owner = await ctx.use(readOwner(d.tracker, run));
+    if (owner.kind === 'own') await ctx.use(writeRelease(d, slot, run, reason));
+    beat?.stop();
+    return owner.kind;
+  });
+  return beat === undefined ? work : beat.hold(work);
 }
 
 function markReleased(d: FinishDeps, slot: string, run: RunRecord): Op<void, StateError> {
@@ -226,14 +228,19 @@ export function releaseClaim(
       const check = await ctx.use(selfCheck(d, run));
       if (NOT_READY.includes(check.kind)) return 'not-clean';
     }
-    const owner = await ctx.use(ownerRead(d, run));
-    if (owner.kind === 'failed') return 'unknown';
-    d.beatOf(slot)?.stop();
-    if (owner.value.kind === 'lost') return 'lost';
-    if (owner.value.kind === 'own' && !(await ctx.use(postReleased(d, slot, run, reason)))) {
+    const done = await ctx.use(
+      attempt(
+        withBudget(() => releaseOnce(d, slot, run, reason), { budgets: d.budgets, wait: d.wait }),
+      ),
+    );
+    if (done.kind === 'failed') {
+      const { error } = done;
+      if (error.class === 'rate-limited') return { retryAfterMs: error.retryAfterMs };
+      if (error.write) d.beatOf(slot)?.stop();
       return 'unknown';
     }
+    if (done.value === 'lost') return 'lost';
     await ctx.use(markReleased(d, slot, run));
-    return owner.value.kind === 'released' ? 'already' : 'released';
+    return done.value === 'released' ? 'already' : 'released';
   });
 }

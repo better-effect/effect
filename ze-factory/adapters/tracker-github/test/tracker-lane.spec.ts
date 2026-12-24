@@ -6,6 +6,7 @@ import { err, fakeClock, ok, run } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
+import { githubClaimRefs } from '../src/github-claim-refs.ts';
 import { githubIssues } from '../src/github-issues.ts';
 import { githubMergeQueue } from '../src/github-merge-queue.ts';
 import type { GhRun, GhRunOptions } from '../src/gh-tools.ts';
@@ -347,5 +348,51 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     await rig.clock.advance(3000);
     expect(await write).toBe('rate-limited:4000');
     expect(rig.spawns).toHaveLength(2);
+  });
+
+  it('[TLN-21] the status line of the answer decides the class when the text of gh names no status: a 403 with a Retry-After and a plain 429 are limits that hold the writes and are sent again, and a 403 with no header stays a refusal (exceptional, invalid)', async () => {
+    for (const [line, waitMs] of [
+      ['403 Forbidden\r\nRetry-After: 20', 20_000],
+      ['429 Too Many Requests', 60_000],
+    ] as const) {
+      const rig = rigOf(folder);
+      rig.answers.push({ code: 1, stdout: `HTTP/2.0 ${line}\r\n\r\n{}`, stderr: 'gh: refused' });
+      const write = rig.call(POST, { write: true });
+      await rig.clock.advance(0);
+      expect(await rig.call(READ, { write: false })).toBe('ok:fine');
+      await rig.clock.advance(waitMs);
+      expect(await write).toBe('ok:fine');
+      expect(rig.spawns.map((spawn) => spawn.at)).toStrictEqual([0, 0, waitMs]);
+    }
+    const plain = rigOf(folder);
+    plain.answers.push({ code: 1, stdout: 'HTTP/2.0 403 Forbidden\r\n\r\n{}', stderr: 'gh: no' });
+    expect(await plain.call(POST, { write: true })).toMatch(/^permission-denied/);
+  });
+
+  it('[TLN-22] a 200 answer that carries an error is still classed by its text (invalid)', async () => {
+    const rig = rigOf(folder);
+    const body = '{"errors":[{"type":"FORBIDDEN"}]}';
+    rig.answers.push({ code: 1, stdout: `HTTP/2.0 200 OK\r\n\r\n${body}`, stderr: 'gh: no' });
+    expect(await rig.call(POST, { write: true })).toMatch(/^permission-denied/);
+  });
+
+  it('[TLN-23] the ref delete of a release does not start while the hour has no place for its comment, and another ref delete goes (invalid, valid)', async () => {
+    const rig = rigOf(folder, 1);
+    const refs = githubClaimRefs({
+      run: rig.run,
+      repository: 'o/r',
+      trust: { trustedLogins: [] },
+      remoteRefs: () => async () => Promise.resolve(ok([])),
+    });
+    expect(await rig.call(POST, { write: true })).toBe('ok:fine');
+    await rig.clock.advance(1000);
+    const held = await run(refs.deleteRef('claim/red-7', 1), {}, { clock: rig.clock });
+    expect(held).toMatchObject({
+      kind: 'failure',
+      error: { class: 'rate-limited', retryAfterMs: HOUR_MS - 1000 },
+    });
+    expect(rig.spawns).toHaveLength(1);
+    const other = await run(refs.deleteRef('claim/red-8'), {}, { clock: rig.clock });
+    expect(other.kind).toBe('ok');
   });
 });

@@ -83,6 +83,7 @@ interface Found {
 }
 
 const FORBIDDEN = 403;
+const REFUSED_FIRST = 400;
 
 type Outcome =
   | { readonly kind: 'done'; readonly stdout: string }
@@ -93,7 +94,16 @@ type Outcome =
       readonly text: string;
     };
 
-function outcomeOf(result: SettledResult, write: boolean, now: number, headed?: number): Outcome {
+function headStatusOf(throttle: GhThrottle | undefined): number | undefined {
+  return throttle !== undefined && throttle.status >= REFUSED_FIRST ? throttle.status : undefined;
+}
+
+function outcomeOf(
+  result: SettledResult,
+  write: boolean,
+  now: number,
+  throttle?: GhThrottle,
+): Outcome {
   if (result.kind === 'failure') {
     const text = result.error.message;
     const found = {
@@ -106,10 +116,11 @@ function outcomeOf(result: SettledResult, write: boolean, now: number, headed?: 
   const output = result.value;
   if (output.code === 0) return { kind: 'done', stdout: output.stdout };
   const text = `${output.stderr}\n${output.stdout}`;
+  const status = headStatusOf(throttle);
   const found = {
-    class: classOf(output, write),
-    status: statusOf(text),
-    retryAfterMs: headed ?? retryAfterMsOf(text, now),
+    class: classOf(output, write, status),
+    status: status ?? statusOf(text),
+    retryAfterMs: throttle?.retryAfterMs ?? retryAfterMsOf(text, now),
   };
   return {
     kind: 'failed',
@@ -172,7 +183,7 @@ function outcomeAndRate(
 ): { readonly outcome: Outcome; readonly throttle: GhThrottle | undefined } {
   if (answer.kind !== 'answer') return { outcome: answer, throttle: undefined };
   const { throttle } = answer;
-  const outcome = outcomeOf(ok(answer.output), write, now, throttle?.retryAfterMs);
+  const outcome = outcomeOf(ok(answer.output), write, now, throttle);
   return { outcome: throttledOf(outcome, throttle?.retryAfterMs), throttle };
 }
 

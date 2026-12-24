@@ -40,6 +40,7 @@ export interface BeatEnd {
 }
 export interface BeatHandle {
   readonly beatNow: () => Op<BeatResult>;
+  readonly hold: <A, E>(work: Op<A, E>) => Op<A, E>;
   readonly ownership: () => 'verified' | 'unknown' | 'lost';
   readonly stop: () => void;
 }

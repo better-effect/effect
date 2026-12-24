@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { fakeClock, run } from '@better-effect/kernel';
-import type { FakeClock } from '@better-effect/kernel';
+import type { Clock, FakeClock } from '@better-effect/kernel';
 import { timeout } from '@better-effect/core';
 import { HOLD_BASE_MS, HOLD_MAX_MS, HOUR_MS, writeLane } from '../src/write-lane.ts';
 import type { WriteLane } from '../src/write-lane.ts';
@@ -44,7 +44,7 @@ function benchOf(lane: WriteLane): Bench {
   return { clock, entries, turns, enter };
 }
 
-describe('write lane: unit tests generated from this BDD description: Given one lane for all writes to the tracker, When many writes ask to go at once, Then they go in their order with the gap between them, creates also stay below the budget of the rolling hour while other writes pass, a hold stops every write for the named time or for a time that doubles, a write that would wait longer than it may is refused with its wait, an aborted write leaves the queue, a write that the gate stops or that was never sent uses no place of the hour, and a step whose sequence ends with a create waits for that place', () => {
+describe('write lane: unit tests generated from this BDD description: Given one lane for all writes to the tracker, When many writes ask to go at once, Then they go in their order with the gap between them, also when a hold ends and a new write comes before the earlier ones wake, creates also stay below the budget of the rolling hour while other writes pass, a hold stops every write for the named time or for a time that doubles, a write that would wait longer than it may is refused with its wait, an aborted write leaves the queue, a write that the gate stops or that was never sent uses no place of the hour, and a step whose sequence ends with a create waits for that place', () => {
   it('[WLN-01] three writes that ask at once go in their order with the gap between them (valid)', async () => {
     const bench = benchOf(writeLane({ gapMs: 1000, createsPerHour: 0 }));
     const all = Promise.all([
@@ -203,5 +203,40 @@ describe('write lane: unit tests generated from this BDD description: Given one 
       refused: 0,
       createsInHour: 0,
     });
+  });
+
+  it('[WLN-11] when a hold ends, a new write does not pass the earlier ones that still sleep, with a gap and with none (exceptional)', async () => {
+    for (const [gapMs, last] of [
+      [1000, 122_000],
+      [0, 120_002],
+    ] as const) {
+      const lane = writeLane({ gapMs, createsPerHour: 0 });
+      const bench = benchOf(lane);
+      lane.hold(0, 120_000);
+      const early = Promise.all([bench.enter('a'), bench.enter('b')]);
+      const ended: Clock = { ...bench.clock, now: () => 120_000 };
+      const call = { creates: false, maxWaitMs: 0, stops: () => undefined };
+      const late = await run(lane.enter(call), {}, { clock: ended });
+      expect(late).toMatchObject({
+        kind: 'ok',
+        value: { kind: 'refused', waitMs: last - 120_000 },
+      });
+      const third = bench.enter('c');
+      await bench.clock.advance(0);
+      await bench.clock.advance(130_000);
+      expect(await early).toStrictEqual(['go', 'go']);
+      expect(await third).toBe('go');
+      expect(bench.entries.map((entry) => entry.name)).toStrictEqual(['a', 'b', 'c']);
+    }
+  });
+
+  it('[WLN-12] an edit passes a step that needs two places while only one is free, and the step still waits (valid)', async () => {
+    const bench = benchOf(writeLane({ gapMs: 0, createsPerHour: 2 }));
+    await bench.enter('one', { creates: true });
+    const step = bench.enter('step', { creates: true, createsAfter: 1 });
+    expect(await bench.enter('edit', { maxWaitMs: 0 })).toBe('go');
+    await bench.clock.advance(HOUR_MS);
+    expect(await step).toBe('go');
+    expect(bench.entries.map((entry) => entry.name)).toStrictEqual(['one', 'edit', 'step']);
   });
 });

@@ -5,7 +5,8 @@ import type { BeatInput } from '../src/beat.ts';
 import { markersOf } from '../src/claim-io.ts';
 import { claimLine } from '@better-effect/zf-process-rules';
 import { freshTiming, isoOf } from '@better-effect/zf-model';
-import type { DirectorState, TrackerError } from '@better-effect/zf-model';
+import { TrackerError } from '@better-effect/zf-model';
+import type { DirectorState } from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 import type { BeatEnd } from '../src/claim-types.ts';
 import { OTHER_AGENT, WORKER, claimBody, comment, rig } from '../src/testkit/claim-rig.ts';
@@ -288,6 +289,38 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     await Promise.all([third, fourth]);
     expect(names(r, 'editComment')).toBe(3);
     handle.stop();
+  });
+
+  it('[ADBT-36] held work keeps the timer beat out, a failure of the work reaches its caller and the beats go on, and a stop inside the work lets no beat follow (valid, exceptional)', async () => {
+    const r = seeded();
+    const handle = startBeat(inputOf(r, []));
+    await flush();
+    const error = new TrackerError({
+      message: 'limit',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+    });
+    const limited = op<{ errors: TrackerError }>('limited')(async (ctx) => {
+      await r.clock.sleep(2 * BEAT_INTERVAL_MS);
+      return ctx.fail(error);
+    });
+    const held = runOp(handle.hold(limited), {}, { clock: r.clock });
+    await flush();
+    await pass(r, 2 * BEAT_INTERVAL_MS - 1000);
+    expect(names(r, 'editComment')).toBe(0);
+    await pass(r, 1000);
+    expect(await held).toMatchObject({ kind: 'failure', error: { class: 'rate-limited' } });
+    await pass(r, BEAT_INTERVAL_MS);
+    const beaten = names(r, 'editComment');
+    expect(beaten).toBeGreaterThan(0);
+    const last = op('last')(async () => {
+      handle.stop();
+      return Promise.resolve('done');
+    });
+    expect(await handle.hold(last)({})).toMatchObject({ kind: 'ok', value: 'done' });
+    await pass(r, 3 * BEAT_INTERVAL_MS);
+    expect(names(r, 'editComment')).toBe(beaten);
   });
 
   it('[ADBT-33] a timer that wakes while an explicit beat fails to read waits its retry time and does not read at once (exceptional)', async () => {

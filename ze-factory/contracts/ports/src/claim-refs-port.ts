@@ -4,5 +4,5 @@ import type { TrackerError } from '@better-effect/zf-model';
 export interface ClaimRefsPort {
   claimRefs: () => Op<readonly string[], TrackerError>;
   createRef: (ref: string, sha: string) => Op<'created' | 'exists', TrackerError>;
-  deleteRef: (ref: string) => Op<'deleted' | 'gone', TrackerError>;
+  deleteRef: (ref: string, createsAfter?: number) => Op<'deleted' | 'gone', TrackerError>;
 }

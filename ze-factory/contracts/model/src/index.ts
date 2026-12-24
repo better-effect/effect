@@ -338,6 +338,7 @@ export {
   trackerWaitMs,
   withBudget,
   withReadBack,
+  writeOrFound,
 } from './retry-budget.ts';
 export {
   choice,

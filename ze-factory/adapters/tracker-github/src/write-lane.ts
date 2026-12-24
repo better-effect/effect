@@ -6,6 +6,7 @@ export const HOUR_MS = 3_600_000;
 export const HOLD_BASE_MS = 60_000;
 export const HOLD_MAX_MS = 900_000;
 const DOUBLINGS_MAX = 8;
+const TURN_MIN_MS = 1;
 
 export interface LaneConfig {
   readonly gapMs: number;
@@ -76,12 +77,16 @@ function budgetAt(lane: Lane, slots: number, now: number): number {
 
 function waitOf(lane: Lane, ticket: Ticket, now: number): number {
   const ahead = lane.queue.slice(0, lane.queue.indexOf(ticket));
-  const full = budgetAt(lane, 1, now) > now;
-  const before = ahead.filter((each) => ticket.slots > 0 || each.slots === 0 || !full);
-  const spaced = lane.nextAt + before.length * lane.config.gapMs;
+  let need = 0;
+  const before = ahead.filter((each) => {
+    need += each.slots;
+    return ticket.slots > 0 || each.slots === 0 || budgetAt(lane, need, now) <= now;
+  });
+  const from = Math.max(lane.nextAt, lane.heldUntil, now);
+  const spaced = from + before.length * Math.max(lane.config.gapMs, TURN_MIN_MS);
   const slots = ahead.reduce((sum, each) => sum + each.slots, ticket.slots);
   const budget = ticket.slots > 0 ? budgetAt(lane, slots, now) : now;
-  return Math.max(lane.heldUntil, spaced, budget) - now;
+  return Math.max(spaced, budget) - now;
 }
 
 function taken(lane: Lane, ticket: Ticket, now: number): () => void {

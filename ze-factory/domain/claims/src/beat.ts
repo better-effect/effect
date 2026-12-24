@@ -269,8 +269,8 @@ export function startBeat(input: BeatInput): BeatHandle {
     ),
   );
   const ended = (): boolean => memory.status === 'lost' || memory.stopped || memory.gaveUp;
-  const serial = <A>(work: Op<A>): Op<A> =>
-    op('beat-serial')(async (ctx) => {
+  const serial = <A, E>(work: Op<A, E>): Op<A, E> =>
+    op<{ errors: E }>('beat-serial')(async (ctx) => {
       const previous = memory.tail;
       let release: () => void = () => undefined;
       memory.tail = new Promise<void>((resolve) => {
@@ -311,6 +311,7 @@ export function startBeat(input: BeatInput): BeatHandle {
   );
   return {
     beatNow,
+    hold: serial,
     ownership: () => memory.status,
     stop: () => {
       memory.stopped = true;

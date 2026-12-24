@@ -58,9 +58,9 @@ export function githubClaimRefs(context: ClaimRefsContext): ClaimRefsPort {
         'created',
         refusedAs(REF_EXISTS, 'exists' as const),
       ),
-    deleteRef: (ref) =>
+    deleteRef: (ref, createsAfter) =>
       recovering<'deleted', 'gone'>(
-        call(['api', '-X', 'DELETE', `${api}/git/${refOf(ref)}`]),
+        call(['api', '-X', 'DELETE', `${api}/git/${refOf(ref)}`], createsAfter),
         'deleted',
         refusedAs(REF_MISSING, 'gone' as const),
       ),

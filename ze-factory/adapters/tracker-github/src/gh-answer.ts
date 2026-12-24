@@ -28,6 +28,7 @@ export interface GhRate {
 }
 
 export interface GhThrottle {
+  readonly status: number;
   readonly retryAfterMs: number | undefined;
   readonly remaining: number | undefined;
   readonly resetAt: number | undefined;
@@ -105,6 +106,7 @@ function retryAfterOf(head: GhHead): number | undefined {
 export function throttleOf(head: GhHead): GhThrottle {
   const reset = wholeOf(head, RATE_HEADERS.reset);
   return {
+    status: head.status,
     retryAfterMs: retryAfterOf(head),
     remaining: wholeOf(head, RATE_HEADERS.remaining),
     resetAt: reset === undefined ? undefined : reset * 1000,

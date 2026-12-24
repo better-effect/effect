@@ -62,16 +62,19 @@ function readBackOf<A>(
   });
 }
 
+export function writeOrFound<A>(
+  write: () => Op<A, TrackerError>,
+  readBack: () => Op<A | undefined, TrackerError>,
+): Op<A, TrackerError> {
+  return orElse(write(), (failure) =>
+    failure.class === 'ambiguous-write' ? readBackOf(failure, readBack) : failing(failure),
+  );
+}
+
 export function withReadBack<A>(
   write: () => Op<A, TrackerError>,
   readBack: () => Op<A | undefined, TrackerError>,
   input: BudgetInput,
 ): Op<A, TrackerError> {
-  return withBudget(
-    () =>
-      orElse(write(), (failure) =>
-        failure.class === 'ambiguous-write' ? readBackOf(failure, readBack) : failing(failure),
-      ),
-    input,
-  );
+  return withBudget(() => writeOrFound(write, readBack), input);
 }

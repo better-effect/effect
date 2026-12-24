@@ -60,6 +60,15 @@ function releasesAt(i: EffectInput, index: number): boolean {
   return index === i.plan.at && i.plan.row?.release === 'before-swap';
 }
 
+function openEnd(
+  index: number,
+  kind: 'kept' | 'failed-no-write',
+  cause: string,
+  retryAfterMs?: number,
+): EffectEnd {
+  return { kind, index, cause, retry: undefined, stop: undefined, retryAfterMs };
+}
+
 function releaseBefore(d: EffectDeps, i: EffectInput, index: number): Op<Before, StateError> {
   return op<{ errors: StateError }>('release-before-swap')(async (ctx) => {
     const reason = i.plan.reason;
@@ -68,17 +77,11 @@ function releaseBefore(d: EffectDeps, i: EffectInput, index: number): Op<Before,
     if (outcome === 'lost') {
       return { end: { kind: 'ownership-lost', index, holderState: undefined }, released: false };
     }
+    if (typeof outcome !== 'string') {
+      return { end: openEnd(index, 'kept', 'rate-limited', outcome.retryAfterMs), released: false };
+    }
     if (outcome === 'unknown') {
-      return {
-        end: {
-          kind: 'failed-no-write',
-          index,
-          cause: 'release-unknown',
-          retry: undefined,
-          stop: undefined,
-        },
-        released: false,
-      };
+      return { end: openEnd(index, 'failed-no-write', 'release-unknown'), released: false };
     }
     return outcome === 'not-clean'
       ? {

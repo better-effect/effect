@@ -249,6 +249,10 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
         beatLog.push('beat');
         return async () => Promise.resolve(ok({ kind: 'beaten' as const, leaseUntil: 'x' }));
       },
+      hold: (work) => {
+        beatLog.push('hold');
+        return work;
+      },
       ownership: () => 'verified',
       stop: () => {
         beatLog.push('stop');

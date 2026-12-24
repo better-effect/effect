@@ -31,7 +31,7 @@ export interface GhTools {
   readonly owner: string;
   readonly name: string;
   readonly read: (args: readonly string[]) => Op<string, TrackerError>;
-  readonly call: (args: readonly string[]) => Op<string, TrackerError>;
+  readonly call: (args: readonly string[], createsAfter?: number) => Op<string, TrackerError>;
   readonly withBody: (
     args: readonly string[],
     body: string,
@@ -193,7 +193,8 @@ export function ghTools(context: GhContext): GhTools {
     owner,
     name,
     read,
-    call: (args) => run(args, { write: true }),
+    call: (args, createsAfter = 0) =>
+      run(args, { write: true, ...(createsAfter > 0 ? { createsAfter } : {}) }),
     withBody: (args, body, createsAfter = 0) =>
       run(args, { write: true, body, ...(createsAfter > 0 ? { createsAfter } : {}) }),
     done: (made) =>

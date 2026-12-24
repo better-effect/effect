@@ -437,6 +437,13 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
   });
 
+  it('[EFX-30L] a release that is rate limited keeps the run with the time of the tracker and swaps nothing (exceptional)', async () => {
+    const bench = seedBench(planSeed({ release: { retryAfterMs: 5000 } }));
+    const end = await runBench(bench, { [BODY]: PLAN_READY });
+    expect(end).toMatchObject({ kind: 'kept', cause: 'rate-limited', retryAfterMs: 5000 });
+    expect(bench.tracker.calls.map((call) => call.method)).not.toContain('swapLabel');
+  });
+
   it('[EFX-30] ends ownership-lost when the release finds another claim', async () => {
     const bench = seedBench(planSeed({ release: 'lost' }));
     const end = await runBench(bench, { [BODY]: PLAN_READY });

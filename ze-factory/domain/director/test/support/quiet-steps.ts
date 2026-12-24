@@ -70,6 +70,7 @@ export function quietSteps(): Steps {
       done({ claimed: [], idle: [], resumed: [], boardFailure: undefined, fatal: undefined }),
     startBeat: () => ({
       beatNow: () => done({ kind: 'stopped' }),
+      hold: (work) => work,
       ownership: () => 'verified',
       stop: () => undefined,
     }),
