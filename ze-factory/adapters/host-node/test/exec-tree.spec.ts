@@ -25,6 +25,8 @@ const SPAWNER =
   "require('node:fs').writeFileSync(process.argv[1],String(c.pid));setTimeout(()=>{},60000);";
 const BUSY = 'const end=Date.now()+60000;while(Date.now()<end){}';
 const SLEEP_FOREVER = 'setTimeout(()=>{},60000)';
+const holdsPid = (listed: string | undefined, pid: number): boolean =>
+  listed !== undefined && new RegExp(String.raw`(^|\s)${String(pid)}(\s|$)`, 'm').test(listed);
 
 describe('exec tree: unit tests generated from this BDD description: Given a command whose work runs in child processes of their own process groups, When the hang check reads the tree and a deadline or an abort ends the command, Then a tree that works is never called hung, and every descendant of the command that is still the same process is ended with it', () => {
   let folder = '';
@@ -61,8 +63,9 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
           processesOf: () => {
             if (abort.aborted) return HOST.processesOf();
             if (!written('works')) return undefined;
-            reads += 1;
-            return HOST.processesOf();
+            const listed = HOST.processesOf();
+            if (holdsPid(listed, pidOf('busy'))) reads += 1;
+            return listed;
           },
         },
       ),
