@@ -199,7 +199,7 @@ describe('deviations-audit', () => {
     expect(messages(report.findings)).toContain('no deviation rows found');
   });
 
-  it('[DA-12] every row of the synced deviations tables has a reason and an enforced-by, and the planned rows are printed, not failed', () => {
+  it('[DA-12] [regression] every row of the synced deviations tables has a reason and an enforced-by, and the planned rows are printed, not failed', () => {
     const reader = diskReader(REPO_ROOT);
     const expected = reader
       .listFiles(DIRECTORY)
