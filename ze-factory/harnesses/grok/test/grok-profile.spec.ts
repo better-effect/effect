@@ -1,0 +1,149 @@
+import { describe, expect, it } from '@rstest/core';
+import { ok, run, unreachable } from '@better-effect/kernel';
+import { inProfile } from '@better-effect/zf-harness-contract';
+import type { HarnessHost, HarnessPlugin } from '@better-effect/zf-harness-contract';
+import { memorySessions, memorySetup } from '@better-effect/zf-harness-contract/testkit';
+import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
+import { GROK_BARE_ENV } from '../src/bare.ts';
+import { grokHarness } from '../src/grok.ts';
+import { grokSessionDirectory } from '../src/otel/session-directory.ts';
+import { grokSources } from '../src/otel/usage.ts';
+import { GROK_PROFILE_NOTICE, grokConfigText, grokExtrasOf } from '../src/profile.ts';
+
+const HOME = '/home/kit';
+const FOLDER = '/director/profiles/grok';
+const CONFIG = `${FOLDER}/config.toml`;
+const ROOT = `${HOME}/.agents/skills`;
+const REPORT = JSON.stringify({
+  skills: [
+    { name: 'tdd', source: { type: 'user', path: `${ROOT}/tdd/SKILL.md` } },
+    { name: 'linked', source: { type: 'user', path: `${ROOT}/pack/one/SKILL.md` } },
+    { name: 'off', disabled: true, source: { type: 'user', path: `${ROOT}/off/SKILL.md` } },
+    { name: 'repo', source: { type: 'project', path: '/main/.agents/skills/repo/SKILL.md' } },
+    { name: 'bad', source: { type: 'user', path: `${ROOT}/a"b/SKILL.md` } },
+    { name: 'none' },
+  ],
+  plugins: [
+    { name: 'mine', scope: 'user', enabled: true },
+    { name: 'sleeping', scope: 'user', enabled: false },
+    { name: 'team', scope: 'project', enabled: true },
+    { name: 'a"b', scope: 'user', enabled: true },
+  ],
+});
+const EXTRAS = { skillFolders: [ROOT, `${ROOT}/pack/one`, `${ROOT}/tdd`], plugins: ['mine'] };
+
+function rig(output: Partial<ExecOutput> = {}, env: HarnessHost['env'] = {}) {
+  const calls: ExecInput[] = [];
+  const host: HarnessHost = {
+    exec: (input) => {
+      calls.push(input);
+      return async () => Promise.resolve(ok({ code: 0, stdout: '', stderr: '', ...output }));
+    },
+    env,
+    userHome: HOME,
+    readText: () => async () => Promise.resolve(ok(undefined)),
+    listedModels: () => [],
+  };
+  return { calls, plugin: inProfile(grokHarness, FOLDER)(host), outside: grokHarness(host) };
+}
+
+async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, string>>) {
+  const { profile } = plugin.session;
+  if (profile === undefined) return unreachable('grok has no profile');
+  const { setup, files } = memorySetup(seed, { env: { GROK_HOME: FOLDER } });
+  const result = await run(profile.prepare({ setup, cwd: '/main' }));
+  return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
+}
+
+describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, and drops hostile names and what belongs to the repo (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), and sessions are found in the profile and in the home of the person (GKP-07)', () => {
+  it('[GKP-01] a start in the profile has the home variable and the pointer to the login, and no key (valid)', () => {
+    const { plugin, calls } = rig();
+    expect(plugin.session.startEnv('m')).toStrictEqual({
+      ...GROK_BARE_ENV,
+      GROK_HOME: FOLDER,
+      GROK_AUTH_PATH: `${HOME}/.grok/auth.json`,
+    });
+    const own = rig({}, { GROK_HOME: '/own', GROK_AUTH_PATH: ' ' }).plugin;
+    expect(own.session.startEnv('m')['GROK_AUTH_PATH']).toBe('/own/auth.json');
+    const named = rig({}, { GROK_AUTH_PATH: '/named.json' }).plugin;
+    expect(named.session.startEnv('m')['GROK_AUTH_PATH']).toBe('/named.json');
+    expect(plugin.session.startNotice).toBe(GROK_PROFILE_NOTICE);
+    expect(calls).toStrictEqual([]);
+  });
+
+  it('[GKP-02] a plugin outside a profile keeps its ten variables and names no home (valid)', () => {
+    const { outside } = rig();
+    expect(outside.session.startEnv('m')).toStrictEqual({ ...GROK_BARE_ENV });
+    expect(outside.auth.loginFix).toBe('grok login');
+  });
+
+  it('[GKP-03] the listing gives the skill folders and the user plugins only (valid, invalid)', async () => {
+    expect(grokExtrasOf(REPORT, HOME)).toStrictEqual(EXTRAS);
+    for (const text of ['', 'no json', '[]', '{}', '{"skills":[]}']) {
+      expect(grokExtrasOf(text, HOME)).toBeUndefined();
+    }
+    const { plugin, calls } = rig({ stdout: REPORT });
+    const { problem, text } = await prepared(plugin, { [CONFIG]: '[marketplace]\na = true\n' });
+    expect(problem).toBeUndefined();
+    expect(text).toBe(grokConfigText('[marketplace]\na = true', EXTRAS));
+    expect(text).toContain(`ignore = ["${ROOT}", "${ROOT}/pack/one", "${ROOT}/tdd"]`);
+    expect(text).toContain('disabled = ["mine"]');
+    expect(calls.map((call) => call.args)).toStrictEqual([['inspect', '--json']]);
+    expect(calls[0]?.env?.['GROK_HOME']).toBe(FOLDER);
+  });
+
+  it('[GKP-04] a second prepare gives the same text (exceptional)', async () => {
+    const first = grokConfigText('', EXTRAS);
+    const again = await prepared(rig({ stdout: REPORT }).plugin, { [CONFIG]: first });
+    expect(again.text).toBe(first);
+  });
+
+  it('[GKP-05] a failed listing or an own table keeps the earlier config and names the reason (invalid)', async () => {
+    const first = grokConfigText('', EXTRAS);
+    const failed = await prepared(rig({ code: 1, stdout: REPORT }).plugin, { [CONFIG]: first });
+    expect(failed).toStrictEqual({
+      problem: 'grok inspect gave no list of skills and plugins',
+      text: first,
+    });
+    const own = '[skills]\npaths = []\n';
+    const { plugin, calls } = rig({ stdout: REPORT });
+    const refused = await prepared(plugin, { [CONFIG]: own });
+    expect(refused.text).toBe(own);
+    expect(refused.problem).toContain('its own [skills] or [plugins] table');
+    expect(calls).toStrictEqual([]);
+  });
+
+  it('[GKP-06] the telemetry writer goes to the named home, and to ~/.grok without a name (valid)', async () => {
+    const profile = memorySetup({ [`${FOLDER}/agent_id`]: 'x' }, { env: { GROK_HOME: FOLDER } });
+    await run(rig().outside.telemetry.enable(profile.setup));
+    expect(profile.files.get(CONFIG)).toContain('telemetry.otel_enabled = true');
+    const own = memorySetup({});
+    const { home } = own.setup.paths;
+    own.files.set(`${home}/.grok/agent_id`, 'x');
+    await run(rig().outside.telemetry.enable(own.setup));
+    expect(own.files.get(`${home}/.grok/config.toml`)).toContain('telemetry.otel_enabled = true');
+  });
+
+  it('[GKP-07] sessions are found in the profile and in the home of the person (valid, exceptional)', async () => {
+    const { files } = memorySessions({
+      [`${FOLDER}/sessions/%2Fin-profile/ses/updates.jsonl`]: '',
+      [`${HOME}/.grok/sessions/%2Fin-home/ses/updates.jsonl`]: '',
+    });
+    expect(grokSessionDirectory(files, HOME, 'ses', 0, FOLDER)).toBe('/in-profile');
+    expect(grokSessionDirectory(files, HOME, 'ses', 0)).toBe('/in-home');
+    const roots: string[] = [];
+    const usage = {
+      queryRows: () => ok(undefined),
+      nestedFiles: (root: string) => {
+        roots.push(root);
+        return ok([]);
+      },
+      readLines: () => ok(undefined),
+    };
+    const env = { HOME, AGENT_DIRECTOR_HOME: '/director' };
+    for (const source of grokSources(env, usage)) await run(source(0));
+    for (const source of grokSources({ GROK_SESSIONS: '/only' }, usage)) await run(source(0));
+    expect(grokSources({}, usage)).toHaveLength(0);
+    expect(roots).toStrictEqual([`${HOME}/.grok/sessions`, `${FOLDER}/sessions`, '/only']);
+  });
+});

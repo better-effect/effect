@@ -2,8 +2,14 @@ import { err, ok, settleSync } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { parseArgs } from 'node:util';
-import { UsageError, DEFAULT_BASE_REF, JOB_NAMES, WORK_STATE_NAMES } from '@better-effect/zf-model';
-import type { Flags, JobName, WorkState } from '@better-effect/zf-model';
+import {
+  UsageError,
+  DEFAULT_BASE_REF,
+  isHarnessID,
+  JOB_NAMES,
+  WORK_STATE_NAMES,
+} from '@better-effect/zf-model';
+import type { Flags, HarnessID, JobName, WorkState } from '@better-effect/zf-model';
 
 export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*$/u);
 const MAX_SINCE_HOURS = 24 * 366;
@@ -12,7 +18,7 @@ export const NON_NEGATIVE: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 export const SPACE_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u);
 export const REF_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
 export const EXCLUSIVE_MESSAGE =
-  'choose one of --help, --stop, --status, --check-core, --report, --cleanup';
+  'choose one of --help, --stop, --status, --check-core, --report, --cleanup, --login';
 
 type Parsed<A> = OpResult<A, UsageError>;
 
@@ -63,6 +69,11 @@ function commandOf(text: string | undefined): Parsed<readonly string[] | undefin
   if (text === undefined) return ok(undefined);
   const words = text.trim().split(/\s+/u);
   return words.some((word) => word === '') ? usage('--hc needs a command') : ok(words);
+}
+
+function loginOf(text: string | undefined): Parsed<HarnessID | undefined> {
+  if (text === undefined) return ok(undefined);
+  return isHarnessID(text) ? ok(text) : usage('--login needs the name of a harness');
 }
 
 function placementOf(text: string | undefined): Parsed<string | undefined> {
@@ -119,6 +130,7 @@ const FIELDS: readonly Field[] = Object.freeze([
     embed(refOf(textOf(raw, 'base-ref')), (baseRef) =>
       textOf(raw, 'base-ref') === undefined ? { baseRef } : { baseRef, pinnedBase: true },
     ),
+  (raw) => embed(loginOf(textOf(raw, 'login')), (login) => (login === undefined ? {} : { login })),
   (raw) => embed(sinceOf(raw), (sinceHours) => ({ sinceHours })),
   (raw) =>
     embed(countOf('--max-items', textOf(raw, 'max-items'), POSITIVE, 1), (maxItems) => ({
@@ -175,6 +187,7 @@ function modesOf(flags: Flags): number {
     flags.checkCore,
     flags.report,
     flags.cleanup,
+    flags.login !== undefined,
   ].filter(Boolean).length;
 }
 
@@ -206,6 +219,7 @@ function modeRefusal(flags: Flags): string | undefined {
     flags.report ? '--report' : undefined,
     flags.cleanup ? '--cleanup' : undefined,
     flags.checkCore ? '--check-core' : undefined,
+    flags.login === undefined ? undefined : '--login',
   ].find((name) => name !== undefined);
   if (mode === undefined) return undefined;
   const run = setRunFlag(flags);
@@ -237,6 +251,7 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         report: { type: 'boolean' },
         cleanup: { type: 'boolean' },
         apply: { type: 'boolean' },
+        login: { type: 'string' },
         since: { type: 'string' },
         first: { type: 'string' },
         only: { type: 'string' },

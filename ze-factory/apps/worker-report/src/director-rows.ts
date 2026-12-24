@@ -25,6 +25,10 @@ export function directorHome(env: Readonly<Record<string, string | undefined>>):
   return named !== undefined && named !== '' ? named : join(homedir(), ...DIRECTOR_HOME_FOLDER);
 }
 
+export function profileHomeIn(directorFolder: string, harness: string): string {
+  return join(directorFolder, 'profiles', harness);
+}
+
 function textOf(record: UnknownRecord, key: string): string | undefined {
   const value = record[key];
   return isString(value) ? value : undefined;

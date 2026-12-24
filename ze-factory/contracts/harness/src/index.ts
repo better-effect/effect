@@ -17,9 +17,12 @@ export type {
   HarnessHost,
   HarnessPlace,
   HarnessPlugin,
+  HarnessProfile,
   HarnessStartInput,
+  LoginPointer,
   ModelProof,
   PlaceKeyKind,
+  ProfilePrepareInput,
   SandboxSupport,
   UnusableReason,
 } from './contract.ts';
@@ -46,5 +49,6 @@ export {
 } from './place.ts';
 export { BUSY_ABOVE, SELECTOR_LINE, inputBoxPart, readInputBox, squashed } from './input-box.ts';
 export type { InputBoxRead, InputBoxShape } from './input-box.ts';
+export { inProfile, PROFILE_LOGIN_COMMAND, profileEnvOf, profileLoginFix } from './profile.ts';
 export { harnessOfProgram, nameClashes, programNamesOf } from './program-names.ts';
 export type { NameClash } from './program-names.ts';

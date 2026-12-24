@@ -319,6 +319,7 @@ export interface Flags {
   readonly allowUnpriced: boolean;
   readonly status: boolean;
   readonly stop: 'drain' | 'now' | undefined;
+  readonly login?: HarnessID;
   readonly checkCore: boolean;
   readonly report: boolean;
   readonly cleanup: boolean;

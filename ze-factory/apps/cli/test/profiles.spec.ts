@@ -1,0 +1,214 @@
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from '@rstest/core';
+import { fakeExec, fakeFiles, sampleAnswer, sampleConfig } from '@better-effect/zf-testkit';
+import type { ExecRule } from '@better-effect/zf-testkit';
+import { decodeConfig } from '../src/cli-config.ts';
+import { parseFlags } from '../src/flags.ts';
+import { PROFILE_LOGIN_EVENT, PROFILE_READY_EVENT } from '../src/profiles.ts';
+import { CONFIG_FILE, HARNESS_RULES, started, STUB_RUN, textsOf } from './support/start-rig.ts';
+
+const FAKE = 'fake login text';
+const homes: string[] = [];
+
+function home(): string {
+  const made = mkdtempSync(path.join(tmpdir(), 'profiles-spec.'));
+  homes.push(made);
+  mkdirSync(path.join(made, 'person', '.codex'), { recursive: true });
+  writeFileSync(path.join(made, 'person', '.codex', 'auth.json'), FAKE);
+  return made;
+}
+
+afterEach(() => {
+  for (const made of homes.splice(0)) rmSync(made, { recursive: true, force: true });
+});
+
+const NO_LOGIN: ExecRule = {
+  match: ['codex', 'login', 'status'],
+  output: { code: 1, stderr: 'Not logged in' },
+};
+const NO_SKILLS: ExecRule = { match: ['codex', 'debug', 'prompt-input'], output: { stdout: '[]' } };
+const CODEX_LINE = { harness: 'codex', model: 'gpt-6-luna', workers: 1 } as const;
+
+function begin(
+  over: {
+    readonly base?: string;
+    readonly profiles?: unknown;
+    readonly rules?: readonly ExecRule[];
+    readonly args?: readonly string[];
+    readonly restart?: number;
+  } = {},
+) {
+  const base = over.base ?? home();
+  const config = { ...sampleConfig(), ...('profiles' in over ? { profiles: over.profiles } : {}) };
+  const exec = fakeExec([...(over.rules ?? []), NO_SKILLS, ...HARNESS_RULES]);
+  const answer = sampleAnswer({ lines: [CODEX_LINE] });
+  const files = fakeFiles({
+    texts: textsOf({ [CONFIG_FILE]: JSON.stringify(config) }),
+    answer: JSON.stringify(answer),
+  });
+  const run = started([...STUB_RUN, ...(over.args ?? [])], ['go'], {
+    exec,
+    files,
+    env: { AGENT_DIRECTOR_HOME: path.join(base, 'director') },
+    userHome: path.join(base, 'person'),
+    ...(over.restart === undefined ? {} : { restart: over.restart }),
+  });
+  return { base, folder: path.join(base, 'director', 'profiles', 'codex'), exec, run };
+}
+
+const ON = { harnesses: ['codex'] };
+
+function eventsOf(lines: readonly string[]): readonly string[] {
+  return lines.filter((line) => line.includes('"profile-'));
+}
+
+describe('profile homes: unit tests generated from this BDD description: Given a config with and without harnesses in profiles, temp homes and a fake login, When the start or the login entry runs, Then the key decodes to a list or names itself when it is wrong (PRF-01), a start with no profile makes no folder and asks Codex with no home (PRF-02), a start with a logged-in profile makes the profile, writes the telemetry there, points at the login and starts in it (PRF-03), a missing login stops the start with the login entry and logs its event, but not a restart (PRF-04), a harness with no profile or an unknown one is a usage error (PRF-05), an open profile folder stops the start (PRF-06), a dry run makes nothing (PRF-07), the login entry prints the command and runs nothing (PRF-08), and a wrong login word is refused (PRF-09)', () => {
+  it('[PRF-01] the key profiles decodes to a list, and a wrong value names the key (valid, invalid)', () => {
+    const decoded = (profiles: unknown) =>
+      decodeConfig(JSON.stringify({ ...sampleConfig(), profiles }));
+    const list = (profiles: unknown) => {
+      const found = decoded(profiles);
+      return found.kind === 'ok' ? found.value.profiles : found.kind;
+    };
+    expect(list({ harnesses: ['codex', 'grok'] })).toStrictEqual({ harnesses: ['codex', 'grok'] });
+    expect(list({})).toStrictEqual({ harnesses: [] });
+    for (const harnesses of [['codex', 'codex'], [1], 'codex', {}, ['Not A Name']]) {
+      const found = decoded({ harnesses });
+      expect(found.kind === 'failure' ? found.error.message : '').toBe(
+        'the config file has no valid profiles.harnesses',
+      );
+    }
+    expect(list([])).toBe('failure');
+    const shipped = readFileSync(path.join(import.meta.dirname, '../../../config/ze-factory.json'));
+    const real = decodeConfig(shipped.toString('utf8'));
+    expect(real.kind === 'ok' ? real.value.profiles : real.kind).toStrictEqual({ harnesses: [] });
+  });
+
+  it('[PRF-02] a start with no profile makes no folder and names no home (valid)', async () => {
+    const { base, exec, run } = begin();
+    const { result, files } = await run;
+    if (result.kind !== 'ok' || result.value.kind !== 'go') {
+      expect(result.kind).toBe('go');
+      return;
+    }
+    const codex = result.value.harnesses.find((each) => each.id === 'codex');
+    expect(codex?.session.startEnv('m')).toStrictEqual({});
+    expect(codex?.session.bare.discover).toBeTypeOf('function');
+    expect(existsSync(path.join(base, 'director', 'profiles'))).toBe(false);
+    expect(exec.calls.some((call) => call.env?.['CODEX_HOME'] !== undefined)).toBe(false);
+    expect(eventsOf(files.events)).toStrictEqual([]);
+  });
+
+  it('[PRF-03] a logged-in profile is made, gets the telemetry and the pointer, and is the home of the start (valid)', async () => {
+    const { base, folder, exec, run } = begin({ profiles: ON });
+    const { result, files } = await run;
+    if (result.kind !== 'ok' || result.value.kind !== 'go') {
+      expect(result.kind).toBe('go');
+      return;
+    }
+    const codex = result.value.harnesses.find((each) => each.id === 'codex');
+    expect(codex?.session.startEnv('m')).toStrictEqual({ CODEX_HOME: folder });
+    expect(codex?.session.bare.discover).toBeUndefined();
+    expect(readFileSync(path.join(folder, 'config.toml'), 'utf8')).toContain('[otel]');
+    expect(lstatSync(path.join(folder, 'auth.json')).isSymbolicLink()).toBe(true);
+    const status = exec.calls.find((call) => call.args.join(' ') === 'login status');
+    expect(status?.env).toStrictEqual({ CODEX_HOME: folder });
+    expect(existsSync(path.join(base, 'person', '.codex', 'config.toml'))).toBe(false);
+    const events = eventsOf(files.events);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toContain(`"event":"${PROFILE_READY_EVENT}","detail":{"harness":"codex"}`);
+    expect(JSON.stringify([files.events, exec.calls])).not.toContain(FAKE);
+  });
+
+  it('[PRF-04] a missing login stops the start with the login entry, and a restart goes on (invalid, exceptional)', async () => {
+    const { result, files } = await begin({ profiles: ON, rules: [NO_LOGIN] }).run;
+    expect(result.kind === 'failure' ? result.error : undefined).toMatchObject({
+      name: 'CheckFailed',
+      message: 'codex has no subscription login in its profile',
+      fix: 'pnpm contribute --login codex',
+    });
+    expect(eventsOf(files.events)[0]).toContain(PROFILE_LOGIN_EVENT);
+    const again = await begin({ profiles: ON, rules: [NO_LOGIN], restart: 1 }).run;
+    expect(JSON.stringify(again.result)).not.toContain('no subscription login in its profile');
+  });
+
+  it('[PRF-05] a harness with no profile support or an unknown one is a usage error (invalid)', async () => {
+    for (const [id, why] of [
+      ['claude', 'which has no profile support'],
+      ['ghost', 'which is not registered'],
+    ] as const) {
+      const { result } = await begin({ profiles: { harnesses: [id] } }).run;
+      expect(result.kind === 'failure' ? result.error : undefined).toMatchObject({
+        name: 'UsageError',
+        message: `profiles.harnesses names ${id}, ${why}`,
+      });
+    }
+  });
+
+  it('[PRF-06] a profile folder that is open to others stops the start (invalid)', async () => {
+    const base = home();
+    const folder = path.join(base, 'director', 'profiles', 'codex');
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    chmodSync(folder, 0o755);
+    const { result } = await begin({ base, profiles: ON }).run;
+    expect(result.kind === 'failure' ? result.error : undefined).toMatchObject({
+      name: 'CheckFailed',
+      check: 'codex profile',
+    });
+    expect(existsSync(path.join(folder, 'config.toml'))).toBe(false);
+  });
+
+  it('[PRF-07] a dry run makes no profile (exceptional)', async () => {
+    const { base, run } = begin({ profiles: ON, args: ['--dry-run'] });
+    const { prompter } = await run;
+    expect(prompter.said.join('\n')).toContain('would be made');
+    expect(existsSync(path.join(base, 'director'))).toBe(false);
+  });
+
+  it('[PRF-08] the login entry prints the command with the profile home and runs nothing (valid, invalid)', async () => {
+    const { folder, exec, run } = begin();
+    await run;
+    const before = exec.calls.length;
+    const base = path.dirname(path.dirname(path.dirname(folder)));
+    const env = { AGENT_DIRECTOR_HOME: path.join(base, 'director') };
+    const over = { env, exec, userHome: path.join(base, 'person') };
+    const codex = await started(['--login', 'codex'], [], over);
+    expect(codex.result).toStrictEqual({ kind: 'ok', value: { kind: 'done', code: 0 } });
+    expect(codex.prompter.said).toContain(`  CODEX_HOME='${folder}' codex login`);
+    const grok = await started(['--login', 'grok'], [], over);
+    const auth = path.join(base, 'person', '.grok', 'auth.json');
+    const grokHome = path.join(base, 'director', 'profiles', 'grok');
+    expect(grok.prompter.said).toContain(
+      `  GROK_HOME='${grokHome}' GROK_AUTH_PATH='${auth}' grok login`,
+    );
+    const claude = await started(['--login', 'claude'], [], over);
+    expect(claude.result.kind === 'failure' ? claude.result.error : undefined).toMatchObject({
+      name: 'UsageError',
+      message: '--login needs one of: codex, grok',
+    });
+    expect(exec.calls).toHaveLength(before);
+  });
+
+  it('[PRF-09] a wrong login word, a second mode or a run flag is refused (invalid)', () => {
+    expect(parseFlags(['--login', 'codex']).kind).toBe('ok');
+    for (const args of [
+      ['--login'],
+      ['--login', 'Not A Name'],
+      ['--login', 'codex', '--status'],
+      ['--login', 'codex', '--once'],
+    ]) {
+      expect(parseFlags(args).kind).toBe('failure');
+    }
+  });
+});

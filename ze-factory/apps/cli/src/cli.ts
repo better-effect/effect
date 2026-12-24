@@ -33,7 +33,8 @@ import { runningLine, savedStateOf } from './start-state.ts';
 import { moveAndInstall, moveInputOf, NEWER_CODE_LINE } from './main-install.ts';
 import { readForRestart } from './restart-answer.ts';
 import { maxMinutesWarning, silentPrompter } from './restart-kit.ts';
-import { noticesOf, pluginsOf, selectFactories } from './cli-harnesses.ts';
+import { profileLogins, profileStep, startFactories } from './profiles.ts';
+import { noticesOf, pluginsOf } from './cli-harnesses.ts';
 import type { HarnessSource } from './cli-harnesses.ts';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { repositoryOf, vendorPolicyOf } from '@better-effect/zf-eligibility';
@@ -287,6 +288,8 @@ function startPlan(
     const defaultBranch = await ctx.use(startBranchOf(deps, repository));
     const core = deps.core(command);
     const checkTracker = deps.tracker(repository, config.trustedLogins);
+    const plugins = pluginsOf(sourceOf(deps), [], start.factories);
+    await ctx.use(profileStep({ plugins, mainClone, dryRun: flags.dryRun }, deps));
     const report = await ctx.use(
       runChecks(
         {
@@ -311,6 +314,7 @@ function startPlan(
       ),
     );
     for (const line of report.lines) deps.prompter.say(checkLine(line));
+    await ctx.use(profileLogins({ plugins, report, asksAgain: flags.setup }, deps));
     const checked = checkedOf(report);
     if (checked instanceof CheckFailed) return ctx.fail(checked);
     const { login, policy } = checked;
@@ -398,7 +402,7 @@ export function contribute(
     const early = await ctx.use(earlyRun(flags, deps));
     if (early !== undefined) return early;
     const config = await ctx.use(readConfig(flags, deps));
-    const factories = selectFactories(deps.harnesses, config.harnesses);
+    const factories = startFactories(config, deps);
     if (factories.kind === 'failure') return ctx.fail(factories.error);
     if (factories.kind !== 'ok') return panic(causeOf(factories));
     const { command, double } = commandOf(flags, deps.env, deps.sessionHost);

@@ -23,7 +23,7 @@ import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-
 import { cleanEnvironmentLine, shellLine } from './check-env-lines.ts';
 import { coreChain, ghChain } from './check-core-gh.ts';
 import type { Chain } from './check-core-gh.ts';
-import { telemetryStep } from './telemetry-check.ts';
+import { telemetryRoster, telemetryStep } from './telemetry-check.ts';
 import { gateStartLine } from './gate-start-line.ts';
 import type { StartDeps } from '@better-effect/zf-gates';
 
@@ -259,7 +259,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
           config: input.config,
           mainClone: input.mainClone,
           dryRun: input.dryRun,
-          roster: harnesses.usable.map((item) => item.harness.displayName),
+          roster: telemetryRoster(harnesses.usable.map((item) => item.harness)),
           known: registry.map((item) => item.displayName),
           limit: limits.telemetry,
         },

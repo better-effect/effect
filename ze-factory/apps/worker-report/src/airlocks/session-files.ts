@@ -13,6 +13,7 @@ export function sessionDirectory(
   harness: string,
   session: string,
   now: number,
+  profileHome?: string,
 ): SyncResult<string | undefined, WorkerReportError> {
   const entry = entries.find((each) => each.harness === harness);
   return airlockSync((): string | undefined => {
@@ -36,6 +37,10 @@ export function sessionDirectory(
         return found === '' ? undefined : found;
       },
     };
-    return entry?.sessionDirectory(files, home, session, now);
+    const inProfile =
+      profileHome !== undefined && files.exists(profileHome)
+        ? entry?.sessionDirectory(files, home, session, now, profileHome)
+        : undefined;
+    return inProfile ?? entry?.sessionDirectory(files, home, session, now);
   }, failureOf);
 }

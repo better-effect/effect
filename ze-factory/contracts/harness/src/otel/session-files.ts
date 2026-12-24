@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 export const HEAD_SIZE = 65_536;
 export const SESSION_NAME: Readonly<RegExp> = Object.freeze(/^[\w-]+$/u);
 
@@ -15,7 +17,17 @@ export type SessionDirectory = (
   home: string,
   session: string,
   now: number,
+  profileHome?: string,
 ) => string | undefined;
+
+export function harnessHomeOf(input: {
+  readonly named?: string | undefined;
+  readonly userHome: string;
+  readonly folder: string;
+}): string {
+  const named = (input.named ?? '').trim();
+  return named === '' ? join(input.userHome, input.folder) : named;
+}
 
 export function directoryIn(text: string): string | undefined {
   const found = DIRECTORY_FIELD.exec(text)?.groups?.['directory'];

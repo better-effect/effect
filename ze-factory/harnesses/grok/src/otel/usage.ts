@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { op } from '@better-effect/kernel';
 import { HOME_VARIABLE, parseLine } from '@better-effect/zf-harness-contract/otel';
 import type { Env, UsageFiles, UsageSource } from '@better-effect/zf-harness-contract/otel';
+import { homeOf, profileFolderOf } from '@better-effect/zf-model';
+import { grokHomeOf } from '../home.ts';
 import { grokEvents } from './session-events.ts';
 
 export const GROK_SESSIONS_VARIABLE = 'GROK_SESSIONS';
@@ -24,10 +26,15 @@ export function grokSource(root: string, files: UsageFiles): UsageSource {
     });
 }
 
-export function grokSources(env: Env, files: UsageFiles): readonly UsageSource[] {
+function sessionRoots(env: Env): readonly string[] {
+  const named = env[GROK_SESSIONS_VARIABLE];
+  if (named !== undefined) return [named];
   const home = env[HOME_VARIABLE];
-  const sessions =
-    env[GROK_SESSIONS_VARIABLE] ??
-    (home === undefined ? undefined : join(home, '.grok', 'sessions'));
-  return sessions === undefined ? [] : [grokSource(sessions, files)];
+  if (home === undefined) return [];
+  const homes = [grokHomeOf(env, home), profileFolderOf(homeOf(env, home), 'grok')];
+  return [...new Set(homes)].map((folder) => join(folder, 'sessions'));
+}
+
+export function grokSources(env: Env, files: UsageFiles): readonly UsageSource[] {
+  return sessionRoots(env).map((root) => grokSource(root, files));
 }

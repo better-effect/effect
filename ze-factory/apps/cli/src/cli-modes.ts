@@ -2,11 +2,12 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { homeOf, tried, UsageError } from '@better-effect/zf-model';
-import type { DirectorConfig, Flags, StateError } from '@better-effect/zf-model';
+import type { CheckFailed, DirectorConfig, Flags, StateError } from '@better-effect/zf-model';
 import { decodeConfig } from './cli-config.ts';
 import { DONE } from './cli-types.ts';
 import type { ContributeDeps, ContributeEnd } from './cli-types.ts';
 import { cleanupMode } from './cleanup-mode.ts';
+import { loginRun } from './profiles.ts';
 import { reportLines, sinceOf } from './report-run.ts';
 import { statusLines } from './summary.ts';
 
@@ -73,8 +74,9 @@ function reportRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> {
 export function earlyRun(
   flags: Flags,
   deps: ContributeDeps,
-): Op<ContributeEnd | undefined, StateError> {
-  return op<{ errors: StateError }>('early-run')(async (ctx) => {
+): Op<ContributeEnd | undefined, StateError | UsageError | CheckFailed> {
+  return op<{ errors: StateError | UsageError | CheckFailed }>('early-run')(async (ctx) => {
+    if (flags.login !== undefined) return ctx.use(loginRun(flags.login, deps));
     if (flags.report) return ctx.use(reportRun(flags, deps));
     if (flags.cleanup) return ctx.use(cleanupMode(flags, deps, readConfig(flags, deps)));
     if (flags.stop !== undefined) return ctx.use(stopRun(flags, deps));

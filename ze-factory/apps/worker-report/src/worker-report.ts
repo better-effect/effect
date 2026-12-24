@@ -18,7 +18,7 @@ import { costReport } from './cost-run.ts';
 import { configVerdictOf, refusalText } from './config-check.ts';
 import { inspectOne, topLevelOf } from './git-facts.ts';
 import { hardenedSelf } from './self-hardened.ts';
-import { directorFactsOf, directorHome, recordedIssues } from './director-rows.ts';
+import { directorFactsOf, directorHome, profileHomeIn, recordedIssues } from './director-rows.ts';
 import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
 import type {
   DirectorFacts,
@@ -122,7 +122,7 @@ export function readTracker(options: Options, read: GhRead = ghCall): Op<Tracker
 
 const directoriesOf = (
   sessions: readonly SessionTelemetry[],
-  now: number,
+  environment: Environment,
 ): Op<ReadonlyMap<string, string>> =>
   op('directoriesOf')(async () => {
     const directories = new Map<string, string>();
@@ -132,7 +132,14 @@ const directoriesOf = (
       if (seen.has(slot)) continue;
       seen.add(slot);
       const { harness, sessionID } = session.key;
-      const found = sessionDirectory(OTEL_ENTRIES, homedir(), harness, sessionID, now);
+      const found = sessionDirectory(
+        OTEL_ENTRIES,
+        homedir(),
+        harness,
+        sessionID,
+        environment.now,
+        profileHomeIn(directorHome(environment.env), harness),
+      );
       const directory = found.kind === 'ok' ? found.value : undefined;
       if (directory !== undefined) directories.set(sessionID, directory);
     }
@@ -252,7 +259,7 @@ export const gatherFacts = (options: Options, environment: Environment): Op<Fact
       now: environment.now,
       entries: OTEL_ENTRIES,
       sessions: found.sessions,
-      directories: await ctx.use(directoriesOf(found.sessions ?? [], environment.now)),
+      directories: await ctx.use(directoriesOf(found.sessions ?? [], environment)),
       processes: found.processes,
       worktrees: await ctx.use(worktreesOf(repository, tracker, found.director)),
       remoteBranches: repository.remoteBranches,

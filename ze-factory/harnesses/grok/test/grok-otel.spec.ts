@@ -51,9 +51,9 @@ describe('grok otel: unit tests generated from this BDD description: Given the G
     expect(grokTelemetry.logs?.usage(record({ tool_name: 'read' }))).toBeUndefined();
   });
 
-  it('[GKO-03] the usage sources come from GROK_SESSIONS or from the home, and an empty or unreadable store gives no event (valid, invalid, exceptional)', async () => {
+  it('[GKO-03] the usage sources come from GROK_SESSIONS alone, or from the home and the profile, and an empty or unreadable store gives no event (valid, invalid, exceptional)', async () => {
     expect(grokTelemetry.sources({}, filesOf('none'))).toHaveLength(0);
-    expect(grokTelemetry.sources({ HOME: '/nowhere' }, filesOf('none'))).toHaveLength(1);
+    expect(grokTelemetry.sources({ HOME: '/nowhere' }, filesOf('none'))).toHaveLength(2);
     expect(grokTelemetry.sources({ GROK_SESSIONS: '/nowhere/s' }, filesOf('none'))).toHaveLength(1);
     for (const found of ['none', 'broken'] as const) {
       const [source] = grokTelemetry.sources({ HOME: '/nowhere' }, filesOf(found));

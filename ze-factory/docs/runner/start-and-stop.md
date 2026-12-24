@@ -11,7 +11,7 @@ This file says how the runner starts, what one tick does, who owns each phase of
 
 ## Flags and modes
 
-- A run flag changes how the runner works. A mode flag makes the command do one other thing and exit: `--stop`, `--status`, `--report`, `--check-core`, `--cleanup`. Two modes at once are refused. `--apply` is allowed only with `--cleanup`.
+- A run flag changes how the runner works. A mode flag makes the command do one other thing and exit: `--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--login`. Two modes at once are refused. `--apply` is allowed only with `--cleanup`.
 - A mode refuses each run flag. The run flags are `--setup`, `--dry-run`, `--once`, `--any-reviewer`, `--allow-unpriced`, `--first`, `--only`, `--states`, `--jobs`, `--space`, `--base-ref` (when not the default) and the four `--max-*` flags. The message is `<mode> takes no run flag: <flag>`. `--config` and `--hc` stay allowed. `--since` stays allowed with `--report`.
 - `--first <n>` with an item that `--only` does not list is refused with `--first <n> is not in --only`. A refusal is a usage error, exit 2.
 - `--once` ends the runner after one run for each slot of this start. A slot that a second start keeps from the first one counts the kept run as its one run.
@@ -143,7 +143,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - A person's stop ends the supervisor too. SIGINT and SIGTERM to the supervisor, and `--stop`, end it after the child ended. A signal during the wait ends the wait at once with exit 130. The supervisor forwards SIGTERM to the child once and never forwards SIGINT: the terminal sends it to both. SIGHUP is ignored by both.
 - A restart asks nothing. It reuses `answer.json` and shows no `go` prompt. `--setup` is dropped from the first restart on.
 - The supervisor writes the events `supervisor-start`, `supervisor-restart` (`restart`, `code`, `signal`, `waitMs`) and `supervisor-end` to the event log, and one line to the console at each restart.
-- A mode flag (`--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--dry-run`, `--help`) runs once with no supervisor.
+- A mode flag (`--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--login`, `--dry-run`, `--help`) runs once with no supervisor.
 
 ## Base and self-update
 

@@ -33,7 +33,7 @@ type Answer<A> = SyncResult<A, SetupError>;
 export const COMMAND_OUTPUT_LIMIT = 67_108_864;
 export const NOT_FOUND_STATUS = 127;
 
-function attempt<A>(call: () => A): Answer<A> {
+export function attempt<A>(call: () => A): Answer<A> {
   return airlockSync(call, (thrown) => new SetupError({ message: errorMessage(thrown), code: 1 }));
 }
 

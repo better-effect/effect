@@ -99,6 +99,15 @@ describe('harness entries in worker-report: unit tests generated from this BDD d
       kind: 'ok',
       value: undefined,
     });
+    const profile = path.join(home, 'profiles', 'codex');
+    const mine = '019b0000-aaaa-7000-8000-000000000003';
+    const other = path.join(profile, 'sessions', '2026', '12', '21');
+    mkdirSync(other, { recursive: true });
+    writeFileSync(path.join(other, `rollout-${mine}.jsonl`), '{"cwd":"/work/profile"}\n');
+    const inProfile = (sessionID: string) =>
+      sessionDirectory(OTEL_ENTRIES, home, 'codex', sessionID, NOW, profile);
+    expect(inProfile(mine)).toStrictEqual({ kind: 'ok', value: '/work/profile' });
+    expect(inProfile(name)).toStrictEqual({ kind: 'ok', value: '/work/x' });
     const seen: string[] = [];
     const recording = entry('pi', {
       sessionDirectory: (_files, given, text) => {

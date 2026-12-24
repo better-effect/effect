@@ -6,7 +6,7 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { DirectorConfig } from '@better-effect/zf-model';
 import type { Exec, TrackerPort } from '@better-effect/zf-ports';
 import { priceAgeDays } from '@better-effect/zf-pricing';
-import { telemetryStep } from './telemetry-check.ts';
+import { telemetryRoster, telemetryStep } from './telemetry-check.ts';
 import type { PriceSource } from './cli-types.ts';
 
 export const DAILY_PROBES = 4;
@@ -47,7 +47,7 @@ function telemetryOf(input: DailyChecksInput): Op<DailyReport['telemetry']> {
             config: input.config,
             mainClone: input.mainClone,
             dryRun: true,
-            roster: names,
+            roster: telemetryRoster(input.plugins),
             known: names,
           },
           input.exec,

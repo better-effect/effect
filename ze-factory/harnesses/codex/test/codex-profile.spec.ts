@@ -1,0 +1,122 @@
+import { describe, expect, it } from '@rstest/core';
+import { ok, run, unreachable } from '@better-effect/kernel';
+import { inProfile } from '@better-effect/zf-harness-contract';
+import type { HarnessHost, HarnessPlugin } from '@better-effect/zf-harness-contract';
+import { EXTRAS_START } from '@better-effect/zf-harness-contract/otel';
+import { memorySetup } from '@better-effect/zf-harness-contract/testkit';
+import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
+import { codexHarness } from '../src/codex.ts';
+import { CODEX_BLOCK } from '../src/otel/setup-codex.ts';
+import { CODEX_PROFILE_NOTICE, profileConfigText } from '../src/profile.ts';
+
+const HOME = '/home/kit';
+const FOLDER = '/director/profiles/codex';
+const CONFIG = `${FOLDER}/config.toml`;
+const PLACE = { root: '/work/tree', writable: ['/work/tree'], confine: false };
+const INPUT = { model: 'm', slot: 's', place: PLACE };
+const SKILL = `${HOME}/.agents/skills/tdd/SKILL.md`;
+
+function promptOf(files: readonly string[]): string {
+  const text = [
+    '<skills_instructions>',
+    `- \`r0\` = \`${HOME}/.agents/skills\``,
+    ...files.map((file) => `- one: text (file: r0/${file})`),
+    '</skills_instructions>',
+  ].join('\n');
+  return JSON.stringify([{ type: 'message', content: [{ type: 'input_text', text }] }]);
+}
+
+function rig(output: Partial<ExecOutput> = {}, env: HarnessHost['env'] = {}) {
+  const calls: ExecInput[] = [];
+  const host: HarnessHost = {
+    exec: (input) => {
+      calls.push(input);
+      return async () => Promise.resolve(ok({ code: 0, stdout: '', stderr: '', ...output }));
+    },
+    env,
+    userHome: HOME,
+    readText: () => async () => Promise.resolve(ok(undefined)),
+    listedModels: () => [],
+  };
+  return { calls, plugin: inProfile(codexHarness, FOLDER)(host), outside: codexHarness(host) };
+}
+
+async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, string>>) {
+  const { profile } = plugin.session;
+  if (profile === undefined) return unreachable('codex has no profile');
+  const { setup, files } = memorySetup(seed, { env: { CODEX_HOME: FOLDER } });
+  const result = await run(profile.prepare({ setup, cwd: '/main' }));
+  return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
+}
+
+describe('codex profile: unit tests generated from this BDD description: Given a Codex plugin inside and outside a profile home of the director, When it starts and when the director prepares the profile, Then a start in the profile names the profile home and has no listing step (CDP-01), a plugin outside a profile starts as before (CDP-02), the login pointer is a link to the auth file of the person and never to the profile itself (CDP-03), the login test runs with the profile home (CDP-04), the prepare step runs one listing, turns the skills off in config.toml and keeps what Codex wrote there (CDP-05), a second prepare gives the same text (CDP-06), and a failed listing keeps the earlier config and names the reason (CDP-07)', () => {
+  it('[CDP-01] a start in the profile has the home variable, the static words and no listing step (valid)', () => {
+    const { plugin, calls } = rig();
+    expect(plugin.session.startEnv('m')).toStrictEqual({ CODEX_HOME: FOLDER });
+    expect(plugin.session.bare.discover).toBeUndefined();
+    const words = plugin.session.startCommand(INPUT);
+    expect(words.join(' ')).not.toMatch(/mcp_servers|skills\.config/u);
+    expect(words).toContain('memories');
+    expect(plugin.session.startNotice).toBe(CODEX_PROFILE_NOTICE);
+    expect(calls).toStrictEqual([]);
+  });
+
+  it('[CDP-02] a plugin outside a profile keeps the words, the listing and an empty environment (valid)', () => {
+    const { plugin, outside } = rig();
+    expect(outside.session.profileHome).toBeUndefined();
+    expect(outside.session.startEnv('m')).toStrictEqual({});
+    expect(outside.session.bare.discover).toBeTypeOf('function');
+    expect(outside.auth.loginFix).toBe('codex login');
+    expect(outside.session.startCommand(INPUT)).toStrictEqual(plugin.session.startCommand(INPUT));
+  });
+
+  it('[CDP-03] the pointer is a link to the auth file of the person, also with an own CODEX_HOME (valid, exceptional)', () => {
+    const link = (file: string) => ({ kind: 'link', name: 'auth.json', file });
+    expect(rig().plugin.session.profile?.pointer).toStrictEqual(link(`${HOME}/.codex/auth.json`));
+    const named = rig({}, { CODEX_HOME: '/own/codex' }).plugin;
+    expect(named.session.profile?.pointer).toStrictEqual(link('/own/codex/auth.json'));
+    expect(named.session.startEnv('m')).toStrictEqual({ CODEX_HOME: FOLDER });
+  });
+
+  it('[CDP-04] the login test runs with the profile home, and its fix names the login entry (valid, invalid)', async () => {
+    const { plugin, calls } = rig({ code: 1, stderr: 'Not logged in' });
+    const kind = await run(plugin.auth.loginKind());
+    expect(kind).toStrictEqual(ok('none'));
+    expect(calls.map((call) => [call.args.join(' '), call.env])).toStrictEqual([
+      ['login status', { CODEX_HOME: FOLDER }],
+    ]);
+    expect(plugin.auth.loginFix).toBe('pnpm contribute --login codex');
+  });
+
+  it('[CDP-05] one listing turns the skills off and the text of Codex stays (valid)', async () => {
+    const { plugin, calls } = rig({ stdout: promptOf(['tdd/SKILL.md']) });
+    const trust = '[projects."/main"]\ntrust_level = "trusted"';
+    const { problem, text } = await prepared(plugin, { [CONFIG]: `${trust}\n` });
+    expect(problem).toBeUndefined();
+    expect(text).toBe(profileConfigText(trust, [SKILL]));
+    expect(text).toContain(trust);
+    expect(text).toContain(`[[skills.config]]\npath = "${SKILL}"\nenabled = false`);
+    expect(text).toContain(CODEX_BLOCK);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.args.slice(0, 2)).toStrictEqual(['debug', 'prompt-input']);
+    expect(calls[0]?.env).toStrictEqual({ CODEX_HOME: FOLDER });
+  });
+
+  it('[CDP-06] a second prepare gives the same text, and an empty listing leaves no block (valid, exceptional)', async () => {
+    const first = profileConfigText('', [SKILL]);
+    const again = await prepared(rig({ stdout: promptOf(['tdd/SKILL.md']) }).plugin, {
+      [CONFIG]: first,
+    });
+    expect(again.text).toBe(first);
+    const none = await prepared(rig({ stdout: '[]' }).plugin, { [CONFIG]: first });
+    expect(none.text).not.toContain(EXTRAS_START);
+    expect(none.text).toBe(`${CODEX_BLOCK}\n`);
+  });
+
+  it('[CDP-07] a failed listing keeps the earlier config and names the reason (invalid)', async () => {
+    const first = profileConfigText('', [SKILL]);
+    const failed = await prepared(rig({ code: 2, stderr: 'no' }).plugin, { [CONFIG]: first });
+    expect(failed.text).toBe(first);
+    expect(failed.problem).toContain('codex debug prompt-input exited with code 2');
+  });
+});

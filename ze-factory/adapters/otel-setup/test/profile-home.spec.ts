@@ -1,0 +1,175 @@
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from '@rstest/core';
+import { op, run } from '@better-effect/kernel';
+import { NO_BARE } from '@better-effect/zf-harness-contract';
+import type { HarnessProfile, LoginPointer } from '@better-effect/zf-harness-contract';
+import { step } from '@better-effect/zf-harness-contract/otel';
+import type { OtelTarget } from '@better-effect/zf-harness-contract/otel';
+import { guardProfile, openProfile, writeProfile } from '../src/profile-home.ts';
+
+const FAKE = 'fake login text';
+const PRIVATE = 0o700;
+const MODE_BITS = 0o777;
+const homes: string[] = [];
+
+function home(): string {
+  const made = mkdtempSync(path.join(tmpdir(), 'profile-home-spec.'));
+  homes.push(made);
+  return made;
+}
+
+afterEach(() => {
+  for (const made of homes.splice(0)) rmSync(made, { recursive: true, force: true });
+});
+
+function profileOf(pointer: LoginPointer, problem?: string): HarnessProfile {
+  return {
+    variable: 'KIT_HOME',
+    pointer,
+    bare: NO_BARE,
+    login: ['kit', 'login'],
+    prepare: () => op('kit-prepare')(async () => Promise.resolve(problem)),
+  };
+}
+
+function linkTo(file: string): HarnessProfile {
+  return profileOf({ kind: 'link', name: 'auth.json', file });
+}
+
+function targetOf(good: boolean): OtelTarget {
+  const file = (env: Readonly<Record<string, string | undefined>>): string =>
+    path.join(env['KIT_HOME'] ?? '', 'config.txt');
+  return {
+    id: 'kit',
+    displayName: 'Kit',
+    detect: () => op('kit-detect')(async () => Promise.resolve(true)),
+    enable: (setup) => step(setup.system.writeText(file(setup.env), 'telemetry')),
+    check: (setup) =>
+      op('kit-check')(async () => {
+        if (good) setup.report.pass('Kit');
+        else setup.report.fail('Kit: not set');
+        return Promise.resolve();
+      }),
+    disable: () => op('kit-disable')(async () => Promise.resolve()),
+  };
+}
+
+function place(): { readonly base: string; readonly folder: string; readonly auth: string } {
+  const base = home();
+  const auth = path.join(base, 'person', 'auth.json');
+  mkdirSync(path.dirname(auth));
+  writeFileSync(auth, FAKE);
+  return { base, folder: path.join(base, 'director', 'profiles', 'kit'), auth };
+}
+
+async function messageOf(folder: string): Promise<string> {
+  const result = await run(guardProfile(folder));
+  return result.kind === 'failure' ? result.error.message : result.kind;
+}
+
+describe('profile home: unit tests generated from this BDD description: Given a temp home of the director and a fake login file of a person, When the director opens and writes the profile home of a harness, Then the folder is made with mode 0700 and the login is a link that follows a replaced file (PFH-01), a login of the profile itself stays (PFH-02), a missing login file makes no link and a link to another file is corrected (PFH-03), a pointer by a variable makes no file (PFH-04), a folder that is a link, a file or open to others is refused and nothing is written (PFH-05), the telemetry goes into the profile with the problem of the prepare step as the answer (PFH-06), and a telemetry check that fails is a failure (PFH-07)', () => {
+  it('[PFH-01] the folder is private and the login is a link that follows a replaced file (valid)', async () => {
+    const { folder, auth } = place();
+    expect((await run(openProfile({ folder, profile: linkTo(auth) }))).kind).toBe('ok');
+    expect(lstatSync(folder).mode & MODE_BITS).toBe(PRIVATE);
+    expect(lstatSync(path.dirname(folder)).mode & MODE_BITS).toBe(PRIVATE);
+    const link = path.join(folder, 'auth.json');
+    expect(readlinkSync(link)).toBe(auth);
+    writeFileSync(`${auth}.next`, 'newer');
+    renameSync(`${auth}.next`, auth);
+    expect((await run(openProfile({ folder, profile: linkTo(auth) }))).kind).toBe('ok');
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(readFileSync(link, 'utf8')).toBe('newer');
+  });
+
+  it('[PFH-02] a login that the profile owns is not replaced (exceptional)', async () => {
+    const { folder, auth } = place();
+    mkdirSync(folder, { recursive: true, mode: PRIVATE });
+    const own = path.join(folder, 'auth.json');
+    writeFileSync(own, 'own');
+    expect((await run(openProfile({ folder, profile: linkTo(auth) }))).kind).toBe('ok');
+    expect(lstatSync(own).isFile()).toBe(true);
+    expect(readFileSync(own, 'utf8')).toBe('own');
+    expect(readFileSync(auth, 'utf8')).toBe(FAKE);
+  });
+
+  it('[PFH-03] a missing login makes no link, and a link to another file is corrected (invalid, exceptional)', async () => {
+    const { base, folder, auth } = place();
+    const absent = path.join(base, 'nobody.json');
+    expect((await run(openProfile({ folder, profile: linkTo(absent) }))).kind).toBe('ok');
+    const link = path.join(folder, 'auth.json');
+    expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
+    symlinkSync(absent, link);
+    await run(openProfile({ folder, profile: linkTo(auth) }));
+    expect(readlinkSync(link)).toBe(auth);
+  });
+
+  it('[PFH-04] a pointer by a variable makes no file in the profile (valid)', async () => {
+    const { folder, auth } = place();
+    const profile = profileOf({ kind: 'variable', variable: 'KIT_AUTH', file: auth });
+    expect((await run(openProfile({ folder, profile }))).kind).toBe('ok');
+    expect(existsSync(path.join(folder, 'auth.json'))).toBe(false);
+  });
+
+  it('[PFH-05] a folder that is a link, a file or open to others is refused (invalid)', async () => {
+    const { base, folder, auth } = place();
+    const parent = path.dirname(folder);
+    mkdirSync(parent, { recursive: true, mode: PRIVATE });
+    expect(await messageOf(folder)).toBe('ok');
+    symlinkSync(path.join(base, 'person'), folder);
+    expect(await messageOf(folder)).toContain('is a symbolic link');
+    expect((await run(openProfile({ folder, profile: linkTo(auth) }))).kind).toBe('failure');
+    rmSync(folder);
+    writeFileSync(folder, '');
+    expect(await messageOf(folder)).toContain('is no folder');
+    rmSync(folder);
+    mkdirSync(folder);
+    chmodSync(folder, 0o755);
+    expect(await messageOf(folder)).toContain('needs mode 0700');
+    chmodSync(folder, PRIVATE);
+    chmodSync(parent, 0o755);
+    expect(await messageOf(folder)).toContain(`${parent} is open to other users`);
+    expect(existsSync(path.join(folder, 'auth.json'))).toBe(false);
+  });
+
+  it('[PFH-06] the telemetry goes into the profile, and the problem of the prepare step is the answer (valid)', async () => {
+    const { base, folder, auth } = place();
+    const input = { folder, target: targetOf(true), env: {}, userHome: base, now: 0, cwd: base };
+    const pointer = { kind: 'link', name: 'auth.json', file: auth } as const;
+    const good = await run(writeProfile({ ...input, profile: profileOf(pointer) }));
+    expect(good).toStrictEqual({ kind: 'ok', value: undefined });
+    expect(readFileSync(path.join(folder, 'config.txt'), 'utf8')).toBe('telemetry');
+    const warned = await run(writeProfile({ ...input, profile: profileOf(pointer, 'no list') }));
+    expect(warned).toStrictEqual({ kind: 'ok', value: 'no list' });
+  });
+
+  it('[PFH-07] a telemetry check that fails is a failure with its line (invalid)', async () => {
+    const { base, folder, auth } = place();
+    const result = await run(
+      writeProfile({
+        folder,
+        profile: linkTo(auth),
+        target: targetOf(false),
+        env: {},
+        userHome: base,
+        now: 0,
+        cwd: base,
+      }),
+    );
+    expect(result.kind === 'failure' ? result.error.message : '').toBe('FAIL Kit: not set');
+  });
+});

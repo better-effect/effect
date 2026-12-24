@@ -6,6 +6,7 @@ import type { BareFound, HarnessHost, HarnessStartInput } from '@better-effect/z
 import { CODEX_BINARY } from './binary.ts';
 import { CODEX_DISABLED_FEATURES } from './features.ts';
 import { mcpIDsOf, mcpOffWords, skillFilesOf, skillRootsOf, skillsOffWords } from './bare-items.ts';
+import type { PickedItems } from './bare-items.ts';
 
 export const CODEX_DISCOVERY_LIMIT_MS = 5_000;
 export const CODEX_DISCOVERY_WHY_MAX = 200;
@@ -50,6 +51,26 @@ function failedWith(why: string): BareFound {
   return { words: [], counts: {}, failed: why };
 }
 
+export type SkillsRead =
+  | { readonly ok: true; readonly skills: PickedItems }
+  | { readonly ok: false; readonly why: string };
+
+export function codexSkillsRead(
+  host: CodexDiscoveryHost,
+  words: readonly string[],
+  cwd: string,
+): Op<SkillsRead> {
+  return op('codex-skills-read')(async (ctx): Promise<SkillsRead> => {
+    const shown = await ctx.use(ran(host.exec, 'codex debug prompt-input', words, cwd));
+    if (!shown.ok) return shown;
+    const roots = skillRootsOf(host.userHome, host.env['CODEX_HOME']);
+    const skills = skillFilesOf(shown.stdout, roots);
+    return skills === undefined
+      ? { ok: false, why: 'codex debug prompt-input printed no prompt list' }
+      : { ok: true, skills };
+  });
+}
+
 export function codexDiscovery(
   host: CodexDiscoveryHost,
   bareWords: (input: HarnessStartInput) => readonly string[],
@@ -63,21 +84,10 @@ export function codexDiscovery(
       const servers = mcpIDsOf(listed.stdout);
       if (servers === undefined) return failedWith('codex mcp list printed no list of servers');
       const mcpWords = mcpOffWords(servers.items);
-      const shown = await ctx.use(
-        ran(
-          host.exec,
-          'codex debug prompt-input',
-          codexPromptWords(bareWords(input), mcpWords),
-          input.place.root,
-        ),
-      );
-      if (!shown.ok) return failedWith(shown.why);
-      const skills = skillFilesOf(
-        shown.stdout,
-        skillRootsOf(host.userHome, host.env['CODEX_HOME']),
-      );
-      if (skills === undefined)
-        return failedWith('codex debug prompt-input printed no prompt list');
+      const words = codexPromptWords(bareWords(input), mcpWords);
+      const read = await ctx.use(codexSkillsRead(host, words, input.place.root));
+      if (!read.ok) return failedWith(read.why);
+      const { skills } = read;
       return {
         words: [...mcpWords, ...skillsOffWords(skills.items)],
         counts: {

@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { constant, lineOf, SHORT_LIMIT, within } from './check-line.ts';
 import type { CheckLimit, CheckLine } from './check-line.ts';
 import type { Command, DirectorConfig } from '@better-effect/zf-model';
+import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec } from '@better-effect/zf-ports';
 
 export const SETUP_LIMIT_MS = 300_000;
@@ -13,6 +14,12 @@ const NAME = 'telemetry';
 const CHECK_ID = '13';
 const FAIL_LINE: Readonly<RegExp> = Object.freeze(/^FAIL(\s|$)/u);
 const NOT_A_HARNESS: readonly string[] = Object.freeze(['T3 Code']);
+
+export function telemetryRoster(plugins: readonly HarnessPlugin[]): readonly string[] {
+  return plugins
+    .filter((plugin) => plugin.session.profileHome === undefined)
+    .map((plugin) => plugin.displayName);
+}
 
 export interface TelemetryInput {
   readonly config: DirectorConfig;

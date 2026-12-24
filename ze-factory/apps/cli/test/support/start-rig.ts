@@ -101,6 +101,16 @@ function settingsOf(settings: string | undefined): Readonly<Record<string, strin
   return settings === undefined ? {} : { [`${USER_HOME}/.claude/settings.json`]: settings };
 }
 
+function personOf(over: {
+  readonly userHome?: string;
+  readonly exec?: ContributeDeps['exec'];
+}): Pick<ContributeDeps, 'userHome' | 'exec'> {
+  return {
+    userHome: over.userHome ?? USER_HOME,
+    exec: over.exec ?? fakeExec([...HARNESS_RULES]),
+  };
+}
+
 export async function started(
   args: readonly string[],
   replies: readonly string[],
@@ -115,6 +125,8 @@ export async function started(
     readonly cwd?: string;
     readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
     readonly restart?: number;
+    readonly userHome?: string;
+    readonly exec?: ContributeDeps['exec'];
     readonly defaultBranch?: ContributeDeps['defaultBranch'];
   } = {},
 ): Promise<Started> {
@@ -132,11 +144,10 @@ export async function started(
     host: 'mbp.local',
     now: () => w.clock.now(),
     restart: over.restart ?? 0,
-    exec: fakeExec([...HARNESS_RULES]),
+    ...personOf(over),
     prompter,
     files,
     mainCloneOf: mainCloneFor(over),
-    userHome: USER_HOME,
     harnesses: HARNESSES,
     git: (_clone, _repository, given) => {
       extras.push(given);

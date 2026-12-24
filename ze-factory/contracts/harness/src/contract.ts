@@ -9,7 +9,7 @@ import type {
 } from '@better-effect/zf-model';
 import { NO_DENIED } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
-import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
+import type { HarnessTelemetry, OtelSetup, OtelTarget, SetupError } from './otel/index.ts';
 import type { InputBoxShape } from './input-box.ts';
 
 export type PlaceKeyKind = 'clean' | 'key' | 'unreadable';
@@ -39,6 +39,7 @@ export interface HarnessHost {
   readonly userHome: string;
   readonly readText: (path: string) => Op<string | undefined, StateError>;
   readonly listedModels: (pattern: Readonly<RegExp>) => readonly string[];
+  readonly profileHome?: string;
 }
 export interface HarnessPlace {
   readonly textReply?: boolean;
@@ -69,6 +70,20 @@ export const NO_BARE: HarnessBare = Object.freeze({
   env: Object.freeze({}),
   kept: undefined,
 });
+export type LoginPointer =
+  | { readonly kind: 'variable'; readonly variable: string; readonly file: string }
+  | { readonly kind: 'link'; readonly name: string; readonly file: string };
+export interface ProfilePrepareInput {
+  readonly setup: OtelSetup;
+  readonly cwd: string;
+}
+export interface HarnessProfile {
+  readonly variable: string;
+  readonly pointer: LoginPointer;
+  readonly bare: HarnessBare;
+  readonly login: Command;
+  readonly prepare: (input: ProfilePrepareInput) => Op<string | undefined, SetupError>;
+}
 export interface HarnessPlugin {
   readonly id: HarnessID;
   readonly displayName: string;
@@ -100,6 +115,8 @@ export interface HarnessPlugin {
     readonly sandbox: SandboxSupport;
     readonly startNotice: string | undefined;
     readonly bare: HarnessBare;
+    readonly profile?: HarnessProfile;
+    readonly profileHome?: string;
     readonly inputBox?: InputBoxShape;
   };
   readonly telemetry: OtelTarget;

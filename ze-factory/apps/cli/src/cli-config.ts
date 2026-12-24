@@ -37,6 +37,7 @@ import { localGatesOf } from './cli-config-gates.ts';
 import { followWindowIn } from './cli-config-follow.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { warmStartIn } from './cli-config-warm.ts';
+import { profilesIn } from './cli-config-profiles.ts';
 import { finishTailIn } from './cli-config-tail.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
@@ -254,6 +255,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
     warmStart: warmStartIn(root, problems),
+    ...profilesIn(root, problems),
     decide: decideOf(root, problems),
     ...finishTailIn(root, problems),
     intake: intakeConfigOf(root, problems),

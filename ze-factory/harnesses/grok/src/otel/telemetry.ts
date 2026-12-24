@@ -18,11 +18,12 @@ import {
   withoutGrokBlock,
 } from './setup-grok.ts';
 import { GROK_BINARY } from '../binary.ts';
+import { grokHomeOf } from '../home.ts';
 
 const NAME = 'Grok';
 
 function configFolder(setup: OtelSetup): string {
-  return path.join(setup.paths.home, '.grok');
+  return grokHomeOf(setup.env, setup.paths.home);
 }
 
 function configFile(setup: OtelSetup): string {
