@@ -156,3 +156,35 @@ describe('snapshot reads: unit tests generated from this BDD description: Given 
     expect(good.calls('claimRefs')).toBe(1);
   });
 });
+
+describe('the shared view of a snapshot read: unit tests generated from this BDD description: Given a tracker port that carries a shared view, When a pick line reads its snapshot, Then the issue, the comments, the dependencies and the pull reads go through the shared view, and a port with no view reads itself', () => {
+  it('[SHR-05] the snapshot reads go through the shared view, and the claim refs stay on the port (valid)', async () => {
+    const r = rigOf();
+    const viewed = meter(r);
+    const ports = { ...r.ports, tracker: { ...r.tracker, shared: viewed.ports.tracker } };
+    const read = await snapshot(ports, { issue: 1, pull: 5 });
+    expect(read.kind).toBe('ok');
+    expect(
+      ['issue', 'comments', 'dependencies', 'pull', 'pullComments'].map(viewed.calls),
+    ).toStrictEqual([1, 1, 1, 1, 1]);
+    expect(viewed.calls('claimRefs')).toBe(0);
+  });
+
+  it('[SHR-06] a shared view that lacks a method is not used (invalid)', async () => {
+    const r = rigOf();
+    const viewed = meter(r);
+    const partial = { issue: viewed.ports.tracker.issue };
+    const ports = { ...r.ports, tracker: { ...r.tracker, shared: partial } };
+    const read = await snapshot(ports, { issue: 1, pull: undefined });
+    expect(read.kind).toBe('ok');
+    expect(viewed.calls('issue')).toBe(0);
+  });
+
+  it('[SHR-07] a failed read of the shared view names its read (exceptional)', async () => {
+    const r = rigOf();
+    const viewed = meter(r, ['comments']);
+    const ports = { ...r.ports, tracker: { ...r.tracker, shared: viewed.ports.tracker } };
+    const read = await snapshot(ports, { issue: 1, pull: undefined });
+    expect(read.kind === 'failed' ? read.read : 'ok').toBe('comments');
+  });
+});

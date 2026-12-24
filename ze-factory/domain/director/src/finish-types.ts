@@ -73,7 +73,7 @@ export type FinishResult =
       readonly pickPosted: boolean;
     }
   | { readonly kind: 'continued'; readonly claimed: Claimed; readonly summary: RunSummary }
-  | { readonly kind: 'wait'; readonly why: string }
+  | { readonly kind: 'wait'; readonly why: string; readonly until?: number }
   | { readonly kind: 'busy' }
   | { readonly kind: 'no-run' };
 export interface GateRuntime {

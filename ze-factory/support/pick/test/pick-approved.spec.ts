@@ -72,6 +72,8 @@ function withdrawn(offset: number): Comment {
   return at(offset, 'MERGE WITHDRAWN sha=abc');
 }
 
+const EVERY_CATEGORY = ['', '', '', ''];
+
 interface Seen {
   readonly picks: readonly Pick[];
 }
@@ -118,12 +120,12 @@ describe('pick approved verdict: unit tests generated from this BDD description:
 
   it('[PK-108] an approved verdict that is older than a newer ready marker gives no approved hint and the item is a candidate for a new review (exceptional)', async () => {
     const { picks } = await seen([ready(-40 * MIN), approved(-30 * MIN), ready(-10 * MIN)]);
-    expect(picks.map((pick) => pick.hint)).toStrictEqual(['']);
+    expect(picks.map((pick) => pick.hint)).toStrictEqual(EVERY_CATEGORY);
   });
 
   it('[PK-109] a MERGE WITHDRAWN marker after the approved verdict gives no approved hint and the item is a candidate for a new review (exceptional)', async () => {
     const { picks } = await seen([ready(-40 * MIN), approved(-30 * MIN), withdrawn(-10 * MIN)]);
-    expect(picks.map((pick) => pick.hint)).toStrictEqual(['']);
+    expect(picks.map((pick) => pick.hint)).toStrictEqual(EVERY_CATEGORY);
     const before = await seen([ready(-40 * MIN), withdrawn(-30 * MIN), approved(-10 * MIN)]);
     expect(before.picks[0]?.hint).toBe(APPROVED_HINT);
   });
@@ -133,7 +135,7 @@ describe('pick approved verdict: unit tests generated from this BDD description:
     expect(
       (await seen(comments, { worker: { ...REVIEWER, sameVendorAllowed: true } })).picks,
     ).toStrictEqual([]);
-    expect((await seen(comments)).picks.map((pick) => pick.hint)).toStrictEqual(['']);
+    expect((await seen(comments)).picks.map((pick) => pick.hint)).toStrictEqual(EVERY_CATEGORY);
   });
 
   it('[PK-111] an approved verdict of plan review or red review keeps the item a candidate with the hint that the label did not move, so that the repair line of the route runs (valid)', async () => {
@@ -161,22 +163,22 @@ describe('pick approved verdict: unit tests generated from this BDD description:
     );
     const newer = at(-5 * MIN, 'PLAN READY round=2 planner=author-1 model=claude-opus-5-5');
     const reopened = await seen([planReady, planVerdict('APPROVED'), newer], plan);
-    expect(reopened.picks.map((pick) => pick.hint)).toStrictEqual(['']);
+    expect(reopened.picks.map((pick) => pick.hint)).toStrictEqual(EVERY_CATEGORY);
     const waived = at(
       -10 * MIN,
       'VERDICT: APPROVED\nstage=plan-review reviewer=other independence=waived sha=abc',
     );
     const waiver = { ...REVIEWER, sameVendorAllowed: true };
     expect((await seen([planReady, waived], { ...plan, worker: waiver })).picks).toStrictEqual([]);
-    expect((await seen([planReady, waived], plan)).picks.map((pick) => pick.hint)).toStrictEqual([
-      '',
-    ]);
+    expect((await seen([planReady, waived], plan)).picks.map((pick) => pick.hint)).toStrictEqual(
+      EVERY_CATEGORY,
+    );
     const stopped = at(-5 * MIN, 'MERGE WITHDRAWN sha=abc');
     expect(
       (await seen([planReady, planVerdict('APPROVED'), stopped], plan)).picks.map(
         (pick) => pick.hint,
       ),
-    ).toStrictEqual(['']);
+    ).toStrictEqual(EVERY_CATEGORY);
   });
 
   it('[PK-118] the independence rules hold for the repair of plan review and red review: the author and a worker of the vendor of the author are barred (invalid)', async () => {
@@ -228,7 +230,7 @@ describe('pick approved verdict: unit tests generated from this BDD description:
       false,
     );
     const { picks } = await seen([ready(-30 * MIN), forged]);
-    expect(picks.map((pick) => pick.hint)).toStrictEqual(['']);
+    expect(picks.map((pick) => pick.hint)).toStrictEqual(EVERY_CATEGORY);
   });
 
   it('[PK-114] an approved item with a check that still runs is not listed, so no slot takes the waiting item again and again (valid, invalid)', async () => {

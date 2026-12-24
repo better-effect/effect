@@ -5,6 +5,7 @@ import { PERSON_BUILT, STAGE_EVENT_KEYS, UNSTAGED_EXCLUDED_LABELS } from '@bette
 import { tried } from '@better-effect/zf-model';
 import type { BoardIssue } from '@better-effect/zf-model';
 import { STAGE_PREFIX, markerKeyOfLine } from '@better-effect/zf-process-rules';
+import { mayOf } from '@better-effect/zf-ports';
 import type { IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import { firstLineOf, oneLineOf } from './intake-text.ts';
 import type {
@@ -84,7 +85,7 @@ function errorOf(message: string): string {
 
 function recheck(ports: TakePorts, issue: BoardIssue): Op<Verdict | undefined> {
   return op('intake-recheck')(async (ctx): Promise<Verdict | undefined> => {
-    const read = await ctx.use(tried(ports.tracker.issue(issue.number)));
+    const read = await ctx.use(tried(mayOf(ports.tracker).issue(issue.number)));
     if (!read.ok) return { kind: 'failed', why: errorOf(read.error.message) };
     const fresh = read.value;
     const same = fresh.state === 'open' && unstaged(fresh.labels);
@@ -96,7 +97,7 @@ function recheck(ports: TakePorts, issue: BoardIssue): Op<Verdict | undefined> {
 
 function dependencyCheck(ports: TakePorts, number: number): Op<Verdict | undefined> {
   return op('intake-dependency-check')(async (ctx): Promise<Verdict | undefined> => {
-    const read = await ctx.use(tried(ports.tracker.dependencies(number)));
+    const read = await ctx.use(tried(mayOf(ports.tracker).dependencies(number)));
     if (!read.ok) return { kind: 'failed', why: errorOf(read.error.message) };
     return read.value.some((blocker) => blocker.open)
       ? { kind: 'skipped', why: 'open-dependency' }
@@ -106,7 +107,7 @@ function dependencyCheck(ports: TakePorts, number: number): Op<Verdict | undefin
 
 function historyCheck(ports: TakePorts, number: number): Op<Verdict | undefined> {
   return op('intake-history-check')(async (ctx): Promise<Verdict | undefined> => {
-    const read = await ctx.use(tried(ports.tracker.comments(number)));
+    const read = await ctx.use(tried(mayOf(ports.tracker).comments(number)));
     if (!read.ok) return { kind: 'failed', why: errorOf(read.error.message) };
     const staged = read.value.some((comment) => {
       if (!comment.trusted) return false;

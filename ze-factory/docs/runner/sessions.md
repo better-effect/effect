@@ -138,7 +138,13 @@ The runner proves each prompt that it sends. The scenarios and the tests that gu
 
 - A prompt is delivered when the screen shows the line and the turn has started. The proof is the run id, or a marker of the line, on the screen, or the result file. The window of the proof is `PROOF_WINDOW_MS` (30 seconds). The code is `ze-factory/domain/sessions/src/launch-proof.ts`.
 - The runner sends the order line at most `MAX_ORDER_SENDS` times and a follow-up line at most `MAX_FOLLOW_SENDS` times. After a crash between the intent and the proof, the runner reads the screen first and sends again only after the proof window.
-- A line that arrived and was not submitted gets one enter. The enter window is `ENTER_WINDOW_MS` (15 seconds). The runner presses the enter only when the screen shows no dialog. A screen with an approval, a trust or a bypass prompt below the line gets no key. The person is told once, and the send waits. A plain screen gets its one enter as before.
+- Each send is verified. When the proof window ends with no turn, the runner reads the agent and the screen once. The code is `ze-factory/domain/sessions/src/launch-box.ts`.
+- Each harness gives the shape of its idle input box (`session.inputBox`). The shapes are in `ze-factory/harnesses/<name>/src/input-box.ts`. The reader is `ze-factory/contracts/harness/src/input-box.ts`. A screen with a selector or a busy footer near the box is not the idle box.
+- When the idle box holds exactly the text that this send typed, and the agent is idle, the runner gives the submit key again. It logs `send-unsubmitted` and `send-resubmitted`. It waits `sessions.submitWaitSeconds` for the turn. It tries at most `sessions.submitTries` times, then the run fails with `prompt-not-accepted`.
+- When the box is empty, or holds the same text as before the send, the line was lost. The runner types it again once and logs `send-lost`.
+- In every other case the runner does not guess. It sends no key and logs `send-unverified`. The send waits with `send-unverified`. A held follow-up is checked again on the next tick and is not typed twice. After `NOT_READY_MS` the run fails with `send-unverified`.
+- Events carry only the length and a short hash of the line, never the text.
+- The director keeps a follow-up whose send waits. A running slot with a held follow-up sends it again before the watch runs. So `no-result` comes only after a turn that started.
 - A known run dialog that comes back gets no key at any count, unless it is a listed permission prompt that the runner denies (next section). When the silence lasts, the run ends as `blocked-dialog`. An unknown dialog gets one notification and no key, and it fails after 15 minutes.
 - The runner waits for the environment file and the shell for at most `ENV_WAIT_MS` (10 seconds).
 - A session that stays without a model proof for `NOT_READY_MS` (five minutes) fails with `session-not-ready`.

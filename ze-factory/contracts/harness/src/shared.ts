@@ -16,6 +16,8 @@ import type {
   SandboxSupport,
 } from './contract.ts';
 import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
+import type { InputBoxShape } from './input-box.ts';
+import { inputBoxPart } from './input-box.ts';
 
 export const HARNESS_COMMAND_LIMIT_MS = CHECK_LIMIT_MS - 2000;
 export const ESCAPE_CODE = 27;
@@ -96,6 +98,7 @@ export interface PluginSeed {
   readonly sandbox: SandboxSupport;
   readonly startNotice?: string;
   readonly bare?: HarnessBare;
+  readonly inputBox?: InputBoxShape;
   readonly telemetry: OtelTarget;
   readonly usage: HarnessTelemetry;
 }
@@ -139,6 +142,7 @@ export function pluginOf(seed: PluginSeed): HarnessPlugin {
       sandbox: seed.sandbox,
       startNotice: seed.startNotice ?? bare.kept,
       bare,
+      ...inputBoxPart(seed.inputBox),
     },
     telemetry: seed.telemetry,
     usage: seed.usage,

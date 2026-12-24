@@ -5,7 +5,8 @@ import type { Op } from '@better-effect/kernel';
 import { withOrder } from '@better-effect/zf-model';
 import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
-import { clearFinishWait, noteFinishWait } from './finish-retry.ts';
+import { followOf, keepFollow } from './loop-follow.ts';
+import { settleFinishWait } from './finish-retry.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { madeOf, noteBase, standHealed } from './loop-base.ts';
 import { dropBeat, noteFinished, pushLedger, startBeatFor } from './loop-memory.ts';
@@ -14,7 +15,7 @@ import { stuckCountAfter } from './watch.ts';
 import type { StuckReason } from './watch.ts';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { Ownership, SendOutcome } from '@better-effect/zf-sessions';
-import type { Answered, FinishRequest, FinishResult, OrderOutcome } from './steps.ts';
+import type { FinishRequest, FinishResult, OrderOutcome } from './steps.ts';
 
 const MAX_CAUSE = 120;
 
@@ -70,17 +71,6 @@ function countStuck(
 
 export function startBeatOf(context: LoopContext, memory: LoopMemory, claimed: Claimed): void {
   startBeatFor(memory, (next, onEnd) => context.steps.startBeat({ claimed: next, onEnd }), claimed);
-}
-
-function followOf(context: LoopContext, slot: string, answered: Answered): FollowUp | undefined {
-  const run = recordOf(context, slot)?.run;
-  if (answered.kind !== 'follow-up' || run === null || run === undefined) return undefined;
-  return {
-    kind: answered.cause.kind === 'inputs' ? 'inputs' : 'gate',
-    runId: run.runId,
-    round: answered.k,
-    file: answered.path,
-  };
 }
 
 export function finishSlot(
@@ -159,6 +149,7 @@ export function sendFollow(
         followUp,
       }),
     );
+    keepFollow(context.deps.log, memory, { slot, followUp, outcome });
     await task.use(afterSend(context, memory, slot, outcome));
   });
 }
@@ -213,8 +204,7 @@ export function routeFinish(
   stuck: StuckReason | undefined,
 ): Step {
   return op<{ errors: StateError }>('slot-route-finish')(async (task) => {
-    if (result.kind === 'wait') noteFinishWait(memory, slot, context.deps.clock.now());
-    else clearFinishWait(memory, slot);
+    settleFinishWait(context.deps.log, memory, slot, { result, now: context.deps.clock.now() });
     switch (result.kind) {
       case 'finished':
         noteFinished(memory, slot, result);
@@ -232,14 +222,8 @@ export function routeFinish(
         startBeatOf(context, memory, result.claimed);
         await task.use(prepareClaimed(context, memory, result.claimed));
         return;
-      case 'wait': {
-        const key = `${slot}:${result.why}`;
-        if (!memory.releaseSaid.has(key)) {
-          memory.releaseSaid.add(key);
-          context.deps.log.event({ slot, event: 'finish-wait', detail: { why: result.why } });
-        }
+      case 'wait':
         return;
-      }
       case 'busy':
         context.deps.log.event({ slot, event: 'finish-busy' });
         return;

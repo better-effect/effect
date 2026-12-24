@@ -4,7 +4,7 @@ import {
   AUTHOR_STATES,
   OWN_HINT,
   REVIEW_STATES,
-  choose,
+  chooseWhole,
   isModelDecision,
 } from '@better-effect/tools-pick';
 import type { Pick } from '@better-effect/tools-pick';
@@ -263,7 +263,7 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
       leaseMs: input.leaseMs,
       vendorRules: input.policy.vendors ?? [],
     };
-    const picks = await ctx.use(choose(board, worker, snapshotDetails(input.snapshot), 1));
+    const picks = await ctx.use(chooseWhole(board, worker, snapshotDetails(input.snapshot), 1));
     if (picks.length === 0) {
       return {
         kind: 'skip',

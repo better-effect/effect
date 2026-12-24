@@ -8,7 +8,7 @@
 
 <do>
 
-- Check that it changes only the spec mirror and the API map.
+- Check that it changes only the spec mirror.
 - Check that each changed doc matches its export from Drive.
 - Check that the PR lists the changed headings.
 

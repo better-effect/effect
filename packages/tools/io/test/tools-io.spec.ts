@@ -34,7 +34,7 @@ import {
   writeFile,
 } from '../src/index.ts';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { fixtureGit, isolatedGitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const MISSING_NAME = 'absent';

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { checkEdges, parseGraph, parseRules } from '@better-effect/tools-check-boundaries';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { REPOSITORY_ROOT } from '../src/index.ts';
 
 interface Proj {

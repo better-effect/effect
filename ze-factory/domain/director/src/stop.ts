@@ -8,6 +8,7 @@ import type {
   SlotRecord,
   TrackerComment,
 } from '@better-effect/zf-model';
+import { mayOf } from '@better-effect/zf-ports';
 import type { IssueTrackerPort, StopFilePort } from '@better-effect/zf-ports';
 import { resolvePending } from '@better-effect/zf-claims';
 import { finishStopped } from './stop-release.ts';
@@ -102,10 +103,10 @@ function fetchTeam(
 ): Op<{ readonly body: string; readonly comments: readonly TrackerComment[] } | undefined> {
   return op('stop-fetch-team')(async (ctx) => {
     const { issue } = ports.state.get().sweepLog;
-    const read = await ctx.use(settle(ports.tracker.issue(issue)));
+    const read = await ctx.use(settle(mayOf(ports.tracker).issue(issue)));
     if (read.kind !== 'ok') return undefined;
     const since = whole ? undefined : ports.memory.teamReadSince;
-    const listed = await ctx.use(settle(ports.tracker.comments(issue, since)));
+    const listed = await ctx.use(settle(mayOf(ports.tracker).comments(issue, since)));
     return listed.kind === 'ok' ? { body: read.value.body, comments: listed.value } : undefined;
   });
 }

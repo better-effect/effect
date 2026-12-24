@@ -16,6 +16,7 @@ import type { EffectDeps, EffectInput } from './effect-types.ts';
 import { stageOf } from './effect-own.ts';
 import type { MarkerKey } from '@better-effect/zf-process-rules';
 import type { SwapFacts } from './transitions.ts';
+import { sharedOf } from '@better-effect/zf-ports';
 
 interface PullSide {
   readonly pull: ItemSnapshot['pull'];
@@ -42,7 +43,7 @@ function knownPullOf(d: EffectDeps, i: EffectInput): number | undefined {
 function pullSide(d: EffectDeps, i: EffectInput): Op<PullSide, TrackerError> {
   const n = i.order.issue.number;
   return op<{ errors: TrackerError }>('effect-pull-side')(async (ctx) => {
-    const { tracker } = d;
+    const tracker = sharedOf(d.tracker);
     const number = knownPullOf(d, i) ?? (await ctx.use(tracker.openPullOf(`issue-${String(n)}`)));
     if (number === undefined) return { pull: undefined, pullComments: [] };
     const [pull, pullComments] = await ctx.use(
@@ -55,7 +56,7 @@ function pullSide(d: EffectDeps, i: EffectInput): Op<PullSide, TrackerError> {
 export function snapshotOf(d: EffectDeps, i: EffectInput): Op<ItemSnapshot, TrackerError> {
   const n = i.order.issue.number;
   return op<{ errors: TrackerError }>('effect-snapshot')(async (ctx) => {
-    const { tracker } = d;
+    const tracker = sharedOf(d.tracker);
     const [issue, issueComments, blockers, claimRefs, side] = await ctx.use(
       all([
         tracker.issue(n),

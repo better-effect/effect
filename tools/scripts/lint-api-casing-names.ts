@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, PublicApi } from './lint-api.ts';
+import type { ApiEntry, ApiFinding, PublicApi } from './lint-api-types.ts';
 import type { Casing } from './lint-api-casing-spelling.ts';
 
 type Binding = Pick<ApiFinding, 'packageName' | 'subpath' | 'exportName'>;

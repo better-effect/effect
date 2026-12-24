@@ -10,6 +10,8 @@ import type {
   PlaceKeyKind,
   SandboxSupport,
 } from '../contract.ts';
+import type { InputBoxShape } from '../input-box.ts';
+import { inputBoxPart } from '../input-box.ts';
 import { addDirsOf, rootWordsOf } from '../place.ts';
 import { fakeTarget, fakeUsage } from './fake-otel.ts';
 
@@ -26,6 +28,7 @@ export interface FakeSeed {
   readonly denied?: DeniedVariables;
   readonly placeKeyFiles?: (root: string) => readonly string[];
   readonly placeKeyKind?: (text: string) => PlaceKeyKind;
+  readonly inputBox?: InputBoxShape;
 }
 
 interface Constants {
@@ -215,6 +218,7 @@ export function fakeHarness(id: HarnessID, seed: FakeSeed = {}): HarnessPlugin {
       sandbox: constants.sandbox,
       startNotice: undefined,
       bare: NO_BARE,
+      ...inputBoxPart(seed.inputBox),
     },
     telemetry: fakeTarget(id, constants.displayName, binary),
     usage: fakeUsage(id, seed.processNames ?? [binary]),
