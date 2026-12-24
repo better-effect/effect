@@ -1141,6 +1141,8 @@ Scope exits are explicit after migration (DV-05). Severity: error. Fix: Pass `sc
 
 Cancellable calls receive the run signal (G3). Severity: error. Fix: Add `{ signal }` to the call options (options go last).
 
+The rule skips a call that `no-raw-library-call` reports: wrap that call in an airlock, and pass the signal inside the callback. When you set `allow` or `airlockDirs` on `no-raw-library-call`, give the same values to this rule as `noRawLibraryCall`. When you turn `no-raw-library-call` off, neither rule reports such a call in an op body.
+
 ### rule-check-signal-in-loops
 
 Long loops can be cancelled (G5). Severity: warn. Fix: Add `signal.throwIfAborted()` in the loop body.

@@ -8,13 +8,16 @@ This is the one order of the pick list. Every other file that sorts candidates l
 - A PR has the effective priority of the issue that it closes.
 - Nothing else changes the effective priority. Time does not raise it. A skip does not raise it. The priority of an issue that it blocks does not raise it: a P2 blocker of a P0 issue sorts as P2. To move it up, raise its label.
 
-## A conflict first
+## Finish work on open PRs
 
-- A ready PR (not a draft) that conflicts with the main branch comes before every other line. It blocks its own merge and often the merges after it. Among such lines, the keys below decide. A line of a claim of your own slot still comes first ("Use the list").
+- Continue the slot’s existing claim before taking new work.
+- Among new claims, first take a non-draft PR with failed CI on its current head and an approval for that head or a merge-stage issue. Then take a non-draft PR with failed CI in code review. The review verdict itself does not count as a CI failure. Earlier stages and drafts receive no boost for failing checks.
+- Within each of those groups and within the remaining work, a non-draft PR that conflicts with the main branch comes first. The keys below settle ties.
+- The same eligibility checks still apply. In particular a code review or merge waits for running checks to finish. Use the issue’s current stage to route the work.
 
 ## The keys
 
-Compare the other lines key by key, in this order. The first key in which they differ decides. The later keys do not count. This is the order of <action>pick:next</action>.
+Compare the other lines key by key, in this order. The first key in which they differ decides. The later keys do not count. This is the order of the pick list.
 
 1. Open PR: a line whose issue has an open PR comes before a line without one.
 2. Held: a line that is not held comes before a held line. A line is held when it is new work and the stages after it are full. New work is a plan or a RED with no open PR and an effective priority below P0. A new plan is held while plan review holds as many issues as <fact>limits:wip-plan</fact> or more. A new RED is held while the four code stages hold as many issues as <fact>limits:wip-code</fact> or more. The WIP limits file says how to count. A hotfix or a P0 line is never held. A held line is still listed when no other line is free.
@@ -25,11 +28,11 @@ Compare the other lines key by key, in this order. The first key in which they d
 
 ## What follows from the keys
 
-- An open PR comes before an issue without one, at any priority. An open PR of a P2 issue comes before a new P0 issue. Finish before start: `ai-sdlc/common-knowledge/claiming/finish-before-start.md`.
+- An open PR comes before an issue without one, at any priority. An open PR of a P2 issue comes before a new P0 issue.
 - Among the issues without an open PR, the higher effective priority comes first, unless the line is held.
 - At equal effective priority, a review comes before a new plan, and a code review or a GREEN comes before a new RED.
 - Work that is skipped again and again keeps its place. The order has no aging. A person raises its label when it must move.
-- An emergency waits for the step in progress: `ai-sdlc/common-knowledge/claiming/hotfix-preemption.md`.
+- An emergency never stops a step in progress. It is the first line among the issues with no open PR at the next pick of a slot that holds no claim.
 
 ## Ties
 
@@ -40,14 +43,3 @@ Compare the other lines key by key, in this order. The first key in which they d
 ## Explain an order
 
 - To explain why one line comes before another, name the first key in which they differ, with the value of each line. Example: `#<a> before #<b>: open PR before no open PR`. Do not name a later key.
-
-## Use the list
-
-- A line of a claim of your own slot is not ranked: your slot continues it first.
-- Take the lines in the order that <action>pick:next</action> prints them. Do not sort them again by hand.
-
-<setup>
-
-- `ai-sdlc/repository/setup/pick.md`
-
-</setup>

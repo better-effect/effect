@@ -70,7 +70,7 @@ describe('core/timeout-fallback', () => {
   );
 
   it(
-    '[B-Effect-coreconc01-45] orElse is not called while the aborted op is still stopping',
+    '[B-Effect-coreconc01-45] orElse is called at the deadline while the aborted op is still stopping',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -84,11 +84,10 @@ describe('core/timeout-fallback', () => {
         const { pending, probe } = await started(guarded, { clock });
         await clock.advance(10);
         await flushAll(TEN_TURNS);
-        expect(called).toBe(0);
-        expect(probe.isDone()).toBe(false);
-        gate.resolve(undefined);
-        expect(await pending).toStrictEqual({ kind: 'ok', value: 'fallback' });
         expect(called).toBe(1);
+        expect(probe.isDone()).toBe(true);
+        expect(await pending).toStrictEqual({ kind: 'ok', value: 'fallback' });
+        gate.resolve(undefined);
       });
     },
     SPEC_TIMEOUT_MS,

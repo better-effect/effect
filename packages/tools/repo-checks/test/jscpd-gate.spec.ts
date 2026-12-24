@@ -111,6 +111,7 @@ function workspace({ base = {}, change = {}, withBaseRef = true }: WorkspaceOpti
   const root = mkdtempSync(path.join(tmpdir(), 'jscpd-gate-'));
   workspaces.push(root);
   writeFileSync(path.join(root, '.jscpd.json'), readFileSync(CONFIG_PATH, 'utf8'));
+  mkdirSync(path.join(root, 'ze-factory'), { recursive: true });
   writeFiles(root, base);
   git(root, ['init', '-q']);
   git(root, ['add', '.']);
@@ -156,7 +157,7 @@ describe('[jscpd-gate] config and target', () => {
     expect(config['minTokens']).toBe(50);
     expect(config['minLines']).toBe(5);
     expect(config['format']).toEqual(['typescript']);
-    expect(config['path']).toEqual(['packages']);
+    expect(config['path']).toEqual(['packages', 'ze-factory']);
     expect(config['pattern']).toBe('*/src/**/*.ts');
     expect(config['ignore']).toEqual(
       expect.arrayContaining(['**/test/**', '**/*.spec.ts', '**/*.d.ts']),
@@ -267,5 +268,34 @@ describe('[jscpd-gate] behaviour on git fixtures', () => {
     const unchanged = runTarget(workspace({ base: clonePair() }), targetCommand);
     expect(unchanged.status).toBe(0);
     expect(unchanged.output).not.toContain(FAILURE_HINT);
+  });
+
+  it('[JG-11] the config scans ze-factory, and a new block repeated between two ze-factory package sources fails and names both files (valid), while a block repeated only in ze-factory tests passes (invalid)', () => {
+    expect(config['path']).toContain('ze-factory');
+    const block = repeatedBlock();
+    const root = workspace({
+      base: smallSource(),
+      change: {
+        'ze-factory/contracts/alpha/src/one.ts': block,
+        'ze-factory/contracts/beta/src/two.ts': markedBlock(1),
+      },
+    });
+    const flagged = runJscpd(root);
+    expect(flagged.status).not.toBe(0);
+    expect(flagged.output).toContain('[NEW]');
+    expect(flagged.output).toContain('alpha/src/one.ts');
+    expect(flagged.output).toContain('beta/src/two.ts');
+
+    const testsOnly = runJscpd(
+      workspace({
+        base: smallSource(),
+        change: {
+          'ze-factory/contracts/alpha/src/feature.ts': block,
+          'ze-factory/contracts/alpha/test/one.ts': block,
+          'ze-factory/contracts/beta/test/two.ts': markedBlock(1),
+        },
+      }),
+    );
+    expect(testsOnly.status).toBe(0);
   });
 });
