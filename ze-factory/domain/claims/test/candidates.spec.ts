@@ -804,7 +804,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(result.claimed[0]?.issue).toBe(7);
   });
 
-  it('[ADCA-22] a held red line is taken when nothing else is free: the hold of the code stages is soft', async () => {
+  it('[ADCA-22] [regression] a held red line is taken when nothing else is free: the hold of the code stages is soft', async () => {
     const text = '- `wip-plan`: 10. The WIP limit.\n- `wip-code`: 0. The WIP limit.\n';
     const r = candidateRig({ issues: [redIssue(7)], limitsText: text });
     const result = await tick(r);
