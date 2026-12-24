@@ -365,4 +365,43 @@ describe('run requests: unit tests generated from this BDD description: Given a 
     expect(b.git.calls.filter((call) => call.method === 'mergedCommit')).toHaveLength(2);
     expect(adds(b)).toHaveLength(2);
   });
+
+  const GRAPH = `${TREE}/.nx/workspace-data/project-graph.json`;
+  const graphOf = (names: readonly string[]): string =>
+    JSON.stringify({
+      nodes: Object.fromEntries(
+        names.map((name) => [name, { data: { root: `packages/${name}` } }]),
+      ),
+    });
+
+  it('[ADRR-20] a project that the saved graph names runs without the extra nx show projects call (valid)', async () => {
+    const b = bed();
+    b.files.texts.set(GRAPH, graphOf(['kernel', 'core']));
+    await answer(b, [{ kind: 'run-target', target: 'lint', project: 'kernel' }]);
+    expect(b.exec.calls.some((call) => call.args.includes('projects'))).toBe(false);
+    expect(b.exec.calls.some((call) => call.args.includes('kernel:lint'))).toBe(true);
+  });
+
+  it('[ADRR-21] a project that the saved graph does not name is still checked with nx show projects and refused when it is not listed (invalid)', async () => {
+    const b = bed({ stdout: { 'pnpm nx show projects': 'kernel\ncore\n' } });
+    b.files.texts.set(GRAPH, graphOf(['kernel']));
+    await answer(b, [{ kind: 'run-target', target: 'test', project: 'nope' }]);
+    expect(text(b, 'target-runs/r1-1-nope-test.log')).toContain('Nx has no project nope');
+    expect(b.exec.calls.some((call) => call.args.includes('projects'))).toBe(true);
+  });
+
+  it('[ADRR-22] a project that is new since the graph was saved is found by the listing and runs (exceptional)', async () => {
+    const b = bed({ stdout: { 'pnpm nx show projects': '["kernel","fresh"]' } });
+    b.files.texts.set(GRAPH, graphOf(['kernel']));
+    await answer(b, [{ kind: 'run-target', target: 'test', project: 'fresh' }]);
+    expect(b.exec.calls.some((call) => call.args.includes('fresh:test'))).toBe(true);
+  });
+
+  it('[ADRR-23] a graph file that is no JSON falls back to the listing (exceptional)', async () => {
+    const b = bed({ stdout: { 'pnpm nx show projects': '["kernel"]' } });
+    b.files.texts.set(GRAPH, 'not json');
+    await answer(b, [{ kind: 'run-target', target: 'test', project: 'kernel' }]);
+    expect(b.exec.calls.some((call) => call.args.includes('projects'))).toBe(true);
+    expect(b.exec.calls.some((call) => call.args.includes('kernel:test'))).toBe(true);
+  });
 });

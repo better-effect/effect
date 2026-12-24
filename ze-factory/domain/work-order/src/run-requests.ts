@@ -8,7 +8,7 @@ import { namesOfRound, runTargetProblems, runTestsProblems, targetLogName } from
 import { runTreeOf } from './run-tree.ts';
 import type { RunTree } from './run-tree.ts';
 import { runSpecs } from './spec-run.ts';
-import { listedProjects, projectsText, runTarget } from './target-run.ts';
+import { inGraph, listedProjects, projectsText, runTarget } from './target-run.ts';
 import { reportOf } from './test-report.ts';
 
 export type RunRequest = Extract<InputRequest, { kind: 'run-tests' | 'run-target' }>;
@@ -72,20 +72,22 @@ function gatherTarget(
 ): Op<RunGathered> {
   const name = targetLogName(slot.round, slot.ordinal, request.project, request.target);
   return op('gather-run-target')(async (ctx) => {
-    const projects = await ctx.use(listedProjects(context, tree.path));
-    if (projects === undefined) {
-      return refused(
-        request,
-        name,
-        'the list of Nx projects cannot be read, so the project is not checked',
-      );
-    }
-    if (!projects.includes(request.project)) {
-      return refused(
-        request,
-        name,
-        `Nx has no project ${request.project}. The projects are: ${projectsText(projects)}.`,
-      );
+    if (!(await ctx.use(inGraph(context, tree.path, request.project)))) {
+      const projects = await ctx.use(listedProjects(context, tree.path));
+      if (projects === undefined) {
+        return refused(
+          request,
+          name,
+          'the list of Nx projects cannot be read, so the project is not checked',
+        );
+      }
+      if (!projects.includes(request.project)) {
+        return refused(
+          request,
+          name,
+          `Nx has no project ${request.project}. The projects are: ${projectsText(projects)}.`,
+        );
+      }
     }
     const head = await ctx.use(headOf(context, tree.path));
     const where = `${tree.label}, at \`${head}\``;
