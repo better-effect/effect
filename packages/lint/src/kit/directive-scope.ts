@@ -80,7 +80,8 @@ export function applied(text: string, fixes: readonly Fix[]): string {
   return `${written.join('')}${text.slice(sorted.at(-1)?.range[1] ?? 0)}`;
 }
 
-const blank = (text: string): string => text.replaceAll(/[^\n\r\u2028\u2029]/gu, ' ');
+const blank = (text: string): string =>
+  text.replaceAll(/[^\n\r\u2028\u2029]/gu, (found) => ' '.repeat(found.length));
 
 const blanked = (text: string, spans: readonly Span[]): string =>
   applied(
