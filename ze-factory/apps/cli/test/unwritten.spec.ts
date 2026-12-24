@@ -87,7 +87,7 @@ async function order(rig: Rig) {
   );
 }
 
-describe('unwritten sends: unit tests generated from this BDD description: Given a send whose guard (terminal.get) fails before anything is typed, When the adapter and the launch handle the failure, Then the error says that nothing was written, the launch keeps the order unsent and waits for the next call, and a failure of the send itself is still treated as maybe written', () => {
+describe('unwritten sends: unit tests generated from this BDD description: Given a send whose guard (terminal.get) fails before anything is typed, When the adapter and the launch handle the failure, Then the error says that nothing was written, the launch keeps the order unsent and waits for the next call, and a failure of the send itself is still treated as maybe written, so the launch waits as an unverified send and types nothing again', () => {
   const rigged = (
     script: (sent: Sent) => Scripted,
   ): { readonly port: SessionHost; readonly sent: Sent[] } => {
@@ -172,7 +172,7 @@ describe('unwritten sends: unit tests generated from this BDD description: Given
       },
     }));
     const outcome = await order(rig);
-    expect(valueOf(outcome)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(valueOf(outcome)).toStrictEqual({ kind: 'waiting', why: 'send-unverified' });
     expect(rig.cell.get().slots[0]?.phase).toBe('launched');
   });
 });

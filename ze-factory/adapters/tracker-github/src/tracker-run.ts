@@ -11,7 +11,7 @@ import { newPause, resetWait } from './rate-pause.ts';
 import type { RatePause } from './rate-pause.ts';
 import type { GhPace } from './gh-pace.ts';
 import type { GhRun, GhRunOptions } from './gh-tools.ts';
-import { prepare, settleAnswer, writtenItem } from './gh-conditional.ts';
+import { prepare, settleAnswer } from './gh-conditional.ts';
 import type { Prepared, Settled } from './gh-conditional.ts';
 import type { GhRate } from './gh-answer.ts';
 import { etagMemory } from './etag-memory.ts';
@@ -142,20 +142,13 @@ function spawned(
       if (done.kind === 'failure') return outcomeOf(done, options.write, ctx.now());
       return settleAnswer(call, done.value, memory);
     } finally {
-      cleanUp(file, args, options.write, memory);
+      cleanUp(file);
     }
   });
 }
 
-function cleanUp(
-  file: string | undefined,
-  args: readonly string[],
-  write: boolean,
-  memory: EtagMemory | undefined,
-): void {
+function cleanUp(file: string | undefined): void {
   if (file !== undefined) removePath(file);
-  const item = write ? writtenItem(args) : undefined;
-  if (item !== undefined) memory?.dropItem(item);
 }
 
 function outcomeAndRate(

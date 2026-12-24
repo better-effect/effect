@@ -12,6 +12,7 @@ export const DIRECTOR_SIDE_CAUSES: readonly string[] = Object.freeze([
   'session-lost',
   'prompt-not-accepted',
   'prompt-not-delivered',
+  'send-unverified',
   'blocked-dialog',
   'unsafe-line',
   'start-needs-person',

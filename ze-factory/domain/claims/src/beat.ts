@@ -14,6 +14,7 @@ import {
   leaseUntilOf,
   withStep,
 } from '@better-effect/zf-model';
+import { heldOf } from '@better-effect/zf-ports';
 import type { ClaimRefsPort, GitPort, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { StateCell } from '@better-effect/zf-state';
@@ -242,7 +243,7 @@ function unknownStep(error: TrackerError): Op<Step> {
 
 function stepOf(input: BeatInput): Op<Step> {
   return op('beat-step')(async (ctx) => {
-    const own = await ctx.use(readOwnership(input.tracker, input));
+    const own = await ctx.use(readOwnership(heldOf(input.tracker), input));
     switch (own.kind) {
       case 'lost':
         return ctx.use(lostStep(input, own.holder, own.why));
