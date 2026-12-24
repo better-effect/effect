@@ -230,9 +230,6 @@ const FNV_PRIME = 0x100000001b3n;
 const FNV_MASK = 0xffffffffffffffffn;
 const FNV_HEX = 16;
 
-/* The digest only tells that a source file changed, so it is a plain FNV-1a hash of 64 bits and
-   no secret. It uses no builtin of Node, because the factory board bundles this package for the
-   browser. */
 function digestOf(text: string): string {
   let hash = FNV_OFFSET;
   for (const byte of new TextEncoder().encode(text)) {
