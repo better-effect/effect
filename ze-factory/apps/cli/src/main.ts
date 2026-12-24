@@ -1,0 +1,367 @@
+import { writeSync } from 'node:fs';
+import { availableParallelism, homedir, hostname, loadavg } from 'node:os';
+import path from 'node:path';
+import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
+import { mapError, orElse } from '@better-effect/core';
+import { causeOf, DEFAULT_CLOCK, op, panic, runMain, settleSync } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { otelEntry, telemetryReader } from '@better-effect/tools-otel-report';
+import { stepsOf } from '@better-effect/zf-director';
+import { programFoundOf } from '@better-effect/zf-gates';
+import {
+  attemptLedger,
+  endLiveExecGroups,
+  execOf,
+  FORCE_END_MS,
+  directorFiles,
+  guardedConsole,
+  FORCE_AFTER,
+  ignoreHangups,
+  listenCrashes,
+  fileLanes,
+  LANE_STALE_MS,
+  loadGate,
+  listenSignals,
+  startOfPid,
+  terminalPrompter,
+} from '@better-effect/zf-host-node';
+import { HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
+import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
+import { slotsOf } from '@better-effect/zf-sessions';
+import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
+import { makeLog } from '@better-effect/zf-state';
+import {
+  ghAuthToken,
+  pickBoardSource,
+  ghCounter,
+  trackerPort,
+} from '@better-effect/zf-tracker-github';
+import { programLookup } from './cli-harnesses.ts';
+import { moveAfterDrain } from './main-install.ts';
+import { contribute } from './cli.ts';
+import { readDefaultBranch } from './default-branch.ts';
+import type { ContributeDeps, ContributeEnd } from './cli.ts';
+import { runPlan } from './contribute-run.ts';
+import { finishLines } from './main-finish.ts';
+import { reportLines } from './report-run.ts';
+import { restartOf } from './restart-kit.ts';
+import { supervisorEntry } from './supervisor-entry.ts';
+import { roleOf } from './supervisor.ts';
+import { baseRefOf, healer } from './supervisor-heal.ts';
+import { healOpenOf } from './supervisor-heal-open.ts';
+import {
+  boardInputOf,
+  ContributeExit,
+  dailyChecksFor,
+  gitMakerOf,
+  mainCloneIn,
+  hostInputOf,
+  NO_SCRATCH,
+  phaseOne,
+  reportOf,
+  retentionOf,
+  toExit,
+  withLogin,
+  trackerInputOf,
+} from './main-wiring.ts';
+
+const WORKER_PACKAGE = '@better-effect/tools-worker-report';
+
+function workerEntry(resolve: (specifier: string) => string): string {
+  return decodeURIComponent(new URL('./main.ts', resolve(WORKER_PACKAGE)).pathname);
+}
+
+function coreLoad(): number {
+  return (loadavg()[0] ?? 0) / availableParallelism();
+}
+
+function isAlive(pid: number): boolean {
+  return settleSync(() => process.kill(pid, 0)).kind === 'ok';
+}
+
+function forceEnd(): void {
+  settleSync(() => endLiveExecGroups(FORCE_END_MS));
+  settleSync(() =>
+    writeSync(
+      2,
+      'contribute: the fourth signal ends the runner now. Claims stay live until their lease ends.\n',
+    ),
+  );
+  settleSync(() => process.kill(process.pid, 'SIGKILL'));
+}
+
+const CONSOLE = Object.freeze(guardedConsole({ stdout, stderr }));
+
+function entryOf(): Op<number, ContributeExit> {
+  return op<{ errors: ContributeExit }>('contribute-entry')(async (ctx) => {
+    const base = env;
+    const phase = phaseOne({ factories: HARNESSES, base, buildExec: execOf });
+    if (phase.kind === 'failure') return ctx.fail(phase.error);
+    if (phase.kind !== 'ok') return panic(causeOf(phase));
+    const { exec, plugins } = phase.value;
+    const counter = ghCounter();
+    const home = homeOf(base, homedir());
+    const nothing = op('nothing')(async () => Promise.resolve(undefined));
+    const mainClone = await ctx.use(
+      orElse(mainCloneIn({ exec, env: base })(cwd()), () =>
+        op('in-cwd')(async () => Promise.resolve(cwd())),
+      ),
+    );
+    const filesFor = (
+      scratchFolder: string,
+      commonDir: string,
+      retention?: Parameters<typeof retentionOf>[0],
+    ): ReturnType<typeof directorFiles> =>
+      directorFiles({
+        home,
+        commonDir,
+        scratchFolder,
+        pid: process.pid,
+        isAlive,
+        startOf: startOfPid,
+        ...(retention === undefined ? {} : retentionOf(retention)),
+      });
+    const files = filesFor(NO_SCRATCH, path.join(mainClone, '.git'));
+    const core: ContributeDeps['core'] = (command) =>
+      DEFAULT_SESSION_HOST.connect(
+        hostInputOf({ command, exec, harnessOf: programLookup(plugins) }, home),
+      );
+    const git = gitMakerOf({ exec, env: base });
+    const prices: ContributeDeps['prices'] = {
+      file: DEFAULT_PRICES,
+      read: () => readPrices(DEFAULT_PRICES),
+    };
+    const tracker: ContributeDeps['tracker'] = (repository, trustedLogins, budget) =>
+      trackerPort(
+        trackerInputOf(
+          {
+            home,
+            exec: counter.wrap(exec),
+            remoteRefs: git(mainClone, repository).remoteRefs,
+          },
+          repository,
+          trustedLogins,
+          undefined,
+          budget,
+        ),
+      );
+    const prompter = terminalPrompter({ input: stdin, output: stdout });
+    const deps: ContributeDeps = {
+      env: base,
+      cwd: cwd(),
+      host: hostname(),
+      now: () => DEFAULT_CLOCK.now(),
+      restart: restartOf(base),
+      exec,
+      prompter,
+      files,
+      mainCloneOf: mainCloneIn({ exec, env: base }),
+      userHome: homedir(),
+      harnesses: HARNESSES,
+      git,
+      sessionHost: DEFAULT_SESSION_HOST,
+      core,
+      tracker,
+      gatePrograms: programFoundOf(base['PATH'], (file) => files.exists(file)),
+      prices,
+      defaultBranch: (repository) => readDefaultBranch(exec, repository),
+      slotsOf,
+    };
+    try {
+      const end: ContributeEnd = await ctx
+        .use(mapError(contribute(argv.slice(2), deps), toExit))
+        .finally(prompter.close);
+      if (end.kind === 'done') {
+        return end.code === 0 ? 0 : ctx.fail(new ContributeExit({ code: end.code, line: '' }));
+      }
+      const signals = listenSignals(process, {
+        onQuiet: (name) => {
+          CONSOLE.quiet(name);
+        },
+        onIgnored: (name) => {
+          log.event({ event: 'sighup-ignored', detail: { signal: name } });
+        },
+        force: { after: FORCE_AFTER, run: forceEnd },
+      });
+      const otel = otelEntry((specifier) => import.meta.resolve(specifier));
+      const loopFiles = filesFor(
+        end.plan.config.scratchFolder,
+        path.join(end.plan.mainClone, '.git'),
+        end.plan.config.retention,
+      );
+      const log = makeLog({
+        append: loopFiles.appendEvent,
+        clock: DEFAULT_CLOCK,
+        out: CONSOLE.out,
+        err: CONSOLE.err,
+        quiet: CONSOLE.isQuiet,
+      });
+      const show = (stream: 'out' | 'err', lines: readonly string[]): void => {
+        for (const text of lines) {
+          if (CONSOLE.isQuiet()) log.event({ event: 'console', detail: { stream, text } });
+          else if (stream === 'out') CONSOLE.out(text);
+          else CONSOLE.err(text);
+        }
+      };
+      const startedAt = DEFAULT_CLOCK.now();
+      const machineBusy = loadGate({
+        load: () => loadavg()[0] ?? 0,
+        cores: availableParallelism(),
+        clock: DEFAULT_CLOCK,
+      });
+      try {
+        const ended = await ctx.use(
+          mapError(
+            runPlan(end, {
+              clock: DEFAULT_CLOCK,
+              exec,
+              files: loopFiles,
+              signals,
+              log,
+              host: { pid: process.pid, hostName: hostname(), userHome: homedir(), load: coreLoad },
+              env: base,
+              harnesses: end.harnesses,
+              steps: stepsOf,
+              tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
+              attempts: attemptLedger,
+              lanes: (width, group) =>
+                fileLanes({
+                  folder: path.join(homedir(), HEAVY_LANES_FOLDER),
+                  width,
+                  group,
+                  pid: process.pid,
+                  isAlive,
+                  startOf: startOfPid,
+                  clock: DEFAULT_CLOCK,
+                  staleMs: LANE_STALE_MS,
+                  busy: machineBusy,
+                }),
+              telemetry: (scope) =>
+                telemetryReader({ ...scope, exec, entry: otel, clock: () => DEFAULT_CLOCK.now() }),
+              core,
+              tracker: withLogin(tracker, end.plan.login),
+              git,
+              board: withLogin(
+                (repository, trustedLogins) =>
+                  pickBoardSource(boardInputOf(base, repository, trustedLogins)),
+                end.plan.login,
+              ),
+              token: ghAuthToken(base),
+              programFound: programFoundOf(base['PATH'], (file) => loopFiles.exists(file)),
+              ghCalls: counter.calls,
+              ghTally: counter.tally,
+              dailyChecks: dailyChecksFor({
+                plan: end.plan,
+                plugins: end.harnesses,
+                prices,
+                now: () => DEFAULT_CLOCK.now(),
+                exec,
+                tracker,
+              }),
+            }),
+            toExit,
+          ),
+        );
+        await ctx.use(log.flush());
+        const summary = await ctx.use(
+          finishLines({
+            exit: ended.exit,
+            move: moveAfterDrain({
+              dryRun: false,
+              installOnMove: end.plan.config.base.installOnMove,
+              git: git(end.plan.mainClone, end.plan.repository),
+              exec,
+              mainClone: end.plan.mainClone,
+              baseRef: end.plan.flags.baseRef,
+              say: (line) => {
+                show('out', [line]);
+              },
+            }),
+            report: reportLines(
+              { files: loopFiles, env: base, userHome: homedir(), now: () => DEFAULT_CLOCK.now() },
+              {
+                from: startedAt,
+                root: path.join(end.plan.mainClone, '.git', end.plan.config.scratchFolder),
+                short: true,
+              },
+            ),
+            skipped: (reason) => {
+              log.event({ event: 'summary-skipped', detail: { reason } });
+            },
+          }),
+        );
+        show('out', summary);
+        show(ended.exit === 0 ? 'out' : 'err', ended.lines);
+        await ctx.use(log.flush());
+        return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
+      } finally {
+        signals.close();
+      }
+    } finally {
+      await ctx.use(orElse(files.state.unlock(), () => nothing));
+    }
+  });
+}
+
+const REPORT_LOG = Object.freeze(
+  makeLog({
+    append: directorFiles({
+      home: homeOf(env, homedir()),
+      commonDir: path.join(cwd(), '.git'),
+      scratchFolder: NO_SCRATCH,
+      pid: process.pid,
+      isAlive,
+      startOf: startOfPid,
+    }).appendEvent,
+    clock: DEFAULT_CLOCK,
+    out: CONSOLE.out,
+    err: CONSOLE.err,
+    quiet: CONSOLE.isQuiet,
+  }),
+);
+
+function mainOptions(): {
+  readonly exitCode: (failure: ContributeExit) => number;
+  readonly report: ReturnType<typeof reportOf>;
+  readonly signals: readonly [];
+} {
+  return {
+    exitCode: (failure) => failure.code,
+    report: reportOf(REPORT_LOG.warn),
+    signals: [],
+  };
+}
+
+function supervisorHeal(): ReturnType<typeof healer> {
+  return healer({
+    open: healOpenOf({ exec: execOf(env), env, cwd: cwd() }),
+    baseRef: baseRefOf(argv.slice(2)),
+    event: (event, detail) => {
+      REPORT_LOG.event({ event, detail });
+    },
+    say: REPORT_LOG.warn,
+  });
+}
+
+if (roleOf(env, argv.slice(2)) === 'supervisor') {
+  runMain(
+    supervisorEntry({
+      args: argv.slice(2),
+      env,
+      target: process,
+      clock: DEFAULT_CLOCK,
+      beforeStart: supervisorHeal(),
+      event: (event, detail) => {
+        REPORT_LOG.event({ event, detail });
+      },
+      say: REPORT_LOG.warn,
+    }),
+    mainOptions(),
+  );
+} else {
+  listenCrashes(process, (event, detail) => {
+    REPORT_LOG.event({ event, detail });
+  });
+  if (roleOf(env, argv.slice(2)) === 'child') ignoreHangups(process);
+  runMain(entryOf(), mainOptions());
+}

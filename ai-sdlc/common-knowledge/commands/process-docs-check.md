@@ -1,7 +1,7 @@
 # The check of the process documents
 
 - One tool does the checks of the validation: links, dead files, cycles, the form of each file, product names, commands and actions.
-- Run it: <action>build:process-docs-check</action>. It lists each problem with its file.
+- The director runs it: <action>build:process-docs-check</action>. It lists each problem with its file. A worker model reads that list and does not run the tool.
 - The tool only reports. It fixes nothing.
 - Each line of a `<switch>` block ends with a path in backticks and a period, or with the words "go back to your task." in lower case. A line with another end, "Go back to your task." included, is reported as "no target".
 - A path that starts with `ai-sdlc/` and ends with `.md`, in backticks, is a link, also in an example. An example link can make a cycle or keep a dead file alive. In an example, write the path without the backticks, or without its `ai-sdlc/` start.

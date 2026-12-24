@@ -1,0 +1,70 @@
+import type { Op } from '@better-effect/kernel';
+import type {
+  Command,
+  DeniedVariables,
+  Environment,
+  GateFinding,
+  GateTimes,
+  StateError,
+  TrackerError,
+} from '@better-effect/zf-model';
+import type { Exec, GitPort, Log } from '@better-effect/zf-ports';
+import type { GateName } from './gate-parse.ts';
+import type { GatePassStore } from './gate-pass-memory.ts';
+
+export interface GateCommands {
+  readonly redScope: Command;
+  readonly cleanRoom: Command;
+  readonly cacheFolder: string;
+  readonly preflight: Command;
+  readonly planBase: Command;
+  readonly frozenPaths: readonly string[];
+}
+export interface GateDeps {
+  readonly exec: Exec;
+  readonly git: GitPort;
+  readonly readText: (file: string) => Op<string | undefined, StateError>;
+  readonly exists: (file: string) => Op<boolean>;
+  readonly clearLog: (file: string) => Op<void, StateError>;
+  readonly env: Environment;
+  readonly denied: DeniedVariables;
+  readonly passes: GatePassStore;
+  readonly runner: string | undefined;
+  readonly now: () => number;
+  readonly log: Log;
+  readonly remoteWaitsMs?: readonly number[];
+  readonly times: (gate: string) => GateTimes;
+}
+export interface GateInput {
+  readonly state: 'red' | 'green';
+  readonly slot: string;
+  readonly issue: number;
+  readonly frozenSha: string | undefined;
+  readonly branch: string | undefined;
+  readonly runID: string;
+  readonly worktree: string;
+  readonly mainClone: string;
+  readonly runDir: string;
+  readonly round: number;
+  readonly expectedRedFailures: boolean;
+  readonly localGates?: readonly string[];
+  readonly repository: string;
+  readonly pull:
+    | { readonly number: number; readonly branch: string; readonly body: string }
+    | undefined;
+  readonly commands: GateCommands;
+  readonly token: () => Op<string, TrackerError>;
+  readonly stopped: () => boolean;
+}
+export type GateResult =
+  | { readonly kind: 'pass'; readonly head: string; readonly notes: readonly string[] }
+  | { readonly kind: 'nothing-to-push' }
+  | {
+      readonly kind: 'follow-up';
+      readonly gate: GateName;
+      readonly findings: readonly GateFinding[];
+    }
+  | { readonly kind: 'failed'; readonly cause: string };
+export type Step =
+  | Exclude<GateResult, { readonly kind: 'pass' }>
+  | { readonly kind: 'ok'; readonly notes?: readonly string[] };

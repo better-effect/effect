@@ -1,0 +1,63 @@
+import { describe, expect, it } from '@rstest/core';
+import { sampleConfig } from '@better-effect/zf-testkit';
+import { decodeConfig } from '../src/cli-config.ts';
+
+function speedOf(patch: Record<string, unknown>): unknown {
+  const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
+  return found.kind === 'ok' ? found.value.orderSpeed : 'refused';
+}
+
+function messageOf(patch: Record<string, unknown>): string | undefined {
+  const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
+  return found.kind === 'failure' ? found.error.message : undefined;
+}
+
+const DEFAULT = { nextQuestionCacheMs: 0, upfrontScratch: true };
+
+describe('config key orderSpeed: unit tests generated from this BDD description: Given the text of a config file with or without the key orderSpeed, When the start decodes the config, Then a missing key leaves the section out, a missing field gives its default (no question cache, the upfront scratch on), the values are kept with no ceiling on the milliseconds, a negative, fractional or non-number time names orderSpeed.nextQuestionCacheMs, a flag that is no boolean names orderSpeed.upfrontScratch, a section that is no object names orderSpeed, and wrong fields are named in one line (CFOS-01 to CFOS-06)', () => {
+  it('[CFOS-01] a config with no orderSpeed key has no orderSpeed, and an empty section gives the defaults (valid)', () => {
+    expect(speedOf({})).toBeUndefined();
+    expect(speedOf({ orderSpeed: {} })).toStrictEqual(DEFAULT);
+  });
+
+  it('[CFOS-02] both values are kept (valid)', () => {
+    expect(
+      speedOf({ orderSpeed: { nextQuestionCacheMs: 600_000, upfrontScratch: false } }),
+    ).toStrictEqual({
+      nextQuestionCacheMs: 600_000,
+      upfrontScratch: false,
+    });
+  });
+
+  it('[CFOS-03] a time of 0 is valid and a very large time has no ceiling (exceptional)', () => {
+    expect(speedOf({ orderSpeed: { nextQuestionCacheMs: 0 } })).toStrictEqual(DEFAULT);
+    expect(speedOf({ orderSpeed: { nextQuestionCacheMs: Number.MAX_SAFE_INTEGER } })).toStrictEqual(
+      { nextQuestionCacheMs: Number.MAX_SAFE_INTEGER, upfrontScratch: true },
+    );
+  });
+
+  it('[CFOS-04] a negative, fractional or non-number time is refused with orderSpeed.nextQuestionCacheMs named (invalid)', () => {
+    for (const value of [-1, 1.5, '10', null, true, []]) {
+      expect(messageOf({ orderSpeed: { nextQuestionCacheMs: value } })).toBe(
+        'the config file has no valid orderSpeed.nextQuestionCacheMs',
+      );
+    }
+  });
+
+  it('[CFOS-05] a flag that is no boolean is refused with orderSpeed.upfrontScratch named (invalid)', () => {
+    for (const value of ['yes', 1, null, [], {}]) {
+      expect(messageOf({ orderSpeed: { upfrontScratch: value } })).toBe(
+        'the config file has no valid orderSpeed.upfrontScratch',
+      );
+    }
+  });
+
+  it('[CFOS-06] a section that is no object is refused with orderSpeed named, and two wrong fields are named in one line (exceptional)', () => {
+    for (const value of [3, 'on', null, [], true]) {
+      expect(messageOf({ orderSpeed: value })).toBe('the config file has no valid orderSpeed');
+    }
+    expect(messageOf({ orderSpeed: { nextQuestionCacheMs: -3, upfrontScratch: 'x' } })).toBe(
+      'the config file has no valid orderSpeed.nextQuestionCacheMs, orderSpeed.upfrontScratch',
+    );
+  });
+});
