@@ -80,10 +80,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     expect(report.coreVersion).toBe('0.0.0-fake');
     expect(report.telemetry).toBe(true);
     expect(report.usable.map((item) => item.harness.id)).toStrictEqual(['claude', 'codex']);
-    expect(report.usable[1]?.offer.kept).toStrictEqual([
-      { model: 'gpt-6-luna', vendor: 'OpenAI' },
-      { model: 'gpt-6-sol', vendor: 'OpenAI' },
-    ]);
+    expect(report.usable[1]?.offer.kept).toStrictEqual([{ model: 'gpt-6-luna', vendor: 'OpenAI' }]);
     expect(report.policy?.reviewModel).toBe('gpt-6-luna');
   });
 

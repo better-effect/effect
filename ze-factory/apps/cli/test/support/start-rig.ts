@@ -22,10 +22,7 @@ import type { World, WorldOverrides } from './check-world.ts';
 export const HC_VARIABLE = herdrHost.variables.command;
 export const CONFIG_FILE = '/cfg/agent-director.json';
 export const CODEX_MODELS = JSON.stringify({
-  models: [
-    { slug: 'gpt-6-luna', visibility: 'list' },
-    { slug: 'gpt-6-sol', visibility: 'list' },
-  ],
+  models: [{ slug: 'gpt-6-luna', visibility: 'list' }],
 });
 export const HARNESS_RULES: readonly ExecRule[] = [
   { match: ['claude', '--version'], output: { stdout: '2.1.352 (Claude Code)\n' } },
