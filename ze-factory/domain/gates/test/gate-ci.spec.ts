@@ -3,7 +3,7 @@ import { SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { API_REPORT_COMMAND, RED_REPOSITORY_COMMAND } from '../src/gate-ci-names.ts';
 import { API_REPORT_EXIT } from '../src/gate-ci.ts';
 import { gatesFor, gatesLeftOut } from '../src/gate-parse.ts';
-import { gate, gateNamesOf, logsOf, whyOf } from './support/gate-bench.ts';
+import { RUNNER, again, gate, gateNamesOf, logsOf, setup, whyOf } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
 
 const GREEN = { localGates: ['clean-tree', 'has-commits', 'api-report'] } as const;
@@ -40,7 +40,7 @@ async function redCause(stdout: string): Promise<string> {
   return result.kind === 'failed' ? result.cause : result.kind;
 }
 
-describe('gates of the CI jobs: unit tests generated from this BDD description: Given a list of local gates that names api-report or red-repository, When the runner runs the gates, Then GREEN checks the API reports and RED checks the format and the changed lint (GCI-01, GCI-02), a failed report names the exports with no warning line (GCI-03), a format error stops RED (GCI-04), a lint finding stops RED only in a file that GREEN may not edit (GCI-05, GCI-06), a command that gives no verdict is a fault of the runner (GCI-07), a changed lint that crashed, that names fewer findings than it counted or that is no named task is a fault and no pass (GCI-08), and a refused sweep commit stops RED (GCI-09)', () => {
+describe('gates of the CI jobs: unit tests generated from this BDD description: Given a list of local gates that names api-report or red-repository, When the runner runs the gates, Then GREEN checks the API reports and RED checks the format and the changed lint (GCI-01, GCI-02), a failed report names the exports with no warning line (GCI-03), a format error stops RED (GCI-04), a lint finding stops RED only in a file that GREEN may not edit (GCI-05, GCI-06), a command that gives no verdict is a fault of the runner (GCI-07), a changed lint that crashed, that names fewer findings than it counted or that is no named task is a fault and no pass (GCI-08), and a refused sweep commit stops RED (GCI-09), and a reused pass keeps its notes (GCI-10)', () => {
   it('[GCI-01] each gate runs only in its state and only when the list names it, and the preflight stays last (valid)', () => {
     expect(gatesFor('green', ['preflight', 'api-report', 'vocabulary'])).toStrictEqual([
       'vocabulary',
@@ -105,6 +105,27 @@ describe('gates of the CI jobs: unit tests generated from this BDD description: 
     const stdout = logOf([LINT], { [LINT]: `${SOURCE_LINE}\n${summaryOf(1)}` });
     const { result } = await gate({ input: RED, rules: failing(RED_REPOSITORY_COMMAND, stdout) });
     expect(result.kind === 'pass' ? result.notes.join(' ') : '').toContain('GREEN repairs them');
+  });
+
+  it('[GCI-10] a second round that reuses the pass keeps the note for GREEN, and a pass with no note adds none (valid, invalid)', async () => {
+    const stdout = logOf([LINT], { [LINT]: `${SOURCE_LINE}\n${summaryOf(1)}` });
+    const noted = setup({
+      input: RED,
+      runner: RUNNER,
+      rules: failing(RED_REPOSITORY_COMMAND, stdout),
+    });
+    const first = await again(noted);
+    const second = await again(noted);
+    const kept = first.kind === 'pass' ? first.notes : [];
+    expect(kept.join(' ')).toContain('GREEN repairs them');
+    expect(second.kind === 'pass' ? second.notes : []).toStrictEqual([
+      expect.stringContaining('red-repository: passed earlier at'),
+      ...kept,
+    ]);
+    const plain = setup({ input: RED, runner: RUNNER });
+    await again(plain);
+    const reused = await again(plain);
+    expect(reused.kind === 'pass' ? reused.notes : []).toHaveLength(1);
   });
 
   it('[GCI-07] a command that is killed or runs too long is a fault of the runner and no follow-up (exceptional)', async () => {

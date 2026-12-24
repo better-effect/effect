@@ -14,6 +14,7 @@ export interface GatePass {
   readonly passedAt: number;
   readonly issue: number;
   readonly runId: string;
+  readonly notes?: readonly string[];
 }
 export interface PassKey {
   readonly gate: GateName;

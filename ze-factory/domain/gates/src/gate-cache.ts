@@ -78,7 +78,11 @@ function reused(g: Gate, found: GatePass): Cached {
       passedAt: found.passedAt,
     },
   });
-  return { step: { kind: 'ok' }, note: passedEarlierLine(found) };
+  const { notes } = found;
+  return {
+    step: { kind: 'ok', ...(notes === undefined ? {} : { notes }) },
+    note: passedEarlierLine(found),
+  };
 }
 
 function remember(g: Gate, key: PassKey, ran: Step): Op<void> {
@@ -90,7 +94,16 @@ function remember(g: Gate, key: PassKey, ran: Step): Op<void> {
     if ((await ctx.use(modulesOf(g))) !== key.modules) return;
     const now = g.d.now();
     await ctx.use(
-      g.d.passes.save({ ...key, passedAt: now, issue: g.i.issue, runId: g.i.runID }, now),
+      g.d.passes.save(
+        {
+          ...key,
+          passedAt: now,
+          issue: g.i.issue,
+          runId: g.i.runID,
+          ...(ran.notes === undefined ? {} : { notes: ran.notes }),
+        },
+        now,
+      ),
     );
   });
 }
