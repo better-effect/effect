@@ -174,6 +174,24 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - `unknown`: a read failed, a write failed, the state is unknown, or the rules cannot tell. The rules cannot tell when the asker vendor is unknown or the author model has no vendor, because the item then refuses every vendor.
 - `empty-list`: the pick list holds no line for this slot.
 
+## What the pick list leaves out: the events `board-read` and `slot-idle`
+
+- A line has two stages of rejection. The list stage is the pick rule: it leaves an item out of the list of a slot. The walk stage is the check of each listed line, and it writes `line-skipped`. The list stage writes no event for each item. The two events below count it.
+- Each claim pass writes one event `board-read` after it read the board. Its detail holds:
+  - `loads` and `hits`: the reads and the cache hits of the board source, when the source reports them.
+  - `open`: the count of open issues of each stage label on the board.
+  - `listed`: the count of issues of each stage that the pick rule lists by their labels for any worker. An issue with `wait:owner`, a tracking or polish label, two stage labels or a stage outside its workflow is not listed.
+  - `groups`: one entry for each group of free slots with the same vendor and the same states. It holds `slots` (the free slots of the group), `stages` (its states) and `listed` (the issues that the pick rule lists by their labels for a worker of the group). These counts are from before the marker checks: no comment is read for them.
+- A slot whose walk ends with no line to take writes one event `slot-idle` for that pass. A slot that got an order writes none. A walk that was cut, deferred or stopped writes none. Its detail holds:
+  - `stages`: the states of the slot.
+  - `open`: the count of board issues in those states.
+  - `lines`: the count of lines that the pick rule listed for the slot.
+  - `reasons`: the count of items of those states that the list stage left out, for each reason text of the pick rule. It holds at most 8 reasons, the highest counts first. `more` is the count of reasons that it left out.
+  - `walk`: the count of each skip code of the walk of this pass, as the section "The code of a skip" lists them.
+- The reason texts are the texts of the pick rule (`ze-factory/support/pick/src/choose.ts` and `model.ts`), for example `Author and reviewer share a vendor`, `Another worker holds the claim`, `Open dependency other than a decision`, `Verdict already recorded after the latest handoff` and `Waiting for owner`. The runner passes a trace to `chooseWhole` for them, as the pick report does. The code is `ze-factory/domain/claims/src/pick-counts.ts`.
+- The pick rule stops reading items when the list is full (20 lines). So `reasons` counts only the items that it read before that.
+- The list stage does not read the same-vendor reviewer line of the models file. It leaves out each review whose newest author marker names a model of the vendor of the slot, with the reason `Author and reviewer share a vendor`, also when the models file names that vendor as a same-vendor reviewer. Only `--any-reviewer` lifts this at the list stage. The walk stage (`mayWork`) does read that line. So on a machine whose slots all have one vendor, a plan that one of its slots wrote gets no review line for any of its slots, and `slot-idle` shows the count.
+
 ## A gap in the dependencies
 
 - A "Depends on" line in the body that names an open issue with no tracker dependency is a gap: add the dependency with `tracker:add-dependency`, then take the next line of the pick list. A number that names no issue, and a dependency that the tracker refuses as a cycle, are left out with the event `dependency-skipped`: they do not block the item.
