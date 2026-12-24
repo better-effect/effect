@@ -203,4 +203,51 @@ describe('branch inputs: unit tests generated from this BDD description: Given t
     const read = await run(readBranch(git, { mainClone: '/main', branch: 'issue-12' }, []));
     expect(valueOf(read).error).toContain('fatal: bad revision');
   });
+
+  it('[BRI-12] a plan run reads the remote head once and the diff and the branch facts share it (valid)', async () => {
+    const git = fakeGit({
+      remote: { 'issue-12': HEAD },
+      heads: { 'origin/main': BASE },
+      ranges: { [RANGE]: 2, [BACK]: 5 },
+      logs: { '/main': ['c2 second change', 'c1 first change'] },
+    });
+    const list = valueOf(await collect('green', { ...git, diff: gitWith().diff }));
+    expect(git.calls.filter((call) => call.method === 'remoteHead')).toHaveLength(1);
+    expect(list.find((item) => item.name === BRANCH_FILE)?.text).toContain('Ahead of origin/main');
+  });
+
+  it('[BRI-13] a remote head that is given is used with no git call, and a failed one is the error of the branch (valid, invalid)', async () => {
+    const git = fakeGit({ heads: { 'origin/main': BASE }, ranges: { [RANGE]: 2, [BACK]: 5 } });
+    const given = await run(
+      readBranch(
+        git,
+        { mainClone: '/main', branch: 'issue-12', remote: { ok: true, value: HEAD } },
+        [],
+      ),
+    );
+    expect(valueOf(given).head).toBe(HEAD);
+    expect(git.calls.filter((call) => call.method === 'remoteHead')).toHaveLength(0);
+    const failed = await run(
+      readBranch(
+        git,
+        { mainClone: '/main', branch: 'issue-12', remote: { ok: false, detail: 'network down' } },
+        [],
+      ),
+    );
+    expect(valueOf(failed).error).toBe('network down');
+    expect(git.calls.filter((call) => call.method === 'remoteHead')).toHaveLength(0);
+  });
+
+  it('[BRI-14] a remote branch that does not exist, given as undefined, gives the none facts with no further git call (exceptional)', async () => {
+    const git = fakeGit();
+    const none = await run(
+      readBranch(
+        git,
+        { mainClone: '/main', branch: 'issue-12', remote: { ok: true, value: undefined } },
+        [],
+      ),
+    );
+    expect(valueOf(none).head).toBeUndefined();
+    expect(git.calls).toHaveLength(0);
+  });
 });

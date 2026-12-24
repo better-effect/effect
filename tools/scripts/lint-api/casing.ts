@@ -1,7 +1,7 @@
 import { publicNames } from '../lint-api-casing-names.ts';
 import type { PublicName } from '../lint-api-casing-names.ts';
 import { casingFix } from '../lint-api-casing-spelling.ts';
-import type { ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
+import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 
 export const CASING_RULE = 'casing';
 

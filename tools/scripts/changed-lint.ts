@@ -245,7 +245,7 @@ function commandOf(args: readonly string[]): Command | undefined {
 
 async function lintRun(root: string, range: SweepRange, files: readonly string[]): Promise<number> {
   if (files.length === 0) {
-    say(`${NAME}: 0 files`);
+    say(`${NAME}: 0 files, 0 findings`);
     return 0;
   }
   const configured = await configOf(root);

@@ -5,7 +5,7 @@ import type { Op } from '@better-effect/kernel';
 import { withOrder } from '@better-effect/zf-model';
 import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
-import { clearFinishWait, noteFinishWait } from './finish-retry.ts';
+import { settleFinishWait } from './finish-retry.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { madeOf, noteBase, standHealed } from './loop-base.ts';
 import { dropBeat, noteFinished, pushLedger, startBeatFor } from './loop-memory.ts';
@@ -213,8 +213,7 @@ export function routeFinish(
   stuck: StuckReason | undefined,
 ): Step {
   return op<{ errors: StateError }>('slot-route-finish')(async (task) => {
-    if (result.kind === 'wait') noteFinishWait(memory, slot, context.deps.clock.now());
-    else clearFinishWait(memory, slot);
+    settleFinishWait(context.deps.log, memory, slot, { result, now: context.deps.clock.now() });
     switch (result.kind) {
       case 'finished':
         noteFinished(memory, slot, result);
@@ -232,14 +231,8 @@ export function routeFinish(
         startBeatOf(context, memory, result.claimed);
         await task.use(prepareClaimed(context, memory, result.claimed));
         return;
-      case 'wait': {
-        const key = `${slot}:${result.why}`;
-        if (!memory.releaseSaid.has(key)) {
-          memory.releaseSaid.add(key);
-          context.deps.log.event({ slot, event: 'finish-wait', detail: { why: result.why } });
-        }
+      case 'wait':
         return;
-      }
       case 'busy':
         context.deps.log.event({ slot, event: 'finish-busy' });
         return;

@@ -1,4 +1,4 @@
-import { choose } from '@better-effect/tools-pick';
+import { chooseWhole } from '@better-effect/tools-pick';
 import type { Pick, Worker } from '@better-effect/tools-pick';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -47,10 +47,18 @@ function pickFor(
 ): Op<readonly string[]> {
   return op('dry-run-pick')(async (ctx) => {
     const picks = await ctx.use(
-      choose(read.board, workerOfPlan(slot, plan), read.details, PICK_LIMIT, undefined, undefined, {
-        plan: knowledge.limits.wipPlan,
-        code: knowledge.limits.wipCode,
-      }),
+      chooseWhole(
+        read.board,
+        workerOfPlan(slot, plan),
+        read.details,
+        PICK_LIMIT,
+        undefined,
+        undefined,
+        {
+          plan: knowledge.limits.wipPlan,
+          code: knowledge.limits.wipCode,
+        },
+      ),
     );
     const wip = wipOf(knowledge.limitsText);
     const lines = orderLines(picks, plan.flags.first).filter(

@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-model.ts';
+import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 import { relativeFile } from '../lint-api-symbols.ts';
 import { genericTypes, mappedTemplate } from './bytes-generic-forms.ts';
 import { isPublicMember, noteAliases, originOf, publicRoots, writtenType } from './bytes-walk.ts';

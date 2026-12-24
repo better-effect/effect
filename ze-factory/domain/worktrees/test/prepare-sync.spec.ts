@@ -15,7 +15,7 @@ const ALL = {
   mainClone: '/main',
   nxCacheFolder: '.nx/cache',
   runDir: RUN_DIR,
-  times: { stepMs: {}, attempts: 3 },
+  times: { stepMs: {}, attempts: 3, waitsMs: [] },
 };
 const HOOKED = { [`${WORKTREE}/${HOOK_FILE}`]: 'hook' };
 const INSTALL = 'pnpm install --frozen-lockfile --prefer-offline';
@@ -100,7 +100,7 @@ describe('prepare repair of the workspace sync: unit tests generated from this B
       await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal })),
     );
     expect(failed.kind).toBe('failed');
-    expect(words(exec)).toStrictEqual([INSTALL, INSTALL, INSTALL]);
+    expect(words(exec)).toStrictEqual([INSTALL]);
     const quiet = scriptedExec({}, { stdout: { [BUILD_LINT]: OUT_OF_SYNC } });
     const passed = valueOf(
       await run(prepareWorktree(quiet, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal })),
@@ -109,7 +109,7 @@ describe('prepare repair of the workspace sync: unit tests generated from this B
     expect(words(quiet).includes(SYNC)).toBe(false);
   });
 
-  it('[PSR-06] a second out-of-sync step of the same prepare gets no second sync and is retried as before (exceptional)', async () => {
+  it('[PSR-06] a second out-of-sync step of the same prepare gets no second sync and, with no transient text, no second attempt (exceptional)', async () => {
     const exec = scriptedExec(
       { [BUILD_LINT]: [1, 0], [BUILD_CORE]: [1, 1, 1] },
       { stdout: { [BUILD_LINT]: OUT_OF_SYNC, [BUILD_CORE]: OUT_OF_SYNC } },
@@ -118,15 +118,7 @@ describe('prepare repair of the workspace sync: unit tests generated from this B
       await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal })),
     );
     expect(out).toMatchObject({ kind: 'failed', cause: `prepare-failed: ${BUILD_CORE}` });
-    expect(words(exec)).toStrictEqual([
-      INSTALL,
-      BUILD_LINT,
-      SYNC,
-      BUILD_LINT,
-      BUILD_CORE,
-      BUILD_CORE,
-      BUILD_CORE,
-    ]);
+    expect(words(exec)).toStrictEqual([INSTALL, BUILD_LINT, SYNC, BUILD_LINT, BUILD_CORE]);
   });
 
   it('[PSR-07] after a sync another changed tracked file still fails the dirty check, and tsconfig files that changed with no sync fail it too (invalid)', async () => {

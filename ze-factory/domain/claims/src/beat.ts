@@ -1,14 +1,10 @@
 import { op, run, scope, settle } from '@better-effect/kernel';
-import type { Clock, Op, Scope } from '@better-effect/kernel';
-import { giveUpDue, leaseEndOf, retryWait } from './beat-lease.ts';
+import type { Clock, Op } from '@better-effect/kernel';
+import { leaseEndOf } from './beat-lease.ts';
+import { abortLoop, applied, newMemory, waitOf } from './beat-memory.ts';
+import type { Step } from './beat-memory.ts';
 import { markersOf, refAfterLoss, refIsIn, tried } from './claim-io.ts';
-import type {
-  TrackerError,
-  FailureClass,
-  RetryBudget,
-  RunRecord,
-  WorkState,
-} from '@better-effect/zf-model';
+import type { TrackerError, RetryBudget, RunRecord, WorkState } from '@better-effect/zf-model';
 import { claimLine, newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import {
@@ -37,7 +33,6 @@ const SINGLE_TRY: RetryBudget = Object.freeze({
   unrecognized: 1,
 });
 const ONE = Object.freeze({ retry: SINGLE_TRY, waitOf: () => 0 });
-const SLOW_CLASSES: readonly FailureClass[] = Object.freeze(['outage', 'rate-limited']);
 
 export type OwnershipRead =
   | { readonly kind: 'verified'; readonly claim: ClaimMarker; readonly refPresent: boolean }
@@ -76,11 +71,6 @@ export interface BeatPorts {
   readonly leaseMs: number;
   readonly retry: RetryBudget;
   readonly breakerMs: number;
-}
-
-interface Step {
-  readonly result: BeatResult;
-  readonly failed: FailureClass | undefined;
 }
 
 export function beatInputOf(
@@ -217,8 +207,13 @@ function verifiedStep(
       run: input.runId,
     });
     const edited = await ctx.use(editLease(input, line, leaseUntil));
-    if (edited !== undefined)
-      return { result: { kind: 'unknown', failures: 1 }, failed: edited.class };
+    if (edited !== undefined) {
+      return {
+        result: { kind: 'unknown', failures: 1 },
+        failed: edited.class,
+        retryAfterMs: edited.retryAfterMs,
+      };
+    }
     const stored = await ctx.use(
       settle(
         patchSlot(input.cell, input.slot, (slot) =>
@@ -237,7 +232,11 @@ function verifiedStep(
 
 function unknownStep(error: TrackerError): Op<Step> {
   return op('beat-unknown')(async () =>
-    Promise.resolve({ result: { kind: 'unknown', failures: 1 } as const, failed: error.class }),
+    Promise.resolve({
+      result: { kind: 'unknown', failures: 1 } as const,
+      failed: error.class,
+      retryAfterMs: error.retryAfterMs,
+    }),
   );
 }
 
@@ -261,86 +260,13 @@ export function beatOnce(input: BeatInput): Op<BeatResult> {
   return op('beat-once')(async (ctx) => (await ctx.use(stepOf(input))).result);
 }
 
-interface Memory {
-  status: 'verified' | 'unknown' | 'lost';
-  stopped: boolean;
-  failures: number;
-  failed: FailureClass | undefined;
-  gaveUp: boolean;
-  leaseEnd: number;
-  tail: Promise<void>;
-  tasks: Scope<never, object> | undefined;
-  background: Promise<unknown> | undefined;
-  aborting: Promise<unknown> | undefined;
-}
-
-function abortLoop(memory: Memory, why: string): void {
-  const tasks = memory.tasks;
-  if (tasks !== undefined) memory.aborting = run(op('beat-abort')(async () => tasks.abort(why)));
-}
-
-function applied(memory: Memory, input: BeatInput, step: Step): BeatResult {
-  const { result } = step;
-  if (result.kind === 'beaten') {
-    memory.status = 'verified';
-    memory.failures = 0;
-    memory.failed = undefined;
-    memory.leaseEnd = leaseEndOf(result.leaseUntil, memory.leaseEnd);
-  } else if (result.kind === 'lost') {
-    memory.status = 'lost';
-    abortLoop(memory, 'ownership lost');
-  } else if (result.kind === 'unknown') {
-    memory.status = 'unknown';
-    memory.failures += 1;
-    memory.failed = step.failed;
-    const due = giveUpDue({
-      failed: step.failed,
-      failures: memory.failures,
-      budget: input.retry['credentials-lost'],
-      now: input.clock.now(),
-      leaseEnd: memory.leaseEnd,
-    });
-    if (due && !memory.gaveUp) {
-      memory.gaveUp = true;
-      input.log.event({
-        slot: input.slot,
-        runId: input.runId,
-        event: 'ownership-unknown',
-        detail: { reads: memory.failures },
-      });
-      input.onEnd({
-        kind: 'ownership-unknown',
-        why: `ownership-unknown: ${step.failed ?? 'unrecognized'}`,
-      });
-    }
-    return { kind: 'unknown', failures: memory.failures };
-  }
-  return result;
-}
-
-function waitOf(memory: Memory, input: BeatInput): number {
-  if (memory.status !== 'unknown') return input.intervalMs ?? BEAT_INTERVAL_MS;
-  const slow = memory.failed !== undefined && SLOW_CLASSES.includes(memory.failed);
-  const base = slow ? input.breakerMs : UNKNOWN_RETRY_MS;
-  return retryWait({ base, now: input.clock.now(), leaseEnd: memory.leaseEnd });
-}
-
 export function startBeat(input: BeatInput): BeatHandle {
-  const memory: Memory = {
-    status: 'verified',
-    stopped: false,
-    failures: 0,
-    failed: undefined,
-    gaveUp: false,
-    leaseEnd: leaseEndOf(
+  const memory = newMemory(
+    leaseEndOf(
       input.cell.get().slots.find((slot) => slot.slot === input.slot)?.run?.leaseUntil,
       input.clock.now() + input.leaseMs,
     ),
-    tail: Promise.resolve(),
-    tasks: undefined,
-    background: undefined,
-    aborting: undefined,
-  };
+  );
   const ended = (): boolean => memory.status === 'lost' || memory.stopped || memory.gaveUp;
   const beatNow = (): Op<BeatResult> =>
     op('beat-now')(async (ctx) => {
