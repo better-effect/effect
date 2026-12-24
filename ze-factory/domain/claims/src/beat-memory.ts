@@ -7,7 +7,7 @@ import {
   ownerWaits,
 } from '@better-effect/zf-model';
 import type { FailureClass } from '@better-effect/zf-model';
-import type { Log } from '@better-effect/zf-ports';
+import type { Log, OwnerProof } from '@better-effect/zf-ports';
 import { giveUpDue, leaseEndOf, ownerWaitMs, retryWait } from './beat-lease.ts';
 import type { BeatEnd, BeatResult } from './claim-types.ts';
 
@@ -28,6 +28,7 @@ export interface Memory {
   waiting: boolean;
   retryAt: number | undefined;
   leaseEnd: number;
+  proof: OwnerProof | undefined;
   tail: Promise<void>;
   tasks: Scope<never, object> | undefined;
   background: Promise<unknown> | undefined;
@@ -55,6 +56,7 @@ export function newMemory(leaseEnd: number): Memory {
     waiting: false,
     retryAt: undefined,
     leaseEnd,
+    proof: undefined,
     tail: Promise.resolve(),
     tasks: undefined,
     background: undefined,
@@ -128,10 +130,22 @@ function unknownRead(memory: Memory, input: MemoryInput, step: Step): BeatResult
   return { kind: 'unknown', failures: memory.failures };
 }
 
-export function applied(memory: Memory, input: MemoryInput, step: Step): BeatResult {
+export function proofOf(memory: Memory): OwnerProof | undefined {
+  return memory.stopped || memory.status !== 'verified' ? undefined : memory.proof;
+}
+
+export function applied(
+  memory: Memory,
+  input: MemoryInput,
+  step: Step,
+  readAt?: number,
+): BeatResult {
   const { result } = step;
+  const unbroken = readAt !== undefined && readAt < memory.leaseEnd;
+  memory.proof = undefined;
   if (result.kind === 'beaten') {
     beaten(memory, input, result.leaseUntil);
+    if (unbroken) memory.proof = { at: readAt, leaseEnd: memory.leaseEnd };
   } else if (result.kind === 'lost') {
     memory.status = 'lost';
     abortLoop(memory, 'ownership lost');

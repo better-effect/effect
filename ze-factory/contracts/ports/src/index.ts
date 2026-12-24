@@ -15,6 +15,7 @@ export type {
   StateStore,
   StopFilePort,
 } from './files.ts';
+export type { OwnerProof } from './owner-proof.ts';
 export type { FileWatch, FileWatchInput, WatchFile } from './file-watch.ts';
 export type { HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
 export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';

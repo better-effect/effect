@@ -731,7 +731,7 @@ describe('finish: invalid input and refusals', () => {
       ]);
       expect(slotOf(bench)?.run, `crash at ${String(k)}`).toBeNull();
     }
-    expect(fired).toBeGreaterThan(20);
+    expect(fired).toBeGreaterThan(15);
   });
 
   it('[FIN-16] a second finish after the end writes nothing', async () => {

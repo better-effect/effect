@@ -1,6 +1,11 @@
-import type { EffectKind, ResultEffect } from '@better-effect/zf-model';
+import { isoOf } from '@better-effect/zf-model';
+import type { EffectKind, ResultEffect, TrackerComment } from '@better-effect/zf-model';
+import { itemMarkersOf } from '@better-effect/zf-process-rules';
+import type { Receipt } from '@better-effect/zf-state';
 import type { Gathered } from './effect-gather.ts';
 import { labelsAfter } from './effect-labels.ts';
+
+export const CARRY_LIMIT_MS = 60_000;
 
 const KEEPS_FACTS: readonly EffectKind[] = Object.freeze([
   'reply-thread',
@@ -17,14 +22,63 @@ function relabelled(g: Gathered, effect: ResultEffect): Gathered {
   };
 }
 
+export interface Landed {
+  readonly body: string;
+  readonly receipt: Receipt;
+  readonly author: string;
+  readonly at: number;
+}
+
+type CommentEffect = Extract<ResultEffect, { readonly kind: 'comment' }>;
+type CommentSide = 'pullComments' | 'issueComments';
+
+function sideOf(g: Gathered, effect: CommentEffect): CommentSide | undefined {
+  if (effect.on === 'pr') return g.snapshot.pull === undefined ? undefined : 'pullComments';
+  return (effect.issue ?? g.facts.issue) === g.facts.issue ? 'issueComments' : undefined;
+}
+
+function ownComment(landed: Landed, last: string | undefined): TrackerComment | undefined {
+  const { comment: id, url } = landed.receipt;
+  if (id === undefined || url === undefined) return undefined;
+  const later = last !== undefined && Date.parse(last) > landed.at;
+  const createdAt = later ? last : isoOf(landed.at);
+  return {
+    id,
+    url,
+    author: landed.author,
+    createdAt,
+    updatedAt: createdAt,
+    body: landed.body,
+    trusted: true,
+  };
+}
+
+function commented(
+  g: Gathered,
+  effect: CommentEffect,
+  landed: Landed | undefined,
+): Gathered | undefined {
+  const side = sideOf(g, effect);
+  if (landed === undefined || side === undefined) return undefined;
+  if (landed.at - g.snapshot.readAt > CARRY_LIMIT_MS) return undefined;
+  const held = g.snapshot[side].filter((each) => each.id !== landed.receipt.comment);
+  const own = ownComment(landed, held.at(-1)?.createdAt);
+  if (own === undefined) return undefined;
+  const snapshot = { ...g.snapshot, [side]: [...held, own] };
+  const markers = itemMarkersOf(snapshot);
+  return { snapshot, markers, facts: { ...g.facts, markers } };
+}
+
 export function knownAfter(
   g: Gathered | undefined,
   effect: ResultEffect,
   wasDone: boolean,
+  landed?: Landed,
 ): Gathered | undefined {
   if (g === undefined) return undefined;
   if (effect.kind === 'push') return undefined;
   if (wasDone || KEEPS_FACTS.includes(effect.kind)) return g;
+  if (effect.kind === 'comment') return commented(g, effect, landed);
   const own = effect.kind === 'add-label' || effect.kind === 'remove-label';
   return own && effect.issue === undefined ? relabelled(g, effect) : undefined;
 }

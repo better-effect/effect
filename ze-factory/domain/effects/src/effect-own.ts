@@ -9,7 +9,7 @@ import {
 } from '@better-effect/zf-model';
 import type { TrackerError, FailureClass, RunRecord, WorkState } from '@better-effect/zf-model';
 import { freshComments } from '@better-effect/zf-ports';
-import type { ClaimRefsPort, IssueTrackerPort } from '@better-effect/zf-ports';
+import type { ClaimRefsPort, IssueTrackerPort, OwnerProof } from '@better-effect/zf-ports';
 import type { EffectDeps } from './effect-types.ts';
 import { newestOf, parseMarker } from '@better-effect/zf-process-rules';
 import type { MarkerComment, ParsedMarker, Stage } from '@better-effect/zf-process-rules';
@@ -26,6 +26,7 @@ export type Gate =
       readonly retryAfterMs?: number;
     };
 type OwnerDeps = Pick<EffectDeps, 'git' | 'budgets' | 'wait'> & {
+  readonly clock: { readonly now: () => number };
   readonly tracker: IssueTrackerPort & ClaimRefsPort;
 };
 
@@ -33,7 +34,7 @@ export function workStateOf(text: string): WorkState | undefined {
   return WORK_STATE_NAMES.find((name) => name === text);
 }
 
-function markersOf(comments: readonly MarkerComment[]): readonly ParsedMarker[] {
+export function claimMarkersOf(comments: readonly MarkerComment[]): readonly ParsedMarker[] {
   return comments.flatMap((comment) => {
     const marker = parseMarker(comment);
     return marker === undefined ? [] : [marker];
@@ -55,7 +56,7 @@ export function ownerOf(markers: readonly ParsedMarker[], run: string): OwnerRea
 
 export function readOwner(tracker: IssueTrackerPort, run: RunRecord): Op<OwnerRead, TrackerError> {
   return op<{ errors: TrackerError }>('read-owner')(async (ctx) =>
-    ownerOf(markersOf(await ctx.use(freshComments(tracker, run.issue))), run.runId),
+    ownerOf(claimMarkersOf(await ctx.use(freshComments(tracker, run.issue))), run.runId),
   );
 }
 
@@ -66,6 +67,7 @@ function holdsRef(refs: readonly string[], ref: string): boolean {
 
 export interface Backed {
   done: boolean;
+  proof?: OwnerProof;
 }
 
 function refBack(d: OwnerDeps, run: RunRecord): Op<void> {
@@ -78,8 +80,19 @@ function refBack(d: OwnerDeps, run: RunRecord): Op<void> {
   });
 }
 
+function backStep(d: OwnerDeps, run: RunRecord, at: number, backed: Backed | undefined): Op<void> {
+  return op('own-back-step')(async (ctx) => {
+    const leaseEnd = Date.parse(run.leaseUntil);
+    if (backed !== undefined && at < leaseEnd) backed.proof = { at, leaseEnd };
+    if (backed?.done === true) return;
+    await ctx.use(refBack(d, run));
+    if (backed !== undefined) backed.done = true;
+  });
+}
+
 export function ownershipGate(d: OwnerDeps, run: RunRecord, backed?: Backed): Op<Gate> {
   return op('ownership-gate')(async (ctx) => {
+    const at = d.clock.now();
     const read = await ctx.use(
       attempt(withBudget(() => readOwner(d.tracker, run), { budgets: d.budgets, wait: d.wait })),
     );
@@ -92,10 +105,7 @@ export function ownershipGate(d: OwnerDeps, run: RunRecord, backed?: Backed): Op
       };
     }
     if (read.value.kind === 'lost') return { kind: 'lost', holderState: read.value.holderState };
-    if (read.value.kind === 'own' && backed?.done !== true) {
-      await ctx.use(refBack(d, run));
-      if (backed !== undefined) backed.done = true;
-    }
+    if (read.value.kind === 'own') await ctx.use(backStep(d, run, at, backed));
     return { kind: 'verified' };
   });
 }

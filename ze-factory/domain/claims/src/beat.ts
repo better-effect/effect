@@ -1,7 +1,7 @@
 import { op, run, scope, settle } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { leaseEndOf } from './beat-lease.ts';
-import { abortLoop, applied, newMemory, waitOf } from './beat-memory.ts';
+import { abortLoop, applied, newMemory, proofOf, waitOf } from './beat-memory.ts';
 import type { Step } from './beat-memory.ts';
 import { markersOf, refAfterLoss, refIsIn, tried } from './claim-io.ts';
 import type { TrackerError, RetryBudget, RunRecord, WorkState } from '@better-effect/zf-model';
@@ -280,8 +280,9 @@ export function startBeat(input: BeatInput): BeatHandle {
       try {
         if (memory.stopped) return { kind: 'stopped' };
         if (memory.status === 'lost') return { kind: 'lost', why: 'ownership lost' };
+        const readAt = input.clock.now();
         const step = await ctx.use(stepOf(input));
-        return applied(memory, input, step);
+        return applied(memory, input, step, readAt);
       } finally {
         release();
       }
@@ -303,6 +304,7 @@ export function startBeat(input: BeatInput): BeatHandle {
   return {
     beatNow,
     ownership: () => memory.status,
+    proof: () => proofOf(memory),
     stop: () => {
       memory.stopped = true;
       abortLoop(memory, 'beat stopped');

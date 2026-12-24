@@ -75,21 +75,21 @@ function slow<A>(
   });
 }
 
-describe('gather reuse: unit tests generated from this BDD description: Given a result with several effects, When no effect has written a fact since the last read, Then the snapshot of that read is reused and the tracker issue is read once (GRU-01); When an effect that writes a fact lands, Then the next effect reads again (GRU-02); When a label of the own issue is added, Then the held snapshot carries the label and no read follows (GRU-03); When the ownership gate runs for each effect, Then the claim refs are checked once per result (GRU-04); When the snapshot is gathered, Then the independent reads run at the same time (GRU-05); When one read fails, Then the gather fails and no partial snapshot is returned (GRU-06); When the push or a write of another issue lands, Then no snapshot is kept (GRU-07); When a swap releases the claim before it is written, Then the snapshot of the precheck is used for the swap and the issue is not read a third time (GRU-08)', () => {
+describe('gather reuse: unit tests generated from this BDD description: Given a result with several effects, When no effect has written a fact since the last read, Then the snapshot of that read is reused and the tracker issue is read once (GRU-01); When a comment of the run lands, Then the held snapshot carries it and the next effect reads nothing again (GRU-02); When a label of the own issue is added, Then the held snapshot carries the label and no read follows (GRU-03); When the ownership gate runs for each effect, Then the claim refs are checked once per result (GRU-04); When the snapshot is gathered, Then the independent reads run at the same time (GRU-05); When one read fails, Then the gather fails and no partial snapshot is returned (GRU-06); When the push or a write of another issue lands, Then no snapshot is kept (GRU-07); When a swap releases the claim before it is written, Then the snapshot of the precheck is used for the swap and the issue is read once (GRU-08)', () => {
   it('[GRU-01] a reply and a resolve of one result read the issue once (valid)', async () => {
     const bench = threadBench([reply, resolve]);
     expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 2 });
     expect(calls(bench, 'dependencies')).toBe(1);
   });
 
-  it('[GRU-02] a marker comment that lands makes the next effect read the issue again (valid)', async () => {
+  it('[GRU-02] a marker comment that lands is carried, so the next effect does not read the issue again (valid)', async () => {
     const bench = seedBench({
       state: 'plan',
       labels: ['stage:plan', 'wait:owner'],
       effects: [settled, removeWait],
     });
     expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 2 });
-    expect(calls(bench, 'dependencies')).toBe(2);
+    expect(calls(bench, 'dependencies')).toBe(1);
   });
 
   it('[GRU-03] add-label on the own issue patches the held labels and needs no new read (valid)', async () => {
@@ -161,6 +161,6 @@ describe('gather reuse: unit tests generated from this BDD description: Given a 
     const end = await runBench(bench, { 'bodies/ready.md': ready });
     expect(end).toMatchObject({ kind: 'done', released: true });
     expect(bench.releases).toStrictEqual(['handoff']);
-    expect(calls(bench, 'dependencies')).toBe(2);
+    expect(calls(bench, 'dependencies')).toBe(1);
   });
 });

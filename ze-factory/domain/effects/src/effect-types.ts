@@ -20,6 +20,7 @@ import type {
   AttemptLedger,
   GitPort,
   Log,
+  OwnerProof,
   RunFolderPort,
   TrackerPort,
 } from '@better-effect/zf-ports';
@@ -52,6 +53,7 @@ export interface EffectDeps {
   readonly release: (reason: NonNullable<ReleasePlan['reason']>) => Op<ReleaseOutcome, StateError>;
   readonly beatNow: () => Op<unknown>;
   readonly meter?: OpMeter | undefined;
+  readonly proof?: (() => OwnerProof | undefined) | undefined;
   readonly scratchBases?: (run: RunRecord) => Op<readonly string[]>;
 }
 export type PushPlan =

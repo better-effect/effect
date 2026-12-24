@@ -1,0 +1,175 @@
+import { describe, expect, it } from '@rstest/core';
+import type { ResultEffect } from '@better-effect/zf-model';
+import type { OwnerProof } from '@better-effect/zf-ports';
+import { SAMPLE_AGENT, SAMPLE_ISSUE, SAMPLE_MODEL, SAMPLE_TIME } from '@better-effect/zf-testkit';
+import { CARRY_LIMIT_MS, knownAfter } from '../src/effect-known.ts';
+import type { Landed } from '../src/effect-known.ts';
+import { gather } from '../src/effect-gather.ts';
+import { LEASE_MARGIN_MS, PROOF_AGE_MS, ownerProven } from '../src/owner-proof.ts';
+import { claimComment, runBench, seedBench } from '../src/testkit/effects-bench.ts';
+import type { Bench } from '../src/testkit/effects-bench.ts';
+import { panic, run } from '@better-effect/kernel';
+
+const LONG_LEASE = SAMPLE_TIME + 30 * 60_000;
+const OTHER = 'octo/other/w9@20261218T095930Z';
+const NOTE: ResultEffect = {
+  kind: 'comment',
+  on: 'issue',
+  marker: 'settled',
+  bodyFile: 'bodies/note.md',
+};
+const BODIES = {
+  'bodies/note.md': 'SETTLED by DL-27: answer-plan-findings.\nThe rule settles it.',
+  'bodies/ready.md': `PLAN READY round=1 planner=${SAMPLE_AGENT} model=${SAMPLE_MODEL}`,
+};
+const HAND_OFF: readonly ResultEffect[] = Object.freeze([
+  { kind: 'comment', on: 'issue', marker: 'plan-ready', bodyFile: 'bodies/ready.md' },
+  { kind: 'swap-state-label', from: 'plan', to: 'plan-review', row: 'plan-handoff' },
+]);
+
+function proven(
+  proof: OwnerProof | undefined,
+  over: { readonly released?: boolean; readonly remaining?: number; readonly now?: number } = {},
+): boolean {
+  return ownerProven(
+    {
+      clock: { now: () => over.now ?? SAMPLE_TIME },
+      proof: () => proof,
+      tracker: {
+        budget: () => ({
+          limit: 5000,
+          remaining: over.remaining ?? 4000,
+          resetAt: 0,
+          low: false,
+        }),
+      },
+    },
+    {
+      finish: {
+        released: over.released ?? false,
+        worktreeRemoved: false,
+        tracePosted: false,
+        cleared: false,
+      },
+    },
+  );
+}
+
+function withProof(bench: Bench, proof: OwnerProof): Bench {
+  return { ...bench, deps: { ...bench.deps, proof: () => proof } };
+}
+
+function calls(bench: Bench, method: string): number {
+  return bench.tracker.calls.filter((call) => call.method === method).length;
+}
+
+describe('owner proof: unit tests generated from this BDD description: Given a beat that verified the claim, When the proof is young and the lease has a margin, Then an effect needs no owner read (OPF-01, OPF-03); When the proof is old, the margin is small, the claim is released or the budget of the tracker is used up, Then the owner is read (OPF-02); When an effect moves the item, Then the owner is read each time (OPF-04); When another run took the claim, Then no effect is written (OPF-05, OPF-06); When the tracker is down, Then the run waits for the owner as before (OPF-07); When a comment of the run lands, Then the held item carries it (OPF-08), but not after 60 seconds or without a receipt (OPF-09)', () => {
+  it('[OPF-01] a young proof with a margin is enough, up to both limits (valid)', () => {
+    expect(proven({ at: SAMPLE_TIME, leaseEnd: LONG_LEASE })).toBe(true);
+    expect(proven({ at: SAMPLE_TIME - PROOF_AGE_MS, leaseEnd: LONG_LEASE })).toBe(true);
+    expect(proven({ at: SAMPLE_TIME, leaseEnd: SAMPLE_TIME + LEASE_MARGIN_MS })).toBe(true);
+  });
+
+  it('[OPF-02] no proof, an old proof, a small margin, a release and an empty budget need a read (invalid)', () => {
+    const good = { at: SAMPLE_TIME, leaseEnd: LONG_LEASE };
+    expect(proven(undefined)).toBe(false);
+    expect(proven({ ...good, at: SAMPLE_TIME - PROOF_AGE_MS - 1 })).toBe(false);
+    expect(proven({ ...good, at: SAMPLE_TIME + 1 })).toBe(false);
+    expect(proven({ ...good, leaseEnd: SAMPLE_TIME + LEASE_MARGIN_MS - 1 })).toBe(false);
+    expect(proven({ ...good, leaseEnd: Number.NaN })).toBe(false);
+    expect(proven(good, { released: true })).toBe(false);
+    expect(proven(good, { remaining: 0 })).toBe(false);
+  });
+
+  it('[OPF-03] a comment with a proof reads the comments once, in the gather (valid)', async () => {
+    const bench = withProof(seedBench({ state: 'plan', effects: [NOTE] }), {
+      at: SAMPLE_TIME,
+      leaseEnd: LONG_LEASE,
+    });
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 1 });
+    const plain = seedBench({ state: 'plan', effects: [NOTE] });
+    expect(await runBench(plain, BODIES)).toMatchObject({ kind: 'done', effectsDone: 1 });
+    expect(calls(bench, 'comments')).toBe(1);
+    expect(calls(plain, 'comments')).toBe(2);
+  });
+
+  it('[OPF-04] a push reads the owner also with a proof (valid)', async () => {
+    const seed = { state: 'green' as const, effects: [{ kind: 'push' as const }] };
+    const bench = withProof(seedBench(seed), { at: SAMPLE_TIME, leaseEnd: LONG_LEASE });
+    expect(await runBench(bench)).toMatchObject({ kind: 'done' });
+    expect(calls(bench, 'comments')).toBe(2);
+  });
+
+  it('[OPF-05] a claim that another run took ends the run with no write, although the proof is good (invalid)', async () => {
+    const bench = withProof(
+      seedBench({
+        state: 'plan',
+        effects: [NOTE],
+        comments: [{ ...claimComment(901, OTHER), createdAt: '2026-12-18T09:59:30Z' }],
+      }),
+      { at: SAMPLE_TIME, leaseEnd: LONG_LEASE },
+    );
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'ownership-lost', index: 0 });
+    expect(calls(bench, 'postComment')).toBe(0);
+  });
+
+  it('[OPF-06] a claim that is lost after the first comment stops the swap (exceptional)', async () => {
+    const bench = withProof(seedBench({ state: 'plan', effects: HAND_OFF }), {
+      at: SAMPLE_TIME,
+      leaseEnd: LONG_LEASE,
+    });
+    const lost: Bench = {
+      ...bench,
+      deps: {
+        ...bench.deps,
+        release: () => async () => Promise.resolve({ kind: 'ok', value: 'lost' }),
+      },
+    };
+    expect(await runBench(lost, BODIES)).toMatchObject({ kind: 'ownership-lost', index: 1 });
+    expect(calls(bench, 'addLabel') + calls(bench, 'removeLabel')).toBe(0);
+  });
+
+  it('[OPF-07] a tracker that is down gives an unknown owner and no write (exceptional)', async () => {
+    const bench = withProof(seedBench({ state: 'plan', effects: [NOTE] }), {
+      at: SAMPLE_TIME,
+      leaseEnd: LONG_LEASE,
+    });
+    for (let count = 0; count < 12; count += 1) bench.tracker.failNext('comments', 'outage');
+    const end = await runBench(bench, BODIES);
+    expect(end.kind).toBe('failed-no-write');
+    expect(calls(bench, 'postComment')).toBe(0);
+  });
+
+  it('[OPF-08] a posted marker is in the held item, so the swap that needs it reads nothing again (valid)', async () => {
+    const bench = withProof(seedBench({ state: 'plan', effects: HAND_OFF }), {
+      at: SAMPLE_TIME,
+      leaseEnd: LONG_LEASE,
+    });
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 2 });
+    expect(calls(bench, 'dependencies')).toBe(1);
+  });
+
+  it('[OPF-09] an old item, a missing receipt and a comment on another issue keep nothing (invalid)', async () => {
+    const bench = seedBench({ state: 'plan' });
+    const read = await run(gather(bench.deps, bench.input));
+    if (read.kind !== 'ok') return panic(new Error('the gather failed'));
+    const g = read.value;
+    const landed: Landed = {
+      body: BODIES['bodies/ready.md'],
+      receipt: { comment: 950, url: 'https://github.com/x/y/issues/1#issuecomment-950' },
+      author: 'octo',
+      at: SAMPLE_TIME,
+    };
+    const next = knownAfter(g, NOTE, false, landed);
+    expect(next?.facts.markers.map((marker) => marker.key)).toContain('plan-ready');
+    expect(next?.snapshot.issueComments.at(-1)?.id).toBe(950);
+    expect(knownAfter(next, NOTE, false, landed)?.snapshot.issueComments).toHaveLength(
+      next?.snapshot.issueComments.length ?? -1,
+    );
+    const late = { ...landed, at: SAMPLE_TIME + CARRY_LIMIT_MS + 1 };
+    expect(knownAfter(g, NOTE, false, late)).toBeUndefined();
+    expect(knownAfter(g, NOTE, false, { ...landed, receipt: {} })).toBeUndefined();
+    expect(knownAfter(g, { ...NOTE, issue: SAMPLE_ISSUE + 1 }, false, landed)).toBeUndefined();
+    expect(knownAfter(g, { ...NOTE, on: 'pr' }, false, landed)).toBeUndefined();
+  });
+});

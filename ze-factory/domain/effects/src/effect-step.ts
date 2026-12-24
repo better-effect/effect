@@ -10,6 +10,7 @@ import { gather } from './effect-gather.ts';
 import type { ThreadRead } from './effect-thread.ts';
 import { extrasOf } from './effect-extras.ts';
 import type { Gathered } from './effect-gather.ts';
+import type { Landed } from './effect-known.ts';
 import { isUnreadable, unreadableEnd } from './effect-unreadable.ts';
 import type { Unreadable } from './effect-unreadable.ts';
 import { entryFor, patchSlot } from '@better-effect/zf-state';
@@ -126,6 +127,11 @@ export function invalidEnd(
       ...detailed(detail),
     };
   });
+}
+
+export interface FirstRun {
+  guarded: boolean;
+  landed?: Landed | undefined;
 }
 
 export interface Step {
@@ -280,6 +286,7 @@ function writeStep(
   body: string,
   refs: LedgerRefs,
   bodySig: string | undefined,
+  first: FirstRun,
 ): Op<EffectEnd | undefined, StateError> {
   return op<{ errors: StateError }>('effect-write-step')(async (ctx) => {
     const { d, i, index, effect } = s;
@@ -323,6 +330,7 @@ function writeStep(
     await ctx.use(d.attempts.clear(i.order.issue.number, `${effect.kind}-${String(index)}`));
     await ctx.use(followOn(job, done.receipt));
     if (effect.kind === 'push') await ctx.use(d.beatNow());
+    first.landed = { body, receipt: done.receipt, author: d.login, at: d.clock.now() };
     return undefined;
   });
 }
@@ -380,7 +388,7 @@ function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', 
   });
 }
 
-function guardStep(s: Step, g: Gathered, first: { guarded: boolean }): EffectEnd | undefined {
+function guardStep(s: Step, g: Gathered, first: FirstRun): EffectEnd | undefined {
   if (!isGuarded(s.effect) || first.guarded) return undefined;
   first.guarded = true;
   const cause = guardOf(s.d, s.i, s.run, g, s.ledger);
@@ -413,7 +421,7 @@ function bodySigsIn(ledger: readonly LedgerEntry[], index: number): readonly str
   );
 }
 
-export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateError> {
+export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
   return op<{ errors: StateError }>('effect-one')(async (ctx) => {
     const refs = refsOf(s.ledger);
     const mine = entryFor(s.ledger, s.index);
@@ -444,7 +452,7 @@ export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateE
     }
     const ended =
       (await ctx.use(checkStep(t, g, body, mine.intent))) ??
-      (await ctx.use(writeStep(t, g, body, refs, prepared.bodySig)));
+      (await ctx.use(writeStep(t, g, body, refs, prepared.bodySig, first)));
     return ended === undefined ? undefined : { end: ended };
   });
 }

@@ -1,4 +1,5 @@
 import type { Op } from '@better-effect/kernel';
+import type { OwnerProof } from '@better-effect/zf-ports';
 import type { RUNNER_FAULT_CLASS } from '@better-effect/zf-model';
 import type {
   Continuation,
@@ -41,6 +42,7 @@ export interface BeatEnd {
 export interface BeatHandle {
   readonly beatNow: () => Op<BeatResult>;
   readonly ownership: () => 'verified' | 'unknown' | 'lost';
+  readonly proof?: () => OwnerProof | undefined;
   readonly stop: () => void;
 }
 export type RecoverAction =

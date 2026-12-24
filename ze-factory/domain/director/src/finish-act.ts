@@ -3,7 +3,13 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf, timedBy } from '@better-effect/zf-model';
 import type { EffectKind, HoldScope, ResultEffect, StateError } from '@better-effect/zf-model';
-import { ownershipGate, readLedger, runEffects, releasePlan } from '@better-effect/zf-effects';
+import {
+  ownerProven,
+  ownershipGate,
+  readLedger,
+  runEffects,
+  releasePlan,
+} from '@better-effect/zf-effects';
 import type { EffectDeps, EffectEnd, PushPlan } from '@better-effect/zf-effects';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -44,6 +50,8 @@ export function lostEnding(
 
 const ownership: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-ownership')(async (ctx) => {
+    const proof = () => a.d.beatOf(held.slot.slot)?.proof?.();
+    if (ownerProven({ ...a.d, proof }, held.run)) return GO;
     const gate = await ctx.use(ownershipGate(a.d, held.run));
     if (gate.kind === 'lost') return ctx.use(lostEnding(a.d, held, gate.holderState));
     if (gate.kind === 'verified') return GO;
@@ -127,6 +135,7 @@ function effectDeps(a: ActInput, held: Held): EffectDeps {
   return {
     ...d,
     meter: d.meterOf?.(held.slot.slot),
+    proof: () => d.beatOf(held.slot.slot)?.proof?.(),
     scratchBases: (run) => scratchBasesOf(d, run),
     release: (reason) =>
       releaseClaim(d, held.slot.slot, held.run, reason, dirtyHandoff(a.result.effects)),
