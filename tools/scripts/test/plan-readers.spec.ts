@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import {
   findReaders,
   parsePlan,
