@@ -254,12 +254,12 @@ type Fresh =
   | ({ readonly kind: 'skip'; readonly scope: 'worker' } & Skip)
   | { readonly kind: 'unknown'; readonly why: string; readonly scope: 'worker' };
 
-const NO_CHECKS_SKIP: Fresh = {
+const NO_CHECKS_SKIP: Fresh = Object.freeze({
   kind: 'skip',
   scope: 'worker',
   code: 'not-pickable',
   why: NO_CHECKS_WHY,
-};
+});
 
 function waitsForChecks(input: CheckInput, state: WorkState, details: Details): Op<boolean> {
   return op('candidate-waits-for-checks')(async (ctx) => {
