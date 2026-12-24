@@ -3,7 +3,7 @@ import { cutText, INPUT_FILE_LIMIT, sizeOf } from './input-bounds.ts';
 export const LOG_LINE_MAX = 2000;
 export const ITEM_BODY_CUT = 20_000;
 export const LINKED_TEXT_MAX = 300;
-export const FAILED_LOG_LINES = 400;
+export const FAILED_LOG_LINES = 1200;
 export const LIST_NOTE =
   'The list is in `comments`, `reviews` or `checks`; `totalCount` is the number of items, and when `truncated` is true the bodies are cut or the middle items are missing.';
 
