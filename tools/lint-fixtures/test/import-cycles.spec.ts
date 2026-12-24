@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
+import { beforeAll, describe, expect, it } from '@rstest/core';
 import { parseJson } from '../../scripts/airlocks/script-io.ts';
 import { runLintHost } from '../../scripts/lint-host-run.ts';
 
@@ -108,7 +108,6 @@ describe('import cycles', () => {
 });
 
 describe('type-only import cycles in @better-effect/lint', () => {
-  let configDir = '';
   let findings: readonly Finding[] = [];
 
   const cycleFiles = (prefix: string): readonly string[] =>
@@ -117,27 +116,27 @@ describe('type-only import cycles in @better-effect/lint', () => {
       .map(({ file }) => file);
 
   beforeAll(async () => {
-    configDir = mkdtempSync(path.join(tmpdir(), 'type-cycles-'));
-    const configPath = path.join(configDir, 'oxlintrc.json');
-    writeFileSync(
-      configPath,
-      JSON.stringify({
-        plugins: ['import'],
-        rules: { [CYCLE_RULE]: ['error', { ignoreTypes: false }] },
-      }),
-    );
-    const run = runLintHost({
-      bin: path.join(repoRoot, 'node_modules/.bin/oxlint'),
-      args: ['-c', configPath, '-f', 'json', LINT_SOURCES, FIXTURES],
-      cwd: repoRoot,
-      label: 'oxlint type-only import cycles',
-    });
-    findings = findingsOf(await parsedRecord(run.stdout, 'oxlint output'));
+    const configDir = mkdtempSync(path.join(tmpdir(), 'type-cycles-'));
+    try {
+      const configPath = path.join(configDir, 'oxlintrc.json');
+      writeFileSync(
+        configPath,
+        JSON.stringify({
+          plugins: ['import'],
+          rules: { [CYCLE_RULE]: ['error', { ignoreTypes: false }] },
+        }),
+      );
+      const run = runLintHost({
+        bin: path.join(repoRoot, 'node_modules/.bin/oxlint'),
+        args: ['-c', configPath, '-f', 'json', LINT_SOURCES, FIXTURES],
+        cwd: repoRoot,
+        label: 'oxlint type-only import cycles',
+      });
+      findings = findingsOf(await parsedRecord(run.stdout, 'oxlint output'));
+    } finally {
+      rmSync(configDir, { recursive: true, force: true });
+    }
   }, HOST_TIMEOUT_MS);
-
-  afterAll(() => {
-    rmSync(configDir, { recursive: true, force: true });
-  });
 
   it('[IC-06] no module of packages/lint/src is in a cycle, type imports included', () => {
     expect(cycleFiles(`${LINT_SOURCES}/`)).toEqual([]);

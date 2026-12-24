@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../src/catalogue/row-types.ts';
+import type { CatalogueRow } from '../../src/catalogue.ts';
 
 const BUILT = 'built';
 const BORROWED = 'borrowed';
