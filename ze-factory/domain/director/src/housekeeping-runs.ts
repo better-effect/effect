@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES, jobFolderOf } from '@better-effect/zf-model';
+import { RUN_FILES, jobFolderOf, privateFolderOf } from '@better-effect/zf-model';
 import type { DirectorState, StateError } from '@better-effect/zf-model';
 import type { Log, RunFolderInfo, RunFolderPort } from '@better-effect/zf-ports';
 import { DAY_MS } from './housekeeping.ts';
@@ -50,7 +50,10 @@ function holdsLegacyScratch(runs: RunFolderPort, dir: string): Op<boolean, State
 function removeRun(input: RunFolderInput, dir: string): Op<void, StateError> {
   return op<{ errors: StateError }>('housekeeping-remove-run')(async (task) => {
     const runID = path.relative(input.root, dir);
-    if (runID !== '') await task.use(input.runs.remove(jobFolderOf(input.home, runID)));
+    if (runID !== '') {
+      await task.use(input.runs.remove(jobFolderOf(input.home, runID)));
+      await task.use(input.runs.remove(privateFolderOf(input.home, runID)));
+    }
     await task.use(input.runs.remove(dir));
   });
 }

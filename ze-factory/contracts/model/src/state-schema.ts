@@ -132,6 +132,7 @@ const RUN = Object.freeze(
       gateRounds: whole(),
       intakeRounds: whole(),
       orderDigest: text(),
+      plainOrderDigest: text(),
       proposal: record({
         head: text(),
         base: text(),
@@ -154,7 +155,7 @@ const RUN = Object.freeze(
       timing: TIMING,
       targetBranch: text(),
     },
-    ['timing', 'targetBranch', 'intakeRounds', 'proposal', 'orderDigest'],
+    ['timing', 'targetBranch', 'intakeRounds', 'proposal', 'orderDigest', 'plainOrderDigest'],
     true,
   ),
 );

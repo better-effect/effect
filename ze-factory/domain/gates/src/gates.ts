@@ -11,6 +11,7 @@ import {
   verdictLess,
   runnerFaultCause,
 } from './gate-fault.ts';
+import { apiReport, redRepository } from './gate-ci.ts';
 import { frozenPaths } from './gate-frozen.ts';
 import { lintTypes, plain } from './gate-plain.ts';
 import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
@@ -167,6 +168,8 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   'red-lint-types': (g) => plain(g, 'red-lint-types', RED_LINT_TYPES_COMMAND),
   'lint-types': (g) => lintTypes(g),
   'clean-room': (g) => cleanRoom(g),
+  'api-report': (g) => apiReport(g),
+  'red-repository': (g) => redRepository(g),
   'red-scope': (g, head) => redScope(g, head),
   vocabulary: (g) => plain(g, 'vocabulary', VOCABULARY_COMMAND),
 });

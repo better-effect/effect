@@ -58,9 +58,9 @@ function reused(g: Gate, found: GatePass): Cached {
   return { step: { kind: 'ok' }, note: passedEarlierLine(found) };
 }
 
-function remember(g: Gate, key: PassKey): Op<void> {
+function remember(g: Gate, key: PassKey, ran: Step): Op<void> {
   return op('gate-cache-remember')(async (ctx) => {
-    if (g.i.stopped()) return;
+    if (ran.kind !== 'ok' || ran.unjudged === true || g.i.stopped()) return;
     const [base, head] = [await ctx.use(baseOf(g)), await ctx.use(headOf(g))];
     if (base !== key.base || head !== key.head) return;
     if ((await ctx.use(modulesOf(g))) !== key.modules) return;
@@ -90,7 +90,7 @@ export function cachedStep(g: Gate, name: GateName, head: string, step: Op<Step>
     const found = foundPass(await ctx.use(g.d.passes.read()), key);
     if (found !== undefined) return reused(g, found);
     const ran = await ctx.use(step);
-    if (ran.kind === 'ok') await ctx.use(remember(g, key));
+    await ctx.use(remember(g, key, ran));
     return { step: ran, note: undefined };
   });
 }

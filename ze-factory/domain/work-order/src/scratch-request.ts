@@ -26,6 +26,7 @@ export type ScratchContext = Pick<
   | 'git'
   | 'exec'
   | 'files'
+  | 'privateDir'
   | 'lock'
   | 'instance'
   | 'mainClone'
@@ -113,6 +114,7 @@ export interface ListedScratch {
   readonly conflicts: readonly string[];
   readonly prepared: boolean;
   readonly sha?: string;
+  readonly unusable?: boolean;
 }
 
 function listedOf(line: string): ListedScratch | undefined {
@@ -129,6 +131,7 @@ function listedOf(line: string): ListedScratch | undefined {
     conflicts: conflicts.filter(isString),
     prepared,
     ...(isString(sha) && sha !== '' ? { sha } : {}),
+    ...(parsed.value['unusable'] === true ? { unusable: true } : {}),
   };
 }
 
@@ -142,14 +145,18 @@ export function headOfScratch(
   });
 }
 
+export type ScratchListing = Pick<ScratchContext, 'files' | 'privateDir'>;
+
+export function scratchListDirOf(context: ScratchListing, runDir: string): string {
+  return context.privateDir ?? runDir;
+}
+
 export function listedScratches(
   files: RunFiles,
-  runDir: string,
+  dir: string,
 ): Op<readonly ListedScratch[], StateError> {
   return op<{ errors: StateError }>('listed-scratches')(async (ctx) => {
-    const read = await ctx.use(
-      files.readSafe(`${runDir}/${RUN_FILES.scratchList}`, RUNNER_FILE_MAX),
-    );
+    const read = await ctx.use(files.readSafe(`${dir}/${RUN_FILES.scratchList}`, RUNNER_FILE_MAX));
     return (read.kind === 'text' ? read.text : '')
       .split('\n')
       .filter((line) => line !== '')
@@ -170,19 +177,20 @@ function reusable(
   base: ScratchBase,
 ): Op<ListedScratch | undefined, StateError> {
   return op<{ errors: StateError }>('scratch-reusable')(async (ctx) => {
-    const listed = await ctx.use(listedScratches(context.files, runDir));
+    const listed = await ctx.use(listedScratches(context.files, scratchListDirOf(context, runDir)));
     const same = listed.findLast((entry) => entry.base === base);
-    if (same === undefined) return undefined;
+    if (same === undefined || same.unusable === true) return undefined;
     return (await ctx.use(stillUsable(context, same))) ? same : undefined;
   });
 }
 
 export function listScratch(
-  files: RunFiles,
+  context: ScratchListing,
   runDir: string,
   info: ListedScratch,
 ): Op<void, StateError> {
-  return files.appendText(`${runDir}/${RUN_FILES.scratchList}`, `${JSON.stringify(info)}\n`);
+  const dir = scratchListDirOf(context, runDir);
+  return context.files.appendText(`${dir}/${RUN_FILES.scratchList}`, `${JSON.stringify(info)}\n`);
 }
 
 function noRecord(): Op<void, StateError> {
@@ -263,7 +271,7 @@ function preparedScratch(
     }
     const head = await ctx.use(headOfScratch(context, made.path));
     const info: ListedScratch = { ...made, prepared: prepared !== undefined, ...head };
-    await ctx.use(listScratch(context.files, target.runDir, info));
+    await ctx.use(listScratch(context, target.runDir, info));
     return { info, failed: [], stopped: false };
   });
 }

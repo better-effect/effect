@@ -30,10 +30,13 @@ import type {
 import { markerLookup, markersOf } from '@better-effect/zf-process-rules';
 import { gatherRun, isRunRequest } from './run-requests.ts';
 import type { RunRequest } from './run-requests.ts';
+import { openRound, plainRound } from './requests-done.ts';
+import type { OpenRound } from './requests-done.ts';
 import { scratchGathered, scratchOf, scratchTargetOf } from './scratch-request.ts';
 import type { ScratchRequest } from './scratch-request.ts';
 import { readSnapshot } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
+import { treeStampOf } from './tree-stamp.ts';
 import { writeFollowUp } from './work-order.ts';
 import type { FollowUpCause } from './follow-up-text.ts';
 
@@ -162,9 +165,10 @@ interface Step {
 function answerOne(
   context: RequestContext,
   run: RequestRun,
-  request: InputRequest,
-  slot: { readonly round: number; readonly ordinal: number },
+  item: Planned,
+  open: OpenRound,
 ): Op<Step | Stopped, StateError> {
+  const { request, slot } = item;
   return op<{ errors: StateError }>('answer-one')(async (ctx) => {
     if (request.kind === 'scratch-worktree') {
       const scratch = await ctx.use(scratchOf(context, scratchTargetOf(run.order), request.base));
@@ -172,10 +176,13 @@ function answerOne(
       return { kind: 'gathered', gathered: scratchGathered(request, scratch), scratch };
     }
     if (isRunRequest(request)) {
+      const stamp = await ctx.use(treeStampOf(context, run.order, request));
+      const kept = open.found(item, stamp);
+      if (kept !== undefined) return { kind: 'gathered', gathered: kept, scratch: undefined };
       const ran = await ctx.use(gatherRun(context, run, request, slot));
-      return ran.stopped
-        ? { kind: 'stopped' }
-        : { kind: 'gathered', gathered: ran, scratch: undefined };
+      if (ran.stopped) return { kind: 'stopped' };
+      await ctx.use(open.keep(item, stamp, ran));
+      return { kind: 'gathered', gathered: ran, scratch: undefined };
     }
     const names = requestFilesOf(request, slot.round, slot.ordinal);
     const gathered = await ctx.use(gatherFor(context, run, request, names, slot.round));
@@ -195,11 +202,12 @@ function inOrder(
   context: RequestContext,
   run: RequestRun,
   items: readonly Planned[],
+  open: OpenRound,
 ): Op<readonly (Step | Stopped)[], StateError> {
   return op<{ errors: StateError }>('answer-serial')(async (ctx) => {
     const steps: (Step | Stopped)[] = [];
     for (const item of items) {
-      const step = await ctx.use(answerOne(context, run, item.request, item.slot));
+      const step = await ctx.use(answerOne(context, run, item, open));
       steps.push(step);
       if (step.kind === 'stopped') break;
     }
@@ -210,19 +218,19 @@ function inOrder(
 function answerAll(
   context: RequestContext,
   run: RequestRun,
-  given: { readonly requests: readonly InputRequest[]; readonly round: number },
+  given: { readonly requests: readonly InputRequest[]; readonly open: OpenRound },
 ): Op<All | Stopped, StateError> {
   return op<{ errors: StateError }>('answer-all')(async (ctx) => {
-    const planned = plannedOf(given.requests, given.round);
+    const planned = plannedOf(given.requests, given.open.round);
     const reading = planned.filter((item) => !isSerialRequest(item.request));
     const serial = planned.filter((item) => isSerialRequest(item.request));
     const done = await ctx.use(
       all({
         reads: all(
-          reading.map((item) => answerOne(context, run, item.request, item.slot)),
+          reading.map((item) => answerOne(context, run, item, given.open)),
           { concurrency: ANSWER_CONCURRENCY },
         ),
-        serial: inOrder(context, run, serial),
+        serial: inOrder(context, run, serial, given.open),
       }),
     );
     const steps = mergedInOrder(planned, done);
@@ -249,7 +257,16 @@ export function answerRequests(
   requests: readonly InputRequest[],
 ): Op<Answered, StateError> {
   return op<{ errors: StateError }>('answer-requests')(async (ctx) => {
-    const round = run.rounds + 1;
+    const open = requests.some(isRunRequest)
+      ? await ctx.use(
+          openRound(context.files, {
+            runDir: run.order.runDir,
+            privateDir: context.privateDir,
+            rounds: run.rounds,
+          }),
+        )
+      : plainRound(run.rounds);
+    const { round } = open;
     const limit = inputLimitOf(context);
     if (round > limit) {
       return {
@@ -259,7 +276,7 @@ export function answerRequests(
       };
     }
     await ctx.use(context.record({ rounds: round }));
-    const answered = await ctx.use(answerAll(context, run, { requests, round }));
+    const answered = await ctx.use(answerAll(context, run, { requests, open }));
     if (answered.kind === 'stopped') return { kind: 'stopped' };
     const { list, failed, askedList, scratch } = answered;
     const written = await ctx.use(
@@ -293,6 +310,7 @@ export function answerRequests(
         { StateError: (error: StateError) => ({ ok: false as const, detail: error.message }) },
       ),
     );
+    if (follow.ok) await ctx.use(open.close());
     return follow.ok
       ? { kind: 'follow-up', k: follow.value.k, path: follow.value.path, cause }
       : { kind: 'failed', cause: 'run-folder-unwritable', detail: follow.detail };

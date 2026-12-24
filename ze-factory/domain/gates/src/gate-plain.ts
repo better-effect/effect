@@ -68,19 +68,37 @@ const LINT_TYPES_PARTS: readonly (readonly [string, Command])[] = Object.freeze(
   Object.freeze(['lint-types', LINT_TYPES_AFFECTED_COMMAND] as const),
 ]);
 
+const HUNG_WORD = ': hung: ';
+
+function overLimit(ran: Ran): boolean {
+  return ran.fault?.reason === 'timeout' && !ran.fault.message.includes(HUNG_WORD);
+}
+
+function leftToCi(g: Gate, logs: readonly string[]): Step {
+  if (logs.length === 0) return { kind: 'ok' };
+  const { limitMinutes } = g.d.times('lint-types');
+  g.d.log.event({
+    slot: g.i.slot,
+    event: 'gate-over-limit',
+    detail: { issue: g.i.issue, gate: 'lint-types', logs: [...logs], limitMinutes },
+  });
+  const note = `lint-types: not finished in ${String(limitMinutes)} minutes (${logs.join(', ')}), so CI decides`;
+  return { kind: 'ok', notes: [note], unjudged: true };
+}
+
 export function lintTypes(g: Gate): Op<Step> {
   return op('gate-lint-types')(async (ctx) => {
     if ((await ctx.use(changedFiles(g)))?.length === 0) return { kind: 'ok' };
-    const findings: GateFinding[] = [];
-    let fault: Step | undefined;
+    const steps: Step[] = [];
+    const late: string[] = [];
     for (const [log, command] of LINT_TYPES_PARTS) {
       if (g.i.stopped()) break;
       const ran = await ctx.use(runOf(g, log, command, { heavy: true, gate: 'lint-types' }));
-      const step = await ctx.use(judged(g, 'lint-types', ran, codeFindings));
-      if (step.kind === 'follow-up') findings.push(...step.findings);
-      else if (step.kind !== 'ok') fault ??= step;
+      if (overLimit(ran)) late.push(log);
+      else steps.push(await ctx.use(judged(g, 'lint-types', ran, codeFindings)));
     }
+    const findings = steps.flatMap((step) => (step.kind === 'follow-up' ? step.findings : []));
     if (findings.length > 0) return findingsFollowUp('lint-types', findings);
-    return fault ?? { kind: 'ok' };
+    return steps.find((step) => step.kind !== 'ok') ?? leftToCi(g, late);
   });
 }
