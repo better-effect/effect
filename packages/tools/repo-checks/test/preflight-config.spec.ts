@@ -39,6 +39,13 @@ describe('[preflight-config] the preflight groups of this repository', () => {
     expect(targets).toContain('api-report');
   });
 
+  it('[PF-19] caps the parallelism of the affected group at two Nx tasks', () => {
+    const affected = settings()?.groups.find((group) => group.name === 'affected')?.args ?? [];
+    const caps = affected.filter((arg) => arg.startsWith('--parallel='));
+    expect(caps).toHaveLength(1);
+    expect([1, 2]).toContain(Number(caps[0]?.slice('--parallel='.length)));
+  });
+
   it('[PF-23] the affected group names every test-* target of the tools project, because the target test of tools has no inputs and is never marked by a change of a script (valid, invalid)', () => {
     const project: unknown = JSON.parse(
       readFileSync(path.join(REPO_ROOT, 'tools/project.json'), 'utf8'),
