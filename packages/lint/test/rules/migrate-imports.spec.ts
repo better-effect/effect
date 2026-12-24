@@ -291,6 +291,23 @@ const invalid: InvalidCase[] = [
       'export const k = op()(async () => 6);',
     ),
   },
+  {
+    name: '[migrate-imports] [FG-08] [regression] F6: a dead import between blank lines leaves one blank line',
+    code: lines(
+      "import { readFile } from 'node:fs/promises';",
+      '',
+      "import { Effect } from 'effect';",
+      '',
+      '',
+      'export const read = readFile;',
+    ),
+    errors: [report('autoRemoveSpecifier', { name: 'Effect' })],
+    output: lines(
+      "import { readFile } from 'node:fs/promises';",
+      '',
+      'export const read = readFile;',
+    ),
+  },
 ];
 
 runRuleCases(
