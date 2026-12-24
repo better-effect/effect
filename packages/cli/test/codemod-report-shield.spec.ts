@@ -75,7 +75,7 @@ function siteOf(value: unknown): ReportSite {
   ) {
     return unreachable('a report site lacks its row id, group, semantics or decisions');
   }
-  return { rowId, group, semantics, decisions };
+  return { rowId: rowKey, group, semantics, decisions };
 }
 
 function reportFilesOf(text: string): readonly ReportFile[] {
