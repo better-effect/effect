@@ -1,6 +1,6 @@
-import { isRecord } from '@better-effect/kernel/guards';
 import { DEFAULT_START_CHECKS } from '@better-effect/zf-model';
 import type { StartChecksConfig } from '@better-effect/zf-model';
+import { sectionRecordIn } from './cli-config-section.ts';
 import { wholeIn } from './cli-config-tuning.ts';
 
 const KEY = 'startChecks';
@@ -23,11 +23,6 @@ export function startChecksIn(
   root: unknown,
   problems: string[],
 ): { readonly startChecks?: StartChecksConfig } {
-  if (!isRecord(root) || !Object.hasOwn(root, KEY)) return {};
-  const section = root[KEY];
-  if (!isRecord(section)) {
-    problems.push(KEY);
-    return {};
-  }
-  return { startChecks: sectionOf(section, problems) };
+  const section = sectionRecordIn(root, KEY, problems);
+  return section === undefined ? {} : { startChecks: sectionOf(section, problems) };
 }

@@ -403,28 +403,27 @@ interface ChooseInput {
   readonly wip: HeldLimits;
 }
 
-export function choose(
+type ChooseArgs = readonly [
   board: Board,
   worker: Worker | undefined,
   details: Details,
-  limit: number = DEFAULT_LIMIT,
+  limit?: number,
   trace?: PickTrace,
   pool?: PickPool,
-  wip: HeldLimits = {},
-): Op<readonly Pick[]> {
-  return chooseBy(inputOf({ board, worker, details, limit, whole: false, wip }, trace, pool));
+  wip?: HeldLimits,
+];
+
+function chooseOf(whole: boolean, args: ChooseArgs): Op<readonly Pick[]> {
+  const [board, worker, details, limit = DEFAULT_LIMIT, trace, pool, wip = {}] = args;
+  return chooseBy(inputOf({ board, worker, details, limit, whole, wip }, trace, pool));
 }
 
-export function chooseWhole(
-  board: Board,
-  worker: Worker | undefined,
-  details: Details,
-  limit: number = DEFAULT_LIMIT,
-  trace?: PickTrace,
-  pool?: PickPool,
-  wip: HeldLimits = {},
-): Op<readonly Pick[]> {
-  return chooseBy(inputOf({ board, worker, details, limit, whole: true, wip }, trace, pool));
+export function choose(...args: ChooseArgs): Op<readonly Pick[]> {
+  return chooseOf(false, args);
+}
+
+export function chooseWhole(...args: ChooseArgs): Op<readonly Pick[]> {
+  return chooseOf(true, args);
 }
 
 function inputOf(input: ChooseInput, trace?: PickTrace, pool?: PickPool): ChooseInput {

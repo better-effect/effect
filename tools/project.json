@@ -453,9 +453,16 @@
       }
     },
     "clean-room": {
+      "dependsOn": [
+        {
+          "projects": ["kernel", "core"],
+          "target": "build"
+        }
+      ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "nx run tools-clean-room:run"
+        "command": "nx run tools-clean-room:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "jscpd": {
