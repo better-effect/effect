@@ -102,8 +102,9 @@ function withoutPattern(row: ReportRow): ReportRow {
   return { ...row, document };
 }
 
-function assertCase(testCase: (typeof JSON_SCHEMA_CASES)[number]): void {
+function comparedRows(testCase: (typeof JSON_SCHEMA_CASES)[number]): readonly ReportRow[] {
   const { rows } = report();
+  const compared: ReportRow[] = [];
   for (const family of testCase.families) {
     for (const target of JSON_SCHEMA_TARGETS) {
       const row = rowFor(rows, family, testCase.id, target);
@@ -115,8 +116,10 @@ function assertCase(testCase: (typeof JSON_SCHEMA_CASES)[number]): void {
       assertDocument(hasPattern ? withoutPattern(row) : row, target, expected);
       expect(row.compileErrors ?? []).toHaveLength(testCase.id === 'JS14' ? 2 : 0);
       assertSamples(testCase, row, family);
+      compared.push(row);
     }
   }
+  return compared;
 }
 
 function readme(): string {
@@ -133,6 +136,18 @@ function section(text: string, heading: string): string {
   return (end < 0 ? tail : tail.slice(0, end)).join('\n');
 }
 
+function tableCells(text: string): readonly (readonly string[])[] {
+  return text
+    .split('\n')
+    .filter((line) => line.startsWith('|') && !/^[|\s:-]+$/.test(line))
+    .map((line) =>
+      line
+        .split('|')
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    );
+}
+
 function readSection(text: string, name: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(text);
   if (!isRecord(parsed)) return {};
@@ -147,9 +162,9 @@ afterAll(() => {
 describe('JSON Schema conformance', () => {
   for (const testCase of JSON_SCHEMA_CASES) {
     it(`[${testCase.id}] [${testCase.source}] ${testCase.title} matches every available family and dialect`, () => {
-      expect(() => {
-        assertCase(testCase);
-      }).not.toThrow();
+      expect(comparedRows(testCase)).toHaveLength(
+        testCase.families.length * JSON_SCHEMA_TARGETS.length,
+      );
     });
   }
 
@@ -167,10 +182,11 @@ describe('JSON Schema conformance', () => {
   });
 
   it('[JS17] [B-Schema-schema06-03] decode and jsonSchema accept each family wrapper on the same object', () => {
+    const document = { $schema: TARGET_SCHEMAS['draft-2020-12'], type: 'string' };
     expect(report().shared).toEqual([
-      { family: 'zod', works: true },
-      { family: 'zod-mini', works: true },
-      { family: 'valibot', works: true },
+      { family: 'zod', works: true, document },
+      { family: 'zod-mini', works: true, document },
+      { family: 'valibot', works: true, document },
     ]);
     expect(report().bareErrors.map((entry) => entry.name)).toEqual(['TypeError', 'TypeError']);
     expect(report().bareErrors[0]?.message).toBe(
@@ -229,10 +245,18 @@ describe('JSON Schema conformance', () => {
     const jsonSchemaSection = section(text, '## JSON Schema');
     expect(text.indexOf('## JSON Schema')).toBeGreaterThan(text.indexOf('## Validators'));
     expect(jsonSchemaSection).toContain('jsonSchema(toJSONSchema(schema))');
-    expect(jsonSchemaSection).toContain('toStandardJsonSchema(schema)');
+    expect(jsonSchemaSection).toContain('jsonSchema(toStandardJsonSchema(schema))');
     expect(jsonSchemaSection).toContain(TO_JSON_SCHEMA_VERSION);
+    expect(jsonSchemaSection).toContain('code points');
     expect(jsonSchemaSection).toContain('UTF-16');
-    expect(jsonSchemaSection).toContain('😀');
+    const [header, ...rows] = tableCells(jsonSchemaSection);
+    const divergent = rows.filter((cells) => {
+      const row = cells.join(' ');
+      return row.includes('Valibot') && row.includes('😀');
+    });
+    expect(header?.slice(-2)).toEqual(['Validator', 'Document']);
+    expect(divergent).toHaveLength(1);
+    expect(divergent[0]?.slice(-2)).toEqual(['accepted', 'rejected']);
   });
 });
 

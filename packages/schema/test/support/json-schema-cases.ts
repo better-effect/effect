@@ -45,9 +45,15 @@ export interface ReportRow {
   readonly compileErrors?: readonly string[];
 }
 
+export interface SharedRow {
+  readonly family: Family;
+  readonly works: boolean;
+  readonly document?: unknown;
+}
+
 export interface Report {
   readonly rows: readonly ReportRow[];
-  readonly shared: readonly { readonly family: Family; readonly works: boolean }[];
+  readonly shared: readonly SharedRow[];
   readonly bareErrors: readonly { readonly name: string; readonly message: string }[];
 }
 
@@ -436,7 +442,7 @@ function isSample(
   );
 }
 
-function isShared(value: unknown): value is { readonly family: Family; readonly works: boolean } {
+function isShared(value: unknown): value is SharedRow {
   return isRecord(value) && isFamily(value['family']) && typeof value['works'] === 'boolean';
 }
 

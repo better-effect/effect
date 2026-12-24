@@ -121,17 +121,21 @@ for (const family of ['zod', 'zod-mini', 'valibot'] as const) {
       for (const target of ['draft-2020-12', 'draft-07'] as const) {
         const documents: unknown[] = [];
         const compileErrors: string[] = [];
+        let strict: { kind: string; message?: string } = { kind: 'same' };
         for (const schema of [union([] as const), picklist([] as const)]) {
+          const wrapped = toStandardJsonSchema(schema);
           try {
-            const document = jsonSchema(toStandardJsonSchema(schema), { target });
+            const document = jsonSchema(wrapped, { target });
             documents.push(document);
+            const strictDocument = jsonSchema(wrapped, { target, strict: true });
+            if (JSON.stringify(strictDocument) !== JSON.stringify(document)) strict = { kind: 'throws', message: 'the strict document differs' };
             const ajv = target === 'draft-2020-12' ? new Ajv2020({ strict: false, validateFormats: false }) : new Ajv({ strict: false, validateFormats: false });
             try { ajv.compile(document); } catch (error) { compileErrors.push(error instanceof Error ? error.message : String(error)); }
           } catch (error) {
-            compileErrors.push(error instanceof Error ? error.message : String(error));
+            strict = { kind: 'throws', message: error instanceof Error ? error.message : String(error) };
           }
         }
-        rows.push({ family, id: entry.id, target, built: documents.length === 2, document: documents, strict: { kind: 'same' }, samples: [], compileErrors });
+        rows.push({ family, id: entry.id, target, built: documents.length === 2, document: documents, strict, samples: [], compileErrors });
       }
       continue;
     }
@@ -160,10 +164,12 @@ for (const family of ['zod', 'zod-mini', 'valibot'] as const) {
 const sameObject = zod.string();
 const sameMini = mini.string();
 const sameValibot = string();
+const wrappedMini = toJSONSchema(sameMini);
+const wrappedValibot = toStandardJsonSchema(sameValibot);
 const shared = [
-  { family: 'zod', works: (await run(decode(sameObject)('x'), {})).kind === 'ok' && jsonSchema(sameObject).$schema.length > 0 },
-  { family: 'zod-mini', works: (await run(decode(toJSONSchema(sameMini))('x'), {})).kind === 'ok' && jsonSchema(toJSONSchema(sameMini)).$schema.length > 0 },
-  { family: 'valibot', works: (await run(decode(toStandardJsonSchema(sameValibot))('x'), {})).kind === 'ok' && jsonSchema(toStandardJsonSchema(sameValibot)).$schema.length > 0 },
+  { family: 'zod', works: (await run(decode(sameObject)('x'), {})).kind === 'ok', document: jsonSchema(sameObject) },
+  { family: 'zod-mini', works: (await run(decode(wrappedMini)('x'), {})).kind === 'ok', document: jsonSchema(wrappedMini) },
+  { family: 'valibot', works: (await run(decode(wrappedValibot)('x'), {})).kind === 'ok', document: jsonSchema(wrappedValibot) },
 ];
 const bareErrors = [sameMini, sameValibot].map((schema) => {
   try {
