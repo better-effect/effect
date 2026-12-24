@@ -80,6 +80,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The `since` of a comments read steps down to 5 minutes, so that the same arguments come back. The adapter drops the rows that are older than the asked time, so the caller gets the same rows as before.
 - A write keeps the kept entries. The next read still sends `If-None-Match`, and the server answers 200 with the new body when the write changed it. So a label write does not cost a full read of the comments. A write is never kept. A failed read drops its entry.
 - A rate limit answer with `X-RateLimit-Remaining: 0` names the reset itself, so the pause needs no read of `rate_limit`.
+- The adapter gives back the body of an answer asked with `--include`, but it keeps the wait of its head (`retryAfterOf` in `ze-factory/adapters/tracker-github/src/gh-answer.ts`). A `Retry-After` of a positive whole number of seconds sets the wait of the failure, for a REST read and for a GraphQL call. So a secondary rate limit with `Retry-After: 120` waits 120 seconds, not the default 60. With no `Retry-After`, an exhausted budget waits until the `X-RateLimit-Reset` of the head.
 
 ## Tracker budget: shared reads of a tick
 
