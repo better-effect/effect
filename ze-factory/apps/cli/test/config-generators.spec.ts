@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from '@rstest/core';
-import { generatorRunsOf } from '@better-effect/zf-model';
+import { generatorRunsForTasks, generatorRunsOf } from '@better-effect/zf-model';
 import { sampleConfig } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
 
@@ -13,7 +13,7 @@ function decoded(patch: Record<string, unknown>) {
 
 describe('the generators key of the config: unit tests generated from this BDD description: Given a config with or without the key generators, When the config is decoded, Then a good list is kept and an empty list turns the step off (CGN-01), a config with no key has no generators (CGN-02), the repository config writes the API report of a changed package and the oxlint config (CGN-03), and a key that is no list, a bad pattern, an absolute output and an empty command are refused by their place in the list (CGN-04)', () => {
   it('[CGN-01] a good list is kept as it is, and an empty list stays empty (valid)', () => {
-    for (const generators of [[GOOD], []]) {
+    for (const generators of [[GOOD], [{ ...GOOD, repairs: '^a:b$' }], []]) {
       const found = decoded({ generators });
       expect(found.kind === 'ok' ? found.value.generators : undefined).toStrictEqual(generators);
     }
@@ -32,6 +32,9 @@ describe('the generators key of the config: unit tests generated from this BDD d
       'pnpm nx run kernel:api-report-write',
       'pnpm run gen:lint-config',
     ]);
+    expect(
+      generatorRunsForTasks(generators, ['cli:api-report', 'cli:lint']).map((run) => run.writes),
+    ).toStrictEqual(['packages/cli/etc/cli.api.md']);
   });
 
   it('[CGN-04] a wrong list and each wrong entry are refused and named (invalid)', () => {
@@ -40,6 +43,7 @@ describe('the generators key of the config: unit tests generated from this BDD d
       [[GOOD, { ...GOOD, when: '(' }], 'generators.1'],
       [[{ ...GOOD, writes: '/etc/x' }], 'generators.0'],
       [[{ ...GOOD, command: [] }], 'generators.0'],
+      [[{ ...GOOD, repairs: '(' }], 'generators.0'],
       [[3], 'generators.0'],
     ];
     for (const [generators, name] of bad) {

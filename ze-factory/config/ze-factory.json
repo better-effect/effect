@@ -116,6 +116,7 @@
   "generators": [
     {
       "when": "^packages/([a-z][a-z-]*)/src/",
+      "repairs": "^([a-z][a-z-]*):api-report$",
       "writes": "packages/$1/etc/$1.api.md",
       "command": ["pnpm", "nx", "run", "$1:api-report-write"]
     },

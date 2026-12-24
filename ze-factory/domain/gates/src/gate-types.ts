@@ -63,6 +63,7 @@ export type GateResult =
       readonly kind: 'follow-up';
       readonly gate: GateName;
       readonly findings: readonly GateFinding[];
+      readonly tasks?: readonly string[];
     }
   | { readonly kind: 'failed'; readonly cause: string };
 export type Step =

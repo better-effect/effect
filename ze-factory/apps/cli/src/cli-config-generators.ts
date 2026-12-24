@@ -19,9 +19,10 @@ function isCommand(value: unknown): value is readonly string[] {
 
 function generatorOf(value: unknown): GeneratorConfig | undefined {
   if (!isRecord(value)) return undefined;
-  const { when, writes, command } = value;
+  const { when, repairs, writes, command } = value;
+  if (repairs !== undefined && !isPattern(repairs)) return undefined;
   return isPattern(when) && isInsidePath(writes) && isCommand(command)
-    ? { when, writes, command }
+    ? { when, writes, command, ...(repairs === undefined ? {} : { repairs }) }
     : undefined;
 }
 

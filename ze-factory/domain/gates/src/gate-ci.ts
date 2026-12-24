@@ -4,11 +4,14 @@ import { API_REPORT_COMMAND, RED_REPOSITORY_COMMAND } from './gate-ci-names.ts';
 import type { CiGateName } from './gate-ci-names.ts';
 import { faultOf, nxFailedIn, verdictLess } from './gate-fault.ts';
 import { failedTasksOf, uncolored } from './gate-parse.ts';
+import { findingOf } from './gate-findings.ts';
 import { followUp, runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
 import { taskTextOf } from './gate-task-lines.ts';
 import type { Step } from './gate-types.ts';
 
+export const API_REPORT_EXIT =
+  'The director writes the report files again itself: run no generator and edit no report by hand. Fix the source that the finding names, for example a public export with no doc block, and send the change again. When the source is right, send `change` with no edited file, and the director writes the reports.';
 const LINT_TASK = 'tools:changed-lint';
 const FINDING: Readonly<RegExp> = Object.freeze(/^(\S+?):\d+:\d+ \S/u);
 const LINT_SUMMARY: Readonly<RegExp> = Object.freeze(/^changed-lint: \d+ files, (\d+) findings$/u);
@@ -38,7 +41,14 @@ export function apiReport(g: Gate): Op<Step> {
     const found = failureOf('api-report', ran);
     if ('kind' in found) return found;
     const tasks = found.tasks.map((task) => taskTextOf(found.text, task));
-    return followUp('api-report', `the API report check failed: ${tasks.join('; ')}`, [ran.log]);
+    return {
+      kind: 'follow-up',
+      gate: 'api-report',
+      findings: [
+        findingOf(`the API report check failed: ${tasks.join('; ')}`, [ran.log], API_REPORT_EXIT),
+      ],
+      tasks: found.tasks,
+    };
   });
 }
 

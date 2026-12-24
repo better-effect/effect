@@ -4,7 +4,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GATE_REMOTE_UNREACHABLE, STOP_CAUSE, withGates, withWait } from '@better-effect/zf-model';
 import type { OrderInput, StateError } from '@better-effect/zf-model';
-import { endingOf, patchRun, roundOrFail, timed } from './finish-common.ts';
+import { reportsWritten } from './finish-gate-reports.ts';
+import { endingOf, heldOf, patchRun, roundOrFail, timed } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { gateInputOf, gateStateOf, pullOf } from './finish-gate-input.ts';
 import { dirtyHandoff } from './finish-clean.ts';
@@ -222,36 +223,78 @@ function gatesLeftOutLogged(a: ActInput, held: Held, state: 'red' | 'green'): vo
   }
 }
 
-const codeGates: Stage = (a, held) =>
-  op<{ errors: StateError }>('finish-gates')(async (ctx) => {
-    const state = gateStateOf(a.order.state);
-    const local = a.result.change !== undefined;
-    if (state === undefined || gatesSkipped(a, held)) return GO;
-    const refused = defectOf(a, held);
-    if (refused !== undefined) return refused;
-    gatesLeftOutLogged(a, held, state);
-    const pull = await ctx.use(pullOf(a.d, held));
-    const runner = await ctx.use(a.d.gating.runner());
-    const tally: Tally = { waitedMs: 0 };
-    const startedAt = a.d.clock.now();
-    const outcome = await ctx.use(
-      runGates(
-        gateDepsOf(a, held, { runner, tally }),
-        gateInputOf(a.d, a.result, held, state, pull, a.order.facts.frozenSha),
-      ),
-    );
-    await ctx.use(gatesTimed(a, held, { startedAt, tally, outcome }));
-    if (local) {
+interface Gated {
+  readonly a: ActInput;
+  readonly held: Held;
+  readonly outcome: GateResult;
+  readonly committed: boolean;
+}
+
+function gatedTwice(
+  a: ActInput,
+  held: Held,
+  once: (held: Held) => Op<GateResult, StateError>,
+): Op<Gated | Step, StateError> {
+  return op<{ errors: StateError }>('gated-twice')(async (ctx) => {
+    const first = await ctx.use(once(held));
+    const reports = await ctx.use(reportsWritten(a, held, first));
+    if (reports.kind === 'ended') return reports.step;
+    const noted = { ...a, notes: [...new Set([...(a.notes ?? []), ...reports.notes])] };
+    if (reports.kind === 'kept') return { a: noted, held, outcome: first, committed: false };
+    const now = heldOf(a.d, held.slot.slot) ?? held;
+    return { a: noted, held: now, outcome: await ctx.use(once(now)), committed: true };
+  });
+}
+
+function gatedStep(gated: Gated): Op<Step, StateError> {
+  return op<{ errors: StateError }>('gated-step')(async (ctx) => {
+    const { a, held, outcome, committed } = gated;
+    if (committed || a.result.change !== undefined) {
       const verified = await ctx.use(localVerdict(a, held, outcome));
       if (verified !== undefined) return verified;
     }
-    if (outcome.kind === 'pass') {
-      return { kind: 'go', extra: outcome.notes, push: { kind: 'gated', sha: outcome.head } };
+    switch (outcome.kind) {
+      case 'pass':
+        return {
+          kind: 'go',
+          extra: outcome.notes,
+          push: { kind: 'gated', sha: outcome.head },
+        };
+      case 'nothing-to-push':
+        return { kind: 'go', push: { kind: 'nothing-to-push' } };
+      case 'follow-up':
+        return ctx.use(gateFollow(a, held, outcome));
+      case 'failed':
+        return failedEnding(outcome.cause);
+      default:
+        return outcome satisfies never;
     }
-    if (outcome.kind === 'nothing-to-push')
-      return { kind: 'go', push: { kind: 'nothing-to-push' } };
-    if (outcome.kind === 'follow-up') return ctx.use(gateFollow(a, held, outcome));
-    return failedEnding(outcome.cause);
+  });
+}
+
+const codeGates: Stage = (given, start) =>
+  op<{ errors: StateError }>('finish-gates')(async (ctx) => {
+    const state = gateStateOf(given.order.state);
+    if (state === undefined || gatesSkipped(given, start)) return GO;
+    const refused = defectOf(given, start);
+    if (refused !== undefined) return refused;
+    gatesLeftOutLogged(given, start, state);
+    const pull = await ctx.use(pullOf(given.d, start));
+    const runner = await ctx.use(given.d.gating.runner());
+    const tally: Tally = { waitedMs: 0 };
+    const startedAt = given.d.clock.now();
+    const gated = await ctx.use(
+      gatedTwice(given, start, (now) =>
+        runGates(
+          gateDepsOf(given, now, { runner, tally }),
+          gateInputOf(given.d, given.result, now, state, pull, given.order.facts.frozenSha),
+        ),
+      ),
+    );
+    if ('kind' in gated) return gated;
+    const { a, held, outcome } = gated;
+    await ctx.use(gatesTimed(a, held, { startedAt, tally, outcome }));
+    return ctx.use(gatedStep(gated));
   });
 
 const planGates: Stage = (a, held) =>

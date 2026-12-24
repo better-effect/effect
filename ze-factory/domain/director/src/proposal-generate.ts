@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { attempt, generatorRunsOf } from '@better-effect/zf-model';
+import { attempt, generatorRunsForTasks, generatorRunsOf } from '@better-effect/zf-model';
 import type { GeneratorRun } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import { prepareEnv } from '@better-effect/zf-worktrees';
@@ -60,10 +60,19 @@ function generated(
   });
 }
 
-function runsOf(a: ActInput, input: UpkeepInput): Op<readonly GeneratorRun[]> {
+export interface GenerateInput extends UpkeepInput {
+  readonly failedTasks?: readonly string[];
+}
+
+function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> {
   return op('generator-runs')(async (inner) => {
     const runs: GeneratorRun[] = [];
-    for (const run of generatorRunsOf(a.d.generators ?? [], input.files)) {
+    const generators = a.d.generators ?? [];
+    const wanted = [
+      ...generatorRunsOf(generators, input.files),
+      ...generatorRunsForTasks(generators, input.failedTasks ?? []),
+    ];
+    for (const run of wanted) {
       if (await inner.use(a.d.exists(`${input.path}/${run.writes}`))) runs.push(run);
     }
     return runs;
@@ -95,7 +104,21 @@ function settledOutput(a: ActInput, input: OneRun): Op<Settled> {
   });
 }
 
-export function regenerated(a: ActInput, held: Held, input: UpkeepInput): Op<Regenerated> {
+const BRANCH_RANGE = 'origin/main...HEAD';
+
+export function changedOnBranch(
+  a: ActInput,
+  path: string,
+  files: readonly string[],
+): Op<readonly string[]> {
+  return op('changed-on-branch')(async (inner) => {
+    const found = await inner.use(attempt(a.d.git.diff(path, BRANCH_RANGE, true)));
+    const committed = found.kind === 'ok' ? found.value.split('\n') : [];
+    return [...new Set([...files, ...committed.filter((file) => file !== '')])];
+  });
+}
+
+export function regenerated(a: ActInput, held: Held, input: GenerateInput): Op<Regenerated> {
   return op('regenerated')(async (inner) => {
     const { d } = a;
     const { path } = input;

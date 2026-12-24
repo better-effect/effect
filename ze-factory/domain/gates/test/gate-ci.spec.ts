@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { API_REPORT_COMMAND, RED_REPOSITORY_COMMAND } from '../src/gate-ci-names.ts';
+import { API_REPORT_EXIT } from '../src/gate-ci.ts';
 import { gatesFor, gatesLeftOut } from '../src/gate-parse.ts';
 import { gate, gateNamesOf, logsOf, whyOf } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
@@ -71,7 +72,12 @@ describe('gates of the CI jobs: unit tests generated from this BDD description: 
         'warning: old.d.ts:2: Missing documentation for "Old"\nscope.d.ts:2: Missing documentation for "ScopeOptions"',
     });
     const { result } = await gate({ input: GREEN, rules: failing(API_REPORT_COMMAND, stdout) });
-    expect(result).toMatchObject({ kind: 'follow-up', gate: 'api-report' });
+    expect(result).toMatchObject({
+      kind: 'follow-up',
+      gate: 'api-report',
+      tasks: ['kernel:api-report'],
+      findings: [{ exit: API_REPORT_EXIT }],
+    });
     expect(whyOf(result)).toContain('kernel:api-report');
     expect(whyOf(result)).toContain('"ScopeOptions"');
     expect(whyOf(result)).not.toContain('"Old"');

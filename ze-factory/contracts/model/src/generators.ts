@@ -2,6 +2,7 @@ import type { Command } from './model.ts';
 
 export interface GeneratorConfig {
   readonly when: string;
+  readonly repairs?: string;
   readonly writes: string;
   readonly command: Command;
 }
@@ -32,4 +33,14 @@ export function generatorRunsOf(
     }
   }
   return [...runs.values()];
+}
+
+export function generatorRunsForTasks(
+  generators: readonly GeneratorConfig[],
+  tasks: readonly string[],
+): readonly GeneratorRun[] {
+  const repairing = generators.flatMap((generator) =>
+    generator.repairs === undefined ? [] : [{ ...generator, when: generator.repairs }],
+  );
+  return generatorRunsOf(repairing, tasks);
 }
