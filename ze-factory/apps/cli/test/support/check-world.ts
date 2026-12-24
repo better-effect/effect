@@ -27,7 +27,7 @@ export const POLICY_TEXT = [
   '',
   '- The plan model: `claude-opus-5-5`.',
   '- The author model of RED and GREEN: `claude-sonnet-5-5`.',
-  '- The review model: `gpt-6-luna`, with reasoning effort `high`. Every GPT session runs it. Never start or wake another GPT model.',
+  '- The review model: `gpt-6-luna`, with reasoning effort `high`. It is the default GPT model. A person may choose another model that the harness lists for a line in the questions of the start. A model does not start or wake another GPT model by itself.',
   '- Every model may take every state. No model has a tier.',
   '- The fallback reviewers are Grok and DeepSeek.',
   '- A plan that an OpenAI model wrote goes to a Claude plan reviewer.',
