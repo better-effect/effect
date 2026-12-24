@@ -8,7 +8,7 @@ import { returnedClassCallees } from '../kit/classify-returns.ts';
 import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { isNamedErrorCall, taggedHeritage } from '../kit/failure-tag.ts';
+import { isDeadlockName, isNamedErrorCall, taggedHeritage } from '../kit/failure-tag.ts';
 import { isImportedCallee } from '../kit/imports.ts';
 import { bindingOf, localBindingOf, membersOf, nodeKey, unwrapped } from '../kit/local-binding.ts';
 
@@ -29,7 +29,7 @@ interface ImportNames {
   namespaces: ReadonlyMap<string, string>;
 }
 
-type Decision = 'declared' | 'undeclared';
+type Flag = 'transient' | 'lasting' | 'undeclared';
 
 function isClass(node: NodeRecord): boolean {
   return node['type'] === 'ClassDeclaration' || node['type'] === 'ClassExpression';
@@ -52,9 +52,10 @@ function targetOf(context: Context, callee: unknown): Target | undefined {
   return name === undefined || !isRecord(id) || !isSubject ? undefined : { name, at: id, subject };
 }
 
-function booleanLiteral(node: unknown): boolean {
+function literalFlag(node: unknown): Flag | undefined {
   const value = unwrapped(node);
-  return value?.['type'] === 'Literal' && typeof value['value'] === 'boolean';
+  if (value?.['type'] !== 'Literal' || typeof value['value'] !== 'boolean') return undefined;
+  return value['value'] ? 'transient' : 'lasting';
 }
 
 function keyTextOf(member: NodeRecord): string | undefined {
@@ -70,20 +71,25 @@ function emitsNothing(member: NodeRecord): boolean {
   );
 }
 
-function decisionOf(member: NodeRecord): Decision | undefined {
+function decisionOf(member: NodeRecord): Flag | undefined {
   if (member['static'] === true || emitsNothing(member)) return undefined;
   if (keyTextOf(member) !== FLAG) return undefined;
   if (member['type'] === 'MethodDefinition') return 'undeclared';
   if (member['type'] !== 'PropertyDefinition') return undefined;
-  return booleanLiteral(member['value']) ? 'declared' : 'undeclared';
+  return literalFlag(member['value']) ?? 'undeclared';
 }
 
-function ownDecision(cls: NodeRecord): Decision | undefined {
+function ownDecision(cls: NodeRecord): Flag | undefined {
   for (const member of membersOf(cls['body'])) {
     const decision = decisionOf(member);
     if (decision !== undefined) return decision;
   }
   return undefined;
+}
+
+function messageKeyOf(flag: Flag | undefined, name: string): string | undefined {
+  if (flag === 'undeclared') return 'transientUndeclared';
+  return flag === 'transient' && isDeadlockName(name) ? 'transientDeadlock' : undefined;
 }
 
 function createTransientFlag(context: Context) {
@@ -105,36 +111,37 @@ function createTransientFlag(context: Context) {
     return isFactory && isCoreCallee(factory);
   }
 
-  function lacksFromBase(cls: NodeRecord, seen: Set<string>): boolean {
+  function flagFromBase(cls: NodeRecord, seen: Set<string>): Flag | undefined {
     const base = unwrapped(cls['superClass']);
-    if (base === undefined) return true;
+    if (base === undefined) return 'undeclared';
     if (base['type'] === 'CallExpression') {
-      return isCoreCallee(taggedHeritage(cls, state.names, state.namespaces));
+      const heritage = taggedHeritage(cls, state.names, state.namespaces);
+      return isCoreCallee(heritage) ? 'undeclared' : undefined;
     }
-    if (base['type'] !== 'Identifier') return false;
+    if (base['type'] !== 'Identifier') return undefined;
     const binding = bindingOf(context, base);
-    if (binding.kind === 'unbound') return true;
-    return binding.kind === 'local' && lacksFlag(binding.value, seen);
+    if (binding.kind === 'unbound') return 'undeclared';
+    return binding.kind === 'local' ? flagOf(binding.value, seen) : undefined;
   }
 
-  function lacksFlag(subject: NodeRecord, seen: Set<string>): boolean {
-    if (!isClass(subject)) return subject['type'] === 'CallExpression' && isCoreNamedError(subject);
+  function flagOf(subject: NodeRecord, seen: Set<string>): Flag | undefined {
+    if (!isClass(subject)) {
+      const isFactory = subject['type'] === 'CallExpression' && isCoreNamedError(subject);
+      return isFactory ? 'undeclared' : undefined;
+    }
     const key = nodeKey(subject);
-    if (seen.has(key)) return false;
+    if (seen.has(key)) return undefined;
     seen.add(key);
-    const own = ownDecision(subject);
-    return own === undefined ? lacksFromBase(subject, seen) : own === 'undeclared';
+    return ownDecision(subject) ?? flagFromBase(subject, seen);
   }
 
   function reportTarget(target: Target): void {
     const key = nodeKey(target.at);
-    if (reported.has(key) || !lacksFlag(target.subject, new Set())) return;
+    if (reported.has(key)) return;
+    const messageId = messageKeyOf(flagOf(target.subject, new Set()), target.name);
+    if (messageId === undefined) return;
     reported.add(key);
-    context.report({
-      node: asNode(target.at),
-      messageId: 'transientUndeclared',
-      data: { name: target.name },
-    });
+    context.report({ node: asNode(target.at), messageId, data: { name: target.name } });
   }
 
   return {
@@ -162,7 +169,8 @@ export const transientFlagRule: YagniRule = Object.freeze(
       type: 'problem',
       schema: [],
       docs: {
-        description: 'Report an airlock classify class that does not declare transient.',
+        description:
+          'Report an airlock classify class that does not declare transient, and a deadlock or serialization class that declares transient = true.',
       },
       messages: messagesOf(RULE_NAME),
     },

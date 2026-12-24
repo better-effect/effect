@@ -131,7 +131,11 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
         event: 'heavy-queued',
         detail: { kind: 'gate', label: 'preflight', issue: 7, ahead: 0 },
       },
-      { slot: 'one', event: 'heavy-started', detail: { waitMs: 0, lane: 0 } },
+      {
+        slot: 'one',
+        event: 'heavy-started',
+        detail: { waitMs: 0, lane: 0, kind: 'gate', label: 'preflight', passed: 0 },
+      },
       {
         slot: 'one',
         event: 'heavy-ended',
@@ -279,6 +283,21 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     });
   });
 
+  it('[HVQ-118] a waiting job stands back for one poll only, although jobs on the other lanes end again and again in that time (exceptional)', async () => {
+    const rig = rigOf(3);
+    const others = [1000, 1400, 1800].map(async (ms, at) =>
+      run(rig.queue.run(request(`s${String(at)}`), NEVER, rig.sleeping(ms, 'a'))),
+    );
+    await rig.clock.advance(0);
+    const waiting = run(rig.queue.run(request('s0'), NEVER, rig.sleeping(1, 'b')));
+    await rig.clock.advance(3000);
+    expect(await waiting).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'ran', value: 'b', waitMs: 1800, runMs: 1 },
+    });
+    await Promise.all(others);
+  });
+
   it('[HVQ-11B] a queue of width 2 starts two jobs on two lanes at once and holds the third until one ends (valid)', async () => {
     const rig = rigOf(2);
     const first = run(rig.queue.run(request('one'), NEVER, rig.sleeping(1000, 'a')));
@@ -330,7 +349,7 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     expect(log.events.at(1)).toStrictEqual({
       slot: 'one',
       event: 'heavy-started',
-      detail: { waitMs: 0, lane: -1 },
+      detail: { waitMs: 0, lane: -1, kind: 'gate', label: 'pnpm preflight', passed: 0 },
     });
   });
 
@@ -429,7 +448,11 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
         event: 'heavy-queued',
         detail: { kind: 'prepare', label: 'two-install', issue: 7, ahead: 0 },
       },
-      { slot: 'two', event: 'heavy-started', detail: { waitMs: 0, lane: 0 } },
+      {
+        slot: 'two',
+        event: 'heavy-started',
+        detail: { waitMs: 0, lane: 0, kind: 'prepare', label: 'two-install', passed: 0 },
+      },
       {
         slot: 'two',
         event: 'heavy-ended',

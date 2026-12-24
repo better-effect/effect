@@ -22,6 +22,7 @@ const PICK_SUITES: readonly string[] = [
   'pick-board-speed',
   'pick-cache',
   'pick-categories',
+  'pick-checks',
   'pick-decisions',
   'pick-details-fresh',
   'pick-gh',
