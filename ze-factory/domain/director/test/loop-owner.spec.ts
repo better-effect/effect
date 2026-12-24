@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import type { BeatEnd, BeatHandle } from '@better-effect/zf-claims';
-import { isDirectorSideCause } from '@better-effect/zf-model';
+import { run } from '@better-effect/kernel';
+import { RUN_FILES, isDirectorSideCause } from '@better-effect/zf-model';
 import type { SlotRecord } from '@better-effect/zf-model';
 import { sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import type { FinishRequest, Steps } from '../src/steps.ts';
@@ -46,7 +47,7 @@ function beatLog(): BeatLog {
 
 const GIVE_UP: BeatEnd = { kind: 'ownership-unknown', why: 'ownership-unknown: unrecognized' };
 
-describe('loop owner: unit tests generated from this BDD description: Given a run in claimed, ordered, launched or running that has no beat, When its slot task starts, Then the loop starts a beat whose first read decides, and a beat that gives up (a class that is not outage or rate-limited) ends the run as failed with a director-side cause', () => {
+describe('loop owner: unit tests generated from this BDD description: Given a run in claimed, ordered, launched or running that has no beat, When its slot task starts, Then the loop starts a beat whose first read decides, and a beat that gives up (a class that is not outage or rate-limited) ends the run as failed with a director-side cause; When the run already wrote its result.json, Then the loop goes to the finish from the result and does not end the run as failed', () => {
   it('[ADLP-28] a run that recovery left with unread markers gets a beat at its first task, and its first read decides before the order is sent (exceptional)', async () => {
     const log = beatLog();
     const state = sampleState({ slots: [slotAt('ordered')] });
@@ -157,6 +158,35 @@ describe('loop owner: unit tests generated from this BDD description: Given a ru
       'ownership-unknown: unrecognized',
     ]);
     expect(sends).toBe(0);
+    parts.signals.send('SIGINT');
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADLP-31B] [regression] a beat that gives up on a running run with a written result.json goes to finish from the result, and the run is not ended failed (exceptional)', async () => {
+    const log = beatLog();
+    const requests: FinishRequest[] = [];
+    const parts = build(
+      {
+        ...log.steps,
+        finishRun: (request) => {
+          requests.push(request);
+          return done({ kind: 'wait' as const, why: 'ownership-unknown: unrecognized' });
+        },
+      },
+      sampleState({ slots: [slotAt('running')] }),
+    );
+    await run(parts.files.runs.write(sampleRun().runDir, RUN_FILES.result, '{}'));
+    const driven = drive(parts);
+    expect(await driven.until(() => log.ends.length >= 1)).toBe(true);
+    log.ends[0]?.(GIVE_UP);
+    expect(await driven.until(() => requests.length > 0)).toBe(true);
+    expect(requests[0]).toMatchObject({ slot: 'mbp-worker-1', from: 'result' });
+    expect(requests[0]?.outcome).toBeUndefined();
+    expect(requests[0]?.cause).toBeUndefined();
+    expect(parts.log.events.find((event) => event.event === 'result-kept')).toMatchObject({
+      detail: { cause: 'ownership-unknown: unrecognized' },
+    });
     parts.signals.send('SIGINT');
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);

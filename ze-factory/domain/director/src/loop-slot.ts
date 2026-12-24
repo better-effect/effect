@@ -181,13 +181,41 @@ function endedEarly(
     return finishSlot(context, memory, slot, { from: 'release', outcome: 'ownership-lost' });
   }
   if (current.run !== null && end?.kind === 'ownership-unknown') {
-    return finishSlot(context, memory, slot, {
-      from: 'release',
-      outcome: 'failed',
-      cause: end.why,
-    });
+    return gaveUp(context, memory, current, { run: current.run, why: end.why });
   }
   return undefined;
+}
+
+const RESULT_PHASES: readonly string[] = Object.freeze(['running', 'finishing']);
+
+function gaveUp(
+  context: LoopContext,
+  memory: LoopMemory,
+  current: SlotRecord,
+  given: { readonly run: RunRecord; readonly why: string },
+): Step {
+  return op<{ errors: StateError }>('slot-beat-gave-up')(async (task) => {
+    const { run, why } = given;
+    const open = run.outcome === null && RESULT_PHASES.includes(current.phase);
+    const written =
+      open && (await task.use(context.deps.files.runs.exists(run.runDir, RUN_FILES.result)));
+    if (written) {
+      context.deps.log.event({
+        slot: current.slot,
+        runId: run.runId,
+        event: 'result-kept',
+        detail: { cause: why },
+      });
+    }
+    await task.use(
+      finishSlot(
+        context,
+        memory,
+        current.slot,
+        written ? { from: 'result' } : { from: 'release', outcome: 'failed', cause: why },
+      ),
+    );
+  });
 }
 
 const BEAT_PHASES: readonly string[] = Object.freeze(['claimed', 'ordered', 'launched', 'running']);
