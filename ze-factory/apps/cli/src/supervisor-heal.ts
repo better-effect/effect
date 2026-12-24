@@ -203,7 +203,8 @@ export function healer(input: HealInput): (info: BeforeStart) => Op<void> {
     op('supervisor-heal')(async (ctx) => {
       const target = await ctx.use(input.open());
       if (target === undefined) return;
-      if (info.last !== undefined && info.last.code !== EXIT.resume) {
+      const resumed = info.last?.code === EXIT.resume;
+      if (info.last !== undefined && (!resumed || info.last.livedMs >= limits.goodMs)) {
         account(state, info.last, limits);
         if (info.last.livedMs < limits.fastMs) await ctx.use(mendOf(input, target, state));
       }

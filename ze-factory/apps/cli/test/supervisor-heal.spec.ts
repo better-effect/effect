@@ -120,6 +120,17 @@ describe('supervisor heal: unit tests generated from this BDD description: Given
     expect(world.head).toBe('old');
   });
 
+  it('[ADSU-40] a runner that lived 30 minutes and ended with 76 for a self update leaves a good head, so 3 fast failures of the next code go back to it (valid)', async () => {
+    const world = worldOf('good', 'good');
+    const before = healerOf(world);
+    await beforeAll(before, [undefined]);
+    world.head = 'bad';
+    world.tip = 'bad';
+    await run(before({ restart: 1, last: endOf(40 * MINUTE, 76) }));
+    for (const restart of [2, 3, 4]) await run(before({ restart, last: endOf(2000) }));
+    expect(world.head).toBe('good');
+  });
+
   it('[AD-HEAL-03] a dirty clone is neither fetched nor moved, and an event says why (invalid)', async () => {
     const world = worldOf('aaa', 'bbb');
     world.dirty = true;
