@@ -112,6 +112,8 @@ export { DEFAULT_DETACHED_JOBS } from './detached-jobs-config.ts';
 export type { DetachedJobsConfig } from './detached-jobs-config.ts';
 export { DEFAULT_CLAIM_WALK } from './claim-walk-config.ts';
 export type { ClaimWalkConfig } from './claim-walk-config.ts';
+export { DEFAULT_GATE_REUSE, GATE_REUSE_KEYS, GATE_REUSE_UNITS } from './gate-reuse-config.ts';
+export type { GateReuseConfig, GateReuseKey } from './gate-reuse-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {

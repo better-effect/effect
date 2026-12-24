@@ -7,6 +7,8 @@ import { ranOf } from '@better-effect/zf-ports';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import type { Held } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
+import { isOutput, knownRun, madeRun, treeSeen } from './generate-memory.ts';
+import type { SeenTree } from './generate-memory.ts';
 import { changedBy, passed, printedLines } from './proposal-upkeep.ts';
 import type { UpkeepInput } from './proposal-upkeep.ts';
 
@@ -20,14 +22,15 @@ export type Regenerated =
     }
   | { readonly kind: 'failed' };
 
+interface OneResult {
+  readonly note: string | undefined;
+  readonly settled: boolean;
+}
+
+const MAX_EXIT = 127;
 const FAILED: { readonly kind: 'failed' } = Object.freeze({ kind: 'failed' });
 
-function generated(
-  a: ActInput,
-  held: Held,
-  path: string,
-  run: GeneratorRun,
-): Op<string | undefined> {
+function generated(a: ActInput, held: Held, path: string, run: GeneratorRun): Op<OneResult> {
   return op('generate-one')(async (inner) => {
     const { d } = a;
     const { slot } = held.slot;
@@ -48,7 +51,7 @@ function generated(
         }),
       ),
     );
-    if (passed(ran)) return undefined;
+    if (passed(ran)) return { note: undefined, settled: true };
     const why = printedLines(ran);
     d.log.event({
       slot,
@@ -56,12 +59,17 @@ function generated(
       event: 'generate-failed',
       detail: { command: run.command.join(' '), why },
     });
-    return `The director ran \`${run.command.join(' ')}\` and it failed, so it did not write ${run.writes} again. It printed: ${why}`;
+    const { code } = ran.kind === 'ran' ? ran.output : { code: undefined };
+    return {
+      note: `The director ran \`${run.command.join(' ')}\` and it failed, so it did not write ${run.writes} again. It printed: ${why}`,
+      settled: code !== undefined && code > 0 && code <= MAX_EXIT,
+    };
   });
 }
 
 export interface GenerateInput extends UpkeepInput {
   readonly failedTasks?: readonly string[];
+  readonly fresh?: boolean;
 }
 
 function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> {
@@ -91,10 +99,6 @@ interface OneRun {
   readonly writes: string;
   readonly before: readonly string[];
   readonly ok: boolean;
-}
-
-function isOutput(writes: string, file: string): boolean {
-  return writes.endsWith('/') ? file.startsWith(writes) : file === writes;
 }
 
 function broughtBack(
@@ -128,6 +132,55 @@ function settledOutput(a: ActInput, input: OneRun): Op<Settled> {
   });
 }
 
+interface Known {
+  readonly note: string | undefined;
+}
+
+interface Place {
+  readonly path: string;
+  readonly run: GeneratorRun;
+  readonly later: readonly string[];
+}
+
+function knownNote(
+  a: ActInput,
+  held: Held,
+  place: Place,
+  tree: SeenTree | undefined,
+): Known | undefined {
+  const memory = a.d.gating.generated;
+  const { runId: runID } = held.run;
+  const { run } = place;
+  if (memory === undefined || tree === undefined) return undefined;
+  const known = knownRun(memory, { runID, run, tree });
+  if (known === undefined) return undefined;
+  a.d.log.event({
+    slot: held.slot.slot,
+    runId: runID,
+    event: 'generate-reused',
+    detail: { command: known.command, failed: known.note !== undefined },
+  });
+  return { note: known.note };
+}
+
+function rememberRun(
+  a: ActInput,
+  held: Held,
+  place: Place,
+  input: { readonly before: SeenTree | undefined; readonly note: string | undefined },
+): Op<void> {
+  return op('generate-remember')(async (inner) => {
+    const memory = a.d.gating.generated;
+    const { before, note } = input;
+    if (memory === undefined || before === undefined) return;
+    const after = await inner.use(treeSeen(a, place.path));
+    if (after === undefined) return;
+    const { run, later } = place;
+    const made = madeRun({ runID: held.run.runId, run, later, before, after, note });
+    if (made !== undefined) memory.save(made);
+  });
+}
+
 const BRANCH_RANGE = 'origin/main...HEAD';
 
 export function changedOnBranch(
@@ -142,26 +195,51 @@ export function changedOnBranch(
   });
 }
 
+type Outcome =
+  | { readonly kind: 'done'; readonly written: readonly string[]; readonly note?: string }
+  | { readonly kind: 'failed' };
+
+function noted(written: readonly string[], note: string | undefined): Outcome {
+  return { kind: 'done', written, ...(note === undefined ? {} : { note }) };
+}
+
+function madeOnce(
+  a: ActInput,
+  held: Held,
+  place: Place,
+  input: { readonly before: readonly string[]; readonly fresh: boolean },
+): Op<Outcome> {
+  return op('generated-once')(async (inner) => {
+    const { path, run } = place;
+    const tree = a.d.gating.generated && (await inner.use(treeSeen(a, path)));
+    const known = input.fresh ? undefined : knownNote(a, held, place, tree);
+    if (known !== undefined) return noted([], known.note);
+    const { note, settled } = await inner.use(generated(a, held, path, run));
+    const one = { path, writes: run.writes, before: input.before, ok: note === undefined };
+    const output = await inner.use(settledOutput(a, one));
+    if (output.kind === 'failed') return FAILED;
+    if (settled) await inner.use(rememberRun(a, held, place, { before: tree, note }));
+    return noted(output.written, note);
+  });
+}
+
 export function regenerated(a: ActInput, held: Held, input: GenerateInput): Op<Regenerated> {
   return op('regenerated')(async (inner) => {
     const { d } = a;
-    const { path } = input;
+    const { path, fresh = false } = input;
     const runs = await inner.use(runsOf(a, input));
     if (runs.length === 0) return { kind: 'done', written: [], notes: [] };
-    const before = await inner.use(attempt(d.git.status(path)));
-    if (before.kind !== 'ok') return FAILED;
+    const status = await inner.use(attempt(d.git.status(path)));
+    if (status.kind !== 'ok') return FAILED;
     const written: string[] = [];
     const notes: string[] = [];
-    for (const run of runs) {
+    for (const [at, run] of runs.entries()) {
       if (d.stopped(held.slot.slot)) break;
-      const note = await inner.use(generated(a, held, path, run));
-      const { writes } = run;
-      const output = await inner.use(
-        settledOutput(a, { path, writes, before: before.value, ok: note === undefined }),
-      );
-      if (output.kind === 'failed') return FAILED;
-      written.push(...output.written);
-      if (note !== undefined) notes.push(note);
+      const place = { path, run, later: runs.slice(at).map((each) => each.writes) };
+      const one = await inner.use(madeOnce(a, held, place, { before: status.value, fresh }));
+      if (one.kind === 'failed') return FAILED;
+      written.push(...one.written);
+      if (one.note !== undefined) notes.push(one.note);
     }
     if (written.length > 0) {
       d.log.event({

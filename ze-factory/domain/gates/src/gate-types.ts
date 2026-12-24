@@ -3,6 +3,7 @@ import type {
   Command,
   DeniedVariables,
   Environment,
+  GateReuseConfig,
   GateFinding,
   GateTimes,
   StateError,
@@ -30,6 +31,7 @@ export interface GateDeps {
   readonly denied: DeniedVariables;
   readonly passes: GatePassStore;
   readonly runner: string | undefined;
+  readonly reuse?: GateReuseConfig;
   readonly now: () => number;
   readonly log: Log;
   readonly mainSides?: (files: readonly string[]) => Op<void, StateError>;

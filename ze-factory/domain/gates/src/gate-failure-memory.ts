@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { baseOf } from './gate-cache.ts';
 import { OUTSIDE_EXIT, findingOf } from './gate-findings.ts';
 import { gatesOf } from './gate-parse.ts';
+import type { PassKey } from './gate-pass.ts';
 import type { Gate } from './gate-run.ts';
 import type { GateResult } from './gate-types.ts';
 
@@ -29,7 +30,12 @@ export function repeatedFailure(g: Gate, head: string): Op<FollowUpStep | undefi
   });
 }
 
-export function rememberFailure(g: Gate, head: string, step: FollowUpStep): Op<void> {
+export function rememberFailure(
+  g: Gate,
+  head: string,
+  step: FollowUpStep,
+  key?: PassKey,
+): Op<void> {
   return op('gate-failure-remember')(async (ctx) => {
     const outside = step.findings.every((found) => found.exit === OUTSIDE_EXIT);
     const base = outside ? undefined : await ctx.use(baseOf(g));
@@ -43,6 +49,8 @@ export function rememberFailure(g: Gate, head: string, step: FollowUpStep): Op<v
         gate: step.gate,
         findings: step.findings,
         at: new Date(g.d.now()).toISOString(),
+        ...(key === undefined ? {} : { key }),
+        ...(step.tasks === undefined ? {} : { tasks: step.tasks }),
       }),
     );
   });

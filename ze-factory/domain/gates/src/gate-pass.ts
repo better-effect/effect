@@ -8,6 +8,7 @@ export interface GatePass {
   readonly gate: GateName;
   readonly config: string;
   readonly head: string;
+  readonly content?: string;
   readonly base: string;
   readonly modules: string;
   readonly runner: string;
@@ -20,6 +21,7 @@ export interface PassKey {
   readonly gate: GateName;
   readonly config: string;
   readonly head: string;
+  readonly content?: string;
   readonly base: string;
   readonly modules: string;
   readonly runner: string;
@@ -82,11 +84,15 @@ export function passConfigOf(gate: GateName, input: PassConfigInput): string | u
   );
 }
 
-function sameKey(pass: GatePass, key: PassKey): boolean {
+function contentOf(key: PassKey): string {
+  return key.content ?? `head:${key.head}`;
+}
+
+export function sameKey(pass: PassKey, key: PassKey): boolean {
   return (
     pass.gate === key.gate &&
     pass.config === key.config &&
-    pass.head === key.head &&
+    contentOf(pass) === contentOf(key) &&
     pass.base === key.base &&
     pass.modules === key.modules &&
     pass.runner === key.runner
@@ -104,6 +110,6 @@ export function withPass(passes: readonly GatePass[], pass: GatePass, now: numbe
   return [...kept, pass].slice(-MAX_PASSES);
 }
 
-export function passedEarlierLine(pass: GatePass): string {
-  return `${pass.gate}: passed earlier at ${isoOf(pass.passedAt)}`;
+export function passedEarlierLine(pass: GatePass, part?: string): string {
+  return `${part ?? pass.gate}: passed earlier at ${isoOf(pass.passedAt)}`;
 }

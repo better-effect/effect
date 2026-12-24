@@ -174,7 +174,7 @@ function generatedOnly(a: ActInput, held: Held, input: EditInput): Op<Step, Stat
   return op<{ errors: StateError }>('edit-generated')(async (inner) => {
     const { path, head, change } = input;
     const sources = await inner.use(changedOnBranch(a, path, []));
-    const made = await inner.use(regenerated(a, held, { path, files: sources }));
+    const made = await inner.use(regenerated(a, held, { path, files: sources, fresh: true }));
     if (made.kind !== 'done') return stop('director-commit-failed');
     const { written, notes } = made;
     if (written.length === 0) {

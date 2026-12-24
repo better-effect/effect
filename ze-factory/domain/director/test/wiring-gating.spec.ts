@@ -170,6 +170,19 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
     expect(await valueOf(gating.passes.read())).toStrictEqual([pass]);
   });
 
+  it('[ADWG-11] the runtime carries the key gateReuse: by content it holds a memory for the generators, and with head, off or no key it holds none (valid)', () => {
+    const { c } = contextOf();
+    expect(gatingOf(c)).toMatchObject({ reuse: { key: 'head', ignores: {} } });
+    expect(gatingOf(c).generated).toBeUndefined();
+    for (const key of ['inputs', 'head', 'off'] as const) {
+      const reuse = { key, ignores: {} };
+      const plan = { ...c.plan, config: { ...c.plan.config, gateReuse: reuse } };
+      const gating = gatingOf({ ...c, plan });
+      expect(gating.reuse).toBe(reuse);
+      expect(gating.generated !== undefined).toBe(key === 'inputs');
+    }
+  });
+
   it('[ADWG-06] a file named gate-passes.json in the runner home is never read and nothing about passes is written (invalid)', async () => {
     const forged = JSON.stringify({ version: 1, passes: [{ gate: 'preflight', head: 'h' }] });
     const { c } = contextOf({

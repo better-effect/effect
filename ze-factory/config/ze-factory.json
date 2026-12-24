@@ -148,6 +148,41 @@
       ]
     }
   ],
+  "gateReuse": {
+    "key": "inputs",
+    "ignores": {
+      "clean-room": [
+        "^(?!(?:packages|tools|ze-factory)/|\\.)",
+        "^\\.changeset/",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
+      ],
+      "vocabulary": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^ze-factory/.+\\.(?:ts|md)$",
+        "^apps/.+\\.(?:ts|astro|md|mdx|css)$",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$",
+        "^packages/[a-z][a-z-]*/test/"
+      ],
+      "lint-types-affected": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
+      ],
+      "red-lint-types": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
+      ],
+      "api-report": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^ze-factory/.+\\.(?:ts|md)$",
+        "^apps/.+\\.(?:ts|astro|md|mdx|css)$",
+        "^packages/[a-z][a-z-]*/test/"
+      ]
+    }
+  },
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },

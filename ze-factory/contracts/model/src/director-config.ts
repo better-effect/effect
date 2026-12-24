@@ -5,6 +5,7 @@ import type { FlowConfig } from './flow-config.ts';
 import type { GithubConfig } from './github-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
+import type { GateReuseConfig } from './gate-reuse-config.ts';
 import type { GeneratorConfig } from './generators.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
@@ -260,6 +261,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly frozenPaths: readonly string[];
   readonly localGates?: LocalGatesConfig;
   readonly generators?: readonly GeneratorConfig[];
+  readonly gateReuse?: GateReuseConfig;
 }
 
 export function gitExtrasOf(

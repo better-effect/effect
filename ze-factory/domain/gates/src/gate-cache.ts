@@ -1,16 +1,21 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model';
+import { DEFAULT_GATE_REUSE, GATE_REUSE_UNITS, attempt } from '@better-effect/zf-model';
+import type { Command, GateReuseConfig } from '@better-effect/zf-model';
 import path from 'node:path';
 import {
   MAIN_TIP_GATES,
   MODULES_FILE,
+  configHashOf,
   foundPass,
   modulesHashOf,
   passConfigOf,
   passedEarlierLine,
+  sameKey,
 } from './gate-pass.ts';
 import type { GatePass, PassKey } from './gate-pass.ts';
+import { findingOf } from './gate-findings.ts';
+import { indexedTree, inputsDigest } from './gate-inputs.ts';
 import type { Gate } from './gate-run.ts';
 import type { GateName } from './gate-parse.ts';
 import type { Step } from './gate-types.ts';
@@ -18,6 +23,17 @@ import type { Step } from './gate-types.ts';
 export interface Cached {
   readonly step: Step;
   readonly note: string | undefined;
+  readonly key?: PassKey;
+  readonly repeated?: true;
+}
+
+interface Unit {
+  readonly gate: GateName;
+  readonly part?: { readonly name: string; readonly command: Command };
+}
+
+function reuseOf(g: Gate): GateReuseConfig {
+  return g.d.reuse ?? DEFAULT_GATE_REUSE;
 }
 
 export function baseOf(g: Gate): Op<string | undefined> {
@@ -39,16 +55,18 @@ function keyBaseOf(g: Gate, name: GateName): Op<string | undefined> {
   });
 }
 
-function configOf(g: Gate, name: GateName): Op<string | undefined> {
+function configOf(g: Gate, unit: Unit): Op<string | undefined> {
   return op('gate-cache-config')(async (ctx) => {
-    if (name !== 'clean-room') return passConfigOf(name, g.i);
+    const { gate, part } = unit;
+    if (part !== undefined) return configHashOf(part.command, { part: part.name });
+    if (gate !== 'clean-room') return passConfigOf(gate, g.i);
     const { mainClone, runID } = g.i;
     const clone = await ctx.use(attempt(g.d.git.head(mainClone)));
     const status = await ctx.use(attempt(g.d.git.status(mainClone)));
     if (clone.kind === 'failed' || status.kind === 'failed' || status.value.length > 0) {
       return undefined;
     }
-    return passConfigOf(name, { ...g.i, cleanRoom: { clone: clone.value, runID } });
+    return passConfigOf(gate, { ...g.i, cleanRoom: { clone: clone.value, runID } });
   });
 }
 
@@ -66,13 +84,42 @@ function headOf(g: Gate): Op<string | undefined> {
   });
 }
 
-function reused(g: Gate, found: GatePass): Cached {
+function contentOf(g: Gate, unit: Unit): Op<{ readonly content?: string } | undefined> {
+  return op('gate-cache-content')(async (ctx) => {
+    const { key, ignores } = reuseOf(g);
+    const name = unit.part?.name ?? unit.gate;
+    if (key !== 'inputs' || !GATE_REUSE_UNITS.includes(name)) return {};
+    const entries = await ctx.use(indexedTree(g.d.git, g.i.worktree));
+    const digest = entries === undefined ? undefined : inputsDigest(entries, ignores[name] ?? []);
+    return digest === undefined ? undefined : { content: `inputs:${digest}` };
+  });
+}
+
+function keyOf(g: Gate, unit: Unit, head: string): Op<PassKey | undefined> {
+  return op('gate-cache-key')(async (ctx) => {
+    const { runner } = g.d;
+    if (runner === undefined || reuseOf(g).key === 'off') return undefined;
+    const config = await ctx.use(configOf(g, unit));
+    if (config === undefined) return undefined;
+    const base = await ctx.use(keyBaseOf(g, unit.gate));
+    if (base === undefined) return undefined;
+    const modules = await ctx.use(modulesOf(g));
+    if (modules === undefined) return undefined;
+    const content = await ctx.use(contentOf(g, unit));
+    if (content === undefined) return undefined;
+    return { gate: unit.gate, config, head, base, modules, runner, ...content };
+  });
+}
+
+function reused(g: Gate, unit: Unit, found: GatePass): Cached {
+  const part = unit.part?.name;
   g.d.log.event({
     slot: g.i.slot,
     event: 'gate-pass-reused',
     detail: {
       issue: g.i.issue,
       gate: found.gate,
+      ...(part === undefined ? {} : { part }),
       head: found.head,
       base: found.base,
       passedAt: found.passedAt,
@@ -81,17 +128,17 @@ function reused(g: Gate, found: GatePass): Cached {
   const { notes } = found;
   return {
     step: { kind: 'ok', ...(notes === undefined ? {} : { notes }) },
-    note: passedEarlierLine(found),
+    note: passedEarlierLine(found, part),
   };
 }
 
-function remember(g: Gate, key: PassKey, ran: Step): Op<void> {
+function remember(g: Gate, unit: Unit, input: { key: PassKey; ran: Step }): Op<void> {
   return op('gate-cache-remember')(async (ctx) => {
+    const { key, ran } = input;
     if (ran.kind !== 'ok' || ran.unjudged === true || g.i.stopped()) return;
-    const [base, head] = [await ctx.use(keyBaseOf(g, key.gate)), await ctx.use(headOf(g))];
-    if (base !== key.base || head !== key.head) return;
-    if ((await ctx.use(configOf(g, key.gate))) !== key.config) return;
-    if ((await ctx.use(modulesOf(g))) !== key.modules) return;
+    if ((await ctx.use(headOf(g))) !== key.head) return;
+    const after = await ctx.use(keyOf(g, unit, key.head));
+    if (after === undefined || !sameKey(after, key)) return;
     const now = g.d.now();
     await ctx.use(
       g.d.passes.save(
@@ -108,26 +155,56 @@ function remember(g: Gate, key: PassKey, ran: Step): Op<void> {
   });
 }
 
+function sameFailure(g: Gate, key: PassKey): Op<Step | undefined> {
+  return op('gate-failure-same-inputs')(async (ctx) => {
+    if (key.content === undefined) return undefined;
+    const stored = await ctx.use(g.d.passes.lastFailure(g.i.runID));
+    if (stored?.key === undefined || !sameKey(stored.key, key)) return undefined;
+    g.d.log.event({
+      slot: g.i.slot,
+      event: 'gate-failure-repeated',
+      detail: { issue: g.i.issue, gate: key.gate, head: key.head },
+    });
+    const what = `The same result after a failed gate: change a file that this gate reads, or end blocked. No file that the gate ${key.gate} reads changed since it failed at ${stored.at}, so it did not run again.`;
+    return {
+      kind: 'follow-up',
+      gate: key.gate,
+      findings: [findingOf(what), ...stored.findings],
+      ...(stored.tasks === undefined ? {} : { tasks: stored.tasks }),
+    };
+  });
+}
+
 export function cachedStep(g: Gate, name: GateName, head: string, step: Op<Step>): Op<Cached> {
   return op('gate-cached-step')(async (ctx) => {
-    const { runner } = g.d;
-    const config = runner === undefined ? undefined : await ctx.use(configOf(g, name));
-    const base =
-      config === undefined || runner === undefined ? undefined : await ctx.use(keyBaseOf(g, name));
-    const modules = base === undefined ? undefined : await ctx.use(modulesOf(g));
-    if (
-      config === undefined ||
-      runner === undefined ||
-      base === undefined ||
-      modules === undefined
-    ) {
-      return { step: await ctx.use(step), note: undefined };
-    }
-    const key: PassKey = { gate: name, config, head, base, modules, runner };
+    const unit: Unit = { gate: name };
+    const key = await ctx.use(keyOf(g, unit, head));
+    if (key === undefined) return { step: await ctx.use(step), note: undefined };
     const found = foundPass(await ctx.use(g.d.passes.read()), key);
-    if (found !== undefined) return reused(g, found);
+    if (found !== undefined) return reused(g, unit, found);
+    const failed = await ctx.use(sameFailure(g, key));
+    if (failed !== undefined) return { step: failed, note: undefined, key, repeated: true };
     const ran = await ctx.use(step);
-    await ctx.use(remember(g, key, ran));
-    return { step: ran, note: undefined };
+    await ctx.use(remember(g, unit, { key, ran }));
+    return { step: ran, note: undefined, key };
+  });
+}
+
+export function cachedPart(
+  g: Gate,
+  gate: GateName,
+  part: NonNullable<Unit['part']>,
+  step: Op<Step>,
+): Op<Cached> {
+  return op('gate-cached-part')(async (ctx) => {
+    const unit: Unit = { gate, part };
+    const head = reuseOf(g).key === 'inputs' ? await ctx.use(headOf(g)) : undefined;
+    const key = head === undefined ? undefined : await ctx.use(keyOf(g, unit, head));
+    if (key === undefined) return { step: await ctx.use(step), note: undefined };
+    const found = foundPass(await ctx.use(g.d.passes.read()), key);
+    if (found !== undefined) return reused(g, unit, found);
+    const ran = await ctx.use(step);
+    await ctx.use(remember(g, unit, { key, ran }));
+    return { step: ran, note: undefined, key };
   });
 }
