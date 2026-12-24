@@ -8,8 +8,6 @@
   "namedInputs": {
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
-      "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/package.json",
       "{workspaceRoot}/tools/rslib/lowered-using.json"
     ],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
@@ -29,7 +27,8 @@
       "{workspaceRoot}/packages/tools/lint-config/src/**/*",
       "{workspaceRoot}/packages/tools/io/src/**/*",
       "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/packages/*/package.json"
+      "{workspaceRoot}/packages/*/package.json",
+      "{workspaceRoot}/ze-factory/*/*/package.json"
     ]
   },
   "plugins": [
@@ -46,6 +45,7 @@
   "sync": {
     "applyChanges": true
   },
+  "parallel": 4,
   "targetDefaults": {
     "typecheck": {
       "cache": true,

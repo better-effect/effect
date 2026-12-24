@@ -1,0 +1,261 @@
+import type { IntakeConfig } from './intake-config.ts';
+import type { StartChecksConfig } from './start-checks-config.ts';
+import type { GhBudgetConfig } from './gh-budget-config.ts';
+import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
+import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
+import type { LocalGatesConfig } from './local-gates.ts';
+import type { Command, HarnessID, JobName, WorkState } from './model.ts';
+import type { OrderSpeedConfig } from './order-speed-config.ts';
+import type { WarmStartConfig } from './warm-start-config.ts';
+import type { FinishTailConfig } from './finish-tail-config.ts';
+import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
+
+export interface HeavyQueueConfig {
+  readonly width: number;
+  readonly shortWidth: number;
+  readonly longGates: readonly string[];
+  readonly slowWaitMinutes: number;
+  readonly loadLimit: number;
+  readonly staggerSeconds: number;
+  readonly followWindowSeconds?: number;
+}
+export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
+  width: 1,
+  shortWidth: 1,
+  longGates: Object.freeze(['preflight']),
+  slowWaitMinutes: 10,
+  loadLimit: 0,
+  staggerSeconds: 0,
+});
+export const DEFAULT_HEAL_MAIN_CLONE = false;
+export const DEFAULT_SANDBOX_WORK_ORDERS = false;
+export interface PermissionPromptsConfig {
+  readonly graceSeconds: number;
+}
+export const DEFAULT_PERMISSION_PROMPTS: PermissionPromptsConfig = Object.freeze({
+  graceSeconds: 0,
+});
+export const DECIDE_MODEL_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9._:-]{1,100}$/u);
+export const DEFAULT_QUESTIONS_TO_QUORUM = false;
+export interface DecideConfig {
+  readonly excludedModels: readonly string[];
+  readonly questionsToQuorum: boolean;
+}
+export const DEFAULT_DECIDE: DecideConfig = Object.freeze({
+  excludedModels: Object.freeze([]),
+  questionsToQuorum: DEFAULT_QUESTIONS_TO_QUORUM,
+});
+export const DEFAULT_TRUSTED_LOGINS: readonly string[] = Object.freeze([]);
+export const DEFAULT_PREFLIGHT: Command = Object.freeze(['pnpm', 'preflight']);
+export const DEFAULT_PLAN_BASE: Command = Object.freeze([
+  'node',
+  '--conditions=@better-effect/source',
+  '{mainClone}/packages/tools/plan-base-check/src/main.ts',
+  '--guide',
+  '{mainClone}/ai-sdlc/common-knowledge/planning/plan-sections.md',
+  '--cwd',
+  '{mainClone}',
+  '--file',
+]);
+export const DEFAULT_ROOM_PREPARE_STAGES: readonly WorkState[] = WORK_STATE_NAMES;
+export const DEFAULT_FROZEN_PATHS: readonly string[] = Object.freeze([
+  '(^|/)(fixtures|fixture|__snapshots__)/',
+  '(^|/)test/',
+  '\\.spec\\.ts$',
+  '\\.feature\\.md$',
+]);
+export interface BreakerConfig {
+  readonly environmentFailures: {
+    readonly count: number;
+    readonly windowMinutes: number;
+    readonly scaleWithWorkers?: boolean;
+  };
+  readonly gateFaultsInRow: number;
+  readonly coreDownSeconds: number;
+  readonly holdBaseSeconds: number;
+  readonly holdMaxMinutes: number;
+  readonly vendorBaseMinutes: number;
+  readonly vendorMaxMinutes: number;
+  readonly slotParkBaseMinutes: number;
+  readonly slotParkMaxHours: number;
+  readonly jobParkBaseMinutes: number;
+  readonly holdEscalateHours: number;
+  readonly probeQuietMinutes: number;
+}
+export interface RetentionConfig {
+  readonly runFolderDays: number;
+  readonly failedRunFolderDays: number;
+  readonly scratchKeepDays: number;
+  readonly eventsRotateMb: number;
+  readonly eventsKeep: number;
+}
+export interface DiskConfig {
+  readonly minFreeGb: number;
+}
+export interface GitTimes {
+  readonly callSeconds: number;
+  readonly fetchSeconds: number;
+  readonly pushMinutes: number;
+}
+export interface GitExtras {
+  readonly times?: GitTimes;
+  readonly defaultBranch?: string;
+}
+export interface GateTimes {
+  readonly limitMinutes: number;
+  readonly hangMinutes: number;
+}
+export interface SessionTimes {
+  readonly notReadySeconds: number;
+  readonly startSeconds: number;
+  readonly startTries: number;
+  readonly endRounds: number;
+  readonly submitTries: number;
+  readonly submitWaitSeconds: number;
+}
+export interface TrackerTimes {
+  readonly callSeconds: number;
+}
+export interface BaseFollowConfig {
+  readonly follow: boolean;
+  readonly maxLagHours: number;
+  readonly installOnMove: boolean;
+  readonly selfUpdateDrainMinutes?: number;
+}
+export interface RunnerTuning {
+  readonly breakers: BreakerConfig;
+  readonly retention: RetentionConfig;
+  readonly disk: DiskConfig;
+  readonly git: GitTimes;
+  readonly gates: Readonly<Record<string, GateTimes>>;
+  readonly sessions: SessionTimes;
+  readonly tracker: TrackerTimes;
+  readonly measureMinutes: number;
+  readonly base: BaseFollowConfig;
+}
+export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
+export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
+  breakers: Object.freeze({
+    environmentFailures: Object.freeze({ count: 6, windowMinutes: 30, scaleWithWorkers: false }),
+    gateFaultsInRow: 2,
+    coreDownSeconds: 120,
+    holdBaseSeconds: 60,
+    holdMaxMinutes: 30,
+    vendorBaseMinutes: 15,
+    vendorMaxMinutes: 120,
+    slotParkBaseMinutes: 15,
+    slotParkMaxHours: 4,
+    jobParkBaseMinutes: 60,
+    holdEscalateHours: 4,
+    probeQuietMinutes: 30,
+  }),
+  retention: Object.freeze({
+    runFolderDays: 14,
+    failedRunFolderDays: 30,
+    scratchKeepDays: 7,
+    eventsRotateMb: 50,
+    eventsKeep: 5,
+  }),
+  disk: Object.freeze({ minFreeGb: 20 }),
+  git: Object.freeze({ callSeconds: 60, fetchSeconds: 120, pushMinutes: 30 }),
+  gates: Object.freeze({}),
+  sessions: Object.freeze({
+    notReadySeconds: 300,
+    startSeconds: 120,
+    startTries: 2,
+    endRounds: 2,
+    submitTries: 2,
+    submitWaitSeconds: 10,
+  }),
+  tracker: Object.freeze({ callSeconds: 60 }),
+  measureMinutes: 10,
+  base: Object.freeze({ follow: true, maxLagHours: 12, installOnMove: true }),
+});
+const MINUTE_MS = 60_000;
+const HOUR_MS = 3_600_000;
+
+export function gateTimesOf(tuning: RunnerTuning, gate: string): GateTimes {
+  return Object.hasOwn(tuning.gates, gate)
+    ? (tuning.gates[gate] ?? DEFAULT_GATE_TIMES)
+    : DEFAULT_GATE_TIMES;
+}
+
+export function holdPolicyOf(
+  breakers: BreakerConfig,
+  scope: HoldScope,
+  cause: HoldCause,
+): HoldPolicy {
+  if (scope === 'runner' && cause === 'team-stop') {
+    return { baseMs: TEAM_STOP_READ_EVERY_MS, maxMs: TEAM_STOP_READ_EVERY_MS };
+  }
+  if (scope === 'runner') {
+    return { baseMs: breakers.holdBaseSeconds * 1000, maxMs: breakers.holdMaxMinutes * MINUTE_MS };
+  }
+  if (scope.startsWith('vendor:')) {
+    return {
+      baseMs: breakers.vendorBaseMinutes * MINUTE_MS,
+      maxMs: breakers.vendorMaxMinutes * MINUTE_MS,
+    };
+  }
+  const base = cause === 'job-passes' ? breakers.jobParkBaseMinutes : breakers.slotParkBaseMinutes;
+  return { baseMs: base * MINUTE_MS, maxMs: breakers.slotParkMaxHours * HOUR_MS };
+}
+
+export interface DirectorConfig extends RunnerTuning {
+  readonly modelsFile: string;
+  readonly repositoryFile: string;
+  readonly workOrderTask: string;
+  readonly telemetryCheck: Command;
+  readonly telemetrySetup: Command;
+  readonly telemetryDoc: string;
+  readonly processFolder: string;
+  readonly processEntry: string;
+  readonly worktreesFolder: string;
+  readonly scratchFolder: string;
+  readonly earlierScratchFolders: readonly string[];
+  readonly nxCacheFolder: string;
+  readonly builtFiles: readonly string[];
+  readonly limitsFile: string;
+  readonly markersFile: string;
+  readonly transitionFiles: readonly string[];
+  readonly routeFiles: readonly string[];
+  readonly inputsBeforeExecutionFile: string;
+  readonly roundNumberFile: string;
+  readonly otelReport: Command;
+  readonly workerReport: Command;
+  readonly redScope: Command;
+  readonly cleanRoom: Command;
+  readonly attemptsFolder: string;
+  readonly questionQueue: number;
+  readonly jobTasks: Readonly<Record<JobName, string>>;
+  readonly selfPaths: readonly string[];
+  readonly harnesses?: readonly HarnessID[];
+  readonly heavyQueue: HeavyQueueConfig;
+  readonly healMainClone: boolean;
+  readonly sandboxWorkOrders: boolean;
+  readonly permissionPrompts: PermissionPromptsConfig;
+  readonly warmStart: WarmStartConfig;
+  readonly decide: DecideConfig;
+  readonly finishTail?: FinishTailConfig;
+  readonly intake?: IntakeConfig;
+  readonly startChecks?: StartChecksConfig;
+  readonly ghBudget?: GhBudgetConfig;
+  readonly prepareAhead?: PrepareAheadConfig;
+  readonly orderSpeed?: OrderSpeedConfig;
+  readonly trustedLogins: readonly string[];
+  readonly preflight: Command;
+  readonly planBase: Command;
+  readonly roomPrepareStages: readonly WorkState[];
+  readonly frozenPaths: readonly string[];
+  readonly localGates?: LocalGatesConfig;
+}
+
+export function gitExtrasOf(
+  config: { readonly git: GitTimes },
+  defaultBranch: string | undefined,
+): GitExtras {
+  return {
+    times: config.git,
+    ...(defaultBranch === undefined || defaultBranch === '' ? {} : { defaultBranch }),
+  };
+}

@@ -11,7 +11,7 @@
 - Add one entry to the newest part of the decision log. Use the next free id.
 - Write the question, the picked option, and that two models picked it and the person approved it.
 - Post the <fact>tracker.markers:approved-by-a-person</fact> marker with the id on the decision issue.
-- Close the decision issue.
+- Close the decision issue. This is the row `person-approves`.
 
 </do>
 

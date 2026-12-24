@@ -1,0 +1,307 @@
+import { map, recover } from '@better-effect/core';
+import { op, run, scope, settleSync } from '@better-effect/kernel';
+import type { Clock, Op, Result } from '@better-effect/kernel';
+import { valueOp } from '@better-effect/zf-model';
+import type { JSONValue } from '@better-effect/zf-model';
+import type { HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
+import {
+  aheadOf,
+  droppedDetail,
+  emptyQueue,
+  end,
+  endedDetail,
+  enqueue,
+  hasWaiting,
+  drop,
+  mayStart,
+  queuedDetail,
+  runningIn,
+  slowLine,
+  start,
+  startedDetail,
+  told,
+  waitingSinceOf,
+} from './queue-state.ts';
+import { followWindow } from './queue-follow.ts';
+import { DEFAULT_SEQUENCE_GAP_MS, sequences } from './queue-sequence.ts';
+import { NO_START, heldDetail, holdOf } from './queue-guard.ts';
+import type { GuardRule } from './queue-guard.ts';
+import type { HeavyGroup, HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
+
+export const DEFAULT_POLL_MS = 500;
+export const DEFAULT_BEAT_MS = 30_000;
+const DEFAULT_SHORT_WIDTH = 1;
+const DEFAULT_LONG_GATES: readonly string[] = Object.freeze(['preflight']);
+export const NO_LANE = -1;
+
+export interface HeavyQueueDeps {
+  readonly clock: Clock;
+  readonly log: Log;
+  readonly lanes: HeavyLanes;
+  readonly shortLanes: HeavyLanes;
+  readonly pid: number;
+  readonly home: string;
+  readonly load?: () => number;
+}
+export interface HeavyQueueOptions {
+  readonly width: number;
+  readonly shortWidth?: number;
+  readonly longGates?: readonly string[];
+  readonly slowWaitMs: number;
+  readonly pollMs?: number;
+  readonly beatMs?: number;
+  readonly loadLimit?: number;
+  readonly staggerMs?: number;
+  readonly followWindowMs?: number;
+  readonly sequenceGapMs?: number;
+}
+export type Queued<A> =
+  | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
+  | { readonly kind: 'dropped' };
+export interface HeavyQueue {
+  readonly run: <A, E>(
+    request: HeavyRequest,
+    cancelled: () => boolean,
+    work: Op<A, E>,
+  ) => Op<Queued<A>, E>;
+  readonly waitingSince: (slot: string) => number | undefined;
+  readonly spare?: (group: HeavyGroup) => boolean;
+}
+
+type Take =
+  | { readonly kind: 'taken'; readonly taken: LaneTaken }
+  | { readonly kind: 'busy' }
+  | { readonly kind: 'broken'; readonly text: string };
+type Turn = { readonly kind: 'turn'; readonly taken: LaneTaken } | { readonly kind: 'dropped' };
+
+const DROPPED: { readonly kind: 'dropped' } = Object.freeze({ kind: 'dropped' });
+
+function withoutLane(): LaneTaken {
+  return { lane: NO_LANE, release: () => valueOp(undefined), refresh: () => valueOp(undefined) };
+}
+
+function attemptTake(lanes: HeavyLanes, holder: LaneHolder): Op<Take> {
+  return recover(
+    map(lanes.take(holder), (taken): Take =>
+      taken === undefined ? { kind: 'busy' } : { kind: 'taken', taken },
+    ),
+    { StateError: (error): Take => ({ kind: 'broken', text: error.message }) },
+  );
+}
+
+export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): HeavyQueue {
+  const { clock, log } = deps;
+  const longGates = options.longGates ?? DEFAULT_LONG_GATES;
+  const groupOf = (request: HeavyRequest): HeavyGroup =>
+    request.gate !== undefined && longGates.includes(request.gate) ? 'long' : 'short';
+  const lanesOf = (group: HeavyGroup): HeavyLanes =>
+    group === 'long' ? deps.lanes : deps.shortLanes;
+  const widthOf = (group: HeavyGroup): number =>
+    group === 'long' ? options.width : (options.shortWidth ?? DEFAULT_SHORT_WIDTH);
+  const poll = options.pollMs ?? DEFAULT_POLL_MS;
+  const beat = options.beatMs ?? DEFAULT_BEAT_MS;
+  let state = emptyQueue();
+  const yieldUntil: Record<HeavyGroup, number> = { long: 0, short: 0 };
+  let warned = false;
+  let lastLongStart: number | undefined;
+  const held = new Set<number>();
+  const windows = followWindow(options.followWindowMs ?? 0);
+  const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
+  const claiming = new Map<number, number>();
+  const rule: GuardRule = {
+    loadLimit: options.loadLimit ?? 0,
+    staggerMs: options.staggerMs ?? 0,
+    load: deps.load,
+  };
+
+  const loadIsLow = (): boolean => {
+    const { load, loadLimit } = rule;
+    if (loadLimit <= 0 || load === undefined) return true;
+    const read = settleSync(load);
+    return read.kind === 'ok' && read.value < loadLimit;
+  };
+
+  const emit = (job: HeavyJob, event: string, detail: Record<string, JSONValue>): void => {
+    log.event({ slot: job.slot, event, detail });
+  };
+
+  const holderOf = (job: HeavyJob, now: number): LaneHolder => ({
+    pid: deps.pid,
+    home: deps.home,
+    kind: job.kind,
+    slot: job.slot,
+    issue: job.issue,
+    label: job.label,
+    since: now,
+    ...(job.follows === true ? { follows: true } : {}),
+  });
+
+  const admit = (request: HeavyRequest): HeavyJob => {
+    const now = clock.now();
+    const since = chains.enter(request.sequence, now);
+    const entered = enqueue(state, request, now, groupOf(request), since);
+    state = entered.state;
+    emit(entered.job, 'heavy-queued', queuedDetail(entered.job, aheadOf(state, entered.job.id)));
+    return entered.job;
+  };
+
+  const begin = (job: HeavyJob, taken: LaneTaken, now: number): Turn => {
+    state = start(state, job.id);
+    windows.close(job.group, job.slot);
+    if (job.group === 'long' && job.follows !== true) lastLongStart = now;
+    emit(job, 'heavy-started', startedDetail(now - job.queuedAt, taken.lane));
+    return { kind: 'turn', taken };
+  };
+
+  const giveUp = (job: HeavyJob, now: number): Turn => {
+    state = drop(state, job.id);
+    emit(job, 'heavy-dropped', droppedDetail(now - job.queuedAt));
+    return DROPPED;
+  };
+
+  const attempt = (job: HeavyJob, now: number): Op<Turn | undefined> =>
+    op('heavy-take')(async (ctx) => {
+      try {
+        const found = await ctx.use(attemptTake(lanesOf(job.group), holderOf(job, now)));
+        if (found.kind === 'taken') return begin(job, found.taken, now);
+        if (found.kind === 'busy') return undefined;
+        if (!warned) {
+          warned = true;
+          log.warn(
+            `heavy-queue: lanes are not usable (${found.text}); ${job.label} runs without a lane`,
+          );
+        }
+        return begin(job, withoutLane(), now);
+      } finally {
+        claiming.delete(job.id);
+      }
+    });
+
+  const tellSlow = (job: HeavyJob, now: number): void => {
+    const line = slowLine(state, job.id, now, options.slowWaitMs);
+    if (line === undefined) return;
+    state = told(state, job.id);
+    log.line('contribute', line);
+  };
+
+  const holds = (job: HeavyJob, now: number): boolean => {
+    const hold = holdOf(job, rule, {
+      running: runningIn(state, job.group) + claiming.size,
+      lastStart: Math.max(lastLongStart ?? NO_START, ...claiming.values()),
+      now,
+    });
+    if (hold === undefined) {
+      if (job.group === 'long' && job.follows !== true) claiming.set(job.id, now);
+      return false;
+    }
+    if (!held.has(job.id)) {
+      held.add(job.id);
+      emit(job, 'heavy-held', heldDetail(job, hold));
+    }
+    return true;
+  };
+
+  const mayRun = (job: HeavyJob, now: number): boolean => {
+    const own = job.follows === true && windows.owns(job.group, job.slot, now);
+    if (!own && now < yieldUntil[job.group]) return false;
+    const width = widthOf(job.group) - windows.others(job.group, job.slot, now);
+    return mayStart(state, job.id, width);
+  };
+
+  const step = (job: HeavyJob, cancelled: () => boolean): Op<Turn | undefined> =>
+    op('heavy-step')(async (ctx) => {
+      const now = clock.now();
+      if (cancelled()) return giveUp(job, now);
+      if (!mayRun(job, now)) return undefined;
+      if (holds(job, now)) return undefined;
+      return ctx.use(attempt(job, now));
+    });
+
+  const waitTurn = (job: HeavyJob, cancelled: () => boolean): Op<Turn> =>
+    op('heavy-wait-turn')(async (ctx) => {
+      try {
+        for (;;) {
+          const turn = await ctx.use(step(job, cancelled));
+          if (turn !== undefined) return turn;
+          tellSlow(job, clock.now());
+          await clock.sleep(poll, { signal: ctx.signal });
+        }
+      } finally {
+        held.delete(job.id);
+        state = drop(state, job.id);
+      }
+    });
+
+  const beatLoop = (taken: LaneTaken): Op<never> =>
+    op('heavy-beat')(async (ctx) => {
+      for (;;) {
+        await clock.sleep(beat, { signal: ctx.signal });
+        await ctx.use(taken.refresh());
+      }
+    });
+
+  const withBeat = <A, E>(taken: LaneTaken, work: Op<A, E>): Op<A, E> => {
+    const beaten = scope<Result<A, E>, E>(async (s) => {
+      s.spawn(beatLoop(taken));
+      return s.spawn(work).done;
+    });
+    return async (given, ctx) => {
+      const outer = await beaten(given, ctx);
+      return outer.kind === 'ok' ? outer.value : outer;
+    };
+  };
+
+  const finish = async (
+    job: HeavyJob,
+    taken: LaneTaken,
+    startedAt: number,
+    result: HeavyResult,
+  ): Promise<void> => {
+    state = end(state, job.id);
+    const now = clock.now();
+    emit(
+      job,
+      'heavy-ended',
+      endedDetail(startedAt - job.queuedAt, now - startedAt, result, job.kind),
+    );
+    await run(taken.release());
+    chains.touch(job.sequence, clock.now());
+    if (result === 'ok') windows.open(job.group, job.slot, clock.now());
+    yieldUntil[job.group] = hasWaiting(state, job.group) ? clock.now() + poll : 0;
+  };
+
+  return {
+    waitingSince: (slot) => waitingSinceOf(state, slot),
+    spare: (group) =>
+      !hasWaiting(state, group) &&
+      runningIn(state, group) +
+        (group === 'long' ? claiming.size : 0) +
+        windows.count(group, clock.now()) <
+        widthOf(group) &&
+      loadIsLow(),
+    run: <A, E>(
+      request: HeavyRequest,
+      cancelled: () => boolean,
+      work: Op<A, E>,
+    ): Op<Queued<A>, E> =>
+      op<{ errors: E }>('heavy-queue-run')(async (ctx): Promise<Queued<A>> => {
+        const job = admit(request);
+        const turn = await ctx.use(waitTurn(job, cancelled));
+        if (turn.kind === 'dropped') return DROPPED;
+        const startedAt = clock.now();
+        let result: HeavyResult = 'failed';
+        try {
+          const value = await ctx.use(withBeat(turn.taken, work));
+          result = 'ok';
+          return {
+            kind: 'ran',
+            value,
+            waitMs: startedAt - job.queuedAt,
+            runMs: clock.now() - startedAt,
+          };
+        } finally {
+          await finish(job, turn.taken, startedAt, result);
+        }
+      }),
+  };
+}

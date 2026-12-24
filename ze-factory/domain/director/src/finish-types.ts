@@ -1,0 +1,163 @@
+import type { Op } from '@better-effect/kernel';
+import type {
+  BreakerConfig,
+  FollowUp,
+  GateTimes,
+  OffPath,
+  OrderInput,
+  RoundGate,
+  ResultEffect,
+  ResultFile,
+  ResultRequest,
+  Usage,
+  WorkOrder,
+  StateError,
+  TrackerError,
+  DeniedVariables,
+  Command,
+  FailureClass,
+  RUNNER_FAULT_CLASS,
+  Outcome,
+  ReleaseReason,
+  SerialLock,
+  RunRecord,
+  HarnessID,
+  LocalGatesConfig,
+} from '@better-effect/zf-model';
+import type { EffectDeps } from '@better-effect/zf-effects';
+import type { GateCommands, GatePassStore } from '@better-effect/zf-gates';
+import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
+import type { Exec } from '@better-effect/zf-ports';
+import type { SessionHost } from '@better-effect/zf-session-host-contract';
+import type { EndOutcome } from '@better-effect/zf-sessions';
+import type { BeatHandle, Claimed, ContinueResult } from '@better-effect/zf-claims';
+import type { RunSummary } from './steps.ts';
+
+export interface UsageInput {
+  readonly agentId: string;
+  readonly harness: HarnessID;
+  readonly model: string;
+  readonly run: RunRecord;
+  readonly endedAt: number;
+}
+export type Stopping = 'none' | 'drain' | 'now';
+export interface MadeResult {
+  readonly outcome: 'completed' | 'handed-off' | 'blocked';
+  readonly releaseReason: ReleaseReason;
+  readonly effects: readonly ResultEffect[];
+  readonly routeLine: string;
+  readonly read: readonly string[];
+}
+export interface FinishRequest {
+  readonly slot: string;
+  readonly from: 'result' | 'made' | 'release';
+  readonly outcome?: 'failed' | 'ownership-lost' | 'stopped';
+  readonly cause?: string;
+  readonly reason?: string;
+  readonly made?: MadeResult;
+  readonly keepWorktree?: boolean;
+  readonly stopping: Stopping;
+  readonly traceExtra?: readonly string[];
+}
+export type FinishResult =
+  | {
+      readonly kind: 'finished';
+      readonly summary: RunSummary;
+      readonly runDir: string;
+      readonly fatal: FailureClass | typeof RUNNER_FAULT_CLASS | undefined;
+    }
+  | { readonly kind: 'follow-up'; readonly followUp: FollowUp }
+  | {
+      readonly kind: 'needs-input';
+      readonly requests: readonly ResultRequest[];
+      readonly pickPosted: boolean;
+    }
+  | { readonly kind: 'continued'; readonly claimed: Claimed; readonly summary: RunSummary }
+  | { readonly kind: 'wait'; readonly why: string; readonly until?: number }
+  | { readonly kind: 'busy' }
+  | { readonly kind: 'no-run' };
+export interface GateRuntime {
+  readonly queue: HeavyQueue;
+  readonly passes: GatePassStore;
+  readonly runner: () => Op<string | undefined>;
+  readonly remoteWaitsMs?: readonly number[];
+}
+export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'scratchBases'> {
+  readonly gitLock?: SerialLock;
+  readonly exec: Exec;
+  readonly denied: DeniedVariables;
+  readonly core: Pick<SessionHost, 'label'>;
+  readonly beatOf: (slot: string) => BeatHandle | undefined;
+  readonly followUp: (input: {
+    readonly slot: string;
+    readonly kind: 'gate' | 'refused' | 'verified';
+    readonly lines: readonly string[];
+    readonly files: readonly OrderInput[];
+    readonly effectsDone: number;
+    readonly gate?: RoundGate;
+  }) => Op<FollowUp, StateError>;
+  readonly usageOf: (input: UsageInput) => Op<Usage>;
+  readonly localGates?: LocalGatesConfig;
+  readonly later: (key: string, work: Op<void, StateError>) => void;
+  readonly detachTail?: boolean;
+  readonly usageUnknown: Set<string>;
+  readonly stopping: () => boolean;
+  readonly pricesChecked: string;
+  readonly continuePaused: (slot: string) => Op<ContinueResult, StateError>;
+  readonly endSession: (slot: string, transcript: string) => Op<EndOutcome, StateError>;
+  readonly readText: (file: string) => Op<string | undefined, StateError>;
+  readonly exists: (file: string) => Op<boolean>;
+  readonly gating: GateRuntime;
+  readonly running: Set<string>;
+  readonly mainClone: string;
+  readonly questionsToQuorum?: boolean;
+  readonly worktreesFolder: string;
+  readonly cooldownMs: number;
+  readonly failureWindowMs: number;
+  readonly pausedRounds: number;
+  readonly rounds: WorkOrder['limits'];
+  readonly stopped: (slot: string) => boolean;
+  readonly capCut: () => boolean;
+  readonly commands: GateCommands;
+  readonly selfCheckCommand: Command;
+  readonly processFolder: string;
+  readonly token: () => Op<string, TrackerError>;
+  readonly times: (gate: string) => GateTimes;
+  readonly breakers: BreakerConfig;
+  readonly windows: {
+    readonly runnerWindowMs: number;
+    readonly environmentWindowMs: number;
+  };
+}
+export interface Ending {
+  readonly outcome: Outcome;
+  readonly releaseReason: ReleaseReason | undefined;
+  readonly cause: string | undefined;
+  readonly routeLine: string | undefined;
+  readonly made: boolean;
+  readonly noWrite: boolean;
+  readonly kept: boolean;
+  readonly moved: boolean;
+  readonly toPlan: boolean;
+  readonly modelCause: boolean;
+  readonly retry: string | undefined;
+  readonly stop: string | undefined;
+  readonly reason: string | undefined;
+  readonly extra: readonly string[];
+  readonly keepWorktree: boolean;
+  readonly read: readonly string[];
+  readonly offPath: readonly OffPath[];
+  readonly summary: string | undefined;
+}
+export interface Work {
+  readonly d: FinishDeps;
+  readonly r: FinishRequest;
+  readonly order: WorkOrder | undefined;
+}
+export interface CloseInput {
+  readonly d: FinishDeps;
+  readonly r: FinishRequest;
+  readonly slot: string;
+  readonly ending: Ending;
+  readonly result?: ResultFile;
+}

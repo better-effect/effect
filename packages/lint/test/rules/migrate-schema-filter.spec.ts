@@ -155,10 +155,67 @@ const invalid: InvalidCase[] = [
   },
 ];
 
+const leftInPlace = (name: string, messageId: string, declaration: string): InvalidCase => ({
+  name,
+  code: withHead(declaration),
+  errors: [report(messageId)],
+  output: null,
+});
+
+const SHADOWING_BODY =
+  "(value) => { const message = value.trim(); const ctx = message !== ''; return ctx || 'empty'; }";
+const SHADOWING_BODY_TYPED = SHADOWING_BODY.replace('(value) =>', '(value: string) =>');
+
+const reviewCases: InvalidCase[] = [
+  leftInPlace(
+    '[migrate-schema] [FG-01] F1: an async filter with a condition or message is left in place',
+    'fallbackFilterThrows',
+    "const check = Schema.makeFilter<string>(async (value) => value.length > 0 || 'empty');",
+  ),
+  leftInPlace(
+    '[migrate-schema] [FG-02] F1: an async filter with a conditional body is left in place',
+    'fallbackFilterThrows',
+    "const check = Schema.makeFilter<string>(async (value) => (value.length > 0 ? true : 'empty'));",
+  ),
+  leftInPlace(
+    '[migrate-schema] [FG-03] [regression] F1: an async filter with a block body is left in place',
+    'fallbackFilterThrows',
+    "const check = Schema.makeFilter<string>(async (value) => { return value.length > 0 || 'empty'; });",
+  ),
+  leftInPlace(
+    '[migrate-schema] [FG-04] [regression] F1: a generator filter is left in place',
+    'fallbackFilterThrows',
+    "const check = Schema.makeFilter<string>(function* (value) { return value.length > 0 || 'empty'; });",
+  ),
+  leftInPlace(
+    '[migrate-schema] [FG-05] [regression] a filter that returns a promise is left in place',
+    'fallbackFilterThrows',
+    'const check = Schema.makeFilter<string>((value) => Promise.resolve(value.length > 0));',
+  ),
+  {
+    name: '[migrate-schema] [FG-06] [regression] F2: the wrapper takes other names when the filter uses ctx and message',
+    code: withHead(`const check = Schema.makeFilter<string>(${SHADOWING_BODY});`),
+    errors: [report('autoFilterCheck')],
+    output: withHead(
+      'const check = z.check<string>((ctx2) => {',
+      `  const message2 = (${SHADOWING_BODY_TYPED})(ctx2.value);`,
+      "  if (typeof message2 === 'string') {",
+      "    ctx2.issues.push({ code: 'custom', input: ctx2.value, message: message2, continue: true });",
+      '  }',
+      '});',
+    ),
+  },
+  leftInPlace(
+    '[migrate-schema] [FG-07] [regression] F4: an annotated parameter without a type argument is left in place',
+    'fallbackFilter',
+    "const check = Schema.makeFilter((value: string) => { return value.length > 0 || 'empty'; });",
+  ),
+];
+
 runRuleCases(
   'migrate-schema-filter',
   migrateSchemaRule,
-  { valid, invalid },
+  { valid, invalid: [...invalid, ...reviewCases] },
   { hosts: ['eslint', 'oxlint'] },
 );
 

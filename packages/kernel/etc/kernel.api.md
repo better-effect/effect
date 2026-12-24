@@ -4,7 +4,7 @@
 
 ```ts
 
-// @public (undocumented)
+// @public
 export class AbandonedWork extends Error {
     constructor(fields: {
         readonly names: readonly string[];
@@ -76,7 +76,7 @@ export interface Clock {
     readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
 }
 
-// @public (undocumented)
+// @public
 export const DEFAULT_ABANDON_AFTER: number;
 
 // @public (undocumented)
@@ -94,7 +94,7 @@ export const DEFAULT_EXIT_TIMEOUT = 10000;
 // @public (undocumented)
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
-// @public (undocumented)
+// @public
 export const DEFAULT_ON_EXIT = "abort";
 
 // @public (undocumented)
@@ -172,10 +172,10 @@ export type HookFields = Omit<RunContext, 'runHook' | 'signal' | 'shutdown' | 'w
 // @public (undocumented)
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
 
-// @public (undocumented)
+// @public
 export const INVALID_ABANDON_AFTER_MESSAGE = "abandonAfter must be a positive number of milliseconds, or Infinity";
 
-// @public (undocumented)
+// @public
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 
 // @public (undocumented)
@@ -412,10 +412,10 @@ export interface Scope<E, R> {
     readonly spawn: <A>(op: Op<A, E, R>, options?: SpawnOptions) => Task<A, E>;
 }
 
-// @public (undocumented)
+// @public
 export function scope<A, E = never, R = {}>(body: (s: Scope<E, R>) => Promise<A>, options?: ScopeOptions): Op<A, E, R>;
 
-// @public (undocumented)
+// @public
 export interface ScopeOptions {
     // (undocumented)
     readonly abandonAfter?: number;

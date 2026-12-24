@@ -1,0 +1,152 @@
+import { describe, expect, it } from '@rstest/core';
+import { err } from '@better-effect/kernel';
+import { GitError, TICK_MS } from '@better-effect/zf-model';
+import type { DirectorState } from '@better-effect/zf-model';
+import { holdsOf } from '@better-effect/zf-state';
+import {
+  sampleConfig,
+  sampleFlags,
+  sampleRun,
+  sampleSlot,
+  sampleState,
+} from '@better-effect/zf-testkit';
+import type { BaseStand } from '@better-effect/zf-worktrees';
+import { readersOf } from '../src/base-follow.ts';
+import { BASE_CHECK_MS } from '../src/base-step.ts';
+import type { Steps } from '../src/steps.ts';
+import { drive, TEXTS } from './support/drive.ts';
+import { done, quietSteps } from './support/quiet-steps.ts';
+import { testDeps } from './support/context.ts';
+import type { TestDeps } from './support/context.ts';
+
+const SHA = 'a'.repeat(40);
+const CURRENT: BaseStand = { mainSha: SHA, dirty: [], newerSelf: false, behind: false };
+const BEHIND: BaseStand = { ...CURRENT, behind: true, pendingSelf: false };
+const PENDING: BaseStand = { ...BEHIND, pendingSelf: true, newerSelf: true };
+const MAIN_RUN = sampleRun({ worktree: null });
+
+function config(maxLagHours: number) {
+  return { ...sampleConfig(), base: { follow: true, maxLagHours, installOnMove: true } };
+}
+
+function rig(
+  stand: () => BaseStand,
+  options: {
+    readonly pinned?: boolean;
+    readonly lag?: number;
+    readonly state?: DirectorState;
+  } = {},
+): { readonly parts: TestDeps; readonly asked: () => number } {
+  let asked = 0;
+  const standOnBase: Steps['standOnBase'] = () => {
+    asked += 1;
+    return done(stand());
+  };
+  const parts = testDeps({
+    steps: { ...quietSteps(), standOnBase },
+    texts: TEXTS,
+    ...(options.state === undefined ? {} : { state: options.state }),
+    plan: {
+      flags: sampleFlags(options.pinned === true ? { pinnedBase: true } : {}),
+      config: config(options.lag ?? 12),
+    },
+  });
+  return { parts, asked: () => asked };
+}
+
+function baseHold(parts: TestDeps) {
+  return holdsOf(parts.cell.get()).find((record) => record.cause === 'base-move');
+}
+
+async function ended(parts: TestDeps, driven: ReturnType<typeof drive>): Promise<void> {
+  parts.signals.send('SIGINT');
+  parts.signals.send('SIGINT');
+  await driven.until(() => driven.end() !== undefined);
+}
+
+describe('base follow: unit tests generated from this BDD description: Given a loop in a run without --base-ref and a base step that says if the clone is behind, When the loop ticks, Then the readers of the main clone are the finishing slots, the job slots and the worker slots with no worktree, the clone is checked every ten minutes, a lag over the limit starts the hold base-move on the runner, the hold ends when the clone is current, a self update waiting is no lag, and a pinned run never asks (ADBF-10)', () => {
+  it('[ADBF-04] the readers are the finishing slots, the busy job slots and the workers with no worktree, and a claimed or free slot reads nothing (valid)', () => {
+    const slots = [
+      sampleSlot({ slot: 'a', phase: 'free' }),
+      sampleSlot({ slot: 'b', phase: 'claimed', run: MAIN_RUN }),
+      sampleSlot({ slot: 'c', phase: 'running', run: MAIN_RUN }),
+      sampleSlot({ slot: 'd', phase: 'running', run: sampleRun({ worktree: null, issue: 2 }) }),
+      sampleSlot({ slot: 'e', phase: 'finishing', run: MAIN_RUN }),
+      sampleSlot({ slot: 'f', role: 'sweep', phase: 'running' }),
+      sampleSlot({ slot: 'g', role: 'sweep', phase: 'free' }),
+    ];
+    expect(readersOf(sampleState({ slots: slots.slice(0, 2) }))).toBe(0);
+    expect(readersOf(sampleState({ slots }))).toBe(4);
+  });
+
+  it('[ADBF-05] the clone is checked on the first tick and then every ten minutes (valid)', async () => {
+    const { parts, asked } = rig(() => CURRENT);
+    const driven = drive(parts);
+    expect(await driven.until(() => asked() >= 1, 4)).toBe(true);
+    const first = asked();
+    const ticks = Math.floor(BASE_CHECK_MS / TICK_MS) - 4;
+    await driven.until(() => false, ticks);
+    expect(asked()).toBe(first);
+    expect(await driven.until(() => asked() > first, 10)).toBe(true);
+    await ended(parts, driven);
+  });
+
+  it('[ADBF-06] a lag over the limit starts the hold base-move on the runner with the sha in its evidence, and a lag under it starts nothing (valid)', async () => {
+    const { parts } = rig(() => BEHIND, { lag: 1 });
+    const driven = drive(parts);
+    await driven.until(() => false, 200);
+    expect(baseHold(parts)).toBeUndefined();
+    expect(await driven.until(() => baseHold(parts) !== undefined, 120)).toBe(true);
+    expect(baseHold(parts)?.scope).toBe('runner');
+    expect(baseHold(parts)?.evidence).toContain(SHA);
+    expect(parts.log.events.some((event) => event.event === 'hold-started')).toBe(true);
+    expect(parts.log.warnings.some((line) => line.includes('the claims wait'))).toBe(true);
+    await ended(parts, driven);
+  });
+
+  it('[ADBF-07] the hold ends and hold-lifted is logged when the clone is current again (valid)', async () => {
+    let behind = true;
+    const { parts } = rig(() => (behind ? BEHIND : CURRENT), { lag: 1 });
+    const driven = drive(parts);
+    expect(await driven.until(() => baseHold(parts) !== undefined, 400)).toBe(true);
+    behind = false;
+    expect(await driven.until(() => baseHold(parts) === undefined, 4)).toBe(true);
+    expect(parts.log.events.some((event) => event.event === 'hold-lifted')).toBe(true);
+    await ended(parts, driven);
+  });
+
+  it('[ADBF-08] a self update waiting is no lag and starts no hold, however long it waits (exceptional)', async () => {
+    const { parts } = rig(() => PENDING, { lag: 1 });
+    const driven = drive(parts);
+    await driven.until(() => false, 300);
+    expect(baseHold(parts)).toBeUndefined();
+    await ended(parts, driven);
+  });
+
+  it('[ADBF-09] a base step that fails logs base-follow-failed, starts no hold and the loop goes on (invalid)', async () => {
+    const parts = testDeps({
+      steps: {
+        ...quietSteps(),
+        standOnBase: () => async () =>
+          Promise.resolve(err(new GitError({ message: 'fetch failed', args: [], stderr: '' }))),
+      },
+      texts: TEXTS,
+      plan: { config: config(1) },
+    });
+    const driven = drive(parts);
+    await driven.until(() => false, 6);
+    expect(parts.log.events.some((event) => event.event === 'base-follow-failed')).toBe(true);
+    expect(baseHold(parts)).toBeUndefined();
+    expect(driven.end()).toBeUndefined();
+    await ended(parts, driven);
+  });
+
+  it('[ADBF-10] a run pinned with --base-ref never asks the base step from the loop (exceptional)', async () => {
+    const { parts, asked } = rig(() => BEHIND, { pinned: true, lag: 1 });
+    const driven = drive(parts);
+    await driven.until(() => false, 300);
+    expect(asked()).toBe(0);
+    expect(baseHold(parts)).toBeUndefined();
+    await ended(parts, driven);
+  });
+});

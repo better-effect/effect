@@ -9,6 +9,8 @@
       "{projectRoot}/**/*",
       "!{projectRoot}/scripts/**/*",
       "sharedGlobals",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/package.json",
       "{workspaceRoot}/nx.json",
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/tsconfig.json",
@@ -31,7 +33,11 @@
       "{workspaceRoot}/.oxfmtrc.json",
       "{workspaceRoot}/.tool-versions"
     ],
-    "toolsRepo": ["toolsRepoConfig", "{workspaceRoot}/packages/**/*"]
+    "toolsRepo": [
+      "toolsRepoConfig",
+      "{workspaceRoot}/packages/**/*",
+      "{workspaceRoot}/ze-factory/**/*"
+    ]
   },
   "targets": {
     "test-api-report": {
@@ -112,6 +118,8 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/changed-lint*",
+        "{projectRoot}/scripts/doc-pages-model.ts",
+        "{projectRoot}/scripts/doc-pages-render.ts",
         "{projectRoot}/scripts/pr-size*.ts",
         "{projectRoot}/scripts/sweep-error.ts",
         "{projectRoot}/scripts/test/changed-lint*",
@@ -174,20 +182,18 @@
         "{projectRoot}/scripts/test/pr-size*",
         "{projectRoot}/scripts/test/push-checks-red*",
         "{workspaceRoot}/packages/tools/hooks/src/**/*",
-        "{projectRoot}/scripts/test/otel-report*",
-        "{projectRoot}/scripts/test/worker-report*",
         "{projectRoot}/scripts/test/dependencies-migration*",
         "{projectRoot}/scripts/test/plan-base-check*",
-        "{workspaceRoot}/packages/ai-sdlc/tools/process-docs/src/**/*.ts",
-        "{workspaceRoot}/packages/ai-sdlc/tools/rstest.config.ts",
-        "{workspaceRoot}/packages/ai-sdlc/tools/test/**/*.spec.ts",
-        "{workspaceRoot}/packages/ai-sdlc/tools/*/project.json",
+        "{workspaceRoot}/ze-factory/support/process-docs/src/**/*.ts",
+        "{workspaceRoot}/ze-factory/support/process-docs/rstest.config.ts",
+        "{workspaceRoot}/ze-factory/support/process-docs/test/**/*.spec.ts",
+        "{workspaceRoot}/ze-factory/support/*/project.json",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
         "{projectRoot}/scripts/test/support/pr-size.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check",
+        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/dependencies-migration scripts/test/plan-base-check",
         "cwd": "tools"
       }
     },
@@ -388,7 +394,13 @@
     "lint": {
       "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
-      "inputs": ["default", "lintConfig", "^production", "{workspaceRoot}/packages/**/*.ts"],
+      "inputs": [
+        "default",
+        "lintConfig",
+        "^production",
+        "{workspaceRoot}/packages/**/*.ts",
+        "{workspaceRoot}/ze-factory/**/*.ts"
+      ],
       "options": {
         "commands": [
           "oxlint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
@@ -441,9 +453,16 @@
       }
     },
     "clean-room": {
+      "dependsOn": [
+        {
+          "projects": ["kernel", "core"],
+          "target": "build"
+        }
+      ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "nx run tools-clean-room:run"
+        "command": "nx run tools-clean-room:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "jscpd": {

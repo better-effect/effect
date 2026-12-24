@@ -1,0 +1,123 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import {
+  WORK_STATE_NAMES,
+  attempt,
+  ownerUnknownCause,
+  ownerWaits,
+  withBudget,
+} from '@better-effect/zf-model';
+import type { TrackerError, FailureClass, RunRecord, WorkState } from '@better-effect/zf-model';
+import { freshComments } from '@better-effect/zf-ports';
+import type { ClaimRefsPort, IssueTrackerPort } from '@better-effect/zf-ports';
+import type { EffectDeps } from './effect-types.ts';
+import { newestOf, parseMarker } from '@better-effect/zf-process-rules';
+import type { MarkerComment, ParsedMarker, Stage } from '@better-effect/zf-process-rules';
+
+export type OwnerRead =
+  | { readonly kind: 'own' | 'released' }
+  | { readonly kind: 'lost'; readonly holderState: WorkState | undefined };
+export type Gate =
+  | { readonly kind: 'verified' }
+  | { readonly kind: 'lost'; readonly holderState: WorkState | undefined }
+  | {
+      readonly kind: 'unknown-used-up';
+      readonly cls: FailureClass;
+      readonly retryAfterMs?: number;
+    };
+type OwnerDeps = Pick<EffectDeps, 'git' | 'budgets' | 'wait'> & {
+  readonly tracker: IssueTrackerPort & ClaimRefsPort;
+};
+
+export function workStateOf(text: string): WorkState | undefined {
+  return WORK_STATE_NAMES.find((name) => name === text);
+}
+
+function markersOf(comments: readonly MarkerComment[]): readonly ParsedMarker[] {
+  return comments.flatMap((comment) => {
+    const marker = parseMarker(comment);
+    return marker === undefined ? [] : [marker];
+  });
+}
+
+export function ownerOf(markers: readonly ParsedMarker[], run: string): OwnerRead {
+  const newest = newestOf(markers);
+  if (newest?.run === run) {
+    return newest.kind === 'released' && newest.reason === 'lease-expired'
+      ? { kind: 'lost', holderState: undefined }
+      : { kind: newest.kind === 'released' ? 'released' : 'own' };
+  }
+  return {
+    kind: 'lost',
+    holderState: newest === undefined ? undefined : workStateOf(newest.stage),
+  };
+}
+
+export function readOwner(tracker: IssueTrackerPort, run: RunRecord): Op<OwnerRead, TrackerError> {
+  return op<{ errors: TrackerError }>('read-owner')(async (ctx) =>
+    ownerOf(markersOf(await ctx.use(freshComments(tracker, run.issue))), run.runId),
+  );
+}
+
+function holdsRef(refs: readonly string[], ref: string): boolean {
+  const full = ref.startsWith('refs/') ? ref : `refs/heads/${ref}`;
+  return refs.some((each) => each === ref || each === full);
+}
+
+export interface Backed {
+  done: boolean;
+}
+
+function refBack(d: OwnerDeps, run: RunRecord): Op<void> {
+  return op('own-ref-back')(async (ctx) => {
+    const refs = await ctx.use(attempt(d.tracker.claimRefs()));
+    if (refs.kind === 'failed' || holdsRef(refs.value, run.claimRef)) return;
+    const main = await ctx.use(attempt(d.git.remoteHead('main')));
+    const sha = main.kind === 'ok' && main.value !== undefined ? main.value : run.head;
+    if (sha !== '') await ctx.use(attempt(d.tracker.createRef(run.claimRef, sha)));
+  });
+}
+
+export function ownershipGate(d: OwnerDeps, run: RunRecord, backed?: Backed): Op<Gate> {
+  return op('ownership-gate')(async (ctx) => {
+    const read = await ctx.use(
+      attempt(withBudget(() => readOwner(d.tracker, run), { budgets: d.budgets, wait: d.wait })),
+    );
+    if (read.kind === 'failed') {
+      const after = read.error.retryAfterMs;
+      return {
+        kind: 'unknown-used-up',
+        cls: read.error.class,
+        ...(after === undefined ? {} : { retryAfterMs: after }),
+      };
+    }
+    if (read.value.kind === 'lost') return { kind: 'lost', holderState: read.value.holderState };
+    if (read.value.kind === 'own' && backed?.done !== true) {
+      await ctx.use(refBack(d, run));
+      if (backed !== undefined) backed.done = true;
+    }
+    return { kind: 'verified' };
+  });
+}
+
+export function unknownCauseOf(gate: Gate, fallback: string): string {
+  return gate.kind === 'unknown-used-up' && ownerWaits(gate.cls)
+    ? ownerUnknownCause(gate.cls)
+    : fallback;
+}
+
+const STAGES: readonly string[] = Object.freeze([
+  'plan',
+  'plan-review',
+  'red',
+  'red-review',
+  'green',
+  'code-review',
+  'merge',
+  'decide',
+  'approval',
+]);
+
+export function stageOf(text: string): Stage | undefined {
+  return STAGES.find((name): name is Stage => name === text);
+}
