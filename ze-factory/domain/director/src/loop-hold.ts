@@ -1,5 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { restoreFollows } from './follow-pending.ts';
 import { HOUSEKEEPING_EVERY_MS } from './housekeeping.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { readResume } from './resume-file.ts';
@@ -31,6 +32,7 @@ function takeResume(context: LoopContext, memory: LoopMemory): Op<void> {
 export function holdFirst(context: LoopContext, memory: LoopMemory): Op<ReadonlySet<string>> {
   return op('loop-hold-first')(async (task) => {
     await task.use(takeResume(context, memory));
+    await task.use(restoreFollows(context, memory));
     return task.use(context.steps.holdAll());
   });
 }

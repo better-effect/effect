@@ -5,6 +5,7 @@ import type { Op } from '@better-effect/kernel';
 import { withOrder } from '@better-effect/zf-model';
 import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
+import { savePending } from './follow-pending.ts';
 import { followOf, keepFollow } from './loop-follow.ts';
 import { settleFinishWait } from './finish-retry.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
@@ -136,6 +137,7 @@ export function sendFollow(
   followUp: FollowUp,
 ): Step {
   return op<{ errors: StateError }>('slot-follow-up')(async (task) => {
+    await task.use(savePending(context, memory, slot, followUp));
     const outcome = await task.use(
       context.steps.sendFollowUp({
         slot,
