@@ -14,7 +14,9 @@ import { isRecord } from '@better-effect/kernel/guards';
 export { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
 export type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
 
-export const THIRD_PARTY_ADDITIONS: Readonly<Record<string, string>> = Object.freeze({});
+export const THIRD_PARTY_ADDITIONS: Readonly<Record<string, string>> = Object.freeze({
+  zod: ZOD_RANGE,
+});
 
 export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
   '@better-effect/core': '0.1.0-alpha.0',
@@ -45,10 +47,10 @@ const TOP_LEVEL_FIELDS = Object.freeze([
 ] as const);
 
 function entriesOf(
-  packageJson: Readonly<Record<string, unknown>>,
+  manifest: Readonly<Record<string, unknown>>,
   field: DependencyField,
 ): readonly (readonly [string, string])[] {
-  const holder = field === 'pnpm.overrides' ? packageJson['pnpm'] : packageJson;
+  const holder = field === 'pnpm.overrides' ? manifest['pnpm'] : manifest;
   const value = isRecord(holder)
     ? holder[field === 'pnpm.overrides' ? 'overrides' : field]
     : undefined;
