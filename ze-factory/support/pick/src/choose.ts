@@ -192,12 +192,9 @@ function pullReady(candidate: Candidate, details: Details): Op<boolean> {
   return op('pull-ready')(async (ctx) => {
     if (candidate.state !== 'code-review' && candidate.state !== 'merge') return true;
     const pull = candidate.pull;
-    return (
-      pull !== undefined &&
-      !pull.draft &&
-      pull.signals?.running !== true &&
-      (await ctx.use(details.checksDone(pull.headSha)))
-    );
+    if (pull === undefined || pull.draft || pull.signals?.running === true) return false;
+    if (await ctx.use(details.checksDone(pull.headSha))) return true;
+    return details.conflicted === undefined ? false : ctx.use(details.conflicted(pull));
   });
 }
 

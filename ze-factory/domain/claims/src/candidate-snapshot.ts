@@ -127,7 +127,11 @@ function commentsOf(s: ItemSnapshot): readonly Comment[] {
 }
 
 function checksAreDone(pull: PullSnapshot, sha: string): boolean {
-  return sha === pull.headSha && pull.checks.every((check) => checkStateOf(check) !== 'pending');
+  return (
+    sha === pull.headSha &&
+    pull.checks.length > 0 &&
+    pull.checks.every((check) => checkStateOf(check) !== 'pending')
+  );
 }
 
 export function snapshotDetails(s: ItemSnapshot): Details {

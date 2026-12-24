@@ -242,6 +242,7 @@ Each run ends with exactly one outcome. The outcome sets the release, the worktr
 
 - `edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>` The comment id is the number after `#issuecomment-` in the comment URL, not a GraphQL node id (`IC_…`). `read-issue` gives node ids and no URL.
 - The checks of a PR are done when no check still runs. A check that ended holds its conclusion, such as `success` or `failure`. A code review is free only when the checks are done.
+- An empty list of checks is pending, not done: a new head has no check in its first seconds. The claim reads the PR itself and skips the line with the text `checks pending: the head has no check yet`. One exception: GitHub starts no check for a PR with a conflict. Such a PR is free at once, so that a worker returns it. The code is `checksAreDone` in `ze-factory/domain/claims/src/candidate-snapshot.ts` and `pullReady` in `ze-factory/support/pick/src/choose.ts`.
 - With `--any-reviewer`, the pick rule also offers a review to a worker of the vendor of the author. It never offers a worker the review of its own work. The flag lifts the vendor rule for the plan review, the red review and the code review only. The merge of work of the own vendor stays refused. A review that such a worker does under the flag has the level `waived`, the worst level. It counts only in a run that was started with `--any-reviewer`. A `waived` verdict of an earlier run does not count as a review in a run without the flag, and it is no grant.
 
 ## Sort a claim ref

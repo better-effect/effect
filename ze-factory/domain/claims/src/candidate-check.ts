@@ -38,6 +38,7 @@ export const STAGE_PREFIX = 'stage:';
 export const WAIT_LABEL = 'wait:owner';
 export const POLISH_LABEL = 'kind:process-polish';
 export const DECISION_LABEL = 'kind:decision';
+export const NO_CHECKS_WHY = 'checks pending: the head has no check yet';
 
 export interface Deferral {
   readonly until: number;
@@ -218,6 +219,10 @@ type Fresh =
   | ({ readonly kind: 'skip'; readonly scope: 'worker' } & Skip)
   | { readonly kind: 'unknown'; readonly why: string; readonly scope: 'worker' };
 
+function hasNoChecks(snapshot: ItemSnapshot, state: WorkState): boolean {
+  return (state === 'code-review' || state === 'merge') && snapshot.pull?.checks.length === 0;
+}
+
 function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
   return op('candidate-fresh-check')(async (ctx) => {
     const board = snapshotBoard(input.snapshot, input.blocking, {
@@ -241,7 +246,7 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
         kind: 'skip',
         scope: 'worker',
         code: 'not-pickable',
-        why: 'not pickable on fresh data',
+        why: hasNoChecks(input.snapshot, state) ? NO_CHECKS_WHY : 'not pickable on fresh data',
       };
     }
     const may = mayWork(eligibilityView(input.snapshot), input.worker, state, input.policy);

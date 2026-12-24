@@ -49,7 +49,7 @@ function pullOf(): PullSnapshot {
     headSha: HEAD,
     headRepository: SAMPLE_REPOSITORY,
     trusted: true,
-    checks: [],
+    checks: [{ name: 'CI', status: 'success', link: '', runId: null }],
     reviews: [],
     reviewComments: [],
   };
@@ -125,6 +125,24 @@ describe('candidate of an approved code review: unit tests generated from this B
     expect(
       await checked(inputOf('VERDICT: APPROVED', 'octo/mbp/worker-third', 'claude-sonnet-5-5')),
     ).toStrictEqual(refused);
+  });
+
+  it('[ADCA-130] a head with no check yet is refused with the text that names the pending checks, so that nobody reviews with no evidence (invalid)', async () => {
+    const input = inputOf('VERDICT: APPROVED', OTHER, 'gpt-6-luna');
+    const pull = { ...pullOf(), checks: [] };
+    expect(await checked({ ...input, snapshot: { ...input.snapshot, pull } })).toStrictEqual({
+      kind: 'skip',
+      scope: 'worker',
+      code: 'not-pickable',
+      why: 'checks pending: the head has no check yet',
+    });
+  });
+
+  it('[ADCA-131] a head with a conflict and no check passes, because GitHub starts no check for it and a worker must return the PR (exceptional)', async () => {
+    const input = inputOf('VERDICT: APPROVED', OTHER, 'gpt-6-luna');
+    const pull = { ...pullOf(), checks: [], mergeState: 'dirty' };
+    const result = await checked({ ...input, snapshot: { ...input.snapshot, pull } });
+    expect(result.kind).toBe('pass');
   });
 
   it('[ADCA-101] a verdict that requests changes is refused for a reviewer of another vendor (invalid)', async () => {
