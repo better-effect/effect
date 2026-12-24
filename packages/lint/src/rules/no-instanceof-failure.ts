@@ -1,11 +1,11 @@
-import type { Fixer, Node, Scope } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { FAILURE_TAG_KEYS } from '../kit/failure-tag.ts';
-import { scopeAt } from '../kit/node-guards.ts';
+import { scopeOf } from '../kit/imports.ts';
 import { failureClassesOf } from './no-instanceof-failure/classes.ts';
 import type { FailureClass } from './no-instanceof-failure/classes.ts';
 import { isTypedFailureOperand, needsParens } from './no-instanceof-failure/operand.ts';
@@ -51,8 +51,6 @@ export const noInstanceofFailureRule: YagniRule = Object.freeze(
       let classes: ReadonlyMap<string, FailureClass> = new Map();
       const key = FAILURE_TAG_KEYS[0] ?? 'name';
 
-      const scopeOf = (node: NodeRecord): Scope | null => scopeAt(context.sourceCode, node);
-
       const rewrite = (
         binary: NodeRecord,
         left: NodeRecord,
@@ -61,7 +59,7 @@ export const noInstanceofFailureRule: YagniRule = Object.freeze(
         if (found.derived || found.tag === undefined) return undefined;
         if (left['type'] !== 'Identifier') return undefined;
         const name = String(left['name']);
-        if (!isTypedFailureOperand(scopeOf(left), name, classes)) return undefined;
+        if (!isTypedFailureOperand(scopeOf(context, left), name, classes)) return undefined;
         const parent = parentOf(binary);
         const negated = isNegation(parent, binary);
         const outer = negated && parent !== undefined ? parent : binary;
