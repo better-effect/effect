@@ -42,7 +42,7 @@ import {
   trackerPort,
 } from '@better-effect/zf-tracker-github';
 import { programLookup } from './cli-harnesses.ts';
-import { endMoveOf, moveAfterDrain } from './main-install.ts';
+import { endMoveOf, installClone, moveAfterDrain, RESUME_INSTALL_MS } from './main-install.ts';
 import { contribute } from './cli.ts';
 import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
@@ -389,9 +389,12 @@ function mainOptions(child = false): {
   };
 }
 
-function supervisorHeal(): ReturnType<typeof healer> {
+function supervisorHeal(onBad: (sha: string | undefined) => void): ReturnType<typeof healer> {
+  const exec = execOf(env);
   return healer({
-    open: healOpenOf({ exec: execOf(env), env, cwd: cwd() }),
+    open: healOpenOf({ exec, env, cwd: cwd() }),
+    install: (mainClone) => installClone(exec, mainClone, RESUME_INSTALL_MS),
+    onBad,
     baseRef: baseRefOf(argv.slice(2)),
     event: noteEvent,
     say: REPORT_LOG.warn,
@@ -399,13 +402,17 @@ function supervisorHeal(): ReturnType<typeof healer> {
 }
 
 if (roleOf(env, argv.slice(2)) === 'supervisor') {
+  const bad: { sha: string | undefined } = { sha: undefined };
   runMain(
     supervisorEntry({
       args: argv.slice(2),
       env,
       target: process,
       clock: DEFAULT_CLOCK,
-      beforeStart: supervisorHeal(),
+      beforeStart: supervisorHeal((sha) => {
+        bad.sha = sha;
+      }),
+      badCommit: () => bad.sha,
       event: noteEvent,
       afterEnd: loadCheck({
         exec: execOf(env),

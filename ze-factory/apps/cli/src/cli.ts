@@ -427,7 +427,7 @@ export function contribute(
         }),
       );
     }
-    await ctx.use(deps.files.stop.remove());
+    if (deps.restart === 0) await ctx.use(deps.files.stop.remove());
     return ctx.use(
       startPlan({ flags, config, mainClone, command, double, factories: factories.value }, deps),
     );

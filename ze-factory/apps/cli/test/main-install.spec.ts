@@ -118,4 +118,14 @@ describe('main install: unit tests generated from this BDD description: Given a 
     expect(exec.calls[0]?.timeout).toBe(RESUME_INSTALL_MS);
     expect(RESUME_INSTALL_MS).toBeLessThan(15 * 60_000);
   });
+
+  it('[ADSU-44] the move of a self update installs also when the lockfile is the same, because an earlier move of the loop installed nothing, and a clone that did not move installs nothing (valid, exceptional)', async () => {
+    const { input, exec, git, prompter } = rig([{ match: INSTALL }], []);
+    const end = { ...input, say: prompter.say, ...endMoveOf(NEW, 'origin/main') };
+    const known = fakeGit({ head: OLD, remote: { [NEW]: NEW } });
+    await run(moveAfterDrain({ ...end, git: known }));
+    expect(exec.calls).toHaveLength(1);
+    await run(moveAfterDrain({ ...end, git }));
+    expect(exec.calls).toHaveLength(1);
+  });
 });

@@ -8,7 +8,9 @@ import { parseFlags } from './flags.ts';
 
 export const FAST_FAIL_LIMIT = 3;
 export const GOOD_LIVED_MS = 1_800_000;
-export const FAST_LIVED_MS = 60_000;
+export const RESUME_GOOD_MS = 600_000;
+export const FAST_LIVED_MS = 600_000;
+export const FAST_UPDATE_MS = 60_000;
 
 export type HealGit = Pick<
   GitPort,
@@ -32,6 +34,8 @@ export interface HealInput {
   readonly baseRef: string;
   readonly event: HealEvent;
   readonly say: (line: string) => void;
+  readonly install?: (mainClone: string) => Op<string | undefined>;
+  readonly onBad?: (sha: string | undefined) => void;
   readonly failLimit?: number;
   readonly goodMs?: number;
   readonly fastMs?: number;
@@ -43,6 +47,7 @@ interface HealState {
   failHead: string | undefined;
   fails: number;
   badTip: string | undefined;
+  installed: string | undefined;
 }
 
 const ORIGIN_PREFIX = 'origin/';
@@ -66,14 +71,24 @@ export function repositoryOfOrigin(url: string): string | undefined {
   return GITHUB_URL.exec(url.trim())?.[1];
 }
 
+function goodMsOf(last: ChildEnd, limits: Required<Limits>): number {
+  return last.code === EXIT.resume ? Math.min(RESUME_GOOD_MS, limits.goodMs) : limits.goodMs;
+}
+
+function isFast(last: ChildEnd, limits: Required<Limits>): boolean {
+  if (last.code === EXIT.resume) return false;
+  const limit = last.code === EXIT.selfUpdate ? FAST_UPDATE_MS : limits.fastMs;
+  return last.livedMs < Math.min(limit, limits.fastMs);
+}
+
 function account(state: HealState, last: ChildEnd, limits: Required<Limits>): void {
-  if (last.livedMs >= limits.goodMs && state.startHead !== undefined) {
+  if (last.livedMs >= goodMsOf(last, limits) && state.startHead !== undefined) {
     state.lastGood = state.startHead;
     state.fails = 0;
     state.failHead = undefined;
     return;
   }
-  if (last.livedMs >= limits.fastMs) {
+  if (!isFast(last, limits)) {
     state.fails = 0;
     state.failHead = undefined;
     return;
@@ -178,6 +193,16 @@ function fallbackOf(
   });
 }
 
+function installOf(input: HealInput, target: HealTarget, state: HealState): Op<void> {
+  return op('heal-install')(async (ctx) => {
+    const head = await ctx.use(headOf(target));
+    if (input.install === undefined || head === undefined || head === state.installed) return;
+    state.installed = head;
+    const failed = await ctx.use(input.install(target.mainClone));
+    input.event('supervisor-heal-installed', { head, failed: failed ?? null });
+  });
+}
+
 function mendOf(input: HealInput, target: HealTarget, state: HealState): Op<void> {
   return op('heal-mend')(async (ctx) => {
     const status = await ctx.use(tried(target.git.status(target.mainClone)));
@@ -187,6 +212,7 @@ function mendOf(input: HealInput, target: HealTarget, state: HealState): Op<void
     }
     const tip = await ctx.use(freshenOf(input, target, state));
     await ctx.use(fallbackOf(input, target, state, tip));
+    await ctx.use(installOf(input, target, state));
   });
 }
 
@@ -197,17 +223,18 @@ export function healer(input: HealInput): (info: BeforeStart) => Op<void> {
     failHead: undefined,
     fails: 0,
     badTip: undefined,
+    installed: undefined,
   };
   const limits = limitsOf(input);
   return (info) =>
     op('supervisor-heal')(async (ctx) => {
       const target = await ctx.use(input.open());
       if (target === undefined) return;
-      const resumed = info.last?.code === EXIT.resume;
-      if (info.last !== undefined && (!resumed || info.last.livedMs >= limits.goodMs)) {
+      if (info.last !== undefined) {
         account(state, info.last, limits);
-        if (info.last.livedMs < limits.fastMs) await ctx.use(mendOf(input, target, state));
+        if (isFast(info.last, limits)) await ctx.use(mendOf(input, target, state));
       }
+      input.onBad?.(state.badTip);
       state.startHead = await ctx.use(headOf(target));
     });
 }

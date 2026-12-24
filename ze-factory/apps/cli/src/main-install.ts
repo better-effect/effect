@@ -18,6 +18,9 @@ export const INSTALL_FIX = 'run pnpm install --frozen-lockfile in the main clone
 export const NEWER_CODE_LINE =
   'The main clone moved to newer code or newer process files. The runner ends so that the supervisor starts it on the new code.';
 
+export const STAYS_LINE =
+  'The base ref holds newer runner code. This restart keeps the code that it runs, and the self-update checks the newer code first.';
+
 export interface MovedClone {
   readonly before: string | undefined;
   readonly after: string | undefined;
@@ -34,12 +37,13 @@ export interface MoveInput {
   readonly mainClone: string;
   readonly baseRef: string;
   readonly selfWatch?: readonly string[];
+  readonly staysOld?: boolean;
 }
 
 export type InstallInput = Pick<
   MoveInput,
   'dryRun' | 'installOnMove' | 'git' | 'exec' | 'mainClone' | 'baseRef'
-> & { readonly say: (line: string) => void; readonly limitMs?: number };
+> & { readonly say: (line: string) => void; readonly limitMs?: number; readonly always?: boolean };
 
 function headOf(git: GitPort, mainClone: string): Op<string | undefined> {
   return op('main-install-head')(async (ctx) => {
@@ -66,25 +70,33 @@ function failureOf(ran: Ran): string | undefined {
   return ran.output.code === 0 ? undefined : `exit ${String(ran.output.code)}`;
 }
 
+export function installClone(
+  exec: Exec,
+  mainClone: string,
+  limitMs: number = INSTALL_LIMIT_MS,
+): Op<string | undefined> {
+  return op('main-install-clone')(async (ctx) => {
+    const args = ['install', '--frozen-lockfile', '--prefer-offline'];
+    const call = exec({ command: 'pnpm', args, cwd: mainClone, timeout: limitMs });
+    return failureOf(await ctx.use(ranOf(call)));
+  });
+}
+
+function installDue(input: InstallInput, moved: Pick<MovedClone, 'before' | 'after'>): Op<boolean> {
+  return input.always === true
+    ? op('main-install-always')(async () => Promise.resolve(moved.before !== moved.after))
+    : changedBetween(input.git, moved, [LOCKFILE]);
+}
+
 export function installAfterMove(
   input: InstallInput,
   moved: Pick<MovedClone, 'before' | 'after'>,
 ): Op<boolean> {
   return op('main-install-after-move')(async (ctx) => {
     if (input.dryRun || !input.installOnMove) return false;
-    if (!(await ctx.use(changedBetween(input.git, moved, [LOCKFILE])))) return false;
-    input.say(`The lockfile changed on ${input.baseRef}; pnpm install runs in the main clone.`);
-    const ran = await ctx.use(
-      ranOf(
-        input.exec({
-          command: 'pnpm',
-          args: ['install', '--frozen-lockfile', '--prefer-offline'],
-          cwd: input.mainClone,
-          timeout: input.limitMs ?? INSTALL_LIMIT_MS,
-        }),
-      ),
-    );
-    const failed = failureOf(ran);
+    if (!(await ctx.use(installDue(input, moved)))) return false;
+    input.say(`The main clone moved to ${input.baseRef}; pnpm install runs in it.`);
+    const failed = await ctx.use(installClone(input.exec, input.mainClone, input.limitMs));
     if (failed !== undefined) {
       input.say(`WARN pnpm install in the main clone failed (${failed}); ${INSTALL_FIX}`);
     }
@@ -92,9 +104,22 @@ export function installAfterMove(
   });
 }
 
+function staysOn(input: MoveInput, before: string | undefined): Op<boolean> {
+  return op('main-install-stays')(async (ctx) => {
+    if (input.staysOld !== true) return false;
+    const target = await ctx.use(tried(input.git.revParse(input.baseRef)));
+    const moved = { before, after: target.ok ? target.value : undefined };
+    return ctx.use(changedBetween(input.git, moved, input.selfWatch ?? []));
+  });
+}
+
 export function moveAndInstall(input: MoveInput): Op<MovedClone, Declined> {
   return op<{ errors: Declined }>('move-and-install')(async (ctx) => {
     const before = await ctx.use(headOf(input.git, input.mainClone));
+    if (await ctx.use(staysOn(input, before))) {
+      input.prompter.say(STAYS_LINE);
+      return { before, after: before, newCode: false };
+    }
     await ctx.use(
       confirmAndMove({
         dryRun: input.dryRun,
@@ -129,8 +154,10 @@ export function moveAfterDrain(input: InstallInput): Op<void> {
 export function endMoveOf(
   moveTo: string | undefined,
   baseRef: string,
-): Pick<InstallInput, 'baseRef' | 'limitMs'> {
-  return moveTo === undefined ? { baseRef } : { baseRef: moveTo, limitMs: RESUME_INSTALL_MS };
+): Pick<InstallInput, 'baseRef' | 'limitMs' | 'always'> {
+  return moveTo === undefined
+    ? { baseRef }
+    : { baseRef: moveTo, limitMs: RESUME_INSTALL_MS, always: true };
 }
 
 export function moveInputOf(
@@ -150,5 +177,6 @@ export function moveInputOf(
     restart: deps.restart > 0,
     installOnMove: config.base.installOnMove,
     ...(follows ? { selfWatch: watchedPaths(config) } : {}),
+    staysOld: deps.restart > 0 && follows && config.base.selfUpdateStop === 'resume',
   };
 }

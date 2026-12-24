@@ -263,6 +263,14 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
     });
   });
 
+  it('[ADSU-47] a commit that the supervisor went back from is named to the child (valid)', () => {
+    expect(childEnvOf({}, 4, 'bad')).toStrictEqual({
+      AGENT_DIRECTOR_CHILD: '1',
+      AGENT_DIRECTOR_RESTART: '4',
+      AGENT_DIRECTOR_BAD_COMMIT: 'bad',
+    });
+  });
+
   it('[AD-SUP-20] a failed first check with live claims is tried again as a first start after 5 s, 10 s and so on up to 60 s, and ends the supervisor when no claim is live any more (valid, exceptional)', async () => {
     const target = rig(() => endOf(1));
     const heals: (ChildEnd | undefined)[] = [];
