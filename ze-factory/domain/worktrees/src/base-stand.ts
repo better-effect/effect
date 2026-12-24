@@ -20,9 +20,23 @@ export interface StandInput {
   readonly selfPaths: readonly string[];
   readonly follow?: boolean;
   readonly mayMove?: boolean;
+  readonly pages?: readonly string[];
   readonly watched?: readonly string[];
   readonly ignored?: (path: string) => boolean;
   readonly fetched?: boolean;
+}
+
+function mayMoveTo(
+  git: GitPort,
+  input: StandInput,
+  move: { readonly head: string; readonly target: string },
+): Op<boolean, GitError> {
+  return op<{ errors: GitError }>('stand-may-move')(async (ctx) => {
+    if (input.mayMove !== true) return false;
+    const pages = input.pages ?? [];
+    if (pages.length === 0) return true;
+    return (await ctx.use(git.changedFiles(move.head, move.target, pages))).length === 0;
+  });
 }
 
 function followed(
@@ -46,7 +60,7 @@ function followed(
     if (newerSelf) {
       return { mainSha: head, dirty, newerSelf, behind: true, pendingSelf: true, changed: shown };
     }
-    if (input.mayMove === true) {
+    if (await ctx.use(mayMoveTo(git, input, { head, target }))) {
       const mainSha = await ctx.use(git.standOn(input.baseRef));
       return { mainSha, dirty, newerSelf, behind: false, pendingSelf: false, changed: shown };
     }

@@ -11,7 +11,7 @@ import {
   sampleState,
 } from '@better-effect/zf-testkit';
 import type { BaseStand } from '@better-effect/zf-worktrees';
-import { readersOf } from '../src/base-follow.ts';
+import { pageReadersOf, readersOf } from '../src/base-follow.ts';
 import { BASE_CHECK_MS } from '../src/base-step.ts';
 import type { Steps } from '../src/steps.ts';
 import { drive, TEXTS } from './support/drive.ts';
@@ -24,6 +24,16 @@ const CURRENT: BaseStand = { mainSha: SHA, dirty: [], newerSelf: false, behind: 
 const BEHIND: BaseStand = { ...CURRENT, behind: true, pendingSelf: false };
 const PENDING: BaseStand = { ...BEHIND, pendingSelf: true, newerSelf: true };
 const MAIN_RUN = sampleRun({ worktree: null });
+const CODE_RUN = sampleRun({
+  worktree: {
+    path: '/work/wt',
+    name: 'wt',
+    branch: 'issue-3562',
+    detached: false,
+    scratch: false,
+    madeByThisRun: true,
+  },
+});
 
 function config(maxLagHours: number) {
   return { ...sampleConfig(), base: { follow: true, maxLagHours, installOnMove: true } };
@@ -77,6 +87,31 @@ describe('base follow: unit tests generated from this BDD description: Given a l
     ];
     expect(readersOf(sampleState({ slots: slots.slice(0, 2) }))).toBe(0);
     expect(readersOf(sampleState({ slots }))).toBe(4);
+  });
+
+  it('[ADBF-11] a worker with a worktree and an order reads the process pages only; one that is claimed, that ends or that has no worktree is no reader of this kind (valid, invalid)', () => {
+    const run = CODE_RUN;
+    const one = (phase: 'claimed' | 'ordered' | 'launched' | 'running' | 'finishing'): number =>
+      pageReadersOf(sampleState({ slots: [sampleSlot({ phase, run })] }));
+    expect([one('ordered'), one('launched'), one('running')]).toStrictEqual([1, 1, 1]);
+    expect([one('claimed'), one('finishing')]).toStrictEqual([0, 0]);
+    const other = [
+      sampleSlot({ phase: 'running', run: MAIN_RUN }),
+      sampleSlot({ slot: 'f', role: 'sweep', phase: 'running' }),
+      sampleSlot({ slot: 'g', phase: 'free' }),
+    ];
+    expect(pageReadersOf(sampleState({ slots: other }))).toBe(0);
+  });
+
+  it('[ADBF-12] while the hold base-move lives, a worker that reads the process pages keeps the clone from being asked at each tick (valid)', async () => {
+    const state = sampleState({ slots: [sampleSlot({ phase: 'running', run: CODE_RUN })] });
+    const { parts, asked } = rig(() => BEHIND, { lag: 1, state });
+    const driven = drive(parts);
+    expect(await driven.until(() => baseHold(parts) !== undefined, 400)).toBe(true);
+    const before = asked();
+    await driven.until(() => false, 10);
+    expect(asked()).toBe(before);
+    await ended(parts, driven);
   });
 
   it('[ADBF-05] the clone is checked on the first tick and then every ten minutes (valid)', async () => {

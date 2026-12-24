@@ -4,20 +4,28 @@ import { followsBase } from './self-update.ts';
 
 const READING_PHASES: readonly string[] = Object.freeze(['ordered', 'launched', 'running']);
 
+function hasOrder(slot: SlotRecord): boolean {
+  return slot.role === 'worker' && READING_PHASES.includes(slot.phase) && slot.run !== null;
+}
+
 function readsMain(slot: SlotRecord): boolean {
   if (slot.phase === 'finishing') return true;
   if (slot.role !== 'worker') return slot.phase !== 'free';
-  const reading = READING_PHASES.includes(slot.phase);
-  return reading && slot.run !== null && slot.run.worktree === null;
+  return hasOrder(slot) && slot.run?.worktree === null;
 }
 
 export function readersOf(state: DirectorState): number {
   return state.slots.filter(readsMain).length;
 }
 
+export function pageReadersOf(state: DirectorState): number {
+  return state.slots.filter((slot) => hasOrder(slot) && !readsMain(slot)).length;
+}
+
 export interface FollowInput {
   readonly follow: boolean;
   readonly mayMove: boolean;
+  readonly pages: readonly string[];
   readonly watched: readonly string[];
   readonly ignored: (path: string) => boolean;
 }
@@ -28,5 +36,8 @@ export function followOf(
   ignored: (path: string) => boolean,
 ): FollowInput {
   const follow = followsBase(c.plan);
-  return { follow, mayMove: readersOf(c.cell.get()) === 0, watched, ignored };
+  const state = c.cell.get();
+  const { processEntry, processFolder } = c.plan.config;
+  const pages = pageReadersOf(state) === 0 ? [] : [processEntry, processFolder];
+  return { follow, mayMove: readersOf(state) === 0, pages, watched, ignored };
 }
