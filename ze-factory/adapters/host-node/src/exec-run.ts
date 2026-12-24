@@ -322,7 +322,7 @@ async function pollStop(running: Running, flag: { readonly aborted: boolean }): 
 
 function readTree(running: Running): string | undefined {
   const pid = running.child.pid;
-  if (pid === undefined) return undefined;
+  if (pid === undefined || isDone(running)) return undefined;
   const { host, limitAt } = running;
   const isLate = (): boolean => timeOf(host) >= limitAt;
   const snapshot = treeSnapshot(listBefore(running, limitAt), pid, (entry) => {
@@ -333,6 +333,7 @@ function readTree(running: Running): string | undefined {
 }
 
 function isDone(running: Running): boolean {
+  if (running.input.abort?.aborted === true) return true;
   return running.closed || running.exited || running.killer !== undefined;
 }
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { panic, run as runOp } from '@better-effect/kernel';
+import { fakeClock, panic, run as runOp } from '@better-effect/kernel';
 import { NO_DENIED } from '@better-effect/zf-model';
 import type { ExecInput } from '@better-effect/zf-ports';
 import { execOf } from '../src/airlocks/exec.ts';
@@ -25,6 +25,7 @@ import {
 
 const LIMIT = 120_000;
 const GRACE = 200;
+const CHECK_MS = 100;
 const LEADER = 4242;
 
 const OUT = new WeakMap<ChildProcess, PassThrough>();
@@ -287,5 +288,53 @@ describe('supervised exec: unit tests generated from this BDD description: Given
     expect(calls.filter((signal) => signal === 'SIGTERM')).toStrictEqual(['SIGTERM']);
     expect(calls.filter((signal) => signal === 'SIGKILL')).toStrictEqual([]);
     expect(groups.list()).toStrictEqual([]);
+  });
+
+  const stoppedWhile = async (flagAt: 'start' | 'check') => {
+    const child = fakeChild();
+    const clock = fakeClock();
+    const abort = { aborted: flagAt === 'start' };
+    let lists = 0;
+    const raise = async (): Promise<void> => {
+      await clock.sleep(CHECK_MS);
+      abort.aborted = true;
+    };
+    const raised: Promise<void>[] = [];
+    const host = hostOf(child, {
+      clock,
+      processesOf: () => {
+        lists += 1;
+        if (lists === 1 && flagAt === 'check') raised.push(raise());
+        return undefined;
+      },
+      signalGroup: (_pid, signal) => {
+        if (signal === 'SIGTERM') {
+          child.emit('exit', null, 'SIGTERM');
+          child.emit('close', null, 'SIGTERM');
+        }
+        return 'gone';
+      },
+    });
+    const input = { command: 'x', args: [], timeout: LIMIT, hang: { checkMs: CHECK_MS }, abort };
+    const running = runOp(execCall({}, GRACE, input, NO_DENIED, host));
+    await clock.advance(0);
+    const atStart = lists;
+    await clock.advance(CHECK_MS);
+    const atCheck = lists;
+    await clock.advance(CHECK_MS + GRACE);
+    await Promise.all(raised);
+    return { atStart, atCheck, lists, message: failureOf(await running).message };
+  };
+
+  it('[ADX-52] a hang check that falls due after the stop flag is up reads no process list, so only the read of the stop itself is left (exceptional)', async () => {
+    const seen = await stoppedWhile('check');
+    expect([seen.atStart, seen.atCheck, seen.lists]).toStrictEqual([1, 1, 2]);
+    expect(seen.message).toBe('x: stopped, the run no longer owns its worktree');
+  });
+
+  it('[ADX-53] a command that starts with the stop flag up gets no hang read before its stop (invalid)', async () => {
+    const seen = await stoppedWhile('start');
+    expect([seen.atStart, seen.lists]).toStrictEqual([0, 1]);
+    expect(seen.message).toBe('x: stopped, the run no longer owns its worktree');
   });
 });

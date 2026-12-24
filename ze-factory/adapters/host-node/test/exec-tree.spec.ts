@@ -62,7 +62,7 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
   });
 
   it('[ADX-20] a leader that idles while its child works in a process group of its own is no hang, and a tree that does nothing is one (valid, exceptional)', async () => {
-    let reads = 0;
+    let inRow = 0;
     const abort = { aborted: false };
     const work = `require('node:fs').writeFileSync(${JSON.stringify(workFile())},'1');${BUSY}`;
     const working = runOp(
@@ -75,15 +75,20 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
           ...HOST,
           processesOf: () => {
             if (abort.aborted) return HOST.processesOf();
-            if (!fileHolds(workFile()) || !written('busy')) return undefined;
-            const listed = HOST.processesOf();
-            if (holdsPid(listed, pidOf('busy'))) reads += 1;
+            const ready = fileHolds(workFile()) && written('busy');
+            const listed = ready ? HOST.processesOf() : undefined;
+            inRow = ready && holdsPid(listed, pidOf('busy')) ? inRow + 1 : 0;
             return listed;
+          },
+          cpuTimeOf: (entry) => {
+            const time = HOST.cpuTimeOf === undefined ? entry.time : HOST.cpuTimeOf(entry);
+            if (time === undefined) inRow = 0;
+            return time;
           },
         },
       ),
     );
-    const checkedTwice = await until(() => reads >= READS_OF_TWO_CHECKS);
+    const checkedTwice = await until(() => inRow >= READS_OF_TWO_CHECKS);
     abort.aborted = true;
     const stopped = await working;
     expect(checkedTwice).toBe(true);
