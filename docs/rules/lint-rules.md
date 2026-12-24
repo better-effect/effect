@@ -602,7 +602,7 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 ## no-comments
 
-Severity: error. Autofix: none. Presets: none.
+Severity: error. Autofix: applied by `--fix`. Presets: none.
 
 - This comment is not a workaround link or a tool directive, and our code carries no other comments
   - Fix: Delete the comment and put what it says into a name, as in `const retryDelay = 100`
