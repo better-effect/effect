@@ -39,7 +39,7 @@ function asideOne(d: AsideDeps, input: AsideRun, path: string): Op<WorktreeEnd |
         slot: input.slot,
         runId: run.runId,
         event: 'room-set-aside',
-        detail: { path, to },
+        detail: { path, to, at: 'run-end' },
       });
       return { path, kind: 'kept', why: `it holds changes, so it was set aside at ${to}` };
     }

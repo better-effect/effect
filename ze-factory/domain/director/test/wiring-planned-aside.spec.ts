@@ -1,98 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic, run } from '@better-effect/kernel';
-import type { Op, Result } from '@better-effect/kernel';
-import { serialLock } from '@better-effect/zf-model';
-import type { HarnessPlace } from '@better-effect/zf-harness-contract';
-import { fakeHarness } from '@better-effect/zf-harness-contract/testkit';
-import { launchKeyOf } from '@better-effect/zf-sessions';
-import type { LaunchKeyInput } from '@better-effect/zf-sessions';
-import { sessionRig } from '@better-effect/zf-sessions/testkit';
-import { slotRoomPathOf } from '@better-effect/zf-worktrees';
-import type { FakeLog, GitSeed } from '@better-effect/zf-testkit';
-import {
-  SAMPLE_MAIN_CLONE,
-  SAMPLE_SLOT,
-  sampleConfig,
-  sampleKnowledge,
-  sampleRun,
-  sampleSlot,
-  sampleState,
-} from '@better-effect/zf-testkit';
+import { SAMPLE_SLOT } from '@better-effect/zf-testkit';
 import { setRoomsAside } from '../src/finish-room-aside.ts';
-import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
 import { plannedPlaceFor } from '../src/wiring-planned.ts';
 import { placeFor } from '../src/wiring-place.ts';
-import { testDeps, testHeavy } from './support/context.ts';
+import { LEFT_RUN, SLOT_ROOM, keyOf, roomWorldOf, valueOf } from './support/room-place.ts';
 
-const MAIN = 'a'.repeat(40);
-const COMMON_DIR = `${SAMPLE_MAIN_CLONE}/.git`;
-const ROOM = slotRoomPathOf(SAMPLE_MAIN_CLONE, '.worktrees', SAMPLE_SLOT);
-const LEFT = sampleRun({
-  runId: 'octo/mbp/mbp-worker-1@20261224T050000Z',
-  state: 'plan',
-  worktree: null,
-});
-const NEXT = sampleRun({ state: 'plan-review', worktree: null, orderDigest: 'digest' });
-
-function contextOf(seed: GitSeed): { readonly c: WiringContext; readonly log: FakeLog } {
-  const base = testDeps({
-    git: {
-      commonDir: COMMON_DIR,
-      remote: { 'origin/main': MAIN },
-      worktrees: [{ path: ROOM, head: MAIN, branch: undefined }],
-      marks: { [ROOM]: LEFT.runId },
-      statuses: { [ROOM]: ['A  packages/lint/test/zz-probe-mapping.spec.ts'] },
-      ...seed,
-    },
-    state: sampleState({ slots: [sampleSlot({ phase: 'claimed', run: NEXT })] }),
-    plan: { config: sampleConfig({ sandboxWorkOrders: true }) },
-  });
-  const c: WiringContext = {
-    plan: base.plan,
-    deps: base.deps,
-    core: base.core,
-    tracker: base.tracker,
-    git: base.git,
-    cell: base.cell,
-    knowledge: sampleKnowledge(),
-    lock: serialLock(),
-    heavy: testHeavy(base),
-    memory: newMemory(),
-    commonDir: COMMON_DIR,
-  };
-  return { c, log: base.log };
-}
-
-async function valueOf<A, E>(operation: Op<A, E>): Promise<A> {
-  const result: Result<A, unknown> = await run(operation);
-  return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
-}
-
-function keyOf(place: HarnessPlace | undefined): string | undefined {
-  if (place === undefined) return undefined;
-  const base = fakeHarness('claude', {});
-  const naming = {
-    ...base,
-    session: {
-      ...base.session,
-      startCommand: (input: Parameters<typeof base.session.startCommand>[0]): readonly string[] => [
-        'claude',
-        input.place.root,
-        ...(input.place.readOnly ?? []).flatMap((folder) => ['--read-only', folder]),
-      ],
-    },
-  };
-  const deps = { ...sessionRig().deps, harnessOf: () => naming, harnesses: [naming] };
-  const input: LaunchKeyInput = {
-    slot: SAMPLE_SLOT,
-    harness: 'claude',
-    model: 'claude-sonnet-5-5',
-    role: 'worker',
-    place,
-  };
-  return launchKeyOf(deps, input);
-}
+const ROOM = SLOT_ROOM;
+const LEFT = LEFT_RUN;
+const contextOf = roomWorldOf;
 
 async function asideAfter(c: WiringContext): Promise<void> {
   const deps = {

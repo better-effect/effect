@@ -41,7 +41,7 @@ function failure(result: { readonly kind: string; readonly error?: { readonly me
   return result.kind === 'failure' ? (result.error?.message ?? '') : result.kind;
 }
 
-describe('move of a worktree with real git: unit tests generated from this BDD description: Given a main clone and a detached linked worktree that holds a staged file, an untracked file, an ignored file and a changed tracked file, When the runner moves the worktree to a free path, Then every file is at the new path with its content and its stage, the old path is gone, the main clone lists only the new path and its admin files follow it, a move to a taken path or from a relative path fails and changes nothing, and a worktree config with a filter is refused before git runs it (ZGW-01 to ZGW-03)', () => {
+describe('move of a worktree with real git: unit tests generated from this BDD description: Given a main clone and a detached linked worktree that holds a staged file, an untracked file, an ignored file and a changed tracked file, When the runner moves the worktree to a free path, Then every file is at the new path with its content and its stage, the old path is gone, the main clone lists only the new path and its admin files follow it, a move to a taken path or from a relative path fails and changes nothing, a worktree config with a filter is refused before git runs it, and a move into a run folder that does not exist yet makes that folder first (ZGW-01 to ZGW-04)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -115,6 +115,21 @@ describe('move of a worktree with real git: unit tests generated from this BDD d
       expect(failure(result)).toContain('git-config-refused');
       expect(markersOf(lab)).toStrictEqual([]);
       expect(existsSync(world.wt)).toBe(true);
+    },
+    LAB_TEST_MS,
+  );
+  it(
+    '[ZGW-04] a move into a run folder that does not exist yet makes the folder and moves the worktree there (valid)',
+    async () => {
+      const world = build(lab);
+      writeFileSync(path.join(world.wt, 'untracked.txt'), 'u\n');
+      const to = path.join(lab.root, 'scratch', 'run-2', 'left-room-plan-14-scratch');
+      expect(existsSync(path.dirname(to))).toBe(false);
+      const result = await run(world.git.moveWorktree(world.wt, to));
+      expect(result.kind).toBe('ok');
+      expect(readFileSync(path.join(to, 'untracked.txt'), 'utf8')).toBe('u\n');
+      expect(existsSync(world.wt)).toBe(false);
+      expect(sh(lab, world.main, 'worktree', 'list', '--porcelain')).toContain(`worktree ${to}`);
     },
     LAB_TEST_MS,
   );
