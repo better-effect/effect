@@ -8,6 +8,7 @@
 
 <do>
 
+- When you are a red or green worker of the runner, do not merge. Clear the conflict as `inputs/main-conflicts.md` says, and send the files as `change`. The lines below say which text each file gets.
 - Merge the main branch into the RED branch. When an earlier run left a merge in progress in the worktree, continue that merge: compare each file with both sides before you accept it.
 - Resolve the conflict. Keep the tests and stubs that the approved plan names. A test file that main changed under you is yours to merge: in red, no path is frozen yet. Take the side of main for a whole file only when the branch did not change that file. In a file that both sides changed, for example a spec of the item, merge the conflicted hunks one by one: keep the cases of the branch and the changes of main. The runner runs the type check of the project before the push and sends each failure back.
 - A conflict in a value that a test of the issue pins, for example a count of presets or rules: take the value of main, then add the change of the approved plan to it. Do not keep the value of the branch as it is: main can have changed the count since the branch started. Ask the director to run the spec (a `run-tests` request), and check in the report that it fails only for the reason the plan names.

@@ -20,10 +20,6 @@ import {
 } from './proposal-common.ts';
 import type { Change } from './proposal-common.ts';
 
-export function orderDigest(order: WorkOrder): string {
-  return createHash('sha256').update(JSON.stringify(order)).digest('hex');
-}
-
 function partProblem(part: string, seen: Set<string>): string | undefined {
   const lines = part.split('\n');
   const file = /^a\/([a-zA-Z0-9_@./+[\]()-]+) b\/\1$/u.exec(lines.shift() ?? '')?.[1];
@@ -99,8 +95,6 @@ export const proposal: Stage = (a, held) =>
     if (a.r.from !== 'result') return GO;
     const { run } = held;
     const change = result.change;
-    const issue = reviewProblem(order, result);
-    if (issue !== undefined) return ctx.use(retry(a, held, issue));
     if (!order.workflow) return change ? stop('patch-without-workflow') : GO;
     const coding = codeStage(order.state);
     const work = run.worktree;

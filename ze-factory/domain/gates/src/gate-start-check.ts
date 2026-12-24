@@ -1,3 +1,4 @@
+import { API_REPORT_COMMAND, RED_REPOSITORY_COMMAND } from './gate-ci-names.ts';
 import { op, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -46,6 +47,8 @@ function entriesOf(commands: GateCommands): readonly Entry[] {
     { gate: 'vocabulary', words: VOCABULARY_COMMAND },
     { gate: 'red-lint-types', words: RED_LINT_TYPES_COMMAND },
     { gate: 'lint-types', words: LINT_TYPES_AFFECTED_COMMAND },
+    { gate: 'api-report', words: API_REPORT_COMMAND },
+    { gate: 'red-repository', words: RED_REPOSITORY_COMMAND },
   ];
 }
 

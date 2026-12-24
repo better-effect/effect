@@ -125,6 +125,7 @@ export function ask(w: World, job: Job): void {
   job.passing = w.jobs.filter(
     (other) =>
       other.at < job.at &&
+      !other.cancelled &&
       other.group === job.group &&
       (other.phase === 'waiting' || other.phase === 'asking') &&
       !slotIsBusy(w, other),

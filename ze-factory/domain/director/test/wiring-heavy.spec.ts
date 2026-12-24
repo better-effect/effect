@@ -9,6 +9,8 @@ import {
   HOME_VARIABLE,
   StateError,
   freshTiming,
+  homeOf,
+  privateRootOf,
   serialLock,
   valueOp,
 } from '@better-effect/zf-model';
@@ -165,6 +167,21 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     await run(requestContextOf(c, OTHER_SLOT, { aborted: false }).exec(input));
     await run(prepareExec(c, SAMPLE_SLOT, SAMPLE_ISSUE)(input));
     expect(calls.calls.map((call) => call.follows)).toStrictEqual([true, undefined]);
+  });
+
+  it('[RSM-62] the prepare context and the request context name the private folder of the run under the home folder, and a slot with no run names none (valid, invalid)', () => {
+    const { c } = contextOf();
+    const claimed = sampleClaimed({ slot: SAMPLE_SLOT, issue: SAMPLE_ISSUE });
+    const root = privateRootOf(homeOf(c.deps.env, c.deps.host.userHome));
+    const signal = { aborted: false };
+    expect(prepareContextOf(c, { claimed, base: BASE, signal }).privateDir).toBe(
+      `${root}/${claimed.runId}`,
+    );
+    const other = c.cell.get().slots.find((slot) => slot.slot === OTHER_SLOT)?.run;
+    expect(requestContextOf(c, OTHER_SLOT, signal).privateDir).toBe(
+      `${root}/${other?.runId ?? ''}`,
+    );
+    expect(requestContextOf(c, 'nobody', signal).privateDir).toBeUndefined();
   });
 
   it('[ADWH-03] with width 1 two slots that prepare together never run two heavy commands at once (valid)', async () => {

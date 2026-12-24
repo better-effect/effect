@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { op } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { HOME_FILES, holdPolicyOf, homeOf, sameHold, startedHold } from '@better-effect/zf-model';
 import type { BreakerConfig, GitError, StateError } from '@better-effect/zf-model';
@@ -11,9 +11,11 @@ import {
   isTidyCandidate,
   worktreesRootOf,
 } from '@better-effect/zf-worktrees';
+import type { AsidePrune } from '@better-effect/zf-worktrees';
 import { dailyChecksStepOf } from './daily-checks.ts';
 import { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
 import type { Log } from '@better-effect/zf-ports';
+import { DAY_MS } from './housekeeping.ts';
 import type { PruneCounts } from './housekeeping.ts';
 import { dueNowFor } from './holds.ts';
 import { housekeepingStepOf } from './housekeeping-steps.ts';
@@ -33,8 +35,18 @@ function tidyOf(
   input: TidyInput,
 ): Op<PruneCounts, StateError | GitError> {
   const { mainClone, config } = c.plan;
+  const base = startPruneOf(c, files);
+  const aside: AsidePrune = {
+    before: input.now - config.retention.scratchKeepDays * DAY_MS,
+    sinkOf: base.sinkOf,
+    write: (file, text) =>
+      op('aside-patch-write')(async (task) => {
+        const wrote = await task.use(settle(files.writeText(file, text)));
+        return wrote.kind === 'ok';
+      }),
+  };
   return tidyPass(
-    { ...startPruneOf(c, files), note: input.note, lockLight: true },
+    { ...base, note: input.note, lockLight: true, aside },
     {
       slice: input.slice,
       skip: input.skip,

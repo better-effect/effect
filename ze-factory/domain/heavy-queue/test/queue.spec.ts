@@ -293,7 +293,7 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     await rig.clock.advance(3000);
     expect(await waiting).toStrictEqual({
       kind: 'ok',
-      value: { kind: 'ran', value: 'b', waitMs: 2000, runMs: 1 },
+      value: { kind: 'ran', value: 'b', waitMs: 1800, runMs: 1 },
     });
     await Promise.all(others);
   });
@@ -624,12 +624,12 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     expect((await short).kind).toBe('ok');
     expect(rig.events('two')).toStrictEqual(['heavy-queued']);
     await rig.clock.advance(1198);
-    await rig.clock.advance(800);
+    await rig.clock.advance(POLL);
     await rig.clock.advance(1);
     expect((await first).kind).toBe('ok');
     expect(await second).toStrictEqual({
       kind: 'ok',
-      value: { kind: 'ran', value: 'b', waitMs: 2000, runMs: 1 },
+      value: { kind: 'ran', value: 'b', waitMs: 1200 + POLL, runMs: 1 },
     });
   });
 

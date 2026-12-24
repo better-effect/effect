@@ -1,10 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
+import { err, ok } from '@better-effect/kernel';
+import { StateError } from '@better-effect/zf-model';
 import { FAKE_SHA, FAKE_TREE, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
-import { WORKTREE, gate, movedBy, whyOf } from './support/gate-bench.ts';
+import { gate, movedBy, whyOf } from './support/gate-bench.ts';
 
 const CONFIG_REFUSED = 'git config refuses the merge driver merge.custom.driver';
 
-describe('the remote-moved gate: unit tests generated from this BDD description: Given a branch whose remote head differs from the worktree head, When the gate checks it, Then the counts and the merge check run in the main clone with the head sha (GRM-01), a GREEN head is checked for a merge with main and a RED head is not (GMM-01 to GMM-04), an adopted PR is compared with its own branch, and the recorded branch comes before the branch of the PR (GRM-02, GRM-05), a tracking ref that is not the live remote head after the fetch is a runner fault (GRM-06), an error of the merge check ends the gates with gate-tool-fault and gives the model no round (GRM-03, GRM-04), and the runner never merges, commits or aborts in the worktree', () => {
+describe('the remote-moved gate: unit tests generated from this BDD description: Given a branch whose remote head differs from the worktree head, When the gate checks it, Then the counts and the merge check run in the main clone with the head sha (GRM-01), a GREEN head is checked for a merge with main and a RED head is not (GMM-01 to GMM-04, GMM-07), an adopted PR is compared with its own branch, and the recorded branch comes before the branch of the PR (GRM-02, GRM-05), a tracking ref that is not the live remote head after the fetch is a runner fault (GRM-06), an error of the merge check ends the gates with gate-tool-fault and gives the model no round (GRM-03, GRM-04), and the runner never merges, commits or aborts in the worktree', () => {
   it('[GRM-01] the counts and the merge check run in the main clone with the head sha (valid)', async () => {
     const { s } = await gate({ git: movedBy(1) });
     const calls = s.git.calls.filter((call) =>
@@ -88,17 +90,37 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
         },
       },
     });
-    expect(result).toStrictEqual({
+    expect(result).toMatchObject({
       kind: 'follow-up',
       gate: 'main-merge',
-      findings: [
-        {
-          what: `Your branch conflicts with main in: a.ts, b.ts. Merge origin/main into your worktree (git -C ${WORKTREE} merge --no-edit origin/main), resolve each file, run the tests of the files, then write the result again.`,
-          logs: [],
-          exit: undefined,
-        },
-      ],
+      findings: [{ logs: [], exit: undefined }],
     });
+    expect(whyOf(result)).toMatch(
+      /Your branch conflicts with main in: a\.ts, b\.ts\. You may not merge\. .*Then send the files as `change`\./u,
+    );
+  });
+
+  it('[GMM-07] the conflict files are written again from the fetched main before the follow-up, which names the commit of main; when that fails, the follow-up warns about the old copies (valid, exceptional)', async () => {
+    const written: (readonly string[])[] = [];
+    const conflict = { kind: 'conflict', tree: FAKE_TREE, files: ['a.ts'] } as const;
+    const git = { mergeChecks: { [`${FAKE_SHA}|origin/main`]: conflict } };
+    const good = await gate({
+      git,
+      mainSides: (files) => async () => {
+        written.push(files);
+        return Promise.resolve(ok(undefined));
+      },
+    });
+    expect(written).toStrictEqual([['a.ts']]);
+    expect(whyOf(good.result)).toMatch(/with the text of main at `[0-9a-z]{40}`/u);
+    expect(whyOf(good.result)).toContain('Read `inputs/main-conflicts.md` of your run again.');
+    const bad = await gate({
+      git,
+      mainSides: () => async () =>
+        Promise.resolve(err(new StateError({ message: 'disk full', file: '/runs', problems: [] }))),
+    });
+    expect(whyOf(bad.result)).toContain('can be old: do not use them');
+    expect(whyOf(bad.result)).not.toContain('main-conflicts.md');
   });
 
   it('[GMM-03] a RED run does not run the main merge check (valid)', async () => {

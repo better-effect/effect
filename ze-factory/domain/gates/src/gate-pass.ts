@@ -30,6 +30,8 @@ export interface PassConfigInput {
 }
 
 export const CACHED_GATES: readonly GateName[] = Object.freeze([
+  'api-report',
+  'red-repository',
   'vocabulary',
   'preflight',
   'red-proof',

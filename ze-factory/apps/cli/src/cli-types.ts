@@ -33,6 +33,7 @@ export interface ContributeDeps {
   readonly host: string;
   readonly now: () => number;
   readonly restart: number;
+  readonly wake?: (pid: number) => void;
   readonly exec: Exec;
   readonly prompter: Prompter;
   readonly files: DirectorFiles;

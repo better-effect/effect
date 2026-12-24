@@ -78,8 +78,11 @@ export const PACING_KEYS: readonly string[] = Object.freeze([
   'first',
   'shared',
   'held',
+  'heldAt',
   'budget',
   'heldItems',
+  'pausedUntil',
+  'pauseUntil',
 ]);
 
 const COMMENT_KEYS: readonly string[] = Object.freeze(['editComment', 'deleteComment']);

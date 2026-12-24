@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attemptGit, homeOf, jobsRootOf } from '@better-effect/zf-model';
+import { attemptGit, homeOf, jobsRootOf, privateRootOf } from '@better-effect/zf-model';
 import type { RunRecord, SlotRecord, StateError } from '@better-effect/zf-model';
 import { editableTreeOf } from '@better-effect/zf-sessions';
 import { runFilesOf } from '@better-effect/zf-state';
@@ -29,6 +29,7 @@ export interface PlaceFacts {
   readonly runDir: string;
   readonly scratchRoot: string;
   readonly jobsRoot: string;
+  readonly privateRoot: string;
   readonly worktree: string | undefined;
   readonly gitDir: string | undefined;
   readonly guardDir?: string | undefined;
@@ -70,6 +71,20 @@ function gitDirRefusal(facts: PlaceFacts): string | undefined {
   return underWorktrees(facts, facts.gitDir) ?? underWorktrees(facts, facts.guardDir);
 }
 
+function sharedPrivately(facts: PlaceFacts, folders: readonly string[]): string | undefined {
+  const roots = [
+    { root: facts.privateRoot, name: 'private run folders' },
+    { root: facts.jobsRoot, name: 'private job folder' },
+  ];
+  for (const { root, name } of roots) {
+    const shared = folders.find((folder) => holds(folder, root) || holds(root, folder));
+    if (shared !== undefined) {
+      return `the writable folder ${shared} shares files with the ${name} ${root}`;
+    }
+  }
+  return undefined;
+}
+
 function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): string | undefined {
   const relative = [root, ...folders].find((folder) => !path.isAbsolute(folder));
   if (relative !== undefined) return `the path ${relative} is not absolute`;
@@ -82,11 +97,8 @@ function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): s
     return `the writable folder ${above} contains the main clone ${facts.mainClone}`;
   const over = folders.find((folder) => holds(folder, facts.commonDir));
   if (over !== undefined) return `${over} contains the git directory ${facts.commonDir}`;
-  const exposed = folders.find(
-    (folder) => holds(folder, facts.jobsRoot) || holds(facts.jobsRoot, folder),
-  );
-  if (exposed !== undefined)
-    return `the writable folder ${exposed} shares files with the private job folder ${facts.jobsRoot}`;
+  const shared = sharedPrivately(facts, folders);
+  if (shared !== undefined) return shared;
   return isSamePath(root, facts.mainClone)
     ? `the root is the main clone ${root}`
     : gitDirRefusal(facts);
@@ -281,6 +293,7 @@ export function factsOf(
     runDir: run.runDir,
     scratchRoot: scratchRootOf(mainClone, config.worktreesFolder, run.runId),
     jobsRoot: jobsRootOf(homeOf(c.deps.env, c.deps.host.userHome)),
+    privateRoot: privateRootOf(homeOf(c.deps.env, c.deps.host.userHome)),
     ...dirs,
   };
 }
