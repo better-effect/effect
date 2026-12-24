@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
 import type { GitPort, MergedCommit } from '@better-effect/zf-ports';
+import { MAIN_REF } from './worktree-plan.ts';
 
 export interface MergedMain {
   readonly sha: string;
@@ -56,5 +57,56 @@ export function mergeCleanMain(git: GitPort, input: MergeInput): Op<MergedMain |
   return op('merge-clean-main')(async (ctx) => {
     const tried = await ctx.use(tryMerge(git, input));
     return tried.kind === 'merged' ? tried.merged : undefined;
+  });
+}
+
+function noneIn(git: GitPort, path: string, range: string): Op<boolean> {
+  return op('no-commit-in-range')(async (ctx) => {
+    const count = await ctx.use(attemptGit(git.countCommits(path, range)));
+    return count.ok && count.value === 0;
+  });
+}
+
+interface MergeHead {
+  readonly head: string;
+  readonly pushed: string;
+  readonly main: string;
+}
+
+function mergeHeadOf(git: GitPort, path: string): Op<MergeHead | undefined> {
+  return op('merge-head')(async (ctx) => {
+    const head = await ctx.use(attemptGit(git.head(path)));
+    if (!head.ok) return undefined;
+    const parents = await ctx.use(attemptGit(git.parentsOf(path, head.value)));
+    if (!parents.ok) return undefined;
+    const [pushed, main, ...more] = parents.value;
+    return pushed === undefined || main === undefined || more.length > 0
+      ? undefined
+      : { head: head.value, pushed, main };
+  });
+}
+
+function isCleanMergeTree(git: GitPort, path: string, merge: MergeHead): Op<boolean> {
+  return op('is-clean-merge-tree')(async (ctx) => {
+    const clean = await ctx.use(attemptGit(git.mergeCheck(merge.pushed, merge.main)));
+    if (!clean.ok || clean.value.kind !== 'clean') return false;
+    const own = await ctx.use(
+      attemptGit(git.diff(path, `${clean.value.tree}..${merge.head}`, true)),
+    );
+    return own.ok && own.value.trim() === '';
+  });
+}
+
+export function headIsOnlyMainMerge(
+  git: GitPort,
+  input: { readonly path: string; readonly branch: string },
+): Op<boolean> {
+  const { path, branch } = input;
+  return op('head-is-only-main-merge')(async (ctx) => {
+    const merge = await ctx.use(mergeHeadOf(git, path));
+    if (merge === undefined) return false;
+    if (!(await ctx.use(noneIn(git, path, `origin/${branch}..${merge.pushed}`)))) return false;
+    if (!(await ctx.use(noneIn(git, path, `${MAIN_REF}..${merge.main}`)))) return false;
+    return ctx.use(isCleanMergeTree(git, path, merge));
   });
 }

@@ -243,6 +243,8 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
       'ignored',
       'countCommits',
       'log',
+      'head',
+      'parentsOf',
     ]);
     expect(after[0]?.args).toStrictEqual([PATH, NEW_RUN, INSTANCE]);
     expect(valueOf(await run(git.readWorktreeInstance(PATH)))).toBe(INSTANCE);
