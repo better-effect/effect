@@ -104,7 +104,7 @@ function staleOrReplay(a: ActInput, held: Held, input: EditInput): Op<Step, Stat
     if (replayed(held, input) || resumedWork(a, held)) {
       const found = await inner.use(attempt(a.d.git.changedPaths(input.path)));
       const clean = found.kind === 'ok' && found.value.length === 0;
-      if (clean) return replayed(held, input) ? GO : inner.use(resumedEdit(a, held, input));
+      if (clean) return replayed(held, input) ? GO : inner.use(cleanEdit(a, held, input));
     }
     return inner.use(
       retry(a, held, `Stale change. Read the updated files and use base ${input.head}`),
@@ -150,12 +150,13 @@ function formattedOwn(
   });
 }
 
-function resumedEdit(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
-  return op<{ errors: StateError }>('edit-resumed')(async (inner) => {
+function cleanEdit(a: ActInput, held: Held, input: EditInput): Op<Step, StateError> {
+  return op<{ errors: StateError }>('edit-clean')(async (inner) => {
     const found = await inner.use(formattedOwn(a, held, input.path));
     if (found === undefined) return stop('director-commit-failed');
-    if (found.length === 0) return inner.use(adopted(a, held, input));
-    return inner.use(stagedEdit(a, held, { ...input, found }));
+    if (found.length > 0) return inner.use(stagedEdit(a, held, { ...input, found }));
+    const settled = resumedWork(a, held) ? adopted : generatedOnly;
+    return inner.use(settled(a, held, input));
   });
 }
 
@@ -240,10 +241,7 @@ export function editProposal(a: ActInput, held: Held, input: EditInput): Op<Step
     if (cleared.kind !== 'go') return cleared;
     const found = await inner.use(attempt(a.d.git.changedPaths(path)));
     if (found.kind !== 'ok') return stop('director-commit-failed');
-    if (found.value.length === 0 && resumedWork(a, held)) {
-      return inner.use(resumedEdit(a, held, input));
-    }
-    if (found.value.length === 0) return inner.use(generatedOnly(a, held, input));
+    if (found.value.length === 0) return inner.use(cleanEdit(a, held, input));
     return inner.use(stagedEdit(a, held, { ...input, found: found.value }));
   });
 }
