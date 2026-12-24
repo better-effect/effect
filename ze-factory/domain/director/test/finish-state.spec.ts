@@ -367,13 +367,13 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(next.slots[2]?.nextPickAt).toBe(due);
   });
 
-  it('[FST-22] a waiting end that moved no label, from a model or from a made result, sets the item cooldown with no failure, and a waiting end of a model that moved the label sets none (valid, invalid)', () => {
+  it('[FST-22] a waiting end that moved no label, from a model or from a made result, sets an item cooldown of 5 minutes with no failure, and a waiting end of a model that moved the label sets none (valid, invalid)', () => {
     const waiting = { outcome: 'handed-off', released: 'waiting', cause: undefined } as const;
     for (const made of [false, true]) {
       const next = after(start(), { ...waiting, made, stage: 'code-review' }, NOW);
       expect(only(next)).toStrictEqual({
         issue: SAMPLE_ISSUE,
-        until: isoOf(NOW + 1_800_000),
+        until: isoOf(NOW + 300_000),
         why: 'handed-off',
         failures: 0,
       });
@@ -435,5 +435,54 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
       );
       expect(moved.cooldowns).toStrictEqual([]);
     }
+  });
+
+  it('[FST-25] a waiting end gives the item cooldown when that is shorter than 5 minutes, and a handoff, a blocked end and a failed end with the reason waiting keep the full cooldown (valid, invalid, exceptional)', () => {
+    const waiting = { outcome: 'handed-off', released: 'waiting', cause: undefined } as const;
+    const end: AfterEnd = {
+      outcome: 'handed-off',
+      released: 'waiting',
+      made: false,
+      cause: undefined,
+      kept: false,
+      moved: false,
+      stage: 'merge',
+    };
+    const short = afterRun(
+      ran(start(), SAMPLE_ISSUE),
+      SLOT,
+      end,
+      NOW,
+      60_000,
+      1,
+      ITEM_FAILURE_WINDOW_MS,
+      END_WINDOWS,
+    );
+    expect(only(short).until).toBe(isoOf(NOW + 60_000));
+    const longer = afterRun(
+      ran(start(), SAMPLE_ISSUE),
+      SLOT,
+      end,
+      NOW,
+      14_400_000,
+      1,
+      ITEM_FAILURE_WINDOW_MS,
+      END_WINDOWS,
+    );
+    expect(only(longer).until).toBe(isoOf(NOW + 300_000));
+    const handoff = after(start(), { ...waiting, released: 'handoff', stage: 'merge' }, NOW);
+    expect(only(handoff).until).toBe(isoOf(NOW + 1_800_000));
+    const blocked = after(
+      start(),
+      { outcome: 'blocked', released: 'waiting', cause: undefined, stage: 'merge' },
+      NOW,
+    );
+    expect(only(blocked).until).toBe(isoOf(NOW + 1_800_000));
+    const failed = after(
+      start(),
+      { outcome: 'failed', released: 'waiting', cause: undefined, stage: 'merge' },
+      NOW,
+    );
+    expect(only(failed).until).toBe(isoOf(NOW + 1_800_000));
   });
 });
