@@ -213,6 +213,23 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     expect(found.kind === 'ok' ? [...found.ids] : []).toStrictEqual([A, C]);
   });
 
+  it('[ADEL-67] a DISPUTE ACCEPTED with no worker id counts the worker of the red claim right before it, who may not write the code (valid)', () => {
+    const s = snap([redReady(A, GPT), claim('green', B), claim('red', C), 'DISPUTE ACCEPTED']);
+    expect(contributorsOf(itemMarkers(s), 'tests')).toStrictEqual({
+      kind: 'ok',
+      ids: new Set([A, C]),
+    });
+    expect(why(s, worker(C, SONNET), 'green')).toBe('no: contributor of the tests');
+    expect(yes(s, worker(B, SONNET), 'green')).toBe('null');
+  });
+
+  it('[ADEL-68] a DISPUTE ACCEPTED with no worker id stays unknown when the newest claim before it is of another stage or when there is none (invalid, exceptional)', () => {
+    for (const before of [[claim('red', C), claim('green', B)], []]) {
+      const s = snap([redReady(A, GPT), ...before, 'DISPUTE ACCEPTED']);
+      expect(why(s, worker(B, SONNET), 'green')).toBe('unknown: author marker without a worker id');
+    }
+  });
+
   it('[ADEL-17] an earlier contributor stays a contributor: A wrote round 1, B wrote round 2', () => {
     const s = snap([planReady(A, GPT), planReady(B, GPT)]);
     expect(why(s, worker(A, GROK), 'plan-review')).toBe('no: contributor');

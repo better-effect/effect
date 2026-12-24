@@ -2,6 +2,7 @@ import type { Pick } from '@better-effect/tools-pick';
 import { skipOf } from '@better-effect/zf-model';
 import type { Skip, SkipCode, SlotRecord } from '@better-effect/zf-model';
 import type { Deferral } from './candidate-check.ts';
+import { RESERVED } from './candidate-order.ts';
 import type { HoldCheck } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 import { countSkip } from './slot-pass.ts';
@@ -44,6 +45,21 @@ export function skipped(
   });
   countSkip(ports.memory, slot.slot, skip.code);
   return { kind: 'next' };
+}
+
+export function skippedQuiet(
+  ports: CandidatePorts,
+  slot: SlotRecord,
+  line: Pick,
+  skip: Skip,
+): { readonly kind: 'next' } {
+  const said = ports.memory.skipSaid.get(line.number) === skip.why;
+  if (said || skip.why === RESERVED) {
+    countSkip(ports.memory, slot.slot, skip.code);
+    return { kind: 'next' };
+  }
+  ports.memory.skipSaid.set(line.number, skip.why);
+  return skipped(ports, slot, line, skip);
 }
 
 export function heldEvent(

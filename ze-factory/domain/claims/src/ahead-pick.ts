@@ -5,7 +5,8 @@ import type { Board, Details, Pick, PullRequest } from '@better-effect/tools-pic
 import type { SlotRecord } from '@better-effect/zf-model';
 import { PICK_LIMIT, cheapSkip, holdOf, orderLines } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
-import { wipOf, workerOf } from './candidate-walk.ts';
+import { wipOf } from './candidate-walk.ts';
+import { workerOf } from './candidate-worker.ts';
 import { statesOf } from './pick-states.ts';
 
 export interface AheadLine {
@@ -89,7 +90,7 @@ function picksOf(
       settle(
         chooseWhole(
           input.board,
-          workerOf(slot, ports.policy, ports.noDecision),
+          workerOf(slot, ports.policy, ports.noDecision, input.states),
           input.details,
           PICK_LIMIT,
         ),

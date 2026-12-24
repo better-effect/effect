@@ -74,7 +74,8 @@ export {
   URGENT_PRIORITIES,
   WORK_STATES,
 } from './model.ts';
-export { vendorRulesFromFile } from './models-file.ts';
+export { modelsSetupOf, sameVendorReviewersFromFile, vendorRulesFromFile } from './models-file.ts';
+export type { ModelsSetup } from './models-file.ts';
 export {
   MODEL_FAMILIES,
   familyOf,
@@ -82,7 +83,13 @@ export {
   isFamilyName,
   sameModelOrFamily,
 } from './model-family.ts';
-export { VENDOR_LINE, vendorNamed, vendorOf, vendorRulesOf } from './vendors.ts';
+export {
+  VENDOR_LINE,
+  sameVendorReviewersOf,
+  vendorNamed,
+  vendorOf,
+  vendorRulesOf,
+} from './vendors.ts';
 export type { VendorRule } from './vendors.ts';
 export type {
   Blocker,
