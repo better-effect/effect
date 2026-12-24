@@ -9,6 +9,13 @@ const BODY = 'bodies/0.md';
 const PICK = `PICK option=A vendor=claude model=${SAMPLE_MODEL} run=${SAMPLE_RUN} order=1 confidence=high: because`;
 const pick: ResultEffect = { kind: 'comment', on: 'issue', marker: 'pick', bodyFile: BODY };
 const label: ResultEffect = { kind: 'add-label', label: 'picked-by:claude' };
+const DISAGREE = 'bodies/1.md';
+const disagree: ResultEffect = {
+  kind: 'comment',
+  on: 'issue',
+  marker: 'models-disagree',
+  bodyFile: DISAGREE,
+};
 const owner: ResultEffect = { kind: 'add-label', label: 'wait:owner' };
 
 type Written = Record<string, unknown>;
@@ -24,7 +31,7 @@ async function afterPick(): Promise<FinishBench> {
     result: { outcome: 'needs-input', requests: [{ kind: 'issue', number: 7 }] },
   };
   const bench = finishBench(seed);
-  await prepareFiles(bench, seed, { [BODY]: PICK });
+  await prepareFiles(bench, seed, { [BODY]: PICK, [DISAGREE]: 'MODELS DISAGREE: A or B' });
   const first = await runFinish(bench);
   expect(first).toMatchObject({ kind: 'needs-input', pickPosted: true });
   return bench;
@@ -59,9 +66,9 @@ describe('the second result of a decide run: unit tests generated from this BDD 
     expect(picks(bench)).toBe(1);
   });
 
-  it('[FDS-02] a second result that holds only a new effect is read as the effects after the done ones, and that effect is done (valid)', async () => {
+  it('[FDS-02] a second result that holds only new effects is read as the effects after the done ones, and they are done (valid)', async () => {
     const bench = await afterPick();
-    const end = await second(bench, waiting, [owner]);
+    const end = await second(bench, waiting, [disagree, owner]);
     expect(end).toMatchObject({ kind: 'finished' });
     expect(bench.followUps).toStrictEqual([]);
     expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain('wait:owner');
@@ -70,7 +77,7 @@ describe('the second result of a decide run: unit tests generated from this BDD 
 
   it('[FDS-03] a second result that repeats the done effects unchanged passes and posts nothing twice (valid)', async () => {
     const bench = await afterPick();
-    const end = await second(bench, waiting, [pick, label, owner]);
+    const end = await second(bench, waiting, [pick, label, disagree, owner]);
     expect(end).toMatchObject({ kind: 'finished' });
     expect(bench.followUps).toStrictEqual([]);
     expect(picks(bench)).toBe(1);
