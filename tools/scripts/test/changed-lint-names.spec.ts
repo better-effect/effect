@@ -5,14 +5,17 @@ import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
-import type { ChangedBlock } from '../changed-lint-rules.ts';
+import { changedBlocks } from '../changed-lint-rules.ts';
 import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 const NO_SHADOW = '@typescript-eslint/no-shadow';
 const OPTIONAL_CHAIN = '@typescript-eslint/prefer-optional-chain';
 const PREFER_READONLY = '@typescript-eslint/prefer-readonly';
-const RULES: ReadonlySet<string> = Object.freeze(new Set([NO_SHADOW, OPTIONAL_CHAIN]));
+const RULE_IDS: readonly string[] = Object.freeze([NO_SHADOW, OPTIONAL_CHAIN]);
+const SHADOW_OPTIONS = Object.freeze({
+  ignoreTypeValueShadow: true,
+  ignoreFunctionTypeParameterNameValueShadow: true,
+});
 const ERROR_LEVEL = 2;
 const CASE_TIMEOUT_MS = 120_000;
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -80,32 +83,40 @@ interface Report {
   readonly line: number;
 }
 
-async function nameBlocks(): Promise<readonly ChangedBlock[]> {
-  return (await changedBlocks([])).map((block) => ({
-    ...block,
-    rules: Object.fromEntries(Object.entries(block.rules).filter(([id]) => RULES.has(id))),
-  }));
+function isRuleEntry(value: unknown): value is Linter.RuleEntry {
+  return Array.isArray(value) || typeof value === 'number' || typeof value === 'string';
+}
+
+async function rootEntryOf(file: string, ruleId: string): Promise<unknown> {
+  const eslint = new ESLint({ cwd: ROOT });
+  const config: unknown = await eslint.calculateConfigForFile(path.join(ROOT, file));
+  const entry: unknown = Reflect.get(Object(Reflect.get(Object(config), 'rules')), ruleId);
+  return entry;
+}
+
+async function rootLevelOf(file: string, ruleId: string): Promise<unknown> {
+  const level: unknown = Reflect.get(Object(await rootEntryOf(file, ruleId)), 0);
+  return level;
+}
+
+async function rootRules(): Promise<Linter.RulesRecord> {
+  const entries = await Promise.all(RULE_IDS.map((id) => rootEntryOf(LIBRARY_FILE, id)));
+  const rules: Linter.RulesRecord = {};
+  for (const [index, id] of RULE_IDS.entries()) {
+    const entry = entries[index];
+    if (isRuleEntry(entry)) rules[id] = entry;
+  }
+  return rules;
 }
 
 async function reportsOn(file: string): Promise<readonly Report[]> {
   const eslint = new ESLint({
     cwd: FOLDER,
     overrideConfigFile: true,
-    overrideConfig: [
-      HOST,
-      ...changedSet({ ours: { rules: {} }, local: { rules: {} }, blocks: await nameBlocks() }),
-    ],
+    overrideConfig: [HOST, { files: ['**/*.ts'], rules: await rootRules() }],
   });
   const results = await eslint.lintFiles([file]);
   return results.flatMap((result) => result.messages.map(({ ruleId, line }) => ({ ruleId, line })));
-}
-
-async function rootLevelOf(file: string, ruleId: string): Promise<unknown> {
-  const eslint = new ESLint({ cwd: ROOT });
-  const config: unknown = await eslint.calculateConfigForFile(path.join(ROOT, file));
-  const entry: unknown = Reflect.get(Object(Reflect.get(Object(config), 'rules')), ruleId);
-  const level: unknown = Reflect.get(Object(entry), 0);
-  return level;
 }
 
 beforeAll(() => {
@@ -123,8 +134,11 @@ afterAll(() => {
 
 describe('[changed-lint-names] one name for one value and one way to guard', () => {
   it(
-    '[LH-1799-01] an inner name that repeats an outer name is reported on a changed file',
+    '[LH-1799-05] the root ESLint config reports an inner name that repeats an outer name',
     async () => {
+      expect(await rootLevelOf(LIBRARY_FILE, NO_SHADOW)).toBe(ERROR_LEVEL);
+      const options: unknown = Reflect.get(Object(await rootEntryOf(LIBRARY_FILE, NO_SHADOW)), 1);
+      expect(options).toMatchObject(SHADOW_OPTIONS);
       expect(await reportsOn(SHADOW_FILE)).toStrictEqual([
         { ruleId: NO_SHADOW, line: SHADOWED_LINE },
       ]);
@@ -141,8 +155,9 @@ describe('[changed-lint-names] one name for one value and one way to guard', () 
   );
 
   it(
-    '[LH-1799-03] an and-chain guard is reported on a changed file',
+    '[LH-1799-06] the root ESLint config reports an and-chain guard',
     async () => {
+      expect(await rootLevelOf(LIBRARY_FILE, OPTIONAL_CHAIN)).toBe(ERROR_LEVEL);
       expect(await reportsOn(CHAIN_FILE)).toStrictEqual([
         { ruleId: OPTIONAL_CHAIN, line: GUARD_LINE },
       ]);
@@ -154,6 +169,15 @@ describe('[changed-lint-names] one name for one value and one way to guard', () 
     '[LH-1799-04][regression] a type and a value of one name, a function-type parameter and an optional chain are not reported',
     async () => {
       expect(await reportsOn(CLEAN_FILE)).toStrictEqual([]);
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[LH-1799-07] the changed gate holds neither rule',
+    async () => {
+      const ids = (await changedBlocks([])).flatMap((block) => Object.keys(block.rules));
+      expect(ids.filter((id) => RULE_IDS.includes(id))).toStrictEqual([]);
     },
     CASE_TIMEOUT_MS,
   );

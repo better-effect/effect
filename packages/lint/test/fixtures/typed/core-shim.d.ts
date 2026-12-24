@@ -30,16 +30,17 @@ declare module '@better-effect/core' {
   export function run<A, D>(op: Op<A, unknown, D>, deps?: D): Promise<unknown>;
   export function runOrThrow<A, D>(op: Op<A, unknown, D>, deps?: D): Promise<A>;
   export type Tag<E> = E extends { readonly _tag: infer T extends string } ? T : never;
-  export interface NamedError<Tag extends string> extends Error {
-    readonly _tag: Tag;
-    readonly name: Tag;
+  export interface NamedError<Name extends string> extends Error {
+    readonly _tag: Name;
+    readonly name: Name;
   }
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` fields default
-  export type NamedErrorConstructor<Tag extends string> = new <Fields extends object = {}>(
+  export type NamedErrorConstructor<Name extends string> = new <Fields extends object = {}>(
     // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` check
     ...args: {} extends Fields ? [fields?: Fields] : [fields: Fields]
-  ) => NamedError<Tag> & Readonly<Fields>;
-  export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
+  ) => NamedError<Name> & Readonly<Fields>;
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the public function NamedError
+  export function NamedError<Name extends string>(tag: Name): NamedErrorConstructor<Name>;
   export function fail<E>(error: E): Op<never, E>;
   export type Outcome<A, E = never> =
     | { readonly kind: 'ok'; readonly value: A }

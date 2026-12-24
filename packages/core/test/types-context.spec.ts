@@ -17,12 +17,7 @@ import type {
   Task,
 } from '../src/index.ts';
 import { expectAssignable, expectEqual, typeOnly } from '../../kernel/test/support/expect-type.ts';
-
-declare module '../../kernel/src/types.ts' {
-  interface RunContext {
-    readonly span?: number;
-  }
-}
+import './support/run-context-span.ts';
 
 interface Db {
   query: (sql: string) => string;

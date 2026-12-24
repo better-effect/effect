@@ -167,7 +167,7 @@ describe('core/op', () => {
       seen = received === undefined ? undefined : Reflect.get(received, 'tracer');
       return Promise.resolve(ok(1));
     };
-    const outer = op('outer')(async (ctx) => ctx.use(inner));
+    const outer = op('outer')(async (context) => context.use(inner));
     expect(await outer(NONE, ctx)).toEqual(ok(1));
     expect(Object.is(seen, span)).toBe(true);
   });
@@ -178,17 +178,17 @@ describe('core/op', () => {
   } => {
     const RealError = globalThis.Error;
     let constructed = 0;
-    function CountingError(message?: string, options?: ErrorOptions): unknown {
+    function countingError(message?: string, options?: ErrorOptions): unknown {
       constructed += 1;
       return Reflect.construct(RealError, [message, options], new.target);
     }
     const prototype: unknown = Object.create(RealError.prototype, {
-      constructor: { value: CountingError, configurable: true, writable: true },
+      constructor: { value: countingError, configurable: true, writable: true },
     });
-    Object.setPrototypeOf(CountingError, RealError);
-    Object.defineProperty(CountingError, 'prototype', { value: prototype });
+    Object.setPrototypeOf(countingError, RealError);
+    Object.defineProperty(countingError, 'prototype', { value: prototype });
     Object.defineProperty(globalThis, 'Error', {
-      value: CountingError,
+      value: countingError,
       configurable: true,
       writable: true,
     });
