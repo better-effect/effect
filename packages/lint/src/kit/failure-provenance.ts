@@ -134,11 +134,7 @@ function isHandlerParam(node: NodeRecord, names: CoreNames, sourceCode: SourceCo
   return isFirstRecoverParam(definition.node, variable?.name, names);
 }
 
-export function isFailureValue(
-  object: unknown,
-  names: CoreNames,
-  sourceCode: SourceCode,
-): boolean {
+export function isFailureValue(object: unknown, names: CoreNames, sourceCode: SourceCode): boolean {
   if (!isRecord(object)) return false;
   if (object['type'] === 'Identifier') return isHandlerParam(object, names, sourceCode);
   if (object['type'] !== 'MemberExpression' || keyName(object) !== 'error') return false;
