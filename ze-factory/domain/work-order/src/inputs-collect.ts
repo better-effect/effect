@@ -14,6 +14,8 @@ import { logTail } from './input-cut.ts';
 import { failedRuns, inputFilesOf } from './inputs.ts';
 import type { DiffRead, InputFile, TransitionRowView } from './inputs.ts';
 import { linkedIssuesText } from './linked-issues.ts';
+import { linkedBodies } from './linked-bodies.ts';
+import type { LinkedBody } from './linked-bodies.ts';
 import { nextQuestionText } from './next-question.ts';
 import type { QuestionCache } from './next-question.ts';
 import { readBranch } from './branch-inputs.ts';
@@ -136,6 +138,19 @@ function diffAndBranch(git: GitPort, input: CollectInput): Op<DiffAndBranch> {
   });
 }
 
+interface LinkedFacts {
+  readonly text: string | undefined;
+  readonly bodies: readonly LinkedBody[];
+}
+
+function linkedOf(tracker: IssueTrackerPort, input: CollectInput): Op<LinkedFacts> {
+  return op('linked-of')(async (ctx) => {
+    const text = await ctx.use(linkedIssuesText(tracker, input.markerTexts, input.snapshot));
+    const bodies = await ctx.use(linkedBodies(tracker, input.markerTexts, input.snapshot));
+    return { text, bodies };
+  });
+}
+
 export const COLLECT_CONCURRENCY = 6;
 
 export function collectInputs(
@@ -151,7 +166,7 @@ export function collectInputs(
         {
           logs: readLogs(tracker, input),
           diff: diffAndBranch(git, input),
-          linked: linkedIssuesText(tracker, input.markerTexts, input.snapshot),
+          linked: linkedOf(tracker, input),
           nextQuestion: nextQuestionText(tracker, input.questionQueue, input.questionCache),
           threads: wantsThreads(input.state, pull) ? threadsText(tracker, pull) : none,
           history: wantsHistory(input.state)
@@ -167,7 +182,8 @@ export function collectInputs(
       diff: read.diff.diff,
       branch: read.diff.branch,
       group: read.logs.group,
-      linked: read.linked,
+      linked: read.linked.text,
+      linkedBodies: read.linked.bodies,
       nextQuestion: read.nextQuestion,
       threads: read.threads,
       history: read.history,

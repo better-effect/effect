@@ -11,6 +11,8 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import { LINKED_FILE, LINKED_WHAT } from './linked-issues.ts';
+import { LINKED_BODY_FOLDER, linkedBodyWhat } from './linked-bodies.ts';
+import type { LinkedBody } from './linked-bodies.ts';
 import type { GroupFacts } from './queue-group.ts';
 import { loggedFailures } from './failed-checks.ts';
 import { resolveCodes } from '@better-effect/zf-process-rules';
@@ -55,6 +57,7 @@ export interface InputFacts {
   readonly diff: DiffRead | undefined;
   readonly group?: GroupFacts | undefined;
   readonly linked?: string | undefined;
+  readonly linkedBodies?: readonly LinkedBody[];
   readonly nextQuestion?: string | undefined;
   readonly threads?: string | undefined;
   readonly history?: string | undefined;
@@ -229,11 +232,20 @@ function branchFiles(facts: InputFacts): readonly InputFile[] {
   return branch === undefined ? [pull] : [pull, file(BRANCH_FILE, BRANCH_WHAT, branchText(branch))];
 }
 
+function linkedFiles(facts: InputFacts): readonly InputFile[] {
+  const bodies = (facts.linkedBodies ?? []).map((body) =>
+    file(`${LINKED_BODY_FOLDER}/${String(body.number)}.md`, linkedBodyWhat(body), body.text),
+  );
+  return facts.linked === undefined
+    ? bodies
+    : [file(LINKED_FILE, LINKED_WHAT, facts.linked), ...bodies];
+}
+
 export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
   const { state, snapshot } = facts;
   const deps = file('dependencies.json', 'The blockers of the issue.', json(snapshot.blockers));
   const transitions = transitionsFile(state, facts.rows, facts.codes);
-  const linked = facts.linked === undefined ? [] : [file(LINKED_FILE, LINKED_WHAT, facts.linked)];
+  const linked = linkedFiles(facts);
   const history =
     facts.history === undefined ? [] : [file(HISTORY_FILE, HISTORY_WHAT, facts.history)];
   const threads =
