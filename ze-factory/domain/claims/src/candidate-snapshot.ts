@@ -155,18 +155,29 @@ function commentsOf(s: ItemSnapshot): readonly Comment[] {
   }));
 }
 
-function checksAreDone(pull: PullSnapshot, sha: string): boolean {
-  return sha === pull.headSha && pull.checks.every((check) => checkStateOf(check) !== 'pending');
+function checksAreDone(pull: PullSnapshot): boolean {
+  return pull.checks.every((check) => checkStateOf(check) !== 'pending');
 }
 
-export function snapshotDetails(s: ItemSnapshot): Details {
+const NOT_DONE: Details['checksDone'] = () =>
+  op('snapshot-no-checks')(async () => Promise.resolve(false));
+
+export function hasNoChecks(s: ItemSnapshot): boolean {
+  return s.pull?.checks.length === 0;
+}
+
+export function snapshotDetails(
+  s: ItemSnapshot,
+  isGraceOver: Details['checksDone'] = NOT_DONE,
+): Details {
   const pull = s.pull;
   return {
     comments: () => op('snapshot-comments')(async () => Promise.resolve(commentsOf(s))),
     checksDone: (sha) =>
-      op('snapshot-checks-done')(async () =>
-        Promise.resolve(pull !== undefined && checksAreDone(pull, sha)),
-      ),
+      op('snapshot-checks-done')(async (ctx) => {
+        if (pull === undefined || sha !== pull.headSha) return false;
+        return hasNoChecks(s) ? ctx.use(isGraceOver(sha)) : checksAreDone(pull);
+      }),
     blockers: () => op('snapshot-blockers')(async () => Promise.resolve(s.blockers)),
     conflicted: () =>
       op('snapshot-conflicted')(async () =>

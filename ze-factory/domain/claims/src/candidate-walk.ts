@@ -327,6 +327,7 @@ function tryLine(
         now: shared.now,
         leaseMs: ports.leaseMs,
         repository: ports.state.get().repository,
+        isGraceOver: shared.details.checksDone,
         ...checkLimitsOf(ports, slot),
       }),
     );

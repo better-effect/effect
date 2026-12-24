@@ -60,7 +60,7 @@ async function picked(details: Partial<Details>, stage = 'code-review'): Promise
 }
 
 describe('the checks of a PR in the pick: unit tests generated from this BDD description: Given a PR in code review or in merge whose checks are not done, When the pick lists the items, Then the PR is not listed (PCK-01), and a PR with a conflict is listed, because GitHub starts no check for it and a worker must return it (PCK-02)', () => {
-  it('[PCK-01] a PR whose checks are not done is not listed, and one whose checks are done is (valid, invalid)', async () => {
+  it('[PCK-01] [regression] a PR whose checks are not done is not listed, and one whose checks are done is (valid, invalid)', async () => {
     expect(await picked({})).toBe(0);
     expect(await picked({ conflicted: () => resolved(false) })).toBe(0);
     expect(await picked({ checksDone: () => resolved(true) })).toBe(1);
