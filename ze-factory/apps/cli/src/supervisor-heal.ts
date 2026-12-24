@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ChildEnd } from '@better-effect/zf-host-node';
-import { DEFAULT_BASE_REF, tried } from '@better-effect/zf-model';
+import { DEFAULT_BASE_REF, EXIT, tried } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { parseFlags } from './flags.ts';
@@ -203,7 +203,7 @@ export function healer(input: HealInput): (info: BeforeStart) => Op<void> {
     op('supervisor-heal')(async (ctx) => {
       const target = await ctx.use(input.open());
       if (target === undefined) return;
-      if (info.last !== undefined) {
+      if (info.last !== undefined && info.last.code !== EXIT.resume) {
         account(state, info.last, limits);
         if (info.last.livedMs < limits.fastMs) await ctx.use(mendOf(input, target, state));
       }

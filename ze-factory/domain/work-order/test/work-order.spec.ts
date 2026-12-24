@@ -533,6 +533,17 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(METHODS(b)).not.toContain('addWorktree');
   });
 
+  it('[ADWO-20B] a pull read that the tracker limit refuses: rate-limited with the read in the detail and no addWorktree (exceptional)', async () => {
+    const b = bed({ state: 'code-review' });
+    b.tracker.failNext('pull', 'rate-limited');
+    const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+    expect(out.kind === 'failed' ? [out.cause, out.detail] : []).toStrictEqual([
+      'rate-limited',
+      'pull: rate-limited',
+    ]);
+    expect(METHODS(b)).not.toContain('addWorktree');
+  });
+
   it('[ADWO-21] an abort in the build: stopped and no work-order.json', async () => {
     const b = bed({ state: 'red' });
     const exec = scriptedExec(
@@ -1009,6 +1020,30 @@ describe('work-order tree facts: unit tests generated from this BDD description:
     const merged = ['ordered', true, undefined];
     expect(await merges('red', PLAN_OK)).toStrictEqual(merged);
     expect(await merges('green', [...PLAN_OK, ...tests])).toStrictEqual(merged);
+  });
+
+  it('[ADWO-117] a run that only repairs a missed label swap leaves a diverged leftover alone and gets a new worktree at the remote branch, and a run that works on takes the leftover (invalid, valid)', async () => {
+    const madeAt = async (comments: readonly TrackerComment[]): Promise<readonly unknown[]> => {
+      const left = leftoverGit({ mark: LEFTOVER_RUN, commits: 2 });
+      const b = bed({
+        state: 'red',
+        remote: true,
+        comments,
+        git: {
+          ...left,
+          ranges: {
+            ...left?.ranges,
+            [`${LEFTOVER} origin/issue-12..HEAD`]: 2,
+            [`${LEFTOVER} HEAD..origin/issue-12`]: 3,
+          },
+        },
+      });
+      const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+      const kept = b.log.events.filter((event) => event.event === 'leftover-kept').length;
+      return [out.kind === 'ordered' ? out.order.worktree?.path : out.kind, kept];
+    };
+    expect(await madeAt([...PLAN_OK, ...FROZEN])).toStrictEqual(['/main/.worktrees/red-12-2', 1]);
+    expect(await madeAt(PLAN_OK)).toStrictEqual([LEFTOVER, 0]);
   });
 
   it('[ADWO-98] a worktree that caught up to main logs no refusal and carries no count (valid)', async () => {

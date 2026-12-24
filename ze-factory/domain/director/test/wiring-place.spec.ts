@@ -41,6 +41,7 @@ const FACTS: PlaceFacts = {
   runDir: `${COMMON_DIR}/scratch/run-1`,
   scratchRoot: `${COMMON_DIR}/scratch/run-1.d`,
   jobsRoot: '/home/octo/.better-effect/agent-director/jobs',
+  privateRoot: '/home/octo/.better-effect/agent-director/runs-private',
   worktree: TREE,
   gitDir: GIT_DIR,
 };
@@ -120,6 +121,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     const { c, base } = contextOf(runWith(null));
     const room = slotRoomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, SAMPLE_SLOT);
     const first = await valueOf(placeFor(c)(SAMPLE_SLOT));
+    expect([...c.memory.heldRuns]).toStrictEqual([sampleRun().runId]);
     expect(first).toStrictEqual({
       root: room,
       writable: [
@@ -316,6 +318,17 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     expect(placeOfFacts({ ...FACTS, nxCache: `${parent}/other-clone/.nx` }, undefined).kind).toBe(
       'ok',
     );
+  });
+
+  it('[RSM-58] a writable folder that holds the private run folders, or lies in them, refuses the place (valid, invalid)', () => {
+    const { privateRoot } = FACTS;
+    expect(placeOfFacts(FACTS, undefined).kind).toBe('ok');
+    for (const folder of [path.dirname(privateRoot), privateRoot, `${privateRoot}/octo/mbp/w@1`]) {
+      expect(placeOfFacts({ ...FACTS, runDir: folder }, undefined)).toStrictEqual({
+        kind: 'refused',
+        why: `the writable folder ${folder} shares files with the private run folders ${privateRoot}`,
+      });
+    }
   });
 
   it('[ADPL-13] the git directory that the main clone lists for the worktree must be directly under the worktrees folder of the common git directory (valid, invalid)', async () => {

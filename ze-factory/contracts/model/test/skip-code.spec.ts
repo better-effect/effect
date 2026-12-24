@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { SKIP_CODES, isSkipCode, skipOf } from '../src/index.ts';
 
-describe('skip codes: unit tests generated from this BDD description: Given the closed list of skip codes, When a text is checked or a skip is made, Then only the twelve codes of the list in their order are codes, a near name is no code, and the list cannot change at run time', () => {
-  it('[ADKC-01] the list holds the twelve codes of the issue in their order (valid)', () => {
+describe('skip codes: unit tests generated from this BDD description: Given the closed list of skip codes, When a text is checked or a skip is made, Then only the thirteen codes of the list in their order are codes, a near name is no code, and the list cannot change at run time', () => {
+  it('[ADKC-01] the list holds the thirteen codes of the issue in their order (valid)', () => {
     expect(SKIP_CODES).toStrictEqual([
       'live-claim',
       'claim-ref',
@@ -16,6 +16,7 @@ describe('skip codes: unit tests generated from this BDD description: Given the 
       'not-pickable',
       'unknown',
       'empty-list',
+      'flow-limit',
     ]);
     expect(SKIP_CODES.every((code) => isSkipCode(code))).toBe(true);
   });
@@ -36,6 +37,6 @@ describe('skip codes: unit tests generated from this BDD description: Given the 
   it('[ADKC-04] the list is frozen, so a push throws a TypeError (exceptional)', () => {
     expect(() => Reflect.apply(Array.prototype.push, SKIP_CODES, ['extra'])).toThrow(TypeError);
     expect(Object.isFrozen(SKIP_CODES)).toBe(true);
-    expect(SKIP_CODES).toHaveLength(12);
+    expect(SKIP_CODES).toHaveLength(13);
   });
 });

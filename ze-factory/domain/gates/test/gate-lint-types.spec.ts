@@ -1,4 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
+import { op } from '@better-effect/kernel';
+import { ExecError } from '@better-effect/zf-model';
+import type { Exec } from '@better-effect/zf-ports';
 import { gatesFor, gatesOf } from '../src/gate-parse.ts';
 import {
   RUNNER,
@@ -66,7 +69,7 @@ async function problemsOf(lines: readonly string[]): Promise<readonly string[]> 
   return result.kind === 'follow-up' ? result.findings.map((found) => found.what) : [];
 }
 
-describe('the lint-types gate of green: unit tests generated from this BDD description: Given a green branch with changed files, When the gate lint-types runs, Then the format check, changed-lint, the lint and the typecheck run in two heavy commands with no token and a clean run passes (GLT-01), each eslint, oxlint and tsc error is one finding with file, line and message (GLT-02, GLT-03, GLT-04), the findings are cut in number and width and warnings are left out (GLT-05), a failed task with no readable error still comes back with the log (GLT-06), an nx that cannot run is a fault of the runner and no finding (GLT-07), a branch with no changed file runs no command and an unread diff runs the commands (GLT-08), only green runs the gate, before the preflight (GLT-09), an nx that stops because the workspace is out of sync comes back with the log (GLT-10), a sync generator that failed to run stays a fault of the runner (GLT-11), errors that differ only past the shown width stay separate findings (GLT-12), a path with a space reads in every one-line form (GLT-13), the order of the list does not matter (GLT-14), a failure of either command is one follow-up with the logs of both (GLT-15, GLT-16), a command with no verdict or over its time limit is a fault of the runner only when no command gave a finding (GLT-17, GLT-18), a pass is reused for the same head (GLT-19), a stop starts no second command (GLT-20) and a task with no readable error is named next to the errors of another task (GLT-21)', () => {
+describe('the lint-types gate of green: unit tests generated from this BDD description: Given a green branch with changed files, When the gate lint-types runs, Then the format check, changed-lint, the lint and the typecheck run in two heavy commands with no token and a clean run passes (GLT-01), each eslint, oxlint and tsc error is one finding with file, line and message (GLT-02, GLT-03, GLT-04), the findings are cut in number and width and warnings are left out (GLT-05), a failed task with no readable error still comes back with the log (GLT-06), an nx that cannot run is a fault of the runner and no finding (GLT-07), a branch with no changed file runs no command and an unread diff runs the commands (GLT-08), only green runs the gate, before the preflight (GLT-09), an nx that stops because the workspace is out of sync comes back with the log (GLT-10), a sync generator that failed to run stays a fault of the runner (GLT-11), errors that differ only past the shown width stay separate findings (GLT-12), a path with a space reads in every one-line form (GLT-13), the order of the list does not matter (GLT-14), a failure of either command is one follow-up with the logs of both (GLT-15, GLT-16), a command with no verdict is a fault of the runner (GLT-17), a finding wins over the time limit of the other command (GLT-18), a pass is reused for the same head (GLT-19), a stop starts no second command (GLT-20), a task with no readable error is named next to the errors of another task (GLT-21), a command over the time limit leaves the verdict to CI and keeps no pass (GLT-22) and a hung command is a fault of the runner (GLT-23)', () => {
   it('[GLT-01] a clean branch passes after two heavy commands, the format check with changed-lint and then the affected lint and typecheck, each with its own log and no token in its env (valid)', async () => {
     const { result, s } = await run('NX   Successfully ran targets lint, typecheck', 0);
     expect(result.kind).toBe('pass');
@@ -265,13 +268,7 @@ describe('the lint-types gate of green: unit tests generated from this BDD descr
   });
 
   it('[GLT-18] a finding of one command wins over a time limit of the other, so the model can go on (exceptional)', async () => {
-    const late = await gate({
-      git: CHANGED,
-      input: INPUT,
-      rules: [{ match: AFFECTED, error: 'timeout' }],
-    });
-    expect(late.result.kind === 'failed' ? late.result.cause : '').toContain('lint-types');
-    const both = await gate({
+    const { result } = await gate({
       git: CHANGED,
       input: INPUT,
       rules: [
@@ -279,8 +276,8 @@ describe('the lint-types gate of green: unit tests generated from this BDD descr
         { match: AFFECTED, error: 'timeout' },
       ],
     });
-    expect(both.result.kind).toBe('follow-up');
-    expect(logsOf(both.result)).toStrictEqual([REPOSITORY_LOG]);
+    expect(result.kind).toBe('follow-up');
+    expect(logsOf(result)).toStrictEqual([REPOSITORY_LOG]);
   });
 
   it('[GLT-19] the second run on the same head reuses the pass and starts no command (valid)', async () => {
@@ -320,5 +317,46 @@ describe('the lint-types gate of green: unit tests generated from this BDD descr
       'src/a.ts:1:2: no some-rule',
       'failed task kit:typecheck (the first lines of its output that are no warning: the compiler stopped)',
     ]);
+  });
+
+  it('[GLT-22] a command over the time limit leaves the verdict to CI: the round passes with a note and one event, and no pass is kept (exceptional)', async () => {
+    const made = setup({
+      git: CHANGED,
+      runner: RUNNER,
+      input: INPUT,
+      rules: [{ match: AFFECTED, error: 'timeout' }],
+    });
+    const first = await again(made);
+    expect(first.kind === 'pass' ? first.notes.join('; ') : '').toContain('so CI decides');
+    expect(made.log.events.filter((event) => event.event === 'gate-over-limit')).toStrictEqual([
+      {
+        slot: made.input.slot,
+        event: 'gate-over-limit',
+        detail: {
+          issue: made.input.issue,
+          gate: 'lint-types',
+          logs: ['lint-types'],
+          limitMinutes: 120,
+        },
+      },
+    ]);
+    const ran = made.exec.calls.length;
+    expect((await again(made)).kind).toBe('pass');
+    expect(made.exec.calls.slice(ran).map((call) => call.gate)).toStrictEqual([
+      'lint-types',
+      'lint-types',
+    ]);
+  });
+
+  it('[GLT-23] a command that hung stays a fault of the runner, because a hang is no large change (exceptional)', async () => {
+    const made = setup({ git: CHANGED, input: INPUT });
+    const exec: Exec = (input) =>
+      op<{ errors: ExecError }>('hanging-exec')(async (ctx) => {
+        if (input.args[1] !== 'affected') return ctx.use(made.exec(input));
+        const message = 'pnpm: hung: no process of its tree changed in 300000 ms';
+        return ctx.fail(new ExecError({ message, command: [input.command], reason: 'timeout' }));
+      });
+    const result = await again({ ...made, deps: { ...made.deps, exec } });
+    expect(result.kind === 'failed' ? result.cause : '').toContain('gate-tool-fault: lint-types');
   });
 });

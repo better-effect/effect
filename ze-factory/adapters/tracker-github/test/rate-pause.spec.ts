@@ -7,7 +7,14 @@ import type { Clock } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { classOf } from '../src/index.ts';
-import { PAUSE_MAX_MS, SECONDARY_WAIT_MS, isSecondary, newPause } from '../src/rate-pause.ts';
+import {
+  EVERY_BUCKET,
+  PAUSE_MAX_MS,
+  SECONDARY_WAIT_MS,
+  isSecondary,
+  isWriteLimit,
+  newPause,
+} from '../src/rate-pause.ts';
 import { runnerOf } from '../src/tracker-run.ts';
 
 const START = 1_800_000_000_000;
@@ -141,6 +148,41 @@ describe('gh rate limit pause: unit tests generated from this BDD description: G
     expect(await call(rig)).toBe('unrecognized:undefined:false');
     expect(await call(rig)).toBe('ok:fine');
     expect(rig.spawned).toHaveLength(2);
+  });
+
+  it('[ADTG-109] a limit is one on the writes by its secondary text, by status 429 or by primary calls that are left, and never with the text of the primary limit (valid, invalid, exceptional)', () => {
+    const left = (remaining: number) => ({ retryAfterMs: undefined, remaining });
+    expect(isWriteLimit(QUICK.stderr, 403, undefined)).toBe(true);
+    expect(isWriteLimit(QUICK.stderr, 403, left(0))).toBe(false);
+    expect(isWriteLimit('Too Many Requests', 429, undefined)).toBe(true);
+    expect(isWriteLimit('rate limit', 403, left(10))).toBe(true);
+    expect(isWriteLimit('rate limit', 403, left(0))).toBe(false);
+    expect(isWriteLimit('rate limit', undefined, undefined)).toBe(false);
+    expect(isWriteLimit('Forbidden', 403, { retryAfterMs: 1, remaining: undefined })).toBe(true);
+    expect(isWriteLimit('Forbidden', 403, { retryAfterMs: 1, remaining: 0 })).toBe(false);
+    expect(isWriteLimit(LIMITED.stderr, 429, left(10))).toBe(false);
+    expect(isWriteLimit('API rate limit already exceeded for user ID 1.', 429, left(10))).toBe(
+      false,
+    );
+  });
+
+  it('[RSM-25] a pause set from outside holds the next call, and its end can be read back (valid)', async () => {
+    const rig = rigOf(folder);
+    const pause = newPause();
+    pause.extend(START + 60_000, EVERY_BUCKET);
+    pause.extend(START + 10_000, EVERY_BUCKET);
+    pause.extend(START + 90_000, 'search');
+    expect(pause.until()).toStrictEqual({ [EVERY_BUCKET]: START + 60_000, search: START + 90_000 });
+    const run = runnerOf({
+      command: ['gh'],
+      bodyFolder: folder,
+      exec: () => async () => Promise.resolve(ok({ code: 0, stdout: 'fine', stderr: '' })),
+      timeout: 1000,
+      pause,
+    });
+    expect(await call({ ...rig, run })).toBe('rate-limited:60000:false');
+    rig.clock.now = START + 60_000;
+    expect(await call({ ...rig, run })).toBe('ok:fine');
   });
 });
 

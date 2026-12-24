@@ -23,6 +23,7 @@ import { byteLength, cutJSONList, cutNote, cutTail, shortened, workComments } fr
 import { INPUT_FILE_LIMIT } from './input-bounds.ts';
 import { HISTORY_FILE, HISTORY_WHAT, THREADS_FILE, THREADS_WHAT } from './thread-inputs.ts';
 import { NEXT_QUESTION_FILE, NEXT_QUESTION_WHAT } from './next-question.ts';
+import { PLAN_CHANGES_FILE, PLAN_CHANGES_WHAT } from './plan-changes.ts';
 import { FROZEN_DIFF_FILE, FROZEN_DIFF_REST } from './frozen-diff.ts';
 import {
   BRANCH_FILE,
@@ -61,6 +62,7 @@ export interface InputFacts {
   readonly nextQuestion?: string | undefined;
   readonly threads?: string | undefined;
   readonly history?: string | undefined;
+  readonly planChanges?: string | undefined;
   readonly branch?: BranchFacts | undefined;
 }
 export const INPUTS_FOLDER = 'inputs';
@@ -265,6 +267,9 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
     deps,
     ...linked,
     ...history,
+    ...(facts.planChanges === undefined
+      ? []
+      : [file(PLAN_CHANGES_FILE, PLAN_CHANGES_WHAT, facts.planChanges)]),
     ...branchFiles(facts),
     ...pullFiles(snapshot),
     ...threads,

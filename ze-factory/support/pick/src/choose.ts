@@ -112,7 +112,9 @@ function reviewReason(
   if (author === undefined) return undefined;
   const ready = newest(markers, author[0]);
   if (sameWorker(ready?.fields.get(author[1]), worker)) return 'Worker authored this change';
-  const waived = worker.sameVendorAllowed === true && VERDICT_STATES.includes(state);
+  const waived =
+    worker.sameVendorReviewer === true ||
+    (worker.sameVendorAllowed === true && VERDICT_STATES.includes(state));
   return (
     vendorReason(ready?.fields.get('model'), worker, waived) ??
     (reviewedBefore(candidate, markers, worker) ? 'Repeat reviewer in a late round' : undefined)
@@ -199,12 +201,9 @@ function pullReady(candidate: Candidate, details: Details): Op<boolean> {
   return op('pull-ready')(async (ctx) => {
     if (candidate.state !== 'code-review' && candidate.state !== 'merge') return true;
     const pull = candidate.pull;
-    return (
-      pull !== undefined &&
-      !pull.draft &&
-      pull.signals?.running !== true &&
-      (await ctx.use(details.checksDone(pull.headSha)))
-    );
+    if (pull === undefined || pull.draft || pull.signals?.running === true) return false;
+    if (await ctx.use(details.checksDone(pull.headSha))) return true;
+    return details.conflicted === undefined ? false : ctx.use(details.conflicted(pull));
   });
 }
 

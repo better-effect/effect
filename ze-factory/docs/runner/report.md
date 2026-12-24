@@ -19,8 +19,8 @@ The tables:
   - `refused rounds`: the follow-ups for a refused effect or a wrong result file. `median tokens`: the median of the runs with a known count.
   - Use the table to judge a trial of a cheaper model in one review state. Compare the share of approvals and the share of `sent back` in the approvals of the two models. An item can be sent back days after its approval, so use a window that ends some days after the last trial run. The run folders stay 14 days.
 - Tokens: the sum and the median per state and per harness and model, and the three most expensive orders. The `run-ended` event carries `tokens`, `state`, `issue`, `harness` and `model` of the run. The count is `null` when the usage of the run is unknown. An older event has no count, so the report says how many orders have one.
-- Heavy queue: the jobs and the wait (median, 90th percentile, maximum, in seconds) by kind. A `heavy-ended` event has the field `kind`. An older event has none, and then the report takes the kind from the last `heavy-queued` event of the same slot that no `heavy-ended` event has used.
-- Skips by reason: the `why` of the `line-skipped` events. Each reason that starts with `cooldown until` counts as `cooldown`.
+- Heavy queue: the jobs and the wait (median, 90th percentile, maximum, in seconds) by kind (`gate`, `prepare`, `request`, `upkeep` or `check`). A log from before 2026-12-24 has `prepare` for every job that is no gate. A `heavy-ended` event has the field `kind`. An older event has none, and then the report takes the kind from the last `heavy-queued` event of the same slot that no `heavy-ended` event has used.
+- Skips by reason: the `why` of the `line-skipped` events. Each reason that starts with `cooldown until` counts as `cooldown`. A skip that needs no read is written once for each item and text, so its count is a count of items, not of ticks.
 
 At the end of a normal run, the runner prints the short form of the same report for that run only: the orders by state and outcome and the tokens.
 

@@ -22,18 +22,17 @@ const prompts = (world: World): number =>
     (call) => call.method === 'send' && JSON.stringify(call.args).includes('Work order'),
   ).length;
 
-describe('final review stop: unit tests generated from this BDD description: Given a model that works and a director that gets Ctrl+C twice, When the second signal arrives, Then the director runs stop-now, releases its claims and ends, and a further signal does not break it', () => {
-  it('[FST-01] two signals release the claim of the working item and end with the reason now', async () => {
+describe('final review stop: unit tests generated from this BDD description: Given a model that works and a director that gets Ctrl+C twice, When the second signal arrives, Then the director stops for a resume, keeps its claims and ends, a stop now of the stop file releases them, and a further signal does not break it', () => {
+  it('[FST-01] two signals keep the claim of the working item and end with the reason resume', async () => {
     const world = e2eWorld({ issues: [SWEEP, issue(7)], workers: 1, script: () => 'silent' });
     world.start();
     await world.until(() => prompts(world) > 0, 100);
     world.signals.send('SIGINT');
     world.signals.send('SIGINT');
     await world.until(() => world.end() !== undefined, 100);
-    expect(world.end()).toMatchObject({ reason: 'now' });
-    expect(world.end()?.exit).not.toBe(130);
-    expect(words(world, 7)).toContain('RELEASED');
-    expect(world.tracker.refs()).toStrictEqual([]);
+    expect(world.end()).toMatchObject({ reason: 'resume', exit: 76 });
+    expect(words(world, 7)).not.toContain('RELEASED');
+    expect(world.tracker.refs()).toHaveLength(1);
   });
 
   it('[FST-02] a drain by one signal followed by the stop file now releases the claim too', async () => {
@@ -49,7 +48,7 @@ describe('final review stop: unit tests generated from this BDD description: Giv
     expect(world.tracker.refs()).toStrictEqual([]);
   });
 
-  it('[FST-03] a third signal after the two that started stop-now ends the director without a fault', async () => {
+  it('[FST-03] a third signal after the two that started the resume stop ends the director without a fault', async () => {
     const world = e2eWorld({ issues: [SWEEP, issue(7)], workers: 1, script: () => 'silent' });
     world.start();
     await world.until(() => prompts(world) > 0, 100);
