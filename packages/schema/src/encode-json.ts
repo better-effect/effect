@@ -1,5 +1,8 @@
-import { panic } from '@better-effect/core';
+import { op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { stringifyJSON } from './airlocks/json.ts';
+import { encode } from './encode.ts';
+import { assertStandard } from './internal.ts';
 import type { ParseError } from './parse-error.ts';
 import type { InferOutput, StandardSchema } from './types.ts';
 
@@ -8,8 +11,20 @@ import type { InferOutput, StandardSchema } from './types.ts';
  *
  * @see https://better-effect.dev/api/schema/encodeJSON
  */
-export const encodeJSON: <S extends StandardSchema>(
+export function encodeJSON<S extends StandardSchema>(
   schema: S,
-) => (value: InferOutput<S>) => Op<string, ParseError> = Object.freeze(
-  panic.bind(undefined, new TypeError('not implemented (RED placeholder)')),
-);
+): (value: InferOutput<S>) => Op<string, ParseError> {
+  assertStandard(schema, 'encodeJSON');
+  const encoder = encode(schema);
+  return (value) =>
+    op<{ errors: ParseError }>('encodeJSON')(async (ctx) => {
+      const written = stringifyJSON(await ctx.use(encoder(value)));
+      if (written.kind === 'failure') {
+        return ctx.fail(written.error);
+      }
+      if (written.kind === 'defect') {
+        return panic(written.defect);
+      }
+      return written.value;
+    });
+}
