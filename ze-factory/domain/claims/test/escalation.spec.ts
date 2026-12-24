@@ -355,4 +355,45 @@ describe('item escalation: unit tests generated from this BDD description: Given
     const five = [1, 2, 3, 4, 5].map((id) => dispute(id, 20 - id));
     expect(rounds('plan-review', [...five, approval(6, 'plan-review', 2)])?.count).toBe(5);
   });
+
+  it('[ADES-21] the plan reviews of #1538: 8 requests for changes and 3 disputes over its life, and none after the approval of 21 Dec, do not escalate on 24 Dec (exceptional)', () => {
+    const at = (id: number, iso: string, body: string) => comment(id, iso, body);
+    const review = (round: number, iso: string, word: string) =>
+      at(
+        round,
+        iso,
+        `VERDICT: ${word}\nROUND: ${String(round)}\nstage=plan-review round=${String(round)} reviewer=x model=m sha=-`,
+      );
+    const asked = 'CHANGES_REQUESTED';
+    const history = [
+      review(1, '2026-12-11T20:57:08Z', asked),
+      review(2, '2026-12-11T21:28:37Z', asked),
+      review(3, '2026-12-11T21:48:58Z', asked),
+      review(4, '2026-12-11T22:06:23Z', asked),
+      review(5, '2026-12-12T01:40:52Z', 'APPROVED'),
+      review(6, '2026-12-12T03:33:38Z', asked),
+      review(7, '2026-12-13T00:17:38Z', asked),
+      review(8, '2026-12-14T11:53:23Z', asked),
+      review(9, '2026-12-14T12:37:33Z', 'APPROVED'),
+      at(20, '2026-12-16T16:11:36Z', `DISPUTE round=1 worker=${AGENT} model=m head=h`),
+      review(10, '2026-12-21T00:05:25Z', asked),
+      review(11, '2026-12-21T11:11:19Z', 'APPROVED'),
+      at(21, '2026-12-21T18:28:27Z', `DISPUTE round=1 worker=${AGENT} model=m head=h`),
+      at(22, '2026-12-24T00:50:31Z', `DISPUTE round=3 worker=${AGENT} model=m head=h`),
+      at(23, '2026-12-24T06:53:56Z', 'PLAN READY round=17 planner=x model=opus'),
+    ];
+    const items = itemMarkersOf(sampleSnapshot({ issueComments: history }));
+    const check = (limit: number) =>
+      escalationCheck({
+        markers: [],
+        items,
+        state: 'plan-review',
+        now: Date.parse('2026-12-24T06:56:27Z'),
+        limits: { ...DEFAULT_LIMITS, rounds: limit },
+      });
+    expect(items.filter((item) => item.key === 'verdict-changes-requested')).toHaveLength(8);
+    expect(check(DEFAULT_LIMITS.rounds)).toBeUndefined();
+    expect(check(4)).toBeUndefined();
+    expect(check(3)).toMatchObject({ kind: 'escalate', count: 3 });
+  });
 });
