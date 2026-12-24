@@ -237,6 +237,16 @@ const LEFT: readonly LeftRow[] = [
   ],
   ['CFE-07', ['const pair = [] as [string];', 'use(pair);'], LEFT_NOT_ARRAY_TYPE],
   ['CFE-07', ['const value = [] as Foo;', 'use(value);'], LEFT_NOT_ARRAY_TYPE],
+  [
+    'CFE-12',
+    [
+      'class Holder {',
+      '  readonly options = { path: [] as readonly string[] };',
+      '}',
+      'use(Holder);',
+    ],
+    LEFT_UNSAFE_HOIST,
+  ],
 ];
 
 const NOT_A_SITE: readonly (readonly [string, readonly string[]])[] = [
@@ -365,6 +375,40 @@ describe('check --fix: empty-array type assertions', () => {
       expect(result.lines.some((line) => line.includes(RULE))).toBe(false);
     });
   }
+
+  it('[CFE-13] leaves a second statement whose hoisted name is taken', async () => {
+    const first = 'const first = [{ path: [] as readonly string[] }];';
+    const second = 'const second = [{ path: [] as readonly string[] }];';
+    const before = [first, second, 'use([first, second]);'];
+    const dir = await fixtureProject({ [SOURCE]: sourceOf(before) });
+    const result = await rewrite(dir, SOURCE);
+    expect(result.text).toBe(
+      sourceOf([
+        hoist('emptyPath', 'readonly string[]'),
+        'const first = [{ path: emptyPath }];',
+        second,
+        'use([first, second]);',
+      ]),
+    );
+    const line = siteLineOf(before);
+    expect(result.lines).toContain(mechanicalLine(SOURCE, line));
+    expect(result.lines).toContain(leftLine(SOURCE, line + 1, LEFT_UNSAFE_HOIST));
+  });
+
+  it('[CFE-14] takes the line ending of the statement in a mixed file', async () => {
+    const head = 'declare const early: number;\r\n';
+    const statement = 'const open = [{ path: [] as readonly string[] }];';
+    const dir = await fixtureProject({ [SOURCE]: head + sourceOf([statement, 'use(open);']) });
+    const result = await rewrite(dir, SOURCE);
+    expect(result.text).toBe(
+      head +
+        sourceOf([
+          hoist('emptyPath', 'readonly string[]'),
+          'const open = [{ path: emptyPath }];',
+          'use(open);',
+        ]),
+    );
+  });
 
   it('[CFE-09] rewrites only the file that the file arguments name', async () => {
     const before = sourceOf(['export const names = [] as readonly string[];']);
