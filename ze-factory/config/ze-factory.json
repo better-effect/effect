@@ -72,13 +72,20 @@
   },
   "selfPaths": ["ze-factory", "packages/tools/preflight", "tools/config/preflight"],
   "heavyQueue": {
-    "width": 2,
+    "width": 3,
     "shortWidth": 5,
-    "longGates": ["preflight"],
+    "longGates": [
+      "preflight",
+      "red-proof",
+      "red-lint-types",
+      "lint-types",
+      "red-repository",
+      "api-report"
+    ],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
     "staggerSeconds": 15,
-    "followWindowSeconds": 20
+    "followWindowSeconds": 0
   },
   "localGates": {
     "red": [
