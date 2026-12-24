@@ -12,6 +12,7 @@
   - The plan: each <fact>tracker.markers:plan-ready</fact> marker, and the comment author of each <fact>tracker.markers:verified</fact> marker.
   - The tests: each <fact>tracker.markers:tests-ready</fact> marker and each <fact>tracker.markers:dispute-accepted</fact> marker.
   - The code: each <fact>tracker.markers:implementation-ready</fact> marker.
+- An older marker can name no worker id in `planner=` or `worker=`. A marker of an older form names it in `author=`: that id is the contributor. A marker with no id at all takes the worker id and the model of a claim only in one case: the claim is of the stage that writes the artifact, it is the newest claim or released marker before the marker, and the marker stands before the end of its lease. In each other case the contributors are unknown, and no worker reviews the artifact until a person names the author.
 - A contributor stays a contributor. A newer marker by another worker id does not remove an older contributor. The first writer of the tests can show only on the first page of the comments, so read every page.
 
 - Never review an artifact when your worker id is one of its contributors. This holds in plan review, red review and code review. It holds also when the head, the round or the model of your session differ from those of your contribution.

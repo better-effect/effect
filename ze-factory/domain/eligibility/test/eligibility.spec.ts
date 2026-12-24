@@ -629,4 +629,52 @@ describe('eligibility: unit tests generated from this BDD description: Given one
       independence: null,
     });
   });
+
+  const released = (stage: string, who: string): string =>
+    `RELEASED stage=${stage} worker=${who} lease-until=none reason=handoff`;
+
+  it('[ADEL-67] [regression] a plan marker of an older runner names its worker in author=, so that worker is the contributor and another worker reviews (valid)', () => {
+    const s = snap([`PLAN READY author=${A} model=${GROK} head=${HEAD}`]);
+    expect(contributorsOf(itemMarkers(s), 'plan')).toStrictEqual({ kind: 'ok', ids: new Set([A]) });
+    expect(why(s, worker(A, SONNET), 'plan-review')).toBe('no: contributor');
+    expect(yes(s, worker(B, SONNET), 'plan-review')).toBe('cross-vendor');
+  });
+
+  it('[ADEL-68] [regression] an author marker with no worker id that stands inside the lease of a claim of its stage has the worker and the model of that claim (valid)', () => {
+    const tests = snap([claim('red', A), `RED READY round=3 sha=${HEAD}`, released('red', A)]);
+    expect(contributorsOf(itemMarkers(tests), 'tests')).toStrictEqual({
+      kind: 'ok',
+      ids: new Set([A]),
+    });
+    expect(authorModelOf(itemMarkers(tests), 'tests')).toBe(SONNET);
+    expect(why(tests, worker(A, GROK), 'red-review')).toBe('no: contributor');
+    expect(yes(tests, worker(B, GROK), 'red-review')).toBe('cross-vendor');
+    const dispute = snap([claim('red', A), 'DISPUTE ACCEPTED', redReady(A, SONNET)]);
+    expect(contributorsOf(itemMarkers(dispute), 'tests')).toStrictEqual({
+      kind: 'ok',
+      ids: new Set([A]),
+    });
+  });
+
+  it('[ADEL-69] an author marker with no worker id stays unknown when the claim before it was released, is of another stage, or its lease ended before the marker (invalid)', () => {
+    const bare = `RED READY round=3 sha=${HEAD}`;
+    const late = `CLAIM stage=red worker=${A} model=${SONNET} lease-until=2026-12-18T09:00:01Z step=x head=none`;
+    const noLease = `CLAIM stage=red worker=${A} model=${SONNET}`;
+    const cases: readonly (readonly string[])[] = [
+      [claim('red', A), released('red', A), bare],
+      [claim('red', A), claim('red-review', B), bare],
+      [claim('green', A), bare],
+      [late, bare],
+      [noLease, bare],
+    ];
+    for (const lines of cases) {
+      const s = snap(lines);
+      expect(why(s, worker(A, GROK), 'red-review')).toBe(
+        'unknown: author marker without a worker id',
+      );
+      expect(why(s, worker(C, GROK), 'red-review')).toBe(
+        'unknown: author marker without a worker id',
+      );
+    }
+  });
 });
