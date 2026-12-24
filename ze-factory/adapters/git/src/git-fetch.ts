@@ -173,8 +173,19 @@ export function fetchMethods(
       return firstColumn(await ctx.use(listed(args, target)));
     });
   const headShared = keyedFreshOp('git-remote-head-shared', headOnce, { freshMs, now });
-  const remoteHead: GitPort['remoteHead'] = (branch) =>
+  const headNow = (branch: string): Op<string | undefined, GitError> =>
+    op<{ errors: GitError }>('git-remote-head-now')(async (ctx) => {
+      const sha = await ctx.use(headOnce(branch));
+      const sight = full.peek();
+      if (sight?.heads === undefined) return sha;
+      sight.dropped.delete(branch);
+      if (sha === undefined) sight.heads.delete(branch);
+      else sight.heads.set(branch, sha);
+      return sha;
+    });
+  const remoteHead: GitPort['remoteHead'] = (branch, read) =>
     op<{ errors: GitError }>('git-remote-head-fresh')(async (ctx) => {
+      if (read === 'fresh') return ctx.use(headNow(branch));
       const sight = full.peek();
       if (sight?.heads !== undefined && !sight.dropped.has(branch)) return sight.heads.get(branch);
       return ctx.use(headShared.join(branch));

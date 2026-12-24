@@ -104,7 +104,7 @@ export interface GitPort {
     paths: readonly string[],
   ) => Op<readonly string[], GitError>;
   diff: (cwd: string, range: string, namesOnly: boolean) => Op<string, GitError>;
-  remoteHead: (branch: string) => Op<string | undefined, GitError>;
+  remoteHead: (branch: string, read?: 'fresh') => Op<string | undefined, GitError>;
   remoteRefs: (pattern: string) => Op<readonly string[], GitError>;
   localBranch: (branch: string) => Op<LocalBranch | undefined, GitError>;
   worktrees: () => Op<readonly WorktreeEntry[], GitError>;

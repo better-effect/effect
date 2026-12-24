@@ -109,7 +109,7 @@ function valueOf(result: {
   return result.kind === 'failure' ? (result.error?.message ?? 'failure') : result.kind;
 }
 
-describe('git shared network calls: unit tests generated from this BDD description: Given a main clone, a bare remote and many slots that fetch and read the remote head together, When the calls overlap, Then full fetches that overlap share one fetch (ZGY-01), a fetch of one branch runs next to a full fetch (ZGY-02), reads of one remote branch share a call and other branches do not (ZGY-03), a lock text of the ref update is retried and any other text is not (ZGY-04, ZGY-05), the remote refs use the fetch time of the config (ZGY-06), a port with no fresh window never answers a fetch from an old one (ZGY-07), a full fetch inside the fresh window starts no process and one after the window does (ZGY-08), a full fetch with the explicit refspec and a full fetch after a push of the port run git again (ZGY-09), a try that hits its time limit is run again within the fetch time of the config (ZGY-10, ZGY-11), two fetches of one branch share one process (ZGY-12), and the remote head comes from the refs of a fresh full fetch and from ls-remote in every other case (ZGY-13, ZGY-14)', () => {
+describe('git shared network calls: unit tests generated from this BDD description: Given a main clone, a bare remote and many slots that fetch and read the remote head together, When the calls overlap, Then full fetches that overlap share one fetch (ZGY-01), a fetch of one branch runs next to a full fetch (ZGY-02), reads of one remote branch share a call and other branches do not (ZGY-03), a lock text of the ref update is retried and any other text is not (ZGY-04, ZGY-05), the remote refs use the fetch time of the config (ZGY-06), a port with no fresh window never answers a fetch from an old one (ZGY-07), a full fetch inside the fresh window starts no process and one after the window does (ZGY-08), a full fetch with the explicit refspec and a full fetch after a push of the port run git again (ZGY-09), a try that hits its time limit is run again within the fetch time of the config (ZGY-10, ZGY-11), two fetches of one branch share one process (ZGY-12), and the remote head comes from the refs of a fresh full fetch and from ls-remote in every other case (ZGY-13, ZGY-14), and a caller that asks for a fresh remote head always gets the answer of ls-remote (ZGY-15)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = quick(makeLab());
@@ -406,6 +406,32 @@ describe('git shared network calls: unit tests generated from this BDD descripti
       expect((await run(port.pushSha({ sha, branch: 'issue-7' }))).kind).toBe('ok');
       expect(valueOf(await run(port.remoteHead('issue-7')))).toBe(sha);
       expect(valueOf(await run(port.remoteHead('main')))).toBe(next);
+      expect(countOf(world.seen, 'ls-remote')).toBe(3);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGY-15] [regression] inside the fresh window a fresh read of the remote head sees a push that another clone made after the full fetch, and the next plain read has the same head with no ls-remote (valid)',
+    async () => {
+      const world = build(lab);
+      const port = world.port();
+      expect((await run(port.fetch())).kind).toBe('ok');
+      const first = sh(lab, world.main, 'rev-parse', 'HEAD');
+      const other = otherClone(lab, world);
+      const next = commit(lab, other, 'g.txt', 'two\n', 'second');
+      sh(lab, other, 'push', '-q', 'origin', 'main');
+      sh(lab, other, 'push', '-q', 'origin', 'main:refs/heads/issue-9');
+      expect(valueOf(await run(port.remoteHead('main')))).toBe(first);
+      expect(valueOf(await run(port.remoteHead('issue-9')))).toBeUndefined();
+      expect(countOf(world.seen, 'ls-remote')).toBe(0);
+      expect(valueOf(await run(port.remoteHead('main', 'fresh')))).toBe(next);
+      expect(valueOf(await run(port.remoteHead('issue-9', 'fresh')))).toBe(next);
+      expect(countOf(world.seen, 'ls-remote')).toBe(2);
+      expect(valueOf(await run(port.remoteHead('issue-9')))).toBe(next);
+      sh(lab, other, 'push', '-q', 'origin', ':refs/heads/issue-9');
+      expect(valueOf(await run(port.remoteHead('issue-9', 'fresh')))).toBeUndefined();
+      expect(valueOf(await run(port.remoteHead('issue-9')))).toBeUndefined();
       expect(countOf(world.seen, 'ls-remote')).toBe(3);
     },
     LAB_TEST_MS,

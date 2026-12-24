@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, run } from '@better-effect/kernel';
+import { err, ok, run } from '@better-effect/kernel';
 import {
   DEFAULT_FROZEN_PATHS,
   DEFAULT_PLAN_BASE,
@@ -980,5 +980,16 @@ describe('sessionPushCheck: unit tests generated from this BDD description: Give
     const git = fakeGit({ remote: { 'issue-3570': 'c'.repeat(40) } });
     git.failNext('ownCommits', 'fatal');
     expect(await run(sessionPushCheck(git, input))).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
+  it('[GAT-29] [regression] asks for a fresh remote head, so a push of the session is found when the kept head of a full fetch is older (valid)', async () => {
+    const pushed = 'c'.repeat(40);
+    const fake = fakeGit({ remote: { 'issue-3570': pushed }, own: [pushed] });
+    const git: typeof fake = {
+      ...fake,
+      remoteHead: (branch, read) =>
+        read === 'fresh' ? fake.remoteHead(branch) : async () => Promise.resolve(ok(FAKE_SHA)),
+    };
+    expect(await run(sessionPushCheck(git, input))).toStrictEqual({ kind: 'ok', value: pushed });
   });
 });
