@@ -100,7 +100,7 @@ async function rootLevelOf(file: string, ruleId: string): Promise<unknown> {
 }
 
 async function rootRules(): Promise<Linter.RulesRecord> {
-  const entries = await Promise.all(RULE_IDS.map((id) => rootEntryOf(LIBRARY_FILE, id)));
+  const entries = await Promise.all(RULE_IDS.map(async (id) => rootEntryOf(LIBRARY_FILE, id)));
   const rules: Linter.RulesRecord = {};
   for (const [index, id] of RULE_IDS.entries()) {
     const entry = entries[index];
