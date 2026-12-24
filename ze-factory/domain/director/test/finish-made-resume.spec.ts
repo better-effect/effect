@@ -173,13 +173,13 @@ function doneLine(index: number, kind: string): string {
   return `${JSON.stringify(entry)}\n`;
 }
 
-async function staged(done: string, status: AdoptedStatus = 'confirmed'): Promise<FinishBench> {
+async function staged(ledger: string, status: AdoptedStatus = 'confirmed'): Promise<FinishBench> {
   const bench = await started(HANDOFF_SEED);
   const { runs } = bench.files;
   const record = { from: EARLIER, generation: 1, head: null, status, bodies: [READY_BODY] };
   await run(runs.write(SAMPLE_RUN_DIR, 'result.json', 'not a result'));
   await run(runs.write(SAMPLE_RUN_DIR, ADOPTED_RESULT_FILE, JSON.stringify(bench.input.result)));
-  await run(runs.write(SAMPLE_RUN_DIR, ADOPTED_LEDGER_FILE, done));
+  await run(runs.write(SAMPLE_RUN_DIR, ADOPTED_LEDGER_FILE, ledger));
   await run(runs.write(SAMPLE_RUN_DIR, `${ADOPTED_BODIES_FOLDER}/${READY_BODY}`, PLAN_READY));
   await run(runs.write(SAMPLE_RUN_DIR, ADOPTED_FILE, adoptedText(record)));
   return bench;
