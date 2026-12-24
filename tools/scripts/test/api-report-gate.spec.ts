@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { reportProblems, reportedPackages } from '../api-report-inventory.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import {
   CHECK_TIMEOUT_MS,
   DEMO_MANIFEST,

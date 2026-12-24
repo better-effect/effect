@@ -532,9 +532,9 @@ importers:
         version: 4.6.7
 
   packages/sync:
-    devDependencies:
+    dependencies:
       '@better-effect/kernel':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../kernel
 
   packages/test:
@@ -609,6 +609,12 @@ importers:
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../../ai-sdlc/tools/pick
+
+  packages/tools/entry:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
 
   packages/tools/global-changes:
     dependencies:

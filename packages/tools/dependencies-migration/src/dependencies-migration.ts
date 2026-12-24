@@ -64,7 +64,7 @@ function apply(
     for (const link of links) {
       let id = ids.get(link.blocker);
       if (id === undefined) {
-        const found = await ctx.use(stepOf(tracker.issueId(repository, link.blocker)));
+        const found = await ctx.use(stepOf(tracker.issueID(repository, link.blocker)));
         if ('message' in found) {
           failed.push(`${linkText(link)}: ${found.message}`);
           continue;
