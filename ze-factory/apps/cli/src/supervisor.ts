@@ -77,6 +77,7 @@ export interface SupervisorPorts {
     readonly last: ChildEnd | undefined;
   }) => Op<void>;
   readonly start: (restart: number) => Op<ChildEnd>;
+  readonly afterEnd?: (end: ChildEnd) => Op<void>;
   readonly sleep: (ms: number) => Op<void>;
   readonly personStopped: () => boolean;
   readonly event: (name: string, detail: Readonly<Record<string, JSONValue>>) => void;
@@ -98,6 +99,7 @@ export function supervise(ports: SupervisorPorts): Op<number> {
       }
       const end = await ctx.use(ports.start(restart));
       last = end;
+      if (ports.afterEnd !== undefined) await ctx.use(ports.afterEnd(end));
       const step = nextStep(end, { restart, personStopped: ports.personStopped(), backoffMs });
       if (step.kind === 'end') {
         ports.event('supervisor-end', { code: step.code, signal: end.signal, restart });

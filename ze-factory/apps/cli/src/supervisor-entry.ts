@@ -22,6 +22,7 @@ export interface SupervisorEntryInput {
   readonly event: (name: string, detail: Readonly<Record<string, JSONValue>>) => void;
   readonly say: (line: string) => void;
   readonly beforeStart?: SupervisorPorts['beforeStart'];
+  readonly afterEnd?: SupervisorPorts['afterEnd'];
   readonly spawn?: (input: SpawnSelfInput) => SpawnedSelf;
   readonly entry?: readonly string[];
 }
@@ -88,6 +89,7 @@ export function supervisorEntry(input: SupervisorEntryInput): Op<number, Contrib
       const code = await ctx.use(
         supervise({
           ...(input.beforeStart === undefined ? {} : { beforeStart: input.beforeStart }),
+          ...(input.afterEnd === undefined ? {} : { afterEnd: input.afterEnd }),
           start: (restart) =>
             op('supervisor-child')(async (): Promise<ChildEnd> => {
               const child = spawn({

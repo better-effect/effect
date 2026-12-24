@@ -144,6 +144,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - The child starts without `NX_WORKSPACE_ROOT_PATH` and without the socket variables of an editor (`childEnvOf` in `ze-factory/apps/cli/src/supervisor-entry.ts`). The terminal of an editor sets them. A set `NX_WORKSPACE_ROOT_PATH` is a warning of a dry run and never stops a start.
 - A restart asks nothing. It reuses `answer.json` and shows no `go` prompt. `--setup` is dropped from the first restart on.
 - The supervisor writes the events `supervisor-start`, `supervisor-restart` (`restart`, `code`, `signal`, `waitMs`) and `supervisor-end` to the event log, and one line to the console at each restart.
+- A runner that fails writes its reason to the event log (`ze-factory/apps/cli/src/start-failure.ts`). The event `runner-failed` has the exit code and the line that the console shows, for a failed start check too. When a child ends with code 1 within one minute, the supervisor starts the same program with `--help`, which loads the code and does nothing else. When that fails, the event `runner-load-failed` has the start of its error text. A failure keeps at most 1,500 characters.
 - A mode flag (`--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--dry-run`, `--help`) runs once with no supervisor.
 
 ## Base and self-update

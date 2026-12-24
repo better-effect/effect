@@ -43,6 +43,8 @@ import { readDefaultBranch } from './default-branch.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { runPlan } from './contribute-run.ts';
 import { finishLines } from './main-finish.ts';
+import { loadCheck, noteEnd, noteFailure } from './start-failure.ts';
+import type { FailureEvent } from './start-failure.ts';
 import { reportLines } from './report-run.ts';
 import { restartOf } from './restart-kit.ts';
 import { supervisorEntry } from './supervisor-entry.ts';
@@ -262,6 +264,9 @@ function entryOf(): Op<number, ContributeExit> {
             toExit,
           ),
         );
+        noteEnd((event, detail) => {
+          log.event({ event, detail });
+        }, ended);
         await ctx.use(log.flush());
         const summary = await ctx.use(
           finishLines({
@@ -320,14 +325,22 @@ const REPORT_LOG = Object.freeze(
   }),
 );
 
-function mainOptions(): {
+const noteEvent: FailureEvent = (event, detail) => {
+  REPORT_LOG.event({ event, detail });
+};
+
+function mainOptions(child = false): {
   readonly exitCode: (failure: ContributeExit) => number;
   readonly report: ReturnType<typeof reportOf>;
   readonly signals: readonly [];
 } {
+  const print = reportOf(REPORT_LOG.warn);
   return {
     exitCode: (failure) => failure.code,
-    report: reportOf(REPORT_LOG.warn),
+    report: (result) => {
+      if (child) noteFailure(noteEvent, result);
+      print(result);
+    },
     signals: [],
   };
 }
@@ -336,9 +349,7 @@ function supervisorHeal(): ReturnType<typeof healer> {
   return healer({
     open: healOpenOf({ exec: execOf(env), env, cwd: cwd() }),
     baseRef: baseRefOf(argv.slice(2)),
-    event: (event, detail) => {
-      REPORT_LOG.event({ event, detail });
-    },
+    event: noteEvent,
     say: REPORT_LOG.warn,
   });
 }
@@ -351,17 +362,19 @@ if (roleOf(env, argv.slice(2)) === 'supervisor') {
       target: process,
       clock: DEFAULT_CLOCK,
       beforeStart: supervisorHeal(),
-      event: (event, detail) => {
-        REPORT_LOG.event({ event, detail });
-      },
+      event: noteEvent,
+      afterEnd: loadCheck({
+        exec: execOf(env),
+        entry: [process.execPath, ...process.execArgv, ...argv.slice(1, 2)],
+        event: noteEvent,
+      }),
       say: REPORT_LOG.warn,
     }),
     mainOptions(),
   );
 } else {
-  listenCrashes(process, (event, detail) => {
-    REPORT_LOG.event({ event, detail });
-  });
-  if (roleOf(env, argv.slice(2)) === 'child') ignoreHangups(process);
-  runMain(entryOf(), mainOptions());
+  const child = roleOf(env, argv.slice(2)) === 'child';
+  listenCrashes(process, noteEvent);
+  if (child) ignoreHangups(process);
+  runMain(entryOf(), mainOptions(child));
 }
