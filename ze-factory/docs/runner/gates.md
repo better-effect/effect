@@ -34,13 +34,18 @@ Package: `ze-factory/domain/gates`. It does the checks that run before a push. T
 
 ## The build cache of a clone
 
-All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The build tool keys an entry on the input files, so a hit in a second worktree means the same inputs already passed. One agent tool sets the cache directory by itself. In any other tool, set it by hand before the first command of the build tool, `build:build-lint-plugin` included:
+The build tool keeps two things: a folder with the results, and an index that says which result belongs to which task key. All worktrees of one clone write to one folder, `<main repo>/.nx/cache`. The index is not shared. Each worktree has its own, in its own `.nx/workspace-data`. So a second run in the same worktree finds the result of the first one, and a new worktree runs each task once, also when another worktree ran the same task before.
+
+- The cause is the variable `NX_CACHE_DIRECTORY`. Nx shares the index between worktrees only when that variable is not set. In 222 worktrees the task `kernel:build` had the same key 89 times, and each worktree ran it again: the prepare step that builds the lint plugin had 0 of 4 hits in 327 of 354 runs. The task key is stable. It holds no path and no random part.
+- The runner keeps it this way on purpose. A session edits files while its commands run, so a result can be stored under the key of the files before the edit. With a shared index, one such result would reach the gates and the prepares of every other worktree. The price is about 20 seconds of build for each new worktree.
+- No command of the repository uses the daemon of Nx: `nx.json` holds `useDaemonProcess: false`, and the runner also sets `NX_DAEMON=false` for each session, each gate and each prepare step. The daemon learns of an edit only from the file events of the host. On a busy Mac, 8 of 18 events came after 3 to 27 seconds, and the other 10 did not come within 4 minutes. The daemon then hashed the old files and gave the test result of before the edit as a cache hit. Never set `NX_DAEMON=true`.
+
+One agent tool sets the cache directory by itself. In any other tool, set it by hand before the first command of the build tool, `build:build-lint-plugin` included:
 
 - `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"`
 
 Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not. The runner sets it for each session, each gate and each prepare step.
 
-- No command of the repository uses the daemon of Nx: `nx.json` holds `useDaemonProcess: false`, and the runner also sets `NX_DAEMON=false` for each session, each gate and each prepare step. The daemon learns of an edit only from the file events of the host. On a busy Mac, 8 of 18 events came after 3 to 27 seconds, and the other 10 did not come within 4 minutes. The daemon then hashed the old files and gave the test result of before the edit as a cache hit. Never set `NX_DAEMON=true`.
 - A command of the runner gets `FORCE_COLOR=0` and never `NO_COLOR`. Nx sets `FORCE_COLOR` for its tasks, and Node prints a warning into stderr when both are set: that warning fails a spec that compares stderr.
 
 ## The heavy queue
