@@ -1,4 +1,4 @@
-import { fakeClock, op, panic, run } from '@better-effect/kernel';
+import { op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
 import type { HeavyLanes, LaneHolder, LaneTaken } from '@better-effect/zf-ports';
@@ -6,42 +6,24 @@ import { fakeLog } from '@better-effect/zf-testkit';
 import { memoryLanes } from '../../src/memory-lanes.ts';
 import { heavyQueue } from '../../src/queue.ts';
 import type { HeavyGroup, HeavyRequest } from '../../src/queue-state.ts';
+import { checkIdle } from './schedule-idle.ts';
+import {
+  TICK,
+  GROUPS,
+  worldOf,
+  note,
+  broken,
+  ask,
+  openWindow,
+  begin,
+  hostRefuses,
+} from './schedule-world.ts';
+import type { Job, World } from './schedule-world.ts';
 
-export const POLL = 500;
-const TICK = 100;
+const POLL = 500;
 const STEPS = 24;
 const HIGH = 0.9;
-const LIMIT = 0.75;
-const WINDOW = 6000;
-const IDLE_LIMIT = 4 * POLL;
 const DRAIN = 120_000;
-const MODULUS = 2_147_483_647;
-const GROUPS: readonly HeavyGroup[] = ['long', 'short'];
-
-interface Job {
-  readonly at: number;
-  readonly slot: string;
-  readonly group: HeavyGroup;
-  readonly follows: boolean;
-  phase: 'waiting' | 'asking' | 'running' | 'over';
-  cancelled: boolean;
-  began: boolean;
-  passed: number;
-  passedByFresh: number;
-  passing: readonly Job[];
-}
-interface Window {
-  readonly slot: string;
-  readonly until: number;
-}
-interface Side {
-  readonly width: number;
-  held: number;
-  idleSince: number;
-  lastFreshStart: number;
-  windows: readonly Window[];
-  readonly foreign: LaneTaken[];
-}
 
 export interface ScheduleFacts {
   readonly fault: string | undefined;
@@ -49,129 +31,6 @@ export interface ScheduleFacts {
   readonly dropped: number;
   readonly refused: number;
   readonly mostPassed: number;
-}
-
-function generatorOf(seed: number) {
-  let state = (seed * 48_271 + 11) % MODULUS;
-  return (below: number): number => {
-    state = (state * 48_271) % MODULUS;
-    return Math.floor((state / MODULUS) * below);
-  };
-}
-
-function worldOf(seed: number) {
-  const next = generatorOf(seed);
-  const clock = fakeClock();
-  const sideOf = (): Side => ({
-    width: 1 + next(3),
-    held: 0,
-    idleSince: 0,
-    lastFreshStart: Number.NEGATIVE_INFINITY,
-    windows: [],
-    foreign: [],
-  });
-  const sides: Record<HeavyGroup, Side> = { long: sideOf(), short: sideOf() };
-  const rules = {
-    slots: 2 + next(3),
-    maxPassed: next(4),
-    loadLimit: next(2) === 0 ? 0 : LIMIT,
-    staggerMs: next(3) === 0 ? 1500 : 0,
-    windowMs: next(2) === 0 ? 0 : WINDOW,
-    takeMs: next(2) === 0 ? 0 : 3 * TICK,
-  };
-  const jobs: Job[] = [];
-  const faults: Error[] = [];
-  return { seed, next, clock, sides, rules, jobs, faults, host: { load: 0, refused: 0 } };
-}
-type World = ReturnType<typeof worldOf>;
-
-function note(w: World, rule: string, job?: Job): Error {
-  const who =
-    job === undefined
-      ? ''
-      : ` by job ${String(job.at)} of ${job.slot} (${job.group}${job.follows ? ', follows' : ''})`;
-  const fault = new Error(`seed ${String(w.seed)} at ${String(w.clock.now())} ms: ${rule}${who}`);
-  w.faults.push(fault);
-  return fault;
-}
-
-function broken(w: World, rule: string, job?: Job): never {
-  return panic(note(w, rule, job));
-}
-
-function busyIn(w: World, group: HeavyGroup): readonly Job[] {
-  return w.jobs.filter(
-    (job) => job.group === group && (job.phase === 'asking' || job.phase === 'running'),
-  );
-}
-
-function slotIsBusy(w: World, job: Job): boolean {
-  return busyIn(w, job.group).some((other) => other !== job && other.slot === job.slot);
-}
-
-function openLanes(w: World, group: HeavyGroup): number {
-  return w.sides[group].width - Math.max(w.sides[group].held, busyIn(w, group).length);
-}
-
-function ask(w: World, job: Job): void {
-  if (slotIsBusy(w, job)) broken(w, 'a second job of one slot asks for a lane', job);
-  if (openLocal(w, job.group) <= 0) broken(w, 'more jobs than lanes', job);
-  job.passing = w.jobs.filter(
-    (other) =>
-      other.at < job.at &&
-      other.group === job.group &&
-      (other.phase === 'waiting' || other.phase === 'asking') &&
-      !slotIsBusy(w, other),
-  );
-  job.phase = 'asking';
-}
-
-function openLocal(w: World, group: HeavyGroup): number {
-  return w.sides[group].width - busyIn(w, group).length;
-}
-
-function isRerun(job: Job): boolean {
-  return job.group === 'long' && job.follows;
-}
-
-function liveWindows(w: World, group: HeavyGroup): readonly Window[] {
-  return w.sides[group].windows.filter((window) => window.until > w.clock.now());
-}
-
-function unusedLanes(w: World, group: HeavyGroup): number {
-  const running = w.jobs.filter((job) => job.group === group && job.phase === 'running');
-  return Math.max(0, w.sides[group].width - running.length);
-}
-
-function openWindow(w: World, job: Job): void {
-  const live = liveWindows(w, 'long');
-  if (job.group !== 'long' || w.rules.windowMs === 0) return;
-  if (live.length >= unusedLanes(w, 'long')) return;
-  const others = live.filter((window) => window.slot !== job.slot);
-  w.sides.long.windows = [...others, { slot: job.slot, until: w.clock.now() + w.rules.windowMs }];
-}
-
-function begin(w: World, job: Job): void {
-  job.phase = 'running';
-  job.began = true;
-  for (const other of job.passing) {
-    if (other.phase !== 'waiting' && other.phase !== 'asking') continue;
-    other.passed += 1;
-    if (!isRerun(job)) other.passedByFresh += 1;
-    if (!isRerun(other) && other.passedByFresh > w.rules.maxPassed) {
-      broken(w, 'a job is passed too often', other);
-    }
-  }
-  const side = w.sides[job.group];
-  const left = liveWindows(w, job.group).filter((window) => window.slot !== job.slot);
-  side.windows = left.slice(Math.max(0, left.length - unusedLanes(w, job.group)));
-  if (!job.follows) side.lastFreshStart = w.clock.now();
-  side.idleSince = w.clock.now();
-}
-
-function hostRefuses(w: World, group: HeavyGroup, follows: boolean): boolean {
-  if (group !== 'long' || follows || w.rules.loadLimit === 0) return false;
-  return w.host.load >= w.rules.loadLimit && w.sides.long.held > 0;
 }
 
 function lanesOf(w: World, group: HeavyGroup): HeavyLanes & { readonly raw: HeavyLanes } {
@@ -188,7 +47,6 @@ function lanesOf(w: World, group: HeavyGroup): HeavyLanes & { readonly raw: Heav
           release: () =>
             op('raw-release')(async (inside) => {
               side.held -= 1;
-              side.idleSince = w.clock.now();
               await inside.use(taken.release());
             }),
         };
@@ -207,46 +65,6 @@ function lanesOf(w: World, group: HeavyGroup): HeavyLanes & { readonly raw: Heav
       return taken;
     });
   return { raw, take };
-}
-
-function guardIsOpen(w: World, job: Job): boolean {
-  if (job.group === 'short' || job.follows) return true;
-  if (hostRefuses(w, job.group, job.follows)) return false;
-  const { loadLimit, staggerMs } = w.rules;
-  if (busyIn(w, 'long').length === 0) return true;
-  if (w.clock.now() - w.sides.long.lastFreshStart < staggerMs) return false;
-  return loadLimit === 0 || w.host.load < loadLimit;
-}
-
-function lanesKeptFrom(w: World, job: Job): number {
-  if (job.passed >= w.rules.maxPassed) return 0;
-  const busy = new Set(busyIn(w, job.group).map((other) => other.slot));
-  return liveWindows(w, job.group).filter(
-    (window) => window.slot !== job.slot && !busy.has(window.slot),
-  ).length;
-}
-
-function askingIn(w: World, group: HeavyGroup): number {
-  return busyIn(w, group).filter((job) => job.phase === 'asking').length;
-}
-
-function couldStart(w: World, job: Job): boolean {
-  return (
-    (job.phase === 'waiting' || job.phase === 'asking') &&
-    !job.cancelled &&
-    !slotIsBusy(w, job) &&
-    guardIsOpen(w, job) &&
-    openLanes(w, job.group) + askingIn(w, job.group) > lanesKeptFrom(w, job)
-  );
-}
-
-function checkIdle(w: World): void {
-  for (const group of GROUPS) {
-    const side = w.sides[group];
-    const able = w.jobs.find((job) => job.group === group && couldStart(w, job));
-    if (able === undefined) side.idleSince = w.clock.now();
-    if (w.clock.now() - side.idleSince > IDLE_LIMIT) note(w, 'a lane stays idle', able);
-  }
 }
 
 function rigOf(w: World) {
@@ -290,6 +108,7 @@ async function add(w: World, rig: ReturnType<typeof rigOf>): Promise<void> {
     passed: 0,
     passedByFresh: 0,
     passing: [],
+    owedSince: w.clock.now(),
   };
   w.jobs.push(job);
   const request: HeavyRequest = {
@@ -300,7 +119,7 @@ async function add(w: World, rig: ReturnType<typeof rigOf>): Promise<void> {
     ...(group === 'long' ? { gate: 'preflight' } : {}),
     ...(job.follows ? { follows: true } : {}),
   };
-  const lasts = TICK * (1 + w.next(25));
+  const lasts = TICK * (1 + w.next(w.rules.brisk ? 4 : 25));
   const work = op('work')(async () => {
     await w.clock.sleep(lasts);
     job.phase = 'over';
@@ -363,18 +182,25 @@ async function drain(w: World): Promise<void> {
   );
 }
 
+async function takeTurn(
+  w: World,
+  rig: ReturnType<typeof rigOf>,
+  runs: Promise<void>[],
+): Promise<void> {
+  const dice = w.next(10);
+  if (dice < 6) runs.push(add(w, rig));
+  else if (dice === 6) cancelOne(w);
+  else if (dice === 7) w.host.load = w.host.load === 0 ? HIGH : 0;
+  else await foreignTurn(w, rig);
+}
+
 export async function searchSchedule(seed: number): Promise<ScheduleFacts> {
   const w = worldOf(seed);
   const rig = rigOf(w);
   const runs: Promise<void>[] = [];
-  for (let step = 0; step < STEPS; step += 1) {
-    const dice = w.next(10);
-    if (dice < 6) {
-      runs.push(add(w, rig));
-    } else if (dice === 6) cancelOne(w);
-    else if (dice === 7) w.host.load = w.host.load === 0 ? HIGH : 0;
-    else await foreignTurn(w, rig);
-    await pass(w, TICK * w.next(10));
+  for (let step = 0; step < (w.rules.brisk ? 3 * STEPS : STEPS); step += 1) {
+    await takeTurn(w, rig, runs);
+    await pass(w, TICK * w.next(w.rules.brisk ? 5 : 10));
     if (w.faults.length > 0) break;
   }
   await drain(w);

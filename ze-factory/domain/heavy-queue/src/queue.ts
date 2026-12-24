@@ -110,6 +110,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   let warned = false;
   let lastLongStart: number | undefined;
   const held = new Set<number>();
+  const stoodBack = new Map<number, number>();
   const windows = followWindow(options.followWindowMs ?? 0);
   const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
   const rule: GuardRule = {
@@ -221,10 +222,18 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     return true;
   };
 
+  const standsBack = (job: HeavyJob, now: number): boolean => {
+    if (job.follows === true && windows.owns(job.group, job.slot, now)) return false;
+    const until = stoodBack.get(job.id) ?? yieldUntil[job.group];
+    stoodBack.set(job.id, until);
+    return now < until;
+  };
+
   const mayRun = (job: HeavyJob, now: number): boolean => {
-    const own = job.follows === true && windows.owns(job.group, job.slot, now);
-    if (!own && now < yieldUntil[job.group]) return false;
-    return mayStart(state, job.id, widthOf(job.group), windows.slots(job.group, now));
+    const reserved = windows.slots(job.group, now);
+    if (mayStart(state, job.id, widthOf(job.group), reserved)) return !standsBack(job, now);
+    stoodBack.delete(job.id);
+    return false;
   };
 
   const step = (job: HeavyJob, cancelled: () => boolean): Op<Turn | undefined> =>
@@ -232,6 +241,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
       const now = clock.now();
       if (cancelled()) return giveUp(job, now);
       if (!mayRun(job, now)) return undefined;
+      stoodBack.delete(job.id);
       if (holds(job, now)) return undefined;
       return ctx.use(attempt(job, now));
     });
@@ -247,6 +257,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
         }
       } finally {
         held.delete(job.id);
+        stoodBack.delete(job.id);
         state = drop(state, job.id);
       }
     });
