@@ -75,7 +75,7 @@ export interface SupervisorPorts {
   readonly beforeStart?: (info: {
     readonly restart: number;
     readonly last: ChildEnd | undefined;
-  }) => Op<void>;
+  }) => Op<string | undefined>;
   readonly start: (restart: number) => Op<ChildEnd>;
   readonly sleep: (ms: number) => Op<void>;
   readonly personStopped: () => boolean;
@@ -86,11 +86,16 @@ export function supervise(ports: SupervisorPorts): Op<number> {
   return op('supervise')(async (ctx) => {
     let restart = 0;
     let backoffMs = FIRST_BACKOFF_MS;
-    ports.event('supervisor-start', {});
     let last: ChildEnd | undefined;
     for (;;) {
+      const head =
+        ports.beforeStart === undefined
+          ? undefined
+          : await ctx.use(ports.beforeStart({ restart, last }));
+      const headDetail = head === undefined ? {} : { head };
+      if (restart === 0) ports.event('supervisor-start', headDetail);
+      else if (head !== undefined) ports.event('supervisor-restart-head', { restart, head });
       if (ports.beforeStart !== undefined) {
-        await ctx.use(ports.beforeStart({ restart, last }));
         if (ports.personStopped()) {
           ports.event('supervisor-end', { code: EXIT.interrupted, signal: null, restart });
           return EXIT.interrupted;

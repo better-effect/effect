@@ -24,6 +24,7 @@ import type {
   HoldPolicy,
   HoldScope,
   HoldRecord,
+  Outcome,
   RunEndClass,
   RunnerHoldCause,
   SlotRecord,
@@ -53,6 +54,12 @@ const FIRST_LINE_MAX = 120;
 const LATER_MS = 15 * MINUTE_MS;
 const SCREEN_WINDOW_MS = 10 * MINUTE_MS;
 const PROBE_RESET: readonly HoldCause[] = Object.freeze(['model-failures', 'job-passes']);
+const CHEAP_PROBED: readonly HoldCause[] = Object.freeze(['environment']);
+const CLEAN_END_LIFTS: readonly HoldCause[] = Object.freeze([
+  'environment',
+  'tracker-down',
+  'git-remote-down',
+]);
 
 function withStarts(
   state: DirectorState,
@@ -217,6 +224,19 @@ function ownProbe(
   return context.steps.probeHold({ record, now });
 }
 
+function halfOpen(context: LoopContext, record: HoldRecord): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-half-open')(async (task) => {
+    await task.use(updateHolds(context.cell, (holds) => probeStarted(holds, keyOf(record))));
+    await task.use(openSlot(context, record));
+    holdEvent(
+      context.deps.log,
+      record.scope.startsWith('slot:') ? 'slot-unparked' : 'hold-probe',
+      record,
+      { kind: 'half-open' },
+    );
+  });
+}
+
 function probeOne(
   context: LoopContext,
   memory: LoopMemory,
@@ -233,15 +253,9 @@ function probeOne(
       );
       return;
     }
-    if (HALF_OPEN_CAUSES.includes(record.cause)) {
-      await task.use(updateHolds(context.cell, (holds) => probeStarted(holds, keyOf(record))));
-      await task.use(openSlot(context, record));
-      holdEvent(
-        context.deps.log,
-        record.scope.startsWith('slot:') ? 'slot-unparked' : 'hold-probe',
-        record,
-        { kind: 'half-open' },
-      );
+    const cheap = CHEAP_PROBED.includes(record.cause);
+    if (HALF_OPEN_CAUSES.includes(record.cause) && !cheap) {
+      await task.use(halfOpen(context, record));
       return;
     }
     const work = ownProbe(context, memory, record, now);
@@ -251,6 +265,10 @@ function probeOne(
       probed.kind === 'ok'
         ? probed.value
         : { kind: 'failed', evidence: `probe-defect: ${messageOf(probed)}` };
+    if (cheap && result.kind === 'passed') {
+      await task.use(halfOpen(context, record));
+      return;
+    }
     await task.use(applyResult(context, record, result, now));
   });
 }
@@ -368,6 +386,14 @@ export interface EndFacts {
   readonly slot: string;
   readonly vendor: string;
   readonly class: RunEndClass;
+  readonly proves?: boolean;
+  readonly remote?: boolean;
+}
+
+const PROVING_OUTCOMES: readonly Outcome[] = Object.freeze(['completed', 'handed-off']);
+
+export function provesEnvironment(outcome: Outcome): boolean {
+  return PROVING_OUTCOMES.includes(outcome);
 }
 
 function failsProbe(cause: HoldCause, kind: RunEndClass): boolean {
@@ -383,6 +409,12 @@ function inScope(record: HoldRecord, end: EndFacts): boolean {
   );
 }
 
+function liftsOnCleanEnd(record: HoldRecord, end: EndFacts): boolean {
+  if (end.proves !== true || record.scope !== 'runner') return false;
+  if (record.cause === 'git-remote-down') return end.remote === true;
+  return CLEAN_END_LIFTS.includes(record.cause);
+}
+
 export function settleHalfOpen(
   holds: readonly HoldRecord[],
   end: EndFacts,
@@ -391,8 +423,10 @@ export function settleHalfOpen(
 ): readonly HoldRecord[] {
   let next = holds;
   for (const record of holds) {
+    if (!inScope(record, end) || end.class === 'person') continue;
     const open = record.probing && HALF_OPEN_CAUSES.includes(record.cause);
-    if (!open || !inScope(record, end) || end.class === 'person') continue;
+    const proved = end.class === 'none' && liftsOnCleanEnd(record, end);
+    if (!open && !proved) continue;
     if (end.class === 'none') {
       next = holdLifted(next, keyOf(record));
     } else if (failsProbe(record.cause, end.class)) {

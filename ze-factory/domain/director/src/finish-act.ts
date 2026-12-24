@@ -12,7 +12,7 @@ import { disputePatch } from './finish-dispute-patch.ts';
 import { gates } from './finish-gate-stage.ts';
 import { releaseClaim } from './finish-release.ts';
 import { GO } from './finish-stage.ts';
-import { ownerWait, ownerWaitOfCause } from './finish-owner-wait.ts';
+import { ownerWait, ownerWaitOfCause, readWait } from './finish-owner-wait.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { scratchBasesOf } from './finish-scratch-bases.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
@@ -270,7 +270,11 @@ const effects: Stage = (a, held) =>
     );
     if (end.kind === 'done') return GO;
     const waiting = end.kind === 'failed-no-write' ? ownerWaitOfCause(a, end.cause) : undefined;
-    return waiting ?? ctx.use(endOf(a, held, end));
+    return (
+      waiting ??
+      readWait(a, heldOf(a.d, held.slot.slot) ?? held, end) ??
+      ctx.use(endOf(a, held, end))
+    );
   });
 
 const STAGES: readonly Stage[] = Object.freeze([

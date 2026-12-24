@@ -36,6 +36,7 @@ export type MarkerWord =
   | 'DISPUTE ACCEPTED'
   | 'REVIEW GRANT'
   | 'CLAIM'
+  | 'RELEASED'
   | 'VERDICT';
 export interface ItemMarker {
   readonly id: number;

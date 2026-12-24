@@ -114,3 +114,59 @@ describe('gh notes with the graphql budget: unit tests generated from this BDD d
     expect(Object.keys(events[0]?.detail ?? {})).not.toContain('graphqlRemaining');
   });
 });
+
+describe('gh notes with purposes and the graphql reserve: unit tests generated from this BDD description: Given a tally that also holds the count per purpose and per refused purpose, and a budget that may name a low graphql budget, When a tick ends, Then the gh-calls event carries purposes and refused next to kinds, a tally with no refused call carries no refused key, and a low graphql budget is said as gh-budget-low with graphqlLow and ends with gh-budget-ok', () => {
+  it('[GHPN-01] the gh-calls event carries the count per purpose and per refused purpose next to the kinds (valid)', () => {
+    const events: LogEvent[] = [];
+    const tally = () => ({
+      kinds: { graphql: 3, 'issues.comments.patch': 1 },
+      notModified: 0,
+      purposes: { snapshot: 2, beat: 2 },
+      refused: { 'sweep-log': 1 },
+    });
+    noteGh(inputOf(events, { total: 4, tally }), newGhNote());
+    expect(events[0]?.detail).toStrictEqual({
+      tick: 1,
+      calls: 4,
+      total: 4,
+      kinds: { graphql: 3, 'issues.comments.patch': 1 },
+      purposes: { snapshot: 2, beat: 2 },
+      refused: { 'sweep-log': 1 },
+      notModified: 0,
+    });
+  });
+
+  it('[GHPN-02] a tally with no refused call and no purposes carries neither key (invalid)', () => {
+    const events: LogEvent[] = [];
+    const tally = () => ({ kinds: { graphql: 1 }, notModified: 0, purposes: { snapshot: 1 } });
+    noteGh(inputOf(events, { total: 1, tally }), newGhNote());
+    expect(Object.keys(events[0]?.detail ?? {})).not.toContain('refused');
+    const bare: LogEvent[] = [];
+    noteGh(inputOf(bare, { total: 1, tally: () => ({ kinds: {}, notModified: 0 }) }), newGhNote());
+    expect(Object.keys(bare[0]?.detail ?? {})).not.toContain('purposes');
+  });
+
+  it('[GHPN-03] a low graphql budget with a fine core budget is said as gh-budget-low with graphqlLow, and as gh-budget-ok when it ends (valid, exceptional)', () => {
+    const events: LogEvent[] = [];
+    const memory = newGhNote();
+    const low: TrackerBudget = {
+      ...budgetOf(false, 4000),
+      graphqlRemaining: 300,
+      graphqlLow: true,
+    };
+    noteGh(inputOf(events, { budget: low }), memory);
+    noteGh(inputOf(events, { budget: low }), memory);
+    noteGh(
+      inputOf(events, { budget: { ...budgetOf(false, 4000), graphqlRemaining: 5000 } }),
+      memory,
+    );
+    expect(events.map((entry) => entry.event)).toStrictEqual(['gh-budget-low', 'gh-budget-ok']);
+    expect(events[0]?.detail).toStrictEqual({
+      remaining: 4000,
+      limit: 5000,
+      resetAt: RESET,
+      graphqlRemaining: 300,
+      graphqlLow: true,
+    });
+  });
+});

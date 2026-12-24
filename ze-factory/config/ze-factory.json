@@ -133,7 +133,7 @@
     "{mainClone}",
     "--file"
   ],
-  "roomPrepareStages": [],
+  "roomPrepareStages": ["plan", "plan-review"],
   "frozenPaths": [
     "(^|/)(fixtures|fixture|__snapshots__)/",
     "(^|/)(?<!^packages/)test/",
@@ -142,7 +142,7 @@
     "^tools/lint-fixtures/"
   ],
   "breakers": {
-    "environmentFailures": { "count": 6, "windowMinutes": 30 },
+    "environmentFailures": { "count": 6, "windowMinutes": 30, "scaleWithWorkers": true },
     "gateFaultsInRow": 2,
     "coreDownSeconds": 120,
     "holdBaseSeconds": 60,

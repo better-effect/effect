@@ -20,7 +20,7 @@ import { guardOf } from './effect-guard.ts';
 import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { prepare } from './effect-prepare.ts';
-import { retryLine, writeRetrying } from './effect-retry.ts';
+import { detailOf, retryLine, writeRetrying } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
@@ -97,7 +97,9 @@ export function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | Unreadabl
     const got = await ctx.use(
       attempt(withBudget(() => gather(d, i), { budgets: d.budgets, wait: d.wait })),
     );
-    return got.kind === 'ok' ? got.value : { unreadable: got.error.class };
+    return got.kind === 'ok'
+      ? got.value
+      : { unreadable: got.error.class, detail: detailOf(got.error) };
   });
 }
 

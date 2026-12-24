@@ -372,4 +372,18 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     starts.delete(OTHER_PID);
     expect(await take(1, OWN_PID, NOW + 1)).toBeUndefined();
   });
+
+  it('[HLN-25] [regression] a lane whose start is a date of the old form keeps its live holder when the reader now gives start ticks, and a lane with other start ticks is taken over (exceptional, invalid)', async () => {
+    starts.set(OTHER_PID, 'Tue Dec 22 10:00:00 2026');
+    await take(1, OTHER_PID);
+    starts.set(OTHER_PID, 'proc:4695948:boot-a');
+    expect(await take(1, OWN_PID, NOW + 1)).toBeUndefined();
+    expect(propertyOf(laneRecord(0), 'pid', isNumber)).toBe(OTHER_PID);
+    rmSync(lanesFolder, { recursive: true, force: true });
+    await take(1, OTHER_PID);
+    expect(propertyOf(laneRecord(0), 'start', isString)).toBe('proc:4695948:boot-a');
+    expect(await take(1, OWN_PID, NOW + 1)).toBeUndefined();
+    starts.set(OTHER_PID, 'proc:4699999:boot-a');
+    expect((await take(1, OWN_PID, NOW + 2))?.lane).toBe(0);
+  });
 });

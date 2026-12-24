@@ -188,6 +188,19 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.tracker.calls.some((call) => call.method === 'addSubIssue')).toBe(true);
   });
 
+  it('[EFX-38] [regression] the duplicate check of file-issue searches open issues only, so a pull request with the same title is no duplicate (valid)', async () => {
+    const bench = seedBench({
+      state: 'plan',
+      effects: [{ kind: 'file-issue', id: 'f1', title: 'A follow-up', bodyFile: BODY, labels: [] }],
+    });
+    await runBench(bench, { [BODY]: 'The follow-up body.' });
+    const asked = bench.tracker.calls.filter((call) => call.method === 'search');
+    expect(asked.length).toBeGreaterThan(0);
+    expect([...new Set(asked.flatMap((call) => call.args))]).toStrictEqual([
+      '"A follow-up" in:title is:open is:issue',
+    ]);
+  });
+
   it('[EFX-10] creates the own claim ref again when it is gone before the effect', async () => {
     const bench = seedBench({
       state: 'decide',

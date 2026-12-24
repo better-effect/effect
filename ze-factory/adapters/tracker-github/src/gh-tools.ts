@@ -6,6 +6,7 @@ import { TrackerError } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
 import type { CallPriority } from '@better-effect/zf-ports';
 import { toComment } from './author-decode.ts';
+import type { GhPurpose } from './gh-kind.ts';
 import { decodeAll, linesOf, unreadable } from './tracker-decode.ts';
 
 export const BODY_FILE = '{body-file}';
@@ -16,6 +17,7 @@ export interface GhRunOptions {
   readonly pageRows?: number;
   readonly priority?: CallPriority;
   readonly partial?: boolean;
+  readonly purpose?: GhPurpose;
 }
 export type GhRun = (args: readonly string[], options: GhRunOptions) => Op<string, TrackerError>;
 
@@ -135,6 +137,16 @@ export function afterWrite<A>(made: Op<A, TrackerError>): Op<A, TrackerError> {
       }),
     );
   });
+}
+
+export function purposed(run: GhRun, read: GhPurpose, write: GhPurpose = read): GhRun {
+  return (args, options) =>
+    run(
+      args,
+      options.purpose === undefined
+        ? { ...options, purpose: options.write ? write : read }
+        : options,
+    );
 }
 
 export function ghTools(context: GhContext): GhTools {

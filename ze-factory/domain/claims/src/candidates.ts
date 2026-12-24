@@ -33,6 +33,22 @@ export { createCandidateMemory } from './candidate-ports.ts';
 export type { BoardRead, BoardSource, CandidateMemory, CandidatePorts } from './candidate-ports.ts';
 export { PICK_STATES } from './pick-states.ts';
 
+function rotated(slots: readonly SlotRecord[], from: string | undefined): readonly SlotRecord[] {
+  const at = slots.findIndex((slot) => slot.slot === from);
+  return at <= 0 ? slots : [...slots.slice(at), ...slots.slice(0, at)];
+}
+
+function nextStart(
+  slots: readonly SlotRecord[],
+  free: readonly SlotRecord[],
+  left: readonly SlotRecord[],
+): string | undefined {
+  const [waiting] = left;
+  if (waiting !== undefined) return waiting.slot;
+  const at = slots.findIndex((slot) => slot.slot === free[0]?.slot);
+  return slots[(at + 1) % slots.length]?.slot;
+}
+
 function freeSlots(
   ports: CandidatePorts,
   input: { readonly now: number; readonly exclude: readonly string[] },
@@ -41,7 +57,7 @@ function freeSlots(
     const state = ports.state.get();
     const free: SlotRecord[] = [];
     const allowed = probeAllowance(state);
-    for (const slot of state.slots) {
+    for (const slot of rotated(state.slots, ports.memory.rotation.from)) {
       if (input.exclude.includes(slot.slot) || !slotReady(slot) || slotHeld(state, slot)) continue;
       const probe = await ctx.use(probeFreeSlot(ports, slot.slot));
       if (probe.kind === 'gone') await ctx.use(markTerminalGone(ports, slot));
@@ -76,6 +92,8 @@ function setPickTime(
 }
 
 export const BOARD_LIMIT_MS = 300_000;
+export const SLOT_WALK_LIMIT_MS = 300_000;
+export const CLAIM_PASS_LIMIT_MS = 600_000;
 
 const EMPTY: ClaimTick = Object.freeze({
   claimed: Object.freeze([]),
@@ -182,12 +200,22 @@ function readBoard(
   });
 }
 
+function slotShared(ports: CandidatePorts, pass: Shared): Shared {
+  const startedAt = ports.clock.now();
+  return {
+    ...pass,
+    keepGoing: () =>
+      pass.keepGoing?.() !== false && ports.clock.now() < startedAt + SLOT_WALK_LIMIT_MS,
+  };
+}
+
 function serveSlot(
   ports: CandidatePorts,
-  shared: Shared,
+  pass: Shared,
   slot: SlotRecord,
 ): Op<SlotWalk, StateError> {
   return op<{ errors: StateError }>('candidate-serve-slot')(async (ctx) => {
+    const shared = slotShared(ports, pass);
     beginPass(ports.memory, slot.slot);
     const chosen = await ctx.use(
       chooseWhole(
@@ -235,7 +263,7 @@ function outageTick(
   return op<{ errors: StateError }>('candidate-outage-tick')(async (ctx) => {
     const { claimed, idle, failure } = input;
     const waiting = input.free.filter((each) => !claimed.some((made) => made.slot === each.slot));
-    await ctx.use(setPickTime(ports, waiting, input.shared.now + ports.limits.breaker));
+    await ctx.use(setPickTime(ports, waiting, ports.clock.now() + ports.limits.breaker));
     return { claimed, idle, resumed: [], boardFailure: failure, fatal: undefined };
   });
 }
@@ -247,20 +275,26 @@ function serveSlots(
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-serve-slots')(async (ctx) => {
     const width = claimParallelOf(ports.limitsText, ports.state.get().caps.maxItems);
+    const passEnd = ports.clock.now() + CLAIM_PASS_LIMIT_MS;
     const pooled = await ctx.use(
       servePool(shared, {
         free,
         width,
-        hasRoom: () => room(ports.state.get()),
+        hasRoom: () => room(ports.state.get()) && ports.clock.now() < passEnd,
         serve: (slot) => serveSlot(ports, shared, slot),
       }),
     );
-    const { claimed, idle, terminal } = pooled;
+    const { claimed, idle, deferred, left, terminal } = pooled;
+    ports.memory.rotation.from = nextStart(ports.state.get().slots, free, left);
     if (terminal?.kind === 'outage') {
       return ctx.use(outageTick(ports, { shared, free, claimed, idle, failure: terminal.failure }));
     }
+    if (deferred.length > 0) {
+      await ctx.use(setPickTime(ports, deferred, ports.clock.now() + ports.limits.breaker));
+    }
     const fatal = terminal?.kind === 'fatal' ? terminal.fatal : undefined;
-    return { claimed, idle, resumed: [], boardFailure: undefined, fatal };
+    const down = deferred.length > 0 && deferred.length + left.length === free.length;
+    return { claimed, idle, resumed: [], boardFailure: down ? 'outage' : undefined, fatal };
   });
 }
 

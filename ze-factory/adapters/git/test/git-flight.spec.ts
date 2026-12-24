@@ -2,7 +2,15 @@ import { describe, expect, it } from '@rstest/core';
 import { err, ok, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
-import { joinNext, keyedOp, sharedOp } from '../src/git-flight.ts';
+import {
+  freshOp,
+  joinFresh,
+  joinNext,
+  keyedFreshOp,
+  keyedOp,
+  sharedOp,
+} from '../src/git-flight.ts';
+import type { Fresh } from '../src/git-flight.ts';
 
 interface Gate {
   readonly wait: Promise<void>;
@@ -153,5 +161,154 @@ describe('git flights: unit tests generated from this BDD description: Given a c
     const good = sharedOp('shared', () => async () => Promise.resolve(ok('value')));
     const value = await run(good());
     expect(value.kind === 'ok' ? value.value : value.kind).toBe('value');
+  });
+});
+
+interface Timed {
+  readonly clock: { at: number };
+  readonly releases: (() => void)[];
+  readonly starts: () => number;
+  readonly fresh: Fresh<number>;
+}
+
+function timed(at: (value: number) => number | undefined = () => undefined): Timed {
+  const clock = { at: 1000 };
+  const releases: (() => void)[] = [];
+  const state = { starts: 0 };
+  const fresh = joinFresh<number>({
+    start: async () => {
+      state.starts += 1;
+      const own = state.starts;
+      const turn = gate();
+      releases.push(turn.open);
+      await turn.wait;
+      return own;
+    },
+    freshMs: 100,
+    now: () => clock.at,
+    at,
+  });
+  return { clock, releases, starts: () => state.starts, fresh };
+}
+
+describe('git fresh flights: unit tests generated from this BDD description: Given a call that many callers ask for and a fresh window, When a caller arrives, Then callers inside the window of a running call share that call (ZGV-08), a finished call with a moment answers callers inside the window with no new call and a call after the window starts again (ZGV-09), a stale mark ends the window and a caller during an older call waits for a new one (ZGV-10), a caller that arrives after the window of a running call waits for one next call (ZGV-11), a value with no moment is never kept (ZGV-12) and a key has its own fresh flight (ZGV-13)', () => {
+  it('[ZGV-08] [regression] five callers inside the window of a running call share it, so five callers cost one call (valid)', async () => {
+    const world = timed();
+    const calls = [1, 2, 3, 4, 5].map(async () => world.fresh.join());
+    await settle();
+    expect(world.starts()).toBe(1);
+    world.releases[0]?.();
+    expect(await Promise.all(calls)).toStrictEqual([1, 1, 1, 1, 1]);
+    expect(world.starts()).toBe(1);
+  });
+
+  it('[ZGV-09] a finished call answers a caller inside the window with no new call, peek shows it, and a caller at the end of the window starts a call (valid)', async () => {
+    const world = timed(() => 1000);
+    const first = world.fresh.join();
+    world.releases[0]?.();
+    expect(await first).toBe(1);
+    world.clock.at = 1099;
+    expect(await world.fresh.join()).toBe(1);
+    expect(world.fresh.peek()).toBe(1);
+    expect(world.starts()).toBe(1);
+    world.clock.at = 1100;
+    expect(world.fresh.peek()).toBeUndefined();
+    const next = world.fresh.join();
+    await settle();
+    world.releases[1]?.();
+    expect(await next).toBe(2);
+  });
+
+  it('[ZGV-10] a stale mark ends the window of a finished call, and a caller during a call that began before the mark gets a call that starts after it (valid)', async () => {
+    const world = timed(() => 1000);
+    const first = world.fresh.join();
+    world.releases[0]?.();
+    await first;
+    world.fresh.stale();
+    expect(world.fresh.peek()).toBeUndefined();
+    const second = world.fresh.join();
+    await settle();
+    expect(world.starts()).toBe(2);
+    world.fresh.stale();
+    const third = world.fresh.join();
+    await settle();
+    expect(world.starts()).toBe(2);
+    world.releases[1]?.();
+    await settle();
+    expect(world.starts()).toBe(3);
+    world.releases[2]?.();
+    expect(await Promise.all([second, third])).toStrictEqual([2, 3]);
+    expect(world.fresh.peek()).toBe(3);
+  });
+
+  it('[ZGV-11] callers that arrive after the window of a running call share one next call (valid)', async () => {
+    const world = timed();
+    const first = world.fresh.join();
+    world.clock.at = 1100;
+    const later = [world.fresh.join(), world.fresh.join()];
+    await settle();
+    expect(world.starts()).toBe(1);
+    world.releases[0]?.();
+    await settle();
+    expect(world.starts()).toBe(2);
+    world.releases[1]?.();
+    expect(await first).toBe(1);
+    expect(await Promise.all(later)).toStrictEqual([2, 2]);
+  });
+
+  it('[ZGV-12] a failure of a fresh op is shared by the callers of its call, is not kept, and the next caller starts a clean call (invalid)', async () => {
+    const state = { starts: 0 };
+    const flight = freshOp(
+      'fresh',
+      () =>
+        op<{ errors: GitError }>('maybe')(async (ctx) => {
+          state.starts += 1;
+          await Promise.resolve();
+          return state.starts === 1 ? ctx.fail(failure('network down')) : 'fine';
+        }),
+      { freshMs: 100, now: () => 1000, at: () => 1000 },
+    );
+    const both = await Promise.all([run(flight.join()), run(flight.join())]);
+    expect(both.map((result) => result.kind)).toStrictEqual(['failure', 'failure']);
+    expect(flight.peek()).toBeUndefined();
+    const next = await run(flight.join());
+    expect(next.kind === 'ok' ? next.value : next.kind).toBe('fine');
+    expect(flight.peek()).toBe('fine');
+    await run(flight.join());
+    expect(state.starts).toBe(2);
+  });
+
+  it('[ZGV-13] [regression] two callers of one key share one call, another key runs apart, a key that went idle starts again, and a stale mark sends a caller to a new call (valid)', async () => {
+    const started: string[] = [];
+    const gates: Gate[] = [];
+    const flight = keyedFreshOp('keyed', (key) => gatedOp(key, started, gates), {
+      freshMs: 100,
+      now: () => 1000,
+    });
+    const calls = [run(flight.join('main')), run(flight.join('main')), run(flight.join('other'))];
+    await settle();
+    expect(started).toStrictEqual(['main', 'other']);
+    gates[0]?.open();
+    gates[1]?.open();
+    expect((await Promise.all(calls)).map((result) => result.kind)).toStrictEqual([
+      'ok',
+      'ok',
+      'ok',
+    ]);
+    const again = run(flight.join('main'));
+    await settle();
+    expect(started).toHaveLength(3);
+    flight.stale();
+    const after = run(flight.join('main'));
+    await settle();
+    expect(started).toHaveLength(3);
+    gates[2]?.open();
+    await settle();
+    expect(started).toHaveLength(4);
+    gates[3]?.open();
+    expect((await Promise.all([again, after])).map((result) => result.kind)).toStrictEqual([
+      'ok',
+      'ok',
+    ]);
   });
 });

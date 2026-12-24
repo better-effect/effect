@@ -16,14 +16,17 @@ import type { Prepared, Settled } from './gh-conditional.ts';
 import type { GhRate } from './gh-answer.ts';
 import { etagMemory } from './etag-memory.ts';
 import { graphDataOf } from './graph-ids.ts';
+import { purposeCountOf } from './gh-count.ts';
+import type { GhPurposeCount } from './gh-count.ts';
+import { ghPurposeOf } from './gh-kind.ts';
+import type { GhPurpose } from './gh-kind.ts';
 import type { EtagMemory } from './etag-memory.ts';
 
 export const MESSAGE_LIMIT = 300;
 const LINE_LIMIT = 200;
 const SEPARATOR = ': ';
 const PAUSED_TEXT = 'paused until the rate limit resets';
-const BUDGET_LOW_TEXT =
-  'budget-low: a low-value read waits while the REST budget is below its reserve';
+const BUDGET_LOW_TEXT = 'budget-low: a low-value read waits while the budget of its API is low';
 
 export interface RunnerInput {
   readonly command: Command;
@@ -175,17 +178,19 @@ interface Gate {
   readonly pause: RatePause;
   readonly args: readonly string[];
   readonly options: GhRunOptions;
+  readonly purpose: GhPurpose;
 }
 
 function blockedNow(gate: Gate, now: number): TrackerError | undefined {
-  const { input, args, options } = gate;
+  const { input, args, options, purpose } = gate;
   const [program = ''] = input.command;
   const waiting = gate.pause.remaining(now);
   if (waiting > 0) {
     const found = { class: 'rate-limited', status: undefined, retryAfterMs: waiting } as const;
     return failure(program, args, PAUSED_TEXT, found, options.write);
   }
-  if (input.pace?.refuses(options.priority ?? 'must', args, now) !== true) return undefined;
+  const call = { priority: options.priority ?? 'must', purpose, write: options.write };
+  if (input.pace?.refuses(call, args, now) !== true) return undefined;
   const found = { class: 'rate-limited', status: undefined } as const;
   const { message } = failure(program, args, BUDGET_LOW_TEXT, found, options.write);
   return new TrackerError({ ...found, message, write: options.write, refused: 'budget-low' });
@@ -207,15 +212,39 @@ function observed(
   if (rate !== undefined) pace?.observe(rate, now, args);
 }
 
+function admitted(
+  gate: Gate,
+  count: GhPurposeCount | undefined,
+  now: number,
+): TrackerError | undefined {
+  const blocked = blockedNow(gate, now);
+  if (blocked === undefined) count?.spawned(gate.purpose);
+  else if (blocked.refused !== undefined) count?.refused(gate.purpose);
+  return blocked;
+}
+
+function probing(input: RunnerInput, count: GhPurposeCount | undefined): RunnerInput {
+  if (count === undefined) return input;
+  return {
+    ...input,
+    exec: (made) => {
+      count.spawned('probe');
+      return input.exec(made);
+    },
+  };
+}
+
 export function runnerOf(input: RunnerInput): GhRun {
   const [program = ''] = input.command;
   const pause = newPause();
+  const count = purposeCountOf(input.exec);
   const entries = input.conditional?.entries;
   const memory =
     input.conditional?.memory ?? (entries === undefined ? undefined : etagMemory(entries));
   return (args, options) =>
     op<{ errors: TrackerError }>('tracker-call')(async (ctx) => {
-      const blocked = blockedNow({ input, pause, args, options }, ctx.now());
+      const purpose = options.purpose ?? ghPurposeOf(args);
+      const blocked = admitted({ input, pause, args, options, purpose }, count, ctx.now());
       if (blocked !== undefined) return ctx.fail(blocked);
       const answer = await ctx.use(spawned(input, memory, args, options));
       observed(input.pace, answer, ctx.now(), args);
@@ -229,7 +258,7 @@ export function runnerOf(input: RunnerInput): GhRun {
         return ctx.fail(failure(program, args, outcome.detail, found, options.write));
       }
       const named = found.retryAfterMs ?? resetHint(rate, ctx.now());
-      const wait = await ctx.use(resetWait(input, outcome.text, named));
+      const wait = await ctx.use(resetWait(probing(input, count), outcome.text, named));
       pause.extend(ctx.now() + wait);
       const limited = { ...found, retryAfterMs: wait };
       return ctx.fail(failure(program, args, outcome.detail, limited, options.write));

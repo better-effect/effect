@@ -253,7 +253,7 @@ describe('supervisor heal: unit tests generated from this BDD description: Given
           seen.push(
             `${String(info.restart)}:${info.last === undefined ? 'none' : String(info.last.code)}`,
           );
-          return Promise.resolve();
+          return Promise.resolve(undefined);
         }),
       start: () =>
         op('start')(async () => {
@@ -272,10 +272,48 @@ describe('supervisor heal: unit tests generated from this BDD description: Given
       beforeStart: () =>
         op('stop-before')(async () => {
           flags.stop = true;
-          return Promise.resolve();
+          return Promise.resolve(undefined);
         }),
     };
     const stopped = await run(supervise(stopping));
     expect(stopped).toStrictEqual(ok(130));
+  });
+
+  it('[AD-HEAL-14] the start event names the head commit of the first child, and each restart writes the head that the next child starts on, also after the heal moved the clone (valid, exceptional)', async () => {
+    const world = worldOf('a1');
+    const events: { name: string; detail: Readonly<Record<string, JSONValue>> }[] = [];
+    const ends = [endOf(1000, 4), endOf(40 * MINUTE, 4), endOf(1000, 0)];
+    let index = 0;
+    const ports: SupervisorPorts = {
+      beforeStart: healerOf(world),
+      start: () =>
+        op('start')(async () => {
+          index += 1;
+          if (index === 1) world.tip = 'b2';
+          return Promise.resolve(ends[index - 1] ?? endOf(1000, 0));
+        }),
+      sleep: () => op('sleep')(async () => Promise.resolve()),
+      personStopped: () => false,
+      event: (name, detail) => {
+        events.push({ name, detail });
+      },
+    };
+    expect(await run(supervise(ports))).toStrictEqual(ok(0));
+    expect(events.filter((event) => event.name !== 'supervisor-restart')).toStrictEqual([
+      { name: 'supervisor-start', detail: { head: 'a1' } },
+      { name: 'supervisor-restart-head', detail: { restart: 1, head: 'b2' } },
+      { name: 'supervisor-restart-head', detail: { restart: 2, head: 'b2' } },
+      { name: 'supervisor-end', detail: { code: 0, signal: null, restart: 2 } },
+    ]);
+    const closed: string[] = [];
+    const blind: SupervisorPorts = {
+      ...ports,
+      beforeStart: healerOf(world, () => undefined),
+      event: (name, detail) => {
+        closed.push(`${name} ${JSON.stringify(detail)}`);
+      },
+    };
+    await run(supervise(blind));
+    expect(closed[0]).toBe('supervisor-start {}');
   });
 });

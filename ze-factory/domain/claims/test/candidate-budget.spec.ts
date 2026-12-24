@@ -29,8 +29,8 @@ function nextPicks(r: CandidateRig): readonly (string | null | undefined)[] {
   return r.cell.get().slots.map((slot) => slot.nextPickAt);
 }
 
-describe('claim tick budget: unit tests generated from this BDD description: Given a claim tick with two free slots, an outage of the tracker, a soft budget of the loop or a pending claim of a slot, When the tick runs, Then the walk ends at the first failed read and every free slot waits for the breaker, the walk takes no new line after the budget and never stops inside a claim, and a pending claim that the tick resolves to claimed is reported in resumed', () => {
-  it('[ADCA-77] a walk under an outage ends after the first failed read and sets the pick time of every free slot to now plus the breaker (exceptional)', async () => {
+describe('claim tick budget: unit tests generated from this BDD description: Given a claim tick with two free slots, an outage of the tracker, a soft budget of the loop or a pending claim of a slot, When the tick runs, Then the walk of each slot ends at its first failed read and that slot waits for the breaker, the walk takes no new line after the budget and never stops inside a claim, and a pending claim that the tick resolves to claimed is reported in resumed', () => {
+  it('[ADCA-77] under an outage the walk of each slot ends at its first failed read and sets the pick time of that slot to now plus the breaker (exceptional)', async () => {
     const r = candidateRig({
       state: twoSlots(),
       numbers: [7, 8],
@@ -41,11 +41,27 @@ describe('claim tick budget: unit tests generated from this BDD description: Giv
     const reads = r.tracker.calls.filter((call) => call.method === 'issue').length;
     expect(result.claimed).toStrictEqual([]);
     expect(result.boardFailure).toBe('outage');
-    expect(reads).toBeLessThan(10);
+    expect(reads).toBeLessThan(20);
     expect(nextPicks(r)).toStrictEqual([
       isoOf(r.clock.now() + r.ports.limits.breaker),
       isoOf(r.clock.now() + r.ports.limits.breaker),
     ]);
+  });
+
+  it('[ADCA-105] [regression] the wait after a rate limit counts from the time the limit was seen and not from the start of the pass, so a pass that lasted minutes still leaves the whole breaker gap (exceptional)', async () => {
+    const r = candidateRig({ numbers: [7], issues: [redIssue(7)] });
+    const started = r.clock.now();
+    const spent = { done: false };
+    for (let index = 0; index < 60; index += 1) r.tracker.failNext('issue', 'rate-limited');
+    r.tracker.before('issue', async () => {
+      if (spent.done) return;
+      spent.done = true;
+      await r.clock.advance(3 * 60_000);
+    });
+    const result = await tick(r);
+    expect(result.boardFailure).toBe('rate-limited');
+    expect(r.clock.now()).toBeGreaterThanOrEqual(started + 3 * 60_000);
+    expect(nextPicks(r)).toStrictEqual([isoOf(r.clock.now() + r.ports.limits.breaker)]);
   });
 
   it('[ADCA-78] a walk stops taking new lines after the tick budget and never inside a claim (exceptional)', async () => {

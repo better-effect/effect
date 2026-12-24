@@ -54,7 +54,11 @@ export function runEndClassOf(outcome: Outcome, cause: string | undefined): RunE
   return outcome === 'failed' ? failedClassOf(cause) : 'none';
 }
 
-const TRACKER_PREFIXES: readonly string[] = Object.freeze(['ownership-unknown']);
+const TRACKER_PREFIXES: readonly string[] = Object.freeze([
+  'ownership-unknown',
+  'snapshot-unreadable',
+  'release-unknown',
+]);
 const GIT_PREFIXES: readonly string[] = Object.freeze([
   'base-unavailable',
   'gate-failed: git',
@@ -62,6 +66,9 @@ const GIT_PREFIXES: readonly string[] = Object.freeze([
 ]);
 const TOOL_PREFIXES: readonly string[] = Object.freeze(['gate-tool-fault', 'prepare-failed']);
 const TRACKER_CAUSES: readonly string[] = Object.freeze(['outage', 'rate-limited', 'stale']);
+const REMOTE_FAULT: Readonly<RegExp> = Object.freeze(
+  /^gate-tool-fault: [a-z-]+: git (?:fetch|ls-remote)\b/u,
+);
 
 function startsAny(cause: string, prefixes: readonly string[]): boolean {
   return prefixes.some((prefix) => cause.startsWith(prefix));
@@ -70,5 +77,6 @@ function startsAny(cause: string, prefixes: readonly string[]): boolean {
 export function environmentHoldCauseOf(cause: string): RunnerHoldCause {
   if (TRACKER_CAUSES.includes(cause) || startsAny(cause, TRACKER_PREFIXES)) return 'tracker-down';
   if (cause === 'worktree-add-failed' || startsAny(cause, GIT_PREFIXES)) return 'git-remote-down';
+  if (REMOTE_FAULT.test(cause)) return 'git-remote-down';
   return startsAny(cause, TOOL_PREFIXES) ? 'gate-tools' : 'environment';
 }

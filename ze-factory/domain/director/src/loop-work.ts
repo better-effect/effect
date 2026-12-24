@@ -24,7 +24,6 @@ import { coreHealthOf } from './watch.ts';
 import type { CoreHealth } from './watch.ts';
 
 const HEALTH_MISSED = 1;
-export const CLAIM_TICK_LIMIT_MS = 300_000;
 
 function stoppingNow(memory: LoopMemory): boolean {
   return memory.signal.kind === 'now';
@@ -129,18 +128,15 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
   const state = context.cell.get();
   if (memory.signal.kind !== 'none' || state.hold !== null) return;
   if (runnerHeld(holdsOf(state))) return;
-  const startedAt = context.deps.clock.now();
+  const now = context.deps.clock.now();
   const early = new Set<string>();
   memory.claimTask = memory.spawn(
     op('loop-claim')(async (task) => {
-      const keepGoing = (): boolean =>
-        memory.signal.kind === 'none' &&
-        countOf(context.deps) === 0 &&
-        context.deps.clock.now() < startedAt + CLAIM_TICK_LIMIT_MS;
+      const keepGoing = (): boolean => memory.signal.kind === 'none' && countOf(context.deps) === 0;
       const result = await task.use(
         settle(
           context.steps.claimForFreeSlots({
-            now: startedAt,
+            now,
             exclude: [...memory.retiring, ...memory.tasks.keys()],
             keepGoing,
             onClaimed: (claimed) => {

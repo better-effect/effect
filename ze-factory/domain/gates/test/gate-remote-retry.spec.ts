@@ -25,7 +25,7 @@ function fetchCalls(made: Awaited<ReturnType<typeof gate>>): number {
   return made.s.git.calls.filter((call) => call.method === 'fetch').length;
 }
 
-describe('the retry of a gate that reads the remote: unit tests generated from this BDD description: Given a gate that fetches, lists the remote or reads the plan from GitHub, When the read fails with a network error, Then it is tried again 3 times with growing waits of 2, 10 and 30 seconds (GRT-01, GRT-07), a read that still fails ends the run with gate-remote-unreachable and the gate name, which is no gate tool fault (GRT-02, GRT-04, GRT-06), a failure that is no network error is not tried again (GRT-03), and a push by a person between the list and the fetch is no fault (GRT-05)', () => {
+describe('the retry of a gate that reads the remote: unit tests generated from this BDD description: Given a gate that fetches, lists the remote or reads the plan from GitHub, When the read fails with a network error, Then it is tried again 3 times with growing waits of 2, 10 and 30 seconds (GRT-01, GRT-07), a read that still fails ends the run with gate-remote-unreachable and the gate name, which is no gate tool fault (GRT-02, GRT-04, GRT-06), a failure that is no network error is not tried again (GRT-03), a push by a person between the list and the fetch is no fault (GRT-05), and the remote-moved gate reads the remote head fresh (GRT-08)', () => {
   it('[GRT-01] a fetch of the main-merge gate that fails twice with a network error and then works passes the gate (valid)', async () => {
     const made = await gate({ input: { state: 'green' }, tweak: failing('fetch', 2) });
     expect(made.result.kind).toBe('pass');
@@ -86,6 +86,18 @@ describe('the retry of a gate that reads the remote: unit tests generated from t
     expect(neither.result.kind === 'failed' ? neither.result.cause : '').toContain(
       'gate-tool-fault: remote-moved: the tracking ref origin/issue-3570',
     );
+  });
+
+  it('[GRT-08] [regression] the remote-moved gate asks for a fresh remote head, so a branch that a full fetch did not see and that holds a commit now gives the follow-up (valid)', async () => {
+    const made = await gate({
+      git: movedBy(1),
+      tweak: (git) => ({
+        ...git,
+        remoteHead: (branch, read) =>
+          read === 'fresh' ? git.remoteHead(branch) : async () => Promise.resolve(ok(undefined)),
+      }),
+    });
+    expect(made.result).toMatchObject({ kind: 'follow-up', gate: 'remote-moved' });
   });
 
   it('[GRT-06] a red-scope read that fails with a GitHub 5xx is run again, and 4 failures end as gate-remote-unreachable (valid, invalid)', async () => {

@@ -15,6 +15,7 @@ import {
   trimmed,
 } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
+import { searchOf } from './issue-search.ts';
 import { newestQuestionOf } from './newest-question.ts';
 import {
   decodeAll,
@@ -24,7 +25,6 @@ import {
   toBodyHistory,
   toCreatedIssue,
   toIssue,
-  toIssueRef,
   unreadable,
 } from './tracker-decode.ts';
 
@@ -234,27 +234,7 @@ export function githubIssues(context: GhContext): IssueTrackerPort {
           ),
         CREATED_FILTER,
       ),
-    search: (query) =>
-      rows(
-        'search',
-        [
-          'issue',
-          'list',
-          '-R',
-          repository,
-          '--state',
-          'open',
-          '--search',
-          `${query} in:title,body`,
-          '--limit',
-          '20',
-          '--json',
-          'number,title,state,labels',
-          '--jq',
-          '.[]',
-        ],
-        (lines) => decodeAll(lines, toIssueRef),
-      ),
+    search: (query) => searchOf({ rows }, repository, query),
     editComment: (id, body) =>
       done(
         withBody(

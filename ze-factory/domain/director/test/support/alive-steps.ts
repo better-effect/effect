@@ -4,7 +4,7 @@ import { runEndClassOf } from '@better-effect/zf-model';
 import type { SlotRecord, StateError } from '@better-effect/zf-model';
 import { sampleLimits, sampleRun } from '@better-effect/zf-testkit';
 import { afterRun } from '../../src/finish-state.ts';
-import { settleEnd } from '../../src/holds.ts';
+import { provesEnvironment, settleEnd } from '../../src/holds.ts';
 import type { Steps, WatchMemory } from '../../src/steps.ts';
 import { DAY_MS, HOUR_MS, MINUTE_MS } from './alive-faults.ts';
 import type { FaultKind } from './alive-faults.ts';
@@ -186,6 +186,7 @@ function finishStep(env: AliveEnv): Steps['finishRun'] {
         slot: request.slot,
         vendor: record.vendor,
         class: runEndClassOf(end.outcome, end.cause),
+        proves: provesEnvironment(end.outcome),
       };
       await ctx.use(settleEnd({ state: cell, log, breakers: plan.config.breakers }, facts, now));
       env.tracks.delete(request.slot);

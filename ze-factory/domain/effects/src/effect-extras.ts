@@ -24,7 +24,9 @@ function titlesOf(
 ): Op<readonly string[]> {
   return op('effect-open-titles')(async (ctx) => {
     if (effect.kind !== 'file-issue') return [];
-    const found = await ctx.use(attempt(d.tracker.search(`"${effect.title}" in:title is:open`)));
+    const found = await ctx.use(
+      attempt(d.tracker.search(`"${effect.title}" in:title is:open is:issue`)),
+    );
     const made = await ctx.use(
       attempt(d.tracker.issuesCreatedBy(d.login, claimIsoOf(i.run.runId, claimAt))),
     );

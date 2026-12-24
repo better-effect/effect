@@ -92,13 +92,20 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     });
   });
 
-  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the preflight hang time and the bound of the self update drain (valid)', () => {
+  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the preflight hang time, the bound of the self update drain and the environment count that grows with the worker slots (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
     expect(tuningOf(found.value)).toStrictEqual({
       ...DEFAULT_TUNING,
+      breakers: {
+        ...DEFAULT_TUNING.breakers,
+        environmentFailures: {
+          ...DEFAULT_TUNING.breakers.environmentFailures,
+          scaleWithWorkers: true,
+        },
+      },
       gates: { preflight: { limitMinutes: 120, hangMinutes: 15 } },
       base: { ...DEFAULT_TUNING.base, selfUpdateDrainMinutes: 30 },
     });

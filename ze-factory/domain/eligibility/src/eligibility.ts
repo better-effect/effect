@@ -34,6 +34,7 @@ import {
   AUTHOR_WORDS,
   contributorsOf,
   knownContributors,
+  leaseBefore,
   planClaimBefore,
 } from './contributors.ts';
 
@@ -63,6 +64,7 @@ const WORDS: readonly MarkerWord[] = Object.freeze([
   'DISPUTE ACCEPTED',
   'REVIEW GRANT',
   'CLAIM',
+  'RELEASED',
 ]);
 const VERDICT_HEAD = 'VERDICT:';
 const VERDICT_LINES = 3;
@@ -105,7 +107,9 @@ function newestAuthor(m: readonly ItemMarker[], artifact: Artifact): ItemMarker 
 export function authorModelOf(m: readonly ItemMarker[], artifact: Artifact): string | undefined {
   const marker = newestAuthor(m, artifact);
   if (marker === undefined) return undefined;
-  if (marker.word !== 'VERIFIED') return marker.fields.get('model');
+  if (marker.word !== 'VERIFIED') {
+    return marker.fields.get('model') ?? leaseBefore(m, marker, artifact)?.fields.get('model');
+  }
   return planClaimBefore(m, marker)?.fields.get('model');
 }
 

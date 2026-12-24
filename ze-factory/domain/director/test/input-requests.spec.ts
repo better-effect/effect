@@ -1,7 +1,8 @@
 import { unreachable } from '@better-effect/core';
 import { fakeClock, op, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { TrackerError, WorkOrder, WorkState, WorktreeRecord } from '@better-effect/zf-model';
+import { TrackerError } from '@better-effect/zf-model';
+import type { WorkOrder, WorkState, WorktreeRecord } from '@better-effect/zf-model';
 import { answerRequests, askedOf, requestFilesOf } from '@better-effect/zf-work-order';
 import type {
   Answered,
@@ -601,5 +602,75 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(text).toContain('"totalCount": 1');
     expect(text).toContain('"truncated": false');
     expect(text).toContain('fine');
+  });
+
+  it('[ADIR-30] a search for the merged PR of a branch: the file keeps the kind, the merged state and the branch of each row, and the follow-up says what a row holds (valid, regression)', async () => {
+    const b = bed();
+    const query = 'is:pr is:merged head:issue-391';
+    const asked: string[] = [];
+    const row = {
+      number: 400,
+      title: 'the fix',
+      state: 'merged',
+      labels: [],
+      kind: 'pr',
+      merged: true,
+      draft: false,
+      head: 'issue-391',
+      base: 'main',
+    };
+    const tracker = {
+      ...b.tracker,
+      search: (text: string) =>
+        op<{ errors: TrackerError }>('pr-search')(async (ctx) => {
+          asked.push(text);
+          await ctx.sleep(0);
+          return [row];
+        }),
+    };
+    const out = followUp(
+      await answer({ ...b, context: { ...b.context, tracker } }, [{ kind: 'search', query }]),
+    );
+    expect(asked).toStrictEqual([query]);
+    expect(JSON.parse(b.files.texts.get(`${INPUTS}/search-1.json`) ?? '')).toStrictEqual([row]);
+    const files = out.cause.kind === 'inputs' ? out.cause.files : [];
+    expect(files.map((file) => file.name)).toStrictEqual(['search-1.json']);
+    expect(files[0]?.what).toContain('`kind` says `issue` or `pr`');
+    expect(files[0]?.what).toContain('A PR row also has `merged`, `draft`, `head`');
+    expect(files[0]?.what).toContain(`The query: "${query}".`);
+    expect(out.cause.kind === 'inputs' ? out.cause.failed : undefined).toStrictEqual([]);
+  });
+
+  it('[ADIR-31] a search that fails gives the session the class and the reason in its file, and the follow-up lists it as failed (exceptional)', async () => {
+    const b = bed();
+    const reason =
+      'search refused: the search reads only octo/repo: send the query without `repo:a/b`';
+    const tracker = {
+      ...b.tracker,
+      search: () =>
+        op<{ errors: TrackerError }>('failed-search')(async (ctx) => {
+          await ctx.sleep(0);
+          return ctx.fail(
+            new TrackerError({
+              message: reason,
+              class: 'unrecognized',
+              status: undefined,
+              write: false,
+            }),
+          );
+        }),
+    };
+    const out = followUp(
+      await answer({ ...b, context: { ...b.context, tracker } }, [
+        { kind: 'search', query: 'repo:a/b x' },
+      ]),
+    );
+    expect(b.files.texts.get(`${INPUTS}/search-1.json`)).toBe(
+      `request failed: unrecognized: ${reason}\n`,
+    );
+    expect(out.cause.kind === 'inputs' ? out.cause.failed : []).toStrictEqual([
+      { asked: 'search "repo:a/b x"', file: `${INPUTS}/search-1.json` },
+    ]);
+    expect(out.cause.kind === 'inputs' ? out.cause.files : undefined).toStrictEqual([]);
   });
 });

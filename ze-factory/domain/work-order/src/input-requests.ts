@@ -40,6 +40,9 @@ import type { FollowUpCause } from './follow-up-text.ts';
 export { askedOf, MAX_INPUT_ROUNDS, requestFilesOf, SCRATCH_NOTE, SEARCH_LIMIT };
 export type { Answered, InputRequest, RequestContext, RequestRun };
 
+const SEARCH_NOTE =
+  'The issues and PRs that the search found, at most 20. Each row has `number`, `title`, `state` (`open`, `closed` or `merged`) and `labels`, and `kind` says `issue` or `pr`. A PR row also has `merged`, `draft`, `head` (its branch) and `base`. A query with no state word and no `is:pr` finds open issues and open PRs only. A query with `is:pr` and no state word finds PRs of every state. A query with no `in:` word looks in the title and the body.';
+
 function gatherOther(
   context: RequestContext,
   request: OtherRequest,
@@ -54,7 +57,7 @@ function gatherOther(
             files: [
               input(
                 first,
-                `Issues found for "${request.query}".`,
+                `${SEARCH_NOTE} The query: "${request.query}".`,
                 json(found.value.slice(0, SEARCH_LIMIT)),
               ),
             ],

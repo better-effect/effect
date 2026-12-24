@@ -141,7 +141,9 @@ function asideOrFallback(
     const left =
       ask.aside === undefined
         ? undefined
-        : await ctx.use(setLeftRoomAside(git, lock, { path: ask.path, ask: ask.aside }));
+        : await ctx.use(
+            setLeftRoomAside(git, lock, { path: ask.path, ask: ask.aside, by: ask.runID }),
+          );
     if (left?.kind === 'moved') {
       return ctx.use(afterAside(git, lock, { ask, aside: { from: left.from, to: left.to } }));
     }

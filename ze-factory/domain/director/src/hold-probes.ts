@@ -3,18 +3,26 @@ import { TimeoutLimitError, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CHECK_LIMIT_MS, boundedEvidence, messageOf, valueOp } from '@better-effect/zf-model';
 import type { HoldRecord } from '@better-effect/zf-model';
-import type { DirectorFiles, GitPort, IssueTrackerPort } from '@better-effect/zf-ports';
+import type {
+  DirectorFiles,
+  GitPort,
+  IssueTrackerPort,
+  TrackerPacing,
+} from '@better-effect/zf-ports';
 import type { ProbeResult } from './steps.ts';
 
 const GATED_STATES: readonly string[] = Object.freeze(['red', 'green', 'plan']);
 const HOUR_MS = 3_600_000;
 const UNKNOWN_CAUSE_WAIT_MS = 900_000;
 const GIB = 2 ** 30;
+const REMOTE_PREFIX: Readonly<RegExp> = Object.freeze(/^origin\//u);
+const BRANCH_NAME: Readonly<RegExp> = Object.freeze(/^[\w./-]+$/u);
+const FALLBACK_BRANCH = 'main';
 
 export interface ProbePorts {
   readonly now: number;
-  readonly tracker: Pick<IssueTrackerPort, 'login' | 'issue'>;
-  readonly git: Pick<GitPort, 'remoteHead'>;
+  readonly tracker: Pick<IssueTrackerPort, 'login' | 'issue'> & Pick<TrackerPacing, 'budget'>;
+  readonly git: Pick<GitPort, 'remoteRefs'>;
   readonly files: Pick<DirectorFiles, 'freeBytes'>;
   readonly startRefusal: ((state: string) => Op<string | undefined>) | undefined;
   readonly mainClone: string;
@@ -44,8 +52,15 @@ function reached<A, E>(work: Op<A, E>, verdict: (value: A) => string | undefined
   });
 }
 
+function quotaWait(ports: ProbePorts): ProbeResult | undefined {
+  const budget = ports.tracker.budget?.();
+  if (budget === undefined || budget.remaining > 0 || budget.resetAt <= ports.now) return undefined;
+  return { kind: 'later', notBefore: budget.resetAt };
+}
+
 function loginProbe(ports: ProbePorts): Op<ProbeResult> {
-  return reached(ports.tracker.login(), () => undefined);
+  const wait = quotaWait(ports);
+  return wait === undefined ? reached(ports.tracker.login(), () => undefined) : valueOp(wait);
 }
 
 function credentialsProbe(ports: ProbePorts): Op<ProbeResult> {
@@ -59,7 +74,16 @@ function permissionProbe(ports: ProbePorts): Op<ProbeResult> {
 }
 
 function remoteProbe(ports: ProbePorts): Op<ProbeResult> {
-  return reached(ports.git.remoteHead(ports.baseRef), () => undefined);
+  const branch = ports.baseRef.replace(REMOTE_PREFIX, '');
+  const name = BRANCH_NAME.test(branch) ? branch : FALLBACK_BRANCH;
+  return reached(ports.git.remoteRefs(`refs/heads/${name}`), () => undefined);
+}
+
+function environmentProbe(ports: ProbePorts): Op<ProbeResult> {
+  return op('hold-probe-environment')(async (ctx) => {
+    const tracker = await ctx.use(loginProbe(ports));
+    return tracker.kind === 'passed' ? await ctx.use(remoteProbe(ports)) : tracker;
+  });
 }
 
 function startProbe(ports: ProbePorts): Op<ProbeResult> {
@@ -95,6 +119,7 @@ const PROBES: Readonly<Record<string, Probe>> = Object.freeze({
   'disk-low': diskProbe,
   'self-update': laterProbe,
   'base-move': laterProbe,
+  environment: environmentProbe,
 });
 
 export function probeOf(record: Pick<HoldRecord, 'cause'>): Probe | undefined {

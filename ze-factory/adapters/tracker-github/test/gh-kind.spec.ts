@@ -2,8 +2,8 @@ import { describe, expect, it } from '@rstest/core';
 import { err, ok, run } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
-import { ghCounter } from '../src/gh-count.ts';
-import { apiCallOf, ghKindOf } from '../src/gh-kind.ts';
+import { ghCounter, purposeCountOf } from '../src/gh-count.ts';
+import { apiCallOf, ghKindOf, ghPurposeOf } from '../src/gh-kind.ts';
 
 const API = 'repos/octo/repo';
 
@@ -75,8 +75,9 @@ describe('gh call kinds: unit tests generated from this BDD description: Given t
     expect(counter.tally()).toStrictEqual({
       kinds: { 'issues.get': 2, 'issue.list': 1 },
       notModified: 1,
+      purposes: {},
     });
-    expect(counter.tally()).toStrictEqual({ kinds: {}, notModified: 0 });
+    expect(counter.tally()).toStrictEqual({ kinds: {}, notModified: 0, purposes: {} });
   });
 
   it('[GHK-06] a failed exec is still counted once and its error reaches the caller unchanged (exceptional)', async () => {
@@ -87,6 +88,51 @@ describe('gh call kinds: unit tests generated from this BDD description: Given t
       broken({ command: 'gh', args: ['api', `${API}/pulls/3`], timeout: 1 }),
     );
     expect(result.kind).toBe('failure');
-    expect(counter.tally()).toStrictEqual({ kinds: { 'pulls.get': 1 }, notModified: 0 });
+    expect(counter.tally()).toStrictEqual({
+      kinds: { 'pulls.get': 1 },
+      notModified: 0,
+      purposes: {},
+    });
+  });
+
+  it('[GHK-07] a call with no named purpose gets one from its shape: a probe, a claim walk, a beat, a snapshot, and other for the rest (valid, invalid)', () => {
+    expect(ghPurposeOf(['api', 'rate_limit', '--jq', '.x'])).toBe('probe');
+    expect(ghPurposeOf(['api', 'user', '--jq', '.login'])).toBe('probe');
+    expect(ghPurposeOf(['api', API, '--jq', '.permissions.push'])).toBe('probe');
+    expect(ghPurposeOf(['api', `${API}/git/refs`, '-f', 'ref=r', '-f', 'sha=s'])).toBe(
+      'claim-walk',
+    );
+    expect(ghPurposeOf(['api', '-X', 'DELETE', `${API}/git/refs/heads/claim/a`])).toBe(
+      'claim-walk',
+    );
+    expect(ghPurposeOf(['api', '-X', 'PATCH', `${API}/issues/comments/99`, '-F', 'body=@f'])).toBe(
+      'beat',
+    );
+    expect(ghPurposeOf(['api', `${API}/issues/12`])).toBe('snapshot');
+    expect(ghPurposeOf(['api', `${API}/issues/12/comments?per_page=100`])).toBe('snapshot');
+    expect(ghPurposeOf(['api', 'graphql', '-f', 'query=query($n:Int!){x}'])).toBe('snapshot');
+    expect(ghPurposeOf(['api', 'graphql', '-f', 'query=mutation($id:ID!){x}'])).toBe('other');
+    expect(ghPurposeOf(['api', `${API}/issues/3/comments`, '-F', 'body=@f'])).toBe('other');
+    expect(ghPurposeOf(['api', '-X', 'DELETE', `${API}/issues/comments/99`])).toBe('other');
+    expect(ghPurposeOf(['issue', 'list'])).toBe('other');
+    expect(ghPurposeOf([])).toBe('other');
+  });
+
+  it('[GHK-08] the wrapped exec carries the purpose counter, the tally holds the count per purpose and per refused purpose and starts again, and a plain exec carries none (valid, exceptional)', () => {
+    const counter = ghCounter();
+    const wrapped = counter.wrap(answering({ code: 0, stdout: '{}', stderr: '' }));
+    const count = purposeCountOf(wrapped);
+    count?.spawned('beat');
+    count?.spawned('beat');
+    count?.spawned('snapshot');
+    count?.refused('sweep-log');
+    expect(counter.tally()).toStrictEqual({
+      kinds: {},
+      notModified: 0,
+      purposes: { beat: 2, snapshot: 1 },
+      refused: { 'sweep-log': 1 },
+    });
+    expect(counter.tally()).toStrictEqual({ kinds: {}, notModified: 0, purposes: {} });
+    expect(purposeCountOf(answering({ code: 0, stdout: '', stderr: '' }))).toBeUndefined();
   });
 });

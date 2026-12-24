@@ -1,8 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { TrackerError } from '@better-effect/zf-model';
+import { LEASE_MS, TrackerError, isoOf } from '@better-effect/zf-model';
 import type { ResultEffect, TrackerComment } from '@better-effect/zf-model';
+import { patchSlot } from '@better-effect/zf-state';
 import { claimComment } from '@better-effect/zf-effects/testkit';
 import {
   SAMPLE_AGENT,
@@ -13,7 +14,13 @@ import {
   sampleOrder,
 } from '@better-effect/zf-testkit';
 import { finishRun } from '../src/finish.ts';
-import { ownerWait, ownerWaitOfCause } from '../src/finish-owner-wait.ts';
+import {
+  ownerWait,
+  ownerWaitOfCause,
+  readFailureOf,
+  readWaitEnd,
+  transientWaitEnd,
+} from '../src/finish-owner-wait.ts';
 import { finishWaitOver, settleFinishWait } from '../src/finish-retry.ts';
 import type { ActInput } from '../src/finish-stage.ts';
 import type { FinishResult } from '../src/finish-types.ts';
@@ -33,6 +40,10 @@ const SWAP: ResultEffect = {
   to: 'plan-review',
   row: 'plan-handoff',
 };
+const NOTE_BODY = 'bodies/note.md';
+const NOTE: ResultEffect = { kind: 'comment', on: 'issue', marker: 'none', bodyFile: NOTE_BODY };
+const NOTE_BODIES = Object.freeze({ [NOTE_BODY]: 'NOTE the plan follows.' });
+const UNREADABLE_OUTAGE = 'snapshot-unreadable: outage';
 const READS = new Set([
   'issue',
   'comments',
@@ -56,10 +67,24 @@ function handoff(comments: readonly TrackerComment[] = []): FinishSeed {
   };
 }
 
-async function started(seed: FinishSeed): Promise<FinishBench> {
+async function started(
+  seed: FinishSeed,
+  bodies: Readonly<Record<string, string>> = {},
+): Promise<FinishBench> {
   const bench = finishBench(seed);
-  await prepareFiles(bench, seed, { [BODY]: PLAN_READY });
+  await prepareFiles(bench, seed, { [BODY]: PLAN_READY, ...bodies });
   return bench;
+}
+
+function failSnapshotAfterComment(bench: FinishBench, cls: TrackerError['class']): void {
+  let armed = true;
+  bench.tracker.before('postComment', () => {
+    if (!armed) return;
+    armed = false;
+    for (let each = 0; each < bench.deps.budgets[cls]; each += 1) {
+      bench.tracker.failNext('dependencies', cls);
+    }
+  });
 }
 
 function writes(bench: FinishBench): readonly string[] {
@@ -115,7 +140,7 @@ function actOf(stopping: ActInput['r']['stopping']): ActInput {
   };
 }
 
-describe('finish owner wait: unit tests generated from this BDD description: Given a run whose turn ended, When the read of its claim owner fails because the tracker is rate limited or down, Then the finish waits with the cause that names the class, writes nothing, ends nothing and keeps the result, the session and the worktree; When the tracker answers again and the claim is still the own one, Then the finish goes on and hands off; When another run holds the claim or a released marker ended it, Then the run ends as ownership-lost; When the class is a lost credential or a stop now is under way, Then the run ends failed as before; and the loop logs the wait once and the resume once', () => {
+describe('finish owner wait: unit tests generated from this BDD description: Given a run whose turn ended, When the read of its claim owner fails because the tracker is rate limited or down, Then the finish waits with the cause that names the class, writes nothing, ends nothing and keeps the result, the session and the worktree; When the tracker answers again and the claim is still the own one, Then the finish goes on and hands off; When another run holds the claim or a released marker ended it, Then the run ends as ownership-lost; When the class is a lost credential or a stop now is under way, Then the run ends failed as before; and the loop logs the wait once and the resume once; When the snapshot read of an effect fails with an outage, a rate limit, a lost answer or an unrecognized class, Then the finish waits with the cause snapshot-unreadable and the class, logs the text of the failure, and the resume applies only the open effects; When the class is permanent, a stop now is under way or the bound of an unrecognized class is over, Then the run ends as before', () => {
   it('[OWF-01] a rate-limited owner read past the lease gives wait with the class, no write, the run and its worktree kept (exceptional)', async () => {
     const bench = await started(handoff());
     failOwnerReads(bench, 'rate-limited', 3);
@@ -261,5 +286,113 @@ describe('finish owner wait: unit tests generated from this BDD description: Giv
       ['finish-resumed', { next: 'no-run' }],
       ['finish-wait', { why: RATE_LIMITED, until: '1970-01-01T00:15:00.000Z' }],
     ]);
+  });
+
+  it('[OWF-11] [regression] an outage in the snapshot read of effect 2 of 3 gives wait with the run kept, and the resume hands off once with no second comment and no new session (exceptional, valid)', async () => {
+    const bench = await started({ ...handoff(), effects: [NOTE, READY, SWAP] }, NOTE_BODIES);
+    failSnapshotAfterComment(bench, 'outage');
+    expect(await runFinish(bench)).toStrictEqual({ kind: 'wait', why: UNREADABLE_OUTAGE });
+    expect(firstWords(bench)).toStrictEqual(['CLAIM', 'NOTE']);
+    const held = bench.cell.get().slots[0]?.run;
+    expect(held?.outcome).toBeNull();
+    expect(held?.effectsDone).toBe(1);
+    expect(held?.worktree).not.toBeNull();
+    expect(bench.ended).toStrictEqual([]);
+    expect(endedDetail(bench)).toStrictEqual([]);
+    const said = bench.log.events.filter((event) => event.event === 'finish-read-failed');
+    expect(said).toHaveLength(1);
+    expect(said[0]?.detail).toMatchObject({ index: 1, cause: UNREADABLE_OUTAGE });
+    expect(JSON.stringify(said[0]?.detail?.['reason'])).toMatch(/^"outage: \S/u);
+    const end = await runFinish(bench, { cause: 'resume' });
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
+    expect(firstWords(bench)).toStrictEqual(['CLAIM', 'NOTE', 'PLAN', 'RELEASED', 'TRACE']);
+    expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toStrictEqual(['stage:plan-review']);
+    expect(endedDetail(bench)).toHaveLength(1);
+  });
+
+  it('[OWF-12] an unrecognized snapshot read failure waits inside the bound and ends failed with the class and the text after it (exceptional, invalid)', async () => {
+    const fresh = await started({ ...handoff(), effects: [NOTE, READY, SWAP] }, NOTE_BODIES);
+    await run(
+      patchSlot(fresh.cell, fresh.input.slot, (slot) =>
+        slot.run === null
+          ? slot
+          : { ...slot, run: { ...slot.run, lastActivityAt: isoOf(fresh.deps.clock.now()) } },
+      ),
+    );
+    failSnapshotAfterComment(fresh, 'unrecognized');
+    expect(await runFinish(fresh)).toStrictEqual({
+      kind: 'wait',
+      why: 'snapshot-unreadable: unrecognized',
+    });
+    expect(endedDetail(fresh)).toStrictEqual([]);
+    const old = await started(
+      {
+        ...handoff(),
+        effects: [NOTE, READY, SWAP],
+        run: { leaseUntil: LAPSED, lastActivityAt: '2020-01-01T00:00:00Z' },
+      },
+      NOTE_BODIES,
+    );
+    failSnapshotAfterComment(old, 'unrecognized');
+    const end = await runFinish(old);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(endedDetail(old)).toMatchObject([{ outcome: 'failed', cause: 'snapshot-unreadable' }]);
+    expect(JSON.stringify(endedDetail(old))).toContain('unrecognized: ');
+  });
+
+  it('[OWF-13] a snapshot read that the tracker denies ends the run at once, and a stop now ends an outage wait (invalid, exceptional)', async () => {
+    const denied = await started({ ...handoff(), effects: [NOTE, READY, SWAP] }, NOTE_BODIES);
+    denied.tracker.before('postComment', () => {
+      denied.tracker.failNext('dependencies', 'permission-denied');
+    });
+    expect(await runFinish(denied)).toMatchObject({ kind: 'finished' });
+    expect(endedDetail(denied)).toMatchObject([{ cause: 'snapshot-unreadable' }]);
+    const stopped = await started({ ...handoff(), effects: [NOTE, READY, SWAP] }, NOTE_BODIES);
+    failSnapshotAfterComment(stopped, 'outage');
+    expect(await runFinish(stopped, { stopping: 'now' })).toMatchObject({ kind: 'finished' });
+    expect(endedDetail(stopped)).toMatchObject([{ cause: 'snapshot-unreadable' }]);
+  });
+
+  it('[OWF-14] readFailureOf reads the class only from an unreadable snapshot end, and readWaitEnd is one lease after the last activity (valid, invalid)', () => {
+    const end = { index: 1, retry: undefined, stop: undefined };
+    expect(
+      readFailureOf({ ...end, kind: 'kept', cause: 'snapshot-unreadable', detail: 'outage: x' }),
+    ).toBe('outage');
+    expect(
+      readFailureOf({ ...end, kind: 'failed', cause: 'snapshot-unreadable', detail: 'stale' }),
+    ).toBe('stale');
+    expect(
+      readFailureOf({ ...end, kind: 'kept', cause: 'rate-limited', detail: 'outage: x' }),
+    ).toBeUndefined();
+    expect(readFailureOf({ ...end, kind: 'failed', cause: 'snapshot-unreadable' })).toBeUndefined();
+    expect(readFailureOf({ kind: 'refused', index: 0, why: 'no' })).toBeUndefined();
+    const waited = finishBench(handoff()).input.run;
+    expect(readWaitEnd({ ...waited, lastActivityAt: '2026-12-18T10:00:00Z' })).toBe(
+      Date.parse('2026-12-18T10:00:00Z') + LEASE_MS,
+    );
+    expect(readWaitEnd({ ...waited, lastActivityAt: null, phaseAt: 'no date' })).toBe(0);
+  });
+
+  it('[OWF-15] [regression] an outage in the snapshot read of one item waits for three leases after the last activity and then ends the run paused with the result kept, so the slot frees (exceptional, invalid)', async () => {
+    const seedAt = (lastActivityAt: string): FinishSeed => ({
+      ...handoff(),
+      effects: [NOTE, READY, SWAP],
+      run: { leaseUntil: LAPSED, lastActivityAt },
+    });
+    const clock = finishBench(handoff()).deps.clock.now();
+    const inside = await started(seedAt(isoOf(clock - 3 * LEASE_MS + 60_000)), NOTE_BODIES);
+    failSnapshotAfterComment(inside, 'outage');
+    expect(await runFinish(inside)).toStrictEqual({ kind: 'wait', why: UNREADABLE_OUTAGE });
+    expect(endedDetail(inside)).toStrictEqual([]);
+    const over = await started(seedAt(isoOf(clock - 3 * LEASE_MS)), NOTE_BODIES);
+    failSnapshotAfterComment(over, 'outage');
+    const end = await runFinish(over);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'paused' } });
+    expect(endedDetail(over)).toMatchObject([{ outcome: 'paused', cause: 'snapshot-unreadable' }]);
+    expect(over.cell.get().slots[0]?.run).toBeNull();
+    const waited = finishBench(handoff()).input.run;
+    expect(transientWaitEnd({ ...waited, lastActivityAt: '2026-12-18T10:00:00Z' })).toBe(
+      Date.parse('2026-12-18T10:00:00Z') + 3 * LEASE_MS,
+    );
   });
 });

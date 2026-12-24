@@ -32,6 +32,14 @@ function logRoom(
       detail: { path: kept.path, reason: kept.reason },
     });
   }
+  if (got.kind === 'prepare-failed') {
+    context.log?.event({
+      slot: target.slot,
+      runId: target.runId,
+      event: 'room-prepare-failed',
+      detail: { path: got.path, cause: got.cause, log: got.log },
+    });
+  }
   if (got.kind !== 'ready') return;
   context.log?.event({
     slot: target.slot,
@@ -67,18 +75,12 @@ function forcedPrepareOf(context: ScratchContext, target: ScratchTarget): RoomPr
   };
 }
 
-function scratchOfRoom(
-  got: Extract<RoomAcquired, { kind: 'ready' }>,
-  head: { readonly sha?: string },
-): ListedScratch {
-  return { path: got.path, base: MEASURE_BASE, conflicts: [], prepared: got.prepared, ...head };
-}
-
 export function roomScratchOf(
   context: ScratchContext,
   target: ScratchTarget & { readonly slot: string },
 ): Op<Scratched, StateError> {
   return op<{ errors: StateError }>('room-scratch')(async (ctx) => {
+    const prepare = prepareOf(context, target);
     const got = await ctx.use(
       acquireRoom(context.git, context.lock, {
         runID: target.runId,
@@ -87,16 +89,23 @@ export function roomScratchOf(
         fallback: roomPathOf(context.mainClone, context.worktreesFolder, target.runId),
         built: context.builtFiles,
         files: context.files,
-        prepare: prepareOf(context, target),
+        prepare,
       }),
     );
     if (got.kind === 'stopped') return { info: undefined, failed: [], stopped: true };
     logRoom(context, target, got);
     if (got.kind === 'failed') return scratchFailure(got.detail);
-    if (got.kind === 'prepare-failed') return scratchFailure(`${got.cause}; see ${got.log}`);
-    const info = scratchOfRoom(got, await ctx.use(headOfScratch(context, got.path)));
+    const head = await ctx.use(headOfScratch(context, got.path));
+    const info: ListedScratch = {
+      path: got.path,
+      base: MEASURE_BASE,
+      conflicts: [],
+      prepared: got.kind === 'ready' && (got.prepared || prepare !== undefined),
+      ...head,
+    };
     await ctx.use(listScratch(context.files, target.runDir, info));
-    return { info, failed: [], stopped: false };
+    const failed = got.kind === 'prepare-failed' ? [`${got.cause}; see ${got.log}`] : [];
+    return { info, failed, stopped: false };
   });
 }
 

@@ -10,6 +10,8 @@ type Terminal = Extract<SlotWalk, { readonly kind: 'outage' | 'fatal' }>;
 export interface PoolResult {
   readonly claimed: readonly Claimed[];
   readonly idle: readonly string[];
+  readonly deferred: readonly SlotRecord[];
+  readonly left: readonly SlotRecord[];
   readonly terminal: Terminal | undefined;
 }
 
@@ -18,28 +20,37 @@ interface Gate {
   terminal: Terminal | undefined;
 }
 
-type Served = { readonly slot: SlotRecord; readonly walked: SlotWalk } | undefined;
+interface Served {
+  readonly slot: SlotRecord;
+  readonly walked: SlotWalk | undefined;
+}
 
-function isTerminal(walked: SlotWalk): walked is Terminal {
-  return walked.kind === 'outage' || walked.kind === 'fatal';
+function halts(walked: SlotWalk): walked is Terminal {
+  return walked.kind === 'fatal' || (walked.kind === 'outage' && walked.failure === 'rate-limited');
 }
 
 function resultOf(served: readonly Served[], gate: Gate): PoolResult {
   const claimed: Claimed[] = [];
   const idle: string[] = [];
-  for (const each of served) {
-    if (each?.walked.kind === 'claimed') claimed.push(each.walked.claimed);
-    if (each?.walked.kind === 'none') idle.push(each.slot.slot);
+  const deferred: SlotRecord[] = [];
+  const left: SlotRecord[] = [];
+  for (const { slot, walked } of served) {
+    if (walked === undefined || walked.kind === 'cut') left.push(slot);
+    else if (walked.kind === 'claimed') claimed.push(walked.claimed);
+    else if (walked.kind === 'none') idle.push(slot.slot);
+    else if (walked.kind === 'outage') deferred.push(slot);
   }
-  return { claimed, idle, terminal: gate.terminal };
+  return { claimed, idle, deferred, left, terminal: gate.terminal };
 }
 
 function settled(shared: Shared, gate: Gate, walked: SlotWalk): void {
-  if (isTerminal(walked)) {
-    gate.terminal ??= walked;
+  if (halts(walked)) {
+    const first = gate.terminal === undefined;
+    if (first || (walked.kind === 'fatal' && gate.terminal?.kind !== 'fatal')) {
+      gate.terminal = walked;
+    }
     gate.halted = true;
   }
-  if (walked.kind === 'cut') gate.halted = true;
   if (walked.kind === 'claimed') shared.onClaimed?.(walked.claimed);
 }
 
@@ -56,7 +67,9 @@ export function servePool(
     const gate: Gate = { halted: false, terminal: undefined };
     const lanes = input.free.map((slot) =>
       op<{ errors: StateError }>('candidate-serve-lane')(async (inner): Promise<Served> => {
-        if (gate.halted || !input.hasRoom() || shared.keepGoing?.() === false) return undefined;
+        if (gate.halted || !input.hasRoom() || shared.keepGoing?.() === false) {
+          return { slot, walked: undefined };
+        }
         const walked = await inner.use(input.serve(slot));
         settled(shared, gate, walked);
         return { slot, walked };

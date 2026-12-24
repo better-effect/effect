@@ -311,7 +311,9 @@ export function sessionPushCheck(
   },
 ): Op<string | undefined, StateError> {
   return op<{ errors: StateError }>('session-push-check')(async (ctx) => {
-    const remote = await ctx.use(attempt(git.remoteHead(i.branch ?? `issue-${String(i.issue)}`)));
+    const remote = await ctx.use(
+      attempt(git.remoteHead(i.branch ?? `issue-${String(i.issue)}`, 'fresh')),
+    );
     const own = await ctx.use(attempt(git.ownCommits(i.worktree, i.baseSha)));
     if (remote.kind === 'failed' || own.kind === 'failed') return undefined;
     return sessionPushed({

@@ -24,13 +24,13 @@ import {
   reportText,
   sourceBaseCheckLine,
   sourceBaseCheckWords,
-  UNPREPARED_WHY,
+  unpreparedWhy,
 } from './measure-kit.ts';
 import type { MeasureReport } from './measure-kit.ts';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import { UNBUILT_TEXT } from './follow-up-text.ts';
 import { input } from './request-kinds.ts';
-import { roomScratchOf, wantsPrepare } from './room-scratch.ts';
+import { roomScratchOf } from './room-scratch.ts';
 import { scratchOf } from './scratch-request.ts';
 import type { ScratchContext, ScratchTarget } from './scratch-request.ts';
 
@@ -138,17 +138,14 @@ function restoredOf(
 
 function changedLint(
   context: ScratchContext,
-  place: { readonly cwd: string; readonly prepared: boolean },
+  place: { readonly cwd: string; readonly prepared: boolean; readonly fault?: string | undefined },
   issueText: string,
 ): Op<Stepped> {
   const { cwd } = place;
   return op('measure-changed-lint')(async (ctx) => {
     if (!place.prepared) {
-      return {
-        kind: 'done',
-        text: notRunText(LINT_LINE, UNPREPARED_WHY),
-        status: `not run: ${UNPREPARED_WHY}`,
-      };
+      const why = unpreparedWhy(place.fault);
+      return { kind: 'done', text: notRunText(LINT_LINE, why), status: `not run: ${why}` };
     }
     const named = planFilesOf(issueText);
     const paths = await ctx.use(existing(context, cwd, named));
@@ -250,14 +247,6 @@ function skipped(why: string, issueFile: string): { readonly base: Step; readonl
   };
 }
 
-function preparedOf(
-  context: ScratchContext,
-  target: ScratchTarget,
-  info: { readonly prepared: boolean } | undefined,
-): boolean {
-  return info?.prepared === true || wantsPrepare(context, target.state);
-}
-
 export function measureInputs(
   context: ScratchContext,
   target: ScratchTarget,
@@ -274,13 +263,14 @@ export function measureInputs(
     );
     if (scratch.stopped) return { kind: 'stopped' };
     const path = scratch.info?.path;
-    const prepared = preparedOf(context, target, scratch.info);
+    const prepared = scratch.info?.prepared === true;
+    const fault = scratch.failed[0];
     const why = scratch.failed[0] ?? 'no scratch worktree';
     let steps = skipped(`no scratch worktree: ${why}`, issueFile);
     if (path !== undefined) {
       const base = await ctx.use(baseCheck(context, { cwd: path, prepared }, issueFile));
       if (base.kind === 'stopped') return { kind: 'stopped' };
-      const lint = await ctx.use(changedLint(context, { cwd: path, prepared }, issueText));
+      const lint = await ctx.use(changedLint(context, { cwd: path, prepared, fault }, issueText));
       if (lint.kind === 'stopped') return { kind: 'stopped' };
       steps = { base, lint };
     }

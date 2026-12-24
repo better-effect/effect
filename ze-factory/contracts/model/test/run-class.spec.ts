@@ -92,6 +92,28 @@ describe('run class: unit tests generated from this BDD description: Given the o
     );
   });
 
+  it('[ADRN-10] a failed read of the tracker holds as tracker-down and a git fetch that a gate reports as a tool fault holds as git-remote-down, so both holds have a cheap probe (valid, invalid, regression)', () => {
+    const rows: readonly (readonly [string, string])[] = [
+      ['snapshot-unreadable', 'tracker-down'],
+      ['release-unknown', 'tracker-down'],
+      ['ownership-unknown: unrecognized', 'tracker-down'],
+      [
+        'gate-tool-fault: plan-base: git fetch: git --git-dir=/x/.git fetch origin',
+        'git-remote-down',
+      ],
+      ['gate-tool-fault: preflight: git ls-remote origin: timed out', 'git-remote-down'],
+      ['gate-tool-fault: lint: git status failed', 'gate-tools'],
+      ['gate-tool-fault: plan-base: ran longer than its limit', 'gate-tools'],
+      ['session-lost', 'environment'],
+    ];
+    expect(rows.map(([cause]) => environmentHoldCauseOf(cause))).toStrictEqual(
+      rows.map(([, hold]) => hold),
+    );
+    for (const cause of ['snapshot-unreadable', 'release-unknown']) {
+      expect([cause, runEndClassOf('failed', cause)]).toStrictEqual([cause, 'environment']);
+    }
+  });
+
   it('[ADRN-09] a stall that the runner sees from the herdr-core status, the telemetry or the silence of the provider is an environment end, not a failure of the model (valid)', () => {
     for (const cause of ['unknown-state', 'silent-run', 'hung-model']) {
       expect([cause, runEndClassOf('failed', cause)]).toStrictEqual([cause, 'environment']);

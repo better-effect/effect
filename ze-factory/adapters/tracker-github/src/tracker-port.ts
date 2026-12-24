@@ -7,6 +7,7 @@ import type { RemoteRefs } from './github-claim-refs.ts';
 import { githubIssues } from './github-issues.ts';
 import { githubMergeQueue } from './github-merge-queue.ts';
 import { githubPullRequests } from './github-pull-requests.ts';
+import { purposed } from './gh-tools.ts';
 import type { GhRun } from './gh-tools.ts';
 import { ghPace } from './gh-pace.ts';
 import { runnerOf } from './tracker-run.ts';
@@ -37,13 +38,19 @@ function trustOf(input: TrackerInput): AuthorTrust {
 
 function methodsOf(input: TrackerInput, run: GhRun, held: HeldReader): TrackerMethods {
   const context = { run, repository: input.repository, trust: trustOf(input) };
+  const pulls = { ...context, run: purposed(run, 'snapshot', 'finish') };
   const issues = githubIssues(context);
   return {
     ...issues,
-    editComment: graphEdit(run, held, issues.editComment),
-    ...githubClaimRefs({ ...context, remoteRefs: input.remoteRefs }),
-    ...githubPullRequests(context),
-    ...githubMergeQueue(context),
+    sweepLog: githubIssues({ ...context, run: purposed(run, 'sweep-log') }).sweepLog,
+    editComment: graphEdit(purposed(run, 'beat'), held, issues.editComment),
+    ...githubClaimRefs({
+      ...context,
+      run: purposed(run, 'claim-walk'),
+      remoteRefs: input.remoteRefs,
+    }),
+    ...githubPullRequests(pulls),
+    ...githubMergeQueue(pulls),
   };
 }
 
@@ -58,7 +65,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
   const { budget } = input;
   if (budget === undefined) {
     const plain = runnerOf(common);
-    const held = heldReader(plain, input.repository, trustOf(input));
+    const held = heldReader(purposed(plain, 'beat'), input.repository, trustOf(input));
     return { ...methodsOf(input, plain, held), heldItems: held.heldItems };
   }
   const pace = ghPace(budget.reservePercent);
@@ -66,7 +73,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
   const store = storeOf(input, budget, now);
   const conditional = { entries: budget.cacheEntries, ...store };
   const run = runnerOf({ ...common, conditional, pace });
-  const held = heldReader(run, input.repository, trustOf(input));
+  const held = heldReader(purposed(run, 'beat'), input.repository, trustOf(input));
   return {
     ...methodsOf(input, run, held),
     may: methodsOf(input, (args, options) => run(args, { ...options, priority: 'may' }), held),

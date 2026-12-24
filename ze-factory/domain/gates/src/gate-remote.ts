@@ -112,7 +112,7 @@ export function remoteMoved(g: Gate): Op<Step> {
   return op('gate-remote-moved')(async (ctx) => {
     const { git } = g.d;
     const branch = branchOf(g);
-    const remote = await ctx.use(retriedRemote(g.d, () => git.remoteHead(branch)));
+    const remote = await ctx.use(retriedRemote(g.d, () => git.remoteHead(branch, 'fresh')));
     if (remote.kind === 'failed') {
       return remote.transient
         ? unreachable('remote-moved', `git ls-remote: ${remote.error.message}`)

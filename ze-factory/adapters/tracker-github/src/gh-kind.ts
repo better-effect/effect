@@ -78,6 +78,40 @@ function wordsOf(path: string): { readonly words: readonly string[]; readonly si
   return { words: words.length === 0 ? ['repo'] : words, single: NUMBER.test(last) };
 }
 
+export const GH_PURPOSES = Object.freeze([
+  'beat',
+  'claim-walk',
+  'snapshot',
+  'finish',
+  'look-ahead',
+  'sweep-log',
+  'stage-rebuild',
+  'probe',
+  'other',
+] as const);
+export type GhPurpose = (typeof GH_PURPOSES)[number];
+
+const PROBE_PATHS: ReadonlySet<string> = new Set(['rate_limit', 'user']);
+const REPOSITORY_PATH: Readonly<RegExp> = Object.freeze(/^repos\/[^/]+\/[^/]+$/u);
+const REFS_PATH: Readonly<RegExp> = Object.freeze(/\/git\/(?:refs|matching-refs)(?:\/|$)/u);
+const COMMENT_PATH: Readonly<RegExp> = Object.freeze(/\/issues\/comments\/\d+$/u);
+const MUTATION_ARG: Readonly<RegExp> = Object.freeze(/^query=\s*mutation\b/u);
+
+function graphPurposeOf(args: readonly string[]): GhPurpose {
+  return args.some((arg) => MUTATION_ARG.test(arg)) ? 'other' : 'snapshot';
+}
+
+export function ghPurposeOf(args: readonly string[]): GhPurpose {
+  const call = apiCallOf(args);
+  if (call === undefined) return 'other';
+  const [path = ''] = call.path.split('?');
+  if (path === 'graphql') return graphPurposeOf(args);
+  if (PROBE_PATHS.has(path) || REPOSITORY_PATH.test(path)) return 'probe';
+  if (REFS_PATH.test(path)) return 'claim-walk';
+  if (call.method === 'PATCH' && COMMENT_PATH.test(path)) return 'beat';
+  return call.method === 'GET' ? 'snapshot' : 'other';
+}
+
 export function ghKindOf(args: readonly string[]): string {
   const call = apiCallOf(args);
   if (call === undefined) {

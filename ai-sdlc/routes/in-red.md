@@ -16,6 +16,8 @@ A `SETTLED` marker names the step that its answer asks for, for example "replace
 
 A branch with GREEN commits and no `RED READY` marker needs a decision before RED can work.
 
+An earlier run of this item can end before its hand-off, with its commits on the work branch and no `RED READY` marker for them. This route then gives the same line again. `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says what a later run of the same item keeps and what it checks again.
+
 <switch>
 
 - When it is "dispute": read `ai-sdlc/routes/in-red-after-a-dispute.md`.
