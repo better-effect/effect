@@ -275,6 +275,7 @@ When the heal runs, with `healMainClone` on:
 - The heal starts when the base stand of a tick lists changed paths. It runs at most once for each tick, under the same serial lock as the worktree preparation.
 - After a failed heal, the director does not try again for the same list of changed paths. It tries again when the list changes.
 - The heal refuses at once when the status lists an unmerged entry (`U` on either side, `AA` or `DD`), or when the git folder of the main clone holds `MERGE_HEAD`, `REBASE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `rebase-merge` or `rebase-apply`. It saves nothing and restores nothing. The log has `main-clone-heal-failed` with the reason `unmerged: <path>` or `operation-in-progress: <name>`. A git folder that cannot be read refuses the heal too.
+- The heal refuses at once when one path is both tracked and untracked in the status, or when one of them is a folder of the other. For example, `git rm --cached x` lists `D  x` and `?? x`. A restore of `x` would overwrite the untracked file. It saves nothing and restores nothing, and the clone stays as it was. The reason is `tracked-and-untracked: <path>`.
 
 What the director saves:
 
@@ -283,10 +284,11 @@ What the director saves:
 - It writes `status.txt`, with the status letters and the path of each entry.
 - It writes `untracked.txt` with the list of untracked files, and copies each file into `untracked/<path>`. A copy keeps the exec bit of its file and stays private to the owner.
 - Any save step that fails stops the heal. A tracked path with two empty patches also stops it. A tracked path with no `diff --git a/<path> b/<path>` line in a saved patch stops it too (`no-patch-header: <path>`). Nothing is restored in all these cases.
+- The runner reads each patch as UTF-8 text. A file whose bytes are not UTF-8, for example a Latin-1 file, shows up in the text as the replacement character `U+FFFD`, and the saved patch could not give the old bytes back. So a patch with that character stops the heal before the save (`lossy-patch: <path>`). A listed path with that character stops it at once (`lossy-path: <path>`). Nothing is saved, restored or moved, and the clone keeps the change. A file that really holds `U+FFFD` is refused too.
 
 What the director restores, only after the whole save:
 
-- Just before the restore, it reads both diffs of the listed paths again and compares them with the saved patches, byte for byte. Any difference, or a failed read, stops the heal (`changed-during-heal`, `recheck-failed: <text>`). Nothing is restored and no file is moved.
+- Just before the restore, it reads both diffs of the listed paths again and compares them with the saved patches, character for character. The check of `U+FFFD` above makes sure that each saved patch holds the bytes of git. Any difference, or a failed read, stops the heal (`changed-during-heal`, `recheck-failed: <text>`). Nothing is restored and no file is moved.
 - It runs `git restore --source=HEAD --staged --worktree -- <paths>` with the tracked paths that the status listed. A staged rename lists two paths, and it restores both. It takes the paths literally, so a name with `*` or a leading `:` is no pattern.
 - It moves each untracked file out of the clone. It removes the file only when its copy in the strays folder is the same, byte for byte.
 - It reads the status again. An empty status logs `main-clone-healed` with the file count and the folder, and prints one line that names the folder. Any other result logs `main-clone-heal-failed` with the reason.

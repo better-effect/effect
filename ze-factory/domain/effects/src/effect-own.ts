@@ -8,6 +8,7 @@ import {
   withBudget,
 } from '@better-effect/zf-model';
 import type { TrackerError, FailureClass, RunRecord, WorkState } from '@better-effect/zf-model';
+import { freshComments } from '@better-effect/zf-ports';
 import type { ClaimRefsPort, IssueTrackerPort } from '@better-effect/zf-ports';
 import type { EffectDeps } from './effect-types.ts';
 import { newestOf, parseMarker } from '@better-effect/zf-process-rules';
@@ -54,7 +55,7 @@ export function ownerOf(markers: readonly ParsedMarker[], run: string): OwnerRea
 
 export function readOwner(tracker: IssueTrackerPort, run: RunRecord): Op<OwnerRead, TrackerError> {
   return op<{ errors: TrackerError }>('read-owner')(async (ctx) =>
-    ownerOf(markersOf(await ctx.use(tracker.comments(run.issue))), run.runId),
+    ownerOf(markersOf(await ctx.use(freshComments(tracker, run.issue))), run.runId),
   );
 }
 

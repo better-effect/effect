@@ -91,3 +91,26 @@ describe('gh notes of a tick: unit tests generated from this BDD description: Gi
     expect(events).toStrictEqual([{ event: 'gh-calls', detail: { tick: 1, calls: 2, total: 2 } }]);
   });
 });
+
+describe('gh notes with the graphql budget: unit tests generated from this BDD description: Given a tracker budget that knows the core budget and also the remaining graphql budget, When a tick ends with calls, Then the gh-calls event carries remaining, limit and resetAt of the core budget and graphqlRemaining apart, and a budget with no graphql fact carries no graphqlRemaining key', () => {
+  it('[GHRN-01] the graphql remaining count is its own key next to the core remaining count (valid)', () => {
+    const events: LogEvent[] = [];
+    const budget: TrackerBudget = { ...budgetOf(false, 261), graphqlRemaining: 3742 };
+    noteGh(inputOf(events, { total: 2, budget }), newGhNote());
+    expect(events[0]?.detail).toStrictEqual({
+      tick: 1,
+      calls: 2,
+      total: 2,
+      remaining: 261,
+      limit: 5000,
+      resetAt: RESET,
+      graphqlRemaining: 3742,
+    });
+  });
+
+  it('[GHRN-02] a budget with no graphql fact logs no graphqlRemaining key (invalid)', () => {
+    const events: LogEvent[] = [];
+    noteGh(inputOf(events, { total: 1, budget: budgetOf(false, 261) }), newGhNote());
+    expect(Object.keys(events[0]?.detail ?? {})).not.toContain('graphqlRemaining');
+  });
+});

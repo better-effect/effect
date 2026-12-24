@@ -18,7 +18,7 @@ interface Sent {
 function node(id: number, patch: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: `IC_${String(id)}`,
-    databaseId: id,
+    fullDatabaseId: String(id),
     url: `https://example.test/c/${String(id)}`,
     author: { login: 'octo', __typename: 'User' },
     authorAssociation: 'OWNER',
@@ -32,7 +32,7 @@ function node(id: number, patch: Record<string, unknown> = {}): Record<string, u
 function issueRow(n: number, nodes: readonly unknown[], total = nodes.length): unknown {
   return {
     number: n,
-    databaseId: 9000 + n,
+    fullDatabaseId: String(9000 + n),
     url: `https://example.test/i/${String(n)}`,
     title: `item ${String(n)}`,
     body: 'body',
@@ -128,7 +128,7 @@ describe('the held items read in one GraphQL query: unit tests generated from th
     expect(good.sent).toHaveLength(1);
     expect(good.sent[0]?.args.slice(0, 2)).toStrictEqual(['api', 'graphql']);
     expect(good.sent[0]?.args).toContain('o=o');
-    expect(good.sent[0]?.options).toStrictEqual({ write: false });
+    expect(good.sent[0]?.options).toStrictEqual({ write: false, partial: true });
     expect(reader.nodeOf(1)).toBe('IC_1');
     const empty = await settled(reader.heldItems([]));
     expect(typeof empty === 'string' ? empty : empty.size).toBe(0);
@@ -195,9 +195,9 @@ describe('the held items read in one GraphQL query: unit tests generated from th
       const items = await settled(read([12]));
       expect(typeof items === 'string' ? items : items.size).toBe(1);
     }
-    expect(spawned.map((input) => input.args.slice(0, 2))).toStrictEqual([
-      ['api', 'graphql'],
-      ['api', 'graphql'],
+    expect(spawned.map((input) => input.args.slice(0, 3))).toStrictEqual([
+      ['api', 'graphql', '-f'],
+      ['api', '-i', 'graphql'],
     ]);
     expect(typeof paced.may?.editComment).toBe('function');
   });
