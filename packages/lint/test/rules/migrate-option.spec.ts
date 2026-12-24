@@ -679,7 +679,353 @@ const sequenceCases: InvalidCase[] = [
   ),
 ];
 
+const NULLISH = 'declare const s: string | null | undefined;';
+const UNDEFINABLE = 'declare const s: string | undefined;';
+const NULLABLE_VALUE = 'declare const s: string | null;';
+const TAGGED_NONE = "{ kind: 'none' as const }";
+const taggedSome = (value: string): string => `{ kind: 'some' as const, value: ${value} }`;
+const UNION_ANNOTATION = 'Option.Option<string | undefined>';
+
+const annotatedCase = (
+  name: string,
+  declaration: string,
+  before: string,
+  after: string,
+  messageId: string,
+): InvalidCase => ({
+  name,
+  code: withHeader(lines(declaration, before)),
+  errors: [report('autoType'), report(messageId)],
+  output: withHeader(lines(declaration, after)),
+});
+
+const bridgePlainCases: InvalidCase[] = [
+  annotatedCase(
+    '[OP-26] fromNullishOr with a plain expected type becomes the value or undefined',
+    NULLISH,
+    'export const a: Option.Option<string> = Option.fromNullishOr(s);',
+    'export const a: string | undefined = s ?? undefined;',
+    'autoBridge',
+  ),
+  annotatedCase(
+    '[OP-26] fromUndefinedOr with a plain expected type becomes the value',
+    UNDEFINABLE,
+    'export const a: Option.Option<string> = Option.fromUndefinedOr(s);',
+    'export const a: string | undefined = s;',
+    'autoBridge',
+  ),
+  annotatedCase(
+    '[OP-26] fromNullOr with a plain expected type becomes the value or undefined',
+    NULLABLE_VALUE,
+    'export const a: Option.Option<string> = Option.fromNullOr(s);',
+    'export const a: string | undefined = s ?? undefined;',
+    'autoBridge',
+  ),
+  typeCase(
+    '[OP-26] fromNullishOr with no annotation is decided by the type of the call',
+    lines(NULLISH, 'export const a = Option.fromNullishOr(s);'),
+    lines(NULLISH, 'export const a = s ?? undefined;'),
+    'autoBridge',
+  ),
+];
+
+const bridgeTaggedCases: InvalidCase[] = [
+  annotatedCase(
+    '[OP-27] fromNullishOr with a union expected type builds the tagged object with a null test',
+    NULLISH,
+    `export const a: ${UNION_ANNOTATION} = Option.fromNullishOr(s);`,
+    `export const a: ${unionOf('string | undefined')} = s == null ? ${TAGGED_NONE} : ${taggedSome('s')};`,
+    'autoBridge',
+  ),
+  annotatedCase(
+    '[OP-27] fromUndefinedOr with a union expected type tests against undefined',
+    UNDEFINABLE,
+    `export const a: ${UNION_ANNOTATION} = Option.fromUndefinedOr(s);`,
+    `export const a: ${unionOf('string | undefined')} = s === undefined ? ${TAGGED_NONE} : ${taggedSome('s')};`,
+    'autoBridge',
+  ),
+  annotatedCase(
+    '[OP-27] fromNullOr with a union expected type tests against null',
+    NULLABLE_VALUE,
+    `export const a: ${UNION_ANNOTATION} = Option.fromNullOr(s);`,
+    `export const a: ${unionOf('string | undefined')} = s === null ? ${TAGGED_NONE} : ${taggedSome('s')};`,
+    'autoBridge',
+  ),
+  {
+    name: '[OP-27] a tagged bridge whose subject is a call would read the call twice and has no rewrite',
+    code: withHeader(
+      lines(
+        'declare function f(): string | null | undefined;',
+        `export const a: ${UNION_ANNOTATION} = Option.fromNullishOr(f());`,
+      ),
+    ),
+    errors: [report('autoType'), report('fallbackShape')],
+    output: withHeader(
+      lines(
+        'declare function f(): string | null | undefined;',
+        `export const a: ${unionOf('string | undefined')} = Option.fromNullishOr(f());`,
+      ),
+    ),
+    followUp: true,
+  },
+];
+
+const extractPlainCases: InvalidCase[] = [
+  siteCase(
+    '[OP-28] getOrUndefined on a plain option becomes the value',
+    PLAIN,
+    'export const r = Option.getOrUndefined(a);',
+    'export const r = a;',
+    'autoExtract',
+  ),
+  siteCase(
+    '[OP-28] getOrNull on a plain option coalesces to null',
+    PLAIN,
+    'export const r = Option.getOrNull(a);',
+    'export const r = a ?? null;',
+    'autoExtract',
+  ),
+  siteCase(
+    '[OP-28] getOrNull on a nullable option keeps null as the value and coalesces undefined',
+    NULLABLE,
+    'export const r = Option.getOrNull(n);',
+    'export const r = n ?? null;',
+    'autoExtract',
+  ),
+  siteCase(
+    '[OP-28] getOrNull whose subject is a call reads the call once',
+    FIND_PLAIN,
+    'export const r = Option.getOrNull(find());',
+    'export const r = find() ?? null;',
+    'autoExtract',
+  ),
+  siteCase(
+    '[OP-28] getOrUndefined whose subject is a call becomes the call',
+    FIND_PLAIN,
+    'export const r = Option.getOrUndefined(find());',
+    'export const r = find();',
+    'autoExtract',
+  ),
+];
+
+const extractTaggedCases: InvalidCase[] = [
+  siteCase(
+    '[OP-29] getOrUndefined on a union option reads value after a kind test',
+    UNION,
+    'export const r = Option.getOrUndefined(u);',
+    "export const r = u.kind === 'some' ? u.value : undefined;",
+    'autoExtract',
+  ),
+  siteCase(
+    '[OP-29] getOrNull on a union option reads value after a kind test',
+    UNION,
+    'export const r = Option.getOrNull(u);',
+    "export const r = u.kind === 'some' ? u.value : null;",
+    'autoExtract',
+  ),
+  shapeCase(
+    '[OP-29] getOrNull on a union option whose subject is a call has no rewrite',
+    FIND_UNION,
+    'export const r = Option.getOrNull(find());',
+  ),
+  shapeCase(
+    '[OP-29] getOrUndefined on a union option whose subject is a call has no rewrite',
+    FIND_UNION,
+    'export const r = Option.getOrUndefined(find());',
+  ),
+  {
+    name: '[OP-29] a union subject that is assigned again has no rewrite',
+    code: withHeader(
+      lines(
+        'declare function make(): Option.Option<string | undefined>;',
+        'let u = make();',
+        'u = make();',
+        'export const r = Option.getOrNull(u);',
+      ),
+    ),
+    errors: [report('autoType'), report('fallbackShape')],
+    output: withHeader(
+      lines(
+        `declare function make(): ${unionOf('string | undefined')};`,
+        'let u = make();',
+        'u = make();',
+        'export const r = Option.getOrNull(u);',
+      ),
+    ),
+    followUp: true,
+  },
+];
+
+const parentExtractCases: InvalidCase[] = [
+  siteCase(
+    '[OP-30] getOrNull next to a logical or is parenthesised',
+    PLAIN,
+    lines('declare const x: string | null;', 'export const r = x || Option.getOrNull(a);'),
+    lines('declare const x: string | null;', 'export const r = x || (a ?? null);'),
+    'autoExtract',
+  ),
+  siteCase(
+    '[OP-30] getOrNull before an optional chain is parenthesised',
+    PLAIN,
+    'export const r = Option.getOrNull(a)?.length;',
+    'export const r = (a ?? null)?.length;',
+    'autoExtract',
+  ),
+  {
+    name: '[OP-30] getOrNull of a conditional operand parenthesises the operand',
+    code: withHeader(
+      lines(
+        PLAIN[0],
+        'declare const b: Option.Option<string>;',
+        'declare const k: boolean;',
+        'export const r = Option.getOrNull(k ? a : b);',
+      ),
+    ),
+    errors: [report('autoType'), report('autoType'), report('autoExtract')],
+    output: withHeader(
+      lines(
+        PLAIN[1],
+        'declare const b: string | undefined;',
+        'declare const k: boolean;',
+        'export const r = (k ? a : b) ?? null;',
+      ),
+    ),
+  },
+];
+
+const bridgeShapeCases: InvalidCase[] = [
+  noFixCase(
+    '[OP-31] fromNullishOr with no argument has no rewrite',
+    'export const r = Option.fromNullishOr();',
+    ['fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-31] fromNullishOr with two arguments has no rewrite',
+    lines(NULLISH, 'export const r = Option.fromNullishOr(s, s);'),
+    ['fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-31] fromNullishOr with a spread argument has no rewrite',
+    lines('declare const xs: string[];', 'export const r = Option.fromNullishOr(...xs);'),
+    ['fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-31] a bridge used as a value has no rewrite',
+    lines('declare const xs: string[];', 'export const r = xs.map(Option.fromNullOr);'),
+    ['fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-31] fromNullishOr of a null value is an option of never and needs a hand edit',
+    lines('declare const nv: null;', 'export const r = Option.fromNullishOr(nv);'),
+    ['fallbackRepresentation'],
+  ),
+];
+
+const extractShapeCases: InvalidCase[] = [
+  noFixCase(
+    '[OP-31] getOrNull with no argument has no rewrite',
+    'export const r = Option.getOrNull();',
+    ['fallbackShape'],
+  ),
+  shapeCase(
+    '[OP-31] getOrNull with two arguments has no rewrite',
+    PLAIN,
+    'export const r = Option.getOrNull(a, a);',
+  ),
+  noFixCase(
+    '[OP-31] getOrUndefined with a spread argument has no rewrite',
+    lines('declare const xs: unknown[];', 'export const r = Option.getOrUndefined(...xs);'),
+    ['fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-31] an extractor used as a value has no rewrite',
+    lines('declare const xs: unknown[];', 'export const r = xs.map(Option.getOrNull);'),
+    ['fallbackShape'],
+  ),
+];
+
+const bridgeCommentCases: InvalidCase[] = [
+  noFixCase(
+    '[OP-35] a block comment before the operand of a bridge stays and the call has no rewrite',
+    lines(NULLISH, 'export const r = Option.fromNullishOr(/* keep */ s);'),
+    ['fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-35] a block comment after the operand of a bridge stays and the call has no rewrite',
+    lines(NULLISH, 'export const r = Option.fromNullishOr(s /* keep */);'),
+    ['fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-35] a line comment before the operand of a bridge stays and the call has no rewrite',
+    lines(NULLISH, 'export const r = Option.fromNullishOr(// keep', 's);'),
+    ['fallbackShape'],
+  ),
+  noFixCase(
+    '[OP-35] a comment in a tagged bridge stays and the call has no rewrite',
+    lines(NULLISH, 'export const r = Option.fromNullOr(/* keep */ s);'),
+    ['fallbackShape'],
+  ),
+];
+
+const extractCommentCases: InvalidCase[] = [
+  shapeCase(
+    '[OP-35] a comment after the operand of getOrNull stays and the call has no rewrite',
+    PLAIN,
+    'export const r = Option.getOrNull(a /* keep */);',
+  ),
+  shapeCase(
+    '[OP-35] a comment before the operand of getOrUndefined stays and the call has no rewrite',
+    PLAIN,
+    'export const r = Option.getOrUndefined(/* keep */ a);',
+  ),
+  shapeCase(
+    '[OP-35] a comment in a tagged getOrNull stays and the call has no rewrite',
+    UNION,
+    'export const r = Option.getOrNull(/* keep */ u);',
+  ),
+  shapeCase(
+    '[OP-35] a comment inside the callee of getOrNull stays and the call has no rewrite',
+    PLAIN,
+    'export const r = Option./* keep */getOrNull(a);',
+  ),
+  siteCase(
+    '[OP-35] a comment inside the operand of getOrNull is kept in the rewrite',
+    FIND_PLAIN,
+    'export const r = Option.getOrNull(find(/* keep */));',
+    'export const r = find(/* keep */) ?? null;',
+    'autoExtract',
+  ),
+  typeCase(
+    '[OP-35] a comment inside the operand of a bridge is kept in the rewrite',
+    lines(
+      'declare function f(): string | null;',
+      'export const r = Option.fromNullishOr(f(/* keep */));',
+    ),
+    lines('declare function f(): string | null;', 'export const r = f(/* keep */) ?? undefined;'),
+    'autoBridge',
+  ),
+];
+
+const typedValid: ValidCase[] = [
+  {
+    name: '[OP-31] [regression] a local Option object with the new member names is left alone',
+    code: lines(
+      'const Option = { getOrNull: (value: string | undefined): string | null => value ?? null };',
+      'export const x = Option.getOrNull(undefined);',
+    ),
+  },
+];
+
 const typedInvalid: InvalidCase[] = [
+  ...bridgePlainCases,
+  ...bridgeTaggedCases,
+  ...extractPlainCases,
+  ...extractTaggedCases,
+  ...parentExtractCases,
+  ...bridgeShapeCases,
+  ...extractShapeCases,
+  ...bridgeCommentCases,
+  ...extractCommentCases,
   ...typeCases,
   ...constructCases,
   ...testCases,
@@ -697,7 +1043,7 @@ const typedInvalid: InvalidCase[] = [
 runRuleCases(
   'migrate-option',
   migrateOptionRule,
-  { valid: [], invalid: typedInvalid },
+  { valid: typedValid, invalid: typedInvalid },
   { hosts: ['eslint'], typed: true },
 );
 
@@ -744,6 +1090,28 @@ const needsTypesCases: InvalidCase[] = [
   {
     name: '[OP-17] without types a namespace import member call needs types',
     code: `${NAMESPACE_HEADER}${lines('declare const a: unknown;', 'export const r = O.getOrElse(a, () => 0);')}`,
+    errors: [report('needsTypes')],
+    output: null,
+  },
+  noFixCase(
+    '[OP-32] without types getOrNull needs types',
+    lines('declare const a: unknown;', 'export const r = Option.getOrNull(a);'),
+    ['needsTypes'],
+  ),
+  noFixCase(
+    '[OP-32] without types fromNullishOr needs types',
+    lines('declare const a: unknown;', 'export const r = Option.fromNullishOr(a);'),
+    ['needsTypes'],
+  ),
+  {
+    name: '[OP-32] without types a namespace import getOrNull needs types',
+    code: `${NAMESPACE_HEADER}${lines('declare const a: unknown;', 'export const r = O.getOrNull(a);')}`,
+    errors: [report('needsTypes')],
+    output: null,
+  },
+  {
+    name: '[OP-32] without types a namespace import fromNullishOr needs types',
+    code: `${NAMESPACE_HEADER}${lines('declare const a: unknown;', 'export const r = O.fromNullishOr(a);')}`,
     errors: [report('needsTypes')],
     output: null,
   },
@@ -839,9 +1207,22 @@ const importCases: InvalidCase[] = [
   },
 ];
 
+const COVERED_MEMBERS: readonly string[] = [
+  'fromNullishOr',
+  'fromUndefinedOr',
+  'fromNullOr',
+  'getOrUndefined',
+  'getOrNull',
+];
+
+const coveredMemberCases: ValidCase[] = COVERED_MEMBERS.map((member) => ({
+  name: `[OP-33] an Option import read by ${member} reports no member with no row`,
+  code: lines("import { Option } from 'effect';", `export const r = Option.${member}(a);`),
+}));
+
 runRuleCases(
   'migrate-imports',
   migrateImportsRule,
-  { valid: [], invalid: importCases },
+  { valid: coveredMemberCases, invalid: importCases },
   { hosts: ['eslint', 'oxlint'] },
 );
