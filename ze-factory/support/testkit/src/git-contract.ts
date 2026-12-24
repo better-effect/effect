@@ -26,6 +26,7 @@ export interface GitContractCase {
 
 export const FAILED = 'failed';
 const UNKNOWN_SHA = 'dddddddddddddddddddddddddddddddddddddddd';
+export const OWN_BLOB = '4414025192f28e1f710bf02cf3c55a0cf05b3f2a';
 const OWN_FILE = 'own.txt';
 const MAIN_FILE = 'main.txt';
 
@@ -74,6 +75,20 @@ function revCases(): readonly GitContractCase[] {
           [await settled(git.revParse('no-such-branch')), await settled(git.revParse(UNKNOWN_SHA))],
           [{ ok: null }, { ok: null }],
         ),
+    },
+    {
+      id: 'GCT-17',
+      title: 'revParse gives the object of a path at a commit, which is no commit itself',
+      kind: 'valid',
+      run: async ({ git, world }) =>
+        outcome(await settled(git.revParse(`${world.merge}:${OWN_FILE}`)), { ok: OWN_BLOB }),
+    },
+    {
+      id: 'GCT-18',
+      title: 'revParse gives nothing for a path that the commit does not hold',
+      kind: 'invalid',
+      run: async ({ git, world }) =>
+        outcome(await settled(git.revParse(`${world.merge}:no-such-folder`)), { ok: null }),
     },
   ];
 }

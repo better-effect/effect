@@ -146,7 +146,7 @@ export function gitPort(input: GitInput): GitPort {
   const revParse: GitPort['revParse'] = (ref, cwd) =>
     map(
       optional({
-        args: ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`],
+        args: ['rev-parse', '--verify', '--quiet', ref.includes(':') ? ref : `${ref}^{commit}`],
         cwd: cwd ?? mainClone,
       }),
       (sha) => (sha === undefined ? undefined : trimmed(sha)),
