@@ -227,6 +227,7 @@ export interface FinishFlags {
 }
 export interface RunRecord {
   readonly orderDigest?: string;
+  readonly plainOrderDigest?: string;
   readonly proposal?: {
     readonly head: string;
     readonly base: string;

@@ -20,10 +20,6 @@ import {
 } from './proposal-common.ts';
 import type { Change } from './proposal-common.ts';
 
-export function orderDigest(order: WorkOrder): string {
-  return createHash('sha256').update(JSON.stringify(order)).digest('hex');
-}
-
 function partProblem(part: string, seen: Set<string>): string | undefined {
   const lines = part.split('\n');
   const file = /^a\/([a-zA-Z0-9_@./+[\]()-]+) b\/\1$/u.exec(lines.shift() ?? '')?.[1];

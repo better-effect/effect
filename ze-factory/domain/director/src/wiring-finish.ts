@@ -17,6 +17,7 @@ import type { AttemptLedger } from '@better-effect/zf-ports';
 import type { FinishDeps, UsageInput } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { WiringContext } from './loop-context.ts';
+import { orderChanged } from './order-seal.ts';
 import { tableOf } from '@better-effect/zf-effects';
 import { writeRoundFollowUp, parseWorkOrder, RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
@@ -68,7 +69,8 @@ export function orderOfRun(
       runFilesFor(c).readSafe(`${run.runDir}/${RUN_FILES.order}`, RUNNER_FILE_MAX),
     );
     const order = read.kind === 'text' ? parseWorkOrder(read.text) : undefined;
-    return order === undefined ? undefined : pinnedOrder(order, run);
+    if (order === undefined || orderChanged(run, order)) return undefined;
+    return pinnedOrder(order, run);
   });
 }
 

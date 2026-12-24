@@ -1,4 +1,4 @@
-import { orderDigest } from './proposal.ts';
+import { orderSealOf } from './order-seal.ts';
 import { all } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -308,7 +308,7 @@ function ordered(
             : {
                 ...ordering(record.run, result.stageSince, result.order.round),
                 entry: result.order.entry.path,
-                ...(result.order.workflow ? { orderDigest: orderDigest(result.order) } : {}),
+                ...orderSealOf(result.order),
                 step: result.step,
                 targetBranch: result.targetBranch,
               },
