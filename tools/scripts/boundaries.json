@@ -15,6 +15,114 @@
       "allowProjects": ["test"]
     },
     { "sourceTag": "scope:tooling", "denyTags": ["type:kit"] },
-    { "sourceTag": "scope:lib", "denyTags": ["scope:tooling", "scope:app"] }
+    { "sourceTag": "scope:lib", "denyTags": ["scope:tooling", "scope:app"] },
+    {
+      "sourceTag": "zf:support",
+      "allowTags": ["type:kernel", "type:core", "type:package", "zf:support"],
+      "allowProjects": ["tools-io"]
+    },
+    {
+      "sourceTag": "zf:model",
+      "allowTags": ["type:kernel", "type:core", "type:package", "zf:support", "zf:model"],
+      "allowProjects": ["tools-io"]
+    },
+    {
+      "sourceTag": "zf:contract",
+      "allowTags": [
+        "type:kernel",
+        "type:core",
+        "type:package",
+        "zf:support",
+        "zf:model",
+        "zf:contract",
+        "zf:testkit"
+      ],
+      "allowProjects": ["tools-io"]
+    },
+    {
+      "sourceTag": "zf:harness",
+      "allowTags": [
+        "type:kernel",
+        "type:core",
+        "type:package",
+        "zf:support",
+        "zf:model",
+        "zf:contract",
+        "zf:testkit"
+      ],
+      "allowProjects": ["tools-io"]
+    },
+    {
+      "sourceTag": "zf:adapter",
+      "allowTags": [
+        "type:kernel",
+        "type:core",
+        "type:package",
+        "zf:support",
+        "zf:model",
+        "zf:contract",
+        "zf:testkit"
+      ],
+      "allowProjects": ["tools-io"]
+    },
+    {
+      "sourceTag": "zf:domain",
+      "allowTags": [
+        "type:kernel",
+        "type:core",
+        "type:package",
+        "zf:support",
+        "zf:model",
+        "zf:contract",
+        "zf:domain",
+        "zf:testkit"
+      ],
+      "allowProjects": ["tools-io"]
+    },
+    {
+      "sourceTag": "zf:director",
+      "allowTags": [
+        "type:kernel",
+        "type:core",
+        "type:package",
+        "zf:support",
+        "zf:model",
+        "zf:contract",
+        "zf:domain",
+        "zf:testkit"
+      ],
+      "allowProjects": ["tools-io"]
+    },
+    {
+      "sourceTag": "zf:testkit",
+      "allowTags": [
+        "type:kernel",
+        "type:core",
+        "type:package",
+        "zf:support",
+        "zf:model",
+        "zf:contract",
+        "zf:domain"
+      ],
+      "allowProjects": ["tools-io"]
+    },
+    {
+      "sourceTag": "zf:app",
+      "allowTags": [
+        "type:kernel",
+        "type:core",
+        "type:package",
+        "zf:support",
+        "zf:model",
+        "zf:contract",
+        "zf:harness",
+        "zf:adapter",
+        "zf:domain",
+        "zf:director",
+        "zf:testkit",
+        "zf:app"
+      ],
+      "allowProjects": ["tools-io"]
+    }
   ]
 }

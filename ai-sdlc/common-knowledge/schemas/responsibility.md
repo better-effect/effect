@@ -30,16 +30,16 @@
 - Default: the inputs of its state in `ai-sdlc/common-knowledge/tracker/inputs-before-execution.md`, and the results of the earlier files on its path.
 - An item names one artifact and its authority, as `ai-sdlc/common-knowledge/tracker/authorities.md` gives it.
 - Read each input before the first step. An input is missing when a read that succeeded does not show it. A read that fails is a failed read of its class, not a missing input.
-- A missing input that the `inputs` field names stops the file before its first step. Write the trace line `stop in <file>: input missing: <input>`. Then take the first line of the hand-off list of a stopped item in `inputs-before-execution.md` that names this input. When only its last line fits, release with the reason `blocked`.
+- A missing input that the `inputs` field names stops the file before its first step. Write the trace line `stop in <file>: input missing: <input>`. Then take the first line of the hand-off list of a stopped item in `inputs-before-execution.md` that names this input. When only its last line fits, release with the reason `blocked`, and record it with the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>.
 - A path is complete when each input of each file on it is an output of an earlier file on the flow of the item.
 - An input that a file of the process writes counts only when an earlier file on the flow of the item names it in `outputs`. The flow is the same run, or an earlier state that hands the item off by a row of the transition table. The event of that row counts as an output. An unmigrated file gives the outputs of its row.
 - Only a fact that no process file writes comes from a plain read, for example an answer of a person or main.
 
 ## changes: the permitted changes
 
-- Default: none. The file only reads. It still posts the claim, beat, released and trace markers of its own run, and the report that its task names. A report changes no state of an item.
-- An item starts with the kind of the change, then its scope: `artifact`, `commit`, `push`, `merge`, `pull-request`, `pr-body-line`, `marker`, `verdict`, `label`, `dependency`, `comment`, `issue`, `close` or `run-stop`. `none` states the default.
-- `run-stop` stops the run of a slot. No change kind starts, wakes or messages a session.
+- Default: none. The file only reads. The runner posts the claim, beat, released and trace markers of a worker run, and a single-job pass posts the report that its task names. A report changes no state of an item.
+- In a worker run, each change of this field is an effect of the result file: `ai-sdlc/common-knowledge/team-tools/work-order.md`.
+- An item starts with the kind of the change, then its scope: `artifact`, `commit`, `push`, `merge`, `pull-request`, `pr-body-line`, `marker`, `verdict`, `label`, `dependency`, `comment`, `issue` or `close`. `none` states the default. No change kind starts, wakes, messages or stops a session.
 - Local work in a scratch worktree, and a run of a check, are no change. A file on the work branch that a later push carries is an `artifact`.
 - A step may make only a change that this field names. `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md` sets what the role may do at all. This field narrows it and never widens it.
 - A step that makes a change that the field does not name is a denied operation. The run writes a `stop` line and does not make the change. Sample: a file with a contract section but no `changes` field has a step that merges main into a branch. The merge is denied, also for an observer, whose role may update a branch. The same file may still read the item and post its report.
@@ -63,7 +63,7 @@
 - Default: each failed call takes the recovery of its class in `ai-sdlc/common-knowledge/failures/failure-classes.md`. A failed check of a step stops the steps. A missing input is handled as the field `inputs` says.
 - An item names one failure and its outcome, for example the marker that the run does not post. It adds to the default, and it never replaces a recovery of a class.
 - A failure stops the steps. Post no output of a later step. A ready marker or a verdict comes only when each step before it succeeded. The outcome is never `handed-off` or `completed` after a failure.
-- A failure that no item and no class covers is a missing failure branch. Write the trace line `stop in <file>: no failure branch: <class or check>`. Post no output. The outcome is `blocked`.
+- A failure that no item and no class covers is a missing failure branch. Write the trace line `stop in <file>: no failure branch: <class or check>`. Post no output of a step. Add the effect `comment` with the marker <fact>tracker.markers:question</fact> that names the missing branch, and the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>. The outcome is `blocked`.
 
 ## retry: the retry safety
 
@@ -85,4 +85,4 @@
 - Default: none. A rule or a tool does each step with no model call: a count, a compare, a read, a run of a check.
 - An item starts with `model` or `person`, then names the step. `none` states the default in plain sight.
 - `model`: a semantic judgment, for example whether the tests cover a criterion.
-- `person`: each kind of decision in `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`. Such a step is never `model`, also when two models agree. Sample: a new public name is a reserved decision. A line that marks it `model` is a defect.
+- `person`: each kind of decision in `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`. Such a step is never `model`, also when two models agree. Sample: a license choice is a reserved decision. A line that marks it `model` is a defect.

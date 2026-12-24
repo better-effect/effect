@@ -10,8 +10,7 @@
 
 - changes:
   - commit: the failing case, then the fix of the test, on the work branch.
-  - pr-body-line: one line for each gate in the gate results.
-- retry: read-back: the branch log before a second commit, and the PR body before a second line.
+- retry: read-back: the branch log before a second commit.
 - judgment: model: whether the new case shows the bug of the plan.
 
 </contract>
@@ -22,7 +21,7 @@
 - Second commit: fix the test. Every case passes.
 - When the plan says that the bug cannot be reproduced: make one commit.
 - In the hand-off, name both commits.
-- At the last commit every case passes, so the gates are the GREEN gates: run the local preflight of `ai-sdlc/common-knowledge/gates/gates.md` on that commit, and the checks of `ai-sdlc/responsibilities/red/prove-the-tests-fail.md`. Write one line for each gate in the gate results of the PR body. One test run of the project is not the gate results.
+- At the last commit every case passes. No case fails at the head, so leave `expectedRedFailures` unset: the runner runs the gates with no expected failure.
 
 </do>
 

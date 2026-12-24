@@ -1,0 +1,222 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { DEFAULT_TUNING } from '@better-effect/zf-model';
+import type { DirectorConfig } from '@better-effect/zf-model';
+import { sampleConfig } from '@better-effect/zf-testkit';
+import { decodeConfig } from '../src/cli-config.ts';
+
+const TUNING_KEYS = Object.keys(DEFAULT_TUNING);
+
+function invalidText(keys: string): string {
+  return `the config file has no valid ${keys}`;
+}
+
+function tuningOf(config: DirectorConfig): Record<string, unknown> {
+  return Object.fromEntries(TUNING_KEYS.map((key) => [key, Reflect.get(config, key)]));
+}
+
+function problemOf(patch: Record<string, unknown>): string | undefined {
+  const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
+  return found.kind === 'failure' ? found.error.message : undefined;
+}
+
+function withoutTuning(): string {
+  return JSON.stringify(
+    Object.fromEntries(
+      Object.entries(sampleConfig()).filter(([key]) => !TUNING_KEYS.includes(key)),
+    ),
+  );
+}
+
+describe('config tuning keys: unit tests generated from this BDD description: Given the text of a config file with none of the tuning keys, When the start decodes the config, Then every tuning field holds the default of today, and the two keys of the submit check of a send take a whole number from 1 up with no ceiling (AD-CFT-15)', () => {
+  it('[AD-CFT-01] a config with no tuning key decodes to the default tuning and the other fields stay as written (valid)', () => {
+    expect(TUNING_KEYS).toContain('breakers');
+    const found = decodeConfig(withoutTuning());
+    expect(found.kind).toBe('ok');
+    if (found.kind !== 'ok') return;
+    const tuning = Object.fromEntries(
+      TUNING_KEYS.map((key) => [key, Reflect.get(found.value, key)]),
+    );
+    expect(tuning).toStrictEqual(DEFAULT_TUNING);
+    expect(found.value).toStrictEqual(sampleConfig());
+  });
+
+  it('[AD-CFT-02] a config with every tuning key given decodes each value as written (valid)', () => {
+    const given = {
+      breakers: {
+        environmentFailures: { count: 7, windowMinutes: 40, scaleWithWorkers: true },
+        gateFaultsInRow: 3,
+        coreDownSeconds: 90,
+        holdBaseSeconds: 30,
+        holdMaxMinutes: 20,
+        vendorBaseMinutes: 10,
+        vendorMaxMinutes: 100,
+        slotParkBaseMinutes: 5,
+        slotParkMaxHours: 3,
+        jobParkBaseMinutes: 45,
+        holdEscalateHours: 6,
+        probeQuietMinutes: 20,
+      },
+      retention: {
+        runFolderDays: 10,
+        failedRunFolderDays: 20,
+        scratchKeepDays: 3,
+        eventsRotateMb: 20,
+        eventsKeep: 4,
+      },
+      disk: { minFreeGb: 30 },
+      git: { callSeconds: 30, fetchSeconds: 90, pushMinutes: 20 },
+      gates: { preflight: { limitMinutes: 100, hangMinutes: 10 }, lint: { limitMinutes: 15 } },
+      sessions: {
+        notReadySeconds: 200,
+        startSeconds: 100,
+        startTries: 3,
+        endRounds: 4,
+        submitTries: 9,
+        submitWaitSeconds: 600,
+      },
+      tracker: { callSeconds: 45 },
+      measureMinutes: 7,
+      base: { follow: false, maxLagHours: 6, installOnMove: false },
+    };
+    const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...given }));
+    expect(found.kind).toBe('ok');
+    if (found.kind !== 'ok') return;
+    expect(tuningOf(found.value)).toStrictEqual({
+      ...given,
+      gates: {
+        preflight: { limitMinutes: 100, hangMinutes: 10 },
+        lint: { limitMinutes: 15, hangMinutes: 5 },
+      },
+    });
+  });
+
+  it('[AD-CFT-03] the real config file decodes with no problem and differs from the defaults only in the preflight hang time and the bound of the self update drain (valid)', () => {
+    const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
+    const found = decodeConfig(readFileSync(file, 'utf8'));
+    expect(found.kind).toBe('ok');
+    if (found.kind !== 'ok') return;
+    expect(tuningOf(found.value)).toStrictEqual({
+      ...DEFAULT_TUNING,
+      gates: { preflight: { limitMinutes: 120, hangMinutes: 15 } },
+      base: { ...DEFAULT_TUNING.base, selfUpdateDrainMinutes: 30 },
+    });
+  });
+
+  it('[AD-CFT-04] maxWorkers is no tuning key: a config that still holds it decodes, whatever its value, and the config has no such field (valid)', () => {
+    expect(TUNING_KEYS).not.toContain('maxWorkers');
+    expect(problemOf({ maxWorkers: 0 })).toBeUndefined();
+    expect(problemOf({ maxWorkers: 500 })).toBeUndefined();
+    expect(problemOf({ maxWorkers: '9' })).toBeUndefined();
+    const found = decodeConfig(JSON.stringify({ ...sampleConfig(), maxWorkers: 9 }));
+    expect(found.kind === 'ok' ? Object.keys(found.value) : []).not.toContain('maxWorkers');
+  });
+
+  it('[AD-CFT-05] breakers that is not a record is refused by name (invalid)', () => {
+    expect(problemOf({ breakers: 5 })).toBe(invalidText('breakers'));
+    expect(problemOf({ breakers: [1] })).toBe(invalidText('breakers'));
+    expect(problemOf({ retention: null })).toBe(invalidText('retention'));
+  });
+
+  it('[AD-CFT-06] a wrong breaker value names its dotted key, also in the nested record (invalid)', () => {
+    expect(problemOf({ breakers: { holdBaseSeconds: 'x' } })).toBe(
+      invalidText('breakers.holdBaseSeconds'),
+    );
+    expect(problemOf({ breakers: { environmentFailures: { count: 0 } } })).toBe(
+      invalidText('breakers.environmentFailures.count'),
+    );
+    expect(problemOf({ breakers: { environmentFailures: 3 } })).toBe(
+      invalidText('breakers.environmentFailures'),
+    );
+    expect(problemOf({ breakers: { environmentFailures: { scaleWithWorkers: 'yes' } } })).toBe(
+      invalidText('breakers.environmentFailures.scaleWithWorkers'),
+    );
+  });
+
+  it('[AD-CFT-07] a gate time that is not a number is refused by the gate name (invalid)', () => {
+    expect(problemOf({ gates: { preflight: { limitMinutes: 'x' } } })).toBe(
+      invalidText('gates.preflight.limitMinutes'),
+    );
+    expect(problemOf({ gates: { preflight: 5 } })).toBe(invalidText('gates.preflight'));
+    expect(problemOf({ gates: 'x' })).toBe(invalidText('gates'));
+  });
+
+  it('[AD-CFT-08] a gate with a name that no code knows is accepted and gets the default times for a missing key (valid)', () => {
+    const found = decodeConfig(
+      JSON.stringify({ ...sampleConfig(), gates: { 'my gate': { hangMinutes: 2 } } }),
+    );
+    expect(found.kind === 'ok' ? found.value.gates : undefined).toStrictEqual({
+      'my gate': { limitMinutes: 120, hangMinutes: 2 },
+    });
+  });
+
+  it('[AD-CFT-09] negative and fractional values are refused, and a value above the old ceilings passes (exceptional)', () => {
+    expect(problemOf({ disk: { minFreeGb: -1 } })).toBe(invalidText('disk.minFreeGb'));
+    expect(problemOf({ git: { callSeconds: 1.5 } })).toBe(invalidText('git.callSeconds'));
+    expect(problemOf({ measureMinutes: 10_081 })).toBeUndefined();
+    expect(problemOf({ retention: { runFolderDays: 3651 } })).toBeUndefined();
+    expect(problemOf({ base: { maxLagHours: 721 } })).toBeUndefined();
+    expect(problemOf({ disk: { minFreeGb: 10_001 }, measureMinutes: 99_999_999 })).toBeUndefined();
+  });
+
+  it('[AD-CFT-10] eventsKeep 51 and 5000 pass and 0 is refused (invalid)', () => {
+    expect(problemOf({ retention: { eventsKeep: 51 } })).toBeUndefined();
+    expect(problemOf({ retention: { eventsKeep: 5000 } })).toBeUndefined();
+    expect(problemOf({ retention: { eventsKeep: 0 } })).toBe(invalidText('retention.eventsKeep'));
+  });
+
+  it('[AD-CFT-11] base.follow and base.installOnMove take a boolean only (invalid)', () => {
+    expect(problemOf({ base: { follow: 'yes' } })).toBe(invalidText('base.follow'));
+    expect(problemOf({ base: { installOnMove: 1 } })).toBe(invalidText('base.installOnMove'));
+    expect(problemOf({ base: { follow: false } })).toBeUndefined();
+  });
+
+  it('[AD-CFT-14] base.selfUpdateDrainMinutes is absent by default, takes any whole number from 1 up with no ceiling, and refuses 0, a fraction and a text (valid, invalid, exceptional)', () => {
+    const baseOf = (value: unknown): unknown => {
+      const found = decodeConfig(
+        JSON.stringify({ ...sampleConfig(), base: { selfUpdateDrainMinutes: value } }),
+      );
+      return found.kind === 'ok' ? found.value.base.selfUpdateDrainMinutes : 'refused';
+    };
+    const plain = decodeConfig(JSON.stringify(sampleConfig()));
+    expect(plain.kind === 'ok' && plain.value.base.selfUpdateDrainMinutes).toBeUndefined();
+    expect(baseOf(30)).toBe(30);
+    expect(baseOf(10_000_000)).toBe(10_000_000);
+    expect(baseOf(0)).toBe('refused');
+    expect(baseOf(1.5)).toBe('refused');
+    expect(baseOf('30')).toBe('refused');
+    expect(problemOf({ base: { selfUpdateDrainMinutes: 0 } })).toBe(
+      invalidText('base.selfUpdateDrainMinutes'),
+    );
+  });
+
+  it('[AD-CFT-15] sessions.submitTries and sessions.submitWaitSeconds default to 2 and 10, take any whole number from 1 up with no ceiling, and refuse 0, a fraction and a text (valid, invalid, exceptional)', () => {
+    const plain = decodeConfig(JSON.stringify(sampleConfig()));
+    expect(plain.kind === 'ok' && plain.value.sessions.submitTries).toBe(2);
+    expect(plain.kind === 'ok' && plain.value.sessions.submitWaitSeconds).toBe(10);
+    expect(
+      problemOf({ sessions: { submitTries: 50_000, submitWaitSeconds: 86_400 } }),
+    ).toBeUndefined();
+    expect(problemOf({ sessions: { submitTries: 0 } })).toBe(invalidText('sessions.submitTries'));
+    expect(problemOf({ sessions: { submitWaitSeconds: 2.5 } })).toBe(
+      invalidText('sessions.submitWaitSeconds'),
+    );
+    expect(problemOf({ sessions: { submitTries: '2' } })).toBe(invalidText('sessions.submitTries'));
+  });
+
+  it('[AD-CFT-12] several wrong keys are all named in the order of the file (exceptional)', () => {
+    expect(problemOf({ measureMinutes: 0, tracker: { callSeconds: 0 }, disk: [] })).toBe(
+      invalidText('disk, tracker.callSeconds, measureMinutes'),
+    );
+  });
+
+  it('[AD-CFT-13] a section with only some keys keeps the default for each missing key (valid)', () => {
+    const found = decodeConfig(
+      JSON.stringify({ ...sampleConfig(), sessions: { startTries: 5 }, git: {} }),
+    );
+    const config = found.kind === 'ok' ? found.value : undefined;
+    expect(config?.sessions).toStrictEqual({ ...DEFAULT_TUNING.sessions, startTries: 5 });
+    expect(config?.git).toStrictEqual(DEFAULT_TUNING.git);
+  });
+});

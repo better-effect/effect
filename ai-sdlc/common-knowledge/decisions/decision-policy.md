@@ -8,25 +8,26 @@ These rules say which decisions models may take, how a picker sees the options, 
 - A decision is reversible when all of these hold:
   - Its effect stays inside this repository: the code, the tests, the docs and the branches that no release holds.
   - One later PR can undo it. That PR needs no change outside the repository, and it loses no data.
-  - It changes no public API: no export of a package, no public name, no command or flag of a tool that users run, and no format that a user reads or writes.
+  - It changes no public API that a published version holds: no export of a package, no public name, no command or flag of a tool that users run, and no format that a user reads or writes.
   - The body names the rollback path: the change that one later PR makes to undo it.
-- A decision is irreversible when one later PR cannot undo its effect. These actions are irreversible: publish or release a version, change a public API, rewrite the history of a shared branch, delete data, a branch or an issue, change a setting or a secret of the repository, spend money, and send a message outside the repository.
+- A decision is irreversible when one later PR cannot undo its effect. These actions are irreversible: publish or release a version, change a public API that a published version holds, rewrite the history of a shared branch, delete data, a branch or an issue, change a setting or a secret of the repository, spend money, and send a message outside the repository.
 - A decision is unknown when no line of the body gives its class, or when its rollback path is missing, is `none` or `unknown`, or cannot be followed. An unknown class counts as irreversible.
-- These rules hold for a decision issue filed after this rule merged, and for a pick posted after it. An older body with no class line keeps its earlier route: each check of the class reads it as reversible. The list of what models never decide still applies to its question. The sweep posts one owner question for each such issue, in the question format, that asks for the two lines.
+- These rules hold for a decision issue filed after this rule merged, and for a pick posted after it. An older body with no class line keeps its earlier route: each check of the class reads it as reversible. The list of what models never decide still applies to its question.
 - The body of a decision issue holds two lines: `Reversibility: <reversible|irreversible|unknown>` and `Rollback: <the change that one later PR makes, or none>`.
 - The asker sets the class. Each picker checks it before its pick. When one condition of reversible does not hold, the class is irreversible, also when the line says reversible.
-- Only a reversible decision goes to a vote of models. An irreversible or unknown decision is on the list of what models never decide. A person decides it.
+- Each decision goes to a vote of models, also when its class is irreversible or unknown. Only the list of what models never decide sends a decision to a person. The class orders the review of the owner: irreversible and unknown first.
+- A change of a public API that no published version holds is reversible. The repository stays at version 0.1.0 until a release.
 - Sample of a reversible choice: the decision asks whether a private helper of the kernel caches in a `Map` or in a `WeakMap`. No package exports the helper. The body says `Reversibility: reversible` and `Rollback: one PR puts the Map back`. Each condition holds. The decision goes to the vote.
-- Sample of a decision for a person: the decision asks whether to rename an export of a package. That is a change of a public API. The class is irreversible, whatever the line says. The picker posts no pick and sends the decision to a person. A body with `Rollback: unknown` goes to a person too.
+- Sample of a decision for a person: the decision asks which license the repository uses. That is the line `license-or-legal` of the list of what models never decide. The picker posts no pick and sends the decision to a person. A body with `Rollback: unknown` goes to the vote.
 
 ## A person approves each irreversible action
 
 - An irreversible action is an action of the list in the section above that a decision issue chooses. The claim refs, the work branches, and the PRs that pass review and the merge queue follow their own rows.
-- No count of model picks releases an irreversible action. Two picks that agree do not apply an irreversible decision. The worker that resolves the decision checks the class again. When the class is not reversible, it posts no agreement and sends the decision to a person.
+- No count of model picks releases an irreversible action. Two picks that agree do not apply an irreversible decision. The worker that resolves the decision checks the list of what models never decide again. When the list holds the question, it posts no agreement and sends the decision to a person.
 - A valid approval comes from a person. The agent posts it as the <fact>tracker.markers:answer</fact> marker. Its decision part names one revision: `revision=<full commit sha>`.
 - The approval releases only that revision. Run the action on that commit only. When the head is another commit, for example after one more commit, the approval does not hold: ask the person again.
 - A pick, an agreement marker, a marker that a model wrote for itself and an approval that names no revision release nothing.
-- Sample: two picks agree to publish a version. The worker that resolves finds the class irreversible. It posts no agreement and sends the decision to a person. The person approves with `revision=` and the sha of commit A. The release runs from commit A. A new commit B on the branch needs a new approval.
+- Sample: two picks agree to publish a version. The worker that resolves finds the line `outside-the-repo`. It posts no agreement and sends the decision to a person. The person approves with `revision=` and the sha of commit A. The release runs from commit A. A new commit B on the branch needs a new approval.
 
 ## The options of a decision
 
@@ -34,10 +35,11 @@ These rules say which decisions models may take, how a picker sees the options, 
 - Each option line of the body starts with its id in backticks: ``- `<id>`: <the option>``.
 - The ids never change after the first pick. No agent renames, reorders or removes an option after that.
 - An older body numbers or letters its options. There, the number or letter is the id: `1` or `A` is the first option of the list as it stands, `2` or `B` the second.
-- The body states each option in neutral words. It holds no rank, no word such as "recommended", "preferred" or "default", no mark that makes one option stand out, and no sentence that says which option the asker wants. The order of the list is no rank.
+- The option lines state each option in neutral words. They hold no rank, no word such as "recommended", "preferred" or "default", and no mark that makes one option stand out. The order of the list is no rank. The line `Asker-prefers:` is the only place for a preference.
 - The body keeps the evidence of each option: the facts, files and tests that bear on it, pinned as the section on evidence says. A picker can read all of it.
-- A picker that finds a preference mark in the body posts no pick. It edits the body with <action>tracker:edit-issue-body</action>: it removes each preference mark, and it keeps each option, each id and each piece of evidence. It releases the claim with the reason `stopped`. Its trace note says that it removed a preference mark, and it names no option. Its vendor stays unrepresented, so a later run of its vendor picks from the neutral body.
-- Sample: the body says ``- `weak-map` (recommended): …`` and links a benchmark of `weak-map`. The picker of vendor C posts no pick. It removes "(recommended)" and keeps the link. A later run of vendor C sees two neutral options and the benchmark.
+- The asker may name the option it prefers in one line: `Asker-prefers: <id>`, with its reason. A body may hold a preference mark. A preference is one input to each pick. The picker weighs it with the evidence. It does not stop the pick.
+- A decision that the runner made from a question keeps the number or the letter of each option of the question as its id.
+- Sample: the body says `Asker-prefers: weak-map` and links a benchmark of `weak-map` and of `map`. The picker of vendor C weighs the mark with the two benchmarks and picks the option that the evidence supports.
 
 ## The shown order
 
@@ -58,11 +60,11 @@ These rules say which decisions models may take, how a picker sees the options, 
 ## Blind picks
 
 - The section on hidden picks of the decision quorum file says what a picker may read before its post. These lines name each place where a pick could leak.
-- Before the post, no input of the picker holds the option or the reason of a pick of another vendor. The inputs are the prompt, the brief, the body, the labels, the dependency list, the scratchpad file, a summary of the context, the output of each tool, and the checkpoint and trace note of an earlier run of its slot.
+- Before the post, no input of the picker holds the option or the reason of a pick of another vendor. The inputs are the prompt, the work order, the body, the labels, the dependency list, a summary of the context, the output of each tool, and the checkpoint and trace note of an earlier run of its slot.
 - A retry is a new attempt of the same post, or a new run of the same slot. It reads no more than the first attempt could read.
-- The post is done when the post command returns the comment, or when <action>tracker:find-own-pick</action> prints the id of your pick. Only then may the picker read the comments.
-- A failed post unlocks nothing. The class and the budget of the failure are in `ai-sdlc/common-knowledge/failures/failure-classes.md`. For a pick, a verification read never reads the comments. Use <action>tracker:find-own-pick</action>: it prints the id of your own pick, and nothing of any other comment.
-- When the budget is used up, add no label of your vendor and read no comment. Release the claim as the class says. The trace note names the failed post and no option. A later run of your vendor may pick. When the failed post took effect after all, the older pick of your vendor counts and the later one is void, as the quorum file says.
+- The post is done when the runner has done the effect `comment` of your pick. Only then does the runner give the comments to the picker.
+- A failed post unlocks nothing. The class and the budget of the failure are in `ai-sdlc/common-knowledge/failures/failure-classes.md`. For a pick, the runner verifies a post with a read that finds only your own pick, and it reads nothing of any other comment.
+- When the budget is used up, add no label of your vendor and read no comment. The outcome is the one that the class says. The summary names the failed post and no option. A later run of your vendor may pick. When the failed post took effect after all, the older pick of your vendor counts and the later one is void, as the quorum file says.
 - A leak test: a person puts a unique word, the sentinel, into the reason of one pick. Before the post of the next picker, search its inputs, its logs and its retries for the sentinel. A hit is a leak. A picker with a leak posts no pick, as the quorum file says.
 
 ## What a pick holds
@@ -79,7 +81,7 @@ Assumptions:
 - An evidence item is one of these:
   - A file at a commit: `<path>@<sha>`. Check it with <action>vcs:file-at-commit</action>.
   - A test at a commit: `<path>@<sha> test "<name of the test>"`. Check it with <action>vcs:text-at-commit</action> and the name.
-  - An issue of this repository: `#<n>`. Check it with <action>tracker:read-issue-without-comments</action>.
+  - An issue of this repository: `#<n>`. In a worker run, check it with an `issue` request of `needs-input`, or in `inputs/linked-issues.json` when the item names it. In a single-job session, use <action>tracker:read-issue-without-comments</action>.
 - The sha pins the artifact. It is the full sha of 40 characters. A branch name, such as `main`, or a short sha pins nothing. Cite a commit of main: a commit of a PR branch can be gone after the squash merge.
 - A pick counts only when its evidence list holds at least one item and each item passes its check. These picks are void: no evidence list, an empty list, an item with a branch name in place of a sha, and an item whose commit, file, test or issue does not exist.
 - The confidence is the field `confidence=` with one of the values `low`, `medium` and `high`. Any other value makes the pick void.

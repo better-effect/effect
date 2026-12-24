@@ -9,6 +9,8 @@
       "{projectRoot}/**/*",
       "!{projectRoot}/scripts/**/*",
       "sharedGlobals",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/package.json",
       "{workspaceRoot}/nx.json",
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/tsconfig.json",
@@ -31,27 +33,13 @@
       "{workspaceRoot}/.oxfmtrc.json",
       "{workspaceRoot}/.tool-versions"
     ],
-    "toolsRepo": ["toolsRepoConfig", "{workspaceRoot}/packages/**/*"]
+    "toolsRepo": [
+      "toolsRepoConfig",
+      "{workspaceRoot}/packages/**/*",
+      "{workspaceRoot}/ze-factory/**/*"
+    ]
   },
   "targets": {
-    "test-api-map": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
-      "inputs": [
-        "toolsBase",
-        "toolsShared",
-        "toolsRepo",
-        "{projectRoot}/scripts/api-map*.ts",
-        "{projectRoot}/scripts/render-export-*.ts",
-        "{projectRoot}/scripts/export-migration-error.ts",
-        "{projectRoot}/scripts/test/api-map*",
-        "{projectRoot}/scripts/test/__snapshots__/api-map-*"
-      ],
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "rstest run scripts/test/api-map",
-        "cwd": "tools"
-      }
-    },
     "test-api-report": {
       "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "inputs": [
@@ -82,7 +70,7 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/export-*.ts",
-        "{projectRoot}/scripts/api-map*.ts",
+        "{projectRoot}/scripts/package-exports.ts",
         "{projectRoot}/scripts/render-export-*.ts",
         "{projectRoot}/scripts/kit-reexports.ts",
         "{projectRoot}/scripts/runtime-entries.ts",
@@ -130,6 +118,8 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/changed-lint*",
+        "{projectRoot}/scripts/doc-pages-model.ts",
+        "{projectRoot}/scripts/doc-pages-render.ts",
         "{projectRoot}/scripts/pr-size*.ts",
         "{projectRoot}/scripts/sweep-error.ts",
         "{projectRoot}/scripts/test/changed-lint*",
@@ -192,20 +182,18 @@
         "{projectRoot}/scripts/test/pr-size*",
         "{projectRoot}/scripts/test/push-checks-red*",
         "{workspaceRoot}/packages/tools/hooks/src/**/*",
-        "{projectRoot}/scripts/test/otel-report*",
-        "{projectRoot}/scripts/test/worker-report*",
         "{projectRoot}/scripts/test/dependencies-migration*",
         "{projectRoot}/scripts/test/plan-base-check*",
-        "{workspaceRoot}/packages/ai-sdlc/tools/process-docs/src/**/*.ts",
-        "{workspaceRoot}/packages/ai-sdlc/tools/rstest.config.ts",
-        "{workspaceRoot}/packages/ai-sdlc/tools/test/**/*.spec.ts",
-        "{workspaceRoot}/packages/ai-sdlc/tools/*/project.json",
+        "{workspaceRoot}/ze-factory/support/process-docs/src/**/*.ts",
+        "{workspaceRoot}/ze-factory/support/process-docs/rstest.config.ts",
+        "{workspaceRoot}/ze-factory/support/process-docs/test/**/*.spec.ts",
+        "{workspaceRoot}/ze-factory/support/*/project.json",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
         "{projectRoot}/scripts/test/support/pr-size.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check",
+        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/dependencies-migration scripts/test/plan-base-check",
         "cwd": "tools"
       }
     },
@@ -355,7 +343,8 @@
         "{projectRoot}/scripts/render-guide-input.ts",
         "{projectRoot}/scripts/migration-guide-error.ts",
         "{projectRoot}/scripts/doc-pages*.ts",
-        "{projectRoot}/scripts/api-map-workspace.ts",
+        "{projectRoot}/scripts/package-exports.ts",
+        "{projectRoot}/scripts/test/package-exports*",
         "{projectRoot}/scripts/test/doc-pages*",
         "{projectRoot}/scripts/test/docs-samples*",
         "{projectRoot}/scripts/test/migration-guide*",
@@ -372,13 +361,12 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/doc-pages scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/doc-sample scripts/test/editor-tooling",
+        "command": "rstest run scripts/test/doc-pages scripts/test/package-exports scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/doc-sample scripts/test/editor-tooling",
         "cwd": "tools"
       }
     },
     "test": {
       "dependsOn": [
-        "test-api-map",
         "test-api-report",
         "test-exports",
         "test-lint-api",
@@ -406,7 +394,13 @@
     "lint": {
       "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
-      "inputs": ["default", "lintConfig", "^production", "{workspaceRoot}/packages/**/*.ts"],
+      "inputs": [
+        "default",
+        "lintConfig",
+        "^production",
+        "{workspaceRoot}/packages/**/*.ts",
+        "{workspaceRoot}/ze-factory/**/*.ts"
+      ],
       "options": {
         "commands": [
           "oxlint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
@@ -459,9 +453,16 @@
       }
     },
     "clean-room": {
+      "dependsOn": [
+        {
+          "projects": ["kernel", "core"],
+          "target": "build"
+        }
+      ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "nx run tools-clean-room:run"
+        "command": "nx run tools-clean-room:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "jscpd": {
@@ -483,13 +484,6 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node --conditions=@better-effect/source tools/scripts/api-parameter-names.ts"
-      }
-    },
-    "api-map": {
-      "cache": false,
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/api-map.ts"
       }
     },
     "llms": {

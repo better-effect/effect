@@ -1,0 +1,166 @@
+import { run, ok, err } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { MEMORY_BIN, MEMORY_HOME, memorySetup } from '@better-effect/zf-harness-contract/testkit';
+import { OtelReportError } from '@better-effect/zf-harness-contract/otel';
+import type { LogRecord, UsageFiles } from '@better-effect/zf-harness-contract/otel';
+import { grokLogEvent } from '../src/otel/events.ts';
+import { grokTarget, grokTelemetry } from '../src/otel/index.ts';
+import { grokEvents } from '../src/otel/session-events.ts';
+
+const NOW = Date.parse('2026-12-20T10:00:00Z');
+const CONFIG = `${MEMORY_HOME}/.grok/config.toml`;
+const SEED = 'model = "grok-x"\n\n[ui]\ntheme = "dark"\n';
+const OWN = '[telemetry]\ntrace_upload = false\n';
+
+function record(attributes: LogRecord['attributes']): LogRecord {
+  return { service: 'grok-cli', time: NOW, body: '', attributes };
+}
+
+function filesOf(found: 'none' | 'broken'): UsageFiles {
+  return {
+    queryRows: () => ok(undefined),
+    nestedFiles: () =>
+      found === 'none' ? ok([]) : err(new OtelReportError({ message: 'unreadable' })),
+    readLines: () => ok(undefined),
+  };
+}
+
+describe('grok otel: unit tests generated from this BDD description: Given the Grok event mapper, the usage sources and the setup target, When a record, an env or a config file goes in, Then the event, the sources and the printed lines match what the adapter gave before the move, and a config with its own telemetry table or an unreadable store gives a failure line or no event (GKO-01, GKO-02, GKO-03, GKO-04, GKO-05, GKO-06, GKO-07, GKO-08)', () => {
+  it('[GKO-01] the entry names the harness, its vendor, its service and its session key, and has no trace reader (valid)', () => {
+    expect(grokTelemetry.harness).toBe('grok');
+    expect(grokTelemetry.vendor).toBe('xai');
+    expect(grokTelemetry.logs?.ownsService('grok-cli')).toBe(true);
+    expect(grokTelemetry.logs?.ownsService('opencode')).toBe(false);
+    expect(grokTelemetry.provider?.driver).toBe('grok');
+    expect(grokTelemetry.provider?.env['GROK_EXTERNAL_OTEL']).toBe('1');
+    expect(grokTelemetry.modelVendors.map((each) => each.vendor)).toStrictEqual(['xai']);
+    expect(grokTelemetry.services).toStrictEqual(['grok-cli']);
+    expect(grokTelemetry.logs?.sessionKey).toBe('session.id');
+    expect(grokTelemetry.traces).toBeUndefined();
+    expect(grokTarget.displayName).toBe('Grok');
+  });
+
+  it('[GKO-02] a log record gives an other event with the tool name and the duration, and no usage (valid, invalid)', () => {
+    const event = grokLogEvent(record({ tool_name: 'read', duration_ms: 12 }), 'ses-g');
+    expect(event).toMatchObject({
+      key: { harness: 'grok', sessionID: 'ses-g' },
+      kind: 'other',
+      name: 'read',
+      duration: 12,
+    });
+    expect(grokTelemetry.logs?.usage(record({ tool_name: 'read' }))).toBeUndefined();
+  });
+
+  it('[GKO-03] the usage sources come from GROK_SESSIONS or from the home, and an empty or unreadable store gives no event (valid, invalid, exceptional)', async () => {
+    expect(grokTelemetry.sources({}, filesOf('none'))).toHaveLength(0);
+    expect(grokTelemetry.sources({ HOME: '/nowhere' }, filesOf('none'))).toHaveLength(1);
+    expect(grokTelemetry.sources({ GROK_SESSIONS: '/nowhere/s' }, filesOf('none'))).toHaveLength(1);
+    for (const found of ['none', 'broken'] as const) {
+      const [source] = grokTelemetry.sources({ HOME: '/nowhere' }, filesOf(found));
+      expect(source).toBeDefined();
+      if (source !== undefined)
+        expect(await run(source(0))).toStrictEqual({ kind: 'ok', value: [] });
+    }
+  });
+
+  it('[GKO-04] enable then check passes, a second enable writes nothing, and disable gives the seeded file back byte for byte (valid)', async () => {
+    const bed = memorySetup(
+      { [CONFIG]: SEED },
+      { executable: (target) => target === `${MEMORY_BIN}/grok` },
+    );
+    expect((await run(grokTarget.enable(bed.setup))).kind).toBe('ok');
+    expect(bed.files.get(CONFIG)).not.toBe(SEED);
+    bed.lines.length = 0;
+    await run(grokTarget.check(bed.setup));
+    expect(bed.lines).toStrictEqual([`OK   Grok (${CONFIG}, otel block in the config)`]);
+    const enabled = bed.files.get(CONFIG);
+    bed.lines.length = 0;
+    await run(grokTarget.enable(bed.setup));
+    expect(bed.lines).toStrictEqual([]);
+    expect(bed.files.get(CONFIG)).toBe(enabled);
+    await run(grokTarget.disable(bed.setup));
+    expect(bed.files.get(CONFIG)).toBe(SEED);
+  });
+
+  it('[GKO-05] a config with its own telemetry table and no otel keys fails the check and the enable and stays as it was, and a home without Grok prints the SKIP line (invalid, exceptional)', async () => {
+    const bed = memorySetup({ [CONFIG]: OWN });
+    const line = `FAIL Grok (${CONFIG} has its own [telemetry] table: set the otel_* keys by hand)`;
+    await run(grokTarget.check(bed.setup));
+    await run(grokTarget.enable(bed.setup));
+    expect(bed.lines).toStrictEqual([line, line]);
+    expect(bed.files.get(CONFIG)).toBe(OWN);
+    expect(bed.setup.report.failed).toBe(true);
+    const empty = memorySetup({});
+    await run(grokTarget.check(empty.setup));
+    expect(empty.lines).toStrictEqual(['SKIP Grok is not installed']);
+  });
+
+  it('[GKO-06] a recorded turn_completed line gives a model-end event with 14650 in, 10112 cached and 61 out, and the entry reports tokens (valid)', () => {
+    const line = {
+      timestamp: 1_797_225_585,
+      timestamp_us: 1_797_225_585_815_329,
+      params: {
+        sessionId: 's-24',
+        update: {
+          sessionUpdate: 'turn_completed',
+          usage: {
+            inputTokens: 24_762,
+            outputTokens: 61,
+            totalTokens: 24_823,
+            cachedReadTokens: 10_112,
+            cacheCreationTokens: 0,
+          },
+        },
+      },
+    };
+    const ends = grokEvents([line], '').filter((event) => event.kind === 'model-end');
+    expect(ends).toHaveLength(1);
+    expect(ends[0]).toMatchObject({ tokensIn: 14_650, tokensCached: 10_112, tokensOut: 61 });
+    expect(grokTelemetry.tokens).toBe('reported');
+  });
+
+  it('[GKO-07] a usage with no cachedReadTokens gives 0 cached and all input as in, and cached over input gives 0 in (invalid, exceptional)', () => {
+    const turn = (usage: Readonly<Record<string, number>>): readonly unknown[] => [
+      {
+        timestamp_us: 1_797_225_585_815_329,
+        params: { sessionId: 's-1', update: { sessionUpdate: 'turn_completed', usage } },
+      },
+    ];
+    const end = (usage: Readonly<Record<string, number>>) =>
+      grokEvents(turn(usage), '').find((event) => event.kind === 'model-end');
+    expect(end({ inputTokens: 500, outputTokens: 5 })).toMatchObject({
+      tokensIn: 500,
+      tokensCached: 0,
+    });
+    expect(end({ inputTokens: 50, outputTokens: 5, cachedReadTokens: 80 })).toMatchObject({
+      tokensIn: 0,
+      tokensCached: 80,
+    });
+  });
+
+  it('[GKO-08] a usage record with modelCalls gives an event with that count of requests, and a missing, zero, negative or non-numeric count leaves it out (valid, invalid, exceptional)', () => {
+    const end = (usage: Readonly<Record<string, unknown>>) =>
+      grokEvents(
+        [
+          {
+            timestamp_us: 1_797_225_585_815_329,
+            params: {
+              sessionId: 's-1',
+              update: {
+                sessionUpdate: 'turn_completed',
+                usage: { inputTokens: 500, outputTokens: 5, ...usage },
+              },
+            },
+          },
+        ],
+        '',
+      ).find((event) => event.kind === 'model-end');
+    expect(end({ modelCalls: 40 })).toMatchObject({ requests: 40, tokensIn: 500 });
+    expect(end({ modelCalls: 1 })?.requests).toBe(1);
+    for (const modelCalls of [undefined, 0, -2, Number.NaN, '40', null]) {
+      const event = end({ modelCalls });
+      expect(event).toBeDefined();
+      expect(event).not.toHaveProperty('requests');
+    }
+  });
+});

@@ -17,7 +17,7 @@
 ## A second pass writes nothing
 
 - A run that repairs reads each postcondition first, and it skips each one that holds. When all hold, it writes nothing.
-- A later run with an old pick line reads the stage label before its claim. The first pass moved the label, so the line is old: the run takes the next line. It creates no ref and posts no marker.
+- The runner skips the old pick line of a later run: the first pass moved the label. It creates no ref and posts no marker.
 - So the second pass of a missed move makes zero writes, in each stage.
 - Sample: a RED run posts the tests ready marker and releases, and its swap does not land. Pass 1 claims the red line, takes `red-handoff-swap-repair`, swaps the label to red review and releases. Pass 2 comes with the same old red line. The label is red review, so the line is old. Pass 2 writes nothing.
 

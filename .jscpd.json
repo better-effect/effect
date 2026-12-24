@@ -1,5 +1,5 @@
 {
-  "path": ["packages"],
+  "path": ["packages", "ze-factory"],
   "pattern": "*/src/**/*.ts",
   "format": ["typescript"],
   "minTokens": 50,
