@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { attempt, generatorRunsForTasks, generatorRunsOf } from '@better-effect/zf-model';
-import type { GeneratorRun } from '@better-effect/zf-model';
+import type { GeneratorRun, GitError, StateError } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import type { Held } from './finish-common.ts';
@@ -20,7 +20,7 @@ export type Regenerated =
     }
   | { readonly kind: 'failed' };
 
-const FAILED: Regenerated = Object.freeze({ kind: 'failed' });
+const FAILED: { readonly kind: 'failed' } = Object.freeze({ kind: 'failed' });
 
 function generated(
   a: ActInput,
@@ -79,7 +79,12 @@ function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> 
   });
 }
 
-type Settled = 'written' | 'same' | 'failed';
+type Settled =
+  | { readonly kind: 'settled'; readonly written: readonly string[] }
+  | { readonly kind: 'failed' };
+
+const SAME: Settled = Object.freeze({ kind: 'settled', written: Object.freeze([]) });
+const UNTRACKED = '?? ';
 
 interface OneRun {
   readonly path: string;
@@ -88,19 +93,38 @@ interface OneRun {
   readonly ok: boolean;
 }
 
+function isOutput(writes: string, file: string): boolean {
+  return writes.endsWith('/') ? file.startsWith(writes) : file === writes;
+}
+
+function broughtBack(
+  a: ActInput,
+  path: string,
+  changed: readonly string[],
+  status: readonly string[],
+): Op<void, GitError | StateError> {
+  return op<{ errors: GitError | StateError }>('generated-brought-back')(async (inner) => {
+    const { git, files } = a.d;
+    const added = changed.filter((file) => status.includes(`${UNTRACKED}${file}`));
+    const edited = changed.filter((file) => !added.includes(file));
+    if (edited.length > 0) await inner.use(git.restoreUnstaged(path, edited));
+    for (const file of added) await inner.use(files.remove(`${path}/${file}`));
+  });
+}
+
 function settledOutput(a: ActInput, input: OneRun): Op<Settled> {
   return op('generated-output')(async (inner) => {
     const { git } = a.d;
     const { path, writes, before, ok } = input;
     const after = await inner.use(attempt(git.status(path)));
-    if (after.kind !== 'ok') return 'failed';
-    const changed = changedBy(before, after.value, (file) => file === writes);
-    if (changed.length === 0) return 'same';
+    if (after.kind !== 'ok') return FAILED;
+    const changed = changedBy(before, after.value, (file) => isOutput(writes, file));
+    if (changed.length === 0) return SAME;
     const done = await inner.use(
-      attempt(ok ? git.stagePaths(path, changed) : git.restoreUnstaged(path, changed)),
+      attempt(ok ? git.stagePaths(path, changed) : broughtBack(a, path, changed, after.value)),
     );
-    if (done.kind !== 'ok') return 'failed';
-    return ok ? 'written' : 'same';
+    if (done.kind !== 'ok') return FAILED;
+    return ok ? { kind: 'settled', written: changed } : SAME;
   });
 }
 
@@ -135,8 +159,8 @@ export function regenerated(a: ActInput, held: Held, input: GenerateInput): Op<R
       const output = await inner.use(
         settledOutput(a, { path, writes, before: before.value, ok: note === undefined }),
       );
-      if (output === 'failed') return FAILED;
-      if (output === 'written') written.push(writes);
+      if (output.kind === 'failed') return FAILED;
+      written.push(...output.written);
       if (note !== undefined) notes.push(note);
     }
     if (written.length > 0) {

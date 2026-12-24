@@ -88,7 +88,7 @@ function refusedPart(cause: Extract<FollowUpCause, { kind: 'refused' }>): readon
 export const MAX_FINDINGS = 20;
 const PLAN_BASE_GATE = 'plan-base';
 const PLAN_BASE_EXITS =
-  'Your exits: change the plan in the body file and write the result again, or end with `blocked` and a cause that starts with `gate not mine: plan-base:`, with the record of a blocked case.';
+  'To read the changed files, send a `scratch-worktree` request with the base `origin/main`: the director makes a new one when main moved. Your exits: change the plan in the body file and write the result again, or end with `blocked` and a cause that starts with `gate not mine: plan-base:`, with the record of a blocked case.';
 
 function findingPart(found: GateFinding): readonly string[] {
   const logs =
@@ -102,11 +102,14 @@ const REMOTE_GATE = 'remote-moved';
 const REMOTE_EXIT =
   'You may not merge, and a blocked item waits for a person who is not needed here. Your one exit: end with the outcome `failed`, the reason `stopped` and a cause that starts with `environment: remote-moved`. Add no effect. Your commits stay in the worktree.';
 
+const OLD_LINE_EXIT =
+  'A finding on an old line of a file that your change touches is yours, because a touched file passes every rule: fix it in the same change. When that fix needs a file or a change that the plan does not hold, report a plan gap: the comment `plan-gap` and the swap to `plan`, with no `push`.';
+
 export function gateExitsText(gate: string, editing = false): string {
   if (gate === REMOTE_GATE && editing) return REMOTE_EXIT;
   if (gate === PLAN_BASE_GATE) return PLAN_BASE_EXITS;
   if (editing) {
-    return `Your exits: edit the files of the worktree and send \`change\` again, with the head that the director named as \`base\`, or end with \`blocked\` and a cause that starts with \`gate not mine: ${gate}:\`, with the record of a blocked case. A result with no new change gets the same failure back at once, with no gate run.`;
+    return `Your exits: edit the files of the worktree and send \`change\` again, with the head that the director named as \`base\`, or end with \`blocked\` and a cause that starts with \`gate not mine: ${gate}:\`, with the record of a blocked case. A result with no new change gets the same failure back at once, with no gate run. ${OLD_LINE_EXIT}`;
   }
   return `Your exits: change the tree and commit, or end with \`blocked\` and a cause that starts with \`gate not mine: ${gate}:\`, with the record of a blocked case. A result with no new commit gets the same failure back at once, with no gate run.`;
 }

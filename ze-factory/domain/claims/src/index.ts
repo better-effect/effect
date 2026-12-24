@@ -1,6 +1,9 @@
 export { beatInputOf, startBeat } from './beat.ts';
 export type { BeatPorts } from './beat.ts';
-export { PICK_LIMIT, holdOf, orderLines } from './candidate-order.ts';
+export { PICK_LIMIT, holdOf, orderLines, wipOf } from './candidate-order.ts';
+export { flowStateOf, flowWalk, latestFirst, startsPr } from './flow-cap.ts';
+export type { FlowState } from './flow-cap.ts';
+export { flowPage } from './flow-page.ts';
 export { aheadLines } from './ahead-pick.ts';
 export type { AheadLine, AheadPickInput } from './ahead-pick.ts';
 export { probeAllowance, slotHeld } from './candidate-holds.ts';
@@ -9,7 +12,6 @@ export type { CandidateMemory, CandidatePorts } from './candidate-ports.ts';
 export { eligibilityView } from './candidate-snapshot.ts';
 export type { SlotPass } from './slot-pass.ts';
 export { PICK_STATES, statesOf } from './pick-states.ts';
-export { wipOf } from './candidate-walk.ts';
 export { BOARD_LIMIT_MS, claimForFreeSlots } from './candidates.ts';
 export type { BoardRead, BoardSource } from './candidates.ts';
 export {
