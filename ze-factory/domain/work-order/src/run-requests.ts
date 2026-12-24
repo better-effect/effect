@@ -4,7 +4,7 @@ import { attemptGit } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { askedOf, input } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext, RequestRun } from './request-kinds.ts';
-import { forgetPatchedBuild } from './patched-target.ts';
+import { forgetPatchedBuild, giveUpScratch } from './patched-target.ts';
 import { namesOfRound, runTargetProblems, runTestsProblems, targetLogName } from './run-rules.ts';
 import { runTreeOf } from './run-tree.ts';
 import type { RunTree } from './run-tree.ts';
@@ -40,10 +40,20 @@ function headOf(context: RequestContext, tree: string): Op<string> {
   });
 }
 
-function unpatchedTree(context: RequestContext, path: string, patch: string | undefined): Op<void> {
-  return op('run-tree-unpatch')(async (ctx) => {
+function unpatchedTree(
+  context: RequestContext,
+  place: { readonly runDir: string; readonly path: string },
+  request: RunRequest,
+): Op<void, StateError> {
+  const { runDir, path } = place;
+  const { patch } = request;
+  return op<{ errors: StateError }>('run-tree-unpatch')(async (ctx) => {
     if (patch === undefined) return;
-    await ctx.use(attemptGit(context.git.applyPatch(path, patch, true)));
+    const undone = await ctx.use(attemptGit(context.git.applyPatch(path, patch, true, 'nowarn')));
+    if (!undone.ok) await ctx.use(giveUpScratch(context, runDir, path));
+    else if (request.kind === 'run-target') {
+      await ctx.use(forgetPatchedBuild(context, runDir, path));
+    }
   });
 }
 
@@ -142,10 +152,8 @@ export function gatherRun(
         : gatherTarget(context, tree, request, slot),
     );
     if (tree.patched) {
-      await ctx.use(unpatchedTree(context, tree.path, request.patch));
-      if (request.kind === 'run-target') {
-        await ctx.use(forgetPatchedBuild(context, run.order.runDir, tree.path));
-      }
+      const place = { runDir: run.order.runDir, path: tree.path };
+      await ctx.use(unpatchedTree(context, place, request));
     }
     return gathered;
   });

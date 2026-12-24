@@ -33,7 +33,7 @@ const emptyLineAtEnd = (file: string): void => {
   appendFileSync(file, '\n');
 };
 
-describe('git apply in a scratch worktree: unit tests generated from this BDD description: Given a real repository and a patch that git makes from an edit, When the patch adds one empty line at the end of each file, as the text for a changed-lint measurement recommends, Then it applies with nowarn and comes out again (ZGS-01), the default call for a proposal still refuses it and changes nothing (ZGS-02), and nowarn still refuses a patch whose context does not match (ZGS-03)', () => {
+describe('git apply in a scratch worktree: unit tests generated from this BDD description: Given a real repository and a patch that git makes from an edit, When the patch adds one empty line at the end of each file, as the text for a changed-lint measurement recommends, Then it applies with nowarn and comes out again (ZGS-01), the default call for a proposal still refuses it and changes nothing (ZGS-02), nowarn still refuses a patch whose context does not match (ZGS-03), and a patch that removes trailing blanks comes out in reverse only with nowarn (ZGS-04)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -77,6 +77,25 @@ describe('git apply in a scratch worktree: unit tests generated from this BDD de
       });
       const other = patch.replaceAll('one = 1', 'one = 9');
       expect((await run(port.applyPatch(tree, other, false, 'nowarn'))).kind).toBe('failure');
+      expect(sh(lab, tree, 'status', '--porcelain')).toBe('');
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGS-04] the reverse of a patch that removes trailing blanks fails with the check and works with nowarn (exceptional, valid)',
+    async () => {
+      const { tree, port } = build(lab);
+      for (const file of FILES) {
+        writeFileSync(path.join(tree, file), TEXT.replace('two = 2;', 'two = 2;  '));
+      }
+      sh(lab, tree, 'commit', '-q', '-a', '-m', 'blanks');
+      const patch = patchOf(lab, tree, (file) => {
+        writeFileSync(file, TEXT);
+      });
+      expect((await run(port.applyPatch(tree, patch, false, 'nowarn'))).kind).toBe('ok');
+      expect((await run(port.applyPatch(tree, patch, true))).kind).toBe('failure');
+      expect((await run(port.applyPatch(tree, patch, true, 'nowarn'))).kind).toBe('ok');
       expect(sh(lab, tree, 'status', '--porcelain')).toBe('');
     },
     LAB_TEST_MS,

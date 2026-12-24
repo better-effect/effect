@@ -1,7 +1,7 @@
-import { fakeClock, run } from '@better-effect/kernel';
+import { fakeClock, op, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { HOOK_FILE, MODULES_FILE, slotRoomPathOf } from '@better-effect/zf-worktrees';
-import { serialLock } from '@better-effect/zf-model';
+import { GitError, serialLock } from '@better-effect/zf-model';
 import {
   fakeGit,
   fakeTracker,
@@ -22,6 +22,7 @@ import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
 import type { MemoryFolder } from '@better-effect/zf-state/testkit';
 import { forgetPatchedBuild, patchedBuildBase } from '../src/patched-target.ts';
 import { LINT_ASK } from '../src/measure-kit.ts';
+import { listedScratches } from '../src/scratch-request.ts';
 import { answerRequests } from '../src/input-requests.ts';
 import type { Answered, InputRequest, RequestContext, RequestRun } from '../src/input-requests.ts';
 import { roomScratchOf } from '../src/room-scratch.ts';
@@ -120,6 +121,16 @@ async function answer(b: Bed, requests: readonly InputRequest[], rounds = 0): Pr
   return valueOf(await run(answerRequests(b.context, b.runOf(rounds), requests)));
 }
 
+function stuck(b: Bed): Bed {
+  const applyPatch: FakeGit['applyPatch'] = (cwd, patch, reverse, whitespace) =>
+    reverse === true
+      ? op<{ errors: GitError }>('stuck-reverse')(async (ctx) =>
+          Promise.resolve(ctx.fail(new GitError({ message: 'no reverse', args: [], stderr: 'x' }))),
+        )
+      : b.git.applyPatch(cwd, patch, reverse, whitespace);
+  return { ...b, context: { ...b.context, git: { ...b.git, applyPatch } } };
+}
+
 const keys = (b: Bed): string[] => b.exec.calls.map((c) => [c.command, ...c.args].join(' '));
 const text = (b: Bed, name: string): string => b.files.texts.get(`${INPUTS}/${name}`) ?? '';
 const listed = (b: Bed): readonly unknown[] =>
@@ -143,7 +154,7 @@ const cachesOf = (b: Bed, word: string): readonly (string | undefined)[] =>
     .map((call) => call.env?.['NX_CACHE_DIRECTORY']);
 const LOG = targetLogName(1, 1, 'kernel', 'test');
 
-describe('patched target: unit tests generated from this BDD description: Given a plan order whose slot room stands at origin/main, When the model asks for a run-target request with a patch, Then the director runs the target with the patch in a scratch worktree of its own at the sha of origin/main and takes the patch out (PTG-01), lists that worktree as not prepared so the next request installs and builds it again (PTG-02), a request with no patch still runs in the slot room (PTG-03), a patch that does not apply runs nothing and says why (PTG-04), a sha of origin/main that cannot be read is refused (PTG-05), another base stays as it is (PTG-06), a path that the run did not list changes no record (PTG-07), the patch of a measurement goes in with no whitespace check (PTG-08), the patched target writes to an Nx cache of its own in the scratch worktree and not to the cache that the gates read (PTG-09), and a target with no patch and each install keep the shared cache (PTG-10)', () => {
+describe('patched target: unit tests generated from this BDD description: Given a plan order whose slot room stands at origin/main, When the model asks for a run-target request with a patch, Then the director runs the target with the patch in a scratch worktree of its own at the sha of origin/main and takes the patch out (PTG-01), lists that worktree as not prepared so the next request installs and builds it again (PTG-02), a request with no patch still runs in the slot room (PTG-03), a patch that does not apply runs nothing and says why (PTG-04), a sha of origin/main that cannot be read is refused (PTG-05), another base stays as it is (PTG-06), a path that the run did not list changes no record (PTG-07), the patch of a measurement goes in with no whitespace check (PTG-08), the patched target writes to an Nx cache of its own in the scratch worktree and not to the cache that the gates read (PTG-09), a target with no patch and each install keep the shared cache (PTG-10), and a patch that cannot be taken out marks its worktree as not usable, so the next request gets a new one (PTG-11, PTG-12)', () => {
   it('[PTG-01] the patched target runs outside the slot room, and the patch is applied and then taken out (valid)', async () => {
     const b = bed();
     await roomMade(b);
@@ -237,5 +248,32 @@ describe('patched target: unit tests generated from this BDD description: Given 
     await answer(b, [{ ...TARGET, base: 'origin/main' }, PATCHED]);
     expect(cachesOf(b, 'kernel:test')[0]).toBe(SHARED_CACHE);
     expect(new Set(cachesOf(b, 'install'))).toStrictEqual(new Set([SHARED_CACHE]));
+  });
+
+  it('[PTG-11] a reverse that fails lists the worktree as not usable, and the next request of either kind makes a new one (exceptional)', async () => {
+    const tests: InputRequest = { kind: 'run-tests', specs: ['a.spec.ts'], patch: PATCH };
+    for (const request of [PATCHED, tests]) {
+      const b = stuck(bed());
+      await answer(b, [request]);
+      const list = valueOf(await run(listedScratches(b.files, SAMPLE_RUN_DIR)));
+      expect(list.at(-1)).toMatchObject({ prepared: false, unusable: true });
+      await answer(b, [request], 1);
+      const trees = b.git.calls.filter((call) => call.method === 'addWorktree');
+      expect(trees).toHaveLength(2);
+    }
+  });
+
+  it('[PTG-12] the patch comes out with no whitespace check, and a list line with no unusable word or a wrong one still reads as usable (valid, invalid)', async () => {
+    const b = bed();
+    await roomMade(b);
+    await answer(b, [PATCHED]);
+    expect(patches(b)[1]?.slice(1)).toStrictEqual([PATCH, true, 'nowarn']);
+    b.files.texts.set(
+      LIST,
+      `${JSON.stringify({ path: '/s', base: 'x', conflicts: [], prepared: true, unusable: 'yes' })}\n`,
+    );
+    expect(valueOf(await run(listedScratches(b.files, SAMPLE_RUN_DIR)))).toStrictEqual([
+      { path: '/s', base: 'x', conflicts: [], prepared: true },
+    ]);
   });
 });
