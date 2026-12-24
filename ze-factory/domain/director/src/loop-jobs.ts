@@ -28,7 +28,7 @@ export function runExecOf(
   input: { readonly jobs: HeavyJobs | undefined; readonly run: HeavyJobRun },
 ): Exec {
   const { jobs, run } = input;
-  if (jobs === undefined) return queuedExec(queue, owner, exec);
+  if (jobs === undefined || owner.kind === 'check') return queuedExec(queue, owner, exec);
   const job: HeavyJobOwner = {
     runId: run.runId,
     runDir: run.runDir,

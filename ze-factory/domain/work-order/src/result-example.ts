@@ -1,4 +1,4 @@
-import { isWorkflow, WORKFLOWS } from '@better-effect/tools-pick';
+import { isWorkflow, STAGES, WORKFLOWS } from '@better-effect/tools-pick';
 import type {
   EffectKind,
   ResultEffect,
@@ -164,12 +164,18 @@ function pullBody(order: WorkOrder): readonly BodyExample[] {
     : [];
 }
 
+export function changeBaseOf(order: WorkOrder): string | undefined {
+  return order.workflow === undefined || STAGES[order.state]?.code !== true
+    ? undefined
+    : order.worktree?.baseSha;
+}
+
 function redExample(order: WorkOrder): Example {
   return {
     step: 'hand-off-failing-tests',
     summary: '<which new cases fail, and why>',
     verification:
-      '<your evidence: the commit that the director named, the gates that passed, the new cases and the error of each>',
+      '<your evidence: the files that you read, the new cases, and the error that each case gives and why. Name no gate result>',
     effects: [
       { kind: 'push' },
       ...openPull(order),
@@ -193,7 +199,7 @@ function greenExample(order: WorkOrder): Example {
     step: 'hand-off-an-implementation',
     summary: '<what the change does>',
     verification:
-      '<your evidence: the commit that the director named, the gates and the specs that passed>',
+      '<your evidence: the files that you read, the frozen specs that the change answers, and each report that you read with its counts. Name no gate result>',
     effects: [
       { kind: 'push' },
       ...openPull(order),
@@ -286,6 +292,7 @@ export function needsEvidence(order: WorkOrder): readonly EffectKind[] {
 export function exampleResultOf(order: WorkOrder): ResultFile {
   const example = exampleOf(order);
   const { outcome, ...end } = endOf(order);
+  const base = changeBaseOf(order);
   const proven = needsEvidence(order).length > 0 && example.verification !== '';
   return {
     version: 1,
@@ -296,6 +303,9 @@ export function exampleResultOf(order: WorkOrder): ResultFile {
     summary: example.summary,
     ...(proven ? { verification: example.verification } : {}),
     ...(order.state === 'red' ? { expectedRedFailures: true } : {}),
+    ...(base === undefined
+      ? {}
+      : { change: { base, message: '<one commit subject on one line, at most 200 characters>' } }),
     effects: example.effects.filter((effect) => order.allowedEffects.includes(effect.kind)),
     trace: { read: order.pack === undefined ? [order.entry.path] : [], offPath: [] },
   };
@@ -319,9 +329,9 @@ export function evidenceLines(order: WorkOrder): readonly string[] {
       ];
 }
 
+const NO_EDIT_LINE = 'When you changed no file of the worktree, leave `change` out.';
+
 const APPROVALS: Readonly<Partial<Record<WorkState, string>>> = Object.freeze({
-  'plan-review':
-    'To approve: the marker `verdict-approved` with the first line `VERDICT: APPROVED`, and the swap to `red` with the row `plan-approve` (to `green` with the row `plan-approve-no-red` when the plan lists no RED files).',
   'red-review':
     'To approve: the marker `verdict-approved` with the first line `VERDICT: APPROVED`, then `edit-pr-body` with the whole body of `inputs/pr.json` where line 2 is `RED-SHA: <the sha of your verdict>`, then the swap to `green` with the row `tests-approve`.',
   'code-review':
@@ -332,8 +342,16 @@ const APPROVALS: Readonly<Partial<Record<WorkState, string>>> = Object.freeze({
     'The second result has no request. It holds the effects that come after the pick, or none, and ends the run.',
 });
 
+const PLAN_APPROVAL =
+  'To approve: the marker `verdict-approved` with the first line `VERDICT: APPROVED`, and the swap to `red` with the row `plan-approve` (to `green` with the row `plan-approve-no-red` when the plan lists no RED files).';
+
+function otherOf(order: WorkOrder): string | undefined {
+  if (order.state === 'plan-review') return PLAN_APPROVAL;
+  return changeBaseOf(order) === undefined ? APPROVALS[order.state] : NO_EDIT_LINE;
+}
+
 function otherLines(order: WorkOrder): readonly string[] {
-  const other = APPROVALS[order.state];
+  const other = otherOf(order);
   return [
     ...(other === undefined ? [] : [`- ${other}`]),
     '- `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, `add-label` with `wait:owner`, or a `comment` with the marker `question`.',

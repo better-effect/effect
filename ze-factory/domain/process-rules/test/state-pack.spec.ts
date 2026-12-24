@@ -1,6 +1,6 @@
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { RARE_LIMIT, statePackOf } from '../src/state-pack.ts';
+import { RARE_LIMIT, RULES_LABEL, leftOutNote, statePackOf } from '../src/state-pack.ts';
 import type { PackInput, PackResult } from '../src/state-pack.ts';
 import { packBytes, packLines } from '../src/pack-text.ts';
 import type { StatePack } from '../src/pack-text.ts';
@@ -48,7 +48,7 @@ function packed(result: PackResult): StatePack {
   return panic(result.problems.join('; '));
 }
 
-describe('state-pack: unit tests generated from this BDD description: Given the process files of a route, When the pack of an entry is built, Then the chain stands in order with its codes resolved and its rare branch last (SPK-01), a command gets the fixed note (SPK-02), the manifest holds each file once with its digest (SPK-03), a file of another state ends the run and is not copied (SPK-04), only the rows of the allowed effects are copied (SPK-05), a missing file or key is a named problem (SPK-06), a pack over the limit names the files that it leaves out, the rare branches first (SPK-07), a loop, an empty file and a file with no list are read once (SPK-08), and the text is the same for each call (SPK-09)', () => {
+describe('state-pack: unit tests generated from this BDD description: Given the process files of a route, When the pack of an entry is built, Then the chain stands in order with its codes resolved and its rare branch last (SPK-01), a command gets the fixed note (SPK-02), the manifest holds each file once with its digest (SPK-03), a file of another state ends the run and is not copied (SPK-04), only the rows of the allowed effects are copied (SPK-05), a missing file or key is a named problem (SPK-06), a pack over the limit names the files that it leaves out, the rare branches first (SPK-07), a loop, an empty file and a file with no list are read once (SPK-08), the text is the same for each call (SPK-09), and the rule lines of a contract are copied whole, or a note names the file when the limit leaves no room (SPK-10)', () => {
   it('[SPK-01] the entry, the main chain and then the rare branch, with each fact replaced (valid)', () => {
     const pack = packed(build());
     expect(pack.sections.map((section) => section.path)).toStrictEqual([
@@ -161,5 +161,27 @@ describe('state-pack: unit tests generated from this BDD description: Given the 
     const text = packLines(packed(build({ docs, marker: 'plan-gap' }))).join('\n');
     expect(text).toContain('(Lines for another newest marker left out: 1.');
     expect(text).not.toContain('Seldom.');
+  });
+
+  it('[SPK-10] the rule lines of a contract follow the steps with their codes resolved, its other fields do not, and over the limit a note names the file (valid, invalid, exceptional)', () => {
+    const contract =
+      '<contract>\n\n- changes:\n  - push: the work branch.\n- on-failure: post no <fact>tracker.markers:plan-gap</fact> marker.\n  - Not once.\n- retry: read-back: the log.\n- judgment: person: each new name.\n\n</contract>\n';
+    const docs = docsOf({ [RARE]: `# Rare\n\n<do>\n\n- Seldom.\n\n</do>\n\n${contract}` });
+    const whole = packed(build({ docs }));
+    expect(whole.sections.at(-1)?.lines).toStrictEqual([
+      'Do:',
+      '- Seldom.',
+      RULES_LABEL,
+      '- on-failure: post no `PLAN GAP: <files>` marker.',
+      '  - Not once.',
+      '- judgment: person: each new name.',
+    ]);
+    const small = packed(build({ docs }, packBytes(whole) - 1));
+    expect(small.sections.at(-1)).toStrictEqual({
+      path: RARE,
+      lines: ['Do:', '- Seldom.', leftOutNote(RARE)],
+    });
+    const none = docsOf({ [RARE]: '# Rare\n\n<contract>\n\n- retry: none.\n\n</contract>\n' });
+    expect(packed(build({ docs: none })).sections.at(-1)?.lines).toStrictEqual([]);
   });
 });

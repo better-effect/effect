@@ -99,10 +99,10 @@ The part "Where to look in the code" names the files of the work, so the model d
 
 The first part of an order copies the process files of its entry, so the model opens none of them. Code: `statePackOf` in `ze-factory/domain/process-rules/src/state-pack.ts`, `readPackDocs` in `pack-docs.ts`, `orderStepsOf` in `ze-factory/domain/work-order/src/order-pack.ts`.
 
-- The runner reads the files from the main clone at each order, in parallel. It starts at the entry file and follows the paths of the blocks `<steps>`, `<switch>` and `<then>`. It copies each line of the prose and of the blocks, and rewords none. It leaves out `<contract>`, `<setup>` and `<knowledge>`. The knowledge files stand as a list of paths with their size.
+- The runner reads the files from the main clone at each order, in parallel. It starts at the entry file and follows the paths of the blocks `<steps>`, `<switch>` and `<then>`. It copies each line of the prose and of the blocks, and rewords none. It leaves out `<setup>` and `<knowledge>`. Of a `<contract>` it copies the fields that hold a rule, `invariants`, `on-failure`, `done-when` and `judgment`, below the steps of the file. When they do not fit under the limit, a note names the file and tells the model to open it (`leftOutNote`). The knowledge files stand as a list of paths with their size.
 - A `<fact>` code of a marker or a label becomes its text. A limit becomes its name, and its row stands below the steps. An `<action>` code becomes its name, and the line ends with the note that the director runs it.
 - A route by the newest marker shows the lines of the newest marker, the lines of a conflict and of a verdict, and the lines with no marker. It copies the files of the lines that can be true for the newest marker (`pack-switch.ts`), and it says how many lines it left out.
-- The rare branches of another switch come after the main branch. The part has a limit of 26000 bytes (`PACK_LIMIT`). The last files leave the part when it is larger. A rare branch is copied only while the part stays under 18000 bytes (`RARE_LIMIT`). The order names each file that it leaves out.
+- The rare branches of another switch come after the main branch. The part has a limit of 26000 bytes (`PACK_LIMIT`). The last files leave the part when it is larger. A rare branch is copied only while the part stays under 18000 bytes (`RARE_LIMIT`), counted before the rules of the contracts. The order names each file that it leaves out.
 - A route of another state and the merge steps end the run: the order lists them and does not copy them.
 - The part is the same for two items with the same state, entry and newest marker. `work-order.json` lists each source file with its sha-256 in the optional field `pack`.
 - A missing file or a missing key logs the event `state-pack-problem`, and the order names the entry file to read, as before. A fault of a process file never stops an order. The spec `ze-factory/domain/process-rules/test/state-pack-real.spec.ts` builds the part of each entry from the real files, so the pull request that makes the fault fails.
@@ -119,14 +119,15 @@ The first part of an order copies the process files of its entry, so the model o
 
 ## The example result in the order
 
-- The answer part of an order ends with one full valid result of the state, with each field that the state needs, and with the first lines of each body file that it names (`ze-factory/domain/work-order/src/result-example.ts`). It is built from the order: the run id, the round, the head of the PR and the allowed effects. A text that the model must replace stands in `<...>`, so no evidence can be copied.
-- One line for each other outcome follows: the approval of a review, `blocked` and `needs-input`.
+- The answer part of an order ends with one full valid result of the state, with each field that the state needs, and with the first lines of each body file that it names (`ze-factory/domain/work-order/src/result-example.ts`). It is built from the order: the run id, the round, the head of the PR and the allowed effects. A text that the model must replace stands in `<...>`, so no evidence can be copied. The example of a red or green state holds the `change` with the head of the order (`changeBaseOf`), because the hand-off goes with its change in one result, and its `verification` asks for no gate result.
+- One line for each other outcome follows: the approval of a review, the hand-off with no changed file, `blocked` and `needs-input`.
 - `verification` stands in the field list as required when the order allows an effect of `EVIDENCE_EFFECTS`: `swap-state-label`, `queue-pr`, `enqueue-pr`, `close-issue` or `push`. The director refuses a result that holds one of them with no evidence (`reviewProblem` in `ze-factory/domain/director/src/proposal.ts`), and it reads the same list. An order with no workflow does not name the field.
 
 ## The snapshot of the order and a lost call
 
 - The order first reads its item: the issue, its comments, its blockers, and its pull. The issue, the comments and the blockers come from one GraphQL query, and the pull from one more (`docs/runner/effects-and-writes.md`, the section "Tracker budget: the GraphQL reads of a run").
 - A read that fails with `outage` or `rate-limited` does not end the run. The order waits and reads the snapshot again, at most the retry budget of the class (`limits:retry`), with the wait of the tracker retries (`snapshotOf` in `ze-factory/domain/work-order/src/order-snapshot.ts`). Each new read logs the event `order-snapshot-retry` with the read that failed, the attempt and the wait.
+- A rate limit that names its reset is waited out with no try of the budget. The wait must end 5 minutes before the lease of the claim ends (`RESET_LEASE_MARGIN_MS`), read from the run record at each failure. A later reset uses the retry budget, so no order starts a session on a lapsed claim.
 - Another class, or a budget that is used up, ends the order as before: the event `order-failed` and the cause `snapshot-unreadable`.
 
 ## The kind of an order and its texts

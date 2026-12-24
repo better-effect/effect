@@ -26,7 +26,7 @@ export {
   quorumRewriteOf,
 } from './question-to-quorum.ts';
 export type { QuestionAt, QuorumInput, QuorumKeep, QuorumRewrite } from './question-to-quorum.ts';
-export { EVIDENCE_EFFECTS, exampleResultOf } from './result-example.ts';
+export { EVIDENCE_EFFECTS, exampleBodiesOf, exampleResultOf } from './result-example.ts';
 export { REQUIRED_INPUTS, ROUTE_LINES, VERDICT_CHECK } from './route.ts';
 export type { NoModelRoute } from './route.ts';
 export { parseWorkOrder } from './work-order-schema.ts';

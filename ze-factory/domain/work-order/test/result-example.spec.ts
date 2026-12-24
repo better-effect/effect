@@ -48,7 +48,7 @@ function evidenceNeeded(result: ResultFile): boolean {
   return result.effects.some((effect) => EVIDENCE_EFFECTS.includes(effect.kind));
 }
 
-describe('result-example: unit tests generated from this BDD description: Given a work order of a state, When its example result is made, Then the example of each state passes the schema and the intake (REX-01), it holds verification when an effect needs it and the order names the field as required (REX-02), it follows the PR of the item (REX-03), a decide order shows the pick and no verification (REX-04), and an order with no workflow asks for no verification (REX-05)', () => {
+describe('result-example: unit tests generated from this BDD description: Given a work order of a state, When its example result is made, Then the example of each state passes the schema and the intake (REX-01), it holds verification when an effect needs it and the order names the field as required (REX-02), it follows the PR of the item (REX-03), a decide order shows the pick and no verification (REX-04), an order with no workflow asks for no verification (REX-05), and the example of a code state holds the change with the head of the order and names no passed gate (REX-06)', () => {
   it('[REX-01] the example of each state passes the schema, the intake checks and its body files are listed (valid)', () => {
     for (const state of WORK_STATE_NAMES) {
       for (const pull of [null, { number: 4, branch: 'issue-1', headSha: HEAD, draft: true }]) {
@@ -114,5 +114,17 @@ describe('result-example: unit tests generated from this BDD description: Given 
     expect(renderOrder(orderOf('plan', { allowedEffects: ['comment'] }))).not.toContain(
       'verification',
     );
+  });
+
+  it('[REX-06] the example of a code state holds a change on the head of the order and claims no gate, and no other example holds one (valid, invalid)', () => {
+    for (const state of WORK_STATE_NAMES) {
+      const order = orderOf(state);
+      const { change, verification } = exampleResultOf(order);
+      const code = state === 'red' || state === 'green';
+      expect(change?.base, state).toBe(code ? order.worktree?.baseSha : undefined);
+      expect(verification ?? '', state).not.toContain('passed');
+      expect(exampleLines(order).join('\n').includes('leave `change` out'), state).toBe(code);
+      expect(exampleResultOf({ ...order, worktree: null }).change, state).toBeUndefined();
+    }
   });
 });

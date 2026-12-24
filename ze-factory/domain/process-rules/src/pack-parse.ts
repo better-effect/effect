@@ -11,7 +11,14 @@ export interface ParsedDoc {
 
 export const PROSE = 'prose';
 export const LINK_TAGS: readonly string[] = Object.freeze(['steps', 'switch', 'then']);
-const HIDDEN_TAGS: readonly string[] = Object.freeze(['knowledge', 'setup', 'contract']);
+const CONTRACT = 'contract';
+const HIDDEN_TAGS: readonly string[] = Object.freeze(['knowledge', 'setup', CONTRACT]);
+const RULE_FIELDS: readonly string[] = Object.freeze([
+  'invariants',
+  'on-failure',
+  'done-when',
+  'judgment',
+]);
 const MARKER_TITLE = 'by the newest marker';
 
 export function parseDoc(text: string): ParsedDoc {
@@ -38,6 +45,18 @@ export function parseDoc(text: string): ParsedDoc {
 
 export function shownBlocksOf(doc: ParsedDoc): readonly DocBlock[] {
   return doc.blocks.filter((block) => !HIDDEN_TAGS.includes(block.tag));
+}
+
+export function rulesOfContract(doc: ParsedDoc): readonly string[] {
+  let kept = false;
+  return doc.blocks
+    .filter((block) => block.tag === CONTRACT)
+    .flatMap((block) => block.lines)
+    .filter((line) => {
+      const field = /^- ([a-z-]+):/u.exec(line)?.[1];
+      if (field !== undefined) kept = RULE_FIELDS.includes(field);
+      return kept && line.trim() !== '';
+    });
 }
 
 export function pathsIn(lines: readonly string[], folder: string): readonly string[] {
