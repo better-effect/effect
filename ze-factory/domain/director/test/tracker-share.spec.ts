@@ -190,7 +190,15 @@ describe('the shared reads of one tick: unit tests generated from this BDD descr
         sleep: async () => Promise.resolve(),
       },
     );
-    const port = { ...fake, may: fake, budget: () => undefined };
+    const laneReport = () => ({
+      writes: 0,
+      waited: 0,
+      waitedMs: 0,
+      longestMs: 0,
+      refused: 0,
+      createsInHour: 0,
+    });
+    const port = { ...fake, may: fake, budget: () => undefined, laneReport };
     const share = shareTracker(port, { now: () => START, shareMs: SHARE_MS });
     await value(mayOf(share.port).comments(7));
     await value(sharedOf(share.port).comments(7));
@@ -199,6 +207,7 @@ describe('the shared reads of one tick: unit tests generated from this BDD descr
     await value(sharedOf(share.port).comments(7));
     expect(fake.calls.filter((call) => call.method === 'comments')).toHaveLength(2);
     expect(share.port.budget?.()).toBeUndefined();
+    expect(share.port.laneReport).toBe(laneReport);
     expect(mayOf(share.port)).not.toBe(share.port);
   });
 });
