@@ -1,4 +1,4 @@
-import type { Fixer, Node } from '@oxlint/plugins';
+import type { Fixer, Node, Scope } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nameOrValueOf, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { childOf, listOf } from '../kit/node-guards.ts';
@@ -14,11 +14,22 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { addToObjectPattern } from '../kit/edits.ts';
 import type { Edit } from '../kit/edits.ts';
-import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
+import {
+  importDeclarations,
+  importedLocalNames,
+  resolvesToImport,
+  scopeOf,
+  variableNamed,
+} from '../kit/imports.ts';
 import { declarationEdits, reachesContextFail } from '../kit/op-spec.ts';
 import { messagesOf } from '../catalogue.ts';
 
 export const DEFAULT_TAGGED_MODULES: readonly string[] = Object.freeze([]);
+
+interface UnreachableAccess {
+  readonly text: string;
+  readonly importAfter?: NodeRecord;
+}
 
 function classDeclarations(program: Node): ReadonlyMap<string, NodeRecord> {
   const classes = new Map<string, NodeRecord>();
@@ -225,22 +236,21 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
         return { text: 'fail', edits: [addToObjectPattern(fixer, first, 'fail')] };
       };
 
-      const unreachableAccess = (
-        fixer: Fixer,
-      ):
-        | {
-            readonly text: string;
-            readonly edits: readonly ReturnType<Fixer['insertTextAfterRange']>[];
-          }
-        | undefined => {
-        for (const [local, imported] of names) {
-          if (imported === 'unreachable') return { text: local, edits: [] };
-        }
-        if (lastImport === undefined) return undefined;
-        return {
-          text: 'unreachable',
-          edits: [fixer.insertTextAfterRange(span(lastImport), ', unreachable')],
-        };
+      const isFreeName = (scope: Scope | null, name: string): boolean =>
+        variableNamed(scope, name) === undefined &&
+        context.sourceCode.scopeManager.globalScope?.through.some(
+          (use) => use.identifier.name === name,
+        ) !== true;
+
+      const unreachableAccess = (statement: NodeRecord): UnreachableAccess | undefined => {
+        const scope = scopeOf(context, statement);
+        const locals = [...names.keys()].filter((local) => names.get(local) === 'unreachable');
+        const text = locals.find((local) => resolvesToImport(scope, local));
+        if (text !== undefined) return { text };
+        if (locals.length > 0 || lastImport === undefined) return undefined;
+        return isFreeName(scope, 'unreachable')
+          ? { text: 'unreachable', importAfter: lastImport }
+          : undefined;
       };
 
       const returnFailSuggestions = (
@@ -269,14 +279,16 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
           : [];
 
       const callUnreachableSuggestion = (
+        { text, importAfter }: UnreachableAccess,
         range: [number, number],
         replacement: (access: string) => string,
       ) => ({
         messageId: 'callUnreachable',
         fix: (fixer: Fixer) => {
-          const access = unreachableAccess(fixer);
-          if (access === undefined) return [];
-          return [...access.edits, fixer.replaceTextRange(range, replacement(access.text))];
+          const call = fixer.replaceTextRange(range, replacement(text));
+          return importAfter === undefined
+            ? [call]
+            : [fixer.insertTextAfterRange(span(importAfter), ', unreachable'), call];
         },
       });
 
@@ -312,9 +324,9 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
             declarationOf(argument, fn, className),
           );
         }
-        const canCallUnreachable =
-          lastImport !== undefined || [...names.values()].includes('unreachable');
-        if (!canCallUnreachable || !isPlainErrorCall(argument, className)) return [];
+        if (!isPlainErrorCall(argument, className)) return [];
+        const unreachable = unreachableAccess(asRecord(node));
+        if (unreachable === undefined) return [];
         const args: readonly unknown[] = Array.isArray(argument['arguments'])
           ? argument['arguments']
           : [];
@@ -322,6 +334,7 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
         const messageText = isRecord(first) ? context.sourceCode.getText(asNode(first)) : '';
         return [
           callUnreachableSuggestion(
+            unreachable,
             range,
             (access) => `return ${access}(${messageText})${semicolon}`,
           ),
