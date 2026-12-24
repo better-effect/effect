@@ -55,7 +55,8 @@ async function picked(details: Partial<Details>, stage = 'code-review'): Promise
     blockers: () => resolved([]),
     ...details,
   };
-  return valueOf(await runOp(choose(board, REVIEWER, all, 5))).length;
+  const picks = valueOf(await runOp(choose(board, REVIEWER, all, 5)));
+  return new Set(picks.map((pick) => pick.number)).size;
 }
 
 describe('the checks of a PR in the pick: unit tests generated from this BDD description: Given a PR in code review or in merge whose checks are not done, When the pick lists the items, Then the PR is not listed (PCK-01), and a PR with a conflict is listed, because GitHub starts no check for it and a worker must return it (PCK-02)', () => {
