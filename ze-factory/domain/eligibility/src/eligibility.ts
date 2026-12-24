@@ -1,5 +1,6 @@
 import { fieldsOf, firstLineOf, isIndependence, wordsOf } from '@better-effect/zf-model';
 import type { VendorPolicy, WorkState } from '@better-effect/zf-model';
+import { reviewsOwnVendor } from '@better-effect/tools-pick';
 
 export type { Independence, VendorPolicy } from '@better-effect/zf-model';
 export type {
@@ -267,7 +268,7 @@ function levelOf(input: {
   if (worker.vendor !== authorVendor && worker.vendor !== input.workVendor) {
     return { kind: 'yes', independence: 'cross-vendor' };
   }
-  if (policy.sameVendorReviewers.includes(worker.vendor)) {
+  if (reviewsOwnVendor(policy.sameVendorReviewers, worker.vendor)) {
     return { kind: 'yes', independence: 'same-vendor' };
   }
   const head = headOf(m, stage, input.s.headSha);

@@ -17,7 +17,7 @@ import {
   takesStage,
   wholePicks,
 } from './model.ts';
-import { vendorOf } from './vendors.ts';
+import { reviewsOwnVendor, vendorOf } from './vendors.ts';
 import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
 import {
@@ -95,10 +95,10 @@ function claimIsNewest(candidate: Candidate, markers: readonly Marker[]): boolea
 function vendorReason(
   model: string | undefined,
   worker: Worker,
-  waived: boolean,
+  lifted: boolean,
 ): string | undefined {
   const shared =
-    !waived && model !== undefined && vendorOf(model, worker.vendorRules ?? []) === worker.vendor;
+    !lifted && model !== undefined && vendorOf(model, worker.vendorRules ?? []) === worker.vendor;
   return shared ? 'Author and reviewer share a vendor' : undefined;
 }
 
@@ -112,9 +112,12 @@ function reviewReason(
   if (author === undefined) return undefined;
   const ready = newest(markers, author[0]);
   if (sameWorker(ready?.fields.get(author[1]), worker)) return 'Worker authored this change';
-  const waived = worker.sameVendorAllowed === true && VERDICT_STATES.includes(state);
+  const lifted =
+    VERDICT_STATES.includes(state) &&
+    (worker.sameVendorAllowed === true ||
+      reviewsOwnVendor(worker.sameVendorReviewers, worker.vendor));
   return (
-    vendorReason(ready?.fields.get('model'), worker, waived) ??
+    vendorReason(ready?.fields.get('model'), worker, lifted) ??
     (reviewedBefore(candidate, markers, worker) ? 'Repeat reviewer in a late round' : undefined)
   );
 }

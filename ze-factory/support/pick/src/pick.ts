@@ -87,7 +87,11 @@ function statesOf(values: Flags): readonly string[] | undefined {
   return validStates(states) ? states : undefined;
 }
 
-function optionsOf(values: Flags, rules: readonly VendorRule[]): Options | undefined {
+function optionsOf(
+  values: Flags,
+  rules: readonly VendorRule[],
+  sameVendorReviewers: readonly string[],
+): Options | undefined {
   const id = values.get('worker')?.[0];
   const model = values.get('model')?.[0];
   const states = statesOf(values);
@@ -96,7 +100,14 @@ function optionsOf(values: Flags, rules: readonly VendorRule[]): Options | undef
     return undefined;
   }
   return {
-    worker: { id, model, vendor: vendorOf(model, rules), states, vendorRules: rules },
+    worker: {
+      id,
+      model,
+      vendor: vendorOf(model, rules),
+      states,
+      vendorRules: rules,
+      sameVendorReviewers,
+    },
     limit,
     repository: values.get('repo')?.[0] ?? DEFAULT_REPOSITORY,
     fresh: values.has(NO_CACHE_FLAG),
@@ -106,9 +117,10 @@ function optionsOf(values: Flags, rules: readonly VendorRule[]): Options | undef
 export function parseOptions(
   args: readonly string[],
   rules: readonly VendorRule[] = [],
+  sameVendorReviewers: readonly string[] = [],
 ): Options | undefined {
   const values = flagsOf(args);
-  return values === undefined ? undefined : optionsOf(values, rules);
+  return values === undefined ? undefined : optionsOf(values, rules, sameVendorReviewers);
 }
 
 export function lineOf(item: Pick): string {
@@ -127,10 +139,18 @@ function readBoard(
   );
 }
 
+function optionsFrom(args: readonly string[], sources: Sources): Options | undefined {
+  const modelsFile = flagsOf(args)?.get('models')?.[0];
+  return parseOptions(
+    args,
+    sources.vendorRules?.(modelsFile) ?? [],
+    sources.sameVendorReviewers?.(modelsFile) ?? [],
+  );
+}
+
 export function pick(args: readonly string[], sources: Sources = trackerSources()): Op<Outcome> {
   return op('pick')(async (ctx) => {
-    const modelsFile = flagsOf(args)?.get('models')?.[0];
-    const options = parseOptions(args, sources.vendorRules?.(modelsFile) ?? []);
+    const options = optionsFrom(args, sources);
     if (options === undefined) return { code: EXIT_USAGE, lines: [USAGE] };
     const read = await ctx.use(readBoard(sources, options));
     if ('failure' in read) {

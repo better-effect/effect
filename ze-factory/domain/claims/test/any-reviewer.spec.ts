@@ -68,7 +68,12 @@ function pullOf(): PullSnapshot {
   };
 }
 
-function inputOf(stage: Stage, workerID: string, anyReviewer: boolean): CheckInput {
+function inputOf(
+  stage: Stage,
+  workerID: string,
+  anyReviewer: boolean,
+  sameVendorReviewers: readonly string[] = [],
+): CheckInput {
   const snapshot = sampleSnapshot({
     issue: redIssue(7, [`stage:${stage.state}`]),
     issueComments: [ready(stage, 1, FIRST, 1), ready(stage, 2, SECOND, 2)],
@@ -86,7 +91,7 @@ function inputOf(stage: Stage, workerID: string, anyReviewer: boolean): CheckInp
     snapshot,
     worker: { agentId: workerID, model: OPUS, vendor: 'Anthropic' },
     slotRunID: undefined,
-    policy: vendorPolicyOf(POLICY, anyReviewer),
+    policy: vendorPolicyOf({ ...POLICY, sameVendorReviewers }, anyReviewer),
     deferral: undefined,
     blocking: 0,
     now: SAMPLE_TIME,
@@ -95,8 +100,14 @@ function inputOf(stage: Stage, workerID: string, anyReviewer: boolean): CheckInp
   };
 }
 
-async function checked(stage: Stage, workerID: string, anyReviewer: boolean): Promise<LineCheck> {
-  const result = await checkLine(candidateRig().ports, inputOf(stage, workerID, anyReviewer))({});
+async function checked(
+  stage: Stage,
+  workerID: string,
+  anyReviewer: boolean,
+  sameVendorReviewers: readonly string[] = [],
+): Promise<LineCheck> {
+  const input = inputOf(stage, workerID, anyReviewer, sameVendorReviewers);
+  const result = await checkLine(candidateRig().ports, input)({});
   if (result.kind !== 'ok') return panic(new Error(`checkLine did not return: ${result.kind}`));
   return result.value;
 }
@@ -137,5 +148,52 @@ describe('any-reviewer at the claims level: unit tests generated from this BDD d
         why: 'not pickable on fresh data',
       })),
     );
+  });
+});
+
+function levelOf(check: LineCheck): string {
+  return check.kind === 'pass' ? String(check.independence) : check.kind;
+}
+
+describe('same-vendor reviewer at the claims level: unit tests generated from this BDD description: Given an item whose plan, red tests or code was written by one worker in round 1 and by another worker of the same vendor in round 2, and a models policy whose same-vendor reviewer line names that vendor, When checkLine reads the review state with no flag for any reviewer, Then a third worker of the vendor passes with the level same-vendor and not the level waived, each author is still skipped, a policy that names another vendor skips the third worker as before, and the flag for any reviewer keeps the level same-vendor where the policy gives it and waived where it does not', () => {
+  it('[ADCA-105] [regression] a third worker of a vendor that the policy names passes each review state with the level same-vendor (valid)', async () => {
+    const levels = await Promise.all(
+      STAGES.map(async (stage) => levelOf(await checked(stage, THIRD, false, ['Anthropic']))),
+    );
+    expect(levels).toStrictEqual(['same-vendor', 'same-vendor', 'same-vendor']);
+  });
+
+  it('[ADCA-106] the author of round 1 and the author of round 2 are skipped in each review state, also when the policy names their vendor (invalid)', async () => {
+    for (const author of [FIRST, SECOND]) {
+      const kinds = await Promise.all(
+        STAGES.map(async (stage) => (await checked(stage, author, false, ['Anthropic'])).kind),
+      );
+      expect(kinds).toStrictEqual(['skip', 'skip', 'skip']);
+    }
+  });
+
+  it('[ADCA-107] a policy that names another vendor skips the third worker as before (invalid)', async () => {
+    const kinds = await Promise.all(
+      STAGES.map(async (stage) => checked(stage, THIRD, false, ['OpenAI'])),
+    );
+    expect(kinds).toStrictEqual(
+      STAGES.map(() => ({
+        kind: 'skip',
+        scope: 'worker',
+        code: 'not-pickable',
+        why: 'not pickable on fresh data',
+      })),
+    );
+  });
+
+  it('[ADCA-108] with the flag for any reviewer the level is same-vendor where the policy names the vendor and waived where it does not (valid)', async () => {
+    const named = await Promise.all(
+      STAGES.map(async (stage) => levelOf(await checked(stage, THIRD, true, ['Anthropic']))),
+    );
+    expect(named).toStrictEqual(['same-vendor', 'same-vendor', 'same-vendor']);
+    const plain = await Promise.all(
+      STAGES.map(async (stage) => levelOf(await checked(stage, THIRD, true))),
+    );
+    expect(plain).toStrictEqual(['waived', 'waived', 'waived']);
   });
 });

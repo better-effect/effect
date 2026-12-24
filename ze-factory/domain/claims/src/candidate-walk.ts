@@ -67,6 +67,7 @@ export function workerOf(
     vendor: policy?.vendorOf(slot.model) ?? slot.vendor,
     states: allowed === undefined ? own : own.filter((state) => allowed.includes(state)),
     sameVendorAllowed: policy?.unknownAuthorsAllowed === true,
+    sameVendorReviewers: policy?.sameVendorReviewers ?? [],
     vendorRules: policy?.vendors ?? [],
   };
 }

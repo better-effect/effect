@@ -7,6 +7,7 @@ export interface VendorRule {
 
 export const VENDOR_LINE = 'Find the vendor by the start of the model id';
 const VENDOR_PAIR = '`([a-z0-9-]+)` is ([A-Za-z][A-Za-z.]*[A-Za-z])';
+const SAME_VENDOR = 'Same-vendor reviewer: ([A-Za-z][A-Za-z.]*[A-Za-z])';
 
 export function vendorRulesOf(modelsText: string): readonly VendorRule[] {
   const line = modelsText.split('\n').find((each) => each.includes(VENDOR_LINE));
@@ -30,4 +31,18 @@ export function vendorOf(model: string, rules: readonly VendorRule[]): string {
 export function vendorNamed(name: string, rules: readonly VendorRule[]): string | undefined {
   const wanted = name.toLowerCase();
   return rules.find((rule) => rule.vendor.toLowerCase() === wanted)?.vendor;
+}
+
+export function sameVendorReviewersOf(modelsText: string): readonly string[] {
+  const named = [...modelsText.matchAll(new RegExp(SAME_VENDOR, 'gu'))].flatMap((found) =>
+    found[1] === undefined ? [] : [found[1]],
+  );
+  return [...new Set(named)];
+}
+
+export function reviewsOwnVendor(
+  reviewers: readonly string[] | undefined,
+  vendor: string,
+): boolean {
+  return reviewers?.includes(vendor) === true;
 }
