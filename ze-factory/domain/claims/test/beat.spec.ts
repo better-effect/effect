@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, panic, run } from '@better-effect/kernel';
+import { op, panic, run as runOp } from '@better-effect/kernel';
 import { BEAT_INTERVAL_MS, beatInputOf, beatOnce, readOwnership, startBeat } from '../src/beat.ts';
 import type { BeatInput } from '../src/beat.ts';
 import { markersOf } from '../src/claim-io.ts';
@@ -271,7 +271,7 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     const handle = startBeat(inputOf(r, [], { tracker: slow }));
     await flush();
     await pass(r, BEAT_INTERVAL_MS - 1000);
-    const explicit = run(handle.beatNow(), {}, { clock: r.clock });
+    const explicit = runOp(handle.beatNow(), {}, { clock: r.clock });
     await flush();
     await pass(r, 6000);
     expect((await explicit).kind).toBe('ok');
@@ -280,8 +280,8 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     const reads = names(r, 'comments');
     await pass(r, 60_000);
     expect(names(r, 'comments')).toBe(reads);
-    const third = run(handle.beatNow(), {}, { clock: r.clock });
-    const fourth = run(handle.beatNow(), {}, { clock: r.clock });
+    const third = runOp(handle.beatNow(), {}, { clock: r.clock });
+    const fourth = runOp(handle.beatNow(), {}, { clock: r.clock });
     await flush();
     await pass(r, 6000);
     await pass(r, 6000);
@@ -304,7 +304,7 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     await flush();
     await pass(r, BEAT_INTERVAL_MS - 1000);
     r.tracker.failNext('comments', 'outage');
-    const explicit = run(handle.beatNow(), {}, { clock: r.clock });
+    const explicit = runOp(handle.beatNow(), {}, { clock: r.clock });
     await flush();
     await pass(r, 6000);
     await explicit;
