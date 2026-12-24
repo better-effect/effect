@@ -131,6 +131,11 @@ export interface ReplyFacts {
   readonly editable: string | undefined;
 }
 
+function readRootsOf(facts: ReplyFacts): readonly string[] {
+  const { mainClone, commonDir, root } = facts;
+  return holds(mainClone, root) ? [mainClone, commonDir] : [mainClone, commonDir, root];
+}
+
 export function replyPlaceOf(facts: ReplyFacts): HarnessPlace {
   const { runDir, editable } = facts;
   return {
@@ -138,7 +143,7 @@ export function replyPlaceOf(facts: ReplyFacts): HarnessPlace {
     writable: editable === undefined ? [runDir] : [runDir, editable],
     readOnly:
       editable === undefined
-        ? [facts.mainClone, facts.commonDir, facts.root]
+        ? readRootsOf(facts)
         : [facts.mainClone, facts.commonDir, path.join(editable, '.git')],
     confine: true,
     textReply: true,

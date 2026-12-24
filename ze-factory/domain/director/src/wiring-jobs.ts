@@ -1,7 +1,7 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { gapUsage, valueOp } from '@better-effect/zf-model';
+import { attemptGit, gapUsage, valueOp } from '@better-effect/zf-model';
 import type { FollowUp, StateError, Usage } from '@better-effect/zf-model';
 import { jobIntervals, jobMemory, tickJobs } from '@better-effect/zf-jobs';
 import type { JobMemory, JobPorts, JobUsageInput, PassView } from '@better-effect/zf-jobs';
@@ -39,6 +39,19 @@ function keepRoom(
   });
 }
 
+function clearRoom(
+  c: WiringContext,
+  input: { readonly slot: string; readonly path: string; readonly runID: string },
+): Op<void, StateError> {
+  const { slot, path, runID } = input;
+  return op<{ errors: StateError }>('wiring-job-room')(async (ctx) => {
+    const trees = await ctx.use(attemptGit(c.git.worktrees()));
+    if (trees.ok && !trees.value.some((tree) => tree.path === path)) return;
+    const room = await ctx.use(removeRoom(c.git, c.lock, path, { runID, instance: instanceOf(c) }));
+    if (room.kind === 'kept') keepRoom(c, { slot, path, reason: room.reason });
+  });
+}
+
 function endJob(c: WiringContext, session: SessionDeps, slot: string): Op<EndOutcome, StateError> {
   return op<{ errors: StateError }>('wiring-job-end')(async (ctx) => {
     const ended = await ctx.use(
@@ -52,8 +65,7 @@ function endJob(c: WiringContext, session: SessionDeps, slot: string): Op<EndOut
       keepRoom(c, { slot, path, reason: `the harness did not end: ${ended}` });
       return ended;
     }
-    const room = await ctx.use(removeRoom(c.git, c.lock, path, { runID, instance: instanceOf(c) }));
-    if (room.kind === 'kept') keepRoom(c, { slot, path, reason: room.reason });
+    await ctx.use(clearRoom(c, { slot, path, runID }));
     return ended;
   });
 }
