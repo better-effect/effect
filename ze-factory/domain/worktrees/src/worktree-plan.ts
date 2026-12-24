@@ -126,7 +126,8 @@ export interface ScratchInput {
   readonly commitish?: string;
 }
 
-export const NAME_SUFFIX_LIMIT = 9;
+export const NAME_SUFFIX_LIMIT = 99;
+export const NAME_SUFFIX_PATTERN = '(?:-(?:[2-9]|[1-9]\\d))?';
 export const MAIN_REF = 'origin/main';
 export const SCRATCH_SUBFOLDER = 'scratch';
 

@@ -312,6 +312,17 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     ).toBeUndefined();
   });
 
+  it('[ADWT-14B] nameOf goes on past the ninth name and gives red-12-10 and red-12-99, and nothing after red-12-99 (valid)', () => {
+    const upTo = (last: number): ReadonlySet<string> =>
+      new Set([
+        'red-12',
+        ...Array.from({ length: last - 1 }, (_, at) => `red-12-${String(at + 2)}`),
+      ]);
+    expect(nameOf('red-12', upTo(9))).toBe('red-12-10');
+    expect(nameOf('red-12', upTo(98))).toBe('red-12-99');
+    expect(nameOf('red-12', upTo(99))).toBeUndefined();
+  });
+
   it('[ADWT-14] nameOf gives red-12, then red-12-2, then red-12-3', () => {
     expect(nameOf('red-12', new Set())).toBe('red-12');
     expect(nameOf('red-12', new Set(['red-12']))).toBe('red-12-2');
@@ -438,10 +449,10 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     ).toBe('plan-7-scratch-2');
   });
 
-  it('[ADWT-19] all nine names taken: no-worktree-name and no add', async () => {
+  it('[ADWT-19] all ninety-nine names taken: no-worktree-name and no add', async () => {
     const taken = new Set([
       'red-12',
-      ...Array.from({ length: 8 }, (_, at) => `red-12-${String(at + 2)}`),
+      ...Array.from({ length: 98 }, (_, at) => `red-12-${String(at + 2)}`),
     ]);
     const git = fakeGit();
     const plan = worktreePlan(facts({ taken }));
@@ -738,6 +749,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       'DETACHED_STATES',
       'MAIN_REF',
       'NAME_SUFFIX_LIMIT',
+      'NAME_SUFFIX_PATTERN',
       'NO_WORKTREE_STATES',
       'SCRATCH_SUBFOLDER',
       'nameOf',

@@ -20,12 +20,13 @@ import type {
   WorktreeMade,
   WorktreePlan,
 } from './worktree-plan.ts';
+import { NAME_SUFFIX_PATTERN } from './worktree-plan.ts';
 
 export { standOnBase } from './base-stand.ts';
 export type { BaseStand, StandInput } from './base-stand.ts';
 
 function nameMatches(state: WorkState, issue: number, name: string): boolean {
-  return new RegExp(`^${state}-${String(issue)}(?:-[2-9])?$`, 'u').test(name);
+  return new RegExp(`^${state}-${String(issue)}${NAME_SUFFIX_PATTERN}$`, 'u').test(name);
 }
 
 export function takenNamesOf(
