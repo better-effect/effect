@@ -61,12 +61,14 @@ export function workerOf(
   allowed?: readonly string[],
 ): Worker {
   const own = statesOf(slot.model, noDecision);
+  const vendor = policy?.vendorOf(slot.model) ?? slot.vendor;
   return {
     id: slot.agentId,
     model: slot.model,
-    vendor: policy?.vendorOf(slot.model) ?? slot.vendor,
+    vendor,
     states: allowed === undefined ? own : own.filter((state) => allowed.includes(state)),
     sameVendorAllowed: policy?.unknownAuthorsAllowed === true,
+    sameVendorReviewer: policy?.sameVendorReviewers.includes(vendor) === true,
     vendorRules: policy?.vendors ?? [],
   };
 }

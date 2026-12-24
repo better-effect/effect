@@ -128,6 +128,7 @@ export interface Sources {
   readonly details: (repository: string, fresh?: boolean) => Details;
   readonly summary?: () => string;
   readonly vendorRules?: (modelsFile: string | undefined) => readonly VendorRule[];
+  readonly sameVendorReviewers?: (modelsFile: string | undefined) => readonly string[];
 }
 
 export interface Worker {
@@ -136,6 +137,7 @@ export interface Worker {
   readonly vendor: string;
   readonly states: readonly string[];
   readonly sameVendorAllowed?: boolean;
+  readonly sameVendorReviewer?: boolean;
   readonly vendorRules?: readonly VendorRule[];
   readonly leaseMs?: number;
 }
