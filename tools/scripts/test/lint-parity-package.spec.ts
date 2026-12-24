@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');

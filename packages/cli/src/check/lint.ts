@@ -59,6 +59,15 @@ function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Li
   return rules;
 }
 
+export async function lintedRules(presets: readonly CheckPreset[]): Promise<ReadonlySet<string>> {
+  const plugin = await loadDefaultPlugin();
+  return new Set(
+    Object.keys(sourceRules(plugin, presets)).map(
+      (id) => `${FINDING_PREFIX}${id.slice(NAMESPACE.length + 1)}`,
+    ),
+  );
+}
+
 function fatalEntry(
   file: string,
   message: Linter.LintMessage,

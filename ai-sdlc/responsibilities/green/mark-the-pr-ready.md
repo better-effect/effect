@@ -8,9 +8,8 @@
 
 <do>
 
-- Mark the draft PR ready with <action>tracker:mark-pr-ready</action>.
-- Put the new preflight results in the PR body with <action>tracker:edit-pr-body</action>.
-- In the same edit, remove each section of the body that tells the RED state, for example "Failing tests" or "Expected red checks": at GREEN those tests pass. Keep the lines that `ai-sdlc/common-knowledge/tracker/pr-body-lines.md` names.
+- Add the effect `mark-pr-ready` for the draft PR.
+- Remove each section of the body that tells the RED state, for example "Failing tests" or "Expected red checks": at GREEN those tests pass. Add the effect `edit-pr-body` with the whole new body in a file of the run folder. Keep the lines that `ai-sdlc/common-knowledge/tracker/pr-body-lines.md` names.
 
 </do>
 

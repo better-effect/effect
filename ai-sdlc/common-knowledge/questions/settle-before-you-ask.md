@@ -1,6 +1,6 @@
 # Settle before you ask
 
-When a written rule decides the case, post `SETTLED by <rule id>: <step>`, apply the rule and continue. A gate failure in files that match `origin/main` first gets the merge steps of `ai-sdlc/common-knowledge/gates/gates.md`. Detail: `ai-sdlc/common-knowledge/questions/`.
+When a written rule decides the case, add a `comment` effect with the marker `settled` (`SETTLED by <rule id>: <step>`), apply the rule and continue. A gate failure in files that match `origin/main` first gets the merge steps of `ai-sdlc/common-knowledge/gates/gates.md`. Detail: `ai-sdlc/common-knowledge/questions/`.
 
 Person questions follow the same priority order as work, and their options are ranked by AI legibility first, each with an `AI:` line (`ai-sdlc/common-knowledge/questions/`).
 

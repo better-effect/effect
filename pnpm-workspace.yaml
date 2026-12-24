@@ -2,7 +2,7 @@ packages:
   - apps/*
   - packages/*
   - packages/tools/*
-  - packages/ai-sdlc/tools/*
+  - ze-factory/*/*
   - tools/*
 
 catalog:
