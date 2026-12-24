@@ -7,7 +7,7 @@ import {
   ownerWaits,
 } from '@better-effect/zf-model';
 import type { FailureClass } from '@better-effect/zf-model';
-import type { Log, OwnerProof } from '@better-effect/zf-ports';
+import type { Log, OwnerProof, OwnerStanding } from '@better-effect/zf-ports';
 import { giveUpDue, leaseEndOf, ownerWaitMs, retryWait } from './beat-lease.ts';
 import type { BeatEnd, BeatResult } from './claim-types.ts';
 
@@ -134,6 +134,16 @@ export function proofOf(memory: Memory): OwnerProof | undefined {
   return memory.stopped || memory.status !== 'verified' ? undefined : memory.proof;
 }
 
+export function standingOf(memory: Memory): OwnerStanding {
+  if (memory.status === 'lost') return 'lost';
+  return memory.stopped || memory.status !== 'verified' ? 'broken' : 'sound';
+}
+
+export function markLost(memory: Memory): void {
+  memory.status = 'lost';
+  memory.proof = undefined;
+}
+
 export function applied(
   memory: Memory,
   input: MemoryInput,
@@ -147,7 +157,7 @@ export function applied(
     beaten(memory, input, result.leaseUntil);
     if (unbroken) memory.proof = { at: readAt, leaseEnd: memory.leaseEnd };
   } else if (result.kind === 'lost') {
-    memory.status = 'lost';
+    markLost(memory);
     abortLoop(memory, 'ownership lost');
   } else if (result.kind === 'unknown') {
     return unknownRead(memory, input, step);

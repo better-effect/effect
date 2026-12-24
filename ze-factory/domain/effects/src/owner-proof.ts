@@ -1,6 +1,6 @@
 import { BEAT_EVERY_MS, BEAT_RETRY_MS } from '@better-effect/zf-model';
 import type { EffectKind, RunRecord } from '@better-effect/zf-model';
-import type { OwnerProof, TrackerPort } from '@better-effect/zf-ports';
+import type { OwnerProof, OwnerStanding, TrackerPort } from '@better-effect/zf-ports';
 
 export const PROOF_AGE_MS = BEAT_EVERY_MS + BEAT_RETRY_MS;
 export const LEASE_MARGIN_MS = 2 * BEAT_EVERY_MS;
@@ -17,6 +17,7 @@ export interface ProofDeps {
   readonly tracker: Pick<TrackerPort, 'budget'>;
   readonly clock: { readonly now: () => number };
   readonly proof?: (() => OwnerProof | undefined) | undefined;
+  readonly standing?: (() => OwnerStanding | undefined) | undefined;
 }
 
 export function needsFreshOwner(kind: EffectKind | undefined): boolean {
@@ -28,13 +29,17 @@ function newerOf(a: OwnerProof | undefined, b: OwnerProof | undefined): OwnerPro
   return a.at >= b.at ? a : b;
 }
 
+function mayProve(d: ProofDeps, run: Pick<RunRecord, 'finish'>): boolean {
+  if (run.finish.released || (d.tracker.budget?.()?.remaining ?? 1) <= 0) return false;
+  return d.standing?.() === 'sound';
+}
+
 export function ownerProven(
   d: ProofDeps,
   run: Pick<RunRecord, 'finish'>,
   last?: OwnerProof,
 ): boolean {
-  if (run.finish.released || (d.tracker.budget?.()?.remaining ?? 1) <= 0) return false;
-  const proof = newerOf(d.proof?.(), last);
+  const proof = mayProve(d, run) ? newerOf(d.proof?.(), last) : undefined;
   if (proof === undefined) return false;
   const now = d.clock.now();
   const age = now - proof.at;

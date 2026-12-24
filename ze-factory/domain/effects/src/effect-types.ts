@@ -21,6 +21,7 @@ import type {
   GitPort,
   Log,
   OwnerProof,
+  OwnerStanding,
   RunFolderPort,
   TrackerPort,
 } from '@better-effect/zf-ports';
@@ -54,6 +55,7 @@ export interface EffectDeps {
   readonly beatNow: () => Op<unknown>;
   readonly meter?: OpMeter | undefined;
   readonly proof?: (() => OwnerProof | undefined) | undefined;
+  readonly standing?: (() => OwnerStanding | undefined) | undefined;
   readonly scratchBases?: (run: RunRecord) => Op<readonly string[]>;
 }
 export type PushPlan =

@@ -56,8 +56,9 @@ export function lostEnding(
 
 const ownership: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-ownership')(async (ctx) => {
-    const proof = () => a.d.beatOf(held.slot.slot)?.proof?.();
-    if (ownerProven({ ...a.d, proof }, held.run)) return GO;
+    const beat = a.d.beatOf(held.slot.slot);
+    const deps = { ...a.d, proof: () => beat?.proof?.(), standing: () => beat?.standing?.() };
+    if (ownerProven(deps, held.run)) return GO;
     const gate = await ctx.use(ownershipGate(a.d, held.run));
     if (gate.kind === 'lost') return ctx.use(lostEnding(a.d, held, gate.holderState));
     if (gate.kind === 'verified') return GO;
@@ -158,6 +159,7 @@ function effectDeps(a: ActInput, held: Held): EffectDeps {
     ...d,
     meter: d.meterOf?.(held.slot.slot),
     proof: () => d.beatOf(held.slot.slot)?.proof?.(),
+    standing: () => d.beatOf(held.slot.slot)?.standing?.(),
     scratchBases: (run) => scratchBasesOf(d, run),
     release: (reason) => releaseEarly(a, held, reason),
     beatNow: () => {

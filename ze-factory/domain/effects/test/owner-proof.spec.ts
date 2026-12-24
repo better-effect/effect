@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect } from '@better-effect/zf-model';
-import type { OwnerProof } from '@better-effect/zf-ports';
+import type { OwnerProof, OwnerStanding } from '@better-effect/zf-ports';
 import { SAMPLE_AGENT, SAMPLE_ISSUE, SAMPLE_MODEL, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import { CARRY_LIMIT_MS, knownAfter } from '../src/effect-known.ts';
 import type { Landed } from '../src/effect-known.ts';
@@ -12,6 +12,11 @@ import { panic, run } from '@better-effect/kernel';
 
 const LONG_LEASE = SAMPLE_TIME + 30 * 60_000;
 const OTHER = 'octo/other/w9@20261218T095930Z';
+const TAKEN = Object.freeze({
+  ...claimComment(950, OTHER),
+  createdAt: '2026-12-18T10:00:30Z',
+  updatedAt: '2026-12-18T10:00:30Z',
+});
 const NOTE: ResultEffect = {
   kind: 'comment',
   on: 'issue',
@@ -29,12 +34,18 @@ const HAND_OFF: readonly ResultEffect[] = Object.freeze([
 
 function proven(
   proof: OwnerProof | undefined,
-  over: { readonly released?: boolean; readonly remaining?: number; readonly now?: number } = {},
+  over: {
+    readonly released?: boolean;
+    readonly remaining?: number;
+    readonly now?: number;
+    readonly standing?: OwnerStanding;
+  } = {},
 ): boolean {
   return ownerProven(
     {
       clock: { now: () => over.now ?? SAMPLE_TIME },
       proof: () => proof,
+      standing: () => over.standing ?? 'sound',
       tracker: {
         budget: () => ({
           limit: 5000,
@@ -56,14 +67,14 @@ function proven(
 }
 
 function withProof(bench: Bench, proof: OwnerProof): Bench {
-  return { ...bench, deps: { ...bench.deps, proof: () => proof } };
+  return { ...bench, deps: { ...bench.deps, proof: () => proof, standing: () => 'sound' } };
 }
 
 function calls(bench: Bench, method: string): number {
   return bench.tracker.calls.filter((call) => call.method === method).length;
 }
 
-describe('owner proof: unit tests generated from this BDD description: Given a beat that verified the claim, When the proof is young and the lease has a margin, Then an effect needs no owner read (OPF-01, OPF-03); When the proof is old, the margin is small, the claim is released or the budget of the tracker is used up, Then the owner is read (OPF-02); When an effect moves the item, Then the owner is read each time (OPF-04); When another run took the claim, Then no effect is written (OPF-05, OPF-06); When the tracker is down, Then the run waits for the owner as before (OPF-07); When a comment of the run lands, Then the held item carries it (OPF-08), but not after 60 seconds or without a receipt (OPF-09)', () => {
+describe('owner proof: unit tests generated from this BDD description: Given a beat that verified the claim, When the proof is young and the lease has a margin, Then an effect needs no owner read (OPF-01, OPF-03); When the proof is old, the margin is small, the claim is released or the budget of the tracker is used up, Then the owner is read (OPF-02); When an effect moves the item, Then the owner is read each time (OPF-04); When another run took the claim, Then no effect is written (OPF-05, OPF-06); When the tracker is down, Then the run waits for the owner as before (OPF-07); When a comment of the run lands, Then the held item carries it (OPF-08), but not after 60 seconds or without a receipt (OPF-09); When the beat withdraws its proof between two effects, Then the proof of an old gate is not enough and the owner is read again (OPF-10); When the run has no beat, Then each effect reads the owner (OPF-11)', () => {
   it('[OPF-01] a young proof with a margin is enough, up to both limits (valid)', () => {
     expect(proven({ at: SAMPLE_TIME, leaseEnd: LONG_LEASE })).toBe(true);
     expect(proven({ at: SAMPLE_TIME - PROOF_AGE_MS, leaseEnd: LONG_LEASE })).toBe(true);
@@ -79,6 +90,8 @@ describe('owner proof: unit tests generated from this BDD description: Given a b
     expect(proven({ ...good, leaseEnd: Number.NaN })).toBe(false);
     expect(proven(good, { released: true })).toBe(false);
     expect(proven(good, { remaining: 0 })).toBe(false);
+    expect(proven(good, { standing: 'broken' })).toBe(false);
+    expect(proven(good, { standing: 'lost' })).toBe(false);
   });
 
   it('[OPF-03] a comment with a proof reads the comments once, in the gather (valid)', async () => {
@@ -90,7 +103,7 @@ describe('owner proof: unit tests generated from this BDD description: Given a b
     const plain = seedBench({ state: 'plan', effects: [NOTE] });
     expect(await runBench(plain, BODIES)).toMatchObject({ kind: 'done', effectsDone: 1 });
     expect(calls(bench, 'comments')).toBe(1);
-    expect(calls(plain, 'comments')).toBe(2);
+    expect(calls(plain, 'comments')).toBe(3);
   });
 
   it('[OPF-04] a push reads the owner also with a proof (valid)', async () => {
@@ -171,5 +184,29 @@ describe('owner proof: unit tests generated from this BDD description: Given a b
     expect(knownAfter(g, NOTE, false, { ...landed, receipt: {} })).toBeUndefined();
     expect(knownAfter(g, { ...NOTE, issue: SAMPLE_ISSUE + 1 }, false, landed)).toBeUndefined();
     expect(knownAfter(g, { ...NOTE, on: 'pr' }, false, landed)).toBeUndefined();
+  });
+
+  it('[OPF-10] a beat that loses its standing in the middle of the chain stops the use of an older gate proof (exceptional)', async () => {
+    for (const standing of ['broken', 'lost'] as const) {
+      const bench = seedBench({ state: 'plan', effects: [NOTE, NOTE, NOTE] });
+      let beat: OwnerStanding = 'sound';
+      bench.tracker.before('postComment', () => undefined);
+      bench.tracker.before('postComment', () => {
+        beat = standing;
+        bench.tracker.addComment(SAMPLE_ISSUE, TAKEN);
+      });
+      const deps = { ...bench.deps, proof: () => undefined, standing: () => beat };
+      const end = await runBench({ ...bench, deps }, BODIES);
+      expect(end).toMatchObject({ kind: 'ownership-lost', index: 2 });
+      expect(calls(bench, 'postComment')).toBe(2);
+    }
+  });
+
+  it('[OPF-11] a run with no beat reads the owner before each effect (invalid)', async () => {
+    const bench = seedBench({ state: 'plan', effects: [NOTE, NOTE] });
+    bench.tracker.before('postComment', () => {
+      bench.tracker.addComment(SAMPLE_ISSUE, TAKEN);
+    });
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'ownership-lost', index: 1 });
   });
 });
