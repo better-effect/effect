@@ -66,7 +66,7 @@ describe('[preflight-config] the preflight groups of this repository', () => {
     expect(manifest).toContain('"preflight": "nx run tools-preflight:run"');
   });
 
-  it('[PF-19] the repository group includes docs-ci', () => {
+  it('[PF-24] the repository group includes docs-ci', () => {
     const repository = settings()?.groups.find((group) => group.name === 'repository')?.args ?? [];
     expect(repository.join(',').split(',')).toContain('docs-ci');
   });
