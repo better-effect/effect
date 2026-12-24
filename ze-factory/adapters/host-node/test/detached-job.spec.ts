@@ -11,7 +11,7 @@ const INPUT: ExecInput = {
   timeout: 1000,
 };
 
-describe('detached job files: unit tests generated from this BDD description: Given the text of a job file or of an exit file, When the runner reads it, Then a whole file gives the record, a file with a missing or a wrong field, another version, another id or torn text gives nothing, and the digest of a command changes with each part that changes the work and never with the time limit', () => {
+describe('detached job files: unit tests generated from this BDD description: Given the text of a job file or of an exit file, When the runner reads it, Then a whole file gives the record, a file with a missing or a wrong field, another version, another id or torn text gives nothing, and the digest of a command changes with each part that changes the work and never with the time limit or with a variable that the command only inherits', () => {
   it('[DJF-01] a job that is written is read back the same, with and without its optional fields (valid)', () => {
     const plain = sampleJob();
     const full = sampleJob({ gate: 'preflight', stopping: true });
@@ -83,6 +83,15 @@ describe('detached job files: unit tests generated from this BDD description: Gi
       { ...INPUT, logFile: '/x.log' },
     ];
     expect(new Set([base, ...others.map(digestOf)]).size).toBe(others.length + 1);
+  });
+
+  it('[DJF-07] with the own variables of the command given, the digest ignores the rest of the environment and still changes with an own variable (valid, invalid)', () => {
+    const ownEnv = { NX_DAEMON: 'false' };
+    const first = { ...INPUT, env: { TERM_SESSION_ID: 'one', PATH: '/a', ...ownEnv }, ownEnv };
+    const second = { ...INPUT, env: { TERM_SESSION_ID: 'two', SHLVL: '2', ...ownEnv }, ownEnv };
+    expect(digestOf(second)).toBe(digestOf(first));
+    expect(digestOf({ ...first, ownEnv: { NX_DAEMON: 'true' } })).not.toBe(digestOf(first));
+    expect(digestOf({ ...first, ownEnv: {} })).not.toBe(digestOf(first));
   });
 
   it('[DJF-06] the files of a job share its id, and a start time is compared with single spaces (valid)', () => {

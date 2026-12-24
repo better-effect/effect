@@ -25,6 +25,7 @@ import {
   VOCABULARY_COMMAND,
   cleanRoomCount,
   gateEnv,
+  gateOwnEnv,
   gatesFor,
   sessionPushed,
 } from './gate-parse.ts';
@@ -260,6 +261,7 @@ export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> 
       d,
       i,
       env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied),
+      ownEnv: gateOwnEnv(i.mainClone, i.commands.cacheFolder),
       facts: { mainFetched: false },
     };
     const notes: string[] = [];

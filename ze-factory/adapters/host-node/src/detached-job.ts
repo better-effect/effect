@@ -56,7 +56,7 @@ export function spaced(text: string): string {
 }
 
 export function digestOf(input: ExecInput): string {
-  const env = Object.entries(input.env ?? {})
+  const env = Object.entries(input.ownEnv ?? input.env ?? {})
     .map(([name, value]) => [name, value ?? null] as const)
     .toSorted(([left], [right]) => (left < right ? -1 : 1));
   const { command, args, cwd = '', gate = '' } = input;
