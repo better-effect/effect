@@ -2,7 +2,7 @@ import { orderDigest } from './proposal.ts';
 import { all } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { withOrder } from '@better-effect/zf-model';
+import { BEAT_EVERY_MS, withOrder } from '@better-effect/zf-model';
 import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { followOf, keepFollow } from './loop-follow.ts';
@@ -256,6 +256,28 @@ function ordering(run: RunRecord, stageSince: string | null, round: number | nul
   return timed(run, withOrder(run.timing, stageSince, round));
 }
 
+function claimIsFresh(context: LoopContext, slot: string): boolean {
+  const lease = Date.parse(recordOf(context, slot)?.run?.leaseUntil ?? '');
+  const left = lease - context.deps.clock.now();
+  return left >= context.knowledge.limits.lease - BEAT_EVERY_MS;
+}
+
+function beatBeforeSend(context: LoopContext, memory: LoopMemory, slot: string): Op<void> {
+  return op('slot-beat-before-send')(async (task) => {
+    const beat = memory.beats.get(slot);
+    if (beat === undefined) return;
+    if (beat.ownership() === 'verified' && claimIsFresh(context, slot)) {
+      memory.spawn(
+        op('slot-beat-beside')(async (inner) => {
+          await inner.use(settle(beat.beatNow()));
+        }),
+      );
+      return;
+    }
+    await task.use(timedStep(memory, slot, 'beat', settle(beat.beatNow())));
+  });
+}
+
 function ordered(
   context: LoopContext,
   memory: LoopMemory,
@@ -279,10 +301,7 @@ function ordered(
               },
       })),
     );
-    const beat = memory.beats.get(claimed.slot);
-    if (beat !== undefined) {
-      await task.use(timedStep(memory, claimed.slot, 'beat', settle(beat.beatNow())));
-    }
+    await task.use(beatBeforeSend(context, memory, claimed.slot));
     if (memory.signal.kind === 'none') await task.use(sendFirst(context, memory, claimed.slot));
   });
 }
@@ -379,36 +398,53 @@ function clearThenWarm(
   });
 }
 
-export function prepareClaimed(context: LoopContext, memory: LoopMemory, claimed: Claimed): Step {
-  return op<{ errors: StateError }>('slot-prepare')(async (task) => {
-    const slot = claimed.slot;
+type FromBase =
+  | { readonly kind: 'no-base'; readonly cause: string }
+  | { readonly kind: 'prepared'; readonly outcome: OrderOutcome };
+
+function baseThenOrder(
+  context: LoopContext,
+  memory: LoopMemory,
+  claimed: Claimed,
+): Op<FromBase, StateError> {
+  return op<{ errors: StateError }>('slot-base-then-order')(async (task): Promise<FromBase> => {
+    const { slot } = claimed;
     const base = await task.use(timedStep(memory, slot, 'base', standHealed(context, memory)));
     if (base.kind === 'defect' || base.kind === 'aborted') return panic(causeOf(base));
     if (base.kind === 'failure') {
-      await task.use(
-        finishSlot(context, memory, slot, {
-          from: 'release',
-          outcome: 'failed',
-          cause: `base-unavailable: ${base.error.message}`.slice(0, MAX_CAUSE),
-        }),
-      );
-      return;
+      const cause = `base-unavailable: ${base.error.message}`.slice(0, MAX_CAUSE);
+      return { kind: 'no-base', cause };
     }
     await task.use(noteBase(context, memory, base.value));
-    const { prepared } = await task.use(
+    const outcome = await task.use(
+      timedStep(
+        memory,
+        slot,
+        'order',
+        context.steps.prepareOrder({ claimed, base: base.value, signal: task.signal }),
+      ),
+    );
+    return { kind: 'prepared', outcome };
+  });
+}
+
+export function prepareClaimed(context: LoopContext, memory: LoopMemory, claimed: Claimed): Step {
+  return op<{ errors: StateError }>('slot-prepare')(async (task) => {
+    const { slot } = claimed;
+    const { made } = await task.use(
       all(
         {
-          prepared: timedStep(
-            memory,
-            slot,
-            'order',
-            context.steps.prepareOrder({ claimed, base: base.value, signal: task.signal }),
-          ),
+          made: baseThenOrder(context, memory, claimed),
           warmed: timedStep(memory, slot, 'warm', settle(clearThenWarm(context, memory, slot))),
         },
         { concurrency: PREPARE_PARALLEL },
       ),
     );
-    await task.use(afterPrepare(context, memory, claimed, prepared));
+    if (made.kind === 'no-base') {
+      const ending = { from: 'release', outcome: 'failed', cause: made.cause } as const;
+      await task.use(finishSlot(context, memory, slot, ending));
+      return;
+    }
+    await task.use(afterPrepare(context, memory, claimed, made.outcome));
   });
 }
