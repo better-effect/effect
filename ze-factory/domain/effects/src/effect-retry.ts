@@ -135,12 +135,33 @@ export interface WriteCalls {
 
 const EFFECT_CALLS: WriteCalls = Object.freeze({ write: writeEffect, back: readBack });
 
+export type Looked =
+  | { readonly kind: 'read'; readonly receipt: Receipt | undefined }
+  | Extract<Written, { kind: 'used-up' }>;
+
+export function lookBack(job: WriteJob, back: WriteCalls['back'] = readBack): Op<Looked> {
+  return op('look-back')(async (ctx) => {
+    for (let count = 1; ; count += 1) {
+      const got = await ctx.use(attempt(back(job)));
+      if (got.kind === 'ok') return { kind: 'read', receipt: got.value };
+      const { error } = got;
+      if (!(error instanceof TrackerError)) return { kind: 'read', receipt: undefined };
+      if (count >= job.d.budgets[error.class]) {
+        const detail = `the read-back failed, so nothing is written again: ${detailOf(error)}`;
+        return { kind: 'used-up', cls: error.class, attempts: count, detail };
+      }
+      await ctx.sleep(job.d.wait(error, count));
+    }
+  });
+}
+
 function afterLostAnswer(job: WriteJob, count: number, calls: WriteCalls): Op<Written | undefined> {
   return op('retry-lost-answer')(async (ctx) => {
-    const back = await ctx.use(attempt(calls.back(job)));
-    return back.kind === 'ok' && back.value !== undefined
-      ? { kind: 'ok', receipt: back.value }
-      : ctx.use(ownerLost(job, count));
+    const looked = await ctx.use(lookBack(job, calls.back));
+    if (looked.kind === 'used-up') return looked;
+    return looked.receipt === undefined
+      ? ctx.use(ownerLost(job, count))
+      : { kind: 'ok', receipt: looked.receipt };
   });
 }
 

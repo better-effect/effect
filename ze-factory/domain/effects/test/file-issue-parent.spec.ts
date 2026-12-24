@@ -36,6 +36,13 @@ function failLink(bench: Bench, cls: FailureClass, times: number): void {
   for (let n = 0; n < times; n += 1) bench.tracker.failNext('addSubIssue', cls);
 }
 
+function failLookBack(bench: Bench, times: number): void {
+  bench.tracker.failNext('fileIssue', 'ambiguous-write', { applied: true });
+  bench.tracker.before('fileIssue', () => {
+    for (let n = 0; n < times; n += 1) bench.tracker.failNext('issuesCreatedBy', 'outage');
+  });
+}
+
 function refusing(bench: Bench, message: string): Bench {
   const error = new TrackerError({
     message,
@@ -54,7 +61,7 @@ function refusals(bench: Bench): number {
   return bench.log.events.filter((event) => event.event === 'parent-link-refused').length;
 }
 
-describe('the parent link of a filed issue: unit tests generated from this BDD description: Given a file-issue with a parent, When the issue is created and only the link fails, Then the runner tries the link alone and files no second issue (FPL-01), the ledger holds a line for the filed issue before the link (FPL-02), a link that never lands ends the run by its class and the next apply goes on with the link (FPL-03), a link that the tracker refuses for good leaves the effect done with one event (FPL-04), a link that stands already is done with no event (FPL-05), a lost owner stops the link (FPL-06), a crash between the create and its line links the found issue (FPL-07), and an issue with no parent gets no link and no line (FPL-08)', () => {
+describe('the parent link of a filed issue: unit tests generated from this BDD description: Given a file-issue with a parent, When the issue is created and only the link fails, Then the runner tries the link alone and files no second issue (FPL-01), the ledger holds a line for the filed issue before the link (FPL-02), a link that never lands ends the run by its class and the next apply goes on with the link (FPL-03), a link that the tracker refuses for good leaves the effect done with one event (FPL-04), a link that stands already is done with no event (FPL-05), a lost owner stops the link (FPL-06), a crash between the create and its line links the found issue (FPL-07), an issue with no parent gets no link and no line (FPL-08), a read-back that fails is tried again and files no second issue (FPL-09), and a read-back that never answers ends the run with no second issue, and the next apply reads again (FPL-10)', () => {
   for (const cls of ['rate-limited', 'outage', 'ambiguous-write'] as const) {
     it(`[FPL-01] a link that fails with ${cls} is tried again alone, and one issue exists (exceptional)`, async () => {
       const bench = benchOf();
@@ -145,5 +152,31 @@ describe('the parent link of a filed issue: unit tests generated from this BDD d
     expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done' });
     expect(countOf(bench, 'addSubIssue')).toBe(0);
     expect(phasesOf(bench)).toStrictEqual(['intent', 'done']);
+  });
+
+  it('[FPL-09] a create with a lost answer whose read-back fails twice is found by the third read and is not sent again (exceptional)', async () => {
+    const bench = benchOf();
+    failLookBack(bench, 2);
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 1 });
+    expect(countOf(bench, 'fileIssue')).toBe(1);
+    expect(countOf(bench, 'addSubIssue')).toBe(1);
+  });
+
+  it('[FPL-10] a read-back that fails until its budget is used up ends kept with one create, a restart whose read-back fails ends the same way, and the next apply finds the issue (exceptional)', async () => {
+    const bench = benchOf();
+    failLookBack(bench, BUDGETS.outage);
+    const end = await runBench(bench, BODIES);
+    expect(end).toMatchObject({ kind: 'kept', cause: 'outage' });
+    expect(end.kind === 'kept' ? end.detail : '').toContain('the read-back failed');
+    expect(phasesOf(bench)).toStrictEqual(['intent']);
+    bench.tracker.before('issuesCreatedBy', () => {
+      for (let n = 0; n < BUDGETS.outage; n += 1)
+        bench.tracker.failNext('issuesCreatedBy', 'outage');
+    });
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'kept', cause: 'outage' });
+    expect(phasesOf(bench)).toStrictEqual(['intent']);
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 1 });
+    expect(countOf(bench, 'fileIssue')).toBe(1);
+    expect(phasesOf(bench)).toStrictEqual(['intent', 'filed', 'done']);
   });
 });

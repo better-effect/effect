@@ -21,14 +21,14 @@ import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { prepare } from './effect-prepare.ts';
 import { filedOf, LINK_ACTION, linkParent } from './effect-parent.ts';
-import { retryLine, writeRetrying } from './effect-retry.ts';
-import type { Written } from './effect-retry.ts';
+import { lookBack, retryLine, writeRetrying } from './effect-retry.ts';
+import type { Looked, Written } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
-import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
 import { pushProblem } from './effect-push-plan.ts';
 import { CONTENT_REFUSED_WORD } from './git-words.ts';
 
+const READ_BACK = 'read-back';
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'verdict-approved',
   'verdict-changes-requested',
@@ -398,14 +398,6 @@ export function landedEntry(s: Step, receipt: Receipt, fresh: boolean): Op<void,
   });
 }
 
-function landedOf(job: WriteJob, filed: LedgerEntry | undefined): Op<Receipt | undefined> {
-  return op('effect-landed-receipt')(async (ctx) => {
-    if (filed !== undefined) return filed.receipt;
-    const back = await ctx.use(attempt(readBack(job)));
-    return back.kind === 'ok' ? back.value : undefined;
-  });
-}
-
 function afterIntent(s: Step, job: WriteJob): Op<Stop | 'open', StateError> {
   return op<{ errors: StateError }>('effect-after-intent')(async (ctx) => {
     if (!entryFor(s.ledger, s.index).intent) return 'open';
@@ -414,7 +406,10 @@ function afterIntent(s: Step, job: WriteJob): Op<Stop | 'open', StateError> {
     if (signed !== undefined && signed !== (await ctx.use(signatureOf(s.d, s.i, givenOf(s))))) {
       return { end: keptEnd(s.index) };
     }
-    const landed = await ctx.use(landedOf(job, filed));
+    const looked: Looked =
+      filed === undefined ? await ctx.use(lookBack(job)) : { kind: 'read', receipt: filed.receipt };
+    if (looked.kind === 'used-up') return { end: await ctx.use(unwritten(s, looked, READ_BACK)) };
+    const landed = looked.receipt;
     if (landed === undefined) return 'open';
     const unlinked = await ctx.use(parentStep(s, job, landed, filed !== undefined));
     if (unlinked !== undefined) return { end: unlinked };
