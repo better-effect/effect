@@ -22,6 +22,7 @@ const CHANGE = { base: BASE, message: 'Edit the parser' };
 const PATCH =
   'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-old\n+new\n';
 const PATCHED = 'src/a.ts';
+const VERIFIED = { base: BASE, head: BASE, digest: 'd', verified: true };
 const MANY: readonly string[] = Object.freeze(
   Array.from({ length: MAX_EDIT_PATHS + 1 }, (_, at) => `src/f${String(at)}.ts`),
 );
@@ -57,6 +58,7 @@ interface Case {
   readonly unread?: 'HEAD' | 'frozen';
   readonly patch?: boolean;
   readonly unreadStatus?: boolean;
+  readonly verified?: boolean;
 }
 
 const UNREAD = new GitError({ message: 'bad object', args: [], stderr: '' });
@@ -78,6 +80,7 @@ function seedOf(c: Case): FinishSeed {
         ...base,
         effects: GREEN_HANDOFF,
         result: { outcome: 'handed-off', releaseReason: 'handoff' },
+        ...(c.verified === true ? { run: { proposal: VERIFIED } } : {}),
         git: { head: BASE, status: [] },
       }
     : {
@@ -160,7 +163,7 @@ function commits(bench: FinishBench): number {
   return bench.git.calls.filter((call) => call.method === 'commitStaged').length;
 }
 
-describe('format of the commits that a branch already has: unit tests generated from this BDD description: Given a branch with commits of an earlier run, When a red or a green run changes a file, Then the other changed files of the branch are formatted in the same commit (PFO-01); When a resumed run sends a change over a clean tree, Then the format of its commits is committed, and with nothing to format the head is taken as before (PFO-02); When a run hands off with a push and no change, Then files that the formatter changed give a follow-up in place of a push, and a formatted branch goes on (PFO-03); When a green run has frozen test files, Then no file of the red work is touched (PFO-04), also when git cannot name these files (PFO-05); When the formatter changes more files than a change may hold, Then one commit holds them, after a hand-off too (PFO-06, PFO-07), and the limit still refuses that many files of the model (PFO-08); When a change carries a patch, Then the other files of the branch are formatted in its commit (PFO-09), and a failed read commits the patch alone or stops the run (PFO-10)', () => {
+describe('format of the commits that a branch already has: unit tests generated from this BDD description: Given a branch with commits of an earlier run, When a red or a green run changes a file, Then the other changed files of the branch are formatted in the same commit (PFO-01); When a resumed run sends a change over a clean tree, Then the format of its commits is committed, and with nothing to format the head is taken as before (PFO-02); When a run hands off with a push and no change, Then files that the formatter changed give a follow-up in place of a push, and a formatted branch goes on (PFO-03); When a green run has frozen test files, Then no file of the red work is touched (PFO-04), also when git cannot name these files (PFO-05); When the formatter changes more files than a change may hold, Then one commit holds them, after a hand-off too (PFO-06, PFO-07), and the limit still refuses that many files of the model (PFO-08); When a change carries a patch, Then the other files of the branch are formatted in its commit (PFO-09), and a failed read commits the patch alone or stops the run (PFO-10); When a run with a verified commit hands off with a push, Then the push runs and nothing is formatted again (PFO-11)', () => {
   it('[PFO-01] a red run formats the file that it changed and the other files of its branch, and commits both (valid)', async () => {
     const { bench, formatted, staged } = await bed({
       state: 'red',
@@ -293,5 +296,18 @@ describe('format of the commits that a branch already has: unit tests generated 
     const lost = await bed({ patch: true, own: ['src/b.ts'], unreadStatus: true });
     await runFinish(lost.bench);
     expect(commits(lost.bench)).toBe(0);
+  });
+
+  it('[PFO-11] [regression] a hand-off after a verified commit pushes and formats nothing, also when the bytes of its patch have no format (valid)', async () => {
+    const { bench, formatted } = await bed({
+      handoff: true,
+      verified: true,
+      own: [PATCHED],
+      unformatted: [PATCHED],
+    });
+    await runFinish(bench);
+    expect(said(bench)).not.toContain(FORMATTED_COMMITS_TEXT);
+    expect(formatted()).toStrictEqual([]);
+    expect(bench.git.shaPushes).toHaveLength(1);
   });
 });
