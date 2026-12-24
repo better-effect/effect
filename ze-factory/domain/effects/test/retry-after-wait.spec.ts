@@ -61,14 +61,14 @@ describe('the check after a retry wait: unit tests generated from this BDD descr
     });
   }
 
-  it('[RAW-04] a run that still holds the item writes again after the wait (valid)', async () => {
+  it('[RAW-04] [regression] a run that still holds the item writes again after the wait (valid)', async () => {
     const bench = duringWait(seedBench({ state: 'plan', effects: [note] }), () => undefined);
     bench.tracker.failNext('postComment', 'rate-limited');
     expect(await runBench(bench, NOTE)).toMatchObject({ kind: 'done', effectsDone: 1 });
     expect(countOf(bench, 'postComment')).toBe(2);
   });
 
-  it('[RAW-05] a swap whose source label is still there is sent again (valid)', async () => {
+  it('[RAW-05] [regression] a swap whose source label is still there is sent again (valid)', async () => {
     const bench = duringWait(swapBench(), () => undefined);
     bench.tracker.failNext('swapLabel', 'outage');
     expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 4 });
