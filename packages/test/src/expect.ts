@@ -52,6 +52,10 @@ function describeOutcome(outcome: Result<unknown, unknown>): string {
   }
 }
 
+/**
+ * Gives the value of a successful outcome, and throws an assertion error for any other outcome.
+ * @see https://better-effect.dev/api/test/expectOk
+ */
 export function expectOk<A, E>(outcome: Result<A, E>): A {
   if (outcome.kind === 'ok') return outcome.value;
   return panic(new AssertionError({ message: describeOutcome(outcome), cause: causeOf(outcome) }));
@@ -64,6 +68,10 @@ function isTagged<E, T extends NameOf<E>>(
   return read(error, 'name') === tag;
 }
 
+/**
+ * Gives the typed failure with the expected name, and throws an assertion error for any other outcome.
+ * @see https://better-effect.dev/api/test/expectFailure
+ */
 export function expectFailure<A, E, T extends NameOf<E>>(
   outcome: Result<A, E>,
   tag: T,
