@@ -16,6 +16,11 @@ import {
 import type { CoreNames, OpContextAccess } from './core-ops.ts';
 import { visibleVariable } from './node-guards.ts';
 
+/**
+ * Names the core export that a callee refers to, or `undefined` when it refers to none.
+ *
+ * @see https://better-effect.dev/api/lint/CoreCallee
+ */
 export type CoreCallee = (callee: unknown) => string | undefined;
 
 interface DefinitionOf {
