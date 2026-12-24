@@ -39,8 +39,8 @@ function bodies(round: number, finding: string, inline: string): Readonly<Record
 
 const BOTH: readonly ResultEffect[] = [review, verdict];
 
-describe('the class of a finding from round 3: unit tests generated from this BDD description: Given a verdict that requests changes, When it is round 3 or later and no finding has a class tag, Then the runner refuses it before any write and names the five classes (FCL-01), a tag in the verdict or in the review file of the same result lets it pass (FCL-02), a verdict before round 3 needs no class (FCL-03), and a bare [fix] or [decision] tag is no class (FCL-04)', () => {
-  it('[FCL-01] round 3 with no class is refused with no write, and the same result with a class is posted (invalid, valid)', async () => {
+describe('the class of a finding from round 3: unit tests generated from this BDD description: Given a verdict that requests changes, When it is round 3 or later and no finding has a class tag, Then the runner refuses it before any write and names the five classes (RVC-01), a tag in the verdict or in the review file of the same result lets it pass (RVC-02), a verdict before round 3 needs no class (RVC-03), and a bare [fix] is no class, but an open [decision] is (RVC-04)', () => {
+  it('[RVC-01] round 3 with no class is refused with no write, and the same result with a class is posted (invalid, valid)', async () => {
     const bench = benchOf(3, BOTH);
     const end = await runBench(bench, bodies(3, '[fix] a.ts:1 wrong', 'a nit'));
     expect(end).toMatchObject({ kind: 'refused', index: 1 });
@@ -52,23 +52,24 @@ describe('the class of a finding from round 3: unit tests generated from this BD
     expect((await again(repaired, BOTH))?.kind).toBe('done');
   });
 
-  it('[FCL-02] a class in a line comment of the review file is enough, because code findings stand on their lines (valid)', async () => {
+  it('[RVC-02] [regression] a class in a line comment of the review file is enough, because code findings stand on their lines (valid)', async () => {
     const bench = benchOf(4, BOTH);
     const end = await runBench(bench, bodies(4, 'see the lines', '[fix:unfixed] still wrong'));
     expect(end).toMatchObject({ kind: 'done', effectsDone: 2 });
   });
 
-  it('[FCL-03] round 2 needs no class (valid)', async () => {
+  it('[RVC-03] [regression] round 2 needs no class (valid)', async () => {
     const bench = benchOf(2, BOTH);
     const end = await runBench(bench, bodies(2, 'a.ts:1 wrong', 'a nit'));
     expect(end).toMatchObject({ kind: 'done', effectsDone: 2 });
   });
 
-  it('[FCL-04] each of the five classes passes, and a bare fix, a decision, a follow-up and an unknown class do not (valid, invalid)', () => {
+  it('[RVC-04] each of the five classes and a decision pass, and a bare fix, a follow-up and an unknown class do not (valid, invalid)', () => {
     for (const name of ['unfixed', 'latest-change', 'bug', 'security', 'owner-decision']) {
       expect(classProblem(3, ['text', `x [fix:${name}] y`])).toBeUndefined();
     }
-    for (const tag of ['[fix]', '[decision]', '[follow-up #7]', '[fix:style]', 'fix:bug']) {
+    expect(classProblem(3, ['[decision] #12: which name'])).toBeUndefined();
+    for (const tag of ['[fix]', '[follow-up #7]', '[fix:style]', 'fix:bug']) {
       expect(classProblem(3, [tag])).toContain('no finding has a class');
     }
     expect(classProblem(2, [])).toBeUndefined();

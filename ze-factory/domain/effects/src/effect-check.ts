@@ -8,7 +8,11 @@ import {
   checkPrBody,
   checkReviewFile,
   checkVerdictStatus,
+  expectedVerdictRound,
+  isReviewStage,
 } from './effect-checks.ts';
+import type { MarkerKey } from './effect-checks.ts';
+import { classProblem } from './effect-finding-class.ts';
 import { checkLabel } from './effect-labels.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
@@ -44,6 +48,7 @@ export interface CheckExtras {
   readonly login: string;
   readonly review: ReviewRead | undefined;
   readonly threads?: ThreadRead | undefined;
+  readonly findings?: readonly string[];
 }
 export interface PlannedVerdict {
   readonly approved: boolean;
@@ -93,6 +98,13 @@ function unpushedWhy(key: string, env: CheckEnv): string | undefined {
   return READY_KEYS.includes(key) && env.g.facts.unpushed && !pushed ? UNPUSHED_WHY : undefined;
 }
 
+function findingWhy(key: MarkerKey, env: CheckEnv): string | undefined {
+  const { state } = env;
+  if (key !== 'verdict-changes-requested' || !isReviewStage(state)) return undefined;
+  const round = expectedVerdictRound(env.g.markers, state);
+  return classProblem(round, [env.body, ...(env.extras.findings ?? [])]);
+}
+
 function checkComment(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdict {
   const key = e.marker === 'none' ? 'none' : markerKeyNamed(e.marker);
   if (key === undefined) return refuse(noMarkerWhy(e.marker, env));
@@ -102,7 +114,9 @@ function checkComment(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdi
   const line = checkMarkerLine(key, env.body);
   if (line !== undefined) return refuse(line);
   return refuse(
-    unpushedWhy(key, env) ?? (full ? checkMarkerBody(key, env.body, env.g.facts) : undefined),
+    unpushedWhy(key, env) ??
+      (full ? checkMarkerBody(key, env.body, env.g.facts) : undefined) ??
+      findingWhy(key, env),
   );
 }
 

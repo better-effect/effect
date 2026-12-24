@@ -6,12 +6,12 @@ import type { EffectDeps, EffectInput } from './effect-types.ts';
 
 const CLASS_ROUND = 3;
 const CLASS_TAG: Readonly<RegExp> = Object.freeze(
-  /\[fix:\s*(?:unfixed|latest-change|bug|security|owner-decision)\]/iu,
+  /\[(?:decision|fix:\s*(?:unfixed|latest-change|bug|security|owner-decision))\]/iu,
 );
 
 export function classProblem(round: number, texts: readonly string[]): string | undefined {
   if (round < CLASS_ROUND || texts.some((text) => CLASS_TAG.test(text))) return undefined;
-  return `round ${String(round)} requests changes and no finding has a class. From round ${String(CLASS_ROUND)} a critical finding starts with [fix:unfixed], [fix:latest-change], [fix:bug], [fix:security] or [fix:owner-decision]. Add the tag to each finding that has one of these classes. When no finding has one, approve, and put the findings in the follow-up issue`;
+  return `round ${String(round)} requests changes and no finding has a class. From round ${String(CLASS_ROUND)} a critical finding starts with [fix:unfixed], [fix:latest-change], [fix:bug], [fix:security] or [fix:owner-decision], or with [decision] when a decision must settle it. Add the tag to each finding that has one of these classes. When no finding has one, approve, and put the findings in the follow-up issue`;
 }
 
 export function findingsFor(

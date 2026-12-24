@@ -8,7 +8,7 @@
   stage=<plan-review|red-review|code-review> round=<n> reviewer=<worker id> model=<model id> author-model=<model id> independence=<cross-vendor|same-vendor|granted|waived> sha=<head sha or "-">
   ```
 
-  followed by the findings. Each finding: `path:line`, the G8 row or acceptance criterion it breaks, and a 5W1H fix. From round 3, each critical finding starts with `[fix]` or `[decision]`. A non-critical finding is one line marked `[follow-up #<n>]` in any round.
+  followed by the findings. Each finding: `path:line`, the G8 row or acceptance criterion it breaks, and a 5W1H fix. Before round 3, each critical finding starts with `[fix]` or `[decision]`. From round 3, it starts with `[decision]` or with one of the five class tags that `ai-sdlc/common-knowledge/review/reviews.md` lists, for example `[fix:bug]`. The runner refuses a request for changes from round 3 in which no finding has such a tag. A non-critical finding is one line marked `[follow-up #<n>]` in any round.
 
 - `independence=` is the independence level of the review (`ai-sdlc/common-knowledge/claiming/what-you-may-work.md`). Write the level that the facts of your work order give. A `granted` verdict also names the link of the grant in its text. Read the field back as it stands: `cross-vendor`, `same-vendor` and `granted` are three levels.
 - A verdict without an `independence=` field is an older verdict. Its level is unknown. Unknown is no exception and no precedent: do not read it as `same-vendor` or `granted`, and do not cite it to permit a review.
