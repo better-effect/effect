@@ -108,7 +108,6 @@ function fileIssue(job: WriteJob, e: EffectOf<'file-issue'>): Out {
     const made = await ctx.use(
       tracker.fileIssue({ title: e.title, body: job.body, labels: e.labels }),
     );
-    if (e.parent !== undefined) await ctx.use(tracker.addSubIssue(e.parent, made.restId));
     return { issue: made.number, key: e.id };
   });
 }

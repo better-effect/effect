@@ -5,6 +5,7 @@ import type { Receipt } from '@better-effect/zf-state';
 import type { WriteFailure, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 import { STAGE } from './effect-kinds.ts';
+import type { Back, Out } from './effect-kinds.ts';
 import { ownershipGate } from './effect-own.ts';
 import { writeEffect } from './effect-write.ts';
 import { CONTENT_REFUSED_WORD, defectOf, GIT_CLASS } from './git-words.ts';
@@ -115,18 +116,29 @@ function changedInWait(job: WriteJob, count: number): Op<Written | undefined> {
   );
 }
 
-export function writeRetrying(job: WriteJob, action: string): Op<Written, StateError> {
+export interface WriteCalls {
+  readonly write: (job: WriteJob) => Out;
+  readonly back: (job: WriteJob) => Back;
+}
+
+const EFFECT_CALLS: WriteCalls = Object.freeze({ write: writeEffect, back: readBack });
+
+export function writeRetrying(
+  job: WriteJob,
+  action: string,
+  calls: WriteCalls = EFFECT_CALLS,
+): Op<Written, StateError> {
   const issue = job.i.order.issue.number;
   return op<{ errors: StateError }>('write-retrying')(async (ctx) => {
     for (;;) {
       const count = await ctx.use(job.d.attempts.count(issue, action));
-      const tried = await ctx.use(attempt(writeEffect(job)));
+      const tried = await ctx.use(attempt(calls.write(job)));
       if (tried.kind === 'ok') return { kind: 'ok', receipt: tried.value };
       const early = earlyEnd(tried.error);
       if (early !== undefined) return early;
       const cls = classOf(tried.error);
       if (cls === 'ambiguous-write') {
-        const back = await ctx.use(attempt(readBack(job)));
+        const back = await ctx.use(attempt(calls.back(job)));
         if (back.kind === 'ok' && back.value !== undefined)
           return { kind: 'ok', receipt: back.value };
         const lost = await ctx.use(ownerLost(job, count));

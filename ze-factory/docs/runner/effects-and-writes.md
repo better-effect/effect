@@ -262,6 +262,10 @@ The runner reads the same facts through its ports and gives them to the worker a
 ## The read-back of `file-issue`
 
 - After a lost answer, the read-back lists the issues of the login of the run that were created since the claim (`tracker.issuesCreatedBy(login, since)`, any state). It finds the issue by its exact title and by its body: the body must be the written body or one of the signed bodies of the effect. So an issue with the same title that another slot filed in the same window is not taken as the issue of this run. When it finds one, the effect is done, and no second issue is filed. The check against a duplicate title uses the same list for the open titles.
+- The parent link is a write of its own. The runner creates the issue, writes the ledger line `filed` with the number of the issue, and only then links the issue to its parent. The link has its own retry count, `link-parent`, and an ownership check after each wait. A link that fails is tried again alone, so no second issue appears.
+- A run that starts again and finds the line `filed`, or finds the issue by the read-back, goes on with the link.
+- A link that is not there after its retries ends the run as each other write of its class does. A link that GitHub refuses for good leaves the effect done, because the issue exists. The event `parent-link-refused` names the issue, the parent and the reason. A refusal that says that the link stands already is no event.
+- Code: `ze-factory/domain/effects/src/effect-parent.ts`.
 
 ## The limit of paused rounds
 
@@ -335,6 +339,8 @@ Scenarios of the finish:
 | E6   | two identical comments                                          | I    | the second is posted, the receipt url is not a match                                                                                                        |
 | E6   | lost answer of a review                                         | X    | found by read-back, no second review                                                                                                                        |
 | E6   | lost answer of `file-issue`                                     | X    | found by `issuesCreatedBy` and the exact title, no second issue                                                                                             |
+| E6   | the parent link of a filed issue fails                          | X    | the link is tried again alone, one issue (FPL-01, FPL-03, FPL-07)                                                                                           |
+| E6   | the parent link is refused for good                             | I    | done, event `parent-link-refused` (FPL-04)                                                                                                                  |
 | E6   | `rerun-failed-jobs` of a foreign run                            | I    | refused round                                                                                                                                               |
 | E6   | push refused by a hook or protection                            | I    | blocked `permission-denied` with a `QUESTION`                                                                                                               |
 | E6b  | push refused by push protection (GH013) or a size limit (GH001) | I    | blocked `push-content-refused: <line>` with a `NEEDS-HUMAN` line and the label `wait:owner`, no `permission-denied`, no stop of the runner (PSH-09, PSH-10) |
