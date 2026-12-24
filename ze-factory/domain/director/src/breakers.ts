@@ -1,4 +1,4 @@
-import { environmentHoldCauseOf } from '@better-effect/zf-model';
+import { environmentCountOf, environmentHoldCauseOf } from '@better-effect/zf-model';
 import { withinWindow } from './finish-state.ts';
 import type {
   BreakerConfig,
@@ -80,8 +80,10 @@ function environmentStart(input: {
   readonly counters: Counters;
   readonly now: number;
   readonly breakers: BreakerConfig;
+  readonly workers: number;
 }): HoldStart | undefined {
-  const { count, windowMinutes } = input.breakers.environmentFailures;
+  const { windowMinutes } = input.breakers.environmentFailures;
+  const count = environmentCountOf(input.breakers.environmentFailures, input.workers);
   const recent = (input.counters.environmentEnds ?? []).filter((end) =>
     withinWindow(end.at, input.now, windowMinutes * MINUTE_MS),
   );
@@ -121,7 +123,7 @@ export function breakerHolds(input: {
   const { state, now, limits, breakers } = input;
   const found = [
     failedRunsStart({ state, now, limits }),
-    environmentStart({ counters: state.counters, now, breakers }),
+    environmentStart({ counters: state.counters, now, breakers, workers: workersOf(state) }),
     gateToolsStart(state.counters, breakers),
   ];
   return found.filter((start) => start !== undefined);

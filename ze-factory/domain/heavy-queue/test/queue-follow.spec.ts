@@ -1,0 +1,228 @@
+import { describe, expect, it } from '@rstest/core';
+import { fakeClock, ok, op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { ExecError } from '@better-effect/zf-model';
+import type { HeavyLanes, LaneHolder, LaneTaken } from '@better-effect/zf-ports';
+import { fakeLog } from '@better-effect/zf-testkit';
+import { followWindow } from '../src/queue-follow.ts';
+import { heavyQueue } from '../src/queue.ts';
+import type { HeavyRequest } from '../src/queue-state.ts';
+
+const POLL = 500;
+const WINDOW = 20_000;
+const NEVER = (): boolean => false;
+
+function request(slot: string, follows = false): HeavyRequest {
+  return {
+    kind: 'gate',
+    slot,
+    issue: 7,
+    label: `${slot}-${follows ? 'rerun' : 'preflight'}`,
+    gate: 'preflight',
+    ...(follows ? { follows: true } : {}),
+  };
+}
+
+function fakeLanes(width: number): HeavyLanes & { readonly holders: LaneHolder[] } {
+  const held = new Set<number>();
+  const holders: LaneHolder[] = [];
+  const takeLane = (holder: LaneHolder): LaneTaken | undefined => {
+    for (let lane = 0; lane < width; lane += 1) {
+      if (!held.has(lane)) {
+        held.add(lane);
+        holders.push(holder);
+        return {
+          lane,
+          release: () => async () => {
+            held.delete(lane);
+            return Promise.resolve(ok(undefined));
+          },
+          refresh: () => async () => Promise.resolve(ok(undefined)),
+        };
+      }
+    }
+    return undefined;
+  };
+  return { holders, take: (holder) => async () => Promise.resolve(ok(takeLane(holder))) };
+}
+
+function rigOf(width: number, followWindowMs: number) {
+  const clock = fakeClock();
+  const log = fakeLog();
+  const lanes = fakeLanes(width);
+  const queue = heavyQueue(
+    { clock, log, lanes, shortLanes: fakeLanes(1), pid: 10, home: '/h' },
+    { width, slowWaitMs: 600_000, pollMs: POLL, beatMs: 1_000_000, followWindowMs },
+  );
+  const sleeping = (ms: number, value = 'v'): Op<string> =>
+    op('sleeping')(async () => {
+      await clock.sleep(ms);
+      return value;
+    });
+  const started = (slot: string): readonly string[] =>
+    log.events
+      .filter((event) => event.slot === slot && event.event === 'heavy-started')
+      .map((event) => event.event);
+  const tick = async (ms: number): Promise<void> => {
+    await clock.advance(ms);
+  };
+  return { clock, queue, lanes, sleeping, started, tick };
+}
+
+describe('window for the follow-on runs of a slot in the long group: unit tests generated from this BDD description: Given a heavy queue whose long group keeps a follow window after a job of a slot ended well, When another slot waits for the lane and the first slot queues a follow-on run after some seconds, Then the follow-on run takes the lane before the waiting slot, the waiting slot starts when the window ends with no follow-on run, a window of 0 and a failed job keep the present order, a wider queue reserves one lane for each window, and the lane holder tells that the job follows (HVQ-80 to HVQ-86)', () => {
+  it('[HVQ-80] with no window another slot takes the freed lane before the follow-on run of the first slot (valid)', async () => {
+    const rig = rigOf(1, 0);
+    const first = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1000)));
+    await rig.tick(0);
+    const other = run(rig.queue.run(request('b'), NEVER, rig.sleeping(60_000)));
+    await rig.tick(1000);
+    await rig.tick(POLL);
+    await rig.tick(POLL);
+    await first;
+    const follow = run(rig.queue.run(request('a', true), NEVER, rig.sleeping(10)));
+    await rig.tick(0);
+    expect(rig.started('b')).toHaveLength(1);
+    expect(rig.started('a')).toHaveLength(1);
+    await rig.tick(60_000);
+    await rig.tick(POLL);
+    await rig.tick(10);
+    expect((await other).kind).toBe('ok');
+    expect((await follow).kind).toBe('ok');
+  });
+
+  it('[HVQ-81] with a window the follow-on run of the first slot takes the lane before the waiting slot, which starts when the follow-on run and its own window ended (valid)', async () => {
+    const rig = rigOf(1, WINDOW);
+    const first = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1000)));
+    await rig.tick(0);
+    const other = run(rig.queue.run(request('b'), NEVER, rig.sleeping(5)));
+    await rig.tick(1000);
+    await rig.tick(POLL);
+    await first;
+    await rig.tick(5000);
+    expect(rig.started('b')).toHaveLength(0);
+    const follow = run(rig.queue.run(request('a', true), NEVER, rig.sleeping(100)));
+    await rig.tick(0);
+    expect(rig.started('a')).toHaveLength(2);
+    expect(rig.started('b')).toHaveLength(0);
+    await rig.tick(100);
+    await follow;
+    await rig.tick(WINDOW - POLL);
+    expect(rig.started('b')).toHaveLength(0);
+    await rig.tick(POLL);
+    await rig.tick(POLL);
+    await rig.tick(5);
+    expect((await other).kind).toBe('ok');
+    expect(rig.started('b')).toHaveLength(1);
+  });
+
+  it('[HVQ-82] a window that ends with no follow-on run lets the waiting slot start (invalid)', async () => {
+    const rig = rigOf(1, WINDOW);
+    const first = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1000)));
+    await rig.tick(0);
+    const other = run(rig.queue.run(request('b'), NEVER, rig.sleeping(5)));
+    await rig.tick(1000);
+    await first;
+    await rig.tick(WINDOW - POLL);
+    expect(rig.started('b')).toHaveLength(0);
+    await rig.tick(POLL);
+    await rig.tick(POLL);
+    await rig.tick(5);
+    expect((await other).kind).toBe('ok');
+    expect(rig.started('b')).toHaveLength(1);
+  });
+
+  it('[HVQ-83] a job that failed opens no window, so the waiting slot starts after one poll (invalid)', async () => {
+    const rig = rigOf(1, WINDOW);
+    const broken = new ExecError({ message: 'broke', command: ['pnpm'], reason: 'failed' });
+    const first = run(
+      rig.queue.run(request('a'), NEVER, async () =>
+        Promise.resolve({ kind: 'failure' as const, error: broken }),
+      ),
+    );
+    await rig.tick(0);
+    const other = run(rig.queue.run(request('b'), NEVER, rig.sleeping(5)));
+    await rig.tick(0);
+    await first;
+    await rig.tick(POLL);
+    await rig.tick(POLL);
+    await rig.tick(5);
+    expect((await other).kind).toBe('ok');
+    expect(rig.started('b')).toHaveLength(1);
+  });
+
+  it('[HVQ-84] a follow-on run of another slot does not use the window of the first slot (exceptional)', async () => {
+    const rig = rigOf(1, WINDOW);
+    const first = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1000)));
+    await rig.tick(0);
+    await rig.tick(1000);
+    await first;
+    const stranger = run(rig.queue.run(request('c', true), NEVER, rig.sleeping(5)));
+    await rig.tick(POLL);
+    await rig.tick(POLL);
+    expect(rig.started('c')).toHaveLength(0);
+    await rig.tick(WINDOW);
+    await rig.tick(POLL);
+    await rig.tick(5);
+    expect((await stranger).kind).toBe('ok');
+  });
+
+  it('[HVQ-85] a window takes one lane of a wider queue and spare shows it, and it frees the lane when it ends (valid)', async () => {
+    const rig = rigOf(2, WINDOW);
+    const first = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1000)));
+    await rig.tick(0);
+    await rig.tick(1000);
+    await first;
+    expect(rig.queue.spare?.('long')).toBe(true);
+    const busy = run(rig.queue.run(request('b'), NEVER, rig.sleeping(WINDOW * 2)));
+    await rig.tick(0);
+    expect(rig.queue.spare?.('long')).toBe(false);
+    const third = run(rig.queue.run(request('c'), NEVER, rig.sleeping(5)));
+    await rig.tick(POLL);
+    expect(rig.started('c')).toHaveLength(0);
+    await rig.tick(WINDOW);
+    await rig.tick(POLL);
+    await rig.tick(5);
+    expect((await third).kind).toBe('ok');
+    await rig.tick(WINDOW * 2);
+    await busy;
+  });
+
+  it('[HVQ-86] the lane holder of a follow-on run says that it follows and the holder of a plain run does not (valid)', async () => {
+    const rig = rigOf(1, 0);
+    const first = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1)));
+    await rig.tick(0);
+    await rig.tick(1);
+    await first;
+    const follow = run(rig.queue.run(request('a', true), NEVER, rig.sleeping(1)));
+    await rig.tick(POLL);
+    await rig.tick(0);
+    await rig.tick(1);
+    await follow;
+    expect(rig.lanes.holders.map((holder) => holder.follows)).toStrictEqual([undefined, true]);
+  });
+});
+
+describe('follow window bookkeeping: unit tests generated from this BDD description: Given a follow window of some milliseconds, When slots open, close and read it, Then a window is owned by its slot until it ends, counts as a reservation for the other slots, and a length of 0 never opens (HVQ-87 to HVQ-88)', () => {
+  it('[HVQ-87] a window is owned by its slot, reserves a lane for the others, ends on time and can be closed (valid)', () => {
+    const windows = followWindow(1000);
+    windows.open('long', 'a', 0);
+    windows.open('long', 'b', 100);
+    expect(windows.owns('long', 'a', 500)).toBe(true);
+    expect(windows.owns('short', 'a', 500)).toBe(false);
+    expect(windows.others('long', 'a', 500)).toBe(1);
+    expect(windows.count('long', 500)).toBe(2);
+    expect(windows.count('long', 1000)).toBe(1);
+    windows.close('long', 'b');
+    expect(windows.count('long', 1000)).toBe(0);
+  });
+
+  it('[HVQ-88] a window of 0 milliseconds never opens (invalid)', () => {
+    const windows = followWindow(0);
+    windows.open('long', 'a', 0);
+    expect(windows.owns('long', 'a', 0)).toBe(false);
+    expect(windows.count('long', 0)).toBe(0);
+    const negative = followWindow(-5);
+    negative.open('long', 'a', 0);
+    expect(negative.count('long', 0)).toBe(0);
+  });
+});

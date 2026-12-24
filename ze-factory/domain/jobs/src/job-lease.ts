@@ -1,11 +1,10 @@
 import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { blankRun } from '@better-effect/zf-claims';
-import { LEASE_MS, isoOf, leaseUntilOf, tried } from '@better-effect/zf-model';
+import { LEASE_MS, leaseUntilOf } from '@better-effect/zf-model';
 import type {
   TrackerComment,
   StateError,
-  TrackerError,
   JobName,
   RunRecord,
   SlotRecord,
@@ -19,6 +18,9 @@ export { LEASE_MS };
 export const LEASE_BEAT_MS = 240_000;
 export const STANDBY_CHECK_MS = 300_000;
 export const REF_WAIT_MS = 60_000;
+export const REF_CHECK_MS = 900_000;
+export const UNKNOWN_BACKOFF_MS = 30_000;
+const MAX_UNKNOWN_COUNT = 10;
 export const LEASE_WINDOW_MS = 604_800_000;
 export const VENDOR_LINE = 'the watch runs on a model of another vendor than the sweep';
 export const NO_RUN = 'none';
@@ -58,13 +60,19 @@ export interface SlotLeaseMemory {
   said: string | undefined;
   refBusyAt: number | undefined;
   refDeletedAt: number | undefined;
+  refCheckedAt: number | undefined;
   unknownSince: number | undefined;
+  unknownCount: number;
+  nextBeatAt: number | undefined;
+}
+export interface LeaseRead {
+  readonly at: number;
+  readonly leases: readonly JobLease[];
 }
 export interface LeaseMemory {
   readonly slots: Map<string, SlotLeaseMemory>;
-  reads:
-    | { readonly key: string; readonly at: number; readonly leases: readonly JobLease[] }
-    | undefined;
+  readonly reads: Map<number, LeaseRead>;
+  log: { readonly at: number; readonly issue: number } | undefined;
 }
 export interface LeasePorts {
   readonly state: StateCell;
@@ -85,7 +93,11 @@ export type TakeDecision =
 const STAMP: Readonly<RegExp> = Object.freeze(/@\d{8}T\d{6}Z$/u);
 
 export function leaseMemory(): LeaseMemory {
-  return { slots: new Map<string, SlotLeaseMemory>(), reads: undefined };
+  return {
+    slots: new Map<string, SlotLeaseMemory>(),
+    reads: new Map<number, LeaseRead>(),
+    log: undefined,
+  };
 }
 
 export function slotMemory(memory: LeaseMemory, slot: string): SlotLeaseMemory {
@@ -97,10 +109,33 @@ export function slotMemory(memory: LeaseMemory, slot: string): SlotLeaseMemory {
     said: undefined,
     refBusyAt: undefined,
     refDeletedAt: undefined,
+    refCheckedAt: undefined,
     unknownSince: undefined,
+    unknownCount: 0,
+    nextBeatAt: undefined,
   };
   memory.slots.set(slot, made);
   return made;
+}
+
+export function beatHeld(mem: SlotLeaseMemory, now: number): void {
+  mem.lastBeatAt = now;
+  mem.unknownSince = undefined;
+  mem.unknownCount = 0;
+  mem.nextBeatAt = undefined;
+}
+
+export function beatUnknown(mem: SlotLeaseMemory, now: number): void {
+  mem.unknownSince ??= now;
+  mem.nextBeatAt = now + Math.min(LEASE_BEAT_MS, UNKNOWN_BACKOFF_MS * 2 ** mem.unknownCount);
+  mem.unknownCount = Math.min(mem.unknownCount + 1, MAX_UNKNOWN_COUNT);
+}
+
+export function beatReset(mem: SlotLeaseMemory): void {
+  mem.lastBeatAt = undefined;
+  mem.unknownSince = undefined;
+  mem.unknownCount = 0;
+  mem.nextBeatAt = undefined;
 }
 
 export function jobSlotNameOf(prefix: string, job: JobName): string {
@@ -194,16 +229,27 @@ export function twinOf(
     : undefined;
 }
 
+function ownedLease(
+  lease: JobLease,
+  input: { readonly ownLeaseID: number | undefined; readonly orphanUntil?: string | undefined },
+): boolean {
+  return (
+    lease.id === input.ownLeaseID ||
+    (input.orphanUntil !== undefined && lease.leaseUntil === input.orphanUntil)
+  );
+}
+
 export function takeDecision(input: {
   readonly leases: readonly JobLease[];
   readonly self: LeaseSelf;
   readonly now: number;
   readonly ownLeaseID: number | undefined;
+  readonly orphanUntil?: string | undefined;
 }): TakeDecision {
   const { leases, self, now } = input;
   const newest = newestLease(leases, self.job);
   if (newest !== undefined && isLive(newest, now)) {
-    return newest.holder === self.agentId && newest.id === input.ownLeaseID
+    return newest.holder === self.agentId && ownedLease(newest, input)
       ? { kind: 'adopt', lease: newest }
       : { kind: 'standby', why: 'held', lease: newest };
   }
@@ -279,30 +325,4 @@ export function dropRun(ports: LeasePorts, slot: string): Op<void, StateError> {
       ),
     );
   });
-}
-
-export function readLeases(
-  ports: LeasePorts,
-  memory: LeaseMemory,
-  issues: readonly number[],
-  now: number,
-): Op<readonly JobLease[], TrackerError> {
-  return op<{ errors: TrackerError }>('lease-read')(async (ctx) => {
-    const wanted = [...new Set(issues)];
-    const key = wanted.join(',');
-    if (memory.reads?.at === now && memory.reads.key === key) return memory.reads.leases;
-    const since = isoOf(now - LEASE_WINDOW_MS);
-    const found: JobLease[] = [];
-    for (const issue of wanted) {
-      const read = await ctx.use(tried(ports.tracker.comments(issue, since)));
-      if (!read.ok) return ctx.fail(read.error);
-      found.push(...leasesOf(read.value, issue, now));
-    }
-    memory.reads = { key, at: now, leases: found };
-    return found;
-  });
-}
-
-export function forget(memory: LeaseMemory): void {
-  memory.reads = undefined;
 }

@@ -36,7 +36,7 @@ import type { SweepDeps } from '@better-effect/zf-jobs';
 import { createStopMemory } from './stop.ts';
 import { markerHeadsOf } from './stop-policy.ts';
 import type { StopPorts } from './stop.ts';
-import type { TelemetryReader, AttemptLedger } from '@better-effect/zf-ports';
+import type { AttemptLedger, Exec, TelemetryReader } from '@better-effect/zf-ports';
 import type { WatchContext } from './watch-slot.ts';
 import { instanceOf, standingOf } from './wiring-leftovers.ts';
 import { placeFor } from './wiring-place.ts';
@@ -329,9 +329,25 @@ export function prepareContextOf(
     prepare: tuningOf(c).prepare,
     roomPrepareStages: c.plan.config.roomPrepareStages,
     planBase: c.plan.config.planBase,
+    ...(c.plan.config.orderSpeed === undefined ? {} : { orderSpeed: c.plan.config.orderSpeed }),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
   };
+}
+
+function requestExecOf(c: WiringContext, slot: string): Exec {
+  const queued = queuedExec(
+    c.heavy,
+    {
+      kind: 'prepare',
+      slot,
+      issue: recordOf(c, slot)?.run?.issue ?? 0,
+      cancelled: () => false,
+      noteWait: waitNoted(c, slot),
+    },
+    c.deps.exec,
+  );
+  return (input) => queued({ ...input, follows: true });
 }
 
 export function requestContextOf(
@@ -342,17 +358,7 @@ export function requestContextOf(
   return {
     tracker: c.tracker,
     git: c.git,
-    exec: queuedExec(
-      c.heavy,
-      {
-        kind: 'prepare',
-        slot,
-        issue: recordOf(c, slot)?.run?.issue ?? 0,
-        cancelled: () => false,
-        noteWait: waitNoted(c, slot),
-      },
-      c.deps.exec,
-    ),
+    exec: requestExecOf(c, slot),
     files: runFilesFor(c),
     lock: c.lock,
     instance: instanceOf(c),
@@ -371,6 +377,7 @@ export function requestContextOf(
     prepare: tuningOf(c).prepare,
     roomPrepareStages: c.plan.config.roomPrepareStages,
     planBase: c.plan.config.planBase,
+    ...(c.plan.config.orderSpeed === undefined ? {} : { orderSpeed: c.plan.config.orderSpeed }),
   };
 }
 

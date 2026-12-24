@@ -4,7 +4,14 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ExecError, GitError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, GitPort } from '@better-effect/zf-ports';
-import { HOOK_FILE, PREPARE_STEPS, prepareEnv, prepareWorktree } from '../src/prepare.ts';
+import {
+  HOOK_FILE,
+  PREPARE_ATTEMPTS,
+  PREPARE_STEPS,
+  prepareEnv,
+  prepareWorktree,
+} from '../src/prepare.ts';
+import { PREPARE_WAITS_MS, pauseOf, waitOf } from '../src/prepare-ran.ts';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
 import { scriptedExec, stopper } from '@better-effect/zf-testkit';
@@ -16,7 +23,7 @@ const ALL = {
   mainClone: '/main',
   nxCacheFolder: '.nx/cache',
   runDir: RUN_DIR,
-  times: { stepMs: {}, attempts: 2 },
+  times: { stepMs: {}, attempts: 2, waitsMs: [] },
 };
 const HOOKED = { [`${WORKTREE}/${HOOK_FILE}`]: 'hook' };
 const FIVE = [
@@ -65,7 +72,7 @@ function timingOutExec(command: string): Exec & { readonly calls: ExecInput[] } 
   return Object.assign(exec, { calls });
 }
 
-describe('prepare: unit tests generated from this BDD description: Given a new worktree and a scripted exec, When prepareWorktree runs, Then five commands run in order in the worktree with the shared cache and no daemon, one failure is retried, two failures end with the command named, a missing hook file fails, an abort stops, and a step that fails twice with a graph error of the build tool gets one more attempt and no other failure does, and a website step that the build tool refuses three times because the branch has no website project is skipped with a line in the log', () => {
+describe('prepare: unit tests generated from this BDD description: Given a new worktree and a scripted exec, When prepareWorktree runs, Then five commands run in order in the worktree with the shared cache and no daemon, a failure with a transient text or a kill by a signal is retried after a wait while a failure with any other text is not retried, two failures end with the command named, a missing hook file fails, an abort stops, and a step that fails twice with a graph error of the build tool gets one more attempt and no other failure does, and a website step that the build tool refuses three times because the branch has no website project is skipped with a line in the log', () => {
   it('[ADPR-01] five calls in order, in the worktree, with the shared cache and no daemon, and each step has its own time limit', async () => {
     const exec = scriptedExec();
     const out = valueOf(
@@ -100,8 +107,8 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     });
   });
 
-  it('[ADPR-02] install fails once: six calls and the log holds both attempts', async () => {
-    const exec = scriptedExec({ [INSTALL]: [1, 0] });
+  it('[ADPR-02] install fails once with a transient text: six calls and the log holds both attempts', async () => {
+    const exec = scriptedExec({ [INSTALL]: [1, 0] }, { stdout: { [INSTALL]: 'read ECONNRESET' } });
     const files = memoryFolder(HOOKED);
     const out = valueOf(
       await run(prepareWorktree(exec, files, { ...ALL, signal: stopper().signal })),
@@ -127,8 +134,8 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     );
   });
 
-  it('[ADPR-04] install fails twice: the cause names the command and no later command runs', async () => {
-    const exec = scriptedExec({ [INSTALL]: [1, 1] });
+  it('[ADPR-04] install fails twice with a transient text: the cause names the command and no later command runs', async () => {
+    const exec = scriptedExec({ [INSTALL]: [1, 1] }, { stdout: { [INSTALL]: 'read ECONNRESET' } });
     const out = valueOf(
       await run(
         prepareWorktree(exec, memoryFolder(HOOKED), {
@@ -246,15 +253,15 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
           prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
         ),
       );
-      expect([text, out.kind, exec.calls.length]).toStrictEqual([text, 'failed', 3]);
+      expect([text, out.kind, exec.calls.length]).toStrictEqual([text, 'failed', 2]);
     }
   });
 
-  it('[ADPR-11] a step that fails twice with another error gets no third attempt (invalid)', async () => {
+  it('[ADPR-11] a step that fails with an error that no transient text names is not tried again (invalid)', async () => {
     const lint = FIVE[1] ?? '';
     for (const [key, calls] of [
-      [INSTALL, 2],
-      [lint, 3],
+      [INSTALL, 1],
+      [lint, 2],
     ] as const) {
       const exec = scriptedExec(
         { [key]: [1, 1, 0] },
@@ -464,12 +471,19 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     expect(out.kind).toBe('ready');
   });
 
-  it('[ADPR-25] with no times in the input a step gets the three attempts of limits.md, and the third passes (valid)', async () => {
-    const exec = scriptedExec({ [INSTALL]: [1, 1, 0] });
+  it('[ADPR-25] with three attempts a step that fails twice with a transient text gets a third attempt, and the third passes (valid)', async () => {
+    const exec = scriptedExec(
+      { [INSTALL]: [1, 1, 0] },
+      { stdout: { [INSTALL]: 'read ECONNRESET' } },
+    );
     const files = memoryFolder(HOOKED);
     const out = valueOf(
       await run(
-        prepareWorktree(exec, files, { ...ALL, times: undefined, signal: stopper().signal }),
+        prepareWorktree(exec, files, {
+          ...ALL,
+          times: { stepMs: {}, attempts: PREPARE_ATTEMPTS, waitsMs: [] },
+          signal: stopper().signal,
+        }),
       ),
     );
     expect(exec.calls).toHaveLength(7);
@@ -519,7 +533,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
       await run(
         prepareWorktree(exec, files, {
           ...ALL,
-          times: { stepMs: {}, attempts: 4 },
+          times: { stepMs: {}, attempts: 4, waitsMs: [] },
           signal: stopper().signal,
         }),
       ),
@@ -529,5 +543,109 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
       '=== build-lint attempt 5 (nx graph) exit 0',
     );
     expect(out.kind).toBe('ready');
+  });
+
+  it('[ADPR-38] a step whose output is a compile error is not tried again, and the log holds one attempt (invalid)', async () => {
+    const lint = FIVE[1] ?? '';
+    const exec = scriptedExec(
+      { [lint]: [1, 0] },
+      { stdout: { [lint]: "src/a.ts(3,1): error TS2322: Type 'string' is not assignable" } },
+    );
+    const files = memoryFolder(HOOKED);
+    const out = valueOf(
+      await run(prepareWorktree(exec, files, { ...ALL, signal: stopper().signal })),
+    );
+    expect(out.kind === 'failed' ? out.cause : out.kind).toBe(`prepare-failed: ${lint}`);
+    expect(exec.calls.filter((call) => call.args.includes('lint'))).toHaveLength(1);
+    expect(files.texts.get(`${RUN_DIR}/logs/prepare-2.log`) ?? '').not.toContain('attempt 2');
+  });
+
+  it('[ADPR-39] each transient text and a kill by a signal start another attempt, and an empty output does not (valid)', async () => {
+    for (const text of [
+      'read ECONNRESET',
+      'connect ETIMEDOUT 1.2.3.4:443',
+      'getaddrinfo EAI_AGAIN registry.npmjs.org',
+      'ERR_PNPM_FETCH_503 GET https://registry',
+      'ERR_PNPM_META_FETCH_FAIL',
+      'fatal: cannot lock ref',
+      'socket hang up',
+    ]) {
+      const exec = scriptedExec({ [INSTALL]: [1, 0] }, { stdout: { [INSTALL]: text } });
+      const out = valueOf(
+        await run(
+          prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
+        ),
+      );
+      expect([text, out.kind, exec.calls.length]).toStrictEqual([text, 'ready', 6]);
+    }
+    const killed = scriptedExec({ [INSTALL]: [137, 0] }, { stdout: { [INSTALL]: 'Killed' } });
+    const ended = valueOf(
+      await run(
+        prepareWorktree(killed, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
+      ),
+    );
+    expect([ended.kind, killed.calls.length]).toStrictEqual(['ready', 6]);
+    const silent = scriptedExec({ [INSTALL]: [1, 0] });
+    const quiet = valueOf(
+      await run(
+        prepareWorktree(silent, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
+      ),
+    );
+    expect([quiet.kind, silent.calls.length]).toStrictEqual(['failed', 1]);
+  });
+
+  it('[ADPR-40] a transient failure waits before the next attempt, with the waits of the input, and the last wait repeats (valid)', async () => {
+    const exec = scriptedExec(
+      { [INSTALL]: [1, 1, 1, 0] },
+      { stdout: { [INSTALL]: 'read ECONNRESET' } },
+    );
+    const started = Date.now();
+    const out = valueOf(
+      await run(
+        prepareWorktree(exec, memoryFolder(HOOKED), {
+          ...ALL,
+          times: { stepMs: {}, attempts: 4, waitsMs: [30, 40] },
+          signal: stopper().signal,
+        }),
+      ),
+    );
+    expect(out.kind).toBe('ready');
+    expect(Date.now() - started).toBeGreaterThanOrEqual(100);
+  });
+
+  it('[ADPR-41] a wait with a signal that is already aborted ends at once, and an abort during the call that fails ends the run as stopped (exceptional)', async () => {
+    const aborted = stopper();
+    aborted.abort();
+    const started = Date.now();
+    await run(pauseOf(aborted.signal, 60_000));
+    expect(Date.now() - started).toBeLessThan(1000);
+    const controller = stopper();
+    const exec = scriptedExec(
+      { [INSTALL]: [1, 0] },
+      {
+        stdout: { [INSTALL]: 'read ECONNRESET' },
+        onCall: () => {
+          controller.abort();
+        },
+      },
+    );
+    const out = valueOf(
+      await run(
+        prepareWorktree(exec, memoryFolder(HOOKED), {
+          ...ALL,
+          times: { stepMs: {}, attempts: 2, waitsMs: [60_000] },
+          signal: controller.signal,
+        }),
+      ),
+    );
+    expect(out.kind).toBe('stopped');
+    expect(exec.calls).toHaveLength(1);
+  });
+
+  it('[ADPR-42] the default waits are 5 s and 20 s and the wait list may be empty (valid)', () => {
+    expect(PREPARE_WAITS_MS).toStrictEqual([5000, 20_000]);
+    expect(waitOf([], 1)).toBe(0);
+    expect(waitOf([5, 9], 1)).toBe(5);
+    expect(waitOf([5, 9], 7)).toBe(9);
   });
 });

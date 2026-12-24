@@ -1,11 +1,10 @@
-import { all, map, timeout } from '@better-effect/core';
+import { all, map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { constant, limitText, lineOf } from './check-line.ts';
-import type { CheckID, CheckLine } from './check-line.ts';
+import { limitText, lineOf, SHORT_LIMIT, within } from './check-line.ts';
+import type { CheckID, CheckLimit, CheckLine } from './check-line.ts';
 import { keyVariablesSet, unusableReasons } from '@better-effect/zf-harness-contract';
 import type { HarnessPlugin, UnusableReason } from '@better-effect/zf-harness-contract';
-import { CHECK_LIMIT_MS } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import { offerOf } from '@better-effect/zf-eligibility';
 import type { ModelsPolicy, Offer } from '@better-effect/zf-eligibility';
@@ -25,6 +24,7 @@ export interface HarnessChecksInput {
   readonly dryRun: boolean;
   readonly env: Environment;
   readonly restart?: boolean;
+  readonly limit?: CheckLimit;
 }
 export interface HarnessChecks {
   readonly lines: readonly CheckLine[];
@@ -49,74 +49,98 @@ function probe<A, B>(
   name: string,
   work: Op<A>,
   judge: (value: A) => Judged<B>,
+  limit: CheckLimit,
 ): Op<Probe<B>> {
   const late = lineOf(
     id,
     `${harness.id} ${name}`,
     'WARN',
-    `${harness.id} did not answer in ${limitText()}; left out`,
+    `${harness.id} did not answer in ${limitText(limit)}; left out`,
   );
-  return timeout(
-    map(work, (value) => ({ harness, ...judge(value) })),
-    CHECK_LIMIT_MS,
-    { orElse: () => constant('probe-late', { harness, line: late, kept: undefined }) },
+  return within(
+    map(work, (value): Probe<B> => ({ harness, ...judge(value) })),
+    { harness, line: late, kept: undefined },
+    limit,
   );
 }
 
-function installedProbe(harness: HarnessPlugin): Op<Probe<string>> {
+function installedProbe(harness: HarnessPlugin, limit: CheckLimit): Op<Probe<string>> {
   const name = `${harness.id} installed`;
-  return probe(harness, '8', 'installed', harness.install.installed(), (version): Judged<string> =>
-    version === undefined
-      ? {
-          line: lineOf('8', name, 'WARN', `not found. Docs: ${harness.install.docs}`),
-          kept: undefined,
-        }
-      : { line: lineOf('8', name, 'OK', version), kept: version },
+  return probe(
+    harness,
+    '8',
+    'installed',
+    harness.install.installed(),
+    (version): Judged<string> =>
+      version === undefined
+        ? {
+            line: lineOf('8', name, 'WARN', `not found. Docs: ${harness.install.docs}`),
+            kept: undefined,
+          }
+        : { line: lineOf('8', name, 'OK', version), kept: version },
+    limit,
   );
 }
 
-function loginProbe(harness: HarnessPlugin): Op<Probe<true>> {
+function loginProbe(harness: HarnessPlugin, limit: CheckLimit): Op<Probe<true>> {
   const name = `${harness.id} login`;
-  return probe(harness, '10', 'login', harness.auth.loginKind(), (kind): Judged<true> =>
-    kind === 'subscription'
-      ? { line: lineOf('10', name, 'OK', 'subscription'), kept: true }
-      : {
-          line: lineOf(
-            '10',
-            name,
-            'WARN',
-            `${harness.id} login is ${kind}; left out`,
-            harness.auth.loginFix,
-          ),
-          kept: undefined,
-        },
+  return probe(
+    harness,
+    '10',
+    'login',
+    harness.auth.loginKind(),
+    (kind): Judged<true> =>
+      kind === 'subscription'
+        ? { line: lineOf('10', name, 'OK', 'subscription'), kept: true }
+        : {
+            line: lineOf(
+              '10',
+              name,
+              'WARN',
+              `${harness.id} login is ${kind}; left out`,
+              harness.auth.loginFix,
+            ),
+            kept: undefined,
+          },
+    limit,
   );
 }
 
-function modelsProbe(harness: HarnessPlugin, policy: ModelsPolicy): Op<Probe<Offer>> {
+function modelsProbe(
+  harness: HarnessPlugin,
+  policy: ModelsPolicy,
+  limit: CheckLimit,
+): Op<Probe<Offer>> {
   const name = `${harness.id} models`;
-  return probe(harness, '11', 'models', harness.models.list(), (listed): Judged<Offer> => {
-    const offer = offerOf(harness.models.normalize, listed, policy);
-    return offer.kept.length === 0
-      ? {
-          line: lineOf(
-            '11',
-            name,
-            'WARN',
-            `no model to offer (listed ${String(listed.length)}, kept 0); left out`,
-          ),
-          kept: undefined,
-        }
-      : {
-          line: lineOf(
-            '11',
-            name,
-            'OK',
-            `${String(offer.kept.length)} models: ${offer.kept.map((item) => item.model).join(', ')}`,
-          ),
-          kept: offer,
-        };
-  });
+  return probe(
+    harness,
+    '11',
+    'models',
+    harness.models.list(),
+    (listed): Judged<Offer> => {
+      const offer = offerOf(harness.models.normalize, listed, policy);
+      return offer.kept.length === 0
+        ? {
+            line: lineOf(
+              '11',
+              name,
+              'WARN',
+              `no model to offer (listed ${String(listed.length)}, kept 0); left out`,
+            ),
+            kept: undefined,
+          }
+        : {
+            line: lineOf(
+              '11',
+              name,
+              'OK',
+              `${String(offer.kept.length)} models: ${offer.kept.map((item) => item.model).join(', ')}`,
+            ),
+            kept: offer,
+          };
+    },
+    limit,
+  );
 }
 
 function keyLine(found: readonly HarnessPlugin[], env: Environment): CheckLine {
@@ -195,61 +219,113 @@ function verifiedLines(
   };
 }
 
-function checksOf(input: HarnessChecksInput): Op<HarnessChecks> {
-  return op('harness-checks')(async (ctx) => {
-    const installed = await ctx.use(
-      all(input.harnesses.map(installedProbe), { concurrency: PROBE_CONCURRENCY }),
+export interface HarnessStage {
+  readonly lines: readonly CheckLine[];
+  readonly subscribed: readonly Installed[];
+  readonly names: readonly HarnessPlugin[];
+  readonly done: HarnessChecks | undefined;
+}
+
+function leftOf(
+  names: readonly HarnessPlugin[],
+  usable: readonly UsableHarness[],
+): readonly string[] {
+  return names
+    .map((item) => item.id)
+    .filter((id) => !usable.some((each) => each.harness.id === id));
+}
+
+interface Chain {
+  readonly installed: Probe<string>;
+  readonly login: Probe<true> | undefined;
+}
+
+function chainOf(item: HarnessPlugin, input: HarnessChecksInput, limit: CheckLimit): Op<Chain> {
+  return op('harness-chain')(async (ctx) => {
+    const installed = await ctx.use(installedProbe(item, limit));
+    if (installed.kept === undefined) return { installed, login: undefined };
+    const found = { harness: item, version: installed.kept };
+    if (!input.dryRun && reasonsOf(found, input).length > 0) return { installed, login: undefined };
+    return { installed, login: await ctx.use(loginProbe(item, limit)) };
+  });
+}
+
+export function harnessProbes(input: HarnessChecksInput): Op<HarnessStage> {
+  return op('harness-probes')(async (ctx) => {
+    const limit = input.limit ?? SHORT_LIMIT;
+    const chains = await ctx.use(
+      all(
+        input.harnesses.map((item) => chainOf(item, input, limit)),
+        { concurrency: PROBE_CONCURRENCY },
+      ),
     );
-    const found = installed.flatMap(({ harness, kept }) =>
-      kept === undefined ? [] : [{ harness, version: kept }],
+    const found = chains.flatMap(({ installed }) =>
+      installed.kept === undefined ? [] : [{ harness: installed.harness, version: installed.kept }],
     );
-    const lines: CheckLine[] = installed.map((item) => item.line);
+    const lines: CheckLine[] = chains.map((chain) => chain.installed.line);
+    const stop = (more: readonly CheckLine[], left: readonly string[]): HarnessStage => ({
+      lines: [...lines, ...more],
+      subscribed: [],
+      names: [],
+      done: { lines: [...lines, ...more], usable: [], leftOut: left },
+    });
     if (found.length === 0) {
-      return {
-        lines: [...lines, lineOf('8', 'harnesses', 'FAIL', 'no harness is installed')],
-        usable: [],
-        leftOut: [],
-      };
+      return stop([lineOf('8', 'harnesses', 'FAIL', 'no harness is installed')], []);
     }
     const verified = verifiedLines(found, input);
     lines.push(...verified.lines);
-    if (verified.kept.length === 0) return { lines, usable: [], leftOut: [] };
+    if (verified.kept.length === 0) return stop([], []);
     const names = verified.kept.map((item) => item.harness);
-    const leftOf = (usable: readonly UsableHarness[]): readonly string[] =>
-      names.map((item) => item.id).filter((id) => !usable.some((each) => each.harness.id === id));
     lines.push(keyLine(names, input.env));
-    const logins = await ctx.use(all(names.map(loginProbe), { concurrency: PROBE_CONCURRENCY }));
-    lines.push(...logins.map((item) => item.line));
-    const subscribed = verified.kept.filter((_item, at) => logins[at]?.kept === true);
+    const logins = names.map((item) => chains.find((chain) => chain.installed.harness === item));
+    lines.push(
+      ...logins.flatMap((chain) => (chain?.login === undefined ? [] : [chain.login.line])),
+    );
+    const subscribed = verified.kept.filter((_item, at) => logins[at]?.login?.kept === true);
     if (subscribed.length === 0) {
-      return {
-        lines: [...lines, lineOf('10', 'harnesses', 'FAIL', 'no harness has a subscription login')],
-        usable: [],
-        leftOut: leftOf([]),
-      };
+      return stop(
+        [lineOf('10', 'harnesses', 'FAIL', 'no harness has a subscription login')],
+        leftOf(names, []),
+      );
     }
+    return { lines, subscribed, names, done: undefined };
+  });
+}
+
+export function harnessModels(input: HarnessChecksInput, staged: HarnessStage): Op<HarnessChecks> {
+  return op('harness-models')(async (ctx) => {
+    if (staged.done !== undefined) return staged.done;
+    const limit = input.limit ?? SHORT_LIMIT;
     const { policy } = input;
-    if (policy === undefined) return { lines, usable: [], leftOut: leftOf([]) };
+    const lines = [...staged.lines];
+    if (policy === undefined) return { lines, usable: [], leftOut: leftOf(staged.names, []) };
     const modelled = await ctx.use(
       all(
-        subscribed.map((item) => modelsProbe(item.harness, policy)),
+        staged.subscribed.map((item) => modelsProbe(item.harness, policy, limit)),
         { concurrency: PROBE_CONCURRENCY },
       ),
     );
     lines.push(...modelled.map((item) => item.line));
-    const usable = subscribed.flatMap((item, at) => {
+    const usable = staged.subscribed.flatMap((item, at) => {
       const offer = modelled[at]?.kept;
       return offer === undefined ? [] : [{ ...item, offer }];
     });
+    const leftOut = leftOf(staged.names, usable);
     if (usable.length === 0) {
       return {
         lines: [...lines, lineOf('11', 'harnesses', 'FAIL', 'no model to offer')],
         usable,
-        leftOut: leftOf(usable),
+        leftOut,
       };
     }
-    return { lines, usable, leftOut: leftOf(usable) };
+    return { lines, usable, leftOut };
   });
+}
+
+function checksOf(input: HarnessChecksInput): Op<HarnessChecks> {
+  return op('harness-checks')(async (ctx) =>
+    ctx.use(harnessModels(input, await ctx.use(harnessProbes(input)))),
+  );
 }
 
 function toleratedLine(line: CheckLine): CheckLine {
@@ -258,10 +334,12 @@ function toleratedLine(line: CheckLine): CheckLine {
     : line;
 }
 
+export function toleratedChecks(input: HarnessChecksInput, checked: HarnessChecks): HarnessChecks {
+  return input.restart === true && checked.leftOut.length > 0
+    ? { ...checked, lines: checked.lines.map(toleratedLine) }
+    : checked;
+}
+
 export function harnessChecks(input: HarnessChecksInput): Op<HarnessChecks> {
-  return map(checksOf(input), (checked) =>
-    input.restart === true && checked.leftOut.length > 0
-      ? { ...checked, lines: checked.lines.map(toleratedLine) }
-      : checked,
-  );
+  return map(checksOf(input), (checked) => toleratedChecks(input, checked));
 }

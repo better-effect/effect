@@ -14,6 +14,7 @@ export const DEFER_CODE: Readonly<Record<Deferral['why'], SkipCode>> = Object.fr
   handoff: 'cooldown',
   'young-issue': 'cooldown',
   'released-ref': 'claim-ref',
+  'orphan-ref': 'claim-ref',
 });
 export const TAKE_OVER_CODE: Readonly<Record<'other-took' | 'unknown', SkipCode>> = Object.freeze({
   'other-took': 'live-claim',

@@ -51,7 +51,7 @@ describe('retry with the owner read: unit tests generated from this BDD descript
       for (let n = 0; n < 4; n += 1) bench.tracker.failNext('comments', 'outage');
     });
     const end = await runBench(bench, { 'bodies/0.md': 'a note' });
-    expect(end).toMatchObject({ kind: 'blocked', cause: 'outage' });
+    expect(end).toMatchObject({ kind: 'kept', cause: 'outage' });
     expect(postsOf(bench)).toBe(1);
   });
 });

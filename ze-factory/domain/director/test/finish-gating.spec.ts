@@ -224,6 +224,7 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     const queue = queueOf(log);
     const blocker = await hold(queue, log);
     const bench = await started(pushSeed({ queue }));
+    bench.flags.stopping = true;
     const finished = runFinish(bench, { stopping: 'drain' });
     await until(() => eventsOf(log, 'heavy-queued') === 2);
     await DEFAULT_CLOCK.sleep(HOLD_MS);

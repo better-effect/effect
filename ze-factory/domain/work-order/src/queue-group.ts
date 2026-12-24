@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorText, readOf } from '@better-effect/zf-model';
@@ -5,6 +6,7 @@ import type { GroupRun, QueueState } from '@better-effect/zf-model';
 import type { MergeQueuePort } from '@better-effect/zf-ports';
 
 export const GROUP_LOG_LIMIT = 10;
+export const GROUP_LOG_CONCURRENCY = 4;
 const FAILED_CONCLUSIONS: readonly string[] = Object.freeze([
   'failure',
   'timed_out',
@@ -44,8 +46,13 @@ export function groupFacts(
     const read = await ctx.use(readOf(tracker.groupRuns(pull, removedAt)));
     if (!read.ok) return { checks: { error: errorText(read.error) }, logs: new Map() };
     const wanted = failedOf(read.value).slice(0, GROUP_LOG_LIMIT);
-    const logs = new Map<number, string>();
-    for (const run of wanted) logs.set(run, await ctx.use(readLog(run)));
+    const texts = await ctx.use(
+      all(
+        wanted.map((run) => readLog(run)),
+        { concurrency: GROUP_LOG_CONCURRENCY },
+      ),
+    );
+    const logs = new Map(wanted.map((run, at) => [run, texts[at] ?? ''] as const));
     const checks = read.value.map((run) =>
       run.runId !== null &&
       FAILED_CONCLUSIONS.includes(run.conclusion) &&

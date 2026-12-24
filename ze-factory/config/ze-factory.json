@@ -77,7 +77,8 @@
     "longGates": ["preflight"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
-    "staggerSeconds": 15
+    "staggerSeconds": 15,
+    "followWindowSeconds": 20
   },
   "localGates": {
     "red": [
@@ -106,6 +107,7 @@
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
   "finishTail": { "detach": true },
+  "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
   "trustedLogins": [],
   "preflight": [
     "node",
@@ -159,6 +161,11 @@
   "sessions": { "notReadySeconds": 300, "startSeconds": 120, "startTries": 2, "endRounds": 2 },
   "tracker": { "callSeconds": 60 },
   "measureMinutes": 10,
-  "base": { "follow": true, "maxLagHours": 12, "installOnMove": true },
+  "base": {
+    "follow": true,
+    "maxLagHours": 12,
+    "installOnMove": true,
+    "selfUpdateDrainMinutes": 30
+  },
   "intake": { "runnerTakes": true, "skipIdlePass": true }
 }

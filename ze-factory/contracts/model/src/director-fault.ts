@@ -95,6 +95,12 @@ export const TRANSIENT_CAUSES: readonly string[] = Object.freeze([
 
 export const ENVIRONMENT_PREFIX = 'environment:';
 
+export const VENDOR_SCOPED_CAUSES: readonly string[] = Object.freeze(['provider-wait']);
+
+export function isVendorScopedCause(cause: string | undefined): boolean {
+  return cause !== undefined && VENDOR_SCOPED_CAUSES.includes(cause);
+}
+
 export const TRANSIENT_PREFIXES: readonly string[] = Object.freeze([
   'ownership-unknown',
   'continue-refused',

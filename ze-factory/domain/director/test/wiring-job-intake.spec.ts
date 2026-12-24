@@ -119,4 +119,13 @@ describe('wiring jobs intake: unit tests generated from this BDD description: Gi
     const spaced = jobFollowUpOf({ ...base, resultFile: '/r', problemsFile: '/a b"c' });
     expect(unsafeOf(`file ${spaced.kind === 'refused' ? spaced.file : ''}`)).toStrictEqual(['"']);
   });
+
+  it('[ADJI-07] the report commands of a job run the tool from source, with the source condition before the file, as the self check of a run does (valid)', () => {
+    const { workerReport, otelReport } = portsOf(LIMITS_TEXT).config;
+    expect(workerReport.slice(0, 2)).toStrictEqual(['node', '--conditions=@better-effect/source']);
+    expect(otelReport.slice(0, 2)).toStrictEqual(['node', '--conditions=@better-effect/source']);
+    expect(workerReport).toHaveLength(3);
+    expect(otelReport).toHaveLength(3);
+    expect(workerReport.at(-1)).not.toBe(otelReport.at(-1));
+  });
 });

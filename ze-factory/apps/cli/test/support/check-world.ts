@@ -1,7 +1,7 @@
 import { fakeClock } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import type { CheckDeps, CheckInput } from '../../src/checks.ts';
-import type { HarnessID } from '@better-effect/zf-model';
+import type { HarnessID, StartChecksConfig } from '@better-effect/zf-model';
 import type { ConfigFinding } from '@better-effect/zf-ports';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import {
@@ -102,6 +102,13 @@ function gitOf(over: WorldOverrides, baseRef: string): FakeGit {
   });
 }
 
+export const SHORT_CHECKS: StartChecksConfig = {
+  limitSeconds: 20,
+  fetchSeconds: 20,
+  telemetrySeconds: 20,
+  retries: 0,
+};
+
 const ANY_TEXT = /\S/u;
 
 function harnessesOf(over: WorldOverrides): readonly HarnessPlugin[] {
@@ -125,7 +132,7 @@ function inputOf(over: WorldOverrides, baseRef: string): CheckInput {
     repository: SAMPLE_REPOSITORY,
     dryRun: over.dryRun ?? false,
     coreDouble: over.coreDouble ?? false,
-    config: sampleConfig(),
+    config: { ...sampleConfig(), startChecks: SHORT_CHECKS },
     env: over.env ?? {},
   };
 }

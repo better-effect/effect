@@ -7,13 +7,28 @@ import { holdsWork } from './stop-policy.ts';
 
 const MINUTE_MS = 60_000;
 
-function raisedOf(signal: StopSignal, minutes: number): StopSignal {
+const BOUNDED = Object.freeze({
+  cap: Object.freeze({ name: 'the drain after the cap', event: 'cap-drain-timeout' }),
+  'self-update': Object.freeze({
+    name: 'the drain for the newer runner',
+    event: 'self-update-drain-timeout',
+  }),
+});
+
+type BoundedReason = keyof typeof BOUNDED;
+
+function boundedOf(signal: StopSignal): BoundedReason | undefined {
+  if (signal.kind !== 'drain') return undefined;
+  return signal.reason === 'cap' || signal.reason === 'self-update' ? signal.reason : undefined;
+}
+
+function raisedOf(signal: StopSignal, reason: BoundedReason, minutes: number): StopSignal {
   return {
     kind: 'now',
     by: signal.by,
     ...(signal.cap ? { cap: signal.cap } : {}),
-    reason: 'cap',
-    why: `the drain after the cap took longer than ${String(minutes)} minutes`,
+    reason,
+    why: `${BOUNDED[reason].name} took longer than ${String(minutes)} minutes`,
   };
 }
 
@@ -24,20 +39,21 @@ export function capDrainBound(
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('loop-cap-drain')(async (task) => {
     const { signal } = memory;
-    if (signal.kind !== 'drain' || signal.reason !== 'cap') return;
+    const reason = boundedOf(signal);
+    if (reason === undefined) return;
     const since = memory.capDrainSince ?? now;
     memory.capDrainSince = since;
     const limit = context.knowledge.limits.capDrain;
     const runs = context.cell.get().slots.filter(holdsWork).length;
     if (runs === 0 || now - since < limit) return;
     const minutes = Math.round(limit / MINUTE_MS);
-    const raised = raisedOf(signal, minutes);
+    const raised = raisedOf(signal, reason, minutes);
     memory.signal = raised;
     context.deps.log.line(
       'contribute',
       `${raised.why}. The runner stops the runs now. Live runs: ${String(runs)}.`,
     );
-    context.deps.log.event({ event: 'cap-drain-timeout', detail: { minutes, runs } });
+    context.deps.log.event({ event: BOUNDED[reason].event, detail: { minutes, runs } });
     await task.use(context.steps.applyStop({ signal: raised }));
   });
 }

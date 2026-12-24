@@ -246,6 +246,20 @@ function answerOf(
   );
 }
 
+function jobDepsOf(
+  deps: ContributeDeps,
+  tracker: TrackerPort,
+  ask: AskDeps,
+): Parameters<typeof readJobs>[1] {
+  const base = { files: deps.files, tracker, ask };
+  if (deps.restart <= 0) return base;
+  return {
+    ...base,
+    restart: true,
+    event: (line) => recover(deps.files.appendEvent(line), { StateError: () => undefined }),
+  };
+}
+
 function answerInputOf(input: {
   readonly flags: Flags;
   readonly login: string;
@@ -306,7 +320,7 @@ function startPlan(
     const { answer, summary } = await ctx.use(
       readJobs(
         { flags, config, mainClone, answer: read, report, repository },
-        { files: deps.files, tracker, ask },
+        jobDepsOf(deps, tracker, ask),
       ),
     );
     const harnesses = pluginsOf(sourceOf(deps), policy.listedIDs, start.factories);
