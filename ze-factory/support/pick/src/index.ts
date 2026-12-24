@@ -71,6 +71,7 @@ export {
   REVIEW_STATES,
   SKIPPED_KINDS,
   STAGE_ORDER,
+  baseState,
   URGENT_PRIORITIES,
   WORK_STATES,
 } from './model.ts';
@@ -100,6 +101,7 @@ export type {
   HeldLimits,
   Issue,
   Pick,
+  PickTrace,
   PullRequest,
   Sources,
   Worker,

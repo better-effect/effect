@@ -62,6 +62,20 @@ export function skippedQuiet(
   return skipped(ports, slot, line, skip);
 }
 
+export function skippedStop(
+  ports: CandidatePorts,
+  told: Set<string>,
+  stop: { readonly slot: SlotRecord; readonly line: Pick; readonly skip: Skip },
+): { readonly kind: 'next' } {
+  const { slot, line, skip } = stop;
+  if (told.has(slot.slot)) {
+    countSkip(ports.memory, slot.slot, skip.code);
+    return { kind: 'next' };
+  }
+  told.add(slot.slot);
+  return skipped(ports, slot, line, skip);
+}
+
 export function heldEvent(
   ports: CandidatePorts,
   slot: SlotRecord,

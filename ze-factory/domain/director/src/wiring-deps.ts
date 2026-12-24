@@ -192,6 +192,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
     slotStates: (slot) => lineStates.get(slot),
     noDecision: c.plan.config.decide.excludedModels,
+    ...(c.plan.config.flow === undefined ? {} : { flow: c.plan.config.flow }),
     memory: candidates,
     startFinding: {
       at: () => c.memory.startCheckFailedAt,

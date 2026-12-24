@@ -2,7 +2,7 @@ import type { Op } from '@better-effect/kernel';
 import type { BoardSource } from '@better-effect/zf-ports';
 import type { Deferral } from './candidate-check.ts';
 import type { VendorPolicy } from '@better-effect/zf-eligibility';
-import type { Limits, SkipCode } from '@better-effect/zf-model';
+import type { FlowConfig, Limits, SkipCode } from '@better-effect/zf-model';
 import type { MainHeadMemory } from './claim-types.ts';
 import type { PendingPorts } from './recover.ts';
 import type { Refusal } from './candidate-refusals.ts';
@@ -42,6 +42,7 @@ export interface CandidatePorts extends PendingPorts {
   readonly states?: readonly string[];
   readonly slotStates?: (slot: string) => readonly string[] | undefined;
   readonly noDecision?: readonly string[];
+  readonly flow?: FlowConfig;
   readonly startRefusal?: (state: string) => Op<string | undefined>;
   readonly memory: CandidateMemory;
   readonly startFinding: {

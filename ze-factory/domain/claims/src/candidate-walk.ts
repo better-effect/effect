@@ -18,11 +18,13 @@ import {
   heldEvent,
   skipped,
   skippedQuiet,
+  skippedStop,
   unknownState,
 } from './candidate-skip.ts';
+import { flowWalk, startsPr } from './flow-cap.ts';
+import type { FlowState } from './flow-cap.ts';
 import { escalationSkip } from './escalation.ts';
 import type { Independence, Skip, SlotRecord, StateError } from '@better-effect/zf-model';
-import { limitOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import { pausedAnswer } from './paused-eligibility.ts';
 import { markFinishing } from './recover.ts';
@@ -39,6 +41,7 @@ export interface Shared {
   readonly board: Board;
   readonly details: Details;
   readonly wip: Wip;
+  readonly flow: FlowState;
   readonly reserved: Set<number>;
   readonly reads: TickReads;
   readonly keepGoing?: () => boolean;
@@ -345,6 +348,7 @@ function readable(
   return input.lines.filter(
     (line) =>
       quickSkip(ports, shared, input.slot, line) === undefined &&
+      flowWalk(line, shared.flow).kind === 'free' &&
       holdOf(line, shared.board, shared.wip).kind === 'free',
   );
 }
@@ -360,17 +364,30 @@ export function walkLines(
     const prefetched = await ctx.use(
       prefetchSnapshots(ports, readable(ports, shared, input), undefined, shared.reads),
     );
+    const attempt = async (line: Pick): Promise<LineWalk> => {
+      const fresh = startsPr(line) && !shared.flow.started.has(line.number);
+      if (fresh) shared.flow.started.add(line.number);
+      const walked = await ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
+      if (fresh && walked.kind !== 'claimed') shared.flow.started.delete(line.number);
+      return walked;
+    };
     const visit = async (line: Pick, held: boolean): Promise<LineWalk> => {
       const quick = quickSkip(ports, shared, slot, line);
       if (quick !== undefined) return skippedQuiet(ports, slot, line, quick);
+      const flow = flowWalk(line, shared.flow);
+      if (flow.kind === 'stop')
+        return skippedStop(ports, shared.flow.told, { slot, line, skip: flow.skip });
+      if (flow.kind === 'later' && !held) {
+        heldLines.push(line);
+        return { kind: 'next' };
+      }
       const hold = held ? ({ kind: 'free' } as const) : holdOf(line, shared.board, shared.wip);
       if (hold.kind !== 'free') {
         heldEvent(ports, slot, line, hold);
         heldLines.push(line);
         return { kind: 'next' };
       }
-      shared.reserved.add(line.number);
-      return ctx.use(tryLine(ports, shared, { slot, line, runID, prefetched }));
+      return attempt(line);
     };
     for (const line of input.lines) {
       const walked = await visit(line, false);
@@ -382,8 +399,4 @@ export function walkLines(
     }
     return { kind: 'none' };
   });
-}
-
-export function wipOf(text: string): Wip {
-  return { 'wip-plan': limitOf(text, 'wip-plan'), 'wip-code': limitOf(text, 'wip-code') };
 }

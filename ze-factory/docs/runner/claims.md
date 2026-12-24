@@ -115,7 +115,7 @@ These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `rele
 - The runner keeps a refusal that the markers of an item cause for one worker (an independence rule, the vendor rule, a marker that the rules cannot read). It does not read the item again for that worker for 30 minutes, or until the issue, its pull request or its head changes. A kept refusal reserves no line. The code is `ze-factory/domain/claims/src/candidate-refusals.ts`.
 - An old `DISPUTE ACCEPTED` marker can name no worker. Its contributor is then the worker of the newest claim marker before it, when that claim is a red claim. With another claim or no claim before it, the contributor stays unknown.
 - When the rules cannot tell who may work an item, the runner writes one warning and one event `line-unclear` for the item and the cause. A person repairs the marker.
-- The pick tool applies the same-vendor reviewer line of the models file, as the check before the claim does. A worker of a vendor that the line names gets the plan reviews, the red reviews, the code reviews and the merges of work of its own vendor. It never gets the review of its own work. The two checks must give the same answer: a line that only the pick tool refuses reaches no slot and leaves no event.
+- The pick tool applies the same-vendor reviewer line of the models file, as the check before the claim does. A worker of a vendor that the line names gets the plan reviews, the red reviews, the code reviews and the merges of work of its own vendor, with no flag. The level of such a review is `same-vendor`. It never gets the review of its own work. The two checks must give the same answer: a line that only the pick tool refuses reaches no slot and leaves no event.
 - The walk of a slot reads the snapshots of its first 5 lines at once, before it checks the first line. A line that the cheap skips drop, or that a work-in-progress limit holds, is not read. A read that failed marks only its own line. The claim of a line still reads the markers again after its write, so an old snapshot cannot give a double claim. The code is `ze-factory/domain/claims/src/candidate-prefetch.ts`.
 - The snapshot of a line reads through the shared view of the tracker (`sharedOf` in `ze-factory/contracts/ports/src/tracker.ts`). Two slots that read the same line in one tick cause one call. The claim itself reads with the plain view, so its checks after the ref create never take a shared answer (`docs/runner/effects-and-writes.md`, the section "Tracker budget: shared reads of a tick").
 - A line that ends with `(free claim ref: delete it, then claim)` has a claim ref with no live claim marker of its state. Sort the ref first, as the section "Sort a claim ref" below says. An expired ref goes in a takeover, and a released ref goes after the wait and the second read. An ambiguous ref stays: take the next line. For an expired ref, run `tracker:read-newest-claim-marker` immediately before the delete: a claim marker can come seconds after the pick tool read the ref. When it is a live claim of another worker, do not delete the ref and take the next line. An old claim with your agent id and another run id is no different: its lapsed lease ends it (the section "The lease of another run of a slot" below). A process of that run can still work in its worktree: do not use that worktree, and make your own with the suffix `-2`. Take the expired claim over: post the released marker `lease-expired` with the run id of the old claim, delete the ref, then claim. When the ref is already gone (another worker or the sweep deleted it), claim at once. Every claim ref points at a commit of main, so its sha does not tell an old ref from a new one. After the delete and your create, run `tracker:read-newest-claim-marker` again before you post your marker. When a claim marker of another worker is newer than the marker that you read before the delete, that worker made the ref that you deleted. Post no claim marker and leave the ref: it has the same name and now serves that claim (the section "Claiming work" above). Take the next line.
@@ -147,6 +147,20 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - An invalid limit writes the event `limit-invalid` for the line.
 - The board is the one read at the start of the tick. Two workers can pass the check at the same moment, and a stage can go one item over its limit. That is accepted: the limit is soft.
 
+## Flow limits: open PRs and approved plans
+
+- The key `flow` of the config holds three limits (`ze-factory/domain/claims/src/flow-cap.ts`): `maxOpenPrs`, `softOpenPrs` and `planBuffer`. 0 turns a limit off.
+- The count of open PRs is every open PR of the repository on the board of the tick, plus each issue in red that has a claim ref and no PR. So the PRs and the red claims of other machines count too.
+- At `maxOpenPrs` a line of plan, plan review or red on an issue with no PR is skipped with the code `flow-limit`, in the first pass and in the pass of the held lines. The other lines go in the order of the latest stage first.
+- At `softOpenPrs` such a line goes to the held lines.
+- At `planBuffer` a new plan is skipped. The count is the issues in red with no PR and no claim ref.
+- A line with a PR, a line with the priority hotfix or P0, and the own claim of the slot are never stopped. A stop of a line with a PR would keep that PR open for ever.
+- Two slots of one tick cannot pass the maximum together: a red that a slot tries counts from that moment. Two machines can pass it by the claims that both make between two board reads.
+- An orphan claim ref of a red with no PR counts until a person or the cleanup removes it.
+- The walk of a slot leaves the stopped lines out of the pick list, so it does not read their comments (`ze-factory/domain/claims/src/flow-page.ts`). At `maxOpenPrs` the slot asks for its whole list at once, so the latest stage comes first over the whole list and not only over its first page.
+- A stop by a limit is never kept as a refusal. When the count falls, the next pick of the slot can take the line.
+- The ahead pass and the dry run use the same check.
+
 ## WIP limits: an invalid limit
 
 - The runner names an invalid limit in the trace note of the run, as a `stop` line on the limits file. A person fixes the line.
@@ -166,6 +180,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - Each skip of a candidate has one code and its text. The event `line-skipped` holds both, as `code` and `why`.
 - A skip that needs no read (a cooldown, an item that another slot runs, `--only`, `--max-prs`, a kept refusal) writes `line-skipped` once for each item, and again only when its text changes. A line that another slot checks in the same tick writes no event. The counts of the pass hold every skip.
 - A slot that ends its pick with nothing writes one event `pick-empty`: `lines` is the count of the lines of its list, and `skips` is the count of each code.
+- The pick list drops an item before the runner sees a line, so `line-skipped` does not name it. The field `reasons` of `pick-empty` holds each reason of the list with its count (`ze-factory/domain/claims/src/pick-refusals.ts`). Many items under `Author and reviewer share a vendor` mean that no line of the start has a reviewer for them.
 - The codes are a closed list. A new cause with no code does not build.
 - `live-claim`: another worker holds a live claim, another slot of this runner holds or checks the item, a newer claim took over, or another run holds the item after the create.
 - `claim-ref`: the claim ref is held or unclear, or a released ref waits.
@@ -179,6 +194,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - `not-pickable`: the pick tool does not list the item on fresh data, the item is not on `--only`, `--max-prs` is reached, or an independence rule bars this worker, for example it wrote the findings or it is a contributor.
 - `unknown`: a read failed, a write failed, the state is unknown, or the rules cannot tell. The rules cannot tell when the asker vendor is unknown or the author model has no vendor, because the item then refuses every vendor.
 - `empty-list`: the pick list holds no line for this slot.
+- `flow-limit`: the limit of open PRs or of approved plans is full, and the line is new work. A slot writes one such event for each pass and counts each line.
 
 ## A gap in the dependencies
 

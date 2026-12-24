@@ -3,11 +3,11 @@ import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GhRateLimitError } from '@better-effect/tools-pick';
-import { isFree, slotReady } from './candidate-order.ts';
+import { isFree, slotReady, wipOf } from './candidate-order.ts';
 import { slotHeld, probeAllowance } from './candidate-holds.ts';
 import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
-import { wipOf } from './candidate-walk.ts';
+import { flowStateOf } from './flow-cap.ts';
 import { serveSlot, setPickTime } from './serve-slot.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
@@ -213,9 +213,11 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
     }
     const outcome = await ctx.use(readBoard(ports, free, input.now));
     if (outcome.kind === 'failed') return outcome.tick;
+    const board = await ctx.use(restoreMissingStages(ports, outcome.read.board));
     const shared: Shared = {
       now: input.now,
-      board: await ctx.use(restoreMissingStages(ports, outcome.read.board)),
+      board,
+      flow: flowStateOf(board, ports.flow),
       details: outcome.read.details,
       wip: wipOf(ports.limitsText),
       reserved: new Set(),

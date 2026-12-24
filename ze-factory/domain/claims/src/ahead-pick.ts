@@ -3,10 +3,10 @@ import type { Op } from '@better-effect/kernel';
 import { chooseWhole, claimRef } from '@better-effect/tools-pick';
 import type { Board, Details, Pick, PullRequest } from '@better-effect/tools-pick';
 import type { SlotRecord } from '@better-effect/zf-model';
-import { PICK_LIMIT, cheapSkip, holdOf, orderLines } from './candidate-order.ts';
+import { PICK_LIMIT, cheapSkip, holdOf, orderLines, wipOf } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
-import { wipOf } from './candidate-walk.ts';
 import { workerOf } from './candidate-worker.ts';
+import { flowStateOf, flowWalk } from './flow-cap.ts';
 import { statesOf } from './pick-states.ts';
 
 export interface AheadLine {
@@ -66,6 +66,7 @@ function usable(
   if (pullProblem(input.board, pick)) return false;
   const window = { now: input.now, ms: ports.limits.itemFailureWindow };
   if (cheapSkip(pick, slot, state, NONE, window) !== undefined) return false;
+  if (flowWalk(pick, flowStateOf(input.board, ports.flow)).kind !== 'free') return false;
   return holdOf(pick, input.board, wipOf(ports.limitsText)).kind === 'free';
 }
 

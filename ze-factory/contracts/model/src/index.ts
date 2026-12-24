@@ -99,6 +99,8 @@ export type {
   SessionCheckVerdict,
   SessionChecksConfig,
 } from './session-check.ts';
+export { DEFAULT_FLOW } from './flow-config.ts';
+export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
