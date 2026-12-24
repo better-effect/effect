@@ -15,7 +15,7 @@
 ## A claim ref that stays
 
 - A claim ref with no claim marker of its state at all is quarantined. It can be the create of a run that waits for its marker. It can also be an orphan of a run that ended between its create and its marker. No read tells the two apart.
-- No create of its state succeeds while a quarantined ref stands. The heal pass lists it as a sign. Only a person deletes it, after a read of the claim markers shows that no claim came.
+- No create of its state succeeds while a quarantined ref stands. The heal pass lists it as a sign. The runner deletes it after the time of <fact>limits:orphan-ref-wait</fact>, when a second read of the claim markers shows that no claim came. Without that limit, only a person deletes it.
 - A ref `claim/job-<job>` is the lease ref of a single-job slot, not a claim of an item. It names no state and no issue: the heal pass skips it, and so does the sort of refs. The lease comment on the sweep log holds the job.
 - The runner sorts each other claim ref, and it deletes the ref of an expired or a released claim: `ze-factory/docs/runner/claims.md`.
 

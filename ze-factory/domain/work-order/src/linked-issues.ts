@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ItemSnapshot } from '@better-effect/zf-model';
@@ -36,6 +37,7 @@ export const LINKED_FILE = 'linked-issues.json';
 export const LINKED_WHAT =
   'The issues that the item names (its blockers, and the numbers in its body and comments): number, title, state, stage label and newest marker line of each, or the error of its read.';
 export const LINKED_LIMIT = 20;
+export const LINKED_CONCURRENCY = 4;
 const referencePattern = (): RegExp => /(?<![\w&/#])#(\d{1,6})\b/gu;
 const JSON_INDENT = 2;
 
@@ -86,9 +88,13 @@ function readOne(
   ref: LinkedRef,
 ): Op<LinkedIssue> {
   return op('read-linked-issue')(async (ctx) => {
-    const issue = await ctx.use(readOf(tracker.issue(ref.number)));
+    const { issue, comments } = await ctx.use(
+      all({
+        issue: readOf(tracker.issue(ref.number)),
+        comments: readOf(tracker.comments(ref.number)),
+      }),
+    );
     if (!issue.ok) return { number: ref.number, source: ref.source, error: errorText(issue.error) };
-    const comments = await ctx.use(readOf(tracker.comments(ref.number)));
     const last = comments.ok
       ? commentMarkersOf(
           texts,
@@ -123,8 +129,12 @@ export function linkedIssuesText(
   return op('linked-issues')(async (ctx) => {
     const refs = linkedRefsOf(snapshot, texts);
     if (refs.length === 0) return undefined;
-    const rows: LinkedIssue[] = [];
-    for (const ref of refs) rows.push(await ctx.use(readOne(tracker, texts, ref)));
+    const rows = await ctx.use(
+      all(
+        refs.map((ref) => readOne(tracker, texts, ref)),
+        { concurrency: LINKED_CONCURRENCY },
+      ),
+    );
     return `${JSON.stringify(rows, undefined, JSON_INDENT)}\n`;
   });
 }

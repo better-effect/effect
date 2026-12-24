@@ -48,12 +48,12 @@ describe('finish of a refused write: unit tests generated from this BDD descript
     expect(line).toContain('fake fileIssue failed: invalid-transition');
   });
 
-  it('[FRW-02] a write that stays failed ends the run and its run-ended event carries the first line of the tracker error (exceptional)', async () => {
+  it('[FRW-02] a write that stays failed pauses the run for a resume and its run-ended event carries the first line of the tracker error (exceptional)', async () => {
     const bench = await started(seedOf([NOTE]));
     for (let n = 0; n < 4; n += 1) bench.tracker.failNext('postComment', 'outage');
     expect(await runFinish(bench)).toMatchObject({
       kind: 'finished',
-      summary: { outcome: 'blocked' },
+      summary: { outcome: 'paused' },
     });
     expect(endedOf(bench)?.['cause']).toBe('outage');
     expect(endedOf(bench)?.['reason']).toBe('fake postComment failed: outage');

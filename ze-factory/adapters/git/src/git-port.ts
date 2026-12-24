@@ -310,12 +310,16 @@ export function gitPort(input: GitInput): GitPort {
     mergedCommit: mergedCommitOf({ mainClone, raw, out, guard }),
     readGitFile,
     writeGitFile,
-    applyPatch: (cwd, patch) =>
+    applyPatch: (cwd, patch, reverse) =>
       map(
-        checkedCall(cwd, ['apply', '--index', '--whitespace=error', '-'], {
-          stdin: patch,
-          timeout: PROPOSAL_LIMIT_MS,
-        }),
+        checkedCall(
+          cwd,
+          ['apply', '--index', '--whitespace=error', ...(reverse === true ? ['-R'] : []), '-'],
+          {
+            stdin: patch,
+            timeout: PROPOSAL_LIMIT_MS,
+          },
+        ),
         () => undefined,
       ),
     commitStaged: (cwd, message) =>

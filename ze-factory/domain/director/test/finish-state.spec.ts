@@ -122,11 +122,10 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(skipWhyOf(timed, { now: NOW, ms: ITEM_FAILURE_WINDOW_MS })).toBeUndefined();
   });
 
-  it('[FST-06] ownership-unknown, continue-refused, provider-wait and gate-tool-fault are environment ends: they add to the environment list and one director count and no model count (valid, invalid)', () => {
+  it('[FST-06] ownership-unknown, continue-refused and gate-tool-fault are environment ends: they add to the environment list and one director count and no model count (valid, invalid)', () => {
     for (const cause of [
       'ownership-unknown: outage',
       'continue-refused: no run',
-      'provider-wait',
       'gate-tool-fault: preflight: crashed',
     ]) {
       const state = after(start(), { cause }, NOW);
@@ -202,6 +201,17 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(state.slots.map((slot) => slot.failedInRow)).toStrictEqual([0]);
     expect(state.counters.failedAt).toStrictEqual([]);
     expect(state.counters.environmentEnds).toStrictEqual([{ at: isoOf(NOW), cause: 'outage' }]);
+  });
+
+  it('[FSTV-01] a provider-wait end gives the item its environment cooldown but is not added to environmentEnds, because the vendor hold handles it, and an outage end next to it is (valid, exceptional)', () => {
+    const waited = after(start(), { cause: 'provider-wait' }, NOW);
+    expect(waited.counters.environmentEnds).toBeUndefined();
+    expect(waited.counters.failedAt).toStrictEqual([]);
+    expect(only(waited)).toMatchObject({ director: { count: 1, cause: 'provider-wait' } });
+    const mixed = after(waited, { cause: 'outage' }, NOW + 1000);
+    expect(mixed.counters.environmentEnds).toStrictEqual([
+      { at: isoOf(NOW + 1000), cause: 'outage' },
+    ]);
   });
 
   it('[FST-13] the environment ends of one item give cooldowns of 5, 10 and 20 minutes, and never more than 4 hours (valid)', () => {
@@ -367,13 +377,13 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(next.slots[2]?.nextPickAt).toBe(due);
   });
 
-  it('[FST-22] a waiting end that moved no label, from a model or from a made result, sets the item cooldown with no failure, and a waiting end of a model that moved the label sets none (valid, invalid)', () => {
+  it('[FST-22] a waiting end that moved no label, from a model or from a made result, sets an item cooldown of 5 minutes with no failure, and a waiting end of a model that moved the label sets none (valid, invalid)', () => {
     const waiting = { outcome: 'handed-off', released: 'waiting', cause: undefined } as const;
     for (const made of [false, true]) {
       const next = after(start(), { ...waiting, made, stage: 'code-review' }, NOW);
       expect(only(next)).toStrictEqual({
         issue: SAMPLE_ISSUE,
-        until: isoOf(NOW + 1_800_000),
+        until: isoOf(NOW + 300_000),
         why: 'handed-off',
         failures: 0,
       });
@@ -435,5 +445,54 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
       );
       expect(moved.cooldowns).toStrictEqual([]);
     }
+  });
+
+  it('[FST-25] a waiting end gives the item cooldown when that is shorter than 5 minutes, and a handoff, a blocked end and a failed end with the reason waiting keep the full cooldown (valid, invalid, exceptional)', () => {
+    const waiting = { outcome: 'handed-off', released: 'waiting', cause: undefined } as const;
+    const end: AfterEnd = {
+      outcome: 'handed-off',
+      released: 'waiting',
+      made: false,
+      cause: undefined,
+      kept: false,
+      moved: false,
+      stage: 'merge',
+    };
+    const short = afterRun(
+      ran(start(), SAMPLE_ISSUE),
+      SLOT,
+      end,
+      NOW,
+      60_000,
+      1,
+      ITEM_FAILURE_WINDOW_MS,
+      END_WINDOWS,
+    );
+    expect(only(short).until).toBe(isoOf(NOW + 60_000));
+    const longer = afterRun(
+      ran(start(), SAMPLE_ISSUE),
+      SLOT,
+      end,
+      NOW,
+      14_400_000,
+      1,
+      ITEM_FAILURE_WINDOW_MS,
+      END_WINDOWS,
+    );
+    expect(only(longer).until).toBe(isoOf(NOW + 300_000));
+    const handoff = after(start(), { ...waiting, released: 'handoff', stage: 'merge' }, NOW);
+    expect(only(handoff).until).toBe(isoOf(NOW + 1_800_000));
+    const blocked = after(
+      start(),
+      { outcome: 'blocked', released: 'waiting', cause: undefined, stage: 'merge' },
+      NOW,
+    );
+    expect(only(blocked).until).toBe(isoOf(NOW + 1_800_000));
+    const failed = after(
+      start(),
+      { outcome: 'failed', released: 'waiting', cause: undefined, stage: 'merge' },
+      NOW,
+    );
+    expect(only(failed).until).toBe(isoOf(NOW + 1_800_000));
   });
 });

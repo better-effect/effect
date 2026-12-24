@@ -257,6 +257,13 @@ function noPullWhy(e: EffectOf<'swap-state-label'>, env: CheckEnv): Verdict {
   return needed && env.g.snapshot.pull === undefined && !opened ? refuse(NO_PULL_WHY) : undefined;
 }
 
+export const UPDATE_SETTLED: readonly string[] = Object.freeze([
+  'BEHIND',
+  'CLEAN',
+  'UNSTABLE',
+  'HAS_HOOKS',
+]);
+
 const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   comment: (e, env) => (e.kind === 'comment' ? checkComment(e, env) : undefined),
   'swap-state-label': (e, env) =>
@@ -276,8 +283,7 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
     refuse(env.body.trim() === '' ? 'the new body is empty' : undefined),
   'edit-pr-body': (_e, env) => checkEditPrBody(env),
   'open-pr': (e, env) => (e.kind === 'open-pr' ? checkOpenPr(e, env) : undefined),
-  'mark-pr-ready': (_e, env) =>
-    checkPull(env, (pull) => (pull.draft ? undefined : 'the PR is not a draft')),
+  'mark-pr-ready': (_e, env) => checkPull(env, () => undefined),
   'convert-pr-to-draft': (_e, env) =>
     checkPull(
       env,
@@ -305,7 +311,9 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   'dismiss-review': (e, env) => (e.kind === 'dismiss-review' ? checkDismiss(e, env) : undefined),
   'update-branch': (_e, env) =>
     checkPull(env, (pull) =>
-      pull.mergeState.toUpperCase() === 'BEHIND' ? undefined : 'the branch is not behind main',
+      UPDATE_SETTLED.includes(pull.mergeState.toUpperCase())
+        ? undefined
+        : 'the branch is not behind main',
     ),
   'queue-pr': (_e, env) => checkQueue(env),
   'enqueue-pr': (_e, env) =>

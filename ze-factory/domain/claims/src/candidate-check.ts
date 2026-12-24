@@ -41,7 +41,7 @@ export const DECISION_LABEL = 'kind:decision';
 
 export interface Deferral {
   readonly until: number;
-  readonly why: 'handoff' | 'young-issue' | 'released-ref';
+  readonly why: 'handoff' | 'young-issue' | 'released-ref' | 'orphan-ref';
   readonly claimId: number | undefined;
 }
 
@@ -72,6 +72,7 @@ export interface CheckInput {
   readonly leaseMs: number;
   readonly repository: string;
   readonly escalation?: EscalationLimits;
+  readonly orphanWaitMs?: number;
 }
 
 type Early = LineCheck | undefined;
@@ -177,6 +178,45 @@ export function workStateOf(name: string): WorkState | undefined {
   return WORK_STATE_NAMES.find((known) => known === name);
 }
 
+function refWaitOf(
+  input: CheckInput,
+  wait: {
+    readonly why: 'released-ref' | 'orphan-ref';
+    readonly ms: number;
+    readonly claimId: number | undefined;
+  },
+): LineCheck {
+  const { deferral } = input;
+  if (deferral?.why !== wait.why) {
+    return {
+      kind: 'defer',
+      deferral: { until: input.now + wait.ms, why: wait.why, claimId: wait.claimId },
+    };
+  }
+  return deferral.until > input.now ? { kind: 'defer', deferral } : refGone(deferral.claimId);
+}
+
+function refGone(seen: number | undefined): LineCheck {
+  return { kind: 'pass', independence: null, ref: 'released', claimId: seen, expired: undefined };
+}
+
+type RefSort = ReturnType<typeof sortRef>;
+
+function standingRef(
+  input: CheckInput,
+  found: { readonly ref: string; readonly sort: RefSort; readonly newest: ClaimMarker | undefined },
+): LineCheck {
+  const { sort, newest } = found;
+  const orphanMs = input.orphanWaitMs;
+  if (sort === 'ambiguous' && newest === undefined && orphanMs !== undefined) {
+    return refWaitOf(input, { why: 'orphan-ref', ms: orphanMs, claimId: undefined });
+  }
+  if (sort !== 'released') {
+    return { kind: 'skip', code: 'claim-ref', why: `claim ref ${found.ref} is ${sort}` };
+  }
+  return refWaitOf(input, { why: 'released-ref', ms: RELEASED_REF_WAIT_MS, claimId: newest?.id });
+}
+
 function refCheck(
   input: CheckInput,
   state: WorkState,
@@ -184,33 +224,21 @@ function refCheck(
   independence: Independence | null,
 ): LineCheck {
   const ref = `claim/${state}-${String(input.line.number)}`;
-  const pass = (
-    kind: 'none' | 'expired' | 'released',
-    claimID: number | undefined,
-    expired: ClaimMarker | undefined,
-  ): LineCheck => ({ kind: 'pass', independence, ref: kind, claimId: claimID, expired });
   const sort = sortRef(state, markers, input.now, input.leaseMs);
-  const newestClaim = markers
+  const newest = markers
     .filter((marker): marker is ClaimMarker => marker.kind === 'claim' && marker.stage === state)
     .at(-1);
-  if (sort === 'expired') return pass('expired', newestClaim?.id, newestClaim);
-  if (!refIsIn(input.snapshot.claimRefs, ref)) return pass('none', undefined, undefined);
-  if (sort !== 'released') {
-    return { kind: 'skip', code: 'claim-ref', why: `claim ref ${ref} is ${sort}` };
-  }
-  if (input.deferral?.why === 'released-ref') {
-    return input.deferral.until > input.now
-      ? { kind: 'defer', deferral: input.deferral }
-      : pass('released', input.deferral.claimId, undefined);
-  }
-  return {
-    kind: 'defer',
-    deferral: {
-      until: input.now + RELEASED_REF_WAIT_MS,
-      why: 'released-ref',
-      claimId: newestClaim?.id,
-    },
-  };
+  const passed = (kind: 'none' | 'expired', claim: ClaimMarker | undefined): LineCheck => ({
+    kind: 'pass',
+    independence,
+    ref: kind,
+    claimId: claim?.id,
+    expired: claim,
+  });
+  if (sort === 'expired') return passed('expired', newest);
+  if (!refIsIn(input.snapshot.claimRefs, ref)) return passed('none', undefined);
+  const waited = standingRef(input, { ref, sort, newest });
+  return waited.kind === 'pass' ? { ...waited, independence } : waited;
 }
 
 type Fresh =

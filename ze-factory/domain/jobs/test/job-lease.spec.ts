@@ -639,4 +639,66 @@ describe('job-lease: unit tests generated from this BDD description: Feature: on
     expect(commentsOn(node)).toBe(0);
     expect(node.cell.get().slots[0]?.run).toBeNull();
   });
+
+  it('[JLS-52] the comment id is stored in the run record before the confirm read, so an abort there leaves a record that the next beat can keep (valid, exceptional)', async () => {
+    const node = sweepNode();
+    let stored: number | null | undefined;
+    node.world.tracker.before('comments', () => undefined);
+    node.world.tracker.before('comments', () => {
+      stored = node.cell.get().slots[0]?.run?.claimCommentId;
+    });
+    expect((await take(node)).kind).toBe('held');
+    expect(stored).toBe(node.world.tracker.commentsOf(SAMPLE_SWEEP_LOG)[0]?.id);
+  });
+
+  it('[JLS-53] a live lease with the own agent id and the leaseUntil of the dropped record is adopted, with another id and another leaseUntil it is held (valid, invalid, exceptional)', async () => {
+    const node = sweepNode();
+    seedLease(node.world, {
+      id: 8,
+      job: 'sweep',
+      holder: node.self.agentId,
+      leaseUntil: inMinutes(20),
+    });
+    const takeWith = async (orphanUntil: string | undefined) =>
+      value(
+        takeLease(node.ports, {
+          self: node.self,
+          memory: node.memory,
+          now: node.world.clock.now(),
+          orphanUntil,
+        }),
+      );
+    expect(await takeWith(inMinutes(19))).toStrictEqual({ kind: 'standby', why: 'held' });
+    await node.world.clock.advance(STANDBY_CHECK_MS);
+    expect((await takeWith(inMinutes(20))).kind).toBe('held');
+    expect(methods(node, 'postComment')).toBe(0);
+    expect(node.cell.get().slots[0]?.run?.claimCommentId).toBe(8);
+  });
+
+  it('[JLS-54] takeDecision adopts through the orphan leaseUntil only for the own holder (valid, invalid)', () => {
+    const lease = (holder: string) => ({
+      id: 3,
+      issue: SAMPLE_SWEEP_LOG,
+      createdAt: isoOf(SAMPLE_TIME),
+      updatedAt: isoOf(SAMPLE_TIME),
+      author: 'octo',
+      job: 'sweep' as const,
+      holder,
+      model: 'm',
+      vendor: 'claude',
+      leaseUntil: inMinutes(20),
+      run: undefined,
+    });
+    const self = sweepNode().self;
+    const input = (holder: string) => ({
+      leases: [lease(holder)],
+      self,
+      now: SAMPLE_TIME,
+      ownLeaseID: undefined,
+      orphanUntil: inMinutes(20),
+    });
+    expect(takeDecision(input(self.agentId)).kind).toBe('adopt');
+    expect(takeDecision(input(OTHER)).kind).toBe('standby');
+    expect(takeDecision({ ...input(self.agentId), orphanUntil: undefined }).kind).toBe('standby');
+  });
 });

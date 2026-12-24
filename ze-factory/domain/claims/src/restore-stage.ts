@@ -1,4 +1,4 @@
-import { timeout } from '@better-effect/core';
+import { all, timeout } from '@better-effect/core';
 import { op, settle, panic, causeOf } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { issueOfPull, SKIPPED_KINDS } from '@better-effect/tools-pick';
@@ -8,9 +8,10 @@ import { holderOf } from '@better-effect/zf-process-rules';
 import { markersOf, tried } from './claim-io.ts';
 import { readSnapshot } from './candidate-snapshot.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
-import { historyStage } from './stage-history.ts';
+import { hasStageHistory, historyStage } from './stage-history.ts';
 
 const RESTORE_TIMEOUT_MS = 30000;
+const RESTORE_BUDGET = 5;
 export const PERSON_BUILT: Readonly<RegExp> = Object.freeze(
   /\b(?:person|human)[ -](?:built|only)|\b(?:person|human) builds (?:it|this)/iu,
 );
@@ -88,54 +89,98 @@ function restore(
   });
 }
 
+type BoardIssue = Board['issues'][number];
+
+interface Candidate {
+  readonly issue: BoardIssue;
+  readonly pull: BoardPull | undefined;
+}
+
+type BoardPull = Board['pulls'][number];
+
+function hotOf(labels: readonly string[]): number {
+  return Number(labels.includes('priority:hotfix'));
+}
+
+function pendingRead(
+  ports: CandidatePorts,
+  board: Board,
+  issue: BoardIssue,
+): { readonly key: string; readonly pull: BoardPull | undefined } | undefined {
+  const seen = ports.memory.issueStageChecks;
+  const pulls = board.pulls.filter((p) => issueOfPull(p) === issue.number);
+  if (pulls.length > 1) return undefined;
+  const pull = pulls[0];
+  const key = [
+    issue.updatedAt,
+    issue.labels.join(),
+    pull?.number,
+    pull?.updatedAt,
+    pull?.headSha,
+  ].join('/');
+  const last = seen.get(issue.number);
+  const wait = hotOf(issue.labels) === 1 ? 60000 : 900000;
+  if (last?.key === key && board.now - last.at < wait) return undefined;
+  return { key, pull };
+}
+
+function candidatesOf(ports: CandidatePorts, board: Board): readonly Candidate[] {
+  const seen = ports.memory.issueStageChecks;
+  const pending = board.issues.filter((i) => missing(i.labels));
+  const current = new Set(pending.map((i) => i.number));
+  seen.forEach((_, n) => {
+    if (!current.has(n)) seen.delete(n);
+  });
+  const ordered = pending.toSorted((a, b) =>
+    hotOf(b.labels) !== hotOf(a.labels)
+      ? hotOf(b.labels) - hotOf(a.labels)
+      : (seen.get(a.number)?.at ?? -1) - (seen.get(b.number)?.at ?? -1),
+  );
+  const taken: Candidate[] = [];
+  for (const issue of ordered) {
+    const check = pendingRead(ports, board, issue);
+    if (check === undefined) continue;
+    if (taken.length === RESTORE_BUDGET) break;
+    seen.set(issue.number, { key: check.key, at: board.now });
+    taken.push({ issue, pull: check.pull });
+  }
+  return taken;
+}
+
+function restoreOne(
+  ports: CandidatePorts,
+  candidate: Candidate,
+): Op<readonly string[] | undefined> {
+  return op('restore-one-issue')(async (ctx) => {
+    const { issue, pull } = candidate;
+    if (pull === undefined && hotOf(issue.labels) === 0) {
+      const history = await ctx.use(tried(ports, () => ports.tracker.comments(issue.number)));
+      if (!history.ok || !hasStageHistory(history.value)) return undefined;
+    }
+    return ctx.use(restore(ports, issue.number, pull?.number));
+  });
+}
+
 function restoreBatch(ports: CandidatePorts, board: Board): Op<Board> {
   return op('restore-missing-stages')(async (ctx) => {
-    const seen = ports.memory.issueStageChecks;
-    const issues = [...board.issues];
-    const pending = issues.filter((i) => missing(i.labels));
-    const current = new Set(pending.map((i) => i.number));
-    seen.forEach((_, n) => {
-      if (!current.has(n)) seen.delete(n);
-    });
-    const hot = (labels: readonly string[]) => Number(labels.includes('priority:hotfix'));
-    const ordered = pending.toSorted((a, b) =>
-      hot(b.labels) !== hot(a.labels)
-        ? hot(b.labels) - hot(a.labels)
-        : (seen.get(a.number)?.at ?? -1) - (seen.get(b.number)?.at ?? -1),
+    const taken = candidatesOf(ports, board);
+    const found = await ctx.use(
+      all(
+        taken.map((candidate) => restoreOne(ports, candidate)),
+        { concurrency: RESTORE_BUDGET },
+      ),
     );
-    let budget = 5;
-    for (const i of ordered) {
-      const pendingRead = () => {
-        const pulls = board.pulls.filter((p) => issueOfPull(p) === i.number);
-        if (pulls.length > 1) return undefined;
-        const pull = pulls[0];
-        const key = [
-          i.updatedAt,
-          i.labels.join(),
-          pull?.number,
-          pull?.updatedAt,
-          pull?.headSha,
-        ].join('/');
-        const last = seen.get(i.number);
-        if (last?.key === key && board.now - last.at < (hot(i.labels) === 1 ? 60000 : 900000))
-          return undefined;
-        return { key, pull };
-      };
-      const check = pendingRead();
-      if (!check) continue;
-      const { key, pull } = check;
-      if (budget-- === 0) break;
-      seen.set(i.number, { key, at: board.now });
-
-      if (!pull && hot(i.labels) === 0) {
-        const history = await ctx.use(tried(ports, () => ports.tracker.comments(i.number)));
-        if (!history.ok || history.value.length === 0) {
-          continue;
-        }
+    const restored = new Map<number, readonly string[]>();
+    for (const [index, labels] of found.entries()) {
+      const candidate = taken[index];
+      if (candidate !== undefined && labels !== undefined) {
+        restored.set(candidate.issue.number, labels);
       }
-      const labels = await ctx.use(restore(ports, i.number, pull?.number));
-      if (labels) issues[issues.indexOf(i)] = { ...i, labels };
     }
+    const issues = board.issues.map((issue) => {
+      const labels = restored.get(issue.number);
+      return labels === undefined ? issue : { ...issue, labels };
+    });
     return { ...board, issues };
   });
 }

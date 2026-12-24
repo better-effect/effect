@@ -262,7 +262,9 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     };
     const bench = await started(seed, GREEN_READY_BODIES);
     await runFinish(bench);
-    expect(bench.queued).toStrictEqual([
+    expect(bench.queued[0]?.sequence).toBeDefined();
+    expect(bench.queued[0]?.sequence).toBe(bench.queued[1]?.sequence);
+    expect(bench.queued).toMatchObject([
       {
         kind: 'gate',
         slot: bench.input.slot,

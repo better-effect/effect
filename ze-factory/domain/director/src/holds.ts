@@ -14,6 +14,7 @@ import {
   probeStarted,
   sameHold,
   startedHold,
+  vendorScopeOf,
 } from '@better-effect/zf-model';
 import type {
   BreakerConfig,
@@ -259,7 +260,7 @@ function scopeBusy(state: DirectorState, record: HoldRecord): boolean {
     if (slot.role !== 'worker' || slot.run === null) return false;
     return (
       record.scope === 'runner' ||
-      record.scope === `vendor:${slot.vendor}` ||
+      record.scope === vendorScopeOf(slot.vendor) ||
       record.scope === `slot:${slot.slot}`
     );
   });
@@ -377,7 +378,7 @@ function failsProbe(cause: HoldCause, kind: RunEndClass): boolean {
 function inScope(record: HoldRecord, end: EndFacts): boolean {
   return (
     record.scope === 'runner' ||
-    record.scope === `vendor:${end.vendor}` ||
+    record.scope === vendorScopeOf(end.vendor) ||
     record.scope === `slot:${end.slot}`
   );
 }
@@ -721,7 +722,7 @@ export function providerStep(
     const { slot, before, after } = input;
     const was = before?.providerSince !== undefined;
     const is = after.providerSince !== undefined;
-    const scope: HoldScope = `vendor:${slot.vendor}`;
+    const scope: HoldScope = vendorScopeOf(slot.vendor);
     const now = context.deps.clock.now();
     if (!was && is) {
       const evidence = after.providerSaid ?? 'provider-wait';

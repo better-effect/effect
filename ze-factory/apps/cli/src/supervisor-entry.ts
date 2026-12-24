@@ -12,6 +12,7 @@ import { CHILD_VARIABLE, RESTART_VARIABLE } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
 import { ContributeExit } from './main-wiring.ts';
 import { childArgs, supervise } from './supervisor.ts';
+import type { SupervisorPorts } from './supervisor.ts';
 
 export interface SupervisorEntryInput {
   readonly args: readonly string[];
@@ -20,6 +21,7 @@ export interface SupervisorEntryInput {
   readonly clock: Clock;
   readonly event: (name: string, detail: Readonly<Record<string, JSONValue>>) => void;
   readonly say: (line: string) => void;
+  readonly beforeStart?: SupervisorPorts['beforeStart'];
   readonly spawn?: (input: SpawnSelfInput) => SpawnedSelf;
   readonly entry?: readonly string[];
 }
@@ -85,6 +87,7 @@ export function supervisorEntry(input: SupervisorEntryInput): Op<number, Contrib
     try {
       const code = await ctx.use(
         supervise({
+          ...(input.beforeStart === undefined ? {} : { beforeStart: input.beforeStart }),
           start: (restart) =>
             op('supervisor-child')(async (): Promise<ChildEnd> => {
               const child = spawn({
