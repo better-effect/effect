@@ -17,6 +17,7 @@ import {
   number,
   object,
   optional,
+  parseJson,
   picklist,
   pipe,
   record,
@@ -33,7 +34,7 @@ import { decode, jsonSchema } from '../../src/index.ts';
 const cases = [
   { id: 'JS01', samples: ['ab', 'abc', 'a', 'abcd'] },
   { id: 'JS02', samples: ['😀', '😀😀', '😀😀😀', '😀😀😀😀'] },
-  { id: 'JS03', samples: [{ name: 'Ada' }, { name: 'Ada', nick: 'A' }, {}, { name: 1 }, null] },
+  { id: 'JS03', samples: [{ name: 'Ada' }, { name: 'Ada', nick: 'A' }, {}, { name: 1 }, null, { name: 'Ada', extra: 1 }] },
   { id: 'JS04', samples: [1, 9, 0, 10, 1.5] },
   { id: 'JS05', samples: [['ab'], ['ab', 'cd'], [], ['a'], ['ab', 'cd', 'ef']] },
   { id: 'JS06', samples: ['a', 'b', 'c'] },
@@ -107,7 +108,7 @@ function caseFor(family: 'zod' | 'zod-mini' | 'valibot', id: string) {
     // @ts-expect-error -- the key type of record is text; the case asks the converter about a number key
     case 'JS13': schema = record(number(), string()); break;
     case 'JS14': schema = union([] as const); break;
-    case 'JS15': schema = pipe(string(), transform((text) => JSON.parse(text))); break;
+    case 'JS15': schema = pipe(string(), parseJson(), object({ a: number() })); break;
     default: schema = pipe(string(), regex(/^a+$/i));
   }
   return { standard: toStandardJsonSchema(schema), accepts: (value: unknown) => safeParse(schema, value).success };

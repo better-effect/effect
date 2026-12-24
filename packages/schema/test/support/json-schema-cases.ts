@@ -113,6 +113,7 @@ const CASES: readonly CaseSpec[] = [
       { value: {}, accepted: false },
       { value: { name: 1 }, accepted: false },
       { value: null, accepted: false },
+      { value: { name: 'Ada', extra: 1 }, accepted: true },
     ],
     expected: {
       zod: { 'draft-2020-12': OBJECT },
