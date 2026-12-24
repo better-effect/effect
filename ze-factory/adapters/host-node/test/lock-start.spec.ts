@@ -9,8 +9,8 @@ import type { Result } from '@better-effect/kernel';
 import { directorFiles } from '../src/airlocks/files.ts';
 import { processStartOf } from '../src/airlocks/process-start.ts';
 import { startOfPid } from '../src/process-start.ts';
-import { until } from './exec-kit.ts';
 
+const SLOW_PS_MS = 15_000;
 const FIRST_PID = 4242;
 const SECOND_PID = 5151;
 const FIRST_START = 'Tue Dec 22 10:00:00 2026';
@@ -100,19 +100,11 @@ describe('lock with start time: unit tests generated from this BDD description: 
     expect(valueOf(await runOp(filesOf(SECOND_PID).state.holder()))).toBeUndefined();
   });
 
-  it('[ADLK-07] the real reader gives the start time of this process and nothing for a pid that does not exist (valid, invalid)', async () => {
-    const answers = new Set<string>();
-    let answered = 0;
-    const askTwice = (): boolean => {
-      const start = startOfPid(process.pid);
-      if (start !== undefined) {
-        answers.add(start);
-        answered += 1;
-      }
-      return answered >= 2;
-    };
-    expect(await until(askTwice)).toBe(true);
-    expect(answers.size).toBe(1);
+  it('[ADLK-07] the real reader gives the start time of this process and nothing for a pid that does not exist (valid, invalid)', () => {
+    const own = processStartOf(process.pid, SLOW_PS_MS);
+    expect(own.kind === 'ok' ? own.value : '').toMatch(/\d{2}:\d{2}:\d{2} \d{4}$/u);
+    expect(processStartOf(process.pid, SLOW_PS_MS)).toStrictEqual(own);
+    expect(processStartOf(999_999, SLOW_PS_MS)).toStrictEqual({ kind: 'ok', value: undefined });
     expect(startOfPid(999_999)).toBeUndefined();
     expect(processStartOf(process.pid).kind).toBe('ok');
   });
