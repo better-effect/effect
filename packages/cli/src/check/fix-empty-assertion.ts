@@ -62,6 +62,7 @@ type RecordOfSite = FixPlanRecord<Plan>;
 
 interface StatementLocation {
   readonly statement: Node;
+  readonly list: Node;
   readonly caseClause: boolean;
   readonly crossedFunction: boolean;
   readonly unblocked: boolean;
@@ -73,7 +74,9 @@ const RECORDER_PLUGIN = 'be-fix';
 
 const RECORDER_RULE = `${RECORDER_PLUGIN}/empty-assertions`;
 
-const UNBLOCKED_STATEMENTS: ReadonlySet<string> = new Set([
+const HOIST_BARRIERS: ReadonlySet<string> = new Set([
+  'ClassBody',
+  'TSModuleBlock',
   'IfStatement',
   'ForStatement',
   'ForInStatement',
@@ -102,10 +105,6 @@ function assertionNodeOf(value: unknown): value is AssertionNode {
     value.range !== undefined &&
     value.loc !== undefined
   );
-}
-
-function parentOf(node: Node): Node | undefined {
-  return node.parent;
 }
 
 function isFunction(node: Node): boolean {
@@ -150,12 +149,14 @@ function statementOf(node: Node): StatementLocation | undefined {
   let crossedFunction = false;
   let unblocked = true;
   for (;;) {
-    const parent = parentOf(current);
+    const parent = current.parent;
     if (parent === undefined) return undefined;
     if (isFunction(parent)) crossedFunction = true;
     if (parent.type === 'SwitchCase') caseClause = true;
-    if (UNBLOCKED_STATEMENTS.has(parent.type)) unblocked = false;
-    if (isList(parent)) return { statement: current, caseClause, crossedFunction, unblocked };
+    if (HOIST_BARRIERS.has(parent.type)) unblocked = false;
+    if (isList(parent)) {
+      return { statement: current, list: parent, caseClause, crossedFunction, unblocked };
+    }
     current = parent;
   }
 }
@@ -171,8 +172,14 @@ function statementIndent(sourceCode: SourceCode, statement: Node): string | unde
   return /^[\t ]*\r?$/u.test(rest) ? prefix : undefined;
 }
 
+function newlineAt(text: string, start: number): string {
+  const next = text.indexOf('\n', start);
+  const at = next < 0 ? text.lastIndexOf('\n', start) : next;
+  return text[at - 1] === '\r' ? '\r\n' : '\n';
+}
+
 function hasSuperCall(node: Node, statement: Node): boolean {
-  for (let current: Node | undefined = node; current !== undefined; current = parentOf(current)) {
+  for (let current: Node | undefined = node; current !== undefined; current = current.parent) {
     const callee = current.callee;
     if (current.type === 'CallExpression' && isNode(callee) && callee.type === 'Super') return true;
     if (current === statement) return false;
@@ -191,7 +198,7 @@ function scopeAt(sourceCode: SourceCode, node: Node): Scope.Scope | undefined {
       continue;
     }
     const size = blockRange[1] - blockRange[0];
-    if (size < bestSize) {
+    if (size <= bestSize) {
       best = scope;
       bestSize = size;
     }
@@ -226,22 +233,22 @@ function hoistPlan(
   typeText: string,
   propertyKey: string,
   sourceCode: SourceCode,
-  namesByStatement: Map<Node, Set<string>>,
+  namesByList: Map<Node, Set<string>>,
 ): Plan {
   const found = statementOf(node);
   if (found === undefined) return left(LEFT_EMPTY_UNSAFE_HOIST);
-  const { statement } = found;
+  const { statement, list } = found;
   const name = `empty${propertyKey[0]?.toUpperCase() ?? ''}${propertyKey.slice(1)}`;
-  const used = namesByStatement.get(statement) ?? new Set<string>();
+  const used = namesByList.get(list) ?? new Set<string>();
   const indent = statementIndent(sourceCode, statement);
   if (!safeToHoist(node, statement, found, name, sourceCode, used) || indent === undefined) {
     return left(LEFT_EMPTY_UNSAFE_HOIST);
   }
   const range = statement.range;
   if (range === undefined) return left(LEFT_EMPTY_UNSAFE_HOIST);
-  const newline = sourceCode.text.includes('\r\n') ? '\r\n' : '\n';
+  const newline = newlineAt(sourceCode.text, range[0]);
   used.add(name);
-  namesByStatement.set(statement, used);
+  namesByList.set(list, used);
   return {
     kind: 'rewrite',
     edits: [
@@ -275,7 +282,7 @@ function propertyPlan(
   typeText: string,
   arrayType: { readonly readonly: boolean },
   sourceCode: SourceCode,
-  namesByStatement: Map<Node, Set<string>>,
+  namesByList: Map<Node, Set<string>>,
 ): Plan {
   if (parent.value !== node) return left(LEFT_EMPTY_POSITION);
   const key = parent.key;
@@ -289,13 +296,13 @@ function propertyPlan(
     return left(LEFT_EMPTY_UNSAFE_HOIST);
   }
   if (!arrayType.readonly) return left(LEFT_EMPTY_MUTABLE);
-  return hoistPlan(node, typeText, key.name, sourceCode, namesByStatement);
+  return hoistPlan(node, typeText, key.name, sourceCode, namesByList);
 }
 
 function planOf(
   node: AssertionNode,
   sourceCode: SourceCode,
-  namesByStatement: Map<Node, Set<string>>,
+  namesByList: Map<Node, Set<string>>,
 ): Plan {
   if (!arrayExpression(node)) return left(LEFT_EMPTY_POSITION);
   const typeText = sourceCode.text.slice(
@@ -304,13 +311,13 @@ function planOf(
   );
   const arrayType = arrayTypeOf(node.typeAnnotation);
   if (arrayType === undefined) return left(LEFT_EMPTY_NOT_ARRAY_TYPE);
-  const parent = parentOf(node);
+  const parent = node.parent;
   if (parent?.type === 'VariableDeclarator') {
     const declarator = declaratorPlan(node, parent, typeText);
     if (declarator !== undefined) return declarator;
   }
   return parent?.type === 'Property'
-    ? propertyPlan(node, parent, typeText, arrayType, sourceCode, namesByStatement)
+    ? propertyPlan(node, parent, typeText, arrayType, sourceCode, namesByList)
     : left(LEFT_EMPTY_POSITION);
 }
 
@@ -318,14 +325,14 @@ function recorderRule(records: RecordOfSite[]): Rule.RuleModule {
   return {
     meta: { schema: [] },
     create: (context) => {
-      const namesByStatement = new Map<Node, Set<string>>();
+      const namesByList = new Map<Node, Set<string>>();
       return {
         TSAsExpression: (unknownNode: unknown) => {
           if (!assertionNodeOf(unknownNode) || !arrayExpression(unknownNode)) return;
           records.push({
             line: unknownNode.loc.start.line,
             column: unknownNode.loc.start.column + 1,
-            plan: planOf(unknownNode, context.sourceCode, namesByStatement),
+            plan: planOf(unknownNode, context.sourceCode, namesByList),
           });
         },
       };
