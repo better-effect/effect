@@ -279,7 +279,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     expect((await valueOf(placeFor(c)(SAMPLE_SLOT)))?.root).toBe(own);
     expect(base.log.events.find((event) => event.event === 'room-kept')?.detail).toStrictEqual({
       path: slotRoom,
-      reason: `the room ${slotRoom} holds 1 changed paths`,
+      reason: `the room ${slotRoom} holds 1 changed paths; the room ${slotRoom} is not of an ended run of this runner`,
     });
     expect(base.git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([]);
   });
@@ -475,7 +475,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     expect(kept()).toHaveLength(1);
     expect(kept()[0]?.detail).toStrictEqual({
       path: slotRoom,
-      reason: `the room ${slotRoom} holds 1 changed paths`,
+      reason: `the room ${slotRoom} holds 1 changed paths; the room ${slotRoom} is not of an ended run of this runner`,
     });
     await valueOf(placeFor(c)(SAMPLE_SLOT));
     expect(kept()).toHaveLength(2);

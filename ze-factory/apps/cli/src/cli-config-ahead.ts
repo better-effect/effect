@@ -1,4 +1,4 @@
-import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { isArray } from '@better-effect/kernel/guards';
 import {
   AHEAD_AGE_MIN,
   AHEAD_DISK_MIN,
@@ -7,6 +7,7 @@ import {
   DEFAULT_PREPARE_AHEAD,
 } from '@better-effect/zf-model';
 import type { AheadState, PrepareAheadConfig } from '@better-effect/zf-model';
+import { sectionRecordIn } from './cli-config-section.ts';
 import { wholeIn } from './cli-config-tuning.ts';
 
 const KEY = 'prepareAhead';
@@ -44,11 +45,6 @@ export function prepareAheadIn(
   root: unknown,
   problems: string[],
 ): { readonly prepareAhead?: PrepareAheadConfig } {
-  if (!isRecord(root) || !Object.hasOwn(root, KEY)) return {};
-  const section = root[KEY];
-  if (!isRecord(section)) {
-    problems.push(KEY);
-    return {};
-  }
-  return { prepareAhead: sectionOf(section, problems) };
+  const section = sectionRecordIn(root, KEY, problems);
+  return section === undefined ? {} : { prepareAhead: sectionOf(section, problems) };
 }

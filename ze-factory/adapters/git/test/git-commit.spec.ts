@@ -102,6 +102,9 @@ describe('git apply and commit calls: unit tests generated from this BDD descrip
       expect((await run(port.commitStaged(tree, 'Edit a'))).kind).toBe('ok');
       expect(sh(lab, tree, 'rev-list', '--count', `${before}..HEAD`)).toBe('1');
       expect(sh(lab, tree, 'log', '-1', '--format=%s')).toBe('Edit a');
+      expect(sh(lab, tree, 'log', '-1', '--format=%an <%ae> %cn <%ce>')).toBe(
+        'Test <test@example.test> Test <test@example.test>',
+      );
       expect(sh(lab, tree, 'show', '--name-only', '--format=', 'HEAD')).toBe('a.txt');
       expect(sh(lab, tree, 'status', '--porcelain')).toBe('?? loose.txt');
     },

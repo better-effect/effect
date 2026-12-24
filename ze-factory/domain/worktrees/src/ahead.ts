@@ -1,14 +1,15 @@
-import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit, valueOp } from '@better-effect/zf-model';
-import type { GitError, SerialLock, StateError, WorkState } from '@better-effect/zf-model';
+import type { SerialLock, StateError, WorkState } from '@better-effect/zf-model';
 import type { Exec, GitPort } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { AHEAD_FILE, AHEAD_ROWS, MANIFEST_PATHS, aheadNoteText } from './ahead-text.ts';
 import { dropAhead } from './ahead-take.ts';
 import { prepareWorktree } from './prepare.ts';
 import type { PrepareTimes, StopSignal } from './prepare.ts';
+import { factsReadOf } from './facts-read.ts';
+import type { FactsRead } from './facts-read.ts';
 import { makeWorktree, readWorktreeFacts } from './worktree.ts';
 import { MAIN_REF, NAME_SUFFIX_PATTERN, worktreePlan } from './worktree-plan.ts';
 import type { PullHead, WorktreeFacts, WorktreePlan } from './worktree-plan.ts';
@@ -43,9 +44,6 @@ type AddPlan = Extract<WorktreePlan, { readonly kind: 'add' }>;
 type Planned =
   | { readonly kind: 'plan'; readonly plan: AddPlan }
   | { readonly kind: 'skipped'; readonly why: string };
-type FactsRead =
-  | { readonly ok: true; readonly value: WorktreeFacts }
-  | { readonly ok: false; readonly detail: string };
 
 function skipped(why: string): Planned {
   return { kind: 'skipped', why };
@@ -58,26 +56,16 @@ function nameFits(input: AheadMakeInput, name: string): boolean {
 }
 
 function factsOf(deps: AheadDeps, input: AheadMakeInput): Op<FactsRead> {
-  return recover(
-    map(
-      readWorktreeFacts(deps.git, deps.files, {
-        mainClone: input.mainClone,
-        root: input.root,
-        state: input.state,
-        issue: input.issue,
-        branch: input.branch,
-        pull: input.pull,
-        continues: undefined,
-      }),
-      (value): FactsRead => ({ ok: true, value }),
-    ),
-    {
-      GitError: (error: GitError): FactsRead => ({
-        ok: false,
-        detail: error.stderr === '' ? error.message : error.stderr,
-      }),
-      StateError: (error: StateError): FactsRead => ({ ok: false, detail: error.message }),
-    },
+  return factsReadOf(
+    readWorktreeFacts(deps.git, deps.files, {
+      mainClone: input.mainClone,
+      root: input.root,
+      state: input.state,
+      issue: input.issue,
+      branch: input.branch,
+      pull: input.pull,
+      continues: undefined,
+    }),
   );
 }
 

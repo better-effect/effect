@@ -69,6 +69,8 @@ describe('main clone heal: unit tests generated from this BDD description: Given
     expect(methodsOf(rig)).toStrictEqual([
       'strayStatus',
       'operationIn',
+      'ignoredIn',
+      'ignoredIn',
       'diffCached',
       'diffWorking',
       'diffCached',
@@ -98,14 +100,12 @@ describe('main clone heal: unit tests generated from this BDD description: Given
     expect(await heal(rig)).toStrictEqual({ kind: 'healed', files: 1, folder: FOLDER });
     expect(restoresOf(rig)).toStrictEqual([[MAIN, ['new name.txt', 'old name.txt']]]);
   });
-
   it('[ADMH-04] a clean clone costs one status read and nothing else (valid)', async () => {
     const rig = rigOf({ strayStatuses: [''] });
     expect(await heal(rig)).toStrictEqual({ kind: 'clean' });
     expect(methodsOf(rig)).toStrictEqual(['strayStatus']);
     expect(rig.files.runFiles()).toStrictEqual({});
   });
-
   it('[ADMH-05] a failed diff means a failed save, so that nothing is restored and no file is moved (invalid)', async () => {
     const rig = rigOf({
       strayStatuses: [raw('MM a.txt')],

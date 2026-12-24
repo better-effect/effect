@@ -36,6 +36,7 @@ export type ScratchContext = Pick<
   | 'measureMs'
   | 'prepare'
   | 'roomPrepareStages'
+  | 'frozenPaths'
   | 'planBase'
   | 'orderSpeed'
 > & { readonly log?: Log };

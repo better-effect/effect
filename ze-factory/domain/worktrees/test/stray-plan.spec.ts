@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import {
+  foldersOf,
+  ignoredLossOf,
   lossyPathOf,
   missingHeaderOf,
   overlapPathOf,
@@ -20,7 +22,7 @@ function entriesOf(text: string): readonly StrayEntry[] {
   return parsed ?? unreachable('the status text did not parse');
 }
 
-describe('stray plan: unit tests generated from this BDD description: Given the NUL separated output of git status --porcelain=v1 -z of the main clone, When the runner parses it and plans the heal, Then each entry keeps its two status letters and its whole path, also a path with spaces, a staged rename gives the new path and the old path, an untracked path goes to the move list and never to the restore list, an ignored path is left alone, a path that leaves the clone or names a folder is refused, a text that is cut is no status, and the strays folder is named by the home of the runner and the UTC time (ADSP-01)', () => {
+describe('stray plan: unit tests generated from this BDD description: Given the NUL separated output of git status --porcelain=v1 -z of the main clone, When the runner parses it and plans the heal, Then the folders above the restore paths are listed once, an ignored path at or under a restore path or an ignored file in the place of a folder above one is named as a loss while a prefix of a name or an ignored folder above is not, each entry keeps its two status letters and its whole path, also a path with spaces, a staged rename gives the new path and the old path, an untracked path goes to the move list and never to the restore list, an ignored path is left alone, a path that leaves the clone or names a folder is refused, a text that is cut is no status, and the strays folder is named by the home of the runner and the UTC time (ADSP-01)', () => {
   it('[ADSP-01] a staged add, a staged and a working change and an untracked file parse with their letters and their paths, also a path with spaces (valid)', () => {
     const entries = entriesOf(raw('A  new file.txt', 'MM a.txt', ' M b/c d.txt', '?? u v.txt'));
     expect(entries).toStrictEqual([
@@ -178,5 +180,29 @@ describe('stray plan: unit tests generated from this BDD description: Given the 
       kind: 'lossy',
       path: 'old\uFFFD.txt',
     });
+  });
+
+  it('[STPL-04] foldersOf names each folder above each path once, and nothing for a path at the top or for no path (valid)', () => {
+    expect(foldersOf(['a/b/c.txt', 'a/d.txt', 'top.txt'])).toStrictEqual(['a', 'a/b']);
+    expect(foldersOf(['top.txt'])).toStrictEqual([]);
+    expect(foldersOf([])).toStrictEqual([]);
+  });
+
+  it('[STPL-05] ignoredLossOf names an ignored path at or under a restore path, and an ignored file where a restore path needs a folder (invalid)', () => {
+    expect(ignoredLossOf(['a'], ['a/ignored'], [])).toBe('a/ignored');
+    expect(ignoredLossOf(['a'], ['a'], [])).toBe('a');
+    expect(ignoredLossOf(['n'], ['n/'], [])).toBe('n/');
+    expect(ignoredLossOf(['p/b'], [], ['p'])).toBe('p');
+    expect(ignoredLossOf(['x/p/b'], [], ['x/build/', 'x/p'])).toBe('x/p');
+  });
+
+  it('[STPL-06] ignoredLossOf names nothing for ignored paths that only share a prefix of the name, for an ignored folder above a restore path, or for no ignored path (valid)', () => {
+    expect(
+      ignoredLossOf(['x.txt', 'd/a'], ['x.txt.bak', 'd/ab'], ['dist/', 'd/b']),
+    ).toBeUndefined();
+    expect(ignoredLossOf(['p/b'], [], ['p/'])).toBeUndefined();
+    expect(ignoredLossOf(['p/b'], ['p'], [])).toBeUndefined();
+    expect(ignoredLossOf(['a'], [], [])).toBeUndefined();
+    expect(ignoredLossOf([], ['a'], ['a'])).toBeUndefined();
   });
 });

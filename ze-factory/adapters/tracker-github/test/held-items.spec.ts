@@ -29,7 +29,11 @@ function node(id: number, patch: Record<string, unknown> = {}): Record<string, u
   };
 }
 
-function issueRow(n: number, nodes: readonly unknown[], total = nodes.length): unknown {
+function issueRow(
+  n: number,
+  nodes: readonly unknown[],
+  total = nodes.length,
+): Record<string, unknown> {
   return {
     number: n,
     fullDatabaseId: String(9000 + n),
@@ -38,8 +42,8 @@ function issueRow(n: number, nodes: readonly unknown[], total = nodes.length): u
     body: 'body',
     state: 'OPEN',
     createdAt: '2026-12-01T00:00:00Z',
-    labels: { nodes: [{ name: 'stage:red' }] },
-    assignees: { nodes: [{ login: 'octo' }] },
+    labels: { totalCount: 1, nodes: [{ name: 'stage:red' }] },
+    assignees: { totalCount: 1, nodes: [{ login: 'octo' }] },
     comments: { totalCount: total, nodes },
   };
 }
@@ -71,7 +75,7 @@ async function settled<A>(operation: Op<A, TrackerError>): Promise<A | string> {
   return result.kind === 'ok' ? result.value : result.kind;
 }
 
-describe('the held items read in one GraphQL query: unit tests generated from this BDD description: Given the numbers of the items that slots hold, When the adapter reads them, Then one GraphQL query with one alias per item gives the issue and its last 100 comments in the REST shapes, a bot author keeps its [bot] login, an item with more than 100 comments has no comment list, a missing or odd answer fails as unreadable, and the lease edit of a comment whose node id is known goes through GraphQL with a REST fallback', () => {
+describe('the held items read in one GraphQL query: unit tests generated from this BDD description: Given the numbers of the items that slots hold, When the adapter reads them, Then one GraphQL query with one alias per item gives the issue and its last 100 comments in the REST shapes, a bot author keeps its [bot] login, an item with more than 100 comments has no comment list, a missing or odd answer fails as unreadable, an item whose labels or assignees are cut, have no count or have a null node, or that an error of the answer touches, is left out while the other items stay, a blocker whose labels are cut drops only the blocker list, and the lease edit of a comment whose node id is known goes through GraphQL with a REST fallback', () => {
   it('[GQH-01] the query names one alias per item with the last 100 comments (valid)', () => {
     const query = heldQuery([12, 13]);
     expect(query).toContain('i12:issue(number:12)');
@@ -200,5 +204,63 @@ describe('the held items read in one GraphQL query: unit tests generated from th
       ['api', '-i', 'graphql'],
     ]);
     expect(typeof paced.may?.editComment).toBe('function');
+  });
+
+  it('[GQH-07] the query asks the count of the labels and the assignees of each item and of each blocker (valid)', () => {
+    const query = heldQuery([12], [12]);
+    expect(query.match(/labels\(first:50\)\{totalCount nodes\{name\}\}/gu)?.length).toBe(2);
+    expect(query).toContain('assignees(first:20){totalCount nodes{login}}');
+  });
+
+  it('[GQH-08] an item with more labels or assignees than the read gives, with no count or with a null node is left out, and the other items stay (invalid)', () => {
+    const labels = Array.from({ length: 50 }, (_, at) => ({ name: `l${String(at)}` }));
+    const whole = issueRow(13, [node(1)]);
+    const cuts: readonly Record<string, unknown>[] = [
+      { labels: { totalCount: 51, nodes: labels } },
+      { assignees: { totalCount: 21, nodes: [{ login: 'octo' }] } },
+      { labels: { nodes: [{ name: 'stage:red' }] } },
+      { labels: { totalCount: 1, nodes: [null] } },
+      { assignees: { totalCount: 1, nodes: [{ name: 'no login' }] } },
+      { labels: null },
+    ];
+    for (const cut of cuts) {
+      const row = { ...issueRow(12, [node(1)]), ...cut };
+      const items = heldItemsOf(answer({ i12: row, i13: whole }), [12, 13], TRUST, () => undefined);
+      expect(items?.has(12)).toBe(false);
+      expect(items?.get(13)?.issue.labels).toStrictEqual(['stage:red']);
+    }
+    const full = { ...issueRow(12, [node(1)]), labels: { totalCount: 50, nodes: labels } };
+    expect(
+      heldItemsOf(answer({ i12: full }), [12], TRUST, () => undefined)?.get(12)?.issue.labels,
+    ).toHaveLength(50);
+  });
+
+  it('[GQH-09] an error of the answer on an item or above it leaves that item out, and an error with no path leaves all out (invalid, exceptional)', () => {
+    const rows = { i12: issueRow(12, [node(1)]), i13: issueRow(13, [node(2)]) };
+    const withErrors = (errors: unknown): string =>
+      JSON.stringify({ data: { repository: rows }, errors });
+    const onLabels = heldItemsOf(
+      withErrors([{ message: 'x', path: ['repository', 'i12', 'labels'] }]),
+      [12, 13],
+      TRUST,
+      () => undefined,
+    );
+    expect([...(onLabels?.keys() ?? [])]).toStrictEqual([13]);
+    for (const errors of [[{ message: 'x' }], [{ message: 'x', path: ['repository'] }]]) {
+      expect(heldItemsOf(withErrors(errors), [12, 13], TRUST, () => undefined)?.size).toBe(0);
+    }
+  });
+
+  it('[GQH-10] a blocker whose labels are cut drops only the blocker list, so the item stays and its blockers come from the normal read (invalid)', () => {
+    const blocked = {
+      ...issueRow(12, [node(1)]),
+      blockedBy: {
+        totalCount: 1,
+        nodes: [{ number: 5, state: 'OPEN', labels: { totalCount: 51, nodes: [{ name: 'a' }] } }],
+      },
+    };
+    const item = heldItemsOf(answer({ i12: blocked }), [12], TRUST, () => undefined)?.get(12);
+    expect(item?.issue.number).toBe(12);
+    expect(item?.blockers).toBeUndefined();
   });
 });
