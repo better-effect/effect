@@ -779,9 +779,14 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       'Your exits: edit the files of the worktree and send `change` again, with the head that the director named as `base`, or end with `blocked` and a cause that starts with `gate not mine: clean-room:`',
     );
     expect(code).not.toContain('change the tree and commit');
+    expect(code).toContain('A finding on an old line of a file that your change touches is yours');
+    expect(code).toContain('report a plan gap: the comment `plan-gap` and the swap to `plan`');
+    expect(gateExitsText('clean-room')).not.toContain('plan-gap');
+    expect(gateExitsText('remote-moved', true)).not.toContain('plan-gap');
     expect(renderFollowUp(codeOrder('plan'), 2, cause)).toContain(
       'Your exits: change the tree and commit',
     );
     expect(gateExitsText('plan-base', true)).toBe(gateExitsText('plan-base'));
+    expect(gateExitsText('plan-base')).toContain('send a `scratch-worktree` request');
   });
 });
