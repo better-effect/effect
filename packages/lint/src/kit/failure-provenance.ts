@@ -121,14 +121,17 @@ function isRecoverHandler(fn: NodeRecord, names: CoreNames): boolean {
   );
 }
 
+function isFirstRecoverParam(fn: unknown, name: string | undefined, names: CoreNames): boolean {
+  if (!isRecord(fn) || !isFunctionNode(fn)) return false;
+  const first = listOf(fn['params'])[0];
+  return isRecord(first) && first['name'] === name && isRecoverHandler(fn, names);
+}
+
 function isHandlerParam(node: NodeRecord, names: CoreNames, sourceCode: SourceCode): boolean {
   const variable = bindingOf(sourceCode, node);
   const [definition, ...others] = variable?.defs ?? [];
   if (definition?.type !== 'Parameter' || others.length > 0) return false;
-  const fn: unknown = definition.node;
-  if (!isRecord(fn) || !isFunctionNode(fn)) return false;
-  const first = listOf(fn['params'])[0];
-  return isRecord(first) && first['name'] === variable?.name && isRecoverHandler(fn, names);
+  return isFirstRecoverParam(definition.node, variable?.name, names);
 }
 
 export function isFailureValue(
