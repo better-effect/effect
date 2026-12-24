@@ -79,6 +79,7 @@ describe('claim time of the heavy jobs: unit tests generated from this BDD descr
       localGates: { green: ['clean-tree', 'has-commits', 'vocabulary', 'lint-types'] },
       rules: [{ match: ['git', 'rev-list'] }, { match: ['pnpm', 'nx'] }],
       git: {
+        diff: 'packages/kit/src/a.ts\n',
         remote: { 'origin/main': 'm'.repeat(40), 'issue-3562': SAMPLE_SHA },
         ranges: { [`${WORKTREE} HEAD..origin/issue-3562`]: 0 },
       },

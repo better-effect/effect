@@ -1,5 +1,6 @@
 import { settleSync } from '@better-effect/kernel';
-import { EXEC_OUTPUT_LIMIT, STOP_POLL_MS } from './exec-run.ts';
+import { EXEC_OUTPUT_LIMIT } from './exec-failures.ts';
+import { STOP_POLL_MS } from './exec-run.ts';
 import { exitOf, jobFilesOf, jobText, spaced } from './detached-job.ts';
 import type { DetachedJob, JobExit } from './detached-job.ts';
 import { parseProcesses, treeOf, treeSnapshot, verifiedTargets } from './process-tree.ts';
