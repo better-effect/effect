@@ -166,6 +166,7 @@ export interface LoopMemory {
   beats: Map<string, BeatHandle>;
   ended: Map<string, BeatEnd>;
   watch: Map<string, WatchMemory>;
+  readonly heldRuns: Set<string>;
   finishing: Set<string>;
   usageUnknown: Set<string>;
   endTranscript: Map<string, string>;
@@ -206,6 +207,7 @@ export interface LoopMemory {
   coreDownSince: number | undefined;
   silentSaid: boolean;
   releaseSaid: Set<string>;
+  releaseBy: Map<string, string>;
   finishRetry: Map<string, { readonly at: number; readonly wait: number }>;
   startCheckFailedAt: number | undefined;
   holdTask: Task<void, never> | undefined;
@@ -265,6 +267,7 @@ export function newMemory(): LoopMemory {
     beats: new Map(),
     ended: new Map(),
     watch: new Map(),
+    heldRuns: new Set(),
     finishing: new Set(),
     usageUnknown: new Set(),
     endTranscript: new Map(),
@@ -310,6 +313,7 @@ export function newMemory(): LoopMemory {
     coreDownSince: undefined,
     silentSaid: false,
     releaseSaid: new Set(),
+    releaseBy: new Map(),
     finishRetry: new Map(),
     startCheckFailedAt: undefined,
     holdTask: undefined,

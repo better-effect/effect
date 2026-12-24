@@ -1,6 +1,6 @@
 # DEFAULT_RELEASE_DEADLINE_MS
 
-No summary yet.
+The default time in milliseconds that `resource` waits for a release to finish.
 
 ```dts
 export declare const DEFAULT_RELEASE_DEADLINE_MS = 30000;

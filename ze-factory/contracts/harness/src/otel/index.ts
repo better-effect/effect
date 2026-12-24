@@ -4,9 +4,42 @@ export type { EventKind, SessionEvent, SessionKey, UsageEvent } from './events.t
 export { attributesOf, listOf, millisOfNanos, scalarOf, serviceOf } from './otlp.ts';
 export type { Attributes, LogRecord } from './otlp.ts';
 export { parseLine } from './parse-line.ts';
-export { directoryIn, headDirectory, HEAD_SIZE, SESSION_NAME } from './session-files.ts';
+export {
+  directoryIn,
+  harnessHomeOf,
+  headDirectory,
+  HEAD_SIZE,
+  SESSION_NAME,
+  sessionRootsOf,
+} from './session-files.ts';
 export type { SessionDirectory, SessionFiles } from './session-files.ts';
 export { withoutJsoncExtras } from './setup-jsonc.ts';
+export {
+  EXTRAS_END,
+  EXTRAS_START,
+  extrasBlock,
+  extrasOf,
+  hasBlockStart,
+  joinedParts,
+  isTableHead,
+  markerProblem,
+  readMarked,
+  splitBlock,
+  notIsolated,
+  withoutExtras,
+} from './marked-block.ts';
+export {
+  holdsToml,
+  isOwned,
+  parseToml,
+  rewriteProblem,
+  rewriteRefusal,
+  rewriteToml,
+  sameOwned,
+  tomlAt,
+  tomlText,
+} from './toml-guard.ts';
+export type { OwnedEntry, OwnedKey, OwnedKeys, TomlRewrite } from './toml-guard.ts';
 export {
   fileIs,
   hasTool,
@@ -16,15 +49,26 @@ export {
   mergeFile,
   mergeIfPresent,
   readDoc,
+  readPrior,
   rememberAbsent,
   restoreText,
   sameText,
   step,
+  stillThere,
   trimmed,
   valueOf,
   writeIfChanged,
 } from './setup-files.ts';
 export type { DocChange } from './setup-files.ts';
+export {
+  lostMarkers,
+  rememberBlock,
+  removeBlocks,
+  savedBlocks,
+  wholeText,
+  wholeTexts,
+} from './block-homes.ts';
+export type { BlockRemoval, BlockTexts, SavedTexts } from './block-homes.ts';
 export {
   envHas,
   envSet,

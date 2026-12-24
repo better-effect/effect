@@ -4,6 +4,7 @@ import type { NodeRecord } from './ast.ts';
 import { aboveDirectives, nextLineDirectives } from './directive-stack.ts';
 import { commentsIn } from './replacement-comments.ts';
 import type { ReadComments } from './replacement-comments.ts';
+import { separateWords } from './separate-words.ts';
 
 export const MIGRATION_RULE_PREFIX = 'migrate-';
 
@@ -348,7 +349,7 @@ function listed(result: ReturnType<FixFn>): Fix[] {
 const keeping =
   (host: Context, fix: FixFn): FixFn =>
   (fixer) => {
-    const fixes = listed(fix(fixer));
+    const fixes = separateWords(host.sourceCode.text, listed(fix(fixer)));
     if (fixes.length === 0) return fixes;
     const file = fileOf(host.sourceCode);
     const kept = keptFixes(file, fixes);

@@ -203,17 +203,33 @@ async function runRace(
   return outcome.kind === 'ok' ? outcome.value : outcome;
 }
 
+/**
+ * Runs a list of ops, ends with the first one that succeeds or fails, and aborts the others.
+ * @see https://better-effect.dev/api/core/race
+ */
 export function race<const T extends readonly AnyOp[]>(
   ops: T,
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
+/**
+ * Runs the ops of an iterable and ends with the first one that succeeds or fails.
+ * @see https://better-effect.dev/api/core/race
+ */
 export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export function race(ops: Iterable<RunnableOp>): AnyOp {
   return async (deps: unknown, ctx?: RunContext) => runRace('race', ops, deps, ctx);
 }
 
+/**
+ * Runs a list of ops and returns the first success, or the last failure if all fail.
+ * @see https://better-effect.dev/api/core/any
+ */
 export function any<const T extends readonly AnyOp[]>(
   ops: T,
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
+/**
+ * Runs the ops of an iterable and returns the first success, or the last failure if all fail.
+ * @see https://better-effect.dev/api/core/any
+ */
 export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export function any(ops: Iterable<RunnableOp>): AnyOp {
   return async (deps: unknown, ctx?: RunContext) => runRace('any', ops, deps, ctx);
