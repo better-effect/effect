@@ -8,16 +8,35 @@ import type { ClaimPorts, Got } from './claim-io.ts';
 export const SNAPSHOT_FRESH_MS = 30_000;
 export const REFS_FRESH_MS = 15_000;
 
+export interface SnapshotInput {
+  readonly issue: number;
+  readonly pull: number | undefined;
+}
+
 export interface TickReads {
-  readonly snapshot: (
-    ports: ClaimPorts,
-    input: { readonly issue: number; readonly pull: number | undefined },
-  ) => Op<SnapshotRead>;
+  readonly snapshot: (ports: ClaimPorts, input: SnapshotInput) => Op<SnapshotRead>;
+  readonly fresh: (ports: ClaimPorts, input: SnapshotInput) => boolean;
+}
+
+export type ReadBudget = (input: SnapshotInput) => boolean;
+
+export function readBudget(ports: ClaimPorts, reads: TickReads, cap: number): ReadBudget {
+  let left = cap;
+  return (input) => {
+    if (!reads.fresh(ports, input)) return true;
+    if (left === 0) return false;
+    left -= 1;
+    return true;
+  };
 }
 
 interface Kept<A> {
   readonly at: number;
   readonly read: Promise<A>;
+}
+
+function keyOf(input: SnapshotInput): string {
+  return `${String(input.issue)}:${String(input.pull)}`;
 }
 
 export function tickReads(): TickReads {
@@ -33,13 +52,18 @@ export function tickReads(): TickReads {
       if (!got.ok && refs.read === read) refs = undefined;
       return got;
     });
+  const keptOf = (ports: ClaimPorts, input: SnapshotInput): Kept<SnapshotRead> | undefined => {
+    const kept = snapshots.get(keyOf(input));
+    return kept !== undefined && ports.clock.now() - kept.at < SNAPSHOT_FRESH_MS ? kept : undefined;
+  };
   return {
+    fresh: (ports, input) => keptOf(ports, input) === undefined,
     snapshot: (ports, input) =>
       op('candidate-memo-snapshot')(async (ctx) => {
-        const key = `${String(input.issue)}:${String(input.pull)}`;
+        const key = keyOf(input);
         const now = ports.clock.now();
-        const kept = snapshots.get(key);
-        if (kept !== undefined && now - kept.at < SNAPSHOT_FRESH_MS) return kept.read;
+        const kept = keptOf(ports, input);
+        if (kept !== undefined) return kept.read;
         const read = ctx.use(readSnapshot(ports, input, refsOf));
         snapshots.set(key, { at: now, read });
         const done = await read;

@@ -20,7 +20,13 @@ export {
   syncMismatch,
   tsconfigPath,
 } from './sync-repair.ts';
-export { SCRATCH_SUBFOLDER, scratchPlan, scratchRootOf, worktreePlan } from './worktree-plan.ts';
+export {
+  MAIN_REF,
+  SCRATCH_SUBFOLDER,
+  scratchPlan,
+  scratchRootOf,
+  worktreePlan,
+} from './worktree-plan.ts';
 export type { PullHead, WorktreeFacts } from './worktree-plan.ts';
 export { factsReadOf } from './facts-read.ts';
 export type { FactsRead } from './facts-read.ts';
@@ -109,8 +115,10 @@ export type { PatchSink, ScratchSaveInput, ScratchSaved } from './scratch-save.t
 export { operationReason } from './operation.ts';
 export { isTidyCandidate, sliceFrom } from './tidy-slice.ts';
 export type { TidyShape, TidySlice } from './tidy-slice.ts';
+export type { AsidePrune } from './leftover-aside-prune.ts';
 export { noteTidy } from './tidy-note.ts';
 export type { TidyNote, TidyNoter, TidyOutcome } from './tidy-note.ts';
+export { headIsOnlyMainMerge } from './main-merge.ts';
 export { unpushedCount } from './unpushed.ts';
 export type { Unpushed } from './unpushed.ts';
 export { hiddenReason, nestedGitReason } from './scratch-keep.ts';

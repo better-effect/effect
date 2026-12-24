@@ -16,6 +16,7 @@ export interface OrderTuning {
   readonly frozenPaths?: readonly string[];
   readonly planBase?: Command;
   readonly orderSpeed?: OrderSpeedConfig;
+  readonly sessionCheckCommand?: Command;
   readonly snapshotRetry?: SnapshotRetry;
 }
 

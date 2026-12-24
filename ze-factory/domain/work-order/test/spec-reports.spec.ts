@@ -1,6 +1,6 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { serialLock } from '@better-effect/zf-model';
+import { DEFAULT_ORDER_SPEED, serialLock } from '@better-effect/zf-model';
 import { HOOK_FILE } from '@better-effect/zf-worktrees';
 import {
   fakeGit,
@@ -16,7 +16,7 @@ import { memoryFolder } from '@better-effect/zf-state/testkit';
 import type { MemoryFolder } from '@better-effect/zf-state/testkit';
 import type { ScratchContext, ScratchTarget } from '../src/scratch-request.ts';
 import { earlierRedSha, specReports, specsOfChanged } from '../src/spec-reports.ts';
-import type { SpecFacts } from '../src/spec-reports.ts';
+import type { SpecFacts, SpecReports } from '../src/spec-reports.ts';
 
 const TREE = '/main/.worktrees/red-review-12';
 const SPEC = 'packages/kernel/test/a.spec.ts';
@@ -77,6 +77,7 @@ function bed(seed: {
   readonly code?: number;
   readonly noSpec?: boolean;
   readonly abort?: boolean;
+  readonly git?: Parameters<typeof fakeGit>[0];
 }): Bed {
   const files = memoryFolder({
     ...(seed.noSpec === true ? {} : { [`${TREE}/${SPEC}`]: 'spec' }),
@@ -99,6 +100,7 @@ function bed(seed: {
     heads: { [TREE]: LATER },
     logs: { [TREE]: seed.log ?? [] },
     remote: { 'issue-12': LATER, [RED]: RED },
+    ...seed.git,
   });
   const context: ScratchContext = {
     git,
@@ -115,6 +117,12 @@ function bed(seed: {
   return { context, exec, git, files, controller };
 }
 
+const BEHIND = { ranges: { '/main origin/issue-12..origin/main': 4 } };
+
+function reportText(out: SpecReports): string {
+  return out.kind === 'reports' ? (out.files[0]?.text ?? '') : '';
+}
+
 const facts = (more: Partial<SpecFacts> = {}): SpecFacts => ({
   tree: TREE,
   changedText: `${SPEC}\npackages/kernel/src/a.ts\n`,
@@ -122,7 +130,7 @@ const facts = (more: Partial<SpecFacts> = {}): SpecFacts => ({
   ...more,
 });
 
-describe('spec reports of a red review: unit tests generated from this BDD description: Given the changed files of the branch, its commits, its RED READY markers and a fake exec, When the director builds the reports before the session, Then each changed spec file runs once with the rstest md call and is written as a section with command, exit code, counts and each failed case (ADSR-01), a path that is no spec is left out (ADSR-02), an unreadable file list or a branch with no spec says that nothing ran (ADSR-03), a run that cannot start or has no report is written as such and never stops the order (ADSR-04, ADSR-05), a branch with GREEN commits of an earlier round runs again on the earlier RED READY in a scratch worktree and says which commit each section ran on (ADSR-06, ADSR-07), the earlier commit is found by the markers and the log (ADSR-08), and a stop ends as stopped (ADSR-09)', () => {
+describe('spec reports of a red review: unit tests generated from this BDD description: Given the changed files of the branch, its commits, its RED READY markers and a fake exec, When the director builds the reports before the session, Then each changed spec file runs once with the rstest md call and is written as a section with command, exit code, counts and each failed case (ADSR-01), a path that is no spec is left out (ADSR-02), an unreadable file list or a branch with no spec says that nothing ran (ADSR-03), a run that cannot start or has no report is written as such and never stops the order (ADSR-04, ADSR-05), a branch with GREEN commits of an earlier round runs again on the earlier RED READY in a scratch worktree and says which commit each section ran on (ADSR-06, ADSR-07), the earlier commit is found by the markers and the log (ADSR-08), a stop ends as stopped (ADSR-09), a branch behind main runs its specs also on the merge with main (ADSR-10), and a merge run that cannot happen is named with its cause and never stops the report (ADSR-11)', () => {
   it('[ADSR-01] a changed spec runs once in its project root with AI_AGENT set and no token, and the report holds the command, the exit code, the counts and the failed case with its full name, type and message (valid)', async () => {
     const b = bed({});
     const out = await run(specReports(b.context, TARGET, facts()));
@@ -144,6 +152,42 @@ describe('spec reports of a red review: unit tests generated from this BDD descr
     );
     expect(report).toContain(`at \`${LATER}\``);
     expect(files.map((file) => file.name)).toContain('test-runs/1-a.spec.ts.log');
+  });
+
+  it('[ADSR-10] a branch behind main runs the specs also in a scratch worktree of the merge with main, and a branch that is not behind does not (valid)', async () => {
+    const b = bed({ git: BEHIND });
+    const text = reportText(valueOf(await run(specReports(b.context, TARGET, facts()))));
+    expect(text).toContain('The branch is 4 commits behind `origin/main`.');
+    expect(text).toContain('the branch merged with `origin/main`');
+    expect(text).not.toContain('That run did not happen');
+    expect(b.git.calls.map((call) => call.method)).toContain('mergedCommit');
+    const level = bed({});
+    const other = reportText(valueOf(await run(specReports(level.context, TARGET, facts()))));
+    expect(other).not.toContain('behind `origin/main`');
+    expect(level.git.calls.map((call) => call.method)).not.toContain('mergedCommit');
+  });
+
+  it('[ADSR-11] a conflict, a count that fails and the switch for no early scratch leave the run on the branch, and the first two are named (invalid, exceptional)', async () => {
+    const conflict = bed({
+      git: {
+        ...BEHIND,
+        mergedCommits: { 'origin/issue-12|origin/main': { sha: RED, conflicts: ['src/a.ts'] } },
+      },
+    });
+    const text = reportText(valueOf(await run(specReports(conflict.context, TARGET, facts()))));
+    expect(text).toContain('That run did not happen: the merge of main has conflicts in src/a.ts.');
+    expect(text).toContain('- exit code: 1');
+    const failing = bed({});
+    failing.git.failNext('countCommits', 'refused');
+    const failed = reportText(valueOf(await run(specReports(failing.context, TARGET, facts()))));
+    expect(failed).toContain('git cannot count the commits');
+    const off = bed({ git: BEHIND });
+    const context = {
+      ...off.context,
+      orderSpeed: { ...DEFAULT_ORDER_SPEED, upfrontScratch: false },
+    };
+    const none = reportText(valueOf(await run(specReports(context, TARGET, facts()))));
+    expect(none).not.toContain('behind `origin/main`');
   });
 
   it('[ADSR-02] only spec files of the list run: a source file, a path with .. and an absolute path are left out (invalid)', () => {

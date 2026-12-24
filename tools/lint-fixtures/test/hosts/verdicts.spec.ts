@@ -4,6 +4,7 @@ import {
   HOSTS,
   completedViolation,
   noDiagnostic,
+  ownershipVerdict,
   rejectionProblems,
   syntheticRun,
   violationVerdict,
@@ -63,5 +64,43 @@ describe('lint host verdicts', () => {
       problems: ['exit status 137, expected 1'],
       reported: true,
     });
+  });
+});
+
+describe('lint host ownership', () => {
+  const row = {
+    id: 'LH-2044',
+    file: 'eval-call.ts',
+    title: 'direct eval is reported by its owning tool',
+    owner: 'eslint',
+    rules: { eslint: 'no-eval' },
+  } as const;
+  const finding = (rule: string) => ({ file: row.file, rule });
+  const run = (status: number, rules: readonly string[]) => ({
+    result: syntheticRun({ status }),
+    findings: rules.map(finding),
+  });
+
+  it('[LH-2044-1] a non-owner report fails and names the host and the rule', () => {
+    const byHost = { oxlint: run(1, ['eslint(no-eval)']), eslint: run(1, ['no-eval']) };
+    expect(ownershipVerdict(row, byHost).others).toEqual([
+      { host: 'oxlint', problems: [], reportedRules: ['eslint(no-eval)'] },
+    ]);
+  });
+
+  it('[LH-2044-2] [regression] an owner run that crashed does not count as reported', () => {
+    const byHost = { oxlint: run(1, []), eslint: run(137, ['no-eval']) };
+    expect(ownershipVerdict(row, byHost).owner).toEqual({
+      host: 'eslint',
+      problems: ['exit status 137, expected 1'],
+      reported: true,
+    });
+  });
+
+  it('[LH-2044-3] a crashed non-owner run does not prove that it reported nothing', () => {
+    const byHost = { oxlint: run(137, []), eslint: run(1, ['no-eval']) };
+    expect(ownershipVerdict(row, byHost).others).toEqual([
+      { host: 'oxlint', problems: ['exit status 137, expected 1'], reportedRules: [] },
+    ]);
   });
 });

@@ -112,7 +112,9 @@ function reviewReason(
   if (author === undefined) return undefined;
   const ready = newest(markers, author[0]);
   if (sameWorker(ready?.fields.get(author[1]), worker)) return 'Worker authored this change';
-  const waived = worker.sameVendorAllowed === true && VERDICT_STATES.includes(state);
+  const waived =
+    worker.sameVendorReviewer === true ||
+    (worker.sameVendorAllowed === true && VERDICT_STATES.includes(state));
   return (
     vendorReason(ready?.fields.get('model'), worker, waived) ??
     (reviewedBefore(candidate, markers, worker) ? 'Repeat reviewer in a late round' : undefined)
