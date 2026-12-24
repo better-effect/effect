@@ -2,6 +2,7 @@ import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { TrackerComment } from '@better-effect/zf-model';
+import { freshComments } from '@better-effect/zf-ports';
 import { newestOf } from '@better-effect/zf-process-rules';
 import { markersOf, refIsIn, tried } from './claim-io.ts';
 import type { ClaimInput, ClaimPorts, Got } from './claim-io.ts';
@@ -18,7 +19,7 @@ export function readAfterPost(ports: ClaimPorts, issue: number): Op<PostReads> {
     const read = await ctx.use(
       all({
         assigned: tried(ports, () => ports.tracker.assign(issue)),
-        comments: tried(ports, () => ports.tracker.comments(issue)),
+        comments: tried(ports, () => freshComments(ports.tracker, issue)),
         refs: tried(ports, () => ports.tracker.claimRefs()),
       }),
     );
@@ -43,7 +44,7 @@ export function readBack(
     const { sha, refs } = seen;
     if (!refs.ok || refIsIn(refs.value, started.ref) || sha === undefined) return 'claimed';
     const owns = async (): Promise<boolean | undefined> => {
-      const read = await ctx.use(tried(ports, () => ports.tracker.comments(input.issue)));
+      const read = await ctx.use(tried(ports, () => freshComments(ports.tracker, input.issue)));
       if (!read.ok) return undefined;
       const newest = newestOf(markersOf(read.value));
       return newest?.kind === 'claim' && newest.run === started.runId;

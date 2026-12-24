@@ -8,7 +8,7 @@ import type {
   WorkspaceGraph,
 } from '../../../packages/tools/check-boundaries/src/index.ts';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { isRecord } from '@better-effect/kernel/guards';
 
 type Edge = readonly [source: string, target: string];

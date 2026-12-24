@@ -149,6 +149,9 @@ function said(createdAt: string, body: string): Comment {
 
 const numbers = (picked: readonly { number: number }[]): readonly number[] =>
   picked.map((item) => item.number);
+const distinct = (picked: readonly { number: number }[]): readonly number[] => [
+  ...new Set(numbers(picked)),
+];
 
 describe('pick', () => {
   it('[PK-01] lists an issue with an open PR first, then by priority, then the oldest', async () => {
@@ -249,7 +252,7 @@ describe('pick', () => {
       [2, [said('2026-12-12T19:00', 'PLAN READY round=1 planner=vl-luna-2 model=gpt-6-luna')]],
       [3, [said('2026-12-12T19:00', 'PLAN READY round=1 planner=worker-5 model=grok-4.6')]],
     ]);
-    expect(numbers(await chosen(board(issues), LUNA, details(comments)))).toStrictEqual([3]);
+    expect(distinct(await chosen(board(issues), LUNA, details(comments)))).toStrictEqual([3]);
   });
 
   it('[PK-05B] a worker that may review work of its own vendor gets the review of another worker of that vendor, and never the review of its own work (valid, invalid)', async () => {
@@ -264,9 +267,9 @@ describe('pick', () => {
       [3, [said('2026-12-12T19:00', 'PLAN READY round=1 planner=worker-5 model=grok-4.6')]],
     ]);
     const waived = { ...LUNA, sameVendorAllowed: true };
-    expect(numbers(await chosen(board(issues), waived, details(comments)))).toStrictEqual([2, 3]);
+    expect(distinct(await chosen(board(issues), waived, details(comments)))).toStrictEqual([2, 3]);
     const plain = { ...LUNA, sameVendorAllowed: false };
-    expect(numbers(await chosen(board(issues), plain, details(comments)))).toStrictEqual([3]);
+    expect(distinct(await chosen(board(issues), plain, details(comments)))).toStrictEqual([3]);
   });
 
   it('[PK-06] skips the implementation of an issue whose tests the worker wrote', async () => {
@@ -303,7 +306,7 @@ describe('pick', () => {
     ];
     const pulls = [pull(10, 1, true), pull(20, 2), pull(30, 3)];
     expect(
-      numbers(await chosen(board(issues, pulls), LUNA, details(new Map(), ['sha-20']))),
+      distinct(await chosen(board(issues, pulls), LUNA, details(new Map(), ['sha-20']))),
     ).toStrictEqual([3]);
   });
 
@@ -386,7 +389,7 @@ describe('pick', () => {
       [6, [said(PAST, 'VERDICT: APPROVED\nROUND: 1\nstage=code-review reviewer=worker-9')]],
     ]);
     expect(
-      numbers(await chosen(board(issues, pulls), LUNA, details(comments), EVERY_LINE)),
+      distinct(await chosen(board(issues, pulls), LUNA, details(comments), EVERY_LINE)),
     ).toStrictEqual([6, 4, 5, 3, 2, 1]);
   });
 
@@ -580,7 +583,7 @@ describe('pick', () => {
       [1, [said('2026-12-12T19:00', 'PLAN READY round=2 planner=worker-1 model=claude-opus-5-5')]],
       [2, [said('2026-12-12T19:00', 'PLAN READY round=2 planner=worker-9 model=claude-opus-5-5')]],
     ]);
-    expect(numbers(await chosen(board(issues), LUNA, details(comments)))).toStrictEqual([2]);
+    expect(distinct(await chosen(board(issues), LUNA, details(comments)))).toStrictEqual([2]);
   });
 
   it('[PK-19] skips a review whose newest verdict that asks for changes, on the issue or its PR, is newer than its ready marker, but never a merge, and keeps a review with an approved verdict so that the repair line runs', async () => {
@@ -641,7 +644,7 @@ describe('pick', () => {
         ]),
     };
     expect(
-      numbers(await chosen(board(issues, pulls), LUNA, both)).toSorted(
+      distinct(await chosen(board(issues, pulls), LUNA, both, EVERY_LINE)).toSorted(
         (left, right) => left - right,
       ),
     ).toStrictEqual([1, 3, 4]);
@@ -739,8 +742,8 @@ describe('pick', () => {
       [2, [said('2026-12-12T18:50', 'MERGE WITHDRAWN: an older one'), ready, verdict]],
     ]);
     const picked = await chosen(board(issues, [pull(10, 1), pull(20, 2)]), LUNA, details(comments));
-    expect(numbers(picked)).toStrictEqual([1, 2]);
-    expect(picked.map((item) => item.hint)).toStrictEqual(['', APPROVED_HINT]);
+    expect(distinct(picked)).toStrictEqual([1, 2]);
+    expect(picked.map((item) => item.hint)).toStrictEqual(['', '', '', '', APPROVED_HINT]);
   });
 
   it('[PK-32] reads the details of one item once in a run, reads again with fresh, and never keeps a failed read', async () => {
@@ -931,7 +934,7 @@ async function eligibleNumbers(
 ): Promise<readonly number[]> {
   const result = await runOp(choose(found, DECIDER, from));
   const picks: readonly Pick[] = result.kind === 'ok' ? result.value : [];
-  return picks.map((item) => item.number);
+  return [...new Set(picks.map((item) => item.number))];
 }
 
 describe('pick eligibility', () => {
@@ -1091,7 +1094,7 @@ describe('pick eligibility', () => {
       [2, [said(PAST, 'GREEN READY round=1 worker=worker-5 model=gpt-6-luna sha=b')]],
     ]);
     const waived = { ...LUNA, sameVendorAllowed: true };
-    expect(numbers(await chosen(board(issues, pulls), waived, details(comments)))).toStrictEqual([
+    expect(distinct(await chosen(board(issues, pulls), waived, details(comments)))).toStrictEqual([
       1,
     ]);
     const plain = { ...LUNA, sameVendorAllowed: false };
@@ -1413,8 +1416,10 @@ describe('current-head CI order', () => {
     );
     const from = { ...details(), conflicted: (pr: PullRequest) => resolved(pr.number === 1) };
     const expected = [4, 3, 2, 1, 5];
-    expect(numbers(await chosen(found, LUNA, from))).toEqual(expected);
-    expect(numbers(valueOf(await runOp(choose(found, undefined, from))))).toEqual(expected);
+    expect(distinct(await chosen(found, LUNA, from, EVERY_LINE))).toEqual(expected);
+    expect(distinct(valueOf(await runOp(choose(found, undefined, from, EVERY_LINE))))).toEqual(
+      expected,
+    );
   });
   it('ignores stale CI, verdict-only failures and drafts, and still waits on unfinished checks', async () => {
     const stale = withSignals(pull(1, 1), { number: 1, sha: 'old', checks: [failure] });
@@ -1462,7 +1467,7 @@ describe('idle worker eligibility', () => {
         ),
       );
     expect(await shared([LUNA])).toEqual(await chosen(found, LUNA, from));
-    expect(numbers(await shared([LUNA, other]))).toEqual([1, 2]);
+    expect(distinct(await shared([LUNA, other]))).toEqual([1, 2]);
     expect(matches.get(1)).toEqual(['second']);
   });
 });

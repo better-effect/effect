@@ -12,8 +12,18 @@ import {
   LOCKFILE_STEP_MS,
   lockfileMismatch,
 } from './lockfile-repair.ts';
+import {
+  PREPARE_WAITS_MS,
+  graphFailed,
+  passedRan,
+  pauseOf,
+  projectAbsent,
+  retryable,
+  timedOut,
+  waitOf,
+} from './prepare-ran.ts';
 import { SYNC_ARGS, SYNC_STEP_MS, syncMismatch, tsconfigPath } from './sync-repair.ts';
-import { branchFaultOf, passedRan, timedOut } from './prepare-ran.ts';
+import { branchFaultOf } from './prepare-branch-fault.ts';
 
 export interface PrepareStep {
   readonly key: string;
@@ -41,6 +51,7 @@ export interface PrepareInput {
 export interface PrepareTimes {
   readonly stepMs: Readonly<Record<string, number>>;
   readonly attempts: number;
+  readonly waitsMs?: readonly number[];
 }
 
 const MINUTE_MS = 60_000;
@@ -80,12 +91,6 @@ function prepareSteps(): readonly PrepareStep[] {
 
 export const PREPARE_STEPS: readonly PrepareStep[] = Object.freeze(prepareSteps());
 export const PREPARE_ATTEMPTS = 3;
-export const NX_GRAPH_ERRORS: readonly string[] = Object.freeze([
-  'Failed to process the project graph',
-  'Unable to create nodes',
-]);
-export const NX_LINE_ERRORS: readonly string[] = Object.freeze(["Cannot find project '"]);
-const NX_LINE_MARK = 'NX ';
 const GRAPH_NOTE = ' (nx graph)';
 const REPAIR_NOTE = ' (lockfile repair)';
 const SYNC_NOTE = ' (sync repair)';
@@ -139,27 +144,6 @@ function hookThere(files: RunFiles, path: string): Op<boolean> {
   return recover(files.exists(path), { StateError: (): boolean => false });
 }
 
-function nxLinesOf(ran: Ran): readonly string[] {
-  if (ran.kind !== 'ran' || ran.output.code === 0) return [];
-  return `${ran.output.stdout}${ran.output.stderr}`
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith(NX_LINE_MARK));
-}
-
-function graphFailed(ran: Ran): boolean {
-  if (ran.kind !== 'ran' || ran.output.code === 0) return false;
-  const printed = `${ran.output.stdout}${ran.output.stderr}`;
-  if (NX_GRAPH_ERRORS.some((text) => printed.includes(text))) return true;
-  return nxLinesOf(ran).some((line) => NX_LINE_ERRORS.some((text) => line.includes(text)));
-}
-
-function projectAbsent(step: PrepareStep, ran: Ran): boolean {
-  if (step.project === undefined) return false;
-  const text = `Cannot find project '${step.project}'`;
-  return nxLinesOf(ran).some((line) => line.includes(text));
-}
-
 interface StepRun {
   readonly exec: Exec;
   readonly files: RunFiles;
@@ -167,6 +151,7 @@ interface StepRun {
   readonly step: PrepareStep;
   readonly log: string;
   readonly attempts: number;
+  readonly waitsMs: readonly number[];
   readonly syncOpen: boolean;
   readonly faults: string[];
 }
@@ -238,10 +223,27 @@ function graphAttempt(work: StepRun): Op<StepEnd> {
     if (extra === undefined) return 'stopped';
     if (passedRan(extra)) return 'passed';
     if (timedOut(extra)) return 'timed-out';
-    if (!projectAbsent(work.step, extra)) return 'failed';
+    if (!projectAbsent(work.step.project, extra)) return 'failed';
     const skipped = `=== ${work.step.key} skipped: the branch has no project ${work.step.project ?? ''}\n`;
     await ctx.use(tryAppend(work.files, work.log, skipped));
     return 'passed';
+  });
+}
+
+function failedAttempt(work: StepRun, last: Ran, attempt: number): Op<StepEnd | undefined> {
+  return op('prepare-failed-attempt')(async (ctx) => {
+    if (timedOut(last)) return 'timed-out';
+    const fault = branchFaultOf(work.input.changed, last, work.step.args, work.log);
+    if (fault !== undefined) {
+      work.faults.push(fault);
+      return 'branch-fault';
+    }
+    const repair = repairFor(work, last, attempt);
+    if (repair !== undefined) return ctx.use(repair);
+    if (attempt >= work.attempts) return undefined;
+    if (!retryable(last)) return 'failed';
+    await ctx.use(pauseOf(work.input.signal, waitOf(work.waitsMs, attempt)));
+    return undefined;
   });
 }
 
@@ -252,14 +254,8 @@ function stepOutcome(work: StepRun): Op<StepEnd> {
       last = await ctx.use(attemptOf(work, attempt, ''));
       if (last === undefined) return 'stopped';
       if (passedRan(last)) return 'passed';
-      if (timedOut(last)) return 'timed-out';
-      const fault = branchFaultOf(work.input.changed, last, work.step.args, work.log);
-      if (fault !== undefined) {
-        work.faults.push(fault);
-        return 'branch-fault';
-      }
-      const repair = repairFor(work, last, attempt);
-      if (repair !== undefined) return ctx.use(repair);
+      const end = await ctx.use(failedAttempt(work, last, attempt));
+      if (end !== undefined) return end;
     }
     if (last === undefined || !graphFailed(last)) return 'failed';
     return ctx.use(graphAttempt(work));
@@ -306,6 +302,16 @@ type StepsEnd =
   | PrepareOutcome
   | { readonly kind: 'done'; readonly logs: readonly string[]; readonly repairs: Repairs };
 
+function failureOf(step: PrepareStep, end: StepEnd, log: string): PrepareOutcome | undefined {
+  if (end !== 'failed' && end !== 'timed-out') return undefined;
+  const limit = end === 'timed-out' ? ` (time limit ${String(step.limitMs / MINUTE_MS)} min)` : '';
+  return {
+    kind: 'failed',
+    cause: `prepare-failed: ${PREPARE_COMMAND} ${step.args.join(' ')}${limit}`,
+    log,
+  };
+}
+
 function runSteps(
   exec: Exec,
   files: RunFiles,
@@ -316,24 +322,18 @@ function runSteps(
     const logs: string[] = [];
     const repairs: Repairs = { lock: false, sync: false };
     const attempts = input.times?.attempts ?? PREPARE_ATTEMPTS;
+    const waitsMs = input.times?.waitsMs ?? PREPARE_WAITS_MS;
     for (const [at, step] of stepsOf(input.times).entries()) {
       const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
       logs.push(log);
       const syncOpen = !repairs.sync;
-      const work = { exec, files, input, step, log, attempts, syncOpen, faults };
+      const work = { exec, files, input, step, log, attempts, waitsMs, syncOpen, faults };
       const end = await ctx.use(stepOutcome(work));
       if (end === 'stopped') return { kind: 'stopped' };
       if (end === 'repaired') repairs.lock = true;
       if (end === 'sync-repaired') repairs.sync = true;
-      if (end === 'failed' || end === 'timed-out') {
-        const limit =
-          end === 'timed-out' ? ` (time limit ${String(step.limitMs / MINUTE_MS)} min)` : '';
-        return {
-          kind: 'failed',
-          cause: `prepare-failed: ${PREPARE_COMMAND} ${step.args.join(' ')}${limit}`,
-          log,
-        };
-      }
+      const failure = failureOf(step, end, log);
+      if (failure !== undefined) return failure;
     }
     return { kind: 'done', logs, repairs };
   });

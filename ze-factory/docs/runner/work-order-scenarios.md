@@ -34,6 +34,9 @@ The text of the work order is in [work-order.md](work-order.md). Kind: V is a va
 | reports       | stop of the run during the specs                        | X    | `specReports`                      | the preparation ends stopped                                    | ADSR-09           |
 | reports       | code review or green, hand-off run on this machine      | V    | `gateLogInputs`                    | `inputs/gate-logs/index.md` and the newest logs                 | ADGL-01, ADGL-02  |
 | reports       | code review or green, no hand-off run here              | X    | `gateLogInputs`                    | `index.md` says `none on this machine` and why                  | ADGL-05, ADGL-06  |
+| reports       | code review with a frozen commit                        | V    | `frozenDiffInput`                  | `inputs/frozen-diff.md` with the changed frozen paths and patch | ADFD-01, ADFD-02  |
+| reports       | code review with no frozen commit or a bad sha          | I    | `frozenDiffInput`                  | the file says why, no git call                                  | ADFD-03, ADFD-04  |
+| reports       | frozen commit or branch not local, or a git read fails  | X    | `frozenDiffInput`                  | the file says which commit is missing or why                    | ADFD-05, ADFD-06  |
 | rules         | review or read order says who runs commands             | V    | `REVIEW_TEST_RULE`                 | the director runs every command, no `check-result`              | ORK-05, ORK-06    |
 | requests      | `run-tests` with specs, `at`, `base` or `patch`         | V    | `gatherRun`, `runTreeOf`           | `test-report-r<n>.md` and the logs                              | ADRR-01, ADRR-14  |
 | requests      | `run-target` of an existing project                     | V    | `runTarget`                        | `target-runs/r<n>-<k>-<project>-<target>.log`                   | ADRR-07           |

@@ -28,6 +28,7 @@ import {
 } from './measure-kit.ts';
 import type { MeasureReport } from './measure-kit.ts';
 import { prepareEnv } from '@better-effect/zf-worktrees';
+import { UNBUILT_TEXT } from './follow-up-text.ts';
 import { input } from './request-kinds.ts';
 import { roomScratchOf, wantsPrepare } from './room-scratch.ts';
 import { scratchOf } from './scratch-request.ts';
@@ -122,6 +123,19 @@ function existing(context: ScratchContext, cwd: string, paths: readonly string[]
   });
 }
 
+function restoredOf(
+  context: ScratchContext,
+  cwd: string,
+  paths: readonly string[],
+): Op<string | undefined> {
+  return op('measure-restore')(async (ctx) => {
+    const first = await ctx.use(attemptGit(context.git.restorePaths(cwd, paths)));
+    if (first.ok) return undefined;
+    const again = await ctx.use(attemptGit(context.git.restorePaths(cwd, paths)));
+    return again.ok ? undefined : again.detail;
+  });
+}
+
 function changedLint(
   context: ScratchContext,
   place: { readonly cwd: string; readonly prepared: boolean },
@@ -150,11 +164,12 @@ function changedLint(
     );
     const appendFailed = appended.kind === 'error' || appended.output.code !== 0;
     const lint = appendFailed ? undefined : await ctx.use(ranIn(context, cwd, 'pnpm', LINT_ARGS));
-    const restored = await ctx.use(attemptGit(context.git.restorePaths(cwd, paths)));
+    const restored = await ctx.use(restoredOf(context, cwd, paths));
     if (context.signal.aborted) return { kind: 'stopped' };
-    const restoreNote = restored.ok
-      ? 'The empty lines are removed again.'
-      : `The empty lines were not removed: ${restored.detail}. Run git checkout on those files before you measure.`;
+    const restoreNote =
+      restored === undefined
+        ? 'The empty lines are removed again.'
+        : `The empty lines were not removed: ${restored}. Run git checkout on those files before you measure.`;
     const touched = `One empty line was added to each of these ${String(paths.length)} files: ${paths.join(', ')}. ${restoreNote}`;
     if (lint === undefined) {
       const why = `the empty lines were not added: ${statusOf(appended)}`;
@@ -173,7 +188,7 @@ function changedLint(
 }
 
 function builtOf(prepared: boolean): string {
-  return prepared ? 'installed and built' : 'not installed and not built';
+  return prepared ? 'installed and built' : UNBUILT_TEXT;
 }
 
 interface ScratchFacts {

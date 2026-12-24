@@ -20,6 +20,7 @@ import { cutJSONList, cutNote, cutTail, LIST_NOTE, shortened } from './input-cut
 import { INPUT_FILE_LIMIT } from './input-bounds.ts';
 import { HISTORY_FILE, HISTORY_WHAT, THREADS_FILE, THREADS_WHAT } from './thread-inputs.ts';
 import { NEXT_QUESTION_FILE, NEXT_QUESTION_WHAT } from './next-question.ts';
+import { FROZEN_DIFF_FILE, FROZEN_DIFF_REST } from './frozen-diff.ts';
 import {
   BRANCH_FILE,
   BRANCH_WHAT,
@@ -276,6 +277,7 @@ function whereOf(name: string): string {
     return 'read the rest in a scratch worktree with git diff';
   }
   if (name.startsWith('failed-logs/')) return 'open the link of the check in pr-checks.json';
+  if (name === FROZEN_DIFF_FILE) return FROZEN_DIFF_REST;
   return 'ask for a narrower input with a request';
 }
 

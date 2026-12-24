@@ -2,7 +2,7 @@ import path from 'node:path';
 import { map } from '@better-effect/core';
 import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { pathExists, readText, writeFile } from '@better-effect/tools-io';
+import { makeDirectory, pathExists, readText, writeFile } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
 import type { GitTimes } from '@better-effect/zf-model';
 import { adminTools } from './git-admin.ts';
@@ -28,7 +28,7 @@ import {
 import { pushShaOf } from './git-push.ts';
 import { editMethods } from './git-edit.ts';
 import { stageMethods } from './git-stage.ts';
-import { ignoredOf, isMissingFile, linesOf, worktreesOf } from './git-parse.ts';
+import { ignoredOf, isMissingFile, linesOf, nulListOf, worktreesOf } from './git-parse.ts';
 import { processesInOf } from './git-processes.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
 import type { Exec, GitPort, LocalBranch } from '@better-effect/zf-ports';
@@ -39,6 +39,7 @@ import {
   STATUS_ARGS,
   SUBMODULE_WORD,
   diffArgsOf,
+  ignoredArgsOf,
   worktreeArgs,
 } from './git-args.ts';
 
@@ -137,6 +138,7 @@ export function gitPort(input: GitInput): GitPort {
       }),
     );
   const noop: Op<void, GitError> = async () => Promise.resolve(ok(undefined));
+  const none: Op<readonly string[], GitError> = async () => Promise.resolve(ok([]));
   const optional = optionalOf(raw, (output) => output.code === 1);
   const inMain = (args: readonly string[]): Op<string, GitError> => out({ args, cwd: mainClone });
   const checkedInMain = (args: readonly string[]): Op<string, GitError> =>
@@ -279,6 +281,8 @@ export function gitPort(input: GitInput): GitPort {
       ),
     status: (cwd) => map(checked(cwd, [...STATUS_ARGS]), linesOf),
     ignored: (cwd) => map(checked(cwd, [...STATUS_ARGS, '--ignored']), ignoredOf),
+    ignoredIn: (cwd, paths, folded = false) =>
+      paths.length === 0 ? none : map(checked(cwd, ignoredArgsOf(paths, folded)), nulListOf),
     strayStatus: (cwd) =>
       checked(cwd, ['status', '--porcelain=v1', '-z', '--untracked-files=all', SUBMODULE_WORD]),
     diffCached: (cwd, paths = []) => checked(cwd, diffArgsOf(true, paths)),
@@ -310,12 +314,16 @@ export function gitPort(input: GitInput): GitPort {
     mergedCommit: mergedCommitOf({ mainClone, raw, out, guard }),
     readGitFile,
     writeGitFile,
-    applyPatch: (cwd, patch) =>
+    applyPatch: (cwd, patch, reverse) =>
       map(
-        checkedCall(cwd, ['apply', '--index', '--whitespace=error', '-'], {
-          stdin: patch,
-          timeout: PROPOSAL_LIMIT_MS,
-        }),
+        checkedCall(
+          cwd,
+          ['apply', '--index', '--whitespace=error', ...(reverse === true ? ['-R'] : []), '-'],
+          {
+            stdin: patch,
+            timeout: PROPOSAL_LIMIT_MS,
+          },
+        ),
         () => undefined,
       ),
     commitStaged: (cwd, message) =>
@@ -357,6 +365,21 @@ export function gitPort(input: GitInput): GitPort {
         if (own.kind === 'ok') await ctx.use(refuseWith(mainClone, own.value, folder));
         await ctx.use(checkedInMain(['worktree', 'remove', ...(force ? ['--force'] : []), folder]));
         tools.forget(folder);
+      }),
+    moveWorktree: (from, to) =>
+      op<{ errors: GitError }>('git-move-worktree')(async (ctx) => {
+        const taken = pathExists(to);
+        if (!path.isAbsolute(from) || !path.isAbsolute(to) || taken.kind !== 'ok' || taken.value) {
+          const why = 'the paths must be absolute and the target must not exist';
+          return ctx.fail(gitFailure(['worktree', 'move', from, to], '', why));
+        }
+        const own = await ctx.use(settle(tools.pinOf(from)));
+        if (own.kind === 'ok') await ctx.use(refuseWith(mainClone, own.value, from));
+        if (makeDirectory(path.dirname(to)).kind !== 'ok') {
+          return ctx.fail(gitFailure(['worktree', 'move', from, to], '', 'cannot make the folder'));
+        }
+        await ctx.use(checkedInMain(['worktree', 'move', from, to]));
+        tools.forget(from);
       }),
     countCommits: (cwd, range) =>
       map(out({ args: ['rev-list', '--count', range], cwd }), (count) => Number(trimmed(count))),

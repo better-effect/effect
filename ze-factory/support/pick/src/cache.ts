@@ -36,6 +36,7 @@ export interface Cache {
   readonly stats: () => CacheStats;
   readonly peek?: (key: string) => string | undefined;
   readonly forget?: (prefix: string) => void;
+  readonly firstTime?: (key: string) => Op<number, GhFailure>;
 }
 
 type Load = () => Op<string, GhFailure>;
@@ -116,8 +117,18 @@ export function openCache(store: Store, fresh: boolean): Cache {
       return await ctx.use(lockedLoad(key, maxAge, load, started, since));
     });
 
+  const firstTime = (key: string): Op<number, GhFailure> =>
+    op<{ errors: GhFailure }>('cache-first-time')(async (ctx) => {
+      const kept = Number(store.read(key)?.value);
+      if (Number.isFinite(kept)) return Promise.resolve(kept);
+      const now = ctx.now();
+      store.write(key, String(now), now);
+      return Promise.resolve(now);
+    });
+
   return {
     remember,
+    firstTime,
     stats: () => ({ hits, calls }),
     peek: (key) => (fresh ? undefined : store.read(key)?.value),
     forget: (prefix) => {

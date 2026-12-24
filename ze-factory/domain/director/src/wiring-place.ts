@@ -9,14 +9,17 @@ import { gitDirGuardOf, unsafePathWhyOf } from '@better-effect/zf-harness-contra
 import type { HarnessPlace } from '@better-effect/zf-harness-contract';
 import {
   acquireRoom,
+  asideStampNameOf,
+  asideStampOf,
   isCarriedHow,
   makeRoom,
   roomPathOf,
   scratchRootOf,
   slotRoomPathOf,
 } from '@better-effect/zf-worktrees';
+import type { LeftAsideAsk, RoomAcquired } from '@better-effect/zf-worktrees';
 import type { WiringContext } from './loop-context.ts';
-import { instanceOf } from './wiring-leftovers.ts';
+import { instanceOf, standingOf } from './wiring-leftovers.ts';
 
 export interface PlaceFacts {
   readonly mainClone: string;
@@ -155,6 +158,30 @@ interface SlotRoomAsk {
   readonly reported: Set<string>;
 }
 
+function leftAsideOf(c: WiringContext): LeftAsideAsk {
+  const { mainClone, config } = c.plan;
+  const state = c.cell.get();
+  const name = asideStampNameOf(asideStampOf(c.deps.clock.now()));
+  return {
+    scope: {
+      owner: `${state.login}/${state.machine}/`,
+      instance: instanceOf(c),
+      standing: standingOf(c, runFilesOf(c.deps.files.runs)),
+    },
+    toOf: (runID) => `${scratchRootOf(mainClone, config.worktreesFolder, runID)}/${name}`,
+  };
+}
+
+function logAside(c: WiringContext, input: SlotRoomAsk, got: RoomAcquired): void {
+  if (got.kind === 'stopped' || got.aside === undefined) return;
+  c.deps.log.event({
+    slot: input.slot,
+    runId: input.runID,
+    event: 'room-set-aside',
+    detail: { path: got.aside.from, to: got.aside.to, at: 'acquire' },
+  });
+}
+
 function slotRoomOf(c: WiringContext, input: SlotRoomAsk): Op<string | undefined, StateError> {
   return op<{ errors: StateError }>('place-slot-room')(async (ctx) => {
     const { mainClone, config } = c.plan;
@@ -167,8 +194,10 @@ function slotRoomOf(c: WiringContext, input: SlotRoomAsk): Op<string | undefined
         built: c.plan.config.builtFiles,
         files: runFilesOf(c.deps.files.runs),
         prepare: undefined,
+        aside: leftAsideOf(c),
       }),
     );
+    logAside(c, input, got);
     if (got.kind === 'stopped') return undefined;
     for (const kept of got.kept) {
       const key = `${kept.path}\n${kept.reason}`;

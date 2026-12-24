@@ -31,3 +31,15 @@ export function retryWait(input: {
 }): number {
   return Math.min(input.base, Math.max(0, giveUpAt(input.leaseEnd) - input.now));
 }
+
+export function ownerWaitMs(input: {
+  readonly base: number;
+  readonly now: number;
+  readonly leaseEnd: number;
+  readonly retryAt: number | undefined;
+}): number {
+  const reset = input.retryAt === undefined ? 0 : input.retryAt - input.now;
+  if (reset > 0) return reset;
+  const capped = retryWait(input);
+  return capped > 0 ? capped : Math.max(input.base, BEAT_RETRY_MS);
+}

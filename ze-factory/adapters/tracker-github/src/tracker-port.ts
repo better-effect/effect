@@ -1,12 +1,19 @@
+import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import type { AuthorTrust } from '@better-effect/tools-pick';
-import type { Command } from '@better-effect/zf-model';
-import type { Exec, TrackerPort } from '@better-effect/zf-ports';
+import type { Command, GhBudgetConfig } from '@better-effect/zf-model';
+import type { Exec, TrackerMethods, TrackerPort } from '@better-effect/zf-ports';
 import { githubClaimRefs } from './github-claim-refs.ts';
 import type { RemoteRefs } from './github-claim-refs.ts';
 import { githubIssues } from './github-issues.ts';
 import { githubMergeQueue } from './github-merge-queue.ts';
 import { githubPullRequests } from './github-pull-requests.ts';
+import type { GhRun } from './gh-tools.ts';
+import { ghPace } from './gh-pace.ts';
 import { runnerOf } from './tracker-run.ts';
+import { graphEdit, heldReader } from './held-items.ts';
+import type { HeldReader } from './held-items.ts';
+import { etagStore } from './etag-file.ts';
+import type { EtagMemory } from './etag-memory.ts';
 
 export const TRACKER_LIMIT_MS = 60_000;
 
@@ -18,19 +25,63 @@ export interface TrackerInput {
   readonly exec: Exec;
   readonly trustedLogins: readonly string[];
   readonly timeout?: number;
+  readonly budget?: Pick<GhBudgetConfig, 'cacheEntries' | 'reservePercent'> &
+    Partial<Pick<GhBudgetConfig, 'etagSaveMs'>>;
+  readonly etagFile?: string;
+  readonly now?: () => number;
 }
 
-export function trackerPort(input: TrackerInput): TrackerPort {
-  const { repository } = input;
-  const timeout = input.timeout ?? TRACKER_LIMIT_MS;
-  const common = { bodyFolder: input.bodyFolder, exec: input.exec, timeout };
-  const run = runnerOf({ command: input.command, ...common });
-  const trust: AuthorTrust = { trustedLogins: input.trustedLogins };
-  const context = { run, repository, trust };
+function trustOf(input: TrackerInput): AuthorTrust {
+  return { trustedLogins: input.trustedLogins };
+}
+
+function methodsOf(input: TrackerInput, run: GhRun, held: HeldReader): TrackerMethods {
+  const context = { run, repository: input.repository, trust: trustOf(input) };
+  const issues = githubIssues(context);
   return {
-    ...githubIssues(context),
+    ...issues,
+    editComment: graphEdit(run, held, issues.editComment),
     ...githubClaimRefs({ ...context, remoteRefs: input.remoteRefs }),
     ...githubPullRequests(context),
     ...githubMergeQueue(context),
   };
+}
+
+export function trackerPort(input: TrackerInput): TrackerPort {
+  const timeout = input.timeout ?? TRACKER_LIMIT_MS;
+  const common = {
+    command: input.command,
+    bodyFolder: input.bodyFolder,
+    exec: input.exec,
+    timeout,
+  };
+  const { budget } = input;
+  if (budget === undefined) {
+    const plain = runnerOf(common);
+    const held = heldReader(plain, input.repository, trustOf(input));
+    return { ...methodsOf(input, plain, held), heldItems: held.heldItems };
+  }
+  const pace = ghPace(budget.reservePercent);
+  const now = input.now ?? (() => DEFAULT_CLOCK.now());
+  const store = storeOf(input, budget, now);
+  const conditional = { entries: budget.cacheEntries, ...store };
+  const run = runnerOf({ ...common, conditional, pace });
+  const held = heldReader(run, input.repository, trustOf(input));
+  return {
+    ...methodsOf(input, run, held),
+    may: methodsOf(input, (args, options) => run(args, { ...options, priority: 'may' }), held),
+    budget: () => pace.budget(now()),
+    heldItems: held.heldItems,
+    ...(store === undefined ? {} : { flush: () => void store.flush() }),
+  };
+}
+
+function storeOf(
+  input: TrackerInput,
+  budget: NonNullable<TrackerInput['budget']>,
+  now: () => number,
+): { readonly memory: EtagMemory; readonly flush: () => boolean } | undefined {
+  const every = budget.etagSaveMs ?? 0;
+  if (input.etagFile === undefined || every <= 0 || budget.cacheEntries < 1) return undefined;
+  return etagStore({ file: input.etagFile, entries: budget.cacheEntries, saveEveryMs: every, now });
 }
