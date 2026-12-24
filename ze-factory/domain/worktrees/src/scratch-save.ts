@@ -9,6 +9,7 @@ import {
   hiddenReason,
   nestedGitReason,
   stagedEntries,
+  stageFailedReason,
   stagedOnlyReason,
   untrustedReason,
 } from './scratch-keep.ts';
@@ -109,7 +110,7 @@ function stagedSave(git: GitPort, input: ScratchSaveInput): Op<Written> {
   const { path } = input;
   return op('scratch-staged-save')(async (ctx) => {
     const index = await ctx.use(attemptGit(git.stageCopy(path)));
-    if (!index.ok) return kept(`the changes of ${path} cannot be staged: ${index.detail}`);
+    if (!index.ok) return kept(await ctx.use(stageFailedReason(git, path, index.detail)));
     const staged = { path, index: index.value };
     const why = await ctx.use(checkedStage(git, staged));
     const saved = why === undefined ? await ctx.use(writtenOf(git, input, staged)) : kept(why);
