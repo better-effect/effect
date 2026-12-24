@@ -38,9 +38,11 @@ export interface GitSeed {
   readonly commits?: number;
   readonly ranges?: Readonly<Record<string, number>>;
   readonly heads?: Readonly<Record<string, string>>;
+  readonly mergeBases?: Readonly<Record<string, string>>;
   readonly ignored?: Readonly<Record<string, readonly string[]>>;
   readonly statuses?: Readonly<Record<string, readonly string[]>>;
   readonly changedPaths?: Readonly<Record<string, readonly ChangedPath[]>>;
+  readonly stagedPaths?: readonly ChangedPath[];
   readonly marks?: Readonly<Record<string, string>>;
   readonly instances?: Readonly<Record<string, string>>;
   readonly logs?: Readonly<Record<string, readonly string[]>>;
@@ -257,8 +259,17 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         return done;
       }),
     restorePaths: (cwd, paths) => inv('restorePaths', [cwd, paths], () => done),
-    applyPatch: (cwd, patch, reverse) =>
-      inv('applyPatch', reverse === true ? [cwd, patch, true] : [cwd, patch], () => done),
+    applyPatch: (cwd, patch, reverse, whitespace) =>
+      inv(
+        'applyPatch',
+        [
+          cwd,
+          patch,
+          ...(reverse === true || whitespace !== undefined ? [reverse === true] : []),
+          ...(whitespace === undefined ? [] : [whitespace]),
+        ],
+        () => done,
+      ),
     commitStaged: (cwd, message) => inv('commitStaged', [cwd, message], () => done),
     changedPaths: (cwd) =>
       inv('changedPaths', [cwd], () =>
@@ -270,7 +281,9 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
             })),
         ),
       ),
+    stagedPaths: (cwd) => inv('stagedPaths', [cwd], () => ok(seed.stagedPaths ?? [])),
     stagePaths: (cwd, paths) => inv('stagePaths', [cwd, paths], () => done),
+    restoreUnstaged: (cwd, paths) => inv('restoreUnstaged', [cwd, paths], () => done),
     removePaths: (cwd, paths) => inv('removePaths', [cwd, paths], () => done),
     ignored: (cwd) => inv('ignored', [cwd], () => ok(seed.ignored?.[cwd] ?? [])),
     head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),
@@ -291,6 +304,11 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       }),
     revParse: (ref, cwd) =>
       inv('revParse', cwd === undefined ? [ref] : [ref, cwd], () => ok(shaOf(ref))),
+    mergeBase: (cwd, ref) =>
+      inv('mergeBase', [cwd, ref], () => {
+        const fork = seed.mergeBases?.[`${cwd}|${ref}`] ?? shaOf(ref);
+        return fork === undefined ? refused('unknown revision', [ref]) : ok(fork);
+      }),
     showFile: (ref, path) => inv('showFile', [ref, path], () => ok(seed.files?.[`${ref}:${path}`])),
     changedFiles: (from, to, paths) =>
       inv('changedFiles', [from, to, paths], () =>

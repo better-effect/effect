@@ -1,7 +1,6 @@
 export const INITIALISMS: ReadonlySet<string> = new Set([
   'ai',
   'http',
-  'id',
   'json',
   'mcp',
   'rpc',
@@ -10,7 +9,7 @@ export const INITIALISMS: ReadonlySet<string> = new Set([
   'url',
 ]);
 
-export const PLURAL_INITIALISMS: ReadonlySet<string> = new Set(['id', 'rpc', 'sdk', 'url']);
+export const PLURAL_INITIALISMS: ReadonlySet<string> = new Set(['rpc', 'sdk', 'url']);
 
 export const PASCAL_CASE = /^[A-Z][A-Za-z0-9]*$/;
 

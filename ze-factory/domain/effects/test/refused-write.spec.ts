@@ -4,7 +4,7 @@ import { TrackerError } from '@better-effect/zf-model';
 import type { ResultEffect } from '@better-effect/zf-model';
 import { BUDGETS, runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { Bench } from '../src/testkit/effects-bench.ts';
-import { detailOf } from '../src/effect-retry.ts';
+import { detailOf } from '../src/effect-detail.ts';
 import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
 
 const BODY = 'b.md';

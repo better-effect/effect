@@ -1,5 +1,5 @@
 import { defineConfig } from '@rslib/core';
-// workaround: https://github.com/better-effect/effect/issues/917
+// workaround: #917
 import loweredUsing from '../../tools/rslib/lowered-using.json' with { type: 'json' };
 
 export default defineConfig({

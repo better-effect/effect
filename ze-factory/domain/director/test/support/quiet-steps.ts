@@ -65,11 +65,13 @@ export function quietSteps(): Steps {
     sendOrder: () => done({ kind: 'started', beat: true }),
     sendFollowUp: () => done({ kind: 'started', beat: true }),
     answerDialog: () => done({ kind: 'released' }),
+    holdAll: () => done(new Set<string>()),
     recoverAll: () => done([]),
     claimForFreeSlots: () =>
       done({ claimed: [], idle: [], resumed: [], boardFailure: undefined, fatal: undefined }),
     startBeat: () => ({
       beatNow: () => done({ kind: 'stopped' }),
+      hold: (work) => work,
       ownership: () => 'verified',
       stop: () => undefined,
     }),

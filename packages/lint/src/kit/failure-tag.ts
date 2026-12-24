@@ -13,6 +13,10 @@ export interface TaggedClass {
   readonly tagNode: NodeRecord | undefined;
 }
 
+export function isDeadlockName(name: string): boolean {
+  return /deadlock|serializ/i.test(name);
+}
+
 export function isNamedErrorCall(
   node: unknown,
   names: ReadonlyMap<string, BeName>,
