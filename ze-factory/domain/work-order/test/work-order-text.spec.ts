@@ -225,13 +225,14 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).not.toContain('Take the side of main');
   });
 
-  it('[ADWX-40] a worktree that is behind main after a refused catch-up says how far, and a write order is told to merge main itself (exceptional)', () => {
+  it('[ADWX-40] a worktree that is behind main after a refused catch-up says how far, and a write order is told not to merge main itself (exceptional)', () => {
     const tree = sampleOrder().worktree;
     const worktree = tree === null ? null : { ...tree, behindMain: 2 };
     const write = orderWith({ worktree, allowedEffects: ['push'] });
     expect(write).toContain(
-      'Your worktree is 2 commits behind origin/main: the agent-director could not merge main into it (conflict). Merge origin/main and resolve, as your state allows.',
+      'Your worktree is 2 commits behind origin/main. Do not merge main yourself: a commit or a merge that you make moves the head, and the agent-director ends the run. The gate main-merge checks that your head merges with main, and it names each conflict in a follow-up.',
     );
+    expect(write).not.toContain('Merge origin/main and resolve');
     const review = orderWith({ worktree, allowedEffects: [] });
     expect(review).toContain('The worktree is 2 commits behind origin/main.');
     expect(review).not.toContain('Merge origin/main and resolve');
