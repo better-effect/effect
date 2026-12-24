@@ -17,9 +17,10 @@ function entriesOf(folder: string, writable: readonly string[]): readonly string
   const [top] = tops;
   if (top === undefined) return [folder];
   if (tops.size > 1 || !PLAIN_START.test(top)) return [];
-  return [`[!${top.slice(0, 1)}]*`, `${top.slice(0, 1)}[!${top.slice(1, 2)}]*`].map((name) =>
-    path.join(folder, name),
+  const others = [`[!${top.slice(0, 1)}]*`, `${top.slice(0, 1)}[!${top.slice(1, 2)}]*`].map(
+    (name) => path.join(folder, name),
   );
+  return [...others, ...entriesOf(path.join(folder, top), writable)];
 }
 
 export function grokDenyWords(place: HarnessPlace): readonly string[] {

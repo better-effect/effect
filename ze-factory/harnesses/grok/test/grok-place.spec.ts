@@ -83,6 +83,28 @@ describe('grok text reply place: unit tests generated from this BDD description:
     expect(words.filter((word) => word === GROK_DENY)).toHaveLength(rules.length);
   });
 
+  it('[GKP-08] a review with one writable run folder in the main clone denies the other entries at each level down to that folder, so a review room beside the runs folder is denied although the place does not name it (valid)', () => {
+    const run = '/main/.worktrees/runs/one';
+    const place = { ...READ_ONLY, root: run, writable: [run], readOnly: ['/main', '/main/.git'] };
+    const rules = grokDenyWords(place).filter((word) => word !== GROK_DENY);
+    expect(rules).toStrictEqual([
+      'Edit(/main/[!.]*)',
+      'Edit(/main/[!.]*/**)',
+      'Edit(/main/.[!w]*)',
+      'Edit(/main/.[!w]*/**)',
+      'Edit(/main/.worktrees/[!r]*)',
+      'Edit(/main/.worktrees/[!r]*/**)',
+      'Edit(/main/.worktrees/r[!u]*)',
+      'Edit(/main/.worktrees/r[!u]*/**)',
+      'Edit(/main/.worktrees/runs/[!o]*)',
+      'Edit(/main/.worktrees/runs/[!o]*/**)',
+      'Edit(/main/.worktrees/runs/o[!n]*)',
+      'Edit(/main/.worktrees/runs/o[!n]*/**)',
+      'Edit(/main/.git)',
+      'Edit(/main/.git/**)',
+    ]);
+  });
+
   it('[GKP-06] a read-only folder that holds no writable folder is denied whole (valid)', () => {
     expect(grokDenyWords({ ...READ_ONLY, readOnly: ['/main'] })).toStrictEqual([
       GROK_DENY,
