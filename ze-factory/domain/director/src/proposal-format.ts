@@ -7,9 +7,11 @@ import type { ActInput } from './finish-stage.ts';
 import { passed, printedLines } from './proposal-upkeep.ts';
 import type { UpkeepInput } from './proposal-upkeep.ts';
 
+export const FORMAT_BIN = 'node_modules/oxfmt/bin/oxfmt';
 export const FORMAT_ARGS: readonly string[] = Object.freeze([
-  'exec',
-  'oxfmt',
+  '--config',
+  '.oxfmtrc.json',
+  '--disable-nested-config',
   '--no-error-on-unmatched-pattern',
 ]);
 export const FORMAT_STEP_MS = 120_000;
@@ -21,8 +23,12 @@ export function formatChanged(a: ActInput, held: Held, input: UpkeepInput): Op<v
     const ran = await inner.use(
       ranOf(
         d.exec({
-          command: 'pnpm',
-          args: [...FORMAT_ARGS, ...input.files.map((file) => `./${file}`)],
+          command: 'node',
+          args: [
+            `${d.mainClone}/${FORMAT_BIN}`,
+            ...FORMAT_ARGS,
+            ...input.files.map((file) => `./${file}`),
+          ],
           cwd: input.path,
           env: prepareEnv(d.mainClone, d.commands.cacheFolder),
           timeout: FORMAT_STEP_MS,

@@ -1,16 +1,17 @@
 import { describe, expect, it } from '@rstest/core';
 import { ok } from '@better-effect/kernel';
 import type { ExecRule } from '@better-effect/zf-testkit';
-import { SAMPLE_ISSUE } from '@better-effect/zf-testkit';
+import { SAMPLE_ISSUE, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import { FORMATTED_AWAY_TEXT } from '../src/proposal-edit.ts';
-import { FORMAT_ARGS } from '../src/proposal-format.ts';
+import { FORMAT_ARGS, FORMAT_BIN } from '../src/proposal-format.ts';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 
 const BASE = 'b'.repeat(40);
 const AFTER = 'c'.repeat(40);
 const CHANGE = { base: BASE, message: 'Edit the parser' };
-const FORMAT: readonly string[] = ['pnpm', ...FORMAT_ARGS];
+const BIN = `${SAMPLE_MAIN_CLONE}/${FORMAT_BIN}`;
+const FORMAT: readonly string[] = ['node', BIN];
 const GATES: readonly ExecRule[] = [
   { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
   {
@@ -25,7 +26,7 @@ const GATES: readonly ExecRule[] = [
 ];
 
 function isFormat(call: { readonly args: readonly string[] }): boolean {
-  return call.args.includes('oxfmt');
+  return call.args.includes(BIN);
 }
 
 interface Bed {
@@ -97,14 +98,14 @@ function said(bench: FinishBench): string {
   return bench.followUps.map((each) => each.lines.join(' ')).join(' | ');
 }
 
-describe('format of the files that the model changed: unit tests generated from this BDD description: Given a change of the worktree of a code run, When the director commits it, Then it formats exactly the changed files in the worktree before it stages them (PFM-01), a name that starts with a dash is a path and no option (PFM-02), a formatter that fails is logged and does not stop the commit (PFM-03), a change that the formatter undid gets a follow-up and no commit (PFM-04), and a change that is refused is not formatted (PFM-05)', () => {
+describe('format of the files that the model changed: unit tests generated from this BDD description: Given a change of the worktree of a code run, When the director commits it, Then it formats exactly the changed files in the worktree before it stages them (PFM-01), a name that starts with a dash is a path and no option (PFM-02), a formatter that fails is logged and does not stop the commit (PFM-03), a change that the formatter undid gets a follow-up and no commit (PFM-04), a change that is refused is not formatted (PFM-05), and the format starts no package manager and loads no config that is code (PFM-06)', () => {
   it('[PFM-01] the changed files are formatted in the worktree, then staged, then committed (valid)', async () => {
     const { bench, steps } = await bed([' M src/a.ts', '?? src/b.ts']);
     await runFinish(bench);
     expect(steps).toStrictEqual(['format', 'stage src/a.ts src/b.ts', 'commit']);
     const call = bench.exec.calls.find(isFormat);
-    expect(call).toMatchObject({ command: 'pnpm', cwd: WORKTREE });
-    expect(call?.args).toStrictEqual([...FORMAT_ARGS, './src/a.ts', './src/b.ts']);
+    expect(call).toMatchObject({ command: 'node', cwd: WORKTREE });
+    expect(call?.args).toStrictEqual([BIN, ...FORMAT_ARGS, './src/a.ts', './src/b.ts']);
     expect(bench.log.events.map((event) => event.event)).not.toContain('format-failed');
   });
 
@@ -130,6 +131,22 @@ describe('format of the files that the model changed: unit tests generated from 
     expect(said(bench)).toContain(FORMATTED_AWAY_TEXT);
     expect(steps).toStrictEqual(['format']);
     expect(traceOf(bench)).toBe('');
+  });
+
+  it('[PFM-06] the format starts no package manager before the offline steps of the upkeep, and it reads only the JSON config of the root (invalid)', async () => {
+    const { bench } = await bed([' M package.json', '?? oxfmt.config.ts']);
+    await runFinish(bench);
+    const { calls } = bench.exec;
+    const format = calls.findIndex(isFormat);
+    const manager = calls.findIndex((call) => call.command === 'pnpm');
+    expect(format).toBeGreaterThanOrEqual(0);
+    expect(manager).toBeGreaterThan(format);
+    expect(calls[manager]?.args).toContain('--offline');
+    expect(calls[format]?.args.slice(1, 4)).toStrictEqual([
+      '--config',
+      '.oxfmtrc.json',
+      '--disable-nested-config',
+    ]);
   });
 
   it('[PFM-05] a change with a guarded path is refused before the format (invalid)', async () => {
