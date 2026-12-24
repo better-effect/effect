@@ -14,11 +14,11 @@ function textOf(patch: Parameters<typeof sampleOrder>[0]): string {
   return renderOrder(sampleOrder(patch));
 }
 
-describe('the state texts of a work order: unit tests generated from this BDD description: Given a work order of a state, When it is rendered, Then the last answer line names the gates of a red or green state and the shared follow-up budget (WOA-01), a detached worktree is pushed only by an order that allows a push (WOA-02), an order with no PR in a state that expects one says so (WOA-03), the search request and the route line say what the tracker gave (WOA-04), a red order says what counts as a red failure (WOA-05), and a follow-up has a heading with its number (WOA-06)', () => {
+describe('the state texts of a work order: unit tests generated from this BDD description: Given a work order of a state, When it is rendered, Then the last answer line names the gates of a red or green state and the shared follow-up budget (WOA-01), a green order leaves the preflight to CI (WOA-01B), a red order names red-proof in place of the preflight and leaves the full preflight to CI at GREEN (WOA-01C), an order whose prepare failed on the branch tells the model to fix the branch first (WOA-01D), a detached worktree is pushed only by an order that allows a push (WOA-02), an order with no PR in a state that expects one says so (WOA-03), the search request and the route line say what the tracker gave (WOA-04), a red order says what counts as a red failure (WOA-05), and a follow-up has a heading with its number (WOA-06)', () => {
   it('[WOA-01] a red or green order names its gates and the follow-ups that they share, and another state names only the refused effect and the wrong file (valid)', () => {
     const red = textOf({ state: 'red' });
     expect(red).toContain(
-      'After your result the agent-director runs the gates of red: clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, preflight, red-lint-types. A failed gate or a refused effect comes back to you as a follow-up. These share at most 3 follow-ups in one run. A wrong result file has its own budget: at most 5 follow-ups in one run, which use up no round of the others.',
+      'After your result the agent-director runs the gates of red: clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types. A failed gate or a refused effect comes back to you as a follow-up. These share at most 3 follow-ups in one run. The gate red-proof runs only the specs that your RED commits change. Each new case must fail on a stub or on an assertion. The full preflight runs in CI at GREEN. A wrong result file has its own budget: at most 5 follow-ups in one run, which use up no round of the others.',
     );
     const green = textOf({ state: 'green' });
     expect(green).toContain(
@@ -40,6 +40,31 @@ describe('the state texts of a work order: unit tests generated from this BDD de
       'The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green.',
     );
     expect(textOf({ state: 'red' })).not.toContain('not in the runner');
+  });
+
+  it('[WOA-01C] a red order lists red-proof in place of the preflight and says that red-proof runs only the changed specs and the full preflight runs in CI at GREEN (valid)', () => {
+    const red = textOf({ state: 'red' });
+    expect(red).toContain(
+      'runs the gates of red: clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, red-proof, red-lint-types. A failed gate',
+    );
+    expect(red).toContain(
+      'The gate red-proof runs only the specs that your RED commits change. Each new case must fail on a stub or on an assertion. The full preflight runs in CI at GREEN.',
+    );
+    expect(red).not.toContain('vocabulary, preflight');
+    expect(textOf({ state: 'green' })).not.toContain('red-proof');
+  });
+
+  it('[WOA-01D] an order with the prepare fault input tells the model to read it and fix the branch first, and an order without it says nothing of it (valid, invalid)', () => {
+    const fault = {
+      name: 'prepare-failed.md',
+      path: 'inputs/prepare-failed.md',
+      what: 'The prepare build of the worktree failed on files that your branch changes. Fix them first.',
+    };
+    const red = textOf({ state: 'red', worktree: WORKTREE, inputs: [fault] });
+    expect(red).toContain(
+      'The prepare failed on your branch: fix it. Read `inputs/prepare-failed.md` first.',
+    );
+    expect(textOf({ state: 'red', worktree: WORKTREE })).not.toContain('The prepare failed');
   });
 
   it('[WOA-02] a detached worktree is pushed by the agent-director only when the order allows a push (valid, invalid)', () => {

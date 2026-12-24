@@ -24,7 +24,7 @@ function homesOf(host: Home): readonly string[] {
 }
 
 export function claudeReadRules(place: HarnessPlace | undefined): readonly string[] {
-  if (place === undefined || place.textReply !== true || !place.confine) return [];
+  if (place?.textReply !== true || !place.confine) return [];
   return readOnlyOf(place).map((folder) => `Read(/${folder}/**)`);
 }
 

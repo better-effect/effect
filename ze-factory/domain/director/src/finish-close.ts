@@ -2,7 +2,6 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   attempt,
-  isoOf,
   isRunnerFaultCause,
   RUN_FILES,
   RUNNER_FAULT_CLASS,
@@ -17,7 +16,8 @@ import { selfCheck, selfCheckText } from './finish-release.ts';
 import { releaseStep } from './finish-release-step.ts';
 import { afterRun, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
-import { postTrace } from './finish-post.ts';
+import { traceStep } from './finish-tail.ts';
+import { endedFactsOf, logEnded } from './finish-ended.ts';
 import { holdsOf } from '@better-effect/zf-state';
 import { settleEnd } from './holds.ts';
 import type { CloseInput, FinishDeps, FinishResult } from './finish-types.ts';
@@ -30,22 +30,6 @@ const FATAL: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permi
 function fatalOf(cause: string | undefined): FailureClass | typeof RUNNER_FAULT_CLASS | undefined {
   return isRunnerFaultCause(cause) ? RUNNER_FAULT_CLASS : FATAL.find((cls) => cls === cause);
 }
-const START_STAMP = Object.freeze(/@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u);
-
-function startOf(run: string, fallback: number): number {
-  const m = START_STAMP.exec(run);
-  return m === null
-    ? fallback
-    : Date.UTC(
-        Number(m[1]),
-        Number(m[2]) - 1,
-        Number(m[3]),
-        Number(m[4]),
-        Number(m[5]),
-        Number(m[6]),
-      );
-}
-
 function unpushedOf(d: FinishDeps, held: Held): Op<number> {
   return op('finish-unpushed')(async (ctx) => {
     const path = held.run.worktree?.path;
@@ -143,38 +127,19 @@ function keptWhole(c: CloseInput, held: Held, why: string): Op<readonly Worktree
   });
 }
 
-function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, StateError> {
+function finished(
+  c: CloseInput,
+  held: Held,
+  usage: Usage | undefined,
+): Op<FinishResult, StateError> {
   return op<{ errors: StateError }>('finish-finished')(async (ctx) => {
     const { d, ending } = c;
     const now = d.clock.now();
-    const minutes = Math.max(0, Math.round((now - startOf(held.run.runId, now)) / 60_000));
+    const facts = endedFactsOf(c, held, now);
     await ctx.use(
-      attempt(
-        d.files.write(held.run.runDir, RUN_FILES.ended, endedText(held.run.runId, isoOf(now))),
-      ),
+      attempt(d.files.write(held.run.runDir, RUN_FILES.ended, endedText(held.run.runId, facts.at))),
     );
-    d.log.event({
-      slot: c.slot,
-      runId: held.run.runId,
-      event: 'run-ended',
-      detail: {
-        outcome: ending.outcome,
-        cause: ending.cause ?? null,
-        reason: ending.reason ?? ending.stop ?? null,
-        at: isoOf(now),
-        state: held.run.state,
-        issue: held.run.issue,
-        harness: held.slot.harness,
-        model: held.slot.model,
-        tokens: usage.tokens === 'unknown' ? null : usage.tokens,
-        tokensIn: usage.tokensIn === 'unknown' ? null : usage.tokensIn,
-        tokensCached: usage.tokensCached === 'unknown' ? null : usage.tokensCached,
-        tokensOut: usage.tokensOut === 'unknown' ? null : usage.tokensOut,
-        cost: usage.cost,
-        price: usage.price,
-        usage: usage.usage,
-      },
-    });
+    if (usage !== undefined) logEnded(d.log, facts, usage);
     await ctx.use(
       d.state.update((state) =>
         afterRun(
@@ -208,10 +173,6 @@ function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, Sta
         now,
       ),
     );
-    d.log.line(
-      c.slot,
-      `#${String(held.run.issue)} ${held.run.state}  ${ending.outcome}  ${String(minutes)}m  ${String(usage.tokens)} tokens`,
-    );
     const fatal = fatalOf(ending.cause);
     return {
       kind: 'finished',
@@ -220,8 +181,8 @@ function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, Sta
         issue: held.run.issue,
         state: held.run.state,
         outcome: ending.outcome,
-        minutes,
-        tokens: usage.tokens === 'unknown' ? undefined : usage.tokens,
+        minutes: facts.minutes,
+        tokens: usage === undefined || usage.tokens === 'unknown' ? undefined : usage.tokens,
       },
       runDir: held.run.runDir,
       fatal,
@@ -341,7 +302,7 @@ export function close(c: CloseInput): Op<FinishResult, StateError> {
         ? await ctx.use(keptWhole(c, fresh, stopped.why))
         : await ctx.use(removal(c, heldOf(c.d, c.slot) ?? fresh));
     const posting = heldOf(c.d, c.slot) ?? fresh;
-    const usage = await ctx.use(postTrace(c, posting, { check: text, ends }));
+    const usage = await ctx.use(traceStep(c, posting, { check: text, ends }));
     const settled = heldOf(c.d, c.slot) ?? fresh;
     return continues(c) ? ctx.use(continued(c, settled)) : ctx.use(finished(c, settled, usage));
   });

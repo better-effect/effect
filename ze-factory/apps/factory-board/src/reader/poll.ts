@@ -14,11 +14,13 @@ export const EMPTY_MEMORY: ReaderMemory = Object.freeze({
   pullsTotal: undefined,
   etag: undefined,
   lastFullAt: undefined,
+  lastGraphAt: undefined,
   status: Object.freeze({
     lastOkAt: undefined,
     failure: undefined,
     limit: undefined,
     nextAt: undefined,
+    failures: 0,
   }),
 });
 
@@ -52,17 +54,26 @@ async function restored(deps: PollDeps): Promise<ReaderMemory> {
   return memory;
 }
 
+function signatureOf(memory: ReaderMemory): string {
+  const newest = memory.comments.at(-1);
+  const parts = [memory.comments.length, newest?.id, newest?.updatedAt, memory.lastFullAt];
+  return parts.map(String).join('|');
+}
+
 export async function runPolling(deps: PollDeps): Promise<void> {
   let memory = await restored(deps);
+  let saved = signatureOf(memory);
   while (deps.running()) {
     if (!deps.visible()) {
       await deps.wait(POLL_MS);
     } else {
       memory = await readOnce({ fetch: deps.fetch, now: deps.now, apiRoot: deps.apiRoot }, memory);
       deps.publish(memory);
-      if (memory.status.failure === undefined) {
+      const signature = signatureOf(memory);
+      if (memory.status.failure === undefined && signature !== saved) {
         const { comments, lastFullAt, status } = memory;
         await deps.store.save({ comments, lastFullAt, lastOkAt: status.lastOkAt });
+        saved = signature;
       }
       await deps.wait(delayAfter(memory, deps.now()));
     }

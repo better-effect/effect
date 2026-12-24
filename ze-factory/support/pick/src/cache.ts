@@ -18,6 +18,7 @@ export interface Store {
   readonly lock: (key: string, at: number) => boolean;
   readonly lockedAt: (key: string) => number | undefined;
   readonly unlock: (key: string) => void;
+  readonly forget?: (prefix: string) => void;
 }
 
 export interface CacheStats {
@@ -33,6 +34,8 @@ export interface Cache {
     fresh?: boolean,
   ) => Op<string, GhFailure>;
   readonly stats: () => CacheStats;
+  readonly peek?: (key: string) => string | undefined;
+  readonly forget?: (prefix: string) => void;
 }
 
 type Load = () => Op<string, GhFailure>;
@@ -113,5 +116,12 @@ export function openCache(store: Store, fresh: boolean): Cache {
       return await ctx.use(lockedLoad(key, maxAge, load, started, since));
     });
 
-  return { remember, stats: () => ({ hits, calls }) };
+  return {
+    remember,
+    stats: () => ({ hits, calls }),
+    peek: (key) => (fresh ? undefined : store.read(key)?.value),
+    forget: (prefix) => {
+      store.forget?.(prefix);
+    },
+  };
 }

@@ -7,6 +7,7 @@ import type { UsableHarness } from './checks.ts';
 import { CheckFailed, isHarnessID, isoOf, JOB_NAMES } from '@better-effect/zf-model';
 import type { StateError, Answer, JobChoice, JobLine, JobName } from '@better-effect/zf-model';
 import { VENDOR_LINE } from '@better-effect/zf-jobs';
+import { offeredModel } from '@better-effect/zf-eligibility';
 
 export const JOB_VENDOR_SAY =
   'contribute: the watch runs on a model of another vendor than the sweep. Choose the watch again.';
@@ -53,7 +54,7 @@ export function jobChoiceOf(
   minutes: Readonly<Record<JobName, number>>,
 ): JobChoice | undefined {
   const found = usable.find((item) => item.harness.id === line.harness);
-  const offered = found?.offer.kept.find((item) => item.model === line.model);
+  const offered = found === undefined ? undefined : offeredModel(found.offer, line.model);
   return offered === undefined
     ? undefined
     : {

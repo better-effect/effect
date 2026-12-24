@@ -96,6 +96,31 @@ describe('tracker decode: unit tests generated from this BDD description: Given 
     expect(classOf(answer(''), true)).toBe('ambiguous-write');
   });
 
+  it('[ADTG-NET-01] [regression] a gh call that cannot connect is an outage for a read and for a write, and an answer that is lost after the connection is an outage for a read and ambiguous for a write (valid, exceptional)', () => {
+    const dial =
+      'gh issue list -R o/r: Post "https://api.github.com/graphql": dial tcp 140.82.121.6:443: i/o timeout';
+    const unreachable = [
+      dial,
+      'Get "https://api.github.com/repos/o/r": dial tcp: lookup api.github.com: no such host',
+      'dial tcp 140.82.121.6:443: connect: connection refused',
+      'dial tcp 140.82.121.6:443: connect: network is unreachable',
+    ];
+    for (const text of unreachable) {
+      expect(classOf(answer(text), false)).toBe('outage');
+      expect(classOf(answer(text), true)).toBe('outage');
+    }
+    const lost = [
+      'read tcp 10.0.0.2:5555->140.82.121.6:443: i/o timeout',
+      'Post "https://api.github.com/graphql": context deadline exceeded',
+      'Post "https://api.github.com/graphql": unexpected EOF',
+    ];
+    for (const text of lost) {
+      expect(classOf(answer(text), false)).toBe('outage');
+      expect(classOf(answer(text), true)).toBe('ambiguous-write');
+    }
+    expect(classOf(answer('gh: something else'), false)).toBe('unrecognized');
+  });
+
   it('[ADTG-49] the message of a failed write keeps the first line of gh when the arguments are long, and stays within 300 characters (valid, exceptional)', async () => {
     const title = 'a very long title '.repeat(30);
     const failed = await failureOf("could not add label: 'scope:ai-sdlc' not found\nsecond line", {

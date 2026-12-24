@@ -99,6 +99,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow' | 'sc
   readonly usageOf: (input: UsageInput) => Op<Usage>;
   readonly localGates?: LocalGatesConfig;
   readonly later: (key: string, work: Op<void, StateError>) => void;
+  readonly detachTail?: boolean;
   readonly usageUnknown: Set<string>;
   readonly stopping: () => boolean;
   readonly pricesChecked: string;

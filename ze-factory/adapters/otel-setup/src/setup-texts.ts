@@ -4,6 +4,7 @@ export const SYSTEMD_UNIT = 'better-effect-otelcol.service';
 export const GRPC = '127.0.0.1:4317';
 export const HTTP = '127.0.0.1:4318';
 export const DEFAULT_MIN_SPAN_NANOS = '100000000';
+export const COLLECTOR_LOG_LIMIT_BYTES = 10_485_760;
 export const RELEASES =
   'https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download';
 
@@ -53,6 +54,8 @@ exporters:
     rotation: { max_megabytes: 100, max_days: 7, max_backups: 30 }
 service:
   telemetry:
+    logs:
+      level: warn
     metrics:
       level: none
   pipelines:

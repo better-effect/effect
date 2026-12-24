@@ -4,6 +4,7 @@ import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
+import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
 
 export interface HeavyQueueConfig {
@@ -22,17 +23,14 @@ export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   loadLimit: 0,
   staggerSeconds: 0,
 });
-export const HEAVY_WIDTH_MAX = 8;
 export const DEFAULT_HEAL_MAIN_CLONE = false;
 export const DEFAULT_SANDBOX_WORK_ORDERS = false;
-export const PERMISSION_GRACE_MAX_SECONDS = 3600;
 export interface PermissionPromptsConfig {
   readonly graceSeconds: number;
 }
 export const DEFAULT_PERMISSION_PROMPTS: PermissionPromptsConfig = Object.freeze({
   graceSeconds: 0,
 });
-export const DECIDE_MODELS_MAX = 50;
 export const DECIDE_MODEL_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9._:-]{1,100}$/u);
 export const DEFAULT_QUESTIONS_TO_QUORUM = false;
 export interface DecideConfig {
@@ -220,6 +218,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly permissionPrompts: PermissionPromptsConfig;
   readonly warmStart: WarmStartConfig;
   readonly decide: DecideConfig;
+  readonly finishTail?: FinishTailConfig;
   readonly intake?: IntakeConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly trustedLogins: readonly string[];

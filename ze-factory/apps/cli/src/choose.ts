@@ -16,6 +16,7 @@ import {
   isAnswer,
 } from '@better-effect/zf-model';
 import type { Prompter } from '@better-effect/zf-ports';
+import { offeredModel } from '@better-effect/zf-eligibility';
 
 export { ANSWER_CHECK, MAX_WRONG_ANSWERS, SETUP_FIX } from './ask-kit.ts';
 export type { AskDeps } from './ask-kit.ts';
@@ -87,7 +88,7 @@ export function defaultMachine(host: string): string {
 function lineProblem(line: AnswerLine, usable: readonly UsableHarness[]): string | undefined {
   const found = usable.find((item) => item.harness.id === line.harness);
   if (found === undefined) return `${line.harness} is not usable on this machine`;
-  if (!found.offer.kept.some((item) => item.model === line.model)) {
+  if (offeredModel(found.offer, line.model) === undefined) {
     return `${line.harness} no longer offers ${line.model}`;
   }
   if (line.states?.length === 0) return `the line of ${line.model} names no stage`;

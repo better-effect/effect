@@ -13,6 +13,8 @@ export interface RstestRun {
   readonly cwd: string;
   readonly paths: readonly string[];
   readonly config?: string | undefined;
+  readonly gate?: string;
+  readonly follows?: boolean;
 }
 
 export type RstestRead =
@@ -41,8 +43,8 @@ export function rstestRun(g: Gate, input: RstestRun): Op<RstestRead> {
     const ran = await ctx.use(
       runOf(g, input.name, command, {
         heavy: true,
-        gate: 'preflight',
-        follows: true,
+        gate: input.gate ?? 'preflight',
+        follows: input.follows ?? true,
         cwd: input.cwd,
       }),
     );

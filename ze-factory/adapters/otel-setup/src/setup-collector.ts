@@ -9,6 +9,7 @@ import {
   readTail,
   readText,
   removePath,
+  rotateLog,
   sha256Of,
   spawnCommand,
   tempFolder,
@@ -25,6 +26,7 @@ import {
   writeIfChanged,
 } from '@better-effect/zf-harness-contract/otel';
 import {
+  COLLECTOR_LOG_LIMIT_BYTES,
   collectorConfig,
   HTTP,
   LABEL,
@@ -332,6 +334,9 @@ export function installCollector(setup: Setup): Op<void, SetupError> {
     const serviceChanged = serviceNow === undefined || !sameText(serviceNow, service);
     await ctx.use(writeIfChanged(setup, servicePath(setup), service, 'user service'));
     if (!confChanged && !serviceChanged && (await ctx.use(serviceRunning(setup)))) return;
+    const log = path.join(paths.base, 'collector.log');
+    if (await ctx.use(step(rotateLog(log, COLLECTOR_LOG_LIMIT_BYTES))))
+      report.change(`moved a collector.log over 10 MB to ${log}.1`);
     await ctx.use(restartService(setup));
     report.change(`started the collector (${LABEL})`);
     await ctx.sleep(SERVICE_SETTLE_MS);

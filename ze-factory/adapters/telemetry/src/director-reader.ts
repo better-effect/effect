@@ -1,10 +1,11 @@
-import { op, settle } from '@better-effect/kernel';
+import { op, run as runOp } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { sameModelOrFamily } from '@better-effect/tools-pick';
 import type { UnpricedUse, Usage, Limits } from '@better-effect/zf-model';
-import { gapUsage, reportedUsage, startedAtOf } from '@better-effect/zf-model';
+import { gapUsage, reportedUsage, startedAtOf, TELEMETRY_STALE_MS } from '@better-effect/zf-model';
 import { plainModelOf } from '@better-effect/zf-pricing';
 import type {
   Exec,
@@ -14,9 +15,12 @@ import type {
   TelemetryReading,
   TelemetryRun,
 } from '@better-effect/zf-ports';
+import { needOf, scanShare } from './scan-share.ts';
+import type { ScanAnswer, ScanShare } from './scan-share.ts';
 
 export const TELEMETRY_TIMEOUT_MS = 60_000;
 export const MIN_WINDOW_MINUTES = 10;
+export const LOOP_MARGIN_MINUTES = 5;
 export const OTEL_PACKAGE = '@better-effect/zf-cli';
 const MINUTE_MS = 60_000;
 
@@ -27,6 +31,7 @@ export interface TelemetryInput {
   readonly layout: TelemetryLayout;
   readonly limits: Limits;
   readonly now: number;
+  readonly share?: ScanShare;
 }
 interface Counts {
   readonly tokensIn: number;
@@ -52,9 +57,14 @@ export function otelEntry(resolve: (specifier: string) => string): string {
   return decodeURIComponent(new URL('./otel-report-main.ts', resolve(OTEL_PACKAGE)).pathname);
 }
 
-export function windowOf(starts: readonly number[], now: number): number {
+export function windowOf(starts: readonly number[], now: number, bound?: number): number {
   const oldest = Math.min(...starts);
-  return Math.max(MIN_WINDOW_MINUTES, Math.ceil((now - oldest) / MINUTE_MS));
+  const age = Math.ceil((now - oldest) / MINUTE_MS);
+  return Math.max(MIN_WINDOW_MINUTES, bound === undefined ? age : Math.min(age, bound));
+}
+
+export function loopBound(limits: Limits): number {
+  return Math.ceil(Math.max(limits.hungTool, limits.hungModel) / MINUTE_MS) + LOOP_MARGIN_MINUTES;
 }
 
 export function otelArgs(
@@ -185,48 +195,91 @@ function everyNoData(runs: readonly TelemetryRun[]): Map<string, TelemetryCell> 
   return new Map<string, TelemetryCell>(runs.map((run) => [run.agentId, 'no-data']));
 }
 
+export interface Scanned {
+  readonly cells: ReadonlyMap<string, TelemetryCell>;
+  readonly failed?: string;
+}
+
+function timedOf(runs: readonly TelemetryRun[]): readonly TimedRun[] {
+  return runs.flatMap((each) => {
+    const startedAt = startedAtOf(each.runId);
+    if (startedAt === undefined) return [];
+    return [
+      each.endedAt === undefined
+        ? { agentId: each.agentId, startedAt }
+        : { agentId: each.agentId, startedAt, endedAt: each.endedAt },
+    ];
+  });
+}
+
+async function execScan(
+  input: TelemetryInput,
+  window: number,
+  signal: AbortSignal,
+): Promise<ScanAnswer> {
+  const called = await runOp(
+    input.exec({
+      command: 'node',
+      args: otelArgs(input.entry, input.layout, window, input.limits),
+      cwd: input.mainClone,
+      timeout: TELEMETRY_TIMEOUT_MS,
+    }),
+    {},
+    { signal },
+  );
+  if (called.kind === 'failure') return { kind: 'failed', reason: called.error.message };
+  if (called.kind !== 'ok')
+    return { kind: 'failed', reason: `the command ended as ${called.kind}` };
+  if (called.value.code !== 0) {
+    return { kind: 'failed', reason: `the command exited with code ${String(called.value.code)}` };
+  }
+  return { kind: 'ok', stdout: called.value.stdout };
+}
+
+export function scanTelemetry(
+  input: TelemetryInput,
+  runs: readonly TelemetryRun[],
+  bound?: number,
+): Op<Scanned> {
+  return op('scan-telemetry')(async (ctx) => {
+    const timed = timedOf(runs);
+    const cells = everyNoData(runs);
+    if (timed.length === 0) return { cells };
+    const window = windowOf(
+      timed.map((each) => each.startedAt),
+      input.now,
+      bound,
+    );
+    const need = needOf(
+      input.now,
+      input.now - window * MINUTE_MS,
+      timed.map((each) => each.endedAt),
+    );
+    const share = input.share ?? scanShare();
+    const answer = await share.answer(
+      need,
+      input.now,
+      async () => await execScan(input, window, ctx.signal),
+    );
+    if (answer.kind === 'failed') return { cells, failed: answer.reason };
+    const rows = rowsOf(answer.stdout, timed);
+    if (rows === undefined) return { cells, failed: 'the report is not readable' };
+    for (const [agentID, reading] of rows) cells.set(agentID, reading);
+    return { cells };
+  });
+}
+
 export function readTelemetry(
   input: TelemetryInput,
   runs: readonly TelemetryRun[],
 ): Op<ReadonlyMap<string, TelemetryCell>> {
-  return op('read-telemetry')(async (ctx) => {
-    const timed = runs.flatMap((run) => {
-      const startedAt = startedAtOf(run.runId);
-      if (startedAt === undefined) return [];
-      return [
-        run.endedAt === undefined
-          ? { agentId: run.agentId, startedAt }
-          : { agentId: run.agentId, startedAt, endedAt: run.endedAt },
-      ];
-    });
-    const cells = everyNoData(runs);
-    if (timed.length === 0) return cells;
-    const window = windowOf(
-      timed.map((run) => run.startedAt),
-      input.now,
-    );
-    const called = await ctx.use(
-      settle(
-        input.exec({
-          command: 'node',
-          args: otelArgs(input.entry, input.layout, window, input.limits),
-          cwd: input.mainClone,
-          timeout: TELEMETRY_TIMEOUT_MS,
-        }),
-      ),
-    );
-    if (called.kind !== 'ok' || called.value.code !== 0) return cells;
-    const rows = rowsOf(called.value.stdout, timed);
-    if (rows === undefined) return cells;
-    for (const [agentID, reading] of rows) cells.set(agentID, reading);
-    return cells;
-  });
+  return op('read-telemetry')(async (ctx) => (await ctx.use(scanTelemetry(input, runs))).cells);
 }
 
 function ownUnpriced(cell: TelemetryReading, model: string | undefined): boolean {
   if (model === undefined) return false;
   const own = plainModelOf(model);
-  return cell.unpriced.some((use) => plainModelOf(use.model) === own);
+  return cell.unpriced.some((use) => sameModelOrFamily(plainModelOf(use.model), own));
 }
 
 function usageOfCell(cell: TelemetryCell | undefined, run: TelemetryRun): Usage {
@@ -250,12 +303,52 @@ export function usageOf(input: TelemetryInput, run: TelemetryRun): Op<Usage> {
   });
 }
 
+interface Good {
+  readonly runId: string;
+  readonly at: number;
+  readonly cell: TelemetryReading;
+}
+
+function remembered(
+  good: Map<string, Good>,
+  runs: readonly TelemetryRun[],
+  scanned: Scanned,
+  now: number,
+): ReadonlyMap<string, TelemetryCell> {
+  if (scanned.failed === undefined) {
+    for (const each of runs) {
+      const cell = scanned.cells.get(each.agentId);
+      if (cell === undefined || cell === 'no-data') good.delete(each.agentId);
+      else good.set(each.agentId, { runId: each.runId, at: now, cell });
+    }
+    return scanned.cells;
+  }
+  return new Map<string, TelemetryCell>(
+    runs.map((each) => {
+      const last = good.get(each.agentId);
+      const fresh = last?.runId === each.runId && now - last.at <= TELEMETRY_STALE_MS;
+      return [each.agentId, fresh ? last.cell : 'no-data'];
+    }),
+  );
+}
+
 export function telemetryReader(
-  input: Omit<TelemetryInput, 'now'> & { readonly clock: () => number },
+  input: Omit<TelemetryInput, 'now' | 'share'> & {
+    readonly clock: () => number;
+    readonly onFailure?: (reason: string) => void;
+  },
 ): TelemetryReader {
-  const inputAt = (): TelemetryInput => ({ ...input, now: input.clock() });
+  const share = scanShare();
+  const good = new Map<string, Good>();
+  const inputAt = (): TelemetryInput => ({ ...input, share, now: input.clock() });
   return {
-    read: (runs) => readTelemetry(inputAt(), runs),
+    read: (runs) =>
+      op('telemetry-read')(async (ctx) => {
+        const at = inputAt();
+        const scanned = await ctx.use(scanTelemetry(at, runs, loopBound(input.limits)));
+        if (scanned.failed !== undefined) input.onFailure?.(scanned.failed);
+        return remembered(good, runs, scanned, at.now);
+      }),
     usage: (run) => usageOf(inputAt(), run),
   };
 }

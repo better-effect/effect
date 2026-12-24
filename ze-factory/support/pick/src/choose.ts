@@ -24,6 +24,7 @@ import {
   verdictAfter,
   withdrawnAfter,
 } from './approved-open.ts';
+import { conflictedAmong, warmDetails } from './choose-warm.ts';
 import { markerOf, newest } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
@@ -140,24 +141,10 @@ function conflictFirst(
   trace?: PickTrace,
 ): Op<readonly Candidate[]> {
   return op('conflict-first')(async (ctx) => {
-    const conflicted = details.conflicted;
-
-    const first: Candidate[] = [];
-    for (const candidate of listed) {
-      if (candidate.pull === undefined || candidate.pull.draft) continue;
-      const known = candidate.pull.signals?.conflict;
-      if (
-        known === true ||
-        (known === undefined &&
-          conflicted !== undefined &&
-          (await ctx.use(conflicted(candidate.pull))))
-      ) {
-        first.push(candidate);
-        trace?.conflict(candidate.issue.number);
-      }
-    }
-    const firstSet = new Set(first);
-    return [...first, ...listed.filter((candidate) => !firstSet.has(candidate))].toSorted(
+    const conflicted = await ctx.use(conflictedAmong(listed, details));
+    const first = listed.filter((candidate) => conflicted.has(candidate));
+    for (const candidate of first) trace?.conflict(candidate.issue.number);
+    return [...first, ...listed.filter((candidate) => !conflicted.has(candidate))].toSorted(
       (a, b) => repairRank(a) - repairRank(b),
     );
   });
@@ -328,19 +315,20 @@ export function choose(
       conflictFirst(candidates(board, worker, trace, wip), details, trace),
     );
     trace?.ranked?.(listed);
+    const claimed = listed.filter((candidate) =>
+      board.claimRefs.has(claimRef(candidate.state, candidate.issue.number)),
+    );
+    const warmed = await ctx.use(warmDetails(claimed, listed, details));
     const found = new Map<number, Pick | undefined>();
     const pickFor = async (candidate: Candidate): Promise<Pick | undefined> => {
       if (!found.has(candidate.issue.number)) {
         found.set(
           candidate.issue.number,
-          await ctx.use(pickOf(candidate, board, worker, details, trace, pool)),
+          await ctx.use(pickOf(candidate, board, worker, warmed, trace, pool)),
         );
       }
       return found.get(candidate.issue.number);
     };
-    const claimed = listed.filter((candidate) =>
-      board.claimRefs.has(claimRef(candidate.state, candidate.issue.number)),
-    );
     const own: (Pick | undefined)[] = [];
     for (const candidate of claimed) own.push(await pickFor(candidate));
     const picks: Pick[] = own

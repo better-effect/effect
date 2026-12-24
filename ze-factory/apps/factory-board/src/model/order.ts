@@ -8,6 +8,10 @@ export function textOrder(a: string, b: string): number {
   return Number(a > b) - Number(a < b);
 }
 
+export function slotOrder(a: string, b: string): number {
+  return a.localeCompare(b, 'en', { numeric: true });
+}
+
 export function timeOf(text: string): number {
   const time = Date.parse(text);
   return Number.isNaN(time) ? 0 : time;
@@ -32,9 +36,12 @@ export function groupOf<T>(
   items: readonly T[],
   keyOf: (item: T) => string,
 ): ReadonlyMap<string, readonly T[]> {
-  const groups = new Map<string, readonly T[]>();
+  const groups = new Map<string, T[]>();
   for (const item of items) {
-    groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]);
+    const key = keyOf(item);
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [item]);
+    else group.push(item);
   }
   return groups;
 }

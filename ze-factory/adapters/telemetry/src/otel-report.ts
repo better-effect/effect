@@ -7,6 +7,7 @@ import type { Op, SyncResult } from '@better-effect/kernel';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
 import type { PriceTable } from '@better-effect/zf-pricing';
 import { logFilesSince, readLines } from './airlocks/otel-files.ts';
+import { isBefore } from './line-time.ts';
 import { parseLine } from '@better-effect/zf-harness-contract/otel';
 import { defaultProcessRoot } from './airlocks/process-root.ts';
 import { withComparison } from './compare.ts';
@@ -138,7 +139,7 @@ const eventsOf = (
     const events: SessionEvent[] = [];
     for (const file of files) {
       const read = readLines(file, (line) => {
-        if (line === '') return;
+        if (line === '' || isBefore(line, since)) return;
         for (const record of logRecordsOf(parseLine(line))) {
           if (record.time < since) continue;
           onRecord?.(record);

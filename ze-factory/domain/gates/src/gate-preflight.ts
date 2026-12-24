@@ -232,7 +232,8 @@ function affectedOutcome(g: Gate, ran: Ran, groups: readonly GroupLine[]): Op<Af
 }
 
 function proofWanted(g: Gate, affected: AffectedOutcome): boolean {
-  return g.i.state === 'red' && g.i.expectedRedFailures && affected.red === 0;
+  const own = g.i.localGates?.includes('red-proof') === true;
+  return g.i.state === 'red' && g.i.expectedRedFailures && affected.red === 0 && !own;
 }
 
 function withAffectedOk(groups: readonly GroupLine[]): readonly GroupLine[] {

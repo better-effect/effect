@@ -2,6 +2,7 @@ import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
+import { TIMED_OUT } from './git-call.ts';
 import type { GitOut, GitRaw } from './git-call.ts';
 import type { Remote } from './git-network.ts';
 
@@ -10,6 +11,7 @@ export const PUSH_STDERR_LIMIT = 4096;
 export const TRACKING_WORD = 'push-tracking-failed';
 const TRACKING_RETRIES = 2;
 const TRACKING_RETRY_WAIT_MS = 200;
+const TIMEOUT_TEXTS: readonly string[] = Object.freeze([TIMED_OUT, 'no end after']);
 const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
 const BRANCH_FORM = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
 const PROTECTED_BRANCHES: readonly string[] = Object.freeze(['main', 'master']);
@@ -98,7 +100,7 @@ export function pushShaOf(input: PushInput): GitPort['pushSha'] {
         ),
       );
       if (pushed.kind === 'failure') {
-        const timed = pushed.error.message.includes('no end after');
+        const timed = TIMEOUT_TEXTS.some((text) => pushed.error.message.includes(text));
         return ctx.fail(pushFailure(timed ? 'push-timeout' : 'push-failed', pushed.error.message));
       }
       if (pushed.kind !== 'ok') return panic(causeOf(pushed));

@@ -1,6 +1,7 @@
 import { clockStep } from './clock-jump.ts';
 import { baseStep } from './base-step.ts';
 import { retryStartLine } from './start-retry.ts';
+import { tailRecoveryStep } from './loop-tail.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 
 const START_LINE_KEY = 'start-line';
@@ -16,4 +17,5 @@ export function keepCurrent(context: LoopContext, memory: LoopMemory): void {
   startLineStep(context, memory);
   baseStep(context, memory);
   clockStep(context, memory);
+  tailRecoveryStep(context, memory);
 }

@@ -25,7 +25,7 @@ export interface LateTrace {
 }
 
 export function usageOfEnding(
-  d: FinishDeps,
+  d: Pick<FinishDeps, 'pricesChecked' | 'usageOf'>,
   held: Held,
   input: { readonly made: boolean; readonly endedAt: number },
 ): Op<Usage> {
