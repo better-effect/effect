@@ -100,10 +100,19 @@ function startable(state: QueueState, group: HeavyGroup): readonly HeavyJob[] {
   return chosen;
 }
 
-export function mayStart(state: QueueState, id: number, width: number): boolean {
+const NOT_HELD = (): boolean => false;
+
+export function mayStart(
+  state: QueueState,
+  id: number,
+  width: number,
+  isHeld: (job: HeavyJob) => boolean = NOT_HELD,
+): boolean {
   const job = state.waiting.find((candidate) => candidate.id === id);
   if (job === undefined) return false;
-  const ready = startable(state, job.group);
+  const ready = startable(state, job.group).filter(
+    (other) => other.id === id || !isOverdue(state, other) || !isHeld(other),
+  );
   const overdueWaits = ready.some((candidate) => isOverdue(state, candidate));
   if (overdueWaits && !isOverdue(state, job)) return false;
   const rank = ready.findIndex((candidate) => candidate.id === id);

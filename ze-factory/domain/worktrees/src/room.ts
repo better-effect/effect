@@ -220,10 +220,13 @@ function verdictOfRoom(
 
 function removedInTime(
   git: GitPort,
-  path: string,
-  inTime: () => boolean,
+  input: RoomInput & { readonly inTime: () => boolean },
 ): Op<RoomRemoved | RoomLeft, GitError> {
+  const { path, inTime } = input;
   return op<{ errors: GitError }>('remove-room-in-time')(async (ctx) => {
+    const owned = await ctx.use(firstRefusal(ownerChecks(git, path, input), inTime));
+    if (owned === undefined) return { kind: 'left' };
+    if (!owned.ok) return { kind: 'kept', reason: owned.reason };
     if (!inTime()) return { kind: 'left' };
     await ctx.use(git.removeWorktree(path, false));
     return { kind: 'removed' };
@@ -240,7 +243,7 @@ export function removeRoomInTime(
     const verdict = await ctx.use(verdictOfRoom(git, path, input, inTime));
     if (verdict === undefined) return { kind: 'left' };
     if (!verdict.ok) return { kind: 'kept', reason: verdict.reason };
-    const removed = await ctx.use(attemptGit(lock.run(removedInTime(git, path, inTime))));
+    const removed = await ctx.use(attemptGit(lock.run(removedInTime(git, input))));
     return removed.ok
       ? removed.value
       : { kind: 'kept', reason: `the room ${path} was not removed: ${removed.detail}` };

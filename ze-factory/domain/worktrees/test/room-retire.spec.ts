@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { serialLock } from '@better-effect/zf-model';
+import type { GitError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { fakeGit } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
@@ -55,6 +56,8 @@ const CHECK_CALLS = [
   'indexTags',
   'ignored',
   'processesIn',
+  'readWorktreeMark',
+  'readWorktreeInstance',
 ] as const;
 
 function crossingGit(
@@ -82,7 +85,7 @@ function crossingGit(
   };
 }
 
-describe('retire of the slot rooms: unit tests generated from this BDD description: Given a runner that ends and the rooms that its slots kept, When the runner retires the rooms, Then only the rooms of its own slots with its own instance mark are read and removed with the plain remove, a few rooms are checked at the same time, each end is told at once, a room with a change is kept with its reason, no check and no removal starts after the time limit and those rooms are left, and a list or an instance that cannot be read removes nothing (ADRT-01 to ADRT-07)', () => {
+describe('retire of the slot rooms: unit tests generated from this BDD description: Given a runner that ends and the rooms that its slots kept, When the runner retires the rooms, Then only the rooms of its own slots with its own instance mark are read and removed with the plain remove, a few rooms are checked at the same time, each end is told at once, a room with a change is kept with its reason, no check and no removal starts after the time limit and those rooms are left, a room that another run or runner marked while its removal waited for the git lock is kept, and a list or an instance that cannot be read removes nothing (ADRT-01 to ADRT-07 and ADRT-51)', () => {
   it('[ADRT-01] every clean room of the slots is removed with the plain remove, and the number found and each end are told (valid)', async () => {
     const git = gitWith(SLOTS);
     const told: (number | RoomEnd)[] = [];
@@ -193,6 +196,52 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
     expect(valueOf(await run(retireRooms(unread, serialLock(), inputOf())))).toStrictEqual([]);
     expect([...removals(broken), ...removals(unread)]).toStrictEqual([]);
   });
+
+  it.each([
+    {
+      by: 'a newer run',
+      runID: 'newer-run',
+      instance: INSTANCE,
+      reason: `the mark of the room ${FIRST} is "newer-run", not this run`,
+    },
+    {
+      by: 'another runner',
+      runID: RUN,
+      instance: 'inst-b',
+      reason: `the instance of the room ${FIRST} is "inst-b", not this runner`,
+    },
+  ])(
+    '[ADRT-51] a room that $by marks while its removal waits for the git lock is kept (exceptional)',
+    async ({ runID, instance, reason }) => {
+      const git = gitWith(['hd-worker-1']);
+      const lock = serialLock();
+      let checked: () => void = () => undefined;
+      const allChecked = new Promise<void>((resolve) => {
+        checked = resolve;
+      });
+      const watched: GitPort = {
+        ...git,
+        processesIn: (path) =>
+          op<{ errors: GitError }>('watched-processes')(async (ctx) => {
+            const listed = await ctx.use(git.processesIn(path));
+            checked();
+            return listed;
+          }),
+      };
+      const otherRemoval = run(
+        lock.run(
+          op<{ errors: GitError }>('other-removal')(async (ctx) => {
+            await allChecked;
+            await ctx.use(git.markWorktree(FIRST, runID, instance));
+          }),
+        ),
+      );
+      const ends = valueOf(await run(retireRooms(watched, lock, inputOf())));
+      await otherRemoval;
+      expect(ends).toStrictEqual([{ path: FIRST, kind: 'kept', reason }]);
+      expect(removals(git)).toStrictEqual([]);
+    },
+  );
 
   it('[ADRT-07] the git call that crosses the time limit is the last one, whichever call it is, and the room is left (exceptional)', async () => {
     for (const [at, last] of CHECK_CALLS.entries()) {
