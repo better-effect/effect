@@ -66,9 +66,11 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
         },
       ),
     );
-    expect(await until(() => reads >= READS_OF_TWO_CHECKS)).toBe(true);
+    const checkedTwice = await until(() => reads >= READS_OF_TWO_CHECKS);
     abort.aborted = true;
-    expect(failureOf(await working).message).toBe(
+    const stopped = await working;
+    expect(checkedTwice).toBe(true);
+    expect(failureOf(stopped).message).toBe(
       `${process.execPath}: stopped, the run no longer owns its worktree`,
     );
     const idle = await runOp(
