@@ -222,7 +222,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     });
   });
 
-  it('[GAT-10C] two timed-out specs of one package are rerun one per command, and the real report of one passing file passes each, whatever the Passed list holds (valid)', async () => {
+  it('[GAT-10C] two timed-out specs of one package are first rerun in one command, and when its report holds one passing file only, they are rerun one per command and the real report of one passing file passes each, whatever the Passed list holds (valid)', async () => {
     const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const log =
       taskLog(
@@ -244,6 +244,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result.kind).toBe('pass');
     const reruns = s.exec.calls.filter((call) => call.args[0] === RSTEST_BIN);
     expect(reruns.map((call) => call.args.slice(4))).toStrictEqual([
+      ['test/slow.spec.ts', 'test/slow2.spec.ts'],
       ['test/slow.spec.ts'],
       ['test/slow2.spec.ts'],
     ]);

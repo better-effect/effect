@@ -59,7 +59,7 @@ const RELEASE_REASONS = Object.freeze([
   'stopped',
 ] as const satisfies readonly ReleaseReason[]);
 const SLOT_NAME = '^[a-z][a-z0-9_-]{0,31}$';
-const HOLD_SCOPE = '^(runner|vendor:[a-z0-9-]{1,40}|slot:[a-z][a-z0-9_-]{0,31})$';
+const HOLD_SCOPE = '^(runner|vendor:[A-Za-z0-9._-]{1,40}|slot:[a-z][a-z0-9_-]{0,31})$';
 const HOLD_RECORD = Object.freeze(
   record({
     scope: { type: 'string', pattern: HOLD_SCOPE },
@@ -290,6 +290,33 @@ export const ANSWER_SCHEMA = Object.freeze(
 
 export function stateProblems(value: unknown): readonly string[] {
   return checkSchema(STATE_SCHEMA, value);
+}
+
+const HOLD_SCHEMA = Object.freeze(schemaOf(HOLD_RECORD));
+
+export interface HoldRepair {
+  readonly value: unknown;
+  readonly dropped: readonly string[];
+}
+
+function holdListOf(value: unknown): readonly unknown[] | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const holds: unknown = Reflect.get(value, 'holds');
+  return Array.isArray(holds) ? holds : undefined;
+}
+
+export function withoutBadHolds(value: unknown): HoldRepair {
+  const holds = holdListOf(value);
+  if (holds === undefined || typeof value !== 'object' || value === null) {
+    return { value, dropped: [] };
+  }
+  const dropped: string[] = [];
+  const kept = holds.filter((each, at) => {
+    const problems = checkSchema(HOLD_SCHEMA, each);
+    if (problems.length > 0) dropped.push(`holds/${String(at)}: ${problems[0] ?? 'invalid'}`);
+    return problems.length === 0;
+  });
+  return dropped.length === 0 ? { value, dropped } : { value: { ...value, holds: kept }, dropped };
 }
 
 export function answerProblems(value: unknown): readonly string[] {

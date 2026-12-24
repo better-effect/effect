@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
@@ -88,9 +89,14 @@ export function branchText(facts: BranchFacts): string {
   ].join('');
 }
 
+export type RemoteHead =
+  | { readonly ok: true; readonly value: string | undefined }
+  | { readonly ok: false; readonly detail: string };
+
 export interface BranchRead {
   readonly mainClone: string;
   readonly branch: string;
+  readonly remote?: RemoteHead;
 }
 
 export function readBranch(
@@ -109,15 +115,19 @@ export function readBranch(
       commits: [],
       files: [],
     };
-    const remote = await ctx.use(attemptGit(git.remoteHead(branch)));
+    const remote = input.remote ?? (await ctx.use(attemptGit(git.remoteHead(branch))));
     if (!remote.ok) return { ...none, error: remote.detail };
     if (remote.value === undefined) return none;
     const ahead = `origin/main..origin/${branch}`;
     const behind = `origin/${branch}..origin/main`;
-    const base = await ctx.use(attemptGit(git.revParse('origin/main', input.mainClone)));
-    const up = await ctx.use(attemptGit(git.countCommits(input.mainClone, ahead)));
-    const down = await ctx.use(attemptGit(git.countCommits(input.mainClone, behind)));
-    const log = await ctx.use(attemptGit(git.log(input.mainClone, ahead)));
+    const { base, up, down, log } = await ctx.use(
+      all({
+        base: attemptGit(git.revParse('origin/main', input.mainClone)),
+        up: attemptGit(git.countCommits(input.mainClone, ahead)),
+        down: attemptGit(git.countCommits(input.mainClone, behind)),
+        log: attemptGit(git.log(input.mainClone, ahead)),
+      }),
+    );
     const head = remote.value;
     if (!up.ok) return { ...none, head, error: up.detail };
     if (!down.ok) return { ...none, head, error: down.detail };

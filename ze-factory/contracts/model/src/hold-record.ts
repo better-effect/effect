@@ -215,8 +215,21 @@ export function slotParked(holds: readonly HoldRecord[], slot: string): boolean 
   return heldIn(holds, `slot:${slot}`);
 }
 
+const VENDOR_SLUG_MAX = 40;
+const VENDOR_SLUG_FALLBACK = 'unknown';
+
+export function vendorScopeOf(vendor: string): HoldScope {
+  const slug = vendor
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9-]+/gu, '-')
+    .replaceAll(/-{2,}/gu, '-')
+    .replaceAll(/^-+|-+$/gu, '')
+    .slice(0, VENDOR_SLUG_MAX);
+  return `vendor:${slug === '' ? VENDOR_SLUG_FALLBACK : slug}`;
+}
+
 export function vendorHeld(holds: readonly HoldRecord[], vendor: string): boolean {
-  return heldIn(holds, `vendor:${vendor}`);
+  return heldIn(holds, vendorScopeOf(vendor));
 }
 
 export function escalationDue(record: HoldRecord, now: number, escalateMs: number): boolean {

@@ -13,6 +13,7 @@ import {
   directorFailuresAfter,
   failureExpired,
   isDirectorSideCause,
+  isVendorScopedCause,
   isGateFaultCause,
   isoOf,
   runEndClassOf,
@@ -78,6 +79,7 @@ export interface EndWindows {
 
 const ENVIRONMENT_COOLDOWN_BASE_MS = 300_000;
 const ENVIRONMENT_COOLDOWN_MAX_MS = 14_400_000;
+const WAITING_COOLDOWN_MS = 300_000;
 const ENVIRONMENT_ENDS_MAX = 500;
 const DOUBLINGS_MAX = 16;
 
@@ -175,10 +177,13 @@ export function environmentCooldownMs(count: number): number {
   return Math.min(ENVIRONMENT_COOLDOWN_BASE_MS * 2 ** doublings, ENVIRONMENT_COOLDOWN_MAX_MS);
 }
 
+function isWaitingEnd(end: AfterEnd): boolean {
+  return end.outcome === 'handed-off' && end.released === 'waiting' && !end.moved;
+}
+
 function cooldownLengthOf(end: AfterEnd, tally: Counted, times: Times): number {
-  return endClassOf(end) === 'environment'
-    ? environmentCooldownMs(tally.director?.count ?? 1)
-    : times.cooldownMs;
+  if (endClassOf(end) === 'environment') return environmentCooldownMs(tally.director?.count ?? 1);
+  return isWaitingEnd(end) ? Math.min(times.cooldownMs, WAITING_COOLDOWN_MS) : times.cooldownMs;
 }
 
 function cooldownsOf(
@@ -224,7 +229,7 @@ function environmentEndsAfter(
   ms: number,
 ): Counters['environmentEnds'] {
   const kept = counters.environmentEnds ?? [];
-  const isEnvironment = endClassOf(end) === 'environment';
+  const isEnvironment = endClassOf(end) === 'environment' && !isVendorScopedCause(end.cause);
   if (!isEnvironment && counters.environmentEnds === undefined) return undefined;
   const entry = { at: isoOf(now), cause: boundedEvidence(end.cause ?? 'unrecognized') };
   const added = isEnvironment ? [...kept, entry] : kept;

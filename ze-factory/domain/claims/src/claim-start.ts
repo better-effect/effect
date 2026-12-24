@@ -1,3 +1,4 @@
+import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { claimRef } from '@better-effect/tools-pick';
@@ -6,6 +7,7 @@ import type { ClaimPorts, Got } from './claim-io.ts';
 import type {
   TrackerComment,
   IssueSnapshot,
+  PullSnapshot,
   Skip,
   StateError,
   RunRecord,
@@ -165,22 +167,28 @@ export function createClaimRef(
 
 export function readFresh(ports: ClaimPorts, input: ClaimInput): Op<Got<Fresh>> {
   return op('claim-read-fresh')(async (ctx) => {
-    const issue = await ctx.use(tried(ports, () => ports.tracker.issue(input.issue)));
-    if (!issue.ok) return issue;
-    const comments = await ctx.use(tried(ports, () => ports.tracker.comments(input.issue)));
-    if (!comments.ok) return comments;
-    if (input.pull === undefined) {
-      return {
-        ok: true,
-        value: { issue: issue.value, comments: comments.value, headSha: undefined },
-      };
-    }
-    const pull = input.pull;
-    const read = await ctx.use(tried(ports, () => ports.tracker.pull(pull)));
-    if (!read.ok) return read;
+    const { pull } = input;
+    const read = await ctx.use(
+      all({
+        issue: tried(ports, () => ports.tracker.issue(input.issue)),
+        comments: tried(ports, () => ports.tracker.comments(input.issue)),
+        pull: pull === undefined ? noPull() : tried(ports, () => ports.tracker.pull(pull)),
+      }),
+    );
+    if (!read.issue.ok) return read.issue;
+    if (!read.comments.ok) return read.comments;
+    if (!read.pull.ok) return read.pull;
     return {
       ok: true,
-      value: { issue: issue.value, comments: comments.value, headSha: read.value.headSha },
+      value: {
+        issue: read.issue.value,
+        comments: read.comments.value,
+        headSha: read.pull.value?.headSha,
+      },
     };
   });
+}
+
+function noPull(): Op<Got<PullSnapshot | undefined>> {
+  return op('claim-no-pull')(async () => Promise.resolve({ ok: true, value: undefined } as const));
 }

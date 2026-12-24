@@ -96,15 +96,23 @@ function interleaved(r: Rig): { readonly first: ClaimPorts; readonly second: Cla
   const secondReady = gate();
   const firstPosted = gate();
   const secondPosted = gate();
+  let hasPosted = false;
   const isClaim = (body: string): boolean => body.startsWith('CLAIM ');
   const first: ClaimPorts['tracker'] = {
     ...tracker,
     createRef: (ref, sha) => gated(() => tracker.createRef(ref, sha), undefined, created),
     postComment: (n, body) =>
       isClaim(body)
-        ? gated(() => tracker.postComment(n, body), secondReady, firstPosted)
+        ? gated(() => tracker.postComment(n, body), secondReady, {
+            ...firstPosted,
+            open: () => {
+              hasPosted = true;
+              firstPosted.open();
+            },
+          })
         : tracker.postComment(n, body),
-    assign: (n) => gated(() => tracker.assign(n), secondPosted),
+    comments: (n, since) =>
+      gated(() => tracker.comments(n, since), hasPosted ? secondPosted : undefined),
   };
   const second: ClaimPorts['tracker'] = {
     ...tracker,
@@ -128,7 +136,8 @@ function count(r: Rig, method: string): number {
 describe('the read back after a claim: unit tests generated from this BDD description: Given a claim whose marker is posted, When the claim is read back, Then the newest marker decides who holds the item, also when the claim ref exists: a newer claim of another run is a lost claim (CNM-01), of two takeovers of one expired claim that both post their marker one is claimed (CNM-02), an own newest marker stays claimed (CNM-03), and a list that does not show the own marker, or that cannot be read, decides nothing (CNM-04 and CNM-05)', () => {
   it('[CNM-01] the ref exists and another run posted a newer claim: the claim is lost and its ref stays (invalid)', async () => {
     const r = rig();
-    r.tracker.before('assign', () => {
+    r.tracker.before('comments', () => undefined);
+    r.tracker.before('comments', () => {
       const body = claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LIVE_LEASE });
       r.tracker.addComment(ISSUE, comment(1900, '2026-12-18T10:00:30Z', body));
     });
@@ -173,7 +182,8 @@ describe('the read back after a claim: unit tests generated from this BDD descri
 
   it('[CNM-05] a read back that fails leaves the claim as it is, and the beat decides later (exceptional)', async () => {
     const r = rig();
-    r.tracker.before('assign', () => {
+    r.tracker.before('comments', () => undefined);
+    r.tracker.before('comments', () => {
       r.tracker.failNext('comments', 'permission-denied');
     });
     expect((await claim(r.ports, inputOf(SAMPLE_AGENT))).kind).toBe('claimed');

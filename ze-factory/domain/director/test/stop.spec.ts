@@ -411,7 +411,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(await value(readTeamStop(other.ports, { now: SAMPLE_TIME }))).toBeUndefined();
   });
 
-  it('[ADST-49] the issue body still stops, and a failed read of the comments keeps the last answer and reads again at the next tick (exceptional)', async () => {
+  it('[ADST-49] the issue body still stops, and a failed read of the comments keeps the last answer and reads again after one minute, not at every tick (exceptional)', async () => {
     const r = stopRig({ issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'log' })] });
     r.tracker.addComment(SAMPLE_SWEEP_LOG, stopComment(1, 'STOP CONTRIBUTE', true, 1));
     expect(await value(readTeamStop(r.ports, { now: SAMPLE_TIME }))).toBe('STOP CONTRIBUTE');
@@ -420,11 +420,31 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(again).toBe('STOP CONTRIBUTE');
     const next = await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 401_000 }));
     expect(next).toBe('STOP CONTRIBUTE');
+    expect(r.tracker.calls.filter((call) => call.method === 'comments')).toHaveLength(2);
+    const later = await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 461_000 }));
+    expect(later).toBe('STOP CONTRIBUTE');
     expect(r.tracker.calls.filter((call) => call.method === 'comments')).toHaveLength(3);
     const body = stopRig({
       issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'STOP CONTRIBUTE mbp' })],
     });
     expect(await value(readTeamStop(body.ports, { now: SAMPLE_TIME }))).toBe('STOP CONTRIBUTE mbp');
+  });
+
+  it('[ADST-54] a failed sweep log read is not repeated at every tick: the next read waits one minute, and a stop order stays seen while it fails (exceptional)', async () => {
+    const r = stopRig({
+      issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'STOP CONTRIBUTE' })],
+    });
+    r.tracker.failNext('issue', 'outage');
+    expect(await value(readTeamStop(r.ports, { now: SAMPLE_TIME }))).toBeUndefined();
+    const issueCalls = () => r.tracker.calls.filter((call) => call.method === 'issue').length;
+    expect(issueCalls()).toBe(1);
+    await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 15_000 }));
+    await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 30_000 }));
+    expect(issueCalls()).toBe(1);
+    expect(await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 61_000 }))).toBe(
+      'STOP CONTRIBUTE',
+    );
+    expect(issueCalls()).toBe(2);
   });
 
   it('[ADST-23] applyStop writes the hold, removes the stop file and says stopping once', async () => {
@@ -525,6 +545,27 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(await value(drain(r.ports, { runs: r.runs }))).toBe('empty');
     expect(slotOf(r, 'mbp-worker-1')?.run).toBeNull();
     expect(r.finished).toStrictEqual([]);
+  });
+
+  it('[ADST-90] a drain and --once do not wait for a slot whose only open step is the delete of its own claim ref: the record stays for the next start (exceptional)', async () => {
+    const run = sampleRun({
+      issue: 7,
+      claimCommentId: null,
+      claimRef: 'claim/red-7',
+      phaseAt: isoOf(SAMPLE_TIME),
+    });
+    const pending = runningSlot('mbp-worker-1', 7, { phase: 'free', run });
+    const r = stopRig({ slots: [pending] });
+    await value(r.ports.files.write(run.runDir, 'ref-created', ''));
+    expect(onceDone(r.cell.get(), true, new Set())).toBe(false);
+    r.tracker.failNext('deleteRef', 'permission-denied');
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('empty');
+    expect(slotOf(r, 'mbp-worker-1')?.run?.claimRef).toBe('claim/red-7');
+    expect(onceDone(r.cell.get(), true, new Set())).toBe(true);
+    const beside = stopRig({
+      slots: [slotOf(r, 'mbp-worker-1') ?? pending, runningSlot('mbp-worker-2', 8)],
+    });
+    expect(onceDone(beside.cell.get(), true, new Set())).toBe(false);
   });
 
   it('[ADST-29] the status line of a drain comes every 60 seconds, not more often', async () => {

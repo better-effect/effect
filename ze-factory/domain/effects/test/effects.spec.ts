@@ -304,12 +304,12 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.tracker.commentsOf(ISSUE).filter((c) => c.body === PLAN_READY)).toHaveLength(1);
   });
 
-  it('[EFX-20] ends blocked with a retry line after an outage uses up the budget', async () => {
+  it('[EFX-20] ends kept with a retry line after an outage uses up the budget', async () => {
     const bench = seedBench({ state: 'decide', labels: ['stage:decide'], effects: waitOwner(1) });
     for (let n = 0; n < BUDGETS.outage; n += 1) bench.tracker.failNext('addLabel', 'outage');
     const end = await runBench(bench);
-    expect(end).toMatchObject({ kind: 'blocked', index: 0, cause: 'outage' });
-    expect(end.kind === 'blocked' ? end.retry : '').toBe(retryLine('outage', 'add-label', 3, 3));
+    expect(end).toMatchObject({ kind: 'kept', index: 0, cause: 'outage' });
+    expect(end.kind === 'kept' ? end.retry : '').toBe(retryLine('outage', 'add-label', 3, 3));
   });
 
   it('[EFX-21] ends blocked at once on permission-denied', async () => {
@@ -376,7 +376,7 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.attempts.counts()).toStrictEqual({ [`${String(ISSUE)}.add-label-0`]: 3 });
     bench.tracker.failNext('addLabel', 'outage');
     const again = await run(runEffects(bench.deps, bench.input));
-    expect(again).toMatchObject({ kind: 'ok', value: { kind: 'blocked' } });
+    expect(again).toMatchObject({ kind: 'ok', value: { kind: 'kept' } });
     expect(bench.tracker.calls.filter((call) => call.method === 'addLabel')).toHaveLength(4);
     const ok = await run(runEffects(bench.deps, bench.input));
     expect(ok).toMatchObject({ kind: 'ok', value: { kind: 'done' } });

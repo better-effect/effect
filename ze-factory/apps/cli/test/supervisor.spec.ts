@@ -98,8 +98,8 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
     });
   });
 
-  it('[AD-SUP-04] exit 0, 5 and 130 end with that code at any restart (invalid)', () => {
-    for (const code of [0, 5, 130]) {
+  it('[AD-SUP-04] exit 0 and 130 end with that code at any restart, and exit 5 ends only the first child (invalid)', () => {
+    for (const code of [0, 130]) {
       for (const restart of [0, 4]) {
         expect(
           nextStep(endOf(code), { restart, personStopped: false, backoffMs: 5000 }),
@@ -109,6 +109,26 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
         });
       }
     }
+    expect(nextStep(endOf(5), { restart: 0, personStopped: false, backoffMs: 5000 })).toStrictEqual(
+      {
+        kind: 'end',
+        code: 5,
+      },
+    );
+  });
+
+  it('[AD-SUP-18] exit 5 of a restarted child, a lock that only looks held, restarts with the backoff and a person stop still ends it (exceptional)', () => {
+    expect(nextStep(endOf(5), { restart: 2, personStopped: false, backoffMs: 5000 })).toStrictEqual(
+      {
+        kind: 'restart',
+        waitMs: 5000,
+        backoffMs: 10_000,
+      },
+    );
+    expect(nextStep(endOf(5), { restart: 2, personStopped: true, backoffMs: 5000 })).toStrictEqual({
+      kind: 'end',
+      code: 5,
+    });
   });
 
   it('[AD-SUP-05] code 1, 2 and 3 of the first child end, and the same codes of a later child restart (invalid)', () => {
@@ -185,11 +205,10 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
     expect(target.events.filter((event) => event.name === 'supervisor-end')).toHaveLength(1);
   });
 
-  it('[AD-SUP-10] after 90 days exit 5 ends with 5, a person signal in a late wait ends with 130, and a first child with a bad flag ends with 2 (invalid, exceptional)', async () => {
-    const locked = rig((_restart, now) =>
-      now >= 90 * DAY ? endOf(5) : endOf(null, HOUR, 'SIGKILL'),
-    );
+  it('[AD-SUP-10] a first child that ends with 5 ends with 5, a person signal in a late wait ends with 130, and a first child with a bad flag ends with 2 (invalid, exceptional)', async () => {
+    const locked = rig(() => endOf(5));
     expect(await codeOf(locked)).toBe(5);
+    expect(locked.waits).toStrictEqual([]);
     const signalled = rig(
       (_restart, now) => endOf(null, HOUR, now > 10 * DAY ? 'SIGKILL' : 'SIGSEGV'),
       () => {

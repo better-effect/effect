@@ -15,7 +15,7 @@ describe('director tuning: unit tests generated from this BDD description: Given
   it('[ADHO-13] the defaults are the values of today and no key limits the count of workers (valid)', () => {
     expect(Object.keys(DEFAULT_TUNING)).not.toContain('maxWorkers');
     expect(DEFAULT_TUNING.breakers).toStrictEqual({
-      environmentFailures: { count: 6, windowMinutes: 30 },
+      environmentFailures: { count: 6, windowMinutes: 30, scaleWithWorkers: false },
       gateFaultsInRow: 2,
       coreDownSeconds: 120,
       holdBaseSeconds: 60,

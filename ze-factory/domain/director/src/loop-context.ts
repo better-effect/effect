@@ -152,6 +152,7 @@ export interface LoopMemory {
   tick: number;
   signal: StopSignal;
   capDrainSince: number | undefined;
+  selfDrainSince: number | undefined;
   fatal: string | undefined;
   fault: string | undefined;
   lastTry: Map<string, number>;
@@ -176,6 +177,7 @@ export interface LoopMemory {
   coreDownSince: number | undefined;
   silentSaid: boolean;
   releaseSaid: Set<string>;
+  finishRetry: Map<string, { readonly at: number; readonly wait: number }>;
   startCheckFailedAt: number | undefined;
   holdTask: Task<void, never> | undefined;
   housekeepingTask: Task<void, never> | undefined;
@@ -240,6 +242,7 @@ export function newMemory(): LoopMemory {
     tick: 0,
     signal: NO_STOP,
     capDrainSince: undefined,
+    selfDrainSince: undefined,
     fatal: undefined,
     fault: undefined,
     lastTry: new Map(),
@@ -264,6 +267,7 @@ export function newMemory(): LoopMemory {
     coreDownSince: undefined,
     silentSaid: false,
     releaseSaid: new Set(),
+    finishRetry: new Map(),
     startCheckFailedAt: undefined,
     holdTask: undefined,
     housekeepingTask: undefined,

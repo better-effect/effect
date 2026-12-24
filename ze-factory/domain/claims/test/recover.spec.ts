@@ -9,7 +9,7 @@ import type {
   SlotPhase,
   SlotRecord,
 } from '@better-effect/zf-model';
-import { recoverAll, recoverDecision, resolvePending } from '../src/recover.ts';
+import { keepsOnlyRef, recoverAll, recoverDecision, resolvePending } from '../src/recover.ts';
 import type { RecoverAction, RecoverPorts } from '../src/recover.ts';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import type { Claimed } from '../src/claim-types.ts';
@@ -442,7 +442,6 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     const action = recoverDecision(slot, run, {
       markers,
       readFailed: false,
-      refs: [REF],
       agent: undefined,
       coreId: 'server-1',
       resultExists: false,
@@ -512,10 +511,8 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect(s.r.cell.get().slots[0]?.run?.claimRef).toBe(REF);
     const folder = await s.ports.files.exists(sampleRun().runDir, 'ref-created')({});
     expect(folder.kind === 'ok' ? folder.value : undefined).toBe(true);
-    expect(s.r.log.events.map((each) => each.event)).toStrictEqual([
-      'claim-ref-kept',
-      'claim-ref-kept',
-    ]);
+    expect(s.r.log.events.map((each) => each.event)).toStrictEqual(['claim-ref-kept']);
+    expect(keepsOnlyRef(s.r.cell.get().slots[0]?.run ?? null)).toBe(true);
     expect((await resolve(s))?.kind).toBe('drop');
     expect(s.r.tracker.refs()).toStrictEqual([]);
     expect(s.r.cell.get().slots[0]?.run).toBeNull();
@@ -534,5 +531,47 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect((await resolve(s))?.kind).toBe('drop');
     expect(count(s, 'deleteRef')).toBe(1);
     expect(s.r.tracker.refs()).toStrictEqual([REF]);
+  });
+
+  it('[ADRC-29] an outage longer than the lease keeps a record whose ref was created, and the ref goes when the tracker answers again (exceptional)', async () => {
+    const lapsed = isoOf(SAMPLE_TIME - 31 * MIN);
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, phaseAt: lapsed }),
+      comments: [],
+      runFiles: ['ref-created'],
+    });
+    for (let n = 0; n < 20; n += 1) s.r.tracker.failNext('comments', 'outage');
+    expect((await resolve(s))?.kind).toBe('wait');
+    expect(keepsOnlyRef(s.r.cell.get().slots[0]?.run ?? null)).toBe(true);
+    expect(count(s, 'deleteRef')).toBe(0);
+    const next = await setup({
+      slot: s.r.cell.get().slots[0] ?? sampleSlot(),
+      comments: [],
+      runFiles: ['ref-created'],
+    });
+    expect((await resolve(next))?.kind).toBe('drop');
+    expect(next.r.tracker.refs()).toStrictEqual([]);
+  });
+
+  it('[ADRC-30] an outage longer than the lease drops a record that never created a ref, as before (invalid)', async () => {
+    const lapsed = isoOf(SAMPLE_TIME - 31 * MIN);
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, phaseAt: lapsed }),
+      comments: [],
+    });
+    for (let n = 0; n < 20; n += 1) s.r.tracker.failNext('comments', 'outage');
+    expect((await resolve(s))?.kind).toBe('drop');
+    expect(s.r.cell.get().slots[0]?.run).toBeNull();
+  });
+
+  it('[ADRC-31] a kept record whose own marker is found after all continues as a normal claim, with no kept mark (exceptional)', async () => {
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, cause: 'claim-ref-kept' }),
+      comments: [comment(CLAIM_ID, isoOf(SAMPLE_TIME), ownBody())],
+      runFiles: ['ref-created'],
+    });
+    expect((await resolve(s))?.kind).toBe('continue');
+    expect(s.r.cell.get().slots[0]?.run?.cause).toBeNull();
+    expect(keepsOnlyRef(s.r.cell.get().slots[0]?.run ?? null)).toBe(false);
   });
 });

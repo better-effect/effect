@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { CORE_CODES, freshTiming, StateError, valueOp } from '@better-effect/zf-model';
+import { CORE_CODES, CoreError, freshTiming, StateError, valueOp } from '@better-effect/zf-model';
 import type { Dialog, HarnessPlace } from '@better-effect/zf-harness-contract';
 import type { HarnessID, RunRecord, SlotRecord, FollowUp } from '@better-effect/zf-model';
 import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
@@ -933,7 +933,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(slotOf(held)?.session.state).toBe('needs-person');
   });
 
-  it('[ADLA-34] a missing agent is started at most twice for one order, however often the gate runs, and the third call waits with the reason (exceptional)', async () => {
+  it('[ADLA-34] a missing agent is started at most twice for one order, however often the gate runs, and the third call fails at once with the last reason, with no wait for the five minutes (exceptional)', async () => {
     const held = bed({ agent: null });
     held.rig.core.failNext('send', 'timeout');
     held.rig.core.failNext('send', 'timeout');
@@ -943,12 +943,15 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const second = await order(held);
     expect(valueOf(second)).toMatchObject({ kind: 'waiting' });
     expect(callsOf(held.rig.core, 'send')).toHaveLength(2);
+    const waited = valueOf(second);
+    const why = waited?.kind === 'waiting' ? waited.why : '';
+    expect(why).not.toBe('');
     const third = await order(held);
-    expect(valueOf(third)).toStrictEqual({ kind: 'waiting', why: 'session start tries used' });
-    expect(callsOf(held.rig.core, 'send')).toHaveLength(2);
-    await held.rig.clock.advance(300_000);
-    const late = await order(held);
-    expect(valueOf(late)).toStrictEqual({ kind: 'failed', cause: 'session-not-ready' });
+    expect(valueOf(third)).toStrictEqual({
+      kind: 'failed',
+      cause: 'session-not-ready',
+      reason: why,
+    });
     expect(callsOf(held.rig.core, 'send')).toHaveLength(2);
   });
 
@@ -1023,7 +1026,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(harnessStarts(held.rig.core)).toHaveLength(1);
   });
 
-  it('[ADLA-45] two starts with a blank proof screen end the order as session-not-ready after the five minutes (exceptional)', async () => {
+  it('[ADLA-45] two starts with a blank proof screen end the order as session-not-ready at the third call (exceptional)', async () => {
     const held = bed({
       agent: null,
       harness: { claude: { modelProof: /never-on-screen/u } },
@@ -1032,10 +1035,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     await order(held);
     await order(held);
     const third = await order(held);
-    expect(valueOf(third)).toStrictEqual({ kind: 'waiting', why: 'session start tries used' });
-    await held.rig.clock.advance(300_000);
-    const late = await order(held);
-    expect(valueOf(late)).toStrictEqual({ kind: 'failed', cause: 'session-not-ready' });
+    expect(valueOf(third)).toMatchObject({ kind: 'failed', cause: 'session-not-ready' });
     expect(harnessStarts(held.rig.core)).toHaveLength(2);
     expect(held.rig.written.has(START_SCREEN_FILE)).toBe(false);
   });
@@ -1084,7 +1084,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     });
   });
 
-  it('[ADLA-48] a harness that exits at once with no text keeps the second start try and ends as session-not-ready after the five minutes (invalid)', async () => {
+  it('[ADLA-48] a harness that exits at once with no text keeps the second start try and ends as session-not-ready at the third call with the reason of the last try (invalid)', async () => {
     const held = bed({ agent: null, wrap: layers(exitsAfterStart('')) });
     const first = await order(held);
     expect(valueOf(first)).toStrictEqual({
@@ -1098,9 +1098,13 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       why: 'session: the harness exited at start',
     });
     expect(harnessStarts(held.rig.core)).toHaveLength(2);
-    await held.rig.clock.advance(300_000);
     const late = await order(held);
-    expect(valueOf(late)).toStrictEqual({ kind: 'failed', cause: 'session-not-ready' });
+    expect(valueOf(late)).toStrictEqual({
+      kind: 'failed',
+      cause: 'session-not-ready',
+      reason: 'session: the harness exited at start',
+    });
+    expect(harnessStarts(held.rig.core)).toHaveLength(2);
     expect(held.rig.written.has(START_SCREEN_FILE)).toBe(false);
   });
 
@@ -1270,7 +1274,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
   });
 
-  it('[ADLA-61] a deps value of 3 start tries starts a missing agent three times and the not-ready time of 60 seconds ends the order after one minute (valid)', async () => {
+  it('[ADLA-61] a deps value of 3 start tries starts a missing agent three times and the fourth call ends the order as session-not-ready (valid)', async () => {
     const base = bed({ agent: null });
     const held = {
       ...base,
@@ -1283,10 +1287,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       expect(callsOf(held.rig.core, 'send')).toHaveLength(at);
     }
     const fourth = await order(held);
-    expect(valueOf(fourth)).toStrictEqual({ kind: 'waiting', why: 'session start tries used' });
-    await held.rig.clock.advance(60_000);
-    const late = await order(held);
-    expect(valueOf(late)).toStrictEqual({ kind: 'failed', cause: 'session-not-ready' });
+    expect(valueOf(fourth)).toMatchObject({ kind: 'failed', cause: 'session-not-ready' });
     expect(callsOf(held.rig.core, 'send')).toHaveLength(3);
   });
 
@@ -1394,5 +1395,99 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       expect(line).toContain('Do not run builds, tests or a command that changes a file');
       expect(line).not.toContain('any commands');
     }
+  });
+
+  it('[ADLA-70] an order that has no folder for the run uses the two start tries, then fails at once with that reason and types nothing (exceptional)', async () => {
+    const held = bed({ agent: null, place: null });
+    expect(valueOf(await order(held))).toStrictEqual({
+      kind: 'waiting',
+      why: 'no folder for the run',
+    });
+    expect(valueOf(await order(held))).toStrictEqual({
+      kind: 'waiting',
+      why: 'no folder for the run',
+    });
+    expect(valueOf(await order(held))).toStrictEqual({
+      kind: 'failed',
+      cause: 'session-not-ready',
+      reason: 'no folder for the run',
+    });
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+  });
+
+  it('[ADLA-71] the start tries used by one order do not count for the next order of the same slot, which has its own run id (valid)', async () => {
+    const held = bed({ agent: null, place: null });
+    await order(held);
+    await order(held);
+    expect(valueOf(await order(held))).toMatchObject({
+      kind: 'failed',
+      cause: 'session-not-ready',
+    });
+    const next = bed({ agent: null, place: null, run: { runId: 'octo/other@20261218T110000Z' } });
+    const shared = { ...next, deps: { ...next.deps, memory: held.deps.memory } };
+    expect(valueOf(await order(shared))).toStrictEqual({
+      kind: 'waiting',
+      why: 'no folder for the run',
+    });
+  });
+
+  it('[ADLA-72] two sends that the host proves unwritten give the count back, so the third call still sends the order and the turn starts (exceptional)', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', CORE_CODES.notFound);
+    held.rig.core.failNext('send', CORE_CODES.notFound);
+    expect(valueOf(await order(held))).toMatchObject({ kind: 'waiting' });
+    expect(runOf(held)?.promptAttempts).toBe(0);
+    expect(valueOf(await order(held))).toMatchObject({ kind: 'waiting' });
+    expect(runOf(held)?.promptAttempts).toBe(0);
+    expect(valueOf(await order(held))).toStrictEqual({ kind: 'started', beat: true });
+    expect(runOf(held)?.promptAttempts).toBe(1);
+  });
+
+  it('[ADLA-73] a guard failure marked unwritten gives the count back too (valid)', async () => {
+    const held = bed({
+      wrap: (base) => ({
+        ...base,
+        send: (name, text) =>
+          text.includes(SAMPLE_RUN)
+            ? async () =>
+                Promise.resolve(
+                  err(new CoreError({ message: 'guard', code: 'no-answer', unwritten: true })),
+                )
+            : base.send(name, text),
+      }),
+    });
+    expect(valueOf(await order(held))).toMatchObject({ kind: 'waiting' });
+    expect(runOf(held)?.promptAttempts).toBe(0);
+    expect(slotOf(held)?.phase).toBe('ordered');
+  });
+
+  it('[ADLA-74] the refunds are bounded: after three, a host that keeps refusing ends the order as prompt-not-delivered (invalid)', async () => {
+    const held = bed();
+    for (let at = 0; at < 6; at += 1) held.rig.core.failNext('send', CORE_CODES.notFound);
+    const outcomes: (string | undefined)[] = [];
+    for (let at = 0; at < 6; at += 1) {
+      const result = valueOf(await order(held));
+      outcomes.push(result?.kind === 'failed' ? result.cause : result?.kind);
+    }
+    expect(outcomes.slice(0, 3)).toStrictEqual(['waiting', 'waiting', 'waiting']);
+    expect(outcomes).toContain('prompt-not-delivered');
+    expect(runOf(held)?.promptAttempts).toBeGreaterThanOrEqual(2);
+  });
+
+  it('[ADLA-75] a send that may have been written keeps its count, and a follow-up keeps its own counter (exceptional)', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', CORE_CODES.noAnswer);
+    await order(held);
+    expect(runOf(held)?.promptAttempts).toBe(1);
+    expect(held.deps.memory.refunds.size).toBe(0);
+  });
+
+  it('[ADLA-76] the gate drops the memory of a run that no slot holds any more, and keeps the memory of the run it works on (valid)', async () => {
+    const held = bed();
+    held.deps.memory.starts.set('octo/gone@20261201T100000Z', 2);
+    held.deps.memory.firstTry.set('octo/gone@20261201T100000Z|proof', 1);
+    await order(held);
+    expect([...held.deps.memory.starts.keys()]).not.toContain('octo/gone@20261201T100000Z');
+    expect([...held.deps.memory.firstTry.keys()]).not.toContain('octo/gone@20261201T100000Z|proof');
   });
 });

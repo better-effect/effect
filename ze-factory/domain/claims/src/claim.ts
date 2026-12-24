@@ -1,15 +1,9 @@
-import { op, settle } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { claimRef } from '@better-effect/tools-pick';
-import { CLAIM_STEP, giveBackRef, markersOf, refIsIn, tried } from './claim-io.ts';
+import { CLAIM_STEP, giveBackRef, markersOf, tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
-import type {
-  Skip,
-  StateError,
-  TrackerComment,
-  TrackerError,
-  WorkState,
-} from '@better-effect/zf-model';
+import type { Skip, StateError, TrackerError, WorkState } from '@better-effect/zf-model';
 import { withReadBack, leaseUntilOf, skipOf, RUN_FILES } from '@better-effect/zf-model';
 import {
   claimLine,
@@ -34,6 +28,8 @@ export type { ClaimPorts } from './claim-io.ts';
 import { abandoned, begin, createClaimRef, readFresh, rejected } from './claim-start.ts';
 import type { Fresh, Started, Verdict } from './claim-start.ts';
 import { newestClaimOf, pausedVerdictOf, verdictOf } from './claim-verdict.ts';
+import { ownMarkerIsUntrusted, readAfterPost, readBack } from './claim-after.ts';
+import { mainHeadOf } from './main-head.ts';
 import type { ClaimInput, ClaimResult } from './claim-io.ts';
 
 export type { ClaimInput, ClaimResult } from './claim-io.ts';
@@ -102,53 +98,12 @@ export function recordClaimPost(
                 ...slot,
                 phase: 'claimed',
                 runsDone: slot.runsDone + 1,
-                run: { ...slot.run, claimCommentId: id },
+                run: { ...slot.run, claimCommentId: id, cause: null },
               }
             : slot,
         ),
       })),
     );
-  });
-}
-
-function commentsAfterPost(ports: ClaimPorts, issue: number): Op<readonly TrackerComment[]> {
-  return op('claim-comments-after-post')(async (ctx) => {
-    const read = await ctx.use(tried(ports, () => ports.tracker.comments(issue)));
-    return read.ok ? read.value : [];
-  });
-}
-
-function isOvertaken(
-  comments: readonly TrackerComment[],
-  own: { readonly runId: string; readonly id: number },
-): boolean {
-  if (!comments.some((comment) => comment.id === own.id)) return false;
-  const newest = newestOf(markersOf(comments));
-  return newest?.kind !== 'claim' || newest.run !== own.runId;
-}
-
-function readBack(
-  ports: ClaimPorts,
-  input: ClaimInput,
-  started: Started,
-  sha: string | undefined,
-): Op<'claimed' | 'lost'> {
-  return op('claim-read-back')(async (ctx) => {
-    const refs = await ctx.use(tried(ports, () => ports.tracker.claimRefs()));
-    if (!refs.ok || refIsIn(refs.value, started.ref) || sha === undefined) return 'claimed';
-    const owns = async (): Promise<boolean | undefined> => {
-      const read = await ctx.use(tried(ports, () => ports.tracker.comments(input.issue)));
-      if (!read.ok) return undefined;
-      const newest = newestOf(markersOf(read.value));
-      return newest?.kind === 'claim' && newest.run === started.runId;
-    };
-    const first = await owns();
-    if (first !== true) return first === false ? 'lost' : 'claimed';
-    const again = await ctx.use(
-      tried(ports, () => ports.tracker.createRef(started.ref, sha), false),
-    );
-    if (!again.ok || again.value === 'created') return 'claimed';
-    return (await owns()) === false ? 'lost' : 'claimed';
   });
 }
 
@@ -193,12 +148,11 @@ function finishClaim(
         abandoned(ports, input, started, skipOf('unknown', 'the claim marker was refused')),
       );
     await ctx.use(recordClaimPost(ports.state, input.slot, posted.id));
-    const assigned = await ctx.use(tried(ports, () => ports.tracker.assign(input.issue)));
-    if (!assigned.ok) {
+    const after = await ctx.use(readAfterPost(ports, input.issue));
+    if (!after.assigned) {
       ports.log.event({ slot: input.slot, runId: started.runId, event: 'assign-failed' });
     }
-    const listed = await ctx.use(commentsAfterPost(ports, input.issue));
-    if (listed.some((comment) => comment.id === posted.id && !comment.trusted)) {
+    if (ownMarkerIsUntrusted(after.comments, posted.id)) {
       ports.log.event({
         slot: input.slot,
         runId: started.runId,
@@ -211,8 +165,14 @@ function finishClaim(
       );
       return back.kind === 'rejected' ? { kind: 'own-untrusted', why: UNTRUSTED_WHY } : back;
     }
-    const overtaken = isOvertaken(listed, { runId: started.runId, id: posted.id });
-    if (overtaken || (await ctx.use(readBack(ports, input, started, sha))) === 'lost') {
+    const read = await ctx.use(
+      readBack(ports, input, started, {
+        ...after,
+        sha,
+        commentId: posted.id,
+      }),
+    );
+    if (read === 'lost') {
       return {
         kind: 'lost',
         runId: started.runId,
@@ -263,8 +223,7 @@ function isFresh(found: Fresh | ClaimResult): found is Fresh {
 export function claimItem(ports: ClaimPorts, input: ClaimInput): Op<ClaimResult, StateError> {
   return op<{ errors: StateError }>('claim-item')(async (ctx) => {
     const started = await ctx.use(begin(ports, input));
-    const head = await ctx.use(settle(ports.git.remoteHead('main')));
-    const sha = head.kind === 'ok' ? head.value : undefined;
+    const sha = await ctx.use(mainHeadOf(ports));
     if (sha === undefined) {
       return ctx.use(rejected(ports, input, started, skipOf('unknown', 'no sha of main')));
     }
@@ -321,20 +280,10 @@ export function continuePaused(
       checked(ports, input, started, (fresh) => pausedVerdictOf(ports, { ...input, old }, fresh)),
     );
     if (!isFresh(found)) return found;
-    const sha = await ctx.use(settle(ports.git.remoteHead('main')));
+    const sha = await ctx.use(mainHeadOf(ports));
     const progress = { step: old.step ?? CLAIM_STEP, head: old.head };
     const continues = { runId: old.run ?? 'none', step: progress.step, head: old.head ?? 'none' };
-    return ctx.use(
-      finishClaim(
-        ports,
-        input,
-        started,
-        found,
-        progress,
-        continues,
-        sha.kind === 'ok' ? sha.value : undefined,
-      ),
-    );
+    return ctx.use(finishClaim(ports, input, started, found, progress, continues, sha));
   });
 }
 
