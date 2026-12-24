@@ -11,7 +11,7 @@ function sectionOf(source: Record<string, unknown>, problems: string[]): GhBudge
     if (found === undefined) problems.push(`${KEY}.${key}`);
     return found ?? DEFAULT_GH_BUDGET[key];
   };
-  return { cacheEntries: whole('cacheEntries', 0) };
+  return { cacheEntries: whole('cacheEntries', 0), reservePercent: whole('reservePercent', 0) };
 }
 
 export function ghBudgetIn(

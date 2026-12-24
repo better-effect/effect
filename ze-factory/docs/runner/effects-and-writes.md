@@ -77,6 +77,14 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A write to an issue or a pull drops the kept entries of that number. A write is never kept. A failed read drops its entry.
 - A rate limit answer with `X-RateLimit-Remaining: 0` names the reset itself, so the pause needs no read of `rate_limit`.
 
+## Tracker budget: pacing
+
+- The adapter reads `X-RateLimit-Limit`, `-Remaining` and `-Reset` of each REST answer with a head (`ze-factory/adapters/tracker-github/src/gh-pace.ts`). The port gives this as `budget()`: the limit, the remaining calls, the reset time and `low`.
+- The budget is low when the remaining calls are under `ghBudget.reservePercent` of the limit, or when the spend per minute since the first answer of this window (at least one minute) would use up the calls above the reserve before the reset. When the reset time passes, the budget is not low.
+- A call has a priority, `must` or `may`. The port gives a `may` view of its methods, and `mayOf(port)` in `ze-factory/contracts/ports/src/tracker.ts` picks it (a port with no view, such as a fake, gives itself). While the budget is low, a `may` call to REST fails at once with the class `rate-limited` and `refused: 'budget-low'`, and no gh runs. A `may` call to GraphQL and every `must` call still go.
+- The `may` callers are low-value polls that already live with a failed read: the start beat edit (`domain/jobs/src/start-beat.ts`), the list of the open sweep log (`domain/jobs/src/sweep-follow.ts`), the reads and the label copy of the stage rebuild (`domain/claims/src/stage-rebuild.ts`), the team stop read (`domain/director/src/stop.ts`) and the three checks of the intake before its write (`domain/jobs/src/intake-take.ts`). The ownership gate, the claim release, the label swap, the push comments and the read-back of the intake stay `must`.
+- The loop logs `gh-budget-low` once per window of the limit and `gh-budget-ok` once when the budget is no longer low (`domain/director/src/gh-note.ts`).
+
 ## Outage breaker: a sample of a beat
 
 - During the cooldown, a run wants to beat with a REST edit. It sends no request. It beats with the GraphQL form, because that scope is closed. A pick run in another worktree sends no request either.

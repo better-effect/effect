@@ -8,6 +8,8 @@ import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { classOf, retryAfterMsOf, statusOf } from './tracker-decode.ts';
 import { BODY_FILE } from './gh-tools.ts';
 import { newPause, resetWait } from './rate-pause.ts';
+import type { RatePause } from './rate-pause.ts';
+import type { GhPace } from './gh-pace.ts';
 import type { GhRun, GhRunOptions } from './gh-tools.ts';
 import { prepare, settleAnswer, writtenItem } from './gh-conditional.ts';
 import type { Prepared, Settled } from './gh-conditional.ts';
@@ -19,6 +21,8 @@ export const MESSAGE_LIMIT = 300;
 const LINE_LIMIT = 200;
 const SEPARATOR = ': ';
 const PAUSED_TEXT = 'paused until the rate limit resets';
+const BUDGET_LOW_TEXT =
+  'budget-low: a low-value read waits while the REST budget is below its reserve';
 
 export interface RunnerInput {
   readonly command: Command;
@@ -26,6 +30,7 @@ export interface RunnerInput {
   readonly exec: Exec;
   readonly timeout: number;
   readonly conditional?: { readonly entries: number };
+  readonly pace?: GhPace;
 }
 
 function failure(
@@ -168,6 +173,32 @@ function resetHint(rate: GhRate | undefined, now: number): number | undefined {
   return wait > 0 ? wait : undefined;
 }
 
+interface Gate {
+  readonly input: RunnerInput;
+  readonly pause: RatePause;
+  readonly args: readonly string[];
+  readonly options: GhRunOptions;
+}
+
+function blockedNow(gate: Gate, now: number): TrackerError | undefined {
+  const { input, args, options } = gate;
+  const [program = ''] = input.command;
+  const waiting = gate.pause.remaining(now);
+  if (waiting > 0) {
+    const found = { class: 'rate-limited', status: undefined, retryAfterMs: waiting } as const;
+    return failure(program, args, PAUSED_TEXT, found, options.write);
+  }
+  if (input.pace?.refuses(options.priority ?? 'must', args, now) !== true) return undefined;
+  const found = { class: 'rate-limited', status: undefined } as const;
+  const { message } = failure(program, args, BUDGET_LOW_TEXT, found, options.write);
+  return new TrackerError({ ...found, message, write: options.write, refused: 'budget-low' });
+}
+
+function observed(pace: GhPace | undefined, answer: Settled | Outcome, now: number): void {
+  const rate = answer.kind === 'hit' || answer.kind === 'answer' ? answer.rate : undefined;
+  if (rate !== undefined) pace?.observe(rate, now);
+}
+
 export function runnerOf(input: RunnerInput): GhRun {
   const [program = ''] = input.command;
   const pause = newPause();
@@ -175,12 +206,10 @@ export function runnerOf(input: RunnerInput): GhRun {
   const memory = entries === undefined ? undefined : etagMemory(entries);
   return (args, options) =>
     op<{ errors: TrackerError }>('tracker-call')(async (ctx) => {
-      const waiting = pause.remaining(ctx.now());
-      if (waiting > 0) {
-        const found = { class: 'rate-limited', status: undefined, retryAfterMs: waiting } as const;
-        return ctx.fail(failure(program, args, PAUSED_TEXT, found, options.write));
-      }
+      const blocked = blockedNow({ input, pause, args, options }, ctx.now());
+      if (blocked !== undefined) return ctx.fail(blocked);
       const answer = await ctx.use(spawned(input, memory, args, options));
+      observed(input.pace, answer, ctx.now());
       if (answer.kind === 'hit') return answer.body;
       const { outcome, rate } = outcomeAndRate(answer, options.write, ctx.now());
       if (outcome.kind === 'done') return outcome.stdout;

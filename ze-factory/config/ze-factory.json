@@ -108,7 +108,7 @@
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
   "finishTail": { "detach": true },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
-  "ghBudget": { "cacheEntries": 1000 },
+  "ghBudget": { "cacheEntries": 1000, "reservePercent": 15 },
   "trustedLogins": [],
   "preflight": [
     "node",

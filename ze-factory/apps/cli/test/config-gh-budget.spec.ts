@@ -25,7 +25,7 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
   });
 
   it('[AD-CGB-02] a full block is kept with no ceiling, and a part block gets the defaults (valid)', () => {
-    const full = { cacheEntries: 90_000_000 };
+    const full = { cacheEntries: 90_000_000, reservePercent: 400 };
     expect(budgetOf({ ghBudget: full })).toStrictEqual(full);
     expect(budgetOf({ ghBudget: { cacheEntries: 0 } })).toStrictEqual({
       ...DEFAULT_GH_BUDGET,
@@ -39,10 +39,15 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
       [{ cacheEntries: -1 }, 'ghBudget.cacheEntries'],
       [{ cacheEntries: 1.5 }, 'ghBudget.cacheEntries'],
       [{ cacheEntries: '10' }, 'ghBudget.cacheEntries'],
+      [{ reservePercent: -1 }, 'ghBudget.reservePercent'],
+      [{ reservePercent: 7.5 }, 'ghBudget.reservePercent'],
     ];
     for (const [block, name] of bad) {
       expect(messageOf({ ghBudget: block })).toBe(`the config file has no valid ${name}`);
     }
+    expect(messageOf({ ghBudget: { cacheEntries: -1, reservePercent: -1 } })).toBe(
+      'the config file has no valid ghBudget.cacheEntries, ghBudget.reservePercent',
+    );
   });
 
   it('[AD-CGB-04] a block that is no object names ghBudget (exceptional)', () => {
@@ -56,6 +61,7 @@ describe('config key ghBudget: unit tests generated from this BDD description: G
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.ghBudget : undefined).toStrictEqual({
       cacheEntries: 1000,
+      reservePercent: 15,
     });
   });
 });

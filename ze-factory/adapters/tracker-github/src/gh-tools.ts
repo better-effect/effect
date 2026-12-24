@@ -4,6 +4,7 @@ import { parseJson } from '@better-effect/tools-io';
 import type { AuthorTrust } from '@better-effect/tools-pick';
 import { TrackerError } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
+import type { CallPriority } from '@better-effect/zf-ports';
 import { toComment } from './author-decode.ts';
 import { decodeAll, linesOf, unreadable } from './tracker-decode.ts';
 
@@ -13,6 +14,7 @@ export interface GhRunOptions {
   readonly write: boolean;
   readonly body?: string;
   readonly pageRows?: number;
+  readonly priority?: CallPriority;
 }
 export type GhRun = (args: readonly string[], options: GhRunOptions) => Op<string, TrackerError>;
 

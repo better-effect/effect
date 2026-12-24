@@ -1,5 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { mayOf } from '@better-effect/zf-ports';
 import { tried } from '@better-effect/zf-model';
 import { startComment } from '@better-effect/zf-process-rules';
 import type { SlotLine, StartLineFields } from '@better-effect/zf-process-rules';
@@ -38,7 +39,7 @@ export function beatStartLine(deps: SweepDeps, input: StartBeatInput): Op<StartB
     if (input.fields === undefined) return { kind: 'skipped', why: 'no-start-fields' };
     if (input.gone) return { kind: 'skipped', why: 'comment-gone' };
     const body = startComment({ ...input.fields, beat: isoStamp(input.now) }, input.lines);
-    const edited = await ctx.use(tried(deps.tracker.editComment(id, body)));
+    const edited = await ctx.use(tried(mayOf(deps.tracker).editComment(id, body)));
     if (edited.ok) {
       deps.log.event({
         event: START_BEAT_EVENT,
