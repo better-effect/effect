@@ -9,6 +9,7 @@ import { cutJSONList, LIST_NOTE, shortened } from './input-cut.ts';
 import { askedOf, input, json } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext } from './request-kinds.ts';
 import { checkStateOf } from './snapshot.ts';
+import { sharedOf } from '@better-effect/zf-ports';
 
 export type IssueRequest = Extract<InputRequest, { number: number }>;
 export type PullRequestRef = IssueRequest;
@@ -38,7 +39,7 @@ export function asked(
 }
 
 export function gatherIssue(
-  context: RequestContext,
+  context: Pick<RequestContext, 'tracker'>,
   request: IssueRequest,
   names: readonly string[],
 ): Op<Gathered> {
@@ -47,8 +48,8 @@ export function gatherIssue(
   return op('gather-issue')(async (ctx) => {
     const { issue, comments } = await ctx.use(
       all({
-        issue: readOf(context.tracker.issue(request.number)),
-        comments: readOf(context.tracker.comments(request.number)),
+        issue: readOf(sharedOf(context.tracker).issue(request.number)),
+        comments: readOf(sharedOf(context.tracker).comments(request.number)),
       }),
     );
     if (!issue.ok) return asked(request, [first], issue);
@@ -76,7 +77,7 @@ export function gatherIssue(
 }
 
 export function gatherPull(
-  context: RequestContext,
+  context: Pick<RequestContext, 'tracker'>,
   request: PullRequestRef,
   names: readonly string[],
 ): Op<Gathered> {
@@ -85,8 +86,8 @@ export function gatherPull(
   return op('gather-pr')(async (ctx) => {
     const { pull, comments } = await ctx.use(
       all({
-        pull: readOf(context.tracker.pull(request.number)),
-        comments: readOf(context.tracker.pullComments(request.number)),
+        pull: readOf(sharedOf(context.tracker).pull(request.number)),
+        comments: readOf(sharedOf(context.tracker).pullComments(request.number)),
       }),
     );
     if (!pull.ok) return asked(request, names, pull);

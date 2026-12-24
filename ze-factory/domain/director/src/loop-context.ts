@@ -1,4 +1,5 @@
 import { panic } from '@better-effect/kernel';
+import type { TrackerShare } from './tracker-share.ts';
 import type { Clock, Op, Task } from '@better-effect/kernel';
 import { createCandidateMemory } from '@better-effect/zf-claims';
 import type { BoardSource, CandidateMemory, BeatEnd, BeatHandle } from '@better-effect/zf-claims';
@@ -213,6 +214,7 @@ export interface LoopContext {
   readonly plan: StartPlan;
   readonly core: SessionHost;
   readonly tracker: TrackerPort;
+  readonly share?: TrackerShare;
   readonly git: GitPort;
   readonly cell: StateCell;
   readonly knowledge: Knowledge;
