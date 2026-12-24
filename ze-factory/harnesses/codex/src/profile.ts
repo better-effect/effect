@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import type {
   HarnessHost,
   HarnessProfile,
@@ -15,6 +16,8 @@ import {
   rewriteProblem,
   rewriteToml,
   step,
+  stillThere,
+  tomlAt,
   readMarked,
   tomlText,
   withoutExtras,
@@ -35,7 +38,10 @@ const OWN_SKILLS =
 const SKILLS_OWNED: OwnedKeys = Object.freeze([
   Object.freeze({
     path: Object.freeze(['skills', 'config']),
-    entryKeys: Object.freeze(['path', 'enabled']),
+    entry: Object.freeze({
+      texts: Object.freeze(['path']),
+      fixed: Object.freeze({ enabled: false }),
+    }),
   }),
 ]);
 const OWNED: OwnedKeys = Object.freeze([...OTEL_OWNED, ...SKILLS_OWNED]);
@@ -43,15 +49,20 @@ const PROBE_SKILL = '/probe/SKILL.md';
 
 type ProfileHost = Pick<HarnessHost, 'exec' | 'userHome' | 'env'>;
 
-function configText(current: string, extras: string): string {
-  return joinedParts([withoutExtras(withoutOtel(current), SKILLS_OWNED), extras, CODEX_BLOCK]);
-}
-
 export function profileConfigText(current: string, files: readonly string[]): string {
   const tables = files.map(
     (file) => `[[skills.config]]\npath = ${tomlText(file)}\nenabled = false`,
   );
-  return configText(current, extrasBlock(tables));
+  const rest = withoutExtras(withoutOtel(current), SKILLS_OWNED);
+  return joinedParts([rest, extrasBlock(tables), CODEX_BLOCK]);
+}
+
+function skillsOff(text: string): readonly string[] {
+  const entries = tomlAt(extrasOf(text, SKILLS_OWNED), ['skills', 'config']);
+  const paths = isArray(entries)
+    ? entries.filter(isRecord).map((entry) => propertyOf(entry, 'path', isString))
+    : [];
+  return paths.filter(isString);
 }
 
 function prepare(
@@ -64,18 +75,14 @@ function prepare(
     const before = await ctx.use(step(readMarked(system, file)));
     const probe = profileConfigText(before, [PROBE_SKILL]);
     if (rewriteProblem({ before, after: probe, owned: OWNED }) !== undefined) return OWN_SKILLS;
-    const open = { file, before, after: profileConfigText(before, []), owned: OWNED };
-    if (!(await ctx.use(rewriteToml(system, open)))) return OWN_SKILLS;
     const words = codexPromptWords(codexBareWords(), []);
     const read = await ctx.use(codexSkillsRead(host, words, input.cwd, Number.POSITIVE_INFINITY));
-    const after = await ctx.use(step(readMarked(system, file)));
-    const next = read.ok
-      ? profileConfigText(after, read.skills.items)
-      : configText(after, extrasOf(before, SKILLS_OWNED));
-    const rewrite = { file, before: after, after: next, owned: OWNED };
-    if (!(await ctx.use(rewriteToml(system, rewrite)))) return OWN_SKILLS;
     if (!read.ok) return `the skills of ~/.agents/skills are not listed: ${read.why}`;
-    return notIsolated(read.skills.dropped);
+    const current = await ctx.use(step(readMarked(system, file)));
+    const off = new Set([...stillThere(system, skillsOff(current)), ...read.skills.items]);
+    const after = profileConfigText(current, [...off].toSorted());
+    const written = rewriteToml(system, { file, before: current, after, owned: OWNED });
+    return (await ctx.use(written)) ? notIsolated(read.skills.dropped) : OWN_SKILLS;
   });
 }
 

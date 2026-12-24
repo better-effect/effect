@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { ok, run, unreachable } from '@better-effect/kernel';
+import { err, ok, run, unreachable } from '@better-effect/kernel';
 import { inProfile } from '@better-effect/zf-harness-contract';
 import type { HarnessHost, HarnessPlugin } from '@better-effect/zf-harness-contract';
-import { EXTRAS_END, parseToml } from '@better-effect/zf-harness-contract/otel';
+import { EXTRAS_END, parseToml, SetupError } from '@better-effect/zf-harness-contract/otel';
 import { memorySessions, memorySetup } from '@better-effect/zf-harness-contract/testkit';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { GROK_BARE_ENV } from '../src/bare.ts';
@@ -63,7 +63,7 @@ async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, str
   return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
 }
 
-describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, leaves what belongs to the repo and names an item with no name as an isolation that is not complete (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), sessions are found in the profile and in the home of the person (GKP-07), and the kept test sees a removed or changed telemetry line (GKP-08), and a block with no closing marker leaves the file as it is (GKP-09), and a failed listing keeps the earlier list and a table that Grok put into the block (GKP-10), and a root key that Grok put into the telemetry block stays (GKP-11), an own dotted, inline or bracket definition of skills or plugins leaves the file as it is (GKP-12), a subtable that Grok put into the block stays (GKP-13), and each path is escaped (GKP-14), and a config that the director cannot rewrite without a loss stays as it is (GKP-15), while an indented key and each valid TOML shape in the telemetry block survive (GKP-16)', () => {
+describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, leaves what belongs to the repo and names an item with no name as an isolation that is not complete (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), sessions are found in the profile and in the home of the person (GKP-07), and the kept test sees a removed or changed telemetry line (GKP-08), and a block with no closing marker leaves the file as it is (GKP-09), and a failed listing keeps the earlier list and a table that Grok put into the block (GKP-10), and a root key that Grok put into the telemetry block stays (GKP-11), an own dotted, inline or bracket definition of skills or plugins leaves the file as it is (GKP-12), a subtable that Grok put into the block stays (GKP-13), and each path is escaped (GKP-14), and a config that the director cannot rewrite without a loss stays as it is (GKP-15), while an indented key and each valid TOML shape in the telemetry block survive (GKP-16), and the live config changes only in the one write after a good listing, which keeps the earlier list as far as its folders are there (GKP-17)', () => {
   it('[GKP-01] a start in the profile has the home variable and the pointer to the login, and no key (valid)', () => {
     const { plugin, calls } = rig();
     expect(plugin.session.startEnv('m')).toStrictEqual({
@@ -187,7 +187,7 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     const written = grokConfigText('', EXTRAS).replace(EXTRAS_END, `[mine]\na = 1\n${EXTRAS_END}`);
     const { problem, text } = await prepared(rig({ code: 1 }).plugin, { [CONFIG]: written });
     expect(problem).toBe('grok inspect gave no list of skills and plugins');
-    expect(text).toBe(grokConfigText('[mine]\na = 1', EXTRAS));
+    expect(text).toBe(written);
   });
 
   it('[GKP-11] a root key that Grok put into the telemetry block stays (exceptional)', () => {
@@ -274,5 +274,37 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
       expect(files.get(CONFIG)).not.toContain('telemetry');
       expect(lines.join('\n')).not.toContain('FAIL');
     }
+  });
+
+  it('[GKP-17] the config is written once after a good listing, and an earlier item stays off while its folder is there (valid, invalid, exceptional)', async () => {
+    const earlier = {
+      skillFolders: [ROOT, `${ROOT}/gone`, `${ROOT}/old`],
+      plugins: ['before'],
+    };
+    const first = grokConfigText('', earlier);
+    const seed = { [CONFIG]: first, [`${ROOT}/old/SKILL.md`]: '' };
+    const good = await prepared(rig({ stdout: REPORT }).plugin, seed);
+    expect(good.text).toBe(
+      grokConfigText('', {
+        skillFolders: [ROOT, `${ROOT}/a"b`, `${ROOT}/old`, `${ROOT}/pack/one`, `${ROOT}/tdd`],
+        plugins: ['a"b', 'before', 'mine'],
+      }),
+    );
+    const { profile } = rig({ stdout: REPORT }).plugin.session;
+    if (profile === undefined) return unreachable('grok has no profile');
+    const { setup, files } = memorySetup(seed, { env: { GROK_HOME: FOLDER } });
+    let reads = 0;
+    const system = {
+      ...setup.system,
+      readText: (file: string) => {
+        reads += 1;
+        return reads === 1
+          ? setup.system.readText(file)
+          : err(new SetupError({ message: 'denied', code: 1 }));
+      },
+    };
+    const lost = await run(profile.prepare({ setup: { ...setup, system }, cwd: '/main' }));
+    expect(lost.kind).toBe('failure');
+    expect(files.get(CONFIG)).toBe(first);
   });
 });

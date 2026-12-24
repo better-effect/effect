@@ -1,8 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
-import { ok, run, unreachable } from '@better-effect/kernel';
+import { err, ok, run, unreachable } from '@better-effect/kernel';
 import { inProfile } from '@better-effect/zf-harness-contract';
 import type { HarnessHost, HarnessPlugin } from '@better-effect/zf-harness-contract';
-import { EXTRAS_END, EXTRAS_START, parseToml } from '@better-effect/zf-harness-contract/otel';
+import {
+  EXTRAS_END,
+  EXTRAS_START,
+  parseToml,
+  SetupError,
+} from '@better-effect/zf-harness-contract/otel';
 import { memorySetup } from '@better-effect/zf-harness-contract/testkit';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { codexHarness } from '../src/codex.ts';
@@ -49,7 +54,7 @@ async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, str
   return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
 }
 
-describe('codex profile: unit tests generated from this BDD description: Given a Codex plugin inside and outside a profile home of the director, When it starts and when the director prepares the profile, Then a start in the profile names the profile home and has no listing step (CDP-01), a plugin outside a profile starts as before (CDP-02), the login pointer is a link to the auth file of the person and never to the profile itself (CDP-03), the login test runs with the profile home (CDP-04), the prepare step runs one listing, turns the skills off in config.toml and keeps what Codex wrote there (CDP-05), a second prepare gives the same text (CDP-06), a failed listing keeps the earlier config and names the reason (CDP-07), more than 200 skills are all turned off (CDP-08), a refused path is named as an isolation that is not complete (CDP-09), and the kept test sees a removed or changed telemetry line but not a table that Codex added (CDP-10), and a block with no closing marker leaves the file as it is (CDP-11), and a table that Codex wrote before the last marker or during a failed listing stays (CDP-12), only the entries of the director leave the block (CDP-13), and an own skills or otel definition that would clash leaves the file as it is (CDP-14), and a config that the director cannot rewrite without a loss stays as it is at the start, at the telemetry install and at its removal (CDP-15), while each valid TOML shape survives a rewrite (CDP-16)', () => {
+describe('codex profile: unit tests generated from this BDD description: Given a Codex plugin inside and outside a profile home of the director, When it starts and when the director prepares the profile, Then a start in the profile names the profile home and has no listing step (CDP-01), a plugin outside a profile starts as before (CDP-02), the login pointer is a link to the auth file of the person and never to the profile itself (CDP-03), the login test runs with the profile home (CDP-04), the prepare step runs one listing, turns the skills off in config.toml and keeps what Codex wrote there (CDP-05), a second prepare gives the same text (CDP-06), a failed listing keeps the earlier config and names the reason (CDP-07), more than 200 skills are all turned off (CDP-08), a refused path is named as an isolation that is not complete (CDP-09), and the kept test sees a removed or changed telemetry line but not a table that Codex added (CDP-10), and a block with no closing marker leaves the file as it is (CDP-11), and a table that Codex wrote before the last marker or during a failed listing stays (CDP-12), only the entries of the director leave the block (CDP-13), and an own skills or otel definition that would clash leaves the file as it is (CDP-14), and a config that the director cannot rewrite without a loss stays as it is at the start, at the telemetry install and at its removal (CDP-15), while each valid TOML shape survives a rewrite (CDP-16), an entry that a person turned on in the block stays (CDP-17), and the live config changes only in the one write after a good listing, which keeps the earlier list as far as its files are there (CDP-18)', () => {
   it('[CDP-01] a start in the profile has the home variable, the static words and no listing step (valid)', () => {
     const { plugin, calls } = rig();
     expect(plugin.session.startEnv('m')).toStrictEqual({ CODEX_HOME: FOLDER });
@@ -273,5 +278,38 @@ describe('codex profile: unit tests generated from this BDD description: Given a
       expect(marked.files.get(CONFIG)).toBe(own.join(end));
       expect(marked.setup.report.failed).toBe(true);
     }
+  });
+
+  it('[CDP-17] an entry that a person turned on in the block stays in the file (exceptional)', async () => {
+    const mine = '[[skills.config]]\npath = "/repo/SKILL.md"\nenabled = true';
+    const written = profileConfigText('', [SKILL]).replace(EXTRAS_END, `${mine}\n${EXTRAS_END}`);
+    const stdout = promptOf(['tdd/SKILL.md']);
+    const { problem, text } = await prepared(rig({ stdout }).plugin, { [CONFIG]: written });
+    expect(problem).toBeUndefined();
+    expect(text).toBe(profileConfigText(mine, [SKILL]));
+  });
+
+  it('[CDP-18] the config is written once after a good listing, and an earlier item stays off while its file is there (valid, invalid, exceptional)', async () => {
+    const first = profileConfigText('', [`${HOME}/.agents/skills/gone/SKILL.md`, SKILL]);
+    const added = `${HOME}/.agents/skills/two/SKILL.md`;
+    const seed = { [CONFIG]: first, [SKILL]: '' };
+    const good = await prepared(rig({ stdout: promptOf(['two/SKILL.md']) }).plugin, seed);
+    expect(good.text).toBe(profileConfigText('', [SKILL, added]));
+    const { profile } = rig({ stdout: promptOf(['two/SKILL.md']) }).plugin.session;
+    if (profile === undefined) return unreachable('codex has no profile');
+    const { setup, files } = memorySetup(seed, { env: { CODEX_HOME: FOLDER } });
+    let reads = 0;
+    const system = {
+      ...setup.system,
+      readText: (file: string) => {
+        reads += 1;
+        return reads === 1
+          ? setup.system.readText(file)
+          : err(new SetupError({ message: 'denied', code: 1 }));
+      },
+    };
+    const lost = await run(profile.prepare({ setup: { ...setup, system }, cwd: '/main' }));
+    expect(lost.kind).toBe('failure');
+    expect(files.get(CONFIG)).toBe(first);
   });
 });

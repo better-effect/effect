@@ -7,6 +7,27 @@ import type { HarnessTelemetry, SessionFiles } from '@better-effect/zf-harness-c
 import type { WorkerReportError } from '../errors.ts';
 import { failureOf } from '../failure-of.ts';
 
+const FILES: SessionFiles = Object.freeze({
+  exists: existsSync,
+  list: (folder: string) => readdirSync(folder),
+  head: (file: string) => {
+    const descriptor = openSync(file, 'r');
+    try {
+      const buffer = Buffer.alloc(HEAD_SIZE);
+      return buffer.toString('utf8', 0, readSync(descriptor, buffer, 0, HEAD_SIZE, 0));
+    } finally {
+      closeSync(descriptor);
+    }
+  },
+  queryDirectory: (database: string, sql: string) => {
+    const found = execFileSync('sqlite3', ['-readonly', database, sql], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return found === '' ? undefined : found;
+  },
+});
+
 export function sessionDirectory(
   entries: readonly HarnessTelemetry[],
   home: string,
@@ -16,31 +37,11 @@ export function sessionDirectory(
   profileHome?: string,
 ): SyncResult<string | undefined, WorkerReportError> {
   const entry = entries.find((each) => each.harness === harness);
-  return airlockSync((): string | undefined => {
-    const files: SessionFiles = {
-      exists: existsSync,
-      list: (folder) => readdirSync(folder),
-      head: (file) => {
-        const descriptor = openSync(file, 'r');
-        try {
-          const buffer = Buffer.alloc(HEAD_SIZE);
-          return buffer.toString('utf8', 0, readSync(descriptor, buffer, 0, HEAD_SIZE, 0));
-        } finally {
-          closeSync(descriptor);
-        }
-      },
-      queryDirectory: (database, sql) => {
-        const found = execFileSync('sqlite3', ['-readonly', database, sql], {
-          encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'ignore'],
-        }).trim();
-        return found === '' ? undefined : found;
-      },
-    };
-    const inProfile =
-      profileHome !== undefined && files.exists(profileHome)
-        ? entry?.sessionDirectory(files, home, session, now, profileHome)
-        : undefined;
-    return inProfile ?? entry?.sessionDirectory(files, home, session, now);
-  }, failureOf);
+  const lookup = (folder?: string): SyncResult<string | undefined, WorkerReportError> =>
+    airlockSync(() => entry?.sessionDirectory(FILES, home, session, now, folder), failureOf);
+  if (profileHome === undefined || !FILES.exists(profileHome)) return lookup();
+  const inProfile = lookup(profileHome);
+  if (inProfile.kind === 'ok' && inProfile.value !== undefined) return inProfile;
+  const inHome = lookup();
+  return inHome.kind === 'ok' && inHome.value === undefined ? inProfile : inHome;
 }

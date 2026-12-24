@@ -5,7 +5,7 @@ import type { SetupError } from './errors.ts';
 import { forgetCreated, markCreated, priorOf, wasCreated } from './setup-merges.ts';
 import type { Doc, Prior } from './setup-merges.ts';
 import { PRIVATE_FILE } from './target.ts';
-import type { Answer, FileState, OtelSetup, OtelTarget } from './target.ts';
+import type { Answer, FileState, OtelSetup, OtelTarget, SetupSystem } from './target.ts';
 
 const TRAILING_NEWLINES: Readonly<RegExp> = Object.freeze(/\n+$/);
 
@@ -13,6 +13,10 @@ export type DocChange = (doc: Doc, prior: Prior) => void;
 
 export function fileIs(found: Answer<FileState>, state: FileState): boolean {
   return found.kind === 'ok' && found.value === state;
+}
+
+export function stillThere(system: SetupSystem, targets: readonly string[]): readonly string[] {
+  return targets.filter((target) => !fileIs(system.fileState(target), 'missing'));
 }
 
 export function holds(found: Answer<boolean>): boolean {

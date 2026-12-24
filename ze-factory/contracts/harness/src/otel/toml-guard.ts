@@ -1,15 +1,19 @@
 import { isDeepStrictEqual } from 'node:util';
 import { err, ok, op, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import { parse, TomlError } from 'smol-toml';
 import { SetupError } from './errors.ts';
 import { step } from './setup-files.ts';
 import type { Answer, SetupSystem } from './target.ts';
 
+export interface OwnedEntry {
+  readonly texts: readonly string[];
+  readonly fixed: Readonly<Record<string, unknown>>;
+}
 export interface OwnedKey {
   readonly path: readonly string[];
-  readonly entryKeys?: readonly string[] | undefined;
+  readonly entry?: OwnedEntry | undefined;
 }
 export type OwnedKeys = readonly OwnedKey[];
 type TomlDocument = Readonly<Record<string, unknown>>;
@@ -29,29 +33,33 @@ export function parseToml(text: string): Answer<TomlDocument> {
   return err(new SetupError({ message: `it is no valid TOML${where}`, code: 1 }));
 }
 
-function isOwnEntry(entry: unknown, entryKeys: readonly string[]): boolean {
-  if (!isRecord(entry)) return false;
-  const names = Object.keys(entry);
-  return names.length === entryKeys.length && names.every((name) => entryKeys.includes(name));
+function isOwnEntry(found: unknown, { texts, fixed }: OwnedEntry): boolean {
+  if (!isRecord(found)) return false;
+  const count = texts.length + Object.keys(fixed).length;
+  return (
+    Object.keys(found).length === count &&
+    texts.every((name) => isString(found[name])) &&
+    Object.entries(fixed).every(([name, value]) => found[name] === value)
+  );
 }
 
-function leftOf(value: unknown, { path: rest, entryKeys }: OwnedKey): unknown {
+function leftOf(value: unknown, { path: rest, entry }: OwnedKey): unknown {
   if (rest.length > 0) {
     if (!isRecord(value)) return value;
-    const table = withoutKey(value, { path: rest, entryKeys });
+    const table = withoutKey(value, { path: rest, entry });
     const emptied = Object.keys(table).length === 0 && Object.keys(value).length > 0;
     return emptied ? undefined : table;
   }
-  if (entryKeys === undefined) return undefined;
+  if (entry === undefined) return undefined;
   if (!isArray(value)) return value;
-  const entries = value.filter((entry) => !isOwnEntry(entry, entryKeys));
+  const entries = value.filter((found) => !isOwnEntry(found, entry));
   return entries.length === 0 && value.length > 0 ? undefined : entries;
 }
 
-function withoutKey(table: TomlDocument, { path: [key, ...rest], entryKeys }: OwnedKey) {
+function withoutKey(table: TomlDocument, { path: [key, ...rest], entry }: OwnedKey) {
   const kept = Object.entries(table).flatMap(([name, value]): readonly [string, unknown][] => {
     if (name !== key) return [[name, value]];
-    const left = leftOf(value, { path: rest, entryKeys });
+    const left = leftOf(value, { path: rest, entry });
     return left === undefined ? [] : [[name, left]];
   });
   return Object.fromEntries(kept);
@@ -78,6 +86,13 @@ function contains(value: unknown, wanted: unknown): boolean {
 export function holdsToml(text: string, wanted: string): boolean {
   const [found, asked] = [parseToml(text), parseToml(wanted)];
   return found.kind === 'ok' && asked.kind === 'ok' && contains(found.value, asked.value);
+}
+
+export function tomlAt(text: string, path: readonly string[]): unknown {
+  const parsed = parseToml(text);
+  let found: unknown = parsed.kind === 'ok' ? parsed.value : undefined;
+  for (const key of path) found = isRecord(found) ? found[key] : undefined;
+  return found;
 }
 
 export function rewriteProblem({

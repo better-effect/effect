@@ -17,6 +17,8 @@ import {
   rewriteProblem,
   rewriteToml,
   step,
+  stillThere,
+  tomlAt,
   readMarked,
   tomlText,
   withoutExtras,
@@ -31,9 +33,11 @@ export const GROK_PROFILE_NOTICE =
   'Grok starts in a profile home that the director owns. Nothing of your ~/.grok loads except the login, which the profile points at. Grok reads ~/.agents/skills and the plugins that ~/.claude/settings.json enables in every home, so the start of the director lists them once and turns each one off in the profile. One that you add later loads until the next start of the director. It still loads the permission rules of the ~/.claude settings files, and the skills and the config of the repo.';
 const OWN_TABLE =
   'config.toml of the profile is left as it is: it is no valid TOML, or its own settings clash with the list of the director (for example its own skills or plugins settings)';
+const SKILLS_KEY: readonly string[] = Object.freeze(['skills', 'ignore']);
+const PLUGINS_KEY: readonly string[] = Object.freeze(['plugins', 'disabled']);
 const OWNED: OwnedKeys = Object.freeze([
-  Object.freeze({ path: Object.freeze(['skills', 'ignore']) }),
-  Object.freeze({ path: Object.freeze(['plugins', 'disabled']) }),
+  Object.freeze({ path: SKILLS_KEY }),
+  Object.freeze({ path: PLUGINS_KEY }),
 ]);
 
 export interface GrokExtras {
@@ -101,6 +105,15 @@ function listedExtras(host: ProfileHost): Op<GrokListed | undefined> {
   });
 }
 
+function textsAt(text: string, key: readonly string[]): readonly string[] {
+  const found = tomlAt(text, key);
+  return isArray(found) ? found.filter(isString) : [];
+}
+
+function merged(earlier: readonly string[], listed: readonly string[]): readonly string[] {
+  return [...new Set([...earlier, ...listed])].toSorted();
+}
+
 function prepare(
   host: ProfileHost,
   input: ProfilePrepareInput,
@@ -112,20 +125,17 @@ function prepare(
     const rest = withoutExtras(before, OWNED);
     const probe = grokConfigText(rest, { skillFolders: [], plugins: [] });
     if (rewriteProblem({ before, after: probe, owned: OWNED }) !== undefined) return OWN_TABLE;
-    const open = { file, before, after: joinedParts([rest]), owned: OWNED };
-    if (!(await ctx.use(rewriteToml(system, open)))) return OWN_TABLE;
-    const extras = await ctx.use(listedExtras(host));
-    const after = await ctx.use(step(readMarked(system, file)));
-    const kept = withoutExtras(after, OWNED);
-    const next =
-      extras === undefined
-        ? joinedParts([kept, extrasOf(before, OWNED)])
-        : grokConfigText(kept, extras);
-    const rewrite = { file, before: after, after: next, owned: OWNED };
-    if (!(await ctx.use(rewriteToml(system, rewrite)))) return OWN_TABLE;
-    return extras === undefined
-      ? 'grok inspect gave no list of skills and plugins'
-      : notIsolated(extras.dropped);
+    const listed = await ctx.use(listedExtras(host));
+    if (listed === undefined) return 'grok inspect gave no list of skills and plugins';
+    const current = await ctx.use(step(readMarked(system, file)));
+    const off = extrasOf(current, OWNED);
+    const extras = {
+      skillFolders: merged(stillThere(system, textsAt(off, SKILLS_KEY)), listed.skillFolders),
+      plugins: merged(textsAt(off, PLUGINS_KEY), listed.plugins),
+    };
+    const after = grokConfigText(withoutExtras(current, OWNED), extras);
+    const written = rewriteToml(system, { file, before: current, after, owned: OWNED });
+    return (await ctx.use(written)) ? notIsolated(listed.dropped) : OWN_TABLE;
   });
 }
 

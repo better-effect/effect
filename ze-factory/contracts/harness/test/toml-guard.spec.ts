@@ -7,6 +7,8 @@ import {
   rewriteProblem,
   rewriteRefusal,
   rewriteToml,
+  stillThere,
+  tomlAt,
   tomlText,
 } from '../src/otel/index.ts';
 import type { OwnedKeys } from '../src/otel/index.ts';
@@ -15,7 +17,7 @@ import { memorySystem } from '../src/testkit/index.ts';
 const OWNED: OwnedKeys = [
   { path: ['otel'] },
   { path: ['skills', 'ignore'] },
-  { path: ['list', 'entries'], entryKeys: ['path', 'enabled'] },
+  { path: ['list', 'entries'], entry: { texts: ['path'], fixed: { enabled: false } } },
 ];
 const FILE = '/config.toml';
 const CLASH = 'clashes with a setting of the director';
@@ -25,7 +27,7 @@ function problem(before: string, after: string): string | undefined {
   return rewriteProblem({ before, after, owned: OWNED });
 }
 
-describe('toml guard: unit tests generated from this BDD description: Given the text of a harness config before and after a rewrite, When the guard compares them, Then an owned key may come, change and go (TGD-01), each spelling of the same value is equal (TGD-02), a lost, moved, changed or added own key is a problem (TGD-03), an old or new text that is no valid TOML is a problem that shows no text of the file (TGD-04), only whole entries of the director are owned in a list (TGD-05), a refused rewrite writes nothing (TGD-06), the test of the wanted keys reads values and not lines (TGD-07), and a text with hostile characters is escaped (TGD-08)', () => {
+describe('toml guard: unit tests generated from this BDD description: Given the text of a harness config before and after a rewrite, When the guard compares them, Then an owned key may come, change and go (TGD-01), each spelling of the same value is equal (TGD-02), a lost, moved, changed or added own key is a problem (TGD-03), an old or new text that is no valid TOML is a problem that shows no text of the file (TGD-04), only whole entries of the director are owned in a list (TGD-05), a refused rewrite writes nothing (TGD-06), the test of the wanted keys reads values and not lines (TGD-07), and a text with hostile characters is escaped (TGD-08), and a value is found by its key path and a listed item only while it is there (TGD-09)', () => {
   it('[TGD-01] an owned key may come, change and go, with the table that only it filled (valid)', () => {
     const own = 'a = 1\n[skills]\npaths = []\n';
     expect(problem(own, `${own}ignore = ["x"]\n[otel]\nb = 1\n`)).toBeUndefined();
@@ -64,7 +66,7 @@ describe('toml guard: unit tests generated from this BDD description: Given the 
     expect(parseToml('a = 1\na = 2').kind).toBe('failure');
   });
 
-  it('[TGD-05] an entry with an other key set belongs to the person (valid, invalid)', () => {
+  it('[TGD-05] an entry with an other key set or an other value belongs to the person (valid, invalid)', () => {
     const ours = '[[list.entries]]\npath = "/x"\nenabled = false\n';
     const mine = '[[list.entries]]\nname = "own"\n';
     expect(problem(`${ours}${mine}`, mine)).toBeUndefined();
@@ -72,6 +74,8 @@ describe('toml guard: unit tests generated from this BDD description: Given the 
     expect(problem(ours, '')).toBeUndefined();
     expect(problem(`${ours}${mine}`, ours)).toContain(LOST);
     expect(problem(`${ours}extra = 1`, '')).toContain(LOST);
+    expect(problem(ours.replace('false', 'true'), '')).toContain(LOST);
+    expect(problem(ours.replace('"/x"', '1'), '')).toContain(LOST);
     expect(problem('list.entries = [1]', '')).toContain(LOST);
     expect(isOwned(['', '# note', '[skills]', 'ignore = []'], OWNED)).toBe(true);
     expect(isOwned(['[skills]', 'paths = []'], OWNED)).toBe(false);
@@ -103,5 +107,13 @@ describe('toml guard: unit tests generated from this BDD description: Given the 
     expect(parseToml(`a = ${tomlText('a"b\\c\n\u007F')}`)).toMatchObject(
       ok({ a: 'a"b\\c\n\u007F' }),
     );
+  });
+
+  it('[TGD-09] a value is found by its key path, and only a missing item is dropped (valid, invalid)', () => {
+    expect(tomlAt('a."b c" = [1]', ['a', 'b c'])).toStrictEqual([1n]);
+    expect(tomlAt('a = 1', ['a', 'b'])).toBeUndefined();
+    expect(tomlAt('a = ', ['a'])).toBeUndefined();
+    const { system } = memorySystem({ '/x/one': '' });
+    expect(stillThere(system, ['/x', '/x/one', '/x/two'])).toStrictEqual(['/x', '/x/one']);
   });
 });

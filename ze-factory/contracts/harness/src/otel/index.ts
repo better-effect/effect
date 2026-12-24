@@ -34,9 +34,10 @@ export {
   rewriteProblem,
   rewriteRefusal,
   rewriteToml,
+  tomlAt,
   tomlText,
 } from './toml-guard.ts';
-export type { OwnedKey, OwnedKeys, TomlRewrite } from './toml-guard.ts';
+export type { OwnedEntry, OwnedKey, OwnedKeys, TomlRewrite } from './toml-guard.ts';
 export {
   fileIs,
   hasTool,
@@ -50,6 +51,7 @@ export {
   restoreText,
   sameText,
   step,
+  stillThere,
   trimmed,
   valueOf,
   writeIfChanged,
