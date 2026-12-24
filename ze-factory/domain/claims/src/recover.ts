@@ -1,7 +1,8 @@
 import { all } from '@better-effect/core';
-import { op, settle } from '@better-effect/kernel';
+import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { beatInputOf, beatOnce } from './beat.ts';
+import type { BeatInput } from './beat.ts';
 import { giveBackRef, markersOf, tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
 import { recordClaimPost } from './claim.ts';
@@ -52,6 +53,7 @@ export interface RecoverPorts extends PendingPorts {
 }
 
 export const RECOVER_FACTS_WIDTH = 6;
+export const RECOVER_WIDTH = 6;
 const CONTINUING: readonly string[] = Object.freeze(['free', 'claimed', 'ordered']);
 
 function ownClaim(markers: readonly ParsedMarker[], runID: string): ClaimMarker | undefined {
@@ -257,15 +259,18 @@ function applyDrop(
   });
 }
 
+export function beatInputFor(ports: RecoverPorts, slot: SlotRecord, run: RunRecord): BeatInput {
+  const claimed = recoveredClaimed(slot, run);
+  return beatInputOf({ ...ports, cell: ports.state }, claimed, () => undefined);
+}
+
 function lateBeat(
   ports: RecoverPorts,
   slot: SlotRecord,
   run: RunRecord,
 ): Op<'ok' | 'lost' | 'unknown'> {
   return op('recover-late-beat')(async (ctx) => {
-    const claimed = recoveredClaimed(slot, run);
-    const input = beatInputOf({ ...ports, cell: ports.state }, claimed, () => undefined);
-    const beat = await ctx.use(beatOnce(input));
+    const beat = await ctx.use(beatOnce(beatInputFor(ports, slot, run)));
     if (beat.kind === 'lost') return 'lost';
     return beat.kind === 'beaten' ? 'ok' : 'unknown';
   });
@@ -291,7 +296,7 @@ export function markFinishing(
   });
 }
 
-function afterContinue(ports: RecoverPorts, slot: SlotRecord): void {
+export function afterContinue(ports: RecoverPorts, slot: SlotRecord): void {
   const current = ports.state.get().slots.find((each) => each.slot === slot.slot);
   const kept = current?.run;
   if (current !== undefined && kept !== null && kept !== undefined) {
@@ -335,6 +340,7 @@ function carryOut(
   slot: SlotRecord,
   run: RunRecord,
   plan: RecoverPlan,
+  held: boolean,
 ): Op<RecoverAction, StateError> {
   return op<{ errors: StateError }>('recover-carry-out')(async (ctx) => {
     if (plan.action.kind === 'drop') {
@@ -344,8 +350,10 @@ function carryOut(
     if (plan.foundId !== undefined)
       await ctx.use(recordClaimPost(ports.state, slot.slot, plan.foundId));
     if (plan.record !== undefined) await ctx.use(markFinishing(ports, slot.slot, plan.record));
-    if (plan.lateBeat === true) return ctx.use(beatenAction(ports, slot, run, plan.action));
-    if (plan.action.kind === 'continue') afterContinue(ports, slot);
+    if (plan.lateBeat === true && !held) {
+      return ctx.use(beatenAction(ports, slot, run, plan.action));
+    }
+    if (plan.lateBeat === true || plan.action.kind === 'continue') afterContinue(ports, slot);
     return plan.action;
   });
 }
@@ -377,29 +385,59 @@ function factsOfAll(
   );
 }
 
+interface RecoverInput {
+  readonly now: number;
+  readonly held?: ReadonlySet<string>;
+}
+
+function recoverSlot(
+  ports: RecoverPorts,
+  slot: SlotRecord,
+  facts: RecoverFacts | undefined,
+  input: RecoverInput,
+): Op<RecoverAction | undefined, StateError> {
+  return op<{ errors: StateError }>('recover-slot')(async (ctx) => {
+    const { run } = slot;
+    if (run === null) {
+      if (slot.session.state !== 'used') return undefined;
+      await ctx.use(ports.clear(slot.slot));
+      return { kind: 'clear', slot: slot.slot };
+    }
+    if (facts === undefined) return undefined;
+    const startedAt = ports.clock.now();
+    const plan = recoverPlan(slot, run, { ...facts, now: input.now });
+    const held = input.held?.has(slot.slot) === true;
+    const action = await ctx.use(carryOut(ports, slot, run, plan, held));
+    ports.log.event({
+      slot: slot.slot,
+      runId: run.runId,
+      event: 'run-recovered',
+      detail: { kind: action.kind, phase: slot.phase, held, ms: ports.clock.now() - startedAt },
+    });
+    return action;
+  });
+}
+
 export function recoverAll(
   ports: RecoverPorts,
-  input: { readonly now: number },
+  input: RecoverInput,
 ): Op<readonly RecoverAction[], StateError> {
   return op<{ errors: StateError }>('recover-all')(async (ctx) => {
-    const actions: RecoverAction[] = [];
     const workers = ports.state.get().slots.filter((each) => each.role === 'worker');
     const running = workers.flatMap((slot) => (slot.run === null ? [] : [{ slot, run: slot.run }]));
     const gathered = await ctx.use(factsOfAll(ports, running));
-    for (const slot of workers) {
-      const run = slot.run;
-      if (run === null) {
-        if (slot.session.state === 'used') {
-          await ctx.use(ports.clear(slot.slot));
-          actions.push({ kind: 'clear', slot: slot.slot });
-        }
-        continue;
-      }
-      const at = running.findIndex((each) => each.slot.slot === slot.slot);
-      const facts = gathered[at];
-      if (facts === undefined) continue;
-      const plan = recoverPlan(slot, run, { ...facts, now: input.now });
-      actions.push(await ctx.use(carryOut(ports, slot, run, plan)));
+    const factsFor = new Map(running.map(({ slot }, at) => [slot.slot, gathered[at]]));
+    const ended = await ctx.use(
+      all(
+        workers.map((slot) => settle(recoverSlot(ports, slot, factsFor.get(slot.slot), input))),
+        { concurrency: RECOVER_WIDTH },
+      ),
+    );
+    const actions: RecoverAction[] = [];
+    for (const each of ended) {
+      if (each.kind === 'failure') return ctx.fail(each.error);
+      if (each.kind !== 'ok') return panic(causeOf(each));
+      if (each.value !== undefined) actions.push(each.value);
     }
     return actions;
   });

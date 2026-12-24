@@ -156,7 +156,11 @@ export interface Steps {
   sendOrder: (input: SendInput) => Op<SendOutcome, StateError>;
   sendFollowUp: (input: SendInput & { readonly followUp: FollowUp }) => Op<SendOutcome, StateError>;
   answerDialog: (input: { readonly slot: string }) => Op<DialogOutcome, StateError>;
-  recoverAll: (input: { readonly now: number }) => Op<readonly RecoverAction[], StateError>;
+  holdAll: () => Op<ReadonlySet<string>>;
+  recoverAll: (input: {
+    readonly now: number;
+    readonly held?: ReadonlySet<string>;
+  }) => Op<readonly RecoverAction[], StateError>;
   claimForFreeSlots: (input: {
     readonly now: number;
     readonly exclude: readonly string[];

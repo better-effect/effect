@@ -227,6 +227,12 @@ function verifiedStep(
     if (stored.kind !== 'ok') {
       input.log.event({ slot: input.slot, runId: input.runId, event: 'beat-state-not-written' });
     }
+    input.log.event({
+      slot: input.slot,
+      runId: input.runId,
+      event: 'claim-beaten',
+      detail: { leaseUntil },
+    });
     return { result: { kind: 'beaten', leaseUntil }, failed: undefined };
   });
 }
@@ -259,6 +265,14 @@ function stepOf(input: BeatInput): Op<Step> {
 
 export function beatOnce(input: BeatInput): Op<BeatResult> {
   return op('beat-once')(async (ctx) => (await ctx.use(stepOf(input))).result);
+}
+
+export function holdOnce(input: BeatInput): Op<BeatResult> {
+  return op('hold-once')(async (ctx) => {
+    const own = await ctx.use(readOwnership(heldOf(input.tracker), input));
+    if (own.kind === 'verified') return (await ctx.use(verifiedStep(input, own))).result;
+    return own.kind === 'lost' ? { kind: 'lost', why: own.why } : { kind: 'unknown', failures: 1 };
+  });
 }
 
 export function startBeat(input: BeatInput): BeatHandle {

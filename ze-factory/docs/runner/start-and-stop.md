@@ -132,6 +132,13 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - The hang check: an exec with `hang` reads `ps` twice, 5 minutes apart. The check reads the whole tree of the command: each member of its process group and each descendant by parent pid, in whatever group it runs. A tree in which no process is new and no process used time between the two reads is hung. A command that works in child processes of their own groups, as `pnpm nx` does, is not hung. The check only reads.
 - A command that reads the terminal (for example an ssh passphrase) fails at once. It has no terminal.
 
+## The start takes the runs back
+
+- After the lock, the read of the state and its first write, the start holds the claims of the state file (`holdAll` in `ze-factory/domain/claims/src/hold-all.ts`) before all other work. It beats 6 claims at a time, the claim with the earliest lease end first, and starts a beat loop for each held claim. It has 20 seconds. A claim that is lost gets no write and no key here; the recovery decides about it.
+- The recovery (`recoverAll`) then acts on 6 slots at a time. Each action touches only its own slot and its own item. It does not beat a held claim again. A fault of one slot does not hold the others back.
+- When `resume.json` belongs to the last start, the start is a resume (`ze-factory/domain/director/src/loop-hold.ts`): the pause of the tracker goes on, and the first housekeeping waits 5 minutes.
+- Events: `resume-started` (`downMs`, `pausedMs`), `claims-held` (`claims`, `held`, `cut`, `ms`), `run-recovered` for each run (`kind`, `phase`, `held`, `ms`) and `claim-beaten` for each beat that succeeded.
+
 ## The sweep log lines
 
 - START: the runner posts it in the sweep log issue after the first state write. The comment ids of the line go to the state file. A new start clears the ids of the earlier start before it posts, so a crash before the START line closes no wrong start.
@@ -266,6 +273,9 @@ The first column is the step of a run. A test id names the case that holds the r
 | stop      | `--once`                                                            | valid       | `stop-policy.ts`                                | one run for each slot                                                                                | AD-CLI-18                                   |
 | stop      | the exit code of a stop with live claims                            | valid       | `exitCodeOf`                                    | 0, each live claim named                                                                             | ADST-17                                     |
 | recover   | markers unread at start, or a late beat unknown                     | exceptional | `ensureBeat`                                    | the beat decides; a give-up ends the run as `ownership-unknown: <class>`                             | ADLP-28, ADLP-30                            |
+| recover   | claims in the state file at start                                   | valid       | `hold-all.ts`, `loop-hold.ts`                   | held 6 at a time before all other work, no second beat                                               | RSM-27, RSM-31                              |
+| recover   | a lost claim, or a tracker that hangs, during the hold              | exceptional | `hold-all.ts`                                   | no write for a lost claim; the hold ends after 20 s                                                  | RSM-28, RSM-29                              |
+| recover   | the start after a resume stop                                       | valid       | `loop-hold.ts`                                  | the tracker pause goes on, the housekeeping waits 5 minutes                                          | RSM-32, RSM-33                              |
 | recover   | GitHub fails at the START line                                      | exceptional | `loop.ts`, `start-retry.ts`                     | the runner goes on and posts the line again within 5 minutes                                         | ADLP-43                                     |
 | recover   | a crash between the first state write and the START line            | exceptional | `loop-start.ts`                                 | no crash END for a start that never posted                                                           | ADLP-14K, ADSW-29                           |
 | heavy     | the put-back of a moved live lane file                              | exceptional | `stale-take.ts`                                 | the live file goes back by a link, or a third taker holds it                                         | HLN-14, HLN-15                              |

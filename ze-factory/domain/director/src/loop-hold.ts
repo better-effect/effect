@@ -1,0 +1,34 @@
+import { op, settle } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { HOUSEKEEPING_EVERY_MS } from './housekeeping.ts';
+import type { LoopContext, LoopMemory } from './loop-context.ts';
+import { readResume } from './resume-file.ts';
+
+export const RESUME_HOUSEKEEPING_MS = 300_000;
+
+function takeResume(context: LoopContext, memory: LoopMemory): Op<void> {
+  return op('loop-take-resume')(async (task) => {
+    const { deps, tracker } = context;
+    const read = await task.use(settle(readResume(deps, memory.previousStart?.startId)));
+    const data = read.kind === 'ok' ? read.value : undefined;
+    if (data === undefined) return;
+    const now = deps.clock.now();
+    if (data.pausedUntil > now) tracker.pauseUntil?.(data.pausedUntil);
+    memory.housekeepingAt = now - HOUSEKEEPING_EVERY_MS + RESUME_HOUSEKEEPING_MS;
+    deps.log.event({
+      event: 'resume-started',
+      detail: {
+        downMs: now - data.at,
+        pausedMs: Math.max(0, data.pausedUntil - now),
+        queued: data.queue.length,
+      },
+    });
+  });
+}
+
+export function holdFirst(context: LoopContext, memory: LoopMemory): Op<ReadonlySet<string>> {
+  return op('loop-hold-first')(async (task) => {
+    await task.use(takeResume(context, memory));
+    return task.use(context.steps.holdAll());
+  });
+}

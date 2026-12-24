@@ -51,6 +51,7 @@ import { flushTracker } from '@better-effect/zf-ports';
 import { refreshHeld, shareTracker } from './tracker-share.ts';
 import { ensureSlotsRetrying } from './start-retry.ts';
 import { watchResume } from './loop-resume.ts';
+import { holdFirst } from './loop-hold.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
 import type { SlotReport } from '@better-effect/zf-sessions';
@@ -155,10 +156,11 @@ function announce(
   context: LoopContext,
   memory: LoopMemory,
   previous: DirectorState | undefined,
-  reports: readonly SlotReport[],
+  started: { readonly reports: readonly SlotReport[]; readonly held: ReadonlySet<string> },
 ): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-announce')(async (task) => {
     const { steps, deps } = context;
+    const { reports, held } = started;
     const now = deps.clock.now();
     const teamStop = await task.use(steps.readTeamStop({ now }));
     const liftHold = steps.mayLiftHold({ hold: context.cell.get().hold, teamStop });
@@ -176,7 +178,7 @@ function announce(
       });
     }
     await task.use(refreshHeld(context));
-    const actions = await task.use(steps.recoverAll({ now }));
+    const actions = await task.use(steps.recoverAll({ now, held }));
     for (const action of actions) {
       deps.log.event({ slot: action.slot, event: `recover-${action.kind}` });
     }
@@ -191,6 +193,7 @@ function setup(
 ): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-setup')(async (task) => {
     const { deps } = context;
+    const held = await task.use(holdFirst(context, memory));
     const found = await task.use(settle(context.core.instanceID()));
     memory.coreID = found.kind === 'ok' ? found.value : undefined;
     await task.use(context.cell.update((state) => ({ ...state, coreId: memory.coreID ?? null })));
@@ -203,7 +206,7 @@ function setup(
     if (!usable(report.reports)) {
       deps.log.warn(NO_SLOT_LINE);
     }
-    return task.use(announce(context, memory, previous, report.reports));
+    return task.use(announce(context, memory, previous, { reports: report.reports, held }));
   });
 }
 
@@ -255,6 +258,10 @@ function noteTickFailure(context: LoopContext, step: string, inRow: number): voi
   });
 }
 
+function endBeats(memory: LoopMemory): void {
+  for (const beat of memory.beats.values()) beat.stop();
+}
+
 function ticks(
   context: LoopContext,
   memory: LoopMemory,
@@ -284,7 +291,7 @@ function ticks(
       }
     }
     resume.close();
-    for (const beat of memory.beats.values()) beat.stop();
+    endBeats(memory);
     flushTracker(context.tracker);
     return end;
   });
@@ -302,7 +309,10 @@ export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, St
     memory.startedAt = deps.clock.now();
     const started = await task.use(begin(plan, deps, known.value, memory));
     const early = await task.use(setup(started.context, memory, started.previous));
-    if (early !== undefined) return early;
+    if (early !== undefined) {
+      endBeats(memory);
+      return early;
+    }
     const ended: { end: DirectorEnd | undefined } = { end: undefined };
     const scoped = await task.use(
       settle(
