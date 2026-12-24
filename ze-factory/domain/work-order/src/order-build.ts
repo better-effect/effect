@@ -32,7 +32,13 @@ import {
   roundOf,
   allowedEffectsOf,
 } from '@better-effect/zf-process-rules';
-import type { Marker, MarkerText, ProcessLayout } from '@better-effect/zf-process-rules';
+import type {
+  CodeLookup,
+  Marker,
+  MarkerText,
+  ProcessLayout,
+  StatePack,
+} from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checksOfState } from './snapshot.ts';
 import type {
@@ -86,6 +92,8 @@ export interface OrderParts {
   readonly worktree: MadeTree | undefined;
   readonly inputs: readonly OrderInput[];
   readonly originMain?: string | undefined;
+  readonly pack?: StatePack | undefined;
+  readonly codes?: CodeLookup;
 }
 
 const REVIEW_STATES: readonly WorkState[] = Object.freeze([
@@ -137,14 +145,15 @@ function factsOf(parts: OrderParts): OrderFacts {
   };
 }
 
-type Supplied = Pick<WorkOrder, 'originMain' | 'markerRows'>;
+type Supplied = Pick<WorkOrder, 'originMain' | 'markerRows' | 'pack'>;
 
 function suppliedOf(parts: OrderParts): Supplied {
-  const { originMain, context, claimed } = parts;
+  const { originMain, context, claimed, pack, codes = () => undefined } = parts;
   const { markerRows } = context;
   return {
     ...(originMain === undefined ? {} : { originMain }),
-    ...(markerRows === undefined ? {} : { markerRows: markerRowsOf(claimed, markerRows) }),
+    ...(markerRows === undefined ? {} : { markerRows: markerRowsOf(claimed, markerRows, codes) }),
+    ...(pack === undefined ? {} : { pack: pack.sources }),
   };
 }
 

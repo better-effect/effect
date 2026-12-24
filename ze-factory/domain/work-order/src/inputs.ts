@@ -17,15 +17,7 @@ import { resolveCodes } from '@better-effect/zf-process-rules';
 import type { CodeLookup, Marker } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checkStateOf } from './snapshot.ts';
-import {
-  byteLength,
-  cutJSONList,
-  cutNote,
-  cutTail,
-  LIST_NOTE,
-  shortened,
-  workComments,
-} from './input-cut.ts';
+import { byteLength, cutJSONList, cutNote, cutTail, shortened, workComments } from './input-cut.ts';
 import { INPUT_FILE_LIMIT } from './input-bounds.ts';
 import { HISTORY_FILE, HISTORY_WHAT, THREADS_FILE, THREADS_WHAT } from './thread-inputs.ts';
 import { NEXT_QUESTION_FILE, NEXT_QUESTION_WHAT } from './next-question.ts';
@@ -70,7 +62,7 @@ export interface InputFacts {
 }
 export const INPUTS_FOLDER = 'inputs';
 const JSON_INDENT = 2;
-const ISSUE_COMMENTS_WHAT = `Every comment of the issue, oldest first, with the trust of its author. ${LIST_NOTE}`;
+const ISSUE_COMMENTS_WHAT = `Every comment of the issue, oldest first, with the trust of its author.`;
 const CLAIM_KEYS: readonly string[] = Object.freeze(['claim', 'released']);
 
 function json(value: unknown): string {
@@ -178,22 +170,22 @@ function pullFiles(snapshot: ItemSnapshot): readonly InputFile[] {
     ),
     file(
       'pr-comments.json',
-      `Every comment of the PR. ${LIST_NOTE}`,
+      `Every comment of the PR.`,
       json(cutJSONList('comments', snapshot.pullComments, shortened).value),
     ),
     file(
       'pr-reviews.json',
-      `Every review of the PR. ${LIST_NOTE}`,
+      `Every review of the PR.`,
       json(cutJSONList('reviews', pull.reviews, shortened).value),
     ),
     file(
       'pr-review-comments.json',
-      `Every inline review comment of the PR. ${LIST_NOTE}`,
+      `Every inline review comment of the PR.`,
       json(cutJSONList('comments', pull.reviewComments, shortened).value),
     ),
     file(
       'pr-checks.json',
-      `Each check of the head. ${LIST_NOTE}`,
+      `Each check of the head.`,
       json(cutJSONList('checks', checks, (item) => item).value),
     ),
   ];

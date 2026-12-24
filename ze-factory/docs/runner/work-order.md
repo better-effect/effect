@@ -55,6 +55,19 @@ The runner reads the tracker before it writes the order, and it saves each read 
 - Any other file (not a JSON file) over the bound ends with a last line `[cut: <n> more bytes; <where to read the rest>]`, and its entry in the order says `cut`. A failed log keeps its last 400 lines and cuts each line at 2000 characters. `linked-issues.json` cuts each title and marker line at 300 characters.
 - When a read of `pr-threads.json` or `body-history.json` fails, the file holds the class and the message in `error`, the list is `null`, and the run goes on. This is the rule of `next-question.json`.
 
+## The steps in the order
+
+The first part of an order copies the process files of its entry, so the model opens none of them. Code: `statePackOf` in `ze-factory/domain/process-rules/src/state-pack.ts`, `readPackDocs` in `pack-docs.ts`, `orderStepsOf` in `ze-factory/domain/work-order/src/order-pack.ts`.
+
+- The runner reads the files from the main clone at each order, in parallel. It starts at the entry file and follows the paths of the blocks `<steps>`, `<switch>` and `<then>`. It copies each line of the prose and of the blocks, and rewords none. It leaves out `<contract>`, `<setup>` and `<knowledge>`. The knowledge files stand as a list of paths with their size.
+- A `<fact>` code of a marker or a label becomes its text. A limit becomes its name, and its row stands below the steps. An `<action>` code becomes its name, and the line ends with the note that the director runs it.
+- A route by the newest marker shows the lines of the newest marker, the lines of a conflict and of a verdict, and the lines with no marker. It copies the files of the lines that can be true for the newest marker (`pack-switch.ts`), and it says how many lines it left out.
+- The rare branches of another switch come after the main branch. The part has a limit of 26000 bytes (`PACK_LIMIT`). The last files leave the part when it is larger. A rare branch is copied only while the part stays under 18000 bytes (`RARE_LIMIT`). The order names each file that it leaves out.
+- A route of another state and the merge steps end the run: the order lists them and does not copy them.
+- The part is the same for two items with the same state, entry and newest marker. `work-order.json` lists each source file with its sha-256 in the optional field `pack`.
+- A missing file or a missing key logs the event `state-pack-problem`, and the order names the entry file to read, as before. A fault of a process file never stops an order. The spec `ze-factory/domain/process-rules/test/state-pack-real.spec.ts` builds the part of each entry from the real files, so the pull request that makes the fault fails.
+- After a change of the text of the order, renew the golden files of `ze-factory/domain/work-order/test/golden` with `pnpm exec rstest -u test/order-golden.spec.ts` and read the difference.
+
 ## The text of the order
 
 - An input stands in the order with its path in the run folder and its size in bytes. The data file `work-order.json` keeps the absolute path.

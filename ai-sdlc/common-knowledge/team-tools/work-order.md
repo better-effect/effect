@@ -3,6 +3,7 @@
 ## What it holds
 
 - The runner writes one work order for each run of a worker. It is two files in the run folder: the data file and the text file. The prompt names the text file.
+- "The steps": the process files of the entry, copied line by line, in order. A code stands as its value. The part also holds the limits that the steps name, the blocked cases, the other effects, and the list of the knowledge files. A file that does not fit stands in "The steps that are not copied". When a process file has a fault, the order has no such part and names the entry file to read.
 - "Who you are": the agent id, the model, the vendor and the run id.
 - "Where you work": the main clone and its commit, and the worktree with its branch and its base commit. Plan, plan review, decide and merge start with no worktree: read only.
 - "What you do": the item, its state, its round, its PR, and the entry file. The entry file is a route, a responsibility or a task. The order also names the route line that the runner took.

@@ -52,6 +52,7 @@ export const WORK_ORDER_SCHEMA = Object.freeze(
         mainClone: text(),
         mainSha: text(),
         originMain: text(),
+        pack: listOf(record({ path: text(), digest: text() })),
         markerRows: listOf(record({ key: text(), text: text() })),
         issue: record({ number: whole(), title: text(), url: text() }),
         state: choice(WORK_STATE_NAMES),
@@ -85,7 +86,7 @@ export const WORK_ORDER_SCHEMA = Object.freeze(
         rules: listOf(text()),
         workflow: record({ name: text(), expedited: flag() }),
       },
-      ['workflow', 'originMain', 'markerRows'],
+      ['workflow', 'originMain', 'markerRows', 'pack'],
     ),
   ),
 );

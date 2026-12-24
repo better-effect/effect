@@ -3,9 +3,11 @@ import type { OrderInput, WorkOrder } from '@better-effect/zf-model';
 import { failedChecksText } from './failed-checks.ts';
 import { GATE_LOG_INDEX } from './gate-log-inputs.ts';
 import { MEASURE_INDEX } from './measure-kit.ts';
+import { LIST_NOTE } from './input-cut.ts';
 import { evidenceLines, exampleLines, swapExampleOf } from './result-example.ts';
 import { BODY_MAX } from './result-files.ts';
-import { routeSteps } from '@better-effect/zf-process-rules';
+import { packLines, routeSteps } from '@better-effect/zf-process-rules';
+import type { StatePack } from '@better-effect/zf-process-rules';
 import { PREPARE_FAULT_FILE, RESUMED_FILE } from '@better-effect/zf-worktrees';
 import { DATA_RULE } from './order-rules.ts';
 import { markerLines } from './marker-lines.ts';
@@ -264,7 +266,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     ...bodyLines(),
     ...changeLines(order),
     `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`; \`run-tests\` with \`specs\` (1 to 10 relative paths of \`.spec.ts\` files in the repository, no \`..\`), optionally \`at\` (a commit of the branch) or \`base\` (the base of a scratch worktree, as for \`scratch-worktree\`), and \`patch\` (a git text diff that the agent-director applies in a scratch worktree before the run); \`run-target\` with \`target\` (\`test\`, \`typecheck\`, \`lint\` or \`build\`) and \`project\` (an Nx project name). The agent-director runs each spec or target and answers with a follow-up that names the report files. At most ${String(order.limits.inputRounds)} rounds in this run.`,
-    '- `trace.read`: each process file that you read, in order, as a path relative to the main clone, for example `ai-sdlc/routes/in-red.md`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with `..` is refused. `trace.offPath`: each place where a file did not say what to do: `{"kind":"guess","file":"<path>","missing":"<what was missing>"}`, with the kind `guess`, `search` or `stop`, and no other field.',
+    `- \`trace.read\`: each process file that you ${order.pack === undefined ? 'read' : 'opened'}, in order,${order.pack === undefined ? '' : ' with no entry for a file that this order copies,'} as a path relative to the main clone, for example \`ai-sdlc/routes/in-red.md\`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with \`..\` is refused. \`trace.offPath\`: each place where a file did not say what to do: \`{"kind":"guess","file":"<path>","missing":"<what was missing>"}\`, with the kind \`guess\`, \`search\` or \`stop\`, and no other field.`,
   ];
   if (order.state !== 'decide') {
     lines.push(
@@ -285,9 +287,28 @@ function answerLines(order: WorkOrder): readonly string[] {
   return lines;
 }
 
-export function renderOrder(order: WorkOrder): string {
+function entryLines(order: WorkOrder): readonly string[] {
+  const line = `The agent-director chose this route line from the data of the tracker: ${oneLine(order.entry.line)}.`;
+  return order.pack === undefined
+    ? [
+        `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,
+        `${line} Start at the entry file.`,
+      ]
+    : [
+        `Follow "The steps" above. They start with \`${order.entry.path}\`. A file that this order names and does not copy is in the main clone \`${order.mainClone}\`.`,
+        line,
+      ];
+}
+
+function headLines(order: WorkOrder, pack: StatePack | undefined): readonly string[] {
+  return pack === undefined
+    ? [`# Work order ${order.runId}`, '']
+    : ['# Work order', '', ...packLines(pack), '', `# The item of run ${order.runId}`, ''];
+}
+
+export function renderOrder(order: WorkOrder, pack?: StatePack): string {
   const sections: (readonly string[])[] = [
-    [`# Work order ${order.runId}`, ''],
+    headLines(order, pack),
     whoLines(order),
     ['', ...whereLines(order)],
     [
@@ -295,9 +316,13 @@ export function renderOrder(order: WorkOrder): string {
       '## What you do',
       ...(order.workflow && isWorkflow(order.workflow.name)
         ? [
-            `Possible steps in this stage (follow the matching instruction) — ${routeSteps(
-              order.state,
-            ).join(', ')}`,
+            ...(order.pack === undefined
+              ? [
+                  `Possible steps in this stage (follow the matching instruction) — ${routeSteps(
+                    order.state,
+                  ).join(', ')}`,
+                ]
+              : []),
             workflowCheck(order.workflow.name, order.state, order.workflow.expedited),
             'Never invent passing tests.',
             ...(STAGES[order.state]?.code === true
@@ -308,8 +333,7 @@ export function renderOrder(order: WorkOrder): string {
           ]
         : []),
       '',
-      `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,
-      `The agent-director chose this route line from the data of the tracker: ${oneLine(order.entry.line)}. Start at the entry file.`,
+      ...entryLines(order),
       '',
       ...factLines(order),
     ],
@@ -320,7 +344,7 @@ export function renderOrder(order: WorkOrder): string {
       ...(order.inputs.length === 0
         ? [NONE]
         : [
-            `Each path is relative to the run folder \`${order.runDir}\`.`,
+            `Each path is relative to the run folder \`${order.runDir}\`. ${LIST_NOTE}`,
             '',
             ...order.inputs.map((input) => inputLine(order, input)),
             '',

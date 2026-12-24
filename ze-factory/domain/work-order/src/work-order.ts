@@ -22,13 +22,15 @@ import { treeOf } from './tree-prepare.ts';
 import type { Collect, Tree } from './tree-prepare.ts';
 import { routeInputOf, routeOf } from './route.ts';
 import type { RouteResult } from './route.ts';
-import { markerLookup, markersOf, stageSinceOf } from '@better-effect/zf-process-rules';
+import { markersOf, stageSinceOf } from '@better-effect/zf-process-rules';
 import type { Marker } from '@better-effect/zf-process-rules';
 import { unknownCheckWords } from './snapshot.ts';
 import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
 import { prepareFaultFile } from './prepare-fault.ts';
 import { snapshotOf } from './order-snapshot.ts';
+import { orderStepsOf } from './order-pack.ts';
+import type { OrderSteps } from './order-pack.ts';
 import { writeOrder } from './order-write.ts';
 
 export { orderOf } from './order-build.ts';
@@ -91,6 +93,7 @@ interface Finish {
   readonly route: Extract<RouteResult, { kind: 'entry' }>;
   readonly branch: string;
   readonly tree: Extract<Tree, { kind: 'ready' }>;
+  readonly steps: OrderSteps;
 }
 
 function unknownWordsText(words: readonly string[]): string {
@@ -150,6 +153,7 @@ interface Collecting {
   readonly queue: QueueState | undefined;
   readonly markers: readonly Marker[];
   readonly branch: string;
+  readonly steps: OrderSteps;
 }
 
 function collectOf(context: PrepareContext, input: Collecting): Collect {
@@ -160,7 +164,7 @@ function collectOf(context: PrepareContext, input: Collecting): Collect {
     markers: input.markers,
     markerTexts: context.markerTexts,
     rows: context.rows,
-    codes: markerLookup(context.markerRows ?? new Map()),
+    codes: input.steps.codes,
     mainClone: context.mainClone,
     branch: input.branch,
     questionQueue: context.questionQueue,
@@ -202,6 +206,8 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     const main = await ctx.use(attemptGit(context.git.revParse('origin/main', context.mainClone)));
     const order = orderOf({
       originMain: main.ok ? main.value : undefined,
+      pack: input.steps.pack,
+      codes: input.steps.codes,
       context,
       claimed,
       snapshot,
@@ -214,7 +220,7 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     const problems = orderProblems(order);
     if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
-    const stored = await ctx.use(unwritable(writeOrder(context.files, order)));
+    const stored = await ctx.use(unwritable(writeOrder(context.files, order, input.steps.pack)));
     if (!stored.ok) return failed('run-folder-unwritable', stored.detail, worktree?.record);
     return {
       kind: 'ordered',
@@ -251,11 +257,12 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     const forked = forkEnd(context, claimed, snapshot);
     if (forked !== undefined) return forked;
     const branch = branchOf(context, claimed, snapshot);
-    const collect = collectOf(context, { claimed, snapshot, queue, markers, branch });
+    const steps = await ctx.use(orderStepsOf(context, claimed, { entry: route.entry, markers }));
+    const collect = collectOf(context, { claimed, snapshot, queue, markers, branch, steps });
     const tree = await ctx.use(treeOf(context, claimed, { snapshot, branch, collect }));
     if (tree.kind === 'end') return tree.end;
     return ctx.use(
-      finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree }),
+      finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree, steps }),
     );
   });
 }

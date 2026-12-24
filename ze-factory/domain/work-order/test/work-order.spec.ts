@@ -15,6 +15,7 @@ import {
   allowedEffectsOf as transitionEffectsOf,
 } from '@better-effect/zf-process-rules';
 import type { Claimed } from '@better-effect/zf-claims';
+import { PACK_PROBLEM } from '../src/order-pack.ts';
 import { prepareOrder } from '../src/work-order.ts';
 import { nextFollowUpIndex, writeFollowUp } from '../src/order-write.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
@@ -58,6 +59,10 @@ import {
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
 import type { MemoryFolder } from '@better-effect/zf-state/testkit';
 
+const PACK_DOCS = {
+  '/main/ai-sdlc/routes/in-red.md': '# Red\n\n<do>\n\n- Write the tests.\n\n</do>\n',
+  '/main/ai-sdlc/common-knowledge/team-tools/work-order.md': '## The blocked cases\n\n- A case.\n',
+};
 const HOST_RULE = 'Do not touch a terminal of the session host that you did not open.';
 const RED_WORKTREE = '/main/.worktrees/red-12';
 const ORDER_RULES = orderRulesOf(RED_WORKTREE, [HOST_RULE], 'write', true);
@@ -667,6 +672,29 @@ describe('work-order leftover worktree: unit tests generated from this BDD descr
     );
   });
 
+  it('[ADWO-95] the order copies the steps of its entry file and lists their digests, and an order whose files are missing names the entry and logs the problem (valid, invalid)', async () => {
+    const b = bed({ state: 'red' });
+    for (const [name, text] of Object.entries(PACK_DOCS)) b.files.texts.set(name, text);
+    const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+    const text = b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`) ?? '';
+    expect(text).toContain('### `ai-sdlc/routes/in-red.md`\n\nDo:\n- Write the tests.');
+    expect(text).not.toContain('and follow it from there');
+    expect(
+      out.kind === 'ordered' ? out.order.pack?.map((source) => source.path) : [],
+    ).toStrictEqual([
+      'ai-sdlc/routes/in-red.md',
+      'ai-sdlc/common-knowledge/team-tools/work-order.md',
+    ]);
+    expect(b.log.events.map((event) => event.event)).not.toContain(PACK_PROBLEM);
+    const none = await prepare({ state: 'red' });
+    expect(none.out.kind === 'ordered' ? none.out.order.pack : []).toBeUndefined();
+    expect(none.b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(
+      'and follow it from there',
+    );
+    const problem = none.b.log.events.find((event) => event.event === PACK_PROBLEM);
+    expect(JSON.stringify(problem)).toContain('ai-sdlc/routes/in-red.md: the file is missing');
+  });
+
   it('[ADWO-71] a leftover with no work is removed and logged, and the worktree is made fresh with the base name and no input file (valid)', async () => {
     const { b, out } = await prepare({
       state: 'red',
@@ -678,7 +706,7 @@ describe('work-order leftover worktree: unit tests generated from this BDD descr
     expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args[0]).toMatchObject({
       path: LEFTOVER,
     });
-    expect(b.log.events).toStrictEqual([
+    expect(b.log.events.filter((e) => e.event !== PACK_PROBLEM)).toStrictEqual([
       {
         slot: b.claimed.slot,
         runId: b.claimed.runId,
@@ -829,7 +857,7 @@ describe('work-order PR in a fork: unit tests generated from this BDD descriptio
       });
       expect(out.kind === 'failed' ? out.cause : out.kind).toBe('pull-head-in-fork');
       expect(METHODS(b)).not.toContain('addWorktree');
-      expect(b.log.events).toStrictEqual([
+      expect(b.log.events.filter((e) => e.event !== PACK_PROBLEM)).toStrictEqual([
         {
           slot: b.claimed.slot,
           runId: b.claimed.runId,
@@ -850,7 +878,7 @@ describe('work-order PR in a fork: unit tests generated from this BDD descriptio
       }),
     });
     expect(out.kind).toBe('ordered');
-    expect(b.log.events).toStrictEqual([]);
+    expect(b.log.events.filter((e) => e.event !== PACK_PROBLEM)).toStrictEqual([]);
   });
 
   it('[ADWO-91] a code review order on a fork PR is ordered and its branch is issue-<n>, not the branch of the fork (valid)', async () => {

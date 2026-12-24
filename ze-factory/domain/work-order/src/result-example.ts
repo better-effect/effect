@@ -297,7 +297,7 @@ export function exampleResultOf(order: WorkOrder): ResultFile {
     ...(proven ? { verification: example.verification } : {}),
     ...(order.state === 'red' ? { expectedRedFailures: true } : {}),
     effects: example.effects.filter((effect) => order.allowedEffects.includes(effect.kind)),
-    trace: { read: [order.entry.path], offPath: [] },
+    trace: { read: order.pack === undefined ? [order.entry.path] : [], offPath: [] },
   };
 }
 
