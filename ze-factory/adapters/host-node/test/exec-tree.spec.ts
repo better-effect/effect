@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -18,6 +17,8 @@ import {
   failureOf,
   fileHolds,
   isAlive,
+  longSleep,
+  pidFileIn,
   pidIn,
   runToLimit,
   until,
@@ -31,7 +32,7 @@ const CHECK_MS = 2000;
 const IDLE_CHECK_MS = 600;
 const READS_OF_TWO_CHECKS = 3;
 const SPAWNER =
-  "const c=require('node:child_process').spawn(process.execPath,['-e',process.argv[2]],{detached:true,stdio:'ignore'});" +
+  "const c=require('node:child_process').spawn(process.execPath,['-e',process.argv[2],process.argv[1]],{detached:true,stdio:'ignore'});" +
   "require('node:fs').writeFileSync(process.argv[1],String(c.pid));setTimeout(()=>{},60000);";
 const BUSY = 'const end=Date.now()+60000;while(Date.now()<end){}';
 const SLEEP_FOREVER = 'setTimeout(()=>{},60000)';
@@ -50,7 +51,8 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const pidFile = (name: string): string => path.join(folder, name);
+  const pidFile = (name: string): string => pidFileIn(folder, name);
+  const workFile = (): string => path.join(folder, 'works.ready');
   const pidOf = (name: string): number => pidIn(pidFile(name));
   const written = (name: string): boolean => fileHolds(pidFile(name));
   const spawner = (name: string, child: string) => ({
@@ -62,7 +64,7 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
   it('[ADX-20] a leader that idles while its child works in a process group of its own is no hang, and a tree that does nothing is one (valid, exceptional)', async () => {
     let reads = 0;
     const abort = { aborted: false };
-    const work = `require('node:fs').writeFileSync(${JSON.stringify(pidFile('works'))},'1');${BUSY}`;
+    const work = `require('node:fs').writeFileSync(${JSON.stringify(workFile())},'1');${BUSY}`;
     const working = runOp(
       execCall(
         {},
@@ -73,7 +75,7 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
           ...HOST,
           processesOf: () => {
             if (abort.aborted) return HOST.processesOf();
-            if (!written('works') || !written('busy')) return undefined;
+            if (!fileHolds(workFile()) || !written('busy')) return undefined;
             const listed = HOST.processesOf();
             if (holdsPid(listed, pidOf('busy'))) reads += 1;
             return listed;
@@ -118,24 +120,23 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
   it('[ADX-22] a deadline that falls into the pipe grace after a normal exit sends no signal, ends nobody and gives the real exit (valid)', async () => {
     const helper = pidFile('helper');
     const leader = pidFile('leader');
-    try {
-      const result = await runToLimit(
-        execOf(
-          {},
-          { killGrace: GRACE, pipeGrace: 3000 },
-        )({
-          command: '/bin/sh',
-          args: ['-c', `echo $$ > ${leader}; sleep 600 & echo $! > ${helper}; echo hi`],
-          timeout: LIMIT,
-        }),
-        LIMIT,
-        () => fileHolds(helper) && !isAlive(pidIn(leader)),
-      );
-      expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });
-      expect(isAlive(pidOf('helper'))).toBe(true);
-    } finally {
-      if (fileHolds(helper)) execFileSync('kill', ['-9', String(pidOf('helper'))]);
-    }
+    const result = await runToLimit(
+      execOf(
+        {},
+        { killGrace: GRACE, pipeGrace: 3000 },
+      )({
+        command: '/bin/sh',
+        args: [
+          '-c',
+          `echo $$ > ${leader}; ${longSleep(folder).join(' ')} & echo $! > ${helper}; echo hi`,
+        ],
+        timeout: LIMIT,
+      }),
+      LIMIT,
+      () => fileHolds(helper) && !isAlive(pidIn(leader)),
+    );
+    expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });
+    expect(isAlive(pidOf('helper'))).toBe(true);
   });
 
   const line = (pid: number, ppid: number, pgid: number, started: string): string =>

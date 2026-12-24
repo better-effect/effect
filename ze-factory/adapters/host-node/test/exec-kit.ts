@@ -1,4 +1,5 @@
 import { ChildProcess, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -11,7 +12,7 @@ import { endLiveExecGroups } from '../src/exec-of.ts';
 
 const POLL_MS = 20;
 const WAIT_MS = 30_000;
-const LONG_COMMANDS = ['sleep 600', '60000'];
+const PID_FILE = '.pid';
 
 export function fakeChild(): ChildProcess {
   return Object.assign(new ChildProcess(), {
@@ -43,6 +44,19 @@ export function pidIn(file: string): number {
   return pid > 0 ? pid : unreachable(`no pid in ${file}`);
 }
 
+export function pidFileIn(folder: string, name: string): string {
+  return path.join(folder, `${name}${PID_FILE}`);
+}
+
+function markerOf(folder: string): string {
+  const digest = createHash('sha256').update(folder).digest('hex');
+  return `0.${String(Number.parseInt(digest.slice(0, 12), 16)).padStart(15, '0')}`;
+}
+
+export function longSleep(folder: string): readonly [string, string, string] {
+  return ['sleep', '600', markerOf(folder)];
+}
+
 function commandOf(pid: number): string {
   const listed = settleSync(() =>
     execFileSync('ps', ['-ww', '-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }),
@@ -50,15 +64,32 @@ function commandOf(pid: number): string {
   return listed.kind === 'ok' ? listed.value : '';
 }
 
-export function endLeftovers(folder: string): void {
+export interface LeftoverHost {
+  readonly commandOf: (pid: number) => string;
+  readonly kill: (pid: number) => void;
+}
+
+const REAL_HOST: LeftoverHost = {
+  commandOf: (pid) => (isAlive(pid) ? commandOf(pid) : ''),
+  kill: (pid) => {
+    settleSync(() => process.kill(pid, 'SIGKILL'));
+  },
+};
+
+function recordedPids(folder: string): readonly number[] {
+  return readdirSync(folder)
+    .filter((name) => name.endsWith(PID_FILE))
+    .map((name) => readFileSync(path.join(folder, name), 'utf8').trim())
+    .filter((text) => /^[1-9]\d*$/u.test(text))
+    .map(Number)
+    .filter((pid) => pid > 1 && pid !== process.pid && pid !== process.ppid);
+}
+
+export function endLeftovers(folder: string, host: LeftoverHost = REAL_HOST): void {
   endLiveExecGroups();
-  for (const name of readdirSync(folder)) {
-    const text = readFileSync(path.join(folder, name), 'utf8').trim();
-    if (!/^[1-9]\d*$/u.test(text)) continue;
-    if (!isAlive(Number(text))) continue;
-    const command = commandOf(Number(text));
-    if (!LONG_COMMANDS.some((long) => command.includes(long))) continue;
-    settleSync(() => process.kill(Number(text), 'SIGKILL'));
+  for (const pid of recordedPids(folder)) {
+    const command = host.commandOf(pid);
+    if (command.includes(folder) || command.includes(markerOf(folder))) host.kill(pid);
   }
 }
 

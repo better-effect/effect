@@ -1,4 +1,4 @@
-import { ChildProcess } from 'node:child_process';
+import { ChildProcess, spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,7 +11,17 @@ import { execOf } from '../src/airlocks/exec.ts';
 import { execCall } from '../src/airlocks/exec-call.ts';
 import { liveGroups } from '../src/exec-run.ts';
 import type { ExecHost } from '../src/exec-run.ts';
-import { endLeftovers, failureOf, fileHolds, isAlive, pidIn, until, valueOf } from './exec-kit.ts';
+import {
+  endLeftovers,
+  failureOf,
+  fileHolds,
+  isAlive,
+  longSleep,
+  pidFileIn,
+  pidIn,
+  until,
+  valueOf,
+} from './exec-kit.ts';
 
 const LIMIT = 120_000;
 const GRACE = 200;
@@ -43,6 +53,7 @@ describe('supervised exec: unit tests generated from this BDD description: Given
     rmSync(folder, { recursive: true, force: true });
   });
 
+  const asleep = (): string => longSleep(folder).join(' ');
   const sh = (script: string): ExecInput => ({
     command: '/bin/sh',
     args: ['-c', script],
@@ -127,13 +138,13 @@ describe('supervised exec: unit tests generated from this BDD description: Given
   });
 
   it('[ADX-29] a gate whose leader exits while a descendant holds the pipe ends that descendant, and the exec returns the exit of the leader (valid)', async () => {
-    const pidFile = path.join(folder, 'grand');
+    const pidFile = pidFileIn(folder, 'grand');
     const result = await runOp(
       execOf(
         {},
         { killGrace: GRACE },
       )({
-        ...sh(`sleep 600 & echo $! > ${pidFile}; echo hi`),
+        ...sh(`${asleep()} & echo $! > ${pidFile}; echo hi`),
         gate: 'preflight',
       }),
     );
@@ -143,34 +154,76 @@ describe('supervised exec: unit tests generated from this BDD description: Given
   });
 
   it('[ADX-30] a heavy exec ends a descendant that ignores SIGTERM with SIGKILL after the grace (exceptional)', async () => {
-    const pidFile = path.join(folder, 'grand');
-    const script = `(trap '' TERM; sleep 600) & echo $! > ${pidFile}; echo hi`;
+    const pidFile = pidFileIn(folder, 'grand');
+    const script = `(trap '' TERM; ${asleep()}) & echo $! > ${pidFile}; echo hi`;
     const result = await runOp(execOf({}, { killGrace: GRACE })({ ...sh(script), heavy: true }));
     expect(valueOf(result).code).toBe(0);
     expect(await until(() => !isAlive(pidIn(pidFile)))).toBe(true);
   });
 
   it('[ADX-31] a plain exec that is neither a gate nor heavy leaves a descendant of its leader alone (valid)', async () => {
-    const pidFile = path.join(folder, 'grand');
+    const pidFile = pidFileIn(folder, 'grand');
     const result = await runOp(
-      execOf({}, { killGrace: GRACE })(sh(`sleep 600 & echo $! > ${pidFile}; echo hi`)),
+      execOf({}, { killGrace: GRACE })(sh(`${asleep()} & echo $! > ${pidFile}; echo hi`)),
     );
     expect(valueOf(result).stdout).toBe('hi\n');
     expect(isAlive(pidIn(pidFile))).toBe(true);
   });
 
-  it('[ADX-50] the cleanup of the specs ends a helper of an exited leader and a command that still runs, and signals no pid of another command (exceptional)', async () => {
-    const helper = path.join(folder, 'helper');
-    const leader = path.join(folder, 'leader');
-    writeFileSync(path.join(folder, 'other'), String(process.pid));
-    writeFileSync(path.join(folder, 'text'), 'no pid');
-    await runOp(execOf({})(sh(`sleep 600 & echo $! > ${helper}`)));
-    const running = runOp(execOf({})(sh(`echo $$ > ${leader}; sleep 600`)));
-    expect(await until(() => fileHolds(leader))).toBe(true);
-    expect([isAlive(pidIn(helper)), isAlive(pidIn(leader))]).toStrictEqual([true, true]);
-    endLeftovers(folder);
-    await running;
-    expect(await until(() => !isAlive(pidIn(helper)) && !isAlive(pidIn(leader)))).toBe(true);
+  it('[ADX-50] the cleanup of the specs ends a helper of an exited leader and a command that still runs, and leaves a process of somebody else alone, also when a pid file names it and it sleeps too (exceptional)', async () => {
+    const helper = pidFileIn(folder, 'helper');
+    const leader = pidFileIn(folder, 'leader');
+    const sleeper = spawn('sleep', ['600'], { stdio: 'ignore' });
+    const other = spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { stdio: 'ignore' });
+    try {
+      writeFileSync(pidFileIn(folder, 'foreign'), String(sleeper.pid));
+      writeFileSync(pidFileIn(folder, 'reused'), String(other.pid));
+      await runOp(execOf({})(sh(`${asleep()} & echo $! > ${helper}`)));
+      const running = runOp(execOf({})(sh(`echo $$ > ${leader}; ${asleep()}`)));
+      expect(await until(() => fileHolds(leader))).toBe(true);
+      expect([isAlive(pidIn(helper)), isAlive(pidIn(leader))]).toStrictEqual([true, true]);
+      endLeftovers(folder);
+      await running;
+      expect(await until(() => !isAlive(pidIn(helper)) && !isAlive(pidIn(leader)))).toBe(true);
+      expect([sleeper.signalCode, other.signalCode]).toStrictEqual([null, null]);
+    } finally {
+      sleeper.kill('SIGKILL');
+      other.kill('SIGKILL');
+    }
+  });
+
+  it('[ADX-51] the cleanup asks only about pids in pid files, never about pid 0, pid 1 or the runner, and kills only a command that holds the marker of this test (invalid)', () => {
+    const files: Readonly<Record<string, string>> = {
+      'works.ready': '4001',
+      'zero.pid': '0',
+      'init.pid': '1',
+      'runner.pid': String(process.pid),
+      'parent.pid': String(process.ppid),
+      'text.pid': '4002 x',
+      'ours.pid': '4003',
+      'path.pid': '4004',
+      'gone.pid': '4005',
+      'foreign.pid': '4006',
+    };
+    for (const [name, text] of Object.entries(files)) writeFileSync(path.join(folder, name), text);
+    const commands = new Map([
+      [4003, asleep()],
+      [4004, `node -e x ${folder}/path.pid`],
+      [4006, longSleep(`${folder}x`).join(' ')],
+    ]);
+    const asked: number[] = [];
+    const killed: number[] = [];
+    endLeftovers(folder, {
+      commandOf: (pid) => {
+        asked.push(pid);
+        return commands.get(pid) ?? '';
+      },
+      kill: (pid) => {
+        killed.push(pid);
+      },
+    });
+    expect(asked.toSorted((a, b) => a - b)).toStrictEqual([4003, 4004, 4005, 4006]);
+    expect(killed.toSorted((a, b) => a - b)).toStrictEqual([4003, 4004]);
   });
 
   it('[ADX-32] a gate whose group is already gone after the pipe grace gets no signal, and the group leaves the live list (invalid)', async () => {

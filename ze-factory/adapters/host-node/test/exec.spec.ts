@@ -18,6 +18,8 @@ import {
   fakeChild,
   fileHolds,
   isAlive,
+  longSleep,
+  pidFileIn,
   pidIn,
   runToLimit,
   until,
@@ -54,6 +56,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     rmSync(folder, { recursive: true, force: true });
   });
 
+  const asleep = (): string => longSleep(folder).join(' ');
   const node = (script: string, ...rest: readonly string[]) => ({
     command: process.execPath,
     args: ['-e', script, ...rest],
@@ -112,7 +115,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
   });
 
   it('[ADX-06] a short limit ends the group of a sleeping child and its pid is gone', async () => {
-    const pidFile = path.join(folder, 'pid');
+    const pidFile = pidFileIn(folder, 'pid');
     const result = await runToLimit(execOf({})(node(SLEEPER, pidFile)), LIMIT, () =>
       fileHolds(pidFile),
     );
@@ -122,7 +125,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
   });
 
   it('[ADX-07] an abort of the op ends the child', async () => {
-    const pidFile = path.join(folder, 'pid');
+    const pidFile = pidFileIn(folder, 'pid');
     const clock = fakeClock();
     const running = runOp(timeout(execOf({})(node(SLEEPER, pidFile)), SHORT), {}, { clock });
     expect(await until(() => fileHolds(pidFile))).toBe(true);
@@ -134,7 +137,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
   });
 
   it('[ADX-08] a child that ignores SIGTERM gets SIGKILL with its group after the grace', async () => {
-    const pidFile = path.join(folder, 'pid');
+    const pidFile = pidFileIn(folder, 'pid');
     let ready = 0;
     const result = await runToLimit(
       execOf({}, { killGrace: GRACE })(node(STUBBORN, pidFile)),
@@ -151,7 +154,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
   });
 
   it('[ADX-09] a stop flag that turns true ends the child, and the failure says that the run was stopped', async () => {
-    const pidFile = path.join(folder, 'pid');
+    const pidFile = pidFileIn(folder, 'pid');
     const abort = { aborted: false };
     const running = runOp(execOf({})({ ...node(SLEEPER, pidFile), abort }));
     expect(await until(() => fileHolds(pidFile))).toBe(true);
@@ -178,9 +181,9 @@ describe('exec: unit tests generated from this BDD description: Given a command,
   });
 
   it('[ADX-11] a grandchild that holds the pipes is ended with the group at the time limit, and the exec fails as timeout (exceptional)', async () => {
-    const pidFile = path.join(folder, 'grand');
+    const pidFile = pidFileIn(folder, 'grand');
     const result = await runToLimit(
-      execOf({}, { killGrace: GRACE })(sh(`sleep 600 & echo $! > ${pidFile}; sleep 600`)),
+      execOf({}, { killGrace: GRACE })(sh(`${asleep()} & echo $! > ${pidFile}; sleep 600`)),
       LIMIT,
       () => fileHolds(pidFile),
     );
@@ -189,12 +192,12 @@ describe('exec: unit tests generated from this BDD description: Given a command,
   });
 
   it('[ADX-12] a grandchild that ignores SIGTERM gets SIGKILL with the group after the grace (exceptional)', async () => {
-    const pidFile = path.join(folder, 'grand');
+    const pidFile = pidFileIn(folder, 'grand');
     const result = await runToLimit(
       execOf(
         {},
         { killGrace: GRACE },
-      )(sh(`trap '' TERM; sleep 600 & echo $! > ${pidFile}; sleep 600`)),
+      )(sh(`trap '' TERM; ${asleep()} & echo $! > ${pidFile}; sleep 600`)),
       LIMIT,
       () => fileHolds(pidFile),
     );
@@ -203,26 +206,28 @@ describe('exec: unit tests generated from this BDD description: Given a command,
   });
 
   it('[ADX-13] a normal exit while a grandchild keeps the pipe returns the output 500 ms after the exit and signals nobody (valid)', async () => {
-    const pidFile = path.join(folder, 'grand');
-    const result = await runOp(execOf({})(sh(`sleep 600 & echo $! > ${pidFile}; echo hi`)));
+    const pidFile = pidFileIn(folder, 'grand');
+    const result = await runOp(execOf({})(sh(`${asleep()} & echo $! > ${pidFile}; echo hi`)));
     expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });
     expect(isAlive(pidIn(pidFile))).toBe(true);
   });
 
   it('[ADX-14] an abort while a process that left the group holds the pipe ends the exec and ends that process too (exceptional)', async () => {
-    const pidFile = path.join(folder, 'escaped');
+    const pidFile = pidFileIn(folder, 'escaped');
     const script =
-      "const c=require('node:child_process').spawn('sleep',['600'],{detached:true,stdio:'inherit'});" +
+      "const c=require('node:child_process').spawn('sleep',process.argv.slice(2),{detached:true,stdio:'inherit'});" +
       "require('node:fs').writeFileSync(process.argv[1],String(c.pid));setTimeout(()=>{},60000);";
-    const result = await runToLimit(execOf({})(node(script, pidFile)), LIMIT, () =>
-      fileHolds(pidFile),
+    const result = await runToLimit(
+      execOf({})(node(script, pidFile, ...longSleep(folder).slice(1))),
+      LIMIT,
+      () => fileHolds(pidFile),
     );
     expect(failureOf(result).reason).toBe('timeout');
     expect(await until(() => !isAlive(pidIn(pidFile)))).toBe(true);
   });
 
   it('[ADX-15] the command runs in a process group of its own, so a ctrl+c to the runner does not reach it (valid)', async () => {
-    const pidFile = path.join(folder, 'pid');
+    const pidFile = pidFileIn(folder, 'pid');
     const abort = { aborted: false };
     const running = runOp(execOf({})({ ...node(SLEEPER, pidFile), abort }));
     expect(await until(() => fileHolds(pidFile))).toBe(true);

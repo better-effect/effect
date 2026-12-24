@@ -270,13 +270,14 @@ function letGo(running: Running): void {
 }
 
 function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: number): Running {
+  const limitAt = timeOf(host) + input.timeout;
   const child = host.spawn(input, env);
   const running: Running = {
     host,
     input,
     child,
     grace,
-    limitAt: timeOf(host) + input.timeout,
+    limitAt,
     unended: Promise.withResolvers<null>(),
     failure: undefined,
     tree: [],
