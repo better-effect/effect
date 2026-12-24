@@ -113,12 +113,19 @@ export function refAfterLoss(
   return holder !== undefined && holder.stage !== ownState ? 'delete-own' : 'keep';
 }
 
+const LEADING_LIST: Readonly<RegExp> = Object.freeze(/^(?:[\s,;·+[\]]|and\b|or\b|#\d+)*/iu);
+
+function boldList(rest: string): string {
+  return LEADING_LIST.exec(rest.replaceAll(/\([^()]*\)/gu, ''))?.[0] ?? '';
+}
+
 export function dependsOnLine(body: string): readonly number[] {
-  const numbers: number[] = [];
-  for (const line of body.matchAll(/^depends on\b.*$/gimu)) {
-    for (const found of line[0].matchAll(/#(\d+)/gu)) numbers.push(Number(found[1]));
-  }
-  return [...new Set(numbers)];
+  const plain = [...body.matchAll(/^depends on\b.*$/gimu)].map((line) => line[0]);
+  const bold = [...body.matchAll(/^[ \t]*(?:[-*][ \t]+)?\*\*depends on:?\*\*:?(.*)$/gimu)].map(
+    (line) => boldList(line[1] ?? ''),
+  );
+  const found = [...plain, ...bold].flatMap((text) => [...text.matchAll(/#(\d+)/gu)]);
+  return [...new Set(found.map((each) => Number(each[1])))];
 }
 
 const MISSING_TEXT: Readonly<RegExp> = Object.freeze(/not found|could not resolve to an?/iu);

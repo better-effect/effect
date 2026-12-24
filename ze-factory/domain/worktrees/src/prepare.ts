@@ -71,12 +71,7 @@ function prepareSteps(): readonly PrepareStep[] {
     },
     {
       key: 'build-lint',
-      args: ['nx', 'run-many', '-t', 'build', '-p', 'lint'],
-      limitMs: 30 * MINUTE_MS,
-    },
-    {
-      key: 'build-core',
-      args: ['nx', 'run-many', '-t', 'build', '-p', 'core'],
+      args: ['nx', 'run-many', '-t', 'build', '-p', 'lint,core'],
       limitMs: 30 * MINUTE_MS,
     },
     {

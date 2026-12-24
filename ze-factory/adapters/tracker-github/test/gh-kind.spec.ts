@@ -75,6 +75,7 @@ describe('gh call kinds: unit tests generated from this BDD description: Given t
     expect(counter.tally()).toStrictEqual({
       kinds: { 'issues.get': 2, 'issue.list': 1 },
       notModified: 1,
+      notModifiedKinds: { 'issues.get': 1 },
     });
     expect(counter.tally()).toStrictEqual({ kinds: {}, notModified: 0 });
   });

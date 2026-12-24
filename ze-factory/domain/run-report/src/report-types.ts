@@ -1,6 +1,7 @@
 import type { FolderFacts } from './folder.ts';
 import type { ReportEvent } from './events.ts';
 import type { RunEnd } from './runs.ts';
+import type { VerdictRow } from './verdicts.ts';
 
 export const PHASES: readonly string[] = Object.freeze([
   'claim to order',
@@ -77,6 +78,7 @@ export interface RunReport {
   readonly causes: readonly CauseRow[];
   readonly times: readonly TimeRow[];
   readonly rounds: readonly RoundRow[];
+  readonly verdicts: readonly VerdictRow[];
   readonly tokens: TokenSection;
   readonly heavy: readonly HeavyRow[];
   readonly skips: readonly SkipRow[];

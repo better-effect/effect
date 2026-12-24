@@ -22,7 +22,7 @@ export function followWindow(ms: number): FollowWindow {
   };
   return {
     open: (group, slot, now) => {
-      if (ms > 0) until[group].set(slot, now + ms);
+      if (ms > 0 && group === 'long') until[group].set(slot, now + ms);
     },
     close: (group, slot) => {
       until[group].delete(slot);

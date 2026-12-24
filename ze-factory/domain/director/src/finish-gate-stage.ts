@@ -10,10 +10,12 @@ import { gateInputOf, gateStateOf, pullOf } from './finish-gate-input.ts';
 import { dirtyHandoff } from './finish-clean.ts';
 import { planBaseStep, planGateWanted } from './finish-gate-plan.ts';
 import { GO } from './finish-stage.ts';
+import { runExecOf } from './loop-jobs.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { GATE_TOOL_FAULT, gatesLeftOut, runGates } from '@better-effect/zf-gates';
 import type { GateDeps, GateResult } from '@better-effect/zf-gates';
-import { queuedExec } from '@better-effect/zf-heavy-queue';
+import { isChangeHandoff } from '@better-effect/zf-work-order';
+import { handoffVerified } from './change-handoff.ts';
 
 function gateFollow(
   a: ActInput,
@@ -52,12 +54,13 @@ function gateDepsOf(
   const slot = held.slot.slot;
   const { runner, tally } = input;
   return {
-    exec: queuedExec(
+    exec: runExecOf(
       d.gating.queue,
       {
         kind: 'gate',
         slot,
         issue: held.run.issue,
+        claimedAt: held.run.phaseAt,
         cancelled: () => d.stopped(slot),
         noteWait: (waitMs) => {
           tally.waitedMs += waitMs;
@@ -65,6 +68,7 @@ function gateDepsOf(
         },
       },
       d.exec,
+      { jobs: d.gating.jobs, run: held.run },
     ),
     git: d.git,
     readText: d.readText,
@@ -157,6 +161,9 @@ function localVerdict(
 ): Op<Step | undefined, StateError> {
   return op<{ errors: StateError }>('gate-receipt')(async (inner) => {
     if (outcome.kind !== 'pass' && outcome.kind !== 'nothing-to-push') return undefined;
+    if (outcome.kind === 'pass' && isChangeHandoff(a.result)) {
+      return inner.use(handoffVerified(a, held, outcome.head));
+    }
     if (outcome.kind === 'pass' && held.run.proposal) {
       const receipt = held.run.proposal;
       const slot = held.slot.slot;
