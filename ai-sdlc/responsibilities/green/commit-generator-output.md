@@ -9,7 +9,7 @@
 <do>
 
 - Ask the director to run the generator with a `run-target` request for the target that the plan names, and read its log. Put the files that it writes into the patch of your `change`.
-- Commit its output in its own commit.
+- Send its output in the same `change` as the work that made it stale. Make no commit yourself: the director commits.
 - Name the generator command in the PR body: add the effect `edit-pr-body` with the whole new body in a file of the run folder.
 
 </do>

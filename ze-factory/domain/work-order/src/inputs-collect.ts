@@ -15,11 +15,14 @@ import { failedRuns, inputFilesOf } from './inputs.ts';
 import type { DiffRead, InputFile, TransitionRowView } from './inputs.ts';
 import { linkedIssuesText } from './linked-issues.ts';
 import { nextQuestionText } from './next-question.ts';
+import type { QuestionCache } from './next-question.ts';
 import { readBranch } from './branch-inputs.ts';
-import type { BranchFacts } from './branch-inputs.ts';
+import type { BranchFacts, RemoteHead } from './branch-inputs.ts';
 import { groupFacts, removedAtOf } from './queue-group.ts';
 import type { GroupFacts } from './queue-group.ts';
 import { historyText, threadsText, wantsHistory, wantsThreads } from './thread-inputs.ts';
+
+export const LOG_CONCURRENCY = 4;
 
 export interface CollectInput {
   readonly state: WorkState;
@@ -31,6 +34,7 @@ export interface CollectInput {
   readonly mainClone: string;
   readonly branch: string;
   readonly questionQueue: number;
+  readonly questionCache?: QuestionCache;
 }
 
 function readLog(tracker: PullRequestPort, run: number): Op<string> {
@@ -43,14 +47,17 @@ function readLog(tracker: PullRequestPort, run: number): Op<string> {
   );
 }
 
-function readDiff(git: GitPort, input: CollectInput): Op<DiffRead | undefined> {
+function readDiff(git: GitPort, input: CollectInput, remote: RemoteHead): Op<DiffRead | undefined> {
   return op('read-diff')(async (ctx) => {
-    const remote = await ctx.use(attemptGit(git.remoteHead(input.branch)));
     if (!remote.ok) return { kind: 'unreadable', text: remote.detail };
     if (remote.value === undefined) return undefined;
     const range = `origin/main...origin/${input.branch}`;
-    const patch = await ctx.use(attemptGit(git.diff(input.mainClone, range, false)));
-    const names = await ctx.use(attemptGit(git.diff(input.mainClone, range, true)));
+    const { patch, names } = await ctx.use(
+      all({
+        patch: attemptGit(git.diff(input.mainClone, range, false)),
+        names: attemptGit(git.diff(input.mainClone, range, true)),
+      }),
+    );
     if (!patch.ok) return { kind: 'unreadable', text: patch.detail };
     if (!names.ok) return { kind: 'unreadable', text: names.detail };
     return {
@@ -71,12 +78,15 @@ function checkLogs(
   input: CollectInput,
 ): Op<Map<number, string>> {
   return op('check-logs')(async (ctx) => {
-    const logs = new Map<number, string>();
-    if (input.state === 'decide') return logs;
-    for (const run of failedRuns(input.snapshot.pull?.checks ?? [])) {
-      logs.set(run, await ctx.use(readLog(tracker, run)));
-    }
-    return logs;
+    if (input.state === 'decide') return new Map<number, string>();
+    const runs = failedRuns(input.snapshot.pull?.checks ?? []);
+    const texts = await ctx.use(
+      all(
+        runs.map((run) => readLog(tracker, run)),
+        { concurrency: LOG_CONCURRENCY },
+      ),
+    );
+    return new Map(runs.map((run, at) => [run, texts[at] ?? ''] as const));
   });
 }
 
@@ -99,8 +109,9 @@ function readLogs(
   input: CollectInput,
 ): Op<LogFacts> {
   return op('read-logs')(async (ctx) => {
-    const failedLogs = await ctx.use(checkLogs(tracker, input));
-    const group = await ctx.use(groupOf(tracker, input));
+    const { failedLogs, group } = await ctx.use(
+      all({ failedLogs: checkLogs(tracker, input), group: groupOf(tracker, input) }),
+    );
     for (const [run, text] of group?.logs ?? []) {
       if (!failedLogs.has(run)) failedLogs.set(run, text);
     }
@@ -116,9 +127,10 @@ interface DiffAndBranch {
 function diffAndBranch(git: GitPort, input: CollectInput): Op<DiffAndBranch> {
   return op('diff-and-branch')(async (ctx) => {
     if (input.state === 'decide') return { diff: undefined, branch: undefined };
-    const diff = await ctx.use(readDiff(git, input));
+    const remote = await ctx.use(attemptGit(git.remoteHead(input.branch)));
+    const diff = await ctx.use(readDiff(git, input, remote));
     const files = diff?.kind === 'diff' ? diff.files : [];
-    const branch = await ctx.use(readBranch(git, input, files));
+    const branch = await ctx.use(readBranch(git, { ...input, remote }, files));
     return { diff, branch };
   });
 }
@@ -139,7 +151,7 @@ export function collectInputs(
           logs: readLogs(tracker, input),
           diff: diffAndBranch(git, input),
           linked: linkedIssuesText(tracker, input.markerTexts, input.snapshot),
-          nextQuestion: nextQuestionText(tracker, input.questionQueue),
+          nextQuestion: nextQuestionText(tracker, input.questionQueue, input.questionCache),
           threads: wantsThreads(input.state, pull) ? threadsText(tracker, pull) : none,
           history: wantsHistory(input.state)
             ? historyText(tracker, input.snapshot.issue.number)

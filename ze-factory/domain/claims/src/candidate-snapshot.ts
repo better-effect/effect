@@ -1,8 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Board, Comment, Details } from '@better-effect/tools-pick';
+import { all } from '@better-effect/core';
 import { byAge, tried } from './claim-io.ts';
-import type { ClaimPorts } from './claim-io.ts';
+import type { ClaimPorts, Got } from './claim-io.ts';
 import { checkStateOf } from '@better-effect/zf-model';
 import type {
   ItemSnapshot,
@@ -24,39 +25,66 @@ function failedRead(read: string, error: TrackerError): SnapshotRead {
   return { kind: 'failed', read, error };
 }
 
+export type RefsReader = (ports: ClaimPorts) => Op<Got<readonly string[]>>;
+
+type PullRead =
+  | {
+      readonly kind: 'ok';
+      readonly pull: PullSnapshot | undefined;
+      readonly comments: readonly TrackerComment[];
+    }
+  | { readonly kind: 'failed'; readonly read: string; readonly error: TrackerError };
+
+function pullOf(ports: ClaimPorts, number: number | undefined): Op<PullRead> {
+  return op('candidate-read-pull')(async (ctx) => {
+    if (number === undefined) return { kind: 'ok', pull: undefined, comments: [] };
+    const both = await ctx.use(
+      all({
+        pull: tried(ports, () => ports.tracker.pull(number)),
+        comments: tried(ports, () => ports.tracker.pullComments(number)),
+      }),
+    );
+    if (!both.pull.ok) return { kind: 'failed', read: 'pull', error: both.pull.error };
+    if (!both.comments.ok) {
+      return { kind: 'failed', read: 'pull-comments', error: both.comments.error };
+    }
+    return { kind: 'ok', pull: both.pull.value, comments: both.comments.value };
+  });
+}
+
+function directRefs(ports: ClaimPorts): Op<Got<readonly string[]>> {
+  return tried(ports, () => ports.tracker.claimRefs());
+}
+
 export function readSnapshot(
   ports: ClaimPorts,
   input: { readonly issue: number; readonly pull: number | undefined },
+  refsOf: RefsReader = directRefs,
 ): Op<SnapshotRead> {
   return op('candidate-read-snapshot')(async (ctx) => {
-    const issue = await ctx.use(tried(ports, () => ports.tracker.issue(input.issue)));
-    if (!issue.ok) return failedRead('issue', issue.error);
-    const comments = await ctx.use(tried(ports, () => ports.tracker.comments(input.issue)));
-    if (!comments.ok) return failedRead('comments', comments.error);
-    let pull: PullSnapshot | undefined;
-    let pullComments: readonly TrackerComment[] = [];
-    if (input.pull !== undefined) {
-      const pullNumber = input.pull;
-      const read = await ctx.use(tried(ports, () => ports.tracker.pull(pullNumber)));
-      if (!read.ok) return failedRead('pull', read.error);
-      const more = await ctx.use(tried(ports, () => ports.tracker.pullComments(pullNumber)));
-      if (!more.ok) return failedRead('pull-comments', more.error);
-      pull = read.value;
-      pullComments = more.value;
-    }
-    const blockers = await ctx.use(tried(ports, () => ports.tracker.dependencies(input.issue)));
-    if (!blockers.ok) return failedRead('dependencies', blockers.error);
-    const refs = await ctx.use(tried(ports, () => ports.tracker.claimRefs()));
-    if (!refs.ok) return failedRead('claim-refs', refs.error);
+    const read = await ctx.use(
+      all({
+        issue: tried(ports, () => ports.tracker.issue(input.issue)),
+        comments: tried(ports, () => ports.tracker.comments(input.issue)),
+        pull: pullOf(ports, input.pull),
+        blockers: tried(ports, () => ports.tracker.dependencies(input.issue)),
+        refs: refsOf(ports),
+      }),
+    );
+    if (!read.issue.ok) return failedRead('issue', read.issue.error);
+    if (!read.comments.ok) return failedRead('comments', read.comments.error);
+    if (read.pull.kind === 'failed') return failedRead(read.pull.read, read.pull.error);
+    if (!read.blockers.ok) return failedRead('dependencies', read.blockers.error);
+    if (!read.refs.ok) return failedRead('claim-refs', read.refs.error);
     return {
       kind: 'ok',
       snapshot: {
-        issue: issue.value,
-        issueComments: comments.value,
-        pull,
-        pullComments,
-        blockers: blockers.value,
-        claimRefs: refs.value,
+        issue: read.issue.value,
+        issueComments: read.comments.value,
+        pull: read.pull.pull,
+        pullComments: read.pull.comments,
+        blockers: read.blockers.value,
+        claimRefs: read.refs.value,
         readAt: ports.clock.now(),
       },
     };
@@ -113,12 +141,12 @@ function reviewRow(review: TrackerReview): BoardRow {
 }
 
 function commentsOf(s: ItemSnapshot): readonly Comment[] {
-  const all = [
+  const rows = [
     ...s.issueComments.map(commentRow),
     ...s.pullComments.map(commentRow),
     ...(s.pull?.reviews ?? []).map(reviewRow),
   ];
-  return all.toSorted(byAge).map((each) => ({
+  return rows.toSorted(byAge).map((each) => ({
     createdAt: each.createdAt,
     body: each.body,
     trusted: each.trusted,

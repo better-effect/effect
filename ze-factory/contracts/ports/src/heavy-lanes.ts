@@ -11,6 +11,7 @@ export interface LaneHolder {
   readonly issue: number;
   readonly label: string;
   readonly since: number;
+  readonly follows?: boolean;
 }
 export interface LaneTaken {
   readonly lane: number;

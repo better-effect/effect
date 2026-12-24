@@ -39,28 +39,41 @@ function failOutage(bench: FinishBench): void {
   for (let attempt = 0; attempt < 3; attempt += 1) bench.tracker.failNext('postComment', 'outage');
 }
 
+function denyComment(bench: FinishBench): void {
+  bench.tracker.failNext('postComment', 'permission-denied');
+}
+
 async function started(seed: FinishSeed): Promise<FinishBench> {
   const bench = finishBench(seed);
   await prepareFiles(bench, seed, { 'bodies/0.md': 'a note' });
   return bench;
 }
 
-describe('finish moved: unit tests generated from this BDD description: Given a result whose swap is done and whose next effect fails for a reason of the tracker, When the finish ends the run, Then the ending is moved, so the item gets no cooldown for a label that moved (MOV-01); Given a failure before the swap, Then the ending is not moved (MOV-02)', () => {
-  it('[MOV-01] an outage on the comment after a done swap ends blocked with no cooldown, as a moved run (exceptional)', async () => {
+describe('finish moved: unit tests generated from this BDD description: Given a result whose swap is done and whose next effect is denied by the tracker, When the finish ends the run, Then the ending is moved, so the item gets no cooldown for a label that moved (MOV-01); Given a denial before the swap, Then the ending is not moved (MOV-02); Given an outage that uses up the budget, Then the run is paused for a resume and gets no cooldown (MOV-03)', () => {
+  it('[MOV-01] a denied comment after a done swap ends blocked with no cooldown, as a moved run (exceptional)', async () => {
     const bench = await started(seedOf([repairSwap, note]));
-    failOutage(bench);
+    denyComment(bench);
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'blocked' } });
     expect(bench.cell.get().cooldowns).toStrictEqual([]);
     expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain('stage:plan-review');
   });
 
-  it('[MOV-02] an outage before the swap keeps the ending not moved (valid)', async () => {
+  it('[MOV-02] a denied comment before the swap keeps the ending not moved (valid)', async () => {
     const bench = await started(seedOf([note, repairSwap]));
-    failOutage(bench);
+    denyComment(bench);
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'blocked' } });
     expect(bench.cell.get().cooldowns).toHaveLength(1);
     expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain('stage:plan');
+  });
+
+  it('[MOV-03] an outage on the comment after a done swap pauses the run with no cooldown for a resume (exceptional)', async () => {
+    const bench = await started(seedOf([repairSwap, note]));
+    failOutage(bench);
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'paused' } });
+    expect(bench.cell.get().cooldowns).toStrictEqual([]);
+    expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain('stage:plan-review');
   });
 });

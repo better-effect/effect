@@ -19,9 +19,14 @@ export interface FollowInput {
   readonly follow: boolean;
   readonly mayMove: boolean;
   readonly watched: readonly string[];
+  readonly ignored: (path: string) => boolean;
 }
 
-export function followOf(c: WiringContext, watched: readonly string[]): FollowInput {
+export function followOf(
+  c: WiringContext,
+  watched: readonly string[],
+  ignored: (path: string) => boolean,
+): FollowInput {
   const follow = followsBase(c.plan);
-  return { follow, mayMove: readersOf(c.cell.get()) === 0, watched };
+  return { follow, mayMove: readersOf(c.cell.get()) === 0, watched, ignored };
 }

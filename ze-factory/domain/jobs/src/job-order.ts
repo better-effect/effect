@@ -111,14 +111,18 @@ interface IntakeOutcome {
 }
 
 export function eventsTail(text: string | undefined, count: number): readonly unknown[] {
-  if (text === undefined) return [];
+  if (text === undefined || count <= 0) return [];
   const values: unknown[] = [];
-  for (const line of text.split('\n')) {
+  let end = text.length;
+  while (end > 0 && values.length < count) {
+    const start = text.lastIndexOf('\n', end - 1) + 1;
+    const line = text.slice(start, end);
+    end = start - 1;
     if (line.trim() === '') continue;
     const parsed = parseJson(line);
     if (parsed.kind === 'ok') values.push(parsed.value);
   }
-  return values.slice(-count);
+  return values.toReversed();
 }
 
 function firstLineOf(comment: TrackerComment): string {

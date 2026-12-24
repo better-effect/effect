@@ -3,7 +3,8 @@ import { err, ok, op } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
 import { CORE_LABELS, CheckFailed, tried, valueOp } from '@better-effect/zf-model';
 import type { CoreError, StateError, HarnessID, JobChoice } from '@better-effect/zf-model';
-import { endHarness, parkOf } from './session-kit.ts';
+import { endHarness } from './session-harness-exit.ts';
+import { parkOf } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { decide, removed } from './session-place.ts';
 import type { Action, View } from './session-place.ts';
@@ -14,7 +15,7 @@ import type { SlotPlan } from './slots.ts';
 import { patchSlot } from '@better-effect/zf-state';
 import type { EnsureInput, EnsureReport, SlotReport } from './session-types.ts';
 
-export { endHarness } from './session-kit.ts';
+export { endHarness } from './session-harness-exit.ts';
 export type { SessionDeps, SessionPaths } from './session-kit.ts';
 export { endSession } from './session-end.ts';
 export { prepareSession, retryStart, startSession } from './session-start.ts';

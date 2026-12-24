@@ -140,8 +140,9 @@ describe('unwritten sends: unit tests generated from this BDD description: Given
   });
 
   it('[ADUW-02] a failure of the send itself after a good guard is not marked: it may have written (exceptional)', async () => {
+    const guard = ['terminal.get', 'terminal.label'];
     const { port } = rigged((line) =>
-      line.method === 'terminal.get' ? result(OURS) : rpcError('no-answer'),
+      guard.includes(line.method) ? result(OURS) : rpcError('no-answer'),
     );
     const failure = errorOf(await runOp(port.send('s1', 'x')));
     expect(failure.code).toBe('no-answer');
