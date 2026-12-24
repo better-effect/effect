@@ -45,7 +45,7 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
   it('[AD-CFT-02] a config with every tuning key given decodes each value as written (valid)', () => {
     const given = {
       breakers: {
-        environmentFailures: { count: 7, windowMinutes: 40 },
+        environmentFailures: { count: 7, windowMinutes: 40, scaleWithWorkers: true },
         gateFaultsInRow: 3,
         coreDownSeconds: 90,
         holdBaseSeconds: 30,
@@ -120,6 +120,9 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     );
     expect(problemOf({ breakers: { environmentFailures: 3 } })).toBe(
       invalidText('breakers.environmentFailures'),
+    );
+    expect(problemOf({ breakers: { environmentFailures: { scaleWithWorkers: 'yes' } } })).toBe(
+      invalidText('breakers.environmentFailures.scaleWithWorkers'),
     );
   });
 

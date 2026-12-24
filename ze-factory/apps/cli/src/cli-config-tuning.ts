@@ -65,6 +65,10 @@ function breakersOf(at: Section): BreakerConfig {
     environmentFailures: {
       count: failures.whole('count', was.environmentFailures.count),
       windowMinutes: failures.whole('windowMinutes', was.environmentFailures.windowMinutes),
+      scaleWithWorkers: failures.flag(
+        'scaleWithWorkers',
+        was.environmentFailures.scaleWithWorkers ?? false,
+      ),
     },
     gateFaultsInRow: at.whole('gateFaultsInRow', was.gateFaultsInRow),
     coreDownSeconds: at.whole('coreDownSeconds', was.coreDownSeconds),

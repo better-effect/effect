@@ -27,6 +27,7 @@ export {
   TRANSIENT_CAUSES,
   TRANSIENT_PREFIXES,
   ENVIRONMENT_PREFIX,
+  VENDOR_SCOPED_CAUSES,
   GATE_REMOTE_UNREACHABLE,
   CAP_DRAIN_CAUSE,
   clampCooldowns,
@@ -39,6 +40,7 @@ export {
   isRunnerFaultCause,
   isRunnerFaultMessage,
   isTransientCause,
+  isVendorScopedCause,
   RUNNER_FAULT_CLASS,
   RUNNER_FAULT_WORDS,
   skipWhyOf,
@@ -356,3 +358,4 @@ export { tried, valueOp } from './try-op.ts';
 export type { Tried } from './try-op.ts';
 export { checkStateOf, knownCheckWord } from './check-state.ts';
 export type { CheckState } from './check-state.ts';
+export { environmentCountOf } from './environment-limit.ts';
