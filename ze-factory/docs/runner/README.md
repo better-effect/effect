@@ -13,6 +13,7 @@ The files:
 
 - `ze-factory/docs/runner/claims.md`: the claim, the lease, the beat, the takeover, the release, the pick list and the checks before a claim. Package: `ze-factory/domain/claims`. The release is in `ze-factory/domain/director`.
 - `ze-factory/docs/runner/pick-and-claim-scenarios.md`: the scenarios of the pick and the claim in nine steps, each with its kind, its code and its test. Step 10 is in `jobs.md`.
+- `ze-factory/docs/runner/review-categories.md`: the categories of a plan review and a code review, in the pick command and in the runner. Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`.
 - `ze-factory/docs/runner/sessions.md`: the slots, the terminals, the start of a harness in the place of an order and its end. Package: `ze-factory/domain/sessions`. The exit keys are in `ze-factory/harnesses/`.
 - `ze-factory/docs/runner/worktrees.md`: the worktree of a run, the scratch worktree, the prepare steps and the stand on the base. Package: `ze-factory/domain/worktrees`.
 - `ze-factory/docs/runner/git-calls.md`: how a git call of the runner is built: the pin, the hardened words, the minimal environment, the config check, the network rules, the merge check and what the calls do not close. Package: `ze-factory/adapters/git`.

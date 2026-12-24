@@ -1,4 +1,5 @@
 import type { Op } from '@better-effect/kernel';
+import type { GhFailure } from './gh-support.ts';
 import { vendorNamed } from './vendors.ts';
 import type { VendorRule } from './vendors.ts';
 
@@ -122,6 +123,13 @@ export interface Details {
   readonly conflicted?: (pull: PullRequest) => Op<boolean>;
 }
 
+export interface Sources {
+  readonly board: (repository: string, fresh?: boolean) => Op<Board, GhFailure>;
+  readonly details: (repository: string, fresh?: boolean) => Details;
+  readonly summary?: () => string;
+  readonly vendorRules?: (modelsFile: string | undefined) => readonly VendorRule[];
+}
+
 export interface Worker {
   readonly id: string;
   readonly model: string;
@@ -154,8 +162,8 @@ export function isConflicted(mergeState: string): boolean {
   return mergeState.trim() === MERGE_CONFLICT_STATE;
 }
 
-export function claimRef(state: string, issue: number): string {
-  return `claim/${state}-${String(issue)}`;
+export function claimRef(stage: string, issue: number): string {
+  return `claim/${stage.replace(':', '-')}-${String(issue)}`;
 }
 
 export function closesLineOf(body: string): number | undefined {
