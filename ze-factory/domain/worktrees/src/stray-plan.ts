@@ -17,7 +17,9 @@ export interface StrayPlan {
 
 export type StrayPlanResult =
   | { readonly kind: 'plan'; readonly plan: StrayPlan }
-  | { readonly kind: 'unsafe'; readonly path: string };
+  | { readonly kind: 'unsafe'; readonly path: string }
+  | { readonly kind: 'overlap'; readonly path: string }
+  | { readonly kind: 'lossy'; readonly path: string };
 
 const FIELD_START = 3;
 const MOVED = 'RC';
@@ -26,6 +28,8 @@ const IGNORED = '!';
 const GIT_FOLDER = '.git';
 const UNMERGED: readonly string[] = Object.freeze(['AA', 'DD']);
 const HEADER = 'diff --git ';
+const REPLACED = '\uFFFD';
+const HEADER_PREFIX = 2;
 
 function stampOf(time: number): string {
   return new Date(time).toISOString().replaceAll(/[-:]/gu, '').replace('.', '');
@@ -60,6 +64,41 @@ function isUnsafe(candidate: string): boolean {
   return candidate.split('/').some((part) => part === '..' || part === GIT_FOLDER);
 }
 
+function covers(outer: string, inner: string): boolean {
+  return outer === inner || inner.startsWith(`${outer}/`);
+}
+
+export function overlapPathOf(
+  restore: readonly string[],
+  untracked: readonly string[],
+): string | undefined {
+  return restore.find((tracked) =>
+    untracked.some((loose) => covers(tracked, loose) || covers(loose, tracked)),
+  );
+}
+
+export function foldersOf(paths: readonly string[]): readonly string[] {
+  const folders = paths.flatMap((each) => {
+    const parts = each.split('/');
+    return parts.slice(1).map((_part, at) => parts.slice(0, at + 1).join('/'));
+  });
+  return [...new Set(folders)];
+}
+
+export function ignoredLossOf(
+  restore: readonly string[],
+  inside: readonly string[],
+  above: readonly string[],
+): string | undefined {
+  const lost = inside.find((each) =>
+    restore.some((tracked) => covers(tracked, each.replace(/\/$/u, ''))),
+  );
+  if (lost !== undefined) return lost;
+  return above.find(
+    (each) => !each.endsWith('/') && restore.some((tracked) => tracked.startsWith(`${each}/`)),
+  );
+}
+
 function unique(paths: readonly string[]): readonly string[] {
   return [...new Set(paths)];
 }
@@ -71,6 +110,8 @@ export function strayPlanOf(entries: readonly StrayEntry[]): StrayPlanResult {
   );
   const unsafe = paths.find(isUnsafe);
   if (unsafe !== undefined) return { kind: 'unsafe', path: unsafe };
+  const lossy = paths.find((each) => each.includes(REPLACED));
+  if (lossy !== undefined) return { kind: 'lossy', path: lossy };
   const restore: string[] = [];
   const untracked: string[] = [];
   for (const entry of listed) {
@@ -83,6 +124,8 @@ export function strayPlanOf(entries: readonly StrayEntry[]): StrayPlanResult {
       restore.push(entry.from);
     }
   }
+  const overlap = overlapPathOf(restore, untracked);
+  if (overlap !== undefined) return { kind: 'overlap', path: overlap };
   return {
     kind: 'plan',
     plan: { restore: unique(restore), untracked: unique(untracked), count: listed.length },
@@ -109,4 +152,20 @@ export function missingHeaderOf(
     patches.flatMap((patch) => patch.split('\n').filter((line) => line.startsWith(HEADER))),
   );
   return paths.find((each) => !headers.has(`${HEADER}a/${each} b/${each}`));
+}
+
+function headerPathOf(line: string): string {
+  const rest = line.slice(HEADER.length);
+  return rest.slice(HEADER_PREFIX, (rest.length - 1) / 2);
+}
+
+export function lossyPathOf(patches: readonly string[]): string | undefined {
+  for (const patch of patches) {
+    let current = '';
+    for (const line of patch.split('\n')) {
+      if (line.startsWith(HEADER)) current = headerPathOf(line);
+      if (line.includes(REPLACED)) return current;
+    }
+  }
+  return undefined;
 }

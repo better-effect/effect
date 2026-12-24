@@ -67,7 +67,6 @@ What a new start resets:
 - A log that would pass 50 MB (`retention.eventsRotateMb`) is rotated before the next line is appended, while the runner runs and at the lock. The runner renames `events.(k-1).jsonl` to `events.k.jsonl` from the top down and then `events.jsonl` to `events.1.jsonl`. It keeps `retention.eventsKeep` (5) rotated files, so the folder holds at most 6 event files. The oldest file is replaced by the one before it. A rename that fails does not stop the append.
 - `pnpm contribute --report` reads the rotated files from the oldest to the newest and then `events.jsonl`. It skips a rotated file whose last change is older than the window, and the files older than that one. So a rotation loses no run of the window. A line that cannot be read is counted as unreadable and does not stop the report. The report is in `ze-factory/docs/runner/report.md`.
 - A secret never goes into the log, the state file or a comment.
-- The log masks a secret as `***` before it writes an event or prints a line. It masks each value whose key names a key, a token, a secret or a password, at any depth. It also masks a token inside a text: a GitHub token, a model key, a bearer value, the password of a URL and a value such as `X_API_KEY=...`. Code: `ze-factory/domain/state/src/log-mask.ts`.
 
 ## Retention
 

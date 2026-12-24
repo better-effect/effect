@@ -1,7 +1,13 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError, WorkState } from '@better-effect/zf-model';
-import { acquireRoom, isCarriedHow, roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
+import {
+  acquireRoom,
+  isCarriedHow,
+  prepareRoom,
+  roomPathOf,
+  slotRoomPathOf,
+} from '@better-effect/zf-worktrees';
 import type { RoomAcquired, RoomHow, RoomPrepare } from '@better-effect/zf-worktrees';
 import { MEASURE_BASE } from './measure-kit.ts';
 import type { Scratched } from './request-kinds.ts';
@@ -45,7 +51,10 @@ export function wantsPrepare(context: ScratchContext, state: WorkState): boolean
 }
 
 function prepareOf(context: ScratchContext, target: ScratchTarget): RoomPrepare | undefined {
-  if (!wantsPrepare(context, target.state)) return undefined;
+  return wantsPrepare(context, target.state) ? forcedPrepareOf(context, target) : undefined;
+}
+
+function forcedPrepareOf(context: ScratchContext, target: ScratchTarget): RoomPrepare {
   return {
     exec: context.exec,
     input: {
@@ -86,6 +95,32 @@ export function roomScratchOf(
     if (got.kind === 'failed') return scratchFailure(got.detail);
     if (got.kind === 'prepare-failed') return scratchFailure(`${got.cause}; see ${got.log}`);
     const info = scratchOfRoom(got, await ctx.use(headOfScratch(context, got.path)));
+    await ctx.use(listScratch(context.files, target.runDir, info));
+    return { info, failed: [], stopped: false };
+  });
+}
+
+export const UNINSTALLED_FAULT =
+  'an environment fault of the agent-director, not a failing test: the agent-director could not install and build the scratch worktree before the run';
+
+export function installedScratchOf(
+  context: ScratchContext,
+  target: ScratchTarget,
+  listed: ListedScratch,
+): Op<Scratched, StateError> {
+  return op<{ errors: StateError }>('scratch-installed')(async (ctx) => {
+    if (listed.prepared || listed.conflicts.length > 0) {
+      return { info: listed, failed: [], stopped: false };
+    }
+    const prepare = forcedPrepareOf(context, target);
+    const done = await ctx.use(
+      prepareRoom(context.git, context.files, { path: listed.path, prepare }),
+    );
+    if (done.kind === 'stopped') return { info: undefined, failed: [], stopped: true };
+    if (done.kind === 'prepare-failed') {
+      return scratchFailure(`${UNINSTALLED_FAULT}: ${done.cause}; see ${done.log}`);
+    }
+    const info: ListedScratch = { ...listed, prepared: true };
     await ctx.use(listScratch(context.files, target.runDir, info));
     return { info, failed: [], stopped: false };
   });

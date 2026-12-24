@@ -5,6 +5,9 @@ import { DATA_RULE } from './order-rules.ts';
 export const SCRATCH_END_TEXT =
   'The agent-director removes a scratch worktree at the end of the run, and first saves any change in it as a patch in the run folder. It keeps the room of your slot for the next order.';
 
+export const UNBUILT_TEXT =
+  'not installed and not built (a `run-tests` or `run-target` request installs and builds it before its run)';
+
 export type FollowUpCause =
   | { readonly kind: 'verified'; readonly lines: readonly string[] }
   | {
@@ -54,7 +57,7 @@ function inputsPart(
   ];
   if (cause.scratch !== undefined) {
     const { path, base, conflicts, prepared } = cause.scratch;
-    const state = prepared ? 'installed and built' : 'not installed and not built';
+    const state = prepared ? 'installed and built' : UNBUILT_TEXT;
     const stopped =
       conflicts.length === 0
         ? ''

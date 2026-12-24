@@ -1,9 +1,13 @@
 import { op, run } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model';
+import type { StateError, JSONValue } from '@better-effect/zf-model';
 import { isoOf } from '@better-effect/zf-model';
 import type { Log, LogEvent } from '@better-effect/zf-ports';
-import { maskedRecord, maskedText } from './log-mask.ts';
+
+export const MASK = '***';
+export const SECRET_KEY: Readonly<RegExp> = Object.freeze(
+  /(?:KEY|TOKEN|SECRET|Key|Token|Secret)$/u,
+);
 
 export interface LogInput {
   readonly append: (line: string) => Op<void, StateError>;
@@ -17,13 +21,21 @@ export interface FlushableLog extends Log {
   flush: () => Op<void>;
 }
 
+function maskedDetail(
+  detail: Readonly<Record<string, JSONValue>>,
+): Readonly<Record<string, JSONValue>> {
+  return Object.fromEntries(
+    Object.entries(detail).map(([key, value]) => [key, SECRET_KEY.test(key) ? MASK : value]),
+  );
+}
+
 export function eventLine(at: string, event: LogEvent): string {
   return JSON.stringify({
     at,
     slot: event.slot,
     runId: event.runId,
     event: event.event,
-    detail: event.detail === undefined ? undefined : maskedRecord(event.detail),
+    detail: event.detail === undefined ? undefined : maskedDetail(event.detail),
   });
 }
 
@@ -39,8 +51,7 @@ export function makeLog(input: LogInput): FlushableLog {
   const event = (logged: LogEvent): void => {
     tail = appendAfter(tail, eventLine(isoOf(input.clock.now()), logged));
   };
-  const printed = (stream: 'out' | 'err', said: string): void => {
-    const text = maskedText(said);
+  const printed = (stream: 'out' | 'err', text: string): void => {
     if (input.quiet?.() === true) {
       event({ event: 'console', detail: { stream, text } });
     } else if (stream === 'out') {

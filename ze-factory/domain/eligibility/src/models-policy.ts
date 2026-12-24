@@ -2,7 +2,7 @@ import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { CheckFailed } from '@better-effect/zf-model';
 import type { VendorPolicy } from '@better-effect/zf-model';
-import { CLAUDE_FAMILIES, idOfModel, sameModelOrFamily } from '@better-effect/tools-pick';
+import { MODEL_FAMILIES, idOfModel, sameModelOrFamily } from '@better-effect/tools-pick';
 
 export interface VendorPrefix {
   readonly prefix: string;
@@ -45,7 +45,7 @@ export const POLICY_FIX = 'restore the line in models.md on the base ref';
 const NAME = '([A-Za-z][A-Za-z.]*[A-Za-z])';
 const VENDOR_PAIR = `\`([a-z0-9-]+)\` is ${NAME}`;
 const UNUSED = `The team uses no ${NAME}`;
-const LISTED_ID = `\`([a-z][a-z0-9-]*-[a-z0-9.-]+|${CLAUDE_FAMILIES.join('|')})\``;
+const LISTED_ID = `\`([a-z][a-z0-9-]*-[a-z0-9.-]+|${MODEL_FAMILIES.join('|')})\``;
 const SAME_VENDOR = `Same-vendor reviewer: ${NAME}`;
 const PLAN_REVIEW = `A plan that an? ${NAME} model wrote goes to an? ${NAME} plan reviewer`;
 const REVIEW_MODEL: Readonly<RegExp> = Object.freeze(/^- The review model[^`\n]*`([^`]+)`/mu);

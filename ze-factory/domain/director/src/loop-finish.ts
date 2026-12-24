@@ -14,7 +14,8 @@ import { patchSlot } from '@better-effect/zf-state';
 import { stuckCountAfter } from './watch.ts';
 import type { StuckReason } from './watch.ts';
 import type { Claimed } from '@better-effect/zf-claims';
-import type { Ownership, SendOutcome } from '@better-effect/zf-sessions';
+import type { SendOutcome } from '@better-effect/zf-sessions';
+import { ownershipNow, ownershipOf } from './loop-owner.ts';
 import type { FinishRequest, FinishResult, OrderOutcome } from './steps.ts';
 
 const MAX_CAUSE = 120;
@@ -34,12 +35,6 @@ export interface Ending {
 
 export function recordOf(context: LoopContext, slot: string): SlotRecord | undefined {
   return context.cell.get().slots.find((candidate) => candidate.slot === slot);
-}
-
-export function ownershipOf(memory: LoopMemory, slot: string): Ownership {
-  const seen = memory.beats.get(slot)?.ownership();
-  if (seen === 'verified') return 'own';
-  return seen === 'lost' ? 'lost' : 'unknown';
 }
 
 export function endUsed(context: LoopContext, memory: LoopMemory, slot: string): Step {
@@ -144,7 +139,9 @@ export function sendFollow(
     const outcome = await task.use(
       context.steps.sendFollowUp({
         slot,
-        ownership: ownershipOf(memory, slot),
+        ownership: await task.use(
+          ownershipNow(memory, slot, memory.follows.get(slot) !== followUp),
+        ),
         coreId: memory.coreID,
         followUp,
       }),
