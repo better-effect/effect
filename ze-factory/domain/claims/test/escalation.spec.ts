@@ -331,7 +331,7 @@ describe('item escalation: unit tests generated from this BDD description: Given
     expect(rounds('plan-review', [...five, forged])?.count).toBe(5);
   });
 
-  it('[ADES-19] the later one of the approval and the escalation starts the count, in both orders (exceptional)', () => {
+  it('[ADES-19] [regression] the later one of the approval and the escalation starts the count, in both orders (exceptional)', () => {
     const escalated = (id: number, age: number) =>
       comment(
         id,
