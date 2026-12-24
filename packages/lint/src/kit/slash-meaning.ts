@@ -48,7 +48,28 @@ const OPEN_WORDS: ReadonlySet<string> = new Set([
   'import',
   'export',
 ]);
-const REGEX_SIGNS: readonly string[] = Object.freeze([...'([{,;:?=+-*/%&|^~<', '=>', '...']);
+const REGEX_SIGNS: readonly string[] = Object.freeze([
+  '(',
+  '[',
+  '{',
+  ',',
+  ';',
+  ':',
+  '?',
+  '=',
+  '+',
+  '-',
+  '*',
+  '/',
+  '%',
+  '&',
+  '|',
+  '^',
+  '~',
+  '<',
+  '=>',
+  '...',
+]);
 const SIGN_MEANINGS: ReadonlyMap<string, SlashMeaning> = new Map<string, SlashMeaning>([
   ...REGEX_SIGNS.map((sign): [string, SlashMeaning] => [sign, 'regex']),
   [']', 'division'],
