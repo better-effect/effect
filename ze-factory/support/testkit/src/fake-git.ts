@@ -47,6 +47,7 @@ export interface GitSeed {
   readonly own?: readonly string[];
   readonly diff?: string;
   readonly strayStatuses?: readonly string[];
+  readonly ignoredFiles?: readonly string[];
   readonly diffCached?: string | readonly string[];
   readonly diffWorking?: string | readonly string[];
   readonly operation?: string;
@@ -190,6 +191,14 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         strayReads += 1;
         return ok(text);
       }),
+    ignoredIn: (cwd, paths, folded = false) =>
+      inv('ignoredIn', [cwd, paths, folded], () =>
+        ok(
+          (seed.ignoredFiles ?? []).filter((each) =>
+            paths.some((spec) => each === spec || each.startsWith(`${spec}/`)),
+          ),
+        ),
+      ),
     diffCached: (cwd, paths = []) =>
       inv('diffCached', [cwd, paths], () => ok(diffText(seed.diffCached, 'cached'))),
     diffWorking: (cwd, paths = []) =>
