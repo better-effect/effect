@@ -119,7 +119,7 @@ export function joinFresh<A>(input: FreshInput<A>): Fresh<A> {
   const join = async (): Promise<A> => {
     if (state.last !== undefined && within(state.last.at)) return state.last.value;
     const { running } = state;
-    if (running !== undefined && running.epoch === state.epoch && within(running.at)) {
+    if (running?.epoch === state.epoch && within(running.at)) {
       return running.flight;
     }
     if (state.queued !== undefined) return state.queued;

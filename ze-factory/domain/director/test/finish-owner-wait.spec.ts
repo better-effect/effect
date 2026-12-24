@@ -366,11 +366,11 @@ describe('finish owner wait: unit tests generated from this BDD description: Giv
     ).toBeUndefined();
     expect(readFailureOf({ ...end, kind: 'failed', cause: 'snapshot-unreadable' })).toBeUndefined();
     expect(readFailureOf({ kind: 'refused', index: 0, why: 'no' })).toBeUndefined();
-    const run = finishBench(handoff()).input.run;
-    expect(readWaitEnd({ ...run, lastActivityAt: '2026-12-18T10:00:00Z' })).toBe(
+    const waited = finishBench(handoff()).input.run;
+    expect(readWaitEnd({ ...waited, lastActivityAt: '2026-12-18T10:00:00Z' })).toBe(
       Date.parse('2026-12-18T10:00:00Z') + LEASE_MS,
     );
-    expect(readWaitEnd({ ...run, lastActivityAt: null, phaseAt: 'no date' })).toBe(0);
+    expect(readWaitEnd({ ...waited, lastActivityAt: null, phaseAt: 'no date' })).toBe(0);
   });
 
   it('[OWF-15] [regression] an outage in the snapshot read of one item waits for three leases after the last activity and then ends the run paused with the result kept, so the slot frees (exceptional, invalid)', async () => {
@@ -390,8 +390,8 @@ describe('finish owner wait: unit tests generated from this BDD description: Giv
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'paused' } });
     expect(endedDetail(over)).toMatchObject([{ outcome: 'paused', cause: 'snapshot-unreadable' }]);
     expect(over.cell.get().slots[0]?.run).toBeNull();
-    const run = finishBench(handoff()).input.run;
-    expect(transientWaitEnd({ ...run, lastActivityAt: '2026-12-18T10:00:00Z' })).toBe(
+    const waited = finishBench(handoff()).input.run;
+    expect(transientWaitEnd({ ...waited, lastActivityAt: '2026-12-18T10:00:00Z' })).toBe(
       Date.parse('2026-12-18T10:00:00Z') + 3 * LEASE_MS,
     );
   });

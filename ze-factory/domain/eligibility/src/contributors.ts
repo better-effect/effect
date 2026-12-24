@@ -36,7 +36,7 @@ export function leaseBefore(
   const last = m
     .slice(0, Math.max(at, 0))
     .findLast((earlier) => earlier.word === 'CLAIM' || earlier.word === 'RELEASED');
-  if (last === undefined || last.word !== 'CLAIM') return undefined;
+  if (last?.word !== 'CLAIM') return undefined;
   if (last.fields.get('stage') !== AUTHOR_STAGE[artifact]) return undefined;
   const until = Date.parse(last.fields.get('lease-until') ?? '');
   const posted = Date.parse(marker.createdAt);

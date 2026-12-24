@@ -407,7 +407,7 @@ describe('holds: unit tests generated from this BDD description: Given the holds
       };
       expect(settleHalfOpen(holds, end, NOW, BREAKERS)).toBe(holds);
     }
-    const done = { slot: 'w1', vendor: 'openai', class: 'none', proves: true } as const;
-    expect(settleHalfOpen(holds, done, NOW, BREAKERS)).toStrictEqual([]);
+    const proved = { slot: 'w1', vendor: 'openai', class: 'none', proves: true } as const;
+    expect(settleHalfOpen(holds, proved, NOW, BREAKERS)).toStrictEqual([]);
   });
 });
