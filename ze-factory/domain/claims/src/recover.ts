@@ -324,6 +324,25 @@ function lateBeatAction(
   });
 }
 
+function refAndClaim(
+  ports: PendingPorts,
+  slot: SlotRecord,
+  run: RunRecord,
+  plan: RecoverPlan,
+): Op<RecoverAction | undefined, StateError> {
+  return op<{ errors: StateError }>('recover-ref-and-claim')(async (ctx) => {
+    if (plan.action.kind === 'drop') {
+      const kept = await ctx.use(applyDrop(ports, slot, run, plan.deleteRef === true));
+      return kept ?? plan.action;
+    }
+    if (plan.keepRef === true) await ctx.use(keepRef(ports, slot, run));
+    if (plan.foundId !== undefined) {
+      await ctx.use(recordClaimPost(ports.state, slot.slot, plan.foundId));
+    }
+    return undefined;
+  });
+}
+
 function carryOut(
   ports: RecoverPorts,
   slot: SlotRecord,
@@ -331,13 +350,8 @@ function carryOut(
   plan: RecoverPlan,
 ): Op<RecoverAction, StateError> {
   return op<{ errors: StateError }>('recover-carry-out')(async (ctx) => {
-    if (plan.action.kind === 'drop') {
-      const kept = await ctx.use(applyDrop(ports, slot, run, plan.deleteRef === true));
-      return kept ?? plan.action;
-    }
-    if (plan.keepRef === true) await ctx.use(keepRef(ports, slot, run));
-    if (plan.foundId !== undefined)
-      await ctx.use(recordClaimPost(ports.state, slot.slot, plan.foundId));
+    const dropped = await ctx.use(refAndClaim(ports, slot, run, plan));
+    if (dropped !== undefined) return dropped;
     if (plan.record !== undefined) await ctx.use(markFinishing(ports, slot.slot, plan.record));
     if (plan.lateBeat === true) {
       const changed = await ctx.use(lateBeatAction(ports, slot, run));
@@ -357,14 +371,7 @@ export function resolvePending(
     if (run === null) return { kind: 'wait', slot: slot.slot, why: 'no run' };
     const facts = await ctx.use(factsOf(ports, slot, run));
     const plan = pendingPlan(slot, run, facts);
-    const found = plan.foundId;
-    if (plan.action.kind === 'drop') {
-      const kept = await ctx.use(applyDrop(ports, slot, run, plan.deleteRef === true));
-      return kept ?? plan.action;
-    }
-    if (plan.keepRef === true) await ctx.use(keepRef(ports, slot, run));
-    if (found !== undefined) await ctx.use(recordClaimPost(ports.state, slot.slot, found));
-    return plan.action;
+    return (await ctx.use(refAndClaim(ports, slot, run, plan))) ?? plan.action;
   });
 }
 
