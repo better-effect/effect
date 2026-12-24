@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { closeSync, existsSync, openSync, readdirSync, readSync } from 'node:fs';
-import { airlockSync } from '@better-effect/kernel';
+import { airlockSync, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { HEAD_SIZE } from '@better-effect/zf-harness-contract/otel';
 import type { HarnessTelemetry, SessionFiles } from '@better-effect/zf-harness-contract/otel';
@@ -34,14 +34,16 @@ export function sessionDirectory(
   harness: string,
   session: string,
   now: number,
-  profileHome?: string,
+  harnessHomes: readonly string[] = [],
 ): SyncResult<string | undefined, WorkerReportError> {
   const entry = entries.find((each) => each.harness === harness);
   const lookup = (folder?: string): SyncResult<string | undefined, WorkerReportError> =>
     airlockSync(() => entry?.sessionDirectory(FILES, home, session, now, folder), failureOf);
-  if (profileHome === undefined || !FILES.exists(profileHome)) return lookup();
-  const inProfile = lookup(profileHome);
-  if (inProfile.kind === 'ok' && inProfile.value !== undefined) return inProfile;
-  const inHome = lookup();
-  return inHome.kind === 'ok' && inHome.value === undefined ? inProfile : inHome;
+  let missed: SyncResult<string | undefined, WorkerReportError> = ok(undefined);
+  for (const folder of [...harnessHomes.filter((each) => FILES.exists(each)), undefined]) {
+    const found = lookup(folder);
+    if (found.kind === 'ok' && found.value !== undefined) return found;
+    if (missed.kind === 'ok') missed = found;
+  }
+  return missed;
 }

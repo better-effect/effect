@@ -24,13 +24,13 @@ import {
   otelOnly,
   withoutOtel,
 } from './setup-codex.ts';
-import { CODEX_BINARY } from '../binary.ts';
+import { CODEX_BINARY, CODEX_HOME_VARIABLE } from '../binary.ts';
 
 const NAME = 'Codex';
 const PRIOR_FILE = 'prior-codex-otel.toml';
 
 function configFile(setup: OtelSetup): string {
-  const folder = setup.env['CODEX_HOME'] ?? path.join(setup.paths.home, '.codex');
+  const folder = setup.env[CODEX_HOME_VARIABLE] ?? path.join(setup.paths.home, '.codex');
   return path.join(folder, 'config.toml');
 }
 

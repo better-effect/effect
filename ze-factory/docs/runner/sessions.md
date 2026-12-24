@@ -97,7 +97,7 @@ The login:
 
 - The director points at the login and does nothing more. It never opens, copies, prints or logs the file. The check of the link reads the link itself and asks whether the target exists. The pointer is always an absolute path, also when the person names a relative `CODEX_HOME` or `GROK_HOME`.
 - Codex replaces `auth.json` with a rename, but it follows the link first and renames next to the target. The source of version 0.178.0 says so (`codex-rs/login/src/auth/storage_file.rs`: "Symlinks retain their target"). So the link stays, and both homes use one token.
-- An `auth.json` that is a plain file in the profile stays. It is a login that a person made in the profile. When the person has no `auth.json`, no link is made, and the profile needs its own login.
+- An `auth.json` that is a plain file in the profile stays. It is a login that a person made in the profile. When the person has no `auth.json`, no link is made, and the profile needs its own login. When the person removes `auth.json` later, the next start removes the link of the director, so a login in the profile makes a file there. A link to another file stays then.
 - `codex logout` or `grok logout` in a profile ends the login of the person too.
 - `pnpm contribute --login <harness>` makes the folder and prints the login command with the variables. It starts no harness. Only the subscription login counts. An API key is refused, as in every start.
 - The director answers no screen of a harness. Run the harness once in `<main clone>/.worktrees` with the printed variables and answer what it asks, such as the trust of the folder. A start that meets such a screen ends with `start-needs-person`.
@@ -114,7 +114,7 @@ What still loads in a profile: the skills and the config of the repo, and for Gr
 
 The login check runs with the variables of the profile. When the saved answer uses a harness whose profile has no subscription login, the start stops before the go and names `pnpm contribute --login <harness>`. A restart of the runner does not stop. It leaves the harness out, as for every other lost login. The event log gets `profile-ready` or `profile-login-missing` with the name of the harness.
 
-The usage readers look in the profile home and in the home of the person, so a report shows the sessions from before and after the change. When you take a harness out of the key, close the terminals of its slots, because a slot shell keeps the variables.
+The usage readers and the worker report look in the profile home and in the home of the person (also one that `CODEX_HOME` or `GROK_HOME` names), so a report shows the sessions from before and after the change. When you take a harness out of the key, close the terminals of its slots, because a slot shell keeps the variables.
 
 The code: `ze-factory/contracts/harness/src/profile.ts` (the contract member `session.profile` and the start in a profile), `ze-factory/harnesses/codex/src/profile.ts`, `ze-factory/harnesses/grok/src/profile.ts`, `ze-factory/adapters/otel-setup/src/profile-home.ts` (the folder, the link and the telemetry) and `ze-factory/apps/cli/src/profiles.ts` (the start check and the login entry). The tests are `CDP`, `GKP`, `HPB`, `PFH` and `PRF`.
 

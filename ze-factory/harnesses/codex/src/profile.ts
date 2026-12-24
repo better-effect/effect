@@ -25,10 +25,9 @@ import {
 import type { OwnedKeys, SetupError } from '@better-effect/zf-harness-contract/otel';
 import { codexPromptWords, codexSkillsRead } from './bare-discovery.ts';
 import { codexBareWords } from './bare.ts';
-import { CODEX_BINARY } from './binary.ts';
+import { CODEX_BINARY, CODEX_HOME_VARIABLE } from './binary.ts';
 import { CODEX_BLOCK, codexTelemetryKept, OTEL_OWNED, withoutOtel } from './otel/setup-codex.ts';
 
-export const CODEX_HOME_VARIABLE = 'CODEX_HOME';
 export const CODEX_AUTH_FILE = 'auth.json';
 export const CODEX_PROFILE_NOTICE =
   'Codex starts in a profile home that the director owns. Nothing of your ~/.codex loads except the login, which the profile points at: no skill, plugin, hook, MCP server, memory, AGENTS.md or notify command. Codex reads ~/.agents/skills in every home, so the start of the director lists those skills once and turns each one off in the profile. A skill that you add there later loads until the next start of the director. It still loads the skills and the .codex config of the repo.';

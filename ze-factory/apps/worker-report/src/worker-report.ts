@@ -18,7 +18,7 @@ import { costReport } from './cost-run.ts';
 import { configVerdictOf, refusalText } from './config-check.ts';
 import { inspectOne, topLevelOf } from './git-facts.ts';
 import { hardenedSelf } from './self-hardened.ts';
-import { directorFactsOf, directorHome, profileHomeIn, recordedIssues } from './director-rows.ts';
+import { directorFactsOf, directorHome, harnessHomesIn, recordedIssues } from './director-rows.ts';
 import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
 import type {
   DirectorFacts,
@@ -138,7 +138,7 @@ const directoriesOf = (
         harness,
         sessionID,
         environment.now,
-        profileHomeIn(directorHome(environment.env), harness),
+        harnessHomesIn(OTEL_ENTRIES, environment.env, harness),
       );
       const directory = found.kind === 'ok' ? found.value : undefined;
       if (directory !== undefined) directories.set(sessionID, directory);

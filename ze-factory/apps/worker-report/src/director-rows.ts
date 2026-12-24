@@ -9,6 +9,7 @@ import {
   isString,
 } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import type { DirectorFiles } from './airlocks/director-state.ts';
 import type { DirectorFacts, RecordedRun } from './model.ts';
 
@@ -25,8 +26,19 @@ export function directorHome(env: Readonly<Record<string, string | undefined>>):
   return named !== undefined && named !== '' ? named : join(homedir(), ...DIRECTOR_HOME_FOLDER);
 }
 
-export function profileHomeIn(directorFolder: string, harness: string): string {
+function profileHomeIn(directorFolder: string, harness: string): string {
   return join(directorFolder, 'profiles', harness);
+}
+
+export function harnessHomesIn(
+  entries: readonly Pick<HarnessTelemetry, 'harness' | 'homeVariable'>[],
+  env: Readonly<Record<string, string | undefined>>,
+  harness: string,
+): readonly string[] {
+  const variable = entries.find((entry) => entry.harness === harness)?.homeVariable;
+  const named = variable === undefined ? '' : (env[variable] ?? '').trim();
+  const profile = profileHomeIn(directorHome(env), harness);
+  return named === '' ? [profile] : [profile, named];
 }
 
 function textOf(record: UnknownRecord, key: string): string | undefined {

@@ -5,6 +5,7 @@ import { grokSessionDirectory } from './session-directory.ts';
 import { GROK_ENV } from './setup-grok.ts';
 import { grokSources } from './usage.ts';
 import { GROK_BINARY } from '../binary.ts';
+import { GROK_HOME_VARIABLE } from '../home.ts';
 
 export const grokTelemetry: HarnessTelemetry = Object.freeze({
   harness: 'grok',
@@ -14,6 +15,7 @@ export const grokTelemetry: HarnessTelemetry = Object.freeze({
   services: Object.freeze([GROK_SERVICE]),
   processNames: Object.freeze([GROK_BINARY]),
   sessionDirectory: grokSessionDirectory,
+  homeVariable: GROK_HOME_VARIABLE,
   quirks: NO_QUIRKS,
   logs: Object.freeze({
     ownsService: (service: string): boolean => service === GROK_SERVICE,

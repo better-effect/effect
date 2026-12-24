@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, readlinkSync, symlinkSync, unlinkSync } from 'node:fs';
+import { lstatSync, mkdirSync, readlinkSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import type { SyncResult } from '@better-effect/kernel';
 import type { SetupError } from '@better-effect/zf-harness-contract/otel';
@@ -34,9 +34,13 @@ export function pointLink(link: string, target: string): Answer<LinkState> {
     const goal = path.resolve(target);
     const found = lstatSync(link, NO_THROW);
     if (found !== undefined && !found.isSymbolicLink()) return 'own-login';
-    if (found !== undefined && readlinkSync(link) === goal) return 'linked';
+    const ours = found !== undefined && readlinkSync(link) === goal;
+    if (statSync(goal, NO_THROW) === undefined) {
+      if (ours) unlinkSync(link);
+      return 'no-login';
+    }
+    if (ours) return 'linked';
     if (found !== undefined) unlinkSync(link);
-    if (lstatSync(goal, NO_THROW) === undefined) return 'no-login';
     symlinkSync(goal, link);
     return 'linked';
   });

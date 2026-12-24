@@ -88,7 +88,7 @@ async function messageOf(folder: string): Promise<string> {
   return result.kind === 'failure' ? result.error.message : result.kind;
 }
 
-describe('profile home: unit tests generated from this BDD description: Given a temp home of the director and a fake login file of a person, When the director opens and writes the profile home of a harness, Then the folder is made with mode 0700 and the login is a link that follows a replaced file (PFH-01), a login of the profile itself stays (PFH-02), a missing login file makes no link and a link to another file is corrected (PFH-03), a pointer by a variable makes no file (PFH-04), a folder that is a link, a file or open to others is refused and nothing is written (PFH-05), the telemetry goes into the profile with the problem of the prepare step as the answer (PFH-06), a telemetry check that fails is a failure (PFH-07), a relative login path gives a link with the absolute path (PFH-08), and the check of a profile names a missing folder, a failed or skipped check and a damaged block, and writes nothing (PFH-09), and a relative folder or a config with a marker that has no partner is refused before any write (PFH-10), and a config that is there but cannot be read is not replaced (PFH-11)', () => {
+describe('profile home: unit tests generated from this BDD description: Given a temp home of the director and a fake login file of a person, When the director opens and writes the profile home of a harness, Then the folder is made with mode 0700 and the login is a link that follows a replaced file (PFH-01), a login of the profile itself stays (PFH-02), a missing login file makes no link and a link to another file is corrected (PFH-03), a pointer by a variable makes no file (PFH-04), a folder that is a link, a file or open to others is refused and nothing is written (PFH-05), the telemetry goes into the profile with the problem of the prepare step as the answer (PFH-06), a telemetry check that fails is a failure (PFH-07), a relative login path gives a link with the absolute path (PFH-08), and the check of a profile names a missing folder, a failed or skipped check and a damaged block, and writes nothing (PFH-09), and a relative folder or a config with a marker that has no partner is refused before any write (PFH-10), and a config that is there but cannot be read is not replaced (PFH-11), and the link of the director goes when the login of the person is gone, but no other link does (PFH-12)', () => {
   it('[PFH-01] the folder is private and the login is a link that follows a replaced file (valid)', async () => {
     const { folder, auth } = place();
     expect((await run(openProfile({ folder, profile: linkTo(auth) }))).kind).toBe('ok');
@@ -257,5 +257,23 @@ describe('profile home: unit tests generated from this BDD description: Given a 
     expect(await kindOf()).toBe('failure');
     chmodSync(config, 0o600);
     expect(readFileSync(config, 'utf8')).toBe('mine');
+  });
+
+  it('[PFH-12] the link goes when its login is gone, a link to another file and an own login stay (invalid, exceptional)', async () => {
+    const { base, folder, auth } = place();
+    const link = path.join(folder, 'auth.json');
+    const open = async () => (await run(openProfile({ folder, profile: linkTo(auth) }))).kind;
+    expect(await open()).toBe('ok');
+    rmSync(auth);
+    expect(await open()).toBe('ok');
+    expect(lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
+    const other = path.join(base, 'other.json');
+    symlinkSync(other, link);
+    expect(await open()).toBe('ok');
+    expect(readlinkSync(link)).toBe(other);
+    rmSync(link);
+    writeFileSync(link, 'own');
+    expect(await open()).toBe('ok');
+    expect(readFileSync(link, 'utf8')).toBe('own');
   });
 });

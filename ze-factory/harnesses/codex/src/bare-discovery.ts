@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { tried } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import type { BareFound, HarnessHost, HarnessStartInput } from '@better-effect/zf-harness-contract';
-import { CODEX_BINARY } from './binary.ts';
+import { CODEX_BINARY, CODEX_HOME_VARIABLE } from './binary.ts';
 import { CODEX_DISABLED_FEATURES } from './features.ts';
 import {
   CODEX_DISCOVERY_LIMIT,
@@ -71,7 +71,7 @@ export function codexSkillsRead(
   return op('codex-skills-read')(async (ctx): Promise<SkillsRead> => {
     const shown = await ctx.use(ran(host.exec, 'codex debug prompt-input', words, cwd));
     if (!shown.ok) return shown;
-    const roots = skillRootsOf(host.userHome, host.env['CODEX_HOME']);
+    const roots = skillRootsOf(host.userHome, host.env[CODEX_HOME_VARIABLE]);
     const skills = skillFilesOf(shown.stdout, roots, limit);
     return skills === undefined
       ? { ok: false, why: 'codex debug prompt-input printed no prompt list' }
