@@ -1189,7 +1189,7 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     );
   });
 
-  it('[ADWO-110] the inputs are read once and the same files reach the order as when the collect follows the prepare (regression)', async () => {
+  it('[ADWO-110] the inputs are read once beside the one read of the changed files of the branch for the prepare, and the same files reach the order as when the collect follows the prepare (regression)', async () => {
     const early = bed(GREEN);
     const concurrent = valueOf(
       await run(prepareOrder(gated(early, { waited: false, sawDiff: false }), early.claimed)),
@@ -1206,7 +1206,10 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     const names = (out: Prepared): readonly string[] =>
       out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : [];
     expect(names(concurrent)).toStrictEqual(names(serial));
-    expect(early.git.calls.filter((call) => call.method === 'diff')).toHaveLength(2);
+    const diffs = early.git.calls.filter((call) => call.method === 'diff');
+    const inputDiffs = diffs.filter((call) => call.args[1] !== 'origin/main...HEAD');
+    expect(inputDiffs).toHaveLength(2);
+    expect(diffs).toHaveLength(3);
   });
 
   it('[ADWO-111] a failed prepare ends the order as failed with the record, and nothing is written for the order (exceptional)', async () => {
