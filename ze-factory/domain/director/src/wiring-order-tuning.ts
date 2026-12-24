@@ -13,3 +13,18 @@ export function orderTimesOf(c: WiringContext): OrderTimes {
     snapshotRetry: { budgets: c.knowledge.limits.retry, wait: tuning.waitOf },
   };
 }
+
+export type OrderConfig = Pick<
+  PrepareContext,
+  'roomPrepareStages' | 'frozenPaths' | 'planBase' | 'orderSpeed'
+>;
+
+export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
+  const { config } = c.plan;
+  return {
+    roomPrepareStages: config.roomPrepareStages,
+    frozenPaths: config.frozenPaths,
+    planBase: config.planBase,
+    ...(config.orderSpeed === undefined ? {} : { orderSpeed: config.orderSpeed }),
+  };
+}

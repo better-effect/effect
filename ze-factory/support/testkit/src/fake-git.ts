@@ -112,6 +112,13 @@ function refused(message: string, args: readonly string[]): OpResult<never, GitE
   return err(new GitError({ message, args: [...args], stderr: '' }));
 }
 
+function moveKeyed(map: Map<string, string>, from: string, to: string): void {
+  const value = map.get(from);
+  if (value === undefined) return;
+  map.delete(from);
+  map.set(to, value);
+}
+
 function refInvalid(ref: string): boolean {
   return ref === '' || ref.startsWith('-');
 }
@@ -339,6 +346,21 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         marks.delete(path);
         instances.delete(path);
         for (const key of gitFiles.keys()) if (key.startsWith(`${path}::`)) gitFiles.delete(key);
+        return done;
+      }),
+    moveWorktree: (from, to) =>
+      inv('moveWorktree', [from, to], () => {
+        if (!trees.some((tree) => tree.path === from) || trees.some((tree) => tree.path === to)) {
+          return refused('worktree move refused', [from, to]);
+        }
+        trees = trees.map((tree) => (tree.path === from ? { ...tree, path: to } : tree));
+        moveKeyed(marks, from, to);
+        moveKeyed(instances, from, to);
+        const moving = [...gitFiles].filter(([key]) => key.startsWith(`${from}::`));
+        for (const [key, text] of moving) {
+          gitFiles.delete(key);
+          gitFiles.set(`${to}${key.slice(from.length)}`, text);
+        }
         return done;
       }),
     merge: (cwd, ref, mode: MergeMode) => inv('merge', [cwd, ref, mode], mergeOf),

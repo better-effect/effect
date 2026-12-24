@@ -37,18 +37,26 @@ The steps: W1 make the worktree of a run. W2 make the room. W3 make a scratch wo
 
 ## W2 The room
 
-| Scenario                                                               | Kind | Handled by                            | End state                                   | Test id                                                     |
-| ---------------------------------------------------------------------- | ---- | ------------------------------------- | ------------------------------------------- | ----------------------------------------------------------- |
-| Room with the mark of this run                                         | V    | `room.ts`                             | reused                                      | ADRM-03                                                     |
-| Missing room                                                           | V    | `room.ts`                             | added detached at `origin/main`, marked     | ADRM-02                                                     |
-| Slot room that an earlier order prepared                               | V    | `room-reuse.ts`                       | reused, `room-ready` with `reused` true     | ADRU-21, ADRU-27                                            |
-| Slot room that is clean and behind `origin/main`                       | V    | `room-move.ts`                        | moved in place, `room-ready` with `moved`   | ADRU-05, ADRU-30                                            |
-| Moved room: dirty, other runner, process, branch or failed checkout    | I    | `room-move.ts`, `room-reuse.ts`       | not moved, kept or removed and made again   | ADRU-31 to ADRU-36                                          |
-| Module list changed or a built file missing                            | I    | `room-reuse.ts`                       | prepared again in place                     | ADRU-23, ADRU-24                                            |
-| Forged `.git` file in a room                                           | I    | `git-admin.ts`, the pinned git folder | a room of the own run is used               | ADRF-02, ADRF-03 in `apps/cli/test/room-forged-git.spec.ts` |
-| Mark write fails after the add                                         | X    | `room.ts`                             | plain remove, the failure names both faults | ADRM-31                                                     |
-| Room with a changed path, a process or unpushed commits at the removal | I    | `room.ts`                             | `room-kept`                                 | ADRM-07, ADRM-15, ADRM-32                                   |
-| Prepare of a room changed a tracked file                               | I    | `prepare.ts`                          | the room is reported as `prepare-failed`    | ADPR-21                                                     |
+| Scenario                                                               | Kind | Handled by                            | End state                                      | Test id                                                     |
+| ---------------------------------------------------------------------- | ---- | ------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
+| Room with the mark of this run                                         | V    | `room.ts`                             | reused                                         | ADRM-03                                                     |
+| Missing room                                                           | V    | `room.ts`                             | added detached at `origin/main`, marked        | ADRM-02                                                     |
+| Slot room that an earlier order prepared                               | V    | `room-reuse.ts`                       | reused, `room-ready` with `reused` true        | ADRU-21, ADRU-27                                            |
+| Slot room that is clean and behind `origin/main`                       | V    | `room-move.ts`                        | moved in place, `room-ready` with `moved`      | ADRU-05, ADRU-30                                            |
+| Moved room: dirty, other runner, process, branch or failed checkout    | I    | `room-move.ts`, `room-reuse.ts`       | not moved, kept or removed and made again      | ADRU-31 to ADRU-36                                          |
+| Module list changed or a built file missing                            | I    | `room-reuse.ts`                       | prepared again in place                        | ADRU-23, ADRU-24                                            |
+| Run request in a room that is not prepared                             | V    | `room-scratch.ts`, `run-tree.ts`      | prepared once, then the run                    | ADLZ-01, ADLZ-02, ADLZ-04, ADLZ-07                          |
+| Scratch-worktree request in a room that is not prepared                | V    | `room-scratch.ts`                     | not prepared, the answer says so               | ADLZ-03                                                     |
+| Late prepare fails or stops                                            | I, X | `room-scratch.ts`                     | refused as an environment fault, or stopped    | ADLZ-05, ADLZ-06                                            |
+| Run ends with changes in the room that it marked                       | V    | `finish-room-aside.ts`                | moved to `left-room-…-scratch`                 | ADLR-01, ADLR-02, ADRA-01                                   |
+| Next order after a set aside: planned place and real place             | V    | `room-reuse.ts`, `wiring-planned.ts`  | same place and same launch key                 | ADLR-06                                                     |
+| Clean room, room of another run, job slot or own worktree at the end   | V, I | `room-aside.ts`                       | not moved                                      | ADLR-03, ADLR-04, ADRA-03, ADRA-04                          |
+| Process, git operation or refused move in the room at the end          | X    | `room-aside.ts`                       | kept in place, `room-kept`, acquire falls back | ADLR-05, ADLR-08, ADRA-05, ADRA-06                          |
+| `worktree move` to a taken or relative path, or with a filter config   | I, X | `git-port.ts`                         | refused, nothing moves, no filter runs         | ZGW-02, ZGW-03                                              |
+| Forged `.git` file in a room                                           | I    | `git-admin.ts`, the pinned git folder | a room of the own run is used                  | ADRF-02, ADRF-03 in `apps/cli/test/room-forged-git.spec.ts` |
+| Mark write fails after the add                                         | X    | `room.ts`                             | plain remove, the failure names both faults    | ADRM-31                                                     |
+| Room with a changed path, a process or unpushed commits at the removal | I    | `room.ts`                             | `room-kept`                                    | ADRM-07, ADRM-15, ADRM-32                                   |
+| Prepare of a room changed a tracked file                               | I    | `prepare.ts`                          | the room is reported as `prepare-failed`       | ADPR-21                                                     |
 
 ## W3 The scratch worktree on request
 

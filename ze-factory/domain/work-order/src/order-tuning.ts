@@ -13,6 +13,7 @@ export interface OrderTuning {
   readonly limits?: WorkOrder['limits'];
   readonly prepare?: PrepareTimes;
   readonly roomPrepareStages?: readonly WorkState[];
+  readonly frozenPaths?: readonly string[];
   readonly planBase?: Command;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly snapshotRetry?: SnapshotRetry;
