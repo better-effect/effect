@@ -5,7 +5,7 @@ import type { Op } from '@better-effect/kernel';
 import { withOrder } from '@better-effect/zf-model';
 import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
-import { savePending } from './follow-pending.ts';
+import { begunOf, dropPending, markSending, savePending } from './follow-pending.ts';
 import { followOf, keepFollow } from './loop-follow.ts';
 import { settleFinishWait } from './finish-retry.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
@@ -146,9 +146,15 @@ export function sendFollow(
         ),
         coreId: memory.coreID,
         followUp,
+        onSend: (turn) => markSending(context, slot, followUp, turn),
+        begun: begunOf(memory, slot, followUp),
       }),
     );
     keepFollow(context.deps.log, memory, { slot, followUp, outcome });
+    if (outcome.kind !== 'waiting') {
+      memory.begun.delete(slot);
+      await task.use(dropPending(context, followUp));
+    }
     await task.use(afterSend(context, memory, slot, outcome));
   });
 }
