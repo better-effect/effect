@@ -6,6 +6,7 @@ import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 import type { OrderSpeedConfig } from './order-speed-config.ts';
+import type { SessionChecksConfig } from './session-check.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
 import type { FinishTailConfig } from './finish-tail-config.ts';
 import type { PrepareAheadConfig } from './prepare-ahead-config.ts';
@@ -242,6 +243,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly ghBudget?: GhBudgetConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly orderSpeed?: OrderSpeedConfig;
+  readonly sessionChecks?: SessionChecksConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
   readonly planBase: Command;

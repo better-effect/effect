@@ -76,6 +76,27 @@ export type {
 } from './director-config.ts';
 export { DEFAULT_START_CHECKS } from './start-checks-config.ts';
 export type { StartChecksConfig } from './start-checks-config.ts';
+export {
+  CHANGED_LINT_CHECK,
+  DEFAULT_SESSION_CHECKS,
+  SESSION_CHECKS_MAX,
+  SESSION_CHECK_REQUEST_BYTES,
+  SESSION_CHECK_TARGETS,
+  SESSION_CHECK_VERDICTS,
+  sessionCheckFiles,
+  sessionCheckNumber,
+  sessionCheckOfText,
+  sessionCheckOfWords,
+  sessionCheckResultOf,
+} from './session-check.ts';
+export type {
+  SessionCheckAsk,
+  SessionCheckFiles,
+  SessionCheckRead,
+  SessionCheckResult,
+  SessionCheckVerdict,
+  SessionChecksConfig,
+} from './session-check.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
