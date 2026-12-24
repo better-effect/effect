@@ -2,12 +2,26 @@ import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
+import type { ExpectedReport } from '../support/cases.ts';
 import { noTracedSingleOpRule } from '../../src/rules/no-traced-single-op.ts';
 
 const SAMPLE_FILE = 'src/checkout.ts';
 const HELPER = "import { withSpan } from '@better-effect/opentelemetry';";
 const CORE = "import { all, op, scope, timeout } from '@better-effect/core';";
 const CHARGE = "const charge = op('charge')(async () => 1);";
+const GET_USER = "const getUser = (id: number) => op('getUser')(async () => id);";
+const PICK =
+  "const pick = (card: boolean) => (card ? op('card')(async () => 1) : op('cash')(async () => 2));";
+const PAY = [
+  'function pay(id: number) {',
+  "  if (id < 0) throw new Error('no such payment');",
+  '  if (id === 0) {',
+  '    return charge;',
+  '  } else {',
+  "    return op('pay')(async () => { return id; });",
+  '  }',
+  '}',
+];
 const NAMESPACES = [
   "import * as otel from '@better-effect/opentelemetry';",
   "import * as core from '@better-effect/core';",
@@ -30,6 +44,15 @@ function reported(title: string, code: string, anchor: string, output: string | 
     errors: [reportAt('tracedSingleOp', before.length, (before.at(-1) ?? '').length + 1)],
     output,
   };
+}
+
+function suggested(title: string, code: string, anchor: string, output: string): InvalidCase {
+  const base = reported(title, code, anchor, null);
+  const withSuggestion = (error: ExpectedReport): ExpectedReport => ({
+    ...error,
+    suggestions: [{ messageId: 'tracedSingleOp', output }],
+  });
+  return { ...base, errors: base.errors.map(withSuggestion) };
 }
 
 const valid: ValidCase[] = [
@@ -77,15 +100,6 @@ const valid: ValidCase[] = [
     ),
   ),
   accepted(
-    '[TS-07] a call of a factory in the same file is not reported',
-    source(
-      HELPER,
-      CORE,
-      "const getUser = (id: number) => op('getUser')(async () => id);",
-      "export const work = withSpan('user', getUser(1));",
-    ),
-  ),
-  accepted(
     '[TS-08] an op built without a name is not reported',
     source(HELPER, CORE, "export const work = withSpan('charge', op()(async () => 1));"),
   ),
@@ -128,6 +142,98 @@ const valid: ValidCase[] = [
   accepted(
     '[TS-13] a call with only a name is not reported',
     source(HELPER, "export const work = withSpan('charge');"),
+  ),
+  accepted(
+    '[TS-26] [regression] a factory that can return a group is not reported',
+    source(
+      HELPER,
+      CORE,
+      CHARGE,
+      'function getUser(id: number) {',
+      '  if (id < 0) return all([charge, charge]);',
+      "  return op('getUser')(async () => id);",
+      '}',
+      "export const work = withSpan('user', getUser(1));",
+    ),
+  ),
+  accepted(
+    '[TS-27] [regression] a factory with a path that returns a plain value is not reported',
+    source(
+      HELPER,
+      CORE,
+      'function getUser(id: number) {',
+      '  if (id < 0) return null;',
+      "  return op('getUser')(async () => id);",
+      '}',
+      "export const work = withSpan('user', getUser(1));",
+    ),
+  ),
+  accepted(
+    '[TS-28] [regression] a factory with a return that has no value is not reported',
+    source(
+      HELPER,
+      CORE,
+      'function getUser(id: number) {',
+      '  if (id < 0) return;',
+      "  return op('getUser')(async () => id);",
+      '}',
+      "export const work = withSpan('user', getUser(1));",
+    ),
+  ),
+  accepted(
+    '[TS-29] [regression] a factory that can end without a return is not reported',
+    source(
+      HELPER,
+      CORE,
+      'function getUser(id: number) {',
+      "  if (id > 0) return op('getUser')(async () => id);",
+      '}',
+      "export const work = withSpan('user', getUser(1));",
+    ),
+  ),
+  accepted(
+    '[TS-30] [regression] a call of an imported factory is not reported',
+    source(
+      HELPER,
+      "import { getUser } from './user.ts';",
+      "export const work = withSpan('user', getUser(1));",
+    ),
+  ),
+  accepted(
+    '[TS-31] [regression] a factory call with span options is not reported',
+    source(
+      HELPER,
+      CORE,
+      GET_USER,
+      "export const work = withSpan('user', getUser(1), { attributes: { kind: 'admin' } });",
+    ),
+  ),
+  accepted(
+    '[TS-32] [regression] a call of an async function is not reported',
+    source(
+      HELPER,
+      CORE,
+      "const getUser = async (id: number) => op('getUser')(async () => id);",
+      "export const work = withSpan('user', getUser(1));",
+    ),
+  ),
+  accepted(
+    '[TS-33] [regression] a call of a factory held in a let is not reported',
+    source(
+      HELPER,
+      CORE,
+      "let getUser = (id: number) => op('getUser')(async () => id);",
+      "export const work = withSpan('user', getUser(1));",
+    ),
+  ),
+  accepted(
+    '[TS-34] [regression] a call of a factory that is an object member is not reported',
+    source(
+      HELPER,
+      CORE,
+      "const users = { getUser: (id: number) => op('getUser')(async () => id) };",
+      "export const work = withSpan('user', users.getUser(1));",
+    ),
   ),
 ];
 
@@ -270,6 +376,36 @@ const invalid: InvalidCase[] = [
     ),
     'withSpan(`charge-',
     source(HELPER, CORE, CHARGE, "const kind = 'card';", 'export const work = charge;'),
+  ),
+  suggested(
+    '[TS-07] a call of a factory in the same file is reported with a suggestion and no fix',
+    source(HELPER, CORE, GET_USER, "export const work = withSpan('user', getUser(1));"),
+    "withSpan('user'",
+    source(HELPER, CORE, GET_USER, 'export const work = getUser(1);'),
+  ),
+  suggested(
+    '[TS-35] a function declaration whose paths each return one named op gets the suggestion',
+    source(HELPER, CORE, CHARGE, ...PAY, "export const work = withSpan('payment', pay(1));"),
+    "withSpan('payment'",
+    source(HELPER, CORE, CHARGE, ...PAY, 'export const work = pay(1);'),
+  ),
+  suggested(
+    '[TS-36] a factory that picks one of two named ops gets the suggestion',
+    source(HELPER, CORE, PICK, "export const work = withSpan('payment', pick(true));"),
+    "withSpan('payment'",
+    source(HELPER, CORE, PICK, 'export const work = pick(true);'),
+  ),
+  reported(
+    '[TS-37] a factory call with a span name built by a call is reported without a suggestion',
+    source(
+      HELPER,
+      CORE,
+      GET_USER,
+      'declare const chooseName: () => string;',
+      'export const work = withSpan(chooseName(), getUser(1));',
+    ),
+    'withSpan(chooseName()',
+    null,
   ),
 ];
 
