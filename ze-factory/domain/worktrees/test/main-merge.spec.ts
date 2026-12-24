@@ -80,4 +80,14 @@ describe('clean merge of main: unit tests generated from this BDD description: G
       mergedMain: { sha: MERGED, commits: 4 },
     });
   });
+
+  it('[ADMM-07] a run that must hold its head gets no merge commit: the refusal and the distance stay (invalid)', async () => {
+    const git = gitOf({ commits: 4 });
+    git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    expect(await valueOf(catchUpOf(git, PATH, BASE, true))).toStrictEqual({
+      behindMain: 4,
+      catchUpRefused: BASE,
+    });
+    expect(methods(git)).not.toContain('mergedCommit');
+  });
 });
