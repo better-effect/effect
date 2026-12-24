@@ -22,7 +22,7 @@ const LINKED_SECTIONS: readonly string[] = ['dependencies', 'peerDependencies'];
 const LOADS = 'loads';
 const NOT_FOUND = 'Cannot find package';
 const CATALOG = 'catalog:';
-const LINT_TYPESCRIPT_PEER = '^5.9.3';
+const LINT_TYPESCRIPT_PEER = '^5.9.3 || ^6.0.3';
 const LOAD_TIMEOUT_MS = 30_000;
 
 type Manifest = Readonly<Record<string, unknown>>;
