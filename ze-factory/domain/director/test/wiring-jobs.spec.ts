@@ -23,12 +23,12 @@ type WithoutAttempts = Omit<LoopDeps, 'attempts'>;
 const TELEMETRY_IS_REQUIRED: WithoutTelemetry extends LoopDeps ? true : false = false;
 const ATTEMPTS_ARE_REQUIRED: WithoutAttempts extends LoopDeps ? true : false = false;
 
-describe('wiring-jobs: unit tests generated from this BDD description: Given the outcome of a watch of a job pane, When it is mapped to the view of a job pass, Then a working or nudged pane is working, a blocked pane is blocked, a pane at the end of its turn is turn-ended, a lost session is lost and any other end is stuck with its cause, and a wiring without the telemetry reader or the attempt ledger of its caller does not compile', () => {
-  it('[ADWJ-01] keep and nudge are working (valid)', () => {
+describe('wiring-jobs: unit tests generated from this BDD description: Given the outcome of a watch of a job pane, When it is mapped to the view of a job pass, Then a working pane is working, an idle pane that the watch wants to nudge is turn-ended so the pass nudges it, a blocked pane is blocked, a pane at the end of its turn is turn-ended, a lost session is lost and any other end is stuck with its cause, and a wiring without the telemetry reader or the attempt ledger of its caller does not compile', () => {
+  it('[ADWJ-01] keep is working and an idle nudge asks the job to check its result file (valid)', () => {
     expect(passViewOf({ kind: 'keep', memory, lastActivityAt: 0 })).toStrictEqual({
       kind: 'working',
     });
-    expect(passViewOf({ kind: 'nudge', count: 1, memory })).toStrictEqual({ kind: 'working' });
+    expect(passViewOf({ kind: 'nudge', count: 1, memory })).toStrictEqual({ kind: 'turn-ended' });
   });
 
   it('[ADWJ-02] blocked and turn-ended keep their kind (valid)', () => {

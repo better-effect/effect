@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { readSnapshot } from './candidate-snapshot.ts';
 import type { SnapshotRead } from './candidate-snapshot.ts';
 import type { ClaimPorts } from './claim-io.ts';
+import type { TickReads } from './tick-reads.ts';
 
 export const PREFETCH_LIMIT = 5;
 
@@ -18,12 +19,16 @@ export function prefetchSnapshots(
   ports: ClaimPorts,
   lines: readonly PrefetchLine[],
   limit: number = PREFETCH_LIMIT,
+  memo?: TickReads,
 ): Op<Prefetched> {
   return op('candidate-prefetch-snapshots')(async (ctx) => {
     const wanted = lines.slice(0, limit);
     const reads = await ctx.use(
       allSettled(
-        wanted.map((line) => readSnapshot(ports, { issue: line.number, pull: line.pull })),
+        wanted.map((line) => {
+          const input = { issue: line.number, pull: line.pull };
+          return memo === undefined ? readSnapshot(ports, input) : memo.snapshot(ports, input);
+        }),
         { concurrency: limit },
       ),
     );

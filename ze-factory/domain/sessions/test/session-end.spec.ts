@@ -5,7 +5,7 @@ import { CORE_CODES } from '@better-effect/zf-model';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import { endSession } from '../src/session-end.ts';
 import type { EndInput } from '../src/session-types.ts';
-import { parkSlot } from '@better-effect/zf-state';
+import { holdsOf, parkSlot } from '@better-effect/zf-state';
 import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import type { Rig, RigOptions } from '../src/testkit/session-kit.ts';
 import {
@@ -439,5 +439,98 @@ describe('session end: unit tests generated from this BDD description: Given a s
     expect(valueOf(await end(stays))).toBe('needs-person');
     expect(kept.filter((group) => group.includes('esc'))).toHaveLength(1);
     expect(stays.cell.get().slots[0]?.session.state).toBe('needs-person');
+  });
+
+  it('[ADEN-40] a session host that fails with a blip code while the agent is read defers the end: no park, no warning, no key and the state is kept, for each blip code (exceptional)', async () => {
+    const blips = [
+      CORE_CODES.unavailable,
+      CORE_CODES.failed,
+      CORE_CODES.busy,
+      CORE_CODES.badJson,
+      CORE_CODES.cancelled,
+      CORE_CODES.noAnswer,
+      CORE_CODES.notInstalled,
+    ];
+    for (const code of blips) {
+      const rig = rigOf(usedSlot(), agentOf());
+      rig.core.failNext('agent', code);
+      expect(valueOf(await end(rig))).toBe('deferred');
+      expect(callsOf(rig.core, 'keys')).toStrictEqual([]);
+      expect(rig.log.warnings).toStrictEqual([]);
+      expect(rig.cell.get().slots[0]?.session.state).toBe('used');
+      expect(holdsOf(rig.cell.get())).toStrictEqual([]);
+    }
+  });
+
+  it('[ADEN-41] a blip while the exit keys are typed defers the end with no park, and the next end after the blip frees the slot (exceptional)', async () => {
+    const rig = rigOf(usedSlot(), agentOf());
+    rig.core.failNext('keys', CORE_CODES.failed);
+    expect(valueOf(await end(rig))).toBe('deferred');
+    expect(rig.cell.get().slots[0]?.session.state).toBe('used');
+    expect(rig.log.warnings).toStrictEqual([]);
+    expect(holdsOf(rig.cell.get())).toStrictEqual([]);
+    expect(eventNames(rig)).toContain('session-end-deferred');
+    expect(valueOf(await end(rig))).toBe('ended');
+    expect(rig.cell.get().slots[0]?.session.state).toBe('cleared');
+  });
+
+  it('[ADEN-42] a blip while the exit is awaited defers the end in the first round, with no second round and no park (exceptional)', async () => {
+    let reads = 0;
+    const rig = rigOf(usedSlot(), agentOf(), {
+      wrap: (base) => ({
+        ...base,
+        agent: (name) => {
+          reads += 1;
+          return reads === 1 ? base.agent(name) : failing(CORE_CODES.unavailable);
+        },
+        keys: () => async () => Promise.resolve(ok(undefined)),
+      }),
+    });
+    expect(valueOf(await end(rig))).toBe('deferred');
+    expect(reads).toBe(2);
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([]);
+    expect(rig.cell.get().slots[0]?.session.state).toBe('used');
+    expect(holdsOf(rig.cell.get())).toStrictEqual([]);
+    expect(rig.log.warnings).toStrictEqual([]);
+  });
+
+  it('[ADEN-43] an answer that is no blip, such as not_ours on the keys, still needs a person after the rounds (invalid)', async () => {
+    const rig = rigOf(usedSlot(), agentOf(), {
+      wrap: (base) => ({ ...base, keys: () => failing(CORE_CODES.notOurs) }),
+    });
+    expect(valueOf(await end(rig))).toBe('needs-person');
+    expect(rig.cell.get().slots[0]?.session.state).toBe('needs-person');
+    expect(rig.log.warnings).toStrictEqual([
+      `agent-director: ${FIRST} waits for you: the harness did not exit`,
+    ]);
+  });
+
+  it('[ADEN-44] a terminal that is gone while the keys are typed counts as exited, and the end is proven by the idle shell (valid)', async () => {
+    const rig = rigOf(usedSlot(), agentOf(), {
+      wrap: (base) => ({
+        ...base,
+        keys: (name) => async (ctx) => {
+          base.exitHarness(name);
+          return failing(CORE_CODES.notFound)(ctx);
+        },
+      }),
+    });
+    const result = await end(rig);
+    expect(valueOf(result)).toBe('ended');
+    expect(eventNames(rig)).not.toContain('session-end-failed');
+  });
+
+  it('[ADEN-45] the notice of a saved transcript is kept once per slot: a new file of the slot replaces the old notice and the notice of another slot stays (valid, exceptional)', async () => {
+    const rig = rigOf(usedSlot(), agentOf());
+    rig.deps.notices.add('transcript:another-slot:/runs/x/transcript.txt');
+    await end(rig, { transcript: TRANSCRIPT });
+    const second = '/runs/two/transcript.txt';
+    await end(rig, { transcript: second });
+    const kept = [...rig.deps.notices].filter((key) => key.startsWith('transcript:'));
+    expect(kept.toSorted()).toStrictEqual([
+      'transcript:another-slot:/runs/x/transcript.txt',
+      `transcript:${FIRST}:${second}`,
+    ]);
+    expect(eventNames(rig).filter((name) => name === 'transcript-saved')).toHaveLength(2);
   });
 });

@@ -15,7 +15,7 @@ import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
 import { selfUpdateSignal } from '../src/self-update.ts';
 import { exitCodeOf } from '../src/stop-policy.ts';
-import { watchedPaths } from '../src/watched-paths.ts';
+import { ignoredChange, watchedPaths } from '../src/watched-paths.ts';
 import { stepsOf } from '../src/wiring.ts';
 import { drive, TEXTS } from './support/drive.ts';
 import { done, quietSteps } from './support/quiet-steps.ts';
@@ -97,7 +97,7 @@ describe('self update: unit tests generated from this BDD description: Given a l
     expect(drains[0]?.detail).toStrictEqual({ paths: PENDING.changed });
   });
 
-  it('[ADSU-02] the watched paths are the self paths, the limits, the markers, the tables, the routes, the models, the repository file, the inputs, the round number and the lockfile (valid)', () => {
+  it('[ADSU-02] the watched paths are the self paths, the limits, the markers, the tables, the routes, the models, the repository file, the inputs, the round number and no lockfile (valid)', () => {
     const config = sampleConfig();
     const watched = watchedPaths(config);
     for (const path of [
@@ -110,10 +110,10 @@ describe('self update: unit tests generated from this BDD description: Given a l
       config.repositoryFile,
       config.inputsBeforeExecutionFile,
       config.roundNumberFile,
-      'pnpm-lock.yaml',
     ]) {
       expect(watched).toContain(path);
     }
+    expect(watched).not.toContain('pnpm-lock.yaml');
     expect(exitCodeOf('self-update')).toBe(75);
   });
 
@@ -178,5 +178,64 @@ describe('self update: unit tests generated from this BDD description: Given a l
     parts.signals.send('SIGINT');
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADSU-21] a change to a doc, a spec, a test folder or a markdown file under a self path is ignored, and a source file, a package file or a process file is not (valid, invalid)', () => {
+    const config = { ...sampleConfig(), selfPaths: ['ze-factory'] };
+    for (const path of [
+      'ze-factory/docs/runner/claims.md',
+      'ze-factory/domain/director/test/loop.spec.ts',
+      'ze-factory/domain/director/test/support/drive.ts',
+      'ze-factory/domain/director/src/loop.spec.ts',
+      'ze-factory/domain/director/README.md',
+    ]) {
+      expect(ignoredChange(config, path)).toBe(true);
+    }
+    for (const path of [
+      'ze-factory/domain/director/src/loop.ts',
+      'ze-factory/domain/director/package.json',
+      'ze-factory/config/ze-factory.json',
+      config.limitsFile,
+      ...config.routeFiles,
+    ]) {
+      expect(ignoredChange(config, path)).toBe(false);
+    }
+  });
+
+  it('[ADSU-22] a markdown file outside the self paths and a path that is no self path are never ignored, also a watched markdown file (exceptional)', () => {
+    const config = {
+      ...sampleConfig(),
+      selfPaths: ['ze-factory'],
+      limitsFile: 'ze-factory/docs/limits.md',
+    };
+    expect(ignoredChange(config, 'ai-sdlc/common-knowledge/limits.md')).toBe(false);
+    expect(ignoredChange(config, 'other/test/a.spec.ts')).toBe(false);
+    expect(ignoredChange(config, 'ze-factory/docs/limits.md')).toBe(false);
+    expect(ignoredChange(config, 'ze-factory/docs/other.md')).toBe(true);
+    expect(ignoredChange({ ...config, selfPaths: [] }, 'ze-factory/docs/other.md')).toBe(false);
+  });
+
+  it('[ADSU-23] a lockfile change alone is no self update (invalid)', () => {
+    const config = { ...sampleConfig(), selfPaths: ['ze-factory'] };
+    expect(
+      watchedPaths(config).some((path) => path.endsWith('.yaml') && path.includes('lock')),
+    ).toBe(false);
+    expect(ignoredChange(config, 'pnpm-lock.yaml')).toBe(false);
+  });
+
+  it('[ADSU-24] the stand step of the wiring drops docs, specs and the lockfile from the newer self paths and keeps a source file (valid, invalid)', async () => {
+    const base = { head: SHA, remote: { 'origin/main': 'b'.repeat(40) } };
+    const docs = testDeps({
+      texts: TEXTS,
+      git: { ...base, changed: ['agent-director/README.md', 'agent-director/x/test/a.spec.ts'] },
+    });
+    const quiet = await run(stepsOf(wiringOf(docs)).standOnBase({ startSha: SHA }), {}, {});
+    expect(quiet.kind === 'ok' && quiet.value.newerSelf).toBe(false);
+    const code = testDeps({
+      texts: TEXTS,
+      git: { ...base, changed: ['agent-director/README.md', 'agent-director/x/src/a.ts'] },
+    });
+    const loud = await run(stepsOf(wiringOf(code)).standOnBase({ startSha: SHA }), {}, {});
+    expect(loud.kind === 'ok' && loud.value.changed).toStrictEqual(['agent-director/x/src/a.ts']);
   });
 });

@@ -72,6 +72,34 @@ describe('breakers: unit tests generated from this BDD description: Given the co
     expect(holdsFor({})).toStrictEqual([]);
   });
 
+  it('[ADBW-01] with the scale key off, six environment ends trip the hold with 21 workers, and with it on they need 36 (valid, invalid)', () => {
+    const slots = Array.from({ length: 21 }, (_, index) =>
+      sampleSlot({ slot: `w${String(index + 1)}`, agentId: `octo/mbp/w${String(index + 1)}` }),
+    );
+    const run = (count: number, scale: boolean) =>
+      breakerHolds({
+        state: sampleState({
+          slots,
+          counters: {
+            runs: 0,
+            prsOpened: 0,
+            failedAt: [],
+            environmentEnds: Array.from({ length: count }, () => ({ at: ago(1), cause: 'outage' })),
+          },
+        }),
+        now: NOW,
+        limits: sampleLimits(),
+        breakers: {
+          ...BREAKERS,
+          environmentFailures: { ...BREAKERS.environmentFailures, scaleWithWorkers: scale },
+        },
+      }).map((start) => start.cause);
+    expect(run(6, false)).toStrictEqual(['tracker-down']);
+    expect(run(6, true)).toStrictEqual([]);
+    expect(run(35, true)).toStrictEqual([]);
+    expect(run(36, true)).toStrictEqual(['tracker-down']);
+  });
+
   it('[ADBX-05] five model failures and five environment ends give nothing (invalid)', () => {
     const starts = holdsFor({
       failedAt: [1, 2, 3, 4, 5].map(ago),

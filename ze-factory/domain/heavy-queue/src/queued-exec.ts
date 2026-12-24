@@ -34,6 +34,7 @@ export function labelOf(input: ExecInput): string {
 }
 
 export function queuedExec(queue: HeavyQueue, owner: QueuedOwner, exec: Exec): Exec {
+  const sequence = {};
   return (input) => {
     if (!heavyOf(input)) return exec(input);
     const request = {
@@ -41,6 +42,7 @@ export function queuedExec(queue: HeavyQueue, owner: QueuedOwner, exec: Exec): E
       slot: owner.slot,
       issue: owner.issue,
       label: labelOf(input),
+      sequence,
       ...(input.gate === undefined ? {} : { gate: input.gate }),
       ...(input.follows === true ? { follows: true } : {}),
       ...(owner.background?.() === true ? { background: true } : {}),

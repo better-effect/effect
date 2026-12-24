@@ -46,7 +46,10 @@ export function pushLedger(memory: LoopMemory, summary: RunSummary): void {
 
 function forgetRun(memory: LoopMemory, slot: string, runDir: string): void {
   const runID = runIDOfFolder(runDir);
-  if (runID !== undefined) memory.defects.delete(runID);
+  if (runID !== undefined) {
+    memory.defects.delete(runID);
+    memory.watch.delete(runID);
+  }
   memory.defected.delete(slot);
   for (const key of memory.releaseSaid) {
     if (key.startsWith(`${slot}:`)) memory.releaseSaid.delete(key);

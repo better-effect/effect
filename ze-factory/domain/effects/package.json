@@ -22,6 +22,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
     "@better-effect/tools-io": "workspace:*",
     "@better-effect/zf-model": "workspace:*",

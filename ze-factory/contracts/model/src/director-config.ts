@@ -1,4 +1,5 @@
 import type { IntakeConfig } from './intake-config.ts';
+import type { StartChecksConfig } from './start-checks-config.ts';
 import { TEAM_STOP_READ_EVERY_MS, WORK_STATE_NAMES } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
@@ -14,6 +15,7 @@ export interface HeavyQueueConfig {
   readonly slowWaitMinutes: number;
   readonly loadLimit: number;
   readonly staggerSeconds: number;
+  readonly followWindowSeconds?: number;
 }
 export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   width: 1,
@@ -61,7 +63,11 @@ export const DEFAULT_FROZEN_PATHS: readonly string[] = Object.freeze([
   '\\.feature\\.md$',
 ]);
 export interface BreakerConfig {
-  readonly environmentFailures: { readonly count: number; readonly windowMinutes: number };
+  readonly environmentFailures: {
+    readonly count: number;
+    readonly windowMinutes: number;
+    readonly scaleWithWorkers?: boolean;
+  };
   readonly gateFaultsInRow: number;
   readonly coreDownSeconds: number;
   readonly holdBaseSeconds: number;
@@ -110,6 +116,7 @@ export interface BaseFollowConfig {
   readonly follow: boolean;
   readonly maxLagHours: number;
   readonly installOnMove: boolean;
+  readonly selfUpdateDrainMinutes?: number;
 }
 export interface RunnerTuning {
   readonly breakers: BreakerConfig;
@@ -125,7 +132,7 @@ export interface RunnerTuning {
 export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
 export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
   breakers: Object.freeze({
-    environmentFailures: Object.freeze({ count: 6, windowMinutes: 30 }),
+    environmentFailures: Object.freeze({ count: 6, windowMinutes: 30, scaleWithWorkers: false }),
     gateFaultsInRow: 2,
     coreDownSeconds: 120,
     holdBaseSeconds: 60,
@@ -220,6 +227,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly decide: DecideConfig;
   readonly finishTail?: FinishTailConfig;
   readonly intake?: IntakeConfig;
+  readonly startChecks?: StartChecksConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;

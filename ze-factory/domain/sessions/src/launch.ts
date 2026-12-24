@@ -11,6 +11,7 @@ import {
   failed,
   mark,
   MAX_FOLLOW_SENDS,
+  MAX_ORDER_REFUNDS,
   MAX_ORDER_SENDS,
   patchRecord,
   waiting,
@@ -95,10 +96,23 @@ function refused(deps: LaunchDeps, target: Target): Op<SendOutcome, StateError> 
   });
 }
 
+function refundedRun(run: RunRecord | null): RunRecord | null {
+  return run === null ? null : { ...run, promptAttempts: Math.max(0, run.promptAttempts - 1) };
+}
+
 function unwritten(deps: LaunchDeps, target: Target, code: string): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('launch-unwritten')(async (ctx): Promise<SendOutcome> => {
     if (target.mode.kind === 'order') {
-      await ctx.use(patchRecord(deps, target.slot, (record) => ({ ...record, phase: 'ordered' })));
+      const refunded = deps.memory.refunds.get(target.key) ?? 0;
+      const refund = refunded < MAX_ORDER_REFUNDS;
+      if (refund) deps.memory.refunds.set(target.key, refunded + 1);
+      await ctx.use(
+        patchRecord(deps, target.slot, (record) => ({
+          ...record,
+          phase: 'ordered',
+          run: refund ? refundedRun(record.run) : record.run,
+        })),
+      );
     }
     return waiting(`${deps.core.name}: ${code}`);
   });
