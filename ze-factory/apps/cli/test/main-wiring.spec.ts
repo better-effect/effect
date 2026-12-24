@@ -187,7 +187,7 @@ describe('main wiring: unit tests generated from this BDD description: Given the
   });
 });
 
-describe('main wiring of the trusted logins: unit tests generated from this BDD description: Given the home, the main clone, the exec and the trusted logins of the config, When the start builds the input of the tracker and of the pick board, Then both inputs carry the trusted logins unchanged and the rest of the input keeps its present values', () => {
+describe('main wiring of the trusted logins: unit tests generated from this BDD description: Given the home, the main clone, the exec and the trusted logins of the config, When the start builds the input of the tracker and of the pick board, Then both inputs carry the trusted logins unchanged, the tracker input names the ETag file in the home, and the rest of the input keeps its present values', () => {
   it('[ZFC-10] trackerInputOf puts the trusted logins of the config into the tracker input (valid)', () => {
     const remoteRefs: TrackerInput['remoteRefs'] = () => async () => Promise.resolve(ok([]));
     const input = trackerInputOf(
@@ -201,6 +201,7 @@ describe('main wiring of the trusted logins: unit tests generated from this BDD 
       command: ['gh'],
       remoteRefs,
       bodyFolder: '/home/octo/.better-effect/bodies',
+      etagFile: '/home/octo/.better-effect/gh-etags.json',
       exec: REAL_EXEC,
     });
     expect(

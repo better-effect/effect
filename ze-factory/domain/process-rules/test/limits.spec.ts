@@ -139,8 +139,8 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(missing).toContain('provider-wait');
   });
 
-  it('[ADLI-22] limitCountOf reads review-rounds 5 and paused-rounds 3 from the real file and merged-open-grace with limitOf as 600000 ms (valid)', () => {
-    expect(limitCountOf(REAL_FILE, 'review-rounds')).toStrictEqual({ kind: 'valid', value: 5 });
+  it('[ADLI-22] limitCountOf reads review-rounds 6 and paused-rounds 3 from the real file and merged-open-grace with limitOf as 600000 ms (valid)', () => {
+    expect(limitCountOf(REAL_FILE, 'review-rounds')).toStrictEqual({ kind: 'valid', value: 6 });
     expect(limitCountOf(REAL_FILE, 'paused-rounds')).toStrictEqual({ kind: 'valid', value: 3 });
     expect(limitOf(REAL_FILE, 'merged-open-grace')).toStrictEqual({
       kind: 'valid',

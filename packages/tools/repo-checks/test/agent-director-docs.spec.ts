@@ -246,7 +246,7 @@ function scratchLineProblems(file: string, text: string): readonly string[] {
 function leaseStepProblems(file: string, text: string): readonly string[] {
   const step = text.split('\n').find((line) => line.startsWith('1. '));
   if (step === undefined) return [`${file}: the task has no step 1`];
-  return step.includes('no live lease line')
+  return step.includes('this pass has no lease') && step.includes('A job order proves')
     ? []
     : [`${file}: step 1 does not stop a pass with no lease`];
 }
@@ -562,7 +562,7 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     ).toStrictEqual(['x.md: the route does not say `inputs/measurements.md`']);
   });
 
-  it('[ADDOC-13] step 1 of each job task stops a pass whose order holds no lease of its job: the five real tasks pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
+  it('[ADDOC-13] step 1 of each job task stops a pass with no job order and says that a job order proves the lease: the five real tasks pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
     const found = JOB_TASKS.flatMap((name) =>
       leaseStepProblems(`${name}.md`, read(`ai-sdlc/tasks/${name}.md`)),
     );

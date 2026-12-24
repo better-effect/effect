@@ -221,11 +221,19 @@ The owner of a claim is unknown when the read of the claim markers fails. The cl
 - When another run holds the claim, the outcome is `ownership-lost`.
 - When a `released` marker with the reason `lease-expired` names the run, the claim ended. The outcome is `ownership-lost`, and the runner claims nothing again in the finish. The item is free for the pick. A later run of the item resumes in the worktree when it holds commits that are not pushed.
 - A read in the effects phase that fails the same way ends the effects with the cause `ownership-unknown: <class>`, and the finish waits in the same way.
-- The beat does not end the run for these classes. It reads again at the reset time of a rate limit, or after the breaker wait. When the lease is near its end, it logs the event `ownership-unknown` once, with `waiting: true` and the cause. A beat that reads the owner again logs `ownership-known`.
+- The beat does not end the run for these classes. It reads again at the reset time of a rate limit. Without a reset time, the first 2 unknown reads are read again after 30 seconds, and later ones after the breaker wait (`QUICK_UNKNOWN_READS` in `ze-factory/domain/claims/src/beat-memory.ts`). So one lost call holds the beat for 30 seconds, not for 5 minutes. When the lease is near its end, it logs the event `ownership-unknown` once, with `waiting: true` and the cause. A beat that reads the owner again logs `ownership-known`.
 - The lease can end while the tracker is down, because the beat cannot write. Another runner, also on a second machine of the same person, can then take the claim over. It posts a `released` marker with `lease-expired` and its own claim. The next read of the waiting run finds that marker, and the run ends as `ownership-lost`.
 - When nobody took the claim, the newest marker is still the claim of the run. The read finds the own claim, and the run goes on. The next beat moves the lease.
 - A stop now ends a waiting run as `failed` with the cause `ownership-unknown: <class>`. It writes nothing and keeps the worktree. A drain waits for the run.
 - Other classes keep the old end: `credentials-lost`, `permission-denied` and `unrecognized`. The beat ends the run with `ownership-unknown: <class>` when one minute of the lease is left, or after 2 reads that name a lost credential. The finish ends the run `failed` with that cause when the lease ended.
+
+- Before the loop sends a follow-up for the first time, it reads the owner once more through the beat when the beat says the owner is unknown (`ownershipNow` in `ze-factory/domain/director/src/loop-owner.ts`). A follow-up that is held after that read waits for the beat. The order itself is sent after a beat of its own, so it does not read again.
+
+## Runs: the fresh reads of a claim through GraphQL
+
+- The check after the ref create reads the issue and its comments in one GraphQL query: the issue, its labels, its last 100 comments with their node ids and `totalCount`, and its blockers (`freshItem` in `ze-factory/contracts/ports/src/fresh-items.ts`). The read after the own post and the read back of the claim read the comments the same way (`freshComments`).
+- The query is fresh: it is sent for each read and is never a kept answer. When the query fails, has no item (a partial answer) or the item has more than 100 comments, the read goes to REST as before, so no older marker is lost.
+- The ownership gate of the finish reads the same way (`docs/runner/effects-and-writes.md`, the section "Tracker budget: the GraphQL reads of a run").
 
 ## The lease of another run of a slot
 
@@ -315,7 +323,7 @@ The owner of a claim is unknown when the read of the claim markers fails. The cl
 
 ## Escalation of an item
 
-- The runner sends an item to a person in three cases. The item has `item-escalation` failed runs of the model in one stage within the window (`limits:item-escalation`). One review stage of the item holds `review-rounds` verdicts that request changes, after the newest approval of the stage or its newest escalation marker, whichever is later (`limits:review-rounds`). Or the item holds that many `DISPUTE` markers after the newest escalation marker of any stage: an approval does not reset the disputes. The round number in a verdict still counts all verdicts of the stage. The item has two stage labels.
+- The runner sends an item to a person in three cases. The item has `item-escalation` failed runs of the model in one stage within the window (`limits:item-escalation`). One review stage of the item holds `review-rounds` verdicts that request changes, or the item holds that many `DISPUTE` markers, after the newest escalation marker of the stage (`limits:review-rounds`). The disputes count after the newest escalation marker of any stage. The item has two stage labels.
 - An escalation has two writes: the label `wait:owner`, and one comment with the first line `NEEDS-HUMAN`. The first line is `NEEDS-HUMAN escalation stage=<s> runs=<n> window=<d>d`, or `NEEDS-HUMAN stage-conflict labels=<a>,<b>` for two stage labels. After a post whose answer is unclear, the runner reads the comments back, and a comment with the same text that stands is not written again.
 - The stage conflict and the label `wait:owner` are read first. The count of failed runs is checked after the holder, the race and the blocker checks. The skip code of an escalated item is `wait-owner`, until a person removes the label.
 - Only a run with a model-side cause counts. A run that ended by a transient cause or by a cause of the agent-director does not count (`TRANSIENT_CAUSES` and `DIRECTOR_SIDE_CAUSES` in `ze-factory/contracts/model/src/director-fault.ts`, seen through the trace class of the cause). A cause of the runner, such as a broken gate tool or a lost session, is no fault of the item.

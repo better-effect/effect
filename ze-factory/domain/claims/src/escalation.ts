@@ -26,7 +26,7 @@ export const DEFAULT_ESCALATION: EscalationRule = Object.freeze({
   runs: 3,
   windowMs: 7 * DAY_MS,
 });
-export const DEFAULT_REVIEW_ROUNDS = 5;
+export const DEFAULT_REVIEW_ROUNDS = 6;
 
 export interface EscalationLimits {
   readonly rule: EscalationRule;
@@ -118,17 +118,9 @@ function failedRunsCheck(input: EscalationInput, since: number): EscalateCheck |
   };
 }
 
-function approvedAtOf(items: readonly ItemMarker[], state: string): number {
-  const newest = items.findLast(
-    (item) => item.key === 'verdict-approved' && item.fields.get('stage') === state,
-  );
-  return newest === undefined ? 0 : Date.parse(newest.createdAt);
-}
-
 function roundsCheck(input: EscalationInput, since: number): EscalateCheck | undefined {
   const sinceAny = sinceOf(input.items, undefined);
-  const start = Math.max(since, approvedAtOf(input.items, input.state));
-  const after = input.items.filter((item) => Date.parse(item.createdAt) > start);
+  const after = input.items.filter((item) => Date.parse(item.createdAt) > since);
   const disputed = input.items.filter((item) => Date.parse(item.createdAt) > sinceAny);
   const verdicts = REVIEW_STATES.includes(input.state)
     ? after.filter(

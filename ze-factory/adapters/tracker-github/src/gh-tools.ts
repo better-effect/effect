@@ -15,6 +15,7 @@ export interface GhRunOptions {
   readonly body?: string;
   readonly pageRows?: number;
   readonly priority?: CallPriority;
+  readonly partial?: boolean;
 }
 export type GhRun = (args: readonly string[], options: GhRunOptions) => Op<string, TrackerError>;
 

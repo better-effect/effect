@@ -3,8 +3,9 @@
 <when>
 
 - A sweep runs.
-- The newest verdict requests changes in round 5 or later, with a finding that needs a decision.
+- The newest verdict requests changes, with a finding that needs a decision.
 - No "needs a person" or <fact>tracker.markers:answer</fact> marker follows it.
+- At least 5 verdicts of the same stage came after the newest approval of that stage. With no approval, every verdict of the stage counts.
 
 </when>
 

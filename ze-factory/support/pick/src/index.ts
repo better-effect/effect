@@ -76,7 +76,7 @@ export {
 } from './model.ts';
 export { vendorRulesFromFile } from './models-file.ts';
 export {
-  CLAUDE_FAMILIES,
+  MODEL_FAMILIES,
   familyOf,
   idOfModel,
   isFamilyName,
