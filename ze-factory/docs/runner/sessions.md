@@ -145,6 +145,7 @@ The runner proves each prompt that it sends. The scenarios and the tests that gu
 - In every other case the runner does not guess. It sends no key and logs `send-unverified`. The send waits with `send-unverified`. A held follow-up is checked again on the next tick and is not typed twice. After `NOT_READY_MS` the run fails with `send-unverified`.
 - Events carry only the length and a short hash of the line, never the text.
 - The director keeps a follow-up whose send waits. A running slot with a held follow-up sends it again before the watch runs. So `no-result` comes only after a turn that started.
+- The idle rule is off while the finish of the slot waits, for example for an owner read. The watch gives no nudge and no `no-result` then (`finishWaits` in `ze-factory/domain/director/src/watch.ts`). The idle grace starts again when the wait ends. A slot in the phase `finishing` is not watched at all: also a gate or a request that waits in the heavy queue holds the task of the slot, and no idle time counts.
 - A known run dialog that comes back gets no key at any count, unless it is a listed permission prompt that the runner denies (next section). When the silence lasts, the run ends as `blocked-dialog`. An unknown dialog gets one notification and no key, and it fails after 15 minutes.
 - The runner waits for the environment file and the shell for at most `ENV_WAIT_MS` (10 seconds).
 - A session that stays without a model proof for `NOT_READY_MS` (five minutes) fails with `session-not-ready`.

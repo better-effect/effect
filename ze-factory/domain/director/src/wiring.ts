@@ -111,6 +111,7 @@ function watchStepOf(c: WiringContext): Steps['watchSlot'] {
         worktree: run.worktree?.path,
         runDir: run.runDir,
         telemetry: input.telemetry,
+        ...(input.finishWaits === undefined ? {} : { finishWaits: input.finishWaits }),
       };
       return ctx.use(
         watchSlot(
