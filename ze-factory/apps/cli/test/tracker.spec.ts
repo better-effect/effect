@@ -76,15 +76,17 @@ describe('tracker airlock: unit tests generated from this BDD description: Given
   const stubbed = (rules: readonly StubRule[], name = 'gh'): StubCommand =>
     writeStubCommand(path.join(folder, name), rules);
 
-  it('[ADT-01] comments are read with --paginate, since and per_page=100', async () => {
+  it('[ADT-01] comments are read page by page with since and per_page=100, with no --paginate', async () => {
     const gh = stubbed([
-      { match: ['api', '--paginate'], stdout: `${COMMENT_ROW(1)}\n${COMMENT_ROW(2)}\n` },
+      {
+        match: ['api', `${API}/issues/5/comments?since=${SINCE}&per_page=100`],
+        stdout: `${COMMENT_ROW(1)}\n${COMMENT_ROW(2)}\n`,
+      },
     ]);
     const comments = valueOf(await portOn(gh.command).comments(5, SINCE)({}));
     expect(comments.map((comment) => comment.id)).toStrictEqual([1, 2]);
     expect(gh.calls()[0]).toStrictEqual([
       'api',
-      '--paginate',
       `${API}/issues/5/comments?since=${SINCE}&per_page=100`,
       '--jq',
       '.[]',

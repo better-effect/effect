@@ -47,6 +47,7 @@ import {
 } from './loop-work.ts';
 import { launchStartBeat } from './start-beat.ts';
 import { noteGh } from './gh-note.ts';
+import { refreshHeld, shareTracker } from './tracker-share.ts';
 import { ensureSlotsRetrying } from './start-retry.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
@@ -106,11 +107,13 @@ function begin(
     if (deps.cell === undefined) await task.use(deps.files.state.write(first));
     else await task.use(cell.update(() => first));
     const core = deps.core(plan.core);
-    const tracker = deps.tracker(
-      plan.repository,
-      plan.config.trustedLogins,
-      plan.config.ghBudget ?? DEFAULT_GH_BUDGET,
-    );
+    const budget = plan.config.ghBudget ?? DEFAULT_GH_BUDGET;
+    const share = shareTracker(deps.tracker(plan.repository, plan.config.trustedLogins, budget), {
+      now: () => deps.clock.now(),
+      shareMs: budget.shareMs,
+      heldEveryMs: budget.heldEveryMs,
+    });
+    const tracker = share.port;
     const wiring: WiringContext = {
       plan,
       deps,
@@ -129,6 +132,7 @@ function begin(
       plan,
       core,
       tracker,
+      share,
       git,
       cell,
       knowledge,
@@ -168,6 +172,7 @@ function announce(
         detail: { why: failLine(messageOf(posted), '').slice(0, 300) },
       });
     }
+    await task.use(refreshHeld(context));
     const actions = await task.use(steps.recoverAll({ now }));
     for (const action of actions) {
       deps.log.event({ slot: action.slot, event: `recover-${action.kind}` });
@@ -215,6 +220,8 @@ function noteGhCalls(context: LoopContext, memory: LoopMemory): void {
 function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-tick')(async (task) => {
     keepCurrent(context, memory);
+    context.share?.newTick();
+    await task.use(refreshHeld(context));
     await task.use(refreshCore(context, memory));
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;

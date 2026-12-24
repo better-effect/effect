@@ -1,5 +1,8 @@
+import type { Op } from '@better-effect/kernel';
+import type { TrackerError } from '@better-effect/zf-model';
 import type { ClaimRefsPort } from './claim-refs-port.ts';
 import type { TrackerBudget } from './gh-budget.ts';
+import type { HeldItems } from './held-items.ts';
 import type { IssueTrackerPort } from './issue-tracker-port.ts';
 import type { MergeQueuePort } from './merge-queue-port.ts';
 import type { PullRequestPort } from './pull-request-port.ts';
@@ -8,12 +11,21 @@ export type TrackerMethods = IssueTrackerPort & ClaimRefsPort & PullRequestPort 
 
 export interface TrackerPacing {
   readonly may?: TrackerMethods;
+  readonly shared?: TrackerMethods;
+  readonly held?: TrackerMethods;
   readonly budget?: () => TrackerBudget | undefined;
+  readonly heldItems?: (numbers: readonly number[]) => Op<HeldItems, TrackerError>;
 }
 
 export type TrackerPort = TrackerMethods & TrackerPacing;
 
-const PACING_KEYS: readonly string[] = Object.freeze(['may', 'budget']);
+const PACING_KEYS: readonly string[] = Object.freeze([
+  'may',
+  'shared',
+  'held',
+  'budget',
+  'heldItems',
+]);
 
 function sameShape<P extends object>(view: unknown, port: P): view is P {
   if (typeof view !== 'object' || view === null) return false;
@@ -25,7 +37,19 @@ function sameShape<P extends object>(view: unknown, port: P): view is P {
   );
 }
 
-export function mayOf<P extends object>(port: P): P {
-  const view: unknown = Reflect.get(port, 'may');
+function viewOf<P extends object>(port: P, key: string): P {
+  const view: unknown = Reflect.get(port, key);
   return sameShape(view, port) ? view : port;
+}
+
+export function mayOf<P extends object>(port: P): P {
+  return viewOf(port, 'may');
+}
+
+export function sharedOf<P extends object>(port: P): P {
+  return viewOf(port, 'shared');
+}
+
+export function heldOf<P extends object>(port: P): P {
+  return viewOf(port, 'held');
 }

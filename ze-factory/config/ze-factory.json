@@ -108,7 +108,12 @@
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
   "finishTail": { "detach": true },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
-  "ghBudget": { "cacheEntries": 1000, "reservePercent": 15 },
+  "ghBudget": {
+    "cacheEntries": 1000,
+    "reservePercent": 15,
+    "shareMs": 15000,
+    "heldEveryMs": 60000
+  },
   "trustedLogins": [],
   "preflight": [
     "node",
@@ -159,7 +164,14 @@
   "disk": { "minFreeGb": 20 },
   "git": { "callSeconds": 60, "fetchSeconds": 120, "pushMinutes": 30 },
   "gates": { "preflight": { "limitMinutes": 120, "hangMinutes": 15 } },
-  "sessions": { "notReadySeconds": 300, "startSeconds": 120, "startTries": 2, "endRounds": 2 },
+  "sessions": {
+    "notReadySeconds": 300,
+    "startSeconds": 120,
+    "startTries": 2,
+    "endRounds": 2,
+    "submitTries": 2,
+    "submitWaitSeconds": 10
+  },
   "tracker": { "callSeconds": 60 },
   "measureMinutes": 10,
   "base": {
