@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Op } from '@better-effect/kernel';
 import type { GitError, JSONValue } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
@@ -92,10 +93,16 @@ function revCases(): readonly GitContractCase[] {
     },
     {
       id: 'GCT-19',
-      title: 'mergeBase gives the commit where the branch left main',
+      title: 'mergeBase gives the commit where the branch left main, not the later tip of main',
       kind: 'valid',
       run: async ({ git, world }) =>
-        outcome(await settled(git.mergeBase(world.cwd, 'main')), { ok: world.mainTip }),
+        outcome(
+          [
+            await settled(git.mergeBase(world.cwd, 'main')),
+            isDeepStrictEqual(await settled(git.revParse('main')), { ok: world.mainTip }),
+          ],
+          [{ ok: world.mainTip }, false],
+        ),
     },
     {
       id: 'GCT-20',
