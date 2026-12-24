@@ -30,6 +30,7 @@ export function heavyQueueOf(
       slowWaitMs: slowWaitMinutes * MS_PER_MINUTE,
       loadLimit,
       staggerMs: staggerSeconds * MS_PER_SECOND,
+      followWindowMs: (config.heavyQueue.followWindowSeconds ?? 0) * MS_PER_SECOND,
     },
   );
 }

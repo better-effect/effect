@@ -34,6 +34,7 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import { localGatesOf } from './cli-config-gates.ts';
+import { followWindowIn } from './cli-config-follow.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { finishTailIn } from './cli-config-tail.ts';
@@ -114,6 +115,7 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     slowWaitMinutes: slow ?? fallback.slowWaitMinutes,
     loadLimit: loadLimit ?? fallback.loadLimit,
     staggerSeconds: stagger ?? fallback.staggerSeconds,
+    ...followWindowIn(found, problems),
   };
 }
 

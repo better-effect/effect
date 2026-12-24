@@ -256,7 +256,12 @@ function settled(
 
 export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
   return op<{ errors: StateError }>('run-gates')(async (ctx) => {
-    const g: Gate = { d, i, env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied) };
+    const g: Gate = {
+      d,
+      i,
+      env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied),
+      facts: { mainFetched: false },
+    };
     const notes: string[] = [];
     const progress: Progress = { started: undefined, last: undefined, first: true };
     for (const name of gatesFor(i.state, i.localGates)) {

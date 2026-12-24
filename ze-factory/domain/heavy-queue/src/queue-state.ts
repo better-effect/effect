@@ -13,9 +13,11 @@ export interface HeavyRequest {
   readonly gate?: string;
   readonly follows?: boolean;
   readonly background?: boolean;
+  readonly sequence?: object;
 }
 export interface HeavyJob extends HeavyRequest {
   readonly id: number;
+  readonly since?: number;
   readonly group: HeavyGroup;
   readonly queuedAt: number;
   readonly told: boolean;
@@ -35,10 +37,12 @@ const MS_PER_MINUTE = 60_000;
 function inOrder(state: QueueState): readonly HeavyJob[] {
   const going = state.waiting.filter((job) => job.follows === true);
   const fresh = state.waiting.filter((job) => job.follows !== true);
+  const oldestFirst = (jobs: readonly HeavyJob[]): readonly HeavyJob[] =>
+    jobs.toSorted((a, b) => (a.since ?? a.queuedAt) - (b.since ?? b.queuedAt));
   return [
     ...going,
-    ...fresh.filter((job) => job.background !== true),
-    ...fresh.filter((job) => job.background === true),
+    ...oldestFirst(fresh.filter((job) => job.background !== true)),
+    ...oldestFirst(fresh.filter((job) => job.background === true)),
   ];
 }
 
@@ -51,8 +55,16 @@ export function enqueue(
   request: HeavyRequest,
   now: number,
   group: HeavyGroup = 'short',
+  since?: number,
 ): Enqueued {
-  const job: HeavyJob = { ...request, id: state.nextID, group, queuedAt: now, told: false };
+  const job: HeavyJob = {
+    ...request,
+    id: state.nextID,
+    group,
+    queuedAt: now,
+    told: false,
+    ...(since === undefined ? {} : { since }),
+  };
   return { state: { ...state, waiting: [...state.waiting, job], nextID: state.nextID + 1 }, job };
 }
 
