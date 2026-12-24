@@ -7,8 +7,9 @@ export const SECONDARY_WAIT_MS = 60_000;
 const SECONDARY_TEXT: Readonly<RegExp> = Object.freeze(
   /submitted too quickly|secondary rate limit|abuse detection/iu,
 );
-const RESET_FILTER =
-  '[.resources.core, .resources.graphql] | map(select(.remaining == 0).reset) | max';
+export const PAUSE_MAX_MS = 3_600_000;
+export const EVERY_BUCKET = 'all';
+const BUCKET_NAME: Readonly<RegExp> = Object.freeze(/^[a-z_]{1,40}$/u);
 
 export interface PauseInput {
   readonly command: Command;
@@ -16,31 +17,47 @@ export interface PauseInput {
   readonly timeout: number;
 }
 
+export interface LimitText {
+  readonly text: string;
+  readonly named: number | undefined;
+  readonly bucket: string;
+}
+
 export interface RatePause {
-  readonly remaining: (now: number) => number;
-  readonly extend: (until: number) => void;
+  readonly remaining: (now: number, bucket: string) => number;
+  readonly extend: (until: number, bucket: string) => void;
 }
 
 export function newPause(): RatePause {
-  let until = 0;
+  const until = new Map<string, number>();
+  const endOf = (bucket: string): number => until.get(bucket) ?? 0;
   return {
-    remaining: (now) => until - now,
-    extend: (next) => {
-      until = Math.max(until, next);
+    remaining: (now, bucket) => Math.max(endOf(bucket), endOf(EVERY_BUCKET)) - now,
+    extend: (next, bucket) => {
+      until.set(bucket, Math.max(endOf(bucket), next));
     },
   };
 }
 
-export function resetWait(input: PauseInput, text: string, named: number | undefined): Op<number> {
+export function isSecondary(text: string): boolean {
+  return SECONDARY_TEXT.test(text);
+}
+
+function resetFilter(bucket: string): string {
+  const name = BUCKET_NAME.test(bucket) ? bucket : 'core';
+  return `.resources.${name} | select(.remaining == 0) | .reset`;
+}
+
+export function resetWait(input: PauseInput, limit: LimitText): Op<number> {
   return op('rate-reset-wait')(async (ctx) => {
-    if (named !== undefined) return named;
-    if (SECONDARY_TEXT.test(text)) return SECONDARY_WAIT_MS;
+    if (limit.named !== undefined) return Math.min(limit.named, PAUSE_MAX_MS);
+    if (isSecondary(limit.text)) return SECONDARY_WAIT_MS;
     const [program = '', ...fixed] = input.command;
     const result = await ctx.use(
       asResult(
         input.exec({
           command: program,
-          args: [...fixed, 'api', 'rate_limit', '--jq', RESET_FILTER],
+          args: [...fixed, 'api', 'rate_limit', '--jq', resetFilter(limit.bucket)],
           timeout: input.timeout,
         }),
       ),
@@ -52,6 +69,6 @@ export function resetWait(input: PauseInput, text: string, named: number | undef
         ? Number(result.value.stdout.trim())
         : Number.NaN;
     const wait = reset * 1000 - ctx.now();
-    return Number.isFinite(wait) && wait > 0 ? wait : SECONDARY_WAIT_MS;
+    return Number.isFinite(wait) && wait > 0 ? Math.min(wait, PAUSE_MAX_MS) : SECONDARY_WAIT_MS;
   });
 }

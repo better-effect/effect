@@ -1,8 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
 import { fakeClock, ok, run } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
+import type { Clock, Op } from '@better-effect/kernel';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import type { ItemsOptions } from '@better-effect/zf-ports';
+import { TrackerError } from '@better-effect/zf-model';
 import type { FailureClass, RetryBudget } from '@better-effect/zf-model';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import {
@@ -16,7 +17,7 @@ import {
 } from '@better-effect/zf-testkit';
 import type { FakeTracker } from '@better-effect/zf-testkit';
 import { linkedIssuesText } from '../src/linked-issues.ts';
-import { snapshotOf } from '../src/order-snapshot.ts';
+import { RESET_SLICE_MS, RESET_WAIT_MAX_MS, snapshotOf } from '../src/order-snapshot.ts';
 import type { SnapshotContext } from '../src/order-snapshot.ts';
 
 const BUDGETS: RetryBudget = {
@@ -134,5 +135,78 @@ describe('the snapshot of a work order: unit tests generated from this BDD descr
     expect(text).toContain('"number": 30');
     expect(text).toContain('"number": 31');
     expect(text).toContain('"error"');
+  });
+});
+
+interface Limited {
+  readonly tracker: FakeTracker;
+  readonly clock: Clock;
+  readonly reads: { count: number };
+}
+
+function limitedFor(waitMs: number): Limited {
+  const time = { at: SAMPLE_TIME };
+  const clock: Clock = {
+    now: () => time.at,
+    sleep: async (ms) => {
+      time.at += ms;
+      return Promise.resolve();
+    },
+  };
+  const resetAt = SAMPLE_TIME + waitMs;
+  const fake = trackerOf();
+  const reads = { count: 0 };
+  const issue: FakeTracker['issue'] = (n) => {
+    reads.count += 1;
+    if (clock.now() >= resetAt) return fake.issue(n);
+    const error = new TrackerError({
+      message: 'gh api: paused until the rate limit resets',
+      class: 'rate-limited',
+      status: undefined,
+      write: false,
+      retryAfterMs: resetAt - clock.now(),
+    });
+    return async () => Promise.resolve({ kind: 'failure', error });
+  };
+  return { tracker: { ...fake, issue }, clock, reads };
+}
+
+async function readAt(limited: Limited, context: SnapshotContext): Promise<string> {
+  const got = valueOf(await run(snapshotOf(context, CLAIMED), {}, { clock: limited.clock }));
+  return got.kind === 'read' ? 'read' : got.detail;
+}
+
+describe('the snapshot of a work order at a rate limit: unit tests generated from this BDD description: Given a snapshot read that fails with a rate limit and names its reset, When the order reads the snapshot, Then it waits until the reset and reads once more without using the retry budget, a reset that lies past the longest wait uses the retry budget and ends as before, and a stop ends the wait', () => {
+  it('[OSW-01] a reset in 20 minutes is waited out with one more read, and no try of the budget is used (valid)', async () => {
+    const limited = limitedFor(20 * 60_000);
+    const waits: number[] = [];
+    const { context, log } = contextOf(limited.tracker, waits);
+    expect(await readAt(limited, context)).toBe('read');
+    expect(limited.reads.count).toBe(2);
+    expect(waits).toStrictEqual([]);
+    expect(limited.clock.now()).toBe(SAMPLE_TIME + 20 * 60_000);
+    expect(log.events.map((event) => event.detail)).toStrictEqual([
+      { read: 'issue: rate-limited', attempt: 1, waitMs: 20 * 60_000, until: 'reset' },
+    ]);
+  });
+
+  it('[OSW-02] a reset later than the longest wait uses the retry budget and ends as unreadable (invalid)', async () => {
+    const limited = limitedFor(RESET_WAIT_MAX_MS + 1);
+    const waits: number[] = [];
+    const { context } = contextOf(limited.tracker, waits);
+    expect(await readAt(limited, context)).toBe('issue: rate-limited');
+    expect(waits).toStrictEqual([1, 2]);
+  });
+
+  it('[OSW-03] a stop during the wait ends it within one slice, and the order does not go on (exceptional)', async () => {
+    const limited = limitedFor(10 * 60_000);
+    const { context } = contextOf(limited.tracker, []);
+    const signal = {
+      get aborted(): boolean {
+        return limited.clock.now() > SAMPLE_TIME;
+      },
+    };
+    expect(await readAt(limited, { ...context, signal })).toBe('issue: rate-limited');
+    expect(limited.clock.now()).toBe(SAMPLE_TIME + RESET_SLICE_MS);
   });
 });

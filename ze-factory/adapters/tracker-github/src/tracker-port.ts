@@ -1,7 +1,7 @@
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import type { AuthorTrust } from '@better-effect/tools-pick';
 import type { Command, GhBudgetConfig } from '@better-effect/zf-model';
-import type { Exec, TrackerMethods, TrackerPort } from '@better-effect/zf-ports';
+import type { CallPriority, Exec, TrackerMethods, TrackerPort } from '@better-effect/zf-ports';
 import { githubClaimRefs } from './github-claim-refs.ts';
 import type { RemoteRefs } from './github-claim-refs.ts';
 import { githubIssues } from './github-issues.ts';
@@ -67,9 +67,12 @@ export function trackerPort(input: TrackerInput): TrackerPort {
   const conditional = { entries: budget.cacheEntries, ...store };
   const run = runnerOf({ ...common, conditional, pace });
   const held = heldReader(run, input.repository, trustOf(input));
+  const viewOf = (priority: CallPriority): TrackerMethods =>
+    methodsOf(input, (args, options) => run(args, { ...options, priority }), held);
   return {
     ...methodsOf(input, run, held),
-    may: methodsOf(input, (args, options) => run(args, { ...options, priority: 'may' }), held),
+    may: viewOf('may'),
+    first: viewOf('first'),
     budget: () => pace.budget(now()),
     heldItems: held.heldItems,
     ...(store === undefined ? {} : { flush: () => void store.flush() }),

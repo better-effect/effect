@@ -7,8 +7,9 @@ import type { ExecError, Command } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { classOf, retryAfterMsOf, statusOf } from './tracker-decode.ts';
 import { BODY_FILE } from './gh-tools.ts';
-import { newPause, resetWait } from './rate-pause.ts';
+import { EVERY_BUCKET, isSecondary, newPause, resetWait } from './rate-pause.ts';
 import type { RatePause } from './rate-pause.ts';
+import { bucketOf, callBucketOf } from './gh-pace.ts';
 import type { GhPace } from './gh-pace.ts';
 import type { GhRun, GhRunOptions } from './gh-tools.ts';
 import { prepare, settleAnswer } from './gh-conditional.ts';
@@ -22,6 +23,8 @@ export const MESSAGE_LIMIT = 300;
 const LINE_LIMIT = 200;
 const SEPARATOR = ': ';
 const PAUSED_TEXT = 'paused until the rate limit resets';
+const FIRST_ONLY_TEXT =
+  'the last calls of the budget are kept for the beats and the writes until the reset';
 const BUDGET_LOW_TEXT =
   'budget-low: a low-value read waits while the REST budget is below its reserve';
 
@@ -177,15 +180,22 @@ interface Gate {
   readonly options: GhRunOptions;
 }
 
+function limitedFor(gate: Gate, text: string, waiting: number): TrackerError {
+  const [program = ''] = gate.input.command;
+  const found = { class: 'rate-limited', status: undefined, retryAfterMs: waiting } as const;
+  return failure(program, gate.args, text, found, gate.options.write);
+}
+
 function blockedNow(gate: Gate, now: number): TrackerError | undefined {
   const { input, args, options } = gate;
   const [program = ''] = input.command;
-  const waiting = gate.pause.remaining(now);
-  if (waiting > 0) {
-    const found = { class: 'rate-limited', status: undefined, retryAfterMs: waiting } as const;
-    return failure(program, args, PAUSED_TEXT, found, options.write);
+  const waiting = gate.pause.remaining(now, callBucketOf(args));
+  if (waiting > 0) return limitedFor(gate, PAUSED_TEXT, waiting);
+  const priority = options.priority ?? (options.write ? 'first' : 'must');
+  if (input.pace?.refuses(priority, args, now) !== true) {
+    const kept = input.pace?.keptFor(priority, args, now);
+    return kept === undefined ? undefined : limitedFor(gate, FIRST_ONLY_TEXT, kept);
   }
-  if (input.pace?.refuses(options.priority ?? 'must', args, now) !== true) return undefined;
   const found = { class: 'rate-limited', status: undefined } as const;
   const { message } = failure(program, args, BUDGET_LOW_TEXT, found, options.write);
   return new TrackerError({ ...found, message, write: options.write, refused: 'budget-low' });
@@ -229,8 +239,10 @@ export function runnerOf(input: RunnerInput): GhRun {
         return ctx.fail(failure(program, args, outcome.detail, found, options.write));
       }
       const named = found.retryAfterMs ?? resetHint(rate, ctx.now());
-      const wait = await ctx.use(resetWait(input, outcome.text, named));
-      pause.extend(ctx.now() + wait);
+      const bucket = bucketOf(rate, args);
+      const wait = await ctx.use(resetWait(input, { text: outcome.text, named, bucket }));
+      const every = found.retryAfterMs !== undefined || isSecondary(outcome.text);
+      pause.extend(ctx.now() + wait, every ? EVERY_BUCKET : bucket);
       const limited = { ...found, retryAfterMs: wait };
       return ctx.fail(failure(program, args, outcome.detail, limited, options.write));
     });

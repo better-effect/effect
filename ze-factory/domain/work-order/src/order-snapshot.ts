@@ -1,7 +1,7 @@
 import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { TrackerError } from '@better-effect/zf-model';
+import { LEASE_MS, TrackerError } from '@better-effect/zf-model';
 import type { FailureClass, ItemSnapshot, QueueState } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { PrepareContext } from './order-build.ts';
@@ -14,8 +14,17 @@ export type Snapshotted =
       readonly snapshot: ItemSnapshot;
       readonly queue: QueueState | undefined;
     }
-  | { readonly kind: 'unreadable'; readonly detail: string; readonly failure: FailureClass };
+  | {
+      readonly kind: 'unreadable';
+      readonly detail: string;
+      readonly failure: FailureClass;
+      readonly retryAfterMs?: number;
+    };
 
+type Unreadable = Extract<Snapshotted, { readonly kind: 'unreadable' }>;
+
+export const RESET_WAIT_MAX_MS = LEASE_MS;
+export const RESET_SLICE_MS = 5000;
 const TRANSIENT: readonly FailureClass[] = Object.freeze(['outage', 'rate-limited']);
 
 export type SnapshotContext = Pick<
@@ -40,6 +49,7 @@ function snapshotOnce(context: SnapshotContext, claimed: Claimed): Op<Snapshotte
         kind: 'unreadable',
         detail: `${error.read}: ${error.failure}`,
         failure: error.failure,
+        ...(error.retryAfterMs === undefined ? {} : { retryAfterMs: error.retryAfterMs }),
       }),
     },
   );
@@ -58,20 +68,49 @@ function waitMsOf(context: SnapshotContext, failure: FailureClass, attempt: numb
   return Math.max(0, retry.wait(error, attempt));
 }
 
+function resetMsOf(context: SnapshotContext, read: Unreadable, waited: number): number | undefined {
+  const { retryAfterMs = 0 } = read;
+  if (context.snapshotRetry === undefined || context.signal.aborted) return undefined;
+  if (read.failure !== 'rate-limited' || retryAfterMs <= 0) return undefined;
+  return waited + retryAfterMs > RESET_WAIT_MAX_MS ? undefined : retryAfterMs;
+}
+
+function untilReset(context: SnapshotContext, wait: number): Op<void> {
+  return op('order-snapshot-reset')(async (ctx) => {
+    for (let left = wait; left > 0 && !context.signal.aborted; left -= RESET_SLICE_MS) {
+      await ctx.sleep(Math.min(left, RESET_SLICE_MS));
+    }
+  });
+}
+
 export function snapshotOf(context: SnapshotContext, claimed: Claimed): Op<Snapshotted> {
   return op('order-snapshot')(async (ctx) => {
-    for (let attempt = 1; ; attempt += 1) {
+    let waited = 0;
+    let attempt = 1;
+    for (;;) {
       const read = await ctx.use(snapshotOnce(context, claimed));
       if (read.kind === 'read') return read;
-      const wait = waitMsOf(context, read.failure, attempt);
+      const reset = resetMsOf(context, read, waited);
+      const wait = reset ?? waitMsOf(context, read.failure, attempt);
       if (wait < 0) return read;
       context.log?.event({
         slot: claimed.slot,
         runId: claimed.runId,
         event: 'order-snapshot-retry',
-        detail: { read: read.detail, attempt, waitMs: wait },
+        detail: {
+          read: read.detail,
+          attempt,
+          waitMs: wait,
+          ...(reset === undefined ? {} : { until: 'reset' }),
+        },
       });
-      await ctx.sleep(wait);
+      if (reset === undefined) {
+        attempt += 1;
+        await ctx.sleep(wait);
+      } else {
+        waited += reset;
+        await ctx.use(untilReset(context, reset));
+      }
     }
   });
 }

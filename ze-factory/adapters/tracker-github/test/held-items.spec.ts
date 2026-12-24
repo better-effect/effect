@@ -132,7 +132,11 @@ describe('the held items read in one GraphQL query: unit tests generated from th
     expect(good.sent).toHaveLength(1);
     expect(good.sent[0]?.args.slice(0, 2)).toStrictEqual(['api', 'graphql']);
     expect(good.sent[0]?.args).toContain('o=o');
-    expect(good.sent[0]?.options).toStrictEqual({ write: false, partial: true });
+    expect(good.sent[0]?.options).toStrictEqual({
+      write: false,
+      partial: true,
+      priority: 'first',
+    });
     expect(reader.nodeOf(1)).toBe('IC_1');
     const empty = await settled(reader.heldItems([]));
     expect(typeof empty === 'string' ? empty : empty.size).toBe(0);

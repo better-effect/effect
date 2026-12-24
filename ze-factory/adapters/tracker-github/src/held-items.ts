@@ -58,6 +58,7 @@ export function heldReader(run: GhRun, repository: string, trust: AuthorTrust): 
           run(['api', 'graphql', '-f', `query=${query}`, '-f', `o=${owner}`, '-f', `r=${name}`], {
             write: false,
             partial: true,
+            priority: 'first',
           }),
         );
         return (

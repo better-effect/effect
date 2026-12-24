@@ -3,6 +3,7 @@ import type { GhRate } from './gh-answer.ts';
 import { apiCallOf } from './gh-kind.ts';
 
 export const PACE_MIN_SPAN_MS = 60_000;
+export const FIRST_PERCENT = 2;
 const PERCENT = 100;
 const CORE = 'core';
 const GRAPHQL = 'graphql';
@@ -18,6 +19,11 @@ interface Sample {
 export interface GhPace {
   readonly observe: (rate: GhRate, now: number, args: readonly string[]) => void;
   readonly budget: (now: number) => TrackerBudget | undefined;
+  readonly keptFor: (
+    priority: CallPriority,
+    args: readonly string[],
+    now: number,
+  ) => number | undefined;
   readonly refuses: (priority: CallPriority, args: readonly string[], now: number) => boolean;
 }
 
@@ -35,8 +41,18 @@ function spendShort(first: Sample, last: Sample, now: number, reserve: number): 
   return last.remaining - reserve < need;
 }
 
-function bucketOf(rate: GhRate, args: readonly string[]): string {
-  return rate.resource ?? (restCall(args) ? CORE : GRAPHQL);
+export function callBucketOf(args: readonly string[]): string {
+  return restCall(args) ? CORE : GRAPHQL;
+}
+
+export function bucketOf(rate: GhRate | undefined, args: readonly string[]): string {
+  return rate?.resource ?? callBucketOf(args);
+}
+
+function firstOnlyMs(sample: Sample | undefined, now: number): number | undefined {
+  if (sample === undefined || now >= sample.resetAt) return undefined;
+  const kept = (sample.limit * FIRST_PERCENT) / PERCENT;
+  return sample.remaining < kept ? sample.resetAt - now : undefined;
 }
 
 function remainingOf(sample: Sample, now: number): number {
@@ -75,6 +91,8 @@ export function ghPace(reservePercent: number): GhPace {
       last = sample;
     },
     budget,
+    keptFor: (priority, args, now) =>
+      priority === 'first' ? undefined : firstOnlyMs(restCall(args) ? last : graph, now),
     refuses: (priority, args, now) =>
       priority === 'may' && restCall(args) && budget(now)?.low === true,
   };

@@ -1,4 +1,4 @@
-export type CallPriority = 'must' | 'may';
+export type CallPriority = 'first' | 'must' | 'may';
 
 export interface GhTally {
   readonly kinds: Readonly<Record<string, number>>;
