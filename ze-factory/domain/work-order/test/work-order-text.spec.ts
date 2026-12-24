@@ -602,35 +602,31 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
   });
 
-  it('[ADWX-50] the answer part gives the check command with the main clone and the run folder of the order, and says what it does not check (valid)', () => {
+  it('[ADWX-50] [regression] the answer part tells the model to write the result file of the order in one write as its last action, with no temporary file and no rename, before the list of fields (valid)', () => {
     const order = sampleOrder();
     const text = orderWith({});
     const part = text.slice(text.indexOf('## How you answer'));
     expect(part).toContain(
-      `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good.`,
+      `Write \`${order.resultFile}\` with one write of the whole text, as your last action, then end your turn. The schema is \`${order.resultSchema}\`.`,
     );
     expect(part).toContain(
-      'It does not check marker fields, targets, the push or the gates: the agent-director does.',
+      'Write no `result.json.tmp` and rename no file: you run no command, and the agent-director reads the result only after your turn ends.',
     );
-    expect(part).toContain(
-      'When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check',
-    );
-    expect(part).toContain('This is no reason to end as blocked.');
-    expect(part.indexOf('check-result')).toBeLessThan(part.indexOf('- `version` 1'));
+    expect(part).not.toContain('rename it to');
+    expect(part.indexOf('with one write')).toBeLessThan(part.indexOf('- `version` 1'));
   });
 
-  it('[ADWX-51] the answer part lists the requests run-tests and run-target; a review or read order has no check-result command in its answer part and a write order keeps it (valid, invalid)', () => {
+  it('[ADWX-51] the answer part lists the requests run-tests and run-target; an order of every kind has no check-result command in its answer part and says that the intake checks the file (valid, invalid)', () => {
     const write = orderWith({});
     const part = write.slice(write.indexOf('## How you answer'));
     expect(part).toContain('`run-tests` with `specs`');
     expect(part).toContain('`run-target` with `target`');
-    for (const patch of [{ worktree: null }, { allowedEffects: ['comment'] }] as const) {
+    for (const patch of [{}, { worktree: null }, { allowedEffects: ['comment'] }] as const) {
       const text = orderWith(patch);
       const answer = text.slice(text.indexOf('## How you answer'));
       expect(answer).not.toContain('check-result');
       expect(answer).toContain('checks the file at the intake');
     }
-    expect(part).toContain('check-result');
   });
 
   it('[ADWX-52] an order with a test report input tells the model to read it and to ask the director for other runs (valid)', () => {

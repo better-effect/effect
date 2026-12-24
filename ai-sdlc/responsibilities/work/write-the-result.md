@@ -20,7 +20,7 @@
 - For `needs-input`: name each read in the list of requests, and add no effect. The one exception is the pick of a decision, as the knowledge file says.
 - List each process file that you read, in reading order. A file that you read in part, or only searched with a pattern, counts too.
 - Name each place where you guessed, where you searched for a file that no file named, and where you stopped: the file that you were in and what was missing.
-- Write the result file as the work order says: first the temporary file, then the rename. Then end the turn.
+- Write the result file as the work order says: one write of the whole text, as your last action. Then end the turn.
 
 </do>
 

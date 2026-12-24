@@ -6,6 +6,7 @@ import {
   GATES_RULE,
   READ_ONLY_FIRST_RULE,
   READ_TEST_RULE,
+  RESULT_RULE,
   REVIEW_FIRST_RULE,
   REVIEW_TEST_RULE,
   WRITE_FIRST_RULE,
@@ -41,19 +42,16 @@ describe('the rules of a work order by kind: unit tests generated from this BDD 
     expect(rules.join('\n')).toContain('Push is not an effect of this state.');
   });
 
-  it('[ORK-05] the last rule of a write order says to check result.json.tmp with check-result before the rename; a review or read order has no check-result and says that the intake checks the result (valid, invalid)', () => {
-    const write = orderRulesOf(WORKTREE, [], 'write').at(-1) ?? '';
-    expect(write).toContain('`pnpm check-result <path of result.json.tmp>`');
-    expect(write.indexOf('check-result')).toBeLessThan(write.indexOf('rename it to `result.json`'));
-    expect(write).toContain('skip the check');
-    expect(write).toContain('This is no reason to end as blocked.');
-    expect(write).toContain('no network');
-    for (const kind of ['review', 'read'] as const) {
+  it('[ORK-05] [regression] the last rule of every kind says to write result.json in one write as the last action, with no temporary file, no rename and no check command, and says that the intake checks the result (valid, invalid)', () => {
+    for (const kind of ['write', 'review', 'read'] as const) {
       const last = orderRulesOf(kind === 'read' ? null : WORKTREE, [], kind).at(-1) ?? '';
-      expect(last).not.toContain('check-result');
-      expect(last).toContain('rename it to `result.json`');
-      expect(last).toContain('checks the result at the intake');
+      expect(last).toBe(RESULT_RULE);
     }
+    expect(RESULT_RULE).toBe(
+      'Write `result.json` with one write of the whole text, as your last action, then end the turn. Write no `result.json.tmp` and rename no file: you run no command, and the agent-director reads the result only after your turn ends. It checks the result at the intake and sends each problem back.',
+    );
+    expect(RESULT_RULE).not.toContain('check-result');
+    expect(RESULT_RULE).not.toContain('rename it');
   });
 
   it('[ORK-06] the test rule of a review and of a read order says that the director runs every command, names the reports and the two requests, and tells no run (valid, invalid)', () => {

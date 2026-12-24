@@ -251,14 +251,9 @@ function measureLines(order: WorkOrder): readonly string[] {
   ];
 }
 
-function checkLines(order: WorkOrder): readonly string[] {
-  if (orderKindOf(order) !== 'write') {
-    return [
-      'The agent-director checks the file at the intake: it prints each schema problem and each effect rule problem back to you in a follow-up. Run no command to check it.',
-    ];
-  }
+function checkLines(): readonly string[] {
   return [
-    `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good. It does not check marker fields, targets, the push or the gates: the agent-director does. When the command itself cannot start or ends with an error of pnpm and prints no problem of the file, skip the check: the agent-director checks the result at the intake and sends each problem back. This is no reason to end as blocked.`,
+    'Write no `result.json.tmp` and rename no file: you run no command, and the agent-director reads the result only after your turn ends. Run no command to check the file. The agent-director checks the file at the intake: it prints each schema problem and each effect rule problem back to you in a follow-up.',
   ];
 }
 
@@ -305,8 +300,8 @@ function answerLines(order: WorkOrder): readonly string[] {
   const lines = [
     '## How you answer',
     '',
-    `Write \`${order.runDir}/result.json.tmp\`, rename it to \`${order.resultFile}\`, then end your turn. The schema is \`${order.resultSchema}\`.`,
-    ...checkLines(order),
+    `Write \`${order.resultFile}\` with one write of the whole text, as your last action, then end your turn. The schema is \`${order.resultSchema}\`.`,
+    ...checkLines(),
     '',
     `- \`version\` 1, \`runId\` \`${order.runId}\`.`,
     '- `outcome` with `releaseReason`: `completed` with `done`; `handed-off` with `handoff` or `waiting`; `blocked` with `blocked`; `failed` with `stopped`; `paused` and `needs-input` with none.',
