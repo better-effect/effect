@@ -168,6 +168,6 @@ stage=plan-review round=1 reviewer=octo/mbp/mbp-worker-1 model=claude-sonnet-5-5
 
 The other outcomes:
 
-- To approve: the marker `verdict-approved` with the first line `VERDICT: APPROVED`, and the swap to `red` with the row `plan-approve` (to `green` with the row `plan-approve-no-red` when the plan lists no RED files).
+- To approve: the marker `verdict-approved` with the first line `VERDICT: APPROVED`, and the swap to `red` with the row `plan-approve`.
 - `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, `add-label` with `wait:owner`, or a `comment` with the marker `question`.
 - `needs-input`: no `releaseReason`, `"effects": []`, and `requests`, for example `[{"kind":"issue","number":12}]`.

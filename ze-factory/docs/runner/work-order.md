@@ -114,7 +114,7 @@ The first part of an order copies the process files of its entry, so the model o
 ## The example result in the order
 
 - The answer part of an order ends with one full valid result of the state, with each field that the state needs, and with the first lines of each body file that it names (`ze-factory/domain/work-order/src/result-example.ts`). It is built from the order: the run id, the round, the head of the PR and the allowed effects. A text that the model must replace stands in `<...>`, so no evidence can be copied. The example of a red or green state holds the `change` with the head of the order (`changeBaseOf`), because the hand-off goes with its change in one result, and its `verification` asks for no gate result.
-- One line for each other outcome follows: the approval of a review, the hand-off with no changed file, `blocked` and `needs-input`.
+- One line for each other outcome follows: the approval of a review (a plan review names the swap to `green` only when `allowedTarget` accepts it for the workflow), the hand-off with no changed file, `blocked` and `needs-input`.
 - `verification` stands in the field list as required when the order allows an effect of `EVIDENCE_EFFECTS`: `swap-state-label`, `queue-pr`, `enqueue-pr`, `close-issue` or `push`. The director refuses a result that holds one of them with no evidence (`reviewProblem` in `ze-factory/domain/director/src/proposal.ts`), and it reads the same list. An order with no workflow does not name the field.
 
 ## The snapshot of the order and a lost call

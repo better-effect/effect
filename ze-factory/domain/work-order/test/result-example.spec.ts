@@ -48,7 +48,7 @@ function evidenceNeeded(result: ResultFile): boolean {
   return result.effects.some((effect) => EVIDENCE_EFFECTS.includes(effect.kind));
 }
 
-describe('result-example: unit tests generated from this BDD description: Given a work order of a state, When its example result is made, Then the example of each state passes the schema and the intake (REX-01), it holds verification when an effect needs it and the order names the field as required (REX-02), it follows the PR of the item (REX-03), a decide order shows the pick and no verification (REX-04), an order with no workflow asks for no verification (REX-05), and the example of a code state holds the change with the head of the order and names no passed gate (REX-06)', () => {
+describe('result-example: unit tests generated from this BDD description: Given a work order of a state, When its example result is made, Then the example of each state passes the schema and the intake (REX-01), it holds verification when an effect needs it and the order names the field as required (REX-02), it follows the PR of the item (REX-03), a decide order shows the pick and no verification (REX-04), an order with no workflow asks for no verification (REX-05), the example of a code state holds the change with the head of the order and names no passed gate (REX-06), and a plan review offers the swap past the tests only where the director accepts it (REX-07)', () => {
   it('[REX-01] the example of each state passes the schema, the intake checks and its body files are listed (valid)', () => {
     for (const state of WORK_STATE_NAMES) {
       for (const pull of [null, { number: 4, branch: 'issue-1', headSha: HEAD, draft: true }]) {
@@ -126,5 +126,18 @@ describe('result-example: unit tests generated from this BDD description: Given 
       expect(exampleLines(order).join('\n').includes('leave `change` out'), state).toBe(code);
       expect(exampleResultOf({ ...order, worktree: null }).change, state).toBeUndefined();
     }
+  });
+
+  it('[REX-07] a plan review offers the swap to green for a workflow that may skip the tests, and never for one that needs them or that is unknown (valid, invalid, exceptional)', () => {
+    const offers = (name: string): boolean =>
+      exampleLines(orderOf('plan-review', { workflow: { name, expedited: false } }))
+        .join('\n')
+        .includes('plan-approve-no-red');
+    expect(offers('Refactors')).toBe(true);
+    expect(offers('Features')).toBe(false);
+    expect(offers('no such workflow')).toBe(false);
+    const { workflow, ...plain } = orderOf('plan-review');
+    expect(workflow).toBeDefined();
+    expect(exampleLines(plain).join('\n')).toContain('plan-approve-no-red');
   });
 });
