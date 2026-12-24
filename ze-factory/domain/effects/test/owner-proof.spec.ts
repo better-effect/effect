@@ -8,7 +8,7 @@ import { gather } from '../src/effect-gather.ts';
 import { LEASE_MARGIN_MS, PROOF_AGE_MS, ownerProven } from '../src/owner-proof.ts';
 import { claimComment, runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { Bench } from '../src/testkit/effects-bench.ts';
-import { panic, run } from '@better-effect/kernel';
+import { ok, panic, run } from '@better-effect/kernel';
 
 const LONG_LEASE = SAMPLE_TIME + 30 * 60_000;
 const OTHER = 'octo/other/w9@20261218T095930Z';
@@ -25,12 +25,46 @@ const NOTE: ResultEffect = {
 };
 const BODIES = {
   'bodies/note.md': 'SETTLED by DL-27: answer-plan-findings.\nThe rule settles it.',
+  'review.json': '{}',
   'bodies/ready.md': `PLAN READY round=1 planner=${SAMPLE_AGENT} model=${SAMPLE_MODEL}`,
 };
 const HAND_OFF: readonly ResultEffect[] = Object.freeze([
   { kind: 'comment', on: 'issue', marker: 'plan-ready', bodyFile: 'bodies/ready.md' },
   { kind: 'swap-state-label', from: 'plan', to: 'plan-review', row: 'plan-handoff' },
 ]);
+
+const ALWAYS_FRESH: readonly (readonly [string, ResultEffect])[] = Object.freeze(
+  (
+    [
+      { kind: 'push' },
+      { kind: 'swap-state-label', from: 'plan', to: 'red', row: 'a-row-with-no-release' },
+      { kind: 'close-issue', reason: 'completed', comment: 'Verified: done' },
+      { kind: 'queue-pr' },
+      { kind: 'enqueue-pr' },
+      { kind: 'update-branch' },
+      { kind: 'verdict-status', state: 'success', description: 'fine' },
+      { kind: 'review', file: 'review.json' },
+      { kind: 'mark-pr-ready' },
+      { kind: 'convert-pr-to-draft' },
+      { kind: 'dismiss-review', review: 11, message: 'old commit' },
+    ] satisfies readonly ResultEffect[]
+  ).map((effect) => [effect.kind, effect] as const),
+);
+
+async function begun(effect: ResultEffect): Promise<Bench> {
+  const bench = withProof(seedBench({ state: 'plan', effects: [effect] }), {
+    at: SAMPLE_TIME,
+    leaseEnd: LONG_LEASE,
+  });
+  const intent = { index: 0, phase: 'intent', kind: effect.kind, at: 't', receipt: {} };
+  const ledger = `${JSON.stringify(intent)}\n`;
+  await run(bench.files.runs.write(bench.runDir, 'effects.jsonl', ledger));
+  bench.tracker.before('comments', () => undefined);
+  bench.tracker.before('comments', () => {
+    bench.tracker.addComment(SAMPLE_ISSUE, TAKEN);
+  });
+  return bench;
+}
 
 function proven(
   proof: OwnerProof | undefined,
@@ -74,7 +108,7 @@ function calls(bench: Bench, method: string): number {
   return bench.tracker.calls.filter((call) => call.method === method).length;
 }
 
-describe('owner proof: unit tests generated from this BDD description: Given a beat that verified the claim, When the proof is young and the lease has a margin, Then an effect needs no owner read (OPF-01, OPF-03); When the proof is old, the margin is small, the claim is released or the budget of the tracker is used up, Then the owner is read (OPF-02); When an effect moves the item, Then the owner is read each time (OPF-04); When another run took the claim, Then no effect is written (OPF-05, OPF-06); When the tracker is down, Then the run waits for the owner as before (OPF-07); When a comment of the run lands, Then the held item carries it (OPF-08), but not after 60 seconds or without a receipt (OPF-09); When the beat withdraws its proof between two effects, Then the proof of an old gate is not enough and the owner is read again (OPF-10); When the run has no beat, Then each effect reads the owner (OPF-11)', () => {
+describe('owner proof: unit tests generated from this BDD description: Given a beat that verified the claim, When the proof is young and the lease has a margin, Then an effect needs no owner read (OPF-01, OPF-03); When the proof is old, the margin is small, the claim is released or the budget of the tracker is used up, Then the owner is read (OPF-02); When an effect moves the item or its PR, Then the owner is read each time (OPF-04), and other effects make no read (OPF-12); When another run took the claim, Then no effect is written (OPF-05, OPF-06); When the tracker is down, Then the run waits for the owner as before (OPF-07); When a comment of the run lands, Then the held item carries it (OPF-08), but not after 60 seconds or without a receipt (OPF-09); When the beat withdraws its proof between two effects, Then the proof of an old gate is not enough and the owner is read again (OPF-10); When the run has no beat, Then each effect reads the owner (OPF-11)', () => {
   it('[OPF-01] a young proof with a margin is enough, up to both limits (valid)', () => {
     expect(proven({ at: SAMPLE_TIME, leaseEnd: LONG_LEASE })).toBe(true);
     expect(proven({ at: SAMPLE_TIME - PROOF_AGE_MS, leaseEnd: LONG_LEASE })).toBe(true);
@@ -106,11 +140,20 @@ describe('owner proof: unit tests generated from this BDD description: Given a b
     expect(calls(plain, 'comments')).toBe(3);
   });
 
-  it('[OPF-04] a push reads the owner also with a proof (valid)', async () => {
-    const seed = { state: 'green' as const, effects: [{ kind: 'push' as const }] };
-    const bench = withProof(seedBench(seed), { at: SAMPLE_TIME, leaseEnd: LONG_LEASE });
-    expect(await runBench(bench)).toMatchObject({ kind: 'done' });
-    expect(calls(bench, 'comments')).toBe(2);
+  it.each(ALWAYS_FRESH)(
+    '[OPF-04] %s reads the owner also with a good proof, so a takeover after the gather stops it (exceptional)',
+    async (_kind, effect) => {
+      const bench = await begun(effect);
+      expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'ownership-lost', index: 0 });
+      expect(calls(bench, 'comments')).toBe(2);
+      expect(bench.git.calls.filter((call) => call.method === 'pushSha')).toStrictEqual([]);
+    },
+  );
+
+  it('[OPF-12] an add-label with a good proof makes no owner read of its own (valid)', async () => {
+    const bench = await begun({ kind: 'add-label', label: 'wait:owner' });
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 1 });
+    expect(calls(bench, 'comments')).toBe(1);
   });
 
   it('[OPF-05] a claim that another run took ends the run with no write, although the proof is good (invalid)', async () => {
@@ -126,20 +169,21 @@ describe('owner proof: unit tests generated from this BDD description: Given a b
     expect(calls(bench, 'postComment')).toBe(0);
   });
 
-  it('[OPF-06] a claim that is lost after the first comment stops the swap (exceptional)', async () => {
+  it('[OPF-06] a takeover during a release that succeeds is seen by the fresh gate before the swap (exceptional)', async () => {
     const bench = withProof(seedBench({ state: 'plan', effects: HAND_OFF }), {
       at: SAMPLE_TIME,
       leaseEnd: LONG_LEASE,
     });
-    const lost: Bench = {
-      ...bench,
-      deps: {
-        ...bench.deps,
-        release: () => async () => Promise.resolve({ kind: 'ok', value: 'lost' }),
+    const deps = {
+      ...bench.deps,
+      release: () => async () => {
+        bench.tracker.addComment(SAMPLE_ISSUE, TAKEN);
+        return Promise.resolve(ok('released' as const));
       },
     };
-    expect(await runBench(lost, BODIES)).toMatchObject({ kind: 'ownership-lost', index: 1 });
-    expect(calls(bench, 'addLabel') + calls(bench, 'removeLabel')).toBe(0);
+    const end = await runBench({ ...bench, deps }, BODIES);
+    expect(end).toMatchObject({ kind: 'ownership-lost', index: 1 });
+    expect(calls(bench, 'swapLabel')).toBe(0);
   });
 
   it('[OPF-07] a tracker that is down gives an unknown owner and no write (exceptional)', async () => {

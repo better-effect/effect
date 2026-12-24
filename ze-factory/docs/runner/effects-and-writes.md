@@ -62,7 +62,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
   - The beat of the run stands behind it (`standing` of the beat is `sound`): the beat runs, and its last read is not `unknown` or `lost`. A beat that withdraws its own proof also withdraws the proof of an older gate. A lost beat withdraws both before it sends `esc` or deletes the ref. A run with no beat has no proof.
   - The claim is not released.
   - The tracker budget is not used up, so a used-up budget still makes the finish wait.
-- The runner always reads fresh before the release, after the release, and before each effect that moves the item: `push`, `swap-state-label`, `close-issue`, `queue-pr` and `enqueue-pr`.
+- The runner always reads fresh before the release, after the release, and before each effect that moves the item or that can unblock or stop its PR: `push`, `swap-state-label`, `close-issue`, `queue-pr`, `enqueue-pr`, `update-branch`, `verdict-status`, `review`, `mark-pr-ready`, `convert-pr-to-draft` and `dismiss-review`.
 - The first read of the item by the effects also shows its claim markers. When they do not name the run, or when that read fails, the runner makes a fresh gate before it goes on.
 - Your ownership is verified when that newest marker has the run id of the run. A `released` marker with the run id that the run posted itself also counts: the release is done.
 - Your ownership is lost when the newest marker names another run, or no run holds the item. A `released` marker with the reason `lease-expired` and the run id of the run also means lost: another run took the claim over. The outcome is `ownership-lost`, as the recovery of its class says.

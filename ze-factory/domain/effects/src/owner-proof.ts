@@ -11,6 +11,12 @@ const FRESH_KINDS: readonly EffectKind[] = Object.freeze([
   'close-issue',
   'queue-pr',
   'enqueue-pr',
+  'update-branch',
+  'verdict-status',
+  'review',
+  'mark-pr-ready',
+  'convert-pr-to-draft',
+  'dismiss-review',
 ]);
 
 export interface ProofDeps {
