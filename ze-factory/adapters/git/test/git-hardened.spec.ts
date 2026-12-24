@@ -195,6 +195,7 @@ describe('hardened git words: unit tests generated from this BDD description: Gi
       sh(lab, world.main, 'config', 'gc.auto', '1');
       sh(lab, world.main, 'config', 'gc.autoDetach', 'false');
       sh(lab, world.main, 'config', 'maintenance.auto', 'true');
+      sh(lab, world.main, 'config', 'maintenance.gc.enabled', 'true');
       const second = commit(lab, world.main, 'g.txt', 'two\n', 'second');
       const third = commit(lab, world.main, 'h.txt', 'three\n', 'third');
       sh(lab, world.main, 'reset', '-q', '--hard', world.first);
