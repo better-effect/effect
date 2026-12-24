@@ -29,16 +29,12 @@ const createUser = (body: unknown) =>
 
 export async function handleCreateUser(req: Request, db: Db): Promise<Response> {
   const o = await run(withSpan("users.create", createUser(await req.json())), { db }, { signal: req.signal });
-  switch (o.kind) {
-    case "ok":
-      return Response.json(o.value, { status: 201 });
-    case "failure":
-      if (o.error.name === "ParseError") return Response.json({ issues: o.error.issues }, { status: 400 }); // paths + validator text; decode adds no input (BP-02)
-      return Response.json({ name: o.error.name }, { status: 409 });
-    case "defect":
-    case "aborted":
-      return new Response(null, { status: 500 });
+  if (o.kind === "ok") return Response.json(o.value, { status: 201 });
+  if (o.kind === "failure") {
+    if (o.error.name === "ParseError") return Response.json({ issues: o.error.issues }, { status: 400 }); // paths + validator text; decode adds no input (BP-02)
+    return Response.json({ name: o.error.name }, { status: 409 });
   }
+  return new Response(null, { status: 500 }); // a defect or an abort
 }
 // #endregion ex1
 

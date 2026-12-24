@@ -20,11 +20,12 @@
  * Runtime exports: 2 (`lambdaHandler`, `LAMBDA_DEFAULTS`). Budget: 1 function + 1 named-defaults
  * constant (⚑ Q-API-recipe-node-02). Type-only exports: 5.
  *
- * Host types are written structurally (a subset of `@types/aws-lambda` 8.10.164 `Context`,
- * checked in recipe-lambda.typetest.ts). Peer dependencies: `@better-effect/core`,
+ * Host types come from `@types/aws-lambda` 8.10.164 as a type-only import, so the runtime gets no
+ * dependency (checked in recipe-lambda.typetest.ts). Peer dependencies: `@better-effect/core`,
  * `@better-effect/wire` (`lazy`). In the published package the core import reads
  * `"@better-effect/core"`; here it is the sibling spec file.
  */
+import type { Context } from "aws-lambda";
 import type { Op } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -42,15 +43,14 @@ export declare const LAMBDA_DEFAULTS: {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Host shapes (structural subset of @types/aws-lambda)
+// 1. Host shapes (picked from @types/aws-lambda, types only)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** The `context` argument of a Lambda handler: only what this package reads. */
-export interface LambdaContext {
-  readonly awsRequestId: string;
-  readonly functionName: string;
-  getRemainingTimeInMillis(): number;
-}
+/**
+ * The `context` argument of a Lambda handler: only what this package reads.
+ * @mirrors @types/aws-lambda
+ */
+export type LambdaContext = Pick<Context, "awsRequestId" | "functionName" | "getRemainingTimeInMillis">;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. Options

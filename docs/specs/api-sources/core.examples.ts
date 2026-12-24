@@ -42,15 +42,10 @@ const page = recover(adminPage("42"), { Forbidden: () => "/login" as const });
 // 2. Running: `run` never rejects; it resolves to one of four kinds (DL-27)
 export async function handler(db: Db, request: { signal: AbortSignal }) {
   const outcome = await run(page, { db }, { signal: request.signal });
-  switch (outcome.kind) {
-    case "ok": return { status: 200, body: outcome.value };
-    case "failure": return { status: outcome.error.name === "NotFound" ? 404 : 503 };
-    case "aborted": return { status: 499 };
-    case "defect":
-      reportError(outcome.defect); // the original thrown object, its own stack; the edge decides who hears about it
-      return { status: 500 };
-    default: return outcome satisfies never;
-  }
+  if (outcome.kind === "ok") return { status: 200, body: outcome.value };
+  if (outcome.kind === "failure") return { status: outcome.error.name === "NotFound" ? 404 : 503 };
+  if (outcome.kind === "defect") reportError(outcome.defect); // the original thrown object, its own stack; the edge decides who hears about it
+  return { status: outcome.kind === "aborted" ? 499 : 500 };
 }
 // #endregion ex2
 
@@ -70,13 +65,10 @@ const placeOrder = (orderId: string) =>
   op<{ errors: ChargeFailed | OutOfStock; deps: { pay: Payments; db: Db } }>("placeOrder")(async ({ use, fail, deps }) => {
     const chargeId = await use(charge(orderId));
     const reserved = await use(settle(reserve(orderId)));
-    if (reserved.kind !== "ok") await deps.pay.refund(chargeId); // undo on failure, defect and abort alike
-    switch (reserved.kind) {
-      case "ok": return { orderId, chargeId };
-      case "failure": return fail(reserved.error);
-      case "defect": throw reserved.defect;
-      case "aborted": throw reserved.reason;
-    }
+    if (reserved.kind === "ok") return { orderId, chargeId };
+    await deps.pay.refund(chargeId); // undo on failure, defect and abort alike
+    if (reserved.kind === "failure") return fail(reserved.error);
+    throw reserved.kind === "defect" ? reserved.defect : reserved.reason;
   });
 
 // settle when only the typed failure matters (asResult was dropped, DL-91)

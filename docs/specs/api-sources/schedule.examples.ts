@@ -1,6 +1,6 @@
 // Examples of the @better-effect/schedule API spec (§6). Type-checked with the same tsc command as schedule.d.ts.
 // In the spec the imports read "@better-effect/core", "@better-effect/schedule", "@better-effect/opentelemetry".
-import { NamedError, op, run, scope, settle } from "./core.js";
+import { NamedError, op, run, scope, settle, unwrap } from "./core.js";
 import type { Op } from "./core.js";
 import { retry, repeat, fallback, exponential, jitter, maxElapsed } from "./schedule.js";
 import type { Policy } from "./schedule.js";
@@ -89,11 +89,8 @@ export const app = scope(async (group) => {
 // 6. At the edge: `run` reports how a retried call ended; it never rejects (DL-27)
 export async function main(deps: { fetch: typeof fetch }) {
   const outcome = await run(chargeWithRetry(1_000), deps);
-  switch (outcome.kind) {
-    case "ok": return outcome.value.id;
-    case "failure": return `failed: ${outcome.error.name}`;
-    case "defect": throw outcome.defect;
-    case "aborted": return "aborted";
-  }
+  if (outcome.kind === "failure") return `failed: ${outcome.error.name}`;
+  if (outcome.kind === "aborted") return "aborted";
+  return unwrap(outcome).id; // a defect is thrown again, the same object
 }
 // #endregion ex6

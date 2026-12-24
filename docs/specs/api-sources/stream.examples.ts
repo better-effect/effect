@@ -11,7 +11,7 @@ import type { Channel } from "./sync.js";
 import { withSpan } from "./otel.js";
 import * as z from 'zod/mini';
 import {
-  map, filter, mapOp, merge, take, takeUntil, chunk, debounce, splitLines, collect, forEach, drain, LineTooLong,
+  map, filter, merge, take, takeUntil, chunk, debounce, splitLines, collect, forEach, drain, LineTooLong,
 } from "./stream.js";
 
 // #region ex1
@@ -31,7 +31,7 @@ export const importLog = (body: ReadableStream<Uint8Array<ArrayBuffer>>) =>
   op<{ errors: ParseError | LineTooLong | DbError; deps: { db: Db } }>("importLog")(async ({ use, fail }) => {
     const lines = splitLines(body.pipeThrough(new TextDecoderStream()), { maxLength: 64_000, fail });
     const nonBlank = filter(lines, (l) => l.trim() !== "");
-    const entries = mapOp(nonBlank, (l) => decode(LogEntry)(JSON.parse(l)), { use });
+    const entries = map((l: string) => decode(LogEntry)(JSON.parse(l)), { use })(nonBlank);
     await use(forEach(chunk(entries, { size: 500 }), (rows) => insertLogs(rows)));
   });
 // #endregion ex1
@@ -50,7 +50,7 @@ const loadOrder = (id: string) =>
 
 export const totalOf = (ids: AsyncIterable<string>) =>
   op<{ errors: NotFound; deps: { orders: Orders } }>("totalOf")(async ({ use }) => {
-    const orders = mapOp(ids, (id) => withSpan("orders.load", loadOrder(id)), { concurrency: 8, use });
+    const orders = map((id: string) => withSpan("orders.load", loadOrder(id)), { concurrency: 8, use })(ids);
     let total = 0;
     for await (const o of orders) total += o.total;
     return total;
@@ -86,7 +86,7 @@ export const firstTen = (res: Response) =>
       if (r.kind === "failure") return fail(r.error);
       if (r.kind === "ok") out.push(r.value);
     }
-    return use(collect(map(out, (p) => Math.round(p * 100) / 100)));
+    return use(collect(map((p: number) => Math.round(p * 100) / 100)(out)));
   });
 // #endregion ex4
 
@@ -119,13 +119,10 @@ export const perUser = (events: AsyncIterable<Ev>, handle: (user: string, evs: A
 
 // #region ex6
 // 6. At the edge: drain a pipeline and look at every way it can end.
+const EXIT_CODES = { ok: 0, failure: 1, defect: 2, aborted: 130 } as const;
 export const main = async (src: AsyncIterable<number>) => {
   const outcome = await run(drain(take(src, 1_000)));
-  switch (outcome.kind) {
-    case "ok": return 0;
-    case "failure": return 1;
-    case "defect": console.error(outcome.defect); return 2;
-    case "aborted": return 130;
-  }
+  if (outcome.kind === "defect") console.error(outcome.defect);
+  return EXIT_CODES[outcome.kind];
 };
 // #endregion ex6

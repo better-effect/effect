@@ -86,15 +86,12 @@ const streamAnswer = (prompt: string, write: (chunk: string) => void) =>
     return await parts.responseMessages; // append to the caller-owned history
   });
 
-// At the edge: see every ending without throwing.
+// At the edge: a failure and an abort become values; only a defect is thrown.
 async function edge(model: LanguageModel) {
   const outcome = await run(streamAnswer("Hello", (s) => process.stdout.write(s)), { model });
-  switch (outcome.kind) {
-    case "ok": return outcome.value.length;
-    case "failure": return outcome.error.name; // one of the eight tags
-    case "defect": throw outcome.defect;
-    case "aborted": return "aborted";
-  }
+  if (outcome.kind === "failure") return outcome.error.name; // one of the eight tags
+  if (outcome.kind === "aborted") return "aborted";
+  return unwrap(outcome).length; // a defect is thrown again, the same object
 }
 
 // ── Example 4: embeddings, coalesced across callers with `batch` ──

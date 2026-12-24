@@ -823,7 +823,7 @@ One row per question (consistency pass, 29 Nov: the earlier bullet list became t
 | `@better-effect/opentelemetry` | `withSpan` with `kind`, `attributes`, `parent` (MCP recipe tracing) | done; note: the `phase2/node_modules/@opentelemetry/api` symlink points to a missing directory, so this spec's harness maps `@opentelemetry/api` to the scratch install (1.9.1) |
 | `@better-effect/wire` | `wire`, `lazy` with `lease()` / `lease.value` (removed by DL-110: a lease hands back the resource itself) | done |
 | `@better-effect/test` | `fakeClock`, `fakeDeps` for the conformance suite | done |
-| `@better-effect/stream` | `idleTimeout` (replacement for the SDK chunk timeout), `mapOp(src, f, { use })` for per-part op work | done |
+| `@better-effect/stream` | `idleTimeout` (replacement for the SDK chunk timeout), `map(fn, { use })(source)` for per-part op work | done |
 | HTTP integrations (`adapter-hono`, …) | mounting `fetchMcp` | in progress; referenced by name only |
 
 ### 8.4 Ledger rows to re-spell (4)
@@ -2269,15 +2269,9 @@ export async function handleRequest(tenant: string, id: number, signal: AbortSig
   const leased = await run(lease.adopt(tenants.get(tenant)), {}, { signal });
   if (leased.kind !== "ok") return new Response("busy", { status: 503 });
   const outcome = await run(getUser(id), { db: leased.value }, { signal });
-  switch (outcome.kind) {
-    case "ok":
-      return Response.json(outcome.value);
-    case "failure":
-      return outcome.error.name === "NotFound" ? new Response(null, { status: 404 }) : new Response(null, { status: 503 });
-    case "defect":
-    case "aborted":
-      return new Response(null, { status: 500 });
-  }
+  if (outcome.kind === "ok") return Response.json(outcome.value);
+  if (outcome.kind === "failure") return new Response(null, { status: outcome.error.name === "NotFound" ? 404 : 503 });
+  return new Response(null, { status: 500 }); // a defect or an abort
 }
 ```
 
@@ -2450,7 +2444,7 @@ Clean room (C-05, ST-46): our own words, from the better-effect design docs, the
 
 | Need | Where it lives | Why not here |
 |---|---|---|
-| Event and result types | `@types/aws-lambda` 8.10.164 (MIT), types only | C-04; structural `LambdaContext` here |
+| Event and result types | `@types/aws-lambda` 8.10.164 (MIT), types only | C-04: no runtime dependency; `LambdaContext` here is a `Pick` of its `Context` |
 | HTTP routing behind API Gateway / function URLs | A router (Hono's `hono/aws-lambda` handle, or a hand-written switch on `routeKey`) with `@better-effect/adapter-hono` `opRoute` (⚑ D-54) | DL-05 |
 | SQS partial batch failures | A three-line `allSettled` mapping (§6.2) | Fails D-14 test 2 (a few obvious lines) |
 | Response streaming (`awslambda.streamifyResponse`) | Not supported in 1.0 (⚑ Q-API-adapter-lambda-05) | Runtime-global API; needs its own conformance tests |
@@ -2530,11 +2524,12 @@ The declarations below are `phase2/api/adapter-lambda.d.ts` verbatim. They impor
  * Runtime exports: 2 (`lambdaHandler`, `LAMBDA_DEFAULTS`). Budget: 1 function + 1 named-defaults
  * constant (⚑ Q-API-adapter-node-02). Type-only exports: 5.
  *
- * Host types are written structurally (a subset of `@types/aws-lambda` 8.10.164 `Context`,
- * checked in adapter-lambda.typetest.ts). Peer dependencies: `@better-effect/core`,
+ * Host types come from `@types/aws-lambda` 8.10.164 as a type-only import, so the runtime gets no
+ * dependency (checked in adapter-lambda.typetest.ts). Peer dependencies: `@better-effect/core`,
  * `@better-effect/wire` (`lazy`). In the published package the core import reads
  * `"@better-effect/core"`; here it is the sibling spec file.
  */
+import type { Context } from "aws-lambda";
 import type { Op } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2552,15 +2547,14 @@ export declare const LAMBDA_DEFAULTS: {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Host shapes (structural subset of @types/aws-lambda)
+// 1. Host shapes (picked from @types/aws-lambda, types only)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** The `context` argument of a Lambda handler: only what this package reads. */
-export interface LambdaContext {
-  readonly awsRequestId: string;
-  readonly functionName: string;
-  getRemainingTimeInMillis(): number;
-}
+/**
+ * The `context` argument of a Lambda handler: only what this package reads.
+ * @mirrors @types/aws-lambda
+ */
+export type LambdaContext = Pick<Context, "awsRequestId" | "functionName" | "getRemainingTimeInMillis">;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. Options
@@ -4354,7 +4348,7 @@ It passes D-14's admission rule as G2 already lists it: the glue (isolate-lifeti
 | Handler composition root | `workerHandler`, `WorkerOptions`, `WorkerHandler`, `WorkerInvocation` | G2 §5.1, RT-04, B-05; ⚑ Q-API-adapter-workers-01 |
 | Background tasks and flush through `waitUntil` | `workerHandler` (`flush`, deps view) | ⚑ D-05 / Q-C08-04; ⚑ D-25 / Q-C24-01; ⚑ D-44 / Q-C24-02 |
 | Queue consumer, per message | `QueueHandlerOptions` | C33 package summary ("Queue consumer acks by `Result`"); ⚑ Q-API-adapter-workers-02 |
-| Host shapes | `WorkersExecutionContext`, `WorkersScheduledController`, `WorkersQueueMessage`, `WorkersMessageBatch` (structural subsets of `@cloudflare/workers-types`) | C-04: no type dependency |
+| Host shapes | `WorkersExecutionContext`, `WorkersScheduledController`, `WorkersQueueMessage`, `WorkersMessageBatch` (the used members of `@cloudflare/workers-types`; the queue retry options are a type-only import) | C-04: no runtime dependency |
 | Named defaults | `WORKER_DEFAULTS` | CC-15 |
 
 ### What the package does not own
@@ -4405,7 +4399,7 @@ sequenceDiagram
 | `WorkerOptions` | type | `{ deps, fetch?, scheduled?, queue?, flush?, onError? }` | beta | 0 | S-workers-01, S-workers-06 … S-workers-09 | B-OtlpExporter-misc01-02 |
 | `WorkerHandler` | type | `{ fetch?, scheduled?, queue? }`, assignable to `ExportedHandler<Env, Body>` | beta | 0 | S-workers-12 | — |
 | `WorkerInvocation` | type | `{ env, ctx, signal }` | beta | 0 | S-workers-03 | — |
-| `QueueHandlerOptions` | type | `{ message, retryDelaySeconds?, concurrency? }` | beta | 0 | S-workers-08 | — |
+| `QueueHandlerOptions` | type | `{ message, retryDelay?, concurrency? }` | beta | 0 | S-workers-08 | — |
 | `WorkersExecutionContext` | type | `waitUntil`, `passThroughOnException`, `props` | beta | 0 | S-workers-05 | — |
 | `WorkersScheduledController` | type | `scheduledTime`, `cron`, `noRetry()` | beta | 0 | S-workers-07 | — |
 | `WorkersQueueMessage` | type | `id`, `timestamp`, `body`, `attempts`, `ack()`, `retry()` | beta | 0 | S-workers-08 | — |
@@ -4449,12 +4443,13 @@ The declarations below are `phase2/api/adapter-workers.d.ts` verbatim. They impo
  * Runtime exports: 2 (`workerHandler`, `WORKER_DEFAULTS`). Budget: 1 function + 1 named-defaults
  * constant (⚑ Q-API-adapter-node-02, same rule for every runtime integration). Type-only: 9.
  *
- * Host types are written structurally (a subset of `@cloudflare/workers-types` 5.20261129.1,
- * checked in adapter-workers.typetest.ts), so the declarations do not depend on that package
- * or on `wrangler types` output. Peer dependencies: `@better-effect/core`, `@better-effect/wire`
+ * Host types hold only the members this package uses. The retry options of a queue come from
+ * `@cloudflare/workers-types` 5.20261129.1 as a type-only import, so the runtime gets no dependency
+ * (checked in adapter-workers.typetest.ts). Peer dependencies: `@better-effect/core`, `@better-effect/wire`
  * (the per-isolate deps use `lazy`). In the published package the core import reads
  * `"@better-effect/core"`; here it is the sibling spec file.
  */
+import type { Message, MessageBatch } from "@cloudflare/workers-types";
 import type { Op } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4471,7 +4466,7 @@ export declare const WORKER_DEFAULTS: {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Host shapes (structural subsets of @cloudflare/workers-types)
+// 1. Host shapes (the used members of @cloudflare/workers-types)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** The `ctx` argument of a Workers handler: only what this package uses. */
@@ -4489,21 +4484,27 @@ export interface WorkersScheduledController {
   noRetry(): void;
 }
 
-/** One message of a Queues batch. */
+/**
+ * One message of a Queues batch.
+ * @mirrors @cloudflare/workers-types
+ */
 export interface WorkersQueueMessage<Body = unknown> {
   readonly id: string;
   readonly timestamp: Date;
   readonly body: Body;
   readonly attempts: number;
-  retry(options?: { delaySeconds?: number }): void;
+  retry(options?: Parameters<Message["retry"]>[0]): void;
   ack(): void;
 }
 
-/** The `batch` argument of a `queue` handler. */
+/**
+ * The `batch` argument of a `queue` handler.
+ * @mirrors @cloudflare/workers-types
+ */
 export interface WorkersMessageBatch<Body = unknown> {
   readonly messages: readonly WorkersQueueMessage<Body>[];
   readonly queue: string;
-  retryAll(options?: { delaySeconds?: number }): void;
+  retryAll(options?: Parameters<MessageBatch["retryAll"]>[0]): void;
   ackAll(): void;
 }
 
@@ -4531,10 +4532,11 @@ export interface QueueHandlerOptions<Env, Body, E, D> {
   /** The op for one message. Runs with this invocation's deps view and signal. */
   readonly message: (body: Body, message: WorkersQueueMessage<Body>, inv: WorkerInvocation<Env>) => Op<unknown, E, NoInfer<D>>;
   /**
-   * Delay before redelivery of a message whose op ended in a typed failure, in seconds
-   * (the platform's unit). `undefined`: the queue's configured delay.
+   * Delay before redelivery of a message whose op ended in a typed failure, in ms; the recipe
+   * rounds it up to whole seconds for the `delaySeconds` of the platform. `undefined`: the
+   * queue's configured delay.
    */
-  readonly retryDelaySeconds?: (error: E, message: WorkersQueueMessage<Body>) => number | undefined;
+  readonly retryDelay?: (error: E, message: WorkersQueueMessage<Body>) => number | undefined;
   /** Messages processed at once. Default `WORKER_DEFAULTS.queueConcurrency`. `1` keeps batch order. */
   readonly concurrency?: number | "unbounded";
 }
@@ -4620,7 +4622,7 @@ export declare function workerHandler<Env, D, Body = unknown, QE = never, SE = n
 
 - The returned object is assignable to the platform's `ExportedHandler<Env, Body>`.
 - Deps come from `deps` (sync or async, typically `wire`); a `scheduled` or `queue` op that needs a dep not built there is an error on that handler.
-- `retryDelaySeconds` receives the failure union of the `message` op.
+- `retryDelay` receives the failure union of the `message` op.
 - `fetch` must return a `Response`.
 
 ## 4. Semantics
@@ -4640,7 +4642,7 @@ export declare function workerHandler<Env, D, Body = unknown, QE = never, SE = n
 
 - **S-workers-06** **`fetch`.** `options.fetch(request, depsView, inv)` is called once per request and its `Response` is returned as is. A throw or rejection rejects the handler with the same value (the platform answers with its error page, or passes through to the origin after `passThroughOnException`). The integration maps no typed failure: that is the router integration's job (⚑ D-54), and `fetch` is a plain function so any fetch-style router fits (`app.fetch(request, env, ctx)` of Hono).
 - **S-workers-07** **`scheduled`.** The op returned by `options.scheduled(controller, inv)` runs once with the deps view and `inv.signal`. `ok` resolves the handler. A typed failure rejects it with the failure itself, through `unwrap` (core's `run` never rejects, DL-27; S-core-60); a defect rejects with the thrown value; an abort with the reason. The controller is passed on, so the op can read `cron` and call `noRetry()`.
-- **S-workers-08** **`queue`, one op per message.** For each message of the batch, `queue.message(body, message, inv)` builds an op that runs with the deps view, at most `concurrency` at a time (default `WORKER_DEFAULTS.queueConcurrency`, `'unbounded'`; `1` keeps batch order). Exactly one of `ack` / `retry` is called per message, when its op settles: `ok` → `message.ack()`; typed failure → `message.retry({ delaySeconds })` with `retryDelaySeconds(error, message)`, or `message.retry()` when that is absent or returns `undefined`; defect or abort → `message.retry()` and the value goes to `onError`. A throw from `retryDelaySeconds` counts as a defect of that message. The handler resolves when every message has settled, so one bad message does not make the platform redeliver the others (⚑ Q-API-adapter-workers-02). The op must not call `ack` / `retry` itself.
+- **S-workers-08** **`queue`, one op per message.** For each message of the batch, `queue.message(body, message, inv)` builds an op that runs with the deps view, at most `concurrency` at a time (default `WORKER_DEFAULTS.queueConcurrency`, `'unbounded'`; `1` keeps batch order). Exactly one of `ack` / `retry` is called per message, when its op settles: `ok` → `message.ack()`; typed failure → `message.retry({ delaySeconds })` with the value of `retryDelay(error, message)`, which is in ms and is rounded up to whole seconds, or `message.retry()` when that is absent or returns `undefined`; defect or abort → `message.retry()` and the value goes to `onError`. A throw from `retryDelay` counts as a defect of that message. The handler resolves when every message has settled, so one bad message does not make the platform redeliver the others (⚑ Q-API-adapter-workers-02). The op must not call `ack` / `retry` itself.
 
 ### 4.4 Telemetry
 
@@ -4666,7 +4668,7 @@ No behaviour row has a beTarget in this package. B-OtlpExporter-misc01-02 target
 
 ### Typed failures (values in `E`)
 
-None added. Handler ops keep their own `E`; `retryDelaySeconds` reads it.
+None added. Handler ops keep their own `E`; `retryDelay` reads it.
 
 ### Thrown
 
@@ -4728,7 +4730,7 @@ export const mailer = workerHandler({
   deps: (env: Env) => ({ db: drizzleD1(env.DB) }),
   queue: {
     message: (body: { to: string }) => sendEmail(body.to),
-    retryDelaySeconds: (e) => (e.name === "RateLimited" ? e.retryAfterS : undefined),
+    retryDelay: (e) => (e.name === "RateLimited" ? e.retryAfter : undefined),
     concurrency: 4,
   },
 });
@@ -8194,15 +8196,10 @@ const page = recover(adminPage("42"), { Forbidden: () => "/login" as const });
 // 2. Running: `run` never rejects; it resolves to one of four kinds (DL-27)
 export async function handler(db: Db, request: { signal: AbortSignal }) {
   const outcome = await run(page, { db }, { signal: request.signal });
-  switch (outcome.kind) {
-    case "ok": return { status: 200, body: outcome.value };
-    case "failure": return { status: outcome.error.name === "NotFound" ? 404 : 503 };
-    case "aborted": return { status: 499 };
-    case "defect":
-      reportError(outcome.defect); // the original thrown object, its own stack; the edge decides who hears about it
-      return { status: 500 };
-    default: return outcome satisfies never;
-  }
+  if (outcome.kind === "ok") return { status: 200, body: outcome.value };
+  if (outcome.kind === "failure") return { status: outcome.error.name === "NotFound" ? 404 : 503 };
+  if (outcome.kind === "defect") reportError(outcome.defect); // the original thrown object, its own stack; the edge decides who hears about it
+  return { status: outcome.kind === "aborted" ? 499 : 500 };
 }
 ```
 
@@ -8222,13 +8219,10 @@ const placeOrder = (orderId: string) =>
   op<{ errors: ChargeFailed | OutOfStock; deps: { pay: Payments; db: Db } }>("placeOrder")(async ({ use, fail, deps }) => {
     const chargeId = await use(charge(orderId));
     const reserved = await use(settle(reserve(orderId)));
-    if (reserved.kind !== "ok") await deps.pay.refund(chargeId); // undo on failure, defect and abort alike
-    switch (reserved.kind) {
-      case "ok": return { orderId, chargeId };
-      case "failure": return fail(reserved.error);
-      case "defect": throw reserved.defect;
-      case "aborted": throw reserved.reason;
-    }
+    if (reserved.kind === "ok") return { orderId, chargeId };
+    await deps.pay.refund(chargeId); // undo on failure, defect and abort alike
+    if (reserved.kind === "failure") return fail(reserved.error);
+    throw reserved.kind === "defect" ? reserved.defect : reserved.reason;
   });
 
 // settle when only the typed failure matters (asResult was dropped, DL-91)
@@ -8786,7 +8780,7 @@ Dropped proposal: `explicit-concurrency` (asked every `all` call to state `concu
 
 | Rule | Tier | Severity | Needs | Fix | Flags | Why (cites) | Fix text |
 |---|---|---|---|---|---|---|---|
-| `@better-effect/no-use-in-stream-callback` | 2 | warn | syntax | fix | `forEach(src, (x) => use(save(x)))` and `mapOp(src, (x) => use(...))`. | Returning the op gives the per-element signal and types the failures into the terminal; calling `use` ties the element to the body (BP-03). (S-stream-15, S-stream-29, BP-03 of stream) | Drop the `use` call. |
+| `@better-effect/no-use-in-stream-callback` | 2 | warn | syntax | fix | `forEach(src, (x) => use(save(x)))` and `map((x) => use(...))(src)`. | Returning the op gives the per-element signal and types the failures into the terminal; calling `use` ties the element to the body (BP-03). (S-stream-15, S-stream-29, BP-03 of stream) | Drop the `use` call. |
 
 #### Schema
 
@@ -9368,12 +9362,8 @@ const measured =
   }) as unknown as Op<A, E, R>;
 // Re-raise the same ending (value, failure, defect or abort reason).
 const replay = <A, E>(o: Result<A, E>) => {
-  switch (o.kind) {
-    case "ok": return { kind: "ok", value: o.value } as const;
-    case "failure": return { kind: "failure", error: o.error } as const;
-    case "defect": throw o.defect;
-    case "aborted": throw o.reason;
-  }
+  if (o.kind === "failure") return { kind: "failure", error: o.error } as const;
+  return { kind: "ok", value: unwrap(o) } as const; // unwrap throws the same defect or abort reason
 };
 export const measuredLoad = measured("users.get", loadUser("u1"));
 ```
@@ -10270,12 +10260,9 @@ export const app = scope(async (group) => {
 // 6. At the edge: `run` reports how a retried call ended; it never rejects (DL-27)
 export async function main(deps: { fetch: typeof fetch }) {
   const outcome = await run(chargeWithRetry(1_000), deps);
-  switch (outcome.kind) {
-    case "ok": return outcome.value.id;
-    case "failure": return `failed: ${outcome.error.name}`;
-    case "defect": throw outcome.defect;
-    case "aborted": return "aborted";
-  }
+  if (outcome.kind === "failure") return `failed: ${outcome.error.name}`;
+  if (outcome.kind === "aborted") return "aborted";
+  return unwrap(outcome).id; // a defect is thrown again, the same object
 }
 ```
 
@@ -11086,16 +11073,12 @@ const createUser = (body: unknown) =>
 
 export async function handleCreateUser(req: Request, db: Db): Promise<Response> {
   const o = await run(withSpan("users.create", createUser(await req.json())), { db }, { signal: req.signal });
-  switch (o.kind) {
-    case "ok":
-      return Response.json(o.value, { status: 201 });
-    case "failure":
-      if (o.error.name === "ParseError") return Response.json({ issues: o.error.issues }, { status: 400 }); // paths + validator text; decode adds no input (BP-02)
-      return Response.json({ name: o.error.name }, { status: 409 });
-    case "defect":
-    case "aborted":
-      return new Response(null, { status: 500 });
+  if (o.kind === "ok") return Response.json(o.value, { status: 201 });
+  if (o.kind === "failure") {
+    if (o.error.name === "ParseError") return Response.json({ issues: o.error.issues }, { status: 400 }); // paths + validator text; decode adds no input (BP-02)
+    return Response.json({ name: o.error.name }, { status: 409 });
   }
+  return new Response(null, { status: 500 }); // a defect or an abort
 }
 ```
 
@@ -11285,7 +11268,7 @@ Rows that still use the old Zod-style chained validator spelling and must be nor
 
 | D-id | Owner | Recommended answer used | Where | If decided otherwise |
 |---|---|---|---|---|
-| D-10 (Q-P03-03) | **user** | Curried `decode(schema)(input)` returning `Op<Out, ParseError, {}>` | §3, S-schema-01, all examples | Option b `decode(schema, input)`: `Decoder<Out>` disappears, stage use (`rows.map(decode(Row))`, stream `mapOp`) needs a lambda, a corpus-wide rewrite (R5: 66 edits) |
+| D-10 (Q-P03-03) | **user** | Curried `decode(schema)(input)` returning `Op<Out, ParseError, {}>` | §3, S-schema-01, all examples | Option b `decode(schema, input)`: `Decoder<Out>` disappears, stage use (`rows.map(decode(Row))`, stream `map`) needs a lambda, a corpus-wide rewrite (R5: 66 edits) |
 | D-07 (Q-C08-11) | **user** | No encode API; `{ schema, encode }` is a documented pattern with a round-trip test | §1, §2.3, S-schema-30, example 5 | Option b adds `codec(schema, encode)` and `Codec<In, Out>` (2 runtime exports, still within ≤ 5) and a `roundTrip` helper in `@better-effect/test`; option c adds `encode(schema)(value)` for validators with codecs only, breaking DL-03 |
 | D-24 (Q-C11-09) | **user** | No schema-backed `NamedError`; wire form `{ name, ...fields }`, hand-written wire schema | S-schema-31, example 6 | Option b adds `taggedSchema(tag, fieldsSchema)` here (one export) and a second way to declare errors (DL-04) |
 | D-32 (Q-RB-01, Q-U-P03-04, Q-B-schema01-01/-03/-04, Q-B-coreother01-13, Q-B-coreother02-13) | R5 | `ParseError` = `NamedError('ParseError')<{ issues, message }>`; no input by default; `formatIssues` opt-in; a throw is a defect; race the signal; abort-early in the schema; suite without codegen | §3, §5, S-schema-06–12, S-schema-15, S-schema-18/19 | Option b (`ValidationError`, validator messages with input) renames the class across 360 corpus lines; option c turns S-schema-09 into "a throw becomes a path-less issue" |
@@ -11332,7 +11315,7 @@ Questions of the behaviour batches that R5 does not cover and that this spec ans
 | Package | Depends on | What it needs from here |
 |---|---|---|
 | `@better-effect/config` | `Issue`, `formatIssues`, `StandardSchema` | `ConfigError` issue shape (⚑ D-51) reuses `Issue`; `secret(schema)` (⚑ D-50) wraps a `StandardSchema` and must keep S-schema-07 |
-| `@better-effect/stream` | `Decoder<Out>` | A stage such as `mapOp(decode(User))` relies on the curried shape (⚑ user-owned D-10) |
+| `@better-effect/stream` | `Decoder<Out>` | A stage such as `map(decode(User), { use })` relies on the curried shape (⚑ user-owned D-10) |
 | `@better-effect/cache` | S-schema-31 wire rules | `memo` `store: Kv` (⚑ D-23) serialises values and failures as `{ name, ...fields }` (⚑ user-owned D-24) |
 | `@better-effect/schedule` | `ParseError` | Nothing to retry: a `ParseError` is deterministic; `retry` options should not list it (docs note) |
 | `@better-effect/sync`, `@better-effect/wire` | — | None |
@@ -11382,7 +11365,7 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 | Area | Exports | Design source |
 |---|---|---|
 | Element-wise operators | `map`, `filter`, `tap`, `scan`, `take`, `takeWhile`, `takeUntil` | N-C08-05, N-C12-01 |
-| Concurrent operators | `mapOp`, `merge`, `switchMap`, `buffer` | N-C08-05 |
+| Concurrent operators | `merge`, `switchMap`, `buffer` | N-C08-05 |
 | Timed operators | `chunk` (was the stream `batch`), `throttle`, `debounce`, `idleTimeout` | N-C08-05, N-C12-01, ⚑ D-45 |
 | Text | `splitLines`, `LineTooLong` | N-C18-01 |
 | Terminal ops (each returns an `Op`) | `collect`, `forEach`, `drain` | N-C08-05 |
@@ -11392,7 +11375,7 @@ Clean room (C-05, ST-46): every statement is written in our own words from the b
 
 A stream is a plain `AsyncIterable<T>` (or an iterable, or a `ReadableStream<T>`). It can only yield or throw, and a throw is a defect (CC-01). Typed failures stay on ops (⚑ D-06 / Q-C08-10, option c, recommended, not decided):
 
-- The op that consumes a stream declares the failure. Typed failures enter a pipeline only through that op body's own `use` or `fail`, handed to the operator that needs them: `mapOp(src, f, { use })` runs one op per element, `splitLines(src, { fail })` reports an over-long line, `idleTimeout(src, ms, { orElse: () => fail(…) })` reports silence. Because these are the body's own functions, the compiler checks failures and deps exactly as it checks `use` (DL-02), and the stream type stays plain.
+- The op that consumes a stream declares the failure. Typed failures enter a pipeline only through that op body's own `use` or `fail`, handed to the operator that needs them: `map(fn, { use })(src)` runs one op per element, `splitLines(src, { fail })` reports an over-long line, `idleTimeout(src, ms, { orElse: () => fail(…) })` reports silence. Because these are the body's own functions, the compiler checks failures and deps exactly as it checks `use` (DL-02), and the stream type stays plain.
 - A producer that must report an expected failure in the middle of a stream yields `Result` elements; the consumer calls `fail` on an `Err` (§6 ex4).
 - Recovery is core's: `recover` / `mapError` / `orElse` around the consuming op. There are no stream-level `catch`, `mapError` or `retry` operators (§7.3).
 
@@ -11412,7 +11395,7 @@ A stream is a plain `AsyncIterable<T>` (or an iterable, or a `ReadableStream<T>`
 
 "Use these instead" when the frozen set is not enough (all verified with `npm view`, 29 Nov 2026):
 
-- [`p-map`](https://www.npmjs.com/package/p-map) 7.1.1, MIT: concurrent mapping over iterables with `signal`; a plain-promise alternative to `mapOp`.
+- [`p-map`](https://www.npmjs.com/package/p-map) 7.1.1, MIT: concurrent mapping over iterables with `signal`; a plain-promise alternative to `map`.
 - [`it-pushable`](https://www.npmjs.com/package/it-pushable) 3.2.4, Apache-2.0 OR MIT: a push-to-pull async iterable for callback sources.
 - [`ix`](https://www.npmjs.com/package/ix) 7.0.0, MIT: a wide async-iterable operator library (last published July 2024; check activity before adopting).
 
@@ -11420,7 +11403,7 @@ A stream is a plain `AsyncIterable<T>` (or an iterable, or a `ReadableStream<T>`
 
 ```mermaid
 flowchart LR
-  S["source: AsyncIterable / Iterable / ReadableStream"] --> O1["operators (lazy): map, filter, mapOp(…, { use }), chunk, …"]
+  S["source: AsyncIterable / Iterable / ReadableStream"] --> O1["operators (lazy): map(…, { use }), filter, chunk, …"]
   O1 --> T["terminal op: collect / forEach / drain"]
   T -->|"await use(…)"| B["consuming op body (declares E, R)"]
   O1 -. "typed failure via the body's use / fail" .-> B
@@ -11431,18 +11414,17 @@ flowchart LR
 
 Stability tags follow CC-11: `stable` = frozen at 1.0; `beta` = shape depends on a ⚑ decision or was added during conversion; `labs` = none. All rows are proposed. "Upstream rows" counts conversion-ledger rows whose replacement uses the export (§7; one row can use several).
 
-### 2.1 Runtime exports (22)
+### 2.1 Runtime exports (21)
 
 | Export | Kind | Contract | Stability | Upstream rows | B-ids (by behaviour target) |
 |---|---|---|---|---|---|
-| `map` | function | Transforms each element, in order; not awaited | stable | 34 | B-Channel-coreconc01-{04, 07}; B-Stream-coreconc04-{09, 10} |
+| `map` | function | A value, a promise or an op per element; awaited, bounded concurrency, ordered; curried (DL-131) | beta | 51 | B-Channel-coreconc01-{04–07}; B-Stream-coreconc04-{09, 10, 23, 26–28, 42} |
 | `filter` | function | Keeps matching elements; type guards narrow | stable | 14 | B-Channel-coreconc01-07; B-Stream-coreconc04-{09, 10} |
 | `tap` | function | Awaits a side effect per element; passes it on; never reads ahead | stable | 4 | B-Stream-coreconc04-{10, 50} |
 | `scan` | function | Running state, `initial` first | stable | 7 | B-Stream-coreconc04-20 |
 | `take` | function | First `n`, then closes the source | stable | 2 | B-Channel-coreconc01-02; B-Stream-coreconc04-{01, 03, 11, 12} |
 | `takeWhile` | function | While the predicate holds | stable | 3 | B-Stream-coreconc04-{13, 14} |
 | `takeUntil` | function | Until a signal aborts; ends cleanly ⚑ D-45 | stable | 5 | B-Channel-coreconc01-{12, 13}; B-Stream-coreconc04-{51–53} |
-| `mapOp` | function | Async work or an op per element, bounded concurrency, ordered ⚑ D-45, Q-API-stream-01, -03 | beta | 28 | B-Channel-coreconc01-{05–07}; B-Stream-coreconc04-{10, 23, 26–28, 42} |
 | `merge` | function | Interleaves sources; `until`, `concurrency` | stable | 13 | B-Channel-coreconc01-{08–10}; B-Stream-coreconc04-{24, 25, 54} |
 | `switchMap` | function | Switches to the latest inner source | stable | 3 | B-Channel-coreconc01-11; B-Stream-coreconc04-{29, 30} |
 | `buffer` | function | Reads ahead up to `capacity`; `wait`/`drop`/`slide` | stable | 3 | B-Stream-coreconc04-{33–37} |
@@ -11455,7 +11437,7 @@ Stability tags follow CC-11: `stable` = frozen at 1.0; `beta` = shape depends on
 | `collect` | function → Op | All elements into an array | stable | 18 | B-Sink-coreconc04-01; B-Channel-coreconc01-02 |
 | `forEach` | function → Op | A callback (value or op) per element, in order | stable | 19 | B-Channel-coreconc01-03; B-Stream-coreconc04-16 |
 | `drain` | function → Op | Reads to the end, discards | stable | 12 | B-Stream-coreconc04-02 |
-| `DEFAULT_MAP_CONCURRENCY` | const `1` | Default `concurrency` of `mapOp` ⚑ Q-API-stream-03 | beta | 0 | none |
+| `DEFAULT_MAP_CONCURRENCY` | const `1` | Default `concurrency` of `map` ⚑ Q-API-stream-03 | beta | 0 | none |
 | `DEFAULT_MAX_LINE_LENGTH` | const `1048576` | Default `maxLength` of `splitLines` ⚑ Q-API-stream-04 | beta | 0 | none |
 
 ### 2.2 Type-only exports (15)
@@ -11463,7 +11445,7 @@ Stability tags follow CC-11: `stable` = frozen at 1.0; `beta` = shape depends on
 | Types | Contract |
 |---|---|
 | `Source<T>`, `ItemOf<S>` | What operators accept; its element type |
-| `UseFn<E, R>` | The body's `use`, as `mapOp` receives it (Q-API-stream-01) |
+| `UseFn<E, R>` | The body's `use`, as `map` receives it (Q-API-stream-01) |
 | `TimeSource`, `TimeOptions`, `Concurrency` | Time and concurrency inputs (Q-API-stream-02) |
 | `MapOpOptions`, `MapOpUseOptions<E, R>`, `MergeOptions`, `BufferOptions`, `BufferOverflow`, `ChunkOptions`, `ThrottleOptions<T>`, `IdleTimeoutOptions<T>`, `SplitLinesOptions` | Option shapes |
 
@@ -11473,12 +11455,12 @@ Stability tags follow CC-11: `stable` = frozen at 1.0; `beta` = shape depends on
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Functions | The frozen set of ⚑ D-45: N-C08-05 (12 operators + 3 terminals, with `batch` renamed `chunk`) + N-C12-01 (`take`, `takeWhile`, `debounce`) + `idleTimeout` + N-C18-01 (`splitLines` with `maxLength`) = 19 | 19 | at budget; nothing else |
+| Functions | The frozen set of ⚑ D-45: N-C08-05 (11 operators + 3 terminals: the operator for async work is merged into `map`, Q60, and `batch` is renamed `chunk`) + N-C12-01 (`take`, `takeWhile`, `debounce`) + `idleTimeout` + N-C18-01 (`splitLines` with `maxLength`) = 18 | 18 | at budget; nothing else |
 | Other runtime exports | the failure class of N-C18-01 + CC-15 constants | 1 + 2 | as required |
-| Runtime exports, total | none in G1 (QG-01's 60 is core's) | 22 | — |
+| Runtime exports, total | none in G1 (QG-01's 60 is core's) | 21 | — |
 | Type-only exports | do not count (⚑ D-36) | 15 | — |
 
-Every function has its own subpath (`@better-effect/stream/mapOp`, ⚑ D-26). An application pays only for what it imports.
+Every function has its own subpath (`@better-effect/stream/map`, ⚑ D-26). An application pays only for what it imports.
 
 ## 3. Signatures
 
@@ -11494,13 +11476,13 @@ The block below is `phase2/api/stream.d.ts`, verbatim. Contracts are in the doc 
  * Clean room (ST-46): written from the better-effect design docs, the conversion ledgers and the
  * behaviour spec only. Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 22 = the 19 functions of the frozen operator set (N-C08-05, N-C12-01, N-C18-01,
+ * Runtime exports: 21 = the 18 functions of the frozen operator set (N-C08-05, N-C12-01, N-C18-01,
  * plus `idleTimeout`; ⚑ D-45 / Q-P03-01), the typed failure `LineTooLong` (N-C18-01) and two named
  * defaults (CC-15). Type-only exports do not count (⚑ D-36).
  *
  * Streams carry no typed failure (⚑ D-06 / Q-C08-10, option c). A stream is a plain
  * `AsyncIterable<T>`; typed failures enter only through the enclosing op body's own `use` or `fail`,
- * handed to the operator that needs them (`mapOp(…, { use })`, `splitLines(…, { fail })`), or through
+ * handed to the operator that needs them (`map(…, { use })`, `splitLines(…, { fail })`), or through
  * the terminal ops, which are ops.
  *
  * In the spec the import below reads `from "@better-effect/core"`.
@@ -11550,7 +11532,7 @@ export type Concurrency = number | "unbounded";
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Default `concurrency` of `mapOp`: one element at a time, in order.
+ * Default `concurrency` of `map`: one element at a time, in order.
  * ⚑ Q-API-stream-03 (differs on purpose from `all`, which is unbounded by default, D-61; not decided).
  */
 export declare const DEFAULT_MAP_CONCURRENCY: 1;
@@ -11566,24 +11548,8 @@ export declare const DEFAULT_MAX_LINE_LENGTH: 1048576;
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Transforms each element. `f(value, index)` is called once per element, in order, with
- * `this === undefined`; its return value is yielded as is (not awaited: use `mapOp` for async work).
- * `index` is 0-based, counts every source element and restarts at 0 for each iteration
- * (⚑ D-45 / Q-B-coreconc04-04). A throw inside `f` ends the iteration with that value.
- */
-/**
- * Curried form (DL-131, Q-API-stream-01 decided 1 Dec late): `map(fn, { concurrency })` returns a stream
- * transformer that is applied to a stream later: `map(fn, { concurrency: 4 })(src)`. `concurrency` defaults to
- * `DEFAULT_MAP_CONCURRENCY` (1), like JavaScript and Effect's `mapEffect`. A typed failure inside `fn` or a nested op
- * passes straight through and ends the enclosing op with the same typed failure (Q-API-stream-05, DL-131).
- * The other operators of this file are not yet rewritten to the curried form: see the open item in H12.
- */
-export declare function map<T, B>(f: (value: T, index: number) => B, options?: { readonly concurrency?: Concurrency }): (src: Source<T>) => AsyncIterable<B>;
-export declare function map<T, B>(src: Source<T>, f: (value: T, index: number) => B): AsyncIterable<B>;
-
-/**
  * Keeps the elements for which `pred(value, index)` is truthy, in order. A type guard narrows
- * the element type. The predicate is not awaited (an async check is `mapOp` then `filter`).
+ * the element type. The predicate is not awaited (an async check is `map` then `filter`).
  */
 export declare function filter<T, S extends T>(src: Source<T>, pred: (value: T, index: number) => value is S): AsyncIterable<S>;
 export declare function filter<T>(src: Source<T>, pred: (value: T, index: number) => unknown): AsyncIterable<T>;
@@ -11627,7 +11593,7 @@ export declare function takeUntil<T>(src: Source<T>, signal: AbortSignal): Async
 // 4. Concurrent operators
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Options of `mapOp`. */
+/** Options of `map`. */
 export interface MapOpOptions {
   /** How many elements are worked on at once. Default `DEFAULT_MAP_CONCURRENCY` (1). ⚑ Q-API-stream-03. */
   readonly concurrency?: Concurrency;
@@ -11638,39 +11604,48 @@ export interface MapOpOptions {
   readonly unordered?: boolean;
 }
 
-/** Options of `mapOp` when the callback returns an op: the body's `use` runs it. */
+/** Options of `map` when the callback returns an op: the body's `use` runs it. */
 export interface MapOpUseOptions<E, R> extends MapOpOptions {
   readonly use: UseFn<E, R>;
 }
 
 /**
- * Async work per element, with bounded concurrency.
+ * Transforms each element: a value, a promise or an op per element, with bounded concurrency.
  *
- * Two forms:
- * - Op form: `mapOp(src, (x, i) => enrich(x), { concurrency: 4, use })`. The callback returns an op;
- *   `mapOp` runs it through the body's `use` with a per-element signal (linked to the body's
+ * Curried form (DL-131, Q-API-stream-01 decided 1 Dec late): `map(fn, options)` returns a stream
+ * transformer that is applied to a stream later: `map(fn, { concurrency: 4 })(source)`.
+ * The source comes later, so nothing gives `T` to the callback: annotate its parameter.
+ * The other operators of this file are not yet rewritten to the curried form: see the open item in H12.
+ *
+ * Two kinds of callback:
+ * - Op form: `map((x: Item) => enrich(x), { concurrency: 4, use })(source)`. The callback returns an op;
+ *   `map` runs it through the body's `use` with a per-element signal (linked to the body's
  *   signal). Its typed failures and deps are checked against the enclosing op exactly as `use`
- *   checks them (DL-02). A typed failure ends the enclosing body with that failure (⚑ D-06).
- * - Plain form: `mapOp(src, async (x, i, signal) => …)`. The callback returns a value or a promise;
- *   `signal` is the per-element signal. Without `use` a returned op is only a value (yielded, never run).
+ *   checks them (DL-02). A typed failure passes straight through and ends the enclosing op with the
+ *   same typed failure (⚑ D-06; Q-API-stream-05, DL-131).
+ * - Plain form: `map(async (x: Item, i, signal) => …)(source)`. The callback returns a value or a promise,
+ *   which is awaited; `signal` is the per-element signal. Without `use` a returned op is only a
+ *   value (yielded, never run).
  *
- * Rules: at most `concurrency` callbacks run at once; the source is pulled only when a slot is
- * free. The first element that ends in a throw, a rejection or a typed failure aborts the per-element
- * signals of all others still running, waits for them to finish, closes the source, and then ends
- * the iteration with that first value (fail-fast). When the consumer stops early (`return()`,
+ * The callback is called once per element with `this === undefined`. `index` is 0-based, counts
+ * every source element and restarts at 0 for each iteration (⚑ D-45 / Q-B-coreconc04-04).
+ *
+ * Rules: at most `concurrency` callbacks run at once (default `DEFAULT_MAP_CONCURRENCY`, 1, like
+ * JavaScript and Effect's `mapEffect`); the source is pulled only when a slot is free. The first
+ * element that ends in a throw, a rejection or a typed failure aborts the per-element signals of
+ * all others still running, waits for them to finish, closes the source, and then ends the
+ * iteration with that first value (fail-fast). When the consumer stops early (`return()`,
  * `break`, `take`), the same abort-and-wait happens and the stream ends `done`. The stream ends
  * after the source has ended and every started element has finished.
  */
-export declare function mapOp<T, B>(
-  src: Source<T>,
-  f: (value: T, index: number, signal: AbortSignal) => B | PromiseLike<B>,
+export declare function map<T, B>(
+  fn: (value: T, index: number, signal: AbortSignal) => B | PromiseLike<B>,
   options?: MapOpOptions,
-): AsyncIterable<B>;
-export declare function mapOp<T, B, E, R>(
-  src: Source<T>,
-  f: (value: T, index: number) => Op<B, NoInfer<E>, NoInfer<R>>,
+): (source: Source<T>) => AsyncIterable<B>;
+export declare function map<T, B, E, R>(
+  fn: (value: T, index: number) => Op<B, NoInfer<E>, NoInfer<R>>,
   options: MapOpUseOptions<E, R>,
-): AsyncIterable<B>;
+): (source: Source<T>) => AsyncIterable<B>;
 
 /** Options of `merge`. */
 export interface MergeOptions {
@@ -11874,7 +11849,7 @@ export declare function drain(src: Source<unknown>): Op<void, never, {}>;
  *   the run's signal. `forEach` then has no typed failures.
  *
  * One signature, typed like the recovery callbacks of core (`ReturnedError`, `ReturnedDeps`).
- * For concurrent work per element, `drain(mapOp(src, f, { concurrency, use }))`.
+ * For concurrent work per element, `drain(map(fn, { concurrency, use })(src))`.
  */
 export declare function forEach<T, X>(
   src: Source<T>,
@@ -11884,7 +11859,7 @@ export declare function forEach<T, X>(
 
 ### Compile-time guarantees pinned by fixtures (`stream.typetest.ts`)
 
-- `mapOp` in op form checks the per-element op against the body: an undeclared failure reads "Type 'NotFound' is not assignable to type 'DbError'"; a missing dep reads "Property 'db' is missing in type '{}' but required in type '{ db: Db; }'".
+- `map` in op form checks the per-element op against the body: an undeclared failure reads "Type 'NotFound' is not assignable to type 'DbError'"; a missing dep reads "Property 'db' is missing in type '{}' but required in type '{ db: Db; }'".
 - `forEach` in op form carries the callback's failures and deps into its own op type (`Op<void, DbError, { db: Db }>`), so the enclosing `use` checks them; in plain form it is `Op<void, never, {}>`.
 - `splitLines(…, { fail })` and `idleTimeout(…, { orElse: () => fail(…) })` compile only when the body declares `LineTooLong` / the failure it raises.
 - `merge` keeps tuple element types; `filter` and `takeWhile` narrow with type guards; `collect` is `Op<T[], never, {}>`.
@@ -11911,7 +11886,7 @@ Words: an operator's output **ends** (`done`), **throws** (a value surfaces from
 
 ### Failures (⚑ D-06)
 
-- **S-stream-05** **The consuming op is the error channel.** A stream has no failure type. A typed failure reaches the consuming op only through that op body's `use` or `fail` (given to `mapOp`, `splitLines`, `idleTimeout`, or called in a `forEach` callback, a generator or a `for await` loop) and ends that op with the same failure. Error handling around the consuming op (`recover`, `mapError`, `orElse`, `retry`) therefore sees failures from anywhere in the pipeline; to handle a per-element failure only, handle it inside the callback (`settle(sub)`). Upstream's stream-level recovery operators become recovery on the consuming op; nothing is logged by the library (a handler that wants a log line writes it, ⚑ D-41).
+- **S-stream-05** **The consuming op is the error channel.** A stream has no failure type. A typed failure reaches the consuming op only through that op body's `use` or `fail` (given to `map`, `splitLines`, `idleTimeout`, or called in a `forEach` callback, a generator or a `for await` loop) and ends that op with the same failure. Error handling around the consuming op (`recover`, `mapError`, `orElse`, `retry`) therefore sees failures from anywhere in the pipeline; to handle a per-element failure only, handle it inside the callback (`settle(sub)`). Upstream's stream-level recovery operators become recovery on the consuming op; nothing is logged by the library (a handler that wants a log line writes it, ⚑ D-41).
   - ⚑ D-06 / Q-C08-10 (recommended, not decided); D-41 / Q-C09-06.
   - Tested by: B-Channel-coreconc01-14; B-Stream-coreconc04-{16–18}.
   - Re-based in the behaviour final pass (29 Nov; old text in the ledger's `rebasedFrom`): B-Channel-coreconc01-14 and B-Stream-coreconc04-17 assume typed stream failures ("if streams carry typed failures"); under D-06 the same outcomes come from `recover(consume, { Tag: … })` on the consuming op, or a generator that catches and yields fallback items.
@@ -11925,7 +11900,7 @@ Words: an operator's output **ends** (`done`), **throws** (a value surfaces from
 
 ### Element-wise operators
 
-- **S-stream-08** **`map`, `filter`, `tap` keep order and pace.** Each callback is called once per element, in source order, with `(value, index)` and `this === undefined`. `map` yields the return value as is; `filter` keeps truthy results; `tap` awaits what its callback returns, then yields the element unchanged. None of them reads ahead: `drain(take(tap(src, f), 3))` calls `f` for exactly three elements. A callback that throws ends the consuming op as a defect with that value. Async checks are `mapOp` followed by `filter`.
+- **S-stream-08** **`map`, `filter`, `tap` keep order and pace.** Each callback is called once per element, in source order, with `(value, index)` and `this === undefined`. `map` awaits what its callback returns, then yields the result; its callback also gets the per-element `signal` as third argument (S-stream-13 to S-stream-15 have its concurrency and op form). `filter` keeps truthy results; `tap` awaits what its callback returns, then yields the element unchanged. None of them reads ahead at the default concurrency of 1: `drain(take(tap(src, f), 3))` calls `f` for exactly three elements. A callback that throws ends the consuming op as a defect with that value. An async check is `map` with an async callback that keeps the element and the answer, followed by `filter`.
   - Tested by: B-Channel-coreconc01-{04, 07}; B-Stream-coreconc04-{09, 10, 50}.
 - **S-stream-09** **`scan`.** Yields `initial` first and then each new state; an empty source gives `[initial]`. A step that returns a promise is awaited before the next element is pulled.
   - Tested by: B-Stream-coreconc04-20.
@@ -11937,14 +11912,14 @@ Words: an operator's output **ends** (`done`), **throws** (a value surfaces from
   - ⚑ D-45 / Q-B-coreconc01-04 (recommended, not decided). Ledger fix from B-core-conc-04 applied: `haltWhen` and `interruptWhen` both map to `takeUntil`, which aborts the pull (§7.3).
   - Tested by: B-Channel-coreconc01-{12, 13}; B-Stream-coreconc04-{51–53}.
 
-### `mapOp`
+### `map`: concurrent work
 
 - **S-stream-13** **Concurrency and order.** At most `concurrency` elements are worked on at once (default `DEFAULT_MAP_CONCURRENCY` = 1); `Infinity`, `'unbounded'` or an absurdly large number mean unbounded. The source is pulled only when a slot is free. By default results come out in source order (a slow element holds back faster later ones, bounded by `concurrency`); `unordered: true` gives completion order. Every result is delivered exactly once. The output ends only after the source has ended and every started element has finished. A source of ops with `(sub) => sub` and `{ use }` runs them.
   - ⚑ D-45 / Q-B-coreconc04-05 (order); Q-API-stream-03 (new): default 1 (recommended here, not decided).
   - Tested by: B-Channel-coreconc01-07; B-Stream-coreconc04-{23, 26, 27}.
-- **S-stream-14** **Fail-fast and abort.** Each element gets its own signal, linked to the consuming run's signal. When one element's callback throws (synchronously or by rejecting) or its op ends in a typed failure, `mapOp` aborts every other running element's signal, waits for them to finish, closes the source, and then throws that first value. When the consumer stops early or the consuming op is aborted, the same abort-and-wait happens before the consumer settles. A synchronous throw from the callback is a defect with that same value and does not wait for any deadline.
+- **S-stream-14** **Fail-fast and abort.** Each element gets its own signal, linked to the consuming run's signal. When one element's callback throws (synchronously or by rejecting) or its op ends in a typed failure, `map` aborts every other running element's signal, waits for them to finish, closes the source, and then throws that first value. When the consumer stops early or the consuming op is aborted, the same abort-and-wait happens before the consumer settles. A synchronous throw from the callback is a defect with that same value and does not wait for any deadline.
   - Tested by: B-Channel-coreconc01-{05, 06}; B-Stream-coreconc04-{28, 42}.
-- **S-stream-15** **Op form.** With `{ use }`, the callback returns an op; `mapOp` runs it through the body's `use` with the per-element signal in place of the run's signal (an op is a plain function of `(deps, ctx)`, so `mapOp` can pass the body's context with another `signal`, core S-core-02). Deps, clock and random of the run reach the op unchanged; its typed failure ends the consuming op (S-stream-05). Without `use`, the callback's result is only a value: a returned op is yielded as a value and never run (the type shows `AsyncIterable<Op<…>>`; a lint rule can flag it, ⚑ D-37).
+- **S-stream-15** **Op form.** With `{ use }`, the callback returns an op; `map` runs it through the body's `use` with the per-element signal in place of the run's signal (an op is a plain function of `(deps, ctx)`, so `map` can pass the body's context with another `signal`, core S-core-02). Deps, clock and random of the run reach the op unchanged; its typed failure ends the consuming op (S-stream-05). Without `use`, the callback's result is only a value: a returned op is yielded as a value and never run (the type shows `AsyncIterable<Op<…>>`; a lint rule can flag it, ⚑ D-37).
   - ⚑ Q-API-stream-01 (new; recommended here, not decided); D-06.
   - Tested by: B-Stream-coreconc04-23; B-Channel-coreconc01-06.
 
@@ -12028,7 +12003,7 @@ These are not exports. Each is a short generator or scope recipe on the page "St
 | `name` / value | Raised by | Fields | Kind | Meaning |
 |---|---|---|---|---|
 | `LineTooLong` | `splitLines` (through the body's `fail`, or thrown without it) | `maxLength`, `line` | typed failure (or defect without `fail`) | A line exceeded `maxLength` UTF-16 code units |
-| (the body's own failures) | `mapOp` op form, `forEach` op form, `idleTimeout` `orElse`, any callback calling `use` / `fail` | as declared by the app | typed failure | Ends the consuming op (⚑ D-06) |
+| (the body's own failures) | `map` op form, `forEach` op form, `idleTimeout` `orElse`, any callback calling `use` / `fail` | as declared by the app | typed failure | Ends the consuming op (⚑ D-06) |
 | `RangeError` | `buffer` with a capacity that is not a positive integer or `Infinity`; `chunk` with a `maxWait` that is negative or `NaN`; `throttle` with a negative `limit` or `per` | message names the option | defect | Misuse (DL-27; same rule as `channel`, ⚑ D-48 / Q-B-coreconc03-01) |
 | `SuppressedError` | any operator whose cleanup throws after it already ended with another value | `error` (cleanup), `errors` (earlier) | defect | S-stream-06 (⚑ Q-API-stream-06) |
 | `signal.reason` | terminal ops on abort | — | aborted | S-stream-28 |
@@ -12060,7 +12035,7 @@ export const importLog = (body: ReadableStream<Uint8Array<ArrayBuffer>>) =>
   op<{ errors: ParseError | LineTooLong | DbError; deps: { db: Db } }>("importLog")(async ({ use, fail }) => {
     const lines = splitLines(body.pipeThrough(new TextDecoderStream()), { maxLength: 64_000, fail });
     const nonBlank = filter(lines, (l) => l.trim() !== "");
-    const entries = mapOp(nonBlank, (l) => decode(LogEntry)(JSON.parse(l)), { use });
+    const entries = map((l: string) => decode(LogEntry)(JSON.parse(l)), { use })(nonBlank);
     await use(forEach(chunk(entries, { size: 500 }), (rows) => insertLogs(rows)));
   });
 ```
@@ -12081,7 +12056,7 @@ const loadOrder = (id: string) =>
 
 export const totalOf = (ids: AsyncIterable<string>) =>
   op<{ errors: NotFound; deps: { orders: Orders } }>("totalOf")(async ({ use }) => {
-    const orders = mapOp(ids, (id) => withSpan("orders.load", loadOrder(id)), { concurrency: 8, use });
+    const orders = map((id: string) => withSpan("orders.load", loadOrder(id)), { concurrency: 8, use })(ids);
     let total = 0;
     for await (const o of orders) total += o.total;
     return total;
@@ -12121,7 +12096,7 @@ export const firstTen = (res: Response) =>
       if (r.kind === "failure") return fail(r.error);
       if (r.kind === "ok") out.push(r.value);
     }
-    return use(collect(map(out, (p) => Math.round(p * 100) / 100)));
+    return use(collect(map((p: number) => Math.round(p * 100) / 100)(out)));
   });
 ```
 
@@ -12158,14 +12133,11 @@ export const perUser = (events: AsyncIterable<Ev>, handle: (user: string, evs: A
 
 ```ts
 // 6. At the edge: drain a pipeline and look at every way it can end.
+const EXIT_CODES = { ok: 0, failure: 1, defect: 2, aborted: 130 } as const;
 export const main = async (src: AsyncIterable<number>) => {
   const outcome = await run(drain(take(src, 1_000)));
-  switch (outcome.kind) {
-    case "ok": return 0;
-    case "failure": return 1;
-    case "defect": console.error(outcome.defect); return 2;
-    case "aborted": return 130;
-  }
+  if (outcome.kind === "defect") console.error(outcome.defect);
+  return EXIT_CODES[outcome.kind];
 };
 ```
 
@@ -12177,14 +12149,13 @@ Rows selected by `phase2/scripts/api-streamconfig/rows2.mjs`: disposition core |
 
 | Export | Rows | Upstream exports (ledger refs) |
 |---|---|---|
-| `map` | 34 | `ai-docs/03_stream/20_consuming-streams` (C01:77), `ai-docs/03_stream/20_consuming-streams#normalizedOrders` (C01:79), `ai-docs/03_stream/30_encoding` (C01:93), `ai-docs/03_stream/30_encoding#decodeUntyped` (C01:95), `ai-docs/03_stream/30_encoding#decodeTyped` (C01:96), `ai-docs/03_stream/30_encoding#decodeBinary` (C01:99), `ai-docs/03_stream/30_encoding#decodeIgnoringBlanks` (C01:101), `ai-docs/03_stream/30_encoding#filterAndReencode` (C01:103), … 26 more in §7.2 |
+| `map` | 51 | `ai-docs/03_stream/20_consuming-streams` (C01:77), `ai-docs/03_stream/20_consuming-streams#normalizedOrders` (C01:79), `ai-docs/03_stream/20_consuming-streams#enrichedPaidOrders` (C01:82), `ai-docs/03_stream/30_encoding` (C01:93), `ai-docs/03_stream/30_encoding#decodeUntyped` (C01:95), `ai-docs/03_stream/30_encoding#decodeTyped` (C01:96), `ai-docs/03_stream/30_encoding#decodeBinary` (C01:99), `ai-docs/03_stream/30_encoding#decodeIgnoringBlanks` (C01:101), … 43 more in §7.2 |
 | `filter` | 14 | `ai-docs/03_stream/20_consuming-streams` (C01:77), `ai-docs/03_stream/20_consuming-streams#paidOrders` (C01:80), `ai-docs/03_stream/30_encoding#decodeIgnoringBlanks` (C01:101), `ai-docs/03_stream/30_encoding#filterAndReencode` (C01:103), `Channel#filter` (C08:519), `Channel#filterMap` (C08:520), `Channel#filterEffect` (C08:521), `Channel#filterMapEffect` (C08:522), … 6 more in §7.2 |
 | `tap` | 4 | `Channel#tap` (C08:506), `Stream` (C12:364), `Stream#tap` (C12:433), `Stream#tapSink` (C12:435) |
 | `scan` | 7 | `Channel#mapAccum` (C08:527), `Channel#scan` (C08:528), `Channel#scanEffect` (C08:529), `Stream` (C12:364), `Stream#scan` (C12:536), `Stream#scanEffect` (C12:537), `Stream#accumulate` (C12:556) |
 | `take` | 2 | `ai-docs/03_stream/20_consuming-streams#firstTwoOrders` (C01:90), `Stream#take` (C12:510) |
 | `takeWhile` | 3 | `ai-docs/03_stream/20_consuming-streams#untilLargeOrder` (C01:92), `Stream#takeWhile` (C12:515), `Stream#takeWhileFilter` (C12:516) |
 | `takeUntil` | 5 | `Channel#interruptWhen` (C08:567), `Channel#haltWhen` (C08:568), `Stream` (C12:364), `Stream#interruptWhen` (C12:567), `Stream#haltWhen` (C12:568) |
-| `mapOp` | 28 | `ai-docs/03_stream/20_consuming-streams` (C01:77), `ai-docs/03_stream/20_consuming-streams#enrichedPaidOrders` (C01:82), `ai-docs/03_stream/30_encoding` (C01:93), `ai-docs/03_stream/30_encoding#decodeTyped` (C01:96), `ai-docs/03_stream/30_encoding#filterAndReencode` (C01:103), `Channel#mapEffect` (C08:503), `Channel#filterEffect` (C08:521), `Channel#filterMapEffect` (C08:522), … 20 more in §7.2 |
 | `merge` | 13 | `ai-docs/03_stream/20_consuming-streams` (C01:77), `ai-docs/03_stream/20_consuming-streams#allOrders` (C01:81), `Channel#mergeAll` (C08:549), `Channel#HaltStrategy` (C08:550), `Channel#merge` (C08:551), `Stream` (C12:364), `Stream#HaltStrategy` (C12:378), `Stream#merge` (C12:452), … 5 more in §7.2 |
 | `switchMap` | 3 | `Channel#switchMap` (C08:548), `Stream` (C12:364), `Stream#switchMap` (C12:437) |
 | `buffer` | 3 | `Channel#buffer` (C08:565), `Stream` (C12:364), `Stream#buffer` (C12:484) |
@@ -12201,36 +12172,36 @@ Rows selected by `phase2/scripts/api-streamconfig/rows2.mjs`: disposition core |
 
 ### 7.2 Every ledger row (133)
 
-Replacement text from the conversion ledgers; where this spec or R5 changes the spelling, the normalised text is shown and the reason is in the last column.
+Replacement text from the conversion ledgers; where this spec or R5 changes the spelling, the normalised text is shown and the reason is in the last column. The calls are fragments: in real code, annotate the callback parameter of `map`.
 
 | Ledger ref | Upstream | Disposition | better-effect (normalised) | Normalised because |
 |---|---|---|---|---|
-| C01:77 | `ai-docs/03_stream/20_consuming-streams` | package | recipe on page "Streams": `map`, `filter`, `merge`, `mapOp`, `collect`, `drain`, `forEach`, `take`, `takeWhile` | – |
-| C01:79 | `ai-docs/03_stream/20_consuming-streams#normalizedOrders` | package | `map(orderEvents, (o): NormalizedOrder => ({ ...o, totalCents: o.subtotalCents + o.shippingCents }))` | – |
+| C01:77 | `ai-docs/03_stream/20_consuming-streams` | package | recipe on page "Streams": `map`, `filter`, `merge`, `collect`, `drain`, `forEach`, `take`, `takeWhile` | – |
+| C01:79 | `ai-docs/03_stream/20_consuming-streams#normalizedOrders` | package | `map((o): NormalizedOrder => ({ ...o, totalCents: o.subtotalCents + o.shippingCents }))(orderEvents)` | – |
 | C01:80 | `ai-docs/03_stream/20_consuming-streams#paidOrders` | package | `filter(normalizedOrders, (o) => o.status === "paid")` | – |
 | C01:81 | `ai-docs/03_stream/20_consuming-streams#allOrders` | package | `merge(["US", "CA", "NZ"].map((country) => ordersFor(country)), { concurrency: 2 })` | – |
-| C01:82 | `ai-docs/03_stream/20_consuming-streams#enrichedPaidOrders` | package | `mapOp(paidOrders, (o) => enrichOrder(o), { concurrency: 4, use })` | op form of `mapOp` takes the body's `use` (Q-API-stream-01) |
+| C01:82 | `ai-docs/03_stream/20_consuming-streams#enrichedPaidOrders` | package | `map((o) => enrichOrder(o), { concurrency: 4, use })(paidOrders)` | op form of `map` takes the body's `use` (Q-API-stream-01) |
 | C01:83 | `ai-docs/03_stream/20_consuming-streams#collectedOrders` | package | `const collectedOrders = await use(collect(enrichedPaidOrders))` | – |
 | C01:84 | `ai-docs/03_stream/20_consuming-streams#drained` | package | `await use(drain(enrichedPaidOrders))` | – |
 | C01:85 | `ai-docs/03_stream/20_consuming-streams#logOrders` | package | `await use(forEach(enrichedPaidOrders, (o) => use(logOrder(o))))` | – |
 | C01:90 | `ai-docs/03_stream/20_consuming-streams#firstTwoOrders` | new-in-be | `await use(collect(take(enrichedPaidOrders, 2)))` | – |
 | C01:92 | `ai-docs/03_stream/20_consuming-streams#untilLargeOrder` | new-in-be | `await use(collect(takeWhile(enrichedPaidOrders, (o) => o.priority === "normal")))` | – |
-| C01:93 | `ai-docs/03_stream/30_encoding` | package | recipe on page "Streams" and "Data formats: bring a parser": `splitLines`, `map`, `mapOp`, `decode(schema)` | – |
-| C01:95 | `ai-docs/03_stream/30_encoding#decodeUntyped` | package | `await use(collect(map(splitLines(text), (l) => JSON.parse(l))))` | – |
-| C01:96 | `ai-docs/03_stream/30_encoding#decodeTyped` | package | `await use(collect(mapOp(map(splitLines(text), (l) => JSON.parse(l)), (x) => decode(LogEntry)(x), { use })))` | op form needs the body's `use` (Q-API-stream-01) |
-| C01:99 | `ai-docs/03_stream/30_encoding#decodeBinary` | new-in-be | `map(splitLines(res.body.pipeThrough(new TextDecoderStream()), { maxLength: 1_000_000 }), (l) => JSON.parse(l))` | – |
-| C01:101 | `ai-docs/03_stream/30_encoding#decodeIgnoringBlanks` | package | `map(filter(splitLines(text), (l) => l.trim() !== ""), (l) => JSON.parse(l))` | – |
-| C01:103 | `ai-docs/03_stream/30_encoding#filterAndReencode` | package | `map(filter(mapOp(map(splitLines(text), (l) => JSON.parse(l)), (x) => decode(LogEntry)(x), { use }), (e) => e.level === "error"), (e) => JSON.stringify(e) + "\n")` | op form needs the body's `use` (Q-API-stream-01) |
+| C01:93 | `ai-docs/03_stream/30_encoding` | package | recipe on page "Streams" and "Data formats: bring a parser": `splitLines`, `map`, `decode(schema)` | – |
+| C01:95 | `ai-docs/03_stream/30_encoding#decodeUntyped` | package | `await use(collect(map((l) => JSON.parse(l))(splitLines(text))))` | – |
+| C01:96 | `ai-docs/03_stream/30_encoding#decodeTyped` | package | `await use(collect(map((x) => decode(LogEntry)(x), { use })(map((l) => JSON.parse(l))(splitLines(text)))))` | op form needs the body's `use` (Q-API-stream-01) |
+| C01:99 | `ai-docs/03_stream/30_encoding#decodeBinary` | new-in-be | `map((l) => JSON.parse(l))(splitLines(res.body.pipeThrough(new TextDecoderStream()), { maxLength: 1_000_000 }))` | – |
+| C01:101 | `ai-docs/03_stream/30_encoding#decodeIgnoringBlanks` | package | `map((l) => JSON.parse(l))(filter(splitLines(text), (l) => l.trim() !== ""))` | – |
+| C01:103 | `ai-docs/03_stream/30_encoding#filterAndReencode` | package | `map((e) => JSON.stringify(e) + "\n")(filter(map((x) => decode(LogEntry)(x), { use })(map((l) => JSON.parse(l))(splitLines(text))), (e) => e.level === "error"))` | op form needs the body's `use` (Q-API-stream-01) |
 | C07:25 | `ai/LanguageModel#streamText` | new-in-be | `for await (const part of await use(stream({ prompt }))) { if (part.type === 'text-delta') write(part.text); if (part.type === 'error') return fail(toAiFailure(part.error)); }` | – |
 | C08:500 | `Channel#map` | package | `@better-effect/stream` `map` (N-C08-05) | – |
-| C08:503 | `Channel#mapEffect` | package | `@better-effect/stream` `mapOp(stream, f, { concurrency })` (N-C08-05) | – |
+| C08:503 | `Channel#mapEffect` | package | `@better-effect/stream` `map(f, { concurrency })(stream)` (N-C08-05) | – |
 | C08:506 | `Channel#tap` | package | `@better-effect/stream` `tap` (N-C08-05) | – |
 | C08:515 | `Channel#drain` | package | `@better-effect/stream` `drain` (N-C08-05) → `Op`; or `for await (const _ of s) {}` | – |
 | C08:518 | `Channel#schedule` | package | `@better-effect/stream` `throttle` (N-C08-05) with a `@better-effect/schedule` policy for the spacing | – |
 | C08:519 | `Channel#filter` | package | `@better-effect/stream` `filter` (N-C08-05) | – |
 | C08:520 | `Channel#filterMap` | package | `@better-effect/stream` `filter` + `map` | – |
-| C08:521 | `Channel#filterEffect` | package | `@better-effect/stream` `mapOp` followed by `filter` | – |
-| C08:522 | `Channel#filterMapEffect` | package | `@better-effect/stream` `mapOp` followed by `filter` | – |
+| C08:521 | `Channel#filterEffect` | package | `@better-effect/stream` `map` followed by `filter` | – |
+| C08:522 | `Channel#filterMapEffect` | package | `@better-effect/stream` `map` followed by `filter` | – |
 | C08:527 | `Channel#mapAccum` | package | `@better-effect/stream` `scan` (N-C08-05) | – |
 | C08:528 | `Channel#scan` | package | `@better-effect/stream` `scan` (N-C08-05) | – |
 | C08:529 | `Channel#scanEffect` | package | `@better-effect/stream` `scan` with an async reducer | – |
@@ -12245,9 +12216,9 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C08:588 | `Channel#runDrain` | package | `@better-effect/stream` `drain` (N-C08-05) → `Op`; or `for await (const _ of s) {}` | – |
 | C08:589 | `Channel#runForEach` | package | `@better-effect/stream` `forEach(stream, f)` (N-C08-05) → `Op`; or a `for await` loop in the body | – |
 | C08:592 | `Channel#runCollect` | package | `@better-effect/stream` `collect(stream)` (N-C08-05) → `Op<T[]>`; or `Array.fromAsync(stream)` | – |
-| C08:608 | `ChannelSchema` | package | `@better-effect/stream` `mapOp` (name proposed, N-C08-05) combined with `@better-effect/schema` `decode(schema)` | – |
-| C08:611 | `ChannelSchema#decode` | package | `mapOp(stream, (x) => decode(schema)(x), { use })` from `@better-effect/stream` + `@better-effect/schema` | op form needs the body's `use` (Q-API-stream-01) |
-| C08:612 | `ChannelSchema#decodeUnknown` | package | `mapOp(stream, (x) => decode(schema)(x), { use })` | op form needs the body's `use` (Q-API-stream-01) |
+| C08:608 | `ChannelSchema` | package | `@better-effect/stream` `map` (N-C08-05) combined with `@better-effect/schema` `decode(schema)` | – |
+| C08:611 | `ChannelSchema#decode` | package | `map((x) => decode(schema)(x), { use })(stream)` from `@better-effect/stream` + `@better-effect/schema` | op form needs the body's `use` (Q-API-stream-01) |
+| C08:612 | `ChannelSchema#decodeUnknown` | package | `map((x) => decode(schema)(x), { use })(stream)` | op form needs the body's `use` (Q-API-stream-01) |
 | C09:669 | `index#ChannelSchema` | package | `@better-effect/schema` `decode(schema)` applied per item in a `@better-effect/stream` pipeline | – |
 | C09:774 | `index#Sink` | package | `@better-effect/stream` terminal operators; `WritableStream` | – |
 | C09:777 | `index#Stream` | package | `@better-effect/stream` over `AsyncIterable` / `ReadableStream` | – |
@@ -12257,51 +12228,51 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C11:424 | `Sink#fromQueue` | package | `await use(forEach(stream, (x) => ch.send(x, signal)))` with `channel` from `@better-effect/sync` | – |
 | C11:425 | `Sink#fromPubSub` | package | `await use(forEach(stream, (x) => events.publish(x)))` with `topic` from `@better-effect/sync` (N-C10-02) | – |
 | C11:436 | `Sink#drain` | package | `await use(drain(stream))` | – |
-| C11:444 | `Sink#mapInput` | package | `collect(map(stream, f))` | – |
-| C11:445 | `Sink#mapInputEffect` | package | `collect(mapOp(stream, f, { concurrency: 1, use }))` | op form of `mapOp` takes the body's `use` when `f` returns an op (Q-API-stream-01) |
-| C11:446 | `Sink#mapInputArray` | package | `collect(map(stream, f))`; on arrays: `collect(map(chunk(stream, { size: 100 }), g))` | D-45 / Q-RB-02 |
-| C11:447 | `Sink#mapInputArrayEffect` | package | `collect(mapOp(chunk(stream, { size: 100 }), g, { use }))` | D-45 / Q-RB-02; op form of `mapOp` takes the body's `use` when `g` returns an op (Q-API-stream-01) |
+| C11:444 | `Sink#mapInput` | package | `collect(map(f)(stream))` | – |
+| C11:445 | `Sink#mapInputEffect` | package | `collect(map(f, { concurrency: 1, use })(stream))` | op form of `map` takes the body's `use` when `f` returns an op (Q-API-stream-01) |
+| C11:446 | `Sink#mapInputArray` | package | `collect(map(f)(stream))`; on arrays: `collect(map(g)(chunk(stream, { size: 100 })))` | D-45 / Q-RB-02 |
+| C11:447 | `Sink#mapInputArrayEffect` | package | `collect(map(g, { use })(chunk(stream, { size: 100 })))` | D-45 / Q-RB-02; op form of `map` takes the body's `use` when `g` returns an op (Q-API-stream-01) |
 | C11:449 | `Sink#mapEffectEnd` | core | `const out = await use(next(await use(collect(stream))))` | – |
 | C11:450 | `Sink#mapEffect` | core | `const out = await use(next(await use(collect(stream))))` | – |
 | C11:468 | `Sink#collect` | package | `const items = await use(collect(stream))`; outside an op: `await Array.fromAsync(stream)` | – |
 | C11:475 | `Sink#forEach` | package | `await use(forEach(stream, (x) => save(x)))` | – |
 | C11:476 | `Sink#forEachArray` | package | `await use(forEach(chunk(stream, { size: 100 }), (xs) => saveMany(xs)))` | D-45 / Q-RB-02 |
 | C12:301 | `TxQueue#takeBetween` | package | `const items: Job[] = []; while (items.length < min) { const x = await ch.receive(signal); if (x === undefined) break; items.push(x, ...ch.drain(max - items.length - 1)); }` | – |
-| C12:364 | `Stream` | package | `@better-effect/stream`: a small operator set over `AsyncIterable<T>` / `ReadableStream<T>` (`map`, `filter`, `tap`, `mapOp`, `scan`, `merge`, `switchMap`, `buffer`, `chunk`, `throttle`, `takeUntil`, `splitLines`; terminals `collect`, `forEach`, `drain`), asyn … | D-45 / Q-RB-02: stream `batch` → `chunk` |
+| C12:364 | `Stream` | package | `@better-effect/stream`: a small operator set over `AsyncIterable<T>` / `ReadableStream<T>` (`map`, `filter`, `tap`, `scan`, `merge`, `switchMap`, `buffer`, `chunk`, `throttle`, `takeUntil`, `splitLines`; terminals `collect`, `forEach`, `drain`), asyn … | D-45 / Q-RB-02: stream `batch` → `chunk` |
 | C12:378 | `Stream#HaltStrategy` | package | `merge([a, b], { until: "first" })` | – |
-| C12:425 | `Stream#map` | package | `map(src, (x) => x.id)` | – |
-| C12:426 | `Stream#as` | package | `map(src, () => value)` | – |
-| C12:429 | `Stream#mapEffect` | package | `mapOp(src, (x) => enrich(x), { concurrency: 4, use })` | op form of `mapOp` takes the body's `use` (Q-API-stream-01) |
-| C12:430 | `Stream#flattenEffect` | package | `mapOp(ops, (sub) => sub, { concurrency: 4, use })` | op form of `mapOp` takes the body's `use` (Q-API-stream-01) |
+| C12:425 | `Stream#map` | package | `map((x) => x.id)(src)` | – |
+| C12:426 | `Stream#as` | package | `map(() => value)(src)` | – |
+| C12:429 | `Stream#mapEffect` | package | `map((x) => enrich(x), { concurrency: 4, use })(src)` | op form of `map` takes the body's `use` (Q-API-stream-01) |
+| C12:430 | `Stream#flattenEffect` | package | `map((sub) => sub, { concurrency: 4, use })(ops)` | op form of `map` takes the body's `use` (Q-API-stream-01) |
 | C12:433 | `Stream#tap` | package | `tap(src, (x) => metrics.seen(x))` | – |
 | C12:435 | `Stream#tapSink` | package | `tap(src, (x) => audit.write(x))` | – |
 | C12:437 | `Stream#switchMap` | package | `switchMap(queries, (q) => search(q))` | – |
 | C12:440 | `Stream#drain` | package | `await use(drain(src))` | – |
 | C12:441 | `Stream#drainFork` | core | `await scope(async (group) => { group.spawn(drain(background)); for await (const x of src) handle(x); }, { onExit: 'abort' })` | – |
 | C12:452 | `Stream#merge` | package | `merge([a, b])` | – |
-| C12:454 | `Stream#mergeResult` | package | `merge([map(a, (x) => ({ from: "a" as const, x })), map(b, (x) => ({ from: "b" as const, x }))])` | – |
+| C12:454 | `Stream#mergeResult` | package | `merge([map((x) => ({ from: "a" as const, x }))(a), map((x) => ({ from: "b" as const, x }))(b)])` | – |
 | C12:455 | `Stream#mergeLeft` | core | `await scope(async (group) => { group.spawn(drain(b)); for await (const x of a) handle(x); }, { onExit: 'abort' })` | – |
 | C12:456 | `Stream#mergeRight` | core | `await scope(async (group) => { group.spawn(drain(a)); for await (const y of b) handle(y); }, { onExit: 'abort' })` | – |
 | C12:457 | `Stream#mergeAll` | package | `merge(streams, { concurrency: 4 })` | – |
-| C12:470 | `Stream#zipLatestAll` | package | `async function* () { let x: A \| undefined, y: B \| undefined; for await (const m of merge([map(a, (v) => ({ a: v })), map(b, (v) => ({ b: v }))])) { if ("a" in m) x = m.a; else y = m.b; if (x !== undefined && y !== undefined) yield [x, y] as const; } }` | – |
-| C12:471 | `Stream#zipLatest` | package | `async function* () { let x: A \| undefined, y: B \| undefined; for await (const m of merge([map(a, (v) => ({ a: v })), map(b, (v) => ({ b: v }))])) { if ("a" in m) x = m.a; else y = m.b; if (x !== undefined && y !== undefined) yield [x, y] as const; } }` | – |
-| C12:472 | `Stream#zipLatestWith` | package | `async function* () { let x: A \| undefined, y: B \| undefined; for await (const m of merge([map(a, (v) => ({ a: v })), map(b, (v) => ({ b: v }))])) { if ("a" in m) x = m.a; else y = m.b; if (x !== undefined && y !== undefined) yield f(x, y); } }` | – |
+| C12:470 | `Stream#zipLatestAll` | package | `async function* () { let x: A \| undefined, y: B \| undefined; for await (const m of merge([map((v) => ({ a: v }))(a), map((v) => ({ b: v }))(b)])) { if ("a" in m) x = m.a; else y = m.b; if (x !== undefined && y !== undefined) yield [x, y] as const; } }` | – |
+| C12:471 | `Stream#zipLatest` | package | `async function* () { let x: A \| undefined, y: B \| undefined; for await (const m of merge([map((v) => ({ a: v }))(a), map((v) => ({ b: v }))(b)])) { if ("a" in m) x = m.a; else y = m.b; if (x !== undefined && y !== undefined) yield [x, y] as const; } }` | – |
+| C12:472 | `Stream#zipLatestWith` | package | `async function* () { let x: A \| undefined, y: B \| undefined; for await (const m of merge([map((v) => ({ a: v }))(a), map((v) => ({ b: v }))(b)])) { if ("a" in m) x = m.a; else y = m.b; if (x !== undefined && y !== undefined) yield f(x, y); } }` | – |
 | C12:475 | `Stream#filter` | package | `filter(src, (x) => x.active)` | – |
-| C12:476 | `Stream#filterMap` | package | `filter(map(src, parse), (x) => x !== undefined)` | – |
-| C12:477 | `Stream#filterEffect` | package | `map(filter(mapOp(src, async (x) => [x, await use(isAllowed(x))] as const), ([, ok]) => ok), ([x]) => x)` | – |
-| C12:478 | `Stream#filterMapEffect` | package | `filter(mapOp(src, (x) => tryEnrich(x), { use }), (x) => x !== undefined)` | op form of `mapOp` takes the body's `use` (Q-API-stream-01) |
+| C12:476 | `Stream#filterMap` | package | `filter(map(parse)(src), (x) => x !== undefined)` | – |
+| C12:477 | `Stream#filterEffect` | package | `map(([x]) => x)(filter(map(async (x) => [x, await use(isAllowed(x))] as const)(src), ([, ok]) => ok))` | – |
+| C12:478 | `Stream#filterMapEffect` | package | `filter(map((x) => tryEnrich(x), { use })(src), (x) => x !== undefined)` | op form of `map` takes the body's `use` (Q-API-stream-01) |
 | C12:479 | `Stream#partitionQueue` | package | `const pass = channel<T>({ capacity: 16 }), rest = channel<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => (pred(x) ? pass : rest).send(x, signal)));` | – |
 | C12:484 | `Stream#buffer` | package | `buffer(src, { capacity: 16 })` | – |
 | C12:510 | `Stream#take` | new-in-be | `take(src, 10)` | – |
 | C12:515 | `Stream#takeWhile` | new-in-be | `takeWhile(src, (x) => x.ts < cutoff)` | – |
-| C12:516 | `Stream#takeWhileFilter` | new-in-be | `map(takeWhile(map(src, parse), (r) => r !== undefined), (r) => r!)` | – |
+| C12:516 | `Stream#takeWhileFilter` | new-in-be | `map((r) => r!)(takeWhile(map(parse)(src), (r) => r !== undefined))` | – |
 | C12:536 | `Stream#scan` | package | `scan(src, (total, x) => total + x.amount, 0)` | – |
 | C12:537 | `Stream#scanEffect` | package | `scan(src, async (state, x) => await use(apply(state, x)), initial)` | – |
 | C12:538 | `Stream#debounce` | new-in-be | `debounce(src, 300)` | – |
 | C12:539 | `Stream#throttleEffect` | package | `throttle(src, { limit: 100, per: 1000, cost: (x) => x.tokens })` | – |
 | C12:540 | `Stream#throttle` | package | `throttle(src, { limit: 10, per: 1000 })` | – |
 | C12:541 | `Stream#grouped` | package | `chunk(src, { size: 100 })` | D-45 / Q-RB-02: stream `batch` → `chunk` |
-| C12:548 | `Stream#aggregateWithin` | package | `map(chunk(src, { size: 100, maxWait: 1000 }), summarize)` | D-45 / Q-RB-02: stream `batch` → `chunk` |
+| C12:548 | `Stream#aggregateWithin` | package | `map(summarize)(chunk(src, { size: 100, maxWait: 1000 }))` | D-45 / Q-RB-02: stream `batch` → `chunk` |
 | C12:549 | `Stream#broadcastN` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
 | C12:550 | `Stream#broadcast` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
 | C12:551 | `Stream#share` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` then one `using sub = t.subscribe()` per consumer | – |
@@ -12317,26 +12288,26 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | C12:610 | `Stream#toPubSub` | new-in-be | `const t = topic<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => t.publish(x, signal)));` | – |
 | C12:612 | `Stream#toQueue` | package | `const ch = channel<T>({ capacity: 16 }); group.spawn(op<{}>('name')(async ({ use }) => { try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); } }));` | – |
 | C12:613 | `Stream#runIntoQueue` | package | `try { await use(forEach(src, (x) => ch.send(x, signal))); } finally { ch.close(); }` | – |
-| C18:45 | `encoding/Csv#decodeSchemaString` | package | `const users = mapOp(source.pipe(parse({ columns: true })), (x) => decode(User)(x), { use })` then `await use(collect(users))` | op form needs the body's `use` (Q-API-stream-01) |
-| C18:46 | `encoding/Csv#decodeSchema` | package | `mapOp(createReadStream(path).pipe(parse({ columns: true })), (x) => decode(User)(x), { use })` | op form needs the body's `use` (Q-API-stream-01) |
-| C18:58 | `encoding/JsonArray#decodeSchema` | package | `mapOp(map(res.body.pipeThrough(new JSONParser({ paths: ["$.items.*"] })), (x) => x.value), (x) => decode(Item)(x), { use })` | op form needs the body's `use` (Q-API-stream-01) |
-| C18:63 | `encoding/Ndjson` | package | `@better-effect/stream` `splitLines` + `map` with `JSON.parse` / `JSON.stringify`; `TextDecoderStream` for bytes; `mapOp(…, (x) => decode(schema)(x), { use })` for typed lines | op form needs the body's `use` (Q-API-stream-01) |
+| C18:45 | `encoding/Csv#decodeSchemaString` | package | `const users = map((x) => decode(User)(x), { use })(source.pipe(parse({ columns: true })))` then `await use(collect(users))` | op form needs the body's `use` (Q-API-stream-01) |
+| C18:46 | `encoding/Csv#decodeSchema` | package | `map((x) => decode(User)(x), { use })(createReadStream(path).pipe(parse({ columns: true })))` | op form needs the body's `use` (Q-API-stream-01) |
+| C18:58 | `encoding/JsonArray#decodeSchema` | package | `map((x) => decode(Item)(x), { use })(map((x) => x.value)(res.body.pipeThrough(new JSONParser({ paths: ["$.items.*"] }))))` | op form needs the body's `use` (Q-API-stream-01) |
+| C18:63 | `encoding/Ndjson` | package | `@better-effect/stream` `splitLines` + `map` with `JSON.parse` / `JSON.stringify`; `TextDecoderStream` for bytes; `map((x) => decode(schema)(x), { use })(…)` for typed lines | op form needs the body's `use` (Q-API-stream-01) |
 | C18:64 | `encoding/Ndjson#NdjsonError` | core | `class BadLine extends NamedError("BadLine")<{ line: number; message: string }> {}`, raised from the parse step: `try { return JSON.parse(l) } catch (e) { return fail(new BadLine({ line, message: String(e) })) }` | – |
-| C18:67 | `encoding/Ndjson#encodeString` | package | `map(values, (v) => JSON.stringify(v) + "\n")` | – |
-| C18:71 | `encoding/Ndjson#decodeString` | package | `map(filter(splitLines(text), (l) => l.trim() !== ""), (l) => JSON.parse(l))` | – |
-| C18:72 | `encoding/Ndjson#decode` | new-in-be | `map(splitLines(res.body.pipeThrough(new TextDecoderStream()), { maxLength: 1_000_000 }), (l) => JSON.parse(l))` | – |
-| C18:73 | `encoding/Ndjson#decodeSchema` | package | `mapOp(map(splitLines(res.body.pipeThrough(new TextDecoderStream())), (l) => JSON.parse(l)), (x) => decode(Msg)(x), { use })` | op form needs the body's `use` (Q-API-stream-01) |
-| C18:74 | `encoding/Ndjson#decodeSchemaString` | package | `mapOp(map(splitLines(text), (l) => JSON.parse(l)), (x) => decode(Msg)(x), { use })` | op form needs the body's `use` (Q-API-stream-01) |
-| C18:92 | `encoding/SchemaBinary#encode` | package | `map(values, (v) => pack(v))` | – |
-| C18:93 | `encoding/SchemaBinary#decode` | package | `mapOp(decodeMultiStream(res.body), (x) => decode(Msg)(x), { use })` | op form needs the body's `use` (Q-API-stream-01) |
-| C18:107 | `encoding/Sse#decodeSchema` | package | `mapOp(events, (x) => decode(TickEvent)(x), { use })` | op form needs the body's `use` (Q-API-stream-01) |
-| C18:108 | `encoding/Sse#decodeDataSchema` | package | `mapOp(events, (e) => decode(Tick)(JSON.parse(e.data)), { use })` | op form of `mapOp` takes the body's `use` (Q-API-stream-01) |
-| C18:182 | `encoding/index#Ndjson` | package | No namespace to import; see `encoding/Ndjson`: `map(splitLines(text), (l) => JSON.parse(l))` and `map(values, (v) => JSON.stringify(v) + "\n")` with `@better-effect/stream` | – |
-| C21:82 | `http-api/HttpApiSchema#StreamNdjson` | package | server: `new Response(ReadableStream.from(map(rows, (r) => JSON.stringify(r) + '\n')).pipeThrough(new TextEncoderStream()), { headers: { 'content-type': 'application/x-ndjson' } })`; client: `mapOp(splitLines(res.body.pipeThrough(new TextDecoderStream())), (li … | – |
+| C18:67 | `encoding/Ndjson#encodeString` | package | `map((v) => JSON.stringify(v) + "\n")(values)` | – |
+| C18:71 | `encoding/Ndjson#decodeString` | package | `map((l) => JSON.parse(l))(filter(splitLines(text), (l) => l.trim() !== ""))` | – |
+| C18:72 | `encoding/Ndjson#decode` | new-in-be | `map((l) => JSON.parse(l))(splitLines(res.body.pipeThrough(new TextDecoderStream()), { maxLength: 1_000_000 }))` | – |
+| C18:73 | `encoding/Ndjson#decodeSchema` | package | `map((x) => decode(Msg)(x), { use })(map((l) => JSON.parse(l))(splitLines(res.body.pipeThrough(new TextDecoderStream()))))` | op form needs the body's `use` (Q-API-stream-01) |
+| C18:74 | `encoding/Ndjson#decodeSchemaString` | package | `map((x) => decode(Msg)(x), { use })(map((l) => JSON.parse(l))(splitLines(text)))` | op form needs the body's `use` (Q-API-stream-01) |
+| C18:92 | `encoding/SchemaBinary#encode` | package | `map((v) => pack(v))(values)` | – |
+| C18:93 | `encoding/SchemaBinary#decode` | package | `map((x) => decode(Msg)(x), { use })(decodeMultiStream(res.body))` | op form needs the body's `use` (Q-API-stream-01) |
+| C18:107 | `encoding/Sse#decodeSchema` | package | `map((x) => decode(TickEvent)(x), { use })(events)` | op form needs the body's `use` (Q-API-stream-01) |
+| C18:108 | `encoding/Sse#decodeDataSchema` | package | `map((e) => decode(Tick)(JSON.parse(e.data)), { use })(events)` | op form of `map` takes the body's `use` (Q-API-stream-01) |
+| C18:182 | `encoding/index#Ndjson` | package | No namespace to import; see `encoding/Ndjson`: `map((l) => JSON.parse(l))(splitLines(text))` and `map((v) => JSON.stringify(v) + "\n")(values)` with `@better-effect/stream` | – |
+| C21:82 | `http-api/HttpApiSchema#StreamNdjson` | package | server: `new Response(ReadableStream.from(map((r) => JSON.stringify(r) + '\n')(rows)).pipeThrough(new TextEncoderStream()), { headers: { 'content-type': 'application/x-ndjson' } })`; client: `map((line) => decode(Row)(JSON.parse(line)), { use })(splitLines(res.body.pipeThrough(new TextDecoderStream())))` | – |
 | C26:186 | `reactivity/Reactivity#stream` | new-in-be | `for await (const users of live(signal)) render(users)`; the generator of the `query` row is already an `AsyncIterable`, so `@better-effect/stream` operators accept it | – |
 | C27:88 | `rpc/RpcSerialization#MaxBufferSizeExceeded` | package | `splitLines(text, { maxLength: 16 * 1024 * 1024 })` ends with the `LineTooLong` failure | – |
 | C27:90 | `rpc/RpcSerialization#StreamOptions` | package | `{ maxLength: 1_000_000 }` passed to `splitLines` | – |
-| C27:92 | `rpc/RpcSerialization#makeNdjson` | package | `const msgs = map(splitLines(res.body!.pipeThrough(new TextDecoderStream()), { maxLength }), (line) => JSON.parse(line) as unknown)`; writing: `JSON.stringify(msg) + '\n'` | – |
+| C27:92 | `rpc/RpcSerialization#makeNdjson` | package | `const msgs = map((line) => JSON.parse(line) as unknown)(splitLines(res.body!.pipeThrough(new TextDecoderStream()), { maxLength }))`; writing: `JSON.stringify(msg) + '\n'` | – |
 | C27:93 | `rpc/RpcSerialization#ndjson` | package | `splitLines(text)` plus `JSON.parse` per line, as above with the default limit | – |
 
 ### 7.3 Ledger fixes and normalisations applied by this spec
@@ -12344,7 +12315,7 @@ Replacement text from the conversion ledgers; where this spec or R5 changes the 
 | Item | Rows | Change |
 |---|---|---|
 | Stream `batch` → `chunk` (⚑ D-45 / Q-RB-02) | every row spelling `batch(src, { size … })` (§7.2, "Normalised because") | Renamed; `batch` is only the `@better-effect/cache` loader |
-| `mapOp` op form needs `{ use }` (Q-API-stream-01) | rows whose callback returns an op (`decode(schema)`, `enrich(x)`, `(sub) => sub`) | `{ use }` added; plain callbacks unchanged |
+| `map` op form needs `{ use }` (Q-API-stream-01) | rows whose callback returns an op (`decode(schema)`, `enrich(x)`, `(sub) => sub`) | `{ use }` added; plain callbacks unchanged |
 | `forEach(src, (x) => use(save(x)))` | C12:595, C12:597 | Op form: `forEach(src, (x) => save(x))` (per-element op gets `forEach`'s signal and is typed into its op) |
 | `buffer(…, { strategy })` | C08:565 | Option is `overflow` |
 | `Stream#schedule` sleeps after each element | C12:443 (disposition `core`, no stream export) | Ledger fix from B-core-conc-04: `for await (const x of src) { await sleep(100); yield x }` (B-Stream-coreconc04-61) |
@@ -12364,7 +12335,7 @@ Migration index: these rows feed the generated "Migration index" page (P04).
 | Decision / questions | Used here as | If decided otherwise |
 |---|---|---|
 | D-06 / Q-C08-10, Q-C10-03 (user-owned) | Streams carry no `E`; typed failures through the body's `use` / `fail`; `Result` elements by convention | Option a: every operator gains `E` and `Result` elements. Option b: a `Stream<T, E>` wrapper whose terminals return `Op<…, E>`; `UseFn` and the `fail` options disappear, terminals infer `E` |
-| D-45 / Q-P03-01, Q-P03-02, Q-RB-02, Q-C30-02, Q-B-coreconc01-04, Q-B-coreconc04-03..09 | Frozen set + `idleTimeout`; `chunk`; clean end of `takeUntil`; cancellable iterators; 0-based index; ordered `mapOp` with `unordered`; replaced inners closed, cleanup errors reported; share = `topic` recipe; `onExcess: 'drop'`, no `burst`; retry = recipe | Option b keeps `batch` (flat-export clash); option c adds a dozen operators |
+| D-45 / Q-P03-01, Q-P03-02, Q-RB-02, Q-C30-02, Q-B-coreconc01-04, Q-B-coreconc04-03..09 | Frozen set + `idleTimeout`; `chunk`; clean end of `takeUntil`; cancellable iterators; 0-based index; ordered `map` with `unordered`; replaced inners closed, cleanup errors reported; share = `topic` recipe; `onExcess: 'drop'`, no `burst`; retry = recipe | Option b keeps `batch` (flat-export clash); option c adds a dozen operators |
 | D-04 / Q-P01-06 | Defect > failure > aborted; cleanup errors win (S-stream-06) | A different precedence changes S-stream-06 and B-Channel-coreconc01-08 |
 | D-15 / Q-P01-04 | `buffer` capacity required; `Infinity` only by hand | Unbounded default would drop the `RangeError` |
 | D-11 / Q-C08-05, Q-P03-04 | Timers on the run's clock; `monotonic` for pacing | Real timers only: `time` option goes, fakeClock tests change |
@@ -12377,11 +12348,11 @@ Migration index: these rows feed the generated "Migration index" page (P04).
 
 | ID | Question | Recommended here (not decided) | Alternatives and what changes |
 |---|---|---|---|
-| Q-API-stream-01 (left open by the user, 29 Nov: R5 walk-through) | How does an operator run one op per element with a per-element signal and still type-check its failures and deps against the consuming op, when streams carry no `E` (D-06) and core's `use(sub)` has no signal argument? | `mapOp(src, f, { use })`: the body hands over its own `use`; `mapOp` wraps each op so that it sees the per-element signal; failures and deps are checked by `use`'s type. `forEach` (an op) runs returned ops itself | (b) A core addition `use(sub, { signal })` (core is closed; additive) and callbacks written `(x, i, signal) => use(enrich(x), { signal })`. (c) Terminals infer `E`/`R` from a phantom-typed pipeline: that is D-06 option b |
+| Q-API-stream-01 (left open by the user, 29 Nov: R5 walk-through) | How does an operator run one op per element with a per-element signal and still type-check its failures and deps against the consuming op, when streams carry no `E` (D-06) and core's `use(sub)` has no signal argument? | `map(fn, { use })(src)`: the body hands over its own `use`; `map` wraps each op so that it sees the per-element signal; failures and deps are checked by `use`'s type. `forEach` (an op) runs returned ops itself | (b) A core addition `use(sub, { signal })` (core is closed; additive) and callbacks written `(x, i, signal) => use(enrich(x), { signal })`. (c) Terminals infer `E`/`R` from a phantom-typed pipeline: that is D-06 option b |
 | Q-API-stream-02 | Timed operators are not ops: how do they reach the run's clock (fakeClock) and a monotonic reading? | A `time: { now, sleep }` option taking the body's own functions; default platform clock. Monotonic pacing only when the time source has `monotonic` (the body context has none) | Core puts `clock` (or `monotonic`) on the body context (core change); or timed operators become ops (breaks the plain-iterable rule) |
-| Q-API-stream-03 | Default `concurrency` of `mapOp`: 1 (sequential) or unbounded like `all` (D-61)? | 1, named `DEFAULT_MAP_CONCURRENCY`: an unbounded default over an infinite source reads without limit | Unbounded: matches `all`; the constant becomes `'unbounded'` and every example needs a bound |
+| Q-API-stream-03 | Default `concurrency` of `map`: 1 (sequential) or unbounded like `all` (D-61)? | 1, named `DEFAULT_MAP_CONCURRENCY`: an unbounded default over an infinite source reads without limit | Unbounded: matches `all`; the constant becomes `'unbounded'` and every example needs a bound |
 | Q-API-stream-04 | `splitLines`: default limit and what happens over it without `fail` | 1 MiB of text; without `fail` the `LineTooLong` instance is thrown (defect) | `Infinity` default (no limit unless asked; memory risk on untrusted input); or `fail` required whenever a limit applies |
-| Q-API-stream-05 (left open by the user, 29 Nov: R5 walk-through; a core question) | Core dependency: a short-circuit raised by the body's `use`/`fail` inside an operator crosses a nested op (`await use(collect(…))`). Core does not state the rule | It passes through unchanged (or is re-raised as the same typed failure) and ends the enclosing op with that failure | If core treats it as a defect of the nested op, the op form of `mapOp` and the `fail` options must be used only in `for await` loops in the body, not through terminal ops |
+| Q-API-stream-05 (left open by the user, 29 Nov: R5 walk-through; a core question) | Core dependency: a short-circuit raised by the body's `use`/`fail` inside an operator crosses a nested op (`await use(collect(…))`). Core does not state the rule | It passes through unchanged (or is re-raised as the same typed failure) and ends the enclosing op with that failure | If core treats it as a defect of the nested op, the op form of `map` and the `fail` options must be used only in `for await` loops in the body, not through terminal ops |
 | Q-API-stream-06 | Carrier for "cleanup error after another ending" inside a pipeline | The platform's `SuppressedError(cleanup, earlier)`; core's `settle` reports it as a defect | `AggregateError`; or keep the first value and drop the cleanup error (against D-04) |
 | Q-API-stream-07 | Recipes that spawn a background pump (`drainFork`, `mergeLeft`, `toQueue`) under scope exit. Q-API-core-04 re-decided 29 Nov evening: abort (DL-28) | Close this question: it follows from the decision. Every recipe states `onExit`: `'join'` when the body returns while the pump must finish (group-by, ex5), `'abort'` when the pump must stop with the body (a pump that never ends needs no `await group.abort()` any more); operators never rely on a silent default (lint `explicit-scope-exit`) | — (decided) |
 
@@ -12408,7 +12379,7 @@ Migration index: these rows feed the generated "Migration index" page (P04).
 - Conversion-ledger rows (core | package | new-in-be | adapter) whose target (or reason) names `@better-effect/stream`, its N-ids or its exports: **133**. In the migration map (§7.2, by ledger ref): 133. **Missing: 0.**
 - Behaviour rows (`spec` or `open`) in scope: **73** (spec 53, open 20). Cited by an S rule: 73. **Missing: 0**.
 - B-ids cited that do not exist in a behaviour ledger: 0. S rules: **32**; S rules without a B-id: 0.
-- Runtime exports in `stream.d.ts`: **22** (`DEFAULT_MAP_CONCURRENCY`, `DEFAULT_MAX_LINE_LENGTH`, `map`, `filter`, `tap`, `scan`, `take`, `takeWhile`, `takeUntil`, `mapOp`, `merge`, `switchMap`, `buffer`, `chunk`, `throttle`, `debounce`, `idleTimeout`, `LineTooLong`, `splitLines`, `collect`, `drain`, `forEach`). Type-only exports: 15.
+- Runtime exports in `stream.d.ts`: **21** (`DEFAULT_MAP_CONCURRENCY`, `DEFAULT_MAX_LINE_LENGTH`, `map`, `filter`, `tap`, `scan`, `take`, `takeWhile`, `takeUntil`, `merge`, `switchMap`, `buffer`, `chunk`, `throttle`, `debounce`, `idleTimeout`, `LineTooLong`, `splitLines`, `collect`, `drain`, `forEach`). Type-only exports: 15.
 - Behaviour batches read (ledger present): B-ai-01, B-ai-02, B-ai-03, B-ai-04, B-core-conc-01, B-core-conc-02, B-core-conc-03, B-core-conc-04, B-core-conc-05, B-core-other-01, B-core-other-02, B-core-other-03, B-core-other-04, B-http-01, B-http-02, B-http-03, B-misc-01, B-misc-02, B-schema-01, B-schema-02, B-schema-03, B-schema-04, B-schema-05, B-schema-06.
 - `tsc --noEmit --strict --erasableSyntaxOnly --target es2024 --lib es2024,esnext.disposable,dom --module preserve --moduleResolution bundler` (as `phase2/scripts/api-streamconfig/tc/tsconfig.stream.json`, real valibot 1.5.0) on `stream.d.ts`, `stream.typetest.ts`, `stream.examples.ts`: TypeScript 5.9.3: pass (0 errors); TypeScript 7.0.2: pass (0 errors). `@ts-expect-error` fixtures: 5.
 - Search for the retired scope prefix (`@` followed by `be/`) over `stream.md`, `stream.d.ts`, `stream.typetest.ts`, `stream.examples.ts`: 0 hits.
@@ -14748,12 +14719,9 @@ export async function fetchHandler(req: Request): Promise<Response> {
   const built = await run(app, {}, { signal: req.signal });
   if (built.kind !== "ok") return new Response(null, { status: 503 }); // a typed build failure, a defect or an abort
   const outcome = await run(signup(await req.json()), built.value, { signal: req.signal });
-  switch (outcome.kind) {
-    case "ok": return Response.json(outcome.value, { status: 201 });
-    case "failure": return Response.json({ error: outcome.error.name }, { status: outcome.error.name === "ParseError" ? 400 : 503 });
-    case "defect":
-    case "aborted": return new Response(null, { status: 500 });
-  }
+  if (outcome.kind === "ok") return Response.json(outcome.value, { status: 201 });
+  if (outcome.kind === "failure") return Response.json({ error: outcome.error.name }, { status: outcome.error.name === "ParseError" ? 400 : 503 });
+  return new Response(null, { status: 500 }); // a defect or an abort
 }
 ```
 

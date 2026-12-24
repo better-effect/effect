@@ -2,7 +2,7 @@
 // Type-checked with the same tsc command as otel.d.ts and test.d.ts.
 // In the spec the imports read "@better-effect/core", "@better-effect/opentelemetry", "@better-effect/test",
 // "@better-effect/schema" and "valibot". Erasable syntax only. Nothing here runs.
-import { NamedError, op, run, settle, timeout } from "./core.js";
+import { NamedError, op, run, settle, timeout, unwrap } from "./core.js";
 import type { Op, Result } from "./core.js";
 import { withSpan } from "./otel.js";
 import { runMain } from "./recipe-node.js";
@@ -98,12 +98,8 @@ const measured =
   }) as unknown as Op<A, E, R>;
 // Re-raise the same ending (value, failure, defect or abort reason).
 const replay = <A, E>(o: Result<A, E>) => {
-  switch (o.kind) {
-    case "ok": return { kind: "ok", value: o.value } as const;
-    case "failure": return { kind: "failure", error: o.error } as const;
-    case "defect": throw o.defect;
-    case "aborted": throw o.reason;
-  }
+  if (o.kind === "failure") return { kind: "failure", error: o.error } as const;
+  return { kind: "ok", value: unwrap(o) } as const; // unwrap throws the same defect or abort reason
 };
 export const measuredLoad = measured("users.get", loadUser("u1"));
 // #endregion otel4

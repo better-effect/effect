@@ -112,15 +112,9 @@ export async function handleRequest(tenant: string, id: number, signal: AbortSig
   const leased = await run(lease.adopt(tenants.get(tenant)), {}, { signal });
   if (leased.kind !== "ok") return new Response("busy", { status: 503 });
   const outcome = await run(getUser(id), { db: leased.value }, { signal });
-  switch (outcome.kind) {
-    case "ok":
-      return Response.json(outcome.value);
-    case "failure":
-      return outcome.error.name === "NotFound" ? new Response(null, { status: 404 }) : new Response(null, { status: 503 });
-    case "defect":
-    case "aborted":
-      return new Response(null, { status: 500 });
-  }
+  if (outcome.kind === "ok") return Response.json(outcome.value);
+  if (outcome.kind === "failure") return new Response(null, { status: outcome.error.name === "NotFound" ? 404 : 503 });
+  return new Response(null, { status: 500 }); // a defect or an abort
 }
 
 // ── K6. Database failures on the wire: plain data, checked on the way in (D-24) ──

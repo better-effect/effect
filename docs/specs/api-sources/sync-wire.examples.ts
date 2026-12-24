@@ -99,15 +99,9 @@ export async function fetchHandler(req: Request): Promise<Response> {
   const built = await run(app, {}, { signal: req.signal });
   if (built.kind !== "ok") return new Response(null, { status: 503 }); // a typed build failure, a defect or an abort
   const outcome = await run(signup(await req.json()), built.value, { signal: req.signal });
-  switch (outcome.kind) {
-    case "ok":
-      return Response.json(outcome.value, { status: 201 });
-    case "failure":
-      return Response.json({ error: outcome.error.name }, { status: outcome.error.name === "ParseError" ? 400 : 503 });
-    case "defect":
-    case "aborted":
-      return new Response(null, { status: 500 });
-  }
+  if (outcome.kind === "ok") return Response.json(outcome.value, { status: 201 });
+  if (outcome.kind === "failure") return Response.json({ error: outcome.error.name }, { status: outcome.error.name === "ParseError" ? 400 : 503 });
+  return new Response(null, { status: 500 }); // a defect or an abort
 }
 
 // ── 5. One pool per tenant, leased, with a typed "too many tenants" answer ───────

@@ -156,13 +156,11 @@ declare const cache: Cache;
 async function running() {
   const r = await run(adminPage("42"), { db }, { signal: new AbortController().signal });
   expectType<Result<{ user: User; at: number }, NotFound | DbError | Forbidden>>()(r);
-  switch (r.kind) {
-    case "ok": expectType<{ user: User; at: number }>()(r.value); break;
-    case "failure": expectType<NotFound | DbError | Forbidden>()(r.error); break;
-    case "defect": expectType<unknown>()(r.defect); break; // the original thrown object
-    case "aborted": expectType<unknown>()(r.reason); break;
-    default: r satisfies never;
-  }
+  if (r.kind === "ok") expectType<{ user: User; at: number }>()(r.value);
+  if (r.kind === "failure") expectType<NotFound | DbError | Forbidden>()(r.error);
+  if (r.kind === "defect") expectType<unknown>()(r.defect); // the original thrown object
+  if (r.kind === "aborted") expectType<unknown>()(r.reason);
+  expectType<"ok" | "failure" | "defect" | "aborted">()(r.kind);
   // @ts-expect-error the two-shape result is gone (DL-62): there is no `ok` field, only `kind`
   void r.ok;
   // @ts-expect-error `value` exists only on kind 'ok'
@@ -220,8 +218,8 @@ async function running() {
   const r = (Math.random() > 0.5 ? a : b) as Result<number, string>;
   if (r.kind === "ok") expectType<number>()(r.value);
   if (r.kind === "failure") expectType<string>()(r.error);
-  // one result type, four kinds (DL-62): a switch over `kind` is exhaustive
-  switch (r.kind) { case "ok": case "failure": case "defect": case "aborted": break; default: r satisfies never; }
+  // one result type, exactly four kinds (DL-62)
+  expectType<"ok" | "failure" | "defect" | "aborted">()(r.kind);
   // @ts-expect-error `error` exists only on kind 'failure' (a result that is not ok may be a defect or aborted)
   if (r.kind !== "ok") void r.error;
   // @ts-expect-error `value` does not exist before narrowing
@@ -297,13 +295,10 @@ async function observing() {
   // usable from a body that declares no errors: settle removes them
   const body = op<{ deps: { db: Db } }>("body")(async ({ use }) => {
     const o = await use(settle(loadUser("1")));
-    switch (o.kind) {
-      case "ok": return o.value.id;
-      case "failure": return o.error.name;
-      case "defect": return String(o.defect);
-      case "aborted": return String(o.reason);
-      default: return o satisfies never;
-    }
+    if (o.kind === "ok") return o.value.id;
+    if (o.kind === "failure") return o.error.name;
+    if (o.kind === "defect") return String(o.defect);
+    return String(o.reason); // compiles only when `aborted` is the one kind left
   });
   expectType<Op<string, never, { db: Db }>>()(body);
 
