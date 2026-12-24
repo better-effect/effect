@@ -12,7 +12,7 @@
 - Report a missed mandatory row.
 - Report a read of a caller object that the plan does not cover for a proxy, a getter that throws, or a value that changes between two reads (PC-053).
 - Check that each new API, error and lint message passes the test "an agent can read it".
-- Report a plan that asks for BDD text in a spec, for example a header block of Given, When and Then lines. A spec has none (`ai-sdlc/common-knowledge/code/tests-have-no-bdd-text.md`), and the changed-lint check reports the comment.
+- Report a plan that asks for BDD text in a spec, for example a header block of Given, When and Then lines. A spec has none (`ai-sdlc/repository/knowledge/code.md`), and the changed-lint check reports the comment.
 
 </do>
 
@@ -24,7 +24,7 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/standards.md`
+- `ai-sdlc/repository/knowledge/sources.md`
 - `ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md`
 
 </knowledge>

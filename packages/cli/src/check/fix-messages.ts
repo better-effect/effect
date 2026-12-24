@@ -15,6 +15,6 @@ export async function fixMessageFindings(
   return found.map((entry) => ({
     rule: entry.id,
     file: entry.rule,
-    message: `Message ${entry.messageId} of rule ${entry.rule} has no "Fix:" part: "${entry.message}". Add "Fix: <what to type>" to the message text.`,
+    message: `Message ${entry.messageID} of rule ${entry.rule} has no "Fix:" part: "${entry.message}". Add "Fix: <what to type>" to the message text.`,
   }));
 }

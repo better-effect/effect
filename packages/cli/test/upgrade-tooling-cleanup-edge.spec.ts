@@ -16,6 +16,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -40,7 +41,7 @@ async function applyTo(files: Readonly<Record<string, string>>) {
   const project = await projectInfo(dir);
   const plan = planDependencies(project, [], { kind: 'registry' }, { install: false });
   const ports: Ports = { ...realPorts, exec: { run: async () => Promise.resolve(DEFAULT_RUN) } };
-  const outcome: DependencyOutcome = await applyDependencies(project, plan, ports);
+  const outcome: DependencyOutcome = await valueOfOp(applyDependencies(project, plan, ports));
   return { dir, outcome };
 }
 
@@ -196,7 +197,7 @@ async function formattedFirst(tooling: readonly ToolingChange[]): Promise<readon
     [`${CWD}/node_modules/.bin/oxfmt`]: '',
   };
   const world = fakeWorld({ files });
-  await upgrade({ ...BASE, stages: stagesWith(tooling) }, world.ports);
+  await valueOfOp(upgrade({ ...BASE, stages: stagesWith(tooling) }, world.ports));
   const first = world.execCalls.find((call) => call.command === `${CWD}/node_modules/.bin/oxfmt`);
   return (first?.args ?? [])
     .filter((path) => !path.includes('/be-migration/'))
@@ -240,7 +241,9 @@ describe('[tooling-edge] report on disk', () => {
         headSha: async () => Promise.resolve('abc1234'),
       },
     };
-    const code = await upgrade({ ...BASE, cwd: dir, stages: stagesWith(tooling) }, ports);
+    const code = await valueOfOp(
+      upgrade({ ...BASE, cwd: dir, stages: stagesWith(tooling) }, ports),
+    );
     expect(code).toBe(0);
     const report = readJson(
       await readFileText(dir, 'be-migration/report.json'),

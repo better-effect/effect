@@ -1,0 +1,182 @@
+import { op, panic, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import type { StateError } from '@better-effect/zf-model';
+import { SAMPLE_ISSUE, SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
+import { finishRun } from '../src/finish.ts';
+import type { FinishDeps } from '../src/finish-types.ts';
+import {
+  TAIL_BAD_FILE,
+  TAIL_DONE_FILE,
+  TAIL_FILE,
+  tailKey,
+  TRACE_PENDING_FILE,
+} from '../src/finish-tail.ts';
+import { isTraceOf, parseTailRecord, recoverTails } from '../src/tail-recover.ts';
+import { finishBench, GREEN_READY_BODIES, prepareFiles } from '../src/testkit/finish-bench.ts';
+import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
+
+const ROOT = SAMPLE_RUN_DIR.slice(0, SAMPLE_RUN_DIR.length - SAMPLE_RUN.length - 1);
+const SEED: FinishSeed = {
+  state: 'plan',
+  effects: [],
+  result: { outcome: 'completed', releaseReason: 'done' },
+};
+
+interface Started {
+  readonly key: string;
+  readonly work: Op<void, StateError>;
+}
+
+async function abandoned(): Promise<FinishBench> {
+  const bench = finishBench(SEED);
+  await prepareFiles(bench, SEED, GREEN_READY_BODIES);
+  await run(bench.files.runs.write(SAMPLE_RUN_DIR, 'run-id', `${SAMPLE_RUN}\n`));
+  const deps: FinishDeps = { ...bench.deps, detachTail: true };
+  await run(finishRun(deps, { slot: bench.input.slot, from: 'result', stopping: 'none' }));
+  return bench;
+}
+
+async function recover(
+  bench: FinishBench,
+  over: {
+    readonly roots?: readonly string[];
+    readonly live?: ReadonlySet<string>;
+    readonly has?: boolean;
+    readonly deps?: FinishDeps;
+  } = {},
+): Promise<{ readonly count: number | undefined; readonly started: readonly Started[] }> {
+  const started: Started[] = [];
+  const done = await run(
+    recoverTails(over.deps ?? bench.deps, {
+      roots: over.roots ?? [ROOT],
+      live: () => over.live ?? new Set<string>(),
+      has: () => over.has ?? false,
+      start: (key, work) => {
+        started.push({ key, work });
+      },
+    }),
+  );
+  return { count: done.kind === 'ok' ? done.value : undefined, started };
+}
+
+async function recoverAndRun(bench: FinishBench): Promise<number | undefined> {
+  const { count, started } = await recover(bench);
+  for (const entry of started) await run(entry.work);
+  return count;
+}
+
+function traces(bench: FinishBench): readonly string[] {
+  return bench.tracker
+    .commentsOf(SAMPLE_ISSUE)
+    .map((comment) => comment.body)
+    .filter((body) => body.startsWith('TRACE'));
+}
+
+function events(bench: FinishBench, name: string) {
+  return bench.log.events.filter((event) => event.event === name);
+}
+
+async function has(bench: FinishBench, name: string): Promise<boolean> {
+  const found = await run(bench.files.runs.exists(SAMPLE_RUN_DIR, name));
+  return found.kind === 'ok' && found.value;
+}
+
+async function write(bench: FinishBench, name: string, text: string): Promise<void> {
+  await run(bench.files.runs.write(SAMPLE_RUN_DIR, name, text));
+}
+
+describe('tail recovery: unit tests generated from this BDD description: Given a run folder with a tail.json that a dead process left, When a new process starts and scans the run folders, Then it posts the pending TRACE once, renames the record and logs run-ended once, and a second scan does nothing (FTLR-01); When the TRACE is on the issue already, Then nothing is posted twice (FTLR-02); When the folder is live, the record is bad or the record is forged, Then nothing is posted (FTLR-03 to FTLR-05); When the key runs already or one root cannot be listed, Then nothing starts twice and the other roots are still scanned (FTLR-06, FTLR-07)', () => {
+  it('[FTLR-01] a pending tail is finished once at the next start and not twice (valid)', async () => {
+    const bench = await abandoned();
+    expect(traces(bench)).toStrictEqual([]);
+    expect(await recoverAndRun(bench)).toBe(1);
+    expect(traces(bench)).toHaveLength(1);
+    expect(await has(bench, TAIL_FILE)).toBe(false);
+    expect(await has(bench, TAIL_DONE_FILE)).toBe(true);
+    expect(await recoverAndRun(bench)).toBe(0);
+    expect(traces(bench)).toHaveLength(1);
+    expect(events(bench, 'run-ended')).toHaveLength(1);
+    expect(events(bench, 'run-ended')[0]?.detail).toMatchObject({ tokens: null });
+    expect(events(bench, 'tail-ended')[0]?.detail).toMatchObject({ recovered: true });
+  });
+
+  it('[FTLR-02] a TRACE that the dead process posted already is not posted again (valid)', async () => {
+    const bench = await abandoned();
+    const read = await run(bench.files.runs.read(SAMPLE_RUN_DIR, TRACE_PENDING_FILE));
+    await run(
+      bench.tracker.postComment(SAMPLE_ISSUE, read.kind === 'ok' ? (read.value ?? '') : ''),
+    );
+    expect(await recoverAndRun(bench)).toBe(1);
+    expect(traces(bench)).toHaveLength(1);
+    expect(events(bench, 'tail-ended')[0]?.detail).toMatchObject({ posted: 'present' });
+  });
+
+  it('[FTLR-03] a folder of a live run is skipped (invalid)', async () => {
+    const bench = await abandoned();
+    const { count, started } = await recover(bench, { live: new Set([SAMPLE_RUN_DIR]) });
+    expect(count).toBe(0);
+    expect(started).toStrictEqual([]);
+  });
+
+  it('[FTLR-04] a bad record is renamed to tail-bad.json and posts nothing (invalid)', async () => {
+    const bench = await abandoned();
+    await write(bench, TAIL_FILE, '{"v":2}');
+    expect(await recoverAndRun(bench)).toBe(0);
+    expect(await has(bench, TAIL_BAD_FILE)).toBe(true);
+    expect(events(bench, 'tail-unreadable')).toHaveLength(1);
+    expect(traces(bench)).toStrictEqual([]);
+    expect(parseTailRecord('not json')).toBeUndefined();
+  });
+
+  it('[FTLR-05] a forged record posts nothing: another run id, a text that is no TRACE of the run, an issue with no claim of the run (invalid)', async () => {
+    const otherID = await abandoned();
+    await write(otherID, 'run-id', 'octo/mbp/mbp-worker-9@20261218T100000Z\n');
+    await recoverAndRun(otherID);
+    const noTrace = await abandoned();
+    await write(noTrace, TRACE_PENDING_FILE, 'CLAIM stage=plan run=x');
+    await recoverAndRun(noTrace);
+    for (const bench of [otherID, noTrace]) {
+      expect(traces(bench)).toStrictEqual([]);
+      expect(events(bench, 'tail-refused')).toHaveLength(1);
+      expect(await has(bench, TAIL_BAD_FILE)).toBe(true);
+    }
+    const noClaim = await abandoned();
+    const text = await run(noClaim.files.runs.read(SAMPLE_RUN_DIR, TAIL_FILE));
+    const forged = (text.kind === 'ok' ? (text.value ?? '') : '').replace(
+      `"issue": ${String(SAMPLE_ISSUE)}`,
+      '"issue": 1',
+    );
+    await write(noClaim, TAIL_FILE, forged);
+    await recoverAndRun(noClaim);
+    expect(noClaim.tracker.commentsOf(1)).toStrictEqual([]);
+    expect(events(noClaim, 'tail-refused')[0]?.detail).toMatchObject({ why: 'no-claim' });
+    expect(isTraceOf(`TRACE worker=w run=${SAMPLE_RUN}`, 'other')).toBe(false);
+  });
+
+  it('[FTLR-06] a tail whose key runs already starts nothing (exceptional)', async () => {
+    const bench = await abandoned();
+    const { count, started } = await recover(bench, { has: true });
+    expect(count).toBe(0);
+    expect(started).toStrictEqual([]);
+    expect(tailKey(SAMPLE_RUN)).toBe(`tail:${SAMPLE_RUN}`);
+  });
+
+  it('[FTLR-07] a root that cannot be listed does not stop the scan of the other roots (exceptional)', async () => {
+    const bench = await abandoned();
+    const files = bench.deps.files;
+    const deps: FinishDeps = {
+      ...bench.deps,
+      files: {
+        ...files,
+        listRuns: (root: string) =>
+          root === '/gone'
+            ? op('gone-root')(async () => Promise.resolve(panic('no such root')))
+            : files.listRuns(root),
+      },
+    };
+    const { count, started } = await recover(bench, { roots: ['/gone', ROOT], deps });
+    expect(count).toBe(1);
+    expect(started.map((entry) => entry.key)).toStrictEqual([tailKey(SAMPLE_RUN)]);
+  });
+});

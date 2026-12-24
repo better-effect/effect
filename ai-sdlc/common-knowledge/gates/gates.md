@@ -1,38 +1,39 @@
 # Gates
 
 - **Local machine**
-  - What runs: the local preflight below (affected projects and repository gates), before every push
-  - Who waits: the agent
+  - What runs: the fast local gates, before every push of RED or GREEN. At RED the local gate `red-proof` proves the failing tests. The full preflight runs in CI at GREEN
+  - Who waits: the runner
 - **Pull request**
-  - What runs: the parallel jobs of `.github/workflows/ci.yml` (below): `nx affected` over the same targets, base `origin/main`. `changed-lint`, the full rule set on the files changed against `origin/main`. The `frozen-tests` check against `RED-SHA`, or, without one, that the PR changes no frozen path. `red-scope` checks the RED commit files against RED scope only when the PR body has a `RED-SHA`
+  - What runs: the parallel jobs of `.github/workflows/ci.yml` (below): `nx affected` over the same targets, base `origin/main`. The job `Verdict` fails until the head has a successful `review/verdict` status, so `CI` stays red until the code review approves the head (`inputs/pr-checks.json` lists every check. The runner reads the logs of the other failed checks into `inputs/failed-logs/`, and <action>tracker:list-pr-checks</action> leaves both out in a single-job session). `changed-lint`, the full rule set on the files changed against `origin/main`. `red-scope` checks the RED commit files against RED scope only when the PR body has a `RED-SHA`
   - Who waits: the reviewer picks the PR only when CI is green
 - **Merge queue**
-  - What runs: the targets of the full <action>build:full-check</action> on the `merge_group` commit, run as the parallel jobs of `.github/workflows/merge-queue.yml` (below; the workflow sets error mode with #1731). The job `verdict`, with the step `Code verdict on every queued pull request`, fails a PR with no successful `review/verdict` on its head (#1972)
+  - What runs: the same jobs of `.github/workflows/ci.yml` as on the pull request, on the `merge_group` commit. `nx affected` compares that commit with `origin/main`, so it runs every project that the queued PRs change. The job `Verdict` fails a group with a PR that has no successful `review/verdict` on its head. One file for both events means a PR with a green `CI` check passes the queue too
   - Who waits: nobody. The queue merges or ejects
 
-Local preflight, in the worktree: the affected projects and the repository gates, as PR CI runs them. The preflight must finish in under 5 minutes. That is a goal for the gates, not a time to stop a run. Under load a preflight can take 30 minutes or more, and its spec runs can print nothing for many minutes while their child processes work. Do not stop a preflight because it is slow or silent. Keep the beat of your claim while it runs. A run is hung only when no process of its tree changes in two lists of the tree 5 minutes apart: no new process id and no change in the time of any process. A GREEN run stopped a silent preflight after 16 minutes, released the claim as `blocked` and lost the run (#839, 14 Dec). Never add `--skip-nx-cache` to any command, in a doc or in a run. Run the preflight in a shell without the token of <action>tracker:export-token</action>: a spec of the push checks (`PC-RED-06`) fails when the token is set. Start your beat loop in its own shell. A GREEN run on #3058 exported the token for the beat loop and its first preflight failed (14 Dec).
+Local preflight, in the worktree: <action>build:preflight</action>. It runs the affected projects and the repository gates, as PR CI runs them. The preflight must finish in under 5 minutes. That is a goal for the gates, not a time to stop a run. Under load a preflight can take 30 minutes or more, and its spec runs can print nothing for many minutes while their child processes work. Do not stop a preflight because it is slow or silent. Never add `--skip-nx-cache` to any command, in a doc or in a run.
 
-All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The build tool keys an entry on the input files, so a hit in a second worktree means the same inputs already passed. One agent tool sets the cache directory by itself. In any other tool, set it by hand before the first <action>build:run-target</action> command:
+A person or a measurement runs the lines of the list below, each one alone. <action>build:affected</action> runs the test target of each affected project, so the spec suite of a project, for example the lint tests, is a part of the preflight and needs no run of its own. CI runs the same targets. At GREEN the local gates are the fast ones, and the preflight of CI on the pushed head is the heavy gate. A red CI sends the item back to GREEN. At RED CI is red on purpose, so a local gate must prove the failing tests. The gate `red-proof` does this. It runs only the specs that the RED commits change, each in its package. Each new case must fail on a stub or on an assertion. A spec that passes is a finding. A spec that does not load, or a case that times out, is a finding too. The full preflight runs in CI at GREEN.
 
-- <action>build:set-cache-directory</action>
+In the report of a test run of a plan measure or of a throwaway GREEN, a file that timed out is asked for again alone with a `run-tests` request. A file that passes alone passes the gate: the cause was the load.
 
-Run every line of the list below that names your stage. <action>build:affected</action> runs the test target of each affected project, so the spec suite of a project, for example the lint tests, is a part of the preflight and needs no run of its own. CI runs the same targets, but it does not stand in for the local run: a GREEN worker skipped the affected run because CI was green (#3120, 13 Dec).
+The runner runs its own gates before each push, in this order. At RED: `clean-tree`, `has-commits`, `remote-moved`, `red-scope`, `clean-room`, `vocabulary`, `red-proof`, `red-lint-types` and `red-repository`. At GREEN: `clean-tree`, `has-commits`, `remote-moved`, `main-merge`, `frozen-paths`, `clean-room`, `vocabulary`, `lint-types` and `api-report`. The key `localGates` of the config of the director lists the gates of a stage that run locally. A stage with no key runs all its gates. The config of the repository leaves the preflight out of the list of GREEN, so CI runs it. The list of RED has `red-proof` in place of the preflight. A list of RED must hold `preflight` or `red-proof`. A stage with no key runs the preflight, and at RED the RED proof runs inside it. A plan hand-off runs `plan-base`. The first gate that fails stops the gates of that round. The runner sends its follow-up. At RED the group `no-stubs` of the preflight is expected to fail, so the runner does not check it. CI checks it at GREEN. The gate `main-merge` checks that the head merges with `origin/main`, and makes no merge in the worktree. The gate `frozen-paths` checks that GREEN changed no frozen path. The gate `lint-types` runs the format check, changed-lint, and the lint and the type check of the affected projects. It runs no test. The gate `api-report` checks the API reports of the affected packages. The gate `red-repository` checks the format, and it checks `changed-lint` in the files that GREEN may not edit. A gate that fails for a cause of the runner (the tool crashed, hung, ran out of output room, refused its command line or is missing) costs no round of the model.
 
-A spec file that times out in the preflight while the machine is under load, also with the message `Worker did not start within <n>ms` (#2277, 13 Dec), or a case of a lint spec whose spawned linter ends with `ETIMEDOUT` (#2898, #2220, 14 Dec). The same holds for a test run of a plan measure or of a throwaway GREEN: rerun only the files that timed out with <action>build:test-files-with-node</action>. They pass alone: the cause was the load. Name the files and the rerun in your hand-off. They fail alone: the failure is real. Fix it like any other failure. A rerun replaces no other part of the preflight.
-
-A task that the cache wrongly hides is a bug in that task's inputs. File it as its own issue and do not bypass the cache. The split of the `tools` tests into packages (epic #2592 and its per-tool issues) is the planned fix for the slowest tasks.
+A task that the cache wrongly hides is a bug in that task's inputs. File it as its own issue and do not bypass the cache. The split of the `tools` tests into packages (epic and its per-tool issues) is the planned fix for the slowest tasks.
 
 - <action>build:build-lint-plugin</action>
 - <action>build:affected</action>
-- <action>build:repository-gates</action> (clean-room must print "0 shared lines". In a worktree, the clean-room target finds no upstream copy: it prints `warning: upstream not found` and exits 0. That is no pass. Run <action>build:clean-room-check-in-a-worktree</action> with the upstream copy of the main clone (<action>vcs:main-clone-root</action> prints its root).)
-- <action>build:no-stubs-check</action> (GREEN and later (Q97))
+- <action>build:repository-gates</action> (a gate of this repository can need more than its exit code: `ai-sdlc/repository/knowledge/checks.md`).
+- <action>build:no-stubs-check</action> (GREEN and later)
 - <action>build:red-scope-check</action> (RED and RED review)
-- <action>build:vocabulary-check</action> (all stages. It is a step of CI, not a part of the repository gates. A RED commit with a test line that it reports fails CI.)
-- <action>build:frozen-tests-check</action> (GREEN and later. The commit of the tests is the `RED-SHA` line of the PR body (`ai-sdlc/common-knowledge/tracker/pr-body-lines.md`), not a RED commit that you find in the log or in the issue. No RED files: the base sha of "open the pr without tests")
+- <action>build:lint-api-gate</action> (all stages. It is a step of CI, not a part of the repository gates. The `lint:api` rules on the public names: a finding in a file that the PR changes fails it, any other finding is a warning.)
+- <action>build:docs-samples-check</action> (all stages. It is a step of CI. A finding in a docs or README file that the PR changes fails it, any other finding is a warning.)
+- <action>build:api-doc-gate</action> (a part of the `api-report` target that <action>build:affected</action> runs. An undocumented export is a warning, and fails when its source file is a changed path.)
+- <action>build:behaviour-coverage-check</action> (a part of the repository gates. A behaviour row with no test is a warning, and fails when the package of the row has a changed `src` or `test` file or a changed rows file.)
+- <action>build:vocabulary-check</action> (all stages. It is a step of CI, not a part of the repository gates. A finding in a file that the PR changes fails it. A finding in any other file is a warning.)
 
 <setup>
 
-- `ai-sdlc/setup/build.md`
+- `ai-sdlc/repository/setup/build.md`
 - `ai-sdlc/setup/tracker.md`
 - `ai-sdlc/setup/vcs.md`
 

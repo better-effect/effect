@@ -6,7 +6,7 @@ No summary yet.
 export interface FixMessageFinding {
     readonly id: typeof FIX_MESSAGE_MISSING;
     readonly rule: string;
-    readonly messageId: string;
+    readonly messageID: string;
     readonly message: string;
 }
 ```

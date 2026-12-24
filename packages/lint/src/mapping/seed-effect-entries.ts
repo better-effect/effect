@@ -183,7 +183,10 @@ function effectEntries(): readonly MappingEntry[] {
       source: 'C08:2487-2509',
     }).map((entry) =>
       entry.member === 'try'
-        ? { ...entry, introduces: [...entry.introduces, 'UnknownFailure'] }
+        ? Object.freeze({
+            ...entry,
+            introduces: Object.freeze([...entry.introduces, 'UnknownFailure']),
+          })
         : entry,
     ),
     build(E, 'callback', {
@@ -226,7 +229,7 @@ function effectEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-error-handling',
       anchor: 'error-handling',
-      source: 'docs/architecture/arc42/G1.md',
+      source: 'G1',
     }),
     build(E, 'mapError', {
       replacement: 'mapError(op, f)',
@@ -250,7 +253,7 @@ function effectEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-error-handling',
       anchor: 'error-handling',
-      source: 'docs/conversion/C08-effect-core-01.md',
+      source: 'C08',
     }),
     ...many(E, ['exit', 'catchCause', 'failCause'], {
       replacement: 'settle(op) and branch on the outcome kind',

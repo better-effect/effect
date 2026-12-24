@@ -1,19 +1,31 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { run, settle } from '@better-effect/core';
-import { describe, expect, it, onTestFinished } from '@rstest/core';
+import { afterAll, describe, expect, it, onTestFinished } from '@rstest/core';
 import { decode } from '../src/index.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { EXPECTED, readManifest, readReport, SUITE_FAMILIES } from './support/conformance-cases.ts';
+import { VALIBOT_FIXTURE_SOURCE } from './airlocks/conformance-valibot-source.ts';
+import {
+  EXPECTED,
+  readManifest,
+  readReport,
+  readSection,
+  SUITE_FAMILIES,
+  VALIBOT_EXPECTED,
+  VALIBOT_V01,
+  VALIBOT_VERSION,
+} from './support/conformance-cases.ts';
 import type { CaseSummary, ChildFamily, ChildReport, Family } from './support/conformance-cases.ts';
 import { validator } from './support/validators.ts';
 
 const CHILD_TIMEOUT_MS = 30_000;
+const TYPECHECK_TIMEOUT_MS = 120_000;
 const SCHEMA_DIR = join(import.meta.dirname, '..');
 const CHILD_PATH = join(import.meta.dirname, 'support', 'conformance-child.ts');
+const TSC_PATH = join(SCHEMA_DIR, '..', '..', 'node_modules', 'typescript-7', 'bin', 'tsc');
 const NON_GENERATING = 'z.config({ jitless: true })';
-const LABELS: Record<Family, string> = { zod: 'zod', 'zod-mini': 'zod/mini' };
+const LABELS: Record<Family, string> = { zod: 'zod', 'zod-mini': 'zod/mini', valibot: 'valibot' };
 const ENTRY_NAMES = ['decode', 'encode', 'codec', 'jsonSchema', 'ParseError', 'formatIssues'];
 
 const TABLE: readonly (readonly [string, string, string, string])[] = [
@@ -87,11 +99,29 @@ function runChild(family: ChildFamily, options: ChildOptions): ChildReport {
 
 const reports = new Map<string, ChildReport>();
 
+let fixtureDir: string | undefined;
+
+function valibotFixture(): string {
+  if (fixtureDir === undefined) {
+    mkdirSync(join(SCHEMA_DIR, 'out-tsc'), { recursive: true });
+    fixtureDir = mkdtempSync(join(SCHEMA_DIR, 'out-tsc', 'conformance-valibot-'));
+    writeFileSync(join(fixtureDir, 'schemas.ts'), VALIBOT_FIXTURE_SOURCE);
+  }
+  return join(fixtureDir, 'schemas.ts');
+}
+
+afterAll(() => {
+  if (fixtureDir !== undefined) rmSync(fixtureDir, { recursive: true, force: true });
+});
+
 function sharedRun(family: Family, disallowCodegen: boolean): ChildReport {
   const key = `${family} ${String(disallowCodegen)}`;
   const known = reports.get(key);
   if (known !== undefined) return known;
-  const report = runChild(family, { disallowCodegen });
+  const report = runChild(family, {
+    disallowCodegen,
+    ...(family === 'valibot' ? { setup: valibotFixture() } : {}),
+  });
   reports.set(key, report);
   return report;
 }
@@ -229,6 +259,82 @@ describe('the README', () => {
     for (const name of ENTRY_NAMES) {
       expect(contents).toMatch(new RegExp(`\\b${name}\\b`));
     }
+  });
+});
+
+describe('the Valibot family', () => {
+  it(
+    '[AC1] [B-SchemaParser-schema04-02] [regression] valibot: the shared table runs without code generation, with the K15 override and V01',
+    () => {
+      expect(sharedRun('valibot', true).summaries).toEqual(VALIBOT_EXPECTED);
+    },
+    CHILD_TIMEOUT_MS,
+  );
+
+  it(
+    '[AC2] [B-SchemaParser-schema04-05] [regression] valibot: forbidding code generation changes no result',
+    () => {
+      const open = sharedRun('valibot', false);
+      const banned = sharedRun('valibot', true);
+      expect([open.codegen, banned.codegen]).toEqual(['allowed', 'blocked']);
+      expect([open.jitless, banned.jitless]).toEqual([false, false]);
+      expect(open.summaries).toEqual(banned.summaries);
+    },
+    CHILD_TIMEOUT_MS,
+  );
+
+  it('[AC3] [B-SchemaParser-schema04-02] [regression] valibot: an explicit undefined is a ParseError at the value path', () => {
+    expect(summaryOf(sharedRun('valibot', true).summaries, 'V01')).toEqual(VALIBOT_V01);
+  });
+
+  it('[AC5] [B-SchemaParser-schema04-02] [regression] valibot: the schema package pins valibot exactly, as a dev dependency only', () => {
+    const text = readFileSync(join(SCHEMA_DIR, 'package.json'), 'utf8');
+    expect(readSection(text, 'devDependencies')['valibot']).toBe(VALIBOT_VERSION);
+    for (const name of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+      expect(readSection(text, name)).not.toHaveProperty('valibot');
+    }
+  });
+
+  it(
+    '[AC5] [B-SchemaParser-schema04-02] [regression] valibot: the fixture typechecks under strict flags against the pinned package',
+    () => {
+      const dir = dirname(valibotFixture());
+      const config = join(dir, 'tsconfig.fixture.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          extends: '../../../../tsconfig.base.json',
+          compilerOptions: {
+            noEmit: true,
+            types: ['node'],
+            composite: false,
+            declaration: false,
+            declarationMap: false,
+            emitDeclarationOnly: false,
+            isolatedDeclarations: false,
+            rootDir: '../../../..',
+          },
+          files: ['schemas.ts'],
+        }),
+      );
+      const done = spawnSync(process.execPath, [TSC_PATH, '-p', config], {
+        cwd: SCHEMA_DIR,
+        encoding: 'utf8',
+        timeout: TYPECHECK_TIMEOUT_MS,
+      });
+      expect(done.status, `${done.stdout}${done.stderr}`).toBe(0);
+    },
+    TYPECHECK_TIMEOUT_MS,
+  );
+
+  it('[AC6] [Q-B-schema01-01] valibot: the README lists the family, its version and its mode', () => {
+    const rows = tableRows(section(readme(), '## Validators')).filter(
+      (cells) => cells[0] === LABELS.valibot,
+    );
+    expect(rows).toHaveLength(1);
+    const row = (rows[0] ?? []).join(' | ');
+    expect(row).toContain(VALIBOT_VERSION);
+    expect(row).toContain('No configuration required');
   });
 });
 

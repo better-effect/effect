@@ -79,7 +79,6 @@ describe('[no-conflicting-dep-names][DL-426] the rule is an L3 catalogue row', (
         fix: 'none',
         presets: [],
         host: [],
-        internal: [],
         renamedFrom: 'consistent-dep-names',
       }),
     );

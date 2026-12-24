@@ -40,6 +40,7 @@
     "DL-335": "Errors are told apart by name, not by tag: NameOf, was TagOf (owner decision Q249).",
     "DL-381": "A Sync suffix is allowed only on the synchronous twin of a callable that the same entry exports under the base name (owner decision Q295).",
     "DL-452": "New lint rule no-untyped-failure reports an op whose declared failure type is unknown or any (owner decision Q381).",
+    "DL-157": "Naming rule: the platform or JavaScript name first, then Effect's, then Rust's; a new name needs a written reason.",
     "DL-78": "Lint rule ids name the purpose in a verb phrase; rules are renamed with no alias before v1.",
     "DL-467": "Q400 A: the rename hold is lifted; #677, #678 and #679 each add their vocabulary row.",
     "DL-65": "Lint rule bans start with no- and name the bug; no require- prefix (Q-P3-04)."
@@ -553,6 +554,13 @@
       "banned": [],
       "context": "The rule is named for the failure, the declared errors of an op spec. Its message names the op and the fix errors: NotFound | Timeout.",
       "decision": "DL-452"
+    },
+    {
+      "meaning": "the level of a lint rule in a preset or a configuration: error, warn or off",
+      "name": "Severity",
+      "banned": ["RuleLevel"],
+      "context": "The lint spec and ESLint (Linter.StringSeverity) both say severity; RuleLevel was a second name for the same type.",
+      "decision": "DL-157"
     },
     {
       "meaning": "a lint rule that bounds the wait of a scope at a hard-deadline edge",

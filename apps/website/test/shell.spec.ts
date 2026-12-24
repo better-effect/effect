@@ -99,8 +99,13 @@ const currentDocsTextOf = (html: string): string =>
   textOf(captured(CURRENT_DOCS_LINK, sidebarOf(html)));
 
 beforeAll(async () => {
-  builtDir = tempDir();
-  await buildSite(ROOT, builtDir);
+  const copy = tempDir();
+  for (const name of PROJECT_ENTRIES) {
+    cpSync(path.join(ROOT, name), path.join(copy, name), { recursive: true });
+  }
+  const built = path.join(copy, 'dist');
+  await buildSite(copy, built);
+  builtDir = built;
 }, BUILD_TIMEOUT_MS);
 
 afterAll(() => {

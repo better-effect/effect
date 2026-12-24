@@ -111,6 +111,7 @@ describe('catalogue rows', () => {
       'migrate-logging',
       'migrate-schema',
       'migrate-imports',
+      'migrate-option',
       'migrate-pipe',
     ]) {
       expect(migrateIds).toContain(id);
@@ -188,6 +189,7 @@ describe('catalogue and the registered rules', () => {
       'prefer-promise-reject-errors',
       'preserve-caught-error',
       'return-await',
+      'strict-boolean-expressions',
       'switch-exhaustiveness-check',
       'use-unknown-in-catch-callback-variable',
     ]);

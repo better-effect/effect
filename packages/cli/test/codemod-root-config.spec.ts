@@ -9,6 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -55,9 +56,11 @@ describe('codemod with root files outside tsconfig', () => {
     '[T-1281] a root config without Effect imports is never parsed and stays byte for byte',
     async () => {
       const dir = await project({ 'rslib.config.ts': RSLIB_CONFIG });
-      const result = await runCodemod(
-        { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
-        realPorts,
+      const result = await valueOfOp(
+        runCodemod(
+          { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
+          realPorts,
+        ),
       );
       expect(result.errors).toStrictEqual([]);
       expect(result.changedFiles).toContain('src/app.ts');
@@ -71,9 +74,11 @@ describe('codemod with root files outside tsconfig', () => {
     '[T-1281] an Effect-importing file outside tsconfig is still reported, not silently skipped',
     async () => {
       const dir = await project({ 'extra.config.ts': EFFECT_CONFIG });
-      const result = await runCodemod(
-        { cwd: dir, files: ['src/app.ts', 'extra.config.ts'], plugin: await loadRealPlugin() },
-        realPorts,
+      const result = await valueOfOp(
+        runCodemod(
+          { cwd: dir, files: ['src/app.ts', 'extra.config.ts'], plugin: await loadRealPlugin() },
+          realPorts,
+        ),
       );
       expect(result.errors.map((error) => error.file)).toStrictEqual(['extra.config.ts']);
     },
@@ -84,13 +89,15 @@ describe('codemod with root files outside tsconfig', () => {
     '[T-1281] a file that does not exist is reported while the config is still passed over',
     async () => {
       const dir = await project({ 'rslib.config.ts': RSLIB_CONFIG });
-      const result = await runCodemod(
-        {
-          cwd: dir,
-          files: ['rslib.config.ts', 'missing.config.ts'],
-          plugin: await loadRealPlugin(),
-        },
-        realPorts,
+      const result = await valueOfOp(
+        runCodemod(
+          {
+            cwd: dir,
+            files: ['rslib.config.ts', 'missing.config.ts'],
+            plugin: await loadRealPlugin(),
+          },
+          realPorts,
+        ),
       );
       expect(result.errors.map((error) => error.file)).toStrictEqual(['missing.config.ts']);
     },
@@ -109,9 +116,11 @@ describe('codemod with root files outside tsconfig', () => {
             : realPorts.fs.readText(path),
       };
       const ports: Ports = { ...realPorts, fs };
-      const result = await runCodemod(
-        { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
-        ports,
+      const result = await valueOfOp(
+        runCodemod(
+          { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
+          ports,
+        ),
       );
       expect(result.errors).toStrictEqual([]);
       expect(await readFileText(dir, 'src/app.ts')).not.toBe(APP);

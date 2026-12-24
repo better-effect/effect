@@ -10,6 +10,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -85,7 +86,9 @@ interface Migrated {
 }
 
 async function codemod(dir: string, file: string): Promise<CodemodResult> {
-  return runCodemod({ cwd: dir, files: [file], plugin: await loadRealPlugin() }, realPorts);
+  return valueOfOp(
+    runCodemod({ cwd: dir, files: [file], plugin: await loadRealPlugin() }, realPorts),
+  );
 }
 
 async function migrate(file: string, source: string): Promise<Migrated> {
@@ -120,7 +123,7 @@ async function expectStable(dir: string, file: string, text: string): Promise<vo
 
 function cacheShapeSites(result: CodemodResult): number {
   return result.residual.filter(
-    (site) => site.rule === 'migrate-cache' && site.messageId === 'fallbackCacheShape',
+    (site) => site.rule === 'migrate-cache' && site.messageID === 'fallbackCacheShape',
   ).length;
 }
 

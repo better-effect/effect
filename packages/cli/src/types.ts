@@ -13,7 +13,7 @@ export interface ProjectInfo {
 
 export interface SiteDraft {
   readonly rule: string;
-  readonly messageId: string;
+  readonly messageID: string;
   readonly file: string;
   readonly line: number;
   readonly column: number;

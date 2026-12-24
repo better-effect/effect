@@ -2,15 +2,14 @@ import { renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { main, reconcile } from '../pr-size.ts';
-import { fixtureGit } from './support/isolated-git.ts';
-import type { GitEnvironment } from './support/isolated-git.ts';
+import { fixtureGit } from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 import {
   BODY_LINES,
   INDENT_FILES,
   PLAIN,
   QUEUE_PR,
   REINDENTED,
-  SAMPLE_EXCEPTION,
   SHORT_SHA,
   TRAILER,
   WRAPPED,
@@ -170,7 +169,7 @@ describe('[pr-size] formatter-only commits', () => {
     const { repo } = wrappedThenFormatted();
     const missing = path.join(repo.cwd, 'no-formatter');
 
-    expect(main({ ...repo.env, PR_SIZE_BASE: 'main' }, repo.cwd, [], missing)).toBe(2);
+    expect(main({ ...repo.env, PR_SIZE_BASE: 'main' }, repo.cwd, missing)).toBe(2);
   });
 
   it('[PS-18] a credit never reaches lines written later in another file', () => {
@@ -210,16 +209,6 @@ describe('[pr-size] merge queue', () => {
     expect(outcome.output).not.toContain('Formatter-only commit');
     expect(outcome.output).not.toContain(NO_CLAIM);
     expectPass(outcome, BODY_LINES + 3);
-  });
-
-  it('[PS-20] an exception of the queued pull request applies', () => {
-    const { clone, base } = queued((source) => {
-      commit(source, { 'src/new.ts': lines(2001, 'queued') });
-    });
-    const env = { ...clone.env, ...queueVariables(base), GITHUB_REPOSITORY: 'owner/repo' };
-
-    expect(main(env, clone.cwd, [SAMPLE_EXCEPTION])).toBe(0);
-    expect(main(env, clone.cwd, [])).toBe(1);
   });
 
   it('[PS-20] a malformed queue ref gives the ordinary limit and a raw count', () => {

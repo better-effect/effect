@@ -18,6 +18,9 @@ const DEFAULT_BORDERS = 'src/airlocks';
 const FILE = 'src/policy.ts';
 const OP_FILE = 'src/f.ts';
 const ANY: unknown[] = [{ anywhere: true }];
+const REPO_MODULES: unknown[] = [
+  { anywhere: true, unwrapModules: ['packages/core/src/result', 'packages/core/src/index'] },
+];
 const KERNEL: unknown[] = [{ anywhere: true, allowDirs: ['packages/kernel'] }];
 const GATEWAYS: unknown[] = [{ anywhere: true, airlockDirs: ['src/gateways'] }];
 
@@ -88,7 +91,7 @@ const reported = (
 
 const pinned = (id: Behaviour, entry: InvalidCase, what: string): InvalidCase => ({
   ...entry,
-  name: `[${id}][regression] ${BEHAVIOURS[id]} (invalid), ${what}`,
+  name: `[${id}][regression] ${what} (invalid)`,
 });
 
 const outside = (line: number, column: number, borders: string = DEFAULT_BORDERS) =>
@@ -219,15 +222,27 @@ const places: readonly InvalidCase[] = [
       lines(NAMESPACE, 'const { unwrap: open } = be;', 'export const delay = open(check(1));'),
       [outside(3, 22)],
     ),
-    'a namespace object pattern',
+    'unwrap destructured from a core namespace import is reported outside an edge',
   ),
-  reported('UE-06', 'packages/core/test/a.spec.ts', bareFrom('../src/index.ts'), [outside(2, 1)]),
-  reported('UE-06', 'packages/core/src/scope.ts', bareFrom('./result.ts'), [outside(2, 1)]),
+  reported(
+    'UE-06',
+    'packages/core/test/a.spec.ts',
+    bareFrom('../src/index.ts'),
+    [outside(2, 1)],
+    REPO_MODULES,
+  ),
+  reported(
+    'UE-06',
+    'packages/core/src/scope.ts',
+    bareFrom('./result.ts'),
+    [outside(2, 1)],
+    REPO_MODULES,
+  ),
   reported('UE-08', OP_FILE, withUse, [OFFERED_AT]),
   pinned(
     'UE-08',
     reported('UE-08', FILE, AIRLOCK_CALL, [AIRLOCK_AT]),
-    'inside an airlock callback',
+    'unwrap inside an airlock callback is reported with no suggestion',
   ),
 ];
 

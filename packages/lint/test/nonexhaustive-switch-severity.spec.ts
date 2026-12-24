@@ -14,10 +14,6 @@ import { configs, presets, renderOxlintPreset } from '../src/presets.ts';
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const RECOMMENDED_JSON = path.join(PACKAGE_ROOT, 'presets/oxlint/recommended.json');
-const FIXTURE = path.join(
-  REPO_ROOT,
-  'tools/fixtures/lint-parity/recommended/src/nonexhaustive-tag-switch.ts',
-);
 const CHILD_TIMEOUT_MS = 30_000;
 const RULE = 'no-nonexhaustive-switch';
 const FULL_ID = `@better-effect/${RULE}`;
@@ -28,7 +24,21 @@ const TSCONFIG = {
   include: ['*.ts'],
 };
 
-const INVALID = readFileSync(FIXTURE, 'utf8');
+const INVALID = [
+  "type NotFound = { readonly _tag: 'NotFound'; readonly id: string };",
+  "type Gone = { readonly _tag: 'Gone'; readonly id: string };",
+  'type Failure = NotFound | Gone;',
+  '',
+  'export function label(e: Failure): string {',
+  '  switch (e._tag) {',
+  "    case 'NotFound':",
+  '      return `missing ${e.id}`;',
+  "    case 'Gone':",
+  '      return `gone ${e.id}`;',
+  '  }',
+  '}',
+  '',
+].join('\n');
 const VALID = INVALID.replace(
   '      return `gone ${e.id}`;\n',
   '      return `gone ${e.id}`;\n    default:\n      return e satisfies never;\n',
@@ -97,7 +107,7 @@ function rslintSeverities(stdout: string): readonly unknown[] {
 }
 
 function rslintFiles(): Readonly<Record<string, string>> {
-  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/index.ts')).href;
+  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/lint.plugin.ts')).href;
   return {
     'invalid.ts': INVALID,
     'valid.ts': VALID,

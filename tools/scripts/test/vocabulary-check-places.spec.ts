@@ -14,7 +14,7 @@ import {
   INDEX,
   MCP_ERROR,
   RUN_OPTIONS,
-  V,
+  vocabularyOf,
   checkRoot,
   entry,
   find,
@@ -81,7 +81,7 @@ describe('finding names', () => {
       },
       hidden: {
         files: { 'src/index.ts': 'export const three = 3;\n' },
-        packageJson: {
+        manifest: {
           name: '@better-effect/hidden',
           private: true,
           exports: { './unstable': { '@better-effect/source': './src/index.ts' } },
@@ -112,7 +112,7 @@ describe('finding names', () => {
   });
 
   it('[V-15] an entry with an empty place list is for review only (valid)', async () => {
-    const vocabulary = V([MCP_ERROR]);
+    const vocabulary = vocabularyOf([MCP_ERROR]);
     const root = checkRoot({
       vocabulary,
       files: { [INDEX]: 'export class UnsupportedError {}\n' },

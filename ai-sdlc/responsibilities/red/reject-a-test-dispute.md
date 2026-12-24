@@ -9,8 +9,8 @@
 
 <do>
 
-- Post the <fact>tracker.markers:dispute-rejected</fact> marker. Name the criterion that requires the test.
-- Move the issue back to green.
+- Add the effect `comment` with the marker <fact>tracker.markers:dispute-rejected</fact>. Name the criterion that requires the test.
+- Add the effect `swap-state-label` from `red` to `green`, with the row `dispute-reject`. The outcome is `handed-off` with the release reason `handoff`.
 
 </do>
 

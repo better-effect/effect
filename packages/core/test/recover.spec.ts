@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
 import { describe, expect, it } from '@rstest/core';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

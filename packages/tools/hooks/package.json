@@ -1,0 +1,47 @@
+{
+  "name": "@better-effect/tools-hooks",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The git hooks: the pre-commit staged checks and the pre-push checks.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json",
+    "./push-checks": {
+      "@better-effect/source": "./src/push-checks.ts",
+      "types": "./src/push-checks.ts",
+      "import": "./src/push-checks.ts",
+      "default": "./src/push-checks.ts"
+    },
+    "./push-red-scope": {
+      "@better-effect/source": "./src/push-red-scope.ts",
+      "types": "./src/push-red-scope.ts",
+      "import": "./src/push-red-scope.ts",
+      "default": "./src/push-red-scope.ts"
+    },
+    "./settings": {
+      "@better-effect/source": "./src/settings.ts",
+      "types": "./src/settings.ts",
+      "import": "./src/settings.ts",
+      "default": "./src/settings.ts"
+    },
+    "./staged-files": {
+      "@better-effect/source": "./src/staged-files.ts",
+      "types": "./src/staged-files.ts",
+      "import": "./src/staged-files.ts",
+      "default": "./src/staged-files.ts"
+    }
+  },
+  "dependencies": {
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*"
+  },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

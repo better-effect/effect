@@ -6,15 +6,16 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
-import type { Dirent, Stats } from 'node:fs';
 import path from 'node:path';
 import { airlockSync, err, NamedError, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
+import { kindOfEntry } from '../entry-kind.ts';
 
 export class ToolIoError extends NamedError('ToolIoError')<{
   readonly message: string;
@@ -62,35 +63,6 @@ function attempt<A>(call: () => A, message: (thrown: unknown) => string = errorM
   );
 }
 
-function ownCheckoutEnvironment(): NodeJS.ProcessEnv {
-  const kept = Object.entries(process.env).filter(
-    ([name]) => !REPOSITORY_LOCAL_VARIABLES.includes(name) && !INJECTED_CONFIG.test(name),
-  );
-  return Object.fromEntries(kept);
-}
-
-function kindOfEntry(entry: Dirent | Stats): EntryKind {
-  if (entry.isSymbolicLink()) return 'link';
-  if (entry.isDirectory()) return 'directory';
-  return entry.isFile() ? 'file' : 'missing';
-}
-
-function kindAt(target: string, follow: boolean): EntryKind {
-  const parent = statSync(path.dirname(target), { throwIfNoEntry: false });
-  if (parent?.isDirectory() !== true) return 'missing';
-  const found = follow
-    ? statSync(target, { throwIfNoEntry: false })
-    : lstatSync(target, { throwIfNoEntry: false });
-  return found === undefined ? 'missing' : kindOfEntry(found);
-}
-
-function entriesIn(folder: string): readonly DirectoryEntry[] {
-  return readdirSync(folder, { withFileTypes: true }).map((entry) => ({
-    name: entry.name,
-    kind: kindOfEntry(entry),
-  }));
-}
-
 export function readBytes(file: string): Answer<Buffer> {
   return attempt(() => readFileSync(file));
 }
@@ -129,21 +101,46 @@ export function makeDirectory(folder: string): Answer<void> {
   });
 }
 
+export function createDirectory(folder: string): Answer<void> {
+  return attempt(() => {
+    mkdirSync(folder);
+  });
+}
+
+export function movePath(from: string, to: string): Answer<void> {
+  return attempt(() => {
+    renameSync(from, to);
+  });
+}
+
 export function realPath(target: string): Answer<string> {
   return attempt(() => realpathSync(target));
 }
 
 export function entryKind(target: string, follow = false): Answer<EntryKind> {
-  return attempt(() => kindAt(target, follow));
+  return attempt(() => {
+    const parent = statSync(path.dirname(target), { throwIfNoEntry: false });
+    if (parent?.isDirectory() !== true) return 'missing';
+    const found = follow
+      ? statSync(target, { throwIfNoEntry: false })
+      : lstatSync(target, { throwIfNoEntry: false });
+    return found === undefined ? 'missing' : kindOfEntry(found);
+  });
 }
 
-export function pathExists(target: string): boolean {
+export function pathExists(target: string): Answer<boolean> {
   const kind = entryKind(target, true);
-  return kind.kind === 'ok' && kind.value !== 'missing';
+  if (kind.kind === 'failure') return ok(false);
+  return kind.kind === 'ok' ? ok(kind.value !== 'missing') : kind;
 }
 
 export function listEntries(folder: string): Answer<readonly DirectoryEntry[]> {
-  const listed = attempt(() => entriesIn(folder));
+  const read = (): readonly DirectoryEntry[] =>
+    readdirSync(folder, { withFileTypes: true }).map((entry) => ({
+      name: entry.name,
+      kind: kindOfEntry(entry),
+    }));
+  const listed = attempt(read);
   if (listed.kind !== 'failure') return listed;
   if (listed.error.code === MISSING_CODE) return ok([]);
   if (listed.error.code !== NOT_DIRECTORY_CODE) return listed;
@@ -158,7 +155,11 @@ export function git(cwd: string, args: readonly string[], input = ''): Answer<Bu
       input,
       stdio: 'pipe',
       maxBuffer: GIT_OUTPUT_LIMIT,
-      env: ownCheckoutEnvironment(),
+      env: Object.fromEntries(
+        Object.entries(process.env).filter(
+          ([name]) => !REPOSITORY_LOCAL_VARIABLES.includes(name) && !INJECTED_CONFIG.test(name),
+        ),
+      ),
     }),
   );
 }

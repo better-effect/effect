@@ -27,7 +27,7 @@ const ROWS: readonly CompatPiece[] = Object.freeze([
       written: 'concurrency: 1',
       message:
         "`concurrency: 1` keeps Effect's one-at-a-time default here; remove it when these calls may run in parallel.",
-      emitter: 'packages/lint/src/rules/migrate-concurrency/options.ts',
+      emitter: 'src/rules/migrate-concurrency/options.ts',
       reportText:
         '`concurrency: 1` kept for Effect behaviour (sequential-concurrency): remove it when these calls may run in parallel.',
       decisions: Object.freeze(['DL-59', 'SP-01']),
@@ -39,7 +39,7 @@ const ROWS: readonly CompatPiece[] = Object.freeze([
       written: 'retryOnError: false',
       message:
         "`retryOnError: false` keeps Effect's no-retry behaviour for this airlock; remove it to retry the failures marked transient.",
-      emitter: 'packages/lint/src/kit/airlock-text.ts',
+      emitter: 'src/kit/airlock-text.ts',
       reportText:
         '`retryOnError: false` kept for Effect behaviour (airlock-no-retry): remove it to retry the failures marked transient.',
       decisions: Object.freeze(['DL-54', 'DL-169', 'SP-09', 'SP-12']),
@@ -51,7 +51,7 @@ const ROWS: readonly CompatPiece[] = Object.freeze([
       written: "onBuildFailure: 'keep'",
       message:
         "`onBuildFailure: 'keep'` keeps Effect's rule that a failed build is never tried again; remove it to build again on the next use.",
-      emitter: 'packages/lint/src/kit/wire-options.ts',
+      emitter: 'src/kit/wire-options.ts',
       reportText:
         "`onBuildFailure: 'keep'` kept for Effect behaviour (build-not-retried): remove it to build again on the next use.",
       decisions: Object.freeze(['DL-93', 'DL-271']),

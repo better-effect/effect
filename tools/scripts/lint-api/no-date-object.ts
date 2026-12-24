@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { isOwnDeclaration, isPublicDeclaration, publicMembers } from '../lint-api-members.ts';
-import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-model.ts';
+import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 import { publicEntryExports, relativeFile } from '../lint-api-symbols.ts';
 import type { PublicEntryExport } from '../lint-api-symbols.ts';
 import { publicRoots, writtenType } from './bytes-walk.ts';

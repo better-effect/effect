@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { valueOfOp } from './support/op-value.ts';
 import { runCodemod } from '../src/codemod.ts';
 import type { CodemodResult } from '../src/codemod.ts';
 import { upgrade } from '../src/upgrade.ts';
@@ -98,13 +99,15 @@ async function projectDir(): Promise<string> {
 }
 
 async function codemodOf(dir: string): Promise<CodemodResult> {
-  const result = await runCodemod(
-    {
-      cwd: dir,
-      files: Object.keys(FILES).filter((name) => name.endsWith('.ts')),
-      plugin: await loadRealPlugin(),
-    },
-    realPorts,
+  const result = await valueOfOp(
+    runCodemod(
+      {
+        cwd: dir,
+        files: Object.keys(FILES).filter((name) => name.endsWith('.ts')),
+        plugin: await loadRealPlugin(),
+      },
+      realPorts,
+    ),
   );
   expect(result.errors).toStrictEqual([]);
   return result;
@@ -128,9 +131,9 @@ async function upgradeOf(dir: string): Promise<readonly ReportFile[]> {
     importStyle: 'packages',
     allowNodeMismatch: false,
     nodeVersion: 'v24.0.0',
-    stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
+    stages: { codemod: async (opts, p) => valueOfOp(runCodemod({ ...opts, plugin }, p)) },
   };
-  await upgrade(options, ports);
+  await valueOfOp(upgrade(options, ports));
   return reportFilesOf(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
 }
 
@@ -144,7 +147,7 @@ describe('the report of an uninterruptible region rewrite', () => {
     for (const file of REGION_FILES) {
       const sites = applied.filter((site) => site.file === file);
       expect(
-        sites.map((site) => [site.rule, site.messageId, site.key]),
+        sites.map((site) => [site.rule, site.messageID, site.key]),
         file,
       ).toStrictEqual([['migrate-combinators', 'autoShield', REGION_KEY]]);
     }

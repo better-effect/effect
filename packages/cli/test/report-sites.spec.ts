@@ -7,10 +7,11 @@ import { UNMAPPED_GROUP, resolveSite } from '../src/report-sites.ts';
 import type { GeneratedNameRow } from '../src/report-sites.ts';
 import type { SiteDraft } from '../src/types.ts';
 import { parts } from './support/report-fixtures.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const DRAFT: SiteDraft = {
   rule: 'migrate-run',
-  messageId: 'direct',
+  messageID: 'direct',
   file: 'src/a.ts',
   line: 3,
   column: 7,
@@ -124,7 +125,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
   it('[report-sites] a malformed draft never throws and yields a valid unmapped site (exceptional)', () => {
     const draft: SiteDraft = {
       rule: '',
-      messageId: '',
+      messageID: '',
       file: 'src/a.ts',
       line: 0,
       column: 0,
@@ -145,7 +146,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
   });
 
   it('[report-sites] the lint table reaches the report with target and introduces', async () => {
-    const table = await loadMappingTable();
+    const table = await valueOfOp(loadMappingTable());
     expect(table.rows.get('Effect.runPromise')?.target).toBe('@better-effect/core');
     expect(table.rows.get('Effect.runPromise')?.introduces).toContain('run');
     expect(table.rows.get('Function.pipe')?.target).toBe('platform');

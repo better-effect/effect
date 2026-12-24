@@ -12,6 +12,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -156,7 +157,7 @@ async function upgradedProject(): Promise<{ readonly dir: string; readonly files
   const dir = await makeProject({ ...FILES, '.oxlintrc.json': OXLINT_CONFIG });
   const files = Object.keys(FILES);
   const plugin = await loadRealPlugin();
-  const result = await runCodemod({ cwd: dir, files, plugin }, realPorts);
+  const result = await valueOfOp(runCodemod({ cwd: dir, files, plugin }, realPorts));
   expect(result.errors).toStrictEqual([]);
   return { dir, files };
 }
@@ -186,7 +187,7 @@ describe('codemod import hygiene', () => {
       const { dir, files } = await upgradedProject();
       const first = await Promise.all(files.map(async (file) => readFileText(dir, file)));
       const plugin = await loadRealPlugin();
-      const again = await runCodemod({ cwd: dir, files, plugin }, realPorts);
+      const again = await valueOfOp(runCodemod({ cwd: dir, files, plugin }, realPorts));
       expect(again.errors).toStrictEqual([]);
       expect(await Promise.all(files.map(async (file) => readFileText(dir, file)))).toStrictEqual(
         first,

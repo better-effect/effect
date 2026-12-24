@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { main, runDocSamples } from '../doc-sample-run.ts';
 import type { DocSampleReport, SampleProblem } from '../doc-sample-model.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { WORKSPACE, fenced, pageRootWith } from './support/doc-sample-fixture.ts';
 
 const RUN_TIMEOUT_MS = 120_000;
@@ -119,7 +119,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
       const found = problemsOf(sharedReport(), `${DOCS}/type-error.md`);
       expect(found).toHaveLength(1);
       expect(found[0]).toMatchObject({ line: FENCE_LINE + 1, column: 7, kind: 'type' });
-      expect(found[0]?.message).toContain('TS2322');
+      expect(found[0]?.message).toMatch(/^TS2322: [\s\S]*'string'[\s\S]*'number'[\s\S]*$/u);
     },
     RUN_TIMEOUT_MS,
   );
@@ -132,10 +132,10 @@ describe('doc sample run: the whole gate over fixture pages', () => {
       const rejected = problemsOf(report, `${DOCS}/rejects.md`);
       expect(thrown).toHaveLength(1);
       expect(thrown[0]).toMatchObject({ line: FENCE_LINE, kind: 'exit' });
-      expect(thrown[0]?.message).toContain('boom');
+      expect(thrown[0]?.message).toMatch(/^expected 0, got 1\n[\s\S]*Error: boom[\s\S]*$/u);
       expect(rejected).toHaveLength(1);
       expect(rejected[0]).toMatchObject({ line: FENCE_LINE, kind: 'exit' });
-      expect(rejected[0]?.message).toContain('nope');
+      expect(rejected[0]?.message).toMatch(/^expected 0, got 1\n[\s\S]*Error: nope[\s\S]*$/u);
     },
     RUN_TIMEOUT_MS,
   );
@@ -170,7 +170,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
       const wrong = problemsOf(report, `${DOCS}/exit-78-zero.md`);
       expect(wrong).toHaveLength(1);
       expect(wrong[0]).toMatchObject({ line: FENCE_LINE, kind: 'exit' });
-      expect(wrong[0]?.message).toContain('expected 78, got 0');
+      expect(wrong[0]?.message).toBe('expected 78, got 0');
     },
     RUN_TIMEOUT_MS,
   );
@@ -203,7 +203,9 @@ describe('doc sample run: the whole gate over fixture pages', () => {
       const missing = problemsOf(report, `${DOCS}/missing-package.md`);
       expect(missing).toHaveLength(1);
       expect(missing[0]).toMatchObject({ line: FENCE_LINE + 1, kind: 'type' });
-      expect(missing[0]?.message).toContain('@better-effect/not-a-package');
+      expect(missing[0]?.message).toMatch(
+        /^TS2307: [\s\S]*'@better-effect\/not-a-package'[\s\S]*$/u,
+      );
     },
     RUN_TIMEOUT_MS,
   );

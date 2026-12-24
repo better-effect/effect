@@ -14,6 +14,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -107,7 +108,9 @@ async function projectWith(files: Readonly<Record<string, string>>): Promise<str
 }
 
 async function codemodOf(dir: string, files: readonly string[]): Promise<CodemodResult> {
-  const result = await runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts);
+  const result = await valueOfOp(
+    runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts),
+  );
   expect(result.errors).toStrictEqual([]);
   return result;
 }
@@ -126,7 +129,7 @@ describe('the report accounts for a site fixed in any pass', () => {
     });
     const result = await codemodOf(dir, FILES);
     const later = applied(result).filter(inFile('src/key.test.ts'));
-    expect(later.map((site) => [site.rule, site.messageId, site.key])).toStrictEqual([
+    expect(later.map((site) => [site.rule, site.messageID, site.key])).toStrictEqual([
       ['migrate-run', 'autoRun', 'Effect.runSync'],
       ['migrate-run', 'autoRun', 'Effect.runSync'],
       ['migrate-run', 'autoRun', 'Effect.runSync'],
@@ -160,9 +163,9 @@ describe('the report accounts for a site fixed in any pass', () => {
       importStyle: 'packages',
       allowNodeMismatch: false,
       nodeVersion: 'v24.0.0',
-      stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
+      stages: { codemod: async (opts, p) => valueOfOp(runCodemod({ ...opts, plugin }, p)) },
     };
-    await upgrade(options, ports);
+    await valueOfOp(upgrade(options, ports));
     const report = reportOf(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
     expect(report.summary.sites).toBe(6);
     expect(report.summary.byOutcome['fallback']).toBe(1);
@@ -184,9 +187,9 @@ describe('the report accounts for a site fixed in any pass', () => {
     expect(
       applied(result)
         .filter(inFile('src/key.ts'))
-        .map((site) => site.messageId),
+        .map((site) => site.messageID),
     ).toStrictEqual(['autoTaggedError', 'autoGen']);
-    expect(result.residual.map((site) => [site.file, site.messageId])).toStrictEqual([
+    expect(result.residual.map((site) => [site.file, site.messageID])).toStrictEqual([
       ['src/legacy.ts', 'fallbackRunSync'],
     ]);
     expect(applied(result).filter(inFile('src/legacy.ts'))).toStrictEqual([]);
@@ -196,7 +199,7 @@ describe('the report accounts for a site fixed in any pass', () => {
   it('[T-1412] a single-pass project is unchanged', async () => {
     const dir = await projectWith({ 'src/key.ts': KEY });
     const result = await codemodOf(dir, ['src/key.ts']);
-    expect(applied(result).map((site) => site.messageId)).toStrictEqual([
+    expect(applied(result).map((site) => site.messageID)).toStrictEqual([
       'autoTaggedError',
       'autoGen',
     ]);
@@ -217,8 +220,8 @@ describe('the report accounts for a site fixed in any pass', () => {
     );
     expect(second.changedFiles).toStrictEqual([]);
     expect(applied(second)).toStrictEqual([]);
-    expect(second.residual.map((site) => [site.file, site.messageId])).toStrictEqual(
-      first.residual.map((site) => [site.file, site.messageId]),
+    expect(second.residual.map((site) => [site.file, site.messageID])).toStrictEqual(
+      first.residual.map((site) => [site.file, site.messageID]),
     );
   }, 90_000);
 

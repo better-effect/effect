@@ -6,18 +6,6 @@ export const UNDOCUMENTED_MESSAGE_ID = 'ae-undocumented';
 export const DOC_HINT =
   'Add a doc block above it: one summary sentence and one @see link (DL-217).';
 
-export const DOC_GATE_PENDING: readonly string[] = Object.freeze([
-  'cache',
-  'cli',
-  'core',
-  'kernel',
-  'lint',
-  'schedule',
-  'schema',
-  'test',
-  'wire',
-]);
-
 export type DeclarationKind = 'export' | 'member' | 'unknown';
 
 export interface UndocumentedMessage {
@@ -28,9 +16,6 @@ export interface UndocumentedMessage {
 }
 
 const SOURCE_NAME = 'declarations.d.ts';
-
-export const STALE_PENDING_MESSAGE =
-  'is on DOC_GATE_PENDING but has no undocumented public export: remove it from the list in tools/scripts/api-report-docs.ts';
 
 function isMemberNode(node: ts.Node): boolean {
   return (
@@ -71,16 +56,30 @@ export function declarationKindAt(text: string, line: number, column: number): D
   return isMemberNode(hit) ? 'member' : 'export';
 }
 
-function describeFinding(message: UndocumentedMessage, root: string): string {
+export interface DocFinding {
+  readonly file: string;
+  readonly text: string;
+}
+
+export interface SourceLayout {
+  readonly distDir: string;
+  readonly sourceDir: string;
+}
+
+const DECLARATION_SUFFIX = '.d.ts';
+const SOURCE_SUFFIXES: readonly string[] = ['.ts', '.tsx', '.mts'];
+
+function describeFinding(message: UndocumentedMessage, root: string): DocFinding {
   const file = path.relative(root, message.file).split(path.sep).join('/');
-  return `${file}:${String(message.line)}: ${UNDOCUMENTED_MESSAGE_ID} ${message.text} ${DOC_HINT}`;
+  const text = `${file}:${String(message.line)}: ${UNDOCUMENTED_MESSAGE_ID} ${message.text} ${DOC_HINT}`;
+  return { file, text };
 }
 
 export function undocumentedExports(
   messages: readonly UndocumentedMessage[],
   texts: ReadonlyMap<string, string>,
   root: string,
-): readonly string[] {
+): readonly DocFinding[] {
   return messages
     .filter((message) => {
       const text = texts.get(message.file);
@@ -91,11 +90,47 @@ export function undocumentedExports(
     .map((message) => describeFinding(message, root));
 }
 
-export function docOutcome(
-  project: string,
-  findings: readonly string[],
-  pending: readonly string[] = DOC_GATE_PENDING,
-): readonly string[] {
-  if (!pending.includes(project)) return findings;
-  return findings.length > 0 ? [] : [`${project} ${STALE_PENDING_MESSAGE}`];
+export function sourceFileOf(
+  distFile: string,
+  layout: SourceLayout,
+  exists: (file: string) => boolean,
+): string | undefined {
+  const prefix = `${layout.distDir}/`;
+  if (!distFile.startsWith(prefix) || !distFile.endsWith(DECLARATION_SUFFIX)) return undefined;
+  const stem = distFile.slice(prefix.length, -DECLARATION_SUFFIX.length);
+  return SOURCE_SUFFIXES.map((suffix) => `${layout.sourceDir}/${stem}${suffix}`).find(exists);
+}
+
+export interface DocVerdict {
+  readonly failures: readonly string[];
+  readonly warnings: readonly string[];
+  readonly notes: readonly string[];
+}
+
+export interface DocScope {
+  readonly project: string;
+  readonly changed: readonly string[] | undefined;
+  readonly sourceOf: (distFile: string) => string | undefined;
+}
+
+export function docVerdict(findings: readonly DocFinding[], scope: DocScope): DocVerdict {
+  const { project, changed, sourceOf } = scope;
+  if (changed === undefined) {
+    return { failures: findings.map(({ text }) => text), warnings: [], notes: [] };
+  }
+  const folder = `packages/${project}/src/`;
+  const packageSourceTouched = changed.some((file) => file.startsWith(folder));
+  const failures: string[] = [];
+  const warnings: string[] = [];
+  const unmapped = new Set<string>();
+  for (const { file, text } of findings) {
+    const source = sourceOf(file);
+    if (source === undefined) unmapped.add(file);
+    const touched = source === undefined ? packageSourceTouched : changed.includes(source);
+    (touched ? failures : warnings).push(text);
+  }
+  const notes = [...unmapped].map(
+    (file) => `${file} has no source file: judged by the src folder of package ${project}`,
+  );
+  return { failures, warnings, notes };
 }

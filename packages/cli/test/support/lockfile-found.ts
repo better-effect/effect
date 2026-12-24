@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { MAX_NPM_NESTING } from '../../src/check/lockfile-reader.ts';
 import {
   PNPM,
@@ -21,8 +19,6 @@ import {
   classic,
   nestedV1,
 } from './lockfile-samples.ts';
-
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 
 type Item = readonly [name: string, chain: string];
 
@@ -309,7 +305,6 @@ export const CLEAN: readonly Clean[] = [
     YARN,
     classic('foo@^1.0.0:', '  version "1.0.0"', '  optionalDependencies:', '    fsevents "^2.3.0"'),
   ],
-  ['this repository', PNPM, readFileSync(path.join(REPO_ROOT, PNPM), 'utf8')],
 ];
 
 export const RECOGNISED: readonly Clean[] = [

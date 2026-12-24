@@ -1,5 +1,6 @@
 import { relative, sep } from 'node:path';
-import { NamedError, panic, settleSync } from '@better-effect/core';
+import { NamedError, op, panic, settleSync } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
@@ -98,10 +99,11 @@ function parseJson(text: string): unknown {
   return JSON.parse(text.slice(start, end + 1));
 }
 
-export async function rootsOf(path: string, ports: Ports): Promise<readonly string[]> {
-  const real = await attempt(async () => (await ports.fs.realpath?.(path)) ?? path);
-  return real.kind === 'ok' && real.value !== path ? [path, real.value] : [path];
-}
+export const rootsOf = (path: string, ports: Ports): Op<readonly string[]> =>
+  op('rootsOf')(async (): Promise<readonly string[]> => {
+    const real = await attempt(async () => (await ports.fs.realpath?.(path)) ?? path);
+    return real.kind === 'ok' && real.value !== path ? [path, real.value] : [path];
+  });
 
 function relativeId(roots: readonly string[], file: string): string {
   const root = roots.find((candidate) => file.startsWith(candidate));

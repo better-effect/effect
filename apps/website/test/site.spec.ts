@@ -81,8 +81,10 @@ describe('website bootstrap', () => {
   });
 
   it('[WS-02] the site builds a home page, a 404 page and a sitemap (valid)', async () => {
-    const outDir = tempDir();
-    await buildSite(ROOT, outDir);
+    const copy = tempDir();
+    copyProject(copy);
+    const outDir = path.join(copy, 'dist');
+    await buildSite(copy, outDir);
     const home = readFileSync(path.join(outDir, 'index.html'), 'utf8');
     expect(/<title>([^<]*)<\/title>/.exec(home)?.[1]).toContain('better-effect');
     expect(existsSync(path.join(outDir, '404.html'))).toBe(true);

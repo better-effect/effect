@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import ts from 'typescript';
 import { attempt } from '../airlocks/attempt.ts';
 import type { DepSource, UsedImport } from '../deps.ts';
@@ -10,49 +12,55 @@ export function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-async function readOr(ports: Ports, path: string, fallback: string): Promise<string> {
-  const read = await attempt(async () => ports.fs.readText(path));
-  return read.kind === 'ok' ? read.value : fallback;
-}
+const readOr = (ports: Ports, path: string, fallback: string): Op<string> =>
+  op('readOr')(async (): Promise<string> => {
+    const read = await attempt(async () => ports.fs.readText(path));
+    return read.kind === 'ok' ? read.value : fallback;
+  });
 
 const TEST_FILE = Object.freeze(
   /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__|__mocks__)\/)|(?:(?:^|\/)(?:vitest|jest|rstest)\.(?:setup|config)(?:\.[\w-]+)*\.[cm]?[jt]s$)|(?:(?:^|\/)test-setup\.[cm]?[jt]s$)/,
 );
 const TRACKED_SPECIFIER = Object.freeze(/^(?:@better-effect\/|zod(?:\/|$))/);
 
-export async function usedImports(
+export const usedImports = (
   cwd: string,
   files: readonly string[],
   ports: Ports,
-): Promise<readonly UsedImport[]> {
-  const production = new Map<string, boolean>();
-  for (const file of files) {
-    const text = await readOr(ports, join(cwd, file), '');
-    for (const { fileName: specifier } of ts.preProcessFile(text, true, true).importedFiles) {
-      if (!TRACKED_SPECIFIER.test(specifier)) continue;
-      production.set(specifier, (production.get(specifier) ?? false) || !TEST_FILE.test(file));
+): Op<readonly UsedImport[]> =>
+  op('usedImports')(async (ctx): Promise<readonly UsedImport[]> => {
+    const production = new Map<string, boolean>();
+    for (const file of files) {
+      const text = await ctx.use(readOr(ports, join(cwd, file), ''));
+      for (const { fileName: specifier } of ts.preProcessFile(text, true, true).importedFiles) {
+        if (!TRACKED_SPECIFIER.test(specifier)) continue;
+        production.set(specifier, (production.get(specifier) ?? false) || !TEST_FILE.test(file));
+      }
     }
-  }
-  return [...production].map(([specifier, isProduction]) => ({
-    specifier,
-    production: isProduction,
-  }));
-}
+    return [...production].map(([specifier, isProduction]) => ({
+      specifier,
+      production: isProduction,
+    }));
+  });
 
-export async function hashes(
+export const hashes = (
   cwd: string,
   files: readonly string[],
   ports: Ports,
-): Promise<ReadonlyMap<string, string>> {
-  const found = new Map<string, string>();
-  for (const file of files) found.set(file, sha256(await readOr(ports, join(cwd, file), '')));
-  return found;
-}
+): Op<ReadonlyMap<string, string>> =>
+  op('hashes')(async (ctx): Promise<ReadonlyMap<string, string>> => {
+    const found = new Map<string, string>();
+    for (const file of files) {
+      found.set(file, sha256(await ctx.use(readOr(ports, join(cwd, file), ''))));
+    }
+    return found;
+  });
 
-export async function depSource(options: UpgradeOptions, ports: Ports): Promise<DepSource> {
-  if (options.depsFrom === undefined) return { kind: 'registry' };
-  const dir = resolve(options.cwd, options.depsFrom);
-  const listed = await attempt(async () => ports.fs.list(dir));
-  const names = listed.kind === 'ok' ? listed.value : [];
-  return { kind: 'tarballs', dir, files: names.filter((name) => name.endsWith('.tgz')) };
-}
+export const depSource = (options: UpgradeOptions, ports: Ports): Op<DepSource> =>
+  op('depSource')(async (): Promise<DepSource> => {
+    if (options.depsFrom === undefined) return { kind: 'registry' };
+    const dir = resolve(options.cwd, options.depsFrom);
+    const listed = await attempt(async () => ports.fs.list(dir));
+    const names = listed.kind === 'ok' ? listed.value : [];
+    return { kind: 'tarballs', dir, files: names.filter((name) => name.endsWith('.tgz')) };
+  });

@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
 import { readExportedNames } from './airlocks/kit-reexports-io.ts';
-import { parseJson, readText } from './airlocks/script-io.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
 import { isRecord } from '@better-effect/kernel/guards';
 
 export interface PackageExports {

@@ -190,6 +190,20 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'return the op instead of calling `use`',
     ],
   },
+  'no-wire-deps': {
+    wireDepsRun: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `run(app.deps)` with `run(app)`',
+    ],
+    wireDepsUse: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `use(app.deps)` with `use(app)`',
+    ],
+    wireDepsRead: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `app.deps` with `app`',
+    ],
+  },
   'race-semantics': {
     raceSemantics: [
       '`race` here means the first to settle; in code that came from Effect it meant the first to succeed',
@@ -301,6 +315,32 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     mixedRateLimiters: [
       'This package imports the rate limiter of `{{found}}` and also the rate limiter of `{{other}}` at {{where}}, so the same calls can be limited twice with different rules',
       'remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter',
+    ],
+  },
+  'no-hand-rolled-cache': {
+    handRolledCache: [
+      '`{{entry}}` is returned only while its stored time `{{time}}` is younger than the clock, so this op holds a hand-written time-to-live cache, which only a cache that other processes share (a file store) may keep, with an inline disable that gives the reason (DL-368)',
+      'move the load into an op factory and wrap it in `memo` from `@better-effect/cache`: `const loadUser = memo((id: string) => fetchUser(id), { key: (id) => id, ttl: 60_000 })`, where `fetchUser` returns an op',
+    ],
+  },
+  'fallible-returns-result': {
+    fallibleNotResult: [
+      'The exported function `{{fn}}` can fail ({{reason}}), but its return type is not a `Result` or an op, so a caller cannot see the failure in the signature',
+      'declare `Result<T, E>` as the return type of `{{fn}}`, return `ok(...)` for a value and `err(...)` for a failure, and keep `panic` for a defect',
+    ],
+    airlockNotResult: [
+      'The function `{{fn}}` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw',
+      'declare `Result<T, E>` as the return type of `{{fn}}`',
+    ],
+    airlockWrapper: [
+      'The function `{{fn}}` only passes its parameters on to `{{callee}}`, so it adds a name and no behaviour',
+      'call `{{callee}}` directly and delete `{{fn}}`',
+    ],
+  },
+  'no-io-outside-op': {
+    ioOutsideOp: [
+      'The function `{{fn}}` does I/O outside an op, so no cancellation, timeout or retry can reach `{{call}}`',
+      "make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)",
     ],
   },
 };

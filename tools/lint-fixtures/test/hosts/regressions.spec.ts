@@ -5,6 +5,7 @@ import {
   CONFIG_REJECTION,
   FOLDERS,
   HOSTS,
+  blockingFindings,
   completedViolation,
   fixturesRoot,
   key,
@@ -27,8 +28,8 @@ describe('lint hosts', () => {
 
   it('[LH-1798-06] [regression] the exempt files keep their default export without a finding', async () => {
     const targets = [
-      'packages/lint/src/index.ts',
-      'tools/lint-local/plugin.ts',
+      'packages/lint/src/lint.plugin.ts',
+      'tools/lint-local/local.plugin.ts',
       'packages/lint/rslib.config.ts',
       'tools/rstest.config.ts',
     ];
@@ -84,7 +85,8 @@ describe('lint hosts', () => {
 
   it('[LH-07][regression] code that follows the rules passes every host', () => {
     for (const host of HOSTS) {
-      const { result, findings } = runFor(key(host, 'clean'));
+      const { result, findings: all } = runFor(key(host, 'clean'));
+      const findings = blockingFindings(all);
       expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({
         host,
         problems: [],

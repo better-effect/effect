@@ -10,6 +10,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -90,7 +91,9 @@ interface Migrated {
 }
 
 async function codemod(dir: string, file: string): Promise<CodemodResult> {
-  return runCodemod({ cwd: dir, files: [file], plugin: await loadRealPlugin() }, realPorts);
+  return valueOfOp(
+    runCodemod({ cwd: dir, files: [file], plugin: await loadRealPlugin() }, realPorts),
+  );
 }
 
 async function migrate(file: string, source: string): Promise<Migrated> {

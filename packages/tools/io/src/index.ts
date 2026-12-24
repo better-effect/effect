@@ -1,10 +1,12 @@
 export {
+  createDirectory,
   entryKind,
   git,
   GIT_OUTPUT_LIMIT,
   listEntries,
   makeDirectory,
   mapIoError,
+  movePath,
   MISSING_CODE,
   NOT_DIRECTORY_CODE,
   parseJson,
