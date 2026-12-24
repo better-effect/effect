@@ -45,7 +45,7 @@ export function execOf(base: Environment, options: ExecOptions = {}): Exec {
   const grace = options.killGrace ?? KILL_GRACE_MS;
   return (input) =>
     op<{ errors: ExecError }>('exec')(async (ctx) => {
-      const ending: Ending = { run: Promise.withResolvers<void>(), output: undefined };
+      const ending: Ending = { run: Promise.withResolvers(), output: undefined };
       const command = execCall(base, grace, input, options.denied, hostOf(options), (output) => {
         ending.output = output;
       });
