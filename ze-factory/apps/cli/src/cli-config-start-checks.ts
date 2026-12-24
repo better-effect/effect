@@ -4,11 +4,10 @@ import type { StartChecksConfig } from '@better-effect/zf-model';
 import { wholeIn } from './cli-config-tuning.ts';
 
 const KEY = 'startChecks';
-const NO_CEILING = Number.MAX_SAFE_INTEGER;
 
 function sectionOf(source: Record<string, unknown>, problems: string[]): StartChecksConfig {
   const whole = (key: keyof StartChecksConfig, min: number): number => {
-    const found = wholeIn(source, key, DEFAULT_START_CHECKS[key], NO_CEILING, min);
+    const found = wholeIn(source, key, DEFAULT_START_CHECKS[key], min);
     if (found === undefined) problems.push(`${KEY}.${key}`);
     return found ?? DEFAULT_START_CHECKS[key];
   };
