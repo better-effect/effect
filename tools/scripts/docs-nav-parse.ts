@@ -1,6 +1,5 @@
 import { err, ok } from '@better-effect/core';
 import type { Err, Ok } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJsonSync } from '@better-effect/tools-io/script-io';
 import { DocsNavError } from './docs-nav-error.ts';
@@ -92,7 +91,12 @@ function parseFileBlocks(
   return ok(pages);
 }
 
-const blogPage: (path: string, disposition: string) => SourcePage = notImplemented;
+const BLOG_ROOT = 'content/blog/';
+
+function blogPage(path: string): SourcePage {
+  const slug = withoutExtension(path);
+  return { slug, title: slug.slice(slug.lastIndexOf('/') + 1), source: `${BLOG_ROOT}${path}` };
+}
 
 function parseBlog(text: string): Parsed<readonly SourcePage[]> {
   const pages: SourcePage[] = [];
@@ -108,13 +112,23 @@ function parseBlog(text: string): Parsed<readonly SourcePage[]> {
       if (path === '') {
         return failure(`${BLOG_BUNDLE}: row ${String(pages.length + 1)} has an empty Path cell`);
       }
-      pages.push(blogPage(path, cells[1] ?? ''));
+      pages.push(blogPage(path));
     }
   }
   return ok(pages);
 }
 
-export const findDuplicate: (pages: readonly SourcePage[]) => string | undefined = notImplemented;
+export function findDuplicate(pages: readonly SourcePage[]): string | undefined {
+  const seen = new Map<string, string>();
+  for (const page of pages) {
+    const first = seen.get(page.slug);
+    if (first !== undefined) {
+      return `slug ${page.slug} is built from both ${first} and ${page.source}`;
+    }
+    seen.set(page.slug, page.source);
+  }
+  return undefined;
+}
 
 function unique(
   label: string,

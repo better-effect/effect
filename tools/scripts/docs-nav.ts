@@ -2,12 +2,12 @@ import path from 'node:path';
 import { argv } from 'node:process';
 import { err, ok } from '@better-effect/core';
 import type { Err } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import { hasDirectoryEntry, readTextSync } from '@better-effect/tools-io/script-io';
 import { writeTextSync } from './airlocks/docs-nav-io.ts';
 import { DocsNavError } from './docs-nav-error.ts';
 import type {
   NavFile,
+  NavGuide,
   NavKind,
   NavOrder,
   NavPage,
@@ -17,7 +17,6 @@ import type {
 import { BUNDLE_NAMES, parseBundles, parseOrder, parseTitles } from './docs-nav-parse.ts';
 import type { Outcome, ParsedNav } from './docs-nav-parse.ts';
 
-export const NAV_FILE = 'docs/site/nav.json';
 export const NAV_FILES: Readonly<Record<NavKind, string>> = {
   guide: 'docs/site/nav/guide.json',
   site: 'docs/site/nav/site.json',
@@ -85,8 +84,10 @@ const sectionTitle = (id: string): string =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
 
-const titled: (page: SourcePage, titles: Readonly<Record<string, string>>) => NavPage =
-  notImplemented;
+function titled(page: SourcePage, titles: Readonly<Record<string, string>>): NavPage {
+  const title = Object.hasOwn(titles, page.slug) ? titles[page.slug] : undefined;
+  return { slug: page.slug, title: title ?? page.title };
+}
 
 function orderProblem(guide: readonly NavPage[], order: NavOrder): string | undefined {
   const listed = [...order.root, ...order.sections.flatMap((section) => section.slugs)];
@@ -122,27 +123,82 @@ function buildNav(inputs: Inputs): NavResult<NavFile> {
   });
 }
 
-function renderNav(root: string): NavResult<string> {
+const pageLine = (page: NavPage, indent: string): string => `${indent}${JSON.stringify(page)}`;
+
+function pageLines(pages: readonly NavPage[], indent: string): readonly string[] {
+  return pages.map((page, index) =>
+    index < pages.length - 1 ? `${pageLine(page, indent)},` : pageLine(page, indent),
+  );
+}
+
+function renderPages(pages: readonly NavPage[]): string {
+  if (pages.length === 0) return '[]\n';
+  return ['[', ...pageLines(pages, '  '), ']', ''].join('\n');
+}
+
+function sectionLines(section: NavSection, last: boolean): readonly string[] {
+  const head = `    {"id":${JSON.stringify(section.id)},"title":${JSON.stringify(section.title)},"pages":[`;
+  return [head, ...pageLines(section.pages, '      '), last ? '    ]}' : '    ]},'];
+}
+
+function renderGuide(guide: NavGuide): string {
+  const root =
+    guide.root.length === 0
+      ? ['  "root": [],']
+      : ['  "root": [', ...pageLines(guide.root, '    '), '  ],'];
+  const sections =
+    guide.sections.length === 0
+      ? ['  "sections": []']
+      : [
+          '  "sections": [',
+          ...guide.sections.flatMap((section, index) =>
+            sectionLines(section, index === guide.sections.length - 1),
+          ),
+          '  ]',
+        ];
+  return ['{', ...root, ...sections, '}', ''].join('\n');
+}
+
+function renderNav(root: string): NavResult<Readonly<Record<NavKind, string>>> {
   const inputs = loadInputs(root);
   if (inputs.kind !== 'ok') return inputs;
   const nav = buildNav(inputs.value);
-  return nav.kind === 'ok' ? ok(`${JSON.stringify(nav.value, null, 2)}\n`) : nav;
+  if (nav.kind !== 'ok') return nav;
+  return ok({
+    guide: renderGuide(nav.value.guide),
+    site: renderPages(nav.value.site),
+    v3: renderPages(nav.value.v3),
+    blog: renderPages(nav.value.blog),
+  });
+}
+
+const NAV_KINDS: readonly NavKind[] = ['guide', 'site', 'v3', 'blog'];
+
+function findingOf(root: string, kind: NavKind, expected: string): string | undefined {
+  const file = NAV_FILES[kind];
+  const current = readTextSync(path.join(root, file), file);
+  if (current.kind !== 'ok') return `${file} is missing: run ${WRITE_COMMAND}`;
+  return current.value === expected ? undefined : `${file} is stale: run ${WRITE_COMMAND}`;
 }
 
 export function checkNav(root: string): NavResult<readonly string[]> {
   const expected = renderNav(root);
   if (expected.kind !== 'ok') return expected;
-  const current = readTextSync(path.join(root, NAV_FILE), NAV_FILE);
-  if (current.kind !== 'ok') return ok([`${NAV_FILE} is missing: run ${WRITE_COMMAND}`]);
-  return ok(current.value === expected.value ? [] : [`${NAV_FILE} is stale: run ${WRITE_COMMAND}`]);
+  const findings = NAV_KINDS.flatMap((kind) => findingOf(root, kind, expected.value[kind]) ?? []);
+  return ok(findings);
 }
 
 export function writeNav(root: string): NavResult<void> {
   const rendered = renderNav(root);
   if (rendered.kind !== 'ok') return rendered;
-  const written = writeTextSync(path.join(root, NAV_FILE), rendered.value, NAV_FILE);
-  if (written.kind === 'ok') return ok(undefined);
-  return failure(written.kind === 'failure' ? written.error.message : `${NAV_FILE} not written`);
+  for (const kind of NAV_KINDS) {
+    const file = NAV_FILES[kind];
+    const written = writeTextSync(path.join(root, file), rendered.value[kind], file);
+    if (written.kind !== 'ok') {
+      return failure(written.kind === 'failure' ? written.error.message : `${file} not written`);
+    }
+  }
+  return ok(undefined);
 }
 
 function reportFailure(answer: Err<DocsNavError>): number {
