@@ -3,6 +3,7 @@ import { asRecord, isNode, isRecord, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { commentsIn } from './replacement-comments.ts';
 import type { ReadComments } from './replacement-comments.ts';
+import { writesShadowedName } from './shadowed-names.ts';
 
 export const MIGRATION_RULE_PREFIX = 'migrate-';
 
@@ -359,6 +360,7 @@ const keeping =
   (fixer) => {
     const fixes = listed(fix(fixer));
     if (fixes.length === 0) return fixes;
+    if (writesShadowedName(host.sourceCode, fixes)) return null;
     const file = fileOf(host.sourceCode);
     const kept = keptFixes(file, fixes);
     return kept === null || activatesDirective(file.text, kept) ? null : kept;
