@@ -41,6 +41,7 @@ export interface PhaseOneInput {
 
 export interface PhaseOne {
   readonly exec: Exec;
+  readonly denied: DeniedVariables;
   readonly ids: readonly HarnessID[];
   readonly plugins: readonly HarnessPlugin[];
 }
@@ -96,6 +97,7 @@ export function phaseOne(input: PhaseOneInput): SyncResult<PhaseOne, ContributeE
   }
   return ok({
     exec: input.buildExec(input.base, { denied: probed.denied }),
+    denied: probed.denied,
     ids: probed.ids,
     plugins: probed.plugins,
   });

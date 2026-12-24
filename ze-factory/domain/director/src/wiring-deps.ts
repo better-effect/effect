@@ -20,6 +20,7 @@ import {
   slotStatesOf,
 } from '@better-effect/zf-sessions';
 import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
+import { detachedOf, runExecOf } from './loop-jobs.ts';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { homeOf, withWait } from '@better-effect/zf-model';
@@ -290,7 +291,7 @@ export function prepareContextOf(
   return {
     tracker: c.tracker,
     git: c.git,
-    exec: queuedExec(
+    exec: runExecOf(
       c.heavy,
       {
         kind: 'prepare',
@@ -300,6 +301,7 @@ export function prepareContextOf(
         noteWait: waitNoted(c, input.claimed.slot),
       },
       c.deps.exec,
+      { jobs: detachedOf(c.plan.config, c.deps), run: input.claimed },
     ),
     files: runFilesFor(c),
     layout: layoutOf(c),
