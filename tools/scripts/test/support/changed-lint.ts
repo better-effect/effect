@@ -65,7 +65,14 @@ export const NO_MERGE_BASE =
 export const NOT_ENFORCED =
   'changed-lint: not enforced until packages/kernel is on the base (DL-224)';
 
-export const KERNEL: Readonly<Record<string, string>> = { 'packages/kernel/package.json': '{}\n' };
+export const KERNEL: Readonly<Record<string, string>> = {
+  'packages/kernel/package.json':
+    '{"exports":{".":"./src/index.ts","./internal":"./src/internal/index.ts"}}\n',
+};
+
+const SYNC_MANIFEST: Readonly<Record<string, string>> = {
+  'packages/sync/package.json': '{"exports":{".":"./src/index.ts"}}\n',
+};
 
 export const NO_KERNEL: Readonly<Record<string, string>> = {};
 
@@ -212,7 +219,7 @@ export function createFixtures(): FixtureSet {
     });
     symlinkSync(path.join(ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
     fixtureGit(root, ['init', '--quiet'], environment);
-    const base = { ...kernel, ...files };
+    const base = { ...SYNC_MANIFEST, ...kernel, ...files };
     commitAll(root, config === NO_CONFIG ? base : { ...base, [CONFIG_FILE]: config }, environment);
     fixtureGit(root, ['update-ref', BASE_REF, 'HEAD'], environment);
     return { folder, root, environment };
