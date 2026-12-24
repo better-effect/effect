@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { HOUSEKEEPING_EVERY_MS } from './housekeeping.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { readResume } from './resume-file.ts';
+import { requeueKilled } from './resume-requeue.ts';
 
 export const RESUME_HOUSEKEEPING_MS = 300_000;
 
@@ -15,6 +16,7 @@ function takeResume(context: LoopContext, memory: LoopMemory): Op<void> {
     const now = deps.clock.now();
     if (data.pausedUntil > now) tracker.pauseUntil?.(data.pausedUntil);
     memory.housekeepingAt = now - HOUSEKEEPING_EVERY_MS + RESUME_HOUSEKEEPING_MS;
+    await task.use(requeueKilled(context, data.at));
     deps.log.event({
       event: 'resume-started',
       detail: {
