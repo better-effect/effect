@@ -76,12 +76,36 @@ export type {
 } from './director-config.ts';
 export { DEFAULT_START_CHECKS } from './start-checks-config.ts';
 export type { StartChecksConfig } from './start-checks-config.ts';
+export {
+  CHANGED_LINT_CHECK,
+  DEFAULT_SESSION_CHECKS,
+  SESSION_CHECKS_MAX,
+  SESSION_CHECK_REQUEST_BYTES,
+  SESSION_CHECK_TARGETS,
+  SESSION_CHECK_VERDICTS,
+  sessionCheckFiles,
+  sessionCheckNumber,
+  sessionCheckOfText,
+  sessionCheckOfWords,
+  sessionCheckResultOf,
+} from './session-check.ts';
+export type {
+  SessionCheckAsk,
+  SessionCheckFiles,
+  SessionCheckRead,
+  SessionCheckResult,
+  SessionCheckVerdict,
+  SessionChecksConfig,
+} from './session-check.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
 export type { GhBudgetConfig } from './gh-budget-config.ts';
+export type { GithubConfig } from './github-config.ts';
 export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
+export { DEFAULT_DETACHED_JOBS } from './detached-jobs-config.ts';
+export type { DetachedJobsConfig } from './detached-jobs-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {
@@ -208,6 +232,9 @@ export type {
   OrderEntry,
   OrderFacts,
   OrderInput,
+  OrderMarkerRow,
+  OrderPackSource,
+  OrderPointer,
   PullCheck,
   PullSnapshot,
   GroupRun,
@@ -279,6 +306,8 @@ export {
   agentIDOf,
   endedText,
   homeOf,
+  jobFolderOf,
+  jobsRootOf,
   instanceIDOf,
   isHarnessID,
   isoOf,

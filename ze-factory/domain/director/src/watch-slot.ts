@@ -55,6 +55,7 @@ export interface SlotView {
   readonly worktree: string | undefined;
   readonly runDir: string;
   readonly telemetry: TelemetryCell;
+  readonly finishWaits?: boolean;
 }
 export type WatchOutcome =
   | { readonly kind: 'keep'; readonly memory: WatchMemory; readonly lastActivityAt: number }
@@ -127,6 +128,7 @@ export function readWatchFacts(
       head,
       runFolderChangedAt: changed,
       ...(context.mono === undefined ? {} : { mono: context.mono() }),
+      ...(slot.finishWaits === undefined ? {} : { finishWaits: slot.finishWaits }),
     };
   });
 }

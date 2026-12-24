@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
+import { TrackerError } from '@better-effect/zf-model';
 import type { Board, Cache, Details, GhFailure } from '@better-effect/tools-pick';
 import { pickBoardSource } from '../src/board-source.ts';
 import type { BoardClient } from '../src/board-source.ts';
@@ -110,6 +111,30 @@ describe('board source: unit tests generated from this BDD description: Given a 
     const second = await run(source.board(NOW + 1));
     expect(second.kind).toBe('failure');
     expect(seen.loads).toHaveLength(2);
+  });
+
+  it('[BSR-12] a named login gives the token in place of the variables and of gh, and its failure is the failure of the board (valid, exceptional)', async () => {
+    const { client, seen } = clientOf({});
+    const base = { repository: REPOSITORY, env: { GH_TOKEN: 'abc' }, trustedLogins: [] };
+    const own = pickBoardSource(
+      { ...base, token: () => async () => Promise.resolve(ok('own')) },
+      client,
+    );
+    await run(own.board(NOW));
+    expect(seen.loads.map((load) => load.token)).toStrictEqual(['own']);
+    const error = new TrackerError({
+      message: 'no GitHub token: the variable X is empty',
+      class: 'credentials-lost',
+      status: undefined,
+      write: false,
+    });
+    const lost = pickBoardSource(
+      { ...base, token: () => async () => Promise.resolve(err(error)) },
+      client,
+    );
+    const read = await run(lost.board(NOW));
+    expect(read.kind === 'failure' ? read.error.message : read.kind).toBe(error.message);
+    expect(seen.authReads).toBe(0);
   });
 
   it('[BSR-11] a board load that fails with HTTP 401 or Bad credentials drops the token, so the next read takes the token again (exceptional)', async () => {

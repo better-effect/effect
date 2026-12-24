@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { factsReadOf, ownerOf, readWorktreeFacts } from '@better-effect/zf-worktrees';
 import type { FactsRead, PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
-import type { ItemSnapshot, StateError, WorktreeRecord } from '@better-effect/zf-model';
+import type { ItemSnapshot, StateError, WorkOrder, WorktreeRecord } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { PrepareContext } from './order-build.ts';
 
@@ -10,6 +10,7 @@ export interface MadeTree {
   readonly record: WorktreeRecord;
   readonly baseSha: string;
   readonly behindMain?: number;
+  readonly mergedMain?: string;
 }
 
 interface MadeFacts {
@@ -17,6 +18,7 @@ interface MadeFacts {
   readonly baseSha: string;
   readonly behindMain: number | undefined;
   readonly catchUpRefused: string | undefined;
+  readonly mergedMain?: { readonly sha: string; readonly commits: number };
 }
 
 export function madeTreeOf(
@@ -37,10 +39,32 @@ export function madeTreeOf(
       },
     });
   }
+  if (made.mergedMain !== undefined) {
+    context.log?.event({
+      slot: claimed.slot,
+      runId: claimed.runId,
+      event: 'main-merged',
+      detail: { path: made.record.path, ...made.mergedMain },
+    });
+  }
   return {
     record: made.record,
     baseSha: made.baseSha,
     ...(behind > 0 ? { behindMain: behind } : {}),
+    ...(made.mergedMain === undefined ? {} : { mergedMain: made.mergedMain.sha }),
+  };
+}
+
+export function orderTreeOf(tree: MadeTree | undefined): WorkOrder['worktree'] {
+  if (tree === undefined) return null;
+  const { record, baseSha, behindMain = 0, mergedMain } = tree;
+  return {
+    path: record.path,
+    branch: record.branch,
+    detached: record.detached,
+    baseSha,
+    ...(behindMain > 0 ? { behindMain } : {}),
+    ...(mergedMain === undefined ? {} : { mergedMain }),
   };
 }
 
