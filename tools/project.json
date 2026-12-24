@@ -34,24 +34,6 @@
     "toolsRepo": ["toolsRepoConfig", "{workspaceRoot}/packages/**/*"]
   },
   "targets": {
-    "test-api-map": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
-      "inputs": [
-        "toolsBase",
-        "toolsShared",
-        "toolsRepo",
-        "{projectRoot}/scripts/api-map*.ts",
-        "{projectRoot}/scripts/render-export-*.ts",
-        "{projectRoot}/scripts/export-migration-error.ts",
-        "{projectRoot}/scripts/test/api-map*",
-        "{projectRoot}/scripts/test/__snapshots__/api-map-*"
-      ],
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "rstest run scripts/test/api-map",
-        "cwd": "tools"
-      }
-    },
     "test-api-report": {
       "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "inputs": [
@@ -82,7 +64,7 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/export-*.ts",
-        "{projectRoot}/scripts/api-map*.ts",
+        "{projectRoot}/scripts/package-exports.ts",
         "{projectRoot}/scripts/render-export-*.ts",
         "{projectRoot}/scripts/kit-reexports.ts",
         "{projectRoot}/scripts/runtime-entries.ts",
@@ -130,6 +112,8 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/changed-lint*",
+        "{projectRoot}/scripts/doc-pages-model.ts",
+        "{projectRoot}/scripts/doc-pages-render.ts",
         "{projectRoot}/scripts/pr-size*.ts",
         "{projectRoot}/scripts/sweep-error.ts",
         "{projectRoot}/scripts/test/changed-lint*",
@@ -356,7 +340,8 @@
         "{projectRoot}/scripts/migration-guide-error.ts",
         "{projectRoot}/scripts/doc-pages*.ts",
         "{projectRoot}/scripts/docs-nav*.ts",
-        "{projectRoot}/scripts/api-map-workspace.ts",
+        "{projectRoot}/scripts/package-exports.ts",
+        "{projectRoot}/scripts/test/package-exports*",
         "{projectRoot}/scripts/test/doc-pages*",
         "{projectRoot}/scripts/test/docs-nav*",
         "{projectRoot}/scripts/test/docs-samples*",
@@ -374,13 +359,12 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/doc-pages scripts/test/docs-nav scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/doc-sample scripts/test/editor-tooling",
+        "command": "rstest run scripts/test/doc-pages scripts/test/package-exports scripts/test/docs-nav scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/doc-sample scripts/test/editor-tooling",
         "cwd": "tools"
       }
     },
     "test": {
       "dependsOn": [
-        "test-api-map",
         "test-api-report",
         "test-exports",
         "test-lint-api",
@@ -485,13 +469,6 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node --conditions=@better-effect/source tools/scripts/api-parameter-names.ts"
-      }
-    },
-    "api-map": {
-      "cache": false,
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/api-map.ts"
       }
     },
     "llms": {

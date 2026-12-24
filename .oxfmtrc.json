@@ -5,7 +5,6 @@
   "semi": true,
   "trailingComma": "all",
   "ignorePatterns": [
-    "docs/api-map/**",
     "docs/migration/exports/**",
     "/pnpm-lock.yaml",
     "**/__snapshots__/**",

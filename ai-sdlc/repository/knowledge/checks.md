@@ -12,7 +12,6 @@
 
 ## Generators
 
-- The API map: <action>build:api-map</action>. It writes `docs/api-map/*.md`.
 - The rules page: <action>build:render-rules-page</action>. It writes `docs/rules/lint-rules.md`.
 - The API report: <action>build:api-report-write</action>.
 - The re-exports of the kit package: <action>build:kit-reexports</action>. It writes `packages/kit/src/*.ts`.
@@ -22,7 +21,7 @@
 - The lint catalogue: <action>build:lint-catalogue</action>.
 - The migration guide and `docs/agent-guide/llms-migration.txt`: <action>build:migration-guide</action>.
 - A generated path that this list does not name: read its generator with <action>vcs:read-generator-attribute</action>. The value has one of three forms. `nx:<target>` names a target of the build tool: run it with <action>build:run-target</action>, in the project that holds the path, or in `tools` for a path outside `packages/`. `script:<path of the manifest>:<script>` names a script of a package manifest: run it with <action>build:run-manifest-script</action>. `tool:<name>` names a tool that writes the file by itself, for example the lockfile or a snapshot: no generator runs for it.
-- To check without writing: <action>build:api-map-check</action>, <action>build:doc-pages-check</action> and <action>build:render-rules-page-check</action>.
+- To check without writing: <action>build:doc-pages-check</action> and <action>build:render-rules-page-check</action>.
 
 ## The changed-lint check
 

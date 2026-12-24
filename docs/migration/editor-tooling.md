@@ -12,22 +12,22 @@ Open the repository in VS Code and accept the recommended extensions from `.vsco
 
 ## Mapping
 
-| Upstream item                        | Disposition | Our mechanism or reason                                                                                                 | Follow-up |
-| ------------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------- | --------- |
-| TS language-service plugin (editor)  | not needed  | the editor shows findings through the ESLint and oxlint extensions (owner decision DL-365); a plugin is tracked in #776 | #776      |
-| `patch` (puts diagnostics into tsc)  | not needed  | we never patch `node_modules`; `tsc` stays stock                                                                        |           |
-| CLI `diagnostics`                    | covered by  | `better-effect check --format=text\|json\|agent`                                                                        |           |
-| CLI `quickfixes`                     | covered by  | `better-effect check --fix`                                                                                             |           |
-| CLI `codegen`                        | open        | `check --fix` generators and `init` templates are not built yet                                                         | #493      |
-| CLI `overview` / `layerinfo`         | not needed  | the source text and compiler errors already give the `wire` graph, so a command would print a second copy               | #2342     |
-| CLI `setup` / `config`               | open        | `better-effect init` is not built yet                                                                                   | #564      |
-| patched TS 7 compiler (`tsc` mode)   | not needed  | TypeScript 7 is the compiler of record and stays stock                                                                  |           |
-| patched `tsrs`                       | not needed  | not in our toolchain                                                                                                    |           |
-| Oxlint type-aware rules              | open        | typed rules run in ESLint; moving them to oxlint needs a findings-parity measurement                                    | #2343     |
-| vite-plus integration                | not needed  | not in our toolchain                                                                                                    |           |
-| LSP-based linter                     | covered by  | the ESLint and oxlint editor extensions                                                                                 |           |
-| exit-code options per severity       | covered by  | the `strict` preset and `--max-warnings 0`                                                                              |           |
-| comment directives to silence a rule | covered by  | lint disable comments; #337 makes them name the rule and give a reason                                                  | #337      |
+| Upstream item                        | Disposition | Our mechanism or reason                                                                                                                               | Follow-up |
+| ------------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| TS language-service plugin (editor)  | not needed  | the editor shows findings through the ESLint and oxlint extensions (DL-365); #776 maps completions and quick info and adds no language-service plugin |           |
+| `patch` (puts diagnostics into tsc)  | not needed  | we never patch `node_modules`; `tsc` stays stock                                                                                                      |           |
+| CLI `diagnostics`                    | covered by  | `better-effect check --format=text\|json\|agent`                                                                                                      |           |
+| CLI `quickfixes`                     | covered by  | `better-effect check --fix`                                                                                                                           |           |
+| CLI `codegen`                        | open        | `check --fix` generators and `init` templates are not built yet                                                                                       | #493      |
+| CLI `overview` / `layerinfo`         | not needed  | the source text and compiler errors already give the `wire` graph, so a command would print a second copy                                             | #2342     |
+| CLI `setup` / `config`               | open        | `better-effect init` is not built yet                                                                                                                 | #564      |
+| patched TS 7 compiler (`tsc` mode)   | not needed  | TypeScript 7 is the compiler of record and stays stock                                                                                                |           |
+| patched `tsrs`                       | not needed  | not in our toolchain                                                                                                                                  |           |
+| Oxlint type-aware rules              | open        | typed rules run in ESLint; moving them to oxlint needs a findings-parity measurement                                                                  | #2343     |
+| vite-plus integration                | not needed  | not in our toolchain                                                                                                                                  |           |
+| LSP-based linter                     | covered by  | the ESLint and oxlint editor extensions                                                                                                               |           |
+| exit-code options per severity       | covered by  | the `strict` preset and `--max-warnings 0`                                                                                                            |           |
+| comment directives to silence a rule | covered by  | lint disable comments; #337 makes them name the rule and give a reason                                                                                | #337      |
 
 ## Platform-native preferences
 

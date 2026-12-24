@@ -1,12 +1,8 @@
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { execPath } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { GetJson } from '../../red-scope-plan.ts';
-import { NODE_ARGS, cleanEnv } from './pr-frozen.ts';
-import type { ProcessResult, Repo, Variables } from './pr-frozen.ts';
-import { RED_SCOPE_SCRIPT } from './red-scope.ts';
+import type { Variables } from './pr-frozen.ts';
 
 export const NOTE_PREFIX = 'RED scope (DL-423): the approved red-files list was not read: ';
 
@@ -193,43 +189,9 @@ export async function startGithubFake(
   };
 }
 
-function plainEnv(variables: Variables): NodeJS.ProcessEnv {
-  const inherited = Object.fromEntries(
-    Object.entries(cleanEnv()).filter(
-      ([name]) => !name.startsWith('GITHUB_') && !name.startsWith('RED_SCOPE_'),
-    ),
-  );
-  return { ...inherited, RED_SCOPE_BASE: 'main', ...variables };
-}
-
-export async function runRedScopeAsync(
-  repo: Pick<Repo, 'cwd'>,
-  args: readonly string[],
-  variables: Variables = {},
-): Promise<ProcessResult> {
-  return await new Promise<ProcessResult>((resolve, reject) => {
-    const child = spawn(execPath, [...NODE_ARGS, RED_SCOPE_SCRIPT, ...args], {
-      cwd: repo.cwd,
-      env: plainEnv(variables),
-    });
-    const stdout: Buffer[] = [];
-    const stderr: Buffer[] = [];
-    child.stdout.on('data', (chunk: Buffer) => {
-      stdout.push(chunk);
-    });
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr.push(chunk);
-    });
-    child.on('error', reject);
-    child.on('close', (status) => {
-      const out = Buffer.concat(stdout).toString('utf8');
-      resolve({ status, stdout: out, output: `${out}${Buffer.concat(stderr).toString('utf8')}` });
-    });
-  });
-}
-
 export function gateVariables(origin: string, body: string, overrides: Variables = {}): Variables {
   return {
+    RED_SCOPE_BASE: 'main',
     PR_BODY: body,
     GITHUB_TOKEN: TOKEN,
     GITHUB_REPOSITORY: REPOSITORY,

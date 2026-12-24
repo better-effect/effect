@@ -1,4 +1,3 @@
-docs/api-map/** linguist-generated=true generator=nx:api-map gate=spec:tools/scripts/test/api-map-check.spec.ts
 docs/migration/exports/** linguist-generated=true generator=nx:export-migration gate=spec:tools/scripts/test/render-export-migration.spec.ts
 /pnpm-lock.yaml linguist-generated=true generator=tool:pnpm gate=ci:frozen-lockfile
 **/__snapshots__/** linguist-generated=true generator=tool:rstest gate=check:test

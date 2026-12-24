@@ -15,22 +15,21 @@ import { useConsoleCapture } from '@better-effect/tools-test-support/console-cap
 type Files = Readonly<Record<string, string | null>>;
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const API_MAP = 'docs/api-map/**';
+const EXPORTS = 'docs/migration/exports/**';
 const REPORT = 'packages/*/etc/*.api.md';
 const LOCK = '/pnpm-lock.yaml';
 const KIT_SOURCE = '/packages/kit/src/**';
 const PRESETS = 'presets/**';
-const SPEC_GATE = 'spec:tools/scripts/test/api-map-check.spec.ts';
+const SPEC_GATE = 'spec:tools/scripts/test/render-export-migration.spec.ts';
 const GENERATED = 'linguist-generated=true';
-const API_MAP_LINE = `${API_MAP} ${GENERATED} generator=nx:api-map gate=${SPEC_GATE}`;
+const EXPORTS_LINE = `${EXPORTS} ${GENERATED} generator=nx:export-migration gate=${SPEC_GATE}`;
 const REPORT_LINE = `${REPORT} ${GENERATED} generator=nx:api-report-write gate=check:api-report`;
 const LOCK_LINE = `${LOCK} ${GENERATED} generator=tool:pnpm gate=ci:frozen-lockfile`;
 const PRESETS_LINE = `${PRESETS} ${GENERATED} generator=script:package.json:gen:presets gate=${SPEC_GATE}`;
 const HAND_WRITTEN: readonly string[] = ['docs/specs/**', 'ai-plans/**'];
-const BLOCK: readonly string[] = [API_MAP, REPORT, LOCK, PRESETS];
+const BLOCK: readonly string[] = [EXPORTS, REPORT, LOCK, PRESETS];
 const REAL_PATTERNS: readonly string[] = [
-  API_MAP,
-  'docs/migration/exports/**',
+  EXPORTS,
   LOCK,
   '**/__snapshots__/**',
   KIT_SOURCE,
@@ -44,7 +43,6 @@ const REAL_PATTERNS: readonly string[] = [
   'docs/site/nav/*.json',
 ];
 const SAMPLE_PATHS: readonly string[] = [
-  'docs/api-map/core.md',
   'docs/migration/exports/core.md',
   'pnpm-lock.yaml',
   'packages/core/test/__snapshots__/a.snap',
@@ -66,7 +64,7 @@ const oxfmt = (patterns: readonly string[]): string =>
   json({ $schema: './schema.json', printWidth: 100, ignorePatterns: patterns });
 
 const BASE: Files = {
-  '.gitattributes': lines(API_MAP_LINE, REPORT_LINE, LOCK_LINE, PRESETS_LINE),
+  '.gitattributes': lines(EXPORTS_LINE, REPORT_LINE, LOCK_LINE, PRESETS_LINE),
   '.oxfmtrc.json': oxfmt([...BLOCK, ...HAND_WRITTEN]),
   '.jscpd.json': json({ ignore: ['**/test/**'] }),
   '.oxlintrc.json': json({ ignorePatterns: ['**/dist/**'] }),
@@ -80,7 +78,7 @@ const BASE: Files = {
   }),
   'nx.json': json({ targetDefaults: { 'api-report': {} } }),
   'tools/project.json': json({
-    targets: { 'api-map': {}, 'api-report-write': {}, 'generated-paths': {} },
+    targets: { 'export-migration': {}, 'api-report-write': {}, 'generated-paths': {} },
   }),
   '.github/workflows/ci.yml': lines(
     '      - name: Repository gates (pnpm nx run-many -t generated-paths)',
@@ -90,7 +88,7 @@ const BASE: Files = {
     '      - name: Nx workspace is in sync (pnpm nx sync:check)',
     '        run: pnpm nx sync:check',
   ),
-  'tools/scripts/test/api-map-check.spec.ts': '',
+  'tools/scripts/test/render-export-migration.spec.ts': '',
 };
 
 function put(root: string, relative: string, content: string): void {
@@ -160,17 +158,19 @@ describe('generated-paths', () => {
   });
 
   it('[GP-04] a pattern with no generator is reported with the allowed forms (invalid)', async () => {
-    const text = await findings(attributesOf(`${API_MAP} ${GENERATED} gate=${SPEC_GATE}`));
+    const text = await findings(attributesOf(`${EXPORTS} ${GENERATED} gate=${SPEC_GATE}`));
     expect(text).toContain('.gitattributes:1');
-    expect(text).toContain(API_MAP);
+    expect(text).toContain(EXPORTS);
     expect(text).toContain('generator');
     for (const form of ['nx:', 'script:', 'tool:']) expect(text).toContain(form);
   });
 
   it('[GP-05] a pattern with no gate is reported with the allowed forms (invalid)', async () => {
-    const text = await findings(attributesOf(`${API_MAP} ${GENERATED} generator=nx:api-map`));
+    const text = await findings(
+      attributesOf(`${EXPORTS} ${GENERATED} generator=nx:export-migration`),
+    );
     expect(text).toContain('.gitattributes:1');
-    expect(text).toContain(API_MAP);
+    expect(text).toContain(EXPORTS);
     expect(text).toContain('gate');
     for (const form of ['spec:', 'ci:', 'check:']) expect(text).toContain(form);
   });
@@ -184,9 +184,9 @@ describe('generated-paths', () => {
     ];
     for (const reference of references) {
       const text = await findings(
-        attributesOf(`${API_MAP} ${GENERATED} generator=${reference} gate=${SPEC_GATE}`),
+        attributesOf(`${EXPORTS} ${GENERATED} generator=${reference} gate=${SPEC_GATE}`),
       );
-      expect(text, reference).toContain(API_MAP);
+      expect(text, reference).toContain(EXPORTS);
       expect(text, reference).toContain(reference);
     }
   });
@@ -209,20 +209,20 @@ describe('generated-paths', () => {
     for (const reference of references) {
       const text = await findings({
         ...overrides,
-        ...attributesOf(`${API_MAP} ${GENERATED} generator=nx:api-map gate=${reference}`),
+        ...attributesOf(`${EXPORTS} ${GENERATED} generator=nx:export-migration gate=${reference}`),
       });
-      expect(text, reference).toContain(API_MAP);
+      expect(text, reference).toContain(EXPORTS);
       expect(text, reference).toContain(reference);
     }
     const fromAction = await findings(
-      attributesOf(`${API_MAP} ${GENERATED} generator=nx:api-map gate=ci:sync:check`),
+      attributesOf(`${EXPORTS} ${GENERATED} generator=nx:export-migration gate=ci:sync:check`),
     );
     expect(fromAction).not.toContain('ci:sync:check');
   });
 
   it('[GP-08] a reference with an unknown form lists the known forms (invalid)', async () => {
     const text = await findings(
-      attributesOf(`${API_MAP} ${GENERATED} generator=make:docs gate=${SPEC_GATE}`),
+      attributesOf(`${EXPORTS} ${GENERATED} generator=make:docs gate=${SPEC_GATE}`),
     );
     expect(text).toContain('make:docs');
     for (const form of ['nx:', 'script:', 'tool:']) expect(text).toContain(form);
@@ -230,7 +230,7 @@ describe('generated-paths', () => {
 
   it('[GP-09] a block that is stale, missing or out of order is reported with its entries (invalid)', async () => {
     const stale = await findings({
-      [OXFMT_CONFIG]: oxfmt([API_MAP, LOCK, PRESETS, ...HAND_WRITTEN]),
+      [OXFMT_CONFIG]: oxfmt([EXPORTS, LOCK, PRESETS, ...HAND_WRITTEN]),
     });
     expect(stale).toContain(OXFMT_CONFIG);
     expect(stale).toContain(REPORT);
@@ -239,15 +239,15 @@ describe('generated-paths', () => {
     expect(late).toContain(OXFMT_CONFIG);
     expect(late).toContain('order');
     const swapped = await findings({
-      [OXFMT_CONFIG]: oxfmt([REPORT, API_MAP, LOCK, PRESETS, ...HAND_WRITTEN]),
+      [OXFMT_CONFIG]: oxfmt([REPORT, EXPORTS, LOCK, PRESETS, ...HAND_WRITTEN]),
     });
     expect(swapped).toContain(OXFMT_CONFIG);
     expect(swapped).toContain('order');
   });
 
   it('[GP-10] a hand-written entry that equals a generated pattern is reported as a second list (invalid)', async () => {
-    const text = await findings({ [OXFMT_CONFIG]: oxfmt([...BLOCK, ...HAND_WRITTEN, API_MAP]) });
-    expect(text).toContain(API_MAP);
+    const text = await findings({ [OXFMT_CONFIG]: oxfmt([...BLOCK, ...HAND_WRITTEN, EXPORTS]) });
+    expect(text).toContain(EXPORTS);
     expect(text).toContain(OXFMT_CONFIG);
     expect(text).toContain('second list');
   });
@@ -286,11 +286,11 @@ describe('generated-paths', () => {
     expect(unbacked).toContain('src/generated/**');
     const backed = await findings({
       ...attributesOf(
-        API_MAP_LINE,
+        EXPORTS_LINE,
         REPORT_LINE,
         LOCK_LINE,
         PRESETS_LINE,
-        `src/generated/** ${GENERATED} generator=nx:api-map gate=${SPEC_GATE}`,
+        `src/generated/** ${GENERATED} generator=nx:export-migration gate=${SPEC_GATE}`,
       ),
       [OXFMT_CONFIG]: oxfmt([...BLOCK, 'src/generated/**', ...HAND_WRITTEN]),
       '.jscpd.json': json({ ignore: ['src/generated/**'] }),
@@ -344,8 +344,8 @@ describe('generated-paths', () => {
   it('[GP-16] main exits 0 when clean, 1 with findings and 2 when it cannot read its input', async () => {
     expect(await main([], scene())).toBe(0);
     captured.lines.splice(0);
-    expect(await main([], scene(attributesOf(`${API_MAP} ${GENERATED}`)))).toBe(1);
-    expect(captured.lines.join('\n')).toContain(API_MAP);
+    expect(await main([], scene(attributesOf(`${EXPORTS} ${GENERATED}`)))).toBe(1);
+    expect(captured.lines.join('\n')).toContain(EXPORTS);
     for (const bad of [
       [['--nope'], scene()],
       [[], scene({ '.gitattributes': null })],
@@ -373,7 +373,7 @@ describe('generated-paths', () => {
         devDependencies,
       });
     const overrides = (devDependencies: Readonly<Record<string, string>>): Files => ({
-      ...attributesOf(API_MAP_LINE, REPORT_LINE, LOCK_LINE, PRESETS_LINE, line),
+      ...attributesOf(EXPORTS_LINE, REPORT_LINE, LOCK_LINE, PRESETS_LINE, line),
       [OXFMT_CONFIG]: oxfmt([...BLOCK, project, ...HAND_WRITTEN]),
       'package.json': manifest(devDependencies),
     });
