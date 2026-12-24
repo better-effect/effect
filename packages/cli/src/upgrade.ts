@@ -1,5 +1,5 @@
-import { causeOf } from '@better-effect/core';
-import type { RunContext } from '@better-effect/core';
+import { causeOf, op, panic, run as runOp } from '@better-effect/core';
+import type { Op, RunContext, ValueOf } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
@@ -26,36 +26,47 @@ export type AirlockTransientSemantics = 'preserve' | 'enable';
 
 export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
 
+export type Promised<F extends (...args: never[]) => Op<unknown>> = (
+  ...args: Parameters<F>
+) => Promise<ValueOf<ReturnType<F>>>;
+
 export interface UpgradeStages {
-  readonly preflight: typeof preflight;
-  readonly init: typeof runInit;
-  readonly codemod: typeof runCodemod;
-  readonly compose: typeof compose;
+  readonly preflight: Promised<typeof preflight>;
+  readonly init: Promised<typeof runInit>;
+  readonly codemod: Promised<typeof runCodemod>;
+  readonly compose: Promised<typeof compose>;
   readonly generate: typeof generateModules;
   readonly planDependencies: typeof planDependencies;
-  readonly applyDependencies: typeof applyDependencies;
-  readonly repair: typeof repairLoop;
-  readonly check: typeof check;
-  readonly polish: typeof runPolish;
-  readonly harness: typeof runHarness;
+  readonly applyDependencies: Promised<typeof applyDependencies>;
+  readonly repair: Promised<typeof repairLoop>;
+  readonly check: Promised<typeof check>;
+  readonly polish: Promised<typeof runPolish>;
+  readonly harness: Promised<typeof runHarness>;
   readonly buildReport: typeof buildReport;
-  readonly writeReport: typeof writeReport;
+  readonly writeReport: Promised<typeof writeReport>;
 }
 
+const promised =
+  <Args extends readonly unknown[], Value>(build: (...args: Args) => Op<Value>) =>
+  async (...args: Args): Promise<Value> => {
+    const result = await runOp(build(...args));
+    return result.kind === 'ok' ? result.value : panic(causeOf(result));
+  };
+
 export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
-  preflight,
-  init: runInit,
-  codemod: runCodemod,
-  compose,
+  preflight: Object.freeze(promised(preflight)),
+  init: Object.freeze(promised(runInit)),
+  codemod: Object.freeze(promised(runCodemod)),
+  compose: Object.freeze(promised(compose)),
   generate: generateModules,
   planDependencies,
-  applyDependencies,
-  repair: repairLoop,
-  check,
-  polish: runPolish,
-  harness: runHarness,
+  applyDependencies: Object.freeze(promised(applyDependencies)),
+  repair: Object.freeze(promised(repairLoop)),
+  check: Object.freeze(promised(check)),
+  polish: Object.freeze(promised(runPolish)),
+  harness: Object.freeze(promised(runHarness)),
   buildReport,
-  writeReport,
+  writeReport: Object.freeze(promised(writeReport)),
 });
 
 export interface UpgradePolish {
@@ -110,14 +121,16 @@ export { MAPPINGS_HASH_UNAVAILABLE };
 export { parseUpgradeArgs } from './upgrade/args.ts';
 export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 
-export async function upgrade(
+export const upgrade = (
   options: UpgradeOptions,
   ports: Ports,
   context?: RunContext,
-): Promise<ExitCode> {
-  const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
-  const finished = await attempt(async () => runPipeline(run));
-  const code = finished.kind === 'ok' ? finished.value : await failRun(run, causeOf(finished));
-  if (run.before !== undefined) await removeWorktree(run.cwd, run.before.root, ports);
-  return code;
-}
+): Op<ExitCode> =>
+  op('upgrade')(async (ctx): Promise<ExitCode> => {
+    const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
+    const finished = await attempt(async () => ctx.use(runPipeline(run)));
+    const code =
+      finished.kind === 'ok' ? finished.value : await ctx.use(failRun(run, causeOf(finished)));
+    if (run.before !== undefined) await ctx.use(removeWorktree(run.cwd, run.before.root, ports));
+    return code;
+  });

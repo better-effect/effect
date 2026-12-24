@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { run } from '../../kernel/src/run.ts';
@@ -93,6 +92,23 @@ describe('core/recover', () => {
       expect(result.kind).toBe('failure');
       expect(Object.is(failureIn(result), failure)).toBe(true);
       expect(handler.calls).toHaveLength(0);
+    });
+  }
+
+  const uncallableEntries: readonly (readonly [string, unknown])[] = [
+    ['undefined', undefined],
+    ['a string', 'handled'],
+    ['an object', { handled: true }],
+  ];
+  for (const [label, entry] of uncallableEntries) {
+    it(`[B-Effect-coreconc01-81] [regression] a handler entry that is not a function leaves the failure unchanged (${label})`, async () => {
+      const failure = new FailA({ n: 1 });
+      const source: Op<never, FailA | FailB> = failsWith(failure);
+      const handlers = { FailA: (): number => 1 };
+      Reflect.set(handlers, 'FailA', entry);
+      const outcome = await settledPlain(recover(source, handlers));
+      expect(outcome.kind).toBe('failure');
+      expect(Object.is(failureIn(outcome), failure)).toBe(true);
     });
   }
 
@@ -201,6 +217,20 @@ describe('core/recover', () => {
     controller.abort('stop');
     expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'stop' });
     expect(log.filter((entry) => entry === 'disposed')).toHaveLength(1);
+    expect(handler.calls).toHaveLength(0);
+  });
+
+  it('[B-Effect-coreconc01-59] [regression] an abort between the failure and its handler runs no handler', async () => {
+    const controller = abortController();
+    const handler = spy<[FailA], string>(() => 'handled');
+    const source: Op<never, FailA> = op<{ errors: FailA }>('source')(({ fail }) => {
+      controller.abort('stop');
+      return fail(new FailA({ n: 1 }));
+    });
+    const outcome = await settledPlain(recover(source, { FailA: handler.fn }), {
+      signal: controller.signal,
+    });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'stop' });
     expect(handler.calls).toHaveLength(0);
   });
 

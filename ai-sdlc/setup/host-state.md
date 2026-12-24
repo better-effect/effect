@@ -13,7 +13,7 @@
 - `read-breaker`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && if test -d "$D/breaker/<scope>"; then echo "open $(cat "$D/breaker/<scope>/until" 2>/dev/null)"; else echo closed; fi` It prints `closed`, or `open` and the end of the cooldown. `open` with no time: the end is not written yet.
 - `take-probe`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && mkdir "$D/breaker/<scope>/probe"` Exit 0: this run probes. Any other exit: another run probes.
 - `probe-tracker-rest`: `gh api repos/$R --jq .id`
-- `probe-tracker-graphql`: `gh api graphql -f query='query{repository(owner:"better-effect",name:"effect"){id}}' --jq .data.repository.id`
+- `probe-tracker-graphql`: `gh api graphql -f query='query{repository(owner:"<owner>",name:"<repo>"){id}}' --jq .data.repository.id`
 - `probe-remote`: `git ls-remote origin HEAD`
 - `close-breaker`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && rm -rf "$D/breaker/<scope>"`
 - `reopen-breaker`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && printf '%s\n' "<UTC end of cooldown>" > "$D/breaker/<scope>/until" && rmdir "$D/breaker/<scope>/probe"`
@@ -21,6 +21,5 @@
 - `count-attempt`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && mkdir -p "$D/attempts" && f="$D/attempts/<n>.<action>" && echo $(( $(cat "$f" 2>/dev/null || echo 0) + 1 )) > "$f" && cat "$f"` It prints the count after this attempt. The action is its code without the tags, for example `vcs:push-branch`.
 - `read-attempts`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && cat "$D/attempts/<n>.<action>" 2>/dev/null || echo 0`
 - `clear-attempts`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && rm -f "$D/attempts/<n>.<action>"` It clears the count of one operation of issue <n>.
-- `clear-item-attempts`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && rm -f "$D/attempts/<n>."*` It clears the count of each operation of issue <n>.
 
 </actions>

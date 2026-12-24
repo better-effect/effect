@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
@@ -94,10 +95,6 @@ function read(file: string): string {
   return readFileSync(path.join(WORKSPACE, file), 'utf8');
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 function jsonValue(file: string, ...keys: readonly string[]): unknown {
   let value: unknown = JSON.parse(read(file));
   for (const key of keys) value = isRecord(value) ? value[key] : undefined;
@@ -151,7 +148,7 @@ describe('module-state-report', () => {
     });
   });
 
-  it('[MR-06] [regression] the rule is on report only', () => {
+  it('[MR-06] [regression] the report is not a check script and no root config file names the rule', () => {
     const check = jsonValue('package.json', 'scripts', 'check');
     expect(check).toStrictEqual(expect.any(String));
     expect(check).not.toContain('module-state');

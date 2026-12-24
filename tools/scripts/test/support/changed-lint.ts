@@ -4,8 +4,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { expect } from '@rstest/core';
-import { commitAll, fixtureGit, isolatedGitEnvironment, writeTree } from './isolated-git.ts';
-import type { GitEnvironment } from './isolated-git.ts';
+import {
+  commitAll,
+  fixtureGit,
+  isolatedGitEnvironment,
+  writeTree,
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 
@@ -60,10 +65,7 @@ export const NO_MERGE_BASE =
 export const NOT_ENFORCED =
   'changed-lint: not enforced until packages/kernel is on the base (DL-224)';
 
-export const KERNEL: Readonly<Record<string, string>> = {
-  'packages/kernel/package.json':
-    '{"exports":{".":"./src/index.ts","./internal":"./src/internal/index.ts"}}\n',
-};
+export const KERNEL: Readonly<Record<string, string>> = { 'packages/kernel/package.json': '{}\n' };
 
 export const NO_KERNEL: Readonly<Record<string, string>> = {};
 

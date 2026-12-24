@@ -30,6 +30,7 @@ const MIGRATE_IDS: readonly string[] = Object.freeze([
   'migrate-resources',
   'migrate-logging',
   'migrate-imports',
+  'migrate-option',
   'migrate-pipe',
   'migrate-schema',
 ]);

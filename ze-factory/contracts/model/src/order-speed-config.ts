@@ -1,0 +1,9 @@
+export interface OrderSpeedConfig {
+  readonly nextQuestionCacheMs: number;
+  readonly upfrontScratch: boolean;
+}
+
+export const DEFAULT_ORDER_SPEED: OrderSpeedConfig = Object.freeze({
+  nextQuestionCacheMs: 0,
+  upfrontScratch: true,
+});

@@ -1,0 +1,324 @@
+import path from 'node:path';
+import { op, panic, scope, settle } from '@better-effect/kernel';
+import type { Op, Result } from '@better-effect/kernel';
+import {
+  DEFAULT_GH_BUDGET,
+  KILL_GRACE_MS,
+  failLine,
+  gitExtrasOf,
+  messageOf,
+  serialLock,
+} from '@better-effect/zf-model';
+import type {
+  StateError,
+  CheckFailed,
+  DirectorState,
+  EndReason,
+  ExitCode,
+  Knowledge,
+  StartPlan,
+} from '@better-effect/zf-model';
+import { knowledgeOfPlan } from '@better-effect/zf-process-rules';
+import { controlStep } from './loop-control.ts';
+import { newMemory } from './loop-context.ts';
+import type {
+  DirectorEnd,
+  LoopContext,
+  LoopDeps,
+  LoopMemory,
+  WiringContext,
+} from './loop-context.ts';
+import { refreshCore } from './loop-core.ts';
+import { keepCurrent } from './loop-current.ts';
+import { cleanAtStartOf } from './loop-heal.ts';
+import { launchAhead } from './loop-ahead.ts';
+import { launchHousekeeping } from './loop-housekeeping.ts';
+import { heavyQueueOf } from './loop-heavy.ts';
+import { sameStart, startStateOf } from './loop-start.ts';
+import { countOf, nextTick, spawnerOf } from './loop-run.ts';
+import { coreDownStep, coreIsHeld, faultStep, launchHoldProbes } from './holds.ts';
+import {
+  launchClaim,
+  healthStep,
+  launchJobs,
+  launchTelemetry,
+  launchWork,
+  refreshSummaries,
+} from './loop-work.ts';
+import { launchStartBeat } from './start-beat.ts';
+import { noteGh } from './gh-note.ts';
+import { flushTracker } from '@better-effect/zf-ports';
+import { refreshHeld, shareTracker } from './tracker-share.ts';
+import { ensureSlotsRetrying } from './start-retry.ts';
+import type { Scope } from '@better-effect/kernel';
+import { stateCell } from '@better-effect/zf-state';
+import type { SlotReport } from '@better-effect/zf-sessions';
+
+export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
+
+function endOf(exit: ExitCode, reason: EndReason, lines: readonly string[]): DirectorEnd {
+  return { exit, reason, lines };
+}
+
+function guard<A, E>(make: () => Op<A, E>): Op<Result<A, E>> {
+  return op('loop-guard')(async (task) =>
+    task.use(settle(op<{ errors: E }>('loop-hook')(async (inner) => inner.use(make())))),
+  );
+}
+
+function noteReplaced(plan: StartPlan, deps: LoopDeps, previous: DirectorState | undefined): void {
+  if (previous === undefined || sameStart(plan, previous) !== undefined) return;
+  deps.log.event({
+    event: 'state-replaced',
+    detail: { repository: previous.repository, mainClone: previous.mainClone },
+  });
+}
+
+function begin(
+  plan: StartPlan,
+  deps: LoopDeps,
+  knowledge: Knowledge,
+  memory: LoopMemory,
+): Op<{ readonly context: LoopContext; readonly previous: DirectorState | undefined }, StateError> {
+  return op<{ errors: StateError }>('loop-begin')(async (task) => {
+    const git = deps.git(
+      plan.mainClone,
+      plan.repository,
+      gitExtrasOf(plan.config, plan.defaultBranch),
+    );
+    const previous = await task.use(deps.files.state.read());
+    noteReplaced(plan, deps, previous);
+    memory.previousStart =
+      previous === undefined
+        ? undefined
+        : { startId: previous.startId, startCommentId: previous.sweepLog.startCommentId };
+    const head = await task.use(settle(git.head(plan.mainClone)));
+    const common = await task.use(settle(git.commonDir(plan.mainClone)));
+    memory.cleanAtStart = await task.use(cleanAtStartOf(git, plan.mainClone));
+    const first = startStateOf({
+      plan,
+      previous,
+      now: deps.clock.now(),
+      startSha: head.kind === 'ok' ? head.value : '',
+      failureWindowMs: knowledge.limits.itemFailureWindow,
+      machine: plan.answer.machine,
+      prefix: plan.answer.prefix,
+    });
+    const cell = deps.cell ?? stateCell(deps.files.state, first, { keepOnFailure: true });
+    if (deps.cell === undefined) await task.use(deps.files.state.write(first));
+    else await task.use(cell.update(() => first));
+    const core = deps.core(plan.core);
+    const budget = plan.config.ghBudget ?? DEFAULT_GH_BUDGET;
+    const share = shareTracker(deps.tracker(plan.repository, plan.config.trustedLogins, budget), {
+      now: () => deps.clock.now(),
+      shareMs: budget.shareMs,
+      heldEveryMs: budget.heldEveryMs,
+    });
+    const tracker = share.port;
+    const wiring: WiringContext = {
+      plan,
+      deps,
+      core,
+      tracker,
+      git,
+      cell,
+      knowledge,
+      lock: serialLock(),
+      heavy: heavyQueueOf(plan.config, deps),
+      memory,
+      commonDir: common.kind === 'ok' ? common.value : path.join(plan.mainClone, '.git'),
+    };
+    const context: LoopContext = {
+      deps,
+      plan,
+      core,
+      tracker,
+      share,
+      git,
+      cell,
+      knowledge,
+      steps: deps.steps(wiring),
+    };
+    return { context, previous };
+  });
+}
+
+const NO_SLOT_LINE = 'contribute: no slot is usable yet; the runner tries the starts again';
+
+function usable(reports: readonly SlotReport[]): boolean {
+  return reports.some((report) => report.start === 'ready' || report.start === 'reused');
+}
+
+function announce(
+  context: LoopContext,
+  memory: LoopMemory,
+  previous: DirectorState | undefined,
+  reports: readonly SlotReport[],
+): Op<DirectorEnd | undefined, StateError> {
+  return op<{ errors: StateError }>('loop-announce')(async (task) => {
+    const { steps, deps } = context;
+    const now = deps.clock.now();
+    const teamStop = await task.use(steps.readTeamStop({ now }));
+    const liftHold = steps.mayLiftHold({ hold: context.cell.get().hold, teamStop });
+    const posted = await task.use(
+      guard(() => steps.postStartLine({ reports, previous, liftHold })),
+    );
+    if (posted.kind === 'failure' && posted.error.name === 'StateError') {
+      return task.fail(posted.error);
+    }
+    if (posted.kind !== 'ok') {
+      memory.startLinePending = true;
+      deps.log.event({
+        event: 'start-line-later',
+        detail: { why: failLine(messageOf(posted), '').slice(0, 300) },
+      });
+    }
+    await task.use(refreshHeld(context));
+    const actions = await task.use(steps.recoverAll({ now }));
+    for (const action of actions) {
+      deps.log.event({ slot: action.slot, event: `recover-${action.kind}` });
+    }
+    return undefined;
+  });
+}
+
+function setup(
+  context: LoopContext,
+  memory: LoopMemory,
+  previous: DirectorState | undefined,
+): Op<DirectorEnd | undefined, StateError> {
+  return op<{ errors: StateError }>('loop-setup')(async (task) => {
+    const { deps } = context;
+    const found = await task.use(settle(context.core.instanceID()));
+    memory.coreID = found.kind === 'ok' ? found.value : undefined;
+    await task.use(context.cell.update((state) => ({ ...state, coreId: memory.coreID ?? null })));
+    const ensured = await task.use(ensureSlotsRetrying(context, memory));
+    if (ensured.kind === 'end') return ensured.end;
+    const { report } = ensured;
+    memory.pending = report.pendingChange;
+    memory.retiring = report.retiring;
+    for (const warning of report.warnings) deps.log.warn(warning);
+    if (!usable(report.reports)) {
+      deps.log.warn(NO_SLOT_LINE);
+    }
+    return task.use(announce(context, memory, previous, report.reports));
+  });
+}
+
+function noteGhCalls(context: LoopContext, memory: LoopMemory): void {
+  noteGh(
+    {
+      log: context.deps.log,
+      tick: memory.tick,
+      total: context.deps.ghCalls?.(),
+      tally: context.deps.ghTally,
+      budget: context.tracker.budget?.(),
+    },
+    memory.gh,
+  );
+}
+
+function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined, StateError> {
+  return op<{ errors: StateError }>('loop-tick')(async (task) => {
+    keepCurrent(context, memory);
+    context.share?.newTick();
+    await task.use(refreshHeld(context));
+    await task.use(refreshCore(context, memory));
+    const stopped = await task.use(controlStep(context, memory));
+    if (stopped !== undefined) return stopped;
+    launchWork(context, memory);
+    launchClaim(context, memory);
+    launchAhead(context, memory);
+    launchHoldProbes(context, memory);
+    noteGhCalls(context, memory);
+    launchJobs(context, memory);
+    launchHousekeeping(context, memory);
+    launchTelemetry(context, memory);
+    launchStartBeat(context, memory);
+    const down = coreIsHeld(context) ? undefined : await task.use(healthStep(context, memory));
+    await task.use(coreDownStep(context, down, context.deps.clock.now()));
+    await task.use(refreshSummaries(context, memory));
+    return undefined;
+  });
+}
+
+const FAILURES_BEFORE_REST = 3;
+const REST_TICKS = 4;
+const STEP_LIMIT = 300;
+
+function noteTickFailure(context: LoopContext, step: string, inRow: number): void {
+  context.deps.log.event({
+    event: 'tick-step-failed',
+    detail: { step: step.slice(0, STEP_LIMIT), inRow },
+  });
+}
+
+function ticks(
+  context: LoopContext,
+  memory: LoopMemory,
+  tasks: Scope<never, object>,
+): Op<DirectorEnd, StateError> {
+  return op<{ errors: StateError }>('loop-ticks')(async (task) => {
+    memory.start = spawnerOf(tasks, memory, context);
+    let end: DirectorEnd | undefined;
+    let inRow = 0;
+    while (end === undefined) {
+      memory.tick += 1;
+      const outcome = await task.use(settle(tick(context, memory)));
+      if (outcome.kind === 'ok') {
+        end = outcome.value;
+        inRow = 0;
+      } else {
+        inRow += 1;
+        noteTickFailure(context, messageOf(outcome), inRow);
+      }
+      if (end !== undefined) continue;
+      await task.use(faultStep(context, memory));
+      const naps = inRow >= FAILURES_BEFORE_REST ? REST_TICKS : 1;
+      const seen = countOf(context.deps);
+      for (let nap = 0; nap < naps && countOf(context.deps) === seen; nap += 1) {
+        await task.use(nextTick(tasks, context.deps));
+      }
+    }
+    for (const beat of memory.beats.values()) beat.stop();
+    flushTracker(context.tracker);
+    return end;
+  });
+}
+
+export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, StateError> {
+  return op<{ errors: StateError }>('run-director')(async (task) => {
+    const known = await task.use(settle(knowledgeOfPlan(deps.files, plan)));
+    if (known.kind === 'failure') {
+      const error: CheckFailed = known.error;
+      return endOf(1, 'error', [failLine(error.message, error.fix)]);
+    }
+    if (known.kind !== 'ok') return endOf(4, 'error', [failLine(messageOf(known), '')]);
+    const memory = newMemory();
+    memory.startedAt = deps.clock.now();
+    const started = await task.use(begin(plan, deps, known.value, memory));
+    const early = await task.use(setup(started.context, memory, started.previous));
+    if (early !== undefined) return early;
+    const ended: { end: DirectorEnd | undefined } = { end: undefined };
+    const scoped = await task.use(
+      settle(
+        scope<Result<DirectorEnd, StateError>, never, object>(
+          async (tasks) => {
+            const finished = await task.use(settle(ticks(started.context, memory, tasks)));
+            if (finished.kind === 'ok') ended.end = finished.value;
+            return finished;
+          },
+          { abandonAfter: KILL_GRACE_MS },
+        ),
+      ),
+    );
+    if (scoped.kind !== 'ok') {
+      if (ended.end !== undefined) return ended.end;
+      return panic(scoped.kind === 'aborted' ? scoped.reason : scoped);
+    }
+    const result = scoped.value;
+    if (result.kind === 'ok') return result.value;
+    if (result.kind === 'failure') return task.fail(result.error);
+    return result.kind === 'defect' ? panic(result.defect) : panic(result.reason);
+  });
+}

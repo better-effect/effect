@@ -5,7 +5,6 @@ import { syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import {
   CHECK_TIMEOUT_MS,
-  INDEX_FILE,
   PACKAGE,
   check,
   demoRoot,
@@ -69,19 +68,19 @@ describe('lint:api/mirrors-tag', () => {
               '  readonly baseUrl: string;',
               '}',
             ),
-            '../../tools/scripts/lint-api-casing-allow.json': JSON.stringify([
-              {
-                file: INDEX_FILE,
-                name: 'OwnHttp',
-                reason: 'fixture reason',
-                expires: '9999-12-31',
-              },
-            ]),
           },
         },
       });
       const findings = check(root, casing);
       expect(findings.map(bindingOf)).toStrictEqual([
+        {
+          rule: 'casing',
+          name: 'OwnHttp',
+          line: 5,
+          packageName: PACKAGE,
+          subpath: '.',
+          exportName: 'OwnHttp',
+        },
         {
           rule: 'casing',
           name: 'OwnHttp.baseUrl',
@@ -92,47 +91,8 @@ describe('lint:api/mirrors-tag', () => {
         },
       ]);
       expect(findings.map(({ message }) => message)).toStrictEqual([
+        'breaks platform casing: write OwnHTTP (initialisms in capitals, except at the start of a camelCase name; PC-063)',
         'breaks platform casing: write baseURL (initialisms in capitals, except at the start of a camelCase name; PC-063)',
-      ]);
-    },
-    CHECK_TIMEOUT_MS,
-  );
-
-  it(
-    '[MT-19] an allow-list finding belongs to no export and is never exempt (exceptional)',
-    () => {
-      const root = createFixtureRoot({
-        demo: {
-          files: {
-            'src/index.ts': lines(
-              '/** @mirrors node:http */',
-              'export interface HostHttp {',
-              '  readonly baseUrl: string;',
-              '}',
-            ),
-            '../../tools/scripts/lint-api-casing-allow.json': JSON.stringify([
-              {
-                file: INDEX_FILE,
-                name: 'Gone',
-                reason: 'fixture reason',
-                expires: '9999-12-31',
-              },
-            ]),
-          },
-        },
-      });
-      expect(check(root, casing)).toStrictEqual([
-        {
-          rule: 'casing',
-          packageName: '',
-          subpath: '',
-          exportName: '',
-          file: 'tools/scripts/lint-api-casing-allow.json',
-          line: 1,
-          name: 'Gone',
-          message:
-            'no public name in packages/demo/src/index.ts needs this exception: remove it (DL-152)',
-        },
       ]);
     },
     CHECK_TIMEOUT_MS,

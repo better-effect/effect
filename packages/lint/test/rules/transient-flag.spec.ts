@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
@@ -13,23 +11,6 @@ const at = (line: number, column: number, name: string) =>
   reportAt('transientUndeclared', line, column, { name });
 const lock = (name: string, classify: string): string =>
   `export const ${name} = airlock({ classify: ${classify} });`;
-
-const REPO_ROOT = new URL('../../../../', import.meta.url);
-const REAL_LOCK_FILES: readonly (readonly [path: string, flags: number])[] = [
-  ['packages/cli/src/airlocks/node.ts', 2],
-  ['tools/scripts/airlocks/git.ts', 1],
-];
-const realFiles: ValidCase[] = REAL_LOCK_FILES.map(([path]) => ({
-  name: `[TF-20] [regression] the real airlocks of ${path} declare their transient flags`,
-  code: readFileSync(new URL(path, REPO_ROOT), 'utf8'),
-}));
-
-it('[TF-20] [regression] each real airlock file holds readonly transient = false once per declared class', () => {
-  for (const [path, flags] of REAL_LOCK_FILES) {
-    const text = readFileSync(new URL(path, REPO_ROOT), 'utf8');
-    expect(text.match(/readonly transient = false/g)).toHaveLength(flags);
-  }
-});
 
 const valid: ValidCase[] = [
   {
@@ -423,6 +404,6 @@ const invalid: InvalidCase[] = [
 runRuleCases(
   'transient-flag',
   transientFlagRule,
-  { valid: [...valid, ...realFiles], invalid },
+  { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );

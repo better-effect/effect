@@ -1,8 +1,10 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue.ts';
+import { STRICT_BOOLEAN_OPTIONS } from './catalogue/strict-boolean.ts';
 import { NAMING_OPTIONS } from './catalogue/rows/naming.ts';
 import type { YagniRule } from './kit/create-rule.ts';
+import { hostSafe } from './kit/host-safe.ts';
 import type { Severity } from './types.ts';
 import { rules } from './rules/index.ts';
 
@@ -245,26 +247,16 @@ export const borrowed: Borrowed = Object.freeze({
       options: Object.freeze([]),
       note: 'A narrowing `as` can drop failures from the error type: check the value with a type guard, or read it with `decode(schema)(input)`. Only the strictest tier reports it.',
     }),
+    Object.freeze({
+      id: '@typescript-eslint/strict-boolean-expressions',
+      level: 'error',
+      options: Object.freeze([STRICT_BOOLEAN_OPTIONS]),
+      note: "A condition must be a boolean, so compare the value explicitly: write `if (items.length > 0)` in place of `if (items.length)` and `if (name !== '')` in place of `if (name)`. A nullable object may stand alone in a condition.",
+    }),
   ]),
 });
 
 const base = Object.freeze(eslintCompatPlugin({ meta: { name: PLUGIN_PREFIX }, rules }));
-
-function inheritsFrom<T extends object>(value: unknown, parent: T): value is T {
-  return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === parent;
-}
-
-function hostSafe(rule: YagniRule): YagniRule {
-  const { create } = rule;
-  if (create === undefined) return rule;
-  return {
-    ...rule,
-    create: (context) => {
-      const child: unknown = Object.create(context);
-      return create(inheritsFrom(child, context) ? child : context);
-    },
-  };
-}
 
 const hostRules: Readonly<Record<string, YagniRule>> = Object.freeze(
   Object.fromEntries(Object.entries(base.rules).map(([name, rule]) => [name, hostSafe(rule)])),

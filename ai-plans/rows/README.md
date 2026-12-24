@@ -1,9 +1,9 @@
 # Behaviour rows per package
 
-One `<package>.jsonl` per package, one line per row: `{"id":"B-…","kind":"spec|open|na"}`. The `behaviour-coverage` gate (`packages/tools/behaviour-coverage/src/behaviour-coverage.ts`) reads only these two fields: it counts the rows in scope for the package and reports which `spec` rows have no test named `[B-<id>]`; for packages listed in `tools/scripts/coverage-enforced.json` an uncovered row fails the gate.
+One `<package>.jsonl` per package, one line per row: `{"id":"B-…","kind":"spec|open|na"}`. The `behaviour-coverage` gate (`packages/tools/behaviour-coverage/src/behaviour-coverage.ts`) reads only these two fields: it counts the rows in scope for the package and reports which `spec` rows have no test titled `[B-<id>]`. Such a row is a warning for the repository. It fails the gate when a file under `src` or `test` of the package (`packages/<package>/`) or the rows file of the package (`ai-plans/rows/<package>.jsonl`) is changed against the merge base. The tool cannot tie a row to one file, so the unit that it checks is the package.
 
 The text of a row (target, upstream reference, statement) lives once, in `docs/specs/behaviour-ledger-all.jsonl`, keyed by the same id. Do not copy it here.
 
-To bring a package in scope, add its rows to `<package>.jsonl`. A `spec` row that is deliberately left without a test goes into the allow-list `docs/specs/out-of-scope.json`, not here.
+To bring a package in scope, add its rows to `<package>.jsonl`.
 
-A pull request may not raise the number of pending `spec` rows of a package. The gate runs with `--base origin/main` and compares the branch with its merge base: a row is pending when no test **title** holds its `[B-<id>]` and the allow-list does not name it. A mention in a comment or a header does not count, and neither does a title under `skip`, `todo`, `skipIf`, `runIf` or `fails`. When the gate fails, add a test titled with each id it names, or have the row allow-listed by a decision. A rows file that the base has may not be removed or renamed.
+The gate runs with `--base origin/main`. A row is uncovered when no test **title** holds its `[B-<id>]`. A mention in a comment or a header does not count, and neither does a title under `skip`, `todo`, `skipIf`, `runIf` or `fails`. When the gate fails, add a test titled with each id it names. There is no allow list for a row and no list of enforced packages.

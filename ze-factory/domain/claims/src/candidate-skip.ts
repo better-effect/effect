@@ -1,0 +1,62 @@
+import type { Pick } from '@better-effect/tools-pick';
+import { skipOf } from '@better-effect/zf-model';
+import type { Skip, SkipCode, SlotRecord } from '@better-effect/zf-model';
+import type { Deferral } from './candidate-check.ts';
+import type { HoldCheck } from './candidate-order.ts';
+import type { CandidatePorts } from './candidate-ports.ts';
+import { countSkip } from './slot-pass.ts';
+
+export function unknownState(): Skip {
+  return skipOf('unknown', 'unknown state');
+}
+
+export const DEFER_CODE: Readonly<Record<Deferral['why'], SkipCode>> = Object.freeze({
+  handoff: 'cooldown',
+  'young-issue': 'cooldown',
+  'released-ref': 'claim-ref',
+  'orphan-ref': 'claim-ref',
+});
+export const TAKE_OVER_CODE: Readonly<Record<'other-took' | 'unknown', SkipCode>> = Object.freeze({
+  'other-took': 'live-claim',
+  unknown: 'unknown',
+});
+export const CLEAR_REF_CODE: Readonly<Record<'newer-claim' | 'unknown', SkipCode>> = Object.freeze({
+  'newer-claim': 'live-claim',
+  unknown: 'unknown',
+});
+
+export function noteOnce(ports: CandidatePorts, key: string, say: () => void): void {
+  if (ports.memory.said.has(key)) return;
+  ports.memory.said.add(key);
+  say();
+}
+
+export function skipped(
+  ports: CandidatePorts,
+  slot: SlotRecord,
+  line: Pick,
+  skip: Skip,
+): { readonly kind: 'next' } {
+  ports.log.event({
+    slot: slot.slot,
+    event: 'line-skipped',
+    detail: { issue: line.number, why: skip.why, code: skip.code },
+  });
+  countSkip(ports.memory, slot.slot, skip.code);
+  return { kind: 'next' };
+}
+
+export function heldEvent(
+  ports: CandidatePorts,
+  slot: SlotRecord,
+  line: Pick,
+  hold: HoldCheck,
+): void {
+  if (hold.kind === 'held-invalid') {
+    ports.log.event({
+      slot: slot.slot,
+      event: 'limit-invalid',
+      detail: { key: hold.guard, issue: line.number },
+    });
+  }
+}

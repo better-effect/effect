@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { formatSums, main, validatePacked } from '../pack-offline.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 const PROJECT_JSON = path.resolve(import.meta.dirname, '../../project.json');
 const PACK_COMMANDS = [

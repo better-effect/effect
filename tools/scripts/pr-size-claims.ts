@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { execPath } from 'node:process';
-import { gitBytesSync, SHORT_SHA_LENGTH } from './airlocks/git.ts';
+import { gitBytesSync, SHORT_SHA_LENGTH } from '@better-effect/tools-io/git';
 
 export const GENERATED_ATTRIBUTE = 'linguist-generated';
 export const SPEC_SUFFIX = '.spec.ts';

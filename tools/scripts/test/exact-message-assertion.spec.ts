@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { assert, describe, expect, it } from '@rstest/core';
-import plugin from '../../lint-local/plugin.ts';
+import plugin from '../../lint-local/local.plugin.ts';
 import { lintRule, reportsOfRule } from './support/local-rule-lint.ts';
 import type { Report } from './support/local-rule-lint.ts';
 

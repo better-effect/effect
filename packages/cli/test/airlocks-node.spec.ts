@@ -16,16 +16,13 @@ import {
   existsOp,
   linkOp,
   listOp,
-  nodeExec,
-  nodeFs,
-  nodeGit,
-  nodeIo,
   readTextOp,
   realpathOp,
   removeOp,
   renameOp,
   writeTextOp,
 } from '../src/airlocks/node.ts';
+import { nodeExec, nodeFs, nodeGit, nodeIo } from '../src/node-host.ts';
 import { nodeFs as publicNodeFs } from '../src/index.ts';
 
 const MISSING_COMMAND = 'be-no-such-command';

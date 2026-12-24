@@ -8,6 +8,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -34,9 +35,9 @@ async function migrate(
   const dir = await makeProject({ 'src/jump.ts': source(argument) });
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/jump.ts'], plugin };
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/jump.ts');
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   return { first, second: await readFileText(dir, 'src/jump.ts') };
 }
 

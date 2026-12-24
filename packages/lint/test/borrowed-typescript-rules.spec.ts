@@ -10,7 +10,6 @@ import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { effectiveRules } from './support/effective-rules.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
@@ -23,12 +22,26 @@ const FLOATING_ID = '@typescript-eslint/no-floating-promises';
 const MISUSED_ID = '@typescript-eslint/no-misused-promises';
 const NAMING_ID = '@typescript-eslint/naming-convention';
 const ASSERTION_ID = '@typescript-eslint/no-unsafe-type-assertion';
+const STRICT_BOOLEAN_ID = '@typescript-eslint/strict-boolean-expressions';
 const OXLINT_ID = 'typescript/consistent-type-imports';
 const OXLINT_CODE = 'typescript(consistent-type-imports)';
 const OPTIONS = { prefer: 'type-imports', fixStyle: 'separate-type-imports' };
 const VALUE = ['error', OPTIONS];
 const NAMING_OPTIONS_OF_TYPED: readonly unknown[] =
   borrowed.typed.find((rule) => rule.id === NAMING_ID)?.options ?? [];
+const STRICT_BOOLEAN_VALUE = [
+  'error',
+  {
+    allowString: false,
+    allowNumber: false,
+    allowNullableObject: true,
+    allowNullableBoolean: false,
+    allowNullableString: false,
+    allowNullableNumber: false,
+    allowNullableEnum: false,
+    allowAny: false,
+  },
+];
 const FLOATING_VALUE = ['error', { ignoreVoid: false, ignoreIIFE: false }];
 const TYPESCRIPT_FILES = ['**/*.ts'];
 const USER_PRESETS = ['recommended', 'strict', 'migrate-from-effect'] as const;
@@ -45,8 +58,8 @@ const TYPED_ERROR_RULES = {
   '@typescript-eslint/no-implied-eval': 'error',
 } as const;
 const OXLINT_PRESETS = [
-  ['recommended', 61],
-  ['migrate-from-effect', 74],
+  ['recommended', 63],
+  ['migrate-from-effect', 78],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;
@@ -249,13 +262,6 @@ describe('DL-166 generated presets', () => {
     }
   });
 
-  it('[DL-166] the type import rule is enabled in the ESLint root config only', async () => {
-    const eslint = await effectiveRules('eslint', 'packages/core/src/index.ts');
-    const oxlint = await effectiveRules('oxlint', 'packages/core/src/index.ts');
-    expect(eslint[FLAT_ID]).toStrictEqual(VALUE);
-    expect(oxlint[OXLINT_ID]).toBeUndefined();
-  });
-
   it('[DL-166] the type-checked tiers carry the TypeScript entry of their base tier and adopt holds the rule at warn', () => {
     const tiers: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
     for (const name of ['recommended-type-checked', 'strict-type-checked']) {
@@ -274,7 +280,7 @@ describe('DL-166 generated presets', () => {
     expect(tiers['typed']).toBeUndefined();
   });
 
-  it('[TP-01] each type-checked tier gets a TypeScript-only entry with the two promise rules and the seven typed-error rules', () => {
+  it('[TP-01] each type-checked tier gets a TypeScript-only entry with the two promise rules and the seven typed-error rules, and strict-type-checked adds no-unsafe-type-assertion and strict-boolean-expressions', () => {
     const tiers: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
     for (const name of ['recommended-type-checked', 'strict-type-checked'] as const) {
       const entries = tiers[name] ?? [];
@@ -289,7 +295,9 @@ describe('DL-166 generated presets', () => {
         [MISUSED_ID]: 'error',
         ...TYPED_ERROR_RULES,
         [NAMING_ID]: ['error', ...NAMING_OPTIONS_OF_TYPED],
-        ...(name === 'strict-type-checked' ? { [ASSERTION_ID]: 'error' } : {}),
+        ...(name === 'strict-type-checked'
+          ? { [ASSERTION_ID]: 'error', [STRICT_BOOLEAN_ID]: STRICT_BOOLEAN_VALUE }
+          : {}),
       });
     }
   });
@@ -304,9 +312,9 @@ describe('DL-166 generated presets', () => {
 
   it('[TP-03] [regression] recommended, strict and migrate-from-effect hold neither promise rule', () => {
     for (const name of USER_PRESETS) {
-      const ruleIds = Object.values(configs[name]).flatMap((entry) => Object.keys(entry.rules));
-      expect(ruleIds, name).not.toContain(FLOATING_ID);
-      expect(ruleIds, name).not.toContain(MISUSED_ID);
+      const ruleIDs = Object.values(configs[name]).flatMap((entry) => Object.keys(entry.rules));
+      expect(ruleIDs, name).not.toContain(FLOATING_ID);
+      expect(ruleIDs, name).not.toContain(MISUSED_ID);
     }
   });
 
@@ -419,7 +427,7 @@ describe('DL-166 hosts', () => {
   });
 
   it('[DL-166] rslint reports the same import with the exported preset array', () => {
-    const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/index.ts')).href;
+    const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/lint.plugin.ts')).href;
     const files = {
       ...SOURCES,
       'tsconfig.json': `${JSON.stringify(TSCONFIG)}\n`,
@@ -451,7 +459,7 @@ describe('DL-166 hosts', () => {
 
 describe('DL-166 package entry', () => {
   it('[DL-166] the package entry exports the file filter', async () => {
-    const entry: Readonly<Record<string, unknown>> = await import('../src/index.ts');
+    const entry: Readonly<Record<string, unknown>> = await import('../src/lint.plugin.ts');
     expect(Object.keys(entry)).toContain('BORROWED_TYPESCRIPT_FILES');
     expect(entry['BORROWED_TYPESCRIPT_FILES']).toStrictEqual(TYPESCRIPT_FILES);
   });

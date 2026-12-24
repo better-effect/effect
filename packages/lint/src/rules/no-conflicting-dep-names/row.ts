@@ -12,7 +12,6 @@ export const row: CatalogueRow = Object.freeze(
     engine: 'L3',
     presets: [],
     host: [],
-    internal: [],
     messages: {
       conflictingDepName: {
         what: 'The dep `{{name}}` is declared with different types in one package: {{places}}, so one `wire` map cannot serve all of them and a reader cannot trust the name',

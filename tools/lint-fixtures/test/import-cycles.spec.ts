@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
-import { parseJson } from '../../scripts/airlocks/script-io.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
 import { runLintHost } from '../../scripts/lint-host-run.ts';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');

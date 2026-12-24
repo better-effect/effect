@@ -90,6 +90,7 @@ const reported = (
 });
 
 const valid: readonly ValidCase[] = [
+  allowed('AA-13', 'packages/core/src/memo.ts', callFrom('./airlock.js')),
   allowed('AA-02', 'src/airlocks/store.ts', source),
   allowed('AA-02', projects.at('nx', 'src/airlocks/http/fetch.ts'), source),
   allowed(
@@ -184,6 +185,19 @@ const valid: readonly ValidCase[] = [
   allowed('AA-19', 'packages/cache/src/memo.ts', syncCallFrom('./airlock-sync.ts')),
 ];
 
+const REPO_MODULES: unknown[] = [
+  {
+    airlockModules: [
+      'packages/core/src/airlock',
+      'packages/kernel/src/airlock',
+      'packages/kernel/src/airlock-sync',
+      'packages/core/src/index',
+    ],
+  },
+];
+
+const withModules = (entry: InvalidCase): InvalidCase => ({ ...entry, options: REPO_MODULES });
+
 const invalid: readonly InvalidCase[] = [
   reported('AA-01', FILE, source, [reportAt(MESSAGE_ID, 2, 26, { borders: 'src/airlocks' })]),
   {
@@ -238,15 +252,27 @@ const invalid: readonly InvalidCase[] = [
     ]),
     options: GATEWAY_OPTIONS,
   },
-  reported('AA-13', 'packages/core/test/memo.spec.ts', callFrom('../src/airlock.ts'), [hit(2, 26)]),
-  reported('AA-13', 'packages/core/test/memo.spec.ts', callFrom('../src/index.ts'), [hit(2, 26)]),
-  reported('AA-13', 'packages/core/test/memo.spec.ts', callFrom('../src'), [hit(2, 26)]),
-  reported('AA-13', 'packages/core/src/memo.ts', callFrom('./airlock.js'), [hit(2, 26)]),
-  reported(
-    'AA-13',
-    'packages/core/test/memo.spec.ts',
-    lines("import * as be from '../src/index.ts';", 'export const y = be.airlock({});'),
-    [hit(2, 18)],
+  withModules(
+    reported('AA-13', 'packages/core/test/memo.spec.ts', callFrom('../src/airlock.ts'), [
+      hit(2, 26),
+    ]),
+  ),
+  withModules(
+    reported('AA-13', 'packages/core/test/memo.spec.ts', callFrom('../src/index.ts'), [hit(2, 26)]),
+  ),
+  withModules(
+    reported('AA-13', 'packages/core/test/memo.spec.ts', callFrom('../src'), [hit(2, 26)]),
+  ),
+  withModules(
+    reported('AA-13', 'packages/core/src/memo.ts', callFrom('./airlock.js'), [hit(2, 26)]),
+  ),
+  withModules(
+    reported(
+      'AA-13',
+      'packages/core/test/memo.spec.ts',
+      lines("import * as be from '../src/index.ts';", 'export const y = be.airlock({});'),
+      [hit(2, 18)],
+    ),
   ),
   reported('AA-14', FILE, lines(CORE, 'const lock = airlock;', 'export const y = lock({});'), [
     hit(3, 18),
@@ -299,12 +325,16 @@ const invalid: readonly InvalidCase[] = [
     lines(NAMESPACE, 'export const y = be.airlockSync(() => 1, () => undefined);'),
     [hit(2, 18)],
   ),
-  reported('AA-21', 'packages/kernel/test/memo.spec.ts', syncCallFrom('../src/airlock-sync.ts'), [
-    hit(2, 23),
-  ]),
-  reported('AA-21', 'packages/core/test/memo.spec.ts', syncCallFrom('../src/index.ts'), [
-    hit(2, 23),
-  ]),
+  withModules(
+    reported('AA-21', 'packages/kernel/test/memo.spec.ts', syncCallFrom('../src/airlock-sync.ts'), [
+      hit(2, 23),
+    ]),
+  ),
+  withModules(
+    reported('AA-21', 'packages/core/test/memo.spec.ts', syncCallFrom('../src/index.ts'), [
+      hit(2, 23),
+    ]),
+  ),
   reported(
     'AA-22',
     FILE,

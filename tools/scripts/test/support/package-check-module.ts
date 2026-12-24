@@ -2,9 +2,15 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import type { PackageCheckResult, PackageFinding } from '../../package-check.ts';
+import type {
+  PackageCheckResult,
+  PackageFinding,
+} from '../../../../packages/tools/package-check/src/index.ts';
 
-const SCRIPT_PATH = path.resolve(import.meta.dirname, '../../package-check.ts');
+const SCRIPT_PATH = path.resolve(
+  import.meta.dirname,
+  '../../../../packages/tools/package-check/src/index.ts',
+);
 
 export interface PackageCheckFailure {
   readonly name: string;

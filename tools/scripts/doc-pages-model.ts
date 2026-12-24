@@ -1,3 +1,5 @@
+import { errorCode } from '@better-effect/kernel/guards';
+
 export const DOCS_FOLDER = 'docs';
 export const PAGE_SUFFIX = '.md';
 export const EXAMPLES_HEADING = '## Examples';
@@ -65,4 +67,21 @@ export interface PageSet {
 export interface PageProblem {
   readonly message: string;
   readonly failing: boolean;
+}
+
+const SYSTEM_CALL_FIELD = 'syscall';
+
+export function failing(message: string): PageProblem {
+  return { message, failing: true };
+}
+
+export function readFailure(
+  folder: string,
+  file: string,
+): (thrown: unknown) => PageProblem | undefined {
+  return (thrown) => {
+    const code =
+      thrown instanceof Error && SYSTEM_CALL_FIELD in thrown ? errorCode(thrown) : undefined;
+    return code === undefined ? undefined : failing(`${folder}: cannot read ${file} (${code})`);
+  };
 }

@@ -1,4 +1,4 @@
-import type { PackageFinding } from '../../package-check.ts';
+import type { PackageFinding } from '../../../../packages/tools/package-check/src/index.ts';
 
 type Entries = Readonly<Record<string, unknown>>;
 

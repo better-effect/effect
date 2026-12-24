@@ -16,6 +16,7 @@ import {
 } from './support/upgrade-format.ts';
 import type { StageChoices } from './support/upgrade-format.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const CHOICES: StageChoices = {
   codemodChanged: ['src/index.ts'],
@@ -69,12 +70,14 @@ function storedStages(w: FakeWorld): readonly unknown[] {
 describe('upgrade failure record', () => {
   it('[UF-997-1] [regression] files the codemod cannot write end the run after the codemod stage', async () => {
     const w = formatterWorld([], []);
-    const code = await upgrade(
-      {
-        ...FAKE_BASE,
-        stages: stagesWith({ codemod: async () => Promise.resolve(codemodWithError()) }),
-      },
-      w.ports,
+    const code = await valueOfOp(
+      upgrade(
+        {
+          ...FAKE_BASE,
+          stages: stagesWith({ codemod: async () => Promise.resolve(codemodWithError()) }),
+        },
+        w.ports,
+      ),
     );
     const written = record(w);
     expect(code).toBe(ExitCode.INTERNAL);
@@ -89,9 +92,11 @@ describe('upgrade failure record', () => {
 
   it('[UF-997-2] [regression] a failed install ends the run after the deps stage', async () => {
     const w = formatterWorld([], []);
-    const code = await upgrade(
-      { ...FAKE_BASE, stages: stagesWith({}, { ...CHOICES, install: INSTALL_FAILED }) },
-      w.ports,
+    const code = await valueOfOp(
+      upgrade(
+        { ...FAKE_BASE, stages: stagesWith({}, { ...CHOICES, install: INSTALL_FAILED }) },
+        w.ports,
+      ),
     );
     const written = record(w);
     expect(code).toBe(ExitCode.INTERNAL);
@@ -109,7 +114,7 @@ describe('upgrade failure record', () => {
       repair: async () => Promise.resolve(repairWithTypeError()),
       check: async () => Promise.reject(new Error('boom in check')),
     });
-    const code = await upgrade({ ...FAKE_BASE, stages }, w.ports);
+    const code = await valueOfOp(upgrade({ ...FAKE_BASE, stages }, w.ports));
     expect(code).toBe(ExitCode.INTERNAL);
     expect(storedStages(w)).toStrictEqual([...THROUGH_DEPS, 'repair', 'check']);
   });
@@ -117,7 +122,7 @@ describe('upgrade failure record', () => {
   it('[UF-997-4] [regression] a stage that throws removes the before worktree once', async () => {
     const w = formatterWorld([], []);
     const stages = stagesWith({ repair: async () => Promise.reject(new Error('boom in repair')) });
-    const code = await upgrade({ ...FAKE_BASE, bench: true, stages }, w.ports);
+    const code = await valueOfOp(upgrade({ ...FAKE_BASE, bench: true, stages }, w.ports));
     const removals = w.execCalls.filter(
       (call) => call.args.includes('worktree') && call.args.includes('remove'),
     );
@@ -137,7 +142,7 @@ describe('upgrade failure record', () => {
       },
     };
     const stages = stagesWith({ repair: async () => Promise.reject(new Error('boom in repair')) });
-    const code = await upgrade({ ...FAKE_BASE, stages }, ports);
+    const code = await valueOfOp(upgrade({ ...FAKE_BASE, stages }, ports));
     expect(code).toBe(ExitCode.INTERNAL);
     expect(w.files.has(RECORD)).toBe(false);
   });
@@ -148,7 +153,7 @@ describe('upgrade failure record', () => {
     const stages = stagesWith({
       preflight: async () => Promise.reject(new Error('boom in preflight')),
     });
-    const code = await upgrade({ ...withoutVersion, stages }, w.ports);
+    const code = await valueOfOp(upgrade({ ...withoutVersion, stages }, w.ports));
     const written = record(w);
     expect(nodeVersion).toBeDefined();
     expect(code).toBe(ExitCode.INTERNAL);

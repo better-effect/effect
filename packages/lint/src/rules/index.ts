@@ -5,6 +5,7 @@ import { transientFlagRule } from './transient-flag.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
+import { fallibleReturnsResultRule } from './fallible-returns-result.ts';
 import { forwardSignalRule } from './forward-signal.ts';
 import { kernelBoundaryRule } from './kernel-boundary.ts';
 import { checkSignalInLoopsRule } from './check-signal-in-loops.ts';
@@ -16,6 +17,7 @@ import { migrateErrorHandlingRule } from './migrate-error-handling.ts';
 import { migrateGenRule } from './migrate-gen.ts';
 import { migrateImportsRule } from './migrate-imports.ts';
 import { migrateLoggingRule } from './migrate-logging.ts';
+import { migrateOptionRule } from './migrate-option.ts';
 import { migratePipeRule } from './migrate-pipe.ts';
 import { migratePromiseInteropRule } from './migrate-promise-interop.ts';
 import { migrateResourcesRule } from './migrate-resources.ts';
@@ -43,10 +45,12 @@ import { noForeignFailRule } from './no-foreign-fail.ts';
 import { noFloatingSpawnRule } from './no-floating-spawn.ts';
 import { noGeneratorOpsRule } from './no-generator-ops.ts';
 import { noGenericErrorRule } from './no-generic-error.ts';
+import { noHandRolledCacheRule } from './no-hand-rolled-cache.ts';
 import { noHandleInOpBodyRule } from './no-handle-in-op-body.ts';
 import { noIgnoredOutcomeRule } from './no-ignored-outcome.ts';
 import { noInstanceofFailureRule } from './no-instanceof-failure.ts';
 import { noInstantNetworkRetryRule } from './no-instant-network-retry.ts';
+import { noIoOutsideOpRule } from './no-io-outside-op.ts';
 import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
 import { noMagicOptionValuesRule } from './no-magic-option-values.ts';
@@ -62,6 +66,7 @@ import { noPromiseAllInOpRule } from './no-promise-all-in-op.ts';
 import { noRawLibraryCallRule } from './no-raw-library-call.ts';
 import { noRawThrowRule } from './no-raw-throw.ts';
 import { noRenamedApiRule } from './no-renamed-api.ts';
+import { noRepoPathsRule } from './no-repo-paths.ts';
 import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noRetryIfRule } from './no-retry-if.ts';
 import { noRuntimeSniffingRule } from './no-runtime-sniffing.ts';
@@ -87,6 +92,7 @@ import { noUntypedFailureRule } from './no-untyped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
 import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
+import { noWireDepsRule } from './no-wire-deps.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
 import { boundHardDeadlinesRule } from './bound-hard-deadlines.ts';
 import { noUndisposedHandleRule } from './no-undisposed-handle.ts';
@@ -100,6 +106,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'core-mcwa-only': coreMcwaOnlyRule,
   'explicit-return-type': explicitReturnTypeRule,
   'explicit-scope-exit': explicitScopeExitRule,
+  'fallible-returns-result': fallibleReturnsResultRule,
   'forward-signal': forwardSignalRule,
   'kernel-boundary': kernelBoundaryRule,
   'check-signal-in-loops': checkSignalInLoopsRule,
@@ -111,6 +118,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'migrate-gen': migrateGenRule,
   'migrate-imports': migrateImportsRule,
   'migrate-logging': migrateLoggingRule,
+  'migrate-option': migrateOptionRule,
   'migrate-pipe': migratePipeRule,
   'migrate-promise-interop': migratePromiseInteropRule,
   'migrate-resources': migrateResourcesRule,
@@ -138,10 +146,12 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-floating-spawn': noFloatingSpawnRule,
   'no-generator-ops': noGeneratorOpsRule,
   'no-generic-error': noGenericErrorRule,
+  'no-hand-rolled-cache': noHandRolledCacheRule,
   'no-handle-in-op-body': noHandleInOpBodyRule,
   'no-ignored-outcome': noIgnoredOutcomeRule,
   'no-instanceof-failure': noInstanceofFailureRule,
   'no-instant-network-retry': noInstantNetworkRetryRule,
+  'no-io-outside-op': noIoOutsideOpRule,
   'no-leaked-secret': noLeakedSecretRule,
   'no-leaky-failure-body': noLeakyFailureBodyRule,
   'no-magic-option-values': noMagicOptionValuesRule,
@@ -157,6 +167,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-raw-library-call': noRawLibraryCallRule,
   'no-raw-throw': noRawThrowRule,
   'no-renamed-api': noRenamedApiRule,
+  'no-repo-paths': noRepoPathsRule,
   'no-result-in-factory': noResultInFactoryRule,
   'no-retry-if': noRetryIfRule,
   'no-runtime-sniffing': noRuntimeSniffingRule,
@@ -182,6 +193,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unused-deps': noUnusedDepsRule,
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
   'no-weakmap-side-table': noWeakmapSideTableRule,
+  'no-wire-deps': noWireDepsRule,
   'race-semantics': raceSemanticsRule,
   'bound-hard-deadlines': boundHardDeadlinesRule,
   'no-undisposed-handle': noUndisposedHandleRule,

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import ts from 'typescript';
 import tseslint from 'typescript-eslint';
-import plugin from '../src/index.ts';
+import plugin from '../src/lint.plugin.ts';
 import { rules } from '../src/rules/index.ts';
 import { rulesOf } from './harness.ts';
 import { isExportDeclaration } from './support/airlocks/source-file.ts';
@@ -48,6 +48,11 @@ const FIXTURES: readonly Fixture[] = [
     rule: 'migrate-logging',
     mark: GUARD,
     code: lines(EFFECT, "const note = Effect.log('hello');"),
+  },
+  {
+    rule: 'migrate-option',
+    mark: '',
+    code: lines("import { Option } from 'effect';", 'declare const a: Option.Option<string>;'),
   },
   { rule: 'migrate-pipe', mark: GUARD, code: lines(EFFECT, 'x.pipe(Effect.map(f));') },
   {

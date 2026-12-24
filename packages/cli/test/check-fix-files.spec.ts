@@ -2,7 +2,7 @@ import { relative } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCheckCommand } from '../src/check.ts';
 import type { CheckAgentHooks } from '../src/check/fix-agent.ts';
-import { nodeFs } from '../src/airlocks/node.ts';
+import { nodeFs } from '../src/node-host.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
   PIPELINE_TEST_TIMEOUT_MS,
@@ -12,6 +12,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PACKAGE = JSON.stringify({
   name: 'fixture',
@@ -70,7 +71,7 @@ async function observe(
       },
     },
   };
-  await runCheckCommand(args, await projectInfo(dir), ports, hooks);
+  await valueOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
   return { reads, questions };
 }
 
@@ -119,11 +120,13 @@ describe('check --fix step 1 offers only the scope', { timeout: PIPELINE_TEST_TI
         'README.md': '# fixture\n',
       };
       const dir = await makeProject({ 'package.json': PACKAGE, ...files });
-      const outcome = await runCheckCommand(
-        ['--fix', '--yes', scope],
-        await projectInfo(dir),
-        { ...realPorts, exec: quietExec },
-        { env: { PATH: '' } },
+      const outcome = await valueOfOp(
+        runCheckCommand(
+          ['--fix', '--yes', scope],
+          await projectInfo(dir),
+          { ...realPorts, exec: quietExec },
+          { env: { PATH: '' } },
+        ),
       );
 
       expect(outcome.lines[0]).toBe(NO_FIXES);

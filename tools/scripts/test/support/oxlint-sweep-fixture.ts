@@ -6,8 +6,13 @@ import path from 'node:path';
 import { execPath } from 'node:process';
 import { ENV_BASE, ENV_PR, ENV_QUEUE_REF } from '../../pr-size.ts';
 import { BASE_REF, SOURCE_CONDITION } from './changed-lint.ts';
-import { commitAll, fixtureGit, isolatedGitEnvironment, writeTree } from './isolated-git.ts';
-import type { GitEnvironment } from './isolated-git.ts';
+import {
+  commitAll,
+  fixtureGit,
+  isolatedGitEnvironment,
+  writeTree,
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../../..');
 export const COMMAND = path.join(ROOT, 'tools/scripts/changed-lint.ts');

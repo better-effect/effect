@@ -55,7 +55,6 @@ const BASE_ROW: CatalogueRow = {
   status: 'built',
   docRow: 'test',
   host: ['eslint', 'oxlint'],
-  internal: [],
 };
 
 type EntryMap = Readonly<Record<string, readonly FlatConfigEntry[] | undefined>>;

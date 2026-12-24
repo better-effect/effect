@@ -1,11 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import {
-  BorderConfigError,
-  listProjectFolders,
-  parseJsonText,
-  readProjectFile,
-} from '../src/airlocks/project-files.ts';
+import { parseJsonText, readProjectFile } from '../src/airlocks/project-files.ts';
+import { BorderConfigError } from '../src/kit/border-config-error.ts';
 import { makeProjects, removeProjects } from './support/airlock-projects.ts';
 
 const projects = makeProjects();
@@ -79,14 +75,6 @@ describe('project file airlocks', () => {
     expect(error.name).toBe('BorderConfigError');
     expect(error.message).toBe('cannot read');
     expect(error.file).toBe('tsconfig.json');
-  });
-
-  it('[PF-49] listProjectFolders gives the sorted names of the subfolders of a folder, without its files (valid)', () => {
-    expect(listProjectFolders(at('nested', ''))).toStrictEqual(['inner', 'src']);
-  });
-
-  it('[PF-50] listProjectFolders gives an empty list for a missing folder, without a throw (invalid input)', () => {
-    expect(listProjectFolders(at('nx', 'absent'))).toStrictEqual([]);
   });
 
   it('[PF-07] the lint package depends on the kernel at run time and never on core (valid)', () => {

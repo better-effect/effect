@@ -1,5 +1,7 @@
 import { arch, cpus, platform, totalmem } from 'node:os';
 import { join } from 'node:path';
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { measureBundles, readEntries } from './bench/bundle.ts';
 import type { BundleSizes, EntryMap } from './bench/bundle.ts';
 import { RUNTIME_DEFAULTS, measureRuntime } from './bench/runtime.ts';
@@ -8,7 +10,7 @@ import { compareTests, runTests } from './bench/tests.ts';
 import type { TestComparison, TestRun } from './bench/tests.ts';
 import { measureTypecheck } from './bench/typecheck.ts';
 import type { TypecheckSeries } from './bench/typecheck.ts';
-import { runtimeVersions } from './airlocks/process.ts';
+import { runtimeVersions } from './process-info.ts';
 import type { Worktree } from './bench/types.ts';
 import type { Ports } from './ports.ts';
 
@@ -100,31 +102,34 @@ async function builtFile(side: Worktree, name: string, ports: Ports): Promise<st
   return join(side.path, 'dist', `${name}.js`);
 }
 
-async function measureSide(
+const measureSide = (
   side: Worktree,
   entries: EntryMap,
   options: HarnessOptions,
   measures: HarnessMeasures,
   ports: Ports,
-): Promise<SideMeasure> {
-  const bundle = await measures.measureBundles(side, entries, ports);
-  const tests = await measures.runTests(side, options.runs, ports);
-  const typecheck = await measures.measureTypecheck(side, options.runs, ports);
-  const runtime: RuntimeSeries[] = [];
-  for (const name of Object.keys(entries)) {
-    const file = await builtFile(side, name, ports);
-    runtime.push(
-      await measures.measureRuntime(
-        side,
-        { name, file },
-        [],
-        ports,
-        options.runtime ?? RUNTIME_DEFAULTS,
-      ),
-    );
-  }
-  return { tests, bundle, typecheck, runtime };
-}
+) =>
+  op('measureSide')(async (ctx): Promise<SideMeasure> => {
+    const bundle = await ctx.use(measures.measureBundles(side, entries, ports));
+    const tests = await ctx.use(measures.runTests(side, options.runs, ports));
+    const typecheck = await measures.measureTypecheck(side, options.runs, ports);
+    const runtime: RuntimeSeries[] = [];
+    for (const name of Object.keys(entries)) {
+      const file = await builtFile(side, name, ports);
+      runtime.push(
+        await ctx.use(
+          measures.measureRuntime(
+            side,
+            { name, file },
+            [],
+            ports,
+            options.runtime ?? RUNTIME_DEFAULTS,
+          ),
+        ),
+      );
+    }
+    return { tests, bundle, typecheck, runtime };
+  });
 
 function seriesOf(runtime: readonly RuntimeSeries[], entry: string): RuntimeSeries | undefined {
   return runtime.find((item) => item.entry === entry);
@@ -240,43 +245,44 @@ function gateMisses(before: SideMeasure, after: SideMeasure): readonly GateMiss[
   return misses;
 }
 
-export async function runHarness(
+export const runHarness = (
   before: Worktree,
   after: Worktree,
   options: HarnessOptions,
   ports: Ports,
-): Promise<HarnessResult> {
-  const measures: HarnessMeasures = {
-    runTests,
-    readEntries,
-    measureBundles,
-    measureTypecheck,
-    measureRuntime,
-    ...options.measures,
-  };
-  const entries = await measures.readEntries(after, ports);
-  const was = await measureSide(before, entries, options, measures, ports);
-  const now = await measureSide(after, entries, options, measures, ports);
-  const comparison = compareTests(was.tests, now.tests);
-  const misses = gateMisses(was, now);
-  const model = cpus()[0]?.model ?? 'unknown';
-  return {
-    machine: {
-      ...runtimeVersions(),
-      platform: platform(),
-      arch: arch(),
-      cpuModel: model,
-      cpuCount: Math.max(1, cpus().length),
-      totalMemoryBytes: totalmem(),
-      gitBefore: before.gitSha,
-      gitAfter: after.gitSha,
-    },
-    tests: { before: was.tests, after: now.tests, comparison },
-    entries,
-    bundle: { before: was.bundle, after: now.bundle },
-    typecheck: { before: was.typecheck, after: now.typecheck },
-    runtime: { before: was.runtime, after: now.runtime },
-    gateMisses: misses,
-    exitCode: comparison.exitCode === 4 ? 4 : 0,
-  };
-}
+): Op<HarnessResult> =>
+  op('runHarness')(async (ctx): Promise<HarnessResult> => {
+    const measures: HarnessMeasures = {
+      runTests,
+      readEntries,
+      measureBundles,
+      measureTypecheck,
+      measureRuntime,
+      ...options.measures,
+    };
+    const entries = await ctx.use(measures.readEntries(after, ports));
+    const was = await ctx.use(measureSide(before, entries, options, measures, ports));
+    const now = await ctx.use(measureSide(after, entries, options, measures, ports));
+    const comparison = compareTests(was.tests, now.tests);
+    const misses = gateMisses(was, now);
+    const model = cpus()[0]?.model ?? 'unknown';
+    return {
+      machine: {
+        ...runtimeVersions(),
+        platform: platform(),
+        arch: arch(),
+        cpuModel: model,
+        cpuCount: Math.max(1, cpus().length),
+        totalMemoryBytes: totalmem(),
+        gitBefore: before.gitSha,
+        gitAfter: after.gitSha,
+      },
+      tests: { before: was.tests, after: now.tests, comparison },
+      entries,
+      bundle: { before: was.bundle, after: now.bundle },
+      typecheck: { before: was.typecheck, after: now.typecheck },
+      runtime: { before: was.runtime, after: now.runtime },
+      gateMisses: misses,
+      exitCode: comparison.exitCode === 4 ? 4 : 0,
+    };
+  });

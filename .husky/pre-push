@@ -1,1 +1,1 @@
-node --conditions=@better-effect/source tools/scripts/run-push-checks.ts "$@"
+node --conditions=@better-effect/source packages/tools/hooks/src/push.ts --config tools/config/hooks/hooks.json "$@"

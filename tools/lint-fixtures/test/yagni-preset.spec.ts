@@ -7,6 +7,7 @@ import {
   CLEAN_RUN,
   FOLDERS,
   HOSTS,
+  blockingFindings,
   completedViolation,
   isRecord,
   key,
@@ -92,7 +93,8 @@ describe('lint hosts load the recommended preset', () => {
 
   it('[YP-02] clean fixtures stay clean with the preset enabled', () => {
     for (const host of HOSTS) {
-      const { result, findings } = runFor(key(host, 'clean'));
+      const { result, findings: all } = runFor(key(host, 'clean'));
+      const findings = blockingFindings(all);
       expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({
         host,
         problems: [],

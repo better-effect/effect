@@ -1,0 +1,125 @@
+import { asResult, causeOf, op, panic } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { GitError } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
+import { TIMED_OUT } from './git-call.ts';
+import type { GitOut, GitRaw } from './git-call.ts';
+import type { Remote } from './git-network.ts';
+
+export const GIT_PUSH_LIMIT_MS = 1_800_000;
+export const PUSH_STDERR_LIMIT = 4096;
+export const TRACKING_WORD = 'push-tracking-failed';
+const TRACKING_RETRIES = 2;
+const TRACKING_RETRY_WAIT_MS = 200;
+const TIMEOUT_TEXTS: readonly string[] = Object.freeze([TIMED_OUT, 'no end after']);
+const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
+const BRANCH_FORM = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
+const PROTECTED_BRANCHES: readonly string[] = Object.freeze(['main', 'master']);
+const ISSUE_BRANCH = Object.freeze(/^issue-[0-9]+$/u);
+const AUTH_TEXTS: readonly string[] = Object.freeze([
+  'Permission denied',
+  'Authentication failed',
+  'could not read Username',
+  'publickey',
+]);
+
+export interface PushInput {
+  readonly mainClone: string;
+  readonly raw: GitRaw;
+  readonly out: GitOut;
+  readonly guard: (cwd: string) => Op<void, GitError>;
+  readonly remote: () => Op<Remote, GitError>;
+  readonly defaultBranch?: string;
+  readonly pushMs?: number;
+}
+
+function pushFailure(message: string, detail: string): GitError {
+  return new GitError({
+    message,
+    args: ['push'],
+    stderr: detail.slice(0, PUSH_STDERR_LIMIT),
+  });
+}
+
+const CONTENT_REFUSED_WORD = 'push-content-refused';
+const CONTENT_REFUSED_TEXT: Readonly<RegExp> = Object.freeze(/\bGH(?:013|001)\b/u);
+
+export function pushWord(text: string): string {
+  if (CONTENT_REFUSED_TEXT.test(text)) return CONTENT_REFUSED_WORD;
+  if (text.includes('[remote rejected]')) return 'remote-refused';
+  const moved = text.includes('non-fast-forward') || text.includes('fetch first');
+  if (text.includes('[rejected]') && moved) return 'remote-moved';
+  return AUTH_TEXTS.some((word) => text.includes(word)) ? 'push-auth' : 'push-failed';
+}
+
+export function pushShaOf(input: PushInput): GitPort['pushSha'] {
+  const { mainClone, raw, out } = input;
+  const invalid = (detail: string): GitError => pushFailure('push-input-invalid', detail);
+  const checkInput = (sha: string, branch: string, adopted?: string): Op<void, GitError> =>
+    op<{ errors: GitError }>('git-push-input')(async (ctx) => {
+      if (!SHA_FORM.test(sha)) return ctx.fail(invalid('sha is not 40 lowercase hex'));
+      if (!BRANCH_FORM.test(branch) || branch.startsWith('refs/')) {
+        return ctx.fail(invalid('branch is not a branch name'));
+      }
+      const format = await ctx.use(
+        raw({ args: ['check-ref-format', '--branch', branch], cwd: mainClone }),
+      );
+      if (format.code !== 0) return ctx.fail(invalid('branch is not a valid ref name'));
+      if (PROTECTED_BRANCHES.includes(branch) || branch === input.defaultBranch) {
+        return ctx.fail(invalid('branch is the default branch'));
+      }
+      if (!ISSUE_BRANCH.test(branch) && branch !== adopted) {
+        return ctx.fail(invalid('branch is neither an issue branch nor the adopted branch'));
+      }
+      const known = await ctx.use(
+        raw({ args: ['cat-file', '-e', `${sha}^{commit}`], cwd: mainClone }),
+      );
+      if (known.code !== 0) return ctx.fail(invalid('sha is not a commit of the main clone'));
+    });
+  return ({ sha, branch, adopted }) =>
+    op<{ errors: GitError }>('git-push-sha')(async (ctx) => {
+      await ctx.use(checkInput(sha, branch, adopted));
+      await ctx.use(input.guard(mainClone));
+      const target = await ctx.use(input.remote());
+      const args = [
+        'push',
+        '--porcelain',
+        '--no-recurse-submodules',
+        '--no-follow-tags',
+        target.url,
+        `${sha}:refs/heads/${branch}`,
+      ];
+      const pushed = await ctx.use(
+        asResult(
+          raw({
+            args,
+            cwd: mainClone,
+            timeout: input.pushMs ?? GIT_PUSH_LIMIT_MS,
+            network: target.words,
+          }),
+        ),
+      );
+      if (pushed.kind === 'failure') {
+        const timed = TIMEOUT_TEXTS.some((text) => pushed.error.message.includes(text));
+        return ctx.fail(pushFailure(timed ? 'push-timeout' : 'push-failed', pushed.error.message));
+      }
+      if (pushed.kind !== 'ok') return panic(causeOf(pushed));
+      if (pushed.value.code !== 0) {
+        const text = `${pushed.value.stdout}\n${pushed.value.stderr}`;
+        return ctx.fail(pushFailure(pushWord(text), pushed.value.stderr));
+      }
+      for (let attempt = 0; ; attempt += 1) {
+        const tracked = await ctx.use(
+          asResult(
+            out({ args: ['update-ref', `refs/remotes/origin/${branch}`, sha], cwd: mainClone }),
+          ),
+        );
+        if (tracked.kind === 'ok') return;
+        if (tracked.kind !== 'failure') return panic(causeOf(tracked));
+        if (attempt >= TRACKING_RETRIES) {
+          return ctx.fail(pushFailure(TRACKING_WORD, tracked.error.message));
+        }
+        await ctx.sleep(TRACKING_RETRY_WAIT_MS * (attempt + 1));
+      }
+    });
+}

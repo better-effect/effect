@@ -3,39 +3,54 @@
 <when>
 
 - You hold the claim on a decision issue in the state "decide".
-- Your vendor is not the vendor of the asker and not the vendor of an earlier pick.
+- Your vendor is not the vendor of the asker and not a represented vendor.
 
 </when>
 
 <do>
 
-- Read the body of the issue. Do not read its comments yet.
+- Read no comment of the issue before your pick is posted: other picks must stay hidden from you. The inputs of your work order hold the issue without its comments.
+- Read the body, the labels and the dependencies of the issue in the inputs of your work order.
+- Find the asker vendor in the body. When it is unknown, add no pick and go to the step that escalates an unreachable quorum.
+- Your vendor is the asker vendor: post no pick. The outcome is `failed` with the reason `stopped`. Go back to your task. The runner ends a run with no model when a <fact>tracker.labels:picked-by</fact> label names your vendor, so you never get that order.
+- Check the question against the list of what models never decide.
+- Read the line `Asker-prefers:` and any preference mark as one input. Weigh it with the evidence. Post your pick.
+- Make your shown order from your run id. Weigh the options in that order.
 - Search the decision log and the model decisions for the topic.
-- Pick one option. Give the reason in one short paragraph.
-- Post the <fact>tracker.markers:pick</fact> marker. Mark the issue with your vendor.
-- Now read the comments.
+- Pick one option by its id. Give the reason in one short paragraph, the evidence, the assumptions and the confidence. Check each evidence item.
+- Write the <fact>tracker.markers:pick</fact> marker into a file of the run folder. Write the first result: the outcome `needs-input`, the effect `comment` of the pick, the effect `add-label` of <fact>tracker.labels:picked-by</fact> with your vendor, and the request `issue` for this issue. The runner posts the pick, adds the label and gives you the issue with every comment (`ai-sdlc/common-knowledge/team-tools/work-order.md`). This is the row `first-pick`.
+- Then read every comment. Check each pick as the decision policy says. Count the picks as the decision quorum file says.
+- The two effects of the first result are done. In the second result, write only the effects that come after them, or write the two first again, unchanged. The runner does them once.
 
 </do>
 
 <do-not>
 
-- Do not read another pick before you post yours.
+- Do not read another pick before you post yours. When you read one, ask for no pick. The outcome is `failed` with the reason `stopped`.
+- Do not copy the option or the reason of another pick into a note, a prompt or a body.
 - Do not pick when the question is on the list of what models never decide. Send it to a person.
+- Do not name a place in a list as your option. Name the id.
 
 </do-not>
 
 <then>
 
 - The question is on the list of what models never decide: `ai-sdlc/responsibilities/decide/send-a-decision-to-a-person.md`.
-- Your pick is the first one: go back to your task.
-- Your pick is the second one, and both picks name the same option: `ai-sdlc/responsibilities/decide/apply-an-agreed-decision.md`.
-- Your pick is the second one, and the picks differ: `ai-sdlc/responsibilities/decide/send-a-decision-to-a-person.md`.
+- Your post failed and its budget is used up: the outcome is `failed` with the release reason `stopped`. Go back to your task.
+- The asker vendor is unknown: `ai-sdlc/responsibilities/decide/escalate-an-unreachable-quorum.md`.
+- An older pick of your vendor is on the issue, so your pick is void: the outcome is `handed-off` with the release reason `waiting` and no new effect. Go back to your task.
+- Your pick is the only counted pick: the outcome is `handed-off` with the release reason `waiting` and no new effect. Go back to your task.
+- Two picks count, and yours is the older one: the outcome is `handed-off` with the release reason `waiting` and no new effect. Go back to your task.
+- Two picks count, yours is the newer one, and both name the same option: `ai-sdlc/responsibilities/decide/apply-an-agreed-decision.md`.
+- Two picks count, yours is the newer one, and the options differ: `ai-sdlc/responsibilities/decide/send-a-decision-to-a-person.md`.
 
 </then>
 
 <knowledge>
 
 - `ai-sdlc/common-knowledge/decisions/model-decisions.md`
+- `ai-sdlc/common-knowledge/decisions/decision-quorum.md`
+- `ai-sdlc/common-knowledge/decisions/decision-policy.md`
 - `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`
 - `ai-sdlc/common-knowledge/places/decision-log.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`

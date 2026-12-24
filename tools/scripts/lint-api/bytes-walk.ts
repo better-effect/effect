@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import type { ApiEntry, PublicApi } from '../lint-api-model.ts';
+import type { ApiEntry, PublicApi } from '../lint-api-types.ts';
 import { isHidden, publicEntryExports } from '../lint-api-symbols.ts';
 
 export type Direction = 'in' | 'out';

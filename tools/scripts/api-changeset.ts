@@ -1,6 +1,6 @@
 import { argv, cwd, env } from 'node:process';
 import { causeOf, NamedError, panic, settleSync } from '@better-effect/kernel';
-import { gitSync } from './airlocks/git.ts';
+import { gitSync } from '@better-effect/tools-io/git';
 
 export const REPORT_FILE = /^packages\/[^/]+\/etc\/[^/]+\.api\.md$/;
 

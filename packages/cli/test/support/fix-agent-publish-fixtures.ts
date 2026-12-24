@@ -1,12 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ValueOf } from '@better-effect/core';
 import { expect } from '@rstest/core';
 import { runCheckCommand } from '../../src/check.ts';
 import type { CheckAgentHooks } from '../../src/check/fix-agent.ts';
 import type { PolishHarness, PolishRequest } from '../../src/polish.ts';
 import type { ExecResult, Ports } from '../../src/ports.ts';
 import { makeProject, projectInfo, readFileText, realPorts, writeTree } from './project.ts';
+import { valueOfOp } from './op-value.ts';
 
 const FIXTURE_GIT_CONFIG =
   '[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n';
@@ -128,7 +130,7 @@ export interface Driven {
   readonly dir: string;
   readonly base: string;
   readonly requests: readonly PolishRequest[];
-  readonly outcome: Awaited<ReturnType<typeof runCheckCommand>>;
+  readonly outcome: ValueOf<ReturnType<typeof runCheckCommand>>;
 }
 
 export async function drive(fixture: PublicationFixture): Promise<Driven> {
@@ -149,11 +151,12 @@ export async function drive(fixture: PublicationFixture): Promise<Driven> {
   };
   const env = { PATH: await makeProject({ claude: '' }) };
   const ports = fixture.ports?.(dir) ?? interceptingPorts(async () => Promise.resolve(undefined));
-  const outcome = await runCheckCommand(
-    ['--fix', '--yes', '--agent=claude'],
-    await projectInfo(dir),
-    ports,
-    { harness, env, ...fixture.hooks?.(dir) },
+  const outcome = await valueOfOp(
+    runCheckCommand(['--fix', '--yes', '--agent=claude'], await projectInfo(dir), ports, {
+      harness,
+      env,
+      ...fixture.hooks?.(dir),
+    }),
   );
   return { dir, base, requests, outcome };
 }

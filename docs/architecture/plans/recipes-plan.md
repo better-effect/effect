@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-16; do not edit here — edit on Drive.
 
 # Recipes plan: what becomes of the phase 2 integration specs (29 Nov 2026)
 
@@ -200,7 +200,7 @@ Each row is a user decision of D1 §2b. "Check" is how the rule is enforced on t
 
 The policies module, as `cli init` generates it (shape only; the names follow the core spec draft of this pass and move with it):
 
-```ts
+```ts reference
 // policies.ts: user-owned. HOW to retry. Airlocks say WHICH errors are transient and import an entry from here.
 import { AIRLOCK_RETRY_BASE_MS, AIRLOCK_RETRY_MAX_DELAY_MS, AIRLOCK_RETRY_TIMES, type AirlockRetry } from '@better-effect/core';
 export const network = { times: AIRLOCK_RETRY_TIMES, base: AIRLOCK_RETRY_BASE_MS, maxDelay: AIRLOCK_RETRY_MAX_DELAY_MS } satisfies AirlockRetry;
