@@ -164,6 +164,13 @@ export function listedScratches(
   });
 }
 
+interface ScratchWish {
+  readonly base: ScratchBase;
+  readonly current: boolean;
+}
+
+const MAIN_BASE = 'origin/main';
+
 function stillUsable(context: ScratchContext, listed: ListedScratch): Op<boolean> {
   return op('scratch-still-usable')(async (ctx) => {
     const status = await ctx.use(attemptGit(context.git.status(listed.path)));
@@ -171,15 +178,24 @@ function stillUsable(context: ScratchContext, listed: ListedScratch): Op<boolean
   });
 }
 
+function behindMain(context: ScratchContext, listed: ListedScratch): Op<boolean> {
+  return op('scratch-behind-main')(async (ctx) => {
+    if (listed.base !== MAIN_BASE || listed.sha === undefined) return false;
+    const main = await ctx.use(attemptGit(context.git.revParse(MAIN_BASE, context.mainClone)));
+    return main.ok && main.value !== undefined && main.value !== listed.sha;
+  });
+}
+
 function reusable(
   context: ScratchContext,
   runDir: string,
-  base: ScratchBase,
+  { base, current }: ScratchWish,
 ): Op<ListedScratch | undefined, StateError> {
   return op<{ errors: StateError }>('scratch-reusable')(async (ctx) => {
     const listed = await ctx.use(listedScratches(context.files, scratchListDirOf(context, runDir)));
     const same = listed.findLast((entry) => entry.base === base);
     if (same === undefined || same.unusable === true) return undefined;
+    if (current && (await ctx.use(behindMain(context, same)))) return undefined;
     return (await ctx.use(stillUsable(context, same))) ? same : undefined;
   });
 }
@@ -201,13 +217,14 @@ export function scratchOf(
   context: ScratchContext,
   target: ScratchTarget,
   base: ScratchBase,
+  current = false,
 ): Op<Scratched, StateError> {
   const { branch } = target;
   const root = scratchRootOf(context.mainClone, context.worktreesFolder, target.runId);
   return op<{ errors: StateError }>('scratch-worktree')(async (ctx) => {
     const problem = await ctx.use(preflight(context, base, branch));
     if (problem !== undefined) return scratchFailure(problem);
-    const same = await ctx.use(reusable(context, target.runDir, base));
+    const same = await ctx.use(reusable(context, target.runDir, { base, current }));
     if (same !== undefined) return { info: same, failed: [], stopped: false };
     const taken = await ctx.use(
       recover(takenNamesOf(context.git, context.files, root), {

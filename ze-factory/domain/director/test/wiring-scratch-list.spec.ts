@@ -92,7 +92,9 @@ describe('scratch list of the wiring: unit tests generated from this BDD descrip
     const deps = { ...bench.deps, privateDirOf: () => own };
     await run(bench.files.runs.write(SAMPLE_RUN_DIR, LIST, FORGED));
     expect(valueOf(await run(scratchListText(deps, bench.input.run)))).toBeUndefined();
-    expect(valueOf(await run(scratchBasesOf(deps, bench.input.run)))).toStrictEqual([]);
+    expect(
+      valueOf(await run(scratchBasesOf(deps, bench.input.run, bench.input.slot))),
+    ).toStrictEqual([]);
     await run(bench.files.runs.write(own, LIST, FORGED));
     expect(valueOf(await run(scratchListText(deps, bench.input.run)))).toBe(FORGED);
   });

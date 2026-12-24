@@ -171,7 +171,9 @@ function answerOne(
   const { request, slot } = item;
   return op<{ errors: StateError }>('answer-one')(async (ctx) => {
     if (request.kind === 'scratch-worktree') {
-      const scratch = await ctx.use(scratchOf(context, scratchTargetOf(run.order), request.base));
+      const scratch = await ctx.use(
+        scratchOf(context, scratchTargetOf(run.order), request.base, true),
+      );
       if (scratch.stopped) return { kind: 'stopped' };
       return { kind: 'gathered', gathered: scratchGathered(request, scratch), scratch };
     }
