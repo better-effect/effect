@@ -166,7 +166,9 @@ function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
   };
 }
 
-const RULE_META: Readonly<Partial<Record<RuleId, Meta>>> = Object.freeze(deepFreeze(ruleMetaTable()));
+const RULE_META: Readonly<Partial<Record<RuleId, Meta>>> = Object.freeze(
+  deepFreeze(ruleMetaTable()),
+);
 
 function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
   return {

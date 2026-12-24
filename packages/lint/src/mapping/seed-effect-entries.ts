@@ -183,7 +183,10 @@ function effectEntries(): readonly MappingEntry[] {
       source: 'C08:2487-2509',
     }).map((entry) =>
       entry.member === 'try'
-        ? Object.freeze({ ...entry, introduces: Object.freeze([...entry.introduces, 'UnknownFailure']) })
+        ? Object.freeze({
+            ...entry,
+            introduces: Object.freeze([...entry.introduces, 'UnknownFailure']),
+          })
         : entry,
     ),
     build(E, 'callback', {
