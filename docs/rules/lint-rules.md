@@ -275,6 +275,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - `{{api}}` has no automatic migration
   - Fix: Rewrite `{{api}}` by hand; see `#{{anchor}}`
 - `{{api}}` has no automatic migration
+  - Fix: Rewrite `{{api}}` by hand: {{replacement}}; see `#not-yet-covered`
+- `{{api}}` has no automatic migration
   - Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`
 - The effect module `{{module}}` has no automatic path ({{fate}})
   - Fix: Rewrite the use of `{{module}}` by hand; see `#not-yet-covered`
