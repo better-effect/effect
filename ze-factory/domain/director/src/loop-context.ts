@@ -1,4 +1,5 @@
 import { panic } from '@better-effect/kernel';
+import type { TrackerShare } from './tracker-share.ts';
 import type { Clock, Op, Task } from '@better-effect/kernel';
 import { createCandidateMemory } from '@better-effect/zf-claims';
 import type { BoardSource, CandidateMemory, BeatEnd, BeatHandle } from '@better-effect/zf-claims';
@@ -21,6 +22,7 @@ import type {
   StartPlan,
   SerialLock,
   GhBudgetConfig,
+  FollowUp,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
@@ -152,6 +154,7 @@ export interface LoopMemory {
   finishing: Set<string>;
   usageUnknown: Set<string>;
   endTranscript: Map<string, string>;
+  follows: Map<string, FollowUp>;
   defects: Map<string, number>;
   defected: Map<string, string>;
   readonly candidates: CandidateMemory;
@@ -211,6 +214,7 @@ export interface LoopContext {
   readonly plan: StartPlan;
   readonly core: SessionHost;
   readonly tracker: TrackerPort;
+  readonly share?: TrackerShare;
   readonly git: GitPort;
   readonly cell: StateCell;
   readonly knowledge: Knowledge;
@@ -236,6 +240,7 @@ export function newMemory(): LoopMemory {
     finishing: new Set(),
     usageUnknown: new Set(),
     endTranscript: new Map(),
+    follows: new Map(),
     defects: new Map(),
     defected: new Map(),
     candidates: createCandidateMemory(),

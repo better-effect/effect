@@ -7,9 +7,6 @@ import type { EtagMemory, Kept } from './etag-memory.ts';
 const NOT_MODIFIED = 304;
 const FINE = 200;
 const KEY_JOIN = '\n';
-const WRITE_ITEM: Readonly<RegExp> = Object.freeze(/\/(?:issues|pulls)\/(\d+)(?:\/|\?|$)/u);
-const ITEM_COMMANDS: ReadonlySet<string> = new Set(['issue', 'pr']);
-const NUMBER: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 
 export interface ReadShape {
   readonly write: boolean;
@@ -93,14 +90,4 @@ export function settleAnswer(
   if (fresh === undefined) memory.forget(key);
   else memory.keep(key, fresh);
   return { kind: 'answer', output: { ...output, stdout: answer.body }, rate };
-}
-
-export function writtenItem(args: readonly string[]): number | undefined {
-  const call = apiCallOf(args);
-  if (call !== undefined) {
-    const found = WRITE_ITEM.exec(call.path)?.[1];
-    return found === undefined ? undefined : Number(found);
-  }
-  const [command = '', , target = ''] = args;
-  return ITEM_COMMANDS.has(command) && NUMBER.test(target) ? Number(target) : undefined;
 }

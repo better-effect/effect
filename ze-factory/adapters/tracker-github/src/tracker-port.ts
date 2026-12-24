@@ -10,6 +10,8 @@ import { githubPullRequests } from './github-pull-requests.ts';
 import type { GhRun } from './gh-tools.ts';
 import { ghPace } from './gh-pace.ts';
 import { runnerOf } from './tracker-run.ts';
+import { graphEdit, heldReader } from './held-items.ts';
+import type { HeldReader } from './held-items.ts';
 
 export const TRACKER_LIMIT_MS = 60_000;
 
@@ -21,15 +23,20 @@ export interface TrackerInput {
   readonly exec: Exec;
   readonly trustedLogins: readonly string[];
   readonly timeout?: number;
-  readonly budget?: GhBudgetConfig;
+  readonly budget?: Pick<GhBudgetConfig, 'cacheEntries' | 'reservePercent'>;
   readonly now?: () => number;
 }
 
-function methodsOf(input: TrackerInput, run: GhRun): TrackerMethods {
-  const trust: AuthorTrust = { trustedLogins: input.trustedLogins };
-  const context = { run, repository: input.repository, trust };
+function trustOf(input: TrackerInput): AuthorTrust {
+  return { trustedLogins: input.trustedLogins };
+}
+
+function methodsOf(input: TrackerInput, run: GhRun, held: HeldReader): TrackerMethods {
+  const context = { run, repository: input.repository, trust: trustOf(input) };
+  const issues = githubIssues(context);
   return {
-    ...githubIssues(context),
+    ...issues,
+    editComment: graphEdit(run, held, issues.editComment),
     ...githubClaimRefs({ ...context, remoteRefs: input.remoteRefs }),
     ...githubPullRequests(context),
     ...githubMergeQueue(context),
@@ -45,13 +52,19 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     timeout,
   };
   const { budget } = input;
-  if (budget === undefined) return methodsOf(input, runnerOf(common));
+  if (budget === undefined) {
+    const plain = runnerOf(common);
+    const held = heldReader(plain, input.repository, trustOf(input));
+    return { ...methodsOf(input, plain, held), heldItems: held.heldItems };
+  }
   const pace = ghPace(budget.reservePercent);
   const run = runnerOf({ ...common, conditional: { entries: budget.cacheEntries }, pace });
+  const held = heldReader(run, input.repository, trustOf(input));
   const now = input.now ?? (() => DEFAULT_CLOCK.now());
   return {
-    ...methodsOf(input, run),
-    may: methodsOf(input, (args, options) => run(args, { ...options, priority: 'may' })),
+    ...methodsOf(input, run, held),
+    may: methodsOf(input, (args, options) => run(args, { ...options, priority: 'may' }), held),
     budget: () => pace.budget(now()),
+    heldItems: held.heldItems,
   };
 }

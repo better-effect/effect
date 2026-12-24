@@ -15,6 +15,7 @@ import type {
 } from '@better-effect/zf-model';
 import type { IssueTrackerPort, MergeQueuePort, PullRequestPort } from '@better-effect/zf-ports';
 import { PULL_STATES } from '@better-effect/zf-process-rules';
+import { sharedOf } from '@better-effect/zf-ports';
 
 export { checkStateOf };
 export type { CheckState };
@@ -83,9 +84,10 @@ function endedOf(
 }
 
 export function readSnapshot(
-  tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
+  port: IssueTrackerPort & PullRequestPort & MergeQueuePort,
   input: SnapshotInput,
 ): Op<ItemView, SnapshotUnreadable> {
+  const tracker = sharedOf(port);
   return op<{ errors: SnapshotUnreadable }>('read-snapshot')(async (ctx) => {
     const pullNumber = input.pull;
     const [issue, comments, blockers, pulled, queue, ended] = await ctx.use(
