@@ -2,7 +2,7 @@ import path from 'node:path';
 import { err, ok, op, settle, settleSync } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { ExecError, KILL_GRACE_MS, RUN_FILES } from '@better-effect/zf-model';
+import { ExecError, KILL_GRACE_MS, jobFolderOf, jobsRootOf } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment, GitError } from '@better-effect/zf-model';
 import type {
   AdoptInput,
@@ -177,11 +177,9 @@ async function ended(entry: Entry): Promise<JobEnd> {
 }
 
 function isWanted(job: DetachedJob, folder: string, runs: AdoptInput['runs']): boolean {
-  return runs.some(
-    (run) =>
-      run.runId === job.runId &&
-      run.runDir === job.runDir &&
-      path.join(run.runDir, RUN_FILES.heavyJobs) === folder,
+  return (
+    jobFolderOf(job.home, job.runId) === folder &&
+    runs.some((run) => run.runId === job.runId && run.runDir === job.runDir)
   );
 }
 
@@ -241,7 +239,7 @@ export function detachedJobs(given: DetachedJobsInput): HeavyJobs {
     input: ExecInput,
     place: { readonly cwd: string; readonly head: string },
   ): Promise<Started> => {
-    const folder = path.join(owner.runDir, RUN_FILES.heavyJobs);
+    const folder = jobFolderOf(home, owner.runId);
     made += 1;
     const startedAt = host.now();
     const id = `${owner.kind}-${String(startedAt)}-${String(host.ownPid)}-${String(made)}`;
@@ -426,7 +424,7 @@ export function detachedJobs(given: DetachedJobsInput): HeavyJobs {
     adoptJobs: (input) =>
       op('detached-adopt')(async () => {
         const done = await Promise.all(
-          host.jobFiles(input.root).map(async (file) => adoptOne(file, input.runs)),
+          host.jobFiles(jobsRootOf(home)).map(async (file) => adoptOne(file, input.runs)),
         );
         const count = (kind: keyof AdoptReport): number =>
           done.filter((each) => each === kind).length;

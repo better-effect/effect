@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { heavyOf, queuedExec } from '@better-effect/zf-heavy-queue';
@@ -93,8 +92,7 @@ export function adoptAtStart(c: WiringContext): Op<void> {
       detachedOf(c.plan.config, c.deps) === undefined
         ? []
         : c.cell.get().slots.flatMap(({ run }) => (run === null ? [] : [run]));
-    const root = path.join(c.commonDir, c.plan.config.scratchFolder);
-    const done = await ctx.use(settle(jobs.adoptJobs({ root, runs })));
+    const done = await ctx.use(settle(jobs.adoptJobs({ runs })));
     if (done.kind !== 'ok') log.event({ event: 'heavy-jobs-not-read' });
     else if (Object.values(done.value).some((count) => count > 0)) {
       log.event({ event: 'heavy-jobs-adopted', detail: { ...done.value } });

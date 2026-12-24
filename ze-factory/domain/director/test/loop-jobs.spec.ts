@@ -193,15 +193,13 @@ describe('detached jobs in the director: unit tests generated from this BDD desc
     expect(await run(beside.take(HOLDER))).toMatchObject({ kind: 'ok', value: { lane: 0 } });
   });
 
-  it('[LPJ-05] the start gives the runs of the state to the adoption with the key on, and no run with the key off, so what is left is ended (valid, invalid)', async () => {
+  it('[LPJ-05] the start gives the runs of the state to the adoption with the key on, and no run with the key off, and it never names a folder of a run to read (valid, invalid)', async () => {
     for (const enabled of [true, false]) {
       const { jobs, calls } = fakeJobs();
       const kept = sampleRun();
       const { c, base } = wiringOf(jobs, enabled, kept);
       await run(adoptAtStart(c));
-      expect(calls.adopts).toStrictEqual([
-        { root: '/clone/.git/scratch', runs: enabled ? [kept] : [] },
-      ]);
+      expect(calls.adopts).toStrictEqual([{ runs: enabled ? [kept] : [] }]);
       expect(base.log.events).toHaveLength(enabled ? 1 : 0);
     }
   });

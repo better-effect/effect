@@ -11,7 +11,6 @@ export interface HeavyJobOwner extends HeavyJobRun {
   readonly kind: 'gate' | 'prepare';
 }
 export interface AdoptInput {
-  readonly root: string;
   readonly runs: readonly HeavyJobRun[];
 }
 export interface AdoptReport {

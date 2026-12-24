@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { DEFAULT_CLOCK, settleSync } from '@better-effect/kernel';
-import { RUN_FILES } from '@better-effect/zf-model';
 import { DETACHED_IO } from './airlocks/detached-io.ts';
 import type { JobStart } from './airlocks/detached-io.ts';
 import { HOST } from './airlocks/exec-call.ts';
@@ -63,18 +62,10 @@ function jobFilesUnder(root: string): readonly string[] {
   const walk = (folder: string, depth: number): void => {
     const read = settleSync(() => DETACHED_IO.entries(folder));
     if (read.kind !== 'ok') return;
-    if (read.value.some((entry) => entry.name === RUN_FILES.runId && entry.isFile())) {
-      const jobs = path.join(folder, RUN_FILES.heavyJobs);
-      const names = settleSync(() => DETACHED_IO.entries(jobs));
-      if (names.kind !== 'ok') return;
-      for (const { name } of names.value) {
-        if (name.endsWith(JOB_SUFFIX)) found.push(path.join(jobs, name));
-      }
-      return;
-    }
-    if (depth >= RUN_LIST_DEPTH) return;
     for (const entry of read.value) {
-      if (entry.isDirectory()) walk(path.join(folder, entry.name), depth + 1);
+      const full = path.join(folder, entry.name);
+      if (entry.isFile() && entry.name.endsWith(JOB_SUFFIX)) found.push(full);
+      else if (entry.isDirectory() && depth < RUN_LIST_DEPTH) walk(full, depth + 1);
     }
   };
   walk(root, 1);
