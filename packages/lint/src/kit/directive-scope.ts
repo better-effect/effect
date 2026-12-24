@@ -53,7 +53,7 @@ const TYPESCRIPT_DIRECTIVE = Object.freeze(/^[\s*/]*@ts-/u);
 const SKIPPED_BY_TYPESCRIPT = Object.freeze(/^\s*(?:\/\/.*)?$/u);
 export const LINE_BREAK = Object.freeze(/\r\n|[\n\r\u2028\u2029]/u);
 const WORD_OR_NUMBER = Object.freeze(
-  /\d[\p{ID_Continue}$]*(?:\.\d[\p{ID_Continue}$]*)?|[\p{ID_Start}$_][\p{ID_Continue}$]*/gu,
+  /\d[\p{ID_Continue}$]*(?:\.\d[\p{ID_Continue}$]*)?|[\p{ID_Start}$_][\p{ID_Continue}$]*/u,
 );
 const NUMBER_START = Object.freeze(/^\d/u);
 
@@ -194,7 +194,7 @@ function changesHeldLine(rewrite: Rewrite, owner: Fix, remark: Remark): boolean 
 function tallyOf(code: string, spans: readonly Span[]): Tally {
   const tally = new Map<string, number>();
   for (const span of spans) {
-    for (const [found] of code.slice(...span).matchAll(WORD_OR_NUMBER)) {
+    for (const [found] of code.slice(...span).matchAll(new RegExp(WORD_OR_NUMBER, 'gu'))) {
       tally.set(found, (tally.get(found) ?? 0) + 1);
     }
   }
