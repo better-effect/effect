@@ -37,6 +37,7 @@ import {
 import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 
+export const NOT_FRESH = 'not pickable on fresh data';
 export const HANDOFF_WAIT_MS = 60_000;
 export const RELEASED_REF_WAIT_MS = 60_000;
 export const STAGE_PREFIX = 'stage:';
@@ -253,6 +254,13 @@ type Fresh =
   | ({ readonly kind: 'skip'; readonly scope: 'worker' } & Skip)
   | { readonly kind: 'unknown'; readonly why: string; readonly scope: 'worker' };
 
+const NO_CHECKS_SKIP: Fresh = {
+  kind: 'skip',
+  scope: 'worker',
+  code: 'not-pickable',
+  why: NO_CHECKS_WHY,
+};
+
 function waitsForChecks(input: CheckInput, state: WorkState, details: Details): Op<boolean> {
   return op('candidate-waits-for-checks')(async (ctx) => {
     const { pull } = input.snapshot;
@@ -276,18 +284,20 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
       vendor,
       states: [state],
       sameVendorAllowed,
+      sameVendorReviewer: input.policy.sameVendorReviewers.includes(vendor),
       leaseMs: input.leaseMs,
       vendorRules: input.policy.vendors ?? [],
     };
     const details = snapshotDetails(input.snapshot, input.isGraceOver);
     const picks = await ctx.use(chooseWhole(board, worker, details, 1));
+    const waits = picks.length === 0 && (await ctx.use(waitsForChecks(input, state, details)));
+    if (waits) return NO_CHECKS_SKIP;
     if (picks.length === 0) {
-      const waits = await ctx.use(waitsForChecks(input, state, details));
       return {
         kind: 'skip',
         scope: 'worker',
         code: 'not-pickable',
-        why: waits ? NO_CHECKS_WHY : 'not pickable on fresh data',
+        why: NOT_FRESH,
       };
     }
     const may = mayWork(eligibilityView(input.snapshot), input.worker, state, input.policy);
