@@ -8,6 +8,7 @@ import type {
   SiteOutcome,
   TargetPackage,
 } from '../mapping.ts';
+import { deepFreeze } from '../catalogue/freeze.ts';
 
 export interface EffectRow {
   readonly member: string;
@@ -165,7 +166,9 @@ function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
   };
 }
 
-const RULE_META: Readonly<Partial<Record<RuleId, Meta>>> = Object.freeze(ruleMetaTable());
+const RULE_META: Readonly<Partial<Record<RuleId, Meta>>> = Object.freeze(
+  deepFreeze(ruleMetaTable()),
+);
 
 function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
   return {
@@ -245,7 +248,7 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
   };
 }
 
-const KEY_META: Readonly<Record<string, Partial<Meta>>> = Object.freeze(keyMetaTable());
+const KEY_META: Readonly<Record<string, Partial<Meta>>> = Object.freeze(deepFreeze(keyMetaTable()));
 
 function metaOf(key: string, rule: Spec['rule']): Meta {
   const base: Meta = RULE_META[rule] ?? { group: 'IL', outcome: 'fallback', confidence: 'low' };
@@ -256,10 +259,10 @@ function provenanceOf(
   meta: Meta,
 ): Pick<MappingEntry, 'deviations' | 'semantics' | 'decisions' | 'testOnlyIntroduces'> {
   return {
-    deviations: meta.deviations ?? [],
-    semantics: meta.semantics ?? [],
-    decisions: meta.decisions ?? [],
-    testOnlyIntroduces: meta.testOnly ?? [],
+    deviations: Object.freeze([...(meta.deviations ?? [])]),
+    semantics: Object.freeze([...(meta.semantics ?? [])]),
+    decisions: Object.freeze([...(meta.decisions ?? [])]),
+    testOnlyIntroduces: Object.freeze([...(meta.testOnly ?? [])]),
   };
 }
 
@@ -271,14 +274,14 @@ export function build(
 ): MappingEntry {
   const key = member === '' ? module : `${module}.${member}`;
   const meta = metaOf(key, spec.rule);
-  return {
+  return Object.freeze({
     key,
     module,
     member,
     kind: isType ? 'type' : 'value',
     replacement: spec.replacement,
     target: spec.target ?? '@better-effect/core',
-    introduces: spec.introduces ?? [],
+    introduces: Object.freeze([...(spec.introduces ?? [])]),
     fix: spec.fix,
     rule: spec.rule,
     anchor: spec.anchor,
@@ -289,7 +292,7 @@ export function build(
     confidence: meta.confidence,
     ...provenanceOf(meta),
     source: spec.source,
-  };
+  });
 }
 
 export function many(
@@ -297,7 +300,7 @@ export function many(
   members: readonly string[],
   spec: Spec,
 ): readonly MappingEntry[] {
-  return members.map((member) => build(module, member, spec));
+  return Object.freeze(members.map((member) => build(module, member, spec)));
 }
 
 export const E = 'Effect';
