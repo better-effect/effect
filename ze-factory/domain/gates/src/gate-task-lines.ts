@@ -1,5 +1,5 @@
-const SHOWN_LINES = 8;
-const SHOWN_WIDTH = 200;
+export const SHOWN_LINES = 8;
+export const SHOWN_WIDTH = 200;
 const NEXT_PART: Readonly<RegExp> = Object.freeze(
   /^(?:> nx run |NX |Warning: command |[✔✖] {1,2}nx run )/u,
 );
