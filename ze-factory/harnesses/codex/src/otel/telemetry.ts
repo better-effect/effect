@@ -5,12 +5,13 @@ import {
   harnessHomeOf,
   hasTool,
   installedTarget,
+  lostMarkers,
   parseToml,
   rewriteRefusal,
   rememberAbsent,
   rememberBlock,
   removeBlocks,
-  sameText,
+  sameOwned,
   savedBlocks,
   step,
   trimmed,
@@ -81,9 +82,14 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
       setup.report.fail(refusal);
       return;
     }
+    const known = await ctx.use(savedBlocks(setup, BLOCKS));
+    const own = ['', known.get(file) ?? ''].some((each) => sameOwned(current, each, OTEL_OWNED));
+    if (known.has(file) && !hasBlock(current) && !own) {
+      setup.report.fail(lostMarkers(setup, { name: NAME, section: BLOCKS }, file));
+      return;
+    }
     const saved = hasBlock(current) ? undefined : otelOnly(current);
-    const note = { file, saved, ours: codexTelemetryKept(current) };
-    await ctx.use(rememberBlock(setup, BLOCKS, note));
+    await ctx.use(rememberBlock(setup, BLOCKS, file, saved));
     await ctx.use(rememberAbsent(setup, file));
     await ctx.use(writeIfChanged(setup, file, next, `${NAME} [otel]`));
   });
@@ -106,8 +112,7 @@ function adoptLegacy(setup: OtelSetup, texts: BlockTexts): Op<boolean, SetupErro
         report.fail(`${NAME} (${legacyFile} ${UNKNOWN_HOME})`);
         return false;
       }
-      const note = { file: heir[0], saved: legacy, ours: false };
-      await ctx.use(rememberBlock(setup, BLOCKS, note));
+      await ctx.use(rememberBlock(setup, BLOCKS, heir[0], legacy));
     }
     await ctx.use(step(system.removePath(legacyFile)));
     return true;
@@ -132,8 +137,6 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
           const prior = trimmed(before);
           return prior === '' ? withoutOtel(text) : `${withoutOtel(text)}\n\n${prior}`;
         },
-        settled: (text, before) =>
-          trimmed(before) === '' ? !codexTelemetryKept(text) : sameText(otelOnly(text), before),
       }),
     );
   });

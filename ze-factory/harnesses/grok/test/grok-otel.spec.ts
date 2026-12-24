@@ -213,8 +213,14 @@ describe('grok otel: unit tests generated from this BDD description: Given the G
     await run(grokTarget.enable(bed.setup));
     const whole = bed.files.get('/a/config.toml') ?? '';
     const prior = bed.files.get(bed.setup.paths.prior);
-    for (const lost of [/# >>>.*\n/u, /# <<<.*\n/u, /# (?:>>>|<<<).*\n/gu]) {
-      const text = whole.replace(lost, '');
+    const bare = whole.replaceAll(/# (?:>>>|<<<).*\n/gu, '');
+    for (const text of [
+      whole.replace(/# >>>.*\n/u, ''),
+      whole.replace(/# <<<.*\n/u, ''),
+      bare,
+      bare.replace('http/protobuf', 'grpc'),
+      `${SEED}\n[telemetry]\notel_enabled = false\n`,
+    ]) {
       bed.files.set('/a/config.toml', text);
       const failed = bed.lines.length;
       await run(grokTarget.disable({ ...bed.setup, env: {} }));

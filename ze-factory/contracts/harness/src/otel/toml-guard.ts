@@ -95,6 +95,13 @@ export function tomlAt(text: string, path: readonly string[]): unknown {
   return found;
 }
 
+export function sameOwned(text: string, other: string, owned: OwnedKeys): boolean {
+  return (
+    [text, other].every((each) => parseToml(each).kind === 'ok') &&
+    owned.every(({ path }) => isDeepStrictEqual(tomlAt(text, path), tomlAt(other, path)))
+  );
+}
+
 export function rewriteProblem({
   before,
   after,

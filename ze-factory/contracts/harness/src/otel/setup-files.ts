@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { op, panic, yieldNow } from '@better-effect/kernel';
+import { ok, op, panic, yieldNow } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
-import type { SetupError } from './errors.ts';
+import { SetupError } from './errors.ts';
 import { forgetCreated, markCreated, priorOf, wasCreated } from './setup-merges.ts';
 import type { Doc, Prior } from './setup-merges.ts';
 import { PRIVATE_FILE } from './target.ts';
@@ -25,6 +25,10 @@ export function holds(found: Answer<boolean>): boolean {
 
 export function valueOf<A>(found: Answer<A>): A | undefined {
   return found.kind === 'ok' ? found.value : undefined;
+}
+
+export function textIfThere(system: SetupSystem, file: string): Answer<string | undefined> {
+  return fileIs(system.fileState(file), 'missing') ? ok(undefined) : system.readText(file);
 }
 
 export function linesOf(text: string): readonly string[] {
@@ -78,7 +82,7 @@ export function writeIfChanged(
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-write')(async (ctx) => {
     const { system } = setup;
-    const current = valueOf(system.readText(file));
+    const current = await ctx.use(step(textIfThere(system, file)));
     if (current !== undefined && sameText(current, content)) return;
     if (current !== undefined) await ctx.use(backupText(setup, file, current));
     await ctx.use(step(system.writeText(file, `${trimmed(content)}\n`)));
@@ -89,14 +93,17 @@ export function writeIfChanged(
 export function readDoc(setup: OtelSetup, file: string): Op<Doc, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-read-doc')(async (ctx) => {
     const { system } = setup;
-    return ctx.use(step(system.parseSettings(file, valueOf(system.readText(file)))));
+    const text = await ctx.use(step(textIfThere(system, file)));
+    return ctx.use(step(system.parseSettings(file, text)));
   });
 }
 
 export function readPrior(setup: OtelSetup): Op<Prior, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-read-prior')(async (ctx) => {
-    const doc = await ctx.use(readDoc(setup, setup.paths.prior));
-    return priorOf(doc);
+    const { prior } = setup.paths;
+    if ((await ctx.use(step(textIfThere(setup.system, prior))))?.trim() === '')
+      return ctx.fail(new SetupError({ message: `${prior} is empty`, code: 1 }));
+    return priorOf(await ctx.use(readDoc(setup, prior)));
   });
 }
 
@@ -139,7 +146,7 @@ function mergeDoc(
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-merge')(async (ctx) => {
     const { system } = setup;
-    const text = valueOf(system.readText(file));
+    const text = await ctx.use(step(textIfThere(system, file)));
     const doc = await ctx.use(step(system.parseSettings(file, text)));
     const prior = await ctx.use(readPrior(setup));
     const docBefore = JSON.stringify(doc);
@@ -183,7 +190,7 @@ export function mergeIfPresent(
 
 export function rememberAbsent(setup: OtelSetup, file: string): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-remember-absent')(async (ctx) => {
-    if (valueOf(setup.system.readText(file)) !== undefined) return;
+    if (!fileIs(setup.system.fileState(file), 'missing')) return;
     const prior = await ctx.use(readPrior(setup));
     const before = JSON.stringify(prior);
     markCreated(prior, file);
@@ -201,7 +208,7 @@ export function restoreText(
     const { system } = setup;
     const prior = await ctx.use(readPrior(setup));
     const created = wasCreated(prior, file);
-    if (created && trimmed(content) === '' && valueOf(system.readText(file)) !== undefined) {
+    if (created && trimmed(content) === '' && !fileIs(system.fileState(file), 'missing')) {
       await ctx.use(step(system.removePath(file)));
       setup.report.change(`${what} (${file})`);
     } else await ctx.use(writeIfChanged(setup, file, content, what));

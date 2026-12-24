@@ -39,7 +39,7 @@ const COMPLETED = {
   output_token_count: 9,
 };
 
-describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line, and a config with the block of the old shell script passes the check, gets one block with the new marker on enable and loses every marker line on disable, and a block whose settings are lost, changed or false fails the check until enable repairs it (CDO-10), and each Codex home gets its own otel table back when the home variable changes between two installs and the removal (CDO-11), while the saved text of an old install goes only to a home that is sure (CDO-12), and a config that cannot be read is not written (CDO-13), and a block that lost a marker keeps the saved text until it is whole again (CDO-14), and two names of one home give its text back once (CDO-15) (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06, CDO-07, CDO-08, CDO-09)', () => {
+describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line, and a config with the block of the old shell script passes the check, gets one block with the new marker on enable and loses every marker line on disable, and a block whose settings are lost, changed or false fails the check until enable repairs it (CDO-10), and each Codex home gets its own otel table back when the home variable changes between two installs and the removal (CDO-11), while the saved text of an old install goes only to a home that is sure (CDO-12), and a config that cannot be read is not written (CDO-13), and a block that lost a marker keeps the saved text until it is whole again (CDO-14), and two names of one home give its text back once (CDO-15), and a config with no markers keeps its record while a setting of the director is there (CDO-16) (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06, CDO-07, CDO-08, CDO-09)', () => {
   it('[CDO-01] the entry names the harness, its vendor, both service names, its session key and both quirks (valid)', () => {
     expect(codexTelemetry.harness).toBe('codex');
     expect(codexTelemetry.vendor).toBe('openai');
@@ -246,10 +246,15 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     for (const [file, text] of Object.entries(seed)) expect(bed.files.get(file)).toBe(text);
     expect(bed.setup.report.failed).toBe(false);
     await run(codexTarget.enable(named('/a')));
-    bed.files.set('/a/config.toml', own('later'));
-    await run(codexTarget.enable(named('/a')));
+    for (const text of [own('later'), 'model = "a"\n', own('a')]) {
+      bed.files.set('/a/config.toml', text);
+      await run(codexTarget.enable(named('/a')));
+      const refused = text === own('later');
+      expect(bed.files.get('/a/config.toml')?.includes('# >>> better')).toBe(!refused);
+      expect(bed.setup.report.failed).toBe(true);
+    }
     await run(codexTarget.disable(named('/b')));
-    expect(bed.files.get('/a/config.toml')).toBe(own('later'));
+    expect(bed.files.get('/a/config.toml')).toBe(own('a'));
   });
 
   it('[CDO-12] the saved text of an old install goes to the one home with a block, and nothing changes when no home, two homes or a damaged home fit (valid, invalid, exceptional)', async () => {
@@ -307,10 +312,12 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     }
     const bare = whole.replaceAll(/# (?:>>>|<<<).*\n/gu, '');
     bed.files.set(CONFIG, bare);
-    await run(codexTarget.disable(bed.setup));
-    expect(bed.lines.at(-1)).toContain('lost the markers of the director');
-    expect([bed.files.get(CONFIG), prior()]).toStrictEqual([bare, saved]);
-    await run(codexTarget.enable(bed.setup));
+    for (const act of [codexTarget.disable, codexTarget.enable]) {
+      await run(act(bed.setup));
+      expect(bed.lines.at(-1)).toContain('lost the markers of the director');
+      expect([bed.files.get(CONFIG), prior()]).toStrictEqual([bare, saved]);
+    }
+    bed.files.set(CONFIG, whole);
     await run(codexTarget.disable(bed.setup));
     expect(bed.files.get(CONFIG)).toBe(own);
     expect(prior()).not.toContain('mine');
@@ -338,5 +345,27 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
       expect(bed.files.get(CONFIG)).toBe(own);
     }
     expect(bed.setup.report.failed).toBe(false);
+  });
+
+  it('[CDO-16] a config with no markers keeps its record while any [otel] setting of the director is there (invalid)', async () => {
+    const bed = memorySetup({ [CONFIG]: SEED });
+    await run(codexTarget.enable(bed.setup));
+    const prior = bed.files.get(bed.setup.paths.prior);
+    const bare = (bed.files.get(CONFIG) ?? '').replaceAll(/# (?:>>>|<<<).*\n/gu, '');
+    for (const text of [
+      bare.replace('log_user_prompt = true', 'log_user_prompt = false'),
+      `${SEED}\n[otel]\nenvironment = "x"\n`,
+    ]) {
+      bed.files.set(CONFIG, text);
+      for (const act of [codexTarget.disable, codexTarget.enable]) {
+        await run(act(bed.setup));
+        expect(bed.lines.at(-1)).toContain('lost the markers of the director');
+        expect(bed.files.get(CONFIG)).toBe(text);
+        expect(bed.files.get(bed.setup.paths.prior)).toBe(prior);
+      }
+    }
+    bed.files.set(CONFIG, SEED);
+    await run(codexTarget.disable(bed.setup));
+    expect(bed.files.get(bed.setup.paths.prior)).not.toContain(CONFIG);
   });
 });

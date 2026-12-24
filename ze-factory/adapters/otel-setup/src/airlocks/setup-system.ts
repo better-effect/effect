@@ -125,7 +125,7 @@ export function sha256Of(file: string): Answer<string> {
 export function parseSettingsText(text: string, file: string): Answer<unknown> {
   return airlockSync(
     (): unknown => JSON.parse(text),
-    (thrown) => new SetupError({ message: `${file}: ${errorMessage(thrown)}`, code: 1 }),
+    () => new SetupError({ message: `${file} is not valid JSON`, code: 1 }),
   );
 }
 

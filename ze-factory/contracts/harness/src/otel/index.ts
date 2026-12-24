@@ -35,6 +35,7 @@ export {
   rewriteProblem,
   rewriteRefusal,
   rewriteToml,
+  sameOwned,
   tomlAt,
   tomlText,
 } from './toml-guard.ts';
@@ -58,8 +59,15 @@ export {
   writeIfChanged,
 } from './setup-files.ts';
 export type { DocChange } from './setup-files.ts';
-export { rememberBlock, removeBlocks, savedBlocks, wholeText, wholeTexts } from './block-homes.ts';
-export type { BlockNote, BlockRemoval, BlockTexts, SavedTexts } from './block-homes.ts';
+export {
+  lostMarkers,
+  rememberBlock,
+  removeBlocks,
+  savedBlocks,
+  wholeText,
+  wholeTexts,
+} from './block-homes.ts';
+export type { BlockRemoval, BlockTexts, SavedTexts } from './block-homes.ts';
 export {
   envHas,
   envSet,

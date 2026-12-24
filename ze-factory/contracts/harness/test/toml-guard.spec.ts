@@ -8,6 +8,7 @@ import {
   rewriteRefusal,
   rewriteToml,
   stillThere,
+  sameOwned,
   tomlAt,
   tomlText,
 } from '../src/otel/index.ts';
@@ -113,6 +114,12 @@ describe('toml guard: unit tests generated from this BDD description: Given the 
     expect(tomlAt('a."b c" = [1]', ['a', 'b c'])).toStrictEqual([1n]);
     expect(tomlAt('a = 1', ['a', 'b'])).toBeUndefined();
     expect(tomlAt('a = ', ['a'])).toBeUndefined();
+    const owned = [{ path: ['t', 'a'] }, { path: ['t', 'b'] }];
+    expect(sameOwned('own = 1\n[t]\nc = 1', '', owned)).toBe(true);
+    expect(sameOwned('[t]\na = 1', 't.a = 1', owned)).toBe(true);
+    for (const text of ['t.a = 1', 't.b = 0', 't = '])
+      expect(sameOwned(text, '', owned)).toBe(false);
+    expect(sameOwned('', 't = ', owned)).toBe(false);
     const { system } = memorySystem({ '/x/one': '' });
     expect(stillThere(system, ['/x', '/x/one', '/x/two'])).toStrictEqual(['/x', '/x/one']);
   });

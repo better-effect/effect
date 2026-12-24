@@ -86,7 +86,7 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
       report.fail(refusal);
       return;
     }
-    await ctx.use(rememberBlock(setup, BLOCKS, { file, saved: undefined, ours: true }));
+    await ctx.use(rememberBlock(setup, BLOCKS, file, undefined));
     await ctx.use(rememberAbsent(setup, file));
     await ctx.use(writeIfChanged(setup, file, next, `${NAME} telemetry otel_* keys`));
   });
@@ -108,7 +108,6 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
         texts,
         hasBlock: hasGrokBlock,
         without: withoutGrokBlock,
-        settled: (text) => !grokTelemetryKept(text),
       }),
     );
   });
