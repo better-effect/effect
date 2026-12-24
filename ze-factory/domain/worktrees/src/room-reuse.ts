@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { recover } from '@better-effect/core';
+import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
@@ -117,14 +117,35 @@ function retired(git: GitPort, lock: SerialLock, ask: RoomAsk): Op<Placed, State
   });
 }
 
-function remarked(git: GitPort, lock: SerialLock, ask: RoomAsk): Op<Placed, StateError> {
-  return op<{ errors: StateError }>('room-remark')(async (ctx) => {
-    const marked = await ctx.use(
-      attemptGit(lock.run(git.markWorktree(ask.path, ask.runID, ask.instance))),
-    );
-    return marked.ok
-      ? { kind: 'placed', path: ask.path, how: 'reused', kept: [] }
+interface Reuse {
+  readonly name: string;
+  readonly how: 'reused' | 'moved';
+  readonly worked: () => Op<boolean, StateError>;
+}
+
+function placedOrRetired(
+  git: GitPort,
+  lock: SerialLock,
+  ask: RoomAsk,
+  reuse: Reuse,
+): Op<Placed, StateError> {
+  return op<{ errors: StateError }>(reuse.name)(async (ctx) => {
+    const worked = await ctx.use(reuse.worked());
+    return worked
+      ? { kind: 'placed', path: ask.path, how: reuse.how, kept: [] }
       : ctx.use(retired(git, lock, ask));
+  });
+}
+
+function remarked(git: GitPort, lock: SerialLock, ask: RoomAsk): Op<Placed, StateError> {
+  return placedOrRetired(git, lock, ask, {
+    name: 'room-remark',
+    how: 'reused',
+    worked: () =>
+      map(
+        attemptGit(lock.run(git.markWorktree(ask.path, ask.runID, ask.instance))),
+        (marked) => marked.ok,
+      ),
   });
 }
 
@@ -134,13 +155,11 @@ function movedOrRetired(
   input: { readonly ask: RoomAsk; readonly main: string },
 ): Op<Placed, StateError> {
   const { ask, main } = input;
-  return op<{ errors: StateError }>('room-moved-or-retired')(async (ctx) => {
-    const moved = await ctx.use(
+  return placedOrRetired(git, lock, ask, {
+    name: 'room-moved-or-retired',
+    how: 'moved',
+    worked: () =>
       movedToMain(git, lock, { path: ask.path, main, runID: ask.runID, instance: ask.instance }),
-    );
-    return moved
-      ? { kind: 'placed', path: ask.path, how: 'moved', kept: [] }
-      : ctx.use(retired(git, lock, ask));
   });
 }
 
