@@ -24,7 +24,12 @@ interface VersionFacts {
   readonly [field: string]: unknown;
 }
 
-function packumentOf(versionsFacts: readonly VersionFacts[]): unknown {
+interface Packument {
+  readonly versions: Record<string, unknown>;
+  readonly time: Record<string, string>;
+}
+
+function packumentOf(versionsFacts: readonly VersionFacts[]): Packument {
   const versions: Record<string, unknown> = {};
   const time: Record<string, string> = {};
   for (const { version, releasedAt, ...facts } of versionsFacts) {
@@ -38,10 +43,9 @@ function oldRelease(age: number): VersionFacts {
   return { version: '1.0.0', license: 'MIT', releasedAt: new Date(NOW - age).toISOString() };
 }
 
-function withTimeKeys(packument: unknown, keys: readonly string[]): unknown {
-  const time = (packument as { time: Record<string, string> }).time;
+function withTimeKeys(packument: Packument, keys: readonly string[]): Packument {
   for (const key of keys) {
-    time[key] = RELEASED_NOW;
+    packument.time[key] = RELEASED_NOW;
   }
   return packument;
 }
