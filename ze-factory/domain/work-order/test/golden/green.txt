@@ -55,7 +55,7 @@ The run folder is `/work/effect/.git/scratch/octo/mbp/mbp-worker-1@20261218T1000
 ## What you do
 Features · Build the feature Show a user scenario, the expected result and evidence for each acceptance criterion. The director runs the project checks before a push. A reviewer checks the result. New work must pass through test writing and test review before implementation.
 Never invent passing tests.
-For code changes edit the files of the worktree with your file tools. Then return the outcome `needs-input` with effects [] and a `change` object instead of requests. Set `change.base` to the head that this order names and `change.message` to one commit subject. Send no patch. The director stages every changed file of the worktree, commits it and runs the gates. It reports the gates in a follow-up. Only then return the normal push and review effects using the confirmed commit.
+For code changes edit the files of the worktree with your file tools. Then return a `change` object. Set `change.base` to the head that this order names and `change.message` to one commit subject. Send no patch. The director stages every changed file of the worktree, commits it and runs the gates. When this change ends your work, put the hand-off into the same result. Otherwise return the outcome `needs-input` with effects [] and no requests, and the director reports the gates in a follow-up.
 
 Follow "The steps" above. They start with `process/routes/in-plan.md`. A file that this order names and does not copy is in the main clone `/work/effect`.
 The agent-director chose this route line from the data of the tracker: the first line.
@@ -126,12 +126,13 @@ Write each body file first. Then write `/work/effect/.git/scratch/octo/mbp/mbp-w
 - When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause` and its record (`work-order.md`, the blocked cases). It is not `failed`.
 - When the machine or its network blocks the work, and no step of your files can repair it (for example a refused permission of the system or a tool that cannot start), the outcome is `blocked` with a `cause` that starts with `environment:`. It needs no record. The agent-director counts it against nobody and takes the item again after the cooldown.
 - A body file holds 1 to 65536 bytes. The agent-director refuses a file that is empty or larger, and it never cuts a file. When a text is larger, shorten it until the file fits: this holds for a plan too. Check the size of the file before you write the result file.
-- `change`, only with `needs-input`, no effects and no requests: `base` is the head that this order names, `message` is one commit subject on one line, at most 200 characters. Send no `patch`: the director stages every changed file of the worktree, commits it and runs the gates. A follow-up names the new head: use it as `base` of your next `change`. Your tools cannot delete a file: to delete files, add `remove` to `change`, a list of at most 100 paths from the root of the worktree. The director removes them before it stages the rest. A new package needs no lockfile edit and no `nx sync` from you: the director does both before it commits, and it refuses a new external dependency.
-- Example of a change: `{"outcome":"needs-input","effects":[],"change":{"base":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","message":"Add the parser for the plan file"}}`. The file has the other fields too.
+- `change`, with no requests: `base` is the head that this order names, `message` is one commit subject on one line, at most 200 characters. Send no `patch`: the director stages every changed file of the worktree, commits it and runs the gates. A follow-up names the new head: use it as `base` of your next `change`. Your tools cannot delete a file: to delete files, add `remove` to `change`, a list of at most 100 paths from the root of the worktree. The director removes them before it stages the rest. A new package needs no lockfile edit and no `nx sync` from you: the director does both before it commits, and it refuses a new external dependency.
+- A `change` and its hand-off go in one result when the change ends your work: the outcome `handed-off` with `handoff`, `change`, `verification`, and all effects of the hand-off (the `push`, the PR effects, the ready marker, the swap). The director commits, runs the gates, and does the effects only when each gate passes. A failed gate does no effect and comes back as a follow-up: edit the files, and send the same result with a new `change`. In `verification` and in each body, name the evidence that you read, and never write that a gate passed: the gates did not run yet. When a body must quote a report that you did not read, send the `change` alone with `needs-input` and no effects, and hand off after the follow-up.
+- Example of a change with no hand-off: `{"outcome":"needs-input","effects":[],"change":{"base":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","message":"Add the parser for the plan file"}}`. The file has the other fields too.
 - `requests`, only with `needs-input`, at most 10: `issue` or `pr` with `number`; `search` with `query` (GitHub search words, for example `is:pr head:issue-391`, at most 20 issues or PRs); `failed-log` with `run`; `scratch-worktree` with `base` `origin/main`, `issue-branch` or `issue-branch-merged-with-main`; `run-tests` with `specs` (1 to 10 relative paths of `.spec.ts` files in the repository, no `..`), optionally `at` (a commit of the branch) or `base` (the base of a scratch worktree, as for `scratch-worktree`), and `patch` (a git text diff that the agent-director applies in a scratch worktree before the run); `run-target` with `target` (`test`, `typecheck`, `lint` or `build`) and `project` (an Nx project name). The agent-director runs each spec or target and answers with a follow-up that names the report files. At most 5 rounds in this run.
 - `trace.read`: each process file that you opened, in order, with no entry for a file that this order copies, as a path relative to the main clone, for example `ai-sdlc/routes/in-red.md`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with `..` is refused. `trace.offPath`: each place where a file did not say what to do: `{"kind":"guess","file":"<path>","missing":"<what was missing>"}`, with the kind `guess`, `search` or `stop`, and no other field.
 - A `needs-input` result holds no effect: the agent-director refuses it. Keep each effect for the result that you write after the inputs come.
-- After your result the agent-director runs the gates of green: clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary. A failed gate or a refused effect comes back to you as a follow-up. These share at most 3 follow-ups in one run. The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green. A wrong result file has its own budget: at most 5 follow-ups in one run, which use up no round of the others.
+- After your result the agent-director runs the gates of green: clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, lint-types. A failed gate or a refused effect comes back to you as a follow-up. These share at most 3 follow-ups in one run. The gate lint-types runs the lint, the type check, changed-lint and the format check. The preflight runs in CI on the pushed head, not in the runner. A red CI sends the item back to green. A wrong result file has its own budget: at most 5 follow-ups in one run, which use up no round of the others.
 
 ### The markers of this state
 
@@ -165,7 +166,11 @@ Copy the form. Replace each text in `<...>` with the facts of your run.
   "releaseReason": "handoff",
   "step": "hand-off-an-implementation",
   "summary": "<what the change does>",
-  "verification": "<your evidence: the commit that the director named, the gates and the specs that passed>",
+  "verification": "<your evidence: the files that you read, the frozen specs that the change answers, and each report that you read with its counts. Name no gate result>",
+  "change": {
+    "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "message": "<one commit subject on one line, at most 200 characters>"
+  },
   "effects": [
     {
       "kind": "push"
@@ -197,5 +202,6 @@ GREEN READY round=1 worker=octo/mbp/mbp-worker-1 model=claude-sonnet-5-5 sha=non
 
 The other outcomes:
 
+- When you changed no file of the worktree, leave `change` out.
 - `blocked`: `releaseReason` `blocked`, a `cause`, and one record in `effects`: `add-dependency`, `add-label` with `wait:owner`, or a `comment` with the marker `question`.
 - `needs-input`: no `releaseReason`, `"effects": []`, and `requests`, for example `[{"kind":"issue","number":12}]`.

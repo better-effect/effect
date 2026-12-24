@@ -1,4 +1,4 @@
-import { isWorkflow, STAGES, WORKFLOWS } from '@better-effect/tools-pick';
+import { allowedTarget, isWorkflow, STAGES, WORKFLOWS } from '@better-effect/tools-pick';
 import type {
   EffectKind,
   ResultEffect,
@@ -342,11 +342,22 @@ const APPROVALS: Readonly<Partial<Record<WorkState, string>>> = Object.freeze({
     'The second result has no request. It holds the effects that come after the pick, or none, and ends the run.',
 });
 
-const PLAN_APPROVAL =
-  'To approve: the marker `verdict-approved` with the first line `VERDICT: APPROVED`, and the swap to `red` with the row `plan-approve` (to `green` with the row `plan-approve-no-red` when the plan lists no RED files).';
+function skipsRed(order: WorkOrder): boolean {
+  const { workflow } = order;
+  if (workflow === undefined) return true;
+  const { name } = workflow;
+  return isWorkflow(name) && allowedTarget(name, 'plan-review', 'plan-approve-no-red', 'green');
+}
+
+function planApprovalOf(order: WorkOrder): string {
+  const noRed = skipsRed(order)
+    ? ' (to `green` with the row `plan-approve-no-red` when the plan lists no RED files)'
+    : '';
+  return `To approve: the marker \`verdict-approved\` with the first line \`VERDICT: APPROVED\`, and the swap to \`red\` with the row \`plan-approve\`${noRed}.`;
+}
 
 function otherOf(order: WorkOrder): string | undefined {
-  if (order.state === 'plan-review') return PLAN_APPROVAL;
+  if (order.state === 'plan-review') return planApprovalOf(order);
   return changeBaseOf(order) === undefined ? APPROVALS[order.state] : NO_EDIT_LINE;
 }
 
