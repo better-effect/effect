@@ -63,6 +63,7 @@ interface Seed {
   readonly errors?: Readonly<Record<string, readonly ExecError['reason'][]>>;
   readonly present?: readonly string[];
   readonly restoreFails?: string;
+  readonly restoreFailTimes?: number;
   readonly abortAt?: string;
   readonly roomPrepareStages?: readonly WorkState[];
 }
@@ -76,6 +77,13 @@ interface Bed {
 }
 
 const ended = (): Op<RunStanding> => op('ended')(async () => Promise.resolve<RunStanding>('ended'));
+
+function failRestores(git: FakeGit, seed: Pick<Seed, 'restoreFails' | 'restoreFailTimes'>): void {
+  if (seed.restoreFails === undefined) return;
+  for (let at = 0; at < (seed.restoreFailTimes ?? 2); at += 1) {
+    git.failNext('restorePaths', seed.restoreFails);
+  }
+}
 
 function bed(seed: Seed = {}): Bed {
   const state = seed.state ?? 'plan';
@@ -102,7 +110,7 @@ function bed(seed: Seed = {}): Bed {
     },
   });
   const git = fakeGit({ head: HEAD, remote: { 'origin/main': HEAD } });
-  if (seed.restoreFails !== undefined) git.failNext('restorePaths', seed.restoreFails);
+  failRestores(git, seed);
   const tracker = fakeTracker(
     {
       repository: SAMPLE_REPOSITORY,
@@ -265,6 +273,31 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     expect(file).toContain('changed-lint: 2 files, 3 findings');
   });
 
+  it('[ADPM-27] a restore that fails once is tried again and the empty lines are removed, so the room is left clean (valid)', async () => {
+    const { b } = await prepare({
+      restoreFails: 'fatal: index busy',
+      restoreFailTimes: 1,
+      stdout: { [LINT_KEY]: 'changed-lint: 2 files, 0 findings' },
+    });
+    expect(restores(b)).toHaveLength(2);
+    const file = text(b, 'changed-lint.txt');
+    expect(file).toContain('The empty lines are removed again.');
+    expect(file).not.toContain('were not removed');
+  });
+
+  it('[ADPM-28] a restore that works the first time is not repeated (valid, regression)', async () => {
+    const { b } = await prepare({ stdout: { [LINT_KEY]: 'changed-lint: 2 files, 0 findings' } });
+    expect(restores(b)).toHaveLength(1);
+  });
+
+  it('[ADPM-29] a restore that fails twice reports the second error and keeps the named files (exceptional)', async () => {
+    const { b } = await prepare({ restoreFails: 'fatal: still busy', restoreFailTimes: 2 });
+    expect(restores(b)).toHaveLength(2);
+    expect(text(b, 'changed-lint.txt')).toContain(
+      'The empty lines were not removed: fatal: still busy.',
+    );
+  });
+
   it('[ADPM-13] the empty lines cannot be added: changed-lint does not run, the restore does, the file says why', async () => {
     const { b } = await prepare({ codes: { [APPEND_KEY]: [1] } });
     expect(keys(b)).not.toContain(LINT_KEY);
@@ -288,11 +321,11 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     );
   });
 
-  it('[ADPM-15] the install fails three times: nothing is measured, each file says why, and the order is still made', async () => {
+  it('[ADPM-15] the install fails with no transient text and gets one attempt: nothing is measured, each file says why, and the order is still made', async () => {
     const { b, out } = await prepare({
       codes: { 'pnpm install --frozen-lockfile --prefer-offline': [1, 1, 1] },
     });
-    expect(keys(b)).toHaveLength(3);
+    expect(keys(b)).toHaveLength(1);
     expect(text(b, 'plan-base-check.txt')).toBe(
       `$ NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--file ${ISSUE_FILE}"\nexit code: none\nnot run: no scratch worktree: prepare-failed: pnpm install --frozen-lockfile --prefer-offline; see ${SAMPLE_RUN_DIR}/logs/prepare-1.log\n`,
     );

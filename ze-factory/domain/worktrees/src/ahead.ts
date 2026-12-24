@@ -10,7 +10,7 @@ import { dropAhead } from './ahead-take.ts';
 import { prepareWorktree } from './prepare.ts';
 import type { PrepareTimes, StopSignal } from './prepare.ts';
 import { makeWorktree, readWorktreeFacts } from './worktree.ts';
-import { MAIN_REF, worktreePlan } from './worktree-plan.ts';
+import { MAIN_REF, NAME_SUFFIX_PATTERN, worktreePlan } from './worktree-plan.ts';
 import type { PullHead, WorktreeFacts, WorktreePlan } from './worktree-plan.ts';
 
 export interface AheadDeps {
@@ -52,7 +52,9 @@ function skipped(why: string): Planned {
 }
 
 function nameFits(input: AheadMakeInput, name: string): boolean {
-  return new RegExp(`^${input.state}-${String(input.issue)}(?:-[2-9])?$`, 'u').test(name);
+  return new RegExp(`^${input.state}-${String(input.issue)}${NAME_SUFFIX_PATTERN}$`, 'u').test(
+    name,
+  );
 }
 
 function factsOf(deps: AheadDeps, input: AheadMakeInput): Op<FactsRead> {
