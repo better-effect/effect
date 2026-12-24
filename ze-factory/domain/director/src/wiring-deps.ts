@@ -22,7 +22,7 @@ import {
 import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { homeOf, withWait } from '@better-effect/zf-model';
+import { homeOf, privateFolderOf, withWait } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { graceOf } from './wiring-grace.ts';
 import { orderConfigOf, orderTimesOf } from './wiring-order-tuning.ts';
@@ -277,6 +277,10 @@ function waitNoted(c: WiringContext, slot: string): (waitMs: number) => Op<void,
     );
 }
 
+function privateDirOf(c: WiringContext, runID: string): string {
+  return privateFolderOf(homeOf(c.deps.env, c.deps.host.userHome), runID);
+}
+
 export function prepareContextOf(
   c: WiringContext,
   input: {
@@ -327,6 +331,7 @@ export function prepareContextOf(
     ...graceOf(c),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
+    privateDir: privateDirOf(c, input.claimed.runId),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
   };
@@ -352,6 +357,7 @@ export function requestContextOf(
   slot: string,
   signal: RequestContext['signal'],
 ): RequestContext {
+  const run = recordOf(c, slot)?.run;
   return {
     tracker: c.tracker,
     git: c.git,
@@ -368,6 +374,7 @@ export function requestContextOf(
     rows: c.knowledge.transitions,
     signal,
     now: () => c.deps.clock.now(),
+    ...(run === null || run === undefined ? {} : { privateDir: privateDirOf(c, run.runId) }),
     record: patchOf(c, slot),
     ...orderTimesOf(c),
     ...orderConfigOf(c),

@@ -279,6 +279,8 @@ export {
   agentIDOf,
   endedText,
   homeOf,
+  privateFolderOf,
+  privateRootOf,
   instanceIDOf,
   isHarnessID,
   isoOf,

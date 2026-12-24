@@ -42,6 +42,7 @@ The text of the work order is in [work-order.md](work-order.md). Kind: V is a va
 | requests      | `run-target` of an existing project                     | V    | `runTarget`                        | `target-runs/r<n>-<k>-<project>-<target>.log`                   | ADRR-07           |
 | requests      | a restart cuts a round after its first run              | V    | `openRound`                        | the finished run is not run again, the round counts once        | RSM-48, RSM-49    |
 | requests      | `requests-done.json` is broken or cannot be written     | X    | `openRound`                        | each request runs                                               | RSM-50            |
+| requests      | a kept report with a forged path, name or round         | I    | `openRound`                        | not used, nothing written outside `inputs/`, the limit holds    | RSM-60, RSM-61    |
 | requests      | path, commit, target or project that is not allowed     | I    | `runRequestProblemsOf`             | refused at the intake, follow-up with the allowed text          | RRU-02..RRU-06    |
 | requests      | patch that does not apply, commit off the branch        | I    | `runTreeOf`                        | `refused:` file with the reason                                 | ADRR-03, ADRR-05  |
 | requests      | `at` and `base` together, more than 10 specs            | I    | `runTestsProblems`                 | refused at the intake                                           | RRU-05            |

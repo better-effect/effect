@@ -84,6 +84,7 @@ export const HOME_FILES = Object.freeze({
   events: 'events.jsonl',
   stop: 'stop',
   resume: 'resume.json',
+  runsPrivate: 'runs-private',
   bodies: 'bodies',
   etags: 'gh-etags.json',
   keptWorktrees: 'kept-worktrees.txt',

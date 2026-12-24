@@ -7,7 +7,7 @@ import type { RunFiles } from '@better-effect/zf-state';
 export const PREPARE_DONE_FILE = 'prepare-done.json';
 
 export interface DonePlace {
-  readonly runDir: string;
+  readonly privateDir?: string | undefined;
   readonly worktree: string;
   readonly head?: string | undefined;
 }
@@ -26,14 +26,14 @@ function storedSteps(text: string | undefined, place: DonePlace): readonly strin
 
 export function doneStepsOf(files: RunFiles, place: DonePlace): Op<DoneSteps> {
   return op('prepare-done-steps')(async (ctx) => {
-    const { runDir, worktree, head } = place;
-    if (head === undefined || head === '') {
+    const { privateDir, worktree, head } = place;
+    if (privateDir === undefined || head === undefined || head === '') {
       return {
         has: () => false,
         add: () => op('prepare-step-not-kept')(async () => Promise.resolve()),
       };
     }
-    const file = `${runDir}/${PREPARE_DONE_FILE}`;
+    const file = `${privateDir}/${PREPARE_DONE_FILE}`;
     const text = await ctx.use(
       recover(files.readText(file), { StateError: (): undefined => undefined }),
     );

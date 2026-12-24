@@ -39,6 +39,7 @@ export interface RequestContext extends OrderTuning {
   readonly rows: readonly TransitionRowView[];
   readonly signal: StopSignal;
   readonly now: () => number;
+  readonly privateDir?: string | undefined;
   readonly record: (patch: {
     readonly worktree?: WorktreeRecord;
     readonly rounds?: number;

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attemptGit } from '@better-effect/zf-model';
+import { attemptGit, homeOf, privateRootOf } from '@better-effect/zf-model';
 import type { RunRecord, SlotRecord, StateError } from '@better-effect/zf-model';
 import { editableTreeOf } from '@better-effect/zf-sessions';
 import { runFilesOf } from '@better-effect/zf-state';
@@ -27,6 +27,7 @@ export interface PlaceFacts {
   readonly nxCache: string;
   readonly runDir: string;
   readonly scratchRoot: string;
+  readonly privateRoot: string;
   readonly worktree: string | undefined;
   readonly gitDir: string | undefined;
   readonly guardDir?: string | undefined;
@@ -84,6 +85,11 @@ function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): s
     return `the writable folder ${above} contains the main clone ${facts.mainClone}`;
   const over = folders.find((folder) => holds(folder, facts.commonDir));
   if (over !== undefined) return `${over} contains the git directory ${facts.commonDir}`;
+  const shared = folders.find(
+    (folder) => holds(folder, facts.privateRoot) || holds(facts.privateRoot, folder),
+  );
+  if (shared !== undefined)
+    return `the writable folder ${shared} shares files with the private run folders ${facts.privateRoot}`;
   return same(root, facts.mainClone) ? `the root is the main clone ${root}` : gitDirRefusal(facts);
 }
 
@@ -270,6 +276,7 @@ export function factsOf(
     nxCache: path.join(mainClone, config.nxCacheFolder),
     runDir: run.runDir,
     scratchRoot: scratchRootOf(mainClone, config.worktreesFolder, run.runId),
+    privateRoot: privateRootOf(homeOf(c.deps.env, c.deps.host.userHome)),
     ...dirs,
   };
 }

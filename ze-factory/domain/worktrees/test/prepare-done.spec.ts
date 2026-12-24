@@ -10,7 +10,8 @@ import { PREPARE_DONE_FILE } from '../src/prepare-done.ts';
 
 const WORKTREE = '/main/.worktrees/red-12';
 const RUN_DIR = '/main/scratch/run';
-const DONE = `${RUN_DIR}/${PREPARE_DONE_FILE}`;
+const PRIVATE_DIR = '/home/octo/ad/runs-private/run';
+const DONE = `${PRIVATE_DIR}/${PREPARE_DONE_FILE}`;
 const ALL = PREPARE_STEPS.map((step) => ['pnpm', ...step.args].join(' '));
 const [INSTALL = '', SECOND = ''] = ALL;
 
@@ -40,6 +41,7 @@ async function prepared(
       mainClone: '/main',
       nxCacheFolder: '.nx/cache',
       runDir: RUN_DIR,
+      privateDir: PRIVATE_DIR,
       head: 'a'.repeat(40),
       signal: stop.signal,
       times: { stepMs: {}, attempts: 1, waitsMs: [] },
@@ -52,7 +54,7 @@ async function prepared(
   };
 }
 
-describe('done prepare steps: unit tests generated from this BDD description: Given a prepare that a stop cut after some steps, When the prepare of the same run runs again in the same worktree at the same head, Then the done steps are skipped with a line in their log (RSM-45); When the worktree or the head is another one, or no head is given, Then all steps run (RSM-46); When the file of the done steps is broken or cannot be written, or a step failed, Then the steps run again and the prepare does not fail because of the file (RSM-47)', () => {
+describe('done prepare steps: unit tests generated from this BDD description: Given a prepare that a stop cut after some steps, When the prepare of the same run runs again in the same worktree at the same head, Then the done steps are skipped with a line in their log (RSM-45); When the worktree or the head is another one, or no head is given, Then all steps run (RSM-46); When the file of the done steps is broken or cannot be written, or a step failed, Then the steps run again and the prepare does not fail because of the file (RSM-47); When a session writes the file into the run folder, or there is no private folder, Then no step is skipped (RSM-59)', () => {
   it('[RSM-45] a prepare cut in its second step runs from that step on (valid)', async () => {
     const files = folder();
     const cut = await prepared(files, {}, { abortAt: SECOND });
@@ -91,5 +93,20 @@ describe('done prepare steps: unit tests generated from this BDD description: Gi
     const failed = await prepared(failing, {}, { codes: { [INSTALL]: [1] } });
     expect(failed.out.kind).toBe('failed');
     expect((await prepared(failing)).keys).toStrictEqual(ALL);
+  });
+
+  it('[RSM-59] a forged file in the run folder skips no step, and a prepare with no private folder keeps no mark (invalid)', async () => {
+    const files = folder();
+    await prepared(files);
+    const real = files.texts.get(DONE) ?? '';
+    const forged = folder();
+    forged.texts.set(`${RUN_DIR}/${PREPARE_DONE_FILE}`, real);
+    expect((await prepared(forged)).keys).toStrictEqual(ALL);
+    const plain = folder();
+    await prepared(plain, { privateDir: undefined });
+    expect([...plain.texts.keys()].filter((key) => key.endsWith(PREPARE_DONE_FILE))).toStrictEqual(
+      [],
+    );
+    expect((await prepared(plain, { privateDir: undefined })).keys).toStrictEqual(ALL);
   });
 });

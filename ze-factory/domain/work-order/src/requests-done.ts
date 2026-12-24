@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -5,8 +6,12 @@ import { isArray, isPositiveSafeInteger, isRecord, isString } from '@better-effe
 import { parseJson } from '@better-effect/tools-io';
 import type { RunFiles } from '@better-effect/zf-state';
 import { nextFollowUpIndex } from './order-write.ts';
+import { INPUTS_FOLDER } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
+import { requestFilesOf } from './request-kinds.ts';
 import type { Gathered, InputRequest } from './request-kinds.ts';
+import { namesOfRound } from './run-rules.ts';
+import { logNameOf } from './test-report.ts';
 
 export const REQUESTS_DONE_FILE = 'requests-done.json';
 
@@ -19,6 +24,13 @@ export interface OpenRound {
   readonly round: number;
   readonly found: (item: RoundItem) => Gathered | undefined;
   readonly keep: (item: RoundItem, gathered: Gathered) => Op<void>;
+  readonly close: () => Op<void>;
+}
+
+export interface RoundPlace {
+  readonly runDir: string;
+  readonly privateDir: string | undefined;
+  readonly rounds: number;
 }
 
 interface Stored {
@@ -47,11 +59,30 @@ function gatheredOf(value: unknown): Gathered | undefined {
   return files.every(isInput) && failed.every(isFailed) ? { files, failed } : undefined;
 }
 
-function storedOf(text: string | undefined, next: number): Stored | undefined {
+function namesFor({ request, slot }: RoundItem, round: number): readonly string[] {
+  const names = requestFilesOf(request, round, slot.ordinal);
+  if (request.kind !== 'run-tests') return names;
+  const own = namesOfRound(round, slot.ordinal);
+  return [...names, ...request.specs.map((spec, at) => logNameOf(own, at + 1, spec))];
+}
+
+function ownFiles(gathered: Gathered, names: readonly string[]): boolean {
+  return (
+    gathered.files.every(
+      ({ name, path: file }) => names.includes(name) && file === `${INPUTS_FOLDER}/${name}`,
+    ) && gathered.failed.every(({ file }) => names.includes(file))
+  );
+}
+
+function storedOf(
+  text: string | undefined,
+  open: { readonly next: number; readonly rounds: number },
+): Stored | undefined {
   const parsed = parseJson(text ?? '');
   if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
   const { round, followUp, done } = parsed.value;
-  if (followUp !== next || !isPositiveSafeInteger(round) || !isArray(done)) return undefined;
+  if (followUp !== open.next || round !== open.rounds) return undefined;
+  if (!isPositiveSafeInteger(round) || !isArray(done)) return undefined;
   const entries = done.flatMap((entry): readonly (readonly [string, Gathered])[] => {
     if (!isRecord(entry) || !isString(entry['request'])) return [];
     const gathered = gatheredOf(entry['gathered']);
@@ -69,12 +100,15 @@ export function plainRound(rounds: number): OpenRound {
     round: rounds + 1,
     found: () => undefined,
     keep: () => op('request-not-kept')(async () => Promise.resolve()),
+    close: () => op('round-not-kept')(async () => Promise.resolve()),
   };
 }
 
-export function openRound(files: RunFiles, runDir: string, rounds: number): Op<OpenRound> {
+export function openRound(files: RunFiles, place: RoundPlace): Op<OpenRound> {
   return op('open-round')(async (ctx) => {
-    const file = `${runDir}/${REQUESTS_DONE_FILE}`;
+    const { runDir, privateDir, rounds } = place;
+    if (privateDir === undefined) return plainRound(rounds);
+    const file = path.join(privateDir, REQUESTS_DONE_FILE);
     const names = await ctx.use(
       recover(files.list(runDir), { StateError: (): readonly string[] => [] }),
     );
@@ -82,7 +116,7 @@ export function openRound(files: RunFiles, runDir: string, rounds: number): Op<O
     const text = await ctx.use(
       recover(files.readText(file), { StateError: (): undefined => undefined }),
     );
-    const stored = storedOf(text, next);
+    const stored = storedOf(text, { next, rounds });
     const round = stored?.round ?? rounds + 1;
     const done = new Map(stored?.done);
     const save = (): Op<void> =>
@@ -100,11 +134,15 @@ export function openRound(files: RunFiles, runDir: string, rounds: number): Op<O
     if (stored === undefined) await ctx.use(save());
     return {
       round,
-      found: (item) => done.get(keyOf(item)),
+      found: (item) => {
+        const kept = done.get(keyOf(item));
+        return kept !== undefined && ownFiles(kept, namesFor(item, round)) ? kept : undefined;
+      },
       keep: (item, { files: list, failed }) => {
         done.set(keyOf(item), { files: list, failed });
         return save();
       },
+      close: () => recover(files.remove(file), { StateError: (): undefined => undefined }),
     };
   });
 }

@@ -44,6 +44,7 @@ export interface PrepareInput {
   readonly mainClone: string;
   readonly nxCacheFolder: string;
   readonly runDir: string;
+  readonly privateDir?: string | undefined;
   readonly head?: string | undefined;
   readonly signal: StopSignal;
   readonly git?: Pick<GitPort, 'status'>;

@@ -5,7 +5,8 @@ This file says what the runner keeps on disk between ticks and between starts. P
 ## The home folder
 
 - The home folder is `~/.better-effect/agent-director`, or the folder that `AGENT_DIRECTOR_HOME` names. Nothing of it is in the repository.
-- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop`, `resume.json` and `answer.json`. The folder and each file are private to the user.
+- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop`, `resume.json` and `answer.json`, and the folder `runs-private`. The folder and each file are private to the user.
+- `runs-private/<run id>/` holds the notes that a start trusts about a run: `prepare-done.json` and `requests-done.json` (`privateFolderOf` in `ze-factory/contracts/model/src/model.ts`). A session can write into its run folder, so a note there can be forged. The runner gives no session a place whose writable folders hold `runs-private` or lie in it (`ze-factory/domain/director/src/wiring-place.ts`). The housekeeping removes the private folder of a run together with its run folder.
 - One runner runs for each home folder. Two runners on one machine use two home folders.
 - Each line that names a home folder for the person (`--stop`, `--status`, the refusal of a second runner) names the folder that is in use.
 

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
-import { HARNESS_ID_PATTERN, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
+import { HARNESS_ID_PATTERN, HOME_FILES, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
 import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
 import type { DirectorConfig } from './director-config.ts';
 import type { HoldRecord } from './hold-record.ts';
@@ -168,6 +168,14 @@ export function endedText(runID: string, at: string): string {
 export function homeOf(env: Environment, userHome: string): string {
   const named = env[HOME_VARIABLE];
   return named !== undefined && named.trim() !== '' ? named : path.join(userHome, HOME_FOLDER);
+}
+
+export function privateRootOf(home: string): string {
+  return path.join(home, HOME_FILES.runsPrivate);
+}
+
+export function privateFolderOf(home: string, runID: string): string {
+  return path.join(privateRootOf(home), ...runID.split('/'));
 }
 
 export interface Caps {

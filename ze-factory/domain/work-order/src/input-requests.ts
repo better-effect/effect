@@ -255,7 +255,13 @@ export function answerRequests(
 ): Op<Answered, StateError> {
   return op<{ errors: StateError }>('answer-requests')(async (ctx) => {
     const open = requests.some(isRunRequest)
-      ? await ctx.use(openRound(context.files, run.order.runDir, run.rounds))
+      ? await ctx.use(
+          openRound(context.files, {
+            runDir: run.order.runDir,
+            privateDir: context.privateDir,
+            rounds: run.rounds,
+          }),
+        )
       : plainRound(run.rounds);
     const { round } = open;
     const limit = inputLimitOf(context);
@@ -301,6 +307,7 @@ export function answerRequests(
         { StateError: (error: StateError) => ({ ok: false as const, detail: error.message }) },
       ),
     );
+    if (follow.ok) await ctx.use(open.close());
     return follow.ok
       ? { kind: 'follow-up', k: follow.value.k, path: follow.value.path, cause }
       : { kind: 'failed', cause: 'run-folder-unwritable', detail: follow.detail };
