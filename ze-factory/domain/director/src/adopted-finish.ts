@@ -1,16 +1,19 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES } from '@better-effect/zf-model';
+import { RUN_FILES, attempt } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { Log, RunFolderPort } from '@better-effect/zf-ports';
 import { LEDGER_FILE, ledgerOf } from '@better-effect/zf-state';
 import {
+  ACCEPTED_FACTS_FILE,
+  ACCEPTED_RESULT_FILE,
   ADOPTED_BODIES_FOLDER,
   ADOPTED_FILE,
   ADOPTED_LEDGER_FILE,
   ADOPTED_RESULT_FILE,
   ADOPT_FILE_MAX,
   adoptedOf,
+  adoptedText,
 } from '@better-effect/zf-claims';
 import type { AdoptedRecord, Claimed } from '@better-effect/zf-claims';
 
@@ -82,5 +85,62 @@ export function activateAdopted(ports: AdoptedPorts, run: Run): Op<boolean, Stat
       },
     });
     return true;
+  });
+}
+
+export const ADOPTION_REFUSED_CAUSE = 'adopted-result-refused';
+export const NEEDS_SESSION = 'needs-session';
+const CODE_STATES: readonly string[] = Object.freeze(['red', 'green']);
+
+export interface DropRun extends Run {
+  readonly state: string;
+  readonly released: boolean;
+  readonly stale: readonly string[];
+}
+
+export type Dropped =
+  | { readonly kind: 'not-adopted' }
+  | { readonly kind: 'session'; readonly effectsDone: number }
+  | { readonly kind: 'end'; readonly cause: string };
+
+function removed(files: RunFolderPort, run: Run, names: readonly string[]): Op<void, StateError> {
+  return op<{ errors: StateError }>('adopted-remove')(async (ctx) => {
+    for (const name of names) await ctx.use(files.remove(`${run.runDir}/${name}`));
+  });
+}
+
+export function dropAdopted(ports: AdoptedPorts, run: DropRun): Op<Dropped, StateError> {
+  return op<{ errors: StateError }>('adopted-drop')(async (ctx): Promise<Dropped> => {
+    const { files } = ports;
+    const record = adoptedOf(await ctx.use(textOf(files, run.runDir, ADOPTED_FILE)));
+    if (record?.status !== 'confirmed') return { kind: 'not-adopted' };
+    const refused: AdoptedRecord = { ...record, status: 'refused', reason: NEEDS_SESSION };
+    await ctx.use(files.write(run.runDir, ADOPTED_FILE, adoptedText(refused)));
+    ports.log.event({
+      slot: run.slot,
+      runId: run.runId,
+      event: 'result-not-adopted',
+      detail: { issue: run.issue, from: record.from, reason: NEEDS_SESSION },
+    });
+    const done = doneCount((await ctx.use(textOf(files, run.runDir, LEDGER_FILE))) ?? '');
+    await ctx.use(removed(files, run, [ACCEPTED_FACTS_FILE]));
+    if (run.released || (done > 0 && CODE_STATES.includes(run.state))) {
+      return { kind: 'end', cause: ADOPTION_REFUSED_CAUSE };
+    }
+    await ctx.use(removed(files, run, [RUN_FILES.result, ...run.stale]));
+    if (done === 0) await ctx.use(removed(files, run, [LEDGER_FILE, ACCEPTED_RESULT_FILE]));
+    return { kind: 'session', effectsDone: done };
+  });
+}
+
+export function adoptedFromOf(
+  files: Pick<RunFolderPort, 'readSafe'>,
+  runDir: string,
+): Op<string | undefined> {
+  return op('adopted-from')(async (ctx) => {
+    const read = await ctx.use(attempt(files.readSafe(runDir, ADOPTED_FILE, ADOPT_FILE_MAX)));
+    const record =
+      read.kind === 'ok' && read.value.kind === 'text' ? adoptedOf(read.value.text) : undefined;
+    return record?.status === 'confirmed' ? record.from : undefined;
   });
 }

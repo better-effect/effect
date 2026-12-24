@@ -17,7 +17,9 @@ import { releaseStep } from './finish-release-step.ts';
 import { afterRun, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { traceStep } from './finish-tail.ts';
+import { adoptedFromOf } from './adopted-finish.ts';
 import { endedFactsOf, logEnded } from './finish-ended.ts';
+import type { EndedFacts } from './finish-ended.ts';
 import { holdsOf } from '@better-effect/zf-state';
 import { provesEnvironment, settleEnd } from './holds.ts';
 import type { CloseInput, FinishDeps, FinishResult } from './finish-types.ts';
@@ -136,7 +138,11 @@ function finished(
   return op<{ errors: StateError }>('finish-finished')(async (ctx) => {
     const { d, ending } = c;
     const now = d.clock.now();
-    const facts = endedFactsOf(c, held, now);
+    const adoptedFrom = await ctx.use(adoptedFromOf(d.files, held.run.runDir));
+    const facts: EndedFacts = {
+      ...endedFactsOf(c, held, now),
+      ...(adoptedFrom === undefined ? {} : { adoptedFrom }),
+    };
     await ctx.use(
       attempt(d.files.write(held.run.runDir, RUN_FILES.ended, endedText(held.run.runId, facts.at))),
     );

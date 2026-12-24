@@ -375,7 +375,11 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         }),
       ),
     );
-    expect(git.calls.map((call) => call.method)).toStrictEqual(['markWorktree', 'head']);
+    expect(git.calls.map((call) => call.method)).toStrictEqual([
+      'markWorktree',
+      'operationIn',
+      'head',
+    ]);
     expect(made.kind === 'made' ? made.record.madeByThisRun : undefined).toBe(false);
   });
 
@@ -666,6 +670,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       'addWorktree',
       'markWorktree',
       'merge',
+      'operationIn',
       'status',
       'merge',
       'operationIn',
@@ -961,5 +966,53 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     expect(read.continued?.name).toBe('red-12-2');
     const scanned = git.calls.filter((call) => call.method === 'processesIn');
     expect(scanned.map((call) => call.args[0])).toStrictEqual([own]);
+  });
+
+  it('[ADWT-123] [regression] a continued worktree that an earlier run left in a merge is made with the open merge and its unmerged paths, and no merge is started (exceptional)', async () => {
+    const path = `${ROOT}/green-12`;
+    const git = fakeGit({ operation: 'MERGE_HEAD', status: ['UU src/a.ts'] });
+    const plan = worktreePlan(facts({ continued: { path, name: 'green-12', branch: 'issue-12' } }));
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan,
+          runId: RUN,
+          instance: INSTANCE,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(made.kind === 'made' ? made.merged : undefined).toStrictEqual({
+      base: 'unknown',
+      state: 'open',
+      conflicts: ['src/a.ts'],
+      earlier: true,
+    });
+    expect(git.calls.map((call) => call.method)).not.toContain('merge');
+  });
+
+  it('[ADWT-124] [regression] a worktree that is made with forwardOnly tries the fast-forward to origin/main and starts no merge and commits nothing, and without forwardOnly the director merges and commits as before (boundary, valid)', async () => {
+    for (const forwardOnly of [true, false]) {
+      const git = fakeGit({ mergeLeaves: 'MERGE_HEAD', commits: 2 });
+      git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+      const made = valueOf(
+        await run(
+          makeWorktree(git, serialLock(), {
+            plan: worktreePlan(facts({ remoteSha: SHA })),
+            runId: RUN,
+            instance: INSTANCE,
+            scratch: false,
+            record: () => recorded(),
+            forwardOnly,
+          }),
+        ),
+      );
+      expect(made.kind === 'made' ? made.behindMain : undefined).toBe(forwardOnly ? 2 : 0);
+      expect(
+        git.calls.filter((call) => call.method === 'merge').map((call) => call.args[2]),
+      ).toStrictEqual(forwardOnly ? ['ff-only'] : ['ff-only', 'no-commit-no-ff']);
+      expect(git.calls.some((call) => call.method === 'commitStaged')).toBe(!forwardOnly);
+    }
   });
 });

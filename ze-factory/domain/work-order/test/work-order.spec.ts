@@ -979,7 +979,7 @@ describe('work-order tree facts: unit tests generated from this BDD description:
   });
 
   it('[ADWO-123] a catch-up that the director concluded with a merge commit is logged as committed, and the order gets no input file of a merge and no count behind (valid) [regression]', async () => {
-    const b = bed({ state: 'red', remote: true, git: { operation: 'MERGE_HEAD' } });
+    const b = bed({ state: 'red', remote: true, git: { mergeLeaves: 'MERGE_HEAD' } });
     b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
     const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
     expect(b.log.events).toContainEqual({
@@ -1353,6 +1353,16 @@ async function checkedRecord(
   return { b, record: adoptedOf(valueOf(await run(b.files.readText(ADOPTED)))) };
 }
 
+function waitingRecord(head: string | null): AdoptedRecord {
+  return {
+    from: 'octo/mbp/mbp-worker-1@20261218T083000Z',
+    generation: 1,
+    head,
+    status: 'claimed',
+    bodies: [],
+  };
+}
+
 function notAdopted(b: Bed): readonly unknown[] {
   return b.log.events
     .filter((event) => event.event === 'result-not-adopted')
@@ -1391,5 +1401,32 @@ describe('the head check of an adopted result: unit tests generated from this BD
     expect(none.record).toMatchObject({ status: 'refused', reason: 'worktree-missing' });
     const fresh = await checkedRecord({ state: 'red' }, null);
     expect(fresh.record).toMatchObject({ status: 'refused', reason: 'worktree-new' });
+  });
+
+  it('[ADWO-124] [regression] while the record waits for the head check the catch-up to origin/main is a fast-forward only: a branch that cannot fast-forward gets no merge commit, the head stays and the record is confirmed (valid)', async () => {
+    const b = bed({ state: 'red', remote: true, git: { mergeLeaves: 'MERGE_HEAD' } });
+    b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    await run(b.files.writeText(ADOPTED, adoptedText(waitingRecord(HEAD))));
+    await run(prepareOrder(b.context, b.claimed));
+    expect(adoptedOf(valueOf(await run(b.files.readText(ADOPTED))))?.status).toBe('confirmed');
+    expect(
+      b.git.calls.filter((call) => call.method === 'merge').map((call) => call.args[2]),
+    ).toStrictEqual(['ff-only']);
+    expect(METHODS(b)).not.toContain('commitStaged');
+    expect(notAdopted(b)).toStrictEqual([]);
+  });
+
+  it('[ADWO-125] [regression] when the head check refuses the record the normal catch-up runs before the order is written: the director merges origin/main and commits it (exceptional)', async () => {
+    const b = bed({ state: 'red', remote: true, git: { mergeLeaves: 'MERGE_HEAD' } });
+    b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    await run(b.files.writeText(ADOPTED, adoptedText(waitingRecord('e'.repeat(40)))));
+    b.git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
+    const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+    expect(out.kind).toBe('ordered');
+    expect(notAdopted(b)).toStrictEqual(['head-moved']);
+    const methods = METHODS(b);
+    expect(methods).toContain('commitStaged');
+    expect(methods.indexOf('commitStaged')).toBeGreaterThan(methods.indexOf('status'));
+    expect(b.log.events.map((event) => event.event)).toContain('catch-up-merged');
   });
 });

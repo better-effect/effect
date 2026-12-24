@@ -11,6 +11,7 @@ import {
   MERGE_MARK,
   hasConflictMarkers,
   markersText,
+  mergeBase,
   mergeMessageOf,
   mergeNoteText,
   openMergeOf,
@@ -36,7 +37,7 @@ function statusesOf(git: FakeGit, script: readonly (readonly string[])[]): GitPo
 }
 
 function diverged(seed: Parameters<typeof fakeGit>[0] = {}): FakeGit {
-  const git = fakeGit({ operation: MERGE_MARK, commits: 3, ...seed });
+  const git = fakeGit({ mergeLeaves: MERGE_MARK, commits: 3, ...seed });
   git.failNext('merge', 'fatal: Not possible to fast-forward, aborting.');
   return git;
 }
@@ -144,11 +145,13 @@ describe('merge of the base into a worktree: unit tests generated from this BDD 
     expect(valueOf(await run(openMergeOf(other, PATH)))).toBeUndefined();
   });
 
-  it('[ADMB-08] conflict markers are a line that starts with seven "<" or seven ">", and a line of "=" or a marker inside a line is none (valid, invalid)', () => {
+  it('[ADMB-08] conflict markers are a line that starts with seven "<" or seven ">" or that is seven "=", and a longer line of "=" or a marker inside a line is none (valid, invalid)', () => {
     expect(hasConflictMarkers(MARKED)).toBe(true);
     expect(hasConflictMarkers('a\n>>>>>>> origin/main\n')).toBe(true);
     expect(hasConflictMarkers('<<<<<<<\n')).toBe(true);
-    expect(hasConflictMarkers('Title\n=======\ntext\n')).toBe(false);
+    expect(hasConflictMarkers('ours\n=======\ntheirs\n')).toBe(true);
+    expect(hasConflictMarkers('Title\n========\ntext\n')).toBe(false);
+    expect(hasConflictMarkers('a ======= b\n')).toBe(false);
     expect(hasConflictMarkers('const a = "<<<<<<< HEAD";\n')).toBe(false);
     expect(hasConflictMarkers('<<<<<<<<<< ten\n')).toBe(false);
   });
@@ -200,5 +203,60 @@ describe('merge of the base into a worktree: unit tests generated from this BDD 
     expect(text).not.toMatch(/git (?:merge|add|commit)/u);
     const none = mergeNoteText({ base: BASE, state: 'open', conflicts: [] });
     expect(none).toContain('No file holds a conflict.');
+  });
+  it('[ADMB-12] [regression] a worktree that an earlier run left in a merge starts no second merge: the catch-up and mergeBase give the open merge with the unmerged paths, and the note says that an earlier run left it (exceptional)', async () => {
+    const seed = { operation: MERGE_MARK, commits: 3, status: ['UU src/a.ts', 'M  src/b.ts'] };
+    const git = fakeGit(seed);
+    git.failNext('merge', 'fatal: You have not concluded your merge (MERGE_HEAD exists).');
+    const open = { base: BASE, state: 'open', conflicts: ['src/a.ts'], earlier: true };
+    expect(valueOf(await run(catchUpOf(git, PATH, BASE)))).toStrictEqual({
+      behindMain: 3,
+      catchUpRefused: undefined,
+      merged: open,
+    });
+    expect(git.calls.filter((call) => call.method === 'merge')).toHaveLength(1);
+    const direct = fakeGit(seed);
+    expect(valueOf(await run(mergeBase(direct, PATH, BASE, 'refuse')))).toStrictEqual(open);
+    expect(direct.calls.map((call) => call.method)).not.toContain('merge');
+    const text = mergeNoteText({
+      base: BASE,
+      state: 'open',
+      conflicts: ['src/a.ts'],
+      earlier: true,
+    });
+    expect(text).toContain('# A merge is in progress in your worktree');
+    expect(text).toContain('An earlier run of this item left a merge open in your worktree.');
+    expect(text).toContain('- `src/a.ts`');
+    expect(text).not.toMatch(/git (?:merge|add|commit)/u);
+  });
+
+  it('[ADMB-13] [regression] the marker check of an open merge reads each path that was conflicted at the start of the merge, also one that is no longer unmerged, and a file with only the "=======" line is not staged (invalid)', async () => {
+    const git = fakeGit({ operation: MERGE_MARK, status: ['UU a.ts', 'M  staged.ts'] });
+    const readText = readsOf({
+      [`${PATH}/a.ts`]: 'ours\n=======\ntheirs\n',
+      [`${PATH}/staged.ts`]: MARKED,
+    });
+    const staged = valueOf(await run(stageOpenMerge({ git, readText }, PATH, ['staged.ts'])));
+    expect(staged).toStrictEqual({ kind: 'markers', text: markersText(['a.ts', 'staged.ts']) });
+    expect(git.calls.map((call) => call.method)).not.toContain('stagePaths');
+    const unlisted = valueOf(await run(stageOpenMerge({ git, readText }, PATH)));
+    expect(unlisted).toStrictEqual({ kind: 'markers', text: markersText(['a.ts']) });
+  });
+
+  it('[ADMB-14] [regression] the catch-up rule "forward-only" tries the fast-forward and starts no merge, commits nothing and refuses nothing, so the head of a diverged branch stays (boundary)', async () => {
+    const git = diverged();
+    expect(valueOf(await run(catchUpOf(git, PATH, BASE, 'forward-only')))).toStrictEqual({
+      behindMain: 3,
+      catchUpRefused: undefined,
+    });
+    expect(
+      git.calls.filter((call) => call.method === 'merge').map((call) => call.args),
+    ).toStrictEqual([[PATH, BASE, 'ff-only']]);
+    expect(git.calls.map((call) => call.method)).not.toContain('commitStaged');
+    const forward = fakeGit({ commits: 3 });
+    expect(valueOf(await run(catchUpOf(forward, PATH, BASE, 'forward-only')))).toStrictEqual({
+      behindMain: 0,
+      catchUpRefused: undefined,
+    });
   });
 });

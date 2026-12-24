@@ -17,7 +17,7 @@ import type { Claimed } from '@better-effect/zf-claims';
 import type { SendOutcome } from '@better-effect/zf-sessions';
 import { ownershipNow, ownershipOf } from './loop-owner.ts';
 import type { FinishRequest, FinishResult, OrderOutcome } from './steps.ts';
-import { activateAdopted } from './adopted-finish.ts';
+import { activateAdopted, dropAdopted } from './adopted-finish.ts';
 
 const MAX_CAUSE = 120;
 
@@ -194,6 +194,59 @@ function needsInput(
   });
 }
 
+function staleOf(result: FinishResult): readonly string[] {
+  if (result.kind !== 'follow-up' || result.followUp.kind === 'nudge') return [];
+  const { file, round } = result.followUp;
+  return [file.slice(file.lastIndexOf('/') + 1), `result-${String(round - 1)}.json`];
+}
+
+function sessionInstead(
+  context: LoopContext,
+  memory: LoopMemory,
+  slot: string,
+  result: FinishResult,
+): Op<boolean, StateError> {
+  return op<{ errors: StateError }>('slot-session-instead')(async (task) => {
+    const run = recordOf(context, slot)?.run;
+    if (run?.promptSentAt !== null) return false;
+    const { files, log } = context.deps;
+    const dropped = await task.use(
+      dropAdopted(
+        { files: files.runs, log },
+        {
+          slot,
+          runId: run.runId,
+          runDir: run.runDir,
+          issue: run.issue,
+          state: run.state,
+          released: run.finish.released,
+          stale: staleOf(result),
+        },
+      ),
+    );
+    if (dropped.kind === 'not-adopted') return false;
+    if (dropped.kind === 'end') {
+      await task.use(
+        finishSlot(context, memory, slot, {
+          from: 'release',
+          outcome: 'failed',
+          cause: dropped.cause,
+        }),
+      );
+      return true;
+    }
+    await task.use(
+      patchSlot(context.cell, slot, (record) => ({
+        ...record,
+        phase: 'ordered',
+        run: record.run === null ? null : { ...record.run, gateRounds: 0, intakeRounds: 0 },
+      })),
+    );
+    if (memory.signal.kind === 'none') await task.use(sendFirst(context, memory, slot));
+    return true;
+  });
+}
+
 export function routeFinish(
   context: LoopContext,
   memory: LoopMemory,
@@ -210,9 +263,11 @@ export function routeFinish(
         await task.use(endUsed(context, memory, slot));
         return;
       case 'follow-up':
+        if (await task.use(sessionInstead(context, memory, slot, result))) return;
         await task.use(sendFollow(context, memory, slot, result.followUp));
         return;
       case 'needs-input':
+        if (await task.use(sessionInstead(context, memory, slot, result))) return;
         await task.use(needsInput(context, memory, slot, result));
         return;
       case 'continued':

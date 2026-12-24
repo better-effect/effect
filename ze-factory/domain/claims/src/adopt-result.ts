@@ -39,6 +39,7 @@ export interface AdoptInput {
   readonly runId: string;
   readonly runDir: string;
   readonly comments: readonly TrackerComment[];
+  readonly labels: readonly string[];
 }
 
 export type Adoption =
@@ -49,7 +50,6 @@ export type Adoption =
 interface Source {
   readonly from: string;
   readonly dir: string;
-  readonly author: string | undefined;
 }
 
 interface Body {
@@ -60,6 +60,11 @@ interface Body {
 interface Kept {
   readonly result: UnknownRecord;
   readonly effects: readonly UnknownRecord[];
+}
+
+interface Checked {
+  readonly facts: AcceptedFacts;
+  readonly ledger: string;
 }
 
 interface Plan {
@@ -73,7 +78,7 @@ type Found<A> =
   | { readonly ok: true; readonly value: A }
   | { readonly ok: false; readonly reason: string };
 
-const ADOPTABLE: readonly string[] = Object.freeze(['completed', 'handed-off', 'blocked']);
+const ADOPTABLE: readonly string[] = Object.freeze(['completed', 'handed-off']);
 
 function no<A>(reason: string): Found<A> {
   return { ok: false, reason };
@@ -95,8 +100,7 @@ function sourceOf(input: AdoptInput): Source | undefined {
   if (!isRunID(from) || !from.startsWith(`${input.agentId}@`)) return undefined;
   if (!input.runDir.endsWith(`/${input.runId}`)) return undefined;
   const root = input.runDir.slice(0, -input.runId.length);
-  const author = input.comments.find((comment) => comment.id === mine.id)?.author;
-  return { from, dir: `${root}${from}`, author };
+  return { from, dir: `${root}${from}` };
 }
 
 function markerMoved(input: AdoptInput, source: Source): boolean {
@@ -107,10 +111,27 @@ function markerMoved(input: AdoptInput, source: Source): boolean {
   return newest?.run !== source.from;
 }
 
-function changedSince(input: AdoptInput, source: Source, at: number): boolean {
-  return input.comments.some(
-    (comment) => Date.parse(comment.createdAt) > at && comment.author !== source.author,
+function ownIDs(input: AdoptInput, source: Source, ledger: string): ReadonlySet<number> {
+  const written = ledgerOf(ledger).flatMap((entry) =>
+    entry.phase === 'done' && entry.receipt.comment !== undefined ? [entry.receipt.comment] : [],
   );
+  const marked = markersOf(input.comments)
+    .filter((marker) => marker.run === source.from || marker.run === input.runId)
+    .map((marker) => marker.id);
+  return new Set([...written, ...marked]);
+}
+
+function changedSince(input: AdoptInput, source: Source, checked: Checked): boolean {
+  const at = Date.parse(checked.facts.at);
+  const own = ownIDs(input, source, checked.ledger);
+  return input.comments.some(
+    (comment) => Date.parse(comment.createdAt) > at && !own.has(comment.id),
+  );
+}
+
+function labelMoved(input: AdoptInput, facts: AcceptedFacts): boolean {
+  const { stageLabel } = facts;
+  return stageLabel !== undefined && stageLabel !== '' && !input.labels.includes(stageLabel);
 }
 
 function sameRun(input: AdoptInput, source: Source, facts: AcceptedFacts): boolean {
@@ -135,7 +156,7 @@ function factsProblem(
   if (Number.isNaN(at)) return 'facts-unreadable';
   if (ports.clock.now() - at > ADOPT_MAX_AGE_MS) return 'result-too-old';
   if (facts.head === HEAD_UNKNOWN) return 'head-unknown';
-  return changedSince(input, source, at) ? 'item-changed' : undefined;
+  return labelMoved(input, facts) ? 'state-label-changed' : undefined;
 }
 
 function keptOf(text: string, from: string): Found<Kept> {
@@ -270,6 +291,9 @@ function planOf(
     if (!kept.ok) return kept;
     const ledger = await ctx.use(ledgerOfSource(ports, source, kept.value));
     if (!ledger.ok) return ledger;
+    if (changedSince(input, source, { facts: facts.value, ledger: ledger.value })) {
+      return no('item-changed');
+    }
     const bodies = await ctx.use(bodiesOf(ports, source, kept.value.effects));
     if (!bodies.ok) return bodies;
     return {
@@ -320,6 +344,7 @@ export function adoptForClaim(
     runId: started.runId,
     runDir: started.runDir,
     comments,
+    labels: input.snapshot.issue.labels,
   });
 }
 

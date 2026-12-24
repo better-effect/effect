@@ -22,6 +22,7 @@ export interface AcceptedFacts {
   readonly model: string;
   readonly at: string;
   readonly head: string | null;
+  readonly stageLabel?: string;
 }
 
 export type AdoptedStatus = 'claimed' | 'confirmed' | 'refused';
@@ -55,7 +56,7 @@ export function acceptedFactsText(facts: AcceptedFacts): string {
 export function acceptedFactsOf(text: string | undefined): AcceptedFacts | undefined {
   const value = versioned(text);
   if (value === undefined) return undefined;
-  const { issue, state, model, at } = value;
+  const { issue, state, model, at, stageLabel } = value;
   const runID = value['runId'];
   const agentID = value['agentId'];
   const head = headOf(value['head']);
@@ -63,7 +64,16 @@ export function acceptedFactsOf(text: string | undefined): AcceptedFacts | undef
     return undefined;
   }
   if (!isString(agentID) || !isString(model) || !isString(at)) return undefined;
-  return { runId: runID, issue, state, agentId: agentID, model, at, head };
+  return {
+    runId: runID,
+    issue,
+    state,
+    agentId: agentID,
+    model,
+    at,
+    head,
+    ...(isString(stageLabel) ? { stageLabel } : {}),
+  };
 }
 
 export function adoptedText(record: AdoptedRecord): string {

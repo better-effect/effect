@@ -52,6 +52,8 @@ interface Earlier {
   readonly comments?: readonly TrackerComment[];
   readonly files?: Readonly<Record<string, string>>;
   readonly noResult?: boolean;
+  readonly stageLabel?: string;
+  readonly labels?: readonly string[];
 }
 
 function oldClaim(): TrackerComment {
@@ -62,7 +64,8 @@ function oldClaim(): TrackerComment {
   );
 }
 
-function input(): ClaimInput {
+function input(labels?: readonly string[]): ClaimInput {
+  const snapshot = sampleSnapshot();
   return {
     slot: SAMPLE_SLOT,
     worker: WORKER,
@@ -72,7 +75,8 @@ function input(): ClaimInput {
     mode: 'fresh',
     seenClaimId: undefined,
     independence: null,
-    snapshot: sampleSnapshot(),
+    snapshot:
+      labels === undefined ? snapshot : { ...snapshot, issue: { ...snapshot.issue, labels } },
   };
 }
 
@@ -99,6 +103,7 @@ async function seeded(earlier: Earlier, refs: readonly string[] = [REF]): Promis
     model: SAMPLE_MODEL,
     at: earlier.at ?? ACCEPTED_AT,
     head: null,
+    ...(earlier.stageLabel === undefined ? {} : { stageLabel: earlier.stageLabel }),
   });
   const texts: Record<string, string> = {
     ...(earlier.noResult === true ? {} : { [ACCEPTED_RESULT_FILE]: JSON.stringify(result) }),
@@ -113,10 +118,10 @@ async function seeded(earlier: Earlier, refs: readonly string[] = [REF]): Promis
   return r;
 }
 
-async function continued(r: Rig): Promise<string> {
+async function continued(r: Rig, labels?: readonly string[]): Promise<string> {
   const old = markersOf([oldClaim()])[0];
   if (old?.kind !== 'claim') return panic(new Error('no claim'));
-  const result = await run(continuePaused(r.ports, { ...input(), old }));
+  const result = await run(continuePaused(r.ports, { ...input(labels), old }));
   if (result.kind !== 'ok' || result.value.kind !== 'claimed') {
     return panic(new Error('not claimed'));
   }
@@ -135,7 +140,7 @@ function fileOf(r: Rig, dir: string, name: string): string | undefined {
 
 async function refusedWith(earlier: Earlier): Promise<readonly unknown[]> {
   const r = await seeded(earlier);
-  const dir = await continued(r);
+  const dir = await continued(r, earlier.labels);
   expect(fileOf(r, dir, ADOPTED_FILE)).toBeUndefined();
   expect(fileOf(r, dir, LEDGER)).toBeUndefined();
   return reasonsOf(r);
@@ -242,5 +247,40 @@ describe('adopt an earlier result at the claim: unit tests generated from this B
 
   it('[ADPT-10] an earlier run with no accepted result stages nothing and logs nothing (valid)', async () => {
     expect(await refusedWith({ noResult: true })).toStrictEqual([]);
+  });
+
+  it('[ADPT-11] [regression] a blocked result is not adopted, because it needs a session (invalid)', async () => {
+    expect(await refusedWith({ outcome: 'blocked' })).toStrictEqual(['outcome-needs-session']);
+  });
+
+  it('[ADPT-12] [regression] a comment after the result under the login of the worker that no done receipt and no marker of the earlier run names is a change of the item: nothing is staged (invalid)', async () => {
+    const person = comment(540, '2026-12-18T09:30:00Z', 'please also cover the empty list');
+    expect(await refusedWith({ comments: [person] })).toStrictEqual(['item-changed']);
+  });
+
+  it('[ADPT-13] [regression] a comment after the result that a done receipt of the earlier ledger names, and a marker of the earlier run, are the own writes of that run: the result is staged (valid)', async () => {
+    const written = comment(600, '2026-12-18T09:05:00Z', 'TESTS READY round=1');
+    const released = comment(
+      610,
+      '2026-12-18T09:10:00Z',
+      releasedLine({
+        stage: 'red',
+        worker: SAMPLE_AGENT,
+        leaseUntil: 'none',
+        reason: 'stopped',
+        run: OLD_RUN,
+      }),
+    );
+    const r = await seeded({ comments: [written, released] });
+    expect(adoptedOf(fileOf(r, await continued(r), ADOPTED_FILE))?.status).toBe('claimed');
+    expect(reasonsOf(r)).toStrictEqual([]);
+  });
+
+  it('[ADPT-14] [regression] a state label of the acceptance that the item no longer carries at the claim refuses the adoption, and the same label adopts (invalid, valid)', async () => {
+    const moved = { stageLabel: 'stage:red', labels: ['stage:red-review', 'bug'] };
+    expect(await refusedWith(moved)).toStrictEqual(['state-label-changed']);
+    const r = await seeded({ stageLabel: 'stage:red' });
+    const dir = await continued(r, ['bug', 'stage:red']);
+    expect(adoptedOf(fileOf(r, dir, ADOPTED_FILE))?.status).toBe('claimed');
   });
 });

@@ -120,6 +120,7 @@ export interface MakeInput {
   readonly record: (worktree: WorktreeRecord) => Op<void, StateError>;
   readonly waitsMs?: readonly number[];
   readonly conflicts?: ConflictRule;
+  readonly forwardOnly?: boolean;
 }
 export interface ScratchInput {
   readonly state: WorkState;

@@ -20,7 +20,7 @@ export const UNMERGED_CODES: readonly string[] = Object.freeze([
 const UNTRACKED_CODE = '??';
 const RENAME_ARROW = ' -> ';
 const PATH_AT = 3;
-const CONFLICT_MARKER: Readonly<RegExp> = Object.freeze(/^(?:<{7}|>{7})(?: |$)/mu);
+const CONFLICT_MARKER: Readonly<RegExp> = Object.freeze(/^(?:(?:<{7}|>{7})(?: |$)|={7}$)/mu);
 
 export type ConflictRule = 'leave' | 'refuse';
 
@@ -28,6 +28,7 @@ export interface BaseMerge {
   readonly base: string;
   readonly state: 'committed' | 'open';
   readonly conflicts: readonly string[];
+  readonly earlier?: true;
 }
 
 export interface OpenMerge {
@@ -89,6 +90,15 @@ function startedMerge(
   });
 }
 
+export function earlierMerge(git: GitPort, path: string, base: string): Op<BaseMerge | undefined> {
+  return op('merge-left-open')(async (ctx) => {
+    const open = await ctx.use(openMergeOf(git, path));
+    return open === undefined
+      ? undefined
+      : { base, state: 'open', conflicts: open.unmerged, earlier: true };
+  });
+}
+
 export function mergeBase(
   git: GitPort,
   path: string,
@@ -96,6 +106,8 @@ export function mergeBase(
   rule: ConflictRule,
 ): Op<BaseMerge | undefined> {
   return op('merge-base-into-worktree')(async (ctx) => {
+    const earlier = await ctx.use(earlierMerge(git, path, base));
+    if (earlier !== undefined) return earlier;
     if (!(await ctx.use(mayStart(git, path, base, rule)))) return undefined;
     const started = await ctx.use(startedMerge(git, path, base));
     if (started === undefined) return undefined;
@@ -156,15 +168,34 @@ function markedOf(d: MergeReads, path: string, files: readonly string[]): Op<rea
   });
 }
 
-export function stageOpenMerge(d: MergeReads, path: string): Op<MergeStaged> {
+export function stageOpenMerge(
+  d: MergeReads,
+  path: string,
+  conflicted: readonly string[] = [],
+): Op<MergeStaged> {
   return op('stage-open-merge')(async (ctx) => {
     const merge = await ctx.use(openMergeOf(d.git, path));
     if (merge === undefined) return NO_MERGE;
-    const marked = await ctx.use(markedOf(d, path, merge.unmerged));
+    const checked = [...new Set([...conflicted, ...merge.unmerged])].toSorted();
+    const marked = await ctx.use(markedOf(d, path, checked));
     if (marked.length > 0) return { kind: 'markers', text: markersText(marked) };
     const staged = await ctx.use(attemptGit(d.git.stagePaths(path, merge.unmerged)));
     return staged.ok ? { kind: 'merge', theirs: merge.theirs } : STAGE_FAILED;
   });
+}
+
+function noteHead(merge: BaseMerge): readonly string[] {
+  return merge.earlier === true
+    ? [
+        '# A merge is in progress in your worktree',
+        '',
+        'An earlier run of this item left a merge open in your worktree. The agent-director started that merge. Nobody concluded the merge commit.',
+      ]
+    : [
+        `# A merge of ${merge.base} is in progress in your worktree`,
+        '',
+        `The agent-director merged \`${merge.base}\` into your worktree. It did not conclude the merge commit.`,
+      ];
 }
 
 export function mergeNoteText(merge: BaseMerge): string {
@@ -177,9 +208,7 @@ export function mergeNoteText(merge: BaseMerge): string {
           ...merge.conflicts.map((file) => `- \`${file}\``),
         ];
   return [
-    `# A merge of ${merge.base} is in progress in your worktree`,
-    '',
-    `The agent-director merged \`${merge.base}\` into your worktree. It did not conclude the merge commit.`,
+    ...noteHead(merge),
     'You run no git command. Do not try to merge, to commit or to abort.',
     '',
     ...files,

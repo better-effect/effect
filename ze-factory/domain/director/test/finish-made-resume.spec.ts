@@ -19,17 +19,18 @@ import {
   ADOPTED_LEDGER_FILE,
   ADOPTED_RESULT_FILE,
   acceptedFactsOf,
+  adoptedOf,
   adoptedText,
 } from '@better-effect/zf-claims';
 import type { AdoptedStatus } from '@better-effect/zf-claims';
 import type { ResultEffect } from '@better-effect/zf-model';
-import { activateAdopted } from '../src/adopted-finish.ts';
+import { activateAdopted, dropAdopted } from '../src/adopted-finish.ts';
 import type { FinishRequest } from '../src/steps.ts';
 import { build, drive } from './support/drive.ts';
 import { done } from './support/quiet-steps.ts';
 import { MADE_FILE, madeOrderOf } from '../src/finish-made.ts';
 import { heldOf } from '../src/finish-common.ts';
-import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from '@better-effect/zf-model';
+import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS, isDirectorSideCause } from '@better-effect/zf-model';
 import { finishBench, prepareFiles, runFinish } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import type { MadeResult } from '../src/finish-types.ts';
@@ -280,5 +281,118 @@ describe('finish of an adopted result: unit tests generated from this BDD descri
       at: '2026-12-18T10:00:00.000Z',
     });
     expect(facts?.head).toMatch(/^[0-9a-f]{40}$/u);
+  });
+
+  it('[MAD-12] [regression] an adopted finish that asks for a follow-up starts a normal session: the record is refused with needs-session, the staged result, the ledger and the follow-up files are removed, the order goes out as the first prompt and no follow-up is sent (exceptional)', async () => {
+    const requests: FinishRequest[] = [];
+    const stale = ['work-order-1.md', 'result-0.json'];
+    const parts = build(
+      {
+        finishRun: (request) => {
+          requests.push(request);
+          if (requests.length > 1) return done({ kind: 'wait' as const, why: 'test' });
+          return done({
+            kind: 'follow-up' as const,
+            followUp: {
+              kind: 'gate' as const,
+              runId: SAMPLE_RUN,
+              round: 1,
+              file: `${SAMPLE_RUN_DIR}/work-order-1.md`,
+            },
+          });
+        },
+      },
+      sampleState({ slots: [sampleSlot({ phase: 'claimed', run: sampleRun() })] }),
+    );
+    const { runs } = parts.deps.files;
+    const record = {
+      from: EARLIER,
+      generation: 1,
+      head: null,
+      status: 'confirmed' as const,
+      bodies: [],
+    };
+    await run(runs.write(SAMPLE_RUN_DIR, ADOPTED_RESULT_FILE, '{}'));
+    await run(runs.write(SAMPLE_RUN_DIR, ADOPTED_LEDGER_FILE, ''));
+    await run(runs.write(SAMPLE_RUN_DIR, ACCEPTED_FACTS_FILE, '{}'));
+    for (const name of stale) await run(runs.write(SAMPLE_RUN_DIR, name, 'x'));
+    await run(runs.write(SAMPLE_RUN_DIR, ADOPTED_FILE, adoptedText(record)));
+    const driven = drive(parts);
+    expect(await driven.until(() => parts.steps.calls.includes('sendOrder'))).toBe(true);
+    expect(requests).toHaveLength(1);
+    expect(parts.steps.calls).not.toContain('sendFollowUp');
+    const text = await run(runs.read(SAMPLE_RUN_DIR, ADOPTED_FILE));
+    expect(adoptedOf(text.kind === 'ok' ? text.value : undefined)).toMatchObject({
+      status: 'refused',
+      reason: 'needs-session',
+    });
+    const names = [...stale, 'result.json', 'effects.jsonl', ACCEPTED_FACTS_FILE];
+    for (const name of names) {
+      const read = await run(runs.readSafe(SAMPLE_RUN_DIR, name, 1000));
+      expect([name, read.kind === 'ok' ? read.value.kind : 'failed']).toStrictEqual([
+        name,
+        'missing',
+      ]);
+    }
+    const slot = parts.cell.get().slots[0];
+    expect(slot?.phase).not.toBe('finishing');
+    expect(slot?.run?.cause).toBeNull();
+    parts.signals.send('SIGINT');
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[MAD-13] [regression] a dropped adoption keeps the done effects of a stage with no code so that nothing is written twice, and ends at once with a cause that is not director-side when a code stage holds done effects or the claim is released; a record that is not confirmed drops nothing (boundary, exceptional, invalid)', async () => {
+    const drop = async (bench: FinishBench, patch: { state?: string; released?: boolean }) =>
+      run(
+        dropAdopted(
+          { files: bench.files.runs, log: bench.log },
+          { ...RUN, state: 'plan', released: false, stale: [], ...patch },
+        ),
+      );
+    const kept = await staged(doneLine(0, 'comment'));
+    await activated(kept);
+    expect(await drop(kept, {})).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'session', effectsDone: 1 },
+    });
+    const files = kept.files.runFiles();
+    expect(files[`${SAMPLE_RUN_DIR}/effects.jsonl`]).toBe(doneLine(0, 'comment'));
+    expect(files[`${SAMPLE_RUN_DIR}/result.json`]).toBeUndefined();
+    expect(
+      kept.log.events.find((event) => event.event === 'result-not-adopted')?.detail,
+    ).toStrictEqual({ issue: SAMPLE_ISSUE, from: EARLIER, reason: 'needs-session' });
+    const code = await staged(doneLine(0, 'comment'));
+    await activated(code);
+    expect(await drop(code, { state: 'green' })).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'end', cause: 'adopted-result-refused' },
+    });
+    expect(isDirectorSideCause('adopted-result-refused')).toBe(false);
+    const released = await staged('');
+    await activated(released);
+    expect(await drop(released, { released: true })).toMatchObject({ value: { kind: 'end' } });
+    const clean = await staged('');
+    await activated(clean);
+    expect(await drop(clean, { state: 'green' })).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'session', effectsDone: 0 },
+    });
+    expect(clean.files.runFiles()[`${SAMPLE_RUN_DIR}/effects.jsonl`]).toBeUndefined();
+    const claimed = await staged('', 'claimed');
+    expect(await drop(claimed, {})).toStrictEqual({ kind: 'ok', value: { kind: 'not-adopted' } });
+  });
+
+  it('[MAD-14] [regression] the run-ended event of a run that adopted a result names the earlier run in adoptedFrom, and a run with no adoption has no such field (valid, invalid)', async () => {
+    const bench = await staged(doneLine(0, 'comment'));
+    await activated(bench);
+    await runFinish(bench);
+    const ended = (each: FinishBench): unknown =>
+      each.log.events.find((event) => event.event === 'run-ended')?.detail;
+    expect(ended(bench)).toMatchObject({ adoptedFrom: EARLIER });
+    const plain = await started(HANDOFF_SEED, { [READY_BODY]: PLAN_READY });
+    await runFinish(plain);
+    expect(ended(plain)).toBeDefined();
+    expect(ended(plain)).not.toHaveProperty('adoptedFrom');
   });
 });
