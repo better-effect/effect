@@ -4,6 +4,7 @@ import { attemptGit } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { askedOf, input } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext, RequestRun } from './request-kinds.ts';
+import { forgetPatchedBuild } from './patched-target.ts';
 import { namesOfRound, runTargetProblems, runTestsProblems, targetLogName } from './run-rules.ts';
 import { runTreeOf } from './run-tree.ts';
 import type { RunTree } from './run-tree.ts';
@@ -90,7 +91,8 @@ function gatherTarget(
       }
     }
     const head = await ctx.use(headOf(context, tree.path));
-    const where = `${tree.label}, at \`${head}\``;
+    const patch = tree.patched ? ', with the patch of your request applied' : '';
+    const where = `${tree.label}, at \`${head}\`${patch}`;
     const ran = await ctx.use(runTarget(context, { tree: tree.path, where }, request));
     if (context.signal.aborted) return { files: [], failed: [], stopped: true };
     return {
@@ -127,7 +129,7 @@ export function gatherRun(
         run,
         request.kind === 'run-tests'
           ? { at: request.at, base: request.base, patch: request.patch }
-          : { at: undefined, patch: undefined },
+          : { at: undefined, base: request.base, patch: request.patch, builds: true },
       ),
     );
     if (tree.kind === 'stopped') return { files: [], failed: [], stopped: true };
@@ -137,8 +139,11 @@ export function gatherRun(
         ? gatherTests(context, tree, request, slot)
         : gatherTarget(context, tree, request, slot),
     );
-    if (tree.patched && request.kind === 'run-tests') {
+    if (tree.patched) {
       await ctx.use(unpatchedTree(context, tree.path, request.patch));
+      if (request.kind === 'run-target') {
+        await ctx.use(forgetPatchedBuild(context, run.order.runDir, tree.path));
+      }
     }
     return gathered;
   });

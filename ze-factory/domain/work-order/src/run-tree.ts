@@ -5,6 +5,7 @@ import type { StateError, WorkOrder } from '@better-effect/zf-model';
 import { shaBaseOf } from '@better-effect/zf-worktrees';
 import type { ScratchBase } from '@better-effect/zf-worktrees';
 import type { RequestContext, RequestRun, Scratched } from './request-kinds.ts';
+import { patchedBuildBase } from './patched-target.ts';
 import { installedScratchOf } from './room-scratch.ts';
 import { scratchOf, scratchTargetOf } from './scratch-request.ts';
 import type { ScratchTarget } from './scratch-request.ts';
@@ -23,6 +24,7 @@ interface Place {
   readonly at: string | undefined;
   readonly base?: ScratchBase | undefined;
   readonly patch: string | undefined;
+  readonly builds?: boolean;
 }
 
 type Choice =
@@ -59,6 +61,32 @@ function atOrderHead(context: RequestContext, order: WorkOrder, place: Place): O
   });
 }
 
+function patchedBuildChoice(context: RequestContext, named: ScratchBase): Op<Choice> {
+  return op('run-tree-patched-build')(async (ctx) => {
+    const base = await ctx.use(patchedBuildBase(context, named));
+    return base === undefined
+      ? { kind: 'refused', why: `${named} cannot be read` }
+      : { kind: 'scratch', base, named };
+  });
+}
+
+function atChoice(
+  context: RequestContext,
+  order: WorkOrder,
+  input: { readonly branch: string; readonly at: string; readonly place: Place },
+): Op<Choice> {
+  const { branch, at, place } = input;
+  return op('run-tree-choice-at')(async (ctx) => {
+    if (await ctx.use(atOrderHead(context, order, place))) {
+      return { kind: 'order', path: order.worktree?.path ?? '' };
+    }
+    const sha = await ctx.use(resolvedAt(context, branch, at));
+    return sha === undefined
+      ? { kind: 'refused', why: `${at} is no commit of the branch ${branch}` }
+      : { kind: 'scratch', base: shaBaseOf(sha), named: sha };
+  });
+}
+
 function choiceOf(
   context: RequestContext,
   order: WorkOrder,
@@ -68,19 +96,17 @@ function choiceOf(
   const defaultBase: ScratchBase = order.pull === null ? 'origin/main' : 'issue-branch';
   return op('run-tree-choice')(async (ctx) => {
     if (place.at !== undefined) {
-      if (await ctx.use(atOrderHead(context, order, place))) {
-        return { kind: 'order', path: order.worktree?.path ?? '' };
-      }
-      const sha = await ctx.use(resolvedAt(context, target.branch, place.at));
-      return sha === undefined
-        ? { kind: 'refused', why: `${place.at} is no commit of the branch ${target.branch}` }
-        : { kind: 'scratch', base: shaBaseOf(sha), named: sha };
+      return ctx.use(atChoice(context, order, { branch: target.branch, at: place.at, place }));
     }
-    if (place.base !== undefined) return { kind: 'scratch', base: place.base, named: place.base };
+    const named = place.base ?? defaultBase;
+    if (place.builds === true && place.patch !== undefined) {
+      return ctx.use(patchedBuildChoice(context, named));
+    }
+    if (place.base !== undefined) return { kind: 'scratch', base: place.base, named };
     if (place.patch === undefined && order.worktree !== null) {
       return { kind: 'order', path: order.worktree.path };
     }
-    return { kind: 'scratch', base: defaultBase, named: defaultBase };
+    return { kind: 'scratch', base: defaultBase, named };
   });
 }
 

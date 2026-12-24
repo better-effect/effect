@@ -1,6 +1,7 @@
 import type { ResultFile } from '@better-effect/zf-model';
 import { checkSchema, frozenSchema } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
+import { RUN_TARGET_WORDS } from './run-rules.ts';
 
 const FILE_MAX = 512;
 const LABEL_MAX = 50;
@@ -224,8 +225,10 @@ export const RESULT_SCHEMA = Object.freeze(
           variant(
             {
               kind: { const: 'run-target' },
-              target: { enum: ['test', 'typecheck', 'lint', 'build'] },
+              target: { type: 'string', maxLength: 100, pattern: RUN_TARGET_WORDS },
               project: text(100),
+              base: { enum: ['origin/main', 'issue-branch', 'issue-branch-merged-with-main'] },
+              patch: text(262144),
             },
             ['target', 'project'],
           ),
