@@ -114,7 +114,7 @@ it(
 it(
   '[BMU-02] [regression] a bare member that its owner rewrites keeps its one owner report',
   () => {
-    expect(ownerRows.length).toBe(READ_WITHOUT_CALL.size);
+    expect(ownerRows).toHaveLength(READ_WITHOUT_CALL.size);
     expect(unexpected(ownerRows, BARE_FORMS, asMember, onlyOwner)).toEqual({});
   },
   LIMIT_MS,
