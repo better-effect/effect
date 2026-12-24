@@ -49,7 +49,7 @@ async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, str
   return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
 }
 
-describe('codex profile: unit tests generated from this BDD description: Given a Codex plugin inside and outside a profile home of the director, When it starts and when the director prepares the profile, Then a start in the profile names the profile home and has no listing step (CDP-01), a plugin outside a profile starts as before (CDP-02), the login pointer is a link to the auth file of the person and never to the profile itself (CDP-03), the login test runs with the profile home (CDP-04), the prepare step runs one listing, turns the skills off in config.toml and keeps what Codex wrote there (CDP-05), a second prepare gives the same text (CDP-06), and a failed listing keeps the earlier config and names the reason (CDP-07)', () => {
+describe('codex profile: unit tests generated from this BDD description: Given a Codex plugin inside and outside a profile home of the director, When it starts and when the director prepares the profile, Then a start in the profile names the profile home and has no listing step (CDP-01), a plugin outside a profile starts as before (CDP-02), the login pointer is a link to the auth file of the person and never to the profile itself (CDP-03), the login test runs with the profile home (CDP-04), the prepare step runs one listing, turns the skills off in config.toml and keeps what Codex wrote there (CDP-05), a second prepare gives the same text (CDP-06), a failed listing keeps the earlier config and names the reason (CDP-07), more than 200 skills are all turned off (CDP-08), a refused path is named as an isolation that is not complete (CDP-09), and the kept test sees a removed or changed telemetry line but not a table that Codex added (CDP-10)', () => {
   it('[CDP-01] a start in the profile has the home variable, the static words and no listing step (valid)', () => {
     const { plugin, calls } = rig();
     expect(plugin.session.startEnv('m')).toStrictEqual({ CODEX_HOME: FOLDER });
@@ -118,5 +118,28 @@ describe('codex profile: unit tests generated from this BDD description: Given a
     const failed = await prepared(rig({ code: 2, stderr: 'no' }).plugin, { [CONFIG]: first });
     expect(failed.text).toBe(first);
     expect(failed.problem).toContain('codex debug prompt-input exited with code 2');
+  });
+
+  it('[CDP-08] more than 200 skills are all turned off (exceptional)', async () => {
+    const names = Array.from({ length: 250 }, (_, at) => `s${String(at)}/SKILL.md`);
+    const { problem, text } = await prepared(rig({ stdout: promptOf(names) }).plugin, {});
+    expect(problem).toBeUndefined();
+    expect(text?.split('[[skills.config]]')).toHaveLength(names.length + 1);
+  });
+
+  it('[CDP-09] a refused path is named, and the other skills are off (invalid)', async () => {
+    const stdout = promptOf(['tdd/SKILL.md', 'a"b/SKILL.md']);
+    const { problem, text } = await prepared(rig({ stdout }).plugin, {});
+    expect(problem).toContain('the isolation is not complete: 1 listed items');
+    expect(text).toBe(profileConfigText('', [SKILL]));
+  });
+
+  it('[CDP-10] the kept test reads the lines of the telemetry block (valid, invalid)', () => {
+    const kept = (text: string) => rig().plugin.session.profile?.telemetryKept(text);
+    expect(kept(profileConfigText('', [SKILL]))).toBe(true);
+    const inside = CODEX_BLOCK.replace('\n# <<<', '\n\n[projects."/x"]\n# <<<');
+    expect(kept(inside)).toBe(true);
+    expect(kept(CODEX_BLOCK.replace('4318', '9999'))).toBe(false);
+    expect(kept('')).toBe(false);
   });
 });

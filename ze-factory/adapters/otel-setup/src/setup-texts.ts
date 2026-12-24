@@ -20,6 +20,7 @@ export const SETUP_USAGE = `setup-otel: one local OpenTelemetry Collector per ma
   pnpm setup-otel             install or update (idempotent)
   pnpm setup-otel --check     check only, change nothing
   pnpm setup-otel --uninstall remove the service, the binary and the harness settings
+  --skip=<harness>            leave the config of that harness as it is (not with --uninstall)
 
 Nothing leaves the machine: the collector listens on 127.0.0.1 only and writes JSON lines
 to ~/.better-effect/otel/. The tool never prints, stores or passes a token.`;

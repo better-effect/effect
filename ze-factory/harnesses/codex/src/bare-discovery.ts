@@ -5,7 +5,14 @@ import type { Exec } from '@better-effect/zf-ports';
 import type { BareFound, HarnessHost, HarnessStartInput } from '@better-effect/zf-harness-contract';
 import { CODEX_BINARY } from './binary.ts';
 import { CODEX_DISABLED_FEATURES } from './features.ts';
-import { mcpIDsOf, mcpOffWords, skillFilesOf, skillRootsOf, skillsOffWords } from './bare-items.ts';
+import {
+  CODEX_DISCOVERY_LIMIT,
+  mcpIDsOf,
+  mcpOffWords,
+  skillFilesOf,
+  skillRootsOf,
+  skillsOffWords,
+} from './bare-items.ts';
 import type { PickedItems } from './bare-items.ts';
 
 export const CODEX_DISCOVERY_LIMIT_MS = 5_000;
@@ -59,12 +66,13 @@ export function codexSkillsRead(
   host: CodexDiscoveryHost,
   words: readonly string[],
   cwd: string,
+  limit = CODEX_DISCOVERY_LIMIT,
 ): Op<SkillsRead> {
   return op('codex-skills-read')(async (ctx): Promise<SkillsRead> => {
     const shown = await ctx.use(ran(host.exec, 'codex debug prompt-input', words, cwd));
     if (!shown.ok) return shown;
     const roots = skillRootsOf(host.userHome, host.env['CODEX_HOME']);
-    const skills = skillFilesOf(shown.stdout, roots);
+    const skills = skillFilesOf(shown.stdout, roots, limit);
     return skills === undefined
       ? { ok: false, why: 'codex debug prompt-input printed no prompt list' }
       : { ok: true, skills };

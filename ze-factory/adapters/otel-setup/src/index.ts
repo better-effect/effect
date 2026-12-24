@@ -1,7 +1,7 @@
 export { SETUP_SYSTEM } from './airlocks/setup-system.ts';
 export { SetupError } from './errors.ts';
-export { guardProfile, openProfile, writeProfile } from './profile-home.ts';
-export type { ProfileHome, ProfileWrite } from './profile-home.ts';
+export { checkProfile, guardProfile, openProfile, writeProfile } from './profile-home.ts';
+export type { ProfileCheck, ProfileHome, ProfileWrite } from './profile-home.ts';
 export { setupOtel } from './setup-otel.ts';
 export type { SetupOrder } from './setup-otel.ts';
 export { t3Observed, t3TargetFor, t3Want } from './setup-t3.ts';

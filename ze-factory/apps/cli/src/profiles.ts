@@ -2,12 +2,22 @@ import path from 'node:path';
 import { mapError } from '@better-effect/core';
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
-import { inProfile, profileEnvOf, profileLoginFix } from '@better-effect/zf-harness-contract';
+import {
+  beforeProfile,
+  inProfile,
+  profileEnvOf,
+  profileLoginFix,
+} from '@better-effect/zf-harness-contract';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { SetupError } from '@better-effect/zf-harness-contract/otel';
 import { CheckFailed, homeOf, profileFolderOf, tried, UsageError } from '@better-effect/zf-model';
 import type { DirectorConfig, HarnessID, StateError } from '@better-effect/zf-model';
-import { guardProfile, openProfile, writeProfile } from '@better-effect/zf-otel-setup';
+import {
+  guardProfile,
+  openProfile,
+  SETUP_SYSTEM,
+  writeProfile,
+} from '@better-effect/zf-otel-setup';
 import { shellQuote } from '@better-effect/zf-sessions';
 import { deniedOfFactories, selectFactories } from './cli-harnesses.ts';
 import { lineOf } from './check-line.ts';
@@ -21,13 +31,26 @@ import { checkLine } from './summary.ts';
 
 export const PROFILE_READY_EVENT = 'profile-ready';
 export const PROFILE_LOGIN_EVENT = 'profile-login-missing';
+export const PROFILE_PROBLEM_EVENT = 'profile-incomplete';
 
 const CHECK_ID = '10b';
+
+function pathIs(target: string, wanted: 'file' | 'missing'): boolean {
+  const state = SETUP_SYSTEM.fileState(target);
+  return state.kind === 'ok' && state.value === wanted;
+}
+
+function placedIn(factory: HarnessFactory, folder: string, dryRun: boolean): HarnessFactory {
+  return dryRun && pathIs(folder, 'missing')
+    ? beforeProfile(factory, folder, (file) => pathIs(file, 'file'))
+    : inProfile(factory, folder);
+}
 
 export function profiledFactories(
   factories: readonly HarnessFactory[],
   wanted: readonly HarnessID[],
   directorHome: string,
+  dryRun: boolean,
 ): SyncResult<readonly HarnessFactory[], UsageError> {
   if (wanted.length === 0) return ok(factories);
   const { plugins } = deniedOfFactories(factories);
@@ -42,7 +65,7 @@ export function profiledFactories(
     factories.map((factory, at) => {
       const id = plugins[at]?.id;
       return id !== undefined && wanted.includes(id)
-        ? inProfile(factory, profileFolderOf(directorHome, id))
+        ? placedIn(factory, profileFolderOf(directorHome, id), dryRun)
         : factory;
     }),
   );
@@ -51,11 +74,12 @@ export function profiledFactories(
 export function startFactories(
   config: Pick<DirectorConfig, 'harnesses' | 'profiles'>,
   deps: Pick<ContributeDeps, 'harnesses' | 'env' | 'userHome'>,
+  dryRun: boolean,
 ): SyncResult<readonly HarnessFactory[], UsageError> {
   const chosen = selectFactories(deps.harnesses, config.harnesses);
   if (chosen.kind !== 'ok') return chosen;
   const wanted = config.profiles?.harnesses ?? [];
-  return profiledFactories(chosen.value, wanted, homeOf(deps.env, deps.userHome));
+  return profiledFactories(chosen.value, wanted, homeOf(deps.env, deps.userHome), dryRun);
 }
 
 function refused(id: HarnessID): (error: SetupError) => CheckFailed {
@@ -101,9 +125,12 @@ function profileLine(
         refused(id),
       ),
     );
-    return problem === undefined
-      ? lineOf(CHECK_ID, name, 'OK', 'written')
-      : lineOf(CHECK_ID, name, 'WARN', problem);
+    if (problem === undefined) return lineOf(CHECK_ID, name, 'OK', 'written');
+    const detail = { harness: id, problem };
+    await ctx.use(
+      tried(deps.files.appendEvent(eventTextOf(deps.now(), PROFILE_PROBLEM_EVENT, detail))),
+    );
+    return lineOf(CHECK_ID, name, 'WARN', problem);
   });
 }
 

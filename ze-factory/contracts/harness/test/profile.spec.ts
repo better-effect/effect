@@ -1,0 +1,110 @@
+import { describe, expect, it } from '@rstest/core';
+import { ok, op, run, unreachable } from '@better-effect/kernel';
+import type { LoginKind } from '@better-effect/zf-model';
+import type { ExecInput } from '@better-effect/zf-ports';
+import { beforeProfile, NO_BARE, noEnv, outputOf, pluginOf } from '../src/index.ts';
+import type { HarnessFactory, HarnessHost } from '../src/index.ts';
+import { holdsBlock, notIsolated } from '../src/otel/index.ts';
+import { fakeHarnesses } from '../src/testkit/index.ts';
+
+const HOME = '/director/profiles/kit';
+const STORE = '/person/auth.json';
+
+function rig(profiled: boolean) {
+  const calls: ExecInput[] = [];
+  const [fake = unreachable('no fake harness')] = fakeHarnesses({ codex: {} });
+  const factory: HarnessFactory = (host) =>
+    pluginOf({
+      id: 'kit',
+      binary: 'kit',
+      displayName: 'Kit',
+      exec: host.exec,
+      docs: 'https://example.com',
+      loginFix: 'kit login',
+      keyVariables: [],
+      loginKind: () =>
+        op('kit-login')(async (ctx): Promise<LoginKind> => {
+          await ctx.use(outputOf(host.exec, 'kit', ['login', 'status']));
+          return 'subscription';
+        }),
+      modelList: () =>
+        op('kit-models')(async (ctx) => {
+          await ctx.use(outputOf(host.exec, 'kit', ['models']));
+          return ['m'];
+        }),
+      startArgs: () => [],
+      startEnv: noEnv,
+      ...(profiled
+        ? {
+            profile: {
+              variable: 'KIT_HOME',
+              pointer: { kind: 'link', name: 'auth.json', file: STORE } as const,
+              bare: NO_BARE,
+              login: ['kit', 'login'],
+              telemetryKept: () => true,
+              prepare: () => op('kit-prepare')(async () => Promise.resolve(undefined)),
+            },
+          }
+        : {}),
+      profileHome: host.profileHome,
+      exitKeys: [],
+      sandbox: 'none',
+      telemetry: fake.telemetry,
+      usage: fake.usage,
+    });
+  const host: HarnessHost = {
+    exec: (input) => {
+      calls.push(input);
+      return async () => Promise.resolve(ok({ code: 0, stdout: 'kit 1.2.3', stderr: '' }));
+    },
+    env: {},
+    userHome: '/person',
+    readText: () => async () => Promise.resolve(ok(undefined)),
+    listedModels: () => [],
+  };
+  return { calls, host, factory };
+}
+
+describe('harness profile before it exists: unit tests generated from this BDD description: Given a harness whose profile folder is not made yet, When a dry run probes it, Then each program runs with no profile home while the plugin still names the profile (HPB-01), a login store that is not there is no login and runs no program (HPB-02), a harness with no profile has no login store (HPB-03), and the helpers of the marked block name a lost line and the count of the dropped items (HPB-04)', () => {
+  it('[HPB-01] the probes run outside the folder and the plugin still has the profile home (valid)', async () => {
+    const { calls, host, factory } = rig(true);
+    const asked: string[] = [];
+    const plugin = beforeProfile(factory, HOME, (file) => {
+      asked.push(file);
+      return true;
+    })(host);
+    expect(await run(plugin.auth.loginKind())).toStrictEqual(ok('subscription'));
+    expect(await run(plugin.install.installed())).toStrictEqual(ok('1.2.3'));
+    expect(await run(plugin.models.list())).toStrictEqual(ok(['m']));
+    expect(asked).toStrictEqual([STORE]);
+    expect(calls.map((call) => call.env?.['KIT_HOME'])).toStrictEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(plugin.session.profileHome).toBe(HOME);
+    expect(plugin.auth.loginFix).toBe('pnpm contribute --login kit');
+  });
+
+  it('[HPB-02] a login store that is not there is no login, and no program runs (invalid)', async () => {
+    const { calls, host, factory } = rig(true);
+    const plugin = beforeProfile(factory, HOME, () => false)(host);
+    expect(await run(plugin.auth.loginKind())).toStrictEqual(ok('none'));
+    expect(calls).toStrictEqual([]);
+  });
+
+  it('[HPB-03] a harness with no profile has no login store to ask for (exceptional)', async () => {
+    const { host, factory } = rig(false);
+    const plugin = beforeProfile(factory, HOME, () => true)(host);
+    expect(await run(plugin.auth.loginKind())).toStrictEqual(ok('none'));
+    expect(plugin.session.profileHome).toBeUndefined();
+  });
+
+  it('[HPB-04] a block with a lost line is not held, and dropped items are counted (valid, invalid)', () => {
+    const block = '# start\na = 1\nb = 2\n# end';
+    expect(holdsBlock('b = 2\n[x]\na = 1\n', block)).toBe(true);
+    expect(holdsBlock('a = 1\nb = 3\n', block)).toBe(false);
+    expect(notIsolated(0)).toBeUndefined();
+    expect(notIsolated(2)).toContain('2 listed items');
+  });
+});

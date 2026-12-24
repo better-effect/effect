@@ -11,6 +11,7 @@ export const EXIT_OK = 0;
 export const EXIT_FAILED = 1;
 export const EXIT_USAGE = 2;
 export const PRIVATE_FOLDER = 0o700;
+export const SKIP_WORD = '--skip=';
 
 export type Mode = 'install' | 'check' | 'uninstall' | 'help';
 
@@ -28,8 +29,16 @@ export interface Setup extends OtelSetup {
   readonly platform: Platform;
 }
 
+export function skipsOf(args: readonly string[]): readonly string[] {
+  return args.filter((arg) => arg.startsWith(SKIP_WORD)).map((arg) => arg.slice(SKIP_WORD.length));
+}
+
+export function modeWords(args: readonly string[]): readonly string[] {
+  return args.filter((arg) => !arg.startsWith(SKIP_WORD));
+}
+
 export function modeOf(args: readonly string[]): Mode | undefined {
-  const [first = ''] = args;
+  const [first = ''] = modeWords(args);
   if (first === '') return 'install';
   if (first === '--check') return 'check';
   if (first === '--uninstall') return 'uninstall';

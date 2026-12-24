@@ -22,3 +22,16 @@ export function joinedParts(parts: readonly string[]): string {
   const kept = parts.filter((part) => part !== '');
   return kept.length === 0 ? '' : `${kept.join('\n\n')}\n`;
 }
+
+export function holdsBlock(text: string, block: string): boolean {
+  const lines = linesOf(text);
+  return linesOf(block)
+    .filter((line) => !line.startsWith('#'))
+    .every((line) => lines.includes(line));
+}
+
+export function notIsolated(dropped: number): string | undefined {
+  return dropped === 0
+    ? undefined
+    : `the isolation is not complete: ${String(dropped)} listed items have a name or a path that is not safe to write, so they still load`;
+}

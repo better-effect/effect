@@ -11,12 +11,42 @@ import {
   servicesSeen,
 } from './setup-collector.ts';
 import { SETUP_USAGE } from './setup-texts.ts';
-import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, modeOf, pathsOf, Report } from './setup-context.ts';
-import type { Env, Setup } from './setup-context.ts';
+import {
+  EXIT_FAILED,
+  EXIT_OK,
+  EXIT_USAGE,
+  modeOf,
+  modeWords,
+  pathsOf,
+  Report,
+  SKIP_WORD,
+  skipsOf,
+} from './setup-context.ts';
+import type { Env, Mode, Setup } from './setup-context.ts';
 
 export interface SetupOrder {
   readonly check: readonly OtelTarget[];
   readonly install: readonly OtelTarget[];
+}
+
+function usageProblem(
+  args: readonly string[],
+  mode: Mode | undefined,
+  order: SetupOrder,
+): string | undefined {
+  if (mode === undefined) return `unknown argument: ${modeWords(args)[0] ?? ''}`;
+  const skips = skipsOf(args);
+  const unknown = skips.find((id) => !order.install.some((target) => target.id === id));
+  if (unknown !== undefined) return `${SKIP_WORD}${unknown} names no harness of the setup`;
+  return mode === 'uninstall' && skips.length > 0
+    ? `${SKIP_WORD}<harness> does not go with --uninstall`
+    : undefined;
+}
+
+function orderWithout(order: SetupOrder, skips: readonly string[]): SetupOrder {
+  const kept = (targets: readonly OtelTarget[]): readonly OtelTarget[] =>
+    targets.filter((target) => !skips.includes(target.id));
+  return { check: kept(order.check), install: kept(order.install) };
 }
 
 function check(setup: Setup, order: SetupOrder): Op<void, SetupError> {
@@ -73,13 +103,10 @@ export function setupOtel(
 ): Op<number, SetupError> {
   return op<{ errors: SetupError }>('setup-otel')(async (ctx) => {
     const mode = modeOf(args);
-    if (mode === undefined)
-      return ctx.fail(
-        new SetupError({
-          message: `unknown argument: ${args[0] ?? ''}`,
-          code: EXIT_USAGE,
-        }),
-      );
+    const problem = usageProblem(args, mode, order);
+    if (problem !== undefined) {
+      return ctx.fail(new SetupError({ message: problem, code: EXIT_USAGE }));
+    }
     if (mode === 'help') {
       print(SETUP_USAGE);
       return EXIT_OK;
@@ -93,9 +120,10 @@ export function setupOtel(
       now,
       system: SETUP_SYSTEM,
     };
-    if (mode === 'install') await ctx.use(install(setup, order));
-    else if (mode === 'check') await ctx.use(check(setup, order));
-    else await ctx.use(uninstall(setup, order));
+    const wanted = orderWithout(order, skipsOf(args));
+    if (mode === 'install') await ctx.use(install(setup, wanted));
+    else if (mode === 'check') await ctx.use(check(setup, wanted));
+    else if (mode === 'uninstall') await ctx.use(uninstall(setup, order));
     return setup.report.failed ? EXIT_FAILED : EXIT_OK;
   });
 }

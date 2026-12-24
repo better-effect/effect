@@ -1,8 +1,14 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { err, ok, op, run } from '@better-effect/kernel';
+import { err, ok, op, run, unreachable } from '@better-effect/kernel';
 import { PRICE_OLD_DAYS } from '@better-effect/zf-director';
+import { codexHarness } from '@better-effect/zf-harness-codex';
+import { inProfile } from '@better-effect/zf-harness-contract';
 import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import { TrackerError } from '@better-effect/zf-model';
+import { writeProfile } from '@better-effect/zf-otel-setup';
 import { PRICE_AGE_DAYS, PricingError } from '@better-effect/zf-pricing';
 import { fakeExec, sampleConfig } from '@better-effect/zf-testkit';
 import { dailyChecksOf } from '../src/daily-checks-of.ts';
@@ -33,7 +39,7 @@ async function reportOf(input: DailyChecksInput) {
   return result.kind === 'ok' ? result.value : undefined;
 }
 
-describe('daily checks of the command line: unit tests generated from this BDD description: Given the harness plugins, the price table, the telemetry check command and the tracker, When the daily report is made, Then it holds the price age in days, the installed version of each harness that is found, the telemetry state and the login, a missing piece is left out or unknown and never fails the report, and the price age limit of the loop is the limit of the price table', () => {
+describe('daily checks of the command line: unit tests generated from this BDD description: Given the harness plugins, the price table, the telemetry check command and the tracker, When the daily report is made, Then it holds the price age in days, the installed version of each harness that is found, the telemetry state and the login, a missing piece is left out or unknown and never fails the report, the price age limit of the loop is the limit of the price table, and a profile whose telemetry block is removed or damaged makes the telemetry down', () => {
   it('[ADDO-01] the report holds the price age, the versions that are found, telemetry ok and the trimmed login (valid)', async () => {
     const report = await reportOf(inputOf());
     expect(report?.priceAgeDays).toBe(Math.floor((NOW - Date.UTC(2026, 9, 1)) / DAY));
@@ -90,5 +96,39 @@ describe('daily checks of the command line: unit tests generated from this BDD d
 
   it('[ADDO-05] the price age limit of the loop is the limit of the price table (valid)', () => {
     expect(PRICE_OLD_DAYS).toBe(PRICE_AGE_DAYS);
+  });
+
+  it('[ADDO-06] the telemetry block of an active profile is checked in its folder (valid, invalid, exceptional)', async () => {
+    const base = mkdtempSync(path.join(tmpdir(), 'daily-checks-spec.'));
+    try {
+      const folder = path.join(base, 'profiles', 'codex');
+      mkdirSync(folder, { recursive: true, mode: 0o700 });
+      const config = path.join(folder, 'config.toml');
+      const plugin = inProfile(
+        codexHarness,
+        folder,
+      )({
+        exec: fakeExec([{ match: ['codex', 'debug', 'prompt-input'], output: { stdout: '[]' } }]),
+        env: {},
+        userHome: base,
+        readText: () => async () => Promise.resolve(ok(undefined)),
+        listedModels: () => [],
+      });
+      const state = async () => (await reportOf(inputOf({ plugins: [plugin] })))?.telemetry;
+      const { profile } = plugin.session;
+      if (profile === undefined) return unreachable('codex has no profile');
+      const target = plugin.telemetry;
+      const input = { folder, profile, target, env: {}, userHome: base, now: 0, cwd: base };
+      expect(await run(writeProfile(input))).toStrictEqual(ok(undefined));
+      expect(await state()).toBe('ok');
+      writeFileSync(config, readFileSync(config, 'utf8').replace('4318', '9999'));
+      expect(await state()).toBe('down');
+      writeFileSync(config, 'model = "a"\n');
+      expect(await state()).toBe('down');
+      rmSync(folder, { recursive: true });
+      expect(await state()).toBe('down');
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });

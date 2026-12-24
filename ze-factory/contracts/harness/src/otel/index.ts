@@ -17,7 +17,9 @@ export {
   EXTRAS_END,
   EXTRAS_START,
   extrasBlock,
+  holdsBlock,
   joinedParts,
+  notIsolated,
   withoutExtras,
 } from './marked-block.ts';
 export {

@@ -15,7 +15,11 @@ import { fakeExec, fakeFiles, sampleAnswer, sampleConfig } from '@better-effect/
 import type { ExecRule } from '@better-effect/zf-testkit';
 import { decodeConfig } from '../src/cli-config.ts';
 import { parseFlags } from '../src/flags.ts';
-import { PROFILE_LOGIN_EVENT, PROFILE_READY_EVENT } from '../src/profiles.ts';
+import {
+  PROFILE_LOGIN_EVENT,
+  PROFILE_PROBLEM_EVENT,
+  PROFILE_READY_EVENT,
+} from '../src/profiles.ts';
 import { CONFIG_FILE, HARNESS_RULES, started, STUB_RUN, textsOf } from './support/start-rig.ts';
 
 const FAKE = 'fake login text';
@@ -73,7 +77,7 @@ function eventsOf(lines: readonly string[]): readonly string[] {
   return lines.filter((line) => line.includes('"profile-'));
 }
 
-describe('profile homes: unit tests generated from this BDD description: Given a config with and without harnesses in profiles, temp homes and a fake login, When the start or the login entry runs, Then the key decodes to a list or names itself when it is wrong (PRF-01), a start with no profile makes no folder and asks Codex with no home (PRF-02), a start with a logged-in profile makes the profile, writes the telemetry there, points at the login and starts in it (PRF-03), a missing login stops the start with the login entry and logs its event, but not a restart (PRF-04), a harness with no profile or an unknown one is a usage error (PRF-05), an open profile folder stops the start (PRF-06), a dry run makes nothing (PRF-07), the login entry prints the command and runs nothing (PRF-08), and a wrong login word is refused (PRF-09)', () => {
+describe('profile homes: unit tests generated from this BDD description: Given a config with and without harnesses in profiles, temp homes and a fake login, When the start or the login entry runs, Then the key decodes to a list or names itself when it is wrong (PRF-01), a start with no profile makes no folder and asks Codex with no home (PRF-02), a start with a logged-in profile makes the profile, writes the telemetry there, points at the login and starts in it (PRF-03), a missing login stops the start with the login entry and logs its event, but not a restart (PRF-04), a harness with no profile or an unknown one is a usage error (PRF-05), an open profile folder stops the start (PRF-06), a dry run makes nothing (PRF-07), the login entry prints the command and runs nothing (PRF-08), a wrong login word is refused (PRF-09), a first dry run asks no program in the missing profile and takes the login from the store that the profile will point at (PRF-10), the setup command skips each harness with a profile (PRF-11), and an isolation that is not complete is a warning and an event (PRF-12)', () => {
   it('[PRF-01] the key profiles decodes to a list, and a wrong value names the key (valid, invalid)', () => {
     const decoded = (profiles: unknown) =>
       decodeConfig(JSON.stringify({ ...sampleConfig(), profiles }));
@@ -210,5 +214,48 @@ describe('profile homes: unit tests generated from this BDD description: Given a
     ]) {
       expect(parseFlags(args).kind).toBe('failure');
     }
+  });
+
+  it('[PRF-10] a first dry run finds the login by its store and runs nothing in the missing folder (valid, invalid)', async () => {
+    const { base, folder, exec, run } = begin({ profiles: ON, args: ['--dry-run'] });
+    const { result, prompter } = await run;
+    expect(result.kind).toBe('ok');
+    expect(prompter.said.join('\n')).not.toContain('--login codex');
+    expect(exec.calls.some((call) => call.args.join(' ') === 'login status')).toBe(true);
+    expect(exec.calls.some((call) => call.env?.['CODEX_HOME'] === folder)).toBe(false);
+    expect(existsSync(path.join(base, 'director'))).toBe(false);
+    const bare = home();
+    rmSync(path.join(bare, 'person', '.codex', 'auth.json'));
+    const absent = begin({ base: bare, profiles: ON, args: ['--dry-run'] });
+    const stopped = (await absent.run).result;
+    expect(stopped.kind === 'failure' ? stopped.error : undefined).toMatchObject({
+      message: 'codex has no subscription login in its profile',
+    });
+    expect(absent.exec.calls.some((call) => call.args.join(' ') === 'login status')).toBe(false);
+  });
+
+  it('[PRF-11] the setup command of the telemetry skips each harness with a profile (valid)', async () => {
+    const red: ExecRule = {
+      match: ['bash', 'telemetry.sh', '--check'],
+      output: { code: 1, stdout: 'FAIL collector service is not running\n' },
+    };
+    const setup: ExecRule = { match: ['bash', 'telemetry.sh'], output: { stdout: '' } };
+    const wordsOf = async (profiles: unknown) => {
+      const { exec, run } = begin({ profiles, rules: [red, setup] });
+      await run;
+      return exec.calls
+        .filter((call) => call.command === 'bash' && !call.args.includes('--check'))
+        .map((call) => call.args);
+    };
+    expect(await wordsOf(ON)).toStrictEqual([['telemetry.sh', '--skip=codex']]);
+    expect(await wordsOf({ harnesses: [] })).toStrictEqual([['telemetry.sh']]);
+  });
+
+  it('[PRF-12] a failed skill listing is a warning and an event, and the start goes on (exceptional)', async () => {
+    const lost: ExecRule = { match: ['codex', 'debug', 'prompt-input'], output: { code: 2 } };
+    const { result, files, prompter } = await begin({ profiles: ON, rules: [lost] }).run;
+    expect(result.kind).toBe('ok');
+    expect(prompter.said.join('\n')).toContain('are not listed');
+    expect(eventsOf(files.events)[0]).toContain(`"event":"${PROFILE_PROBLEM_EVENT}"`);
   });
 });

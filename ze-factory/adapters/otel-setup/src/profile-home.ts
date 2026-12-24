@@ -11,6 +11,7 @@ import type { FolderState } from './airlocks/profile-folder.ts';
 import { SETUP_SYSTEM } from './airlocks/setup-system.ts';
 
 export const DIRECTOR_PART = '.agent-director';
+export const PROFILE_CONFIG_FILE = 'config.toml';
 
 const REFUSED: Readonly<Record<Exclude<FolderState, 'missing' | 'ready'>, string>> = Object.freeze({
   link: 'is a symbolic link',
@@ -23,13 +24,17 @@ export interface ProfileHome {
   readonly folder: string;
   readonly profile: HarnessProfile;
 }
-export interface ProfileWrite extends ProfileHome {
+export interface ProfileCheck extends ProfileHome {
   readonly target: OtelTarget;
+}
+export interface ProfileWrite extends ProfileCheck {
   readonly env: Env;
   readonly userHome: string;
   readonly now: number;
   readonly cwd: string;
 }
+
+type SetupInput = Omit<ProfileWrite, 'cwd'>;
 
 function checkedFolder(folder: string): Op<boolean, SetupError> {
   return op<{ errors: SetupError }>('profile-folder-check')(async (ctx) => {
@@ -60,7 +65,7 @@ export function openProfile({ folder, profile }: ProfileHome): Op<void, SetupErr
   });
 }
 
-function setupOf(input: ProfileWrite, report: SetupReport): OtelSetup {
+function setupOf(input: SetupInput, report: SetupReport): OtelSetup {
   const base = path.join(input.folder, DIRECTOR_PART);
   return {
     paths: {
@@ -75,6 +80,24 @@ function setupOf(input: ProfileWrite, report: SetupReport): OtelSetup {
     now: input.now,
     system: SETUP_SYSTEM,
   };
+}
+
+export function checkProfile(input: ProfileCheck): Op<string | undefined, SetupError> {
+  return op<{ errors: SetupError }>('profile-check')(async (ctx) => {
+    if (!(await ctx.use(guardProfile(input.folder)))) return 'the profile folder is missing';
+    const lines: string[] = [];
+    const report = new SetupReport((line) => {
+      lines.push(line);
+    });
+    const setup = setupOf({ ...input, env: {}, userHome: input.folder, now: 0 }, report);
+    await ctx.use(input.target.check(setup));
+    const wrong = lines.find((line) => !line.startsWith('OK'));
+    if (wrong !== undefined) return wrong;
+    const text = await ctx.use(
+      step(setup.system.readText(path.join(input.folder, PROFILE_CONFIG_FILE))),
+    );
+    return input.profile.telemetryKept(text) ? undefined : 'the telemetry block is damaged';
+  });
 }
 
 export function writeProfile(input: ProfileWrite): Op<string | undefined, SetupError> {

@@ -104,4 +104,31 @@ describe('[setup-otel-grok] the setup puts the Grok OTEL settings where the CLI 
     },
     TIMEOUT,
   );
+
+  it(
+    '[SOG-07] an install that skips Grok and Codex leaves both configs as they were and still sets up Claude Code (valid)',
+    () => {
+      const codex = path.join(bed.home, '.codex/config.toml');
+      const claude = path.join(bed.home, '.claude/settings.json');
+      writeFile(codex, CONFIG);
+      writeFile(claude, '{}');
+      const out = runSetup(bed, ['--skip=grok', '--skip=codex']);
+      expect(readFileSync(config, 'utf8')).toBe(CONFIG);
+      expect(readFileSync(codex, 'utf8')).toBe(CONFIG);
+      expect(readFileSync(claude, 'utf8')).toContain('OTEL_');
+      expect(out).not.toMatch(/(?:OK|FAIL|SKIP) +(?:Grok|Codex)/u);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    '[SOG-08] a skip of an unknown harness, or with the uninstall, is refused and changes nothing (invalid)',
+    () => {
+      expect(runSetup(bed, ['--skip=ghost'])).toContain('--skip=ghost names no harness');
+      expect(runSetup(bed, ['--uninstall', '--skip=grok'])).toContain('does not go with');
+      expect(runSetup(bed, ['--skip=grok', '--wrong'])).toContain('unknown argument: --wrong');
+      expect(readFileSync(config, 'utf8')).toBe(CONFIG);
+    },
+    TIMEOUT,
+  );
 });

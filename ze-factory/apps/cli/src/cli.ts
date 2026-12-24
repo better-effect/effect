@@ -402,7 +402,7 @@ export function contribute(
     const early = await ctx.use(earlyRun(flags, deps));
     if (early !== undefined) return early;
     const config = await ctx.use(readConfig(flags, deps));
-    const factories = startFactories(config, deps);
+    const factories = startFactories(config, deps, flags.dryRun);
     if (factories.kind === 'failure') return ctx.fail(factories.error);
     if (factories.kind !== 'ok') return panic(causeOf(factories));
     const { command, double } = commandOf(flags, deps.env, deps.sessionHost);

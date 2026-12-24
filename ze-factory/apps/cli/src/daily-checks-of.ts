@@ -6,7 +6,8 @@ import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { DirectorConfig } from '@better-effect/zf-model';
 import type { Exec, TrackerPort } from '@better-effect/zf-ports';
 import { priceAgeDays } from '@better-effect/zf-pricing';
-import { telemetryRoster, telemetryStep } from './telemetry-check.ts';
+import { checkProfile } from '@better-effect/zf-otel-setup';
+import { telemetryRoster, telemetrySkips, telemetryStep } from './telemetry-check.ts';
 import type { PriceSource } from './cli-types.ts';
 
 export const DAILY_PROBES = 4;
@@ -37,8 +38,23 @@ function versionsOf(input: DailyChecksInput): Op<Readonly<Record<string, string>
   });
 }
 
+function profilesKept(plugins: readonly HarnessPlugin[]): Op<boolean> {
+  return op('daily-profiles')(async (task) => {
+    for (const plugin of plugins) {
+      const { profile, profileHome } = plugin.session;
+      if (profile === undefined || profileHome === undefined) continue;
+      const read = await task.use(
+        settle(checkProfile({ folder: profileHome, profile, target: plugin.telemetry })),
+      );
+      if (read.kind !== 'ok' || read.value !== undefined) return false;
+    }
+    return true;
+  });
+}
+
 function telemetryOf(input: DailyChecksInput): Op<DailyReport['telemetry']> {
   return op('daily-telemetry')(async (task) => {
+    if (!(await task.use(profilesKept(input.plugins)))) return 'down';
     const names = input.plugins.map((plugin) => plugin.displayName);
     const read = await task.use(
       settle(
@@ -49,6 +65,7 @@ function telemetryOf(input: DailyChecksInput): Op<DailyReport['telemetry']> {
             dryRun: true,
             roster: telemetryRoster(input.plugins),
             known: names,
+            skips: telemetrySkips(input.plugins),
           },
           input.exec,
         ),

@@ -31,14 +31,13 @@ export function makePrivateFolder(folder: string): Answer<void> {
 
 export function pointLink(link: string, target: string): Answer<LinkState> {
   return attempt(() => {
+    const goal = path.resolve(target);
     const found = lstatSync(link, NO_THROW);
     if (found !== undefined && !found.isSymbolicLink()) return 'own-login';
-    if (found !== undefined && path.resolve(path.dirname(link), readlinkSync(link)) === target) {
-      return 'linked';
-    }
+    if (found !== undefined && readlinkSync(link) === goal) return 'linked';
     if (found !== undefined) unlinkSync(link);
-    if (lstatSync(target, NO_THROW) === undefined) return 'no-login';
-    symlinkSync(target, link);
+    if (lstatSync(goal, NO_THROW) === undefined) return 'no-login';
+    symlinkSync(goal, link);
     return 'linked';
   });
 }

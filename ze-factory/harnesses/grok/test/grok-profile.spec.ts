@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { ok, run, unreachable } from '@better-effect/kernel';
 import { inProfile } from '@better-effect/zf-harness-contract';
@@ -7,6 +8,7 @@ import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { GROK_BARE_ENV } from '../src/bare.ts';
 import { grokHarness } from '../src/grok.ts';
 import { grokSessionDirectory } from '../src/otel/session-directory.ts';
+import { GROK_BLOCK } from '../src/otel/setup-grok.ts';
 import { grokSources } from '../src/otel/usage.ts';
 import { GROK_PROFILE_NOTICE, grokConfigText, grokExtrasOf } from '../src/profile.ts';
 
@@ -30,7 +32,11 @@ const REPORT = JSON.stringify({
     { name: 'a"b', scope: 'user', enabled: true },
   ],
 });
-const EXTRAS = { skillFolders: [ROOT, `${ROOT}/pack/one`, `${ROOT}/tdd`], plugins: ['mine'] };
+const EXTRAS = {
+  dropped: 2,
+  skillFolders: [ROOT, `${ROOT}/pack/one`, `${ROOT}/tdd`],
+  plugins: ['mine'],
+};
 
 function rig(output: Partial<ExecOutput> = {}, env: HarnessHost['env'] = {}) {
   const calls: ExecInput[] = [];
@@ -55,7 +61,7 @@ async function prepared(plugin: HarnessPlugin, seed: Readonly<Record<string, str
   return { problem: result.kind === 'ok' ? result.value : result.kind, text: files.get(CONFIG) };
 }
 
-describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, and drops hostile names and what belongs to the repo (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), and sessions are found in the profile and in the home of the person (GKP-07)', () => {
+describe('grok profile: unit tests generated from this BDD description: Given a Grok plugin inside and outside a profile home of the director, When it starts, when the director prepares the profile and when the usage is read, Then a start in the profile names the profile home and the auth file of the person (GKP-01), a plugin outside a profile starts as before (GKP-02), the prepare step ignores the skills of ~/.agents/skills and turns off the enabled user plugins, leaves what belongs to the repo and names dropped hostile names as an isolation that is not complete (GKP-03), a second prepare gives the same text (GKP-04), a failed listing or an own table keeps the earlier config and names the reason (GKP-05), the telemetry goes to the profile (GKP-06), sessions are found in the profile and in the home of the person (GKP-07), and the kept test sees a removed or changed telemetry line (GKP-08)', () => {
   it('[GKP-01] a start in the profile has the home variable and the pointer to the login, and no key (valid)', () => {
     const { plugin, calls } = rig();
     expect(plugin.session.startEnv('m')).toStrictEqual({
@@ -67,6 +73,8 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     expect(own.session.startEnv('m')['GROK_AUTH_PATH']).toBe('/own/auth.json');
     const named = rig({}, { GROK_AUTH_PATH: '/named.json' }).plugin;
     expect(named.session.startEnv('m')['GROK_AUTH_PATH']).toBe('/named.json');
+    const relative = rig({}, { GROK_HOME: 'own' }).plugin;
+    expect(relative.session.startEnv('m')['GROK_AUTH_PATH']).toBe(path.resolve('own/auth.json'));
     expect(plugin.session.startNotice).toBe(GROK_PROFILE_NOTICE);
     expect(calls).toStrictEqual([]);
   });
@@ -84,7 +92,9 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     }
     const { plugin, calls } = rig({ stdout: REPORT });
     const { problem, text } = await prepared(plugin, { [CONFIG]: '[marketplace]\na = true\n' });
-    expect(problem).toBeUndefined();
+    expect(problem).toContain('the isolation is not complete: 2 listed items');
+    const clean = await prepared(rig({ stdout: '{"skills":[],"plugins":[]}' }).plugin, {});
+    expect(clean.problem).toBeUndefined();
     expect(text).toBe(grokConfigText('[marketplace]\na = true', EXTRAS));
     expect(text).toContain(`ignore = ["${ROOT}", "${ROOT}/pack/one", "${ROOT}/tdd"]`);
     expect(text).toContain('disabled = ["mine"]');
@@ -145,5 +155,14 @@ describe('grok profile: unit tests generated from this BDD description: Given a 
     for (const source of grokSources({ GROK_SESSIONS: '/only' }, usage)) await run(source(0));
     expect(grokSources({}, usage)).toHaveLength(0);
     expect(roots).toStrictEqual([`${HOME}/.grok/sessions`, `${FOLDER}/sessions`, '/only']);
+  });
+
+  it('[GKP-08] the kept test reads the telemetry keys, also in an own table (valid, invalid)', () => {
+    const kept = (text: string) => rig().plugin.session.profile?.telemetryKept(text);
+    expect(kept(`${GROK_BLOCK}\n\n[ui]\na = 1\n`)).toBe(true);
+    const own = GROK_BLOCK.split('\n').filter((line) => !line.startsWith('#'));
+    expect(kept(['[telemetry]', ...own.map((line) => line.slice(10))].join('\n'))).toBe(true);
+    expect(kept(GROK_BLOCK.replace('4318', '9999'))).toBe(false);
+    expect(kept('')).toBe(false);
   });
 });

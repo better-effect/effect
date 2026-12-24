@@ -1,4 +1,6 @@
-import type { HarnessID } from '@better-effect/zf-model';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import type { HarnessID, LoginKind } from '@better-effect/zf-model';
 import type { HarnessBare, HarnessFactory, HarnessProfile } from './contract.ts';
 
 export const PROFILE_LOGIN_COMMAND = 'pnpm contribute --login';
@@ -44,6 +46,28 @@ export function startBareOf(part: ProfilePart, bare: HarnessBare): HarnessBare {
   return profile === undefined || profileHome === undefined
     ? bare
     : { ...profile.bare, env: { ...profile.bare.env, ...profileEnvOf(profile, profileHome) } };
+}
+
+export function beforeProfile(
+  factory: HarnessFactory,
+  profileHome: string,
+  loginThere: (file: string) => boolean,
+): HarnessFactory {
+  return (host) => {
+    const outside = factory(host);
+    const inside = inProfile(factory, profileHome)(host);
+    const file = outside.session.profile?.pointer.file;
+    const loginKind = (): Op<LoginKind> =>
+      file !== undefined && loginThere(file)
+        ? outside.auth.loginKind()
+        : op('profile-no-login')(async () => Promise.resolve('none'));
+    return {
+      ...inside,
+      install: outside.install,
+      models: outside.models,
+      auth: { ...inside.auth, loginKind },
+    };
+  };
 }
 
 export function inProfile(factory: HarnessFactory, profileHome: string): HarnessFactory {

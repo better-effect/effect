@@ -82,6 +82,7 @@ export interface HarnessProfile {
   readonly pointer: LoginPointer;
   readonly bare: HarnessBare;
   readonly login: Command;
+  readonly telemetryKept: (configText: string) => boolean;
   readonly prepare: (input: ProfilePrepareInput) => Op<string | undefined, SetupError>;
 }
 export interface HarnessPlugin {

@@ -9,7 +9,9 @@ import type {
 import {
   extrasBlock,
   harnessHomeOf,
+  holdsBlock,
   joinedParts,
+  notIsolated,
   step,
   valueOf,
   withoutExtras,
@@ -43,11 +45,12 @@ function prepare(
     const open = profileConfigText(before, []);
     if (open !== before) await ctx.use(step(system.writeText(file, open)));
     const words = codexPromptWords(codexBareWords(), []);
-    const read = await ctx.use(codexSkillsRead(host, words, input.cwd));
+    const read = await ctx.use(codexSkillsRead(host, words, input.cwd, Number.POSITIVE_INFINITY));
     const after = valueOf(system.readText(file)) ?? open;
     const next = read.ok ? profileConfigText(after, read.skills.items) : before;
     if (next !== after) await ctx.use(step(system.writeText(file, next)));
-    return read.ok ? undefined : `the skills of ~/.agents/skills are not listed: ${read.why}`;
+    if (!read.ok) return `the skills of ~/.agents/skills are not listed: ${read.why}`;
+    return notIsolated(read.skills.dropped);
   });
 }
 
@@ -62,6 +65,7 @@ export function codexProfile(host: ProfileHost): HarnessProfile {
     pointer: { kind: 'link', name: CODEX_AUTH_FILE, file: path.join(home, CODEX_AUTH_FILE) },
     bare: { args: codexBareWords, env: {}, kept: CODEX_PROFILE_NOTICE },
     login: [CODEX_BINARY, 'login'],
+    telemetryKept: (text) => holdsBlock(text, CODEX_BLOCK),
     prepare: (input) => prepare(host, input),
   };
 }

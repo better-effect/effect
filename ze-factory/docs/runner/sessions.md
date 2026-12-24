@@ -82,7 +82,7 @@ Proof that does not need a live session (probes that start no model):
 
 A profile home is a home folder of a harness that the director owns. A session that starts in it does not read the home of the person, so the skills, plugins, hooks, MCP servers and memory of that home cannot load. The bare start stays the default. A profile is on only for the harnesses that the config key `profiles.harnesses` names.
 
-The folder is `<director home>/profiles/<harness>/`. The start makes it with mode 0700. The start refuses the folder, or the folder `profiles` above it, when it is a symbolic link, belongs to another user or has another mode. A dry run makes nothing.
+The folder is `<director home>/profiles/<harness>/`. The start makes it with mode 0700. The start refuses the folder, or the folder `profiles` above it, when it is a symbolic link, belongs to another user or has another mode. A dry run makes nothing. When the folder does not exist yet, a dry run asks no program in it: the version, the models and the login come from the home of the person, and a login file that is not there counts as no login.
 
 | Harness     | Profile                          | Home variable | Login pointer                                                                 | Files that the director writes                                                                 | Start words                               | Login command |
 | ----------- | -------------------------------- | ------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------- |
@@ -95,7 +95,7 @@ Why Claude Code has no profile. Its bare start is clean already: a probe with ve
 
 The login:
 
-- The director points at the login and does nothing more. It never opens, copies, prints or logs the file. The check of the link reads the link itself and asks whether the target exists.
+- The director points at the login and does nothing more. It never opens, copies, prints or logs the file. The check of the link reads the link itself and asks whether the target exists. The pointer is always an absolute path, also when the person names a relative `CODEX_HOME` or `GROK_HOME`.
 - Codex replaces `auth.json` with a rename, but it follows the link first and renames next to the target. The source of version 0.178.0 says so (`codex-rs/login/src/auth/storage_file.rs`: "Symlinks retain their target"). So the link stays, and both homes use one token.
 - An `auth.json` that is a plain file in the profile stays. It is a login that a person made in the profile. When the person has no `auth.json`, no link is made, and the profile needs its own login.
 - `codex logout` or `grok logout` in a profile ends the login of the person too.
@@ -105,8 +105,8 @@ The login:
 What each start of the director does for a profile, before the checks:
 
 1. It makes or checks the folder and the login pointer.
-2. It writes the telemetry config with the writer of `pnpm setup-otel`, and it checks the result. A failure stops the start. The telemetry check of the home of the person then leaves this harness out.
-3. It turns off what the harness reads from other places in every home. Codex reads `~/.agents/skills`. Grok reads `~/.agents/skills` and the plugins that `~/.claude/settings.json` enables. The start asks the harness once for its list (`codex debug prompt-input` or `grok inspect --json`; neither starts a model) and writes each found item into the `config.toml` of the profile. A failed listing gives a `WARN` line, and the earlier list stays.
+2. It writes the telemetry config with the writer of `pnpm setup-otel`, and it checks the result. A failure stops the start. The telemetry check of the home of the person then leaves this harness out, and the setup command gets `--skip=<harness>`, so it does not change the config of the person for this harness. The daily check reads the telemetry block of each profile. A missing folder, or a removed or changed line of the block, gives the event `telemetry-down`.
+3. It turns off what the harness reads from other places in every home. Codex reads `~/.agents/skills`. Grok reads `~/.agents/skills` and the plugins that `~/.claude/settings.json` enables. The start asks the harness once for its list (`codex debug prompt-input` or `grok inspect --json`; neither starts a model) and writes each found item into the `config.toml` of the profile. The list has no upper limit. A failed listing gives a `WARN` line, and the earlier list stays. An item whose name or path is not safe to write still loads: the `WARN` line then says that the isolation is not complete. Both cases log the event `profile-incomplete` with the harness and the problem.
 
 So a session start in a Codex profile runs no listing. The bare start runs two programs before each session. A skill or plugin that the person adds later loads until the next start of the director.
 
@@ -116,7 +116,7 @@ The login check runs with the variables of the profile. When the saved answer us
 
 The usage readers look in the profile home and in the home of the person, so a report shows the sessions from before and after the change. When you take a harness out of the key, close the terminals of its slots, because a slot shell keeps the variables.
 
-The code: `ze-factory/contracts/harness/src/profile.ts` (the contract member `session.profile` and the start in a profile), `ze-factory/harnesses/codex/src/profile.ts`, `ze-factory/harnesses/grok/src/profile.ts`, `ze-factory/adapters/otel-setup/src/profile-home.ts` (the folder, the link and the telemetry) and `ze-factory/apps/cli/src/profiles.ts` (the start check and the login entry). The tests are `CDP`, `GKP`, `PFH` and `PRF`.
+The code: `ze-factory/contracts/harness/src/profile.ts` (the contract member `session.profile` and the start in a profile), `ze-factory/harnesses/codex/src/profile.ts`, `ze-factory/harnesses/grok/src/profile.ts`, `ze-factory/adapters/otel-setup/src/profile-home.ts` (the folder, the link and the telemetry) and `ze-factory/apps/cli/src/profiles.ts` (the start check and the login entry). The tests are `CDP`, `GKP`, `HPB`, `PFH` and `PRF`.
 
 ## What a harness plugin states
 
