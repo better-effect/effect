@@ -118,6 +118,7 @@ export function trackerInputOf(
     command: ['gh'],
     remoteRefs: parts.remoteRefs,
     bodyFolder: path.join(parts.home, HOME_FILES.bodies),
+    etagFile: path.join(parts.home, HOME_FILES.etags),
     exec: parts.exec,
     ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
     ...(budget === undefined ? {} : { budget }),
