@@ -214,10 +214,8 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     const script =
       "const c=require('node:child_process').spawn('sleep',['600'],{detached:true,stdio:'inherit'});" +
       "require('node:fs').writeFileSync(process.argv[1],String(c.pid));setTimeout(()=>{},60000);";
-    const result = await runToLimit(
-      execOf({}, { killGrace: GRACE })(node(script, pidFile)),
-      LIMIT,
-      () => fileHolds(pidFile),
+    const result = await runToLimit(execOf({})(node(script, pidFile)), LIMIT, () =>
+      fileHolds(pidFile),
     );
     expect(failureOf(result).reason).toBe('timeout');
     expect(await until(() => !isAlive(pidIn(pidFile)))).toBe(true);

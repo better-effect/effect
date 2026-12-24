@@ -28,7 +28,7 @@ export interface ExecHost {
   readonly append: (file: string, text: string) => void;
   readonly signalGroup: (pid: number, signal: NodeJS.Signals | 0) => 'sent' | 'gone';
   readonly signalPid: (pid: number, signal: NodeJS.Signals | 0) => 'sent' | 'gone';
-  readonly processesOf: () => string | undefined;
+  readonly processesOf: (limitMs?: number) => string | undefined;
   readonly cpuTimeOf?: CpuTimeOf;
   readonly ownPid: number;
   readonly groups: LiveGroups;
@@ -70,6 +70,8 @@ interface Running {
   ended: boolean;
   pipesClosed: boolean;
   logBroken: boolean;
+  killAt: number;
+  endAt: number;
   killer: Promise<unknown> | undefined;
   bytes: number;
   stdout: string;
@@ -102,6 +104,21 @@ function pipeGraceOf(running: Running): number {
   return running.host.pipeGrace ?? PIPE_GRACE_MS;
 }
 
+function timeOf(running: Running): number {
+  const clock = clockOf(running);
+  return clock.monotonic?.() ?? clock.now();
+}
+
+function startBound(running: Running): void {
+  running.killAt = timeOf(running) + running.grace;
+  running.endAt = running.killAt + pipeGraceOf(running);
+}
+
+function processesBefore(running: Running, end: number): readonly ProcessEntry[] {
+  const left = Math.ceil(end - timeOf(running));
+  return left > 0 ? parseProcesses(running.host.processesOf(left)) : [];
+}
+
 function groupGone(running: Running): boolean {
   const pid = running.child.pid;
   return pid === undefined || running.host.signalGroup(pid, 0) === 'gone';
@@ -112,7 +129,7 @@ function treeGone(running: Running): boolean {
 }
 
 function signalTree(running: Running, signal: NodeJS.Signals): void {
-  const fresh = parseProcesses(running.host.processesOf());
+  const fresh = processesBefore(running, running.endAt);
   const targets = verifiedTargets({
     snapshot: running.tree,
     fresh,
@@ -122,9 +139,9 @@ function signalTree(running: Running, signal: NodeJS.Signals): void {
 }
 
 async function killLater(running: Running): Promise<void> {
-  for (let waited = 0; waited < running.grace; waited += STOP_POLL_MS) {
+  while (timeOf(running) < running.killAt) {
     if (running.exited && groupGone(running) && treeGone(running)) return;
-    await clockOf(running).sleep(STOP_POLL_MS);
+    await clockOf(running).sleep(Math.min(STOP_POLL_MS, running.killAt - timeOf(running)));
   }
   const pid = running.child.pid;
   if (pid !== undefined && !groupGone(running)) running.host.signalGroup(pid, 'SIGKILL');
@@ -133,9 +150,8 @@ async function killLater(running: Running): Promise<void> {
 
 async function killThenGiveUp(running: Running): Promise<null> {
   await killLater(running);
-  const limit = pipeGraceOf(running);
-  for (let waited = 0; waited < limit && !running.ended; waited += PIPE_POLL_MS) {
-    await clockOf(running).sleep(PIPE_POLL_MS);
+  while (timeOf(running) < running.endAt && !running.ended) {
+    await clockOf(running).sleep(Math.min(PIPE_POLL_MS, running.endAt - timeOf(running)));
   }
   return null;
 }
@@ -143,9 +159,10 @@ async function killThenGiveUp(running: Running): Promise<null> {
 function stop(running: Running, failure: ExecError | undefined): void {
   running.failure ??= failure;
   if (running.killer !== undefined) return;
+  startBound(running);
   const pid = running.child.pid;
   if (pid !== undefined && !running.exited) {
-    const listed = parseProcesses(running.host.processesOf());
+    const listed = processesBefore(running, running.killAt);
     running.tree = descendantsOf(listed, pid);
     running.host.signalGroup(pid, 'SIGTERM');
     const targets = verifiedTargets({
@@ -200,7 +217,9 @@ function endOrphans(running: Running): void {
   const pid = running.child.pid;
   if (pid === undefined || running.host.signalGroup(pid, 0) === 'gone') return;
   running.host.signalGroup(pid, 'SIGTERM');
-  running.killer ??= killLater(running);
+  if (running.killer !== undefined) return;
+  startBound(running);
+  running.killer = killLater(running);
 }
 
 async function pipesDone(running: Running): Promise<void> {
@@ -272,6 +291,8 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
     ended: false,
     pipesClosed: false,
     logBroken: false,
+    killAt: 0,
+    endAt: 0,
     killer: undefined,
     bytes: 0,
     stdout: '',

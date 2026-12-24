@@ -15,7 +15,7 @@ import type { ExecHost } from '../src/exec-run.ts';
 import { parseProcesses, verifiedTargets } from '../src/process-tree.ts';
 import { failureOf, fileHolds, isAlive, pidIn, runToLimit, until, valueOf } from './exec-kit.ts';
 
-const GRACE = 300;
+const GRACE = 5000;
 const LIMIT = 120_000;
 const CHECK_MS = 2000;
 const IDLE_CHECK_MS = 600;

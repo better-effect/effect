@@ -19,8 +19,8 @@ export function fakeChild(): ChildProcess {
   });
 }
 
-export async function until(condition: () => boolean): Promise<boolean> {
-  for (let waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+export async function until(condition: () => boolean, limit = WAIT_MS): Promise<boolean> {
+  for (let waited = 0; waited < limit; waited += POLL_MS) {
     if (condition()) return true;
     await DEFAULT_CLOCK.sleep(POLL_MS);
   }
@@ -54,10 +54,12 @@ export async function runToLimit(
   command: Op<ExecOutput, ExecError>,
   limit: number,
   ready: () => boolean,
+  patience = WAIT_MS,
 ): Promise<Result<ExecOutput, ExecError>> {
   const clock = fakeClock();
   const running = runOp(command, {}, { clock });
-  if (!(await until(ready))) return unreachable('the command never became ready for its limit');
+  const isReady = await until(ready, patience);
   await clock.advance(limit);
-  return running;
+  const result = await running;
+  return isReady ? result : unreachable('the command never became ready for its limit');
 }

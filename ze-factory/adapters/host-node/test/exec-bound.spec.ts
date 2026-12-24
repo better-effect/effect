@@ -3,14 +3,14 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
-import { fakeClock, run as runOp, scope } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, fakeClock, run as runOp, scope } from '@better-effect/kernel';
 import type { FakeClock, Result } from '@better-effect/kernel';
 import type { ExecError } from '@better-effect/zf-model';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { execOf } from '../src/airlocks/exec.ts';
 import { liveGroups } from '../src/exec-run.ts';
 import type { ExecHost } from '../src/exec-run.ts';
-import { failureOf, fakeChild, until } from './exec-kit.ts';
+import { failureOf, fakeChild, runToLimit, until } from './exec-kit.ts';
 
 const LIMIT = 120_000;
 const GRACE = 200;
@@ -24,6 +24,14 @@ const CHUNKS = 64;
 const KEPT_LIMIT = (CHUNKS / 4) * CHUNK_BYTES;
 const LEADER = 4242;
 const INPUT: ExecInput = { command: 'x', args: [], timeout: LIMIT };
+
+const ESCAPED = 4243;
+const TREE = [
+  `${String(LEADER)} 1 ${String(LEADER)}`,
+  `${String(ESCAPED)} ${String(LEADER)} ${String(ESCAPED)}`,
+]
+  .map((ids) => `${ids} Mon Dec 22 10:00:00 2026 0:00.01`)
+  .join('\n');
 
 interface Bench {
   readonly child: ChildProcess;
@@ -90,7 +98,32 @@ async function started(bench: Bench, input: ExecInput) {
   return { running, state };
 }
 
-describe('exec bound: unit tests generated from this BDD description: Given a command that is told to end, When it does not exit, because the runner may not signal it or because no signal ends it, Then the exec returns its failure when the kill grace and the pipe grace are over, closes the pipes, frees the captured output and keeps the group in the live list until the exit, and a command that exits earlier ends the exec earlier', () => {
+type Read = 'fast' | 'stalled' | 'failed';
+
+function readsOf(bench: Bench, plan: readonly Read[]) {
+  const reads = [...plan];
+  const limits: (number | undefined)[] = [];
+  const pids: (readonly [number, string | number])[] = [];
+  let blocked = 0;
+  const now = (): number => bench.clock.now() + blocked;
+  const host: ExecHost = {
+    ...bench.host,
+    clock: { now, sleep: bench.clock.sleep },
+    signalPid: (pid, signal) => {
+      if (signal !== 0) pids.push([pid, signal]);
+      return 'sent';
+    },
+    processesOf: (limitMs) => {
+      limits.push(limitMs);
+      const read = reads.shift();
+      if (read === 'stalled') blocked += limitMs ?? LIMIT;
+      return read === 'fast' ? TREE : undefined;
+    },
+  };
+  return { bench: { ...bench, host }, limits, pids, now };
+}
+
+describe('exec bound: unit tests generated from this BDD description: Given a command that is told to end, When it does not exit, because the runner may not signal it or because no signal ends it, Then the exec returns its failure when the kill grace and the pipe grace are over, closes the pipes, frees the captured output and keeps the group in the live list until the exit, a command that exits earlier ends the exec earlier, and a slow or failed read of the process list takes its time from the same bound and signals no process that it did not list', () => {
   it('[ADX-34] a command that may not be signalled and never exits fails as timeout exactly when the kill grace and the pipe grace are over, and its late exit frees its group with no signal (exceptional)', async () => {
     const bench = benchOf('gone');
     const { running, state } = await started(bench, { ...INPUT, gate: 'preflight' });
@@ -185,5 +218,74 @@ describe('exec bound: unit tests generated from this BDD description: Given a co
     expect(bench.host.groups.list()).toStrictEqual([LEADER]);
     bench.child.emit('exit', null, 'SIGKILL');
     expect(bench.host.groups.list()).toStrictEqual([]);
+  });
+
+  it('[ADX-40] a process list that stalls at the stop is cut at the kill time, only the group of the leader is signalled, and the exec returns at the same bound (exceptional)', async () => {
+    const { bench, limits, pids, now } = readsOf(benchOf('sent'), ['stalled', 'fast']);
+    const { running, state } = await started(bench, INPUT);
+    await bench.clock.advance(LIMIT);
+    expect(limits).toStrictEqual([GRACE, PIPE_GRACE]);
+    expect(bench.signals).toStrictEqual(['SIGTERM', 'SIGKILL']);
+    await bench.clock.advance(PIPE_GRACE - 1);
+    expect(state.settled).toBe(false);
+    await bench.clock.advance(1);
+    expect(state.settled).toBe(true);
+    expect(now()).toBe(LIMIT + BOUND);
+    expect(failureOf(await running).reason).toBe('timeout');
+    expect(pids).toStrictEqual([]);
+  });
+
+  it('[ADX-41] a process list that stalls at the kill is cut at the end of the bound, and a listed descendant that cannot be verified again gets no SIGKILL (exceptional)', async () => {
+    const { bench, limits, pids, now } = readsOf(benchOf('sent'), ['fast', 'stalled']);
+    const { running, state } = await started(bench, INPUT);
+    await bench.clock.advance(LIMIT);
+    await bench.clock.advance(GRACE - 1);
+    expect(state.settled).toBe(false);
+    await bench.clock.advance(1);
+    expect(state.settled).toBe(true);
+    expect(now()).toBe(LIMIT + BOUND);
+    expect(limits).toStrictEqual([GRACE, PIPE_GRACE]);
+    expect(failureOf(await running).reason).toBe('timeout');
+    expect(bench.signals).toStrictEqual(['SIGTERM', 'SIGKILL']);
+    expect(pids).toStrictEqual([[ESCAPED, 'SIGTERM']]);
+  });
+
+  it('[ADX-42] a process list that cannot be read signals only the group of the leader, and one that can be read signals the listed descendant too (invalid, valid)', async () => {
+    const failed = readsOf(benchOf('sent'), ['failed', 'failed']);
+    const listed = readsOf(benchOf('sent'), ['fast', 'fast']);
+    for (const { bench } of [failed, listed]) {
+      const { running, state } = await started(bench, INPUT);
+      await bench.clock.advance(LIMIT);
+      await bench.clock.advance(BOUND);
+      expect(state.settled).toBe(true);
+      expect(failureOf(await running).reason).toBe('timeout');
+      expect(bench.signals).toStrictEqual(['SIGTERM', 'SIGKILL']);
+    }
+    expect(failed.pids).toStrictEqual([]);
+    expect(listed.pids).toStrictEqual([
+      [ESCAPED, 'SIGTERM'],
+      [ESCAPED, 'SIGKILL'],
+    ]);
+  });
+
+  it('[ADX-43] a command that never becomes ready is ended and its cleanup is over before the helper of the specs reports the failure (invalid)', async () => {
+    const bench = benchOf('sent');
+    const host: ExecHost = {
+      ...bench.host,
+      clock: DEFAULT_CLOCK,
+      signalGroup: (pid, signal) => {
+        if (signal === 'SIGTERM') {
+          bench.child.emit('exit', null, 'SIGTERM');
+          bench.child.emit('close', null, 'SIGTERM');
+        }
+        return signal === 'SIGTERM' ? bench.host.signalGroup(pid, signal) : 'gone';
+      },
+    };
+    const command = execOf({}, { killGrace: GRACE, host })(INPUT);
+    await expect(runToLimit(command, LIMIT, () => false, STOP_POLL)).rejects.toThrow(
+      'the command never became ready for its limit',
+    );
+    expect(bench.signals).toStrictEqual(['SIGTERM']);
+    expect(host.groups.list()).toStrictEqual([]);
   });
 });

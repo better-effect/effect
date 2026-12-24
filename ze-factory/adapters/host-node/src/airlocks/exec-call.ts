@@ -44,11 +44,12 @@ export const HOST: ExecHost = Object.freeze({
       stdio: ['pipe', 'pipe', 'pipe'],
       detached: true,
     }),
-  processesOf: () => {
+  processesOf: (limitMs = PS_LIMIT_MS) => {
     const listed = settleSync(() =>
       execFileSync('ps', ['-A', '-o', PS_COLUMNS], {
         encoding: 'utf8',
-        timeout: PS_LIMIT_MS,
+        timeout: Math.min(limitMs, PS_LIMIT_MS),
+        killSignal: 'SIGKILL',
       }),
     );
     return listed.kind === 'ok' ? listed.value : undefined;
