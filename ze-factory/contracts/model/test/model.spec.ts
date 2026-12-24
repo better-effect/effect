@@ -10,6 +10,8 @@ import {
   isRunID,
   jobFolderOf,
   jobsRootOf,
+  privateFolderOf,
+  privateRootOf,
   runFolderOf,
   runIDOfFolder,
   runIDOf,
@@ -59,6 +61,13 @@ describe('model: unit tests generated from this BDD description: Given a login, 
   it('[ADM-05] a blank home variable counts as unset', () => {
     expect(homeOf({ [HOME_VARIABLE]: '   ' }, '/home/octo')).toBe(`/home/octo/${HOME_FOLDER}`);
     expect(homeOf({}, '/home/octo')).toBe(`/home/octo/${HOME_FOLDER}`);
+  });
+
+  it('[RSM-56] the private folder of a run is under the home folder and splits the run id at each slash (valid)', () => {
+    expect(privateRootOf('/home/octo/ad')).toBe('/home/octo/ad/runs-private');
+    expect(privateFolderOf('/home/octo/ad', 'octo/mbp/w@20261218T100000Z')).toBe(
+      '/home/octo/ad/runs-private/octo/mbp/w@20261218T100000Z',
+    );
   });
 
   it('[ADM-06] a time with milliseconds is cut in the stamp and the lease', () => {

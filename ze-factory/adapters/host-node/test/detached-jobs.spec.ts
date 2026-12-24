@@ -34,6 +34,8 @@ const GATE: ExecInput = {
 };
 const LONG_ENOUGH_MS = 6000;
 const ABORT_AFTER_MS = 100;
+const NEXT_PID = 901;
+const KEPT_PID = 7001;
 const NONE = { finished: 0, adopted: 0, stale: 0, ended: 0 };
 
 interface Bench {
@@ -77,12 +79,39 @@ function messageOf(result: Result<ExecOutput | undefined, ExecError>): string {
     : unreachable(`expected a failure, got ${result.kind}`);
 }
 
+async function nextStart(settle: (fake: FakeJobsHost) => void = () => undefined): Promise<Bench> {
+  const old = benchOf();
+  const abort = { aborted: false };
+  const running = run(old.jobs.execFor(OWNER)({ ...GATE, abort }));
+  await old.fake.advance(1);
+  old.jobs.keepChildren();
+  abort.aborted = true;
+  await old.fake.advance(500);
+  expect(messageOf(await running)).toBe('pnpm: left to the next runner');
+  await run(old.jobs.close());
+  settle(old.fake);
+  old.fake.die(old.fake.host.ownPid);
+  old.fake.process(NEXT_PID);
+  const host = { ...old.fake.host, ownPid: NEXT_PID };
+  return {
+    ...old,
+    jobs: detachedJobs({
+      base: {},
+      plain: () => unreachable('the next start runs nothing in the plain way'),
+      headOf: () => valueOp(old.head),
+      home: HOME,
+      killGrace: 300,
+      host,
+    }),
+  };
+}
+
 async function adopted(bench: Bench, runs = RUNS): Promise<unknown> {
   const done = await run(bench.jobs.adoptJobs({ runs }));
   return done.kind === 'ok' ? done.value : unreachable(done.kind);
 }
 
-describe('detached jobs: unit tests generated from this BDD description: Given heavy children that a runner started with a job file, a log and an exit file in the private folder of its home, When the next runner reads the job files of its live runs, Then a job with an exit file gives its result at once, a live job with the same start time is awaited within the limit of its first start, a job of another process, of another head, with no process or with a torn exit file is run again, a stop ends the children and a resume stop leaves them, an orphan of a run that is gone is ended, an exit file of a child of this runner counts only after the exit event of that child, and a job file or an exit file in a run folder is never read', () => {
+describe('detached jobs: unit tests generated from this BDD description: Given heavy children that a runner started with a job file, a log and an exit file in the private folder of its home, When the next runner reads the job files of its live runs, Then a job with an exit file gives its result at once, a live job with the same start time is awaited within the limit of its first start, a job of another process, of another head, with no process or with a torn exit file is run again, a stop ends the children and a resume stop leaves them, an orphan of a run that is gone is ended, an exit file of a child of this runner counts only after the exit event of that child, a job file or an exit file in a run folder is never read, and a child that a resume stop kept before a late stop now took its run out of the state is ended by the next start (DJA-21), adopted when the run is still there (DJA-22) and tried again at the start after it when its start time cannot be read (DJA-23)', () => {
   it('[DJA-01] a job with an exit file gives its code at once, its log goes to the log of the asker and its files are removed (valid)', async () => {
     const bench = benchOf();
     const job = matching();
@@ -418,6 +447,33 @@ describe('detached jobs: unit tests generated from this BDD description: Given h
     expect(bench.fake.signals).toStrictEqual([]);
     expect(bench.fake.host.jobFiles(HOME)).toHaveLength(2);
     expect(bench.fake.host.isAlive(7001)).toBe(true);
+  });
+
+  it('[DJA-21] a child that a resume stop kept is ended with its files at the next start when a late stop now took its run out of the state (invalid)', async () => {
+    const bench = await nextStart();
+    expect(bench.fake.host.isAlive(KEPT_PID)).toBe(true);
+    expect(await adopted(bench, [])).toStrictEqual({ ...NONE, ended: 1 });
+    expect(bench.fake.signals).toStrictEqual([`group ${String(KEPT_PID)} SIGTERM`]);
+    expect(bench.fake.host.isAlive(KEPT_PID)).toBe(false);
+    expect(bench.fake.host.jobFiles(HOME)).toStrictEqual([]);
+  });
+
+  it('[DJA-22] a child that a resume stop kept is adopted at the next start when its run is still in the state (valid)', async () => {
+    const bench = await nextStart();
+    expect(await adopted(bench)).toStrictEqual({ ...NONE, adopted: 1 });
+    expect(bench.fake.signals).toStrictEqual([]);
+    expect(bench.jobs.running()).toStrictEqual([{ slot: 'w-1', gate: 'preflight' }]);
+  });
+
+  it('[DJA-23] a kept child whose start time cannot be read is not signalled and is ended by the start after it (exceptional)', async () => {
+    const bench = await nextStart((fake) => {
+      fake.flags.startReads = false;
+    });
+    expect(await adopted(bench, [])).toStrictEqual({ ...NONE, stale: 1 });
+    expect(bench.fake.signals).toStrictEqual([]);
+    bench.fake.flags.startReads = true;
+    expect(await adopted(bench, [])).toStrictEqual({ ...NONE, ended: 1 });
+    expect(bench.fake.host.isAlive(KEPT_PID)).toBe(false);
   });
 
   it('[DJA-15] the close with no resume stop ends an adopted job that nobody asked for (valid)', async () => {

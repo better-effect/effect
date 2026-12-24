@@ -6,6 +6,8 @@ export {
   localGatesProblem,
 } from './local-gates.ts';
 export type { LocalGatesConfig, LocalGateStage } from './local-gates.ts';
+export { generatorRunsForTasks, generatorRunsOf } from './generators.ts';
+export type { GeneratorConfig, GeneratorRun } from './generators.ts';
 export type {
   Blocker,
   Board,
@@ -97,6 +99,8 @@ export type {
   SessionCheckVerdict,
   SessionChecksConfig,
 } from './session-check.ts';
+export { DEFAULT_FLOW } from './flow-config.ts';
+export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
 export type { OrderSpeedConfig } from './order-speed-config.ts';
 export { DEFAULT_GH_BUDGET } from './gh-budget-config.ts';
@@ -106,6 +110,8 @@ export { DEFAULT_WARM_START } from './warm-start-config.ts';
 export type { WarmStartConfig } from './warm-start-config.ts';
 export { DEFAULT_DETACHED_JOBS } from './detached-jobs-config.ts';
 export type { DetachedJobsConfig } from './detached-jobs-config.ts';
+export { DEFAULT_CLAIM_WALK } from './claim-walk-config.ts';
+export type { ClaimWalkConfig } from './claim-walk-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {
@@ -308,6 +314,8 @@ export {
   homeOf,
   jobFolderOf,
   jobsRootOf,
+  privateFolderOf,
+  privateRootOf,
   instanceIDOf,
   isHarnessID,
   isoOf,
@@ -380,6 +388,8 @@ export {
   text,
   whole,
 } from './schema-kit.ts';
+export { opMeter, timedBy } from './op-times.ts';
+export type { OpMeter } from './op-times.ts';
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { SerialLock } from './serial-lock.ts';
 export { sameSha } from './sha.ts';

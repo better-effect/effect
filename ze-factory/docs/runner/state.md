@@ -5,7 +5,8 @@ This file says what the runner keeps on disk between ticks and between starts. P
 ## The home folder
 
 - The home folder is `~/.better-effect/agent-director`, or the folder that `AGENT_DIRECTOR_HOME` names. Nothing of it is in the repository.
-- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop` and `answer.json`. The folder `jobs/` holds the files of the detached heavy jobs (`docs/runner/start-and-stop.md`, the section "Detached heavy jobs"). The folder and each file are private to the user.
+- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop`, `resume.json`, `recovered.json` and `answer.json`, and the folders `runs-private` and `jobs`. `jobs/` holds the files of the detached heavy jobs (`docs/runner/start-and-stop.md`, the section "Detached heavy jobs"). The folder and each file are private to the user.
+- `runs-private/<run id>/` holds the notes that a start trusts about a run: `prepare-done.json`, `requests-done.json`, `follow-pending.json` and `scratch-worktrees.jsonl` (`privateFolderOf` in `ze-factory/contracts/model/src/model.ts`). A session can write into its run folder, so a note there can be forged. The runner gives no session a place whose writable folders hold `runs-private` or lie in it (`ze-factory/domain/director/src/wiring-place.ts`). The housekeeping removes the private folder of a run together with its run folder.
 - One runner runs for each home folder. Two runners on one machine use two home folders.
 - Each line that names a home folder for the person (`--stop`, `--status`, the refusal of a second runner) names the folder that is in use.
 
@@ -48,6 +49,8 @@ What a new start resets:
 
 ## Holds
 
+- `resume.json` is written by a resume stop (`ze-factory/domain/director/src/resume-file.ts`). It holds the start id of the runner that stopped, the time of the stop, the end of each pause of the tracker by its rate limit bucket (`pausedUntil`) and the slots that waited in the heavy queue, the oldest first (`queue`). It is a file of its own because a runner refuses a field of `state.json` that it does not know. A file whose start id is not the start id of `state.json` is old and is ignored.
+- `recovered.json` holds the last time at which a runner had its claims recovered and its loop running (`ze-factory/domain/director/src/recovered-file.ts`). The loop writes it at its first tick and then every 5 minutes. A start reads it before it holds the claims.
 - `holds` is an optional list in `state.json`. A state with no `holds` field is valid and means no hold.
 - A record has a scope (`runner`, `vendor:<vendor>` or `slot:<slot>`), a cause, `since`, `attempt`, `nextProbeAt`, `probing`, `evidence` and `escalatedAt`. One record exists for each scope and cause.
 - The causes and the rules are in `docs/runner/start-and-stop.md`, the section "Caps, breakers and holds".

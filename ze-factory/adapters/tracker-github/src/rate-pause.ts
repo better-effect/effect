@@ -1,7 +1,7 @@
 import { asResult, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Command } from '@better-effect/zf-model';
-import type { Exec } from '@better-effect/zf-ports';
+import type { Exec, PauseEnds } from '@better-effect/zf-ports';
 
 export const SECONDARY_WAIT_MS = 60_000;
 const SECONDARY_TEXT: Readonly<RegExp> = Object.freeze(
@@ -26,6 +26,7 @@ export interface LimitText {
 export interface RatePause {
   readonly remaining: (now: number, bucket: string) => number;
   readonly extend: (until: number, bucket: string) => void;
+  readonly until: () => PauseEnds;
 }
 
 export function newPause(): RatePause {
@@ -36,6 +37,7 @@ export function newPause(): RatePause {
     extend: (next, bucket) => {
       until.set(bucket, Math.max(endOf(bucket), next));
     },
+    until: () => Object.fromEntries(until),
   };
 }
 

@@ -44,12 +44,19 @@ export function fakeLog(): FakeLog {
 
 export interface FakeSignals extends SignalPort {
   send: (name: 'SIGINT' | 'SIGTERM') => void;
+  wake: () => void;
 }
 
 export function fakeSignals(): FakeSignals {
   let counts: Signals = { sigint: 0, sigterm: 0 };
   let waiting: (() => void)[] = [];
+  const wake = (): void => {
+    const woken = waiting;
+    waiting = [];
+    for (const resolve of woken) resolve();
+  };
   return {
+    wake,
     counts: () => counts,
     arrival: async () =>
       new Promise<void>((resolve) => {
@@ -60,9 +67,7 @@ export function fakeSignals(): FakeSignals {
         name === 'SIGINT'
           ? { ...counts, sigint: counts.sigint + 1 }
           : { ...counts, sigterm: counts.sigterm + 1 };
-      const woken = waiting;
-      waiting = [];
-      for (const resolve of woken) resolve();
+      wake();
     },
   };
 }
