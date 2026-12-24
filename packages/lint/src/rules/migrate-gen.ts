@@ -62,10 +62,18 @@ function needsParens(call: NodeRecord): boolean {
   );
 }
 
-const WAITING_MESSAGES = Object.freeze({
-  pending: 'pendingInner',
-  pendingSpec: 'pendingCalleeSpec',
-} as const);
+type Waiting = Extract<Analysis, { readonly kind: 'pending' | 'pendingSpec' }>;
+
+interface WaitingReport {
+  readonly messageId: string;
+  readonly data?: Record<string, string>;
+}
+
+function waitingReport(waiting: Waiting): WaitingReport {
+  if (waiting.kind === 'pending') return { messageId: 'pendingInner' };
+  const callees = waiting.callees.map((name) => `\`${name}\``).join(', ');
+  return { messageId: 'pendingCalleeSpec', data: { callees } };
+}
 
 export const migrateGenRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -168,7 +176,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
           return;
         }
         if (result.kind !== 'ok') {
-          context.report({ node, messageId: WAITING_MESSAGES[result.kind] });
+          context.report({ node, ...waitingReport(result) });
           return;
         }
         const source = context.sourceCode.text;
