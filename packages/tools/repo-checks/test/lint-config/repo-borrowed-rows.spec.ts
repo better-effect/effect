@@ -62,13 +62,16 @@ const NINE_BORROWED: readonly (readonly [string, readonly unknown[]])[] = [
   ['no-misused-promises', []],
   ['no-floating-promises', [{ ignoreVoid: false, ignoreIIFE: false }]],
 ];
-const ROOT_OFF_RULES: readonly string[] = ['no-effect-data-shape', 'no-name-class-mismatch'];
+const MEMO_SPEC_FILE = 'packages/cache/test/memo.spec.ts';
+const MEMO_SOURCE_FILE = 'packages/cache/src/memo.ts';
 const NO_OFF_RULES: readonly string[] = [
   'forward-signal',
   'name-your-ops',
+  'no-effect-data-shape',
   'no-floating-op',
   'no-ignored-outcome',
   'no-instanceof-failure',
+  'no-name-class-mismatch',
   'no-nonexhaustive-switch',
   'no-orphan-promise',
   'no-promise-all-in-op',
@@ -165,21 +168,24 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found).toStrictEqual(NINE_BORROWED.map(([id, options]) => [id, [['error', options]]]));
   });
 
-  it('[BR-5][regression] the test-file offs are root settings only', () => {
-    for (const id of ROOT_OFF_RULES) {
-      const offs = (rowOf(id)?.internal ?? []).filter((setting) => setting.level === 'off');
-      expect(offs.length, id).toBeGreaterThan(0);
-      expect(
-        offs.filter((setting) => setting.gate !== 'root'),
-        id,
-      ).toStrictEqual([]);
-    }
-  });
-
-  it('[BR-5b][regression] the rows that had a test-file off have no off setting', () => {
+  it('[BR-5b] the rows that had a test-file off have no off setting', () => {
     for (const id of NO_OFF_RULES) {
       const offs = (rowOf(id)?.internal ?? []).filter((setting) => setting.level === 'off');
       expect(offs, id).toStrictEqual([]);
+    }
+  });
+
+  it('[BR-11] a spec file gets each rule that had a test-file off at the level of a source file @DL-321', async () => {
+    const rulesOf = async (file: string) => ({
+      ...(await effectiveRules('eslint', file)),
+      ...(await effectiveRules('oxlint', file)),
+    });
+    const spec = await rulesOf(MEMO_SPEC_FILE);
+    const source = await rulesOf(MEMO_SOURCE_FILE);
+    for (const id of NO_OFF_RULES) {
+      const name = `@better-effect/${id}`;
+      expect(source[name], id).toBeDefined();
+      expect(spec[name], id).toStrictEqual(source[name]);
     }
   });
 
