@@ -1,14 +1,22 @@
 import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ItemSnapshot, OrderInput, QueueState, StateError } from '@better-effect/zf-model';
+import { attemptGit } from '@better-effect/zf-model';
+import type {
+  ItemSnapshot,
+  OrderInput,
+  OrderPointer,
+  QueueState,
+  StateError,
+} from '@better-effect/zf-model';
 import { collectInputs } from './inputs-collect.ts';
 import { questionCacheOf } from './next-question.ts';
-import { INPUTS_FOLDER, writeInputs } from './inputs.ts';
+import { DIFF_FILE, INPUTS_FOLDER, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import { MEASURE_STATES } from './measure-kit.ts';
 import { REPORT_STATES, reportedInputs } from './order-reports.ts';
 import type { ReportFacts } from './order-reports.ts';
+import { planProofInputs } from './plan-proof.ts';
 import { measureInputs } from './plan-measures.ts';
 import type { Measured } from './plan-measures.ts';
 import type { ScratchTarget } from './scratch-request.ts';
@@ -17,6 +25,7 @@ import type { PrepareContext } from './order-build.ts';
 import { RESUMED_FILE, RESUMED_WHAT } from '@better-effect/zf-worktrees';
 import { failed } from './prepared.ts';
 import type { Prepared } from './prepared.ts';
+import { isSwapRepair } from './swap-repair.ts';
 import { treeOf } from './tree-prepare.ts';
 import type { Collect, Tree } from './tree-prepare.ts';
 import { routeInputOf, routeOf } from './route.ts';
@@ -28,6 +37,9 @@ import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
 import { prepareFaultFile } from './prepare-fault.ts';
 import { snapshotOf, unreadCauseOf } from './order-snapshot.ts';
+import { codePointers } from './code-pointers.ts';
+import { orderStepsOf } from './order-pack.ts';
+import type { OrderSteps } from './order-pack.ts';
 import { writeOrder } from './order-write.ts';
 
 export { orderOf } from './order-build.ts';
@@ -90,6 +102,7 @@ interface Finish {
   readonly route: Extract<RouteResult, { kind: 'entry' }>;
   readonly branch: string;
   readonly tree: Extract<Tree, { kind: 'ready' }>;
+  readonly steps: OrderSteps;
 }
 
 function unknownWordsText(words: readonly string[]): string {
@@ -136,7 +149,11 @@ function measuredOf(
 }
 
 type Inputs =
-  | { readonly kind: 'ready'; readonly inputs: readonly OrderInput[] }
+  | {
+      readonly kind: 'ready';
+      readonly inputs: readonly OrderInput[];
+      readonly pointers: readonly OrderPointer[];
+    }
   | { readonly kind: 'end'; readonly end: Prepared };
 
 function resumedFile(text: string): InputFile {
@@ -149,6 +166,7 @@ interface Collecting {
   readonly queue: QueueState | undefined;
   readonly markers: readonly Marker[];
   readonly branch: string;
+  readonly steps: OrderSteps;
 }
 
 function collectOf(context: PrepareContext, input: Collecting): Collect {
@@ -159,10 +177,24 @@ function collectOf(context: PrepareContext, input: Collecting): Collect {
     markers: input.markers,
     markerTexts: context.markerTexts,
     rows: context.rows,
+    codes: input.steps.codes,
     mainClone: context.mainClone,
     branch: input.branch,
     questionQueue: context.questionQueue,
     ...questionCacheOf(context),
+  });
+}
+
+function pointersOf(
+  context: PrepareContext,
+  input: Finish,
+  list: readonly InputFile[],
+): Op<readonly OrderPointer[]> {
+  return codePointers(context.git, {
+    state: input.claimed.state,
+    tree: input.tree.worktree?.record.path ?? context.mainClone,
+    patch: list.find((file) => file.name === DIFF_FILE)?.text ?? '',
+    body: input.snapshot.issue.body,
   });
 }
 
@@ -173,7 +205,11 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
   return op<{ errors: StateError }>('order-inputs')(async (ctx) => {
     const list = tree.collected ?? (await ctx.use(collectOf(context, input)));
     const resumed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
-    const listed = tree.fault === undefined ? resumed : [prepareFaultFile(tree.fault), ...resumed];
+    const proof = await ctx.use(
+      planProofInputs({ files: context.files, ...claimed }, claimed.state, markers),
+    );
+    const known = [...resumed, ...proof];
+    const listed = tree.fault === undefined ? known : [prepareFaultFile(tree.fault), ...known];
     const written = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, listed)));
     if (!written.ok) {
       return { kind: 'end', end: failed('run-folder-unwritable', written.detail, record) };
@@ -186,7 +222,8 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
     if (measured.kind === 'unwritable') {
       return { kind: 'end', end: failed('run-folder-unwritable', measured.detail, record) };
     }
-    return { kind: 'ready', inputs: [...written.value, ...measured.refs] };
+    const pointers = await ctx.use(pointersOf(context, input, list));
+    return { kind: 'ready', inputs: [...written.value, ...measured.refs], pointers };
   });
 }
 
@@ -197,7 +234,11 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
   return op<{ errors: StateError }>('finish-order')(async (ctx) => {
     const ready = await ctx.use(inputsOf(context, input));
     if (ready.kind === 'end') return ready.end;
+    const main = await ctx.use(attemptGit(context.git.revParse('origin/main', context.mainClone)));
     const order = orderOf({
+      originMain: main.ok ? main.value : undefined,
+      pack: input.steps.pack,
+      codes: input.steps.codes,
       context,
       claimed,
       snapshot,
@@ -206,11 +247,12 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
       entry: route.entry,
       worktree,
       inputs: ready.inputs,
+      pointers: ready.pointers,
     });
     const problems = orderProblems(order);
     if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
-    const stored = await ctx.use(unwritable(writeOrder(context.files, order)));
+    const stored = await ctx.use(unwritable(writeOrder(context.files, order, input.steps.pack)));
     if (!stored.ok) return failed('run-folder-unwritable', stored.detail, worktree?.record);
     return {
       kind: 'ordered',
@@ -248,11 +290,13 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     const forked = forkEnd(context, claimed, snapshot);
     if (forked !== undefined) return forked;
     const branch = branchOf(context, claimed, snapshot);
-    const collect = collectOf(context, { claimed, snapshot, queue, markers, branch });
-    const tree = await ctx.use(treeOf(context, claimed, { snapshot, branch, collect }));
+    const steps = await ctx.use(orderStepsOf(context, claimed, { entry: route.entry, markers }));
+    const collect = collectOf(context, { claimed, snapshot, queue, markers, branch, steps });
+    const holdHead = isSwapRepair(claimed.state, snapshot, markers);
+    const tree = await ctx.use(treeOf(context, claimed, { snapshot, branch, holdHead, collect }));
     if (tree.kind === 'end') return tree.end;
     return ctx.use(
-      finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree }),
+      finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree, steps }),
     );
   });
 }

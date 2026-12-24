@@ -133,6 +133,7 @@ function watchRun(context: LoopContext, memory: LoopMemory, record: SlotRecord):
         memory: before,
         telemetry: rowFor(memory.telemetry, record.agentId, now),
         now,
+        finishWaits: memory.finishRetry.has(record.slot),
       }),
     );
     await task.use(onOutcome(context, memory, record, run, outcome));

@@ -7,7 +7,13 @@ import type { Clock } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 import { classOf } from '../src/index.ts';
-import { isWriteLimit, SECONDARY_WAIT_MS } from '../src/rate-pause.ts';
+import {
+  PAUSE_MAX_MS,
+  SECONDARY_WAIT_MS,
+  isSecondary,
+  isWriteLimit,
+  newPause,
+} from '../src/rate-pause.ts';
 import { runnerOf } from '../src/tracker-run.ts';
 
 const START = 1_800_000_000_000;
@@ -145,7 +151,8 @@ describe('gh rate limit pause: unit tests generated from this BDD description: G
 
   it('[ADTG-109] a limit is one on the writes by its secondary text, by status 429 or by primary calls that are left, and never with the text of the primary limit (valid, invalid, exceptional)', () => {
     const left = (remaining: number) => ({ retryAfterMs: undefined, remaining });
-    expect(isWriteLimit(QUICK.stderr, 403, left(0))).toBe(true);
+    expect(isWriteLimit(QUICK.stderr, 403, undefined)).toBe(true);
+    expect(isWriteLimit(QUICK.stderr, 403, left(0))).toBe(false);
     expect(isWriteLimit('Too Many Requests', 429, undefined)).toBe(true);
     expect(isWriteLimit('rate limit', 403, left(10))).toBe(true);
     expect(isWriteLimit('rate limit', 403, left(0))).toBe(false);
@@ -156,5 +163,74 @@ describe('gh rate limit pause: unit tests generated from this BDD description: G
     expect(isWriteLimit('API rate limit already exceeded for user ID 1.', 429, left(10))).toBe(
       false,
     );
+  });
+});
+
+const GRAPH = ['api', 'graphql', '-f', 'query=q'];
+
+async function callAs(rig: Rig, args: readonly string[]): Promise<string> {
+  const time: Clock = { now: () => rig.clock.now, sleep: async () => Promise.resolve() };
+  const result = await rig.run(args, { write: false })({}, { clock: time });
+  if (result.kind === 'ok') return `ok:${result.value}`;
+  if (result.kind !== 'failure') return result.kind;
+  return `${result.error.class}:${String(result.error.retryAfterMs)}`;
+}
+
+describe('gh rate limit pause per budget: unit tests generated from this BDD description: Given the REST budget and the GraphQL budget of GitHub, When one of them is used up, Then only the calls of that budget wait for its reset, so a beat still goes through the other one, a secondary limit holds every call, and no pause is longer than one hour', () => {
+  let folder = '';
+
+  beforeEach(() => {
+    folder = mkdtempSync(path.join(tmpdir(), 'ad-rate-bucket-'));
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('[GRB-01] a used up REST budget holds the REST calls and lets a graphql call go (valid)', async () => {
+    const rig = rigOf(folder);
+    rig.state.answers = [LIMITED];
+    rig.state.resetAnswer = { code: 0, stdout: `${String(START / 1000 + 120)}\n`, stderr: '' };
+    expect(await call(rig)).toBe('rate-limited:120000:false');
+    expect(rig.spawned[1]?.args.at(-1)).toContain('.resources.core');
+    expect(await callAs(rig, GRAPH)).toBe('ok:fine');
+    expect(await call(rig)).toBe('rate-limited:120000:false');
+  });
+
+  it('[GRB-02] a used up graphql budget holds the graphql calls and lets a REST call go (valid)', async () => {
+    const rig = rigOf(folder);
+    rig.state.answers = [LIMITED];
+    rig.state.resetAnswer = { code: 0, stdout: `${String(START / 1000 + 90)}\n`, stderr: '' };
+    expect(await callAs(rig, GRAPH)).toBe('rate-limited:90000');
+    expect(rig.spawned[1]?.args.at(-1)).toContain('.resources.graphql');
+    expect(await call(rig)).toBe('ok:fine');
+    expect(await callAs(rig, GRAPH)).toBe('rate-limited:90000');
+  });
+
+  it('[GRB-03] a secondary limit holds the calls of both budgets (exceptional)', async () => {
+    const rig = rigOf(folder);
+    rig.state.answers = [QUICK];
+    expect(await call(rig)).toBe(`rate-limited:${String(SECONDARY_WAIT_MS)}:false`);
+    expect(await callAs(rig, GRAPH)).toBe(`rate-limited:${String(SECONDARY_WAIT_MS)}`);
+    expect(rig.spawned).toHaveLength(1);
+    expect(isSecondary(LIMITED.stderr)).toBe(false);
+  });
+
+  it('[GRB-04] a named wait and a reset time over one hour are cut to one hour (invalid)', async () => {
+    const named = rigOf(folder);
+    named.state.answers = [{ ...LIMITED, stderr: `${LIMITED.stderr}\nRetry-After: 90000` }];
+    expect(await call(named)).toBe(`rate-limited:${String(PAUSE_MAX_MS)}:false`);
+    const read = rigOf(folder);
+    read.state.answers = [LIMITED];
+    read.state.resetAnswer = { code: 0, stdout: `${String(START / 1000 + 90_000)}\n`, stderr: '' };
+    expect(await call(read)).toBe(`rate-limited:${String(PAUSE_MAX_MS)}:false`);
+  });
+
+  it('[GRB-05] a later and shorter pause never cuts a longer one of the same budget (exceptional)', () => {
+    const pause = newPause();
+    pause.extend(START + 100, 'core');
+    pause.extend(START + 10, 'core');
+    expect(pause.remaining(START, 'core')).toBe(100);
+    expect(pause.remaining(START, 'graphql')).toBeLessThan(0);
   });
 });

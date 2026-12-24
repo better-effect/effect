@@ -11,6 +11,7 @@ export type TrackerMethods = IssueTrackerPort & ClaimRefsPort & PullRequestPort 
 
 export interface TrackerPacing {
   readonly may?: TrackerMethods;
+  readonly first?: TrackerMethods;
   readonly shared?: TrackerMethods;
   readonly held?: TrackerMethods;
   readonly budget?: () => TrackerBudget | undefined;
@@ -27,6 +28,7 @@ export type TrackerPort = TrackerMethods & TrackerPacing;
 
 const PACING_KEYS: readonly string[] = Object.freeze([
   'may',
+  'first',
   'shared',
   'held',
   'budget',

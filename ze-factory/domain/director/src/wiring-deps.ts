@@ -20,6 +20,7 @@ import {
   slotStatesOf,
 } from '@better-effect/zf-sessions';
 import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
+import { detachedOf, runExecOf } from './loop-jobs.ts';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { homeOf, withWait } from '@better-effect/zf-model';
@@ -291,16 +292,18 @@ export function prepareContextOf(
   return {
     tracker: c.tracker,
     git: c.git,
-    exec: queuedExec(
+    exec: runExecOf(
       c.heavy,
       {
         kind: 'prepare',
         slot: input.claimed.slot,
         issue: input.claimed.issue,
+        claimedAt: record?.run?.phaseAt,
         cancelled: () => false,
         noteWait: waitNoted(c, input.claimed.slot),
       },
       c.deps.exec,
+      { jobs: detachedOf(c.plan.config, c.deps), run: input.claimed },
     ),
     files: runFilesFor(c),
     layout: layoutOf(c),
@@ -313,6 +316,7 @@ export function prepareContextOf(
     hostRules: c.core.workerRules,
     base: input.base,
     markerTexts: markerPrefixesOf(c.knowledge.markerTexts),
+    markerRows: c.knowledge.markerTexts,
     rows: c.knowledge.transitions,
     slot: {
       agentId: record?.agentId ?? '',
@@ -325,6 +329,7 @@ export function prepareContextOf(
     log: c.deps.log,
     signal: input.signal,
     now: () => c.deps.clock.now(),
+    leaseUntil: () => recordOf(c, input.claimed.slot)?.run?.leaseUntil,
     ...graceOf(c),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
@@ -366,6 +371,7 @@ export function requestContextOf(
     builtFiles: c.plan.config.builtFiles,
     questionQueue: c.plan.config.questionQueue,
     markerTexts: markerPrefixesOf(c.knowledge.markerTexts),
+    markerRows: c.knowledge.markerTexts,
     rows: c.knowledge.transitions,
     signal,
     now: () => c.deps.clock.now(),

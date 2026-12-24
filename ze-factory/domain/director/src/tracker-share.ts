@@ -130,13 +130,13 @@ function stateOf(options: ShareOptions): State {
 
 export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerShare {
   const state = stateOf(options);
-  const { may, budget, laneReport, heldItems, flush } = port;
+  const { may, first = port, budget, laneReport, heldItems, flush } = port;
   const shareMs = options.shareMs;
   const heldMs = options.heldEveryMs ?? 0;
   const wrapped: TrackerPort = {
     ...viewOver(state, port, NO_AGES),
     shared: viewOver(state, port, { call: shareMs, held: Math.min(shareMs, heldMs) }),
-    held: viewOver(state, port, { call: shareMs, held: heldMs }),
+    held: viewOver(state, first, { call: shareMs, held: heldMs }),
     ...(may === undefined ? {} : { may: viewOver(state, may, NO_AGES) }),
     ...(budget === undefined ? {} : { budget }),
     ...(laneReport === undefined ? {} : { laneReport }),

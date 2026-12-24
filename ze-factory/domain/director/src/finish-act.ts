@@ -1,4 +1,5 @@
 import { proposal } from './proposal.ts';
+import { settledHandoff } from './change-handoff.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, CORE_LABELS, PR_CAP_CAUSE, holdPolicyOf } from '@better-effect/zf-model';
@@ -342,8 +343,9 @@ function withResultTrace(a: ActInput, ending: Ending): Ending {
   };
 }
 
-export function act(a: ActInput): Op<Step, StateError> {
+export function act(input: ActInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-act')(async (ctx) => {
+    const a = settledHandoff(input);
     const notes: string[] = [];
     let push: PushPlan | undefined;
     for (const stage of STAGES) {

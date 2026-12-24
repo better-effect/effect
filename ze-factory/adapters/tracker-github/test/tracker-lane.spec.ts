@@ -92,7 +92,7 @@ function rigOf(folder: string, createsPerHour = 0): Rig {
   return { clock, run: gh, answers, fails, spawns, args: seen, call };
 }
 
-describe('gh runner with a write lane: unit tests generated from this BDD description: Given a gh runner that holds a write lane, When writes and reads run, Then writes go a gap apart and reads do not wait, a secondary limit on a write holds the writes only and the write is sent again after the named time, a write that is refused each time or may not wait fails as rate-limited with its wait, a refusal with status 429 and a plain text counts as such a limit on the writes, a primary limit, also one that only the headers of a secondary limit show, still stops every call and uses no create of the hour, and all sends of one write share one longest wait', () => {
+describe('gh runner with a write lane: unit tests generated from this BDD description: Given a gh runner that holds a write lane, When writes and reads run, Then writes go a gap apart and reads do not wait, a secondary limit on a write holds the writes only and the write is sent again after the named time, a write that is refused each time or may not wait fails as rate-limited with its wait, a refusal with status 429 and a plain text counts as such a limit on the writes, a primary limit, also one that only the headers of a secondary limit show, pauses the reads too and uses no create of the hour, a wait is cut to one hour and the limit is then read again, and all sends of one write share one longest wait', () => {
   let folder = '';
 
   beforeEach(() => {
@@ -192,26 +192,36 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     ]);
   });
 
-  it('[TLN-10] a secondary limit whose headers show an empty primary budget stops the reads until the reset and sends the write no second time (exceptional)', async () => {
+  it('[TLN-10] a secondary limit whose headers show an empty primary budget pauses every call for its Retry-After and sends the write no second time, and the next call asks GitHub again (exceptional)', async () => {
     const rig = rigOf(folder);
     rig.answers.push(blocked(20, { remaining: 0, reset: 600 }));
-    expect(await rig.call(POST, { write: true })).toBe('rate-limited:600000');
-    expect(await rig.call(READ, { write: false })).toBe('rate-limited:600000');
-    await rig.clock.advance(599_000);
+    expect(await rig.call(POST, { write: true })).toBe('rate-limited:20000');
+    expect(await rig.call(READ, { write: false })).toBe('rate-limited:20000');
+    await rig.clock.advance(19_000);
     expect(await rig.call(POST, { write: true })).toBe('rate-limited:1000');
     expect(rig.spawns).toHaveLength(1);
     await rig.clock.advance(1000);
-    expect(await rig.call(READ, { write: false })).toBe('ok:fine');
-    expect(await rig.call(POST, { write: true })).toBe('ok:fine');
+    rig.answers.push(refusedAs(403, 'API rate limit exceeded', rateHead(0)));
+    expect(await rig.call(READ, { write: false })).toBe('rate-limited:580000');
+    expect(rig.spawns).toHaveLength(2);
   });
 
-  it('[TLN-11] an empty primary budget with a Retry-After past its reset frees the reads at the reset and the writes after the Retry-After (exceptional)', async () => {
+  it('[TLN-11] a wait of over one hour is cut to one hour for the pause and for the hold of the writes, and the next call reads the limit again, so a limit that goes on waits again (exceptional)', async () => {
     const rig = rigOf(folder);
-    rig.answers.push(blocked(900, { remaining: 0, reset: 60 }));
-    expect(await rig.call(POST, { write: true })).toBe('rate-limited:900000');
-    await rig.clock.advance(60_000);
-    expect(await rig.call(READ, { write: false })).toBe('ok:fine');
-    expect(await rig.call(POST, { write: true })).toBe('rate-limited:840000');
+    const long = refusedAs(403, 'API rate limit exceeded', `${rateHead(0)}Retry-After: 7200\r\n`);
+    rig.answers.push(long, long);
+    expect(await rig.call(READ, { write: false })).toBe(`rate-limited:${String(HOUR_MS)}`);
+    await rig.clock.advance(HOUR_MS);
+    expect(await rig.call(READ, { write: false })).toBe(`rate-limited:${String(HOUR_MS)}`);
+    expect(rig.spawns).toHaveLength(2);
+    expect(await rig.call(READ, { write: false })).toBe(`rate-limited:${String(HOUR_MS)}`);
+    expect(rig.spawns).toHaveLength(2);
+    const held = rigOf(folder);
+    held.answers.push(blocked(7200), blocked(7200));
+    expect(await held.call(POST, { write: true })).toBe(`rate-limited:${String(HOUR_MS)}`);
+    await held.clock.advance(HOUR_MS);
+    expect(await held.call(POST, { write: true })).toBe(`rate-limited:${String(HOUR_MS)}`);
+    expect(held.spawns).toHaveLength(2);
   });
 
   it('[TLN-12] a secondary limit with primary calls left holds the writes only (valid)', async () => {
@@ -247,11 +257,11 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     expect(await write).toBe('ok:fine');
   });
 
-  it('[TLN-15] a 429 with a plain text and an empty primary budget stops the reads until the reset (exceptional)', async () => {
+  it('[TLN-15] a 429 with a plain text and an empty primary budget pauses the reads too (exceptional)', async () => {
     const rig = rigOf(folder);
     rig.answers.push(refusedAs(429, 'Too Many Requests', `${rateHead(0)}Retry-After: 20\r\n`));
-    expect(await rig.call(POST, { write: true })).toBe('rate-limited:600000');
-    expect(await rig.call(READ, { write: false })).toBe('rate-limited:600000');
+    expect(await rig.call(POST, { write: true })).toBe('rate-limited:20000');
+    expect(await rig.call(READ, { write: false })).toBe('rate-limited:20000');
     expect(rig.spawns).toHaveLength(1);
   });
 
@@ -269,14 +279,15 @@ describe('gh runner with a write lane: unit tests generated from this BDD descri
     expect(await refused).toMatch(/^permission-denied/);
   });
 
-  it('[TLN-18] a primary limit with an empty budget and a shorter Retry-After stops reads and writes until the reset of the budget (exceptional)', async () => {
+  it('[TLN-18] a primary limit on a REST write pauses the REST calls until the reset and lets the graphql writes go (exceptional)', async () => {
     const rig = rigOf(folder);
-    rig.answers.push(
-      refusedAs(403, 'API rate limit exceeded', `${rateHead(0)}Retry-After: 30\r\n`),
-    );
+    rig.answers.push(refusedAs(403, 'API rate limit exceeded', rateHead(0)));
     expect(await rig.call(POST, { write: true })).toBe('rate-limited:600000');
     expect(await rig.call(READ, { write: false })).toBe('rate-limited:600000');
     expect(rig.spawns).toHaveLength(1);
+    const graph = rig.call(['api', 'graphql', '-f', 'query=mutation{x}'], { write: true });
+    await rig.clock.advance(1000);
+    expect(await graph).toBe('ok:fine');
   });
 
   it('[TLN-19] a 403 with only a Retry-After header, with no headers of the primary budget or with a part of them, holds the writes only and the write is sent again (exceptional)', async () => {

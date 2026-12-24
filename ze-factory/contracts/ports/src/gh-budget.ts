@@ -1,8 +1,9 @@
-export type CallPriority = 'must' | 'may';
+export type CallPriority = 'first' | 'must' | 'may';
 
 export interface GhTally {
   readonly kinds: Readonly<Record<string, number>>;
   readonly notModified: number;
+  readonly notModifiedKinds?: Readonly<Record<string, number>>;
 }
 
 export interface WriteLaneReport {
@@ -20,4 +21,5 @@ export interface TrackerBudget {
   readonly resetAt: number;
   readonly low: boolean;
   readonly graphqlRemaining?: number;
+  readonly graphqlResetAt?: number;
 }

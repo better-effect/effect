@@ -4,7 +4,9 @@ import { attempt, withBudget, writeOrFound } from '@better-effect/zf-model';
 import { readOwner } from '@better-effect/zf-effects';
 import type { OwnerRead, ReleaseOutcome } from '@better-effect/zf-effects';
 import type { StateError, TrackerError, ReleaseReason, RunRecord } from '@better-effect/zf-model';
+import { headIsOnlyMainMerge } from '@better-effect/zf-worktrees';
 import type { FinishDeps } from './finish-types.ts';
+import { branchOf } from './finish-worktree.ts';
 import { parseMarker, releasedLine } from '@better-effect/zf-process-rules';
 import { patchSlot } from '@better-effect/zf-state';
 
@@ -114,6 +116,12 @@ function notCleanOf(code: number, stdout: string, stderr: string): SelfCheck {
   };
 }
 
+function onlyUnpushed(check: SelfCheck): boolean {
+  if (check.kind !== 'not-clean' || check.unclean === undefined) return false;
+  const { files, broken, unpushed } = check.unclean;
+  return files === 0 && !broken && unpushed > 0;
+}
+
 export function selfCheck(d: FinishDeps, run: RunRecord): Op<SelfCheck> {
   return op('self-check')(async (ctx) => {
     const path = run.worktree?.path;
@@ -128,7 +136,12 @@ export function selfCheck(d: FinishDeps, run: RunRecord): Op<SelfCheck> {
       return { kind: 'could-not-run', lines: [`self-check could not run: ${ran.error.message}`] };
     }
     if (ran.value.code === 0) return { kind: 'clean' };
-    return notCleanOf(ran.value.code, ran.value.stdout, ran.value.stderr);
+    const check = notCleanOf(ran.value.code, ran.value.stdout, ran.value.stderr);
+    if (!onlyUnpushed(check)) return check;
+    const branch = branchOf(run);
+    return (await ctx.use(headIsOnlyMainMerge(d.git, { path, branch })))
+      ? { kind: 'clean' }
+      : check;
   });
 }
 

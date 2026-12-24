@@ -269,6 +269,24 @@ describe('finish owner wait: unit tests generated from this BDD description: Giv
     expect(writes(bench)).toStrictEqual([]);
   });
 
+  it('[OWF-17] a finish that runs again at the named time and is refused again waits again until the new time, and writes nothing (exceptional)', async () => {
+    const bench = await started(handoff());
+    const deps = limitedDeps(bench, HOUR);
+    const again = { slot: bench.input.slot, from: 'result', stopping: 'none' } as const;
+    const first = await run(finishRun(deps, again));
+    const later = bench.deps.clock.now() + HOUR;
+    const second = await run(
+      finishRun({ ...deps, clock: { ...deps.clock, now: () => later } }, again),
+    );
+    expect(first.kind === 'ok' ? first.value.kind : first.kind).toBe('wait');
+    expect(second.kind === 'ok' ? second.value : undefined).toMatchObject({
+      kind: 'wait',
+      why: RATE_LIMITED,
+      until: later + HOUR,
+    });
+    expect(writes(bench)).toStrictEqual([]);
+  });
+
   it('[OWF-08] an owner read that fails in the effects phase waits, and the resume hands off with each write once (exceptional, valid)', async () => {
     const bench = await started(handoff());
     bench.tracker.before('comments', () => undefined);

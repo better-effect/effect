@@ -10,8 +10,37 @@ const SECONDARY_TEXT: Readonly<RegExp> = Object.freeze(
 );
 const PRIMARY_TEXT: Readonly<RegExp> = Object.freeze(/API rate limit (?:already )?exceeded/iu);
 const TOO_MANY_REQUESTS = 429;
-const RESET_FILTER =
-  '[.resources.core, .resources.graphql] | map(select(.remaining == 0).reset) | max';
+export const PAUSE_MAX_MS = 3_600_000;
+export const EVERY_BUCKET = 'all';
+const BUCKET_NAME: Readonly<RegExp> = Object.freeze(/^[a-z_]{1,40}$/u);
+
+export interface PauseInput {
+  readonly command: Command;
+  readonly exec: Exec;
+  readonly timeout: number;
+}
+
+export interface LimitText {
+  readonly text: string;
+  readonly named: number | undefined;
+  readonly bucket: string;
+}
+
+export interface RatePause {
+  readonly remaining: (now: number, bucket: string) => number;
+  readonly extend: (until: number, bucket: string) => void;
+}
+
+export function newPause(): RatePause {
+  const until = new Map<string, number>();
+  const endOf = (bucket: string): number => until.get(bucket) ?? 0;
+  return {
+    remaining: (now, bucket) => Math.max(endOf(bucket), endOf(EVERY_BUCKET)) - now,
+    extend: (next, bucket) => {
+      until.set(bucket, Math.max(endOf(bucket), next));
+    },
+  };
+}
 
 export function isSecondary(text: string): boolean {
   return SECONDARY_TEXT.test(text);
@@ -22,43 +51,26 @@ export function isWriteLimit(
   status: number | undefined,
   throttle: Pick<GhThrottle, 'retryAfterMs' | 'remaining'> | undefined,
 ): boolean {
-  if (isSecondary(text)) return true;
   if (PRIMARY_TEXT.test(text) || throttle?.remaining === 0) return false;
   const headed = throttle?.retryAfterMs !== undefined || throttle?.remaining !== undefined;
-  return status === TOO_MANY_REQUESTS || headed;
+  return isSecondary(text) || status === TOO_MANY_REQUESTS || headed;
 }
 
-export interface PauseInput {
-  readonly command: Command;
-  readonly exec: Exec;
-  readonly timeout: number;
+function resetFilter(bucket: string): string {
+  const name = BUCKET_NAME.test(bucket) ? bucket : 'core';
+  return `.resources.${name} | select(.remaining == 0) | .reset`;
 }
 
-export interface RatePause {
-  readonly remaining: (now: number) => number;
-  readonly extend: (until: number) => void;
-}
-
-export function newPause(): RatePause {
-  let until = 0;
-  return {
-    remaining: (now) => until - now,
-    extend: (next) => {
-      until = Math.max(until, next);
-    },
-  };
-}
-
-export function resetWait(input: PauseInput, text: string, named: number | undefined): Op<number> {
+export function resetWait(input: PauseInput, limit: LimitText): Op<number> {
   return op('rate-reset-wait')(async (ctx) => {
-    if (named !== undefined) return named;
-    if (isSecondary(text)) return SECONDARY_WAIT_MS;
+    if (limit.named !== undefined) return Math.min(limit.named, PAUSE_MAX_MS);
+    if (isSecondary(limit.text)) return SECONDARY_WAIT_MS;
     const [program = '', ...fixed] = input.command;
     const result = await ctx.use(
       asResult(
         input.exec({
           command: program,
-          args: [...fixed, 'api', 'rate_limit', '--jq', RESET_FILTER],
+          args: [...fixed, 'api', 'rate_limit', '--jq', resetFilter(limit.bucket)],
           timeout: input.timeout,
         }),
       ),
@@ -70,6 +82,6 @@ export function resetWait(input: PauseInput, text: string, named: number | undef
         ? Number(result.value.stdout.trim())
         : Number.NaN;
     const wait = reset * 1000 - ctx.now();
-    return Number.isFinite(wait) && wait > 0 ? wait : SECONDARY_WAIT_MS;
+    return Number.isFinite(wait) && wait > 0 ? Math.min(wait, PAUSE_MAX_MS) : SECONDARY_WAIT_MS;
   });
 }

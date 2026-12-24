@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import type { Log, LogEvent, TrackerBudget } from '@better-effect/zf-ports';
-import { newGhNote, noteGh } from '../src/gh-note.ts';
+import { GH_CALLS_EVERY_MS, newGhNote, noteGh } from '../src/gh-note.ts';
 import type { GhNoteInput } from '../src/gh-note.ts';
 
 const RESET = 1_800_000_000_000;
@@ -127,5 +127,59 @@ describe('gh notes with the graphql budget: unit tests generated from this BDD d
     const events: LogEvent[] = [];
     noteGh(inputOf(events, { total: 1, budget: budgetOf(false, 261) }), newGhNote());
     expect(Object.keys(events[0]?.detail ?? {})).not.toContain('graphqlRemaining');
+  });
+});
+
+describe('the gh-calls event once a minute: unit tests generated from this BDD description: Given ticks that come faster than once a minute, When each tick notes the gh calls, Then the first one logs at once, the calls of the next minute are kept and logged in one event with nothing lost, the last note of the loop logs what is left, and the event carries the 304 answers per kind and the reset of the graphql budget', () => {
+  it('[GHM-01] the calls between two events are summed and logged after one minute (valid)', () => {
+    const events: LogEvent[] = [];
+    const memory = newGhNote();
+    let drained = 0;
+    const tally = () => {
+      drained += 1;
+      return { kinds: { 'issues.get': 1 }, notModified: 0 };
+    };
+    noteGh(inputOf(events, { total: 2, tally, now: RESET }), memory);
+    noteGh(inputOf(events, { total: 5, tally, now: RESET + 15_000 }), memory);
+    noteGh(inputOf(events, { total: 9, tally, now: RESET + GH_CALLS_EVERY_MS - 1 }), memory);
+    expect([events.length, drained]).toStrictEqual([1, 1]);
+    noteGh(inputOf(events, { total: 9, tally, now: RESET + GH_CALLS_EVERY_MS }), memory);
+    expect(events.map((entry) => entry.detail)).toMatchObject([
+      { calls: 2, total: 2 },
+      { calls: 7, total: 9 },
+    ]);
+  });
+
+  it('[GHM-02] the last note logs the rest before the minute ends, and nothing when no call is left (exceptional)', () => {
+    const events: LogEvent[] = [];
+    const memory = newGhNote();
+    noteGh(inputOf(events, { total: 2, now: RESET }), memory);
+    noteGh(inputOf(events, { total: 3, now: RESET + 1, last: true }), memory);
+    noteGh(inputOf(events, { total: 3, now: RESET + 2, last: true }), memory);
+    expect(events.map((entry) => entry.detail)).toMatchObject([{ calls: 2 }, { calls: 1 }]);
+  });
+
+  it('[GHM-03] a low budget is still said at once within the minute (invalid)', () => {
+    const events: LogEvent[] = [];
+    const memory = newGhNote();
+    noteGh(inputOf(events, { total: 2, now: RESET }), memory);
+    noteGh(inputOf(events, { total: 3, now: RESET + 1, budget: budgetOf(true) }), memory);
+    expect(events.map((entry) => entry.event)).toStrictEqual(['gh-calls', 'gh-budget-low']);
+  });
+
+  it('[GHM-04] the event carries the 304 answers per kind and the reset of the graphql budget (valid)', () => {
+    const events: LogEvent[] = [];
+    const tally = () => ({
+      kinds: { 'issues.get': 3 },
+      notModified: 2,
+      notModifiedKinds: { 'issues.get': 2 },
+    });
+    const budget = { ...budgetOf(false), graphqlRemaining: 9, graphqlResetAt: RESET + 5 };
+    noteGh(inputOf(events, { total: 3, tally, budget }), newGhNote());
+    expect(events[0]?.detail).toMatchObject({
+      notModifiedKinds: { 'issues.get': 2 },
+      graphqlRemaining: 9,
+      graphqlResetAt: RESET + 5,
+    });
   });
 });
