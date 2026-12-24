@@ -69,7 +69,8 @@ function controllerFix(
   scope: Scope | null,
   run: string,
 ) {
-  if (signal === undefined || isShadowed(scope, place, signal.guardName, signal.adds)) return {};
+  if (signal?.writable !== true || isShadowed(scope, place, signal.guardName, signal.adds))
+    return {};
   return {
     fix: (fixer: Parameters<typeof signal.edits>[0]) => [
       linkEdit(found, run, fixer),
@@ -159,7 +160,8 @@ const createForwardSignalRule = (): YagniRule =>
         signal: Signal | undefined,
         insertion: Insertion | undefined,
       ) => {
-        if (insertion?.kind !== 'fix' || signal === undefined || place === undefined) return {};
+        if (insertion?.kind !== 'fix' || signal?.writable !== true || place === undefined)
+          return {};
         if (isShadowed(scopeAt(context.sourceCode, call), place, signal.guardName, signal.adds))
           return {};
         return { suggest: [suggestion(signal, insertion)] };
