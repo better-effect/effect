@@ -4,7 +4,7 @@ Only a critical finding blocks approval:
 
 1. a correctness bug in behaviour the change adds or touches.
 2. security: secrets, permissions, untrusted input, supply chain.
-3. failing CI or tests, or a weakened gate. A new comment that `ai-sdlc/repository/knowledge/code.md` does not allow, or a new feature file, weakens the gate against comments and feature files, until its lint rule lands. A planned RED case that passes on main and has no `[regression]` in its name is one: red review rejects it.
+3. failing CI or tests, or a weakened gate. A new comment that `ai-sdlc/repository/knowledge/code.md` does not allow, or a new feature file, weakens the gate against comments and feature files, until its lint rule lands. In red review, a RED case that passes before the implementation and has no `[regression]` in its name is one. In plan review it is no critical finding and needs no follow-up issue: name the case in one line of the verdict. RED runs the cases and marks each passing one from the result of that run. A new behaviour with no planned case that fails before the implementation stays critical in plan review.
 4. an acceptance criterion not met. A new public export without its doc page and runnable sample (in the same PR or a linked issue), or a broken sample, is one.
 5. a `[decision]` finding: a finding that a decision must settle. `ai-sdlc/responsibilities/any-stage/request-changes.md` says what to do with it: add the effect `file-issue` for a model decision, or ask a person when models never decide it. No other file lists more about it.
 

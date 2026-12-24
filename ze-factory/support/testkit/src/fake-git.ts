@@ -257,8 +257,17 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         return done;
       }),
     restorePaths: (cwd, paths) => inv('restorePaths', [cwd, paths], () => done),
-    applyPatch: (cwd, patch, reverse) =>
-      inv('applyPatch', reverse === true ? [cwd, patch, true] : [cwd, patch], () => done),
+    applyPatch: (cwd, patch, reverse, whitespace) =>
+      inv(
+        'applyPatch',
+        [
+          cwd,
+          patch,
+          ...(reverse === true || whitespace !== undefined ? [reverse === true] : []),
+          ...(whitespace === undefined ? [] : [whitespace]),
+        ],
+        () => done,
+      ),
     commitStaged: (cwd, message) => inv('commitStaged', [cwd, message], () => done),
     changedPaths: (cwd) =>
       inv('changedPaths', [cwd], () =>

@@ -291,6 +291,13 @@ export type ResultEffect =
       readonly thread: string;
     };
 export type EffectKind = ResultEffect['kind'];
+export type RunTargetName =
+  | 'test'
+  | 'typecheck'
+  | 'lint'
+  | 'build'
+  | 'changed-lint'
+  | `test-${string}`;
 export type ResultRequest =
   | { readonly kind: 'issue' | 'pr'; readonly number: number }
   | { readonly kind: 'search'; readonly query: string }
@@ -308,8 +315,10 @@ export type ResultRequest =
     }
   | {
       readonly kind: 'run-target';
-      readonly target: 'test' | 'typecheck' | 'lint' | 'build';
+      readonly target: RunTargetName;
       readonly project: string;
+      readonly base?: 'origin/main' | 'issue-branch' | 'issue-branch-merged-with-main';
+      readonly patch?: string;
     };
 export interface OffPath {
   readonly kind: 'guess' | 'search' | 'stop';

@@ -86,7 +86,7 @@ Attributes stay on. An attribute alone runs no code: a filter, a diff driver or 
 - `changedPaths(cwd)` runs `git status --porcelain=v2 -z --untracked-files=all --no-renames --ignore-submodules=none` through the checked call: the config check and the pinned git folder come first. It lists each changed path, sorted, with a flag `regular`. A rename is a delete and an add. The flag is false for a link, a submodule, an unmerged file, a mode change, a new executable file and a nested repository. The code is `ze-factory/adapters/git/src/git-edit.ts`.
 - `stagePaths(cwd, paths)` runs `git --literal-pathspecs add --all -- <paths>` through the checked call. Each path is one argument. A path that starts with `-` or holds a star is a plain name. A call with no path does nothing.
 - `commitStaged(cwd, message)` runs `git commit --no-gpg-sign -m <message>` with `core.hooksPath=/dev/null`. No hook of the repository runs, also when the local config names a hooks path.
-- `applyPatch(cwd, patch)` runs `git apply --index --whitespace=error -` with the diff on stdin. A diff that does not match, a path outside the worktree and a trailing space change nothing.
+- `applyPatch(cwd, patch)` runs `git apply --index --whitespace=error -` with the diff on stdin. A diff that does not match, a path outside the worktree and a trailing space change nothing. The patch of a `run-tests` or `run-target` request goes into a scratch worktree and never into a commit, so its call passes `nowarn` and git runs with `--whitespace=nowarn`: an empty line at the end of a file, which is the usual edit to measure a file with `changed-lint`, applies there. The patch of a `change` keeps `--whitespace=error`.
 - The proofs are ZGD-01 to ZGD-10 and ZGQ-01 to ZGQ-09.
 
 ## What the calls do not close

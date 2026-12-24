@@ -113,6 +113,7 @@ export interface ListedScratch {
   readonly conflicts: readonly string[];
   readonly prepared: boolean;
   readonly sha?: string;
+  readonly unusable?: boolean;
 }
 
 function listedOf(line: string): ListedScratch | undefined {
@@ -129,6 +130,7 @@ function listedOf(line: string): ListedScratch | undefined {
     conflicts: conflicts.filter(isString),
     prepared,
     ...(isString(sha) && sha !== '' ? { sha } : {}),
+    ...(parsed.value['unusable'] === true ? { unusable: true } : {}),
   };
 }
 
@@ -172,7 +174,7 @@ function reusable(
   return op<{ errors: StateError }>('scratch-reusable')(async (ctx) => {
     const listed = await ctx.use(listedScratches(context.files, runDir));
     const same = listed.findLast((entry) => entry.base === base);
-    if (same === undefined) return undefined;
+    if (same === undefined || same.unusable === true) return undefined;
     return (await ctx.use(stillUsable(context, same))) ? same : undefined;
   });
 }

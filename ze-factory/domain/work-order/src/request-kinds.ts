@@ -86,6 +86,10 @@ export const SEARCH_LIMIT = 20;
 export const SCRATCH_NOTE = 'scratch-worktree.txt';
 const JSON_INDENT = 2;
 
+function patchWords(patch: string | undefined): string {
+  return patch === undefined ? '' : ' with a patch';
+}
+
 export function askedOf(request: InputRequest): string {
   switch (request.kind) {
     case 'issue':
@@ -98,9 +102,9 @@ export function askedOf(request: InputRequest): string {
     case 'scratch-worktree':
       return `scratch-worktree ${request.base}`;
     case 'run-tests':
-      return `run-tests ${request.specs.join(' ')}${request.at === undefined ? '' : ` at ${request.at}`}${request.patch === undefined ? '' : ' with a patch'}`;
+      return `run-tests ${request.specs.join(' ')}${request.at === undefined ? '' : ` at ${request.at}`}${patchWords(request.patch)}`;
     case 'run-target':
-      return `run-target ${request.project}:${request.target}`;
+      return `run-target ${request.project}:${request.target}${patchWords(request.patch)}`;
     default:
       return request satisfies never;
   }
