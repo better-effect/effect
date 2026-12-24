@@ -101,8 +101,27 @@ function graphRow(patch: Record<string, unknown> = {}): Record<string, unknown> 
   };
 }
 
-function graphAnswer(row: unknown): string {
-  return JSON.stringify({ data: { repository: { pullRequest: row } } });
+function graphAnswer(row: unknown, errors?: unknown): string {
+  const data = { repository: { pullRequest: row } };
+  return JSON.stringify(errors === undefined ? { data } : { data, errors });
+}
+
+const ROLLUP_PATH = Object.freeze([
+  'repository',
+  'pullRequest',
+  'head',
+  'nodes',
+  0,
+  'commit',
+  'statusCheckRollup',
+]);
+
+function headWith(rollup: unknown): Record<string, unknown> {
+  return { head: { nodes: [{ commit: { oid: SHA, statusCheckRollup: rollup } }] } };
+}
+
+function contextsOf(nodes: readonly unknown[]): Record<string, unknown> {
+  return headWith({ contexts: { totalCount: nodes.length, nodes } });
 }
 
 const REST: Readonly<Record<string, string>> = Object.freeze({
@@ -194,7 +213,7 @@ async function settled<A>(operation: Op<A, TrackerError>): Promise<A | string> {
 
 const context = (run: GhRun) => ({ run, repository: REPOSITORY, trust: NO_TRUSTED_LOGINS });
 
-describe('the pull read in one GraphQL query: unit tests generated from this BDD description: Given a pull request with a review, a review comment, a work commit, a merge commit, a check run and a commit status, When the adapter reads it through GraphQL, Then it gives the same snapshot as the six REST reads, the work model comes from the newest commits, and a failed, partial, cut or stale answer falls back to the REST reads', () => {
+describe('the pull read in one GraphQL query: unit tests generated from this BDD description: Given a pull request with a review, a review comment, a work commit, a merge commit, a check run and a commit status, When the adapter reads it through GraphQL, Then it gives the same snapshot as the six REST reads, the work model comes from the newest commits, a null check rollup with no error is no checks, and a failed, partial, cut or stale answer falls back to the REST reads, also an answer with an error at, above or inside the pull, an error with no path, or a null node in the checks, the reviews or the review comments', () => {
   it('[GQP-01] the GraphQL answer maps to the same snapshot as the REST reads of the same pull (valid)', async () => {
     const graph = graphPullOf(graphAnswer(graphRow()), NO_TRUSTED_LOGINS);
     const rest = await settled(restPull(context(runOf(undefined).run))(9));
@@ -294,5 +313,67 @@ describe('the pull read in one GraphQL query: unit tests generated from this BDD
     expect(typeof pull === 'string' ? pull : pull.workModel).toBeUndefined();
     expect(cutCommits([{ message: WORK, merge: false }])).toHaveLength(1);
     expect(cutCommits(undefined)).toBeUndefined();
+  });
+
+  it('[GQP-07] a null check rollup next to an error on that rollup falls back to REST, so a failed check is not lost (invalid)', async () => {
+    const answer = graphAnswer(graphRow(headWith(null)), [
+      { message: 'timeout', path: ROLLUP_PATH },
+    ]);
+    expect(graphPullOf(answer, NO_TRUSTED_LOGINS)).toBeUndefined();
+    const { run, calls } = runOf(answer);
+    const pull = await settled(graphFirstPull(context(run))(9));
+    expect(calls.filter((call) => call !== 'graphql')).toHaveLength(6);
+    expect(typeof pull === 'string' ? pull : pull.checks.map((check) => check.name)).toStrictEqual([
+      'build',
+      'review/verdict',
+    ]);
+  });
+
+  it('[GQP-08] a null node in the checks, the reviews or the review comments makes the answer partial, even when the count matches (invalid)', () => {
+    const run = {
+      __typename: 'CheckRun',
+      name: 'build',
+      conclusion: 'FAILURE',
+      status: 'COMPLETED',
+      detailsUrl: 'https://github.com/octo/repo/actions/runs/51/job/158',
+      url: 'https://github.com/octo/repo/runs/158',
+    };
+    const rows = [
+      graphRow(contextsOf([null, run])),
+      graphRow({ reviews: { totalCount: 1, nodes: [null] } }),
+      graphRow({
+        reviews: {
+          totalCount: 1,
+          nodes: [{ fullDatabaseId: '1', comments: { totalCount: 1, nodes: [null] } }],
+        },
+      }),
+    ];
+    for (const row of rows) {
+      expect(graphPullOf(graphAnswer(row), NO_TRUSTED_LOGINS)).toBeUndefined();
+    }
+    expect(
+      graphPullOf(graphAnswer(graphRow(contextsOf([run]))), NO_TRUSTED_LOGINS)?.checks,
+    ).toHaveLength(1);
+  });
+
+  it('[GQP-09] an error at the pull, above it, inside the reviews or the commits, or with no path makes the answer partial (invalid, exceptional)', () => {
+    const errors: readonly unknown[] = [
+      [{ message: 'x', path: ['repository', 'pullRequest', 'reviews'] }],
+      [{ message: 'x', path: ['repository', 'pullRequest', 'recent', 'nodes', 3] }],
+      [{ message: 'x', path: ['repository'] }],
+      [{ message: 'x' }],
+      [{ message: 'x', path: 'repository' }],
+      'not a list',
+    ];
+    for (const error of errors) {
+      expect(graphPullOf(graphAnswer(graphRow(), error), NO_TRUSTED_LOGINS)).toBeUndefined();
+    }
+  });
+
+  it('[GQP-10] a null check rollup with no error, or with an empty error list, is a head with no checks (valid)', () => {
+    for (const errors of [undefined, []]) {
+      const pull = graphPullOf(graphAnswer(graphRow(headWith(null)), errors), NO_TRUSTED_LOGINS);
+      expect(pull?.checks).toStrictEqual([]);
+    }
   });
 });
