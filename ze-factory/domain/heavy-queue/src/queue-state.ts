@@ -138,7 +138,8 @@ function startable(
   const taken = new Set(busy.map((job) => job.slot));
   const chosen: HeavyJob[] = [];
   const lanesFor = (job: HeavyJob): number => {
-    const kept = reserved.filter((slot) => slot !== job.slot && !taken.has(slot)).length;
+    const own = job.follows === true ? job.slot : undefined;
+    const kept = reserved.filter((slot) => slot !== own && !taken.has(slot)).length;
     return width - busy.length - chosen.length - (isOverdue(state, job) ? 0 : kept);
   };
   for (const job of inOrder(state)) {

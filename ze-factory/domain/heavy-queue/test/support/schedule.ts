@@ -17,6 +17,7 @@ import {
   openWindow,
   begin,
   hostRefuses,
+  liveWindows,
 } from './schedule-world.ts';
 import type { Job, World } from './schedule-world.ts';
 
@@ -31,6 +32,7 @@ export interface ScheduleFacts {
   readonly dropped: number;
   readonly refused: number;
   readonly mostPassed: number;
+  readonly freshInWindow: number;
 }
 
 function lanesOf(w: World, group: HeavyGroup): HeavyLanes & { readonly raw: HeavyLanes } {
@@ -95,13 +97,17 @@ function rigOf(w: World) {
   return { queue, lanes };
 }
 
-async function add(w: World, rig: ReturnType<typeof rigOf>): Promise<void> {
-  const group = GROUPS[w.next(2)] ?? 'long';
-  const job: Job = {
+function drawJob(w: World): Job {
+  const owner = w.next(3) === 0 ? liveWindows(w, 'long')[0]?.slot : undefined;
+  const group = owner === undefined ? (GROUPS[w.next(2)] ?? 'long') : 'long';
+  const slot = owner ?? `s${String(w.next(w.rules.slots))}`;
+  const follows = w.next(3) === 0;
+  return {
     at: w.jobs.length,
-    slot: `s${String(w.next(w.rules.slots))}`,
+    slot,
     group,
-    follows: w.next(3) === 0,
+    follows,
+    freshInWindow: !follows && liveWindows(w, group).some((window) => window.slot === slot),
     phase: 'waiting',
     cancelled: false,
     began: false,
@@ -110,13 +116,17 @@ async function add(w: World, rig: ReturnType<typeof rigOf>): Promise<void> {
     passing: [],
     owedSince: w.clock.now(),
   };
+}
+
+async function add(w: World, rig: ReturnType<typeof rigOf>): Promise<void> {
+  const job = drawJob(w);
   w.jobs.push(job);
   const request: HeavyRequest = {
     kind: 'gate',
     slot: job.slot,
     issue: 1,
     label: String(job.at),
-    ...(group === 'long' ? { gate: 'preflight' } : {}),
+    ...(job.group === 'long' ? { gate: 'preflight' } : {}),
     ...(job.follows ? { follows: true } : {}),
   };
   const lasts = TICK * (1 + w.next(w.rules.brisk ? 4 : 25));
@@ -211,6 +221,7 @@ export async function searchSchedule(seed: number): Promise<ScheduleFacts> {
     started: w.jobs.filter((job) => job.began).length,
     dropped: w.jobs.filter((job) => job.phase === 'over' && !job.began).length,
     refused: w.host.refused,
+    freshInWindow: w.jobs.filter((job) => job.freshInWindow).length,
     mostPassed: Math.max(0, ...w.jobs.map((job) => job.passedByFresh)),
   };
 }

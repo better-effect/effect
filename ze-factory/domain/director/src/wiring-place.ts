@@ -12,6 +12,7 @@ import {
   asideStampNameOf,
   asideStampOf,
   isCarriedHow,
+  isSamePath,
   makeRoom,
   roomPathOf,
   scratchRootOf,
@@ -35,10 +36,6 @@ export interface PlaceFacts {
 export type PlaceVerdict =
   | { readonly kind: 'ok'; readonly place: HarnessPlace }
   | { readonly kind: 'refused'; readonly why: string };
-
-function same(left: string, right: string): boolean {
-  return path.resolve(left) === path.resolve(right);
-}
 
 function writableOf(facts: PlaceFacts, root: string): readonly string[] {
   const { commonDir } = facts;
@@ -75,16 +72,18 @@ function gitDirRefusal(facts: PlaceFacts): string | undefined {
 function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): string | undefined {
   const relative = [root, ...folders].find((folder) => !path.isAbsolute(folder));
   if (relative !== undefined) return `the path ${relative} is not absolute`;
-  const clone = folders.find((folder) => same(folder, facts.mainClone));
+  const clone = folders.find((folder) => isSamePath(folder, facts.mainClone));
   if (clone !== undefined) return `the writable set holds the main clone ${clone}`;
-  const common = folders.find((folder) => same(folder, facts.commonDir));
+  const common = folders.find((folder) => isSamePath(folder, facts.commonDir));
   if (common !== undefined) return `the writable set holds the git directory ${common}`;
   const above = folders.find((folder) => holds(folder, facts.mainClone));
   if (above !== undefined)
     return `the writable folder ${above} contains the main clone ${facts.mainClone}`;
   const over = folders.find((folder) => holds(folder, facts.commonDir));
   if (over !== undefined) return `${over} contains the git directory ${facts.commonDir}`;
-  return same(root, facts.mainClone) ? `the root is the main clone ${root}` : gitDirRefusal(facts);
+  return isSamePath(root, facts.mainClone)
+    ? `the root is the main clone ${root}`
+    : gitDirRefusal(facts);
 }
 
 function placeWith(input: {

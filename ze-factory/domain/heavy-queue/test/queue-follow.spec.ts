@@ -69,7 +69,7 @@ function rigOf(width: number, followWindowMs: number) {
   return { clock, queue, lanes, sleeping, started, tick };
 }
 
-describe('window for the follow-on runs of a slot in the long group: unit tests generated from this BDD description: Given a heavy queue whose long group keeps a follow window after a job of a slot ended well, When another slot waits for the lane and the first slot queues a follow-on run after some seconds, Then the follow-on run takes the lane before the waiting slot, the waiting slot starts when the window ends with no follow-on run, a window of 0 and a failed job keep the present order, a wider queue reserves one lane for each window, and the lane holder tells that the job follows (HVQ-80 to HVQ-86)', () => {
+describe('window for the follow-on runs of a slot in the long group: unit tests generated from this BDD description: Given a heavy queue whose long group keeps a follow window after a job of a slot ended well, When another slot waits for the lane and the first slot queues a follow-on run after some seconds, Then the follow-on run takes the lane before the waiting slot, the waiting slot starts when the window ends with no follow-on run, a window of 0 and a failed job keep the present order, a wider queue reserves one lane for each window, and the lane holder tells that the job follows (HVQ-80 to HVQ-86), and a fresh job of the slot of the window has no right to the reserved lane (HVQ-120)', () => {
   it('[HVQ-80] with no window another slot takes the freed lane before the follow-on run of the first slot (valid)', async () => {
     const rig = rigOf(1, 0);
     const first = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1000)));
@@ -164,6 +164,30 @@ describe('window for the follow-on runs of a slot in the long group: unit tests 
     await rig.tick(POLL);
     await rig.tick(5);
     expect((await stranger).kind).toBe('ok');
+  });
+
+  it('[HVQ-120] a fresh job of the slot of the window waits like the jobs of the other slots, and the older job of another slot starts first when the window ends (invalid)', async () => {
+    const rig = rigOf(1, WINDOW);
+    const first = run(rig.queue.run(request('a'), NEVER, rig.sleeping(1000)));
+    await rig.tick(0);
+    const other = run(rig.queue.run(request('b'), NEVER, rig.sleeping(5)));
+    await rig.tick(1000);
+    await first;
+    const fresh = run(rig.queue.run(request('a'), NEVER, rig.sleeping(5)));
+    await rig.tick(WINDOW - POLL);
+    expect(rig.started('a')).toHaveLength(1);
+    expect(rig.started('b')).toHaveLength(0);
+    await rig.tick(POLL);
+    await rig.tick(POLL);
+    expect(rig.started('b')).toHaveLength(1);
+    expect(rig.started('a')).toHaveLength(1);
+    await rig.tick(5);
+    await rig.tick(WINDOW + POLL);
+    await rig.tick(POLL);
+    await rig.tick(5);
+    expect((await other).kind).toBe('ok');
+    expect((await fresh).kind).toBe('ok');
+    expect(rig.started('a')).toHaveLength(2);
   });
 
   it('[HVQ-85] a window takes one lane of a wider queue and spare shows it, and it frees the lane when it ends (valid)', async () => {

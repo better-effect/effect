@@ -1,6 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { factsReadOf, ownerOf, readWorktreeFacts } from '@better-effect/zf-worktrees';
+import {
+  factsReadOf,
+  ownerOf,
+  readWorktreeFacts,
+  worktreesRootOf,
+} from '@better-effect/zf-worktrees';
 import type { FactsRead, PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
 import type { ItemSnapshot, StateError, WorktreeRecord } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
@@ -78,7 +83,7 @@ export function factsOf(
       factsReadOf(
         readWorktreeFacts(context.git, context.files, {
           mainClone: context.mainClone,
-          root: `${context.mainClone}/${context.worktreesFolder}`,
+          root: worktreesRootOf(context.mainClone, context.worktreesFolder),
           state: claimed.state,
           issue: claimed.issue,
           branch: input.branch,

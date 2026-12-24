@@ -22,7 +22,7 @@ function added(state: QueueState, slot: string, group: HeavyGroup, follows = fal
   return { state: entered.state, job: entered.job };
 }
 
-describe('schedules of the heavy queue: unit tests generated from this BDD description: Given seeded random schedules of long and short jobs, reruns, cancels, load changes, slow lane files and another runner that takes and releases lanes, over 1 to 3 lanes for each group and 2 to 4 slots, When the queue works through them, Then in one group a slot never has two jobs that run or ask for a lane, the jobs that run or ask never exceed the width, no job that is owed a free lane waits more than 5 polls for it, whatever the other lanes do, every job starts or is cancelled, and later jobs that are no long rerun pass a job at most maxPassed times, and the pure rule holds a claim of a slot whatever the ranking says and ranks only jobs that could start (HVQ-114 to HVQ-117)', () => {
+describe('schedules of the heavy queue: unit tests generated from this BDD description: Given seeded random schedules of long and short jobs, reruns, cancels, load changes, slow lane files and another runner that takes and releases lanes, over 1 to 3 lanes for each group and 2 to 4 slots, When the queue works through them, Then in one group a slot never has two jobs that run or ask for a lane, the jobs that run or ask never exceed the width, no job that is owed a free lane waits more than 5 polls for it, whatever the other lanes do, a job asks for a lane that a window reserves only when it follows a job of that slot or is overdue, also when the slot of the window queues a fresh job, every job starts or is cancelled, and later jobs that are no long rerun pass a job at most maxPassed times, and the pure rule holds a claim of a slot whatever the ranking says and ranks only jobs that could start, and a fresh job of the slot of a window gets no more from it than another slot (HVQ-114 to HVQ-117 and HVQ-119)', () => {
   it.each([1, 101, 201, 301])(
     '[HVQ-114] 100 random schedules from seed %i keep every rule of the queue (valid, invalid, exceptional)',
     async (first) => {
@@ -36,6 +36,7 @@ describe('schedules of the heavy queue: unit tests generated from this BDD descr
       expect(facts.some((one) => one.dropped > 0)).toBe(true);
       expect(facts.some((one) => one.refused > 0)).toBe(true);
       expect(facts.some((one) => one.mostPassed > 1)).toBe(true);
+      expect(facts.some((one) => one.freshInWindow > 0)).toBe(true);
     },
     SLOW_MS,
   );
@@ -66,6 +67,22 @@ describe('schedules of the heavy queue: unit tests generated from this BDD descr
     const owner = added(rerun.state, 'a', 'long', true);
     expect(mayStart(owner.state, owner.job.id, 1, ['a'])).toBe(true);
     expect(mayStart(owner.state, overdue.job.id, 1, ['a'])).toBe(false);
+  });
+
+  it('[HVQ-119] a fresh job of the slot that owns the reservation may not take the reserved lane and does not pass an earlier job of another slot, and a following or an overdue job of that slot may take it (valid, invalid)', () => {
+    const earlier = added(emptyQueue(1), 'b', 'long');
+    const fresh = added(earlier.state, 'a', 'long');
+    expect(mayStart(fresh.state, fresh.job.id, 1, ['a'])).toBe(false);
+    expect(mayStart(fresh.state, earlier.job.id, 1, ['a'])).toBe(false);
+    expect(mayStart(fresh.state, earlier.job.id, 2, ['a'])).toBe(true);
+    expect(mayStart(fresh.state, fresh.job.id, 2, ['a'])).toBe(false);
+    const rerun = added(fresh.state, 'a', 'long', true);
+    expect(mayStart(rerun.state, rerun.job.id, 1, ['a'])).toBe(true);
+    const alone = added(emptyQueue(1), 'a', 'long');
+    expect(mayStart(alone.state, alone.job.id, 1, ['a'])).toBe(false);
+    expect(mayStart(alone.state, alone.job.id, 2, ['a'])).toBe(true);
+    const overdue = added(emptyQueue(0), 'a', 'long');
+    expect(mayStart(overdue.state, overdue.job.id, 1, ['a'])).toBe(true);
   });
 
   it('[HVQ-117] jobs that ask count for the width and as passes, so two later jobs cannot pass a job beyond the bound at the same time (exceptional)', () => {

@@ -1,4 +1,3 @@
-import { resolve } from 'node:path';
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -10,7 +9,7 @@ import { homeOf } from '@better-effect/zf-model';
 import type { WiringContext } from './loop-context.ts';
 import { endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
 import { intakeOf } from '@better-effect/zf-process-rules';
-import { removeRoom, roomPathOf } from '@better-effect/zf-worktrees';
+import { isSamePath, removeRoom, roomPathOf } from '@better-effect/zf-worktrees';
 import { instanceOf } from './wiring-leftovers.ts';
 import type { EndOutcome, LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import type { Steps } from './steps.ts';
@@ -38,10 +37,6 @@ function keepRoom(
     event: 'room-kept',
     detail: { path: input.path, reason: input.reason },
   });
-}
-
-export function isSamePath(one: string, other: string): boolean {
-  return resolve(one) === resolve(other);
 }
 
 function clearRoom(

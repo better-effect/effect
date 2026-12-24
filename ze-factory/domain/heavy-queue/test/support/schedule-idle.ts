@@ -6,7 +6,7 @@ import {
   slotIsBusy,
   openLanes,
   isRerun,
-  liveWindows,
+  lanesKeptFrom,
   hostRefuses,
 } from './schedule-world.ts';
 import type { Job, World } from './schedule-world.ts';
@@ -20,14 +20,6 @@ function guardIsOpen(w: World, job: Job): boolean {
   if (busyIn(w, 'long').length === 0) return true;
   if (w.clock.now() - w.sides.long.lastFreshStart < staggerMs) return false;
   return loadLimit === 0 || w.host.load < loadLimit;
-}
-
-function lanesKeptFrom(w: World, job: Job, owed: readonly string[] = []): number {
-  if (job.passed >= w.rules.maxPassed) return 0;
-  const busy = new Set([...owed, ...busyIn(w, job.group).map((other) => other.slot)]);
-  return liveWindows(w, job.group).filter(
-    (window) => window.slot !== job.slot && !busy.has(window.slot),
-  ).length;
 }
 
 function couldStart(w: World, job: Job): boolean {

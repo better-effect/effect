@@ -13,6 +13,7 @@ import {
   remoteIssueBranches,
   runStandingOf,
   scratchRootOf,
+  worktreesRootOf,
 } from '@better-effect/zf-worktrees';
 import type {
   PatchSink,
@@ -131,7 +132,7 @@ export function startPruneOf(c: WiringContext, files: RunFiles): StartPruneInput
     state: c.cell.get(),
     instance: instanceOf(c),
     standing: standingOf(c, files),
-    root: `${mainClone}/${config.worktreesFolder}`,
+    root: worktreesRootOf(mainClone, config.worktreesFolder),
     legacyRoot: path.join(c.commonDir, config.scratchFolder),
     sinkOf: sinkFactoryOf(files, {
       runFolder: (runID) => runFolderOf(c.commonDir, config.scratchFolder, runID),

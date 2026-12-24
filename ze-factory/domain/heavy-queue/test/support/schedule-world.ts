@@ -14,6 +14,7 @@ export interface Job {
   readonly slot: string;
   readonly group: HeavyGroup;
   readonly follows: boolean;
+  readonly freshInWindow: boolean;
   phase: 'waiting' | 'asking' | 'running' | 'over';
   cancelled: boolean;
   began: boolean;
@@ -117,6 +118,9 @@ export function openLanes(w: World, group: HeavyGroup): number {
 export function ask(w: World, job: Job): void {
   if (slotIsBusy(w, job)) broken(w, 'a second job of one slot asks for a lane', job);
   if (openLocal(w, job.group) <= 0) broken(w, 'more jobs than lanes', job);
+  if (openLocal(w, job.group) <= lanesKeptFrom(w, job)) {
+    broken(w, 'a job asks for a reserved lane', job);
+  }
   job.passing = w.jobs.filter(
     (other) =>
       other.at < job.at &&
@@ -142,6 +146,19 @@ export function liveWindows(w: World, group: HeavyGroup): readonly Window[] {
 function unusedLanes(w: World, group: HeavyGroup): number {
   const running = w.jobs.filter((job) => job.group === group && job.phase === 'running');
   return Math.max(0, w.sides[group].width - running.length);
+}
+
+function isOverdue(w: World, job: Job): boolean {
+  const pending = w.jobs.filter((other) => other.phase === 'asking' && other.passing.includes(job));
+  return job.passed + pending.length >= w.rules.maxPassed;
+}
+
+export function lanesKeptFrom(w: World, job: Job, owed: readonly string[] = []): number {
+  if (isOverdue(w, job)) return 0;
+  const busy = new Set([...owed, ...busyIn(w, job.group).map((other) => other.slot)]);
+  return liveWindows(w, job.group).filter(
+    (window) => !(job.follows && window.slot === job.slot) && !busy.has(window.slot),
+  ).length;
 }
 
 export function openWindow(w: World, job: Job): void {

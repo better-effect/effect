@@ -9,6 +9,7 @@ import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { RETIRE_PARALLEL, retireRooms } from '../src/room-retire.ts';
 import type { RetireInput, RoomEnd } from '../src/room-retire.ts';
 import { slotRoomPathOf } from '../src/room-reuse.ts';
+import { isSamePath, worktreesRootOf } from '../src/worktrees-root.ts';
 import { removeRoom, removeRoomInTime, roomPathOf } from '../src/room.ts';
 
 const MAIN_CLONE = '/main';
@@ -86,7 +87,7 @@ function crossingGit(
   };
 }
 
-describe('retire of the slot rooms: unit tests generated from this BDD description: Given a runner that ends and the rooms that its slots kept, When the runner retires the rooms, Then only the rooms of its own slots with its own instance mark are read and removed with the plain remove, a few rooms are checked at the same time, each end is told at once, a room with a change is kept with its reason, no check and no removal starts after the time limit and those rooms are left, a room that another run or runner marked while its removal waited for the git lock is kept, a room whose mark is no ended run of this director is kept, and a list or an instance that cannot be read removes nothing (ADRT-01 to ADRT-07 and ADRT-51 to ADRT-52)', () => {
+describe('retire of the slot rooms: unit tests generated from this BDD description: Given a runner that ends and the rooms that its slots kept, When the runner retires the rooms, Then only the rooms of its own slots with its own instance mark are read and removed with the plain remove, a few rooms are checked at the same time, each end is told at once, a room with a change is kept with its reason, no check and no removal starts after the time limit and those rooms are left, a room that another run or runner marked while its removal waited for the git lock is kept, a room whose mark is no ended run of this director is kept, and a list or an instance that cannot be read removes nothing (ADRT-01 to ADRT-07 and ADRT-51 to ADRT-53), and a configured folder with redundant path parts names the same rooms as the list of git (ADRT-54 to ADRT-55)', () => {
   it('[ADRT-01] every clean room of the slots is removed with the plain remove, and the number found and each end are told (valid)', async () => {
     const git = gitWith(SLOTS);
     const told: (number | RoomEnd)[] = [];
@@ -203,6 +204,27 @@ describe('retire of the slot rooms: unit tests generated from this BDD descripti
     ]);
     expect([...removals(broken), ...removals(unread)]).toStrictEqual([]);
   });
+
+  it('[ADRT-54] a path with redundant parts is the same place as the path that git lists, and another folder is not (valid, invalid)', () => {
+    expect(isSamePath('/main/./.worktrees/run/room', '/main/.worktrees/run/room')).toBe(true);
+    expect(isSamePath('/main/.worktrees//run/room/', '/main/.worktrees/run/room')).toBe(true);
+    expect(isSamePath('/main/.worktrees/run/room', '/main/.worktrees/other/room')).toBe(false);
+    expect(isSamePath('', '/main/.worktrees/run/room')).toBe(false);
+    expect(worktreesRootOf('/main', '.worktrees')).toBe('/main/.worktrees');
+  });
+
+  it.each(['./.worktrees', '.worktrees/', './/.worktrees', 'old/../.worktrees'])(
+    '[ADRT-55] with the configured folder %s the rooms that git lists are found and removed (exceptional)',
+    async (worktreesFolder) => {
+      const git = gitWith(['hd-worker-1']);
+      const found: number[] = [];
+      const input = inputOf({ worktreesFolder, onFound: (rooms) => found.push(rooms) });
+      const ends = valueOf(await run(retireRooms(git, serialLock(), input)));
+      expect(found).toStrictEqual([1]);
+      expect(ends).toStrictEqual([{ path: FIRST, kind: 'removed' }]);
+      expect(worktreesRootOf(MAIN_CLONE, worktreesFolder)).toBe('/main/.worktrees');
+    },
+  );
 
   it('[ADRT-53] a room that names no instance is kept with the reason, and a room of another instance is skipped with no end (invalid)', async () => {
     const unnamed = gitWith(['hd-worker-1'], { instances: {} });

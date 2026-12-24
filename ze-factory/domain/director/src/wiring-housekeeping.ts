@@ -9,6 +9,7 @@ import {
   LEGACY_SCRATCH_FOLDER,
   SCRATCH_SUBFOLDER,
   isTidyCandidate,
+  worktreesRootOf,
 } from '@better-effect/zf-worktrees';
 import { dailyChecksStepOf } from './daily-checks.ts';
 import { liveRunDirs, removeOldRunFolders } from './housekeeping-runs.ts';
@@ -39,7 +40,7 @@ function tidyOf(
       skip: input.skip,
       recent: {
         roots: [
-          `${mainClone}/${config.worktreesFolder}`,
+          worktreesRootOf(mainClone, config.worktreesFolder),
           path.join(c.commonDir, config.scratchFolder),
         ],
         scratchMarks: [`/${SCRATCH_SUBFOLDER}/`, `/${LEGACY_SCRATCH_FOLDER}/`],
@@ -53,7 +54,7 @@ function tidyOf(
 
 export function cleanupPortsOf(c: WiringContext, files: RunFiles): CleanupPorts {
   const shape = {
-    root: `${c.plan.mainClone}/${c.plan.config.worktreesFolder}`,
+    root: worktreesRootOf(c.plan.mainClone, c.plan.config.worktreesFolder),
     legacyRoot: path.join(c.commonDir, c.plan.config.scratchFolder),
   };
   const home = homeOf(c.deps.env, c.deps.host.userHome);

@@ -6,6 +6,7 @@ import type { GitError, SerialLock, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { removeRoomInTime } from './room.ts';
 import { slotRoomPathOf } from './room-reuse.ts';
+import { isSamePath } from './worktrees-root.ts';
 
 export const RETIRE_PARALLEL = 6;
 
@@ -80,11 +81,11 @@ export function retireRooms(
   input: RetireInput,
 ): Op<readonly RoomEnd[], GitError | StateError> {
   return op<{ errors: GitError | StateError }>('retire-rooms')(async (ctx) => {
-    const own = new Set(
-      input.slots.map((slot) => slotRoomPathOf(input.mainClone, input.worktreesFolder, slot)),
+    const own = input.slots.map((slot) =>
+      slotRoomPathOf(input.mainClone, input.worktreesFolder, slot),
     );
     const trees = await ctx.use(git.worktrees());
-    const rooms = trees.filter((tree) => own.has(tree.path));
+    const rooms = trees.filter((tree) => own.some((path) => isSamePath(tree.path, path)));
     input.onFound?.(rooms.length);
     const ends = await ctx.use(
       all(

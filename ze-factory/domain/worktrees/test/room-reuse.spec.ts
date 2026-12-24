@@ -100,7 +100,7 @@ function methods(git: ReturnType<typeof fakeGit>): readonly string[] {
   return git.calls.map((call) => call.method);
 }
 
-describe('room reuse: unit tests generated from this BDD description: Given a slot, the path of its room under the scratch folder of the slot, a fake git, a fake run folder and a scripted exec, When the runner acquires the room for an order, Then a missing room is made and prepared once and carries a marker with the sha it was prepared at, a room of an earlier order of the same runner that is detached at the current origin/main, has no process, no changed path and no ignored work path is marked with the new run and used again with no new prepare, a clean room of this runner with no process that is detached at an older main moves to the current main in place with a detached checkout and is prepared again over its kept build folders (ADRU-05, ADRU-30 to ADRU-37), a room on a branch or with a change, a process, an ignored work path or another instance moves nowhere and is kept or removed with the plain remove and made again, a failed checkout or a failed mark after the checkout falls back to the remove and the new room, a room that cannot be removed safely is kept and named and the order gets the room of its own run instead, a room of another runner is never touched, a failed prepare or a stop is reported and writes no marker, and a room whose instance cannot be read is not reused (ADRU-20)', () => {
+describe('room reuse: unit tests generated from this BDD description: Given a slot, the path of its room under the scratch folder of the slot, a fake git, a fake run folder and a scripted exec, When the runner acquires the room for an order, Then a missing room is made and prepared once and carries a marker with the sha it was prepared at, a room of an earlier order of the same runner that is detached at the current origin/main, has no process, no changed path and no ignored work path is marked with the new run and used again with no new prepare, a clean room of this runner with no process that is detached at an older main moves to the current main in place with a detached checkout and is prepared again over its kept build folders (ADRU-05, ADRU-30 to ADRU-37), a room on a branch or with a change, a process, an ignored work path or another instance moves nowhere and is kept or removed with the plain remove and made again, a failed checkout or a failed mark after the checkout falls back to the remove and the new room, a room that cannot be removed safely is kept and named and the order gets the room of its own run instead, a room of another runner is never touched, a failed prepare or a stop is reported and writes no marker, a room whose instance cannot be read is not reused (ADRU-20), and a configured folder with redundant path parts names the same room (ADRU-38)', () => {
   it('[ADRU-01] the slot room path is the room folder under the scratch folder named after the slot (valid)', () => {
     expect(SLOT_ROOM).toBe('/main/.worktrees/scratch/slot-hd-worker-1/room');
   });
@@ -140,6 +140,18 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     expect(git.calls.filter((call) => call.method === 'markWorktree')).toStrictEqual([
       { method: 'markWorktree', args: [SLOT_ROOM, RUN, INSTANCE] },
     ]);
+  });
+
+  it('[ADRU-38] with redundant parts in the configured folder the room that git lists is found and used again with no add (exceptional)', async () => {
+    const git = carriedGit();
+    const ask = {
+      ...askOf(memoryFolder(HOOKED)),
+      path: slotRoomPathOf(MAIN_CLONE, './.worktrees', SLOT),
+      fallback: roomPathOf(MAIN_CLONE, './.worktrees', RUN),
+    };
+    const got = valueOf(await run(acquireRoom(git, serialLock(), ask)));
+    expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'reused' });
+    expect(methods(git)).not.toContain('addWorktree');
   });
 
   it('[ADRU-04] a room that this run already holds is used again with no mark, no add and no prepare (valid)', async () => {
