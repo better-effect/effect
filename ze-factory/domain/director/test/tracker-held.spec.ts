@@ -3,7 +3,7 @@ import { ok, panic } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
-import { heldOf, sharedOf } from '@better-effect/zf-ports';
+import { heldAtOf, heldOf, sharedOf } from '@better-effect/zf-ports';
 import type { HeldItem, HeldItems, TrackerPort } from '@better-effect/zf-ports';
 import { SAMPLE_REPOSITORY, fakeTracker, sampleIssue } from '@better-effect/zf-testkit';
 import type { FakeTracker } from '@better-effect/zf-testkit';
@@ -131,6 +131,23 @@ describe('the held snapshot of the director: unit tests generated from this BDD 
     rig.time.at += HELD_MS;
     await value(heldOf(rig.share.port).issue(12));
     expect(rig.count('issue')).toBe(1);
+  });
+
+  it('[THD-10] the time of the held comments is the time of the query or of the newer read, and none after an own write or after its age (valid, exceptional)', async () => {
+    const rig = rigOf();
+    const at = (): number | undefined => heldAtOf(rig.share.port, 12);
+    expect(at()).toBeUndefined();
+    await refresh(rig);
+    rig.time.at += SHARE_MS;
+    expect(at()).toBe(START);
+    await value(rig.share.port.comments(12));
+    expect(at()).toBe(START + SHARE_MS);
+    await value(rig.share.port.editComment(501, 'CLAIM lease moved'));
+    expect(at()).toBeUndefined();
+    rig.time.at = START + 10 * HELD_MS;
+    await refresh(rig);
+    rig.time.at += HELD_MS;
+    expect(at()).toBeUndefined();
   });
 
   it('[THD-05] an item with more than 100 comments reads its comments from REST and its issue from the snapshot (invalid)', async () => {
