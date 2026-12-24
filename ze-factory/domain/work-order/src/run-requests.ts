@@ -5,7 +5,15 @@ import type { StateError } from '@better-effect/zf-model';
 import { askedOf, input } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext, RequestRun } from './request-kinds.ts';
 import { namedPatch, PATCH_APPLIED } from './plan-proof.ts';
-import { namesOfRound, runTargetProblems, runTestsProblems, targetLogName } from './run-rules.ts';
+import { runChangedLint } from './changed-lint-run.ts';
+import type { LintPlace, LintRun } from './changed-lint-run.ts';
+import {
+  CHANGED_LINT_TARGET,
+  namesOfRound,
+  runTargetProblems,
+  runTestsProblems,
+  targetLogName,
+} from './run-rules.ts';
 import { runTreeOf } from './run-tree.ts';
 import type { RunTree } from './run-tree.ts';
 import { runSpecs } from './spec-run.ts';
@@ -65,12 +73,27 @@ function gatherTests(
   });
 }
 
+function ranTarget(
+  context: RequestContext,
+  place: LintPlace,
+  request: Extract<RunRequest, { kind: 'run-target' }>,
+): Op<LintRun> {
+  const { target, project, files = [] } = request;
+  return op('ran-target')(async (ctx) => {
+    if (target === CHANGED_LINT_TARGET) {
+      return ctx.use(runChangedLint(context, place, { target, project, files }));
+    }
+    return { kind: 'ran', run: await ctx.use(runTarget(context, place, request)) };
+  });
+}
+
 function gatherTarget(
   context: RequestContext,
   tree: Extract<RunTree, { kind: 'tree' }>,
   request: Extract<RunRequest, { kind: 'run-target' }>,
-  slot: RunSlot,
+  at: { readonly slot: RunSlot; readonly own: boolean },
 ): Op<RunGathered> {
+  const { slot, own } = at;
   const name = targetLogName(slot.round, slot.ordinal, request.project, request.target);
   return op('gather-run-target')(async (ctx) => {
     if (!(await ctx.use(inGraph(context, tree.path, request.project)))) {
@@ -92,8 +115,11 @@ function gatherTarget(
     }
     const head = await ctx.use(headOf(context, tree.path));
     const where = `${tree.label}, at \`${head}\``;
-    const ran = await ctx.use(runTarget(context, { tree: tree.path, where }, request));
+    const place = { tree: tree.path, where, own };
+    const lint = await ctx.use(ranTarget(context, place, request));
     if (context.signal.aborted) return { files: [], failed: [], stopped: true };
+    if (lint.kind === 'refused') return refused(request, name, lint.why);
+    const { run: ran } = lint;
     return {
       files: [
         input(
@@ -155,7 +181,7 @@ function gatherOne(
     const gathered = await ctx.use(
       request.kind === 'run-tests'
         ? gatherTests(context, tree, request, slot)
-        : gatherTarget(context, tree, request, slot),
+        : gatherTarget(context, tree, request, { slot, own: run.order.worktree !== null }),
     );
     if (tree.patched && request.kind === 'run-tests') {
       await ctx.use(unpatchedTree(context, tree.path, request.patch));

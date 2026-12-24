@@ -289,8 +289,9 @@ export type ResultRequest =
     }
   | {
       readonly kind: 'run-target';
-      readonly target: 'test' | 'typecheck' | 'lint' | 'build';
+      readonly target: 'test' | 'typecheck' | 'lint' | 'build' | 'changed-lint';
       readonly project: string;
+      readonly files?: readonly string[];
     };
 export interface OffPath {
   readonly kind: 'guess' | 'search' | 'stop';

@@ -15,6 +15,7 @@ import {
   CHANGED_LINT_FILE,
   ISSUE_FILE,
   LINT_ARGS,
+  LINT_ASK,
   LINT_LINE,
   MEASURE_BASE,
   MEASURE_INDEX,
@@ -27,6 +28,7 @@ import {
   UNPREPARED_WHY,
 } from './measure-kit.ts';
 import type { MeasureReport } from './measure-kit.ts';
+import { APPEND_SCRIPT } from './changed-lint-run.ts';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import { UNBUILT_TEXT } from './follow-up-text.ts';
 import { input } from './request-kinds.ts';
@@ -44,7 +46,6 @@ interface Step {
 type Stepped = { readonly kind: 'stopped' } | ({ readonly kind: 'done' } & Step);
 
 const OUTPUT_LINES = 400;
-const APPEND_SCRIPT = 'for f in "$@"; do printf "\\n" >> "$f"; done';
 
 function ranIn(
   context: ScratchContext,
@@ -146,7 +147,7 @@ function changedLint(
     if (!place.prepared) {
       return {
         kind: 'done',
-        text: notRunText(LINT_LINE, UNPREPARED_WHY),
+        text: notRunText(LINT_LINE, LINT_ASK),
         status: `not run: ${UNPREPARED_WHY}`,
       };
     }
