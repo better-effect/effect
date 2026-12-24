@@ -1,6 +1,6 @@
 import type { Op } from '@better-effect/kernel';
 import type { Board, Details, Pick } from '@better-effect/tools-pick';
-import { checkLine, workStateOf } from './candidate-check.ts';
+import { NO_CHECKS_WHY, checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
 import { cheapSkip, holdOf } from './candidate-order.ts';
 import type { Wip } from './candidate-order.ts';
@@ -253,6 +253,10 @@ function forgetAfterCheck(
   if (refused) shared.reserved.delete(line.number);
 }
 
+function waitsForChecks(check: LineCheck): boolean {
+  return check.kind === 'skip' && check.why === NO_CHECKS_WHY;
+}
+
 function quickSkip(
   ports: CandidatePorts,
   shared: Shared,
@@ -329,13 +333,15 @@ function tryLine(
     );
     forgetAfterCheck(ports, shared, { line, deferral, check });
     if (check.kind === 'unknown') noteUnclear(ports, line, check);
-    rememberRefusal(ports.memory, {
-      board: shared.board,
-      line,
-      worker: slot.agentId,
-      now: shared.now,
-      check,
-    });
+    if (!waitsForChecks(check)) {
+      rememberRefusal(ports.memory, {
+        board: shared.board,
+        line,
+        worker: slot.agentId,
+        now: shared.now,
+        check,
+      });
+    }
     return ctx.use(decided(ports, { ...input, check, snapshot: read.snapshot, now: shared.now }));
   });
 }
