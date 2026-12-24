@@ -34,6 +34,18 @@ function packumentOf(versionsFacts: readonly VersionFacts[]): unknown {
   return { versions, time };
 }
 
+function oldRelease(age: number): VersionFacts {
+  return { version: '1.0.0', license: 'MIT', releasedAt: new Date(NOW - age).toISOString() };
+}
+
+function withTimeKeys(packument: unknown, keys: readonly string[]): unknown {
+  const time = (packument as { time: Record<string, string> }).time;
+  for (const key of keys) {
+    time[key] = RELEASED_NOW;
+  }
+  return packument;
+}
+
 function fakeClient(answers: Readonly<Record<string, unknown>>): {
   readonly client: RegistryClient;
   readonly asked: string[];
@@ -172,10 +184,14 @@ describe('registry check', () => {
   });
 
   it.each([
-    ['at the maintenance boundary', REGISTRY_CHECK_DEFAULTS.maintainedWithin, []],
+    [
+      'at the maintenance boundary',
+      packumentOf([oldRelease(REGISTRY_CHECK_DEFAULTS.maintainedWithin)]),
+      [],
+    ],
     [
       'one millisecond beyond the maintenance boundary',
-      REGISTRY_CHECK_DEFAULTS.maintainedWithin + 1,
+      packumentOf([oldRelease(REGISTRY_CHECK_DEFAULTS.maintainedWithin + 1)]),
       [
         finding(
           'sample',
@@ -185,10 +201,32 @@ describe('registry check', () => {
         ),
       ],
     ],
-  ])('[RCK-05] %s passes or fails maintenance', async (_title, age, expected) => {
-    const releasedAt = new Date(NOW - age).toISOString();
+    [
+      'a recent prerelease is the newest release, the resolved version is old',
+      packumentOf([
+        oldRelease(REGISTRY_CHECK_DEFAULTS.maintainedWithin + 1),
+        { version: '1.1.0-beta.1', license: 'MIT' },
+      ]),
+      [],
+    ],
+    [
+      'recent modified and created times, the newest release is old',
+      withTimeKeys(packumentOf([oldRelease(REGISTRY_CHECK_DEFAULTS.maintainedWithin + 1)]), [
+        'modified',
+        'created',
+      ]),
+      [
+        finding(
+          'sample',
+          undefined,
+          'maintained',
+          'sample was last released on 2025-11-30, more than 365 days before the check',
+        ),
+      ],
+    ],
+  ])('[RCK-05] %s passes or fails maintenance', async (_title, packument, expected) => {
     const { findings } = await check(
-      { sample: packumentOf([{ version: '1.0.0', license: 'MIT', releasedAt }]) },
+      { sample: packument },
       { now: NOW, additions: { sample: '1.0.0' } },
     );
     expect(findings).toEqual(expected);
