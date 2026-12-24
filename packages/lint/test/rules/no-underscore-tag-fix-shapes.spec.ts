@@ -30,6 +30,31 @@ const renamedAt = (line: number): string =>
   lines(
     ...unknownRows.map((row, index) => (index === line - 1 ? row.replace('_tag', 'name') : row)),
   );
+const shadowRows = (read: string, handler = '_tag', branch = '_tag'): readonly string[] => [
+  "import { recover } from '@better-effect/core';",
+  "import type { Op, Outcome } from '@better-effect/core';",
+  'declare const load: Op<string, { readonly name: string }, unknown>;',
+  'declare const other: { readonly _tag: string; readonly error: { readonly _tag: string } };',
+  'export const safe = recover(load, {',
+  '  A: (e) => {',
+  '    {',
+  '      const e = other;',
+  `      if (e.${handler} === 'A') return 1;`,
+  '    }',
+  `    return e.${read} === 'B' ? 2 : 3;`,
+  '  },',
+  '});',
+  FN_HEAD_BOOL,
+  "  if (r.kind === 'failure') {",
+  '    {',
+  '      const r = other;',
+  `      if (r.error.${branch} === 'A') return true;`,
+  '    }',
+  `    return r.error.${read} === 'B';`,
+  '  }',
+  '  return false;',
+  '}',
+];
 const suggest = (
   base: ExpectedReport,
   suggestions: readonly ExpectedSuggestion[],
@@ -250,6 +275,22 @@ const invalid: InvalidCase[] = [
       suggest(reportAt('underscoreTag', 6, 12), []),
     ],
     output: null,
+  },
+  {
+    name: '[XSB-13] a shadowed name in a recover handler or a kind guard gets the suggestion only, the proven reads keep the autofix',
+    code: lines(...shadowRows('_tag')),
+    errors: [
+      suggest(reportAt('underscoreTag', 9, 13), [
+        { messageId: 'useName', output: lines(...shadowRows('_tag', 'name')) },
+      ]),
+      reportAt('underscoreTag', 11, 14),
+      suggest(reportAt('underscoreTag', 18, 19), [
+        { messageId: 'useName', output: lines(...shadowRows('_tag', '_tag', 'name')) },
+      ]),
+      reportAt('underscoreTag', 20, 20),
+    ],
+    output: lines(...shadowRows('name')),
+    followUp: true,
   },
 ];
 
