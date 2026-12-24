@@ -22,9 +22,10 @@ import { afterRun, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { traceStep } from './finish-tail.ts';
 import { endedFactsOf, logEnded } from './finish-ended.ts';
+import { settleLinks } from '@better-effect/zf-effects';
 import { sessionEnded } from './finish-end-session.ts';
 import { settleEnd } from './holds.ts';
-import type { CloseInput, FinishDeps, FinishResult, SessionEnd } from './finish-types.ts';
+import type { CloseInput, Ending, FinishDeps, FinishResult, SessionEnd } from './finish-types.ts';
 import { endedText, roomPathOf, slotRoomPathOf, unpushedCount } from '@better-effect/zf-worktrees';
 import { branchOf, endScratches, removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
@@ -226,6 +227,10 @@ type Prepared =
   | { readonly kind: 'go'; readonly held: Held; readonly text: string }
   | { readonly kind: 'done'; readonly value: FinishResult };
 
+function mayWrite(ending: Ending): boolean {
+  return !ending.noWrite && ending.outcome !== 'ownership-lost';
+}
+
 function checkOf(d: FinishDeps, held: Held): Op<SelfCheck> {
   return held.run.worktree === null
     ? op('finish-no-worktree')(async () => Promise.resolve({ kind: 'no-worktree' as const }))
@@ -263,6 +268,7 @@ function prepare(c: CloseInput): Op<Prepared, StateError> {
       }),
     );
     const text = selfCheckText(check, unpushed);
+    if (mayWrite(ending)) await ctx.use(settleLinks(d, { slot: c.slot, run: held.run }));
     const released = await ctx.use(
       timedBy(meterOf(c), 'close:release', releaseStep(c, held, check)),
     );

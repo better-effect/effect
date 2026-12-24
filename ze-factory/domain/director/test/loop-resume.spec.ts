@@ -74,6 +74,7 @@ function beatOf(seen: Seen, slot: string, beatNow: BeatHandle['beatNow']): BeatH
       seen.beaten.push(slot);
       return beatNow();
     },
+    hold: (work) => work,
     ownership: () => 'verified',
     stop: () => {
       seen.calls.push(`beat-stopped ${slot}`);

@@ -9,6 +9,7 @@ import type { GeneratorConfig } from './generators.ts';
 import type { LocalGatesConfig } from './local-gates.ts';
 import type { Command, HarnessID, JobName, WorkState } from './model.ts';
 import type { OrderSpeedConfig } from './order-speed-config.ts';
+import type { ProfilesConfig } from './profiles-config.ts';
 import type { SessionChecksConfig } from './session-check.ts';
 import type { WarmStartConfig } from './warm-start-config.ts';
 import type { DetachedJobsConfig } from './detached-jobs-config.ts';
@@ -241,6 +242,7 @@ export interface DirectorConfig extends RunnerTuning {
   readonly sandboxWorkOrders: boolean;
   readonly permissionPrompts: PermissionPromptsConfig;
   readonly warmStart: WarmStartConfig;
+  readonly profiles?: ProfilesConfig;
   readonly decide: DecideConfig;
   readonly claimWalk?: ClaimWalkConfig;
   readonly finishTail?: FinishTailConfig;
