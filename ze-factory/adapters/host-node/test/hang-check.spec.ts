@@ -122,7 +122,7 @@ describe('hang check: unit tests generated from this BDD description: Given the 
     expect(files).toStrictEqual([]);
   });
 
-  const readsWithin = async (costMs: number, spawnMs = 0) => {
+  const readsWithin = async (costOf: (read: number) => number, spawnMs = 0, timeout = 100) => {
     const child = fakeChild();
     const clock = fakeClock();
     const members = [LEADER, 5001, 5002, 5003, 5004];
@@ -144,7 +144,7 @@ describe('hang check: unit tests generated from this BDD description: Given the 
       },
       cpuTimeOf: (entry) => {
         read.push(entry.pid);
-        blocked += costMs;
+        blocked += costOf(read.length);
         return '1';
       },
       signalPid: () => 'gone',
@@ -157,7 +157,7 @@ describe('hang check: unit tests generated from this BDD description: Given the 
       pause: () => undefined,
       clock: { now: () => clock.now() + blocked, sleep: clock.sleep },
     };
-    const input = { command: 'x', args: [], timeout: 100, hang: { checkMs: 100 } };
+    const input = { command: 'x', args: [], timeout, hang: { checkMs: 100 } };
     const running = runOp(execCall({}, 0, input, NO_DENIED, host));
     await clock.advance(0);
     const first = [...read];
@@ -169,7 +169,7 @@ describe('hang check: unit tests generated from this BDD description: Given the 
   };
 
   it('[ZHC-09] a time limit that falls into the reads of the stat files stops them at once, and the part that was read is no list and no hang (exceptional)', async () => {
-    const seen = await readsWithin(40);
+    const seen = await readsWithin(() => 40);
     expect(seen.first).toStrictEqual(seen.members.slice(0, 3));
     expect(seen.read).toStrictEqual(seen.first);
     expect(seen.blocked).toBe(120);
@@ -178,20 +178,28 @@ describe('hang check: unit tests generated from this BDD description: Given the 
   });
 
   it('[ZHC-10] reads that end before the time limit take every process of the tree (valid)', async () => {
-    const seen = await readsWithin(0);
+    const seen = await readsWithin(() => 0);
     expect(seen.first).toStrictEqual(seen.members);
     expect(seen.signals).toStrictEqual([]);
     expect(seen.code).toBe(0);
   });
 
   it('[ZHC-11] the time that the start of the command takes counts against the time limit of the reads, and a start that takes all of it leaves no read (exceptional)', async () => {
-    const slow = await readsWithin(0, 60);
+    const slow = await readsWithin(() => 0, 60);
     expect(slow.limits).toStrictEqual([40]);
     expect(slow.first).toStrictEqual(slow.members);
-    const late = await readsWithin(0, 100);
+    const late = await readsWithin(() => 0, 100);
     expect(late.limits).toStrictEqual([]);
     expect(late.read).toStrictEqual([]);
     expect([slow.code, late.code]).toStrictEqual([0, 0]);
     expect([...slow.signals, ...late.signals]).toStrictEqual([]);
+  });
+
+  it('[ZHC-12] a last read that ends after the time limit gives no list, so a complete and equal second list is no hang (exceptional)', async () => {
+    const lastRead = 10;
+    const seen = await readsWithin((read) => (read === lastRead ? 150 : 0), 0, 200);
+    expect(seen.read).toStrictEqual([...seen.members, ...seen.members]);
+    expect(seen.signals).toStrictEqual([]);
+    expect(seen.code).toBe(0);
   });
 });

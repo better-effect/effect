@@ -324,10 +324,12 @@ function readTree(running: Running): string | undefined {
   const pid = running.child.pid;
   if (pid === undefined) return undefined;
   const { host, limitAt } = running;
-  return treeSnapshot(listBefore(running, limitAt), pid, (entry) => {
-    if (timeOf(host) >= limitAt) return undefined;
+  const isLate = (): boolean => timeOf(host) >= limitAt;
+  const snapshot = treeSnapshot(listBefore(running, limitAt), pid, (entry) => {
+    if (isLate()) return undefined;
     return host.cpuTimeOf === undefined ? entry.time : host.cpuTimeOf(entry);
   });
+  return isLate() ? undefined : snapshot;
 }
 
 function isDone(running: Running): boolean {
