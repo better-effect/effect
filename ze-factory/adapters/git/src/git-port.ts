@@ -146,10 +146,14 @@ export function gitPort(input: GitInput): GitPort {
   const revParse: GitPort['revParse'] = (ref, cwd) =>
     map(
       optional({
-        args: ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`],
+        args: ['rev-parse', '--verify', '--quiet', ref.includes(':') ? ref : `${ref}^{commit}`],
         cwd: cwd ?? mainClone,
       }),
       (sha) => (sha === undefined ? undefined : trimmed(sha)),
+    );
+  const mergeBase: GitPort['mergeBase'] = (cwd, ref) =>
+    map(optional({ args: ['merge-base', '--end-of-options', ref, 'HEAD'], cwd }), (sha) =>
+      sha === undefined ? undefined : trimmed(sha),
     );
   const pinned = (cwd: string, args: readonly string[]): Op<string, GitError> => out({ args, cwd });
   const checked = (cwd: string, args: readonly string[]): Op<string, GitError> =>
@@ -265,6 +269,7 @@ export function gitPort(input: GitInput): GitPort {
   return {
     fetch,
     revParse,
+    mergeBase,
     worktrees,
     localBranch,
     standOn,
@@ -314,11 +319,17 @@ export function gitPort(input: GitInput): GitPort {
     mergedCommit: mergedCommitOf({ mainClone, raw, out, guard }),
     readGitFile,
     writeGitFile,
-    applyPatch: (cwd, patch, reverse) =>
+    applyPatch: (cwd, patch, reverse, whitespace = 'error') =>
       map(
         checkedCall(
           cwd,
-          ['apply', '--index', '--whitespace=error', ...(reverse === true ? ['-R'] : []), '-'],
+          [
+            'apply',
+            '--index',
+            `--whitespace=${whitespace}`,
+            ...(reverse === true ? ['-R'] : []),
+            '-',
+          ],
           {
             stdin: patch,
             timeout: PROPOSAL_LIMIT_MS,

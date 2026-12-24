@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { RUN_FILES } from '@better-effect/zf-model';
 import type { StateError, WorkOrder } from '@better-effect/zf-model';
+import type { StatePack } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { renderFollowUp } from './follow-up-text.ts';
 import type { FollowUpCause } from './follow-up-text.ts';
@@ -10,7 +11,11 @@ import { renderOrder } from './work-order-text.ts';
 
 const JSON_INDENT = 2;
 
-export function writeOrder(files: RunFiles, order: WorkOrder): Op<void, StateError> {
+export function writeOrder(
+  files: RunFiles,
+  order: WorkOrder,
+  pack?: StatePack,
+): Op<void, StateError> {
   const dir = order.runDir;
   return op<{ errors: StateError }>('write-order')(async (ctx) => {
     await ctx.use(files.remove(`${dir}/${RUN_FILES.result}`));
@@ -21,7 +26,7 @@ export function writeOrder(files: RunFiles, order: WorkOrder): Op<void, StateErr
         `${JSON.stringify(order, undefined, JSON_INDENT)}\n`,
       ),
     );
-    await ctx.use(files.writeText(`${dir}/${RUN_FILES.orderText}`, renderOrder(order)));
+    await ctx.use(files.writeText(`${dir}/${RUN_FILES.orderText}`, renderOrder(order, pack)));
     await ctx.use(
       files.writeText(
         order.resultSchema,

@@ -47,6 +47,9 @@ function realRig(root: string): GitContractRig {
   sh(main, 'merge', '--no-ff', '-q', '-m', 'merge main', 'main');
   const merge = sh(main, 'rev-parse', 'HEAD');
   const mergeTree = sh(main, 'rev-parse', 'HEAD^{tree}');
+  sh(main, 'checkout', '-q', 'main');
+  commitFile(main, 'later.txt', 'later\n');
+  sh(main, 'checkout', '-q', 'issue');
   const remote = path.join(root, 'remote.git');
   sh(root, 'init', '-q', '--bare', '-b', 'main', remote);
   sh(main, 'remote', 'add', 'origin', remote);

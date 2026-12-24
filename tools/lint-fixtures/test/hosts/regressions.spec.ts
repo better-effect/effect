@@ -7,6 +7,7 @@ import {
   HOSTS,
   blockingFindings,
   completedViolation,
+  expectRowReported,
   fixturesRoot,
   key,
   loadRuns,
@@ -59,15 +60,12 @@ describe('lint hosts', () => {
   });
 
   it('[LH-13] string-typed handler of setTimeout is reported by ESLint only', () => {
-    const file = 'implied-eval-variable.ts';
-    const rule = '@typescript-eslint/no-implied-eval';
-    expect(violationVerdict('eslint', runFor(key('eslint', 'violations')), file, rule)).toEqual(
-      completedViolation('eslint'),
-    );
-    expect(violationVerdict('oxlint', runFor(key('oxlint', 'violations')), file, rule)).toEqual({
-      host: 'oxlint',
-      problems: [],
-      reported: false,
+    expectRowReported({
+      id: 'LH-13',
+      file: 'implied-eval-variable.ts',
+      title: 'string-typed handler of setTimeout is reported by ESLint only',
+      owner: 'eslint',
+      rules: { eslint: '@typescript-eslint/no-implied-eval' },
     });
   });
 

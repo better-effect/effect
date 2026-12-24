@@ -1,3 +1,5 @@
+import type { Op } from '@better-effect/kernel';
+
 export type Ownership = 'own' | 'lost' | 'unknown';
 export type LaunchCause =
   | 'session-not-ready'
@@ -24,6 +26,13 @@ export type SendOutcome =
 export interface OrderOverride {
   readonly line: { readonly line: string; readonly proof: string };
   readonly file: string;
+}
+export interface BegunSend {
+  readonly turn: number | undefined;
+}
+export interface FollowSend {
+  readonly onSend?: (turn: number | undefined) => Op<void>;
+  readonly begun?: BegunSend | undefined;
 }
 export interface SendInput {
   readonly slot: string;

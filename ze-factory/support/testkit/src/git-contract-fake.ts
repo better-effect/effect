@@ -1,4 +1,5 @@
 import { fakeGit } from './fake-git.ts';
+import { OWN_BLOB } from './git-contract.ts';
 import type { GitContractRig, GitContractWorld } from './git-contract.ts';
 
 const CWD = '/fake/contract/main';
@@ -40,7 +41,14 @@ export function fakeGitContractRig(): GitContractRig {
     },
     ranges: { [`${cwd} ${base}..${merge}`]: 3 },
     files: { [`${merge}:own.txt`]: 'own\n' },
-    remote: { main: base, 'claim/red-2': base, 'claim/plan-1': base, 'issue-1': own },
+    mergeBases: { [`${cwd}|main`]: mainTip },
+    remote: {
+      [`${merge}:own.txt`]: OWN_BLOB,
+      main: base,
+      'claim/red-2': base,
+      'claim/plan-1': base,
+      'issue-1': own,
+    },
   });
   return { git, world };
 }

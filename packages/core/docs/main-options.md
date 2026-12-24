@@ -1,6 +1,6 @@
 # MainOptions
 
-No summary yet.
+The options of `runMain`, which it reads once at the call.
 
 ```dts
 export interface MainOptions<A, E, R> {

@@ -43,7 +43,7 @@ describe('90 days over the real loop: unit tests generated from this BDD descrip
     await world.stop();
   }, 600_000);
 
-  it('[ADAL-91] every fault of the plan started its hold, and each hold lifted by itself soon after its fault ended (valid)', async () => {
+  it('[ADAL-91] every fault of the plan started its hold, and each hold lifted by itself soon after its fault ended; no rule stops a claim at a start screen, and the finish of the simulator parks the slot where the session start of the next run does it in production (valid)', async () => {
     const world = await played;
     const bound = (key: string, hours: number): void => {
       expect(longestOf(world, key)).toBeGreaterThan(0);

@@ -13,10 +13,10 @@ import {
   SPEC_TIMEOUT_MS,
   TEN_TURNS,
   expectTimeout,
-  started,
   stoppingOnGate,
   withGate,
 } from './support/timeout-fixtures.ts';
+import { started } from './support/started.ts';
 
 const DEADLINE_MS = 30;
 const ABANDON_AFTER_MS = 100;

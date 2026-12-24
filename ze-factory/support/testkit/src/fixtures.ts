@@ -173,7 +173,6 @@ export function sampleLimits(patch: Partial<Limits> = {}): Limits {
     prepareStepMs: {
       install: 1_200_000,
       'build-lint': 1_800_000,
-      'build-core': 1_800_000,
       'sync-website': 600_000,
       hooks: 300_000,
     },

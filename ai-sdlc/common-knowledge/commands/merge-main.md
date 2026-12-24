@@ -1,5 +1,6 @@
 # Merge main into your branch
 
+- A red or green worker may not merge or commit. When its branch conflicts with main, its work order names the files, and `inputs/main-conflicts.md` says how it clears the conflict with file tools. The runner then makes the merge. The rules below say which text each file gets.
 - <action>vcs:merge-main</action>.
 - Never rebase. Never force push.
 - Finish a merge with conflicts by <action>vcs:commit-merge</action> after you add the resolved files.

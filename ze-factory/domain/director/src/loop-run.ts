@@ -1,11 +1,15 @@
 import { timeout } from '@better-effect/core';
-import { op, settle } from '@better-effect/kernel';
-import type { Clock, Op, Scope } from '@better-effect/kernel';
+import { op, settle, settleSync } from '@better-effect/kernel';
+import type { Clock, Op, Scope, Task } from '@better-effect/kernel';
 import type { StateError, EndReason } from '@better-effect/zf-model';
 import type { LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
 import { contain, problemOf } from './loop-contain.ts';
 import { runControlsOf } from './loop-memory.ts';
+import { endMeter, runIDOf, startMeter } from './loop-meter.ts';
 import { KILL_GRACE_MS, TICK_MS } from '@better-effect/zf-model';
+import { WAKE_GAP_MS } from './wake.ts';
+import type { Wake } from './wake.ts';
+import { keepJobs } from './stop-seams.ts';
 import { HURRY_STEP_MS, liveClaimLine, runTable } from './stop-policy.ts';
 import type { EndReport, LiveClaim, RunControls } from './steps.ts';
 
@@ -31,9 +35,13 @@ function guarded(
   context: LoopContext,
 ): Op<void> {
   return op(`guard-${key}`)(async (task) => {
+    const runID = runIDOf(context, key);
+    const meter = startMeter(context, memory, key);
     const problem = problemOf(await task.use(settle(step)));
+    endMeter(context, memory, key, { meter, runID });
     if (problem !== undefined) await task.use(contain(key, problem, memory, context));
     memory.tasks.delete(key);
+    memory.afterTask(key, runID !== undefined);
   });
 }
 
@@ -89,14 +97,47 @@ export function abortTasks(memory: LoopMemory, why: string): void {
   for (const task of memory.tasks.values()) task.abort(why);
 }
 
-export function nextTick(scope: Scope<never, object>, deps: LoopDeps): Op<void> {
+function napOf(scope: Scope<never, object>, clock: Clock, ms: number): Task<void, never> {
+  return scope.spawn(
+    op('loop-nap')(async (task) => {
+      await clock.sleep(ms, { signal: task.signal });
+    }),
+  );
+}
+
+export interface NapInput {
+  readonly wake?: Wake;
+  readonly tickAt?: number | undefined;
+}
+
+export function timeOf(clock: Clock): number | undefined {
+  const read = settleSync(() => clock.now());
+  return read.kind === 'ok' ? read.value : undefined;
+}
+
+function gapOf(clock: Clock, tickAt: number | undefined): number {
+  const now = timeOf(clock);
+  if (tickAt === undefined || now === undefined) return WAKE_GAP_MS;
+  return Math.min(WAKE_GAP_MS, Math.max(0, tickAt + WAKE_GAP_MS - now));
+}
+
+export function nextTick(
+  scope: Scope<never, object>,
+  deps: Pick<LoopDeps, 'clock' | 'signals'>,
+  input: NapInput = {},
+): Op<void> {
   return op('loop-next-tick')(async () => {
-    const nap = scope.spawn(
-      op('loop-nap')(async (task) => {
-        await deps.clock.sleep(TICK_MS, { signal: task.signal });
-      }),
-    );
-    await Promise.race([nap.done, deps.signals.arrival()]);
+    const { wake } = input;
+    const { clock } = deps;
+    const nap = napOf(scope, clock, TICK_MS);
+    const ended = Promise.race([nap.done, deps.signals.arrival()]);
+    await (wake === undefined ? ended : Promise.race([ended, wake.arrival()]));
+    if (wake?.take() === true) {
+      const gap = napOf(scope, clock, gapOf(clock, input.tickAt));
+      await Promise.race([ended, gap.done]);
+      gap.abort('wake');
+      await gap.done;
+    }
     nap.abort('wake');
     await nap.done;
   });
@@ -135,6 +176,7 @@ export function finishAll(
   return op('loop-end-all')(async (task) => {
     const { clock, log } = context.deps;
     const startedAt = clock.now();
+    keepJobs(context.deps, reason);
     await stopStartBeat(memory, clock);
     await awaitTasks(context, memory, hurry);
     const ending = context.steps.endAll({

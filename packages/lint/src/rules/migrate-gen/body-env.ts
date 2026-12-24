@@ -1,4 +1,5 @@
 import type { NodeRecord } from '../../kit/ast.ts';
+import type { MemoNames } from '../migrate-cache/memo-names.ts';
 import type { PipeUse } from '../migrate-pipe.ts';
 import type { FailureScope } from './failure.ts';
 import type { SiteLookup } from './site.ts';
@@ -12,6 +13,7 @@ export type Analysis =
 
 export interface BodyEnv extends FailureScope {
   readonly memos: ReadonlySet<string>;
+  readonly memoNames: MemoNames;
   readonly opImports: ReadonlySet<string> | undefined;
   lookup: (call: NodeRecord) => SiteLookup;
   analyze: (call: NodeRecord) => Analysis;

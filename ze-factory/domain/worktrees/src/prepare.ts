@@ -24,6 +24,7 @@ import {
 } from './prepare-ran.ts';
 import { SYNC_ARGS, SYNC_STEP_MS, syncMismatch, tsconfigPath } from './sync-repair.ts';
 import { branchFaultOf } from './prepare-branch-fault.ts';
+import { doneStepsOf } from './prepare-done.ts';
 
 export interface PrepareStep {
   readonly key: string;
@@ -43,6 +44,8 @@ export interface PrepareInput {
   readonly mainClone: string;
   readonly nxCacheFolder: string;
   readonly runDir: string;
+  readonly privateDir?: string | undefined;
+  readonly head?: string | undefined;
   readonly signal: StopSignal;
   readonly git?: Pick<GitPort, 'status'>;
   readonly times?: PrepareTimes | undefined;
@@ -71,12 +74,7 @@ function prepareSteps(): readonly PrepareStep[] {
     },
     {
       key: 'build-lint',
-      args: ['nx', 'run-many', '-t', 'build', '-p', 'lint'],
-      limitMs: 30 * MINUTE_MS,
-    },
-    {
-      key: 'build-core',
-      args: ['nx', 'run-many', '-t', 'build', '-p', 'core'],
+      args: ['nx', 'run-many', '-t', 'build', '-p', 'lint,core'],
       limitMs: 30 * MINUTE_MS,
     },
     {
@@ -312,6 +310,13 @@ function failureOf(step: PrepareStep, end: StepEnd, log: string): PrepareOutcome
   };
 }
 
+function noteRepair(repairs: Repairs, end: StepEnd): void {
+  if (end === 'repaired') repairs.lock = true;
+  if (end === 'sync-repaired') repairs.sync = true;
+}
+
+const STOPPED: PrepareOutcome = Object.freeze({ kind: 'stopped' });
+
 function runSteps(
   exec: Exec,
   files: RunFiles,
@@ -323,17 +328,21 @@ function runSteps(
     const repairs: Repairs = { lock: false, sync: false };
     const attempts = input.times?.attempts ?? PREPARE_ATTEMPTS;
     const waitsMs = input.times?.waitsMs ?? PREPARE_WAITS_MS;
+    const done = await ctx.use(doneStepsOf(files, input));
     for (const [at, step] of stepsOf(input.times).entries()) {
       const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
       logs.push(log);
+      if (done.has(step.args)) {
+        await ctx.use(tryAppend(files, log, `=== ${step.key} skipped: done before the restart\n`));
+        continue;
+      }
       const syncOpen = !repairs.sync;
       const work = { exec, files, input, step, log, attempts, waitsMs, syncOpen, faults };
       const end = await ctx.use(stepOutcome(work));
-      if (end === 'stopped') return { kind: 'stopped' };
-      if (end === 'repaired') repairs.lock = true;
-      if (end === 'sync-repaired') repairs.sync = true;
-      const failure = failureOf(step, end, log);
-      if (failure !== undefined) return failure;
+      const cut = end === 'stopped' ? STOPPED : failureOf(step, end, log);
+      if (cut !== undefined) return cut;
+      noteRepair(repairs, end);
+      if (end !== 'branch-fault') await ctx.use(done.add(step.args));
     }
     return { kind: 'done', logs, repairs };
   });

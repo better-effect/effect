@@ -5,7 +5,8 @@ This file says what the runner keeps on disk between ticks and between starts. P
 ## The home folder
 
 - The home folder is `~/.better-effect/agent-director`, or the folder that `AGENT_DIRECTOR_HOME` names. Nothing of it is in the repository.
-- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop` and `answer.json`. The folder and each file are private to the user.
+- It holds these files: `state.json`, `state.json.bak`, `director.lock`, `events.jsonl`, `stop`, `resume.json`, `recovered.json` and `answer.json`, and the folders `runs-private` and `jobs`. `jobs/` holds the files of the detached heavy jobs (`docs/runner/start-and-stop.md`, the section "Detached heavy jobs"). The folder and each file are private to the user.
+- `runs-private/<run id>/` holds the notes that a start trusts about a run: `prepare-done.json`, `requests-done.json`, `follow-pending.json` and `scratch-worktrees.jsonl` (`privateFolderOf` in `ze-factory/contracts/model/src/model.ts`). A session can write into its run folder, so a note there can be forged. The runner gives no session a place whose writable folders hold `runs-private` or lie in it (`ze-factory/domain/director/src/wiring-place.ts`). The housekeeping removes the private folder of a run together with its run folder.
 - One runner runs for each home folder. Two runners on one machine use two home folders.
 - Each line that names a home folder for the person (`--stop`, `--status`, the refusal of a second runner) names the folder that is in use.
 
@@ -48,6 +49,8 @@ What a new start resets:
 
 ## Holds
 
+- `resume.json` is written by a resume stop (`ze-factory/domain/director/src/resume-file.ts`). It holds the start id of the runner that stopped, the time of the stop, the end of each pause of the tracker by its rate limit bucket (`pausedUntil`) and the slots that waited in the heavy queue, the oldest first (`queue`). It is a file of its own because a runner refuses a field of `state.json` that it does not know. A file whose start id is not the start id of `state.json` is old and is ignored.
+- `recovered.json` holds the last time at which a runner had its claims recovered and its loop running (`ze-factory/domain/director/src/recovered-file.ts`). The loop writes it at its first tick and then every 5 minutes. A start reads it before it holds the claims.
 - `holds` is an optional list in `state.json`. A state with no `holds` field is valid and means no hold.
 - A record has a scope (`runner`, `vendor:<vendor>` or `slot:<slot>`), a cause, `since`, `attempt`, `nextProbeAt`, `probing`, `evidence` and `escalatedAt`. One record exists for each scope and cause.
 - The causes and the rules are in `docs/runner/start-and-stop.md`, the section "Caps, breakers and holds".
@@ -74,6 +77,7 @@ What a new start resets:
 - Once an hour the job removes the run folders past their retention. A run folder is a folder under `<main clone>/.git/<scratchFolder>/` that holds a `run-id` file, at most four levels below that root.
 - The job looks in `scratchFolder` and in each folder of `earlierScratchFolders` (config key, folders below `.git`; the repository lists `ai-sdlc-scratchpad`, where the runs before the move to `.worktrees/runs` have their run folders).
 - A run folder goes when it is older than `retention.runFolderDays` (14). A folder whose `ending.json` names the outcome `failed` or `blocked` goes after `retention.failedRunFolderDays` (30). The age is the newest change time of the files in the folder. A garbled `ending.json` counts as not failed.
+- With a run folder the job removes the private job folder of that run, `<home>/jobs/<run id>/`, first. When that fails, the run folder stays for the next pass.
 - The job never removes the run folder of a run that the state holds. It never removes a run folder that holds a `scratch-worktrees` folder with a `.git` entry inside. That legacy scratch worktree belongs to a person.
 - A removal is logged as the event `run-folder-removed` with the folder, the mark `failed` and the age in days. One `housekeeping` event ends each pass. Its `steps` field gives the milliseconds of each step that ran.
 - The job deletes no branch. It counts the local branches and the branches merged into the base ref, and logs the two numbers.

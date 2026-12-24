@@ -97,4 +97,76 @@ describe('lint:api/mirrors-tag', () => {
     },
     CHECK_TIMEOUT_MS,
   );
+
+  const kvRoot = (shape: string, own: string, extra: string): string =>
+    createFixtureRoot({
+      demo: {
+        files: {
+          'src/shape.ts': lines(shape),
+          'src/index.ts': lines("import type { HostShape } from './shape.ts';", own),
+          'src/extra.ts': lines("import type { HostShape } from './shape.ts';", extra),
+        },
+        exports: { '.': './src/index.ts', './extra': './src/extra.ts' },
+      },
+    });
+
+  const kvSites = (root: string) =>
+    check(root, syncTwinNaming).map(({ name, file, line, subpath, exportName }) => ({
+      name,
+      file,
+      line,
+      subpath,
+      exportName,
+    }));
+
+  const SHAPE = 'export interface HostShape { readSync(): void }';
+  const OWN = 'export type Kv = HostShape;';
+  const TAGGED_OWN = `/** @mirrors node:fs */ ${OWN}`;
+  const siteAt = (name: string, subpath: string) => ({
+    name,
+    file: 'packages/demo/src/shape.ts',
+    line: 1,
+    subpath,
+    exportName: 'Kv',
+  });
+
+  it(
+    '[MT-19] [regression] an untagged entry keeps its finding when a tagged entry shares the member (invalid)',
+    () => {
+      const root = kvRoot(SHAPE, TAGGED_OWN, OWN);
+      expect(kvSites(root)).toStrictEqual([siteAt('Kv.readSync', './extra')]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[MT-20] two untagged entries that share the member give one finding at the first entry (invalid)',
+    () => {
+      const root = kvRoot(SHAPE, OWN, OWN);
+      expect(kvSites(root)).toStrictEqual([siteAt('Kv.readSync', '.')]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[MT-21] [regression] two tagged entries that share the member stay exempt (valid)',
+    () => {
+      const root = kvRoot(SHAPE, TAGGED_OWN, TAGGED_OWN);
+      expect(kvSites(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[MT-22] [regression] an entry whose type argument makes the member wait is found behind one that passes (invalid)',
+    () => {
+      const root = kvRoot(
+        'export interface HostShape<T> { tryRead(): T }',
+        'export type Kv = HostShape<boolean>;',
+        'export type Kv = HostShape<Promise<boolean>>;',
+      );
+      expect(kvSites(root)).toStrictEqual([siteAt('Kv.tryRead', './extra')]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
 });

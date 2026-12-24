@@ -13,6 +13,7 @@ import type {
   GitError,
   GitExtras,
   GhBudgetConfig,
+  GithubConfig,
   StartPlan,
 } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
@@ -32,6 +33,7 @@ export interface ContributeDeps {
   readonly host: string;
   readonly now: () => number;
   readonly restart: number;
+  readonly wake?: (pid: number) => void;
   readonly exec: Exec;
   readonly prompter: Prompter;
   readonly files: DirectorFiles;
@@ -47,6 +49,7 @@ export interface ContributeDeps {
     trustedLogins: readonly string[],
     budget?: GhBudgetConfig,
   ) => TrackerPort;
+  readonly useLogin?: (github: GithubConfig | undefined) => void;
   readonly prices: PriceSource;
   readonly gatePrograms?: (program: string) => Op<boolean>;
   readonly slotsOf: (

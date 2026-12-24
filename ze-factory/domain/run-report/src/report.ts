@@ -2,6 +2,7 @@ import { inWindow } from './events.ts';
 import { noRunIDCount, runEndsOf, unpostedCount } from './runs.ts';
 import type { RunReport, ReportInput } from './report-types.ts';
 import { causesOf, heavyOf, ordersOf, roundsOf, skipsOf, timesOf, tokensOf } from './sections.ts';
+import { verdictsOf } from './verdicts.ts';
 
 export function buildReport(input: ReportInput): RunReport {
   const events = inWindow(input.events, input.from);
@@ -18,6 +19,7 @@ export function buildReport(input: ReportInput): RunReport {
     causes: causesOf(ends),
     times: timesOf(ends, input.folders),
     rounds: roundsOf(folders),
+    verdicts: verdictsOf(ends, input.folders),
     tokens: tokensOf(ends, input.folders),
     heavy: heavyOf(events),
     skips: skipsOf(events),

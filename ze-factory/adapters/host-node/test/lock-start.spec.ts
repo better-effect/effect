@@ -10,6 +10,7 @@ import { directorFiles } from '../src/airlocks/files.ts';
 import { processStartOf } from '../src/airlocks/process-start.ts';
 import { startOfPid } from '../src/process-start.ts';
 
+const SLOW_PS_MS = 15_000;
 const FIRST_PID = 4242;
 const SECOND_PID = 5151;
 const FIRST_START = 'Tue Dec 22 10:00:00 2026';
@@ -100,9 +101,10 @@ describe('lock with start time: unit tests generated from this BDD description: 
   });
 
   it('[ADLK-07] the real reader gives the start time of this process and nothing for a pid that does not exist (valid, invalid)', () => {
-    const own = startOfPid(process.pid);
-    expect(own).toBeDefined();
-    expect(own).toBe(startOfPid(process.pid));
+    const own = processStartOf(process.pid, SLOW_PS_MS);
+    expect(own.kind === 'ok' ? own.value : '').toMatch(/\d{2}:\d{2}:\d{2} \d{4}$/u);
+    expect(processStartOf(process.pid, SLOW_PS_MS)).toStrictEqual(own);
+    expect(processStartOf(999_999, SLOW_PS_MS)).toStrictEqual({ kind: 'ok', value: undefined });
     expect(startOfPid(999_999)).toBeUndefined();
     expect(processStartOf(process.pid).kind).toBe('ok');
   });

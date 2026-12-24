@@ -9,6 +9,7 @@ import {
   HOSTS,
   blockingFindings,
   completedViolation,
+  expectRowReported,
   isRecord,
   key,
   loadRuns,
@@ -18,22 +19,47 @@ import {
   syntheticRun,
   violationVerdict,
 } from './hosts/expectations.ts';
-import type { HostName } from './hosts/expectations.ts';
+import type { HostName, HostRow } from './hosts/expectations.ts';
 
 const idFor = (host: HostName, rule: string): string =>
   host === 'oxlint' ? `@better-effect(${rule})` : `@better-effect/${rule}`;
 
-const PROBES: readonly {
-  readonly id: string;
-  readonly file: string;
-  readonly rule: string;
-  readonly owner: HostName;
-}[] = [
-  { id: 'YP-01', file: 'floating-op.ts', rule: 'no-floating-op', owner: 'eslint' },
-  { id: 'YP-05', file: 'fail-without-return.ts', rule: 'no-fail-without-return', owner: 'oxlint' },
-  { id: 'YP-06', file: 'duration-string.ts', rule: 'no-duration-string', owner: 'oxlint' },
-  { id: 'YP-07', file: 'generic-error.ts', rule: 'no-generic-error', owner: 'oxlint' },
-  { id: 'YP-08', file: 'raw-library-call.ts', rule: 'no-raw-library-call', owner: 'eslint' },
+const ROWS: readonly HostRow[] = [
+  {
+    id: 'YP-01',
+    file: 'floating-op.ts',
+    title: 'no-floating-op is reported on floating-op.ts by its owning tool only',
+    owner: 'eslint',
+    rules: { eslint: '@better-effect/no-floating-op' },
+  },
+  {
+    id: 'YP-05',
+    file: 'fail-without-return.ts',
+    title: 'no-fail-without-return is reported on fail-without-return.ts by its owning tool only',
+    owner: 'oxlint',
+    rules: { oxlint: '@better-effect(no-fail-without-return)' },
+  },
+  {
+    id: 'YP-06',
+    file: 'duration-string.ts',
+    title: 'no-duration-string is reported on duration-string.ts by its owning tool only',
+    owner: 'oxlint',
+    rules: { oxlint: '@better-effect(no-duration-string)' },
+  },
+  {
+    id: 'YP-07',
+    file: 'generic-error.ts',
+    title: 'no-generic-error is reported on generic-error.ts by its owning tool only',
+    owner: 'oxlint',
+    rules: { oxlint: '@better-effect(no-generic-error)' },
+  },
+  {
+    id: 'YP-08',
+    file: 'raw-library-call.ts',
+    title: 'no-raw-library-call is reported on raw-library-call.ts by its owning tool only',
+    owner: 'eslint',
+    rules: { eslint: '@better-effect/no-raw-library-call' },
+  },
 ];
 
 const OFF_RULE = '@better-effect/no-generic-error';
@@ -64,21 +90,9 @@ describe('lint hosts load the recommended preset', () => {
     await loadRuns(HOSTS, FOLDERS);
   });
 
-  for (const probe of PROBES) {
-    it(`[${probe.id}] ${probe.rule} is reported on ${probe.file} by its owning tool only`, () => {
-      const verdicts = HOSTS.map((host) =>
-        violationVerdict(
-          host,
-          runFor(key(host, 'violations')),
-          probe.file,
-          idFor(host, probe.rule),
-        ),
-      );
-      expect(verdicts).toEqual(
-        HOSTS.map((host) =>
-          host === probe.owner ? completedViolation(host) : { host, problems: [], reported: false },
-        ),
-      );
+  for (const row of ROWS) {
+    it(`[${row.id}] ${row.title}`, () => {
+      expectRowReported(row);
     });
   }
 

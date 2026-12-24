@@ -26,6 +26,7 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     sendOrder: hook('sendOrder', set.sendOrder),
     sendFollowUp: hook('sendFollowUp', set.sendFollowUp),
     answerDialog: hook('answerDialog', set.answerDialog),
+    holdAll: () => hook('holdAll', set.holdAll ?? (() => done(new Set<string>())))(undefined),
     recoverAll: hook('recoverAll', set.recoverAll),
     claimForFreeSlots: hook('claimForFreeSlots', set.claimForFreeSlots),
     startBeat: hook('startBeat', set.startBeat),

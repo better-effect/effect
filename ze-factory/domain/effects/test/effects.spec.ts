@@ -337,7 +337,7 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(writes(bench)).toStrictEqual([]);
   });
 
-  it('[EFX-24] stops with ownership-lost before the effect when another run holds the claim', async () => {
+  it('[EFX-24] with no proof of the beat, stops with ownership-lost before the next effect when another run took the claim between any two effects', async () => {
     const bench = seedBench({ state: 'decide', labels: ['stage:decide'], effects: waitOwner(3) });
     let first = true;
     bench.tracker.before('addLabel', () => {

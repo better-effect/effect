@@ -10,6 +10,7 @@ import type { StopSignal } from './steps.ts';
 const SELF_KEY = 'self-update';
 const SELF_HOLD = Object.freeze({ scope: 'runner', cause: 'self-update' } as const);
 const PATHS_SHOWN = 5;
+export const SELF_UPDATE_STOP = 'drain' satisfies StopSignal['kind'];
 const WHY = 'a newer agent-director or newer process files on main';
 
 export function followsBase(plan: StartPlan): boolean {
@@ -24,7 +25,7 @@ export function selfUpdateHeld(state: DirectorState): boolean {
 
 export function selfUpdateSignal(plan: StartPlan, state: DirectorState): StopSignal | undefined {
   if (!followsBase(plan) || !selfUpdateHeld(state)) return undefined;
-  return { kind: 'drain', by: undefined, reason: 'self-update', why: WHY };
+  return { kind: SELF_UPDATE_STOP, by: undefined, reason: 'self-update', why: WHY };
 }
 
 function startHold(

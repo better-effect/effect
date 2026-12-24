@@ -390,6 +390,39 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     expect(seen).toStrictEqual({ kind: 'no-result' });
   });
 
+  it('[ADWA-43] a slot whose finish waits is not idle: no nudge and no no-result however long it waits, and the grace starts again when the wait ends (valid)', () => {
+    for (const nudges of [0, 2]) {
+      const run = runOf({ nudges });
+      const waited = lastOf(
+        run,
+        ticksOf(TICK, 30 * MINUTE, (at) => statusInput(at, 'idle', { finishWaits: true })),
+      );
+      expect(waited.decision).toStrictEqual({ kind: 'working', summary: '#12 red finishing 30m' });
+      const soon = observe(run, statusInput(30 * MINUTE + TICK, 'idle'), LIMITS, waited.memory);
+      expect(soon.decision.kind).toBe('working');
+      const later = lastOf(
+        run,
+        ticksOf(30 * MINUTE + TICK, 32 * MINUTE, (at) => statusInput(at, 'idle')).slice(0, 4),
+        waited.memory,
+      );
+      expect(later.decision.kind).toBe(nudges === 0 ? 'nudge' : 'no-result');
+    }
+  });
+
+  it('[ADWA-44] a waiting finish hides no result, no dialog and no lost session (invalid, exceptional)', () => {
+    const run = runOf({ nudges: 2 });
+    const wait = { finishWaits: true };
+    expect(
+      decisionOf(run, [statusInput(TICK, 'idle', { ...wait, result: 'this-run' })]),
+    ).toStrictEqual({ kind: 'turn-ended' });
+    expect(decisionOf(run, [statusInput(TICK, 'blocked', wait)])).toStrictEqual({
+      kind: 'blocked',
+    });
+    expect(decisionOf(run, [inputOf(TICK, { ...wait, agent: { kind: 'gone' } })])).toStrictEqual({
+      kind: 'session-lost',
+    });
+  });
+
   it('[ADWA-25] unknown for 15:01 is stuck unknown-state and for 14:59 it is working', () => {
     const run = runOf();
     const start = lastOf(run, [statusInput(0, 'unknown')]).memory;

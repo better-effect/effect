@@ -10,6 +10,7 @@ export const IN_SCOPE: Readonly<RegExp> = Object.freeze(
 );
 export const DATA_FOLDER: Readonly<RegExp> = Object.freeze(/(?:^|\/)fixtures\//);
 export const GIT_VARIABLE_PREFIX = 'GIT_';
+export const GUEST_GIT_DIR = 'CHANGED_LINT_GUEST_GIT_DIR';
 export const KERNEL_MANIFEST = 'packages/kernel/package.json';
 export const WORKTREE_HEAD = 'HEAD';
 export const PR_HEAD_REF = 'refs/changed-lint/head';
@@ -35,7 +36,9 @@ export type GitResult =
   | { readonly ok: false; readonly detail: string };
 
 export function git(root: string, args: readonly string[], environment: Environment): GitResult {
-  const result = gitSync(root, args, {
+  const gitDir = environment[GUEST_GIT_DIR];
+  const pin = gitDir === undefined ? [] : [`--git-dir=${gitDir}`, `--work-tree=${root}`];
+  const result = gitSync(root, [...pin, ...args], {
     env: Object.fromEntries(
       Object.entries(environment).filter(([name]) => !name.startsWith(GIT_VARIABLE_PREFIX)),
     ),

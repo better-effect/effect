@@ -32,6 +32,7 @@ export const EXIT = Object.freeze({
   fault: 4,
   locked: 5,
   selfUpdate: 75,
+  resume: 76,
   interrupted: 130,
 } as const);
 
@@ -82,9 +83,13 @@ export const HOME_FILES = Object.freeze({
   lock: 'director.lock',
   events: 'events.jsonl',
   stop: 'stop',
+  resume: 'resume.json',
+  recovered: 'recovered.json',
+  runsPrivate: 'runs-private',
   bodies: 'bodies',
   etags: 'gh-etags.json',
   keptWorktrees: 'kept-worktrees.txt',
+  jobs: 'jobs',
 } as const);
 export const RUN_FILES = Object.freeze({
   order: 'work-order.json',

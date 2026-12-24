@@ -3,7 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { planBaseGate } from '../src/gate-plan-base.ts';
 import type { GateStep } from '../src/index.ts';
-import { setup } from './support/gate-bench.ts';
+import { MAIN_SHA, setup } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
 
 const TOOL = `${SAMPLE_MAIN_CLONE}/packages/tools/plan-base-check/src/main.ts`;
@@ -57,7 +57,7 @@ describe('the plan-base gate: unit tests generated from this BDD description: Gi
       gate: 'plan-base',
       findings: [
         {
-          what: 'plan-base-check: 1 listed file changed on main since the plan base 67508cc3. Fix: read each file on origin/main, update its block in the plan, then set "Base:" to the new sha. Files: .changeset/lint.md (changed in #3545).',
+          what: `plan-base-check: 1 listed file changed on main since the plan base 67508cc3. Fix: read each file on origin/main, update its block in the plan, then set "Base:" to the new sha. Files: .changeset/lint.md (changed in #3545). The sha of origin/main is ${MAIN_SHA}.`,
           logs: [LOG],
           exit: undefined,
         },
@@ -75,7 +75,7 @@ describe('the plan-base gate: unit tests generated from this BDD description: Gi
       ],
     });
     expect(whatOf(none.step)).toBe(
-      'plan-base-check: the plan has no "Base:" line. Fix: add a line "Base: <sha>" with the output of: git rev-parse origin/main',
+      `plan-base-check: the plan has no "Base:" line. Fix: add a line "Base: <sha>" with the output of: git rev-parse origin/main The sha of origin/main is ${MAIN_SHA}.`,
     );
     const unknown = await check({
       rules: [
@@ -153,5 +153,13 @@ describe('the plan-base gate: unit tests generated from this BDD description: Gi
       logFile: LOG,
     });
     expect(made.exec.calls).toHaveLength(1);
+  });
+  it('[GPB-10] a sha of origin/main that git cannot read leaves the sentence out and keeps the finding (exceptional)', async () => {
+    const { step } = await check({
+      rules: [rule(1, 'plan-base-check: 1 listed file changed on main since the plan base 1.')],
+      git: { remote: {} },
+    });
+    expect(whatOf(step)).toContain('1 listed file changed');
+    expect(whatOf(step)).not.toContain('The sha of origin/main');
   });
 });

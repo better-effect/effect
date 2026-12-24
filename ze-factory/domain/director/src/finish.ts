@@ -1,9 +1,10 @@
-import { orderDigest } from './proposal.ts';
+import { orderChanged } from './order-seal.ts';
 import { endingOf } from './finish-common.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CAP_DRAIN_CAUSE } from '@better-effect/zf-model';
+import { CAP_DRAIN_CAUSE, timedBy } from '@better-effect/zf-model';
 import type { StateError, WorkOrder } from '@better-effect/zf-model';
+import { withEarlyEnd } from './finish-end-session.ts';
 import { act } from './finish-act.ts';
 import { close } from './finish-close.ts';
 import { closeRound, heldOf } from './finish-common.ts';
@@ -32,12 +33,8 @@ function capCutOf(d: FinishDeps, ending: Ending): Ending {
     : ending;
 }
 
-function orderChanged(r: FinishRequest, held: Held, stored: WorkOrder | undefined): boolean {
-  return (
-    r.from === 'result' &&
-    held.run.orderDigest !== undefined &&
-    (!stored || orderDigest(stored) !== held.run.orderDigest)
-  );
+function resultOfChanged(r: FinishRequest, held: Held, stored: WorkOrder | undefined): boolean {
+  return r.from === 'result' && orderChanged(held.run, stored);
 }
 
 function closeChanged(d: FinishDeps, r: FinishRequest): Op<FinishResult, StateError> {
@@ -64,10 +61,12 @@ function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError
     if (held === undefined) return { kind: 'no-run' };
     await ctx.use(patchSlot(d.state, first.slot, (record) => ({ ...record, phase: 'finishing' })));
     const stored = await ctx.use(orderOf(d, held.run.runDir));
+    if (resultOfChanged(first, held, stored)) return ctx.use(closeChanged(d, first));
     const r = await ctx.use(madeRequest(d, first, held, stored !== undefined));
-    if (orderChanged(r, held, stored)) return ctx.use(closeChanged(d, r));
     const order = stored ?? assigned(d, held, r);
-    const intake = await ctx.use(intakeOf(d, r, held, order));
+    const intake = await ctx.use(
+      timedBy(d.meterOf?.(r.slot), 'finish:intake', intakeOf(d, r, held, order)),
+    );
     if (intake.kind === 'out') return intake.value;
     if (intake.kind === 'ending')
       return ctx.use(close({ d, r, slot: r.slot, ending: capCutOf(d, intake.ending) }));
@@ -90,7 +89,7 @@ export function finishRun(d: FinishDeps, r: FinishRequest): Op<FinishResult, Sta
     if (heldOf(d, r.slot) === undefined) return { kind: 'no-run' };
     d.running.add(r.slot);
     try {
-      return await ctx.use(inner(d, r));
+      return await ctx.use(withEarlyEnd(d, r.slot, (deps) => inner(deps, r)));
     } finally {
       d.running.delete(r.slot);
     }

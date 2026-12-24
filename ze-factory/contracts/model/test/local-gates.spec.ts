@@ -16,6 +16,9 @@ describe('the names of the local gates: unit tests generated from this BDD descr
     expect(localGatesProblem('green', ['clean-tree', 'has-commits', 'red-scope'])).toBe(
       'green has no gate red-scope',
     );
+    expect(localGatesProblem('red', ['clean-tree', 'has-commits', 'lint-types'])).toBe(
+      'red has no gate lint-types',
+    );
   });
 
   it('[LGM-03] a list with no clean-tree or no has-commits, and an empty list, are problems (exceptional)', () => {

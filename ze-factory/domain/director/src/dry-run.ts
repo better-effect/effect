@@ -2,8 +2,19 @@ import { chooseWhole } from '@better-effect/tools-pick';
 import type { Pick, Worker } from '@better-effect/tools-pick';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { PICK_LIMIT, holdOf, orderLines, statesOf, wipOf } from '@better-effect/zf-claims';
-import type { BoardRead } from '@better-effect/zf-claims';
+import {
+  PICK_LIMIT,
+  flowPage,
+  flowStateOf,
+  flowWalk,
+  holdOf,
+  latestFirst,
+  orderLines,
+  startsPr,
+  statesOf,
+  wipOf,
+} from '@better-effect/zf-claims';
+import type { BoardRead, FlowState } from '@better-effect/zf-claims';
 import { failLine } from '@better-effect/zf-model';
 import type { StateError, Knowledge, StartPlan } from '@better-effect/zf-model';
 import { knowledgeOfPlan } from '@better-effect/zf-process-rules';
@@ -22,6 +33,7 @@ function workerOfPlan(slot: SlotPlan, plan: StartPlan): Worker {
     vendor: slot.vendor,
     states: allowed === undefined ? own : own.filter((state) => allowed.includes(state)),
     sameVendorAllowed: plan.vendorPolicy.unknownAuthorsAllowed === true,
+    sameVendorReviewer: plan.vendorPolicy.sameVendorReviewers.includes(slot.vendor),
     vendorRules: plan.vendorPolicy.vendors ?? [],
   };
 }
@@ -43,30 +55,29 @@ function pickFor(
   knowledge: Knowledge,
   read: BoardRead,
   slot: SlotPlan,
-  reserved: Set<number>,
+  taken: { readonly reserved: Set<number>; readonly flow: FlowState },
 ): Op<readonly string[]> {
   return op('dry-run-pick')(async (ctx) => {
+    const { reserved, flow } = taken;
+    const worker = workerOfPlan(slot, plan);
+    const page = flowPage(read.board, worker, flow, PICK_LIMIT + reserved.size);
     const picks = await ctx.use(
-      chooseWhole(
-        read.board,
-        workerOfPlan(slot, plan),
-        read.details,
-        PICK_LIMIT,
-        undefined,
-        undefined,
-        {
-          plan: knowledge.limits.wipPlan,
-          code: knowledge.limits.wipCode,
-        },
-      ),
+      chooseWhole(page.board, worker, read.details, page.limit, undefined, undefined, {
+        plan: knowledge.limits.wipPlan,
+        code: knowledge.limits.wipCode,
+      }),
     );
     const wip = wipOf(knowledge.limitsText);
-    const lines = orderLines(picks, plan.flags.first).filter(
+    const lines = orderLines(latestFirst(picks, flow), plan.flags.first).filter(
       (line) => wanted(plan, line) && !reserved.has(line.number),
     );
-    const free = lines.find((line) => holdOf(line, read.board, wip).kind === 'free');
+    const free = lines.find(
+      (line) =>
+        flowWalk(line, flow).kind === 'free' && holdOf(line, read.board, wip).kind === 'free',
+    );
     if (free === undefined) return [`dry run: ${slot.slot} has nothing to take`];
     reserved.add(free.number);
+    if (startsPr(free)) flow.started.add(free.number);
     return lineOf(slot, free);
   });
 }
@@ -90,11 +101,12 @@ export function runDryRun(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, Stat
     const source = deps.board(plan.repository, plan.config.trustedLogins);
     const board = await task.use(settle(source.board(deps.clock.now())));
     if (board.kind !== 'ok') return failed('dry run: the board cannot be read');
-    const reserved = new Set<number>();
+    const flow = flowStateOf(board.value.board, plan.config.flow);
+    const taken = { reserved: new Set<number>(), flow };
     const lines: string[] = [DRY_RUN_HEAD];
     const limit = plan.flags.maxItems ?? Number.POSITIVE_INFINITY;
     for (const slot of slotsOfPlan(plan).slice(0, limit)) {
-      lines.push(...(await task.use(pickFor(plan, known.value, board.value, slot, reserved))));
+      lines.push(...(await task.use(pickFor(plan, known.value, board.value, slot, taken))));
     }
     return { exit: 0, reason: 'drain', lines };
   });

@@ -145,16 +145,21 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     expect(world.tracker.refs()).toStrictEqual([]);
   });
 
-  it('[ADE-11] the second signal stops now: the pane stops, the run is closed as failed and the claim is gone', async () => {
+  it('[ADE-11] the second signal stops for a resume: the claim and the run stay, and the next start takes the run back with no second claim', async () => {
     const world = e2eWorld({ issues: [issue(7)], script: () => 'silent' });
     world.start();
     expect(await world.until(() => words(world, 7).includes('CLAIM'))).toBe(true);
     world.signals.send('SIGINT');
     world.signals.send('SIGINT');
     expect(await world.until(() => ended(world))).toBe(true);
-    expect(world.end()?.reason).toBe('now');
-    expect(world.tracker.refs()).toStrictEqual([]);
+    expect(world.end()).toMatchObject({ reason: 'resume', exit: 76 });
+    expect(world.tracker.refs()).toHaveLength(1);
+    expect(words(world, 7)).not.toContain('RELEASED');
     expect(world.failure()).toBeUndefined();
+    const next = e2eWorld({ issues: [issue(7)], reuse: world });
+    next.start();
+    expect(await next.until(() => released(next, 7))).toBe(true);
+    expect(words(next, 7).filter((word) => word === 'CLAIM')).toHaveLength(1);
   });
 
   it('[ADE-12] a session whose model cannot be proven never gets the work order: the run is claimed, the slot is parked and only the exit keys of the harness go to its screen, the run fails once with start-needs-person and the claim is released (invalid)', async () => {

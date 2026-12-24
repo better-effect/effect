@@ -88,7 +88,7 @@ export const DEFAULT_CLOCK: Clock;
 // @public (undocumented)
 export const DEFAULT_DETACH_GRACE = 30000;
 
-// @public (undocumented)
+// @public
 export const DEFAULT_EXIT_TIMEOUT = 10000;
 
 // @public (undocumented)
@@ -103,7 +103,7 @@ export const DEFAULT_RANDOM: () => number;
 // @public (undocumented)
 export const DEFAULT_SIGNAL: AbortSignal;
 
-// @public (undocumented)
+// @public
 export const DEFAULT_SIGNALS: readonly MainSignal[];
 
 // @public (undocumented)
@@ -181,12 +181,12 @@ export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 // @public (undocumented)
 export const isTransient: (failure: unknown) => boolean;
 
-// @public (undocumented)
+// @public
 export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] : [options: MainOptions<A, E, R> & {
     readonly deps: R;
 }];
 
-// @public (undocumented)
+// @public
 export interface MainOptions<A, E, R> {
     // (undocumented)
     readonly deps?: R;
@@ -202,7 +202,7 @@ export interface MainOptions<A, E, R> {
     readonly signals?: readonly MainSignal[];
 }
 
-// @public (undocumented)
+// @public
 export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK';
 
 // @public (undocumented)
@@ -394,7 +394,7 @@ export interface RunContext {
 // @public (undocumented)
 export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunContext, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;
 
-// @public (undocumented)
+// @public
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
 
 // @public (undocumented)

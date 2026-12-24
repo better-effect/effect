@@ -5,7 +5,7 @@ import { readOf } from '@better-effect/zf-model';
 import type { Read } from '@better-effect/zf-model';
 import { issueText } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
-import { cutJSONList, LIST_NOTE, shortened } from './input-cut.ts';
+import { cutJSONList, LIST_NOTE, shortened, workComments } from './input-cut.ts';
 import { askedOf, input, json } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext } from './request-kinds.ts';
 import { checkStateOf } from './snapshot.ts';
@@ -62,13 +62,14 @@ export function gatherIssue(
       const gathered = asked(request, [second], comments);
       return { files: [head, ...gathered.files], failed: gathered.failed };
     }
+    const work = workComments(comments.value);
     return {
       files: [
         head,
         input(
           second,
-          `Every comment of ${label}. ${LIST_NOTE}`,
-          json(cutJSONList('comments', comments.value, shortened).value),
+          `Every comment of ${label}. ${LIST_NOTE}${work.note}`,
+          json(cutJSONList('comments', work.kept, shortened).value),
         ),
       ],
       failed: [],

@@ -18,7 +18,9 @@ export { CODE_REQUEST, TEST_REQUEST, unsafeOf } from './launch-lines.ts';
 export { editableTreeOf, editsCode } from './editable-tree.ts';
 export type { Line } from './launch-lines.ts';
 export type {
+  BegunSend,
   DialogOutcome,
+  FollowSend,
   LaunchCause,
   Ownership,
   SendInput,

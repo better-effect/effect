@@ -36,6 +36,7 @@ export class SnapshotUnreadable extends NamedError('SnapshotUnreadable')<{
   readonly message: string;
   readonly read: SnapshotRead;
   readonly failure: FailureClass;
+  readonly retryAfterMs?: number;
 }> {}
 
 export function unknownCheckWords(pull: PullSnapshot | undefined): readonly string[] {
@@ -58,6 +59,7 @@ function unreadable(read: SnapshotRead): (error: TrackerError) => SnapshotUnread
       message: `${read} cannot be read: ${error.message}`,
       read,
       failure: error.class,
+      ...(error.retryAfterMs === undefined ? {} : { retryAfterMs: error.retryAfterMs }),
     });
 }
 

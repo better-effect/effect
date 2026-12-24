@@ -80,6 +80,7 @@ export function commitRecorded(a: ActInput, held: Held, input: CommitInput): Op<
           head: after.value,
           digest: input.digestOf(after.value),
           verified: false,
+          commits: (r.proposal?.commits ?? 0) + 1,
         },
       })),
     );

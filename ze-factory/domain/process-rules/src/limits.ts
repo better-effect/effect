@@ -78,7 +78,6 @@ export const DEFAULT_PREPARE_ATTEMPTS = 3;
 export const DEFAULT_PREPARE_STEP_MS: Readonly<Record<string, number>> = Object.freeze({
   install: 20 * MINUTE_MS,
   'build-lint': 30 * MINUTE_MS,
-  'build-core': 30 * MINUTE_MS,
   'sync-website': 10 * MINUTE_MS,
   hooks: 5 * MINUTE_MS,
 });

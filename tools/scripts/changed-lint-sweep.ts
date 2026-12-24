@@ -350,7 +350,11 @@ function isFixable(calculated: unknown, rule: string): boolean {
   return fixable !== undefined && FIXABLE_VALUES.includes(fixable);
 }
 
-export function createSweeper(config: readonly Linter.Config[], root: string): Sweeper {
+export function createSweeper(
+  config: readonly Linter.Config[],
+  root: string,
+  configRoot = root,
+): Sweeper {
   const eslints = new Map<string, ESLint>();
   const eslintOf = (rule: string | undefined): Result<ESLint, SweepError> => {
     const key = rule ?? '';
@@ -360,7 +364,7 @@ export function createSweeper(config: readonly Linter.Config[], root: string): S
     if (created.kind === 'ok') eslints.set(key, created.value);
     return created;
   };
-  const oxlint = createOxlintReplay(root, (file, text) => formatText(root, file, text));
+  const oxlint = createOxlintReplay(configRoot, (file, text) => formatText(configRoot, file, text));
   return {
     hasAutofix: async (file, rule) => {
       if (isOxlintEntry(rule)) return await oxlint.hasReplay(ruleOfEntry(rule));
@@ -375,7 +379,7 @@ export function createSweeper(config: readonly Linter.Config[], root: string): S
       if (fixer.kind !== 'ok') return fixer;
       const linted = await lintedOutput(fixer.value, text, path.join(root, file));
       if (linted.kind !== 'ok') return linted;
-      return formatText(root, file, linted.value ?? text);
+      return formatText(configRoot, file, linted.value ?? text);
     },
   };
 }

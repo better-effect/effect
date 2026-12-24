@@ -4,7 +4,8 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { betterEffectNames } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { coreExportOf, coreNames, isContextCallee, opContextAt } from '../kit/core-ops.ts';
+import { floatingOwnedCall } from '../kit/core-callee.ts';
+import { coreNames } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { declaredVariablesAt, listOf } from '../kit/node-guards.ts';
@@ -28,21 +29,16 @@ export const noIgnoredOutcomeRule: YagniRule = Object.freeze(
       let names: CoreNames = new Map();
       let expectOkName: string | undefined;
 
-      const isUseCall = (call: NodeRecord): boolean => {
-        const access = opContextAt(call, names);
-        return access !== undefined && isContextCallee(call['callee'], access, 'use');
-      };
+      const ownedCall = (node: unknown): string | undefined =>
+        isRecord(node) && node['type'] === 'CallExpression'
+          ? floatingOwnedCall(context.sourceCode, node, names)
+          : undefined;
 
       const isProducer = (node: unknown): boolean => {
-        if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
-        if (coreExportOf(node['callee'], names) === 'run') return true;
-        if (!isUseCall(node) || !Array.isArray(node['arguments'])) return false;
-        const inner = listOf(node['arguments'])[0];
-        return (
-          isRecord(inner) &&
-          inner['type'] === 'CallExpression' &&
-          coreExportOf(inner['callee'], names) === 'settle'
-        );
+        const owned = ownedCall(node);
+        if (owned === 'run') return true;
+        if (owned !== 'use' || !isRecord(node) || !Array.isArray(node['arguments'])) return false;
+        return ownedCall(listOf(node['arguments'])[0]) === 'settle';
       };
 
       const awaitedProducer = (node: unknown): node is NodeRecord =>

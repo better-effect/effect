@@ -17,8 +17,14 @@ export interface QueuedOwner {
   readonly slot: string;
   readonly issue: number;
   readonly cancelled: () => boolean;
+  readonly claimedAt?: string | undefined;
   readonly background?: () => boolean;
   readonly noteWait?: (waitMs: number) => Op<void, StateError>;
+}
+
+function claimedAtOf(owner: QueuedOwner): { readonly claimedAt?: number } {
+  const at = Date.parse(owner.claimedAt ?? '');
+  return Number.isNaN(at) ? {} : { claimedAt: at };
 }
 
 export function heavyOf(input: ExecInput): boolean {
@@ -43,6 +49,7 @@ export function queuedExec(queue: HeavyQueue, owner: QueuedOwner, exec: Exec): E
       issue: owner.issue,
       label: labelOf(input),
       sequence,
+      ...claimedAtOf(owner),
       ...(input.gate === undefined ? {} : { gate: input.gate }),
       ...(input.follows === true ? { follows: true } : {}),
       ...(owner.background?.() === true ? { background: true } : {}),

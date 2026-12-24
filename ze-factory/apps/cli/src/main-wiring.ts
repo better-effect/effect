@@ -20,7 +20,7 @@ import { withOwnLogin } from '@better-effect/tools-pick';
 import { gitPort, mainCloneOf } from '@better-effect/zf-git';
 import type { GitInput } from '@better-effect/zf-git';
 import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
-import type { BoardInput, TrackerInput } from '@better-effect/zf-tracker-github';
+import type { BoardInput, GhLogin, TrackerInput } from '@better-effect/zf-tracker-github';
 import { deniedOfFactories } from './cli-harnesses.ts';
 import type { ContributeDeps, ContributeError } from './cli.ts';
 import { dailyChecksOf } from './daily-checks-of.ts';
@@ -41,6 +41,7 @@ export interface PhaseOneInput {
 
 export interface PhaseOne {
   readonly exec: Exec;
+  readonly denied: DeniedVariables;
   readonly ids: readonly HarnessID[];
   readonly plugins: readonly HarnessPlugin[];
 }
@@ -96,6 +97,7 @@ export function phaseOne(input: PhaseOneInput): SyncResult<PhaseOne, ContributeE
   }
   return ok({
     exec: input.buildExec(input.base, { denied: probed.denied }),
+    denied: probed.denied,
     ids: probed.ids,
     plugins: probed.plugins,
   });
@@ -129,8 +131,10 @@ export function boardInputOf(
   env: BoardInput['env'],
   repository: string,
   trustedLogins: readonly string[],
+  login?: Pick<GhLogin, 'named' | 'token'>,
 ): BoardInput {
-  return { repository, env, trustedLogins };
+  const base = { repository, env, trustedLogins };
+  return login?.named() === true ? { ...base, token: login.token } : base;
 }
 
 export function gitInputOf(

@@ -20,9 +20,10 @@ import {
   slotStatesOf,
 } from '@better-effect/zf-sessions';
 import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
+import { detachedOf, runExecOf } from './loop-jobs.ts';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { homeOf, withWait } from '@better-effect/zf-model';
+import { DEFAULT_CLAIM_WALK, homeOf, privateFolderOf, withWait } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { graceOf } from './wiring-grace.ts';
 import { orderConfigOf, orderTimesOf } from './wiring-order-tuning.ts';
@@ -191,6 +192,8 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
     slotStates: (slot) => lineStates.get(slot),
     noDecision: c.plan.config.decide.excludedModels,
+    ...(c.plan.config.flow === undefined ? {} : { flow: c.plan.config.flow }),
+    freshReads: c.plan.config.claimWalk?.freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
     memory: candidates,
     startFinding: {
       at: () => c.memory.startCheckFailedAt,
@@ -277,6 +280,10 @@ function waitNoted(c: WiringContext, slot: string): (waitMs: number) => Op<void,
     );
 }
 
+export function privateDirOf(c: WiringContext, runID: string): string {
+  return privateFolderOf(homeOf(c.deps.env, c.deps.host.userHome), runID);
+}
+
 export function prepareContextOf(
   c: WiringContext,
   input: {
@@ -290,16 +297,18 @@ export function prepareContextOf(
   return {
     tracker: c.tracker,
     git: c.git,
-    exec: queuedExec(
+    exec: runExecOf(
       c.heavy,
       {
         kind: 'prepare',
         slot: input.claimed.slot,
         issue: input.claimed.issue,
+        claimedAt: record?.run?.phaseAt,
         cancelled: () => false,
         noteWait: waitNoted(c, input.claimed.slot),
       },
       c.deps.exec,
+      { jobs: detachedOf(c.plan.config, c.deps), run: input.claimed },
     ),
     files: runFilesFor(c),
     layout: layoutOf(c),
@@ -312,6 +321,7 @@ export function prepareContextOf(
     hostRules: c.core.workerRules,
     base: input.base,
     markerTexts: markerPrefixesOf(c.knowledge.markerTexts),
+    markerRows: c.knowledge.markerTexts,
     rows: c.knowledge.transitions,
     slot: {
       agentId: record?.agentId ?? '',
@@ -324,9 +334,11 @@ export function prepareContextOf(
     log: c.deps.log,
     signal: input.signal,
     now: () => c.deps.clock.now(),
+    leaseUntil: () => recordOf(c, input.claimed.slot)?.run?.leaseUntil,
     ...graceOf(c),
     ...orderTimesOf(c),
     ...orderConfigOf(c),
+    privateDir: privateDirOf(c, input.claimed.runId),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
   };
@@ -352,6 +364,7 @@ export function requestContextOf(
   slot: string,
   signal: RequestContext['signal'],
 ): RequestContext {
+  const run = recordOf(c, slot)?.run;
   return {
     tracker: c.tracker,
     git: c.git,
@@ -365,9 +378,11 @@ export function requestContextOf(
     builtFiles: c.plan.config.builtFiles,
     questionQueue: c.plan.config.questionQueue,
     markerTexts: markerPrefixesOf(c.knowledge.markerTexts),
+    markerRows: c.knowledge.markerTexts,
     rows: c.knowledge.transitions,
     signal,
     now: () => c.deps.clock.now(),
+    ...(run === null || run === undefined ? {} : { privateDir: privateDirOf(c, run.runId) }),
     record: patchOf(c, slot),
     ...orderTimesOf(c),
     ...orderConfigOf(c),

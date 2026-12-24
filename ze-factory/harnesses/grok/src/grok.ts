@@ -15,6 +15,7 @@ import {
 import { grokTarget, grokTelemetry } from './otel/index.ts';
 import { GROK_BINARY } from './binary.ts';
 import { grokBare } from './bare.ts';
+import { grokDenyWords } from './deny-rules.ts';
 import { GROK_INPUT_BOX } from './input-box.ts';
 
 export const GROK_DOCS = 'https://grok.com/product/build';
@@ -85,6 +86,7 @@ export const grokHarness: HarnessFactory = (host) =>
       ...(place.textReply === true
         ? ['--tools', 'Read,Glob,Grep,Write,Edit', '--permission-mode', 'acceptEdits']
         : ['--always-approve']),
+      ...grokDenyWords(place),
       ...rootWordsOf(place, '--cwd'),
     ],
     startEnv: noEnv,

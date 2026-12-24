@@ -35,7 +35,7 @@ Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code 
 
 ## 5. Stop the team
 
-- On one machine: `ctrl+c` once in the terminal of the runner drains: no new pick, each run ends by itself, then the runner posts its end line. `ctrl+c` twice stops each run now and releases its claim with the reason `stopped`. `pnpm contribute --stop` and `pnpm contribute --stop now` do the same from another terminal.
+- On one machine: `ctrl+c` once in the terminal of the runner drains: no new pick, each run ends by itself, then the runner posts its end line. `ctrl+c` twice ends the runner within 10 seconds and leaves the runs in their sessions with their claims: the next start takes them back, so start again within 15 minutes. From another terminal, `pnpm contribute --stop` drains, `pnpm contribute --stop resume` starts the runner again and keeps the runs, and `pnpm contribute --stop now` stops each run now and releases its claim with the reason `stopped`.
 - On every machine: write the line `STOP CONTRIBUTE` in the body of the sweep log. Each runner drains and holds while the line is there. `STOP CONTRIBUTE <prefix>` stops one machine.
 - The runner drains by itself when a cap is reached, when 6 runs fail within 30 minutes, or when GitHub refuses its login or its permission. The end line names the reason. A drain after a cap waits at most 60 minutes for the runs that still work, then stops them now. 3 failed runs in a row stop one slot and call for a person.
 - A stop by a person holds: the next start prints the hold, and your `go` lifts it.

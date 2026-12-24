@@ -547,4 +547,13 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
     );
     expect(withMono.mono).toBe(4242);
   });
+
+  it('[ADSL-27] readWatchFacts carries the wait of the finish when the slot has one, and none when it has not (valid)', async () => {
+    const parts = build();
+    const without = await driven(parts.clock, readWatchFacts(parts.context, slotOf(), START));
+    expect(without.finishWaits).toBeUndefined();
+    const waits = slotOf({ finishWaits: true });
+    const withWait = await driven(parts.clock, readWatchFacts(parts.context, waits, START));
+    expect(withWait.finishWaits).toBe(true);
+  });
 });

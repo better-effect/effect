@@ -34,6 +34,7 @@ export interface WatchInput {
   readonly head: string | undefined;
   readonly runFolderChangedAt: number | undefined;
   readonly mono?: number;
+  readonly finishWaits?: boolean;
 }
 export interface RunView {
   readonly runId: string;
@@ -164,6 +165,13 @@ function stuck(cause: StuckReason, memory: WatchMemory): Observed {
 function idleObserved(run: RunView, input: WatchInput, memory: WatchMemory): Observed | undefined {
   if (wrote(input)) {
     return { decision: { kind: 'turn-ended' }, memory };
+  }
+  if (input.finishWaits === true) {
+    const summary = summaryOf(run, 'finishing', input.now);
+    return {
+      decision: { kind: 'working', summary },
+      memory: { ...memory, statusSince: input.now },
+    };
   }
   const waited = input.now - Math.max(memory.statusSince, run.promptSentAt) >= IDLE_GRACE_MS;
   const gap = memory.nudgedAt === undefined || input.now - memory.nudgedAt >= IDLE_GRACE_MS;

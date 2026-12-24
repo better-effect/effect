@@ -10,7 +10,7 @@ import {
   rangeOf,
 } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { accessOfParam } from './core-ops.ts';
+import { accessOfParam, hasUseStrictDirective } from './core-ops.ts';
 import type { Edit } from './edits.ts';
 import { isImportedCallee, scopeOf } from './imports.ts';
 import { childOf, listOf } from './node-guards.ts';
@@ -176,14 +176,8 @@ const hasRestProperty = (param: unknown): boolean =>
 
 const isThisParameter = (param: unknown): boolean => isRecord(param) && param['name'] === 'this';
 
-const isStrictWithoutParameters = (fn: NodeRecord): boolean => {
-  const body = childOf(fn, 'body');
-  return (
-    firstParamOf(fn) === undefined &&
-    body !== undefined &&
-    nodesOf(body['body']).some((statement) => statement['directive'] === 'use strict')
-  );
-};
+const isStrictWithoutParameters = (fn: NodeRecord): boolean =>
+  firstParamOf(fn) === undefined && hasUseStrictDirective(fn);
 
 function isUnassignedParameter(variable: Variable | undefined, fn: NodeRecord): boolean {
   const definition = definitionOf(variable);

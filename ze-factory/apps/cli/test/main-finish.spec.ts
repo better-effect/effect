@@ -42,6 +42,12 @@ describe('main finish: unit tests generated from this BDD description: Given a d
     }
   });
 
+  it('[RSM-23] exit 76 moves nothing, skips the report and says why (valid)', async () => {
+    const found = rig(EXIT.resume);
+    expect(await found.run()).toStrictEqual({ kind: 'ok', value: [] });
+    expect(found.calls).toStrictEqual(['skipped resume']);
+  });
+
   it('[AD-MFN-03] a report that would never end is not started on a self update (exceptional)', async () => {
     const calls: string[] = [];
     const result = await run(

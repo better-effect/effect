@@ -18,6 +18,7 @@ export const LOCAL_GATE_NAMES: Readonly<Record<LocalGateStage, readonly string[]
     'preflight',
     'red-proof',
     'red-lint-types',
+    'red-repository',
   ]),
   green: Object.freeze([
     'clean-tree',
@@ -27,6 +28,8 @@ export const LOCAL_GATE_NAMES: Readonly<Record<LocalGateStage, readonly string[]
     'frozen-paths',
     'clean-room',
     'vocabulary',
+    'lint-types',
+    'api-report',
     'preflight',
   ]),
 });

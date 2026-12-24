@@ -38,15 +38,9 @@ function remoteLines(facts: ResumeFacts): readonly string[] {
       `- The remote branch \`${remote}\` does not exist. No commit of this worktree is pushed.`,
     ];
   }
-  const lines = [
+  return [
     `- Commits of this worktree that the remote branch \`${remote}\` does not hold: ${String(facts.own)}.`,
   ];
-  if (facts.behind > 0 && facts.own > 0) {
-    lines.push(
-      `- The remote branch \`${remote}\` holds ${String(facts.behind)} commits that this worktree does not hold, so the two have diverged. The agent-director did not merge them. Merge \`${remote}\` into this worktree yourself, and never rebase or reset it.`,
-    );
-  }
-  return lines;
 }
 
 export function resumeText(facts: ResumeFacts): string {

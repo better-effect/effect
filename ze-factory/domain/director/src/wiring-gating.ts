@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { memoryPassStore } from '@better-effect/zf-gates';
 import { attempt } from '@better-effect/zf-model';
 import type { GateRuntime } from './finish-types.ts';
+import { detachedOf } from './loop-jobs.ts';
 import type { WiringContext } from './loop-context.ts';
 
 const TOOLCHAIN: readonly string[] = Object.freeze(['node', 'pnpm']);
@@ -66,9 +67,11 @@ export function runnerOf(c: WiringContext): () => Op<string | undefined> {
 }
 
 export function gatingOf(c: WiringContext): GateRuntime {
+  const jobs = detachedOf(c.plan.config, c.deps);
   return {
     queue: c.heavy,
     passes: memoryPassStore(),
     runner: runnerOf(c),
+    ...(jobs === undefined ? {} : { jobs }),
   };
 }

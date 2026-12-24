@@ -1,12 +1,12 @@
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
 
-export type LaneGroup = 'long' | 'short';
+export type LaneGroup = 'long' | 'short' | 'check';
 
 export interface LaneHolder {
   readonly pid: number;
   readonly home: string;
-  readonly kind: 'gate' | 'prepare';
+  readonly kind: 'gate' | 'prepare' | 'check';
   readonly slot: string;
   readonly issue: number;
   readonly label: string;

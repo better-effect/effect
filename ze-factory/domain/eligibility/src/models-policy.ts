@@ -2,7 +2,12 @@ import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { CheckFailed } from '@better-effect/zf-model';
 import type { VendorPolicy } from '@better-effect/zf-model';
-import { MODEL_FAMILIES, idOfModel, sameModelOrFamily } from '@better-effect/tools-pick';
+import {
+  MODEL_FAMILIES,
+  idOfModel,
+  sameModelOrFamily,
+  sameVendorReviewersOf,
+} from '@better-effect/tools-pick';
 
 export interface VendorPrefix {
   readonly prefix: string;
@@ -46,7 +51,6 @@ const NAME = '([A-Za-z][A-Za-z.]*[A-Za-z])';
 const VENDOR_PAIR = `\`([a-z0-9-]+)\` is ${NAME}`;
 const UNUSED = `The team uses no ${NAME}`;
 const LISTED_ID = `\`([a-z][a-z0-9-]*-[a-z0-9.-]+|${MODEL_FAMILIES.join('|')})\``;
-const SAME_VENDOR = `Same-vendor reviewer: ${NAME}`;
 const PLAN_REVIEW = `A plan that an? ${NAME} model wrote goes to an? ${NAME} plan reviewer`;
 const REVIEW_MODEL: Readonly<RegExp> = Object.freeze(/^- The review model[^`\n]*`([^`]+)`/mu);
 const REPOSITORY_LINE: Readonly<RegExp> = Object.freeze(/^- `R`: `([^`]+)`/mu);
@@ -111,7 +115,7 @@ export function policyOf(text: string): OpResult<ModelsPolicy, CheckFailed> {
     reviewModel,
     unusedVendors: unique(present(groupsOf(text, UNUSED, 1))),
     listedIDs: unique(present(groupsOf(text, LISTED_ID, 1))),
-    sameVendorReviewers: unique(present(groupsOf(text, SAME_VENDOR, 1))),
+    sameVendorReviewers: sameVendorReviewersOf(text),
     planReviews: plansOf(text, vendors),
   });
 }
@@ -152,10 +156,6 @@ export function mayChoose(
   if (unused !== undefined) return { ok: false, why: `the team uses no ${unused}` };
   const vendor = vendorByPrefix(policy, bare);
   if (vendor === undefined) return { ok: false, why: `unknown vendor: \`${model}\`` };
-  const reviewVendor = vendorByPrefix(policy, policy.reviewModel);
-  if (vendor === reviewVendor && bare !== policy.reviewModel) {
-    return { ok: false, why: `only the review model \`${policy.reviewModel}\` runs as GPT` };
-  }
   return { ok: true, vendor };
 }
 

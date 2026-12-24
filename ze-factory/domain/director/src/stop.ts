@@ -53,7 +53,10 @@ export {
   teamStopLine,
 } from './stop-policy.ts';
 
-export function requestStop(files: StopFilePort, word: 'drain' | 'now'): Op<void, StateError> {
+export function requestStop(
+  files: StopFilePort,
+  word: 'drain' | 'resume' | 'now',
+): Op<void, StateError> {
   return files.write(`${word} flag\n`);
 }
 

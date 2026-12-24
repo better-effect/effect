@@ -22,7 +22,7 @@
 - Make no commit and run no version control command. Edit only the RED scope: the test files, the stubs, the generated files, the changeset and the RED changes of the plan. Send `change` with `base` and a `message` in the message form for tests. The director stages every changed file of the worktree and commits it.
 - When the commit hook of the director refuses the change: its follow-up names each finding. Edit the files that your scope allows, and send `change` again with the new head as `base`. When the fix needs a file that the plan does not list, or the plan asks for what the hook refuses, report a plan gap with the output of the hook, as `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md` says.
 - In a later round, send a new `change`.
-- Add the effect `push` to the result. The runner pushes after its gates; the gates replace the hook.
+- Add the effect `push` to the result. When you read the failures of the new cases in a report already, the `change`, the `push` and the hand-off go in one result. The runner pushes after its gates; the gates replace the hook.
 
 </do>
 

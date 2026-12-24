@@ -27,7 +27,7 @@
 
 - <action>build:changed-lint</action>.
 - It prints one result line: `changed-lint: <n> files, <m> findings`, or `changed-lint: 0 files`. It must say 0 findings, and the exit code must be 0.
-- A rule that the catalogue turns on with `CHANGED_ON` runs only in this check. A plain run of the lint tool, or of its API on the files, reports 0 findings for such a rule. `inputs/changed-lint.txt` holds the director's run of this check on the files of a plan.
+- A rule that the catalogue turns on with `CHANGED_ON` runs only in this check. A plain run of the lint tool, or of its API on the files, reports 0 findings for such a rule. `inputs/changed-lint.txt` holds the director's run of this check on the files of a plan, or says that it did not run. Then ask with a `run-target` request: the target `changed-lint`, the project `tools`, the base `origin/main`, and a `patch` that touches each listed file. The check reads changed files only, so without a patch it prints `changed-lint: 0 files` on main.
 
 ## The clean-room check
 

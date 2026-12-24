@@ -44,7 +44,15 @@ export const NAMED_ERROR_SOURCE = '@better-effect/core';
 
 const NAMED_ERROR = 'NamedError';
 
-const OP_CONTEXT = 'OpContext';
+interface FailContext {
+  readonly source: string;
+  readonly name: string;
+}
+
+const FAIL_CONTEXTS: readonly FailContext[] = Object.freeze([
+  Object.freeze({ source: NAMED_ERROR_SOURCE, name: 'OpContext' }),
+  Object.freeze({ source: '@better-effect/wire', name: 'FactoryContext' }),
+]);
 
 const FAIL_MEMBER = 'fail';
 
@@ -147,22 +155,34 @@ async function loadProject(context: FixContext, parsed: ParsedCommandLine): Prom
   }
 }
 
-function opContextOf(checker: TypeChecker, core: SourceFile): Symbol | undefined {
-  const moduleSymbol = checker.getSymbolAtLocation(core);
+function contextOf(checker: TypeChecker, from: SourceFile, name: string): Symbol | undefined {
+  const moduleSymbol = checker.getSymbolAtLocation(from);
   if (moduleSymbol === undefined) return undefined;
-  const exported = checker
-    .getExportsOfModule(moduleSymbol)
-    .find((symbol) => symbol.name === OP_CONTEXT);
+  const exported = checker.getExportsOfModule(moduleSymbol).find((symbol) => symbol.name === name);
   if (exported === undefined || (exported.flags & SymbolFlags.Alias) === 0) return exported;
   return checker.getAliasedSymbol(exported);
 }
 
-function failMembersOf(loaded: Loaded, coreFile: string): ReadonlySet<Node> {
-  const core = loaded.program.getSourceFile(coreFile);
-  const context = core === undefined ? undefined : opContextOf(loaded.checker, core);
+function failDeclarationsIn(loaded: Loaded, moduleFile: string, name: string): ReadonlySet<Node> {
+  const from = loaded.program.getSourceFile(moduleFile);
+  const context = from === undefined ? undefined : contextOf(loaded.checker, from, name);
   if (context === undefined) return new Set<Node>();
   const member = loaded.checker.getDeclaredTypeOfSymbol(context).getProperty(FAIL_MEMBER);
-  return new Set<Node>(member?.declarations ?? []);
+  if (member === undefined) return new Set<Node>();
+  const signatures = loaded.checker.getTypeOfSymbol(member).getCallSignatures();
+  return new Set<Node>(signatures.flatMap(({ declaration }) => declaration ?? []));
+}
+
+function moduleFileOf(loaded: Loaded, file: SourceFile, source: string): string | undefined {
+  return resolveModuleName(
+    source,
+    file.fileName,
+    loaded.options,
+    loaded.host,
+    undefined,
+    undefined,
+    file.impliedNodeFormat,
+  ).resolvedModule?.resolvedFileName;
 }
 
 function failDeclarationsOf(
@@ -170,25 +190,16 @@ function failDeclarationsOf(
   file: SourceFile,
   known: Map<string, ReadonlySet<Node>>,
 ): ReadonlySet<Node> {
-  const resolved = resolveModuleName(
-    NAMED_ERROR_SOURCE,
-    file.fileName,
-    loaded.options,
-    loaded.host,
-    undefined,
-    undefined,
-    file.impliedNodeFormat,
-  ).resolvedModule;
-  if (resolved === undefined) return new Set<Node>();
-  const cached = known.get(resolved.resolvedFileName);
-  if (cached !== undefined) return cached;
-  const declarations = failMembersOf(loaded, resolved.resolvedFileName);
-  known.set(resolved.resolvedFileName, declarations);
-  return declarations;
-}
-
-function declaresFail(failDeclarations: ReadonlySet<Node>, declaration: Node): boolean {
-  return failDeclarations.has(declaration) || failDeclarations.has(declaration.parent);
+  if (moduleFileOf(loaded, file, NAMED_ERROR_SOURCE) === undefined) return new Set<Node>();
+  const found = new Set<Node>();
+  for (const { source, name } of FAIL_CONTEXTS) {
+    const moduleFile = moduleFileOf(loaded, file, source);
+    if (moduleFile === undefined) continue;
+    const declarations = known.get(moduleFile) ?? failDeclarationsIn(loaded, moduleFile, name);
+    known.set(moduleFile, declarations);
+    for (const declaration of declarations) found.add(declaration);
+  }
+  return found;
 }
 
 function siteOf(
@@ -205,7 +216,7 @@ function siteOf(
   if (name === NAMED_ERROR) return undefined;
   const declaration: Declaration | Node | undefined =
     checker.getResolvedSignature(node)?.declaration;
-  if (declaration === undefined || !declaresFail(failDeclarations, declaration)) return undefined;
+  if (declaration === undefined || !failDeclarations.has(declaration)) return undefined;
   if (checker.resolveName(name, first.expression, ANY_MEANING, false) !== undefined) {
     return undefined;
   }

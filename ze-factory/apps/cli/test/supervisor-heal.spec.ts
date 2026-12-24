@@ -112,6 +112,14 @@ describe('supervisor heal: unit tests generated from this BDD description: Given
     expect(world.head).toBe('aaa');
   });
 
+  it('[RSM-22] an end for a resume is no fast failure: the clone is not fetched and not moved (valid)', async () => {
+    const world = worldOf('old', 'new');
+    const ends = [undefined, endOf(5000, 76), endOf(5000, 76), endOf(5000, 76)];
+    await beforeAll(healerOf(world), ends);
+    expect(world.calls).toStrictEqual([]);
+    expect(world.head).toBe('old');
+  });
+
   it('[AD-HEAL-03] a dirty clone is neither fetched nor moved, and an event says why (invalid)', async () => {
     const world = worldOf('aaa', 'bbb');
     world.dirty = true;

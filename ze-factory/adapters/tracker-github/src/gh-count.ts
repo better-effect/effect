@@ -11,17 +11,24 @@ export interface GhCounter {
   readonly wrap: (inner: Exec) => Exec;
 }
 
+function added(counts: Map<string, number>, kind: string): void {
+  counts.set(kind, (counts.get(kind) ?? 0) + 1);
+}
+
 export function ghCounter(program = 'gh'): GhCounter {
   const seen = { count: 0, notModified: 0 };
   let kinds = new Map<string, number>();
+  let free = new Map<string, number>();
   return {
     calls: () => seen.count,
     tally: () => {
       const drained: GhTally = {
         kinds: Object.fromEntries(kinds),
         notModified: seen.notModified,
+        ...(free.size === 0 ? {} : { notModifiedKinds: Object.fromEntries(free) }),
       };
       kinds = new Map();
+      free = new Map();
       seen.notModified = 0;
       return drained;
     },
@@ -29,10 +36,13 @@ export function ghCounter(program = 'gh'): GhCounter {
       if (input.command !== program) return inner(input);
       seen.count += 1;
       const kind = ghKindOf(input.args);
-      kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+      added(kinds, kind);
       return op<{ errors: ExecError }>('gh-counted')(async (ctx) => {
         const output = await ctx.use(inner(input));
-        if (NOT_MODIFIED.test(output.stdout)) seen.notModified += 1;
+        if (NOT_MODIFIED.test(output.stdout)) {
+          seen.notModified += 1;
+          added(free, kind);
+        }
         return output;
       });
     },

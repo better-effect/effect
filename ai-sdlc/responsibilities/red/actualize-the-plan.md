@@ -8,10 +8,10 @@
 
 <do>
 
-- When the plan has no Base line, use <action>vcs:main-sha-at</action> with the time of its plan-ready marker.
-- Run <action>vcs:changed-since</action> with the Base sha of the approved plan and each file of the plan.
-- No path printed: go on.
-- For each path that it prints, read the file on origin/main. Compare it with the block of the file in the plan.
+- Read `inputs/plan-changes.md` of the run folder. The runner compared the files of the plan with `origin/main` from the `Base:` line of the plan before your order. The file names the new sha.
+- When the file says that no file changed: go on.
+- For each path that it lists, read the file in your worktree, or in a scratch worktree at `origin/main` when the branch does not hold the change. Compare it with the block of the file in the plan.
+- When the file says that it did not compare, do the same for each file of the plan.
 - When each block still holds, add the effect `comment` with no marker: "Plan actualized: Base <new sha>", then one line per changed path with what changed.
 - When a block no longer holds, because a criterion, the file list or a public type must change: report a plan gap.
 
@@ -29,12 +29,6 @@
 - After a plan gap: `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md`.
 
 </then>
-
-<setup>
-
-- `ai-sdlc/setup/vcs.md`
-
-</setup>
 
 <knowledge>
 

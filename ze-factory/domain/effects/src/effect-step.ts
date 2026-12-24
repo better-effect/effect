@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isoOf, withBudget } from '@better-effect/zf-model';
+import { attempt, isoOf, timedBy, withBudget } from '@better-effect/zf-model';
 import type { ResultEffect, StateError, FailureClass, RunRecord } from '@better-effect/zf-model';
 import { checkEarly, checkEffect } from './effect-check.ts';
 import type { CheckEnv, PlannedVerdict, Refusal } from './effect-check.ts';
@@ -10,6 +10,7 @@ import { gather } from './effect-gather.ts';
 import type { ThreadRead } from './effect-thread.ts';
 import { extrasOf } from './effect-extras.ts';
 import type { Gathered } from './effect-gather.ts';
+import type { Landed } from './effect-known.ts';
 import { isUnreadable, unreadableEnd } from './effect-unreadable.ts';
 import type { Unreadable } from './effect-unreadable.ts';
 import { entryFor, patchSlot } from '@better-effect/zf-state';
@@ -21,7 +22,7 @@ import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { prepare } from './effect-prepare.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
-import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
+import type { Backed, EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
 import { pushProblem } from './effect-push-plan.ts';
@@ -42,11 +43,6 @@ export function isGuarded(effect: ResultEffect): boolean {
 }
 
 export type Stop = { readonly end: EffectEnd } | undefined;
-
-export function currentRun(d: EffectDeps, i: EffectInput): RunRecord {
-  const slot = d.state.get().slots.find((item) => item.slot === i.slot);
-  return slot?.run ?? i.run;
-}
 
 function record(
   d: EffectDeps,
@@ -95,7 +91,11 @@ export function refusalEnd(index: number, r: Refusal): EffectEnd {
 export function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | Unreadable> {
   return op('effect-gathered')(async (ctx) => {
     const got = await ctx.use(
-      attempt(withBudget(() => gather(d, i), { budgets: d.budgets, wait: d.wait })),
+      timedBy(
+        d.meter,
+        'effects:gather',
+        attempt(withBudget(() => gather(d, i), { budgets: d.budgets, wait: d.wait })),
+      ),
     );
     return got.kind === 'ok' ? got.value : { unreadable: got.error.class };
   });
@@ -124,6 +124,11 @@ export function invalidEnd(
   });
 }
 
+export interface FirstRun {
+  guarded: boolean;
+  landed?: Landed | undefined;
+}
+
 export interface Step {
   readonly d: EffectDeps;
   readonly i: EffectInput;
@@ -133,6 +138,7 @@ export interface Step {
   readonly run: RunRecord;
   readonly threads?: ThreadRead | undefined;
   readonly known?: Gathered | undefined;
+  readonly backed?: Backed | undefined;
 }
 
 export interface Prechecked {
@@ -276,6 +282,7 @@ function writeStep(
   body: string,
   refs: LedgerRefs,
   bodySig: string | undefined,
+  first: FirstRun,
 ): Op<EffectEnd | undefined, StateError> {
   return op<{ errors: StateError }>('effect-write-step')(async (ctx) => {
     const { d, i, index, effect } = s;
@@ -293,9 +300,19 @@ function writeStep(
         ...(bodySig === undefined ? {} : { bodySig }),
       }),
     );
-    const done = await ctx.use(writeRetrying(job, `${effect.kind}-${String(index)}`));
+    const done = await ctx.use(
+      timedBy(
+        d.meter,
+        `effects:${String(index)}:${effect.kind}`,
+        writeRetrying(job, `${effect.kind}-${String(index)}`),
+      ),
+    );
     if (done.kind === 'lost') {
       return { kind: 'ownership-lost', index, holderState: done.holderState };
+    }
+    if (done.kind === 'unowned') {
+      const cause = done.cause;
+      return { kind: 'failed-no-write', index, cause, retry: undefined, stop: undefined };
     }
     if (done.kind === 'defect') return failedEnd(index, done.cause);
     if (done.kind === 'content-refused') return ctx.use(contentBlocked(s, done.why));
@@ -305,7 +322,7 @@ function writeStep(
         index,
         phase: 'done',
         kind: effect.kind,
-        at,
+        at: isoOf(d.clock.now()),
         receipt: done.receipt,
       }),
     );
@@ -313,6 +330,7 @@ function writeStep(
     await ctx.use(d.attempts.clear(i.order.issue.number, `${effect.kind}-${String(index)}`));
     await ctx.use(followOn(job, done.receipt));
     if (effect.kind === 'push') await ctx.use(d.beatNow());
+    first.landed = { body, receipt: done.receipt, author: d.login, at: d.clock.now() };
     return undefined;
   });
 }
@@ -335,6 +353,7 @@ function jobOf(
     prHead: g.snapshot.pull?.headSha,
     claimAt: claimAtOf(g, s.run),
     signed,
+    backed: s.backed,
   };
 }
 
@@ -370,7 +389,7 @@ function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', 
   });
 }
 
-function guardStep(s: Step, g: Gathered, first: { guarded: boolean }): EffectEnd | undefined {
+function guardStep(s: Step, g: Gathered, first: FirstRun): EffectEnd | undefined {
   if (!isGuarded(s.effect) || first.guarded) return undefined;
   first.guarded = true;
   const cause = guardOf(s.d, s.i, s.run, g, s.ledger);
@@ -403,7 +422,7 @@ function bodySigsIn(ledger: readonly LedgerEntry[], index: number): readonly str
   );
 }
 
-export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateError> {
+export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
   return op<{ errors: StateError }>('effect-one')(async (ctx) => {
     const refs = refsOf(s.ledger);
     const mine = entryFor(s.ledger, s.index);
@@ -434,7 +453,7 @@ export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateE
     }
     const ended =
       (await ctx.use(checkStep(t, g, body, mine.intent))) ??
-      (await ctx.use(writeStep(t, g, body, refs, prepared.bodySig)));
+      (await ctx.use(writeStep(t, g, body, refs, prepared.bodySig, first)));
     return ended === undefined ? undefined : { end: ended };
   });
 }

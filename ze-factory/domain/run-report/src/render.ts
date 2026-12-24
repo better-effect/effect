@@ -10,6 +10,7 @@ import type {
   TokenRow,
   TokenSection,
 } from './report-types.ts';
+import type { VerdictRow } from './verdicts.ts';
 import { minutesText, secondsText, tableOf, tokensText } from './table.ts';
 
 const OUTCOMES: readonly string[] = Object.freeze([...OUTCOME_COLUMNS, 'other']);
@@ -83,6 +84,36 @@ export function tokenLines(tokens: TokenSection): readonly string[] {
   ];
 }
 
+function verdictsTable(rows: readonly VerdictRow[]): readonly string[] {
+  if (rows.length === 0) return [NONE];
+  return tableOf(
+    [
+      'state',
+      'model',
+      'runs',
+      'approved',
+      'changes',
+      'closed',
+      'no verdict',
+      'sent back',
+      'refused rounds',
+      'median tokens',
+    ],
+    rows.map((row) => [
+      row.state,
+      row.model,
+      String(row.runs),
+      String(row.approved),
+      String(row.changes),
+      String(row.closed),
+      String(row.none),
+      String(row.sentBack),
+      String(row.refused),
+      row.tokens === undefined ? '-' : tokensText(row.tokens),
+    ]),
+  );
+}
+
 function heavyTable(rows: readonly HeavyRow[]): readonly string[] {
   if (rows.length === 0) return [NONE];
   return tableOf(
@@ -127,6 +158,9 @@ export function renderReport(report: RunReport): readonly string[] {
     '',
     'Extra rounds by cause',
     ...roundsLines(report),
+    '',
+    'Verdicts by review state and model',
+    ...verdictsTable(report.verdicts),
     '',
     'Tokens',
     ...tokenLines(report.tokens),

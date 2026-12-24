@@ -1,7 +1,15 @@
 import { op, run, scope, settle } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { leaseEndOf } from './beat-lease.ts';
-import { abortLoop, applied, newMemory, waitOf } from './beat-memory.ts';
+import {
+  abortLoop,
+  applied,
+  markLost,
+  newMemory,
+  proofOf,
+  standingOf,
+  waitOf,
+} from './beat-memory.ts';
 import type { Step } from './beat-memory.ts';
 import { markersOf, refAfterLoss, refIsIn, tried } from './claim-io.ts';
 import type { TrackerError, RetryBudget, RunRecord, WorkState } from '@better-effect/zf-model';
@@ -14,7 +22,7 @@ import {
   leaseUntilOf,
   withStep,
 } from '@better-effect/zf-model';
-import { heldOf } from '@better-effect/zf-ports';
+import { heldAtOf, heldOf } from '@better-effect/zf-ports';
 import type { ClaimRefsPort, GitPort, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { StateCell } from '@better-effect/zf-state';
@@ -33,6 +41,7 @@ const SINGLE_TRY: RetryBudget = Object.freeze({
   'invalid-transition': 1,
   unrecognized: 1,
 });
+const NOBODY = (): void => undefined;
 const ONE = Object.freeze({ retry: SINGLE_TRY, waitOf: () => 0 });
 
 export type OwnershipRead =
@@ -125,8 +134,14 @@ export function readOwnership(
   });
 }
 
-function lostStep(input: BeatInput, holder: ClaimMarker | undefined, why: string): Op<Step> {
+function lostStep(
+  input: BeatInput,
+  holder: ClaimMarker | undefined,
+  why: string,
+  onLost: () => void,
+): Op<Step> {
   return op('beat-lost')(async (ctx) => {
+    onLost();
     await ctx.use(settle(input.core.keys(input.slot, ['esc'])));
     if (refAfterLoss(input.state, holder) === 'delete-own') {
       await ctx.use(tried(ONE, () => input.tracker.deleteRef(input.ref)));
@@ -184,6 +199,7 @@ function stepped(record: RunRecord, step: string, now: number): RunRecord {
 function verifiedStep(
   input: BeatInput,
   own: OwnershipRead & { readonly kind: 'verified' },
+  onLost: () => void,
 ): Op<Step> {
   return op('beat-verified')(async (ctx) => {
     if (own.claim.id !== input.claimCommentId) {
@@ -193,7 +209,9 @@ function verifiedStep(
     if (!own.refPresent) {
       const made = await ctx.use(recreateRef(input));
       if (made === 'lost')
-        return ctx.use(lostStep(input, undefined, 'the claim ref is held by another claim'));
+        return ctx.use(
+          lostStep(input, undefined, 'the claim ref is held by another claim', onLost),
+        );
     }
     const now = input.clock.now();
     const leaseUntil = leaseUntilOf(now, input.leaseMs);
@@ -227,6 +245,12 @@ function verifiedStep(
     if (stored.kind !== 'ok') {
       input.log.event({ slot: input.slot, runId: input.runId, event: 'beat-state-not-written' });
     }
+    input.log.event({
+      slot: input.slot,
+      runId: input.runId,
+      event: 'claim-beaten',
+      detail: { leaseUntil },
+    });
     return { result: { kind: 'beaten', leaseUntil }, failed: undefined };
   });
 }
@@ -241,16 +265,16 @@ function unknownStep(error: TrackerError): Op<Step> {
   );
 }
 
-function stepOf(input: BeatInput): Op<Step> {
+function stepOf(input: BeatInput, onLost: () => void): Op<Step> {
   return op('beat-step')(async (ctx) => {
     const own = await ctx.use(readOwnership(heldOf(input.tracker), input));
     switch (own.kind) {
       case 'lost':
-        return ctx.use(lostStep(input, own.holder, own.why));
+        return ctx.use(lostStep(input, own.holder, own.why, onLost));
       case 'unknown':
         return ctx.use(unknownStep(own.error));
       case 'verified':
-        return ctx.use(verifiedStep(input, own));
+        return ctx.use(verifiedStep(input, own, onLost));
       default:
         return own satisfies never;
     }
@@ -258,16 +282,22 @@ function stepOf(input: BeatInput): Op<Step> {
 }
 
 export function beatOnce(input: BeatInput): Op<BeatResult> {
-  return op('beat-once')(async (ctx) => (await ctx.use(stepOf(input))).result);
+  return op('beat-once')(async (ctx) => (await ctx.use(stepOf(input, NOBODY))).result);
+}
+
+export function holdOnce(input: BeatInput): Op<BeatResult> {
+  return op('hold-once')(async (ctx) => {
+    const own = await ctx.use(readOwnership(heldOf(input.tracker), input));
+    if (own.kind === 'verified') return (await ctx.use(verifiedStep(input, own, NOBODY))).result;
+    return own.kind === 'lost' ? { kind: 'lost', why: own.why } : { kind: 'unknown', failures: 1 };
+  });
 }
 
 export function startBeat(input: BeatInput): BeatHandle {
-  const memory = newMemory(
-    leaseEndOf(
-      input.cell.get().slots.find((slot) => slot.slot === input.slot)?.run?.leaseUntil,
-      input.clock.now() + input.leaseMs,
-    ),
-  );
+  const startedAt = input.clock.now();
+  const lease = input.cell.get().slots.find((slot) => slot.slot === input.slot)?.run?.leaseUntil;
+  const memory = newMemory(leaseEndOf(lease, startedAt + input.leaseMs));
+  if (Number.isNaN(leaseEndOf(lease, Number.NaN))) memory.brokenAt = startedAt;
   const ended = (): boolean => memory.status === 'lost' || memory.stopped || memory.gaveUp;
   const beatNow = (): Op<BeatResult> =>
     op('beat-now')(async (ctx) => {
@@ -280,8 +310,14 @@ export function startBeat(input: BeatInput): BeatHandle {
       try {
         if (memory.stopped) return { kind: 'stopped' };
         if (memory.status === 'lost') return { kind: 'lost', why: 'ownership lost' };
-        const step = await ctx.use(stepOf(input));
-        return applied(memory, input, step);
+        const now = input.clock.now();
+        const readAt = Math.min(now, heldAtOf(input.tracker, input.issue) ?? now);
+        const step = await ctx.use(
+          stepOf(input, () => {
+            markLost(memory);
+          }),
+        );
+        return applied(memory, input, step, readAt);
       } finally {
         release();
       }
@@ -303,6 +339,8 @@ export function startBeat(input: BeatInput): BeatHandle {
   return {
     beatNow,
     ownership: () => memory.status,
+    proof: () => proofOf(memory),
+    standing: () => standingOf(memory, input.clock.now()),
     stop: () => {
       memory.stopped = true;
       abortLoop(memory, 'beat stopped');

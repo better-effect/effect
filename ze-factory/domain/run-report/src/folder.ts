@@ -20,6 +20,7 @@ export interface FolderFacts {
   readonly state: string | undefined;
   readonly model: string | undefined;
   readonly issue: number | undefined;
+  readonly swapTo?: string | undefined;
   readonly causes: readonly string[];
   readonly unreadable: number;
 }
@@ -71,6 +72,19 @@ function orderFactsOf(text: string | undefined): Pick<FolderFacts, 'state' | 'mo
   };
 }
 
+export function swapTargetOf(text: string | undefined): string | undefined {
+  const parsed = text === undefined ? undefined : parseJson(text);
+  const value = parsed?.kind === 'ok' ? parsed.value : undefined;
+  const effects = isRecord(value) ? value['effects'] : undefined;
+  if (!Array.isArray(effects)) return undefined;
+  const list: readonly unknown[] = effects;
+  for (const effect of list) {
+    if (!isRecord(effect) || effect['kind'] !== 'swap-state-label') continue;
+    return isString(effect['to']) ? effect['to'] : undefined;
+  }
+  return undefined;
+}
+
 function causesOf(
   files: ReportFiles,
   dir: string,
@@ -100,7 +114,9 @@ export function folderFacts(files: ReportFiles, dir: string): Op<FolderFacts> {
     const ended = await ctx.use(timeOf(files, `${dir}/${RUN_FILES.ended}`));
     const json = await ctx.use(textOf(files, `${dir}/${RUN_FILES.order}`));
     const causes = await ctx.use(causesOf(files, dir, names.value));
-    const parts = [names, order, result, accepted, ended, json, causes];
+    const verdict = await ctx.use(textOf(files, `${dir}/${ACCEPTED_FILE}`));
+    const swapTo = swapTargetOf(verdict.value);
+    const parts = [names, order, result, accepted, ended, json, causes, verdict];
     const missing = names.value.length === 0 ? 1 : 0;
     return {
       orderAt: order.value,
@@ -108,6 +124,7 @@ export function folderFacts(files: ReportFiles, dir: string): Op<FolderFacts> {
       acceptedAt: accepted.value,
       endedAt: ended.value,
       ...orderFactsOf(json.value),
+      ...(swapTo === undefined ? {} : { swapTo }),
       causes: causes.value,
       unreadable: parts.reduce((total, part) => total + part.unreadable, missing),
     };

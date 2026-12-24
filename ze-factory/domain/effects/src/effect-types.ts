@@ -14,11 +14,14 @@ import type {
   RunRecord,
   WorkState,
   ItemSnapshot,
+  OpMeter,
 } from '@better-effect/zf-model';
 import type {
   AttemptLedger,
   GitPort,
   Log,
+  OwnerProof,
+  OwnerStanding,
   RunFolderPort,
   TrackerPort,
 } from '@better-effect/zf-ports';
@@ -50,6 +53,9 @@ export interface EffectDeps {
   readonly eligibility: (snapshot: ItemSnapshot, order: WorkOrder) => Eligibility;
   readonly release: (reason: NonNullable<ReleasePlan['reason']>) => Op<ReleaseOutcome, StateError>;
   readonly beatNow: () => Op<unknown>;
+  readonly meter?: OpMeter | undefined;
+  readonly proof?: (() => OwnerProof | undefined) | undefined;
+  readonly standing?: (() => OwnerStanding | undefined) | undefined;
   readonly scratchBases?: (run: RunRecord) => Op<readonly string[]>;
 }
 export type PushPlan =
@@ -82,6 +88,12 @@ export type EffectEnd =
 export type EffectOf<K extends ResultEffect['kind']> = ResultEffect & { readonly kind: K };
 export type { FailureClass };
 
+export interface Backed {
+  done: boolean;
+  proof?: OwnerProof | undefined;
+  verifiedAt?: number | undefined;
+}
+
 export interface WriteJob {
   readonly d: EffectDeps;
   readonly i: EffectInput;
@@ -93,4 +105,5 @@ export interface WriteJob {
   readonly prHead: string | undefined;
   readonly claimAt?: string | undefined;
   readonly signed?: readonly string[] | undefined;
+  readonly backed?: Backed | undefined;
 }
