@@ -11,7 +11,7 @@ This file says how the runner starts, what one tick does, who owns each phase of
 
 ## Flags and modes
 
-- A run flag changes how the runner works. A mode flag makes the command do one other thing and exit: `--stop`, `--status`, `--report`, `--check-core`, `--cleanup`. Two modes at once are refused. `--apply` is allowed only with `--cleanup`.
+- A run flag changes how the runner works. A mode flag makes the command do one other thing and exit: `--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--login`. Two modes at once are refused. `--apply` is allowed only with `--cleanup`.
 - A mode refuses each run flag. The run flags are `--setup`, `--dry-run`, `--once`, `--any-reviewer`, `--allow-unpriced`, `--first`, `--only`, `--states`, `--jobs`, `--space`, `--base-ref` (when not the default) and the four `--max-*` flags. The message is `<mode> takes no run flag: <flag>`. `--config` and `--hc` stay allowed. `--since` stays allowed with `--report`.
 - `--first <n>` with an item that `--only` does not list is refused with `--first <n> is not in --only`. A refusal is a usage error, exit 2.
 - `--once` ends the runner after one run for each slot of this start. A slot that a second start keeps from the first one counts the kept run as its one run.
@@ -121,6 +121,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - A promise that is rejected with no handler does not stop the runner: it logs the event `crash-guard` with the kind `rejection` and a message of at most 300 characters. An exception that nothing catches ends the child, and the supervisor starts it again.
 - `pnpm contribute --stop` writes the stop file with a drain order. `--stop now` writes a stop now. `--stop resume` writes a resume stop. Each of them wakes the runner with SIGCONT, which counts as no signal of a person. The runner reads the file at each tick and removes it at once. A start removes an old stop file when it takes the lock. A start that finds a live runner leaves the file alone.
 - The stop order of the team: a line `STOP CONTRIBUTE` or `STOP CONTRIBUTE <prefix>` in the body of the sweep log issue or in a comment of a trusted person. The runner reads it at the start beat, from the open sweep log, so a rotation of the log does not hide it. A line inside a comment of a job marker or inside a fenced block is no order. The runner reads it every 5 minutes and holds the claims with `team-stop` (the section "Caps, breakers and holds"). It lifts when the line is gone. The runs that work go on to their end.
+- Each step of the end logs `stop-step-ended` with its name (`leases`, `end-line`, `sessions`) and its time in ms. The removal of the slot rooms comes last. It has its own events and a limit of 45 seconds (`ze-factory/docs/runner/worktrees.md`).
 - A stop now ends each command that runs, with its whole tree: SIGTERM, then SIGKILL after 5 seconds. A drain does not kill a running gate. The gate ends by itself and its lane frees when the command returns.
 - The event `stop-asked` names each stop when the runner reads it (`kind`, `by`, `why`). The event `signal-arrived` has the time at which a signal came, also in the middle of a tick. The event `resume-stopped` has the time that the resume stop took, the number of runs and the number of claims that it beat.
 - A stop with live claims exits 0 and names each claim. A fault after the stop exits 4.
@@ -202,7 +203,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - A restart asks nothing. It reuses `answer.json` and shows no `go` prompt. `--setup` is dropped from the first restart on.
 - The supervisor writes the events `supervisor-start`, `supervisor-restart` (`restart`, `code`, `signal`, `waitMs`, `claimsLive`) and `supervisor-end` to the event log, and one line to the console at each restart.
 - A runner that fails writes its reason to the event log (`ze-factory/apps/cli/src/start-failure.ts`). The event `runner-failed` has the exit code and the line that the console shows, for a failed start check too. When a child ends with code 1 within one minute, the supervisor starts the same program with `--help`, which loads the code and does nothing else. When that fails, the event `runner-load-failed` has the start of its error text. A failure keeps at most 1,500 characters.
-- A mode flag (`--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--dry-run`, `--help`) runs once with no supervisor.
+- A mode flag (`--stop`, `--status`, `--report`, `--check-core`, `--cleanup`, `--login`, `--dry-run`, `--help`) runs once with no supervisor.
 
 ## Base and self-update
 

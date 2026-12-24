@@ -336,7 +336,7 @@ describe('otel-report harness readers', () => {
     ).toEqual([]);
     expect(harnessSources(ENTRIES, {})).toEqual([]);
     const sources = harnessSources(ENTRIES, { HOME: directory });
-    expect(sources).toHaveLength(2);
+    expect(sources).toHaveLength(3);
     const found = await Promise.all(sources.map(async (source) => eventsFrom(source(0))));
     expect(found.flat()).toEqual([]);
     expect(

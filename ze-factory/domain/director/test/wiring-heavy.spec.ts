@@ -123,7 +123,7 @@ function prepareExec(c: WiringContext, slot: string, issue: number, signal = { a
   }).exec;
 }
 
-describe('wiring-heavy: unit tests generated from this BDD description: Given a wiring context with a heavy queue of width 1, When the prepare context and the request context build their exec, Then a pnpm command of a prepare step or a plan measure waits in the queue as kind prepare for the slot and the issue of the run, a git command never waits, a waiting command of an aborted run is dropped with the heavy queue error, two slots never run two heavy commands at once, the loop builds the queue from the config with the lanes of the caller and the host pid, and a lane that cannot be used lets the command run', () => {
+describe('wiring-heavy: unit tests generated from this BDD description: Given a wiring context with a heavy queue of width 1, When the prepare context and the request context build their exec, Then a pnpm command of a prepare step waits in the queue as kind prepare and one that a model asked for as kind request, for the slot and the issue of the run, a git command never waits, a waiting command of an aborted run is dropped with the heavy queue error, two slots never run two heavy commands at once, the loop builds the queue from the config with the lanes of the caller and the host pid, and a lane that cannot be used lets the command run', () => {
   it('[ADWH-01] a pnpm command of the prepare context is queued as a prepare job of its slot and issue, and a git command is not queued (valid)', async () => {
     const { c, base, exec: calls } = contextOf();
     const exec = prepareExec(c, SAMPLE_SLOT, SAMPLE_ISSUE);
@@ -137,13 +137,17 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
         'heavy-queued',
         { kind: 'prepare', label: 'prepare-1.log', issue: SAMPLE_ISSUE, ahead: 0 },
       ],
-      [SAMPLE_SLOT, 'heavy-started', { waitMs: ANY_NUMBER, lane: 0 }],
+      [
+        SAMPLE_SLOT,
+        'heavy-started',
+        { waitMs: ANY_NUMBER, lane: 0, kind: 'prepare', label: 'prepare-1.log', passed: 0 },
+      ],
       [SAMPLE_SLOT, 'heavy-ended', expect.objectContaining({ result: 'ok', kind: 'prepare' })],
     ]);
     expect(calls.calls.map((call) => call.command)).toStrictEqual(['pnpm', 'git']);
   });
 
-  it('[ADWH-02] a pnpm command of the request context is queued as a prepare job with the issue of the run of the slot, and issue 0 when the slot holds no run (valid, exceptional)', async () => {
+  it('[ADWH-02] a pnpm command of the request context is queued as a request job with the issue of the run of the slot, and issue 0 when the slot holds no run (valid, exceptional)', async () => {
     const { c, base } = contextOf();
     const input: ExecInput = { command: 'pnpm', args: ['nx', 'show'], timeout: 1000 };
     await run(requestContextOf(c, OTHER_SLOT, { aborted: false }).exec(input));
@@ -152,8 +156,8 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     expect(
       queued.map((event) => [event.slot, event.detail?.['kind'], event.detail?.['issue']]),
     ).toStrictEqual([
-      [OTHER_SLOT, 'prepare', OTHER_ISSUE],
-      ['nobody', 'prepare', 0],
+      [OTHER_SLOT, 'request', OTHER_ISSUE],
+      ['nobody', 'request', 0],
     ]);
   });
 
