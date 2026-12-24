@@ -3,7 +3,7 @@ import { err, ok, op, settle, settleSync } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { ExecError, KILL_GRACE_MS, RUN_FILES } from '@better-effect/zf-model';
-import type { DeniedVariables, Environment } from '@better-effect/zf-model';
+import type { DeniedVariables, Environment, GitError } from '@better-effect/zf-model';
 import type {
   AdoptInput,
   AdoptReport,
@@ -35,12 +35,11 @@ import {
   timeoutFailure,
 } from './exec-run.ts';
 
-const HEAD_LIMIT_MS = 30_000;
-
 export interface DetachedJobsInput {
   readonly base: Environment;
   readonly denied?: DeniedVariables;
   readonly plain: Exec;
+  readonly headOf: (cwd: string) => Op<string, GitError>;
   readonly home: string;
   readonly killGrace?: number;
   readonly host?: DetachedHost;
@@ -232,10 +231,8 @@ export function detachedJobs(given: DetachedJobsInput): HeavyJobs {
 
   const headOf = (cwd: string): Op<string | undefined> =>
     op('detached-head')(async (ctx) => {
-      const read = await ctx.use(
-        settle(plain({ command: 'git', args: ['rev-parse', 'HEAD'], cwd, timeout: HEAD_LIMIT_MS })),
-      );
-      const head = read.kind === 'ok' && read.value.code === 0 ? read.value.stdout.trim() : '';
+      const read = await ctx.use(settle(given.headOf(cwd)));
+      const head = read.kind === 'ok' ? read.value.trim() : '';
       return head === '' ? undefined : head;
     });
 

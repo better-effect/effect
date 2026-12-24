@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { timeout, unreachable } from '@better-effect/core';
 import { op, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
+import { valueOp } from '@better-effect/zf-model';
 import type { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, ExecOutput, HeavyJobs } from '@better-effect/zf-ports';
 import { digestOf } from '../src/detached-job.ts';
@@ -47,11 +48,17 @@ function benchOf(): Bench {
   const plain: string[] = [];
   const exec: Exec = (input) =>
     op<{ errors: ExecError }>('plain')(async () => {
-      if (input.command !== 'git') plain.push(input.command);
-      const stdout = input.command === 'git' ? `${bench.head}\n` : 'plain';
-      return Promise.resolve({ code: 0, stdout, stderr: '' });
+      plain.push(input.command);
+      return Promise.resolve({ code: 0, stdout: 'plain', stderr: '' });
     });
-  const jobs = detachedJobs({ base: {}, plain: exec, home: HOME, killGrace: 300, host: fake.host });
+  const jobs = detachedJobs({
+    base: {},
+    plain: exec,
+    headOf: () => valueOp(bench.head),
+    home: HOME,
+    killGrace: 300,
+    host: fake.host,
+  });
   const bench: Bench = { fake, jobs, plain, head: 'abc' };
   return bench;
 }

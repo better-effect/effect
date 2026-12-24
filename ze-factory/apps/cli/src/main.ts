@@ -208,6 +208,7 @@ function entryOf(): Op<number, ContributeExit> {
         base,
         denied: phase.value.denied,
         plain: exec,
+        headOf: (folder) => git(end.plan.mainClone, end.plan.repository).head(folder),
         home,
       });
       const startedAt = DEFAULT_CLOCK.now();
