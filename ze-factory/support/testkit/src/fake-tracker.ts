@@ -12,6 +12,8 @@ import type {
 import { isoOf } from '@better-effect/zf-model';
 import type { TrackerPort } from '@better-effect/zf-ports';
 import { bench } from './fake-bench.ts';
+import { refBook } from './fake-ref-book.ts';
+import { searchIssues } from './fake-search.ts';
 import { fakeReviewMethods } from './fake-review-methods.ts';
 import { endedOf } from './fake-tracker-types.ts';
 import type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker-types.ts';
@@ -22,6 +24,7 @@ import {
   ownComment,
   ownReview,
   pullLabelBook,
+  conversationOf,
 } from './fake-tracker-parts.ts';
 
 export type { FakeTracker, TrackerSeed, VerdictStatus } from './fake-tracker-types.ts';
@@ -39,7 +42,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   const blockers = new Map<number, Blocker[]>();
   for (const [n, list] of Object.entries(seed.blockers ?? {})) blockers.set(Number(n), [...list]);
   const book = pullLabelBook(seed.pullLabels);
-  const refs = new Set<string>(seed.refs ?? []);
+  const refs = refBook(seed.refs ?? []);
   const statuses: VerdictStatus[] = [];
   let commentCount = 0;
   let numberCount = Math.max(0, ...issues.keys(), ...pulls.keys());
@@ -107,7 +110,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     },
     commentsOf: (n) => comments.get(n) ?? [],
     labelsOf: (n) => issues.get(n)?.labels ?? [],
-    refs: () => [...refs],
+    refs: () => refs.given(),
     dependenciesOf: (n) => (blockers.get(n) ?? []).map((blocker) => blocker.number),
     issueOf: (n) => issues.get(n),
     pullOf: (n) => pulls.get(n),
@@ -132,7 +135,9 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
         })),
       ),
     pullComments: (pr) =>
-      inv('pullComments', [pr], () => withPull(pr, false, (pull) => pull.reviewComments)),
+      inv('pullComments', [pr], () =>
+        withPull(pr, false, (pull) => conversationOf(pull.reviewComments, comments.get(pr))),
+      ),
     openPullOf: (branch) =>
       inv('openPullOf', [branch], () =>
         ok([...pulls.values()].find((p) => p.branch === branch && p.state === 'open')?.number),
@@ -160,14 +165,9 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
         withPull(pr, false, (): readonly GroupRun[] => seed.groupRuns?.[pr] ?? []),
       ),
     dependencies: (n) => inv('dependencies', [n], () => ok(blockers.get(n) ?? [])),
-    claimRefs: () => inv('claimRefs', [], () => ok([...refs].filter((r) => r.includes('claim/')))),
-    createRef: (ref, sha) =>
-      inv('createRef', [ref, sha], () => {
-        if (refs.has(ref)) return ok('exists');
-        refs.add(ref);
-        return ok('created');
-      }),
-    deleteRef: (ref) => inv('deleteRef', [ref], () => ok(refs.delete(ref) ? 'deleted' : 'gone')),
+    claimRefs: () => inv('claimRefs', [], () => ok(refs.claims())),
+    createRef: (ref, sha) => inv('createRef', [ref, sha], () => ok(refs.create(ref))),
+    deleteRef: (ref) => inv('deleteRef', [ref], () => ok(refs.remove(ref))),
     postComment: (n, body) => inv('postComment', [n, body], () => ok(post(n, body))),
     editComment: (id, body) =>
       inv('editComment', [id, body], () => {
@@ -359,14 +359,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       inv('sweepLog', [], () =>
         ok(seed.sweepLog === undefined ? undefined : { number: seed.sweepLog }),
       ),
-    search: (query) =>
-      inv('search', [query], () =>
-        ok(
-          [...issues.values()]
-            .filter((i) => i.title.includes(query))
-            .map((i) => ({ number: i.number, title: i.title, state: i.state, labels: i.labels })),
-        ),
-      ),
+    search: (query) => inv('search', [query], () => ok(searchIssues([...issues.values()], query))),
     issuesCreatedBy: (login, since) =>
       inv('issuesCreatedBy', [login, since], () =>
         ok(

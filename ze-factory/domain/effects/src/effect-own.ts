@@ -48,10 +48,15 @@ export function readOwner(tracker: IssueTrackerPort, run: RunRecord): Op<OwnerRe
   );
 }
 
+function holdsRef(refs: readonly string[], ref: string): boolean {
+  const full = ref.startsWith('refs/') ? ref : `refs/heads/${ref}`;
+  return refs.some((each) => each === ref || each === full);
+}
+
 function refBack(d: OwnerDeps, run: RunRecord): Op<void> {
   return op('own-ref-back')(async (ctx) => {
     const refs = await ctx.use(attempt(d.tracker.claimRefs()));
-    if (refs.kind === 'failed' || refs.value.includes(run.claimRef)) return;
+    if (refs.kind === 'failed' || holdsRef(refs.value, run.claimRef)) return;
     const main = await ctx.use(attempt(d.git.remoteHead('main')));
     const sha = main.kind === 'ok' && main.value !== undefined ? main.value : run.head;
     if (sha !== '') await ctx.use(attempt(d.tracker.createRef(run.claimRef, sha)));

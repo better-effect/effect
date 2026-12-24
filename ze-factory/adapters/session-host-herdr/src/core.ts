@@ -7,9 +7,9 @@ import {
   CORE_LABELS,
   CORE_OWNER,
   CORE_CODES,
-  CoreError,
   tried,
 } from '@better-effect/zf-model';
+import type { CoreError } from '@better-effect/zf-model';
 import {
   decodeFailure,
   decodeReply,
@@ -21,8 +21,11 @@ import {
   toTerminalRow,
 } from './core-decode.ts';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
-import type { ProgramLookup } from '@better-effect/zf-session-host-contract';
+import type { HostOpen, ProgramLookup } from '@better-effect/zf-session-host-contract';
 import { checkCore, gapsOf } from './contract-gaps.ts';
+import { failure } from './core-failure.ts';
+import { guardOf } from './core-guard.ts';
+import type { Guard } from './core-guard.ts';
 import { HERDR_GENERATION, HERDR_LABELS, HERDR_NAME, HERDR_WORKER_RULES } from './herdr-profile.ts';
 import type { CoreContract, HerdrPort } from './herdr-port.ts';
 import type { ExecError, Command } from '@better-effect/zf-model';
@@ -52,10 +55,6 @@ const EXEC_CODES: Readonly<Record<ExecError['reason'], string>> = Object.freeze(
   timeout: CORE_CODES.noAnswer,
   failed: CORE_CODES.failed,
 });
-
-function failure(message: string, code: string, unwritten = false): CoreError {
-  return new CoreError({ message, code, ...(unwritten ? { unwritten } : {}) });
-}
 
 function failedOutput(out: ExecOutput): CoreError {
   const known = decodeFailure(out.stdout) ?? decodeFailure(out.stderr);
@@ -103,52 +102,17 @@ function call(
   });
 }
 
-function guarded<A>(
+function agentOf(
   input: CorePortInput,
+  guard: Guard,
   name: string,
-  act: (address: string) => Op<A, CoreError>,
-): Op<A, CoreError> {
-  return op<{ errors: CoreError }>('core-guarded')(async (ctx) => {
-    const read = await ctx.use(tried(call(input, 'terminal.get', { terminal: name })));
-    if (!read.ok) return ctx.fail(failure(read.error.message, read.error.code, true));
-    const labels = propertyOf(read.value, 'labels', isRecord);
-    const address = propertyOf(read.value, 'address', isString);
-    if (labels?.[CORE_LABELS.owner] !== CORE_OWNER || address === undefined) {
-      return ctx.fail(
-        failure(
-          `the terminal ${name} is not a terminal of the agent-director`,
-          CORE_CODES.notOurs,
-          true,
-        ),
-      );
-    }
-    const held = labels[CORE_LABELS.instance];
-    if (held !== undefined && held !== input.instance) {
-      return ctx.fail(
-        failure(
-          `the terminal ${name} belongs to another runner instance`,
-          CORE_CODES.notOurs,
-          true,
-        ),
-      );
-    }
-    if (held === undefined) {
-      await ctx.use(
-        call(input, 'terminal.label', {
-          terminal: address,
-          labels: { [CORE_LABELS.instance]: input.instance },
-        }),
-      );
-    }
-    return ctx.use(act(address));
-  });
-}
-
-function agentOf(input: CorePortInput, name: string): Op<ReturnType<typeof toAgent>, CoreError> {
+): Op<ReturnType<typeof toAgent>, CoreError> {
   return op<{ errors: CoreError }>('core-agent')(async (ctx) => {
     const found = await ctx.use(tried(call(input, 'terminal.get', { terminal: name })));
     if (found.ok) return toAgent(found.value, input.harnessOf);
-    return isNotFound(found.error.code) ? undefined : ctx.fail(found.error);
+    if (!isNotFound(found.error.code)) return ctx.fail(found.error);
+    guard.forget(name);
+    return undefined;
   });
 }
 
@@ -186,7 +150,22 @@ function answersOf(input: CorePortInput): Op<boolean, CoreError> {
   });
 }
 
+function openLabels(open: HostOpen, instance: string): Readonly<Record<string, string>> {
+  return {
+    [CORE_LABELS.owner]: CORE_OWNER,
+    [CORE_LABELS.instance]: instance,
+    [CORE_LABELS.slot]: open.name,
+    [CORE_LABELS.summary]: 'free',
+    [CORE_LABELS.where]: open.where,
+    ...(open.placement === undefined ? {} : { [HERDR_LABELS.space]: open.placement }),
+  };
+}
+
 export function corePort(input: CorePortInput): HerdrPort {
+  const guard = guardOf(
+    (method, params, limit) => call(input, method, params, limit),
+    input.instance,
+  );
   const port: HerdrPort = {
     name: HERDR_NAME,
     workerRules: HERDR_WORKER_RULES,
@@ -207,10 +186,13 @@ export function corePort(input: CorePortInput): HerdrPort {
       op<{ errors: CoreError }>('core-terminals')(async (ctx) => {
         const listed = await ctx.use(call(input, 'terminal.list', {}));
         const items = propertyOf(listed, 'terminals', isArray) ?? [];
-        return items.flatMap((item) => toTerminalRow(item, input.harnessOf) ?? []);
+        const rows = items.flatMap((item) => toTerminalRow(item, input.harnessOf) ?? []);
+        guard.prune(rows);
+        return rows;
       }),
     open: (open) =>
       op<{ errors: CoreError }>('core-open')(async (ctx) => {
+        const labels = openLabels(open, input.instance);
         const made = await ctx.use(
           call(
             input,
@@ -219,14 +201,7 @@ export function corePort(input: CorePortInput): HerdrPort {
               argv: [open.shell, '-l'],
               name: open.name,
               cwd: open.cwd,
-              labels: {
-                [CORE_LABELS.owner]: CORE_OWNER,
-                [CORE_LABELS.instance]: input.instance,
-                [CORE_LABELS.slot]: open.name,
-                [CORE_LABELS.summary]: 'free',
-                [CORE_LABELS.where]: open.where,
-                ...(open.placement === undefined ? {} : { [HERDR_LABELS.space]: open.placement }),
-              },
+              labels,
               no_parent: true,
               no_notify: true,
             },
@@ -237,6 +212,7 @@ export function corePort(input: CorePortInput): HerdrPort {
         if (place === undefined) {
           return ctx.fail(failure('herdr-core answered with no terminal', CORE_CODES.badJson));
         }
+        guard.remember(open.name, place.address, labels);
         return place;
       }),
     terminalLabels: (terminal) =>
@@ -248,29 +224,12 @@ export function corePort(input: CorePortInput): HerdrPort {
         async (ctx) =>
           labelsOf(await ctx.use(call(input, 'terminal.get', { terminal })))[HERDR_LABELS.space],
       ),
-    place: (name, placement) =>
-      op<{ errors: CoreError }>('core-place')(async (ctx) => {
-        await ctx.use(
-          guarded(input, name, (address) =>
-            call(input, 'terminal.label', {
-              terminal: address,
-              labels: { [HERDR_LABELS.space]: placement },
-            }),
-          ),
-        );
-      }),
-    label: (name, labels) =>
-      op<{ errors: CoreError }>('core-label')(async (ctx) => {
-        await ctx.use(
-          guarded(input, name, (address) =>
-            call(input, 'terminal.label', { terminal: address, labels }),
-          ),
-        );
-      }),
+    place: (name, placement) => guard.label(name, { [HERDR_LABELS.space]: placement }),
+    label: (name, labels) => guard.label(name, labels),
     send: (name, text) =>
       op<{ errors: CoreError }>('core-send')(async (ctx) => {
         await ctx.use(
-          guarded(input, name, (address) =>
+          guard.act(name, (address) =>
             call(input, 'terminal.send', { terminal: address, text }, SEND_LIMIT_MS),
           ),
         );
@@ -278,7 +237,7 @@ export function corePort(input: CorePortInput): HerdrPort {
     keys: (name, keys) =>
       op<{ errors: CoreError }>('core-keys')(async (ctx) => {
         await ctx.use(
-          guarded(input, name, (address) =>
+          guard.act(name, (address) =>
             call(input, 'terminal.keys', { terminal: address, keys }, KEYS_LIMIT_MS),
           ),
         );
@@ -287,7 +246,7 @@ export function corePort(input: CorePortInput): HerdrPort {
       op<{ errors: CoreError }>('core-foreground')(async (ctx) =>
         toForeground(await ctx.use(call(input, 'terminal.get', { terminal: name }))),
       ),
-    agent: (name) => agentOf(input, name),
+    agent: (name) => agentOf(input, guard, name),
     read: (name, lines = 0) => readOf(input, name, lines),
   };
   return Object.freeze(port);

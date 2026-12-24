@@ -24,7 +24,8 @@ import {
   PRIORITY_ORDER,
 } from '@better-effect/tools-pick';
 import type { VendorRule } from '@better-effect/tools-pick';
-import { BOARD_CONFIG } from '../config.ts';
+import { BOARD_CONFIG, SNAPSHOT_FAILED_MS, SNAPSHOT_KEEP_MS } from '../config.ts';
+import { snapshotCache } from '../server/snapshot-cache.ts';
 import { mentionsDebt } from '../model/workflow.ts';
 import type { Catalog, Queue, ReadWorkspace, LocalTimer, Profile } from '../model/workflow.ts';
 
@@ -168,15 +169,11 @@ export function workspaceReader(): Op<ReadWorkspace, BoardError> {
         },
       };
     };
-    let source: ReturnType<typeof load> | undefined;
-    let until = 0;
-    const snapshot = async () => {
-      if (!source || Date.now() >= until) {
-        source = load();
-        until = Date.now() + 120000;
-      }
-      return await source;
-    };
+    const snapshot = snapshotCache(load, {
+      now: Date.now,
+      keepMs: SNAPSHOT_KEEP_MS,
+      failedMs: SNAPSHOT_FAILED_MS,
+    });
     const evaluate = async (
       worker: string,
       model: string,

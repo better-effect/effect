@@ -2,7 +2,7 @@ import { startedAtOf } from '@better-effect/zf-model';
 import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
 import { DAY_MS, HEAD_LENGTH } from '../config.ts';
 import type { LeaseEntry } from './jobs.ts';
-import { given, groupOf, newestFirst, textOrder, timeOf } from './order.ts';
+import { given, groupOf, newestFirst, slotOrder, timeOf } from './order.ts';
 import type { IssueFacts, MarkedComment, RunnerCard, SlotRow } from './types.ts';
 
 export interface SlotContext {
@@ -172,6 +172,6 @@ export function oldCards(
     login,
     machine: undefined,
     status: 'NO START LINE',
-    rows: items.map((item) => item.row).toSorted((a, b) => textOrder(a.slot, b.slot)),
+    rows: items.map((item) => item.row).toSorted((a, b) => slotOrder(a.slot, b.slot)),
   }));
 }

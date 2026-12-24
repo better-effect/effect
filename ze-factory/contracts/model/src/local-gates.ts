@@ -16,6 +16,7 @@ export const LOCAL_GATE_NAMES: Readonly<Record<LocalGateStage, readonly string[]
     'clean-room',
     'vocabulary',
     'preflight',
+    'red-proof',
     'red-lint-types',
   ]),
   green: Object.freeze([
@@ -32,6 +33,8 @@ export const LOCAL_GATE_NAMES: Readonly<Record<LocalGateStage, readonly string[]
 
 export const LOCAL_GATES_REQUIRED: readonly string[] = Object.freeze(['clean-tree', 'has-commits']);
 
+const RED_PROOF_GATES: readonly string[] = Object.freeze(['preflight', 'red-proof']);
+
 export function localGatesProblem(
   stage: LocalGateStage,
   names: readonly string[],
@@ -40,5 +43,7 @@ export function localGatesProblem(
   const unknown = names.find((name) => !known.includes(name));
   if (unknown !== undefined) return `${stage} has no gate ${unknown}`;
   const missing = LOCAL_GATES_REQUIRED.find((name) => !names.includes(name));
-  return missing === undefined ? undefined : `${stage} must keep the gate ${missing}`;
+  if (missing !== undefined) return `${stage} must keep the gate ${missing}`;
+  const proved = stage !== 'red' || RED_PROOF_GATES.some((name) => names.includes(name));
+  return proved ? undefined : 'red must keep the gate preflight or red-proof';
 }

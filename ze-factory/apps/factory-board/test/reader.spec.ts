@@ -1,4 +1,3 @@
-import { isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import {
   EMPTY_MEMORY,
@@ -11,287 +10,46 @@ import {
   readOnce,
   runPolling,
 } from '../src/index.ts';
-import type {
-  BoardComment,
-  FetchInit,
-  FetchLike,
-  PollDeps,
-  PullFacts,
-  ReadDeps,
-  ReadFailure,
-  ReaderMemory,
-} from '../src/index.ts';
+import type { FetchLike, PollDeps, PullFacts, ReaderMemory } from '../src/index.ts';
 import { DAY_MS, FULL_READ_MS, MAX_PAGES, POLL_MS, STALE_MS } from '../src/config.ts';
 
-const NOW = Date.parse('2026-12-21T18:52:00Z');
-const SECOND_MS = 1000;
-const RESET_MS = NOW + 3_000_000;
-const WEEK_MS = 604_800_000;
-const API = 'https://api.github.com';
-const OWN = 'http://127.0.0.1:4180/api';
-const HEAD = '7bf2a9e2c588324a513bdacaaf0ddf9e795308e4';
-const CLAIM_BODY =
-  'CLAIM stage=red worker=valorkin/mac/hd-worker-1 model=gpt-6-luna lease-until=2026-12-21T19:21:48Z step=in-red head=none run=valorkin/mac/hd-worker-1@20261221T173253Z';
+import {
+  NOW,
+  SECOND_MS,
+  RESET_MS,
+  WEEK_MS,
+  API,
+  OWN,
+  CLAIM_BODY,
+  kindOf,
+  settle,
+  fakeFetch,
+  limits,
+  json,
+  empty,
+  restOf,
+  make,
+  C1,
+  C2,
+  C3,
+  START,
+  gqlPull,
+  expectedPull,
+  gql,
+  routed,
+  marked,
+  depsOf,
+  held,
+  partsOf,
+  headerOf,
+  bodyOf,
+  urlAt,
+  queryOf,
+  expectRequestShape,
+  failureOf,
+} from './reader-rig.ts';
 
-interface Call {
-  readonly url: string;
-  readonly init: FetchInit;
-}
-
-type Handler = (call: Call) => Response | Error;
-type CallKind = 'repo' | 'sweep' | 'graphql';
-
-function kindOf(url: string): CallKind {
-  const path = new URL(url).pathname;
-  if (path.endsWith('/graphql')) return 'graphql';
-  return path.endsWith('/issues/comments') ? 'repo' : 'sweep';
-}
-
-async function settle(answer: Response | Error): Promise<Response> {
-  return answer instanceof Error ? await Promise.reject(answer) : answer;
-}
-
-function fakeFetch(handler: Handler): { readonly fetch: FetchLike; readonly calls: Call[] } {
-  const calls: Call[] = [];
-  const fetch: FetchLike = async (url, init) => {
-    const call = { url, init };
-    calls.push(call);
-    return settle(handler(call));
-  };
-  return { fetch, calls };
-}
-
-function limits(): Record<string, string> {
-  return {
-    'x-ratelimit-remaining': '4711',
-    'x-ratelimit-limit': '5000',
-    'x-ratelimit-reset': String(RESET_MS / SECOND_MS),
-  };
-}
-
-function json(
-  body: unknown,
-  headers: Readonly<Record<string, string>> = limits(),
-  status = 200,
-): Response {
-  return new Response(JSON.stringify(body), { status, headers });
-}
-
-function empty(status: number, headers: Readonly<Record<string, string>> = limits()): Response {
-  return new Response(null, { status, headers });
-}
-
-function restOf(comment: BoardComment): Record<string, unknown> {
-  return {
-    id: comment.id,
-    body: comment.body,
-    created_at: comment.createdAt,
-    updated_at: comment.updatedAt,
-    user: { login: comment.author },
-    issue_url: `${API}/repos/better-effect/effect/issues/${String(comment.issue)}`,
-    html_url: comment.url,
-  };
-}
-
-function make(
-  id: number,
-  issue: number,
-  body: string,
-  updatedAt: string,
-  createdAt: string = updatedAt,
-): BoardComment {
-  return {
-    id,
-    issue,
-    author: 'valorkin',
-    createdAt,
-    updatedAt,
-    url: `https://github.com/better-effect/effect/issues/${String(issue)}#issuecomment-${String(id)}`,
-    body,
-  };
-}
-
-const C1 = make(1, 384, 'a first comment', '2026-12-21T18:40:00Z');
-const C2 = make(2, 385, CLAIM_BODY, '2026-12-21T18:50:00Z');
-const C3 = make(3, 384, 'a third comment', '2026-12-21T18:51:30Z');
-const START = make(
-  9001,
-  3050,
-  'CONTRIBUTE START 2026-12-19T10:00:00Z start=valorkin/mac@20261219T100000Z login=valorkin machine=mac prefix=hd slots=hd-worker-1:codex:gpt-6-luna',
-  '2026-12-19T10:00:00Z',
-);
-
-function contextsOf(): readonly unknown[] {
-  return [{ __typename: 'CheckRun', name: 'build', status: 'COMPLETED', conclusion: 'SUCCESS' }];
-}
-
-function gqlPull(
-  number: number,
-  contexts: readonly unknown[] = contextsOf(),
-): Record<string, unknown> {
-  return {
-    number,
-    title: 'chore(sync): the sync pack',
-    url: `https://github.com/better-effect/effect/pull/${String(number)}`,
-    isDraft: false,
-    updatedAt: '2026-12-21T18:48:00Z',
-    body: 'Closes #3024',
-    headRefOid: HEAD,
-    author: { login: 'valorkin' },
-    labels: { nodes: [{ name: 'stage:green' }] },
-    closingIssuesReferences: {
-      nodes: [
-        {
-          number: 3024,
-          title: 'chore(sync): the sync pack',
-          labels: { nodes: [{ name: 'stage:green' }] },
-        },
-      ],
-    },
-    commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: contexts } } } }] },
-  };
-}
-
-function expectedPull(number: number): PullFacts {
-  return {
-    number,
-    title: 'chore(sync): the sync pack',
-    url: `https://github.com/better-effect/effect/pull/${String(number)}`,
-    author: 'valorkin',
-    draft: false,
-    labels: ['stage:green'],
-    headSHA: HEAD,
-    updatedAt: '2026-12-21T18:48:00Z',
-    body: 'Closes #3024',
-    closing: [{ number: 3024, title: 'chore(sync): the sync pack', labels: ['stage:green'] }],
-    checks: [{ name: 'build', state: 'passed' }],
-    verdict: undefined,
-  };
-}
-
-interface GqlOptions {
-  readonly pulls?: readonly unknown[];
-  readonly sweepLog?: number;
-  readonly issues?: readonly { number: number; title: string; labels: readonly string[] }[];
-  readonly waiting?: number;
-  readonly total?: number;
-  readonly errors?: readonly unknown[];
-}
-
-function gql(options: GqlOptions = {}): unknown {
-  const aliases = Object.fromEntries(
-    (options.issues ?? []).map((item) => [
-      `i${String(item.number)}`,
-      {
-        number: item.number,
-        title: item.title,
-        labels: { nodes: item.labels.map((name) => ({ name })) },
-      },
-    ]),
-  );
-  return {
-    data: {
-      repository: {
-        pullRequests: {
-          ...(options.total === undefined ? {} : { totalCount: options.total }),
-          nodes: options.pulls ?? [],
-        },
-        sweepLog: { nodes: options.sweepLog === undefined ? [] : [{ number: options.sweepLog }] },
-        ...aliases,
-      },
-      ...(options.waiting === undefined ? {} : { waiting: { issueCount: options.waiting } }),
-    },
-    ...(options.errors === undefined ? {} : { errors: options.errors }),
-  };
-}
-
-interface Routes {
-  readonly repo?: (call: Call, index: number) => Response | Error;
-  readonly sweep?: (call: Call, index: number) => Response | Error;
-  readonly graphql?: (call: Call, index: number) => Response | Error;
-}
-
-function routed(routes: Routes = {}): Handler {
-  const counts: Record<CallKind, number> = { repo: 0, sweep: 0, graphql: 0 };
-  return (call) => {
-    const kind = kindOf(call.url);
-    const index = counts[kind];
-    counts[kind] += 1;
-    const route = routes[kind];
-    if (route !== undefined) return route(call, index);
-    return kind === 'graphql' ? json(gql({ sweepLog: 3050 })) : json([]);
-  };
-}
-
-function marked(): Record<string, string> {
-  return { ...limits(), 'x-factory-board': 'unreachable' };
-}
-
-function depsOf(fetch: FetchLike, now: number = NOW): ReadDeps {
-  return { fetch, now: () => now, apiRoot: API };
-}
-
-function held(overrides: Partial<ReaderMemory> = {}): ReaderMemory {
-  return {
-    comments: [C1, C2],
-    pulls: [expectedPull(1)],
-    issues: [],
-    sweepLog: 3050,
-    questionsWaiting: 4,
-    pullsTotal: undefined,
-    etag: undefined,
-    lastFullAt: NOW - POLL_MS,
-    status: { lastOkAt: NOW, failure: undefined, limit: undefined, nextAt: NOW + POLL_MS },
-    ...overrides,
-  };
-}
-
-function partsOf(url: string): { readonly path: string; readonly params: Record<string, string> } {
-  const parsed = new URL(url);
-  return {
-    path: `${parsed.origin}${parsed.pathname}`,
-    params: Object.fromEntries(parsed.searchParams),
-  };
-}
-
-function headerOf(call: Call | undefined, name: string): string | undefined {
-  return call?.init.headers[name];
-}
-
-function bodyOf(call: Call | undefined): {
-  readonly query: string | undefined;
-  readonly variables: unknown;
-} {
-  const parsed: unknown = JSON.parse(call?.init.body ?? 'null');
-  return {
-    query: propertyOf(parsed, 'query', isString),
-    variables: propertyOf(parsed, 'variables', isRecord),
-  };
-}
-
-function urlAt(calls: readonly Call[], index: number): string {
-  return calls.at(index)?.url ?? '';
-}
-
-function queryOf(call: Call | undefined): string {
-  return bodyOf(call).query ?? '';
-}
-
-function expectRequestShape(calls: readonly Call[]): void {
-  for (const call of calls) {
-    expect(headerOf(call, 'Authorization')).toBeUndefined();
-    expect(headerOf(call, 'Accept')).toBe('application/vnd.github+json');
-    expect(call.init.cache).toBe('no-store');
-    expect(call.init.redirect).toBe('error');
-    expect(call.init.method).toBe(kindOf(call.url) === 'graphql' ? 'POST' : 'GET');
-  }
-}
-
-function failureOf(memory: ReaderMemory): ReadFailure | undefined {
-  return memory.status.failure;
-}
-
-describe('factory board reader: unit tests generated from this BDD description: Given a fake fetch that answers the comments of the repository, the comments of the sweep log and one GraphQL query, an api root, an input clock and the memory of the reader, When the reader reads once or polls, Then the first read sends the paged comment reads with no Authorization header, the sweep log read of 7 days and one GraphQL call (FBR-01); a delta read sends since with the newest update and If-None-Match and one GraphQL call, and a 304 keeps the data (FBR-02); after 10 minutes a full read runs and a deleted comment is gone (FBR-03); a 401 keeps the data and the status is LIVE up to 90 seconds and then STALE (FBR-04); a 403 or 429 waits until the reset (FBR-05); a network failure keeps the data (FBR-06); a hidden tab sends no read and a wake reads at once (FBR-07); two reads never run at once (FBR-08); a link outside the api root is not followed and every call goes under the api root (FBR-09); the GraphQL answer is mapped and a malformed answer is a failure of kind answer (FBR-10); the issues of live claims and of the Closes lines are asked in the query (FBR-11); the merge keeps the newer comment and drops the old (FBR-12); a failure after a good step keeps all the old data (FBR-13); a 403 is a limit only with retry-after or with no remaining requests and retry-after wins over the reset, any other 403 is an http failure (FBR-15); a GraphQL answer with data and an error on an issue alias is a success with that issue unknown, and a GraphQL error of type RATE_LIMITED is a limit failure (FBR-16); the query asks the issues of every worker row and the total of open pulls (FBR-17); an issue url that does not end in a positive integer fails the read as an answer (FBR-18); every request sets redirect to error (FBR-19); the comment pages stop at the cap with no failure (FBR-20); the first read asks the issue of a Closes line of a pull with no closing issue in one more GraphQL call, asks nothing more when the issue is asked already, and fails the read when that call fails (FBR-21); with the own api root every call and every next link is under that root (FBR-22); a 502 that the own server marks is a network failure that keeps the data and a 502 with no mark is an http failure (FBR-23)', () => {
+describe('factory board reader: unit tests generated from this BDD description: Given a fake fetch that answers the comments of the repository, the comments of the sweep log and one GraphQL query, an api root, an input clock and the memory of the reader, When the reader reads once or polls, Then the first read sends the paged comment reads with no Authorization header, the sweep log read of 7 days and one GraphQL call (FBR-01); a delta read sends since with the newest update and If-None-Match and one GraphQL call, and a 304 keeps the data (FBR-02); after 10 minutes a full read runs and a deleted comment is gone (FBR-03); a 401 keeps the data and the status is LIVE up to 90 seconds and then STALE (FBR-04); a 403 or 429 waits until the reset (FBR-05); a network failure keeps the data (FBR-06); a hidden tab sends no read and a wake reads at once (FBR-07); two reads never run at once (FBR-08); a link outside the api root is not followed and every call goes under the api root (FBR-09); the GraphQL answer is mapped and a malformed answer is a failure of kind answer (FBR-10); the issues of live claims and of the Closes lines are asked in the query (FBR-11); the merge keeps the newer comment and drops the old (FBR-12); a failure after a good step keeps the old pulls and the new comments (FBR-13); a 403 is a limit only with retry-after or with no remaining requests and retry-after wins over the reset, any other 403 is an http failure (FBR-15); a GraphQL answer with data and an error on an issue alias is a success with that issue unknown, and a GraphQL error of type RATE_LIMITED is a limit failure (FBR-16); the query asks the issues of every worker row and the total of open pulls (FBR-17); an issue url that does not end in a positive integer fails the read as an answer (FBR-18); every request sets redirect to error (FBR-19); the comment pages stop at the cap with no failure (FBR-20); the first read asks the issue of a Closes line of a pull with no closing issue in one more GraphQL call, asks nothing more when the issue is asked already, and fails the read when that call fails (FBR-21); with the own api root every call and every next link is under that root (FBR-22); a 502 that the own server marks is a network failure that keeps the data and a 502 with no mark is an http failure (FBR-23)', () => {
   it('[FBR-01] the first read sends the paged repository comments with since of 24 hours, the sweep log comments with since of 7 days and one GraphQL call, each with no Authorization header, and keeps all the answers in the memory (valid)', async () => {
     const link = `<${API}/repositories/1/issues/comments?page=2>; rel="next", <${API}/repositories/1/issues/comments?page=5>; rel="last"`;
     const { fetch, calls } = fakeFetch(
@@ -323,7 +81,7 @@ describe('factory board reader: unit tests generated from this BDD description: 
       path: `${API}/repos/better-effect/effect/issues/comments`,
       params: {
         sort: 'updated',
-        direction: 'asc',
+        direction: 'desc',
         since: new Date(NOW - DAY_MS).toISOString(),
         per_page: '100',
       },
@@ -355,16 +113,18 @@ describe('factory board reader: unit tests generated from this BDD description: 
       pullsTotal: 1,
       etag: { url: calls.at(0)?.url, etag: 'W/"abc"' },
       lastFullAt: NOW,
+      lastGraphAt: NOW,
       status: {
         lastOkAt: NOW,
         failure: undefined,
         limit: { remaining: 4711, limit: 5000, resetAt: RESET_MS },
         nextAt: NOW + POLL_MS,
+        failures: 0,
       },
     });
   });
 
-  it('[FBR-02] a delta read sends since with the newest update that the board holds and one GraphQL call and no sweep log read, sends If-None-Match only for the same url, and a 304 keeps the data, reads the GraphQL call again and is LIVE (valid)', async () => {
+  it('[FBR-02] a delta read sends since with the newest update that the board holds and one GraphQL call and no sweep log read, sends If-None-Match only for the same url, and a 304 within 2 minutes of the last GraphQL read keeps the data and the pulls, sends no GraphQL call and is LIVE (valid)', async () => {
     const first = fakeFetch(
       routed({
         repo: () => json([restOf(C2), restOf(C3)], { ...limits(), ETag: 'W/"e2"' }),
@@ -393,17 +153,13 @@ describe('factory board reader: unit tests generated from this BDD description: 
     expect(partsOf(urlAt(second.calls, 0)).params['since']).toBe(C3.updatedAt);
     expect(headerOf(second.calls.at(0), 'If-None-Match')).toBeUndefined();
     expect(sameNewest.etag).toStrictEqual({ url: second.calls.at(0)?.url, etag: 'W/"e3"' });
-    const third = fakeFetch(
-      routed({
-        repo: () => empty(304),
-        graphql: () => json(gql({ pulls: [gqlPull(2)], sweepLog: 3050 })),
-      }),
-    );
+    const third = fakeFetch(routed({ repo: () => empty(304) }));
     const notModified = await readOnce(depsOf(third.fetch, NOW + 2 * POLL_MS), sameNewest);
-    expect(third.calls.map((call) => kindOf(call.url))).toStrictEqual(['repo', 'graphql']);
+    expect(third.calls.map((call) => kindOf(call.url))).toStrictEqual(['repo']);
     expect(headerOf(third.calls.at(0), 'If-None-Match')).toBe('W/"e3"');
     expect(notModified.comments).toStrictEqual([C1, C2, C3]);
-    expect(notModified.pulls).toStrictEqual([expectedPull(2)]);
+    expect(notModified.pulls).toStrictEqual([expectedPull(1)]);
+    expect(notModified.lastGraphAt).toBe(NOW + POLL_MS);
     expect(notModified.status.failure).toBeUndefined();
     expect(notModified.status.lastOkAt).toBe(NOW + 2 * POLL_MS);
     expect(boardStatus(notModified.status, NOW + 2 * POLL_MS)).toBe('LIVE');
@@ -505,7 +261,7 @@ describe('factory board reader: unit tests generated from this BDD description: 
     expect(delayAfter(held(), NOW)).toBe(POLL_MS);
   });
 
-  it('[FBR-06] a rejected fetch is a network failure with its message, for the first call and for a later call, and the read never rejects and keeps the data (invalid and exceptional)', async () => {
+  it('[FBR-06] a rejected fetch is a network failure with its message, for the first call and for a later call, and the read never rejects, keeps the data and, after a good comment read, keeps the new comments (invalid and exceptional)', async () => {
     const down = fakeFetch(() => new Error('connect ECONNRESET'));
     const first = await readOnce(depsOf(down.fetch), held());
     expect(failureOf(first)).toStrictEqual({ kind: 'network', message: 'connect ECONNRESET' });
@@ -520,7 +276,8 @@ describe('factory board reader: unit tests generated from this BDD description: 
     );
     const second = await readOnce(depsOf(later.fetch), held());
     expect(failureOf(second)).toStrictEqual({ kind: 'network', message: 'socket hang up' });
-    expect(second.comments).toStrictEqual([C1, C2]);
+    expect(second.comments).toStrictEqual([C1, C2, C3]);
+    expect(second.pulls).toStrictEqual([expectedPull(1)]);
   });
 
   it('[FBR-07] with a hidden tab the loop sends no read and waits 30 seconds, and when the wait ends with a visible tab it reads at once, publishes and waits again (valid and exceptional)', async () => {
@@ -835,7 +592,7 @@ describe('factory board reader: unit tests generated from this BDD description: 
     expect(mergeComments([], [], 3050, NOW)).toStrictEqual([]);
   });
 
-  it('[FBR-13] when a step fails after a good step the new comments, the etag and the pulls of that read are not kept and only the failure changes (invalid)', async () => {
+  it('[FBR-13] when a step fails after a good step the new comments and the etag of that read are kept, the pulls and the issues stay those of the last good read, the last good time stays and only the failure and its count change (invalid)', async () => {
     const memory = held();
     const { fetch } = fakeFetch(
       routed({
@@ -846,11 +603,17 @@ describe('factory board reader: unit tests generated from this BDD description: 
     const failed = await readOnce(depsOf(fetch), memory);
     expect(failed).toStrictEqual({
       ...memory,
+      comments: [C1, C2, C3],
+      etag: {
+        url: `${API}/repos/better-effect/effect/issues/comments?sort=updated&direction=asc&since=${encodeURIComponent(C2.updatedAt)}&per_page=100`,
+        etag: 'W/"new"',
+      },
       status: {
         lastOkAt: NOW,
         failure: { kind: 'token' },
         limit: { remaining: 4711, limit: 5000, resetAt: RESET_MS },
         nextAt: NOW + POLL_MS,
+        failures: 1,
       },
     });
   });

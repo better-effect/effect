@@ -1,181 +1,96 @@
 import { vendorRulesFromFile } from './models-file.ts';
 import { memo } from '@better-effect/cache';
-import { map, orElse } from '@better-effect/core';
-import { err, ok, op } from '@better-effect/kernel';
-import type { Op, OpResult, Result } from '@better-effect/kernel';
-import { isArray, isRecord } from '@better-effect/kernel/guards';
-import { retry } from '@better-effect/schedule';
-import { parseJson } from '@better-effect/tools-io';
+import { all, map } from '@better-effect/core';
+import { op } from '@better-effect/kernel';
+import type { Op, Result } from '@better-effect/kernel';
 import { env } from 'node:process';
-import { ghCall, readAuthToken, tokenOf } from './airlocks/gh.ts';
-import type { GhOptions } from './airlocks/gh.ts';
+import { readAuthToken, tokenOf } from './airlocks/gh.ts';
 import { cacheFolder, fileStore } from './file-store.ts';
-import { PickError } from './gh-support.ts';
-import type { GhFailure } from './gh-support.ts';
 import { BOARD_MAX_AGE, openCache, statsLine } from './cache.ts';
 import type { Cache } from './cache.ts';
-import { isTrustedAuthor, NO_TRUSTED_LOGINS } from './author-trust.ts';
+import { NO_TRUSTED_LOGINS } from './author-trust.ts';
 import type { AuthorTrust } from './author-trust.ts';
+import { checkRunsDone } from './check-runs.ts';
+import { ghCallWithRetry } from './gh-retry.ts';
+import type { GhFailure } from './gh-support.ts';
+import { issueBoardRead } from './issue-board.ts';
 import { isConflicted } from './model.ts';
-import type { Blocker, Board, Comment, Details, Issue, PullRequest } from './model.ts';
+import type { Blocker, Board, Comment, Details, PullRequest } from './model.ts';
 import type { Sources } from './pick.ts';
 import { headArgs, withSignals } from './pull-signals.ts';
+import {
+  BLOCKER_FIELDS,
+  CLAIM_FIELDS,
+  CLAIM_PREFIX,
+  COMMENT_FIELDS,
+  MERGE_STATE_FIELD,
+  number,
+  orValue,
+  PAGE,
+  PULL_FIELDS,
+  read,
+  REF_PREFIX,
+  rowsOf,
+  toBlocker,
+  toComment,
+  toIssue,
+  toPull,
+} from './tracker-rows.ts';
 
-export const DEFAULT_REPOSITORY = 'better-effect/effect';
-export const PAGE = 'per_page=100';
-export const ISSUE_FIELDS =
-  '.[] | select(.pull_request == null) | {number, title, created_at, body: (.body // ""), labels: [.labels[].name], blocked_by: (.issue_dependencies_summary.blocked_by // 0), blocking: (.issue_dependencies_summary.blocking // 0), updated_at}';
-export const PULL_FIELDS =
-  '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // ""), labels: [.labels[].name], updated_at, login: .user.login, author_association, head_repo: .head.repo.full_name}';
-export const COMMENT_FIELDS =
-  '.[] | {created_at, updated_at, body: (.body // ""), login: .user.login, author_association}';
-export const BLOCKER_FIELDS = '.[] | {number, state, labels: [.labels[].name]}';
-export const OPEN_STATE = 'open';
-export const CLAIM_FIELDS = '.[].ref';
-export const CHECK_FIELDS = '.check_runs[] | .status';
-export const MERGE_STATE_FIELD = '.mergeable_state';
-export const REF_PREFIX = 'refs/heads/';
-export const CLAIM_PREFIX = 'refs/heads/claim/';
-export const DONE_STATUS = 'completed';
-export const RUNNING_CHECKS = 'checks are still running';
-export const GH_RATE_LIMIT_RETRIES = 3;
-export const GH_RATE_LIMIT_DELAY = 1000;
-
-type Row = Readonly<Record<string, unknown>>;
-
-export function ghCallWithRetry(
-  args: readonly string[],
-  options?: GhOptions,
-): Op<string, GhFailure> {
-  return op<{ errors: GhFailure }>('gh-call-with-retry')(async (ctx) =>
-    ctx.use(
-      retry(ghCall(args, options), {
-        times: GH_RATE_LIMIT_RETRIES,
-        policy: (info) => GH_RATE_LIMIT_DELAY * 2 ** (info.attempt - 1),
-        retryOnError: 'GhRateLimitError',
-      }),
-    ),
-  );
-}
-
-function rows(output: string): OpResult<readonly Row[], PickError> {
-  const out: Row[] = [];
-  for (const line of output.split('\n')) {
-    if (line.trim() === '') continue;
-    const parsed = parseJson(line);
-    if (parsed.kind !== 'ok')
-      return err(new PickError({ message: `unreadable gh output: ${line}` }));
-    if (isRecord(parsed.value)) out.push(parsed.value);
-  }
-  return ok(out);
-}
-
-function text(row: Row, key: string): string {
-  const value = row[key];
-  return typeof value === 'string' ? value : '';
-}
-
-function number(row: Row, key: string): number {
-  const value = row[key];
-  return typeof value === 'number' ? value : 0;
-}
-
-function labels(row: Row): readonly string[] {
-  const value = row['labels'];
-  return isArray(value) ? value.filter((name) => typeof name === 'string') : [];
-}
-
-function rowsOf(source: Op<string, GhFailure>): Op<readonly Row[], GhFailure> {
-  return op<{ errors: GhFailure }>('rows-of')(async (ctx) => {
-    const parsed = rows(await ctx.use(source));
-    return parsed.kind === 'ok' ? parsed.value : ctx.fail(parsed.error);
-  });
-}
-
-function read(
-  cache: Cache,
-  key: string,
-  maxAge: number | undefined,
-  path: string,
-  filter: string,
-  token: string,
-  fresh = false,
-): Op<string, GhFailure> {
-  return cache.remember(
-    key,
-    maxAge,
-    () => ghCallWithRetry(['api', '--paginate', path, '--jq', filter], { token }),
-    fresh,
-  );
-}
-
-function toIssue(row: Row): Issue {
-  return {
-    number: number(row, 'number'),
-    title: text(row, 'title'),
-    labels: labels(row),
-    createdAt: text(row, 'created_at'),
-    body: text(row, 'body'),
-    blockedBy: number(row, 'blocked_by'),
-    blocking: number(row, 'blocking'),
-    updatedAt: text(row, 'updated_at'),
-  };
-}
-
-function trustedOf(row: Row, trust: AuthorTrust): boolean {
-  return isTrustedAuthor(
-    { login: text(row, 'login'), association: text(row, 'author_association') },
-    trust,
-  );
-}
-
-export function toPull(row: Row, trust: AuthorTrust, repository: string): PullRequest {
-  return {
-    number: number(row, 'number'),
-    draft: row['draft'] === true,
-    branch: text(row, 'branch'),
-    headSha: text(row, 'sha'),
-    body: text(row, 'body'),
-    labels: labels(row),
-    updatedAt: text(row, 'updated_at'),
-    trusted: trustedOf(row, trust),
-    sameRepository: text(row, 'head_repo').toLowerCase() === repository.toLowerCase(),
-  };
-}
-
-function toComment(row: Row, trust: AuthorTrust): Comment {
-  const updatedAt = text(row, 'updated_at');
-  return {
-    createdAt: text(row, 'created_at'),
-    body: text(row, 'body'),
-    trusted: trustedOf(row, trust),
-    ...(updatedAt === '' ? {} : { updatedAt }),
-  };
-}
-
-function toBlocker(row: Row): Blocker {
-  return {
-    number: number(row, 'number'),
-    open: text(row, 'state') === OPEN_STATE,
-    labels: labels(row),
-  };
-}
-
+export {
+  COMMENT_FIELDS,
+  DEFAULT_REPOSITORY,
+  ISSUE_FIELDS,
+  PULL_FIELDS,
+  toPull,
+} from './tracker-rows.ts';
+export { GH_RATE_LIMIT_DELAY, GH_RATE_LIMIT_RETRIES, ghCallWithRetry } from './gh-retry.ts';
 export { withSignals } from './pull-signals.ts';
+
 function withHeads(
   repository: string,
   pulls: readonly PullRequest[],
   cache: Cache,
   token: string,
+  fresh: boolean,
 ): Op<readonly PullRequest[]> {
   return op('pick-head-signals')(async (ctx) => {
     if (pulls.length === 0) return pulls;
-    const query = cache.remember(`${repository}/board-heads`, BOARD_MAX_AGE, () =>
-      ghCallWithRetry(headArgs(repository), { token }),
+    const query = cache.remember(
+      `${repository}/board-heads`,
+      BOARD_MAX_AGE,
+      () => ghCallWithRetry(headArgs(repository), { token }),
+      fresh,
     );
     const heads = await ctx.use(orValue(rowsOf(query), []));
     const byNumber = new Map(heads.map((h) => [number(h, 'number'), h]));
     return pulls.map((p) => withSignals(p, byNumber.get(p.number)));
+  });
+}
+
+function boardPulls(
+  repository: string,
+  cache: Cache,
+  token: string,
+  trust: AuthorTrust,
+  fresh: boolean,
+): Op<readonly PullRequest[], GhFailure> {
+  return op<{ errors: GhFailure }>('board-pulls')(async (ctx) => {
+    const found = await ctx.use(
+      rowsOf(
+        read(
+          cache,
+          `${repository}/board-pulls-v3`,
+          BOARD_MAX_AGE,
+          `repos/${repository}/pulls?state=open&${PAGE}`,
+          PULL_FIELDS,
+          token,
+          fresh,
+        ),
+      ),
+    );
+    const pulls = found.map((row) => toPull(row, trust, repository));
+    return await ctx.use(withHeads(repository, pulls, cache, token, fresh));
   });
 }
 
@@ -185,61 +100,39 @@ export function loadBoard(
   cache: Cache,
   token: string,
   trust: AuthorTrust,
+  fresh = false,
 ): Op<Board, GhFailure> {
   return op<{ errors: GhFailure }>('load-board')(async (ctx) => {
-    const issues = await ctx.use(
-      rowsOf(
-        read(
-          cache,
-          `${repository}/board-issues`,
-          BOARD_MAX_AGE,
-          `repos/${repository}/issues?state=open&${PAGE}`,
-          ISSUE_FIELDS,
-          token,
+    const issuesKey = `${repository}/board-issues`;
+    const loaded = await ctx.use(
+      all({
+        issues: rowsOf(
+          cache.remember(
+            issuesKey,
+            BOARD_MAX_AGE,
+            () => issueBoardRead(repository, cache, token, issuesKey),
+            fresh,
+          ),
         ),
-      ),
-    );
-    const pulls = await ctx.use(
-      rowsOf(
-        read(
+        pulls: boardPulls(repository, cache, token, trust, fresh),
+        refs: read(
           cache,
-          `${repository}/board-pulls-v3`,
+          `${repository}/board-claims`,
           BOARD_MAX_AGE,
-          `repos/${repository}/pulls?state=open&${PAGE}`,
-          PULL_FIELDS,
+          `repos/${repository}/git/matching-refs/heads/claim`,
+          CLAIM_FIELDS,
           token,
+          fresh,
         ),
-      ),
-    );
-    const refs = await ctx.use(
-      read(
-        cache,
-        `${repository}/board-claims`,
-        BOARD_MAX_AGE,
-        `repos/${repository}/git/matching-refs/heads/claim`,
-        CLAIM_FIELDS,
-        token,
-      ),
+      }),
     );
     const claimRefs = new Set(
-      refs
+      loaded.refs
         .split('\n')
         .filter((line) => line.startsWith(CLAIM_PREFIX))
         .map((line) => line.slice(REF_PREFIX.length)),
     );
-    return {
-      issues: issues.map(toIssue),
-      pulls: await ctx.use(
-        withHeads(
-          repository,
-          pulls.map((row) => toPull(row, trust, repository)),
-          cache,
-          token,
-        ),
-      ),
-      claimRefs,
-      now,
-    };
+    return { issues: loaded.issues.map(toIssue), pulls: loaded.pulls, claimRefs, now };
   });
 }
 
@@ -252,10 +145,6 @@ function updatedTimes(board: Board): ReadonlyMap<number, string> {
 
 function keptWhenRead(result: Result<unknown, unknown>): number {
   return result.kind === 'ok' ? Number.POSITIVE_INFINITY : 0;
-}
-
-function orValue<A>(source: Op<A, GhFailure>, value: A): Op<A> {
-  return orElse(source, () => op('fallback')(async () => Promise.resolve(value)));
 }
 
 export function trackerDetails(
@@ -326,37 +215,30 @@ export function trackerDetails(
     (sha: string): Op<boolean, GhFailure> =>
       map(
         cache.remember(`${repository}/checks-done-${sha}`, undefined, () =>
-          op<{ errors: GhFailure }>('checks-done')(async (ctx) => {
-            const out = await ctx.use(
-              ghCallWithRetry(
-                [
-                  'api',
-                  '--paginate',
-                  `repos/${repository}/commits/${sha}/check-runs?${PAGE}`,
-                  '--jq',
-                  CHECK_FIELDS,
-                ],
-                { token },
-              ),
-            );
-            const done = out
-              .split('\n')
-              .filter((line) => line.trim() !== '')
-              .every((line) => line.trim() === DONE_STATUS);
-            return done ? DONE_STATUS : ctx.fail(new PickError({ message: RUNNING_CHECKS }));
-          }),
+          checkRunsDone(repository, sha, cache, token),
         ),
         () => true,
       ),
     { key: (sha) => sha, ttl: keptWhenRead },
   );
+  const onBoard = new Map(board.issues.map((issue) => [issue.number, issue]));
+  const current = (blocker: Blocker): Blocker => {
+    const live = onBoard.get(blocker.number);
+    return live === undefined
+      ? blocker
+      : { number: blocker.number, open: true, labels: live.labels };
+  };
+  const noComments = op('no-comments')(async () => Promise.resolve<readonly Comment[]>([]));
   return {
-    blockers: (issue) => orValue(blockersOf(issue), []),
+    blockers: (issue) => map(orValue(blockersOf(issue), []), (found) => found.map(current)),
     comments: (issue, pull, fresh = false) =>
-      op('comments')(async (ctx) => [
-        ...(await ctx.use(orValue(commentsOf(issue, fresh), []))),
-        ...(pull === undefined ? [] : await ctx.use(orValue(commentsOf(pull, fresh), []))),
-      ]),
+      map(
+        all([
+          orValue(commentsOf(issue, fresh), []),
+          pull === undefined ? noComments : orValue(commentsOf(pull, fresh), []),
+        ]),
+        ([own, linked]) => [...own, ...linked],
+      ),
     conflicted: (pull) => orValue(mergeStateOf(pull.number, pull.headSha), false),
     checksDone: (sha) => orValue(checksOf(sha), false),
   };
@@ -379,7 +261,7 @@ export function trackerSources(): Sources {
         token ??= await ctx.use(tokenOf(env, readAuthToken));
         cache ??= openCache(fileStore(cacheFolder()), fresh);
         const loaded = await ctx.use(
-          loadBoard(repository, ctx.now(), cache, token, NO_TRUSTED_LOGINS),
+          loadBoard(repository, ctx.now(), cache, token, NO_TRUSTED_LOGINS, fresh),
         );
         board = loaded;
         return loaded;

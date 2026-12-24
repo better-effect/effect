@@ -206,7 +206,7 @@ function sinceOf(call: Call | undefined): string | null {
   return new URL(call?.url ?? 'http://none').searchParams.get('since');
 }
 
-describe('factory board comment store: unit tests generated from this BDD description: Given a fake comment store that holds comments, a fake fetch of the own server of the board and an input clock, When the polling loop starts and reads, Then the stored comments are published before any fetch, the first read is a delta from the newest stored update with no sweep log read, and the store is saved after the read with the merged comments (FBS-01); ten minutes after the load a full read runs and a comment that is missing from the full answer is gone from the memory and from the next save (FBS-02); the window drops a stored repository comment older than one day and keeps a sweep log comment up to seven days, and when nothing remains there is no early publish and the first read is full (FBS-03); a read that fails with a 401, a limit or a network failure saves nothing (FBS-04); the stored records are checked one by one, a store with nothing gives a full first read, and the no-op store loads nothing (FBS-05); a reload keeps the time of the last full read and of the last good read, so a ghost comment is gone at most ten minutes after the last real full read and the restored head shows the time of the last good read (FBS-06); a missing, future or invalid time, and a store whose newest comment is older than the window, give a full first read (FBS-07)', () => {
+describe('factory board comment store: unit tests generated from this BDD description: Given a fake comment store that holds comments, a fake fetch of the own server of the board and an input clock, When the polling loop starts and reads, Then the stored comments are published before any fetch, the first read is a delta from the newest stored update with no sweep log read, and the store is saved after the read with the merged comments (FBS-01); ten minutes after the load a full read runs and a comment that is missing from the full answer is gone from the memory and from the next save (FBS-02); the window drops a stored repository comment older than one day and keeps a sweep log comment up to seven days, and when nothing remains there is no early publish and the first read is full (FBS-03); a read that fails with a 401, a limit or a network failure saves nothing (FBS-04); the stored records are checked one by one, a store with nothing gives a full first read, and the no-op store loads nothing (FBS-05); a reload keeps the time of the last full read and of the last good read, so a ghost comment is gone at most ten minutes after the last real full read and the restored head shows the time of the last good read (FBS-06); a missing, future or invalid time, and a store whose newest comment is older than the window, give a full first read (FBS-07); the store is saved only when the comments or the time of the last full read changed, so a read that changed nothing or a failed read writes nothing (FBS-08, FBS-09)', () => {
   it('[FBS-01] stored comments are published before any fetch, the first read is a delta with since of the newest stored update and no sweep log read, and the save after it holds the stored and the fresh comments in order after the publish (valid)', async () => {
     const rig = rigOf({ repo: () => json([restOf(C3)]) });
     const fake = storeOf([C1, C2], rig.log);
@@ -349,7 +349,7 @@ describe('factory board comment store: unit tests generated from this BDD descri
     expect(rig.log.at(0)).toBe('fetch repo');
   });
 
-  it('[FBS-06] a reload keeps the time of the last full read: with a full read 9 minutes old the first read is a delta and a ghost comment is gone with the full read one minute later and not before, the restored head has the time of the last good read with no failure, and the save keeps the time of the last full read after a delta (valid)', async () => {
+  it('[FBS-06] a reload keeps the time of the last full read: with a full read 9 minutes old the first read is a delta and a ghost comment is gone with the full read one minute later and not before, the restored head has the time of the last good read with no failure, and a delta that changed nothing saves nothing while the full read saves its own time (valid)', async () => {
     const rig = rigOf({ repo: () => json([]) });
     const published: ReaderMemory[] = [];
     const fake = storeOf([C1, C2], rig.log, {
@@ -371,21 +371,9 @@ describe('factory board comment store: unit tests generated from this BDD descri
     expect(restored?.status.failure).toBeUndefined();
     expect(restored?.lastFullAt).toBe(NOW - FULL_READ_MS + MINUTE_MS);
     expect(restored?.pullsTotal).toBeUndefined();
-    expect(fake.stored.map((board) => board.lastFullAt)).toStrictEqual([
-      NOW - FULL_READ_MS + MINUTE_MS,
-      NOW - FULL_READ_MS + MINUTE_MS,
-      NOW + 62 * SECOND_MS,
-    ]);
-    expect(fake.stored.map((board) => board.lastOkAt)).toStrictEqual([
-      NOW,
-      NOW + 31 * SECOND_MS,
-      NOW + 62 * SECOND_MS,
-    ]);
-    expect(fake.saves.map((saved) => saved.map((item) => item.id))).toStrictEqual([
-      [1, 2],
-      [1, 2],
-      [],
-    ]);
+    expect(fake.stored.map((board) => board.lastFullAt)).toStrictEqual([NOW + 62 * SECOND_MS]);
+    expect(fake.stored.map((board) => board.lastOkAt)).toStrictEqual([NOW + 62 * SECOND_MS]);
+    expect(fake.saves.map((saved) => saved.map((item) => item.id))).toStrictEqual([[]]);
   });
 
   it('[FBS-07] a stored time of the last full read that is missing, is in the future or is no number gives a full first read, and an old store whose newest comment is older than the window is published and then read in full (invalid and exceptional)', async () => {
@@ -412,5 +400,41 @@ describe('factory board comment store: unit tests generated from this BDD descri
     expect(rig.log.at(0)).toBe('publish 9001');
     expect(rig.calls.map((call) => kindOf(call.url))).toStrictEqual(['repo', 'graphql', 'sweep']);
     expect(sinceOf(rig.calls.at(0))).toBe(new Date(NOW - DAY_MS).toISOString());
+  });
+
+  it('[FBS-08] a read that changed nothing saves nothing, a read with a new comment saves once with it, and the same answer again saves nothing more (valid)', async () => {
+    const idle = rigOf({ repo: () => json([]) });
+    const quiet = storeOf([C1, C2], idle.log);
+    await polled({ iterations: 3, rig: idle, store: quiet.commentStore });
+    expect(quiet.saves).toStrictEqual([]);
+    const rig = rigOf({
+      repo: (_call, index) => (index === 1 ? json([]) : json([restOf(C3)])),
+    });
+    const fake = storeOf([C1, C2], rig.log);
+    await polled({ iterations: 3, rig, store: fake.commentStore });
+    expect(fake.saves).toStrictEqual([[C1, C2, C3]]);
+    expect(rig.log.filter((line) => line === 'save')).toHaveLength(1);
+  });
+
+  it('[FBS-09] a failed read saves nothing and the next good read saves its new comments, an edit of the newest comment saves again, and a full read saves its own time even with the same comments (invalid and exceptional)', async () => {
+    const failing = rigOf({
+      repo: (_call, index) =>
+        index === 0 ? json({ message: 'no' }, limits(), 401) : json([restOf(C3)]),
+    });
+    const afterFailure = storeOf([C1, C2], failing.log);
+    await polled({ iterations: 2, rig: failing, store: afterFailure.commentStore });
+    expect(afterFailure.saves).toStrictEqual([[C1, C2, C3]]);
+    const edited = { ...C2, body: 'an edited claim', updatedAt: ago(MINUTE_MS) };
+    const editing = rigOf({ repo: () => json([restOf(edited)]) });
+    const afterEdit = storeOf([C1, C2], editing.log);
+    await polled({ iterations: 2, rig: editing, store: afterEdit.commentStore });
+    expect(afterEdit.saves).toStrictEqual([[C1, edited]]);
+    const full = rigOf({ repo: () => json([restOf(C1), restOf(C2)]) });
+    const afterFull = storeOf([C1, C2], full.log, {
+      lastFullAt: NOW - FULL_READ_MS,
+      lastOkAt: NOW,
+    });
+    await polled({ iterations: 2, rig: full, store: afterFull.commentStore });
+    expect(afterFull.stored.map((board) => board.lastFullAt)).toStrictEqual([NOW]);
   });
 });

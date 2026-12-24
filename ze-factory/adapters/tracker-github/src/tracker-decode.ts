@@ -31,9 +31,11 @@ const RATE_LIMIT_TEXT: Readonly<RegExp> = Object.freeze(
 );
 const RETRY_AFTER_TEXT: Readonly<RegExp> = Object.freeze(/retry[- ]after:?\s*(\d+)/iu);
 const RESET_TEXT: Readonly<RegExp> = Object.freeze(/x-ratelimit-reset:?\s*(\d+)/iu);
-const UNREACHABLE_TEXT: Readonly<RegExp> = Object.freeze(/ENOTFOUND|ECONNREFUSED/u);
+const UNREACHABLE_TEXT: Readonly<RegExp> = Object.freeze(
+  /ENOTFOUND|ECONNREFUSED|dial tcp|no such host|connection refused|network is unreachable/u,
+);
 const LOST_ANSWER_TEXT: Readonly<RegExp> = Object.freeze(
-  /timed out|connection reset|TLS handshake|ETIMEDOUT|ECONNRESET/iu,
+  /timed out|connection reset|TLS handshake|ETIMEDOUT|ECONNRESET|i\/o timeout|deadline exceeded|unexpected EOF/iu,
 );
 const GRAPHQL_REFUSED_TEXT: Readonly<RegExp> = Object.freeze(
   /"type"\s*:\s*"(?:NOT_FOUND|UNPROCESSABLE)"|Could not resolve to an? /u,

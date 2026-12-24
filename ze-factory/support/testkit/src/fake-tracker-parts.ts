@@ -97,3 +97,11 @@ export function ownReview(input: {
     trusted: true,
   };
 }
+
+export function conversationOf(
+  seeded: readonly TrackerComment[],
+  posted: readonly TrackerComment[] | undefined,
+): readonly TrackerComment[] {
+  const known = new Set(seeded.map((comment) => comment.id));
+  return [...seeded, ...(posted ?? []).filter((comment) => !known.has(comment.id))];
+}

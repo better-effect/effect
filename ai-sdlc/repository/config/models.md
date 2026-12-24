@@ -4,8 +4,9 @@
 - The deep plan model: `claude-fable-5-2`. A person may choose it for the plans.
 - The author model of RED and GREEN: `claude-sonnet-5-6`.
 - The fast worker model: `claude-haiku-5-5`.
+- A Claude model id may be written as its family word in place of the exact id: `opus`, `sonnet`, `haiku` or `fable`. The Claude CLI maps the word to the newest model of the family, so no file needs a version. An exact Claude id stays valid: the runner passes it as written, and it counts as a member of its family.
 - The review model: `gpt-6-luna`, with reasoning effort `high`. Every GPT session runs it. Never start or wake another GPT model.
-- Every model may take every state. No model has a tier. A person may limit the slots of one line to some stages in the questions of the start. That is a choice for one machine, and it gives no model a tier. One exception: the runner config key `decide.excludedModels` names the models that take no decision. A slot of such a model gets no line in decide.
+- Every model may take every state. No model has a tier. A person may limit the slots of one line to some stages in the questions of the start. That is a choice for one machine, and it gives no model a tier. One exception: the runner config key `decide.excludedModels` names the models that take no decision. A slot of such a model gets no line in decide. A family word in this list names every model id of that family.
 - The fallback reviewers are Grok and DeepSeek.
 - A plan that an OpenAI model wrote goes to a Claude plan reviewer.
 - The team uses no Gemini.

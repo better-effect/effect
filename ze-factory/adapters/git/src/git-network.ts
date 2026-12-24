@@ -35,6 +35,22 @@ export function pinnedSshCommand(fromEnv: string | undefined, listing: string): 
   return own.at(-1)?.[1] ?? DEFAULT_SSH;
 }
 
+export const SSH_ALIVE_OPTIONS: readonly (readonly [string, string])[] = Object.freeze([
+  Object.freeze(['ServerAliveInterval', '15'] as const),
+  Object.freeze(['ServerAliveCountMax', '4'] as const),
+  Object.freeze(['ConnectTimeout', '20'] as const),
+]);
+const SSH_PROGRAM: Readonly<RegExp> = Object.freeze(/^(?:\S*\/)?ssh(?:\s|$)/u);
+
+export function withAliveOptions(command: string): string {
+  const trimmed = command.trim();
+  if (!SSH_PROGRAM.test(trimmed)) return command;
+  const missing = SSH_ALIVE_OPTIONS.filter(
+    ([key]) => !new RegExp(`\\b${key}\\b`, 'iu').test(trimmed),
+  ).map(([key, value]) => `-o ${key}=${value}`);
+  return [trimmed, ...missing].join(' ');
+}
+
 export function withoutUserinfo(url: string): string {
   return url.replace(USERINFO, '$1');
 }
@@ -109,7 +125,9 @@ export function remoteTools(input: NetworkInput): { readonly remote: () => Op<Re
       const protocol = protocolOf(url);
       const sshCommand = protocol === 'ssh' ? await ctx.use(sshCommandOf()) : undefined;
       const words: NetworkWords =
-        sshCommand === undefined ? { protocol } : { protocol, sshCommand };
+        sshCommand === undefined
+          ? { protocol }
+          : { protocol, sshCommand: withAliveOptions(sshCommand) };
       cached.value = { url, words };
       return cached.value;
     });

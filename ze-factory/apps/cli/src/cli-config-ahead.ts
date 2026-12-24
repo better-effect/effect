@@ -1,9 +1,8 @@
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import {
-  AHEAD_AGE_RANGE,
-  AHEAD_COUNT_MAX,
-  AHEAD_DISK_RANGE,
-  AHEAD_EVERY_RANGE,
+  AHEAD_AGE_MIN,
+  AHEAD_DISK_MIN,
+  AHEAD_EVERY_MIN,
   AHEAD_STATE_NAMES,
   DEFAULT_PREPARE_AHEAD,
 } from '@better-effect/zf-model';
@@ -24,20 +23,20 @@ function statesIn(source: Record<string, unknown>): readonly AheadState[] | unde
 function sectionOf(source: Record<string, unknown>, problems: string[]): PrepareAheadConfig {
   const whole = (
     key: 'count' | 'everySeconds' | 'maxAgeMinutes' | 'minFreeGb',
-    range: readonly [number, number],
+    min: number,
   ): number => {
-    const found = wholeIn(source, key, DEFAULT_PREPARE_AHEAD[key], range[1], range[0]);
+    const found = wholeIn(source, key, DEFAULT_PREPARE_AHEAD[key], min);
     if (found === undefined) problems.push(`${KEY}.${key}`);
     return found ?? DEFAULT_PREPARE_AHEAD[key];
   };
   const states = statesIn(source);
   if (states === undefined) problems.push(`${KEY}.states`);
   return {
-    count: whole('count', [0, AHEAD_COUNT_MAX]),
+    count: whole('count', 0),
     states: states ?? DEFAULT_PREPARE_AHEAD.states,
-    everySeconds: whole('everySeconds', AHEAD_EVERY_RANGE),
-    maxAgeMinutes: whole('maxAgeMinutes', AHEAD_AGE_RANGE),
-    minFreeGb: whole('minFreeGb', AHEAD_DISK_RANGE),
+    everySeconds: whole('everySeconds', AHEAD_EVERY_MIN),
+    maxAgeMinutes: whole('maxAgeMinutes', AHEAD_AGE_MIN),
+    minFreeGb: whole('minFreeGb', AHEAD_DISK_MIN),
   };
 }
 

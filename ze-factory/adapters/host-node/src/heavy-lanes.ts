@@ -38,6 +38,7 @@ export interface FileLanesInput {
 }
 
 export const LANE_STALE_FACTOR = 10;
+export const HOLDER_START_TTL_MS = 60_000;
 
 interface LaneFacts {
   readonly pid: number;
@@ -69,7 +70,26 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
   const fileOf = (lane: number): string =>
     path.join(input.folder, `${LANE_FILE_NAMES[input.group ?? 'long']}-${String(lane)}.json`);
 
-  const startOf = (pid: number): string | undefined => input.startOf?.(pid);
+  let ownStart: string | undefined;
+  const holderStarts = new Map<number, { readonly start: string; readonly at: number }>();
+
+  const ownStartOf = (): string | undefined => {
+    ownStart ??= input.startOf?.(input.pid);
+    return ownStart;
+  };
+
+  const holderStartOf = (pid: number): string | undefined => {
+    const now = input.clock.now();
+    const known = holderStarts.get(pid);
+    if (known !== undefined && now - known.at < HOLDER_START_TTL_MS) return known.start;
+    const start = input.startOf?.(pid);
+    if (start === undefined) holderStarts.delete(pid);
+    else holderStarts.set(pid, { start, at: now });
+    return start;
+  };
+
+  const startOf = (pid: number): string | undefined =>
+    pid === input.pid ? ownStartOf() : holderStartOf(pid);
 
   const other = (facts: LaneFacts): boolean => {
     if (facts.start === undefined) return false;
@@ -88,7 +108,7 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
   };
 
   const textOf = (holder: LaneHolder, token: string): string => {
-    const start = startOf(input.pid);
+    const start = ownStartOf();
     return `${JSON.stringify(
       {
         ...holder,
@@ -130,13 +150,18 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
   });
 
   const claimStale = (file: string, seen: string): Op<boolean, StateError> =>
-    map(takeStale(file, seen, input.pid, input.isAlive), (taken): boolean => taken === 'free');
+    map(
+      takeStale(file, seen, input.pid, input.isAlive, startOf),
+      (taken): boolean => taken === 'free',
+    );
 
-  const takeLane = (lane: number, holder: LaneHolder): Op<LaneTaken | undefined, StateError> =>
+  const takeLane = (
+    lane: number,
+    text: string,
+    token: string,
+  ): Op<LaneTaken | undefined, StateError> =>
     op<{ errors: StateError }>('lane-take')(async (ctx) => {
       const file = fileOf(lane);
-      const token = newToken();
-      const text = textOf(holder, token);
       if (await ctx.use(createWithText(file, text, input.pid))) return takenOf(lane, token);
       const seen = await ctx.use(unreadable(readTextFile(file)));
       if (seen !== undefined && !stale(seen)) return undefined;
@@ -146,13 +171,30 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
         : undefined;
     });
 
+  const anyHeld = (): Op<boolean, StateError> =>
+    op<{ errors: StateError }>('lanes-held')(async (ctx) => {
+      for (let lane = 0; lane < input.width; lane += 1) {
+        const seen = await ctx.use(unreadable(readTextFile(fileOf(lane))));
+        if (seen !== undefined && !stale(seen)) return true;
+      }
+      return false;
+    });
+
+  const loadHolds = (): Op<boolean, StateError> =>
+    op<{ errors: StateError }>('lanes-load-hold')(async (ctx) => {
+      if ((input.group ?? 'long') !== 'long' || input.busy?.() !== true) return false;
+      return ctx.use(anyHeld());
+    });
+
   return {
     take: (holder: LaneHolder) =>
       op<{ errors: StateError }>('lanes-take')(async (ctx) => {
-        if ((input.group ?? 'long') === 'long' && input.busy?.() === true) return undefined;
         await ctx.use(makeFolder(input.folder, LANE_FOLDER_MODE));
+        if (await ctx.use(loadHolds())) return undefined;
+        const token = newToken();
+        const text = textOf(holder, token);
         for (let lane = 0; lane < input.width; lane += 1) {
-          const taken = await ctx.use(takeLane(lane, holder));
+          const taken = await ctx.use(takeLane(lane, text, token));
           if (taken !== undefined) return taken;
         }
         return undefined;

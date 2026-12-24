@@ -217,4 +217,37 @@ describe('pick cache', () => {
     expect(result.kind).toBe('failure');
     expect(lockFolders(folder)).toStrictEqual([]);
   });
+
+  it('[PKX-08] peek gives the stored value at any age, gives nothing for a missing key, and gives nothing for a fresh cache (valid, invalid)', async () => {
+    const store = fileStore(folder);
+    await remembered(openCache(store, false), 'repo/board-issues', MAX_AGE, loader(['rows']).load);
+    await clock.advance(MAX_AGE * 100);
+    const cache = openCache(store, false);
+    expect(cache.peek?.('repo/board-issues')).toBe('rows');
+    expect(cache.peek?.('repo/board-other')).toBeUndefined();
+    expect(openCache(store, true).peek?.('repo/board-issues')).toBeUndefined();
+  });
+
+  it('[PKX-09] forget removes the value files of a key prefix, keeps the other keys, the locks and a missing folder is no error (valid, invalid, exceptional)', async () => {
+    const store = fileStore(folder);
+    const cache = openCache(store, false);
+    for (const key of ['repo/board-issues', 'repo/board-pulls-v3', 'repo/comments-v2-1-x']) {
+      await remembered(cache, key, undefined, loader(['v']).load);
+    }
+    store.lock('repo/board-claims', clock.now());
+    writeFileSync(`${cacheFile(folder, 'repo/board-issues')}.tmp-1`, 'x');
+    cache.forget?.('repo/board-');
+    expect(store.read('repo/board-issues')).toBeUndefined();
+    expect(store.read('repo/board-pulls-v3')).toBeUndefined();
+    expect(store.read('repo/comments-v2-1-x')?.value).toBe('v');
+    expect(readdirSync(folder).some((name) => name.endsWith('.tmp-1'))).toBe(true);
+    expect(lockFolders(folder)).toHaveLength(1);
+    expect(() => {
+      fileStore(path.join(folder, 'missing')).forget?.('repo/');
+    }).not.toThrow();
+    const memory = memoryStore();
+    memory.write('repo/board-issues', 'v', 0);
+    openCache(memory, false).forget?.('repo/board-');
+    expect(memory.read('repo/board-issues')?.value).toBe('v');
+  });
 });
