@@ -33,7 +33,9 @@ export interface CoverageInput {
 export const LEDGER_ID_PATTERN: Readonly<RegExp> = Object.freeze(/^B-[A-Za-z0-9-]+$/);
 export const TARGET_SEPARATOR = ' + ';
 
-const TARGET_NAME = String.raw`(?:[a-z][a-z0-9-]*#)?[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?`;
+const TARGET_NAME = Object.freeze(
+  String.raw`(?:[a-z][a-z0-9-]*#)?[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?`,
+);
 const TARGET_PATTERN: Readonly<RegExp> = Object.freeze(
   new RegExp(String.raw`^${TARGET_NAME}(?: \+ ${TARGET_NAME})*$`),
 );
