@@ -24,13 +24,15 @@ export interface PassKey {
   readonly runner: string;
 }
 export interface PassConfigInput {
+  readonly cleanRoom?: { readonly clone: string; readonly runID: string } | undefined;
   readonly state: 'red' | 'green';
   readonly expectedRedFailures: boolean;
-  readonly commands: { readonly preflight: Command };
+  readonly commands: { readonly preflight: Command; readonly cleanRoom?: Command };
 }
 
 export const CACHED_GATES: readonly GateName[] = Object.freeze([
   'api-report',
+  'clean-room',
   'red-repository',
   'vocabulary',
   'preflight',
@@ -39,6 +41,7 @@ export const CACHED_GATES: readonly GateName[] = Object.freeze([
   'lint-types',
 ]);
 export const RED_PROOF_KEY: Command = Object.freeze(['red-proof', 'rstest', 'changed-specs']);
+export const MAIN_TIP_GATES: readonly GateName[] = Object.freeze(['preflight', 'red-proof']);
 const STATE_GATES: readonly GateName[] = Object.freeze(['preflight', 'red-proof']);
 export const MAX_PASSES = 300;
 export const PASS_MAX_AGE_MS = 1_209_600_000;
@@ -59,6 +62,9 @@ export function modulesHashOf(text: string): string {
 }
 
 function commandOf(gate: GateName, input: PassConfigInput): Command | undefined {
+  if (gate === 'clean-room') {
+    return input.cleanRoom === undefined ? undefined : input.commands.cleanRoom;
+  }
   if (gate === 'preflight') return input.commands.preflight;
   return gate === 'red-proof' ? RED_PROOF_KEY : GATE_COMMANDS[gate];
 }
@@ -66,6 +72,7 @@ function commandOf(gate: GateName, input: PassConfigInput): Command | undefined 
 export function passConfigOf(gate: GateName, input: PassConfigInput): string | undefined {
   const command = commandOf(gate, input);
   if (command === undefined || !CACHED_GATES.includes(gate)) return undefined;
+  if (gate === 'clean-room') return configHashOf(command, { ...input.cleanRoom });
   return configHashOf(
     command,
     STATE_GATES.includes(gate)

@@ -90,6 +90,20 @@ function revCases(): readonly GitContractCase[] {
       run: async ({ git, world }) =>
         outcome(await settled(git.revParse(`${world.merge}:no-such-folder`)), { ok: null }),
     },
+    {
+      id: 'GCT-19',
+      title: 'mergeBase gives the commit where the branch left main',
+      kind: 'valid',
+      run: async ({ git, world }) =>
+        outcome(await settled(git.mergeBase(world.cwd, 'main')), { ok: world.mainTip }),
+    },
+    {
+      id: 'GCT-20',
+      title: 'mergeBase fails for an unknown name',
+      kind: 'exceptional',
+      run: async ({ git, world }) =>
+        outcome(await settled(git.mergeBase(world.cwd, 'no-such-branch')), FAILED),
+    },
   ];
 }
 

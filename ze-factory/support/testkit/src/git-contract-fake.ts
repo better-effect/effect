@@ -41,6 +41,7 @@ export function fakeGitContractRig(): GitContractRig {
     },
     ranges: { [`${cwd} ${base}..${merge}`]: 3 },
     files: { [`${merge}:own.txt`]: 'own\n' },
+    mergeBases: { [`${cwd}|main`]: mainTip },
     remote: {
       [`${merge}:own.txt`]: OWN_BLOB,
       main: base,

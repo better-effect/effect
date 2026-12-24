@@ -151,6 +151,10 @@ export function gitPort(input: GitInput): GitPort {
       }),
       (sha) => (sha === undefined ? undefined : trimmed(sha)),
     );
+  const mergeBase: GitPort['mergeBase'] = (cwd, ref) =>
+    map(optional({ args: ['merge-base', '--end-of-options', ref, 'HEAD'], cwd }), (sha) =>
+      sha === undefined ? undefined : trimmed(sha),
+    );
   const pinned = (cwd: string, args: readonly string[]): Op<string, GitError> => out({ args, cwd });
   const checked = (cwd: string, args: readonly string[]): Op<string, GitError> =>
     checkedCall(cwd, args);
@@ -265,6 +269,7 @@ export function gitPort(input: GitInput): GitPort {
   return {
     fetch,
     revParse,
+    mergeBase,
     worktrees,
     localBranch,
     standOn,

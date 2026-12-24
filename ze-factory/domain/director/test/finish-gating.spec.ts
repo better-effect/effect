@@ -182,21 +182,22 @@ async function hold(queue: HeavyQueue, log: FakeLog): Promise<Blocker> {
 }
 
 describe('finish gating: unit tests generated from this BDD description: Given a run that pushes and a heavy queue with a lane that another job holds, When the gates of the run wait for the lane, Then a reused pass of a gate shows in the trace, a stop now drops the waiting gate job and nothing is pushed, a drain keeps the waiting gate job and the run is gated and pushed, and two slots that finish together never run two heavy commands at once', () => {
-  it('[FIN-60] a gate that passed earlier on the same commit is not run again and the trace of the second run says when it passed (valid)', async () => {
+  it('[FIN-60] a gate that passed earlier on the same commit is not run again, no job joins the heavy queue and the trace of the second run says when it passed (valid)', async () => {
     const passes = memoryPasses();
     const first = await started(pushSeed({ passes, runner: RUNNER }));
     expect(await runFinish(first)).toMatchObject({ kind: 'finished' });
     expect(passes.all.map((pass) => pass.gate)).toStrictEqual([
+      'clean-room',
       'vocabulary',
       'lint-types',
       'preflight',
     ]);
     const second = await started(pushSeed({ passes, runner: RUNNER }));
     expect(await runFinish(second)).toMatchObject({ kind: 'finished' });
-    expect(second.queued.map((request) => request.label)).toStrictEqual(['gate-1-clean-room.log']);
+    expect(second.queued.map((request) => request.label)).toStrictEqual([]);
     const trace = second.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
     const iso = new Date(passes.all[0]?.passedAt ?? 0).toISOString();
-    for (const gate of ['vocabulary', 'lint-types', 'preflight']) {
+    for (const gate of ['clean-room', 'vocabulary', 'lint-types', 'preflight']) {
       expect(trace).toContain(`${gate}: passed earlier at ${iso}`);
     }
     expect(first.queued).toHaveLength(3);
