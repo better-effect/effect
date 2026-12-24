@@ -220,6 +220,27 @@ function markPrepared(git: GitPort, files: RunFiles, path: string): Op<boolean> 
   });
 }
 
+export type RoomPrepared =
+  | { readonly kind: 'ready'; readonly marked: boolean }
+  | { readonly kind: 'prepare-failed'; readonly cause: string; readonly log: string }
+  | { readonly kind: 'stopped' };
+
+export function prepareRoom(
+  git: GitPort,
+  files: RunFiles,
+  input: { readonly path: string; readonly prepare: RoomPrepare },
+): Op<RoomPrepared> {
+  const { path, prepare } = input;
+  return op('room-prepare')(async (ctx) => {
+    const done = await ctx.use(
+      prepareWorktree(prepare.exec, files, { ...prepare.input, worktree: path, git }),
+    );
+    if (done.kind === 'stopped') return { kind: 'stopped' };
+    if (done.kind === 'failed') return { kind: 'prepare-failed', cause: done.cause, log: done.log };
+    return { kind: 'ready', marked: await ctx.use(markPrepared(git, files, path)) };
+  });
+}
+
 function prepareInPlace(
   git: GitPort,
   ask: RoomAsk,
@@ -228,21 +249,10 @@ function prepareInPlace(
   const { placed, prepare } = input;
   const { path } = placed;
   return op('room-prepare-in-place')(async (ctx) => {
-    const done = await ctx.use(
-      prepareWorktree(prepare.exec, ask.files, { ...prepare.input, worktree: path, git }),
-    );
+    const done = await ctx.use(prepareRoom(git, ask.files, { path, prepare }));
     if (done.kind === 'stopped') return { kind: 'stopped', path };
-    if (done.kind === 'failed') {
-      return {
-        kind: 'prepare-failed',
-        path,
-        cause: done.cause,
-        log: done.log,
-        kept: placed.kept,
-      };
-    }
-    const prepared = await ctx.use(markPrepared(git, ask.files, path));
-    return { kind: 'ready', path, how: placed.how, prepared, kept: placed.kept };
+    if (done.kind === 'prepare-failed') return { ...done, path, kept: placed.kept };
+    return { kind: 'ready', path, how: placed.how, prepared: done.marked, kept: placed.kept };
   });
 }
 

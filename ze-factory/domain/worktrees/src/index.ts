@@ -78,6 +78,8 @@ export {
   slotRoomPathOf,
   isCarriedHow,
   isSlotRoomPath,
+  MODULES_FILE,
+  prepareRoom,
   ROOM_PREPARED_FILE,
 } from './room-reuse.ts';
 export type {
@@ -87,6 +89,7 @@ export type {
   RoomHow,
   RoomKept,
   RoomPrepare,
+  RoomPrepared,
 } from './room-reuse.ts';
 export { LEGACY_SCRATCH_FOLDER, pruneScratches } from './scratch-prune.ts';
 export type { ScratchPruneEnd, ScratchPruneInput } from './scratch-prune.ts';
