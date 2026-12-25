@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import type { PackageFinding } from '../../../packages/tools/package-check/src/index.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import {
   ADD_TYPES,
   BASE_EXPORTS,

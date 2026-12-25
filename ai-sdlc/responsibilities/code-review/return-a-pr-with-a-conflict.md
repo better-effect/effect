@@ -8,9 +8,9 @@
 
 <do>
 
-- Post the <fact>tracker.markers:conflict</fact> marker on the issue, not on the PR. The route of the next run reads the markers of the issue. A review that ends here posts no verdict.
-- Move the issue back to green.
-- Release the claim.
+- Add the effect `comment` on the issue with the marker <fact>tracker.markers:conflict</fact>, not on the PR. The route of the next run reads the markers of the issue. A review that ends here adds no verdict.
+- Add the effect `swap-state-label` from `code-review` to `green`, with the row `code-conflict`.
+- The outcome is `handed-off` with the release reason `handoff`.
 
 </do>
 

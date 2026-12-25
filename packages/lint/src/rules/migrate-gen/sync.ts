@@ -3,6 +3,7 @@ import {
   asNode,
   childNodes,
   entityPath,
+  isInside,
   isRecord,
   nodesOf,
   parentOf,
@@ -110,12 +111,6 @@ function isRunSyncOperand(ref: NodeRecord, env: BodyEnv): boolean {
   );
 }
 
-function contains(outer: NodeRecord, inner: NodeRecord): boolean {
-  const [start, end] = rangeOf(outer);
-  const [innerStart, innerEnd] = rangeOf(inner);
-  return start <= innerStart && innerEnd <= end;
-}
-
 function collectCandidates(program: NodeRecord, env: BodyEnv): Candidate[] {
   const found: Candidate[] = [];
   const stack: NodeRecord[] = [program];
@@ -167,7 +162,7 @@ function provenSet(all: readonly Candidate[], env: BodyEnv): ReadonlySet<number>
     const target = all.indexOf(findByRef(all, ref));
     return [...kept].some((index) => {
       const owner = all[index];
-      return owner !== undefined && contains(owner.site.fn, delegate) && owner.callees.has(target);
+      return owner !== undefined && isInside(delegate, owner.site.fn) && owner.callees.has(target);
     });
   };
   let changed = true;

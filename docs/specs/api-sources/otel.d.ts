@@ -6,7 +6,7 @@
  * NOT decided. Clean room (ST-46): written from the better-effect design docs and the
  * behaviour spec only. Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 1 (`traced`). Budget: G2 §5.1 names 1 (`traced`); the "automatic span names for
+ * Runtime exports: 1 (`withSpan`). Budget: G2 §5.1 names 1 (`withSpan`); the "automatic span names for
  * named ops" of G2 §5.1 is dropped (⚑ D-42, R5 fix 30). Type-only exports: 6 (do not count, ⚑ D-36).
  *
  * Not in this package (⚑ D-41, D-43, D-25): no logger, no metric helpers (`timed`, `counted`),
@@ -19,17 +19,17 @@ import type { Attributes, Context, Link, SpanContext, SpanKind, Tracer } from "@
 import type { AnyOp, Deps, ErrorOf, Op, NameOf, ValueOf } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. The span on the op context (declaration merging into core's RunContext)
+// 1. The span on the op context (declaration merging into core's RunOptions)
 // ─────────────────────────────────────────────────────────────────────────────
 
 declare module "./core.js" {
-  interface RunContext {
+  interface RunOptions {
     /**
-     * OpenTelemetry context that holds the span of the nearest enclosing `traced`.
+     * OpenTelemetry context that holds the span of the nearest enclosing `withSpan`.
      *
-     * Written only by `traced`; read only by `traced`. Core passes it down unchanged to every
+     * Written only by `withSpan`; read only by `withSpan`. Core passes it down unchanged to every
      * sub-op (`use`), child (`group.spawn`) and member of `all` / `race` / `any`, so nested
-     * `traced` calls find their parent on every runtime, with or without a context manager.
+     * `withSpan` calls find their parent on every runtime, with or without a context manager.
      * Application code does not set it; to choose a parent explicitly use the `parent` option.
      *
      * ⚑ D-42 / Q-C40-02 (span travels on the op context; recommended, not decided).
@@ -44,7 +44,7 @@ declare module "./core.js" {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Attribute input of `traced`. Wider than OpenTelemetry's `Attributes` on purpose:
+ * Attribute input of `withSpan`. Wider than OpenTelemetry's `Attributes` on purpose:
  * values are coerced, never dropped (⚑ Q-B-misc02-03, recommended here, not decided).
  *
  * - `string`, finite or non-finite `number`, `boolean`: recorded as given.
@@ -57,7 +57,7 @@ declare module "./core.js" {
  */
 export type TracedAttributes = { readonly [key: string]: unknown };
 
-/** A link given to `traced`: an OpenTelemetry `Link`, or a bare `SpanContext` (a link with no attributes). */
+/** A link given to `withSpan`: an OpenTelemetry `Link`, or a bare `SpanContext` (a link with no attributes). */
 export type TracedLink = Link | SpanContext;
 
 /** Options shared by both parent modes. */
@@ -104,13 +104,13 @@ export interface TracedChildOptions<E> extends TracedBaseOptions<E> {
 }
 
 /**
- * Third argument of `traced`. ⚑ D-42 / Q-C12-02 (`{ kind, attributes, links, root, parent, tracer, expected }`;
+ * Third argument of `withSpan`. ⚑ D-42 / Q-C12-02 (`{ kind, attributes, links, root, parent, tracer, expected }`;
  * recommended, not decided). `root: true` together with `parent` is a type error.
  */
 export type TracedOptions<E> = TracedRootOptions<E> | TracedChildOptions<E>;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 3. traced
+// 3. withSpan
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -120,7 +120,7 @@ export type TracedOptions<E> = TracedRootOptions<E> | TracedChildOptions<E>;
  *
  * Per run:
  * 1. Parent: none when `root: true`; else `options.parent`; else the span carried on the op
- *    context (`RunContext.otelContext`, set by an enclosing `traced`); else the active
+ *    context (`RunOptions.otelContext`, set by an enclosing `withSpan`); else the active
  *    OpenTelemetry context (S-otel-04).
  * 2. Start: tracer from `options.tracer` or the package's own (scope `@better-effect/opentelemetry`,
  *    package version). Start time from the run's clock when the run was given one
@@ -129,7 +129,7 @@ export type TracedOptions<E> = TracedRootOptions<E> | TracedChildOptions<E>;
  *    `context.with(thatContext, …)`, so `trace.getActiveSpan()` in the body, OpenTelemetry
  *    Logs records and third-party instrumentation see the span where a context manager exists.
  * 4. End, by outcome (⚑ D-42 / Q-U-P02-20, Q-U-P02-21; recommended, not decided):
- *    - `ok`: no status set by `traced` (a status the body set stays).
+ *    - `ok`: no status set by `withSpan` (a status the body set stays).
  *    - typed failure: attribute `better_effect.failure` = the `name` (or `"_OTHER"` without one);
  *      unless the tag is in `expected`, also status ERROR with the failure's `message` (the tag
  *      when empty) and attribute `error.type` = the tag.
@@ -143,13 +143,13 @@ export type TracedOptions<E> = TracedRootOptions<E> | TracedChildOptions<E>;
  *    an outer `settle`. A throw from the OpenTelemetry API or a tracer is caught and reported
  *    through `diag.error`; it never changes the op's outcome.
  *
- * Cancellation: `traced` adds no wait of its own; the op's signal is passed through unchanged.
+ * Cancellation: `withSpan` adds no wait of its own; the op's signal is passed through unchanged.
  * Cleanup: the span is ended in every path, including an abort while the span is starting.
  * Timing: one span start and one span end per run; no timers.
  *
  * Typing: the type parameter is the op itself (`O`), so an op built inline by a generic factory
- * infers, `traced('accounts.transfer', transaction(body), { expected: ['UniqueViolation'] })`
+ * infers, `withSpan('accounts.transfer', transaction(body), { expected: ['UniqueViolation'] })`
  * (consistency pass, 29 Nov: the `<A, E, R>` form fixed them to `unknown` there, same cause as
  * schedule's `retry`).
  */
-export declare function traced<O extends AnyOp>(name: string, op: O, options?: TracedOptions<ErrorOf<O>>): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
+export declare function withSpan<O extends AnyOp>(name: string, op: O, options?: TracedOptions<ErrorOf<O>>): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;

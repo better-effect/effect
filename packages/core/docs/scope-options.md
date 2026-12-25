@@ -1,6 +1,6 @@
 # ScopeOptions
 
-No summary yet.
+The options of `scope`: how its children end and how long it waits for them.
 
 ```dts
 export interface ScopeOptions {
