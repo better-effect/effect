@@ -1,6 +1,6 @@
 # CoreCallee
 
-Names the core export that a callee refers to, or `undefined` when it refers to none.
+The reader that gives the name of the core export behind a callee, or `undefined` when there is none.
 
 ```dts
 export type CoreCallee = (callee: unknown) => string | undefined;
