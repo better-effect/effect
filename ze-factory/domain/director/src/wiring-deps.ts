@@ -57,6 +57,7 @@ import { tuningOf } from './wiring-tuning.ts';
 import { adoptOf } from './wiring-ahead.ts';
 import { takeRoomOf } from './wiring-pool.ts';
 import { keptFor } from './kept.ts';
+import { waitUnion } from './wait-union.ts';
 
 const launchMemoryFor = Object.freeze(keptFor(launchMemory));
 const stopMemoryFor = Object.freeze(keptFor(createStopMemory));
@@ -394,24 +395,6 @@ export function prepareContextOf(
     privateDir: privateDirOf(c, input.claimed.runId),
     record: patchOf(c, input.claimed.slot),
     ...(adopt === undefined ? {} : { adopt }),
-  };
-}
-
-type Interval = readonly [number, number];
-
-export function waitUnion(): (from: number, to: number) => number {
-  let known: readonly Interval[] = [];
-  const lengthOf = (spans: readonly Interval[]): number =>
-    spans.reduce((sum, [start, end]) => sum + end - start, 0);
-  return (from, to) => {
-    const before = lengthOf(known);
-    const touching = known.filter(([start, end]) => start <= to && end >= from);
-    const joined: Interval = [
-      Math.min(from, ...touching.map(([start]) => start)),
-      Math.max(to, ...touching.map(([, end]) => end)),
-    ];
-    known = [...known.filter((span) => !touching.includes(span)), joined];
-    return lengthOf(known) - before;
   };
 }
 

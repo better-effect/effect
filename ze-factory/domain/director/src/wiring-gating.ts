@@ -89,6 +89,7 @@ export function gatingOf(c: WiringContext): GateRuntime {
   const jobs = detachedOf(c.plan.config, c.deps);
   const reuse = c.plan.config.gateReuse ?? DEFAULT_GATE_REUSE;
   const executor = executorOf(c);
+  const { gateLanes } = c.plan.config;
   return {
     queue: c.heavy,
     passes: passesFor(c.memory),
@@ -97,5 +98,6 @@ export function gatingOf(c: WiringContext): GateRuntime {
     runner: runnerOf(c),
     ...(jobs === undefined ? {} : { jobs }),
     ...(executor === undefined ? {} : { executor }),
+    ...(gateLanes === undefined ? {} : { lanes: gateLanes }),
   };
 }

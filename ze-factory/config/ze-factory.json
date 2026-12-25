@@ -63,7 +63,16 @@
     "everySeconds": 15,
     "maxAgeMinutes": 20
   },
-  "roomPool": { "size": "auto", "everySeconds": 20, "maxAgeMinutes": 1440, "minFreeGb": 40 },
+  "roomPool": {
+    "size": "auto",
+    "everySeconds": 20,
+    "maxAgeMinutes": 1440,
+    "minFreeGb": 40,
+    "parallel": 4,
+    "maxSize": 24,
+    "loadPerCore": 2,
+    "minFreeMemoryPercent": 10
+  },
   "prepareAhead": {
     "count": 0,
     "states": ["red", "green"],
@@ -93,11 +102,12 @@
   "heavyQueue": {
     "width": 3,
     "shortWidth": 5,
-    "prepareWidth": 3,
+    "prepareWidth": 5,
     "shortByCores": { "loadPerCore": 1.5, "minFreeMemoryPercent": 10 },
     "longGates": ["preflight", "red-lint-types", "lint-types"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
+    "machineLoadPerCore": 2,
     "staggerSeconds": 15,
     "followWindowSeconds": 0
   },
@@ -125,6 +135,11 @@
       "api-report"
     ]
   },
+  "gateLanes": [
+    ["clean-room"],
+    ["red-lint-types", "lint-types"],
+    ["red-proof", "red-repository", "vocabulary", "api-report"]
+  ],
   "gateExecutor": {
     "kind": "ci",
     "ciGates": ["lint-types", "red-lint-types"],
@@ -227,7 +242,7 @@
   "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true },
   "claims": { "refsBy": "git" },
   "finishTail": { "detach": true, "scratches": true },
-  "finish": { "holdSlot": false, "poolSize": "auto" },
+  "finish": { "holdSlot": false, "poolSize": "auto", "carryFacts": true },
   "detachedJobs": { "enabled": true },
   "faults": {
     "retryWaitsSeconds": [2, 10, 30],
@@ -347,5 +362,17 @@
     "mergedBranchDays": 7
   },
   "intake": { "runnerTakes": true, "skipIdlePass": true },
-  "jobs": { "fromAnswer": true }
+  "jobs": { "fromAnswer": true },
+  "chatBridge": {
+    "pollSeconds": 3,
+    "failureBaseSeconds": 3,
+    "failureMaxSeconds": 60,
+    "statusSeconds": 30,
+    "runnersSeconds": 10,
+    "deskCheckSeconds": 60,
+    "wakeOnReply": true,
+    "parallelFeeds": true,
+    "conditionalReads": true,
+    "asyncToolHook": true
+  }
 }

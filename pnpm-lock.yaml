@@ -1137,12 +1137,21 @@ importers:
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
       '@better-effect/zf-registry':
         specifier: workspace:*
         version: link:../registry
+      '@better-effect/zf-session-host-contract':
+        specifier: workspace:*
+        version: link:../../contracts/session-host
       '@better-effect/zf-sessions':
         specifier: workspace:*
         version: link:../../domain/sessions
+      '@better-effect/zf-tracker-github':
+        specifier: workspace:*
+        version: link:../../adapters/tracker-github
 
   ze-factory/apps/worker-report:
     dependencies:
