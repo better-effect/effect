@@ -1,4 +1,4 @@
-import type { MappingEntry } from '../mapping.ts';
+import type { MappingEntry } from './entry-types.ts';
 import { E, build, many } from './seed-build.ts';
 
 function moduleEntries(): readonly MappingEntry[] {
@@ -173,14 +173,30 @@ function moduleEntries(): readonly MappingEntry[] {
       type: true,
       source: 'migration-automatic',
     }),
-    ...many('Option', ['some', 'none', 'isSome', 'isNone', 'match', 'getOrElse'], {
-      replacement: 'T | undefined or a tagged some/none data union, based on the type of T',
-      target: 'platform',
-      fix: 'auto',
-      rule: 'migrate-option',
-      anchor: 'rule-migrate-option',
-      source: 'migration-automatic',
-    }),
+    ...many(
+      'Option',
+      [
+        'some',
+        'none',
+        'isSome',
+        'isNone',
+        'match',
+        'getOrElse',
+        'fromNullishOr',
+        'fromUndefinedOr',
+        'fromNullOr',
+        'getOrUndefined',
+        'getOrNull',
+      ],
+      {
+        replacement: 'T | undefined or a tagged some/none data union, based on the type of T',
+        target: 'platform',
+        fix: 'auto',
+        rule: 'migrate-option',
+        anchor: 'rule-migrate-option',
+        source: 'migration-automatic',
+      },
+    ),
     build('Context', 'Service', {
       replacement: 'an interface plus a key in the deps type',
       fix: 'auto',
