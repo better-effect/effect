@@ -13,6 +13,16 @@ function boundIn(
   return found !== undefined && Number.isFinite(found) && accept(found) ? found : undefined;
 }
 
+function countIn(
+  source: Record<string, unknown>,
+  key: string,
+  problems: string[],
+): number | undefined {
+  const count = boundIn(source, key, (value) => Number.isInteger(value) && value > 0);
+  if (count === undefined && Object.hasOwn(source, key)) problems.push(`heavyQueue.${KEY}.${key}`);
+  return count;
+}
+
 export function shortByCoresIn(
   section: Record<string, unknown>,
   problems: string[],
@@ -31,14 +41,8 @@ export function shortByCoresIn(
   );
   if (loadPerCore === undefined) problems.push(`heavyQueue.${KEY}.loadPerCore`);
   if (minFreeMemoryPercent === undefined) problems.push(`heavyQueue.${KEY}.minFreeMemoryPercent`);
-  const ownJobLanes = boundIn(
-    found,
-    'ownJobLanes',
-    (value) => Number.isInteger(value) && value > 0,
-  );
-  if (ownJobLanes === undefined && Object.hasOwn(found, 'ownJobLanes')) {
-    problems.push(`heavyQueue.${KEY}.ownJobLanes`);
-  }
+  const ownJobLanes = countIn(found, 'ownJobLanes', problems);
+  const widthEverySeconds = countIn(found, 'widthEverySeconds', problems);
   return loadPerCore === undefined || minFreeMemoryPercent === undefined
     ? {}
     : {
@@ -46,6 +50,7 @@ export function shortByCoresIn(
           loadPerCore,
           minFreeMemoryPercent,
           ...(ownJobLanes === undefined ? {} : { ownJobLanes }),
+          ...(widthEverySeconds === undefined ? {} : { widthEverySeconds }),
         },
       };
 }

@@ -66,14 +66,17 @@ function endFacts(
   return { outcome, cause: cause === undefined ? undefined : shortCause(cause) };
 }
 
-function textIn(events: readonly ReportEvent[], key: 'state' | 'model'): string | undefined {
+export function textIn(
+  events: readonly ReportEvent[],
+  key: 'state' | 'model' | 'harness',
+): string | undefined {
   const told = events.findLast(
     (event) => TELLS_RUN.includes(event.event) && detailText(event, key) !== undefined,
   );
   return told === undefined ? undefined : detailText(told, key);
 }
 
-function issueIn(events: readonly ReportEvent[]): number | undefined {
+export function issueIn(events: readonly ReportEvent[]): number | undefined {
   return (
     events.find((event) => event.issue !== undefined)?.issue ??
     events.map((event) => detailNumber(event, 'issue')).find((issue) => issue !== undefined)
