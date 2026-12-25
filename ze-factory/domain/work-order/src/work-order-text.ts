@@ -96,7 +96,7 @@ function behindLines(order: WorkOrder): readonly string[] {
     : [`The worktree is ${commits}.`];
 }
 
-function whereLines(order: WorkOrder): readonly string[] {
+function whereLines(order: WorkOrder, steps?: readonly string[]): readonly string[] {
   const { worktree, pull } = order;
   const lines: string[] = ['## Where you work', ''];
   const index = measured(order);
@@ -116,7 +116,7 @@ function whereLines(order: WorkOrder): readonly string[] {
       : 'detached; nothing in it is pushed';
     const where = worktree.branch === null ? detached : `on the branch \`${worktree.branch}\``;
     lines.push(
-      `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. ${preparedText(worktree.steps)}`,
+      `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. ${preparedText(steps)}`,
       ...behindLines(order),
       ...mergedMainLines(order),
       ...resumedLines(order),
@@ -314,11 +314,11 @@ function headLines(order: WorkOrder, pack: StatePack | undefined): readonly stri
     : ['# Work order', '', ...packLines(pack), '', `# The item of run ${order.runId}`, ''];
 }
 
-export function renderOrder(order: WorkOrder, pack?: StatePack): string {
+export function renderOrder(order: WorkOrder, pack?: StatePack, steps?: readonly string[]): string {
   const sections: (readonly string[])[] = [
     headLines(order, pack),
     whoLines(order),
-    ['', ...whereLines(order)],
+    ['', ...whereLines(order, steps)],
     [
       '',
       '## What you do',

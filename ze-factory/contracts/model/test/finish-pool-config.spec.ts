@@ -61,7 +61,7 @@ function sampleSlot(patch: Pick<SlotRecord, 'phase' | 'run'>): SlotRecord {
 
 function sampleState(patch: { readonly slots: readonly unknown[] }) {
   return {
-    version: 3,
+    version: 4,
     repository: 'o/r',
     mainClone: '/m',
     baseRef: 'main',

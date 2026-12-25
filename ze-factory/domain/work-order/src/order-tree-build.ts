@@ -1,7 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { WorkOrder } from '@better-effect/zf-model';
+import type { StateError, WorkOrder } from '@better-effect/zf-model';
 import { prepareWorktree } from '@better-effect/zf-worktrees';
+import { readTreeSteps } from './order-steps.ts';
 import { branchChangesOf } from './prepare-fault.ts';
 import { isBuilt, withBuilt } from './prepare-steps.ts';
 import type { RequestContext } from './request-kinds.ts';
@@ -15,11 +16,12 @@ export type BuiltTree =
 export function builtOrderTree(
   context: RequestContext,
   order: Pick<WorkOrder, 'worktree' | 'runDir'>,
-): Op<BuiltTree> {
-  return op('order-tree-built')(async (ctx): Promise<BuiltTree> => {
+): Op<BuiltTree, StateError> {
+  return op<{ errors: StateError }>('order-tree-built')(async (ctx): Promise<BuiltTree> => {
     const { worktree, runDir } = order;
-    const steps = worktree?.steps;
-    if (worktree === null || steps === undefined || isBuilt(steps)) return { kind: 'built' };
+    if (worktree === null) return { kind: 'built' };
+    const steps = await ctx.use(readTreeSteps(context.files, runDir));
+    if (steps === undefined || isBuilt(steps)) return { kind: 'built' };
     const done = await ctx.use(
       prepareWorktree(context.exec, context.files, {
         git: context.git,

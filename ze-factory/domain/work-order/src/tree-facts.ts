@@ -77,7 +77,7 @@ export function madeTreeOf(
 
 export function orderTreeOf(tree: MadeTree | undefined): WorkOrder['worktree'] {
   if (tree === undefined) return null;
-  const { record, baseSha, behindMain = 0, mergedMain, mainConflicts, steps } = tree;
+  const { record, baseSha, behindMain = 0, mergedMain, mainConflicts } = tree;
   return {
     path: record.path,
     branch: record.branch,
@@ -86,7 +86,6 @@ export function orderTreeOf(tree: MadeTree | undefined): WorkOrder['worktree'] {
     ...(behindMain > 0 ? { behindMain } : {}),
     ...(mergedMain === undefined ? {} : { mergedMain }),
     ...(mainConflicts === undefined ? {} : { mainConflicts }),
-    ...(steps === undefined ? {} : { steps }),
   };
 }
 

@@ -198,7 +198,11 @@ export interface Counters {
   readonly prsOpened: number;
   readonly failedAt: readonly string[];
   readonly gateFaultsInRow?: number;
-  readonly environmentEnds?: readonly { readonly at: string; readonly cause: string }[];
+  readonly environmentEnds?: readonly {
+    readonly at: string;
+    readonly cause: string;
+    readonly issue?: number;
+  }[];
   readonly gateFaultIssue?: number;
 }
 export interface TerminalPlace {
@@ -232,6 +236,7 @@ export interface GenerateFailure {
   readonly output: string;
   readonly why: string;
   readonly count: number;
+  readonly settled?: boolean;
 }
 
 export interface RunRecord {
@@ -298,7 +303,7 @@ export interface SlotRecord {
   readonly stuckInRow: number;
 }
 export interface DirectorState {
-  readonly version: 3;
+  readonly version: 4;
   readonly repository: string;
   readonly mainClone: string;
   readonly baseRef: string;

@@ -1423,7 +1423,8 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     const orderSpeed = { ...speed, prepareSteps: { 'code-review': [] } };
     const out = valueOf(await run(prepareOrder({ ...b.context, orderSpeed }, b.claimed)));
     expect(b.exec.calls).toHaveLength(0);
-    expect(out.kind === 'ordered' ? out.order.worktree?.steps : undefined).toStrictEqual([]);
+    expect(out.kind).toBe('ordered');
+    expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/tree-steps.json`)).toBe('[]\n');
     expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(
       'It is not installed and not built.',
     );
@@ -1481,7 +1482,10 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
       const context: PrepareContext = { ...b.context, git, takeRoom, orderSpeed };
       const out = valueOf(await run(prepareOrder(context, b.claimed)));
       expect(b.exec.calls).toHaveLength(0);
-      expect(out.kind === 'ordered' ? out.order.worktree?.steps : undefined).toStrictEqual(steps);
+      expect(out.kind).toBe('ordered');
+      expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/tree-steps.json`)).toBe(
+        `${JSON.stringify(steps)}\n`,
+      );
       expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(text);
     }
   });
