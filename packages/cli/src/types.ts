@@ -2,6 +2,31 @@ export type ImportStyle = 'packages' | 'kit';
 
 export type ImportExtension = '.ts' | '.js' | '';
 
+export interface WorkspacePackage {
+  readonly folder: string;
+  readonly name: string | undefined;
+  readonly isApp: boolean;
+}
+
+export type AirlockPlacement =
+  | {
+      readonly kind: 'app-folder';
+      readonly folder: string;
+      readonly moduleFolder: string;
+      readonly policiesFile: string;
+      readonly evidence: string;
+    }
+  | {
+      readonly kind: 'library';
+      readonly folder: string;
+      readonly moduleFolder: string;
+      readonly policiesFile: string;
+      readonly evidence: string;
+      readonly name: string | undefined;
+      readonly isLinked: boolean;
+      readonly packages: readonly WorkspacePackage[];
+    };
+
 export interface ProjectInfo {
   readonly cwd: string;
   readonly tsconfig: string;
@@ -9,6 +34,7 @@ export interface ProjectInfo {
   readonly bundlerEntries: readonly string[];
   readonly importStyle: ImportStyle;
   readonly extension: ImportExtension;
+  readonly airlocks: AirlockPlacement;
 }
 
 export interface SiteDraft {

@@ -20,22 +20,15 @@ import { readEntries } from './bench/bundle.ts';
 import type { Ports } from './ports.ts';
 import type { ImportStyle, ProjectInfo } from './types.ts';
 import { isRecord } from '@better-effect/kernel/guards';
-
-export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
-  'node_modules',
-  'dist',
-  'build',
-  'out',
-  'coverage',
-  'be-migration',
-]);
+import { ROOT_AIRLOCKS, readAirlockPlacement } from './init/placement.ts';
+import { SKIPPED_DIRECTORIES } from './skipped-directories.ts';
 
 const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
 const LINT_FILE = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
 
-export const readPackageJson = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> =>
-  op('readPackageJson')(async (): Promise<Readonly<Record<string, unknown>>> => {
+export const readManifest = (cwd: string, ports: Ports): Op<Readonly<Record<string, unknown>>> =>
+  op('readManifest')(async (): Promise<Readonly<Record<string, unknown>>> => {
     const parsed = await attempt(async (): Promise<unknown> =>
       JSON.parse(await ports.fs.readText(join(cwd, 'package.json'))),
     );
@@ -57,13 +50,18 @@ export const loadProject = (
   bundlerEntries: readonly string[] = [],
 ): Op<ProjectInfo> =>
   op('loadProject')(async (ctx): Promise<ProjectInfo> => {
+    const packageJson = await ctx.use(readManifest(cwd, ports));
+    const placement = await attempt(async () =>
+      ctx.use(readAirlockPlacement(cwd, packageJson, ports)),
+    );
     return {
       cwd,
       tsconfig: 'tsconfig.json',
-      packageJson: await ctx.use(readPackageJson(cwd, ports)),
+      packageJson,
       bundlerEntries,
       importStyle,
       extension: '.ts',
+      airlocks: placement.kind === 'ok' ? placement.value : ROOT_AIRLOCKS,
     };
   });
 

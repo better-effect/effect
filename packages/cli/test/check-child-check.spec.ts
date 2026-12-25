@@ -6,6 +6,7 @@ import { CHILD_CHECK_OUTPUT_LIMIT, ChildCheckError, childCheck } from '../src/ch
 import type { CheckOptions } from '../src/check.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import type { CheckFinding, CheckPreset, ProjectInfo } from '../src/types.ts';
+import { ROOT_AIRLOCKS } from '../src/init/placement.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { valueOfOp } from './support/op-value.ts';
 import {
@@ -25,6 +26,7 @@ const PROJECT: ProjectInfo = {
   bundlerEntries: [],
   importStyle: 'packages',
   extension: '.ts',
+  airlocks: ROOT_AIRLOCKS,
 };
 
 const LAX: CheckOptions = { strict: false, json: false };

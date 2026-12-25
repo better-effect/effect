@@ -9,6 +9,7 @@ import { attempt } from '../../src/airlocks/attempt.ts';
 import { nodeExec, nodeFs, nodeGit } from '../../src/node-host.ts';
 import type { Fs, Ports } from '../../src/ports.ts';
 import type { ProjectInfo } from '../../src/types.ts';
+import { ROOT_AIRLOCKS } from '../../src/init/placement.ts';
 
 export const PACKAGES_DIR: string = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -125,15 +126,16 @@ export async function projectInfo(
   const read = await attempt(async (): Promise<unknown> =>
     JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')),
   );
-  const packageJson: Readonly<Record<string, unknown>> =
+  const manifest: Readonly<Record<string, unknown>> =
     read.kind === 'ok' && isRecord(read.value) ? read.value : {};
   return {
     cwd: dir,
     tsconfig: 'tsconfig.json',
-    packageJson,
+    packageJson: manifest,
     bundlerEntries: [],
     importStyle: 'packages',
     extension: '.ts',
+    airlocks: ROOT_AIRLOCKS,
     ...overrides,
   };
 }

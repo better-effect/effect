@@ -9,6 +9,7 @@ import {
 } from '../src/check/fix-agent-companions.ts';
 import type { CompanionRules } from '../src/check/fix-agent-companions.ts';
 import type { CheckFinding, ProjectInfo } from '../src/types.ts';
+import { ROOT_AIRLOCKS } from '../src/init/placement.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 
 const ROOT = '/repo';
@@ -26,6 +27,7 @@ const PROJECT: ProjectInfo = {
   bundlerEntries: [],
   importStyle: 'packages',
   extension: '.ts',
+  airlocks: ROOT_AIRLOCKS,
 };
 
 const APP: ProjectInfo = { ...PROJECT, cwd: `${ROOT}/packages/app` };

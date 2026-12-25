@@ -2,7 +2,9 @@ import { join } from 'node:path';
 import { all, op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
-import { readPackageJson } from '../project.ts';
+import { readManifest } from '../project.ts';
+import { attempt } from '../airlocks/attempt.ts';
+import { ROOT_AIRLOCKS, airlocksLine, readAirlockPlacement } from './placement.ts';
 import { KIT_PACKAGE } from '../templates/imports.ts';
 import {
   AKAMAI_FILE,
@@ -39,7 +41,7 @@ const snapshotOf = (cwd: string, ports: Ports): Op<ProjectSnapshot> =>
     );
     return {
       files: SNAPSHOT_FILES.filter((_, index) => present[index] === true),
-      manifest: await ctx.use(readPackageJson(cwd, ports)),
+      manifest: await ctx.use(readManifest(cwd, ports)),
     };
   });
 
@@ -74,6 +76,10 @@ function kitLine(manifest: ProjectSnapshot['manifest']): string {
 export const runInit = (cwd: string, ports: Ports): Op<InitResult> =>
   op('runInit')(async (ctx): Promise<InitResult> => {
     const snapshot = await ctx.use(snapshotOf(cwd, ports));
+    const placementResult = await attempt(async () =>
+      ctx.use(readAirlockPlacement(cwd, snapshot.manifest, ports)),
+    );
+    const placement = placementResult.kind === 'ok' ? placementResult.value : ROOT_AIRLOCKS;
     const { overrides, problems } = readInitOverrides(snapshot.manifest);
     const results = [detectLayout, detectPlatform, detectReact].map((detect) => {
       const found = detect(snapshot);
@@ -85,6 +91,7 @@ export const runInit = (cwd: string, ports: Ports): Op<InitResult> =>
       detections: results.map((result) => result.used),
       lines: [
         ...results.map((result) => result.line),
+        airlocksLine(placement),
         kitLine(snapshot.manifest),
         ...problems.map((problem) => `init: ${problem}`),
       ],

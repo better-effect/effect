@@ -9,10 +9,11 @@ import {
   isPropertyAssignment,
   isSourceFile,
 } from 'typescript';
-import { applyEdits, importEdit, importedNames, relativeSpecifier } from './repair-spec-text.ts';
+import { applyEdits, importEdit, importedNames } from './repair-spec-text.ts';
 import type { TextEdit } from './repair-spec-text.ts';
 import { isNamedCall } from './repair-type-names.ts';
-import type { ImportExtension, ImportStyle, TsDiagnostic } from './types.ts';
+import type { AirlockPlacement, ImportExtension, ImportStyle, TsDiagnostic } from './types.ts';
+import { ROOT_AIRLOCKS, airlockSpecifier } from './init/placement.ts';
 
 export interface FileFix {
   readonly text: string | undefined;
@@ -23,6 +24,10 @@ export interface FixContext {
   readonly file: string;
   readonly importStyle: ImportStyle;
   readonly extension: ImportExtension;
+}
+
+export interface UnknownFixContext extends FixContext {
+  readonly airlocks: AirlockPlacement;
 }
 
 function closest(node: Node, test: (candidate: Node) => boolean): Node | undefined {
@@ -85,7 +90,7 @@ function unknownBodyEdit(arrow: ArrowFunction, file: SourceFile): TextEdit | und
 export function fixUnknownFailure(
   source: string,
   diagnostics: readonly TsDiagnostic[],
-  context: FixContext,
+  context: FixContext | UnknownFixContext,
 ): FileFix {
   const file = createSourceFile(context.file, source, ScriptTarget.Latest, true);
   const edits: TextEdit[] = [];
@@ -98,7 +103,12 @@ export function fixUnknownFailure(
   }
   if (edits.length === 0) return { text: undefined, unknownLines: [] };
   if (!importedNames(file).has('UnknownFailure')) {
-    const specifier = relativeSpecifier(context.file, 'airlocks/unknown.ts', context.extension);
+    const specifier = airlockSpecifier(
+      'airlocks' in context ? context.airlocks : ROOT_AIRLOCKS,
+      context.file,
+      'unknown',
+      context.extension,
+    );
     edits.push(importEdit(file, `import { UnknownFailure } from '${specifier}';`));
   }
   return { text: applyEdits(source, edits), unknownLines: lines.toSorted((a, b) => a - b) };

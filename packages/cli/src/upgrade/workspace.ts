@@ -5,7 +5,7 @@ import type { Op, RunContext } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath, isNotDirectory } from '../node-support.ts';
 import type { Fs, Ports } from '../ports.ts';
-import { SKIPPED_DIRECTORIES } from '../project.ts';
+import { SKIPPED_DIRECTORIES } from '../skipped-directories.ts';
 import { containmentOf, guardedPorts, isInside, unconfirmed } from './guarded-ports.ts';
 import type { Containment } from './guarded-ports.ts';
 import { wallNow } from './run.ts';

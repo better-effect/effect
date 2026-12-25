@@ -8,7 +8,7 @@ import type { ExecResult, Ports } from './ports.ts';
 import { undeclaredUsesByFile } from './repair-analysis.ts';
 import type { FileUses } from './repair-analysis.ts';
 import { fixUnknownFailure } from './repair-fixes.ts';
-import type { FixContext } from './repair-fixes.ts';
+import type { FixContext, UnknownFixContext } from './repair-fixes.ts';
 import { widenSpecsForUses } from './repair-use-fixes.ts';
 import type { ProjectInfo, TsDiagnostic } from './types.ts';
 
@@ -130,8 +130,13 @@ function rewriter(project: ProjectInfo, ports: Ports, changed: Set<string>): Rew
     });
 }
 
-function fixContextOf(project: ProjectInfo, file: string): FixContext {
-  return { file, importStyle: project.importStyle, extension: project.extension };
+function fixContextOf(project: ProjectInfo, file: string): UnknownFixContext {
+  return {
+    file,
+    importStyle: project.importStyle,
+    extension: project.extension,
+    airlocks: project.airlocks,
+  };
 }
 
 function widening(found: FileUses, context: FixContext): (source: string) => string | undefined {
