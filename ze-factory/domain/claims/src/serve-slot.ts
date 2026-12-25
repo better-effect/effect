@@ -107,7 +107,16 @@ function walkPages(
       const page = flowPage(shared.board, worker, shared.flow, limit);
       const { counts, byIssue, trace } = pickRefusals();
       const chosen = await ctx.use(
-        chooseWhole(page.board, worker, shared.details, page.limit, trace, undefined, held),
+        chooseWhole(
+          page.board,
+          worker,
+          shared.details,
+          page.limit,
+          trace,
+          undefined,
+          held,
+          ports.warmWidth,
+        ),
       );
       if (shared.keepGoing?.() === false) {
         return {
