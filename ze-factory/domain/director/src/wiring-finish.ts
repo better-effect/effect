@@ -113,7 +113,7 @@ export function finishDepsOf(
 ): FinishDeps {
   const { limits } = c.knowledge;
   return {
-    tracker: c.tracker,
+    tracker: c.urgent ?? c.tracker,
     git: c.git,
     gitLock: c.lock,
     files: c.deps.files.runs,

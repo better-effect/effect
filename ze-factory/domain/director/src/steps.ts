@@ -171,6 +171,7 @@ export interface Steps {
   claimForFreeSlots: (input: {
     readonly now: number;
     readonly exclude: readonly string[];
+    readonly resumeOnly?: boolean;
     readonly keepGoing?: () => boolean;
     readonly onClaimed?: (claimed: Claimed) => void;
   }) => Op<ClaimTick, StateError>;

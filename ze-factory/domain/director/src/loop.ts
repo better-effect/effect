@@ -130,6 +130,7 @@ function begin(
       deps,
       core,
       tracker,
+      urgent: share.urgent,
       git,
       cell,
       knowledge,

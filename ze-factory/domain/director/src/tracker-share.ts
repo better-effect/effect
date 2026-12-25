@@ -18,6 +18,7 @@ export interface ShareOptions {
 
 export interface TrackerShare {
   readonly port: TrackerPort;
+  readonly urgent: TrackerPort;
   readonly newTick: () => void;
   readonly refreshHeld: (numbers: readonly number[]) => Op<void>;
   readonly size: () => number;
@@ -147,9 +148,9 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     const { comments: shelf, heldComments: held } = state.shelves;
     return keptOf(state, { shelf, held, key: `${String(n)}|` }, heldAges)?.at;
   };
-  const wrapped: TrackerPort = {
-    ...viewOver(state, port, NO_AGES),
-    shared: viewOver(state, port, { call: shareMs, held: Math.min(shareMs, heldMs) }),
+  const wrappedOver = (base: TrackerMethods): TrackerPort => ({
+    ...viewOver(state, base, NO_AGES),
+    shared: viewOver(state, base, { call: shareMs, held: Math.min(shareMs, heldMs) }),
     held: viewOver(state, first, heldAges),
     heldAt,
     ...(may === undefined ? {} : { may: viewOver(state, may, NO_AGES) }),
@@ -158,9 +159,10 @@ export function shareTracker(port: TrackerPort, options: ShareOptions): TrackerS
     ...(heldItems === undefined ? {} : sharedItemsOf(state, heldItems, shareMs)),
     ...(flush === undefined ? {} : { flush }),
     ...unsharedOf(port),
-  };
+  });
   return {
-    port: wrapped,
+    port: wrappedOver(port),
+    urgent: wrappedOver(first),
     newTick: () => {
       for (const shelf of callShelves(state)) shelf.clear();
     },

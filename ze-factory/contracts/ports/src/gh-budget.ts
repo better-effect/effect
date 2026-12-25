@@ -15,11 +15,14 @@ export interface WriteLaneReport {
   readonly createsInHour: number;
 }
 
+export type BudgetLevel = 'ok' | 'slow' | 'no-claims' | 'first-only';
+
 export interface TrackerBudget {
   readonly limit: number;
   readonly remaining: number;
   readonly resetAt: number;
   readonly low: boolean;
+  readonly level?: BudgetLevel;
   readonly graphqlRemaining?: number;
   readonly graphqlResetAt?: number;
 }

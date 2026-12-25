@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import type { Log, LogEvent, TrackerBudget } from '@better-effect/zf-ports';
-import { GH_CALLS_EVERY_MS, newGhNote, noteGh } from '../src/gh-note.ts';
+import { GH_CALLS_EVERY_MS, claimsWait, newGhNote, noteGh } from '../src/gh-note.ts';
 import type { GhNoteInput } from '../src/gh-note.ts';
 
 const RESET = 1_800_000_000_000;
@@ -181,5 +181,43 @@ describe('the gh-calls event once a minute: unit tests generated from this BDD d
       graphqlRemaining: 9,
       graphqlResetAt: RESET + 5,
     });
+  });
+});
+
+describe('the steps of a low budget: unit tests generated from this BDD description: Given a budget that falls step by step, When a tick ends, Then one gh-budget-low event names the step and what waits, in a fixed order, a deeper step says so once more, and two windows of one login whose resets are close give one event', () => {
+  it('[GHST-01] each deeper step gives one event with what waits (valid)', () => {
+    const events: LogEvent[] = [];
+    const memory = newGhNote();
+    const levels = ['slow', 'slow', 'no-claims', 'slow', 'first-only', 'ok'] as const;
+    for (const level of levels) {
+      noteGh(inputOf(events, { budget: { ...budgetOf(level !== 'ok'), level } }), memory);
+    }
+    expect(events.map((each) => [each.event, each.detail?.['waiting']])).toStrictEqual([
+      ['gh-budget-low', ['low-value reads']],
+      ['gh-budget-low', ['low-value reads', 'new claims']],
+      ['gh-budget-low', ['low-value reads', 'new claims', 'every read that guards no write']],
+      ['gh-budget-ok', undefined],
+    ]);
+  });
+
+  it('[GHST-02] a second window with a reset 102 s later gives no second event (invalid)', () => {
+    const events: LogEvent[] = [];
+    const memory = newGhNote();
+    for (const resetAt of [RESET, RESET + 102_000, RESET]) {
+      noteGh(inputOf(events, { budget: budgetOf(true, 400, resetAt) }), memory);
+    }
+    expect(events).toHaveLength(1);
+  });
+
+  it('[GHST-03] only no-claims and first-only hold the claims, and no budget holds nothing (exceptional)', () => {
+    const at = (level: 'ok' | 'slow' | 'no-claims' | 'first-only') =>
+      claimsWait({ ...budgetOf(true), level });
+    expect([at('ok'), at('slow'), at('no-claims'), at('first-only')]).toStrictEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+    expect([claimsWait(undefined), claimsWait(budgetOf(true))]).toStrictEqual([false, false]);
   });
 });

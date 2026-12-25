@@ -206,6 +206,7 @@ function serveSlots(
 interface TickInput {
   readonly now: number;
   readonly exclude: readonly string[];
+  readonly resumeOnly?: boolean;
   readonly keepGoing?: () => boolean;
   readonly onClaimed?: (claimed: Claimed) => void;
 }
@@ -259,7 +260,7 @@ export function claimForFreeSlots(
         if (action.kind === 'continue') resumed.push(slot.slot);
       }
     }
-    const tick = await ctx.use(walkFree(ports, input));
+    const tick = input.resumeOnly === true ? EMPTY : await ctx.use(walkFree(ports, input));
     return resumed.length === 0 ? tick : { ...tick, resumed };
   });
 }

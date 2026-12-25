@@ -222,7 +222,9 @@
     "shareMs": 15000,
     "heldEveryMs": 60000,
     "writeGapMs": 1000,
-    "createsPerHour": 400
+    "createsPerHour": 400,
+    "claimPercent": 10,
+    "firstPercent": 4
   },
   "trustedLogins": [],
   "preflight": [

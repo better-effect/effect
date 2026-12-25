@@ -86,6 +86,7 @@ export interface WiringContext {
   readonly deps: Omit<LoopDeps, 'steps'>;
   readonly core: SessionHost;
   readonly tracker: TrackerPort;
+  readonly urgent?: TrackerPort;
   readonly git: GitPort;
   readonly cell: StateCell;
   readonly knowledge: Knowledge;

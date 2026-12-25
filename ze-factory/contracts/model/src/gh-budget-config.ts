@@ -6,6 +6,8 @@ export interface GhBudgetConfig {
   readonly etagSaveMs: number;
   readonly writeGapMs: number;
   readonly createsPerHour: number;
+  readonly claimPercent: number;
+  readonly firstPercent: number;
 }
 
 export const CREATES_MIN = 2;
@@ -18,4 +20,6 @@ export const DEFAULT_GH_BUDGET: GhBudgetConfig = Object.freeze({
   etagSaveMs: 60_000,
   writeGapMs: 1000,
   createsPerHour: 400,
+  claimPercent: 10,
+  firstPercent: 4,
 });

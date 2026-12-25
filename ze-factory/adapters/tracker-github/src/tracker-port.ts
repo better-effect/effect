@@ -37,7 +37,12 @@ export interface TrackerInput {
   readonly trustedLogins: readonly string[];
   readonly timeout?: number;
   readonly budget?: Pick<GhBudgetConfig, 'cacheEntries' | 'reservePercent'> &
-    Partial<Pick<GhBudgetConfig, 'etagSaveMs' | 'writeGapMs' | 'createsPerHour'>>;
+    Partial<
+      Pick<
+        GhBudgetConfig,
+        'etagSaveMs' | 'writeGapMs' | 'createsPerHour' | 'claimPercent' | 'firstPercent'
+      >
+    >;
   readonly etagFile?: string;
   readonly now?: () => number;
 }
@@ -85,7 +90,10 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     const ciRuns = ciRunsOf(input, plain);
     return { ...methodsOf(input, plain, held), heldItems: held.heldItems, ciRuns, ...pausing };
   }
-  const pace = ghPace(budget.reservePercent);
+  const pace = ghPace(budget.reservePercent, {
+    claimPercent: budget.claimPercent ?? DEFAULT_GH_BUDGET.claimPercent,
+    firstPercent: budget.firstPercent ?? DEFAULT_GH_BUDGET.firstPercent,
+  });
   const now = input.now ?? (() => DEFAULT_CLOCK.now());
   const store = storeOf(input, budget, now);
   const conditional = { entries: budget.cacheEntries, ...store };
