@@ -5,23 +5,27 @@ import { fakeLog } from '@better-effect/zf-testkit';
 import { memoryLanes } from '../src/memory-lanes.ts';
 import { heavyQueue } from '../src/queue.ts';
 import type { HeavyRequest } from '../src/queue-state.ts';
-import { LOAD_RENEW_MS, shortWidthOf } from '../src/queue-width.ts';
+import { LOAD_RENEW_MS, shortWidthBy } from '../src/queue-width.ts';
+import type { CoresRule, CoresView } from '../src/queue-width.ts';
 
 const RULE = { cores: 16, loadPerCore: 1.5, minFreeMemoryPercent: 10, floor: 5 };
 const OWN = { ...RULE, ownJobLanes: 10 };
 const CALM = { running: 0, young: 0, others: 0, load: 0.5, freeMemory: 0.6 };
 const JOB_MS = 60_000;
 const NEVER = (): boolean => false;
+const shortWidthOf = (rule: CoresRule, view: CoresView): number => shortWidthBy(rule, view).lanes;
 
 interface Host {
   readonly load?: () => number;
   readonly freeMemory?: () => number;
   readonly cores?: number;
   readonly fixed?: boolean;
+  readonly widthEverySeconds?: number;
 }
 
 function rigOf(host: Host) {
-  const { fixed, ...facts } = host;
+  const { fixed, widthEverySeconds, ...facts } = host;
+  const every = widthEverySeconds === undefined ? {} : { widthEverySeconds };
   const clock = fakeClock();
   const log = fakeLog();
   const queue = heavyQueue(
@@ -41,7 +45,9 @@ function rigOf(host: Host) {
       slowWaitMs: 600_000,
       pollMs: 500,
       beatMs: 1e9,
-      ...(fixed === true ? {} : { shortByCores: { loadPerCore: 1.5, minFreeMemoryPercent: 10 } }),
+      ...(fixed === true
+        ? {}
+        : { shortByCores: { loadPerCore: 1.5, minFreeMemoryPercent: 10, ...every } }),
     },
   );
   const work = (ms: number): Op<void> =>
@@ -67,7 +73,7 @@ async function drained(
   await Promise.all(jobs);
 }
 
-describe('the width of the short group: unit tests generated from this BDD description: Given a queue that knows the cores, the load average and the free memory of the machine, When short jobs wait, Then a calm machine gives each core that no long and no prepare job holds a short lane, a load at the bound keeps the fixed width, the load that is left bounds the new jobs and a job younger than the renewal of the load average counts against it, little free memory leaves one lane, a reading that fails and a host without cores keep the fixed width, jobs of one answer run beside each other but never before the first job of another slot, and a request goes before the upkeep and before the background work (HVQ-140 to HVQ-150); Given ownJobLanes too, When the load without the jobs of the runner is under the bound, Then the width does not go below ownJobLanes (HVQ-151), and a load of other programs, a job that the load average does not show yet, the cores that other jobs hold and little free memory still bound it (HVQ-152, HVQ-153)', () => {
+describe('the width of the short group: unit tests generated from this BDD description: Given a queue that knows the cores, the load average and the free memory of the machine, When short jobs wait, Then a calm machine gives each core that no long and no prepare job holds a short lane, a load at the bound keeps the fixed width, the load that is left bounds the new jobs and a job younger than the renewal of the load average counts against it, little free memory leaves one lane, a reading that fails and a host without cores keep the fixed width, jobs of one answer run beside each other but never before the first job of another slot, and a request goes before the upkeep and before the background work (HVQ-140 to HVQ-150); Given ownJobLanes too, When the load without the jobs of the runner is under the bound, Then the width does not go below ownJobLanes (HVQ-151), and a load of other programs, a job that the load average does not show yet, the cores that other jobs hold and little free memory still bound it (HVQ-152, HVQ-153); Given widthEverySeconds, When the width or its bound changes, Then the event heavy-width names the lanes and the bound, not more often than that time (HVQ-171, HVQ-172), and a load that cannot be read and a missing key are covered (HVQ-173)', () => {
   it('[HVQ-140] a calm machine gives the cores that no other job holds (valid)', () => {
     expect(shortWidthOf(RULE, CALM)).toBe(16);
     expect(shortWidthOf(RULE, { ...CALM, others: 6 })).toBe(10);
@@ -207,5 +213,76 @@ describe('the width of the short group: unit tests generated from this BDD descr
     expect(started()).not.toContain('upkeep');
     expect(log.events.filter(({ event }) => event === 'heavy-held')).toStrictEqual([]);
     await drained(clock, [...blockers, long, ...jobs]);
+  });
+
+  it('[HVQ-171] each width names the bound that decided it (valid, exceptional)', () => {
+    const busy = { running: 5, young: 0, others: 4, load: 1.7, freeMemory: 0.6 };
+    const named = [
+      shortWidthBy(OWN, { ...busy, freeMemory: 0.09 }),
+      shortWidthBy(OWN, { ...busy, load: Number.NaN }),
+      shortWidthBy(OWN, { ...busy, load: 3 }),
+      shortWidthBy(OWN, busy),
+      shortWidthBy(OWN, { ...busy, others: 9 }),
+      shortWidthBy(OWN, { ...busy, running: 6, load: 1.15 }),
+      shortWidthBy(OWN, { ...busy, running: 11 }),
+    ];
+    expect(named).toStrictEqual([
+      { lanes: 1, by: 'memory' },
+      { lanes: 5, by: 'unread' },
+      { lanes: 5, by: 'fixed' },
+      { lanes: 10, by: 'own-jobs' },
+      { lanes: 7, by: 'cores' },
+      { lanes: 11, by: 'load' },
+      { lanes: 11, by: 'load' },
+    ]);
+  });
+
+  it('[HVQ-172] the event names the width at its first read and at a change, and a change inside the time waits for its end (valid)', async () => {
+    let load = 0.25;
+    const { clock, log, ask } = rigOf({ cores: 16, load: () => load, widthEverySeconds: 10 });
+    const widths = () => log.events.filter(({ event }) => event === 'heavy-width');
+    const jobs = Array.from({ length: 20 }, async (_, at) => ask(requestOf(`s${String(at)}`)));
+    await clock.advance(0);
+    expect(widths()).toHaveLength(1);
+    expect(widths()[0]?.detail).toStrictEqual({
+      lanes: 16,
+      by: 'cores',
+      running: 0,
+      others: 0,
+      waiting: 1,
+      load: 0.25,
+      freeMemoryPercent: 100,
+    });
+    load = 3;
+    await clock.advance(5000);
+    expect(widths()).toHaveLength(1);
+    await clock.advance(5000);
+    expect(widths()).toHaveLength(2);
+    expect(widths()[1]?.detail).toMatchObject({ by: 'load', load: 3 });
+    await clock.advance(30_000);
+    expect(widths()).toHaveLength(2);
+    await drained(clock, jobs);
+  });
+
+  it('[HVQ-173] a load that cannot be read is named with no load, and with no key no event is written (invalid, exceptional)', async () => {
+    const lost = rigOf({
+      cores: 16,
+      load: () => panic(new Error('no load')),
+      widthEverySeconds: 1,
+    });
+    const first = lost.ask(requestOf('a'), 1000);
+    await lost.clock.advance(0);
+    expect(lost.log.events.find(({ event }) => event === 'heavy-width')?.detail).toStrictEqual({
+      lanes: 2,
+      by: 'unread',
+      running: 0,
+      others: 0,
+      waiting: 1,
+    });
+    await drained(lost.clock, [first]);
+    const off = rigOf({ cores: 16, load: () => 0.2 });
+    const other = off.ask(requestOf('a'), 1000);
+    await drained(off.clock, [other]);
+    expect(off.log.events.some(({ event }) => event === 'heavy-width')).toBe(false);
   });
 });

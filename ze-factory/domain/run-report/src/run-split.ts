@@ -28,22 +28,24 @@ export interface SplitRun {
   readonly gateRounds: number;
 }
 
-interface Operation extends Span {
+export interface Operation extends Span {
   readonly steps: ReadonlyMap<string, number>;
 }
 
-function operationsOf(events: readonly ReportEvent[]): readonly Operation[] {
+export function stepsOf(event: ReportEvent): ReadonlyMap<string, number> {
+  const { steps } = event.detail;
+  const entries = isRecord(steps) ? Object.entries(steps) : [];
+  return new Map(entries.flatMap(([name, ms]) => (isNumber(ms) ? [[name, ms]] : [])));
+}
+
+export function operationsOf(events: readonly ReportEvent[]): readonly Operation[] {
   return events
     .filter((event) => event.event === 'op-times')
-    .map((event): Operation => {
-      const steps = event.detail['steps'];
-      const entries = isRecord(steps) ? Object.entries(steps) : [];
-      return {
-        from: event.at - (detailNumber(event, 'totalMs') ?? 0),
-        to: event.at,
-        steps: new Map(entries.flatMap(([name, ms]) => (isNumber(ms) ? [[name, ms]] : []))),
-      };
-    })
+    .map((event): Operation => ({
+      from: event.at - (detailNumber(event, 'totalMs') ?? 0),
+      to: event.at,
+      steps: stepsOf(event),
+    }))
     .toSorted((a, b) => a.to - b.to);
 }
 

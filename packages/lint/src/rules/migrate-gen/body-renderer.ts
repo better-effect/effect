@@ -19,7 +19,7 @@ import { isEmitted } from '../../kit/emitted-names.ts';
 import { depKey } from '../../kit/names.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import type { ContextMember } from '../../kit/text.ts';
-import { callSpecOf, effectFormOf } from '../migrate-combinators/suggest.ts';
+import { callSpecOf, effectFormOf, queryOf } from '../migrate-combinators/suggest.ts';
 import type { BodyEnv } from './body-env.ts';
 import { CONTEXT_NAMES, bodyLocals, capitalised } from './body-locals.ts';
 import { topYields } from './body-walk.ts';
@@ -267,7 +267,24 @@ export class Renderer {
     if (known === 'pending') return this.waitOn(call);
     if (known !== undefined) return this.useErrors(call, known);
     const spec = callSpecOf(call, this.combinatorOf, text, this.body, this.hoisted);
-    return spec === undefined ? undefined : this.use(call, spec.error, spec.deps);
+    if (spec === undefined) return undefined;
+    const out = this.use(call, spec.error, spec.deps);
+    const rethrown = spec.error === '' ? undefined : this.rethrownError(call);
+    if (rethrown !== undefined) {
+      this.state.refs.push({ error: rethrown, deps: undefined, operand: undefined });
+    }
+    return out;
+  }
+
+  private rethrownError(call: NodeRecord): string | undefined {
+    const used = effectMemberOf(call['callee'], this.env.bindings);
+    if (!isMember(used, 'Effect', 'catchTag') && !isMember(used, 'Effect', 'catchTags')) {
+      return undefined;
+    }
+    const [operand] = nodesOf(call['arguments']);
+    if (operand === undefined || !this.env.raisesOneErrorClass(operand)) return undefined;
+    const query = queryOf(operand, this.combinatorOf, (node) => this.text(node));
+    return query === undefined ? undefined : `ErrorOf<${query}>`;
   }
 
   private knownCallee(
