@@ -2,18 +2,18 @@ import ts from 'typescript';
 import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 import { relativeFile } from '../lint-api-symbols.ts';
 import { genericTypes, mappedTemplate } from './bytes-generic-forms.ts';
-import { libraryBases, resolved } from './bytes-inherited.ts';
-import type { Carried, LibraryBase } from './bytes-inherited.ts';
 import {
   isObjectType,
   isPublicMember,
+  libraryBases,
   noteAliases,
   originOf,
   publicRoots,
   referenceArguments,
+  resolved,
   writtenType,
 } from './bytes-walk.ts';
-import type { Direction, PublicRoot, Spot, Walk } from './bytes-walk.ts';
+import type { Carried, Direction, LibraryBase, PublicRoot, Spot, Walk } from './bytes-walk.ts';
 
 export const BYTES_ARE_UINT8ARRAY_RULE = 'bytes-are-uint8array';
 
