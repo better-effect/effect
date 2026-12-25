@@ -64,7 +64,7 @@
     "maxAgeMinutes": 180,
     "minFreeGb": 40
   },
-  "flow": { "maxOpenPrs": 15, "softOpenPrs": 10, "planBuffer": 10 },
+  "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0 },
   "stall": { "afterMinutes": 10, "maxRuns": 2 },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",

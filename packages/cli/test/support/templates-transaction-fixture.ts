@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { sqlTemplate } from '../../src/templates/sql.ts';
 import { transactionTemplate } from '../../src/templates/transaction.ts';
+import { FAKES, KYSELY_SHAPE } from './templates-transaction-fakes.ts';
+import { KIT } from './templates-transaction-kit.ts';
 import type { TransactionLibrary } from '../../src/templates/transaction.ts';
 import { linkWorkspace, makeProject, PACKAGES_DIR, readFileText, realPorts } from './project.ts';
 import { PACKAGES_STYLE, tscPath } from './templates-sql-cases.ts';
@@ -38,13 +40,9 @@ import type { Op } from '@better-effect/core';
 import { transaction as drizzle } from './airlocks/drizzle.ts';
 import { transaction as kysely } from './airlocks/kysely.ts';
 import type { DatabaseFailure } from './airlocks/sql-failures.ts';
-
-interface KyselyDb {
+${KYSELY_SHAPE}
+interface KyselyDb extends KyselyShape<KyselyDb> {
   readonly label: string;
-  transaction(): { execute<T>(work: (handle: KyselyTx) => Promise<T>): Promise<T> };
-}
-interface KyselyTx extends KyselyDb {
-  readonly isTransaction: true;
 }
 interface DrizzleDb {
   readonly label: string;
@@ -53,9 +51,7 @@ interface DrizzleDb {
 interface DrizzleTx extends DrizzleDb {
   readonly isTransaction: true;
 }
-interface KyselyBare {
-  transaction(): { execute<T>(work: (handle: KyselyBare) => Promise<T>): Promise<T> };
-}
+interface KyselyBare extends KyselyShape<KyselyBare> {}
 interface KyselyWider extends KyselyBare {
   readonly extra: string;
 }
@@ -181,20 +177,38 @@ export async function printed(
   return value;
 }
 
+async function ranProgram(program: string): Promise<Readonly<Record<string, unknown>>> {
+  const dir = await project({ 'fakes.mjs': FAKES, 'kit.mjs': KIT, 'probe.mjs': program });
+  return await printed(dir, 'probe.mjs');
+}
+
+export function scenariosOf(
+  program: string,
+): (id: string) => Promise<Readonly<Record<string, unknown>>> {
+  let ran: Promise<Readonly<Record<string, unknown>>> | undefined;
+  return async (id) => {
+    ran ??= ranProgram(program);
+    const found = (await ran)[id];
+    assert(isRecord(found), `the probe has no ${id}`);
+    return found;
+  };
+}
+
 let cached: Promise<Fixture> | undefined;
 
 export async function fixture(): Promise<Fixture> {
   cached ??= (async (): Promise<Fixture> => {
     const dir = await project({
       'types.ts': TYPES,
-      'probe.ts': PROBE,
+      'fakes.mjs': FAKES,
+      'probe.mjs': PROBE,
       'synchronous/synchronous.ts': SYNCHRONOUS,
       'synchronous/tsconfig.json': SYNCHRONOUS_TSCONFIG,
     });
     return {
       tsc: await typeCheck(dir, 'tsconfig.json'),
       synchronous: await typeCheck(dir, 'synchronous/tsconfig.json', '--pretty'),
-      played: await printed(dir, 'probe.ts'),
+      played: await printed(dir, 'probe.mjs'),
     };
   })();
   return await cached;
@@ -222,15 +236,30 @@ async function attempt(found) {
       log.push('find');
       return found;
     },
-    transaction: () => ({
-      execute: async (work) => {
-        log.push('begin');
-        await work(database());
-        log.push('commit');
-        throw lost;
-      },
+    isTransaction: false,
+    connection: () => ({
+      execute: async (work) => work({ startTransaction: () => builder }),
     }),
   });
+  const builder = {
+    execute: async () => {
+      log.push('begin');
+      return {
+        ...database(),
+        commit: () => ({
+          execute: async () => {
+            log.push('commit');
+            throw lost;
+          },
+        }),
+        rollback: () => ({
+          execute: async () => {
+            log.push('rollback');
+          },
+        }),
+      };
+    },
+  };
   const result = await run(placeOrder, { db: database(), orderKey: 'order-1' });
   return {
     kind: result.kind,
@@ -244,11 +273,38 @@ async function attempt(found) {
 process.stdout.write(JSON.stringify({ found: await attempt(true), missing: await attempt(false) }));
 `;
 
-export async function runExample(example: string): Promise<{
+const SAVEPOINT_HARNESS = String.raw`
+import { run } from '@better-effect/core';
+import { createWorld, kyselyFake } from './fakes.mjs';
+import { signUp } from './example.ts';
+
+const world = createWorld();
+const result = await run(signUp, { db: kyselyFake(world) });
+const count = (start) => world.log.filter((entry) => entry.startsWith(start)).length;
+process.stdout.write(
+  JSON.stringify({
+    kind: result.kind,
+    begins: count('begin'),
+    commits: count('commit'),
+    savepointRollbacks: count('rollback to '),
+  }),
+);
+`;
+
+async function runWith(
+  example: string,
+  harness: string,
+): Promise<{
   readonly tsc: Checked;
   readonly runs: Readonly<Record<string, unknown>>;
 }> {
   const flat = example.replaceAll("'../airlocks/", "'./airlocks/");
-  const dir = await project({ 'example.ts': flat, 'harness.mjs': EXAMPLE_HARNESS });
+  const dir = await project({ 'example.ts': flat, 'harness.mjs': harness, 'fakes.mjs': FAKES });
   return { tsc: await typeCheck(dir, 'tsconfig.json'), runs: await printed(dir, 'harness.mjs') };
 }
+
+export const runExample = async (example: string): ReturnType<typeof runWith> =>
+  await runWith(example, EXAMPLE_HARNESS);
+
+export const runSavepointExample = async (example: string): ReturnType<typeof runWith> =>
+  await runWith(example, SAVEPOINT_HARNESS);
