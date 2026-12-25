@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../../catalogue.ts';
+import type { CatalogueRow } from '../../row-types.ts';
 import { migrate } from '../factory.ts';
 
 export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
@@ -240,6 +240,14 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         autoGetOrElse: [
           'This Option fallback has a direct value form',
           'Use `value ?? fallback` for a plain value and `condition ? value : fallback` when `null` is a value; see `#rule-migrate-option`',
+        ],
+        autoBridge: [
+          'This Option bridge from a nullable value has a direct representation',
+          'Write `value ?? undefined` for a plain representation; test the value and build the tagged union for a tagged representation; see `#rule-migrate-option`',
+        ],
+        autoExtract: [
+          'This Option extractor has a direct value form',
+          'Use the value itself for `getOrUndefined` and `value ?? null` for `getOrNull` on a plain value; read `value` after a `kind` test for a tagged value; see `#rule-migrate-option`',
         ],
         fallbackShape: [
           'This Option use has a shape without a safe automatic rewrite',
