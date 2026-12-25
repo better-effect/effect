@@ -10,8 +10,8 @@ export type ReviewThreadMethods = Pick<
   'reviewThreads' | 'replyThread' | 'resolveThread' | 'unresolveThread' | 'convertToDraft'
 >;
 
-const THREADS_FILTER =
-  '.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}),recent:[.recent.nodes[]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}]}';
+const LOGIN = '(.author.login // "")';
+const LOGIN_OR_BOT = `(${LOGIN}+(if .author.__typename=="Bot" then "[bot]" else "" end))`;
 const REPLY_MUTATION =
   'mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$body}){comment{id}}}';
 const RESOLVE_MUTATION =
@@ -21,12 +21,19 @@ const UNRESOLVE_MUTATION =
 const DRAFT_MUTATION =
   'mutation($id:ID!){convertPullRequestToDraft(input:{pullRequestId:$id}){pullRequest{isDraft}}}';
 
-function threadsQuery(owner: string, name: string, pr: number): string {
-  return `query($endCursor:String){repository(owner:"${owner}",name:"${name}"){pullRequest(number:${String(pr)}){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{author{login} body createdAt}} recent:comments(last:20){nodes{author{login} body createdAt}}} pageInfo{hasNextPage endCursor}}}}}`;
+function threadsFilter(bots: boolean): string {
+  const shape = `{author:${bots ? LOGIN_OR_BOT : LOGIN},body:(.body // ""),createdAt:(.createdAt // "")}`;
+  return `.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|${shape}),recent:[.recent.nodes[]|${shape}]}`;
+}
+
+function threadsQuery(owner: string, name: string, pr: number, bots: boolean): string {
+  const comment = `author{login${bots ? ' __typename' : ''}} body createdAt`;
+  return `query($endCursor:String){repository(owner:"${owner}",name:"${name}"){pullRequest(number:${String(pr)}){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{${comment}}} recent:comments(last:20){nodes{${comment}}}} pageInfo{hasNextPage endCursor}}}}}`;
 }
 
 export function githubReviewThreads(context: GhContext): ReviewThreadMethods {
   const { api, owner, name, read, call, withBody, done, rows } = ghTools(context);
+  const bots = Object.keys(context.trust.actsFor ?? {}).length > 0;
   const mutate = (query: string, id: string): ReturnType<typeof call> =>
     call(['api', 'graphql', '-f', `query=${query}`, '-f', `id=${id}`]);
   return {
@@ -38,11 +45,11 @@ export function githubReviewThreads(context: GhContext): ReviewThreadMethods {
           'graphql',
           '--paginate',
           '-f',
-          `query=${threadsQuery(owner, name, pr)}`,
+          `query=${threadsQuery(owner, name, pr, bots)}`,
           '--jq',
-          THREADS_FILTER,
+          threadsFilter(bots),
         ],
-        (lines) => decodeAll(lines, toThread),
+        (lines) => decodeAll(lines, (line) => toThread(line, context.trust)),
       ),
     replyThread: (thread, body) =>
       done(

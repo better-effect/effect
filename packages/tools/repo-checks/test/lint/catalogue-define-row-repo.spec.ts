@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, messagesOf, presetMembers } from '../../../../lint/src/catalogue.ts';
-import type { CatalogueRow, PresetName } from '../../../../lint/src/catalogue.ts';
+import type { CatalogueRow, PresetName } from '../../../../lint/src/catalogue/row-types.ts';
 import { ruleFoldersWithRow } from '../../../../lint/src/catalogue/generate.ts';
 import { ALL_ROWS as LEGACY_ROWS } from '../../../../lint/src/catalogue/rows.ts';
 import { compatTable } from '../../../../lint/src/compat/table.ts';

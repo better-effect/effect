@@ -39,7 +39,7 @@ function repaired(r: CandidateRig): number {
   return methods(r).filter((name) => name === 'labelPull').length;
 }
 
-describe('timed stage rebuild: unit tests generated from this BDD description: Given a runner whose slots are all busy, When the claim tick runs every minute, Then a drifted PR is repaired by the rebuild every 10 minutes, a hold stops it, and a board read that fails writes one event and sets no pick time', () => {
+describe('timed stage rebuild: unit tests generated from this BDD description: Given a runner whose slots are all busy, When the claim tick runs every minute, Then a drifted PR is repaired by the rebuild every 10 minutes, a hold stops it, and a board read that fails writes one event and sets no pick time; When a slot is free and finds nothing, Then one pass repairs 5 PRs, or as many as stageViews.perPass says, where 0 is all of them', () => {
   it('[ADSR-32] with all slots busy a drifted PR is repaired by the 10-minute rebuild, one PR at a time (valid)', async () => {
     const r = busy();
     await tick(r);
@@ -82,5 +82,25 @@ describe('timed stage rebuild: unit tests generated from this BDD description: G
       r.log.events.filter((event) => event.event === 'stage-rebuild-board-failed'),
     ).toHaveLength(1);
     expect(r.cell.get().slots.map((slot) => slot.nextPickAt ?? null)).toStrictEqual([null]);
+  });
+
+  it('[ADSR-41] a tick that claims nothing repairs 5 PRs with no key, 2 with perPass 2, and all 7 with perPass 0 (valid, exceptional)', async () => {
+    const issues = [8, 9, 10, 11, 12, 13, 14];
+    const repairedWith = async (perPass?: number): Promise<number> => {
+      const r = busy({
+        state: sampleState({ slots: [sampleSlot()] }),
+        issues: issues.map((n) => sampleIssue({ number: n, labels: ['stage:approval'] })),
+        pulls: issues.map((n) => pullSnapshot(n + 53, n)),
+        pullLabels: Object.fromEntries(issues.map((n) => [n + 53, ['stage:plan']])),
+        numbers: issues,
+        boardPulls: issues.map((n) => boardPull(n + 53, n, { labels: ['stage:plan'] })),
+      });
+      const stageViews = perPass === undefined ? {} : { stageViews: { perPass } };
+      await tick({ ...r, ports: { ...r.ports, ...stageViews } });
+      return repaired(r);
+    };
+    expect(await repairedWith()).toBe(5);
+    expect(await repairedWith(2)).toBe(2);
+    expect(await repairedWith(0)).toBe(7);
   });
 });

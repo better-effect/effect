@@ -3,7 +3,7 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import plugin from '../../src/lint.plugin.ts';
 import { MAPPING } from '../../src/mapping.ts';
-import type { MappingEntry } from '../../src/mapping.ts';
+import type { MappingEntry } from '../../src/mapping/entry-types.ts';
 import { rules } from '../../src/rules/index.ts';
 import { migrateImportsRule } from '../../src/rules/migrate-imports.ts';
 import { rulesOf, runRuleCases } from '../harness.ts';
@@ -20,6 +20,11 @@ const READ_WITHOUT_CALL: ReadonlySet<string> = new Set([
   'Option.isNone',
   'Option.match',
   'Option.getOrElse',
+  'Option.fromNullishOr',
+  'Option.fromUndefinedOr',
+  'Option.fromNullOr',
+  'Option.getOrUndefined',
+  'Option.getOrNull',
 ]);
 
 const config: Linter.Config[] = [

@@ -46,7 +46,7 @@ export function flowLoadOf(board: Board): FlowLoad {
   };
 }
 
-function countOf(load: FlowLoad, started: ReadonlySet<number>): number {
+export function prCountOf(load: FlowLoad, started: ReadonlySet<number>): number {
   return load.openPrs + new Set([...load.redClaims, ...started]).size;
 }
 
@@ -55,7 +55,7 @@ export function atMaxPrs(
   started: ReadonlySet<number>,
   flow: FlowConfig = DEFAULT_FLOW,
 ): boolean {
-  return flow.maxOpenPrs > 0 && countOf(load, started) >= flow.maxOpenPrs;
+  return flow.maxOpenPrs > 0 && prCountOf(load, started) >= flow.maxOpenPrs;
 }
 
 function isNewWork(line: Pick): boolean {
@@ -74,7 +74,7 @@ export function flowCheck(
   flow: FlowConfig = DEFAULT_FLOW,
 ): FlowCheck {
   if (!isNewWork(line) || load.unblockers.has(line.number)) return FREE;
-  const count = countOf(load, started);
+  const count = prCountOf(load, started);
   if (atMaxPrs(load, started, flow)) {
     const why = `open PRs ${String(count)}, the limit is ${String(flow.maxOpenPrs)}`;
     return { kind: 'stop', skip: skipOf('flow-limit', why) };
@@ -112,7 +112,10 @@ export function flowWalk(line: Pick, flow: FlowState): FlowCheck {
 }
 
 export function latestFirst(lines: readonly Pick[], flow: FlowState): readonly Pick[] {
-  return atMaxPrs(flow.load, flow.started, flow.config) ? latestStageFirst(lines) : lines;
+  if (atMaxPrs(flow.load, flow.started, flow.config)) return latestStageFirst(lines);
+  if (flow.config.latestFirst !== true) return lines;
+  const isOpen = (line: Pick): boolean => line.pull !== undefined || line.hint === OWN_HINT;
+  return [...latestStageFirst(lines.filter(isOpen)), ...lines.filter((line) => !isOpen(line))];
 }
 
 export function startsPr(line: Pick): boolean {

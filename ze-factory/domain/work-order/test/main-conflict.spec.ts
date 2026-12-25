@@ -8,6 +8,7 @@ import type { WorkOrder, WorkState } from '@better-effect/zf-model';
 import { gateExitsText } from '../src/follow-up-text.ts';
 import {
   CONFLICT_FILE,
+  MAIN_CLEARED_CAUSE,
   mainConflictInputs,
   mainConflictLines,
   refreshMainConflicts,
@@ -163,5 +164,24 @@ describe('conflict with main in the order: unit tests generated from this BDD de
     expect(text).toContain('`environment: remote-moved`');
     expect(text).not.toContain('gate not mine');
     expect(gateExitsText('main-merge', true)).toContain('gate not mine: main-merge:');
+  });
+
+  it('[MCF-10] with the merge in the same run the input says so, and it still names the cause for a merge that was not made (valid)', async () => {
+    const files = memoryFolder();
+    const git = fakeGit({ files: { 'origin/main:a.ts': 'text\n' } });
+    const inputOf = async (mergeInRun?: boolean): Promise<string | undefined> => {
+      const context = mergeInRun === undefined ? { git, files } : { git, files, mergeInRun };
+      valueOf(await run(refreshMainConflicts(context, RUN_DIR, ['a.ts'])));
+      return valueOf(await run(files.readText(`${RUN_DIR}/inputs/${CONFLICT_FILE}`)));
+    };
+    const inRun = await inputOf(true);
+    expect(inRun).toContain('merges main into your worktree in this same run');
+    expect(inRun).toContain('Do not end the run for the merge.');
+    expect(inRun).toContain(MAIN_CLEARED_CAUSE);
+    expect(inRun).toContain('end with the outcome `blocked`');
+    for (const off of [await inputOf(false), await inputOf()]) {
+      expect(off).toContain('The next run of this item merges main before it starts.');
+      expect(off).not.toContain('in this same run');
+    }
   });
 });

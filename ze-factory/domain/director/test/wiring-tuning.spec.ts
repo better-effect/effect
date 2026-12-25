@@ -136,6 +136,7 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
     expect(finish.breakers).toBe(config.breakers);
     expect(finish.windows).toStrictEqual({
       runnerWindowMs: 1_800_000,
+      environmentByCause: false,
       environmentWindowMs: 30 * MINUTE,
     });
     expect(finish.times('preflight')).toStrictEqual({ limitMinutes: 90, hangMinutes: 15 });

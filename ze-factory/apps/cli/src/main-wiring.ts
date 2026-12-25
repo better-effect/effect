@@ -3,6 +3,7 @@ import { err, NamedError, ok } from '@better-effect/kernel';
 import type { Op, Result, SyncResult } from '@better-effect/kernel';
 import { exitCodeOf, failLine, HOME_FILES, instanceIDOf } from '@better-effect/zf-model';
 import type {
+  ActsFor,
   Command,
   DeniedVariables,
   Environment,
@@ -12,6 +13,7 @@ import type {
   RetentionConfig,
   GhBudgetConfig,
   StartPlan,
+  TrackerTimes,
 } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec, TrackerPort } from '@better-effect/zf-ports';
@@ -109,6 +111,7 @@ export function trackerInputOf(
     readonly home: string;
     readonly exec: Exec;
     readonly remoteRefs: TrackerInput['remoteRefs'];
+    readonly claimRefs?: TrackerInput['claimRefs'];
   },
   repository: string,
   trustedLogins: readonly string[],
@@ -120,6 +123,7 @@ export function trackerInputOf(
     trustedLogins,
     command: ['gh'],
     remoteRefs: parts.remoteRefs,
+    ...(parts.claimRefs === undefined ? {} : { claimRefs: parts.claimRefs }),
     bodyFolder: path.join(parts.home, HOME_FILES.bodies),
     etagFile: path.join(parts.home, HOME_FILES.etags),
     exec: parts.exec,
@@ -128,13 +132,35 @@ export function trackerInputOf(
   };
 }
 
+function actsForPart(actsFor: ActsFor | undefined): Pick<TrackerInput, 'actsFor'> {
+  return actsFor === undefined || Object.keys(actsFor).length === 0 ? {} : { actsFor };
+}
+
+export function appPartOf(
+  login: Pick<GhLogin, 'actor' | 'actsFor' | 'rotates'>,
+  userExec: Exec,
+): Pick<TrackerInput, 'actsFor' | 'app'> {
+  const actsFor = actsForPart(login.actsFor());
+  return login.rotates() ? { ...actsFor, app: { userExec, actor: login.actor } } : actsFor;
+}
+
 export function boardInputOf(
   env: BoardInput['env'],
   repository: string,
   trustedLogins: readonly string[],
-  login?: Pick<GhLogin, 'named' | 'token'>,
+  login?: Pick<GhLogin, 'named' | 'token'> & Partial<Pick<GhLogin, 'actsFor'>>,
+  times?: TrackerTimes,
+  tracker?: BoardInput['tracker'],
 ): BoardInput {
-  const base = { repository, env, trustedLogins };
+  const details = times?.rereadLeftBlockers === true ? { rereadLeftBlockers: true } : undefined;
+  const base = {
+    repository,
+    env,
+    trustedLogins,
+    ...actsForPart(login?.actsFor?.()),
+    ...(tracker === undefined ? {} : { tracker }),
+    ...(details === undefined ? {} : { details }),
+  };
   return login?.named() === true ? { ...base, token: login.token } : base;
 }
 
