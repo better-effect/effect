@@ -56,7 +56,7 @@
   ],
   "attemptsFolder": "ai-sdlc-failures/attempts",
   "questionQueue": 730,
-  "roomPool": { "size": 6, "everySeconds": 20, "maxAgeMinutes": 1440, "minFreeGb": 40 },
+  "roomPool": { "size": 12, "everySeconds": 20, "maxAgeMinutes": 1440, "minFreeGb": 40 },
   "prepareAhead": {
     "count": 0,
     "states": ["red", "green"],
@@ -115,8 +115,8 @@
     ]
   },
   "gateExecutor": {
-    "kind": "local",
-    "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
+    "kind": "ci",
+    "ciGates": ["lint-types", "red-lint-types"],
     "workflow": ".github/workflows/runner-gates.yml",
     "reuseWorkflows": [".github/workflows/ci.yml"],
     "startSeconds": 90,
@@ -206,7 +206,8 @@
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
   "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
   "finishTail": { "detach": true, "scratches": true },
-  "finish": { "holdSlot": true, "poolSize": 12 },
+  "finish": { "holdSlot": false, "poolSize": 6 },
+  "detachedJobs": { "enabled": true },
   "faults": {
     "retryWaitsSeconds": [2, 10, 30],
     "requeues": 3,
