@@ -18,6 +18,7 @@ export interface HeavyRequest {
 }
 export interface HeavyJob extends HeavyRequest {
   readonly id: number;
+  readonly ref: string;
   readonly since?: number;
   readonly group: HeavyGroup;
   readonly queuedAt: number;
@@ -57,10 +58,12 @@ export function enqueue(
   now: number,
   group: HeavyGroup = 'short',
   since?: number,
+  life = '0',
 ): Enqueued {
   const job: HeavyJob = {
     ...request,
     id: state.nextID,
+    ref: `${life}-${String(state.nextID)}`,
     group,
     queuedAt: now,
     told: false,
@@ -155,23 +158,31 @@ export function slowLine(
   return `${job.slot}: ${job.label} waits ${String(minutes)} min for the heavy queue; running: ${running}`;
 }
 
-export function queuedDetail(job: HeavyJob, ahead: number): Record<string, JSONValue> {
-  return { kind: job.kind, label: job.label, issue: job.issue, ahead };
+function jobDetail(job: HeavyJob): Record<string, JSONValue> {
+  return { job: job.ref, label: job.label };
 }
 
-export function startedDetail(waitMs: number, lane: number): Record<string, JSONValue> {
-  return { waitMs, lane };
+export function queuedDetail(job: HeavyJob, ahead: number): Record<string, JSONValue> {
+  return { ...jobDetail(job), kind: job.kind, group: job.group, issue: job.issue, ahead };
+}
+
+export function startedDetail(
+  job: HeavyJob,
+  waitMs: number,
+  lane: number,
+): Record<string, JSONValue> {
+  return { ...jobDetail(job), group: job.group, waitMs, lane };
 }
 
 export function endedDetail(
+  job: HeavyJob,
   waitMs: number,
   runMs: number,
   result: HeavyResult,
-  kind: string,
 ): Record<string, JSONValue> {
-  return { waitMs, runMs, result, kind };
+  return { ...jobDetail(job), kind: job.kind, group: job.group, waitMs, runMs, result };
 }
 
-export function droppedDetail(waitMs: number): Record<string, JSONValue> {
-  return { waitMs };
+export function droppedDetail(job: HeavyJob, waitMs: number): Record<string, JSONValue> {
+  return { ...jobDetail(job), waitMs };
 }

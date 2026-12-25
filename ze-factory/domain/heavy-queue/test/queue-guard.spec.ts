@@ -133,7 +133,11 @@ describe('long lane guard: unit tests generated from this BDD description: Given
     expect(rig.events('one')).toStrictEqual(['heavy-queued', 'heavy-started']);
     expect(rig.events('two')).toStrictEqual(['heavy-queued', 'heavy-held']);
     expect(rig.held('two')).toStrictEqual([
-      { slot: 'two', event: 'heavy-held', detail: { label: 'two-cmd', why: 'load', load: 0.9 } },
+      {
+        slot: 'two',
+        event: 'heavy-held',
+        detail: { job: '0-10-2', label: 'two-cmd', why: 'load', load: 0.9 },
+      },
     ]);
     await rig.polls(3);
     expect(rig.events('two')).toStrictEqual(['heavy-queued', 'heavy-held']);
@@ -170,7 +174,7 @@ describe('long lane guard: unit tests generated from this BDD description: Given
     ];
     await rig.clock.advance(0);
     expect(rig.held('two').map((event) => event.detail)).toStrictEqual([
-      { label: 'two-cmd', why: 'stagger', load: 0 },
+      { job: '0-10-2', label: 'two-cmd', why: 'stagger', load: 0 },
     ]);
     await rig.polls(3);
     expect(rig.events('two')).toStrictEqual(['heavy-queued', 'heavy-held']);
@@ -377,6 +381,7 @@ describe('queue guard rule: unit tests generated from this BDD description: Give
     expect(calls).toBe(0);
     const job = jobOf(preflight('one'));
     expect(heldDetail(job, { why: 'load', load: 0.123_456 })).toStrictEqual({
+      job: '0-1',
       label: 'one-cmd',
       why: 'load',
       load: 0.12,

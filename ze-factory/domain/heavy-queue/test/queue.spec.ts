@@ -129,13 +129,32 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
       {
         slot: 'one',
         event: 'heavy-queued',
-        detail: { kind: 'gate', label: 'preflight', issue: 7, ahead: 0 },
+        detail: {
+          job: '0-10-1',
+          kind: 'gate',
+          group: 'long',
+          label: 'preflight',
+          issue: 7,
+          ahead: 0,
+        },
       },
-      { slot: 'one', event: 'heavy-started', detail: { waitMs: 0, lane: 0 } },
+      {
+        slot: 'one',
+        event: 'heavy-started',
+        detail: { job: '0-10-1', group: 'long', label: 'preflight', waitMs: 0, lane: 0 },
+      },
       {
         slot: 'one',
         event: 'heavy-ended',
-        detail: { waitMs: 0, runMs: 30, result: 'ok', kind: 'gate' },
+        detail: {
+          job: '0-10-1',
+          group: 'long',
+          label: 'preflight',
+          waitMs: 0,
+          runMs: 30,
+          result: 'ok',
+          kind: 'gate',
+        },
       },
     ]);
     expect(rig.lanes.held.size).toBe(0);
@@ -167,7 +186,7 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     expect(rig.log.events.filter((event) => event.slot === 'two').at(-1)).toStrictEqual({
       slot: 'two',
       event: 'heavy-dropped',
-      detail: { waitMs: 1500 },
+      detail: { job: '0-10-2', label: 'two-cmd', waitMs: 1500 },
     });
     await rig.clock.advance(1500);
     await rig.clock.advance(POLL);
@@ -194,7 +213,15 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     expect(rig.log.events.at(-1)).toStrictEqual({
       slot: 'one',
       event: 'heavy-ended',
-      detail: { waitMs: 0, runMs: 0, result: 'failed', kind: 'gate' },
+      detail: {
+        job: '0-10-1',
+        group: 'long',
+        label: 'one-cmd',
+        waitMs: 0,
+        runMs: 0,
+        result: 'failed',
+        kind: 'gate',
+      },
     });
     const second = run(rig.queue.run(request('two'), NEVER, rig.sleeping(1, 'ok')));
     await rig.clock.advance(0);
@@ -327,10 +354,18 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     expect(log.warnings).toStrictEqual([
       'heavy-queue: lanes are not usable (/h/lanes: EACCES); pnpm preflight runs without a lane',
     ]);
-    expect(log.events.at(1)).toStrictEqual({
+    const [queued, started] = log.events;
+    expect(queued?.detail?.['job']).toMatch(/^[a-z0-9]+-\d+-1$/u);
+    expect(started).toStrictEqual({
       slot: 'one',
       event: 'heavy-started',
-      detail: { waitMs: 0, lane: -1 },
+      detail: {
+        job: queued?.detail?.['job'],
+        group: 'long',
+        label: 'pnpm preflight',
+        waitMs: 0,
+        lane: -1,
+      },
     });
   });
 
@@ -427,13 +462,32 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
       {
         slot: 'two',
         event: 'heavy-queued',
-        detail: { kind: 'prepare', label: 'two-install', issue: 7, ahead: 0 },
+        detail: {
+          job: '0-10-2',
+          group: 'short',
+          kind: 'prepare',
+          label: 'two-install',
+          issue: 7,
+          ahead: 0,
+        },
       },
-      { slot: 'two', event: 'heavy-started', detail: { waitMs: 0, lane: 0 } },
+      {
+        slot: 'two',
+        event: 'heavy-started',
+        detail: { job: '0-10-2', group: 'short', label: 'two-install', waitMs: 0, lane: 0 },
+      },
       {
         slot: 'two',
         event: 'heavy-ended',
-        detail: { waitMs: 0, runMs: 3, result: 'ok', kind: 'prepare' },
+        detail: {
+          job: '0-10-2',
+          group: 'short',
+          label: 'two-install',
+          waitMs: 0,
+          runMs: 3,
+          result: 'ok',
+          kind: 'prepare',
+        },
       },
     ]);
     await rig.clock.advance(1200);

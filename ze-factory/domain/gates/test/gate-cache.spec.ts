@@ -69,13 +69,15 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     });
     expect(heavyCalls(first)).toHaveLength(heavyFirst);
     expect(first.log.events.filter((event) => event.event === 'gate-pass-reused')).toHaveLength(4);
-    expect(first.log.events.find((event) => event.detail?.['gate'] === 'vocabulary')).toStrictEqual(
-      {
-        slot: 'mbp-worker-1',
-        event: 'gate-pass-reused',
-        detail: { issue: 3570, gate: 'vocabulary', head: FAKE_SHA, base: MAIN_SHA, passedAt: NOW },
-      },
-    );
+    expect(
+      first.log.events.find(
+        (event) => event.event === 'gate-pass-reused' && event.detail?.['gate'] === 'vocabulary',
+      ),
+    ).toStrictEqual({
+      slot: 'mbp-worker-1',
+      event: 'gate-pass-reused',
+      detail: { issue: 3570, gate: 'vocabulary', head: FAKE_SHA, base: MAIN_SHA, passedAt: NOW },
+    });
   });
 
   it('[GPS-02] a pass is reused only for the same head, the same base, the same runner and the same preflight config: any other value misses (valid, invalid)', async () => {

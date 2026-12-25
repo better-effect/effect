@@ -67,6 +67,7 @@ What a new start resets:
 ## The event log
 
 - `events.jsonl` holds one JSON object on each line: the events of the runner and, after a signal that closes the terminal, the lines that it could not print (event `console`).
+- Each event has the time `at`, the version `v` (2) and the name `event`. An event of a slot that holds a run also has `runId`, `issue` and `state`; the director adds them in one place (`ze-factory/domain/director/src/run-log.ts`), and it writes `run-started` with the harness and the model before the first event of a run. The schema is `ze-factory/contracts/model/src/event-log.ts`. A line without `v` is an older line and stays readable.
 - A log that would pass 50 MB (`retention.eventsRotateMb`) is rotated before the next line is appended, while the runner runs and at the lock. The runner renames `events.(k-1).jsonl` to `events.k.jsonl` from the top down and then `events.jsonl` to `events.1.jsonl`. It keeps `retention.eventsKeep` (5) rotated files, so the folder holds at most 6 event files. The oldest file is replaced by the one before it. A rename that fails does not stop the append.
 - `pnpm contribute --report` reads the rotated files from the oldest to the newest and then `events.jsonl`. It skips a rotated file whose last change is older than the window, and the files older than that one. So a rotation loses no run of the window. A line that cannot be read is counted as unreadable and does not stop the report. The report is in `ze-factory/docs/runner/report.md`.
 - A secret never goes into the log, the state file or a comment.

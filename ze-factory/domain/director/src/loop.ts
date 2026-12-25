@@ -58,6 +58,7 @@ import { holdFirst } from './loop-hold.ts';
 import { noteRecovered } from './recovered-file.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
+import { runLog } from './run-log.ts';
 import type { SlotReport } from '@better-effect/zf-sessions';
 
 export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
@@ -82,18 +83,18 @@ function noteReplaced(plan: StartPlan, deps: LoopDeps, previous: DirectorState |
 
 function begin(
   plan: StartPlan,
-  deps: LoopDeps,
+  given: LoopDeps,
   knowledge: Knowledge,
   memory: LoopMemory,
 ): Op<{ readonly context: LoopContext; readonly previous: DirectorState | undefined }, StateError> {
   return op<{ errors: StateError }>('loop-begin')(async (task) => {
-    const git = deps.git(
+    const git = given.git(
       plan.mainClone,
       plan.repository,
       gitExtrasOf(plan.config, plan.defaultBranch),
     );
-    const previous = await task.use(deps.files.state.read());
-    noteReplaced(plan, deps, previous);
+    const previous = await task.use(given.files.state.read());
+    noteReplaced(plan, given, previous);
     memory.previousStart =
       previous === undefined
         ? undefined
@@ -104,15 +105,16 @@ function begin(
     const first = startStateOf({
       plan,
       previous,
-      now: deps.clock.now(),
+      now: given.clock.now(),
       startSha: head.kind === 'ok' ? head.value : '',
       failureWindowMs: knowledge.limits.itemFailureWindow,
       machine: plan.answer.machine,
       prefix: plan.answer.prefix,
     });
-    const cell = deps.cell ?? stateCell(deps.files.state, first, { keepOnFailure: true });
-    if (deps.cell === undefined) await task.use(deps.files.state.write(first));
+    const cell = given.cell ?? stateCell(given.files.state, first, { keepOnFailure: true });
+    if (given.cell === undefined) await task.use(given.files.state.write(first));
     else await task.use(cell.update(() => first));
+    const deps: LoopDeps = { ...given, log: runLog(given.log, cell) };
     const core = deps.core(plan.core);
     const budget = plan.config.ghBudget ?? DEFAULT_GH_BUDGET;
     const share = shareTracker(deps.tracker(plan.repository, plan.config.trustedLogins, budget), {

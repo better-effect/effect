@@ -34,6 +34,7 @@ export const DEFAULT_BEAT_MS = 30_000;
 const DEFAULT_SHORT_WIDTH = 1;
 const DEFAULT_LONG_GATES: readonly string[] = Object.freeze(['preflight']);
 export const NO_LANE = -1;
+const LIFE_RADIX = 36;
 
 export interface HeavyQueueDeps {
   readonly clock: Clock;
@@ -111,6 +112,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   const chains = sequences(options.sequenceGapMs ?? DEFAULT_SEQUENCE_GAP_MS);
   const claiming = new Map<number, number>();
   const openedAt = clock.now();
+  const life = `${openedAt.toString(LIFE_RADIX)}-${String(deps.pid)}`;
   const rule: GuardRule = {
     loadLimit: options.loadLimit ?? 0,
     staggerMs: options.staggerMs ?? 0,
@@ -147,7 +149,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
 
   const admit = (request: HeavyRequest): HeavyJob => {
     const now = clock.now();
-    const entered = enqueue(state, request, now, groupOf(request), sinceOf(request, now));
+    const entered = enqueue(state, request, now, groupOf(request), sinceOf(request, now), life);
     state = entered.state;
     emit(entered.job, 'heavy-queued', queuedDetail(entered.job, aheadOf(state, entered.job.id)));
     return entered.job;
@@ -157,13 +159,13 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
     state = start(state, job.id);
     windows.close(job.group, job.slot);
     if (job.group === 'long' && job.follows !== true) lastLongStart = now;
-    emit(job, 'heavy-started', startedDetail(now - job.queuedAt, taken.lane));
+    emit(job, 'heavy-started', startedDetail(job, now - job.queuedAt, taken.lane));
     return { kind: 'turn', taken };
   };
 
   const giveUp = (job: HeavyJob, now: number): Turn => {
     state = drop(state, job.id);
-    emit(job, 'heavy-dropped', droppedDetail(now - job.queuedAt));
+    emit(job, 'heavy-dropped', droppedDetail(job, now - job.queuedAt));
     return DROPPED;
   };
 
@@ -267,11 +269,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   ): Promise<void> => {
     state = end(state, job.id);
     const now = clock.now();
-    emit(
-      job,
-      'heavy-ended',
-      endedDetail(startedAt - job.queuedAt, now - startedAt, result, job.kind),
-    );
+    emit(job, 'heavy-ended', endedDetail(job, startedAt - job.queuedAt, now - startedAt, result));
     await run(taken.release());
     chains.touch(job.sequence, clock.now());
     if (result === 'ok') windows.open(job.group, job.slot, clock.now());

@@ -108,6 +108,21 @@ function remember(g: Gate, key: PassKey, ran: Step): Op<void> {
   });
 }
 
+function noted(g: Gate, name: GateName, head: string, step: Op<Step>): Op<Step> {
+  return op('gate-noted')(async (ctx) => {
+    const startedAt = g.d.now();
+    const ran = await ctx.use(step);
+    const { slot, issue, round, runID } = g.i;
+    g.d.log.event({
+      slot,
+      runId: runID,
+      event: 'gate-ran',
+      detail: { issue, gate: name, head, round, result: ran.kind, ms: g.d.now() - startedAt },
+    });
+    return ran;
+  });
+}
+
 export function cachedStep(g: Gate, name: GateName, head: string, step: Op<Step>): Op<Cached> {
   return op('gate-cached-step')(async (ctx) => {
     const { runner } = g.d;
@@ -121,12 +136,12 @@ export function cachedStep(g: Gate, name: GateName, head: string, step: Op<Step>
       base === undefined ||
       modules === undefined
     ) {
-      return { step: await ctx.use(step), note: undefined };
+      return { step: await ctx.use(noted(g, name, head, step)), note: undefined };
     }
     const key: PassKey = { gate: name, config, head, base, modules, runner };
     const found = foundPass(await ctx.use(g.d.passes.read()), key);
     if (found !== undefined) return reused(g, found);
-    const ran = await ctx.use(step);
+    const ran = await ctx.use(noted(g, name, head, step));
     await ctx.use(remember(g, key, ran));
     return { step: ran, note: undefined };
   });

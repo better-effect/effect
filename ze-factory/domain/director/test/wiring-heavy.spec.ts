@@ -44,6 +44,7 @@ const OTHER_SLOT = 'mbp-worker-2';
 const OTHER_ISSUE = 77;
 const HOLD_MS = 15;
 const ANY_NUMBER: unknown = expect.any(Number);
+const ANY_TEXT: unknown = expect.any(String);
 const ISO = '2026-12-18T10:00:00Z';
 const BASE = { mainSha: 'abc', dirty: [], newerSelf: false };
 
@@ -135,9 +136,20 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       [
         SAMPLE_SLOT,
         'heavy-queued',
-        { kind: 'prepare', label: 'prepare-1.log', issue: SAMPLE_ISSUE, ahead: 0 },
+        {
+          job: ANY_TEXT,
+          group: 'short',
+          kind: 'prepare',
+          label: 'prepare-1.log',
+          issue: SAMPLE_ISSUE,
+          ahead: 0,
+        },
       ],
-      [SAMPLE_SLOT, 'heavy-started', { waitMs: ANY_NUMBER, lane: 0 }],
+      [
+        SAMPLE_SLOT,
+        'heavy-started',
+        { job: ANY_TEXT, group: 'short', label: 'prepare-1.log', waitMs: ANY_NUMBER, lane: 0 },
+      ],
       [SAMPLE_SLOT, 'heavy-ended', expect.objectContaining({ result: 'ok', kind: 'prepare' })],
     ]);
     expect(calls.calls.map((call) => call.command)).toStrictEqual(['pnpm', 'git']);
@@ -476,7 +488,11 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       await clock.advance(0);
       const events = log.events
         .filter((event) => event.event === 'heavy-held')
-        .map((event) => event.detail);
+        .map(({ detail }) => ({
+          label: detail?.['label'],
+          why: detail?.['why'],
+          load: detail?.['load'],
+        }));
       release.resolve(null);
       await clock.advance(5_000);
       await Promise.all([first, second]);
