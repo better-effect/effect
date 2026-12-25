@@ -87,7 +87,7 @@ function remoteHook(world: World, body: string): void {
   chmodSync(hook, 0o755);
 }
 
-describe('git claim ref: unit tests generated from this BDD description: Given a main clone and a bare remote, When the runner creates and deletes a claim ref by a push, Then a create makes a ref once and answers exists for the same commit and for another one (ZCR-01), pushes that meet at the remote give exactly one winner (ZCR-02, ZCR-03), a commit that the clone lacks is brought first (ZCR-04), a delete drops the ref only at the expected commit (ZCR-05, ZCR-06), no token reaches git and no force word is sent (ZCR-07), a ref that is no claim ref and a bad sha start no push (ZCR-08), a remote that refuses, a remote that is not reached and a lost answer have their own words (ZCR-09 to ZCR-11), each line of the porcelain answer has one meaning (ZCR-12), and reads at the same time share the list call (ZCR-13), and a push with no output is unclear (ZCR-14), a create that the remote took is read back before it counts, so another commit in the ref is exists and a failed read is unclear (ZCR-15, ZCR-16), and creates of several slots on one port go at the same time (ZCR-17)', () => {
+describe('git claim ref: unit tests generated from this BDD description: Given a main clone and a bare remote, When the runner creates and deletes a claim ref by a push, Then a create makes a ref once and answers exists for the same commit and for another one (ZCR-01), pushes that meet at the remote give exactly one winner (ZCR-02, ZCR-03), a commit that the clone lacks is brought first (ZCR-04), a delete drops the ref only at the expected commit (ZCR-05, ZCR-06), no token reaches git and no force word is sent (ZCR-07), a ref that is no claim ref and a bad sha start no push (ZCR-08), a remote that refuses, a remote that is not reached and a lost answer have their own words (ZCR-09 to ZCR-11), each line of the porcelain answer has one meaning (ZCR-12), and reads at the same time share the list call (ZCR-13), and a push with no output is unclear (ZCR-14), a create that the remote took is read back before it counts, so another commit in the ref is exists and a failed read is unclear (ZCR-15, ZCR-16), creates of several slots on one port go at the same time (ZCR-17), and a create and a delete move no ref of the main clone, also with a git that follows a push to a url in the tracking refs of the remote with that url (ZCR-18)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -218,6 +218,23 @@ describe('git claim ref: unit tests generated from this BDD description: Given a
   );
 
   it(
+    '[ZCR-18] a create and a delete move no ref of the main clone, whose origin has the url of the push, and an old tracking ref of the claim stays as it is (valid, exceptional)',
+    async () => {
+      const world = build(lab);
+      const port = world.port();
+      expect(sh(lab, world.main, 'remote', 'get-url', 'origin')).toBe(world.remote);
+      const bare = sh(lab, world.main, 'for-each-ref');
+      expect(said(await run(port.createRemoteRef({ ref: REF, sha: world.first })))).toBe('created');
+      expect(sh(lab, world.main, 'for-each-ref')).toBe(bare);
+      sh(lab, world.main, 'update-ref', 'refs/remotes/origin/claim/red-7', world.second);
+      const old = sh(lab, world.main, 'for-each-ref');
+      expect(said(await run(port.deleteRemoteRef({ ref: REF, sha: world.first })))).toBe('deleted');
+      expect(sh(lab, world.main, 'for-each-ref')).toBe(old);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
     '[ZCR-07] the push goes to the pinned url with the hardened words, the lease and no token, and with no plain force word (valid)',
     async () => {
       const world = build(lab);
@@ -238,6 +255,8 @@ describe('git claim ref: unit tests generated from this BDD description: Given a
         world.remote,
         `:${REF}`,
       ]);
+      const second = `remote.zf-untracked.url=${world.remote}`;
+      expect(pushesOf(world).map((call) => call.args.includes(second))).toStrictEqual([true, true]);
       for (const call of [create, drop]) {
         expect(call?.args).toContain('core.hooksPath=/dev/null');
         expect(call?.args).not.toContain('--force');

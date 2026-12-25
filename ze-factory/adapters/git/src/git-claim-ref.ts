@@ -21,6 +21,12 @@ const NOT_CONNECTED: Readonly<RegExp> = Object.freeze(
   /Could not read from remote repository|hung up upon initial contact|does not appear to be a git repository|unable to access|could not read Username|Authentication failed|Permission denied/u,
 );
 
+const SECOND_REMOTE = 'zf-untracked';
+
+function untrackedWords(url: string): readonly string[] {
+  return ['-c', `remote.${SECOND_REMOTE}.url=${url}`];
+}
+
 type Pushed = 'made' | 'same' | 'dropped' | 'stale' | 'refused' | 'unsent' | 'unclear';
 
 function failure(message: string, detail: string): GitError {
@@ -107,6 +113,7 @@ export function claimRefMethods(
     op<{ errors: GitError }>('git-claim-ref-push')(async (ctx) => {
       const { ref, expected, source } = change;
       const args = [
+        ...untrackedWords(remote.url),
         'push',
         '--porcelain',
         '--no-recurse-submodules',
