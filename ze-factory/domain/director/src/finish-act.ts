@@ -182,6 +182,14 @@ function effectDeps(a: ActInput, held: Held): EffectDeps {
   };
 }
 
+function ask(a: ActInput, held: Held, cause: string): Op<void> {
+  return op('finish-ask')(async (ctx) => {
+    const text = `QUESTION: the tracker refused a write of run ${held.run.runId} (${cause}). A person must look at the permissions.`;
+    await ctx.use(attempt(a.d.tracker.postComment(held.run.issue, text)));
+    await ctx.use(attempt(a.d.tracker.addLabel(held.run.issue, 'wait:owner')));
+  });
+}
+
 function refusedStep(
   a: ActInput,
   held: Held,
@@ -217,31 +225,6 @@ function movedBefore(effects: readonly ResultEffect[], index: number): boolean {
   return effects.slice(0, index).some((effect) => MOVING.includes(effect.kind));
 }
 
-function blockedStep(
-  a: ActInput,
-  end: Exclude<EffectEnd, { readonly kind: 'done' | 'refused' | 'ownership-lost' }>,
-): Step {
-  const moved = movedBefore(a.result.effects, end.index);
-  const { held } = end;
-  const waiting =
-    held === undefined
-      ? undefined
-      : limitWait(a, { cause: held.class, retryAfterMs: held.retryAfterMs });
-  return (
-    waiting ?? {
-      kind: 'ending',
-      ending: endingOf({
-        outcome: 'blocked',
-        releaseReason: 'blocked',
-        cause: end.cause,
-        retry: end.retry,
-        reason: end.detail,
-        moved,
-      }),
-    }
-  );
-}
-
 function endOf(
   a: ActInput,
   held: Held,
@@ -254,7 +237,18 @@ function endOf(
       case 'ownership-lost':
         return ctx.use(lostEnding(a.d, held, end.holderState));
       case 'blocked':
-        return blockedStep(a, end);
+        if (end.cause === 'permission-denied') await ctx.use(ask(a, held, end.cause));
+        return {
+          kind: 'ending',
+          ending: endingOf({
+            outcome: 'blocked',
+            releaseReason: 'blocked',
+            cause: end.cause,
+            retry: end.retry,
+            reason: end.detail,
+            moved: movedBefore(a.result.effects, end.index),
+          }),
+        };
       case 'kept':
         return {
           kind: 'ending',

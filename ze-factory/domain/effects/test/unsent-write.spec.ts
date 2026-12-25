@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, run } from '@better-effect/kernel';
+import { err, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
 import type { FailureClass, ResultEffect } from '@better-effect/zf-model';
@@ -131,7 +131,7 @@ async function openByOther(bench: Bench): Promise<void> {
   expect(made.kind).toBe('ok');
 }
 
-describe('writes that were never sent: unit tests generated from this BDD description: Given an effect whose write the lane, a pause or a low budget refuses before it is sent, When the finish waits and applies the effects again, Then no intent and no attempt of that call is left, so a pull request that a person opened meanwhile is refused and not taken as the own one (UWR-01, UWR-02), a write whose answer was lost keeps its intent (UWR-03), an earlier intent stays when a later try is refused (UWR-04), the full budget is left for the first real send and sent attempts still count (UWR-05, UWR-06), an effect that was sent in part counts as sent (UWR-07, UWR-11), only the newest intent of the index is dropped (UWR-08), and the create of a missing claim ref is tried again when it was refused (UWR-09), and with no other PR the run opens its own (UWR-10); a machine that has no gh leaves no trace either, but ends the run as blocked (UWR-12); a label swap whose cleanup was refused is not complete while another stage label stands, so the next finish does the cleanup (UWR-14, UWR-15), also when it is refused again (UWR-16), and a cleanup that removed one label before a refusal counts as sent (UWR-17)', () => {
+describe('writes that were never sent: unit tests generated from this BDD description: Given an effect whose write the lane, a pause or a low budget refuses before it is sent, When the finish waits and applies the effects again, Then no intent and no attempt of that call is left, so a pull request that a person opened meanwhile is refused and not taken as the own one (UWR-01, UWR-02), a write whose answer was lost keeps its intent (UWR-03), an earlier intent stays when a later try is refused (UWR-04), the full budget is left for the first real send and sent attempts still count (UWR-05, UWR-06), an effect that was sent in part counts as sent (UWR-07, UWR-11), only the newest intent of the index is dropped (UWR-08), and the create of a missing claim ref is tried again when it was refused (UWR-09), and with no other PR the run opens its own (UWR-10); a machine that has no gh leaves no trace either, but ends the run as blocked (UWR-12); a label swap whose cleanup was refused is not complete while another stage label stands, so the next finish does the cleanup (UWR-14, UWR-15), also when it is refused again (UWR-16), and a cleanup that removed one label before a refusal counts as sent (UWR-17); a resumed cleanup removes nothing and does not succeed when the target stage is gone (UWR-18) or the item cannot be read (UWR-19)', () => {
   it('[UWR-01] a refused open-pr leaves no intent, and a PR that a person opens during the wait is refused and not recorded (exceptional)', async () => {
     for (const refused of ['lane', 'paused', 'budget-low'] as const) {
       const bench = await redBench();
@@ -326,5 +326,36 @@ describe('writes that were never sent: unit tests generated from this BDD descri
     expect(intentsOf(bench)).toBe(2);
     expect(await ended(bench, bench.deps)).toMatchObject({ kind: 'done' });
     expect(stagesOf(bench)).toStrictEqual(['stage:plan-review']);
+  });
+
+  it('[UWR-18] a resumed cleanup removes nothing when another actor moved the item after the first read (invalid)', async () => {
+    const bench = await sweptBench(['stage:plan-review', 'stage:red']);
+    const { tracker } = bench.deps;
+    let reads = 0;
+    const issue = (n: number) =>
+      op<{ errors: TrackerError }>('moved')(async (ctx) => {
+        reads += 1;
+        const found = await ctx.use(tracker.issue(n));
+        const moved = found.labels.filter((label) => label !== 'stage:plan-review');
+        return reads <= 2 ? found : { ...found, labels: moved };
+      });
+    const end = await ended(bench, { ...bench.deps, tracker: { ...tracker, issue } });
+    expect(end).toMatchObject({ kind: 'failed', cause: 'stale' });
+    expect(stagesOf(bench)).toStrictEqual(['stage:plan-review', 'stage:red']);
+  });
+
+  it('[UWR-19] a resumed cleanup whose item cannot be read is not a success (exceptional)', async () => {
+    const bench = await sweptBench(['stage:plan-review', 'stage:red']);
+    const { tracker } = bench.deps;
+    let reads = 0;
+    const issue = (n: number) => {
+      reads += 1;
+      return reads === 1
+        ? tracker.issue(n)
+        : async () => Promise.resolve(err(failure(undefined, 'outage')));
+    };
+    const end = await ended(bench, { ...bench.deps, tracker: { ...tracker, issue } });
+    expect(end).not.toMatchObject({ kind: 'done' });
+    expect(stagesOf(bench)).toStrictEqual(['stage:plan-review', 'stage:red']);
   });
 });

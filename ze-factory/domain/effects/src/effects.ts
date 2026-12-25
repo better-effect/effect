@@ -14,7 +14,6 @@ import {
 } from './effect-own.ts';
 import { knownAfter, knownBefore, youngOf } from './effect-known.ts';
 import type { Gathered } from './effect-gather.ts';
-import { owedNoticeOf, resumeNotice } from './effect-notice.ts';
 import { resolveEffects } from './effect-resolve.ts';
 import type { Resolved } from './effect-resolve.ts';
 import { threadsOnce } from './effect-thread.ts';
@@ -198,24 +197,6 @@ function skipPush(step: Step): Op<void, StateError> {
 
 export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateError> {
   return op<{ errors: StateError }>('run-effects')(async (ctx) => {
-    const run = currentRun(d, given);
-    const stored = await ctx.use(owedNoticeOf(d, run.runDir, run));
-    if (stored.kind === 'notice') return ctx.use(resumeNotice(d, run, stored.notice));
-    if (stored.kind !== 'none') {
-      d.log.event({ slot: given.slot, event: `owed-notice-${stored.kind}`, detail: {} });
-    }
-    if (stored.kind === 'unreadable') return unreadableNotice(run.effectsDone);
-    return ctx.use(applyEffects(d, given));
-  });
-}
-
-function unreadableNotice(index: number): EffectEnd {
-  const cause = 'owed-notice-unreadable';
-  return { kind: 'blocked', index, cause, retry: undefined, stop: undefined };
-}
-
-function applyEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateError> {
-  return op<{ errors: StateError }>('apply-effects')(async (ctx) => {
     const backed: Backed = { done: false };
     const begun = await ctx.use(begin(d, given, backed));
     if (begun.end !== undefined) return begun.end;
@@ -226,15 +207,15 @@ function applyEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateErr
     for (let index = start; index < effects.length; index += 1) {
       const effect = effects[index];
       if (effect === undefined) break;
-      const now = currentRun(d, i);
-      const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, now.runDir));
+      const run = currentRun(d, i);
+      const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, run.runDir));
       const step: Step = {
         d,
         i,
         index,
         effect,
         ledger,
-        run: now,
+        run,
         threads,
         known: knownBefore(known, effect),
         backed,

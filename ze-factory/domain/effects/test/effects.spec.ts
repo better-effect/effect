@@ -350,8 +350,7 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     bench.tracker.failNext('addLabel', 'permission-denied');
     const end = await runBench(bench);
     expect(end).toMatchObject({ kind: 'blocked', cause: 'permission-denied' });
-    expect(bench.tracker.calls.filter((call) => call.method === 'addLabel')).toHaveLength(2);
-    expect(bench.tracker.commentsOf(ISSUE).at(-1)?.body).toMatch(/^QUESTION: /u);
+    expect(bench.tracker.calls.filter((call) => call.method === 'addLabel')).toHaveLength(1);
   });
 
   it('[EFX-22L] an effect write that the lane refuses is not tried again in the finish and keeps the run with the time of the lane (exceptional)', async () => {

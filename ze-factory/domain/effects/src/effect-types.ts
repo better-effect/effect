@@ -94,7 +94,6 @@ export type EffectEnd =
       readonly stop: string | undefined;
       readonly detail?: string;
       readonly retryAfterMs?: number | undefined;
-      readonly held?: TrackerError;
     };
 export type EffectOf<K extends ResultEffect['kind']> = ResultEffect & { readonly kind: K };
 export type { FailureClass };
@@ -118,4 +117,5 @@ export interface WriteJob {
   readonly signed?: readonly string[] | undefined;
   readonly backed?: Backed | undefined;
   readonly again?: boolean;
+  readonly swept?: boolean;
 }

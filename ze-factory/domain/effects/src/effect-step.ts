@@ -29,7 +29,6 @@ import { followOn } from './effect-follow.ts';
 import { withParent } from './effect-link.ts';
 import { pushProblem } from './effect-push-plan.ts';
 import { swapLanded } from './effect-write.ts';
-import { tellOwner } from './effect-notice.ts';
 import { CONTENT_REFUSED_WORD } from './git-words.ts';
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
@@ -149,7 +148,7 @@ export interface Step {
   readonly threads?: ThreadRead | undefined;
   readonly known?: Gathered | undefined;
   readonly backed?: Backed | undefined;
-  readonly again?: boolean;
+  readonly swept?: boolean;
 }
 
 export interface Prechecked {
@@ -226,29 +225,6 @@ function refusedWrite(s: Step, detail: string | undefined): Op<EffectEnd, StateE
   });
 }
 
-function deniedEnd(
-  s: Step,
-  cls: FailureClass,
-  retry: string,
-  detail: string | undefined,
-): Op<EffectEnd> {
-  const more = detailed(detail);
-  if (cls === 'permission-denied') {
-    const text = `QUESTION: the tracker refused a write of run ${s.i.run.runId} (${cls}). A person must look at the permissions.`;
-    return tellOwner(s.d, s.run, { index: s.index, cause: cls, retry, text, ...more });
-  }
-  return op('effect-denied')(async () =>
-    Promise.resolve({
-      kind: 'blocked',
-      index: s.index,
-      cause: cls,
-      retry,
-      stop: undefined,
-      ...more,
-    }),
-  );
-}
-
 function usedUp(
   s: Step,
   used: {
@@ -266,7 +242,8 @@ function usedUp(
     if (used.unwritten === true) {
       await ctx.use(dropIntent(s.d.files, s.i.run.runDir, s.index, 'newest'));
     }
-    if (BLOCKED.includes(cls)) return ctx.use(deniedEnd(s, cls, retry, detail));
+    if (BLOCKED.includes(cls))
+      return { kind: 'blocked', index: s.index, cause: cls, retry, stop: undefined, ...more };
     if (cls === 'rate-limited')
       return {
         kind: 'kept',
@@ -309,8 +286,11 @@ function contentBlocked(s: Step, why: string): Op<EffectEnd> {
     if (gate.kind !== 'verified') {
       return { kind: 'failed-no-write', index: s.index, cause, retry: undefined, stop: undefined };
     }
+    const issue = s.i.order.issue.number;
     const text = `NEEDS-HUMAN push-content-refused: the remote refused the push of run ${s.i.run.runId} by a content rule of the repository (${why === '' ? 'GH013 or GH001' : why}). The commits stay in the worktree. A person must remove the secret or the large file from the commits, or allow the push in the repository settings.`;
-    return ctx.use(tellOwner(s.d, s.run, { index: s.index, cause, text }));
+    await ctx.use(attempt(s.d.tracker.postComment(issue, text)));
+    await ctx.use(attempt(s.d.tracker.addLabel(issue, 'wait:owner')));
+    return { kind: 'blocked', index: s.index, cause, retry: undefined, stop: undefined };
   });
 }
 
@@ -405,7 +385,7 @@ function jobOf(
     claimAt: claimAtOf(g, s.run),
     signed,
     backed: s.backed,
-    again: s.again === true,
+    swept: s.swept === true,
   };
 }
 
@@ -481,14 +461,14 @@ function bodySigsIn(ledger: readonly LedgerEntry[], index: number): readonly str
   );
 }
 
-function checkUnlessLanded(
+function checkUnlessSwept(
   s: Step,
   g: Gathered,
   body: string,
   hadIntent: boolean,
 ): Op<EffectEnd | undefined> {
-  return s.again === true
-    ? op('effect-check-landed')(async () => Promise.resolve(undefined))
+  return s.swept === true
+    ? op('effect-check-swept')(async () => Promise.resolve(undefined))
     : checkStep(s, g, body, hadIntent);
 }
 
@@ -521,11 +501,11 @@ export function oneEffect(s: Step, first: FirstRun): Op<Stop, StateError> {
         detail: { index: s.index, replaced: [...prepared.notes] },
       });
     }
-    const again = swapUnswept(t, g, mine.intent);
-    const checked = await ctx.use(checkUnlessLanded({ ...t, again }, g, body, mine.intent));
+    const swept = swapUnswept(t, g, mine.intent);
+    const checked = await ctx.use(checkUnlessSwept({ ...t, swept }, g, body, mine.intent));
     const ended =
       checked ??
-      (await ctx.use(writeStep({ ...t, again }, g, body, refs, prepared.bodySig, first)));
+      (await ctx.use(writeStep({ ...t, swept }, g, body, refs, prepared.bodySig, first)));
     return ended === undefined ? undefined : { end: ended };
   });
 }

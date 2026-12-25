@@ -63,18 +63,37 @@ export function swapLanded(labels: readonly string[], e: EffectOf<'swap-state-la
   return labels.includes(`${STAGE}${e.to}`) && !labels.includes(`${STAGE}${e.from}`);
 }
 
+function leftStage(to: string): TrackerError {
+  return new TrackerError({
+    message: `the item left ${to} and no stage label was removed`,
+    class: 'stale',
+    status: undefined,
+    write: false,
+  });
+}
+
+function needsSwap(job: WriteJob, e: EffectOf<'swap-state-label'>): Op<boolean, TrackerError> {
+  return op<{ errors: TrackerError }>('swap-needed')(async (ctx) => {
+    if (job.swept === true) return false;
+    if (job.again !== true) return true;
+    const issue = await ctx.use(job.d.tracker.issue(job.i.order.issue.number));
+    return !swapLanded(issue.labels, e);
+  });
+}
+
 function stageSwap(job: WriteJob, e: EffectOf<'swap-state-label'>): Out {
   const n = job.i.order.issue.number;
+  const to = `${STAGE}${e.to}`;
   return op<{ errors: TrackerError }>('write-swap')(async (ctx) => {
     const { tracker } = job.d;
-    const before = job.again === true ? await ctx.use(tracker.issue(n)) : undefined;
-    const swaps = before === undefined || !swapLanded(before.labels, e);
-    if (swaps) await ctx.use(tracker.swapLabel(n, `${STAGE}${e.from}`, `${STAGE}${e.to}`));
+    const swaps = await ctx.use(needsSwap(job, e));
+    if (swaps) await ctx.use(tracker.swapLabel(n, `${STAGE}${e.from}`, to));
     let wrote = swaps;
     const then = <A>(work: Op<A, TrackerError>) => (wrote ? afterSent(work) : work);
     const issue = await ctx.use(then(tracker.issue(n)));
+    if (!issue.labels.includes(to)) return ctx.fail(leftStage(to));
     for (const label of issue.labels) {
-      if (label.startsWith(STAGE) && label !== `${STAGE}${e.to}`) {
+      if (label.startsWith(STAGE) && label !== to) {
         await ctx.use(then(tracker.removeLabel(n, label)));
         wrote = true;
       }
