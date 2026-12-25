@@ -1,7 +1,7 @@
 import { err } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { BenchError, main, measureCore } from '../../../packages/tools/bench-core/src/index.ts';
-import type { PairSamples } from '../../../packages/tools/bench-core/src/index.ts';
+import { BenchError, main, measureCore } from '../src/index.ts';
+import type { PairSamples } from '../src/index.ts';
 import {
   captureConsole,
   changing,

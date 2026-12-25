@@ -184,9 +184,6 @@
         "{workspaceRoot}/packages/tools/hooks/src/**/*",
         "{projectRoot}/scripts/test/dependencies-migration*",
         "{projectRoot}/scripts/test/plan-base-check*",
-        "{projectRoot}/scripts/test/bench-core*",
-        "{projectRoot}/scripts/test/support/bench-core*.ts",
-        "{workspaceRoot}/packages/tools/bench-core/**/*",
         "{workspaceRoot}/ze-factory/support/process-docs/src/**/*.ts",
         "{workspaceRoot}/ze-factory/support/process-docs/rstest.config.ts",
         "{workspaceRoot}/ze-factory/support/process-docs/test/**/*.spec.ts",
@@ -196,7 +193,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/bench-core",
+        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/dependencies-migration scripts/test/plan-base-check",
         "cwd": "tools"
       }
     },
@@ -519,9 +516,11 @@
     },
     "banned-words": {
       "cache": false,
+      "dependsOn": [{ "projects": ["kernel", "core"], "target": "build" }],
       "executor": "nx:run-commands",
       "options": {
-        "command": "nx run tools-banned-words:run"
+        "command": "nx run tools-banned-words:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "process-docs": {

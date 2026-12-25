@@ -47,9 +47,6 @@
       "path": "../packages/tools/check-boundaries/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/bench-core/tsconfig.lib.json"
-    },
-    {
       "path": "../packages/tools/behaviour-coverage/tsconfig.lib.json"
     },
     {

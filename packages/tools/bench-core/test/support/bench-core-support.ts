@@ -4,7 +4,7 @@ import path from 'node:path';
 import { op, run } from '@better-effect/core';
 import { err, ok, panic } from '@better-effect/kernel';
 import { rs } from '@rstest/core';
-import { BenchError } from '../../../../packages/tools/bench-core/src/index.ts';
+import { BenchError } from '../../src/index.ts';
 import type {
   CoreRuntime,
   Measure,
@@ -12,7 +12,7 @@ import type {
   PairSamples,
   ReportFiles,
   Sample,
-} from '../../../../packages/tools/bench-core/src/index.ts';
+} from '../../src/index.ts';
 
 const reads = new WeakMap<object, Map<PropertyKey, number>>();
 

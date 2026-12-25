@@ -1,7 +1,7 @@
 import { op, run } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { checkOk, checkValue, measureCore } from '../../../packages/tools/bench-core/src/index.ts';
-import type { CoreRuntime, MeasureOptions } from '../../../packages/tools/bench-core/src/index.ts';
+import { checkOk, checkValue, measureCore } from '../src/index.ts';
+import type { CoreRuntime, MeasureOptions } from '../src/index.ts';
 import {
   changing,
   counted,

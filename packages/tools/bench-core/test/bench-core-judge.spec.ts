@@ -1,11 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import {
-  BenchError,
-  judge,
-  measurePair,
-  sampleOf,
-} from '../../../packages/tools/bench-core/src/index.ts';
+import { BenchError, judge, measurePair, sampleOf } from '../src/index.ts';
 import { fake, sample, samples } from './support/bench-core-support.ts';
 
 describe('bench-core pair judging', () => {
