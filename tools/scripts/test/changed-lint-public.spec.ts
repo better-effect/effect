@@ -162,6 +162,10 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     expect(publicExportsOf(REPOSITORY)[RETRY_FILE]).toEqual(RETRY_NAMES);
   });
 
+  it('[CLP-12] the preset module of the lint package lists each name that its entry exports', () => {
+    expect(publicExportsOf(REPOSITORY)[LINT_PRESETS_FILE]).toEqual(LINT_PRESETS_NAMES);
+  });
+
   it.each(['cache', 'core', 'lint', 'test', 'wire'])(
     '[CLP-8] the package %s lists at least one public source file',
     (name) => {
@@ -180,7 +184,9 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     expect(PUBLIC_ENTRIES.filter((entry) => entry.startsWith(CLI_FOLDER))).toEqual([]);
   });
 
-  it('[CLP-11] the preset module of the lint package lists each name that its entry exports', () => {
-    expect(publicExportsOf(REPOSITORY)[LINT_PRESETS_FILE]).toEqual(LINT_PRESETS_NAMES);
+  it('[CLP-11] the CoreCallee type of the lint package is a public export', () => {
+    expect(publicExportsOf(REPOSITORY)['packages/lint/src/kit/core-callee.ts']).toEqual([
+      'CoreCallee',
+    ]);
   });
 });
