@@ -179,6 +179,26 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
+    name: '[NR-01] a namespace import of `race` is followed',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      "import * as core from '@better-effect/core';",
+      "const loadUser = op('loadUser')(async () => 'ann');",
+      "const nap = op('nap')(async (ctx) => ctx.sleep(1_000));",
+      'export const out = core.race([loadUser, nap]);',
+    ),
+    errors: [
+      {
+        ...reportAt('raceWithSleep', 5, 20, {
+          race: 'core.race([loadUser, nap])',
+          replacement: 'timeout(loadUser, 1_000)',
+        }),
+        suggestions: [],
+      },
+    ],
+    output: null,
+  },
+  {
     name: '[NR-02] the sleeper is the first racer',
     code: source(SLEEP_OP, 'export const out = race([sleepOp(5_000), loadUser]);'),
     errors: [hit(4, 20, 'sleepOp(5_000), loadUser', '5_000')],
