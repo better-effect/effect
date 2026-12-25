@@ -1,10 +1,10 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
+import { BORROWED_TYPED } from './borrowed-typed.ts';
 import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue/row-types.ts';
-import { STRICT_BOOLEAN_OPTIONS } from './catalogue/strict-boolean.ts';
-import { NAMING_OPTIONS } from './catalogue/rows/naming.ts';
 import type { YagniRule } from './kit/create-rule.ts';
 import { hostSafe } from './kit/host-safe.ts';
+import { LIMIT_RULES, tierOf } from './limits.ts';
 import type { Severity } from './types.ts';
 import { rules } from './rules/index.ts';
 
@@ -26,6 +26,7 @@ export interface BorrowedRule {
   readonly id: string;
   readonly level: Severity;
   readonly options: readonly unknown[];
+  readonly strict?: { readonly level: Severity; readonly options: readonly unknown[] };
   readonly note: string;
 }
 
@@ -146,11 +147,6 @@ const USER_TYPESCRIPT_RULE_IDS: readonly string[] = Object.freeze([
 
 const TYPESCRIPT_ESLINT_PREFIX = '@typescript-eslint/';
 
-const SWITCH_EXHAUSTIVENESS_OPTIONS = Object.freeze({
-  considerDefaultExhaustiveForUnions: false,
-  requireDefaultForNonUnion: false,
-});
-
 const OXLINT_TYPESCRIPT_SCOPE = 'typescript';
 
 /**
@@ -215,81 +211,9 @@ export const borrowed: Borrowed = Object.freeze({
       ]),
       note: 'A type is imported as a value; use a top-level "import type" statement so the import is erased.',
     }),
+    ...LIMIT_RULES,
   ]),
-  typed: Object.freeze([
-    Object.freeze({
-      id: '@typescript-eslint/no-floating-promises',
-      level: 'error',
-      options: Object.freeze([Object.freeze({ ignoreVoid: false, ignoreIIFE: false })]),
-      note: 'Await, return or hand every promise to a scope; "void p" and an unawaited IIFE do not count as handled.',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/no-misused-promises',
-      level: 'error',
-      options: Object.freeze([]),
-      note: 'Await a promise before using it where a plain value or a synchronous callback is expected.',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/await-thenable',
-      level: 'error',
-      options: Object.freeze([]),
-      note: 'An op is a function, so `await op` waits for nothing: inside an op write `await use(op)`, at the edge `await run(op, deps)`; await only promises.',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/return-await',
-      level: 'error',
-      options: Object.freeze(['error-handling-correctness-only']),
-      note: 'Inside `try`, `return await p` so the `catch` sees the rejection; everywhere else return the promise without `await`.',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/only-throw-error',
-      level: 'error',
-      options: Object.freeze([]),
-      note: '`recover` matches a thrown value by `name`, so a string or plain object cannot be handled: throw an `Error` for a defect, or return `fail(...)` of a named failure for an expected one.',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/prefer-promise-reject-errors',
-      level: 'error',
-      options: Object.freeze([]),
-      note: 'Reject with an `Error` so `recover` can match it by `name`.',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/use-unknown-in-catch-callback-variable',
-      level: 'error',
-      options: Object.freeze([]),
-      note: 'A `.catch` callback parameter is `any` by default: write `(error: unknown)` and narrow by `name` before use.',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/switch-exhaustiveness-check',
-      level: 'error',
-      options: Object.freeze([SWITCH_EXHAUSTIVENESS_OPTIONS]),
-      note: 'A `switch` over a union misses a case, so a new failure falls through, and a `default` does not hide it: add the case, or end with `default: return x satisfies never;`.',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/no-implied-eval',
-      level: 'error',
-      options: Object.freeze([]),
-      note: 'A string handler given to `setTimeout`, `setInterval` or `new Function` is run as code: pass a function.',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/naming-convention',
-      level: 'error',
-      options: NAMING_OPTIONS,
-      note: 'A boolean property carries no `is` prefix (`closed`, not `isClosed`), and an initialism is written in capitals (`toJSON`, `userID`).',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/no-unsafe-type-assertion',
-      level: 'error',
-      options: Object.freeze([]),
-      note: 'A narrowing `as` can drop failures from the error type: check the value with a type guard, or read it with `decode(schema)(input)`. Only the strictest tier reports it.',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/strict-boolean-expressions',
-      level: 'error',
-      options: Object.freeze([STRICT_BOOLEAN_OPTIONS]),
-      note: "A condition must be a boolean, so compare the value explicitly: write `if (items.length > 0)` in place of `if (items.length)` and `if (name !== '')` in place of `if (name)`. A nullable object may stand alone in a condition.",
-    }),
-  ]),
+  typed: BORROWED_TYPED,
 });
 
 const base = Object.freeze(eslintCompatPlugin({ meta: { name: PLUGIN_PREFIX }, rules }));
@@ -313,7 +237,7 @@ export const plugin: YagniPlugin = Object.freeze({
 
 function borrowedLevel(
   name: PresetName,
-  rule: BorrowedRule,
+  rule: Pick<BorrowedRule, 'level'>,
   row: CatalogueRow,
   levelFromRow: boolean,
 ): Severity {
@@ -336,11 +260,12 @@ function switchedOn(
     const enabled =
       row.presets.includes(name) || (name === 'adopt' && row.presets.includes('strict'));
     if (!enabled) continue;
-    const level = borrowedLevel(name, rule, row, levelFromRow);
+    const tier = tierOf(name, rule);
+    const level = borrowedLevel(name, tier, row, levelFromRow);
     out[rule.id] =
-      rule.options.length === 0
+      tier.options.length === 0
         ? level
-        : Object.freeze<[Severity, ...unknown[]]>([level, ...rule.options]);
+        : Object.freeze<[Severity, ...unknown[]]>([level, ...tier.options]);
   }
   return Object.freeze(out);
 }

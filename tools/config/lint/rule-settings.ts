@@ -68,6 +68,9 @@ const BAN_EVERYWHERE: readonly InternalSetting[] = Object.freeze([on(TS), CHANGE
 const REPO_PATHS_OPTIONS = Object.freeze([
   Object.freeze({ folders: ref('top-level-folders'), files: ref('root-files') }),
 ]);
+const LINE_LIMIT_OPTIONS = Object.freeze([
+  Object.freeze({ max: 600, skipBlankLines: true, skipComments: true }),
+]);
 
 export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>> = Object.freeze({
   'explicit-return-type': [on(SRC)],
@@ -136,6 +139,10 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'no-async-promise-executor': BAN_EVERYWHERE,
   'no-promise-executor-return': BAN_EVERYWHERE,
   'preserve-caught-error': BAN_EVERYWHERE,
+  'max-lines-per-function': [
+    { gate: 'root', level: 'warn', files: TS, options: LINE_LIMIT_OPTIONS, reason: WARN_REASON },
+    { gate: 'changed', level: 'error', files: TS, options: LINE_LIMIT_OPTIONS },
+  ],
   'consistent-type-assertions': [on(TS, [{ assertionStyle: 'never' }])],
   'naming-convention': [
     { gate: 'root', level: 'warn', files: TS, options: REPO_NAMING_OPTIONS, reason: WARN_REASON },
