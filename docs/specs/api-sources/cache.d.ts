@@ -28,9 +28,9 @@ import type { Clock, Op, Result, RunOptions } from "./core.js";
  *   (⚑ Q-B-misc01-05: generic value type; `memo` writes JSON-compatible values only).
  */
 export interface KeyValueStore<V = unknown> {
-  get(key: string): V | undefined | PromiseLike<V | undefined>;
-  set(key: string, value: V, ttl?: number): unknown;
-  delete(key: string): unknown;
+  readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
+  readonly set: (key: string, value: V, ttl?: number) => unknown;
+  readonly delete: (key: string) => unknown;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -51,8 +51,11 @@ export interface StandardSchemaLike<Out> {
   readonly "~standard": {
     readonly version: 1;
     readonly vendor: string;
-    readonly validate: (value: unknown) => unknown;
-    readonly types?: { readonly input: unknown; readonly output: Out };
+    readonly validate: (value: unknown) =>
+      | { readonly value: Out; readonly issues?: undefined }
+      | { readonly issues: readonly unknown[] }
+      | Promise<{ readonly value: Out; readonly issues?: undefined } | { readonly issues: readonly unknown[] }>;
+    readonly types?: { readonly input: unknown; readonly output: Out } | undefined;
   };
 }
 
@@ -68,8 +71,8 @@ export type StoredEntry =
  * Persistent second tier of a memo. Beta until D-24 settles the wire form of failures
  * (⚑ D-23 / Q-C11-03; object form with `namespace` and validators: ⚑ Q-B-misc01-04, Q-B-misc01-06, Q-API-cache-04).
  */
-export interface MemoStore<A, E> {
-  readonly kv: KeyValueStore<StoredEntry>;
+export interface MemoPersistOptions<A, E> {
+  readonly store: KeyValueStore<StoredEntry>;
   /** Store key is `JSON.stringify([namespace, typeof key, String(key)])`: two memos never alias. */
   readonly namespace: string;
   /** Checks a stored value on read; a value that does not pass is a miss and is overwritten. */
@@ -96,7 +99,7 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
   /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */
   readonly clock?: Clock;
   /** Beta. Second tier in a `KeyValueStore` (⚑ D-23). */
-  readonly store?: MemoStore<A, E>;
+  readonly persist?: MemoPersistOptions<A, E>;
 }
 
 /** Arguments of a handle method that takes a key, optional when the key can be `undefined`. */

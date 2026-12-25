@@ -57,8 +57,7 @@ export type RetryOptions<A, E> = Spacing<E, A> & {
 };
 
 /**
- * Requires the `idempotent` marker on an op that can fail with a time limit before it is retried.
- *
+ * The type check of `retry` that asks for `idempotent` when the op can end with a `TimeoutLimitError`.
  * @see https://better-effect.dev/api/schedule/RetrySafe
  */
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
@@ -87,8 +86,7 @@ function holdsFields(value: unknown): value is object {
 }
 
 /**
- * Reads the wait a failure asks for from its own non-negative finite `retryAfter` field.
- *
+ * Reads the wait in milliseconds from the `retryAfter` field of a failure, or gives `undefined` when there is no usable one.
  * @see https://better-effect.dev/api/schedule/DEFAULT_RETRY_AFTER
  */
 export const DEFAULT_RETRY_AFTER = (failure: unknown): number | undefined => {
@@ -170,6 +168,10 @@ function waitOf<A, E>(
   return Math.ceil(Math.max(planned, asked));
 }
 
+function isTimes(value: unknown): value is number {
+  return value === Number.POSITIVE_INFINITY || isNonNegativeSafeInteger(value);
+}
+
 async function wantsAgain<A, E>(
   result: Retriable<A, E>,
   { retryIf, retryOnError }: Wants<A, E>,
@@ -178,9 +180,12 @@ async function wantsAgain<A, E>(
   return wanted(retryOnError, result.error);
 }
 
+function notify<A, E>(hook: (info: PolicyInfo<E, A>) => void, info: PolicyInfo<E, A>): void {
+  hook(info);
+}
+
 /**
- * Runs an op again after a retryable failure or value, up to the count and the policy.
- *
+ * Runs an op again after a retryable failure or value, up to the count and the policy; `times: Infinity` is for migrated retries, and `no-unbounded-retry` reports new uses outside deprecated code.
  * @see https://better-effect.dev/api/schedule/retry
  */
 export function retry<O extends AnyOp>(
@@ -193,7 +198,7 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E> 
   const retryOnError = tagsOf(options.retryOnError);
   const waits: Waits<A, E> = { delay, policy, retryAfter };
   const wants: Wants<A, E> = { retryIf, retryOnError };
-  if (!isNonNegativeSafeInteger(times)) {
+  if (!isTimes(times)) {
     return panic(new RangeError(INVALID_TIMES_MESSAGE));
   }
   if (delay !== undefined && !isNonNegativeInteger(delay)) {
@@ -214,7 +219,7 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E> 
       if (!(await wantsAgain(result, wants))) return result;
       if (attempt > times) return result;
       const info = infoOf(result, attempt, elapsed(), start, rc);
-      onAttempt?.(info);
+      if (onAttempt !== undefined) notify(onAttempt, info);
       const wait = waitOf(result, info, waits);
       if (wait === undefined) return result;
       if (wait > 0) await rc.sleep(wait, { signal: rc.signal });

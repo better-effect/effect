@@ -12,6 +12,7 @@ import { dirtyHandoff } from './finish-clean.ts';
 import { planBaseStep, planGateWanted } from './finish-gate-plan.ts';
 import { GO } from './finish-stage.ts';
 import { runExecOf } from './loop-jobs.ts';
+import { waitUnion } from './wait-union.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { GATE_TOOL_FAULT, gatesLeftOut, runGates } from '@better-effect/zf-gates';
 import type { GateDeps, GateResult } from '@better-effect/zf-gates';
@@ -46,6 +47,11 @@ function gateFollow(
 
 interface Tally {
   waitedMs: number;
+  readonly added: (from: number, to: number) => number;
+}
+
+function newTally(): Tally {
+  return { waitedMs: 0, added: waitUnion() };
 }
 
 function gateDepsOf(
@@ -56,6 +62,7 @@ function gateDepsOf(
   const { d } = a;
   const slot = held.slot.slot;
   const { runner, tally } = input;
+  const beside = d.gating.lanes !== undefined || d.gating.lintParts?.beside === true;
   return {
     exec: runExecOf(
       d.gating.queue,
@@ -65,9 +72,12 @@ function gateDepsOf(
         issue: held.run.issue,
         claimedAt: held.run.phaseAt,
         cancelled: () => d.stopped(slot),
-        noteWait: (waitMs) => {
-          tally.waitedMs += waitMs;
-          return patchRun(d, slot, (run) => timed(run, withWait(run.timing, waitMs)));
+        beside,
+        noteWait: (waitMs, runMs) => {
+          const to = d.clock.now() - runMs;
+          const added = beside ? tally.added(to - waitMs, to) : waitMs;
+          tally.waitedMs += added;
+          return patchRun(d, slot, (run) => timed(run, withWait(run.timing, added)));
         },
       },
       d.exec,
@@ -75,7 +85,15 @@ function gateDepsOf(
     ),
     git: d.git,
     mainSides: (files) =>
-      refreshMainConflicts({ git: d.git, files: runFilesOf(d.files) }, held.run.runDir, files),
+      refreshMainConflicts(
+        {
+          git: d.git,
+          files: runFilesOf(d.files),
+          mergeInRun: d.faults?.mergeMainInRun === true,
+        },
+        held.run.runDir,
+        files,
+      ),
     readText: d.readText,
     exists: d.exists,
     clearLog: (file) => d.files.write(path.dirname(file), path.basename(file), ''),
@@ -84,6 +102,8 @@ function gateDepsOf(
     passes: d.gating.passes,
     runner,
     ...(d.gating.reuse === undefined ? {} : { reuse: d.gating.reuse }),
+    ...(d.gating.lanes === undefined ? {} : { lanes: d.gating.lanes }),
+    ...(d.gating.lintParts === undefined ? {} : { lintParts: d.gating.lintParts }),
     now: () => d.clock.now(),
     log: d.log,
     ...(d.gating.remoteWaitsMs === undefined ? {} : { remoteWaitsMs: d.gating.remoteWaitsMs }),
@@ -295,7 +315,7 @@ const codeGates: Stage = (given, start) =>
     gatesLeftOutLogged(given, start, state);
     const pull = await ctx.use(pullOf(given.d, start));
     const runner = await ctx.use(given.d.gating.runner());
-    const tally: Tally = { waitedMs: 0 };
+    const tally = newTally();
     const startedAt = given.d.clock.now();
     const gated = await ctx.use(
       gatedTwice(given, start, (now) =>
@@ -316,7 +336,7 @@ const planGates: Stage = (a, held) =>
     const wanted = planGateWanted(a.order, a.result, held.run.effectsDone);
     if (wanted === undefined || a.r.from === 'made') return GO;
     const runner = await ctx.use(a.d.gating.runner());
-    const deps = gateDepsOf(a, held, { runner, tally: { waitedMs: 0 } });
+    const deps = gateDepsOf(a, held, { runner, tally: newTally() });
     const step = await ctx.use(planBaseStep(a, held, deps, wanted));
     if (step.kind === 'follow-up') return ctx.use(gateFollow(a, held, step));
     return step.kind === 'failed' ? failedEnding(step.cause) : GO;

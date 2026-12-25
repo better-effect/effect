@@ -1,7 +1,8 @@
 import { decodePage } from '../airlocks/decode-page.ts';
 import { run } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { ghCall, issueOfPull } from '@better-effect/tools-pick';
+import { NO_TRUSTED_LOGINS, ghCall, issueOfPull, trustFromFile } from '@better-effect/tools-pick';
+import type { AuthorTrust } from '@better-effect/tools-pick';
 import { parseMarker, markerKeyOfLine } from '@better-effect/zf-process-rules';
 import { BOARD_CONFIG } from '../config.ts';
 import type { RecordItem, History, Related, Moment } from '../model/history.ts';
@@ -12,7 +13,7 @@ repository(owner:$owner,name:$repo){
 issueOrPullRequest(number:$number){
 __typename ... on Issue{
 number title state url createdAt author{
-login}
+__typename login}
  labels(first:100){
 nodes{
 name}
@@ -42,7 +43,7 @@ hasNextPage endCursor}
 }
  ... on PullRequest{
 number title state url createdAt author{
-login}
+__typename login}
  labels(first:100){
 nodes{
 name}
@@ -67,7 +68,7 @@ hasNextPage endCursor}
  nodes{
 ...events ... on PullRequestReview{
 author{
-login}
+__typename login}
  authorAssociation body state submittedAt url}
  ... on MergedEvent{
 actor{
@@ -109,7 +110,7 @@ login}
 
 __typename ... on IssueComment{
 author{
-login}
+__typename login}
  authorAssociation body createdAt url databaseId}
  ... on LabeledEvent{
 actor{
@@ -196,7 +197,7 @@ function firstText(...texts: string[]): string {
 function keyOf(trusted: boolean, line: string): ReturnType<typeof markerKeyOfLine> {
   return trusted ? markerKeyOfLine(line) : undefined;
 }
-function event(v: Obj, entry: Related): Moment | undefined {
+function event(v: Obj, entry: Related, trust: AuthorTrust): Moment | undefined {
   const type = str(v['__typename']);
   const commit = object(v['commit']);
   const body = str(v['body']);
@@ -204,7 +205,7 @@ function event(v: Obj, entry: Related): Moment | undefined {
   const at = eventDate();
   if (!Number.isFinite(Date.parse(at))) return undefined;
   const author = object(commit['author']);
-  const trusted = isTrustedNode(v);
+  const trusted = isTrustedNode(v, trust);
   const actor = firstText(
     str(object(v['actor'] ?? v['author'] ?? author['user'])['login']),
     str(author['name']),
@@ -322,7 +323,10 @@ function event(v: Obj, entry: Related): Moment | undefined {
   return comment();
 }
 
-export function historyItem(pages: unknown): RecordItem | undefined {
+export function historyItem(
+  pages: unknown,
+  trust: AuthorTrust = NO_TRUSTED_LOGINS,
+): RecordItem | undefined {
   if (!Array.isArray(pages) || pages.length === 0) return undefined;
   const items = pages.map((page: unknown) =>
     object(object(object(object(page)['data'])['repository'])['issueOrPullRequest']),
@@ -347,7 +351,7 @@ export function historyItem(pages: unknown): RecordItem | undefined {
       note: info.title,
     };
     const timeline = items.flatMap((i) => nodes(i['timelineItems']));
-    const events = timeline.flatMap((v) => event(v, info) ?? []);
+    const events = timeline.flatMap((v) => event(v, info, trust) ?? []);
     const children = nodes(item['subIssues']).map(related);
     const summary = object(item['subIssuesSummary']);
     const blockers = nodes(item['blockedBy'])
@@ -365,7 +369,7 @@ export function historyItem(pages: unknown): RecordItem | undefined {
             headSha: str(item['headRefOid']),
             draft: item['isDraft'] === true,
             body: str(item['body']),
-            trusted: isTrustedNode(item),
+            trusted: isTrustedNode(item, trust),
             sameRepository: isSameRepository(item, BOARD_CONFIG.repo),
           })
         : undefined;
@@ -415,7 +419,7 @@ async function load(n: number): Promise<RecordItem | undefined> {
   );
   if (result.kind !== 'ok') return undefined;
   const decoded = decodePage(result.value);
-  return decoded.kind === 'ok' ? historyItem(decoded.value) : undefined;
+  return decoded.kind === 'ok' ? historyItem(decoded.value, trustFromFile()) : undefined;
 }
 export function historyReader(): (n: number) => Promise<History | undefined> {
   const cache = new Map<number, { until: number; read: Promise<RecordItem | undefined> }>();

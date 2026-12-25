@@ -391,12 +391,12 @@
       }
     },
     "lint": {
-      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
       "inputs": [
         "default",
         "lintConfig",
         "^production",
+        { "input": "production", "projects": ["lint", "kernel"] },
         "{workspaceRoot}/packages/**/*.ts",
         "{workspaceRoot}/ze-factory/**/*.ts"
       ],
@@ -497,6 +497,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node --conditions=@better-effect/source tools/scripts/render-export-migration.ts --write"
+      }
+    },
+    "docs-nav": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-docs-nav:run"
       }
     },
     "migration-guide": {
@@ -629,7 +636,10 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main"
+        "command": "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main",
+        "env": {
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
       }
     },
     "lint-rule-rows": {

@@ -18,6 +18,10 @@ export function heavyQueueOf(
   const prepareWidth = config.heavyQueue.prepareWidth ?? 0;
   const jobs = detachedOf(config, deps);
   const beside = { jobs, longGates, preparesApart: prepareWidth > 0 };
+  const { shortByCores } = config.heavyQueue;
+  const { load, cores, freeMemory } = deps.host;
+  const shortLanes =
+    shortByCores === undefined ? shortWidth : Math.max(shortWidth, cores ?? shortWidth);
   const lanesOf = (laneWidth: number, group: LaneGroup): HeavyLanes =>
     lanesBeside(deps.lanes(laneWidth, group), { ...beside, width: laneWidth, group });
   return heavyQueue(
@@ -25,11 +29,13 @@ export function heavyQueueOf(
       clock: deps.clock,
       log: deps.log,
       lanes: lanesOf(width, 'long'),
-      shortLanes: lanesOf(shortWidth, 'short'),
+      shortLanes: lanesOf(shortLanes, 'short'),
       ...(prepareWidth > 0 ? { prepareLanes: lanesOf(prepareWidth, 'prepare') } : {}),
       pid: deps.host.pid,
       home: homeOf(deps.env, deps.host.userHome),
-      ...(deps.host.load === undefined ? {} : { load: deps.host.load }),
+      ...(load === undefined ? {} : { load }),
+      ...(cores === undefined ? {} : { cores }),
+      ...(freeMemory === undefined ? {} : { freeMemory }),
     },
     {
       width,
@@ -39,6 +45,7 @@ export function heavyQueueOf(
       slowWaitMs: slowWaitMinutes * MS_PER_MINUTE,
       loadLimit,
       staggerMs: staggerSeconds * MS_PER_SECOND,
+      ...(shortByCores === undefined ? {} : { shortByCores }),
       followWindowMs: (config.heavyQueue.followWindowSeconds ?? 0) * MS_PER_SECOND,
     },
   );

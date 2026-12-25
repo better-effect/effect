@@ -177,6 +177,7 @@ export function toTerminalRow(
     ours: ownedBy(labels),
     slot: labels[CORE_LABELS.slot],
     placement: labels[HERDR_LABELS.space],
+    labels,
     agent: toAgent(terminal, harnessOf),
   };
 }

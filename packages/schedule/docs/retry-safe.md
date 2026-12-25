@@ -1,6 +1,6 @@
 # RetrySafe
 
-Requires the `idempotent` marker on an op that can fail with a time limit before it is retried.
+The type check of `retry` that asks for `idempotent` when the op can end with a `TimeoutLimitError`.
 
 ```dts
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O> ? [
