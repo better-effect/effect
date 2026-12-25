@@ -40,6 +40,7 @@ export interface RunFolderPort {
   newestChange: (dir: string, ignore?: readonly string[]) => Op<number | undefined, StateError>;
   modifiedAt: (dir: string, name: string) => Op<number | undefined, StateError>;
   listRuns: (root: string) => Op<readonly RunFolderInfo[], StateError>;
+  runDirs: (root: string) => Op<readonly string[], StateError>;
 }
 export interface StrayFilesPort {
   copy: (from: string, to: string) => Op<void, StateError>;
