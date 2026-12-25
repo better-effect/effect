@@ -720,6 +720,15 @@ importers:
         specifier: workspace:*
         version: link:../test-support
 
+  packages/tools/plan-shape:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-plan-base-check':
+        specifier: workspace:*
+        version: link:../plan-base-check
+
   packages/tools/preflight:
     dependencies:
       '@better-effect/kernel':

@@ -10,6 +10,7 @@
   "include": ["config/**/*.ts", "scripts/**/*.ts", "lint-local/**/*.ts"],
   "exclude": ["scripts/test/**", "out-tsc/**"],
   "references": [
+    { "path": "../packages/tools/plan-shape/tsconfig.lib.json" },
     {
       "path": "../packages/tools/release-version/tsconfig.lib.json"
     },
