@@ -144,17 +144,20 @@
   "gateLanes": [
     ["clean-room"],
     ["red-lint-types", "lint-types"],
-    ["red-proof", "red-repository", "vocabulary", "api-report"]
+    ["red-proof"],
+    ["red-repository", "vocabulary", "api-report"]
   ],
   "lintParts": { "beside": true, "alone": ["^apps/"] },
   "gateExecutor": {
     "kind": "ci",
-    "ciGates": ["lint-types", "red-lint-types"],
+    "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
     "workflow": ".github/workflows/runner-gates.yml",
     "reuseWorkflows": [".github/workflows/ci.yml"],
     "startSeconds": 90,
     "limitMinutes": 20,
-    "pollSeconds": 40
+    "pollSeconds": 40,
+    "readPriority": "must",
+    "shareReads": true
   },
   "sessionChecks": {
     "enabled": false,

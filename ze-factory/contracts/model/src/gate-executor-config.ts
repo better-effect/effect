@@ -1,5 +1,7 @@
 export type GateExecutorKind = 'local' | 'ci';
 
+export type GateReadPriority = 'may' | 'must';
+
 export interface GateExecutorConfig {
   readonly kind: GateExecutorKind;
   readonly ciGates: readonly string[];
@@ -8,9 +10,13 @@ export interface GateExecutorConfig {
   readonly startSeconds: number;
   readonly limitMinutes: number;
   readonly pollSeconds: number;
+  readonly readPriority?: GateReadPriority;
+  readonly shareReads?: boolean;
 }
 
 export const GATE_EXECUTOR_KINDS: readonly GateExecutorKind[] = Object.freeze(['local', 'ci']);
+
+export const GATE_READ_PRIORITIES: readonly GateReadPriority[] = Object.freeze(['may', 'must']);
 
 export const CI_EXECUTOR_GATES: readonly string[] = Object.freeze([
   'vocabulary',

@@ -5,6 +5,7 @@ import type { ActsFor, Command, GhBudgetConfig } from '@better-effect/zf-model';
 import type {
   CallPriority,
   ChangeFeedPort,
+  CiRunReads,
   CiRunsPort,
   Exec,
   GhRead,
@@ -67,8 +68,13 @@ function trustOf(input: TrackerInput): AuthorTrust {
 }
 
 function ciRunsOf(input: TrackerInput, run: GhRun): CiRunsPort {
-  const low: GhRun = (args, options) => run(args, { ...options, priority: 'may' });
-  return githubCiRuns({ run: low, repository: input.repository, trust: trustOf(input) });
+  const readsAt = (priority: CallPriority): CiRunReads =>
+    githubCiRuns({
+      run: (args, options) => run(args, { ...options, priority }),
+      repository: input.repository,
+      trust: trustOf(input),
+    });
+  return { ...readsAt('may'), must: readsAt('must') };
 }
 
 function changesOf(input: TrackerInput, run: GhRun): ChangeFeedPort {
