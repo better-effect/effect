@@ -140,6 +140,7 @@
     ["red-lint-types", "lint-types"],
     ["red-proof", "red-repository", "vocabulary", "api-report"]
   ],
+  "lintParts": { "beside": true, "alone": ["^apps/"] },
   "gateExecutor": {
     "kind": "ci",
     "ciGates": ["lint-types", "red-lint-types"],

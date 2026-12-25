@@ -1,6 +1,6 @@
 # AirlockBaseOptions
 
-No summary yet.
+The options that every `airlock` needs: how it turns a thrown value into a failure.
 
 ```dts
 export interface AirlockBaseOptions<E> {

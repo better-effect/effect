@@ -46,6 +46,7 @@ import { intakeConfigOf } from './cli-config-intake.ts';
 import { jobsConfigIn } from './cli-config-jobs.ts';
 import { gateJudgeIn } from './cli-config-gate-judge.ts';
 import { gateLanesIn } from './cli-config-gate-lanes.ts';
+import { lintPartsIn } from './cli-config-lint-parts.ts';
 import { warmStartIn } from './cli-config-warm.ts';
 import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
@@ -303,6 +304,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     ...gateReuseIn(root, problems),
     ...gateJudgeIn(root, problems),
     ...gateLanesIn(root, problems),
+    ...lintPartsIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
