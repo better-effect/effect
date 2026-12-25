@@ -6,6 +6,7 @@ import type {
   CallPriority,
   ChangeFeedPort,
   CiRunsPort,
+  CiTextsPort,
   Exec,
   GhRead,
   PauseEnds,
@@ -14,6 +15,7 @@ import type {
 } from '@better-effect/zf-ports';
 import { githubChanges } from './github-changes.ts';
 import { githubCiRuns } from './github-ci-runs.ts';
+import { githubCiTexts } from './github-ci-texts.ts';
 import { githubClaimRefs } from './github-claim-refs.ts';
 import type { ClaimRefsContext, RemoteRefs } from './github-claim-refs.ts';
 import { claimRefWriter } from './claim-refs-by-git.ts';
@@ -69,6 +71,11 @@ function trustOf(input: TrackerInput): AuthorTrust {
 function ciRunsOf(input: TrackerInput, run: GhRun): CiRunsPort {
   const low: GhRun = (args, options) => run(args, { ...options, priority: 'may' });
   return githubCiRuns({ run: low, repository: input.repository, trust: trustOf(input) });
+}
+
+function ciTextsOf(input: TrackerInput, run: GhRun): CiTextsPort {
+  const low: GhRun = (args, options) => run(args, { ...options, priority: 'may' });
+  return githubCiTexts({ run: low, repository: input.repository, trust: trustOf(input) });
 }
 
 function changesOf(input: TrackerInput, run: GhRun): ChangeFeedPort {
@@ -167,6 +174,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
       ...methodsOf(input, plain, edit, { writer, room: roomOf({ ...common, pause }) }),
       heldItems,
       ciRuns,
+      ciTexts: ciTextsOf(input, plain),
       changes,
       ...pausing,
     };
@@ -200,6 +208,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     first: viewOf('first'),
     budget: () => pace.budget(now()),
     ciRuns: ciRunsOf(input, run),
+    ciTexts: ciTextsOf(input, run),
     changes: changesOf(input, run),
     laneReport: () => lane.report(now()),
     ...(batchMsOf(input) > 0 ? { ghRead: ghReadOf(run) } : {}),

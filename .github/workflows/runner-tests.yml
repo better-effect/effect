@@ -1,0 +1,110 @@
+name: Runner tests
+
+# The tests that a session of the agent runner asks for, on a machine of GitHub. The runner makes one commit
+# of the tree of the request (a base, the merge with main, the patch) and pushes it to
+# zf-tests/<agent>/<n>/issue-<n>. The message of the commit names each run. The runner reads the log of the
+# job from the API and deletes the branch.
+# The key requestExecutor of ze-factory/config/ze-factory.json turns this on; no other event starts it.
+# The name of the step "Runner tests" and the lines `runner-test-` are read by
+# ze-factory/domain/gates/src/ci-request-log.ts. Each line of a run starts with `| `, so no output can be a mark.
+# The code of the tree is not trusted: the token only reads, it is not on the disk, there is no secret, and the
+# job writes no cache.
+
+on:
+  push:
+    branches: ['zf-tests/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Runner tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      AI_AGENT: agent-director
+      FORCE_COLOR: '0'
+      NX_DAEMON: 'false'
+      NX_NO_CLOUD: 'true'
+      NX_SKIP_LOG_GROUPING: 'true'
+    steps:
+      # The full history gives a test of the repository its base, origin/main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Install pnpm (npm install --global pnpm from packageManager)
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
+
+      # Restore only: a cache that this job wrote would push the caches of the other workflows out.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .nx/cache
+          key: nx-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            nx-${{ runner.os }}-
+
+      - name: Install dependencies (pnpm install --frozen-lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the lint plugin and core (pnpm nx run-many -t build -p lint,core)
+        run: pnpm nx run-many -t build -p lint,core
+
+      - name: Runner tests
+        shell: bash
+        run: |
+          echo "::stop-commands::$(openssl rand -hex 16)"
+          echo "runner-test-root: $PWD"
+          root=$PWD
+          here=$PWD/
+          logs=$(mktemp -d)
+          asked=$(git log -1 --format=%B)
+          clean() { sed 's/\r$//' "$1" | tr '\r' '\n' | tr -d '\000' | sed 's/^/| /'; echo; }
+          if grep -qx 'runner-test-website: yes' <<< "$asked"; then
+            pnpm nx run website:sync > "$logs/sync" 2>&1 || clean "$logs/sync"
+          fi
+          while read -r mark at kind one two; do
+            [ "$mark" = 'runner-test:' ] || continue
+            folder=.
+            if [ "$kind" = spec ]; then
+              folder=$(dirname "$one")
+              while [ "$folder" != . ] && [ ! -f "$folder/package.json" ] && [ ! -f "$folder/project.json" ]; do
+                folder=$(dirname "$folder")
+              done
+              name=$one
+              [ "$folder" = . ] || name=${one#"$folder"/}
+              command=(node "$root/node_modules/@rstest/core/bin/rstest.js" run --reporter=md --passWithNoTests=false)
+              if [[ $name == *.e2e.spec.ts && -f $folder/rstest.e2e.config.ts ]]; then
+                command+=(--config rstest.e2e.config.ts)
+              fi
+              command+=("$name")
+              cut=(tail -c 1000000)
+            else
+              command=(pnpm nx run "$one:$two" --output-style=static)
+              cut=(tail -n 1500)
+            fi
+            line="${command[*]}"
+            echo "runner-test-begin: $at $folder ${line//$here/}"
+            if [ "$kind" = spec ] && [ ! -f "$one" ]; then
+              echo "runner-test-end: $at missing"
+              continue
+            fi
+            code=0
+            (cd "$folder" && exec timeout --kill-after=10 600 "${command[@]}") < /dev/null > "$logs/out" 2> "$logs/err" || code=$?
+            for stream in out err; do
+              "${cut[@]}" "$logs/$stream" > "$logs/end"
+              clean "$logs/end"
+            done
+            case $code in 124 | 137) code=late ;; esac
+            echo "runner-test-end: $at $code"
+          done <<< "$asked"

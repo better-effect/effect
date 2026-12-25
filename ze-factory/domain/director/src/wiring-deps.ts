@@ -56,6 +56,7 @@ import { steadyFor } from './steady-git.ts';
 import { tuningOf } from './wiring-tuning.ts';
 import { adoptOf } from './wiring-ahead.ts';
 import { takeRoomOf } from './wiring-pool.ts';
+import { requestExecutorOf } from './wiring-requests.ts';
 import { keptFor } from './kept.ts';
 import { waitUnion } from './wait-union.ts';
 
@@ -448,6 +449,7 @@ export function requestContextOf(
     ...orderTimesOf(c),
     ...orderConfigOf(c),
     ...takeRoomOf(c),
+    ...requestExecutorOf(c),
   };
 }
 

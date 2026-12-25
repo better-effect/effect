@@ -40,6 +40,15 @@ export type {
   GateAsk,
   GateExecutor,
 } from './gate-executor.ts';
+export type {
+  CiTextsPort,
+  RemoteAnswer,
+  RemoteAsk,
+  RemoteTree,
+  RemoteUnit,
+  RemoteUnitRun,
+  RequestExecutor,
+} from './request-executor.ts';
 export type { FileWatch, FileWatchInput, WatchFile } from './file-watch.ts';
 export type { HeavyKind, HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
 export { CLAIM_REF_UNCLEAR, GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
@@ -55,6 +64,8 @@ export type {
   MergeCheck,
   MergeMode,
   MergedCommit,
+  TreeCommit,
+  TreeCommitAsk,
   ProcessEntry,
   RemoteRefDrop,
   RemoteRefMake,
