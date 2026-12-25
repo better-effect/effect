@@ -44,18 +44,6 @@ export const LEFT_CLASSIFY_SHAPE =
 export const LEFT_HELPER_UNREACHABLE =
   '`classifyingAirlock` is not reachable from this package: add `{ "path": "../kernel/tsconfig.spec.json" }` to `references` of `tsconfig.spec.json`';
 
-export const LEFT_ASSERTION_ANY =
-  'the value is `any`, so the assertion is the only type it has: narrow it with a type guard, then remove the assertion';
-
-export const LEFT_ASSERTION_NOT_A_NAME =
-  'only a plain name or property read is rewritten: remove the assertion by hand, then run the type check';
-
-export const LEFT_ASSERTION_COMMENT =
-  'a comment sits inside the assertion: move the comment, then remove the assertion by hand';
-
-export const LEFT_ASSERTION_UNPROVEN =
-  'the declared return type is `any`, or this file or a file that it imports has a type error: fix that first, then run the fix again';
-
 export const LEFT_EMPTY_MUTABLE =
   'the array type is mutable, so one shared constant is unsafe: declare const <name>: <type> = [] where the value is used, and use the name';
 
@@ -70,6 +58,18 @@ export const LEFT_EMPTY_NOT_ARRAY_TYPE =
 
 export const LEFT_JSON_ASSERTION =
   'declare const <name>: unknown = JSON.parse(<text>), and check its shape with a type guard before use';
+
+export const LEFT_ASSERTION_ANY =
+  'the value is `any`, so the assertion is the only type it has: narrow it with a type guard, then remove the assertion';
+
+export const LEFT_ASSERTION_NOT_A_NAME =
+  'only a plain name or property read is rewritten: remove the assertion by hand, then run the type check';
+
+export const LEFT_ASSERTION_COMMENT =
+  'a comment sits inside the assertion: move the comment, then remove the assertion by hand';
+
+export const LEFT_ASSERTION_UNPROVEN =
+  'the declared return type is `any`, or this file or a file that it imports has a type error: fix that first, then run the fix again';
 
 const BYTE_ORDER_MARK = '\uFEFF';
 

@@ -2,8 +2,8 @@ import { causeOf, panic, run } from '@better-effect/core';
 import type { Rule, SourceCode } from 'eslint';
 import type { FixGenerator } from './fix.ts';
 import {
-  EMPTY_ASSERTION_RULE,
   LEFT_JSON_ASSERTION,
+  TYPE_ASSERTION_RULE,
   lintSiteFile,
   resolveVariable,
   siteLinter,
@@ -60,7 +60,7 @@ export const jsonAssertionFixes: FixGenerator = Object.freeze<FixGenerator>({
         context.site({
           file,
           line: message.line,
-          rule: EMPTY_ASSERTION_RULE,
+          rule: TYPE_ASSERTION_RULE,
           outcome: 'left',
           suggestion: LEFT_JSON_ASSERTION,
         });
