@@ -72,6 +72,16 @@ function tracked(input: PushInput, sha: string, branch: string): Op<void, GitErr
   });
 }
 
+function untracked(input: PushInput, branch: string): Op<void, GitError> {
+  return op<{ errors: GitError }>('git-push-untracked')(async (ctx) => {
+    const args = ['update-ref', '-d', `refs/remotes/origin/${branch}`];
+    const dropped = await ctx.use(asResult(input.out({ args, cwd: input.mainClone })));
+    if (dropped.kind === 'ok') return;
+    if (dropped.kind !== 'failure') return panic(causeOf(dropped));
+    return ctx.fail(pushFailure(TRACKING_WORD, dropped.error.message));
+  });
+}
+
 export function pushShaOf(input: PushInput): GitPort['pushSha'] {
   const { mainClone, raw } = input;
   const invalid = (detail: string): GitError => pushFailure('push-input-invalid', detail);
@@ -128,6 +138,8 @@ export function pushShaOf(input: PushInput): GitPort['pushSha'] {
         const text = `${pushed.value.stdout}\n${pushed.value.stderr}`;
         return ctx.fail(pushFailure(pushWord(text), pushed.value.stderr));
       }
-      if (!GATE_BRANCH.test(branch)) await ctx.use(tracked(input, sha, branch));
+      await ctx.use(
+        GATE_BRANCH.test(branch) ? untracked(input, branch) : tracked(input, sha, branch),
+      );
     });
 }

@@ -93,6 +93,9 @@ describe('git push by sha: unit tests generated from this BDD description: Given
       expect((await run(world.port().pushSha({ sha, branch }))).kind).toBe('ok');
       expect(sh(lab, world.remote, 'rev-parse', `refs/heads/${branch}`)).toBe(sha);
       expect(sh(lab, world.main, 'for-each-ref', 'refs/remotes/origin/zf-gates')).toBe('');
+      sh(lab, world.main, 'update-ref', `refs/remotes/origin/${branch}`, sha);
+      expect((await run(world.port().pushSha({ sha, branch }))).kind).toBe('ok');
+      expect(sh(lab, world.main, 'for-each-ref', 'refs/remotes/origin/zf-gates')).toBe('');
       for (const bad of ['zf-gates/issue-7', 'zf-gates/blue/issue-7', `${branch}x`]) {
         const failure = errorOf(await run(world.port().pushSha({ sha, branch: bad })));
         expect(failure.message).toBe('push-input-invalid');
