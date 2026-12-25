@@ -9,7 +9,8 @@ export type Position =
   | 'return'
   | 'callback parameter'
   | 'property'
-  | 'consumer type argument';
+  | 'consumer type argument'
+  | 'base type';
 
 export interface Spot {
   readonly direction: Direction;
@@ -58,6 +59,18 @@ export function originOf(walk: Walk, symbol: ts.Symbol | undefined): Origin {
   return dependency ? 'dependency' : 'own';
 }
 
+export function isObjectType(type: ts.Type): type is ts.ObjectType {
+  return (type.flags & ts.TypeFlags.Object) !== 0;
+}
+
+export function isReference(type: ts.Type): type is ts.TypeReference {
+  return isObjectType(type) && (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
+}
+
+export function referenceArguments(walk: Walk, type: ts.Type): readonly ts.Type[] {
+  return isReference(type) ? walk.checker.getTypeArguments(type) : [];
+}
+
 export const ALIAS_CARRIERS: readonly ((node: ts.Node) => readonly ts.Node[])[] = Object.freeze([
   (node: ts.Node) =>
     ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node) ? node.types : [],
@@ -71,13 +84,16 @@ export const ALIAS_CARRIERS: readonly ((node: ts.Node) => readonly ts.Node[])[] 
 
 function referencedName(node: ts.Node): ts.Node | undefined {
   if (ts.isTypeReferenceNode(node)) return node.typeName;
+  if (ts.isExpressionWithTypeArguments(node)) return node.expression;
   return ts.isImportTypeNode(node) ? node.qualifier : undefined;
 }
 
 function writtenArguments(node: ts.Node): readonly ts.Node[] {
-  return ts.isTypeReferenceNode(node) || ts.isImportTypeNode(node)
-    ? (node.typeArguments ?? [])
-    : [];
+  const written =
+    ts.isTypeReferenceNode(node) ||
+    ts.isImportTypeNode(node) ||
+    ts.isExpressionWithTypeArguments(node);
+  return written ? (node.typeArguments ?? []) : [];
 }
 
 function noteAlias(walk: Walk, name: ts.Node): void {
