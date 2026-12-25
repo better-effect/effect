@@ -1,4 +1,4 @@
-import type { MappingEntry } from '../mapping.ts';
+import type { MappingEntry } from './entry-types.ts';
 import { E, build, many } from './seed-build.ts';
 
 function effectEntries(): readonly MappingEntry[] {
@@ -183,7 +183,10 @@ function effectEntries(): readonly MappingEntry[] {
       source: 'C08:2487-2509',
     }).map((entry) =>
       entry.member === 'try'
-        ? { ...entry, introduces: [...entry.introduces, 'UnknownFailure'] }
+        ? Object.freeze({
+            ...entry,
+            introduces: Object.freeze([...entry.introduces, 'UnknownFailure']),
+          })
         : entry,
     ),
     build(E, 'callback', {

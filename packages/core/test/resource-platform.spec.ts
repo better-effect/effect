@@ -28,10 +28,10 @@ import {
   handleOf,
   keep,
   recordingRelease,
-  started,
   usingBlock,
   withGates,
 } from './support/resource.ts';
+import { started } from './support/started.ts';
 
 const DELIVERY_SWEEP = 20;
 

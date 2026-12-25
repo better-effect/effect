@@ -1,12 +1,9 @@
 import { op } from '../../../kernel/src/op.ts';
-import { run } from '../../../kernel/src/run.ts';
-import type { Result } from '../../../kernel/src/result.ts';
-import type { Op, OpContext, RunContext } from '../../../kernel/src/types.ts';
+import type { Op, OpContext } from '../../../kernel/src/types.ts';
 import { deferred } from '../../../kernel/test/support/deferred.ts';
 import type { Deferred } from '../../../kernel/test/support/deferred.ts';
-import { early, flushAll, spy } from '../../../kernel/test/support/ops.ts';
+import { spy } from '../../../kernel/test/support/ops.ts';
 import type { Spy } from '../../../kernel/test/support/ops.ts';
-import { settledProbe } from '../../../kernel/test/support/unhandled.ts';
 
 export const SPEC_TIMEOUT_MS = 3000;
 export const TEN_TURNS = 10;
@@ -38,17 +35,6 @@ export async function withGates(
   };
   keep(opener);
   await body(gates);
-}
-
-export interface StartedRun<A, E> {
-  readonly pending: Promise<Result<A, E>>;
-  readonly probe: { readonly isDone: () => boolean };
-}
-
-export async function started<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<StartedRun<A, E>> {
-  const pending = early(run(target, {}, ctx));
-  await flushAll();
-  return { pending, probe: settledProbe(pending) };
 }
 
 export function usingBlock<T, A>(

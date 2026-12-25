@@ -22,11 +22,11 @@ import {
   SPEC_TIMEOUT_MS,
   handleOf,
   recordingRelease,
-  started,
   usingBlock,
   withGates,
 } from './support/resource.ts';
 import type { Ctx, Handle } from './support/resource.ts';
+import { started } from './support/started.ts';
 
 describe('core/resource', () => {
   it('[B-Effect-coreconc01-77] the using code value is the result and release runs once afterwards', async () => {

@@ -11,15 +11,18 @@ import {
   parseSource,
   sourceLines,
 } from './code-hits.ts';
+import type { ExceptionsError } from './errors.ts';
+import { exportNameHits, parseExceptions } from './export-names.ts';
 import { locationsOf } from './locations.ts';
 import {
   DOC_CODE_EXTENSIONS,
   DOC_EXTENSIONS,
   FINDING_ID,
+  FP_REPLACEMENT,
   SKIPPED_DIRECTORIES,
   SOURCE_EXTENSIONS,
 } from './model.ts';
-import type { Finding, Hit, ScanOptions } from './model.ts';
+import type { Exception, Finding, Hit, Report, ScanOptions } from './model.ts';
 import { onExitProseHits, proseHits } from './prose-hits.ts';
 import ts from 'typescript';
 
@@ -74,8 +77,8 @@ function listFiles(
   return ok(out.toSorted());
 }
 
-function packageNames(where: ScanOptions): Step<readonly string[]> {
-  const packages = path.join(where.root, where.packages);
+function packageNames(root: string, folder: string): Step<readonly string[]> {
+  const packages = path.join(root, folder);
   const kind = pathKind(packages);
   if (kind.kind !== 'ok') {
     return kind;
@@ -191,7 +194,7 @@ function docHits(where: ScanOptions): Step<readonly Hit[]> {
 }
 
 function packageHits(where: ScanOptions): Step<readonly Hit[]> {
-  const names = packageNames(where);
+  const names = packageNames(where.root, where.packages);
   if (names.kind !== 'ok') {
     return names;
   }
@@ -222,24 +225,75 @@ function collectHits(where: ScanOptions): Step<readonly Hit[]> {
   return ok([...fromPackages.value, ...fromDocs.value]);
 }
 
-export function scan(options: ScanOptions): Step<readonly Finding[]> {
+function readReports(where: ScanOptions): Step<readonly Report[]> {
+  const folder = where.apiReports;
+  if (folder === undefined) {
+    return ok([]);
+  }
+  const names = packageNames(where.root, folder);
+  if (names.kind !== 'ok') {
+    return names;
+  }
+  const reports: Report[] = [];
+  for (const name of names.value) {
+    const file = `${folder}/${name}/etc/${name}.api.md`;
+    const text = readExisting(where.root, file);
+    if (text.kind !== 'ok') {
+      return text;
+    }
+    if (text.value !== undefined) {
+      reports.push({ package: name, file, text: text.value });
+    }
+  }
+  return ok(reports);
+}
+
+function readExceptions(where: ScanOptions): SyncResult<readonly Exception[], ExceptionsError> {
+  if (where.exceptionsFile === undefined) {
+    return ok([]);
+  }
+  const text = readExisting(where.root, where.exceptionsFile);
+  if (text.kind !== 'ok') {
+    return text;
+  }
+  return text.value === undefined ? ok([]) : parseExceptions(text.value);
+}
+
+export function scan(options: ScanOptions): SyncResult<readonly Finding[], ExceptionsError> {
   const hits = collectHits(options);
   if (hits.kind !== 'ok') {
     return hits;
   }
-  return ok(
-    hits.value.map((hit) => ({
+  const reports = readReports(options);
+  if (reports.kind !== 'ok') {
+    return reports;
+  }
+  const exceptions = readExceptions(options);
+  if (exceptions.kind !== 'ok') {
+    return exceptions;
+  }
+  return ok([
+    ...hits.value.map((hit) => ({
       id: FINDING_ID,
       file: hit.file,
       line: hit.line,
       word: hit.word.word,
       fix: hit.word.fix,
     })),
-  );
+    ...exportNameHits(reports.value, exceptions.value).map((hit) => ({
+      id: FINDING_ID,
+      file: hit.file,
+      line: hit.line,
+      word: hit.word,
+      fix: FP_REPLACEMENT,
+      name: hit.name,
+    })),
+  ]);
 }
 
 function formatFinding(finding: Finding): string {
-  return `${finding.file}:${String(finding.line)}: ${finding.id} "${finding.word}": ${finding.fix}`;
+  const base = `${finding.file}:${String(finding.line)}: ${finding.id} "${finding.word}": ${finding.fix}`;
+  return finding.name === undefined ? base : `${base} (exported name ${finding.name})`;
 }
 
 export function main(args: readonly string[], cwd: string): number {
@@ -249,6 +303,10 @@ export function main(args: readonly string[], cwd: string): number {
     return 2;
   }
   const result = scan({ ...parsed.locations, root: cwd });
+  if (result.kind === 'failure') {
+    console.error(result.error.message);
+    return 2;
+  }
   if (result.kind !== 'ok') return panic(causeOf(result));
   const findings = result.value;
   if (parsed.json) {

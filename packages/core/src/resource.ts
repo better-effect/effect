@@ -32,6 +32,10 @@ import type {
   RunnableOp,
 } from '@better-effect/kernel';
 
+/**
+ * The default time in milliseconds that `resource` waits for a release to finish.
+ * @see https://better-effect.dev/api/core/DEFAULT_RELEASE_DEADLINE_MS
+ */
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
 export const INVALID_RELEASE_DEADLINE_MESSAGE =
   'resource needs a releaseDeadline of 0 or more milliseconds (not NaN)';
@@ -224,6 +228,10 @@ async function runResource(
   return ok(value);
 }
 
+/**
+ * Acquires a value and pairs it with a release that runs when the resource is disposed.
+ * @see https://better-effect.dev/api/core/resource
+ */
 export function resource<T, E, R>(
   acquire: [T] extends [never]
     ? Op<T, E, R>

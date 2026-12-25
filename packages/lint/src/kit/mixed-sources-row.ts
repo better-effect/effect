@@ -1,4 +1,4 @@
-import type { CatalogueRow, LintHost, PresetName } from '../catalogue.ts';
+import type { CatalogueRow, LintHost, PresetName } from '../catalogue/row-types.ts';
 
 export type MixedSourcesRowFields = Pick<
   CatalogueRow,

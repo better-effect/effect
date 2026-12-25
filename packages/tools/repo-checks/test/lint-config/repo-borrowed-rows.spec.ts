@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import type { InternalSetting, RuleRow } from '@better-effect/lint/internal';
+import { borrowed } from '../../../../lint/src/presets.ts';
 import { expandOptions, expandScope } from '../../../../lint/src/repo/scopes.ts';
+import { PRESET_ROWS } from '../../../../../tools/config/lint/borrowed-presets.ts';
 import { SCOPE_NAMES } from '../../../../../tools/config/lint/scope-names.ts';
 import { effectiveRules } from '../../../../lint/test/support/effective-rules.ts';
 import { REPO_ROWS, REPO_SCOPES, repoGateBlocks as gateBlocks } from './repo-scopes.ts';
@@ -19,10 +21,11 @@ const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
   'packages/tools/*/src/**/*.ts',
-  'packages/ai-sdlc/tools/*/src/**/*.ts',
+  'ze-factory/*/*/src/**/*.ts',
 ];
 const STRICT_BOOLEAN_ROOT_FILES: readonly string[] = [
   'packages/**/*.ts',
+  'ze-factory/**/*.ts',
   'tools/config/**/*.ts',
   'tools/scripts/**/*.ts',
   'tools/lint-local/**/*.ts',
@@ -32,7 +35,7 @@ const STRICT_BOOLEAN_ROOT_FILES: readonly string[] = [
   'tools/rstest.config.ts',
 ];
 const TOOLS: readonly string[] = ['tools/**/*.ts'];
-const AI_SDLC_TOOLS = 'packages/ai-sdlc/tools/**/*.ts';
+const ZE_FACTORY_FILES = 'ze-factory/**/*.ts';
 const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
   allowNumber: false,
@@ -61,13 +64,16 @@ const NINE_BORROWED: readonly (readonly [string, readonly unknown[]])[] = [
   ['no-misused-promises', []],
   ['no-floating-promises', [{ ignoreVoid: false, ignoreIIFE: false }]],
 ];
-const ROOT_OFF_RULES: readonly string[] = ['no-effect-data-shape', 'no-name-class-mismatch'];
+const MEMO_SPEC_FILE = 'packages/cache/test/memo.spec.ts';
+const MEMO_SOURCE_FILE = 'packages/cache/src/memo.ts';
 const NO_OFF_RULES: readonly string[] = [
   'forward-signal',
   'name-your-ops',
+  'no-effect-data-shape',
   'no-floating-op',
   'no-ignored-outcome',
   'no-instanceof-failure',
+  'no-name-class-mismatch',
   'no-nonexhaustive-switch',
   'no-orphan-promise',
   'no-promise-all-in-op',
@@ -164,18 +170,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found).toStrictEqual(NINE_BORROWED.map(([id, options]) => [id, [['error', options]]]));
   });
 
-  it('[BR-5][regression] the test-file offs are root settings only', () => {
-    for (const id of ROOT_OFF_RULES) {
-      const offs = (rowOf(id)?.internal ?? []).filter((setting) => setting.level === 'off');
-      expect(offs.length, id).toBeGreaterThan(0);
-      expect(
-        offs.filter((setting) => setting.gate !== 'root'),
-        id,
-      ).toStrictEqual([]);
-    }
-  });
-
-  it('[BR-5b][regression] the rows that had a test-file off have no off setting', () => {
+  it('[BR-5b] the rows that had a test-file off have no off setting', () => {
     for (const id of NO_OFF_RULES) {
       const offs = (rowOf(id)?.internal ?? []).filter((setting) => setting.level === 'off');
       expect(offs, id).toStrictEqual([]);
@@ -186,7 +181,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     const found = rowOf(FILE_WIDE);
     expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'error', files: [...SRC, ...TOOLS, AI_SDLC_TOOLS] },
+      { gate: 'root', level: 'error', files: [...SRC, ...TOOLS, ZE_FACTORY_FILES] },
     ]);
     expect(found?.internal).toHaveLength(1);
   });
@@ -311,5 +306,30 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     const entry = sibling[NO_RESTRICTED_SYNTAX];
     expect(Array.isArray(entry)).toBe(true);
     expect(Array.isArray(entry) ? entry[0] : undefined).toBe('error');
+  });
+
+  it('[STC-08] every row that typescript-eslint strict-type-checked enables is in the borrowed lists of the lint package', () => {
+    const tagged = PRESET_ROWS.filter(
+      (row) => row.enabledBy === 'typescript-eslint/strict-type-checked',
+    );
+    expect(tagged.length).toBeGreaterThan(0);
+    const shipped = new Set([...borrowed.recommended, ...borrowed.typed].map((rule) => rule.id));
+    expect(tagged.map((row) => row.id).filter((id) => !shipped.has(id))).toStrictEqual([]);
+  });
+});
+
+describe('[repo-borrowed-rows] test files have no rule off of their own', () => {
+  it('[BR-11] a spec file gets each rule that had a test-file off at the level of a source file @DL-321', async () => {
+    const rulesOf = async (file: string) => ({
+      ...(await effectiveRules('eslint', file)),
+      ...(await effectiveRules('oxlint', file)),
+    });
+    const spec = await rulesOf(MEMO_SPEC_FILE);
+    const source = await rulesOf(MEMO_SOURCE_FILE);
+    for (const id of NO_OFF_RULES) {
+      const name = `@better-effect/${id}`;
+      expect(source[name], id).toBeDefined();
+      expect(spec[name], id).toStrictEqual(source[name]);
+    }
   });
 });

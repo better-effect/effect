@@ -83,7 +83,7 @@ export const noUnderscoreTagRule: YagniRule = Object.freeze(
           const property = member['property'];
           if (!isRecord(property) || !isTagKey(property, member['computed'])) return;
           if (isIgnoredRead(member, ignored)) return;
-          if (isCertainFailureRead(member, names)) {
+          if (isCertainFailureRead(member, names, context.sourceCode)) {
             const edit = rename(member, property);
             context.report({ node: asNode(property), messageId: 'underscoreTag', fix: edit });
             return;

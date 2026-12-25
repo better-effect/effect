@@ -25,11 +25,11 @@ import {
   TEN_TURNS,
   handleOf,
   recordingRelease,
-  started,
   usingBlock,
   withGates,
 } from './support/resource.ts';
 import type { Handle } from './support/resource.ts';
+import { started } from './support/started.ts';
 
 describe('core/resource', () => {
   it(

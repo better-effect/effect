@@ -36,7 +36,7 @@ const SCRATCH_PROJECT: ScratchProject = {
   baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
   tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
 };
-const ENTRY_NAME_COUNT = 51;
+const ENTRY_NAME_COUNT = 52;
 
 const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['AIRLOCK_RETRY_BASE', 'number'],
@@ -53,6 +53,7 @@ const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['DEFAULT_RELEASE_DEADLINE_MS', 'number'],
   ['DEFAULT_SIGNAL', 'object'],
   ['DEFAULT_SIGNALS', 'object'],
+  ['cryptoIds', 'object'],
 ]);
 
 const SOURCE_BINDINGS: [string, 'airlock' | 'scope'][] = [
@@ -66,7 +67,11 @@ const SOURCE_BINDINGS: [string, 'airlock' | 'scope'][] = [
   ['scope', 'scope'],
 ];
 
-const HOST_OBJECTS: readonly string[] = Object.freeze(['DEFAULT_CLOCK', 'DEFAULT_SIGNAL']);
+const HOST_OBJECTS: readonly string[] = Object.freeze([
+  'DEFAULT_CLOCK',
+  'DEFAULT_SIGNAL',
+  'cryptoIds',
+]);
 
 const REMOVED_NAMES: readonly string[] = [
   'runOrThrow',
@@ -129,6 +134,7 @@ const WAVE_A_NAMES = [
   'any',
   'asResult',
   'causeOf',
+  'cryptoIds',
   'err',
   'idempotent',
   'isTransient',
@@ -155,12 +161,12 @@ const WAVE_A_NAMES = [
   'yieldNow',
 ];
 
-function moduleHref(path: string): string {
+function moduleURL(path: string): string {
   return JSON.stringify(pathToFileURL(path).href);
 }
 
 describe('core/index', () => {
-  it('[new] [regression] the entry exports exactly the 51 runtime names', async () => {
+  it('[regression] the entry exports exactly the 52 runtime names', async () => {
     const keys = Object.keys(await entryNamespace()).toSorted();
     expect(keys).toStrictEqual([...WAVE_A_NAMES].toSorted());
     expect(keys).toHaveLength(ENTRY_NAME_COUNT);
@@ -293,19 +299,15 @@ describe('core/index', () => {
     for (const name of WAVE_A_NAMES) expect(text).toContain(name);
   });
 
-  it('[new] [regression] importing the entry has no side effects', () => {
-    const child = runNode([
-      '--input-type=module',
-      '-e',
-      `await import(${moduleHref(ENTRY_PATH)});`,
-    ]);
+  it('[new] importing the entry has no side effects', () => {
+    const child = runNode(['--input-type=module', '-e', `await import(${moduleURL(ENTRY_PATH)});`]);
     expect(child.stdout).toBe('');
     expect(child.stderr).toBe('');
     expect(child.status).toBe(0);
     const listed = runNode([
       '--input-type=module',
       '-e',
-      `const ns = await import(${moduleHref(ENTRY_PATH)}); process.stdout.write(Object.keys(ns).length.toString());`,
+      `const ns = await import(${moduleURL(ENTRY_PATH)}); process.stdout.write(Object.keys(ns).length.toString());`,
     ]);
     expect(listed.stdout).toBe(String(ENTRY_NAME_COUNT));
   });
@@ -316,7 +318,7 @@ describe('core/index', () => {
     const child = runNode([
       '--input-type=module',
       '-e',
-      `const ns = await import(${moduleHref(DIST_PATH)}); process.stdout.write(JSON.stringify({ count: Object.keys(ns).length, active: process.getActiveResourcesInfo() }));`,
+      `const ns = await import(${moduleURL(DIST_PATH)}); process.stdout.write(JSON.stringify({ count: Object.keys(ns).length, active: process.getActiveResourcesInfo() }));`,
     ]);
     expect(child.stderr).toBe('');
     expect(child.status).toBe(0);

@@ -9,8 +9,8 @@
 
 <do>
 
-- Queue the PR again when the queue is empty.
-- Post the <fact>tracker.markers:queue-retry</fact> marker with the reason.
+- Queue the PR again when the queue is empty: add the effect `queue-pr`.
+- Add the effect `comment` with the marker <fact>tracker.markers:queue-retry</fact> and the reason. This is the row `merge-retry`. The outcome is `handed-off` with the release reason `waiting`: the queue does the merge.
 
 </do>
 

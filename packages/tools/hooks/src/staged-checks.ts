@@ -22,7 +22,9 @@ export const FORMAT_ARGS: readonly string[] = Object.freeze([
   '--no-error-on-unmatched-pattern',
   '--',
 ]);
-export const LINT_ARGS: readonly string[] = Object.freeze(['--deny-warnings', '--']);
+export function oxlintArgs(config: string): readonly string[] {
+  return ['--deny-warnings', '-c', config, '--'];
+}
 export const DIFF_ARGS: readonly string[] = Object.freeze([
   'diff',
   '--name-only',
@@ -80,7 +82,7 @@ async function toolRun(command: string, args: readonly string[], root: string): 
   return toolRunOf(await run(runInheritedOp(command, args, { cwd: root })));
 }
 
-export function defaultTools(root: string, binFolder: string): Tools {
+export function defaultTools(root: string, binFolder: string, oxlintConfig: string): Tools {
   const oxfmt = path.join(root, binFolder, 'oxfmt');
   const oxlint = path.join(root, binFolder, 'oxlint');
   const eslint = path.join(root, binFolder, 'eslint');
@@ -96,7 +98,7 @@ export function defaultTools(root: string, binFolder: string): Tools {
         ? { kind: 'text', text: ended.value.output }
         : { kind: 'rejected', status: ended.value.status };
     },
-    oxlint: async (files) => toolRun(oxlint, [...LINT_ARGS, ...files], root),
+    oxlint: async (files) => toolRun(oxlint, [...oxlintArgs(oxlintConfig), ...files], root),
     eslint: async (files) => toolRun(eslint, [...ESLINT_ARGS, ...files], root),
   };
 }

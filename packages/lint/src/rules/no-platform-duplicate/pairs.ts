@@ -1,4 +1,12 @@
-import type { PlatformPair } from '../no-platform-duplicate.ts';
+export interface PlatformPair {
+  readonly module: string;
+
+  readonly name: string;
+
+  readonly platform: string;
+
+  readonly fixable: boolean;
+}
 
 export const DEFAULT_PAIRS: readonly PlatformPair[] = Object.freeze([
   Object.freeze({
