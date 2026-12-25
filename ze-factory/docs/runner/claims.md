@@ -167,6 +167,25 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - The walk of a slot leaves the stopped lines out of the pick list, so it does not read their comments (`ze-factory/domain/claims/src/flow-page.ts`). At `maxOpenPrs` the slot asks for its whole list at once, so the latest stage comes first over the whole list and not only over its first page.
 - A stop by a limit is never kept as a refusal. When the count falls, the next pick of the slot can take the line.
 - The ahead pass and the dry run use the same check.
+- The rule of the blocking issue holds for each link of a chain. When an issue blocks a second issue, and the second blocks an issue with an open PR, both have a count above 0, so neither is stopped.
+
+## A stall at the limit of open PRs
+
+- The runner is stalled when no worker slot holds a run for `stall.afterMinutes` (10) and the count of open PRs is at `maxOpenPrs`. 0 turns the check off. With `maxOpenPrs` 0 there is no stall.
+- The check runs after each pick that read the board (`ze-factory/domain/claims/src/flow-stall.ts`). It uses the board of that pick and the blocker lists that are already in the cache. It makes no GitHub call.
+- The event `flow-stalled` holds `minutes`, `openPrs`, `limit`, `issues` (the issues with an open PR), `reasons`, `rootCount` and `roots`. It holds numbers and codes, and no title.
+- The runner writes the event again when the reasons or the roots change, or after 30 minutes. The event `flow-moving` tells that a slot holds a run again. A restart starts the time again.
+- `reasons` counts one code for each issue with an open PR (`ze-factory/domain/claims/src/flow-chain.ts`). The first code that fits wins:
+  - `wait-owner`: the issue has the label `wait:owner`.
+  - `open-decision`: the issue is a decision, or it waits only on open decisions. A decision that the models may take themselves does not count.
+  - `no-stage`: the issue has no stage label, so no slot sees it.
+  - `claim-ref`: a claim ref of its stage exists. The board does not tell whether the claim is live.
+  - `cooldown`: this runner holds the issue back after a failure.
+  - `blockers-unread`: the issue has blockers, and no pick has read them yet.
+  - `blocker-no-stage` and `blocker-in-stage`: an open blocker that is no decision has no stage label, or each such blocker has one.
+  - `in-stage`: the board shows no cause. The cause is then a rule of the pick, for example the vendor of the reviewer or a check that runs.
+- `roots` holds the 10 issues that hold back the most issues with an open PR, over all links of the blocker chain. An issue with a cause of its own ends the chain. `holds` is the count, and it includes the issue itself when it has an open PR.
+- To end a stall, start with the first root: give a `no-stage` issue its stage, answer an `open-decision` or a `wait-owner`, and look for a slot that can take an `in-stage` issue.
 
 ## WIP limits: an invalid limit
 

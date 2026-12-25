@@ -2,7 +2,7 @@ import type { Op } from '@better-effect/kernel';
 import type { BoardSource, MergeQueuePort } from '@better-effect/zf-ports';
 import type { Deferral } from './candidate-check.ts';
 import type { VendorPolicy } from '@better-effect/zf-eligibility';
-import type { FlowConfig, Limits, SeatLine, SkipCode } from '@better-effect/zf-model';
+import type { FlowConfig, Limits, SeatLine, SkipCode, StallConfig } from '@better-effect/zf-model';
 import type { MainHeadMemory } from './claim-types.ts';
 import type { PendingPorts } from './recover.ts';
 import type { QueuedWait } from './candidate-queued.ts';
@@ -15,6 +15,11 @@ export type { BoardRead, BoardSource } from '@better-effect/zf-ports';
 export interface StageFailure {
   readonly count: number;
   readonly nextTryAt: number;
+}
+
+export interface StallMemory {
+  idleSince: number | undefined;
+  said: { readonly at: number; readonly picture: string } | undefined;
 }
 
 export interface CandidateMemory {
@@ -34,6 +39,7 @@ export interface CandidateMemory {
   readonly own: { untrusted: boolean };
   readonly startLast: { at: number | undefined };
   readonly mainHead: MainHeadMemory;
+  readonly stall: StallMemory;
 }
 
 export interface CandidatePorts extends PendingPorts {
@@ -48,6 +54,7 @@ export interface CandidatePorts extends PendingPorts {
   readonly slotStates?: (slot: string) => readonly string[] | undefined;
   readonly noDecision?: readonly string[];
   readonly flow?: FlowConfig;
+  readonly stall?: StallConfig;
   readonly freshReads?: number;
   readonly mergeQueue?: Pick<MergeQueuePort, 'queueState'>;
   readonly queueWaitMs?: number;
@@ -77,5 +84,6 @@ export function createCandidateMemory(): CandidateMemory {
     own: { untrusted: false },
     startLast: { at: undefined },
     mainHead: { at: 0, read: undefined },
+    stall: { idleSince: undefined, said: undefined },
   };
 }

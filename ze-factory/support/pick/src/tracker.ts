@@ -29,6 +29,7 @@ import {
   PULL_FIELDS,
   read,
   REF_PREFIX,
+  rows,
   rowsOf,
   toBlocker,
   toComment,
@@ -177,13 +178,15 @@ export function trackerDetails(
       ttl: keptWhenRead,
     },
   );
+  const blockersKey = (issue: number): string =>
+    `${repository}/blockers-${String(issue)}-${stamp(issue)}-${String(blockedBy.get(issue) ?? 0)}`;
   const blockersOf = memo(
     (issue: number): Op<readonly Blocker[], GhFailure> =>
       map(
         rowsOf(
           read(
             cache,
-            `${repository}/blockers-${String(issue)}-${stamp(issue)}-${String(blockedBy.get(issue) ?? 0)}`,
+            blockersKey(issue),
             undefined,
             `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
             BLOCKER_FIELDS,
@@ -227,8 +230,14 @@ export function trackerDetails(
       ? blocker
       : { number: blocker.number, open: true, labels: live.labels };
   };
+  const knownBlockers = (issue: number): readonly Blocker[] | undefined => {
+    const kept = cache.peek?.(blockersKey(issue));
+    const parsed = kept === undefined ? undefined : rows(kept);
+    return parsed?.kind === 'ok' ? parsed.value.map((row) => current(toBlocker(row))) : undefined;
+  };
   const noComments = op('no-comments')(async () => Promise.resolve<readonly Comment[]>([]));
   return {
+    knownBlockers,
     blockers: (issue) => map(orValue(blockersOf(issue), []), (found) => found.map(current)),
     comments: (issue, pull, fresh = false) =>
       map(

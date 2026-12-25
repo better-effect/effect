@@ -1,4 +1,4 @@
-import type { Activity, Health, RunRow } from './activity-types.ts';
+import type { Activity, Health, RunRow, StallRow } from './activity-types.ts';
 import { PARTS } from './run-split.ts';
 import type { Part } from './run-split.ts';
 import { sumOf } from './stats.ts';
@@ -101,6 +101,19 @@ function directorLines({ director }: Activity): readonly string[] {
   ];
 }
 
+function stallLines(stall: StallRow): readonly string[] {
+  const { from, to, open, openPrs, limit, issues, reasons, roots, rootCount } = stall;
+  const codes = reasons.map(([code, count]) => `${code} ${String(count)}`).join(', ');
+  return [
+    `no slot held a run since ${clockText(from)}, ${mins(to - from)} min${open ? ' so far' : ''}: open PRs ${String(openPrs)}, the limit is ${String(limit)}`,
+    `  issues with an open PR: ${String(issues)}${codes === '' ? '' : ` (${codes})`}`,
+    `  what holds them back, the ${String(roots.length)} largest of ${String(rootCount)}:`,
+    ...roots.map(
+      (root) => `    #${String(root.issue)} ${root.code}, holds back ${String(root.holds)}`,
+    ),
+  ];
+}
+
 function healthLines(health: Health): readonly string[] {
   return [
     `slot time with a model at work: ${shareText(health.slotUse)}`,
@@ -123,6 +136,9 @@ export function renderActivity(activity: Activity): readonly string[] {
     '',
     'Director',
     ...directorLines(activity),
+    '',
+    'Why idle',
+    ...(activity.stalls.length === 0 ? [NONE] : activity.stalls.flatMap(stallLines)),
     '',
     'Health',
     ...healthLines(activity.health),
