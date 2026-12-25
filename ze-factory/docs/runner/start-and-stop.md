@@ -244,7 +244,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - The runner reads `answer.json` every 30 seconds (`ze-factory/domain/director/src/reload-team.ts`). A changed file must decode, and its harnesses, models and prices must pass the checks of the start. A new login, machine or prefix needs a new start. A refused file leaves the team as it is, and the runner says why once (event `team-reload-refused`).
 - For a changed team the claims and the job passes wait until the ones that run end. Then a new line opens its slots, a changed line changes a free slot at once and a busy slot when its run ends, and a removed slot takes no new work. The event is `team-reloaded` (`slots`, `later`, `retiring`). When the slots do not open, the event is `team-reload-failed`, the old team works on, and the runner tries again.
 - The names of the slots count through the lines of the file. A changed worker count of a line moves the slots of each later line, so add a new line at the end.
-- A job line that is added opens its job slot, and a job line that is taken away retires it (config `jobs.fromAnswer`). `docs/runner/jobs.md`, section "The start of a job", tells which job lines start.
+- A job line that is added opens its job slot, and a job line that is taken away retires it (config `jobs.fromAnswer`). `docs/runner/jobs.md`, section "The start of a job", tells which job lines start. A changed `jobs.fromAnswer` restarts the runner, because the jobs are planned at a start.
 
 ## Exit codes
 
