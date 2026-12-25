@@ -1,0 +1,21 @@
+import { clockStep } from './clock-jump.ts';
+import { baseStep } from './base-step.ts';
+import { retryStartLine } from './start-retry.ts';
+import { tailRecoveryStep } from './loop-tail.ts';
+import type { LoopContext, LoopMemory } from './loop-context.ts';
+
+const START_LINE_KEY = 'start-line';
+export const START_LINE_EVERY_TICKS = 20;
+
+function startLineStep(context: LoopContext, memory: LoopMemory): void {
+  if (!memory.startLinePending || memory.tasks.has(START_LINE_KEY)) return;
+  if (memory.tick % START_LINE_EVERY_TICKS !== 0) return;
+  memory.start(START_LINE_KEY, retryStartLine(context, memory));
+}
+
+export function keepCurrent(context: LoopContext, memory: LoopMemory): void {
+  startLineStep(context, memory);
+  baseStep(context, memory);
+  clockStep(context, memory);
+  tailRecoveryStep(context, memory);
+}

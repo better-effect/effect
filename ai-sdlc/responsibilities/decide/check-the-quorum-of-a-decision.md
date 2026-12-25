@@ -13,8 +13,8 @@
 - For each such decision issue: read the asker vendor, the represented vendors and the counted picks.
 - The asker vendor is unknown: the quorum is unreachable now.
 - The roster is unknown: post nothing on the issue. Name the issue in the sweep note.
-- Diversity is short: post one quorum marker that says short.
-- Diversity is not short, and the newest quorum marker says short: post one quorum marker that says reachable.
+- Diversity is short: post one quorum marker that says short. This is the row `quorum-short`.
+- Diversity is not short, and the newest quorum marker says short: post one quorum marker that says reachable. This is the row `quorum-reachable`.
 - Count the run of short passes. When it reaches the limit, the quorum is unreachable.
 
 </do>
