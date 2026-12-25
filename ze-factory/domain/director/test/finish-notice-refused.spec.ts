@@ -83,18 +83,18 @@ function questions(bench: FinishBench): readonly string[] {
 
 async function scan(bench: FinishBench): Promise<void> {
   const root = SAMPLE_RUN_DIR.slice(0, SAMPLE_RUN_DIR.length - SAMPLE_RUN.length - 1);
-  const started: Op<void, StateError>[] = [];
+  const works: Op<void, StateError>[] = [];
   await run(
     recoverTails(bench.deps, {
       roots: [root],
       live: () => new Set<string>(),
       has: () => false,
       start: (_key, work) => {
-        started.push(work);
+        works.push(work);
       },
     }),
   );
-  for (const work of started) await run(work);
+  for (const work of works) await run(work);
 }
 
 const BLOCKED = { kind: 'finished', summary: { outcome: 'blocked' } };
