@@ -20,13 +20,21 @@ const WIRE_ENTRY = 'packages/wire/src/index.ts';
 const CLI_FOLDER = 'packages/cli/';
 const SOURCE_CONDITION = '@better-effect/source';
 const RETRY_FILE = 'packages/schedule/src/retry.ts';
-const RETRY_NAMES = [
-  'DEFAULT_RETRY_AFTER',
-  'DEFAULT_RETRY_TIMES',
-  'RetryOptions',
-  'RetrySafe',
-  'Spacing',
-  'retry',
+const RETRY_NAMES = ['DEFAULT_RETRY_AFTER', 'RetryOptions', 'RetrySafe', 'retry'];
+const LINT_PRESETS_FILE = 'packages/lint/src/presets.ts';
+const LINT_PRESETS_NAMES = [
+  'BORROWED_TYPESCRIPT_FILES',
+  'FlatConfigEntry',
+  'OXLINT_PRESET_FILES',
+  'PLUGIN_PREFIX',
+  'PresetRules',
+  'YagniPlugin',
+  'buildPresets',
+  'configs',
+  'plugin',
+  'presetRowIds',
+  'presets',
+  'renderOxlintPreset',
 ];
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
 const MIRROR_TYPES = [
@@ -148,8 +156,14 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     );
   });
 
+  it('[CLP-13] the preset module of the lint package lists each name that its entry exports [regression]', () => {
+    expect(publicExportsOf(REPOSITORY)[LINT_PRESETS_FILE]).toEqual(LINT_PRESETS_NAMES);
+  });
+
   it('[CLP-7] the schedule retry exports of this repository are public exports', () => {
-    expect(publicExportsOf(REPOSITORY)[RETRY_FILE]).toEqual(RETRY_NAMES);
+    expect(publicExportsOf(REPOSITORY)[RETRY_FILE]).toEqual(
+      [...RETRY_NAMES, 'DEFAULT_RETRY_TIMES', 'Spacing'].toSorted(),
+    );
   });
 
   it.each(['cache', 'core', 'lint', 'test', 'wire'])(
