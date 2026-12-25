@@ -2117,7 +2117,7 @@ Model used throughout: an `Op` is `(deps, ctx) => Promise<Result>`; `settle(op)`
 
 ### jitter
 
-**B-Schedule-coreconc03-07** (open) `jitter(policy)` applies full jitter: each delay `d` becomes `Math.floor(d * random())`, uniform in [0, d) (a 1000 ms delay over 20 draws from a seeded source stays within 0–999 ms); it never turns a stop into a delay or a delay into a stop, and it draws from the run's random source (`info.random`, seedable through the `random` run option) so tests are deterministic. A fixed band such as 80 %–120 % is a short recipe policy. — upstream: Schedule#jittered; tests: Schedule.test.ts:530, Schedule.test.ts:541; Q: Q-B-coreconc03-11; Q-C10-05 — re-based (final pass): D-52 / Q-B-coreconc03-11 (schedule S-schedule-05): full jitter
+**B-Schedule-coreconc03-07** (spec) `jitter(policy)` applies full jitter: each delay `d` becomes `Math.floor(d * random())`, uniform in [0, d) (a 1000 ms delay over 20 draws from a seeded source stays within 0–999 ms); it never turns a stop into a delay or a delay into a stop, and it draws from the run's random source (`info.random`, seedable through the `random` run option) so tests are deterministic. A fixed band such as 80 %–120 % is a short recipe policy. For migrated Effect code, the deprecated range `jitter(policy, { min, max })` gives such a band: each delay `d` becomes `Math.floor(d * (min + random() * (max - min)))` (DL-371). — upstream: Schedule#jittered; tests: Schedule.test.ts:530, Schedule.test.ts:541; Q: Q-B-coreconc03-11; Q-C10-05 — re-based (final pass): D-52 / Q-B-coreconc03-11 (schedule S-schedule-05): full jitter
 
 ### maxElapsed
 

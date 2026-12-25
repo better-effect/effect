@@ -15,8 +15,41 @@ import { RetryDelay } from '@better-effect/kernel';
 import { RetryOnError } from '@better-effect/kernel';
 import type { ValueOf } from '@better-effect/core';
 
+// @public
+export const DEFAULT_EXPONENTIAL_FACTOR = 2;
+
+// @public
+export const DEFAULT_EXPONENTIAL_MAX_DELAY: number;
+
 // @public (undocumented)
 export const DEFAULT_RETRY_AFTER: (failure: unknown) => number | undefined;
+
+// @public
+export const exponential: (options: ExponentialOptions) => Policy;
+
+// @public
+export interface ExponentialOptions {
+    // (undocumented)
+    readonly base: number;
+    // (undocumented)
+    readonly factor?: number;
+    // (undocumented)
+    readonly maxDelay?: number;
+}
+
+// @public
+export const jitter: <E, A>(policy: Policy<E, A>, range?: JitterRange) => Policy<E, A>;
+
+// @public
+export interface JitterRange {
+    // (undocumented)
+    readonly max: number;
+    // (undocumented)
+    readonly min: number;
+}
+
+// @public
+export const maxElapsed: <E, A>(policy: Policy<E, A>, ms: number) => Policy<E, A>;
 
 export { Policy }
 

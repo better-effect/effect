@@ -9577,7 +9577,7 @@ flowchart TD
 
 ## 2. Public surface
 
-### 2.1 Exports (12 runtime, 19 type-only)
+### 2.1 Exports (14 runtime, 20 type-only)
 
 | Export | Kind | Contract | Stability (CC-11) | Upstream rows it replaces | S rules | B-ids |
 |---|---|---|---|---|---|---|
@@ -9585,12 +9585,15 @@ flowchart TD
 | `repeat` | function | Runs an op again after each success until `until`, `times`, the policy, a failure or the signal stops it; returns the last value | stable | 13 (C01:114, C01:121, C04:90, C08:1222, C08:1223, C08:1226, … (+7)) | S-schedule-02, S-schedule-09, S-schedule-10, S-schedule-17 | 13 |
 | `fallback` | function | Tries the op under each step's deps in order, retrying inside each step; failover only after exhaustion (N-C09-01) | beta | 6 (C08:1152, C09:19, C09:23, C09:25, C09:689, C12:509) | S-schedule-13, S-schedule-14, S-schedule-15, S-schedule-16 | 9 |
 | `exponential` | function | `base * factor ** (attempt - 1)`, capped at `maxDelay`; never stops by itself | stable | 11 (C01:114, C01:122, C01:123, C01:150, C08:1147, C09:759, … (+5)) | S-schedule-05 | 3 |
-| `jitter` | function | Full jitter over a policy: delay `d` becomes a draw in `[0, d)` from `info.random()` | stable | 5 (C01:114, C01:115, C09:759, C11:220, C11:249) | S-schedule-05 | 3 |
+| `jitter` | function | Full jitter over a policy: delay `d` becomes a draw in `[0, d)` from `info.random()`; an optional `range` (deprecated, kept for Effect behaviour) gives a band instead | stable | 5 (C01:114, C01:115, C09:759, C11:220, C11:249) | S-schedule-05 | 3 |
 | `maxElapsed` | function | Stops when `elapsed` exceeds the limit (inclusive at the limit) | stable | 4 (C09:759, C11:220, C11:242, C11:254) | S-schedule-05 | 3 |
+| `DEFAULT_EXPONENTIAL_FACTOR` | const | Default `factor` of `exponential`: 2 (DL-356, CC-15) | stable | 0 | S-schedule-05 | 3 |
+| `DEFAULT_EXPONENTIAL_MAX_DELAY` | const | Default `maxDelay` of `exponential`: `Infinity`, no cap (DL-356, CC-15) | stable | 0 | S-schedule-05 | 3 |
 | `StepUnavailable` | class (NamedError) | Failure of a `fallback` step whose deps factory rejected and no later step succeeded | beta | 0 | S-schedule-15 | 1 |
 | `Policy` | type | `(info) => delayMs \| undefined`, generic in the op's failure and value | stable | 14 (C01:118, C07:46, C08:493, C08:518, C11:221, C11:231, … (+8)) | S-schedule-03 | 3 |
 | `PolicyInfo` | type | `{ attempt, elapsed, startedAt, error?, value?, random() }` | stable | 2 (C11:222, C11:223) | S-schedule-03 | 3 |
 | `ExponentialOptions` | type | `{ base, factor?, maxDelay? }` | stable | 0 | S-schedule-05 | 3 |
+| `JitterRange` | type | `{ min, max }`, the multipliers of the `jitter` band; deprecated, kept for Effect behaviour (DL-371) | stable | 0 | S-schedule-05 | 3 |
 | `RetryOptions` | type | `{ times?, delay? \| policy?, retryOnError?, retryIf?, onAttempt? }` | stable | 2 (C08:1146, C22:149) | S-schedule-01, S-schedule-06 | 6 |
 | `RetryOnError` | type | A tag, a list of tags, or an error predicate | stable | 0 | S-schedule-06 | 2 |
 | `Spacing` | type | `delay` or `policy`, never both | stable | 0 | S-schedule-04 | 4 |
@@ -9610,11 +9613,11 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 
 | Measure | Budget | This spec | Result |
 |---|---|---|---|
-| Runtime exports | ≤ 12 (⚑ Q-API-schedule-04; QG-01 budgets core only) | 12 | within budget, 0 to spare |
-| Type-only exports | not counted (as ⚑ D-36 for core) | 19 | — |
+| Runtime exports | no limit (DL-356; replaces the proposed cap of Q-API-schedule-04) | 14 | — |
+| Type-only exports | no limit (DL-356) | 20 | — |
 | Size | no budget for S2 packages (QG-08 covers core) | not measurable from a spec | open until implemented |
 
-- Runtime list: `exponential`, `jitter`, `maxElapsed`, `retry`, `repeat`, `StepUnavailable`, `fallback`, `BREAKER_DEFAULTS`, `CircuitOpen`, `breaker`, `RateLimitExceeded`, `limiter`.
+- Runtime list: `DEFAULT_EXPONENTIAL_FACTOR`, `DEFAULT_EXPONENTIAL_MAX_DELAY`, `exponential`, `jitter`, `maxElapsed`, `retry`, `repeat`, `StepUnavailable`, `fallback`, `BREAKER_DEFAULTS`, `CircuitOpen`, `breaker`, `RateLimitExceeded`, `limiter`.
 - Each function has its own subpath (`@better-effect/schedule/exponential`, ⚑ D-26), so an app pays only for what it imports.
 
 ## 3. Signatures
@@ -9630,7 +9633,7 @@ The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`
  * Clean room (ST-46): written from the better-effect design docs and behaviour spec only.
  * Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 7 (proposed budget 12, Q-API-schedule-04). Type-only exports: 15.
+ * Runtime exports: 9 (DL-356; no export budget). Type-only exports: 16.
  *
  * Propagation pass, 29 Nov 2026 evening (DL-33, retry defaults match Effect): `times` counts
  * extra tries; there is no wait between tries unless `delay` or `policy` is given (PT-20
@@ -9694,6 +9697,18 @@ export interface ExponentialOptions {
   readonly maxDelay?: number;
 }
 
+/** Default growth factor of `exponential`: each wait is twice the one before. */
+export declare const DEFAULT_EXPONENTIAL_FACTOR: 2;
+
+/** Default longest wait of `exponential`: `Infinity`, so there is no cap. */
+export declare const DEFAULT_EXPONENTIAL_MAX_DELAY: number;
+
+/** A band of multipliers for `jitter`: deprecated, kept for Effect behaviour in migrated code. */
+export interface JitterRange {
+  readonly min: number;
+  readonly max: number;
+}
+
 /**
  * `base * factor ** (attempt - 1)`, capped at `maxDelay`. Never stops by itself: the number of
  * runs is bounded by `times` (⚑ Q-API-schedule-02: `max` in old snippets meant a count).
@@ -9702,11 +9717,11 @@ export interface ExponentialOptions {
 export declare function exponential(options: ExponentialOptions): Policy<unknown, unknown>;
 
 /**
- * Full jitter: each delay `d` of the wrapped policy becomes `Math.floor(d * info.random())`,
- * a value in [0, d). A stop stays a stop; a delay never becomes a stop.
- * ⚑ D-52 / Q-B-coreconc03-11 (full jitter where PT-20 is silent; recommended, not decided).
+ * Full jitter: each valid delay `d` of the wrapped policy becomes `Math.floor(d * info.random())`,
+ * a value in [0, d). A stop or unusable delay passes through unchanged. A supplied range keeps
+ * Effect's multiplier band for migrated code (DL-371, Q285 A).
  */
-export declare function jitter<E, A>(policy: Policy<E, A>): Policy<E, A>;
+export declare function jitter<E, A>(policy: Policy<E, A>, range?: JitterRange): Policy<E, A>;
 
 /**
  * Stops once `info.elapsed` is greater than `ms`; at `elapsed === ms` the wrapped policy still
@@ -10051,7 +10066,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 - **S-schedule-03** A policy is called exactly once per decision, never before the first run, with `PolicyInfo`: `attempt` = runs made so far (1 at the first decision, ⚑ D-12 / Q-C08-13), `elapsed` = ms since the first run started (from `clock.monotonic()` when present, else `clock.now()`; both from the run's context clock, ⚑ D-11), `startedAt` = `clock.now()` at the first run (⚑ D-52 / Q-U-P02-40), `error` or `value` of the run just finished, and `random()` = the run's random source (⚑ D-09). The op body does not learn its attempt number from the library (⚑ D-12 / Q-C31-02). A recipe that drives a policy by hand passes the same fields (attempt from 1). B-ids: B-Schedule-coreconc03-02, B-Effect-coreconc01-43 (re-based), B-Stream-coreconc04-58 (re-based).
 - **S-schedule-04** Spacing: `delay: ms` is the constant policy `() => ms`. The wait starts when the previous run has ended (cleanup included), so it is measured from the end of a run, not from its start. `retry` without `delay` or `policy` does not wait: the next try starts at once (decided, DL-33, like Effect; PT-20 backoff is opt-in, `policy: jitter(exponential({ base: 100, maxDelay: 10_000 }))`). Lint `no-instant-network-retry` (warning) flags such a `retry` around an op that calls the network. `repeat` without them waits 0 ms (a yield, S-schedule-09). **`Retry-After` is honoured (DL-33):** when the failure of the run just finished carries a hint (`retryAfter` option; by default its own non-negative finite `retryAfter` field), the wait is the larger of the hint and the spacing's delay, also when no spacing is given; `retryAfter: false` turns this off. **Integer-millisecond timing (DL-33):** every wait is a whole number of ms; a fractional delay from a policy or a hint is rounded up before the wait. A policy result that is negative, `NaN` or `Infinity` is a defect (`RangeError`). B-ids: B-Schedule-coreconc03-08, B-Schedule-coreconc03-04, B-Resource-coreother04-02, B-Resource-coreother04-04.
-- **S-schedule-05** `exponential({ base, factor = 2, maxDelay = Infinity })` returns `min(base * factor ** (attempt - 1), maxDelay)` and never stops by itself. `jitter(policy)` replaces each delay `d` with `Math.floor(d * info.random())`, uniform in `[0, d)` (full jitter, ⚑ D-52 / Q-B-coreconc03-11); it never turns a stop into a delay or a delay into a stop, and it draws only from `info.random()`, so a seeded random source (`@better-effect/test`, ⚑ D-09) makes it deterministic. `maxElapsed(policy, ms)` passes the wrapped answer through while `elapsed ≤ ms` (inclusive) and stops when `elapsed > ms`; it does not stop at `elapsed: 0`. Invalid options throw `RangeError` when the helper is called. B-ids: B-Schedule-coreconc03-01, B-Schedule-coreconc03-06, B-Schedule-coreconc03-07 (re-based).
+- **S-schedule-05** `exponential({ base, factor = 2, maxDelay = Infinity })` returns `min(base * factor ** (attempt - 1), maxDelay)` and never stops by itself. The two defaults are the exported constants `DEFAULT_EXPONENTIAL_FACTOR` and `DEFAULT_EXPONENTIAL_MAX_DELAY` (DL-356). `jitter(policy)` replaces each delay `d` with `Math.floor(d * info.random())`, uniform in `[0, d)` (full jitter, decided: DL-371, Q285 A; Q-B-coreconc03-11). `jitter(policy, { min, max })` replaces it with `Math.floor(d * (min + info.random() * (max - min)))`; this range is deprecated, kept for Effect behaviour in migrated code. A delay that is negative, `NaN` or infinite passes through unchanged, with no draw, so `retry` refuses it (S-schedule-04). `jitter` never turns a stop into a delay or a delay into a stop, and it draws only from `info.random()`, so a seeded random source (`@better-effect/test`, ⚑ D-09) makes it deterministic. `maxElapsed(policy, ms)` passes the wrapped answer through while `elapsed ≤ ms` (inclusive) and stops when `elapsed > ms`; it does not stop at `elapsed: 0`. Invalid options throw `RangeError` when the helper is called. B-ids: B-Schedule-coreconc03-01, B-Schedule-coreconc03-06, B-Schedule-coreconc03-07 (re-based).
 
 ### What is retried
 
@@ -10129,7 +10144,7 @@ These statements were written for another answer than the one used here. The beh
 | B-Effect-coreconc01-40 | `retryIf(error)` as the error predicate | `retryOnError: (error) => …`; `retryIf` takes the successful value (G2 §5.1, R3 B-01) | G2; ⚑ D-52 | re-based (final pass, 29 Nov) |
 | B-Effect-coreconc01-43 | Body-visible attempt, 0 for the first run | Attempt is not visible to the body; policy and events count from 1 | ⚑ D-12 / Q-C31-02 | re-based (final pass, 29 Nov) |
 | B-Effect-coreconc01-37 | `until` and `while` options | `until` only | ⚑ D-52 / Q-P03-07 | re-based (final pass, 29 Nov) |
-| B-Schedule-coreconc03-07 | ±20 % jitter band | Full jitter `[0, d)`; band is a recipe | ⚑ D-52 / Q-B-coreconc03-11 | re-based (final pass, 29 Nov) |
+| B-Schedule-coreconc03-07 | ±20 % jitter band | Full jitter `[0, d)`; the band is the deprecated `range` of `jitter`, kept for Effect behaviour | DL-371 (Q285 A); Q-B-coreconc03-11 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-01 | `times: 0` is misuse | `times: 0` is valid (one run); negative, fractional, `NaN` or `Infinity` throw `RangeError` | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-02 | Step `times: 3` = three runs | `times: 2` = three runs | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |
 | B-ExecutionPlan-coreother02-03 | Steps with `times: 2` = two runs | `times: 1` per step for the same scenario | ⚑ D-52 / Q-B-coreother02-06 | re-based (final pass, 29 Nov) |
