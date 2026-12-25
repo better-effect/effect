@@ -51,6 +51,7 @@ const NEXT_LINE_DIRECTIVE = Object.freeze(
 const ENABLE_DIRECTIVE = Object.freeze(/^[\s*/]*(?:eslint|oxlint|rslint)-enable/u);
 const TYPESCRIPT_DIRECTIVE = Object.freeze(/^[\s*/]*@ts-/u);
 const SKIPPED_BY_TYPESCRIPT = Object.freeze(/^\s*(?:\/\/.*)?$/u);
+const SKIPPED_WHEN_INSERTED = Object.freeze(/^[ \t]*(?:\/\/.*)?$/u);
 export const LINE_BREAK = Object.freeze(/\r\n|[\n\r\u2028\u2029]/u);
 const WORD_OR_NUMBER = Object.freeze(
   /\d[\p{ID_Continue}$]*(?:\.\d[\p{ID_Continue}$]*)?|[\p{ID_Start}$_][\p{ID_Continue}$]*/u,
@@ -152,15 +153,19 @@ const startInOutput = ({ fixes }: Rewrite, fix: Fix): number =>
 const offsetInOutput = ({ fixes }: Rewrite, offset: number): number =>
   offset + shiftOf(fixes.filter(({ range }) => range[1] <= offset));
 
-const isSkippedInsertion = ({ range: [from, to], text }: Fix): boolean =>
-  from === to && text.split(LINE_BREAK).every((line) => SKIPPED_BY_TYPESCRIPT.test(line));
+const isSkippedInsertion = ({ remarks }: ReadFile, { range: [from, to], text }: Fix): boolean =>
+  from === to &&
+  !remarks.some(({ span: [start, end] }) => start < from && from < end) &&
+  text
+    .split(LINE_BREAK)
+    .every((line) => SKIPPED_WHEN_INSERTED.test(line) && !TYPESCRIPT_DIRECTIVE.test(line));
 
 function cutsDirective({ file, fixes, lines }: Rewrite, remark: Remark): boolean {
   const [start, end] = remark.span;
   const isInside = (offset: number): boolean => start < offset && offset < end;
   const governed = governsNextLine(remark) ? governedLine(file.text, lines, remark) : undefined;
   const isHarmless = (fix: Fix): boolean =>
-    TYPESCRIPT_DIRECTIVE.test(remark.value) && isSkippedInsertion(fix);
+    TYPESCRIPT_DIRECTIVE.test(remark.value) && isSkippedInsertion(file, fix);
   return fixes.some((fix) => {
     const [from, to] = fix.range;
     const isBetween = governed !== undefined && end <= from && from < governed[0];
