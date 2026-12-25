@@ -85,6 +85,7 @@ describe('herdr-core decoding: unit tests generated from this BDD description: G
       ours: true,
       slot: 's1',
       placement: undefined,
+      labels: { ad: 'agent-director', 'ad-slot': 's1' },
       agent: { name: 's1', address: 't1', kind: 'claude', status: 'idle', turn: 2 },
     });
     expect(

@@ -74,13 +74,13 @@ These rules say who may pick an option of a decision issue, what a picker may re
 - Diversity is short: post one <fact>tracker.markers:quorum</fact> marker with `short`.
 - Diversity is not short, and the newest quorum marker of the issue is `short`: post one quorum marker with `reachable`. When no quorum marker is there, or the newest one is `reachable`, post nothing.
 - The roster is unknown: post nothing. The pass neither counts nor resets the run of short passes.
-- The run of short passes is the count of `short` quorum markers after the newest of these: a `reachable` quorum marker, a counted pick, and an <fact>tracker.markers:answer</fact> marker. When the run reaches <fact>limits:quorum-passes</fact>, the quorum is unreachable.
+- The run of short passes is the `short` quorum markers after the newest of these: a `reachable` quorum marker, a counted pick, and an <fact>tracker.markers:answer</fact> marker. When the two newest markers of the run name the same roster, the same picks and the same missing count, nothing changed between two passes: the quorum is unreachable.
 - An unknown asker vendor makes the quorum unreachable at once. It needs no pass.
 - An unreachable quorum goes to a person as one question. The question uses the question format. It names the asker vendor, the represented vendors, the vendors of the roster and the missing count. It names no option and no reason of a pick. The issue gets the label <fact>tracker.labels:waiting-on-a-person</fact>. Post no disagreement marker.
 - One question for each wait. Before you ask, read the issue. When a <fact>tracker.markers:question</fact> marker with no answer after it is there, or the issue waits on a person, ask nothing.
 - The items that wait for the decision stay as they are. The author states still ignore an open decision issue.
-- Sample: on a team with slots of A and B, A asks. Pass 1, pass 2 and pass 3 each find one vendor missing. Each posts a `short` quorum marker. Pass 3 counts three and posts one question with the wait label. Pass 4 sees the wait label and skips the issue. One question exists.
-- Sample: pass 2 cannot load the list of slots. It posts nothing, and it posts no disagreement marker. Passes 1, 3 and 4 find one vendor missing. Pass 4 counts three `short` markers and asks.
+- Sample: on a team with slots of A and B, A asks. Pass 1 and pass 2 each find one vendor missing. Each posts a `short` quorum marker. The two markers are equal, so pass 2 posts one question with the wait label. Pass 3 sees the wait label and skips the issue. One question exists.
+- Sample: pass 2 cannot load the list of slots. It posts nothing, and it posts no disagreement marker. Passes 1 and 3 find one vendor missing. Pass 3 finds two equal `short` markers and asks.
 
 <setup>
 

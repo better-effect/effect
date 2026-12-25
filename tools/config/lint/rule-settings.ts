@@ -94,7 +94,12 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'no-top-level-await': bothGates(SOURCES_ONLY),
   'no-runtime-sniffing': bothGates(RUNTIME_SOURCES_ONLY),
   'no-magic-option-values': [ROOT_WARN, CHANGED_ON],
-  'kernel-boundary': [ROOT_WARN_ALL, CHANGED_ON, { gate: 'changed', level: 'off', files: KERNEL }],
+  'kernel-boundary': [
+    ROOT_WARN_ALL,
+    rootOff(KERNEL, 'the kernel is the one folder that may use raw primitives (DL-191)'),
+    CHANGED_ON,
+    { gate: 'changed', level: 'off', files: KERNEL },
+  ],
   'no-raw-throw': [
     on(TS),
     rootOff(THROW_FIXTURES, THROW_FIXTURES_REASON),
