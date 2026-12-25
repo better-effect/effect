@@ -9,6 +9,7 @@ import type {
   RetentionConfig,
   RunnerTuning,
   SessionTimes,
+  SelfUpdateStop,
   TrackerTimes,
 } from '@better-effect/zf-model';
 
@@ -30,9 +31,12 @@ export function fractionIn(source: unknown, key: string, fallback: number): numb
   return found !== undefined && found >= 0 && found <= 1 ? found : undefined;
 }
 
+const SELF_UPDATE_STOPS: readonly SelfUpdateStop[] = Object.freeze(['resume', 'drain']);
+
 interface Section {
   readonly whole: (key: string, fallback: number) => number;
   readonly flag: (key: string, fallback: boolean) => boolean;
+  readonly word: <W extends string>(key: string, words: readonly W[], fallback: W) => W;
   readonly part: (key: string) => Section;
 }
 
@@ -47,6 +51,12 @@ function sectionOf(source: unknown, path: string, problems: string[]): Section {
     flag: (key, fallback) => {
       if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
       const found = propertyOf(source, key, isBoolean);
+      if (found === undefined) problems.push(named(key));
+      return found ?? fallback;
+    },
+    word: (key, words, fallback) => {
+      if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+      const found = words.find((word) => word === source[key]);
       if (found === undefined) problems.push(named(key));
       return found ?? fallback;
     },
@@ -131,6 +141,8 @@ function baseOf(at: Section): BaseFollowConfig {
     follow: at.flag('follow', was.follow),
     maxLagHours: at.whole('maxLagHours', was.maxLagHours),
     installOnMove: at.flag('installOnMove', was.installOnMove),
+    selfUpdateStop: at.word('selfUpdateStop', SELF_UPDATE_STOPS, was.selfUpdateStop),
+    selfUpdateWaitMinutes: at.whole('selfUpdateWaitMinutes', was.selfUpdateWaitMinutes),
     ...(drain > 0 ? { selfUpdateDrainMinutes: drain } : {}),
   };
 }

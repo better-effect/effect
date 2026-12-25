@@ -62,6 +62,7 @@ export {
 export type { AheadState, PrepareAheadConfig } from './prepare-ahead-config.ts';
 export type {
   BaseFollowConfig,
+  SelfUpdateStop,
   BreakerConfig,
   DecideConfig,
   DirectorConfig,
@@ -192,6 +193,7 @@ export {
   HEAVY_LANES_FOLDER,
   HOME_FILES,
   HOME_VARIABLE,
+  BAD_COMMIT_VARIABLE,
   CHILD_VARIABLE,
   EXIT,
   RESTART_VARIABLE,
@@ -219,6 +221,7 @@ export {
   TELEMETRY_EVERY_MS,
   TELEMETRY_STALE_MS,
   USAGE_RETRY_MS,
+  DRY_START_PROBLEM,
   TICK_MS,
   WORK_STATE_NAMES,
 } from './constants.ts';
