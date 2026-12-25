@@ -12,12 +12,14 @@ import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
 import { durationToMs } from '../../kit/duration.ts';
+import { applyEdits } from '../../kit/edits.ts';
+import type { Edit } from '../../kit/edits.ts';
 import type { EffectMember } from '../../kit/effect-bindings.ts';
 import { isEmitted } from '../../kit/emitted-names.ts';
 import { depKey } from '../../kit/names.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import type { ContextMember } from '../../kit/text.ts';
-import { callSpecOf, effectFormOf } from '../migrate-combinators/suggest.ts';
+import { callSpecOf, effectFormOf, queryOf } from '../migrate-combinators/suggest.ts';
 import type { BodyEnv } from './body-env.ts';
 import { CONTEXT_NAMES, bodyLocals, capitalised } from './body-locals.ts';
 import { topYields } from './body-walk.ts';
@@ -37,7 +39,7 @@ export class Renderer {
   readonly state: SpecState = newState();
   readonly rejected: NodeRecord[] = [];
 
-  calleePending = false;
+  readonly waitingCallees = new Set<string>();
   private readonly env: BodyEnv;
 
   private readonly memoLocals = new Map<string, string>();
@@ -70,18 +72,16 @@ export class Renderer {
   }
 
   node(node: NodeRecord): string {
-    const [start, end] = rangeOf(node);
-    const source = this.env.sourceCode.text;
-    let out = '';
-    let position = start;
-    for (const yieldNode of topYields(node)) {
-      const statement = failureStatementRange(yieldNode, this.env);
-      const [from, to] = statement ?? rangeOf(yieldNode);
-      out += source.slice(position, from) + (statement === undefined ? '' : 'return ');
-      out += this.yielded(yieldNode);
-      position = to;
-    }
-    return out + source.slice(position, end);
+    const edits = topYields(node).map((yieldNode) => this.yieldEdit(yieldNode));
+    return applyEdits(this.env.sourceCode, rangeOf(node), edits);
+  }
+
+  private yieldEdit(yieldNode: NodeRecord): Edit {
+    const statement = failureStatementRange(yieldNode, this.env);
+    const written = this.yielded(yieldNode);
+    return statement === undefined
+      ? { range: rangeOf(yieldNode), text: written }
+      : { range: statement, text: `return ${written}` };
   }
 
   private use(operand: NodeRecord, error: string, deps: string | undefined): string {
@@ -267,7 +267,24 @@ export class Renderer {
     if (known === 'pending') return this.waitOn(call);
     if (known !== undefined) return this.useErrors(call, known);
     const spec = callSpecOf(call, this.combinatorOf, text, this.body, this.hoisted);
-    return spec === undefined ? undefined : this.use(call, spec.error, spec.deps);
+    if (spec === undefined) return undefined;
+    const out = this.use(call, spec.error, spec.deps);
+    const rethrown = spec.error === '' ? undefined : this.rethrownError(call);
+    if (rethrown !== undefined) {
+      this.state.refs.push({ error: rethrown, deps: undefined, operand: undefined });
+    }
+    return out;
+  }
+
+  private rethrownError(call: NodeRecord): string | undefined {
+    const used = effectMemberOf(call['callee'], this.env.bindings);
+    if (!isMember(used, 'Effect', 'catchTag') && !isMember(used, 'Effect', 'catchTags')) {
+      return undefined;
+    }
+    const [operand] = nodesOf(call['arguments']);
+    if (operand === undefined || !this.env.raisesOneErrorClass(operand)) return undefined;
+    const query = queryOf(operand, this.combinatorOf, (node) => this.text(node));
+    return query === undefined ? undefined : `ErrorOf<${query}>`;
   }
 
   private knownCallee(
@@ -301,7 +318,7 @@ export class Renderer {
   }
 
   private waitOn(call: NodeRecord): string {
-    this.calleePending = true;
+    this.waitingCallees.add(identifierName(call['callee']) ?? this.text(call));
     return this.text(call);
   }
 

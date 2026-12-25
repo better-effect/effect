@@ -45,6 +45,19 @@ describe('models-policy: unit tests generated from this BDD description: Given t
     });
   });
 
+  it('[AD-POL-20] a line for each top model reaches the vendor policy only with the quorum top-models (valid, invalid)', () => {
+    const text = `${POLICY_TEXT}\n- Top model for decisions: \`opus\`.\n- Top model for decisions: \`astra\`.\n`;
+    const read = policyOf(text);
+    if (read.kind !== 'ok') return unreachable(`expected a policy, got ${read.kind}`);
+    expect(read.value.topModels).toStrictEqual(['opus', 'astra']);
+    expect(vendorPolicyOf(read.value, false, 'top-models').topModels).toStrictEqual([
+      'opus',
+      'astra',
+    ]);
+    expect(vendorPolicyOf(read.value)).not.toHaveProperty('topModels');
+    expect(vendorPolicyOf(policy(), false, 'top-models')).not.toHaveProperty('topModels');
+  });
+
   it('[AD-POL-02] gpt-6-luna, claude-sonnet-5-5, grok-4.7 and opencode-go/deepseek-v4.1-flash are offered with their vendor (valid)', () => {
     const known = policy();
     expect(mayChoose(KEEP, 'gpt-6-luna', known)).toStrictEqual({ ok: true, vendor: 'OpenAI' });

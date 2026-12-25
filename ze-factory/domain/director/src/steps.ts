@@ -1,3 +1,5 @@
+import type { CodeCheck } from './self-update-check.ts';
+import type { RulesRead } from './reload-types.ts';
 import type { Op } from '@better-effect/kernel';
 import type { BaseStand, HealOutcome, StopSignal as AbortFlag } from '@better-effect/zf-worktrees';
 import type {
@@ -6,6 +8,8 @@ import type {
   Claimed,
   ClaimTick,
   RecoverAction,
+  HoldInput,
+  TickInput,
 } from '@better-effect/zf-claims';
 import type {
   FollowUp,
@@ -46,6 +50,8 @@ import type {
 } from '@better-effect/zf-jobs';
 import type { HousekeepingReport } from './housekeeping.ts';
 import type { AheadReport } from './ahead-state.ts';
+import type { PoolReport } from './pool-state.ts';
+import type { ReadyReport } from './ready-state.ts';
 import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 
@@ -160,17 +166,14 @@ export interface Steps {
     input: SendInput & FollowSend & { readonly followUp: FollowUp },
   ) => Op<SendOutcome, StateError>;
   answerDialog: (input: { readonly slot: string }) => Op<DialogOutcome, StateError>;
-  holdAll: () => Op<ReadonlySet<string>>;
+  holdAll: (input?: HoldInput) => Op<ReadonlySet<string>>;
+  refreshBoard?: () => Op<void>;
   recoverAll: (input: {
     readonly now: number;
     readonly held?: ReadonlySet<string>;
+    readonly only?: ReadonlySet<string>;
   }) => Op<readonly RecoverAction[], StateError>;
-  claimForFreeSlots: (input: {
-    readonly now: number;
-    readonly exclude: readonly string[];
-    readonly keepGoing?: () => boolean;
-    readonly onClaimed?: (claimed: Claimed) => void;
-  }) => Op<ClaimTick, StateError>;
+  claimForFreeSlots: (input: TickInput) => Op<ClaimTick, StateError>;
   startBeat: (input: {
     readonly claimed: Claimed;
     readonly onEnd: (end: BeatEnd) => void;
@@ -207,10 +210,19 @@ export interface Steps {
   finishRun: (input: FinishRequest) => Op<FinishResult, StateError>;
   tickJobs: (input: { readonly retiring: readonly string[] }) => Op<void, StateError>;
   selfUpdateDue: (input: { readonly now: number }) => Op<StopSignal | undefined>;
+  checkNewCode: () => Op<CodeCheck>;
+  readRules?: (input: {
+    readonly sha: string;
+    readonly paths: readonly string[];
+    readonly inPlace?: boolean;
+  }) => Op<RulesRead, GitError>;
+  moveClone?: (input: { readonly sha: string }) => Op<'moved' | 'dirty', GitError>;
   probeHold: (input: { readonly record: HoldRecord; readonly now: number }) => Op<ProbeResult>;
   postHoldEscalation: (input: { readonly record: HoldRecord; readonly now: number }) => Op<boolean>;
   housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;
   prepareAhead?: (input: { readonly now: number }) => Op<AheadReport, StateError>;
+  roomPool?: (input: { readonly now: number }) => Op<PoolReport, StateError>;
+  readyBuffer?: (input: { readonly now: number }) => Op<ReadyReport, StateError>;
   recoverTails?: () => Op<number, StateError>;
   sessionChecks?: () => void;
   clearIfUsed: (input: {

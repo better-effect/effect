@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
+import { keepingComments } from '../../src/kit/keep-comments.ts';
 import { lookup } from '../../src/mapping.ts';
 import { MESSAGE_KEYS } from '../../src/mapping/site-keys.ts';
 import { migrateCombinatorsRule } from '../../src/rules/migrate-combinators.ts';
@@ -298,7 +299,7 @@ const layouts: InvalidCase[] = [
 
 runRuleCases(
   'migrate-combinators shield',
-  migrateCombinatorsRule,
+  keepingComments(migrateCombinatorsRule),
   { valid, invalid: [...converted, ...refused, ...layouts] },
   { hosts: ['eslint', 'oxlint'] },
 );

@@ -1,9 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/kernel';
+import { ok, run } from '@better-effect/kernel';
 import { RUN_FILES, StateError } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
 import {
   fakeFiles,
+  sampleConfig,
   sampleOrder,
   sampleRun,
   sampleSlot,
@@ -11,7 +12,7 @@ import {
 } from '@better-effect/zf-testkit';
 import type { FakeFiles } from '@better-effect/zf-testkit';
 import { dryStartLine } from '../src/cli-modes.ts';
-import { CONFIG_FILE, started } from './support/start-rig.ts';
+import { CONFIG_FILE, filesOf as processFiles, started } from './support/start-rig.ts';
 import type { Started } from './support/start-rig.ts';
 
 const PID = 777;
@@ -96,5 +97,55 @@ describe('dry start before a resume stop: unit tests generated from this BDD des
       },
     };
     expect(await refused(broken)).toStrictEqual(['  state.json: a newer version']);
+  });
+
+  it('[ADSU-41] --dry-start with no live runner names a work order that does not decode and a missing process file, exits 1 and writes no stop file; a run flag beside it is refused (valid, invalid, exceptional)', async () => {
+    const state = sampleState({ slots: [slotOf('2026-12-18T09:00:00Z')] });
+    const files = filesOf(state, { [ORDER_FILE]: '{"version":99}' });
+    const end = await started(['--dry-start', '--config', CONFIG_FILE], [], { files });
+    expect(end.result).toStrictEqual({ kind: 'ok', value: { kind: 'done', code: 1 } });
+    expect(end.prompter.said).toContain(
+      'dry-start: the run of #7: the new code cannot read its work order',
+    );
+    expect(await run(files.stop.read())).toStrictEqual({ kind: 'ok', value: undefined });
+    const none = await started(['--dry-start'], [], { files });
+    expect(none.prompter.said.some((line) => line.includes('--config is missing'))).toBe(true);
+    const mixed = await started(['--dry-start', '--once'], [], { files });
+    expect(mixed.result.kind).toBe('failure');
+  });
+
+  it('[ADSU-42] --dry-start says what the App login can do, a refused App is a problem, an App that was not checked is none, and no App is not asked (valid, invalid, exceptional)', async () => {
+    const app = { appId: 11, installationId: 22, privateKeyFile: '/keys/app.pem' };
+    const github = { app, actsFor: { 'runner-app[bot]': 'octo' } };
+    const ask = async (
+      kind: 'ok' | 'refused' | 'unchecked',
+      config: object,
+    ): Promise<{ readonly end: Started; readonly asked: readonly string[] }> => {
+      const files = processFiles({
+        [CONFIG_FILE]: JSON.stringify({ ...sampleConfig(), ...config }),
+      });
+      const checked: string[] = [];
+      const end = await started(['--dry-start', '--config', CONFIG_FILE], [], {
+        files,
+        checkApp: (repository) => {
+          checked.push(repository);
+          return async () => Promise.resolve(ok({ kind, lines: [`GitHub App: ${kind}`] }));
+        },
+      });
+      return { end, asked: checked };
+    };
+    const fine = await ask('ok', { github });
+    expect(fine.end.prompter.said).toContain('GitHub App: ok');
+    const problemsOf = (end: Started): readonly string[] =>
+      end.prompter.said.filter((line) => line.includes('dry-start: GitHub App'));
+    expect(problemsOf(fine.end)).toStrictEqual([]);
+    expect(fine.asked).toHaveLength(1);
+    const refusedApp = await ask('refused', { github });
+    expect(refusedApp.end.result).toStrictEqual({ kind: 'ok', value: { kind: 'done', code: 1 } });
+    expect(refusedApp.end.prompter.said).toContain('dry-start: GitHub App: refused');
+    const away = await ask('unchecked', { github });
+    expect(away.end.prompter.said).toContain('GitHub App: unchecked');
+    expect(problemsOf(away.end)).toStrictEqual([]);
+    expect((await ask('ok', {})).asked).toStrictEqual([]);
   });
 });

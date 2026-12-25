@@ -8,6 +8,7 @@ import {
   exclusion,
   repairRank,
   claimRef,
+  DECIDE_STATE,
   DECISION_LABEL,
   DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
@@ -15,8 +16,10 @@ import {
   OWN_HINT,
   STALE_HINT,
   takesStage,
+  topRefusal,
   wholePicks,
 } from './model.ts';
+import { decideFirst } from './choose-decide.ts';
 import { vendorOf } from './vendors.ts';
 import type { Board, Candidate, Details, HeldLimits, Pick, PickTrace, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
@@ -29,7 +32,7 @@ import {
 } from './approved-open.ts';
 import { everyApproved, openCategories, REVIEW_CATEGORIES, stageOf } from './categories.ts';
 import { conflictedAmong, warmDetails } from './choose-warm.ts';
-import { markersOf, newest } from './pick-markers.ts';
+import { markersOf, newest, pickMarkersOf } from './pick-markers.ts';
 import type { Marker } from './pick-markers.ts';
 
 const VERDICT_STATES: readonly string[] = Object.freeze([
@@ -201,12 +204,9 @@ function pullReady(candidate: Candidate, details: Details): Op<boolean> {
   return op('pull-ready')(async (ctx) => {
     if (candidate.state !== 'code-review' && candidate.state !== 'merge') return true;
     const pull = candidate.pull;
-    return (
-      pull !== undefined &&
-      !pull.draft &&
-      pull.signals?.running !== true &&
-      (await ctx.use(details.checksDone(pull.headSha)))
-    );
+    if (pull === undefined || pull.draft || pull.signals?.running === true) return false;
+    if (await ctx.use(details.checksDone(pull.headSha))) return true;
+    return details.conflicted === undefined ? false : ctx.use(details.conflicted(pull));
   });
 }
 
@@ -247,6 +247,10 @@ function markerReason(
 ): string | undefined {
   const reason = worker ? reviewReason(candidate, markers, worker) : undefined;
   if (reason !== undefined) return reason;
+  if (worker && candidate.state === DECIDE_STATE) {
+    const refusal = topRefusal(candidate.issue, worker, pickMarkersOf(markers));
+    return refusal === undefined ? undefined : `Decision: ${refusal}`;
+  }
   if (worker && testsRefused(candidate, markers, worker)) return 'Worker wrote the failing tests';
   if (reviewDone(candidate, markers, worker))
     return 'Verdict already recorded after the latest handoff';
@@ -439,9 +443,10 @@ function inputOf(input: ChooseInput, trace?: PickTrace, pool?: PickPool): Choose
 function chooseBy(input: ChooseInput): Op<readonly Pick[]> {
   const { board, worker, details, limit, trace, wip } = input;
   return op('choose')(async (ctx) => {
-    const listed = await ctx.use(
+    const ranked = await ctx.use(
       conflictFirst(candidates(board, worker, trace, wip), details, trace),
     );
+    const listed = await ctx.use(decideFirst(ranked, worker, details));
     trace?.ranked?.(listed);
     const claimed = listed.filter((candidate) =>
       stagesOf(candidate.state).some((stage) =>

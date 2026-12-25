@@ -65,6 +65,7 @@ export function extrasOf(
       review,
       threads,
       findings: await ctx.use(findingsFor(d, i, effect)),
+      checkAsker: d.checkAsker === true,
     };
   });
 }

@@ -2,7 +2,13 @@ import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import type { ItemSnapshot, ResultEffect, GitError, TrackerError } from '@better-effect/zf-model';
+import type {
+  ItemSnapshot,
+  PullSnapshot,
+  ResultEffect,
+  GitError,
+  TrackerError,
+} from '@better-effect/zf-model';
 import type { CheckFacts, ItemMarker } from './effect-checks.ts';
 import {
   itemMarkersOf,
@@ -14,9 +20,11 @@ import {
 } from '@better-effect/zf-process-rules';
 import type { EffectDeps, EffectInput } from './effect-types.ts';
 import { stageOf } from './effect-own.ts';
+import { readLedger } from './ledger-safe.ts';
 import type { MarkerKey } from '@better-effect/zf-process-rules';
 import type { SwapFacts } from './transitions.ts';
 import { prefetchItems, sharedOf } from '@better-effect/zf-ports';
+import type { LedgerEntry } from '@better-effect/zf-state';
 
 interface PullSide {
   readonly pull: ItemSnapshot['pull'];
@@ -40,6 +48,37 @@ function knownPullOf(d: EffectDeps, i: EffectInput): number | undefined {
   return (slot?.run ?? i.run).pull ?? i.run.pull ?? undefined;
 }
 
+const NO_HEADS: readonly string[] = Object.freeze(['', 'none']);
+
+function pushedHeadOf(d: EffectDeps, i: EffectInput): string | undefined {
+  const slot = d.state.get().slots.find((item) => item.slot === i.slot);
+  const head = (slot?.run ?? i.run).head;
+  return NO_HEADS.includes(head) ? undefined : head;
+}
+
+function pushedByRun(ledger: readonly LedgerEntry[], head: string): boolean {
+  const names = (phase: LedgerEntry['phase']): readonly number[] =>
+    ledger.flatMap((entry) =>
+      entry.kind === 'push' && entry.phase === phase && entry.receipt.head === head
+        ? [entry.index]
+        : [],
+    );
+  const sent = names('intent');
+  return names('done').some((index) => sent.includes(index));
+}
+
+function withOwnPush(d: EffectDeps, i: EffectInput, pull: PullSnapshot): Op<PullSnapshot> {
+  return op('effect-own-push')(async (ctx) => {
+    const head = pushedHeadOf(d, i);
+    const start = i.order.pull?.headSha;
+    if (head === undefined || head === start || pull.headSha !== start) return pull;
+    const ledger = await ctx.use(attempt(readLedger(d.files, i.run.runDir)));
+    return ledger.kind === 'ok' && pushedByRun(ledger.value, head)
+      ? { ...pull, headSha: head }
+      : pull;
+  });
+}
+
 function pullSide(d: EffectDeps, i: EffectInput): Op<PullSide, TrackerError> {
   const n = i.order.issue.number;
   return op<{ errors: TrackerError }>('effect-pull-side')(async (ctx) => {
@@ -49,7 +88,7 @@ function pullSide(d: EffectDeps, i: EffectInput): Op<PullSide, TrackerError> {
     const [pull, pullComments] = await ctx.use(
       all([tracker.pull(number), tracker.comments(number)]),
     );
-    return { pull, pullComments };
+    return { pull: await ctx.use(withOwnPush(d, i, pull)), pullComments };
   });
 }
 
@@ -95,14 +134,6 @@ function grantOf(snapshot: ItemSnapshot, i: EffectInput): string | undefined {
         head: snapshot.pull?.headSha,
       })
     : undefined;
-}
-
-const NO_HEADS: readonly string[] = Object.freeze(['', 'none']);
-
-function pushedHeadOf(d: EffectDeps, i: EffectInput): string | undefined {
-  const slot = d.state.get().slots.find((item) => item.slot === i.slot);
-  const head = (slot?.run ?? i.run).head;
-  return NO_HEADS.includes(head) ? undefined : head;
 }
 
 function unpushedOf(

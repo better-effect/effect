@@ -22,6 +22,7 @@ import {
   RESET_SLICE_MS,
   RESET_WAIT_MAX_MS,
   snapshotOf,
+  unreadCauseOf,
 } from '../src/order-snapshot.ts';
 import type { SnapshotContext } from '../src/order-snapshot.ts';
 
@@ -86,7 +87,7 @@ function failTimes(tracker: FakeTracker, cls: FailureClass, times: number): void
   for (let at = 0; at < times; at += 1) tracker.failNext('issue', cls);
 }
 
-describe('the snapshot of a work order: unit tests generated from this BDD description: Given a claimed item whose snapshot read may fail, When the order reads the snapshot, Then the issue, its comments and its blockers are first fetched in one GraphQL query, a transient failure (outage or rate limit) waits and reads again within the retry budget of its class with one event per retry, so the run does not end as failed for a lost call, and a failure that is not transient or that uses up the budget still ends the order as snapshot-unreadable', () => {
+describe('the snapshot of a work order: unit tests generated from this BDD description: Given a claimed item whose snapshot read may fail, When the order reads the snapshot, Then the issue, its comments and its blockers are first fetched in one GraphQL query, a transient failure (outage or rate limit) waits and reads again within the retry budget of its class with one event per retry, so the run does not end as failed for a lost call, and a failure that is not transient or that uses up the budget still ends the order as snapshot-unreadable, or as rate-limited when the tracker refused for its limit', () => {
   it('[OSR-01] one outage of the issue read waits and reads again, and the order goes on (valid)', async () => {
     const tracker = trackerOf();
     const waits: number[] = [];
@@ -96,7 +97,10 @@ describe('the snapshot of a work order: unit tests generated from this BDD descr
     expect(await read(context)).toBe('read');
     expect(waits).toStrictEqual([1]);
     expect(log.events.map((event) => event.event)).toStrictEqual(['order-snapshot-retry']);
-    expect(prefetched[0]).toStrictEqual({ numbers: [12], options: { blockers: [12] } });
+    expect(prefetched[0]).toStrictEqual({
+      numbers: [12],
+      options: { blockers: [12], watched: true },
+    });
   });
 
   it('[OSR-02] an outage that outlasts the budget of its class ends as unreadable after the budget (invalid)', async () => {
@@ -128,6 +132,12 @@ describe('the snapshot of a work order: unit tests generated from this BDD descr
     expect(waits).toStrictEqual([]);
   });
 
+  it('[OSR-05] only a rate limit names itself as the cause of an unread snapshot (valid, invalid)', () => {
+    expect(unreadCauseOf('rate-limited')).toBe('rate-limited');
+    expect(unreadCauseOf('outage')).toBe('snapshot-unreadable');
+    expect(unreadCauseOf('unrecognized')).toBe('snapshot-unreadable');
+  });
+
   it('[OSR-04] the linked issues are fetched in one query, and a missing linked issue gives an error row, not a failed order (valid)', async () => {
     const tracker = trackerOf();
     const prefetched: Prefetched[] = [];
@@ -136,7 +146,9 @@ describe('the snapshot of a work order: unit tests generated from this BDD descr
       issue: sampleIssue({ number: 12, body: 'See #30 and #31.' }),
     });
     const text = valueOf(await run(linkedIssuesText(context.tracker, [], snapshot)));
-    expect(prefetched).toStrictEqual([{ numbers: [30, 31], options: { blockers: [] } }]);
+    expect(prefetched).toStrictEqual([
+      { numbers: [30, 31], options: { blockers: [], watched: true } },
+    ]);
     expect(text).toContain('"number": 30');
     expect(text).toContain('"number": 31');
     expect(text).toContain('"error"');

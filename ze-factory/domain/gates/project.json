@@ -8,13 +8,23 @@
   "targets": {
     "test": {
       "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "env": "FORCE_COLOR"
+        },
+        {
+          "env": "NO_COLOR"
+        },
+        "{workspaceRoot}/.github/workflows/runner-gates.yml"
+      ],
       "options": {
         "command": "rstest run",
         "cwd": "{projectRoot}"
       }
     },
     "lint": {
-      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
       "options": {
         "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],

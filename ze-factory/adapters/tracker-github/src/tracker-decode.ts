@@ -1,6 +1,6 @@
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { isTrustedAuthor } from '@better-effect/tools-pick';
+import { actingLogin, isTrustedAuthor } from '@better-effect/tools-pick';
 import type { AuthorTrust, Blocker } from '@better-effect/tools-pick';
 import type {
   BodyEdit,
@@ -109,10 +109,14 @@ function byText(text: string, write: boolean): FailureClass {
   return write ? 'ambiguous-write' : 'unrecognized';
 }
 
-export function classOf(failure: ExecOutput | ExecError, write: boolean): FailureClass {
+export function classOf(
+  failure: ExecOutput | ExecError,
+  write: boolean,
+  headed?: number,
+): FailureClass {
   if (failure instanceof ExecError && failure.reason === 'timeout') return lostAnswer(write);
   const text = textOf(failure);
-  const status = statusOf(text);
+  const status = headed ?? statusOf(text);
   if (status === undefined) return byText(text, write);
   const known = byStatus(status, text, write);
   return known === 'unrecognized' ? byText(text, write) : known;
@@ -309,23 +313,23 @@ export function toThreadID(row: unknown): string | undefined {
   return isRecord(row) ? textField(row, 'id') : undefined;
 }
 
-function toThreadComment(row: unknown): ThreadComment | undefined {
+function toThreadComment(row: unknown, trust: AuthorTrust): ThreadComment | undefined {
   return isRecord(row)
     ? {
-        author: textOrEmpty(row, 'author'),
+        author: actingLogin(textOrEmpty(row, 'author'), trust),
         body: textOrEmpty(row, 'body'),
         createdAt: textOrEmpty(row, 'createdAt'),
       }
     : undefined;
 }
 
-export function toThread(row: unknown): ReviewThread | undefined {
+export function toThread(row: unknown, trust: AuthorTrust): ReviewThread | undefined {
   if (!isRecord(row)) return undefined;
   const id = textField(row, 'id');
   const recent = row['recent'];
-  const first = toThreadComment(row['first']);
+  const first = toThreadComment(row['first'], trust);
   if (id === undefined || first === undefined || !isArray(recent)) return undefined;
-  const comments = decodeAll(recent, toThreadComment);
+  const comments = decodeAll(recent, (each) => toThreadComment(each, trust));
   if (comments === undefined) return undefined;
   return {
     id,

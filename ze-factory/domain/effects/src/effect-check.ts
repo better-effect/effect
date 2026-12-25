@@ -11,6 +11,7 @@ import {
   expectedVerdictRound,
   isReviewStage,
 } from './effect-checks.ts';
+import type { AskerCheck } from './effect-checks.ts';
 import { classProblem } from './effect-finding-class.ts';
 import { checkLabel } from './effect-labels.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
@@ -49,6 +50,7 @@ export interface CheckExtras {
   readonly review: ReviewRead | undefined;
   readonly threads?: ThreadRead | undefined;
   readonly findings?: readonly string[];
+  readonly checkAsker?: boolean;
 }
 export interface PlannedVerdict {
   readonly approved: boolean;
@@ -268,6 +270,12 @@ export const UPDATE_SETTLED: readonly string[] = Object.freeze([
   'HAS_HOOKS',
 ]);
 
+function askerCheckOf(env: CheckEnv): AskerCheck | undefined {
+  return env.extras.checkAsker === true
+    ? { vendor: env.g.facts.vendor, body: env.body }
+    : undefined;
+}
+
 const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   comment: (e, env) => (e.kind === 'comment' ? checkCommentAndFindings(e, env) : undefined),
   'swap-state-label': (e, env) =>
@@ -323,7 +331,9 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   'enqueue-pr': (_e, env) =>
     lastIs(env, 'queue-pr') ? undefined : refuse('enqueue-pr follows queue-pr'),
   'file-issue': (e, env) =>
-    e.kind === 'file-issue' ? refuse(checkNewIssue(e, env.extras.openTitles)) : undefined,
+    e.kind === 'file-issue'
+      ? refuse(checkNewIssue(e, env.extras.openTitles, askerCheckOf(env)))
+      : undefined,
   'close-issue': (e, env) => (e.kind === 'close-issue' ? checkCloseIssue(e, env) : undefined),
 });
 

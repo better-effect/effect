@@ -43,6 +43,10 @@ async function handled(
   return ok(await handler(failed.error));
 }
 
+/**
+ * Handles the failures of an op by error name and returns the value of the matching handler.
+ * @see https://better-effect.dev/api/core/recover
+ */
 export function recover<A, E, R, H extends Handlers<E>>(
   op: Op<A, E, R>,
   handlers: H & ValueHandlers<H>,

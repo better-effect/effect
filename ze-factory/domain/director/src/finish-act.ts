@@ -16,17 +16,26 @@ import {
   readLedger,
   runEffects,
   releasePlan,
+  settleLinks,
 } from '@better-effect/zf-effects';
-import type { EffectDeps, EffectEnd, PushPlan, ReleaseOutcome } from '@better-effect/zf-effects';
+import type {
+  EffectDeps,
+  EffectEnd,
+  Gate,
+  PushPlan,
+  ReleaseOutcome,
+} from '@better-effect/zf-effects';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
 import { disputePatch } from './finish-dispute-patch.ts';
 import { gates } from './finish-gate-stage.ts';
+import { settledFault } from './finish-infra.ts';
 import { releaseClaim } from './finish-release.ts';
 import { capEnding, capReached, resultRules } from './finish-rules.ts';
 import { GO } from './finish-stage.ts';
-import { ownerWait, ownerWaitOfCause } from './finish-owner-wait.ts';
+import { mainInRun } from './main-in-run.ts';
+import { limitWait, ownerWait, ownerWaitOfCause } from './finish-owner-wait.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { scratchBasesOf } from './finish-scratch-bases.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
@@ -59,10 +68,13 @@ const ownership: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-ownership')(async (ctx) => {
     const beat = a.d.beatOf(held.slot.slot);
     const deps = { ...a.d, proof: () => beat?.proof?.(), standing: () => beat?.standing?.() };
-    if (ownerProven(deps, held.run)) return GO;
-    const gate = await ctx.use(ownershipGate(a.d, held.run));
+    const proven = ownerProven(deps, held.run);
+    const gate: Gate = proven ? { kind: 'verified' } : await ctx.use(ownershipGate(a.d, held.run));
     if (gate.kind === 'lost') return ctx.use(lostEnding(a.d, held, gate.holderState));
-    if (gate.kind === 'verified') return GO;
+    if (gate.kind === 'verified') {
+      await ctx.use(settleLinks(a.d, { slot: held.slot.slot, run: held.run }));
+      return GO;
+    }
     return (
       ownerWait(a, gate) ?? {
         kind: 'ending',
@@ -274,6 +286,11 @@ function endOf(
   });
 }
 
+function waitOfEnd(a: ActInput, end: EffectEnd): Step | undefined {
+  if (end.kind === 'kept') return limitWait(a, end);
+  return end.kind === 'failed-no-write' ? ownerWaitOfCause(a, end.cause) : undefined;
+}
+
 const effects: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-effects')(async (ctx) => {
     const plan = releasePlan(a.result.effects, a.d.table, a.result);
@@ -288,7 +305,7 @@ const effects: Stage = (a, held) =>
       }),
     );
     if (end.kind === 'done') return GO;
-    const waiting = end.kind === 'failed-no-write' ? ownerWaitOfCause(a, end.cause) : undefined;
+    const waiting = waitOfEnd(a, end);
     return waiting ?? ctx.use(endOf(a, held, end));
   });
 
@@ -298,6 +315,7 @@ const STAGES: readonly (readonly [string, Stage])[] = Object.freeze([
   Object.freeze(['session-push', sessionPush] as const),
   Object.freeze(['pr-cap', prCap] as const),
   Object.freeze(['proposal', proposal] as const),
+  Object.freeze(['main-in-run', mainInRun] as const),
   Object.freeze(['clean-before', cleanBefore] as const),
   Object.freeze(['dispute-patch', disputePatch] as const),
   Object.freeze(['gates', gates] as const),
@@ -360,7 +378,9 @@ export function act(input: ActInput): Op<Step, StateError> {
         { ...a, notes: [...notes], ...(push === undefined ? {} : { push }) },
         held,
       );
-      const step = await ctx.use(timedBy(a.d.meterOf?.(a.r.slot), `finish:${name}`, work));
+      const raw = await ctx.use(timedBy(a.d.meterOf?.(a.r.slot), `finish:${name}`, work));
+      const seen = a.d.hostWatch?.take();
+      const step = await ctx.use(settledFault(a, { stage: name, step: raw, seen }));
       if (step.kind === 'ending')
         return { kind: 'ending', ending: withResultTrace(a, step.ending) };
       if (step.kind !== 'go') return step;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import type { Log, LogEvent, TrackerBudget } from '@better-effect/zf-ports';
-import { GH_CALLS_EVERY_MS, newGhNote, noteGh } from '../src/gh-note.ts';
+import { GH_CALLS_EVERY_MS, claimsWait, newGhNote, noteGh } from '../src/gh-note.ts';
 import type { GhNoteInput } from '../src/gh-note.ts';
 
 const RESET = 1_800_000_000_000;
@@ -31,7 +31,7 @@ function inputOf(events: LogEvent[], parts: Partial<GhNoteInput>): GhNoteInput {
   };
 }
 
-describe('gh notes of a tick: unit tests generated from this BDD description: Given the gh counter, its tally and the budget of the tracker, When a tick ends, Then one gh-calls event carries the calls, the total, the count per kind, the 304 answers and the known budget, and the budget events say low once per window and ok once on recovery', () => {
+describe('gh notes of a tick: unit tests generated from this BDD description: Given the gh counter, its tally and the budget of the tracker, When a tick ends, Then one gh-calls event carries the calls, the total, the count per kind, the 304 answers and the known budget, the budget events say low once per window and ok once on recovery, and one gh-write-lane event tells how long the writes waited', () => {
   it('[GHT-01] a tick with calls logs one gh-calls event with the kinds, the 304 count and the remaining budget (valid)', () => {
     const events: LogEvent[] = [];
     const memory = newGhNote();
@@ -85,6 +85,21 @@ describe('gh notes of a tick: unit tests generated from this BDD description: Gi
     ]);
   });
 
+  it('[GHT-05] a tick in which a write waited or was refused logs one gh-write-lane event, and a tick with neither logs none (valid, invalid)', () => {
+    const events: LogEvent[] = [];
+    const lane = {
+      writes: 3,
+      waited: 2,
+      waitedMs: 3000,
+      longestMs: 2000,
+      refused: 0,
+      createsInHour: 9,
+    };
+    noteGh(inputOf(events, { tick: 4, lane }), newGhNote());
+    noteGh(inputOf(events, { lane: { ...lane, waited: 0 } }), newGhNote());
+    expect(events).toStrictEqual([{ event: 'gh-write-lane', detail: { tick: 4, ...lane } }]);
+  });
+
   it('[GHT-04] a counter with no tally and no budget still logs the calls and the total only (exceptional)', () => {
     const events: LogEvent[] = [];
     noteGh(inputOf(events, { total: 2 }), newGhNote());
@@ -115,7 +130,7 @@ describe('gh notes with the graphql budget: unit tests generated from this BDD d
   });
 });
 
-describe('the gh-calls event once a minute: unit tests generated from this BDD description: Given ticks that come faster than once a minute, When each tick notes the gh calls, Then the first one logs at once, the calls of the next minute are kept and logged in one event with nothing lost, the last note of the loop logs what is left, and the event carries the 304 answers per kind and the reset of the graphql budget', () => {
+describe('the gh-calls event once a minute: unit tests generated from this BDD description: Given ticks that come faster than once a minute, When each tick notes the gh calls, Then the first one logs at once, the calls of the next minute are kept and logged in one event with nothing lost, the last note of the loop logs what is left, and the event carries the 304 answers per kind, the calls that the user sent for the App and the reset of the graphql budget', () => {
   it('[GHM-01] the calls between two events are summed and logged after one minute (valid)', () => {
     const events: LogEvent[] = [];
     const memory = newGhNote();
@@ -152,19 +167,59 @@ describe('the gh-calls event once a minute: unit tests generated from this BDD d
     expect(events.map((entry) => entry.event)).toStrictEqual(['gh-calls', 'gh-budget-low']);
   });
 
-  it('[GHM-04] the event carries the 304 answers per kind and the reset of the graphql budget (valid)', () => {
+  it('[GHM-04] the event carries the 304 answers per kind, the calls that the user sent for the App and the reset of the graphql budget (valid)', () => {
     const events: LogEvent[] = [];
     const tally = () => ({
       kinds: { 'issues.get': 3 },
       notModified: 2,
       notModifiedKinds: { 'issues.get': 2 },
+      userKinds: { 'pr.merge': 1 },
     });
     const budget = { ...budgetOf(false), graphqlRemaining: 9, graphqlResetAt: RESET + 5 };
     noteGh(inputOf(events, { total: 3, tally, budget }), newGhNote());
     expect(events[0]?.detail).toMatchObject({
       notModifiedKinds: { 'issues.get': 2 },
+      userKinds: { 'pr.merge': 1 },
       graphqlRemaining: 9,
       graphqlResetAt: RESET + 5,
     });
+  });
+});
+
+describe('the steps of a low budget: unit tests generated from this BDD description: Given a budget that falls step by step, When a tick ends, Then one gh-budget-low event names the step and what waits, in a fixed order, a deeper step says so once more, and two windows of one login whose resets are close give one event', () => {
+  it('[GHST-01] each deeper step gives one event with what waits (valid)', () => {
+    const events: LogEvent[] = [];
+    const memory = newGhNote();
+    const levels = ['slow', 'slow', 'no-claims', 'slow', 'first-only', 'ok'] as const;
+    for (const level of levels) {
+      noteGh(inputOf(events, { budget: { ...budgetOf(level !== 'ok'), level } }), memory);
+    }
+    expect(events.map((each) => [each.event, each.detail?.['waiting']])).toStrictEqual([
+      ['gh-budget-low', ['low-value reads']],
+      ['gh-budget-low', ['low-value reads', 'new claims']],
+      ['gh-budget-low', ['low-value reads', 'new claims', 'every read that guards no write']],
+      ['gh-budget-ok', undefined],
+    ]);
+  });
+
+  it('[GHST-02] a second window with a reset 102 s later gives no second event (invalid)', () => {
+    const events: LogEvent[] = [];
+    const memory = newGhNote();
+    for (const resetAt of [RESET, RESET + 102_000, RESET]) {
+      noteGh(inputOf(events, { budget: budgetOf(true, 400, resetAt) }), memory);
+    }
+    expect(events).toHaveLength(1);
+  });
+
+  it('[GHST-03] only no-claims and first-only hold the claims, and no budget holds nothing (exceptional)', () => {
+    const at = (level: 'ok' | 'slow' | 'no-claims' | 'first-only') =>
+      claimsWait({ ...budgetOf(true), level });
+    expect([at('ok'), at('slow'), at('no-claims'), at('first-only')]).toStrictEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+    expect([claimsWait(undefined), claimsWait(budgetOf(true))]).toStrictEqual([false, false]);
   });
 });

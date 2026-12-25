@@ -13,6 +13,8 @@ import {
   DECIDE_MODEL_PATTERN,
   DEFAULT_DECIDE,
   DEFAULT_QUESTIONS_TO_QUORUM,
+  DECIDE_QUORUM_NAMES,
+  DEFAULT_UNSTAFFED_MINUTES,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAVY_QUEUE,
@@ -36,15 +38,37 @@ import type {
 import { namesIn } from './cli-config-names.ts';
 import { localGatesOf } from './cli-config-gates.ts';
 import { followWindowIn } from './cli-config-follow.ts';
+import { machineLoadIn } from './cli-config-machine-load.ts';
+import { prepareWidthIn } from './cli-config-prepare-width.ts';
+import { shortByCoresIn } from './cli-config-short-cores.ts';
+import { cloneCareIn } from './cli-config-clone-care.ts';
 import { intakeConfigOf } from './cli-config-intake.ts';
+import { jobsConfigIn } from './cli-config-jobs.ts';
+import { gateJudgeIn } from './cli-config-gate-judge.ts';
+import { gateLanesIn } from './cli-config-gate-lanes.ts';
+import { lintPartsIn } from './cli-config-lint-parts.ts';
 import { warmStartIn } from './cli-config-warm.ts';
+import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
+import { stageViewsIn } from './cli-config-stage-views.ts';
 import { claimWalkIn } from './cli-config-claim-walk.ts';
+import { claimsIn } from './cli-config-claims.ts';
+import { finishPoolIn } from './cli-config-finish.ts';
+import { gateExecutorIn } from './cli-config-gate-executor.ts';
+import { faultsIn } from './cli-config-faults.ts';
+import { cleanupIn } from './cli-config-cleanup.ts';
 import { finishTailIn } from './cli-config-tail.ts';
+import { gateReuseIn } from './cli-config-gate-reuse.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
+import { roomPoolIn } from './cli-config-pool.ts';
+import { startIn } from './cli-config-start.ts';
+import { readyBufferIn } from './cli-config-ready.ts';
 import { startChecksIn } from './cli-config-start-checks.ts';
 import { flowIn } from './cli-config-flow.ts';
+import { changeFeedIn } from './cli-config-change-feed.ts';
+import { stallIn } from './cli-config-stall.ts';
+import { prLinesIn } from './cli-config-pr-lines.ts';
 import { orderSpeedIn } from './cli-config-order-speed.ts';
 import { sessionChecksIn } from './cli-config-session-checks.ts';
 import { ghBudgetIn } from './cli-config-gh-budget.ts';
@@ -109,6 +133,9 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     loadLimit: loadLimit ?? fallback.loadLimit,
     staggerSeconds: stagger ?? fallback.staggerSeconds,
     ...followWindowIn(found, problems),
+    ...prepareWidthIn(found, problems),
+    ...shortByCoresIn(found, problems),
+    ...machineLoadIn(found, problems),
   };
 }
 
@@ -148,6 +175,27 @@ function quorumFlagOf(section: Record<string, unknown>, problems: string[]): boo
   return found ?? DEFAULT_QUESTIONS_TO_QUORUM;
 }
 
+function quorumNameOf(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<DecideConfig, 'quorum'> {
+  if (!Object.hasOwn(section, 'quorum')) return {};
+  const found = DECIDE_QUORUM_NAMES.find((name) => name === section['quorum']);
+  if (found !== undefined) return { quorum: found };
+  problems.push('decide.quorum');
+  return {};
+}
+
+function checkAskerIn(
+  section: Record<string, unknown>,
+  problems: string[],
+): Pick<DecideConfig, 'checkAsker'> {
+  if (!Object.hasOwn(section, 'checkAsker')) return {};
+  const found = section['checkAsker'];
+  if (!isBoolean(found)) problems.push('decide.checkAsker');
+  return found === true ? { checkAsker: true } : {};
+}
+
 function decideOf(root: unknown, problems: string[]): DecideConfig {
   if (!isRecord(root) || !Object.hasOwn(root, 'decide')) return DEFAULT_DECIDE;
   const section = root['decide'];
@@ -158,9 +206,19 @@ function decideOf(root: unknown, problems: string[]): DecideConfig {
   const names = namesIn(section, 'excludedModels', DEFAULT_DECIDE.excludedModels);
   const valid = names?.every((name) => DECIDE_MODEL_PATTERN.test(name)) === true;
   if (!valid) problems.push('decide.excludedModels');
+  const questionsToQuorum = quorumFlagOf(section, problems);
+  const every = wholeIn(section, 'unstaffedMinutes', DEFAULT_UNSTAFFED_MINUTES, 0);
+  if (every === undefined) problems.push('decide.unstaffedMinutes');
+  const quorum = quorumNameOf(section, problems);
+  const asker = checkAskerIn(section, problems);
   return {
     excludedModels: valid ? names : DEFAULT_DECIDE.excludedModels,
-    questionsToQuorum: quorumFlagOf(section, problems),
+    questionsToQuorum,
+    ...(every === undefined || every === DEFAULT_UNSTAFFED_MINUTES
+      ? {}
+      : { unstaffedMinutes: every }),
+    ...quorum,
+    ...asker,
   };
 }
 
@@ -241,20 +299,39 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),
     ...localGatesOf(root, problems),
+    ...gateExecutorIn(root, problems),
     ...generatorsIn(root, problems),
+    ...gateReuseIn(root, problems),
+    ...gateJudgeIn(root, problems),
+    ...gateLanesIn(root, problems),
+    ...lintPartsIn(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
     permissionPrompts: permissionPromptsOf(root, problems),
     warmStart: warmStartIn(root, problems),
+    ...profilesIn(root, problems),
     decide: decideOf(root, problems),
     ...claimWalkIn(root, problems),
+    ...stageViewsIn(root, problems),
+    ...claimsIn(root, problems),
     ...finishTailIn(root, problems),
+    ...finishPoolIn(root, problems),
+    ...faultsIn(root, problems),
+    ...cleanupIn(root, problems),
     ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
+    ...jobsConfigIn(root, problems),
+    ...cloneCareIn(root, problems),
     ...prepareAheadIn(root, problems),
+    ...roomPoolIn(root, problems),
+    ...readyBufferIn(root, problems),
     ...startChecksIn(root, problems),
+    ...startIn(root, problems),
     ...orderSpeedIn(root, problems),
     ...flowIn(root, problems),
+    ...changeFeedIn(root, problems),
+    ...stallIn(root, problems),
+    ...prLinesIn(root, problems),
     ...sessionChecksIn(root, problems),
     ...ghBudgetIn(root, problems),
     ...githubIn(root, problems),

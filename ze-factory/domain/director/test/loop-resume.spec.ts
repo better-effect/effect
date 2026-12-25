@@ -1,9 +1,15 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run, settle } from '@better-effect/kernel';
 import type { BeatHandle } from '@better-effect/zf-claims';
-import { HOME_FILES, isoOf } from '@better-effect/zf-model';
+import { DEFAULT_ROOM_POOL, HOME_FILES, isoOf } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
-import { sampleRun, sampleSlot, sampleState, SAMPLE_TIME } from '@better-effect/zf-testkit';
+import {
+  sampleConfig,
+  sampleRun,
+  sampleSlot,
+  sampleState,
+  SAMPLE_TIME,
+} from '@better-effect/zf-testkit';
 import type { LoopMemory } from '../src/loop-context.ts';
 import { parseResume } from '../src/resume-file.ts';
 import type { Steps } from '../src/steps.ts';
@@ -74,6 +80,7 @@ function beatOf(seen: Seen, slot: string, beatNow: BeatHandle['beatNow']): BeatH
       seen.beaten.push(slot);
       return beatNow();
     },
+    hold: (work) => work,
     ownership: () => 'verified',
     stop: () => {
       seen.calls.push(`beat-stopped ${slot}`);
@@ -147,7 +154,7 @@ async function resumed(parts: TestDeps, driven: Driven): Promise<void> {
   await flushed(parts);
 }
 
-describe('loop resume stop: unit tests generated from this BDD description: Given a runner with runs in flight, When a second signal or the word resume asks for a stop, Then the runner aborts its own work, beats only the claims near their lease end, writes the state once and the resume file, touches no session, no claim and no sweep log, and ends with 76 within 10 seconds; When the stop word is now, Then the runner stops as before; When a stronger word comes during the resume stop, Then now runs the stop now (RSM-75), drain goes to the next start (RSM-76), and resume changes nothing (RSM-77); When the stop aborts a slot task, Then no new task of that slot starts (RSM-84), and the event log holds one stop-ended (RSM-85)', () => {
+describe('loop resume stop: unit tests generated from this BDD description: Given a runner with runs in flight, When a second signal or the word resume asks for a stop, Then the runner aborts its own work, beats only the claims near their lease end, writes the state once and the resume file, touches no session, no claim and no sweep log, and ends with 76 within 10 seconds; When the stop word is now, Then the runner stops as before; When a stronger word comes during the resume stop, Then now runs the stop now (RSM-75), drain goes to the next start (RSM-76), and resume changes nothing (RSM-77); When the stop aborts a slot task, Then no new task of that slot starts (RSM-84), and the event log holds one stop-ended (RSM-85); When the pool makes a room, Then the resume stop aborts it and removes no room (RSM-88)', () => {
   it('[RSM-13] two signals end with 76 and name each claim; only the claim near its lease end gets a beat, and nothing is released (valid)', async () => {
     const state = sampleState({ slots: [slotOf('w-1', 7, FRESH), slotOf('w-2', 8, LATE)] });
     const { parts, driven, seen } = worldOf(state);
@@ -348,5 +355,45 @@ describe('loop resume stop: unit tests generated from this BDD description: Give
     const text = await run(parts.files.runs.read(HOME, HOME_FILES.resume));
     const saved = text.kind === 'ok' ? parseResume(text.value ?? '') : undefined;
     expect(saved?.pausedUntil).toStrictEqual({ core: SAMPLE_TIME + MINUTE });
+  });
+
+  it('[RSM-88] a resume stop aborts the pool pass and tells the room that it makes to stop, and the room stays for the next start (valid)', async () => {
+    const seen: Seen = { calls: [], beaten: [] };
+    const memories: LoopMemory[] = [];
+    const parts = build(
+      {
+        stopKind,
+        roomPool: () =>
+          op('pool-hangs')(async (task) => {
+            await task.use(hanging(seen, 'pool'));
+            return { action: 'none' as const, dropped: 0 };
+          }),
+      },
+      sampleState(),
+      undefined,
+      { config: sampleConfig({ roomPool: DEFAULT_ROOM_POOL }) },
+    );
+    const steps: typeof parts.deps.steps = (wiring) => {
+      memories.push(wiring.memory);
+      return parts.steps;
+    };
+    const driven = drive({ ...parts, deps: { ...parts.deps, steps } });
+    expect(await driven.until(() => memories.some(({ pool }) => pool.task !== undefined))).toBe(
+      true,
+    );
+    const flag = { aborted: false };
+    const mark = 'octo/mbp/pool@20261224T100000Z';
+    const path = '/clone/.worktrees/scratch/pool/room-20261224T100000Z';
+    for (const { pool } of memories) {
+      pool.entries.set(mark, { mark, since: 0, flag, path, status: 'busy', note: undefined });
+    }
+    parts.signals.send('SIGINT');
+    parts.signals.send('SIGINT');
+    await flushed(parts);
+    expect(driven.end()).toMatchObject({ exit: 76, reason: 'resume' });
+    expect(seen.calls).toStrictEqual(['aborted pool']);
+    expect(flag.aborted).toBe(true);
+    expect(memories[0]?.pool.entries.has(mark)).toBe(true);
+    expect(parts.git.calls.map((call) => call.method)).not.toContain('removeWorktree');
   });
 });
