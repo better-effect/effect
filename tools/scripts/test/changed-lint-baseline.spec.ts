@@ -95,13 +95,20 @@ function expectedFor(file: string): unknown {
   return found;
 }
 
+function staleEntry(file: string, measured: object, saved: unknown): readonly string[] {
+  const found = JSON.stringify(canonical(measured));
+  if (found === JSON.stringify(canonical(saved))) return [];
+  return [file];
+}
+
 describe('[changed-lint-baseline][DL-224] the generated set keeps the effective rules', () => {
   for (const file of SAMPLES) {
     it(
       `[CLB-1][regression] the changed-file rules of ${file} equal the rules of the old set`,
       async () => {
         const set = await setOf([]);
-        expect(fingerprint(await effectiveRules(set, file))).toStrictEqual(expectedFor(file));
+        const measured = fingerprint(await effectiveRules(set, file));
+        expect(staleEntry(file, measured, expectedFor(file))).toStrictEqual([]);
       },
       CASE_TIMEOUT_MS,
     );
@@ -187,4 +194,14 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
     },
     CASE_TIMEOUT_MS,
   );
+
+  it('[CLB-10] a stale entry says to re-measure the fixture and names the command, and a current entry says nothing', () => {
+    const measured = { count: 2, digest: 'new' };
+    expect(staleEntry('a.ts', measured, { digest: 'new', count: 2 })).toStrictEqual([]);
+    for (const saved of [{ count: 1, digest: 'old' }, undefined]) {
+      expect(staleEntry('a.ts', measured, saved)).toStrictEqual([
+        'a.ts: the changed-lint baseline is out of date. Re-measure it with: cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/changed-lint-baseline.spec.ts. Then put {"count":2,"digest":"new"} in tools/scripts/test/fixtures/changed-lint-baseline.json',
+      ]);
+    }
+  });
 });

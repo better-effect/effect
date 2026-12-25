@@ -76,6 +76,19 @@ const hostNames = (value: unknown): readonly string[] => {
     : [];
 };
 
+interface HostRow {
+  readonly id: string;
+  readonly host: unknown;
+}
+
+const staleHosts = (rows: readonly HostRow[], reserved: ReadonlySet<string>): readonly string[] =>
+  rows.flatMap((row) => {
+    const hosts = hostNames(row.host).join(',');
+    const listed = reserved.has(row.id);
+    if (hosts === (listed ? 'oxlint' : 'eslint')) return [];
+    return [row.id];
+  });
+
 const moduleGraphUsesTypedKit = (file: string, visited = new Set<string>()): boolean => {
   const absolute = path.resolve(ROOT, file);
   if (visited.has(absolute)) return false;
@@ -125,11 +138,7 @@ describe('repository lint rule hosts', () => {
   });
 
   it('[RH-03] borrowed rules go to ESLint except the rules reserved for oxlint', () => {
-    const mismatches = BORROWED_ROWS.filter((row) => {
-      const expected = OXLINT_BORROWED.has(row.id) ? 'oxlint' : 'eslint';
-      return hostNames(row.host).join(',') !== expected;
-    });
-    expect(mismatches.map((row) => row.id)).toEqual([]);
+    expect(staleHosts(BORROWED_ROWS, OXLINT_BORROWED)).toEqual([]);
     expect(
       BORROWED_ROWS.filter((row) => REMOVED_BORROWED.some((id) => id === row.id)).map(
         (row) => row.id,
@@ -197,5 +206,21 @@ describe('repository lint rule hosts', () => {
       });
     const configured = ruleNames(gateBlocks('eslint', 'changed', []));
     expect(changed.filter((id) => !configured.has(id))).toEqual([]);
+  });
+
+  it('[RH-16] a rule that OXLINT_BORROWED holds wrongly or lacks is reported with its id and the file to update', () => {
+    const reserved = new Set(['local/listed']);
+    const current = [
+      { id: 'local/listed', host: ['oxlint'] },
+      { id: 'no-eval', host: ['eslint'] },
+    ];
+    const added = { id: 'local/brand-new', host: ['oxlint'] };
+    expect(staleHosts(current, reserved)).toEqual([]);
+    expect(staleHosts([...current, added], reserved)).toEqual([
+      'local/brand-new runs in oxlint and OXLINT_BORROWED lacks it: add it to OXLINT_BORROWED in packages/tools/repo-checks/test/lint-config/repo-hosts.spec.ts, or set its host to eslint in tools/config/lint/borrowed.ts',
+    ]);
+    expect(staleHosts([{ id: 'local/listed', host: ['eslint'] }], reserved)).toEqual([
+      'local/listed is in OXLINT_BORROWED and runs in eslint: remove it from OXLINT_BORROWED in packages/tools/repo-checks/test/lint-config/repo-hosts.spec.ts',
+    ]);
   });
 });
