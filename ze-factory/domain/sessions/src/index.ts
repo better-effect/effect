@@ -71,4 +71,6 @@ export { teamChangeOf } from './team-change.ts';
 export type { TeamChange } from './team-change.ts';
 export { SETUP_FIX, slotStatesOf, slotsOf } from './slots.ts';
 export type { SlotOwner, SlotPlan } from './slots.ts';
+export { withSpareSlots } from './spare-slots.ts';
+export type { SpareSlots } from './spare-slots.ts';
 export { repositorySpace, runnerPlacement } from './placement.ts';

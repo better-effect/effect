@@ -18,6 +18,7 @@ import type { FinishDeps, UsageInput } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { WiringContext } from './loop-context.ts';
 import { orderChanged } from './order-seal.ts';
+import { poolPlanOf } from './pool-plan.ts';
 import { tableOf } from '@better-effect/zf-effects';
 import { writeRoundFollowUp, parseWorkOrder, RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
@@ -93,6 +94,18 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
     });
 }
 
+function finishPoolOf(c: WiringContext): Pick<FinishDeps, 'pool'> {
+  if (poolPlanOf(c.plan).seats === undefined) return {};
+  return {
+    pool: {
+      entered: () => {
+        if (c.memory.claimTask !== undefined) c.memory.freedInClaim = true;
+        c.memory.wake.wake();
+      },
+    },
+  };
+}
+
 export function finishDepsOf(
   c: WiringContext,
   input: { readonly commonDir: string; readonly session: SessionDeps },
@@ -136,6 +149,7 @@ export function finishDepsOf(
       if (!c.memory.tasks.has(key)) c.memory.start(key, work);
     },
     detachTail: c.plan.config.finishTail?.detach ?? DEFAULT_FINISH_TAIL.detach,
+    ...finishPoolOf(c),
     usageUnknown: c.memory.usageUnknown,
     stopping: () => c.memory.signal.kind !== 'none',
     pricesChecked: c.plan.pricesChecked,

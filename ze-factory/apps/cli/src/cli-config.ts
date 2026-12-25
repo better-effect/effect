@@ -41,6 +41,7 @@ import { warmStartIn } from './cli-config-warm.ts';
 import { profilesIn } from './cli-config-profiles.ts';
 import { detachedJobsIn } from './cli-config-detached.ts';
 import { claimWalkIn } from './cli-config-claim-walk.ts';
+import { finishPoolIn } from './cli-config-finish.ts';
 import { finishTailIn } from './cli-config-tail.ts';
 import { generatorsIn } from './cli-config-generators.ts';
 import { prepareAheadIn } from './cli-config-ahead.ts';
@@ -251,6 +252,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     decide: decideOf(root, problems),
     ...claimWalkIn(root, problems),
     ...finishTailIn(root, problems),
+    ...finishPoolIn(root, problems),
     ...detachedJobsIn(root, problems),
     intake: intakeConfigOf(root, problems),
     ...prepareAheadIn(root, problems),

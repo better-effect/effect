@@ -115,6 +115,8 @@ export { DEFAULT_DETACHED_JOBS } from './detached-jobs-config.ts';
 export type { DetachedJobsConfig } from './detached-jobs-config.ts';
 export { DEFAULT_CLAIM_WALK } from './claim-walk-config.ts';
 export type { ClaimWalkConfig } from './claim-walk-config.ts';
+export { DEFAULT_FINISH_POOL, inFinishPool } from './finish-pool-config.ts';
+export type { FinishPoolConfig, SeatLine } from './finish-pool-config.ts';
 export { DEFAULT_FINISH_TAIL } from './finish-tail-config.ts';
 export type { FinishTailConfig } from './finish-tail-config.ts';
 export {

@@ -117,6 +117,7 @@ export interface FinishDeps extends Omit<
   readonly generators?: readonly GeneratorConfig[];
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
+  readonly pool?: { readonly entered: () => void };
   readonly usageUnknown: Set<string>;
   readonly stopping: () => boolean;
   readonly pricesChecked: string;
