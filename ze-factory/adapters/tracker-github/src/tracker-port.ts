@@ -45,6 +45,7 @@ export interface TrackerInput {
   readonly command: Command;
   readonly remoteRefs: RemoteRefs;
   readonly claimRefs?: ClaimRefWrites;
+  readonly restAssign?: boolean;
   readonly bodyFolder: string;
   readonly exec: Exec;
   readonly trustedLogins: readonly string[];
@@ -132,7 +133,8 @@ function methodsOf(
   refs: RefTools,
 ): TrackerMethods {
   const { app, repository } = input;
-  const base = { run, repository, trust: trustOf(input) };
+  const restAssign = input.restAssign === true;
+  const base = { run, repository, trust: trustOf(input), restAssign };
   const context = app === undefined ? base : { ...base, actor: app.actor };
   const issues = githubIssues(context);
   return {
