@@ -10,6 +10,7 @@ import {
 } from '@better-effect/zf-worktrees';
 import type { RoomAcquired, RoomHow, RoomPrepare } from '@better-effect/zf-worktrees';
 import { MEASURE_BASE } from './measure-kit.ts';
+import { scratchStepsOf } from './prepare-steps.ts';
 import type { Scratched } from './request-kinds.ts';
 import { headOfScratch, listScratch, scratchFailure } from './scratch-request.ts';
 import type { ListedScratch, ScratchContext, ScratchTarget } from './scratch-request.ts';
@@ -63,6 +64,7 @@ function forcedPrepareOf(context: ScratchContext, target: ScratchTarget): RoomPr
       runDir: target.runDir,
       signal: context.signal,
       times: context.prepare,
+      steps: scratchStepsOf(context.orderSpeed, target.state),
     },
   };
 }
@@ -95,7 +97,7 @@ export function roomScratchOf(
     if (got.kind === 'failed') return scratchFailure(got.detail);
     if (got.kind === 'prepare-failed') return scratchFailure(`${got.cause}; see ${got.log}`);
     const info = scratchOfRoom(got, await ctx.use(headOfScratch(context, got.path)));
-    await ctx.use(listScratch(context.files, target.runDir, info));
+    await ctx.use(listScratch(context, target.runDir, info));
     return { info, failed: [], stopped: false };
   });
 }
@@ -121,7 +123,7 @@ export function installedScratchOf(
       return scratchFailure(`${UNINSTALLED_FAULT}: ${done.cause}; see ${done.log}`);
     }
     const info: ListedScratch = { ...listed, prepared: true };
-    await ctx.use(listScratch(context.files, target.runDir, info));
+    await ctx.use(listScratch(context, target.runDir, info));
     return { info, failed: [], stopped: false };
   });
 }

@@ -1,6 +1,7 @@
 import { childNodes, isRecord, nodesOf, parentOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import type { Edit } from './edits.ts';
+import { commentsIn } from './replacement-comments.ts';
 
 export type NameUse = 'value' | 'type' | 'none';
 
@@ -173,7 +174,8 @@ function specifierText(text: string, entry: Planned, hoisted: boolean): string {
 function separatorOf(text: string, named: readonly Planned[]): string {
   const [first, second] = named;
   if (first === undefined || second === undefined) return ', ';
-  return text.slice(rangeOf(first.specifier)[1], rangeOf(second.specifier)[0]);
+  const gap = text.slice(rangeOf(first.specifier)[1], rangeOf(second.specifier)[0]);
+  return commentsIn(gap).comments.length > 0 ? ', ' : gap;
 }
 
 function namedListEdit(

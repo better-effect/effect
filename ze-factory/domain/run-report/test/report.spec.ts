@@ -133,12 +133,28 @@ describe('run report: unit tests generated from this BDD description: Given the 
     expect(built.orders).toStrictEqual([
       {
         state: 'red',
-        counts: { 'handed-off': 1, completed: 0, failed: 1, blocked: 0, stopped: 0, other: 0 },
+        counts: {
+          'handed-off': 1,
+          'no-turn': 0,
+          completed: 0,
+          failed: 1,
+          blocked: 0,
+          stopped: 0,
+          other: 0,
+        },
         total: 2,
       },
       {
         state: 'unknown',
-        counts: { 'handed-off': 0, completed: 0, failed: 0, blocked: 1, stopped: 0, other: 0 },
+        counts: {
+          'handed-off': 0,
+          'no-turn': 0,
+          completed: 0,
+          failed: 0,
+          blocked: 1,
+          stopped: 0,
+          other: 0,
+        },
         total: 1,
       },
     ]);
@@ -228,16 +244,16 @@ describe('run report: unit tests generated from this BDD description: Given the 
     expect(lines).toContain(
       'Report of the agent-director: 1970-01-01T00:00:00.000Z to 1970-01-01T01:00:00.000Z (1 h)',
     );
-    expect(lines.filter((line) => line === 'none')).toHaveLength(4);
+    expect(lines.filter((line) => line === 'none')).toHaveLength(5);
   });
 
   it('[ADRR-29] the full text has the tables and the short text has the orders and the tokens only (valid)', () => {
     const full = renderReport(report()).join('\n');
     expect(full).toContain(
-      'state    handed-off  completed  failed  blocked  stopped  other  orders',
+      'state    handed-off  no-turn  completed  failed  blocked  stopped  other  orders',
     );
     expect(full).toContain(
-      'red               1          0       1        0        0      0       2',
+      'red               1        0          0       1        0        0      0       2',
     );
     expect(full).toContain(
       '1  failed: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',

@@ -75,6 +75,21 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
     });
   });
 
+  it('[RSM-21] exit 76 restarts at once with the first backoff, also after a short life, and a person stop ends with 76 (valid, exceptional)', async () => {
+    for (const restart of [0, 7]) {
+      expect(
+        nextStep(endOf(76), { restart, personStopped: false, backoffMs: 40_000 }),
+      ).toStrictEqual({ kind: 'restart', waitMs: 0, backoffMs: 5000 });
+    }
+    expect(nextStep(endOf(76), { restart: 1, personStopped: true, backoffMs: 5000 })).toStrictEqual(
+      { kind: 'end', code: 76 },
+    );
+    const codes = [4, 76, 4, 0];
+    const target = rig((restart) => endOf(codes[restart] ?? 0));
+    expect(await codeOf(target)).toBe(0);
+    expect(target.waits).toStrictEqual([5000, 0, 5000]);
+  });
+
   it('[AD-SUP-02] exit 4 restarts after 5 s, then after 10 s, then after 20 s (valid)', async () => {
     const target = rig((restart) => (restart < 3 ? endOf(4) : endOf(0)));
     expect(await codeOf(target)).toBe(0);
@@ -95,6 +110,7 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
       code: null,
       signal: 'SIGSEGV',
       waitMs: 5000,
+      claimsLive: false,
     });
   });
 
@@ -224,12 +240,22 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
   it('[AD-SUP-11] the role is direct for the read-only flags, child when the variable is 1, else supervisor (valid)', () => {
     expect(roleOf({}, ['--stop'])).toBe('direct');
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--status'])).toBe('direct');
-    for (const flag of ['--help', '-h', '--report', '--check-core', '--dry-run']) {
+    expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--dry-start'])).toBe('direct');
+    for (const flag of ['--help', '-h', '--report', '--check-core', '--dry-run', '--login']) {
       expect(roleOf({}, [flag])).toBe('direct');
     }
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--once'])).toBe('child');
     expect(roleOf({}, [])).toBe('supervisor');
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '0' }, ['--setup'])).toBe('supervisor');
+  });
+
+  it('[AD-SUP-22] both word forms of the login entry are direct, and a word that only looks alike is not (valid, invalid, exceptional)', () => {
+    for (const argv of [['--login', 'codex'], ['--login=codex'], ['--login=']]) {
+      expect(roleOf({}, argv)).toBe('direct');
+      expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, argv)).toBe('direct');
+    }
+    expect(roleOf({}, ['--logins=codex'])).toBe('supervisor');
+    expect(roleOf({}, ['--config=--login'])).toBe('supervisor');
   });
 
   it('[AD-SUP-12] --setup is dropped from the first restart on, and no other word is (valid)', () => {
@@ -243,6 +269,69 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
       PATH: '/bin',
       AGENT_DIRECTOR_CHILD: '1',
       AGENT_DIRECTOR_RESTART: '3',
+    });
+  });
+
+  it('[ADSU-47] a commit that the supervisor went back from is named to the child (valid)', () => {
+    expect(childEnvOf({}, 4, 'bad')).toStrictEqual({
+      AGENT_DIRECTOR_CHILD: '1',
+      AGENT_DIRECTOR_RESTART: '4',
+      AGENT_DIRECTOR_BAD_COMMIT: 'bad',
+    });
+  });
+
+  it('[AD-SUP-20] a failed first check with live claims is tried again as a first start after 5 s, 10 s and so on up to 60 s, and ends the supervisor when no claim is live any more (valid, exceptional)', async () => {
+    const target = rig(() => endOf(1));
+    const heals: (ChildEnd | undefined)[] = [];
+    const code = await run(
+      supervise({
+        ...target.ports,
+        beforeStart: ({ last }) =>
+          op('fake-heal')(async () => {
+            heals.push(last);
+            return Promise.resolve();
+          }),
+        claimsLive: () => op('fake-live')(async () => Promise.resolve(target.clock.now < 200_000)),
+      }),
+    );
+    expect(code.kind === 'ok' ? code.value : undefined).toBe(1);
+    expect(target.waits).toStrictEqual([5000, 10_000, 20_000, 40_000, 60_000, 60_000]);
+    expect(new Set(target.starts)).toStrictEqual(new Set([0]));
+    expect(heals.every((last) => last === undefined)).toBe(true);
+    expect(target.events[1]).toStrictEqual({
+      name: 'supervisor-restart',
+      detail: { restart: 0, code: 1, signal: null, waitMs: 5000, claimsLive: true },
+    });
+  });
+
+  it('[AD-SUP-21] with live claims a crash waits at most 60 s, and a usage error, no go, a held lock and a stop of a person still end the first child (valid, invalid)', () => {
+    const input = { restart: 6, personStopped: false, backoffMs: 320_000 };
+    expect(nextStep(endOf(4), { ...input, claimsLive: true })).toStrictEqual({
+      kind: 'restart',
+      waitMs: 60_000,
+      backoffMs: 120_000,
+    });
+    expect(nextStep(endOf(4), { ...input, claimsLive: false })).toMatchObject({ waitMs: 320_000 });
+    for (const code of [2, 3, 5]) {
+      expect(nextStep(endOf(code), { ...input, restart: 0, claimsLive: true })).toStrictEqual({
+        kind: 'end',
+        code,
+      });
+    }
+    expect(
+      nextStep(endOf(1), { ...input, restart: 0, personStopped: true, claimsLive: true }),
+    ).toStrictEqual({ kind: 'end', code: 1 });
+  });
+
+  it('[AD-SUP-19] the child starts without the Nx root and the editor sockets of the shell, so a terminal of an editor can start the runner (exceptional)', () => {
+    const child = childEnvOf(
+      { PATH: '/bin', NX_WORKSPACE_ROOT_PATH: '/main', VSCODE_IPC_HOOK_CLI: '/tmp/x' },
+      0,
+    );
+    expect(child).toStrictEqual({
+      PATH: '/bin',
+      AGENT_DIRECTOR_CHILD: '1',
+      AGENT_DIRECTOR_RESTART: '0',
     });
   });
 });

@@ -1,3 +1,5 @@
+import type { CodeCheck } from './self-update-check.ts';
+import type { RulesRead } from './reload-types.ts';
 import type { Op } from '@better-effect/kernel';
 import type { BaseStand, HealOutcome, StopSignal as AbortFlag } from '@better-effect/zf-worktrees';
 import type {
@@ -27,6 +29,7 @@ import type { FinishRequest, FinishResult } from './finish-types.ts';
 import type { Answered, Prepared } from '@better-effect/zf-work-order';
 import type {
   DialogOutcome,
+  FollowSend,
   SendInput,
   SendOutcome,
   EndInput,
@@ -45,6 +48,7 @@ import type {
 } from '@better-effect/zf-jobs';
 import type { HousekeepingReport } from './housekeeping.ts';
 import type { AheadReport } from './ahead-state.ts';
+import type { PoolReport } from './pool-state.ts';
 import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 
@@ -132,6 +136,7 @@ export interface WatchInput {
   readonly memory: WatchMemory | undefined;
   readonly telemetry: TelemetryCell;
   readonly now: number;
+  readonly finishWaits?: boolean;
 }
 export interface RequestsInput {
   readonly slot: string;
@@ -154,9 +159,15 @@ export interface Steps {
   beatStartLine: (input: { readonly now: number }) => Op<StartBeatResult>;
   followSweepLog: (input: { readonly now: number }) => Op<FollowResult, StateError>;
   sendOrder: (input: SendInput) => Op<SendOutcome, StateError>;
-  sendFollowUp: (input: SendInput & { readonly followUp: FollowUp }) => Op<SendOutcome, StateError>;
+  sendFollowUp: (
+    input: SendInput & FollowSend & { readonly followUp: FollowUp },
+  ) => Op<SendOutcome, StateError>;
   answerDialog: (input: { readonly slot: string }) => Op<DialogOutcome, StateError>;
-  recoverAll: (input: { readonly now: number }) => Op<readonly RecoverAction[], StateError>;
+  holdAll: () => Op<ReadonlySet<string>>;
+  recoverAll: (input: {
+    readonly now: number;
+    readonly held?: ReadonlySet<string>;
+  }) => Op<readonly RecoverAction[], StateError>;
   claimForFreeSlots: (input: {
     readonly now: number;
     readonly exclude: readonly string[];
@@ -199,11 +210,19 @@ export interface Steps {
   finishRun: (input: FinishRequest) => Op<FinishResult, StateError>;
   tickJobs: (input: { readonly retiring: readonly string[] }) => Op<void, StateError>;
   selfUpdateDue: (input: { readonly now: number }) => Op<StopSignal | undefined>;
+  checkNewCode: () => Op<CodeCheck>;
+  readRules?: (input: {
+    readonly sha: string;
+    readonly paths: readonly string[];
+  }) => Op<RulesRead, GitError>;
+  moveClone?: (input: { readonly sha: string }) => Op<'moved' | 'dirty', GitError>;
   probeHold: (input: { readonly record: HoldRecord; readonly now: number }) => Op<ProbeResult>;
   postHoldEscalation: (input: { readonly record: HoldRecord; readonly now: number }) => Op<boolean>;
   housekeeping: (input: { readonly now: number }) => Op<HousekeepingReport, StateError>;
   prepareAhead?: (input: { readonly now: number }) => Op<AheadReport, StateError>;
+  roomPool?: (input: { readonly now: number }) => Op<PoolReport, StateError>;
   recoverTails?: () => Op<number, StateError>;
+  sessionChecks?: () => void;
   clearIfUsed: (input: {
     readonly slot: string;
     readonly next: EndInput['next'];

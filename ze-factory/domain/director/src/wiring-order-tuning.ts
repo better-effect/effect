@@ -16,7 +16,12 @@ export function orderTimesOf(c: WiringContext): OrderTimes {
 
 export type OrderConfig = Pick<
   PrepareContext,
-  'roomPrepareStages' | 'frozenPaths' | 'planBase' | 'orderSpeed'
+  | 'roomPrepareStages'
+  | 'frozenPaths'
+  | 'planBase'
+  | 'orderSpeed'
+  | 'sessionCheckCommand'
+  | 'mergeInRun'
 >;
 
 export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
@@ -25,6 +30,10 @@ export function orderConfigOf(c: Pick<WiringContext, 'plan'>): OrderConfig {
     roomPrepareStages: config.roomPrepareStages,
     frozenPaths: config.frozenPaths,
     planBase: config.planBase,
+    ...(config.faults?.mergeMainInRun === true ? { mergeInRun: true } : {}),
     ...(config.orderSpeed === undefined ? {} : { orderSpeed: config.orderSpeed }),
+    ...(config.sessionChecks?.enabled === true
+      ? { sessionCheckCommand: config.sessionChecks.command }
+      : {}),
   };
 }

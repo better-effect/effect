@@ -2,6 +2,7 @@ import { recover } from '@better-effect/core';
 import { op, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GRAPH_FILE, rootsOfGraph } from '@better-effect/zf-gates';
+import type { Environment } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import type { Ran } from '@better-effect/zf-ports';
 import { lastLines } from './inputs.ts';
@@ -12,13 +13,25 @@ import type { SpecContext } from './spec-run.ts';
 export const TARGET_OUTPUT_LINES = 1500;
 const LISTED_NAMES = 100;
 
-function ranIn(context: SpecContext, cwd: string, args: readonly string[]): Op<Ran> {
+export const PATCHED_CACHE = '.nx/patched-cache';
+
+export function targetEnv(context: SpecContext, tree: string, patched: boolean): Environment {
+  const env = runEnv(context);
+  return patched ? { ...env, NX_CACHE_DIRECTORY: `${tree}/${PATCHED_CACHE}` } : env;
+}
+
+function ranIn(
+  context: SpecContext,
+  cwd: string,
+  args: readonly string[],
+  patched = false,
+): Op<Ran> {
   return ranOf(
     context.exec({
       command: 'pnpm',
       args,
       cwd,
-      env: runEnv(context),
+      env: targetEnv(context, cwd, patched),
       timeout: context.measureMs ?? MEASURE_LIMIT_MS,
       abort: context.signal,
       heavy: true,
@@ -74,13 +87,13 @@ export interface TargetRun {
 
 export function runTarget(
   context: SpecContext,
-  place: { readonly tree: string; readonly where: string },
+  place: { readonly tree: string; readonly where: string; readonly patched: boolean },
   input: { readonly project: string; readonly target: string },
 ): Op<TargetRun> {
   const args = ['nx', 'run', `${input.project}:${input.target}`, '--output-style=static'];
   const line = `pnpm ${args.join(' ')}`;
   return op('target-run')(async (ctx) => {
-    const ran = await ctx.use(ranIn(context, place.tree, args));
+    const ran = await ctx.use(ranIn(context, place.tree, args, place.patched));
     const head = [`$ ${line}`, `cwd: ${place.tree}`, `ran on: ${place.where}`];
     if (ran.kind === 'error') {
       return { line, text: `${[...head, 'exit code: none', `not run: ${ran.text}`].join('\n')}\n` };

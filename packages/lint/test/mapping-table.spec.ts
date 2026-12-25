@@ -4,10 +4,10 @@ import {
   GUIDE_URL_BASE,
   KNOWN_NAMES,
   MAPPING,
-  guideUrl,
+  guideURL,
   lookup,
 } from '../src/mapping.ts';
-import type { RuleId } from '../src/mapping.ts';
+import type { RuleID } from '../src/mapping/entry-types.ts';
 
 const PR55_APIS: readonly string[] = [
   'Data.TaggedError',
@@ -65,7 +65,7 @@ const PR55_APIS: readonly string[] = [
   'Function.pipe',
 ];
 
-const RULE_IDS: ReadonlySet<RuleId> = new Set<RuleId>([
+const RULE_IDS: ReadonlySet<RuleID> = new Set<RuleID>([
   'migrate-imports',
   'migrate-pipe',
   'migrate-tagged-error',
@@ -142,6 +142,22 @@ describe('mapping table', () => {
     }
   });
 
+  it('[OP-33] the five Option bridge and extractor members have an automatic MAPPING row for migrate-option', () => {
+    const members = [
+      'fromNullishOr',
+      'fromUndefinedOr',
+      'fromNullOr',
+      'getOrUndefined',
+      'getOrNull',
+    ];
+    expect(members).toHaveLength(5);
+    for (const member of members) {
+      const entry = lookup('Option', member);
+      expect(entry?.rule, `Option.${member}`).toBe('migrate-option');
+      expect(entry?.fix, `Option.${member}`).toBe('auto');
+    }
+  });
+
   it('[mapping] keys are unique and equal module.member', () => {
     expect(MAPPING.length).toBeGreaterThan(0);
     const seen = new Set<string>();
@@ -180,8 +196,8 @@ describe('mapping table', () => {
   });
 
   it('[mapping] guideUrl builds GUIDE_URL_BASE#anchor; lookup returns undefined for unknown members', () => {
-    expect(guideUrl('imports')).toBe(`${GUIDE_URL_BASE}#imports`);
-    expect(guideUrl('rule-migrate-gen')).toBe(`${GUIDE_URL_BASE}#rule-migrate-gen`);
+    expect(guideURL('imports')).toBe(`${GUIDE_URL_BASE}#imports`);
+    expect(guideURL('rule-migrate-gen')).toBe(`${GUIDE_URL_BASE}#rule-migrate-gen`);
     expect(lookup('Effect', 'noSuchMember')).toBeUndefined();
     expect(lookup('NoSuchModule', 'gen')).toBeUndefined();
   });

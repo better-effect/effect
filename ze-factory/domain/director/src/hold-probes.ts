@@ -1,7 +1,14 @@
 import { timeout } from '@better-effect/core';
 import { TimeoutLimitError, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CHECK_LIMIT_MS, boundedEvidence, messageOf, valueOp } from '@better-effect/zf-model';
+import {
+  CHECK_LIMIT_MS,
+  TrackerError,
+  boundedEvidence,
+  isUnsent,
+  messageOf,
+  valueOp,
+} from '@better-effect/zf-model';
 import type { HoldRecord } from '@better-effect/zf-model';
 import type { DirectorFiles, GitPort, IssueTrackerPort } from '@better-effect/zf-ports';
 import type { ProbeResult } from './steps.ts';
@@ -32,34 +39,46 @@ function failed(evidence: string): ProbeResult {
   return { kind: 'failed', evidence: boundedEvidence(evidence) };
 }
 
-function reached<A, E>(work: Op<A, E>, verdict: (value: A) => string | undefined): Op<ProbeResult> {
+function unsentWait(error: unknown): number | undefined {
+  if (!(error instanceof TrackerError) || !isUnsent(error)) return undefined;
+  if (error.refused === 'local') return undefined;
+  return error.retryAfterMs ?? UNKNOWN_CAUSE_WAIT_MS;
+}
+
+function reached<A, E>(
+  now: number,
+  work: Op<A, E>,
+  verdict: (value: A) => string | undefined,
+): Op<ProbeResult> {
   return op('hold-probe-reach')(async (ctx) => {
     const read = await ctx.use(settle(timeout(work, CHECK_LIMIT_MS)));
     if (read.kind === 'ok') {
       const why = verdict(read.value);
       return why === undefined ? PASSED : failed(why);
     }
+    const wait = read.kind === 'failure' ? unsentWait(read.error) : undefined;
+    if (wait !== undefined) return { kind: 'later', notBefore: now + wait };
     const late = read.kind === 'failure' && read.error instanceof TimeoutLimitError;
     return failed(late ? 'probe-late' : messageOf(read));
   });
 }
 
 function loginProbe(ports: ProbePorts): Op<ProbeResult> {
-  return reached(ports.tracker.login(), () => undefined);
+  return reached(ports.now, ports.tracker.login(), () => undefined);
 }
 
 function credentialsProbe(ports: ProbePorts): Op<ProbeResult> {
-  return reached(ports.tracker.login(), (login) =>
+  return reached(ports.now, ports.tracker.login(), (login) =>
     login === ports.login ? undefined : 'the login of the token changed',
   );
 }
 
 function permissionProbe(ports: ProbePorts): Op<ProbeResult> {
-  return reached(ports.tracker.issue(ports.sweepIssue), () => undefined);
+  return reached(ports.now, ports.tracker.issue(ports.sweepIssue), () => undefined);
 }
 
 function remoteProbe(ports: ProbePorts): Op<ProbeResult> {
-  return reached(ports.git.remoteHead(ports.baseRef), () => undefined);
+  return reached(ports.now, ports.git.remoteHead(ports.baseRef), () => undefined);
 }
 
 function startProbe(ports: ProbePorts): Op<ProbeResult> {
@@ -67,15 +86,15 @@ function startProbe(ports: ProbePorts): Op<ProbeResult> {
   if (startRefusal === undefined) return valueOp(PASSED);
   return op('hold-probe-gate-start')(async (ctx) => {
     for (const state of GATED_STATES) {
-      const checked = await ctx.use(reached(startRefusal(state), (found) => found));
-      if (checked.kind === 'failed') return checked;
+      const checked = await ctx.use(reached(ports.now, startRefusal(state), (found) => found));
+      if (checked.kind !== 'passed') return checked;
     }
     return PASSED;
   });
 }
 
 function diskProbe(ports: ProbePorts): Op<ProbeResult> {
-  return reached(ports.files.freeBytes(ports.mainClone), (free) => {
+  return reached(ports.now, ports.files.freeBytes(ports.mainClone), (free) => {
     if (free === undefined) return 'the free space cannot be read';
     return free >= ports.minFreeGb * GIB ? undefined : `${String(Math.floor(free / GIB))} GB free`;
   });

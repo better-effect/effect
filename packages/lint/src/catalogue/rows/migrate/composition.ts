@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../../catalogue.ts';
+import type { CatalogueRow } from '../../row-types.ts';
 import { migrate } from '../factory.ts';
 
 export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
@@ -136,11 +136,11 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoBody: [
         'A callback that returns an effect becomes an op body',
-        "Write `op<Spec>('name')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`",
+        "Write `op<Spec>('loadUser')(async ({ use, fail }) => { ... })` with `await use(...)`; see `#combinators`",
       ],
       autoOp: [
         'A standalone value, failure or defect is an op',
-        "Write `op('name')(async ({ fail }) => fail(e))` for a failure and `op('name')(async () => { throw e; })` for a defect; see `#combinators`",
+        "Write `op('rejectOrder')(async ({ fail }) => fail(e))` for a failure and `op('stopOnBadConfig')(async () => { throw e; })` for a defect; see `#combinators`",
       ],
       autoFlip: [
         '`flip` has no core counterpart',

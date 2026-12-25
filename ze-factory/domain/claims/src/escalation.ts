@@ -5,8 +5,16 @@ import type { ItemMarker, ParsedMarker, TraceMarker } from '@better-effect/zf-pr
 import { limitCountOf } from '@better-effect/zf-process-rules';
 import { tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
-import { skipOf, uncountedClassesOf, withReadBack } from '@better-effect/zf-model';
+import {
+  NO_LIMIT,
+  isUnsent,
+  postedSince,
+  skipOf,
+  uncountedClassesOf,
+  withReadBack,
+} from '@better-effect/zf-model';
 import type { Skip, TrackerError } from '@better-effect/zf-model';
+import { freshComments } from '@better-effect/zf-ports';
 
 export const ESCALATION_HEAD = 'NEEDS-HUMAN escalation';
 export const CONFLICT_HEAD = 'NEEDS-HUMAN stage-conflict';
@@ -20,13 +28,19 @@ const CAUSE_LINES = 10;
 export interface EscalationRule {
   readonly runs: number;
   readonly windowMs: number;
+  readonly byCause?: boolean;
 }
 
 export const DEFAULT_ESCALATION: EscalationRule = Object.freeze({
   runs: 3,
   windowMs: 7 * DAY_MS,
 });
-export const DEFAULT_REVIEW_ROUNDS = 6;
+export const CAUSE_ESCALATION: EscalationRule = Object.freeze({
+  runs: NO_LIMIT,
+  windowMs: NO_LIMIT,
+  byCause: true,
+});
+export const DEFAULT_REVIEW_ROUNDS = 5;
 
 export interface EscalationLimits {
   readonly rule: EscalationRule;
@@ -50,8 +64,9 @@ export interface EscalateCheck {
 
 export function escalationRuleOf(limitsText: string): EscalationRule | undefined {
   const line = limitsText.split('\n').find((each) => each.startsWith(`- \`${ESCALATION_KEY}\`:`));
-  const runs = line === undefined ? undefined : /(\d+) failed/u.exec(line)?.[1];
-  const days = line === undefined ? undefined : /(\d+) days/u.exec(line)?.[1];
+  const runs = /(\d+) failed/u.exec(line ?? '')?.[1];
+  const days = /(\d+) days/u.exec(line ?? '')?.[1];
+  if (line === undefined) return CAUSE_ESCALATION;
   if (runs === undefined || days === undefined) return undefined;
   const rule = { runs: Number(runs), windowMs: Number(days) * DAY_MS };
   return rule.runs > 0 && rule.windowMs > 0 ? rule : undefined;
@@ -84,6 +99,7 @@ function sinceOf(items: readonly ItemMarker[], state: string | undefined): numbe
 interface Counted {
   readonly at: number;
   readonly key: string;
+  readonly cause: string;
   readonly text: string;
 }
 
@@ -92,7 +108,9 @@ function traceCounted(marker: TraceMarker, state: string): readonly Counted[] {
   const uncounted = failureClass !== undefined && uncountedClassesOf().includes(failureClass);
   if (marker.outcome !== 'failed' || marker.stage !== state || uncounted) return [];
   const text = `- ${marker.createdAt} run=${marker.run} failed class=${failureClass ?? 'none'}`;
-  return [{ at: Date.parse(marker.createdAt), key: marker.run, text }];
+  const gate = marker.gate === undefined || marker.gate === 'none' ? '' : `:${marker.gate}`;
+  const cause = `${failureClass ?? 'none'}${gate}`;
+  return [{ at: Date.parse(marker.createdAt), key: marker.run, cause, text }];
 }
 
 function countedOf(markers: readonly ParsedMarker[], state: string): readonly Counted[] {
@@ -101,8 +119,40 @@ function countedOf(markers: readonly ParsedMarker[], state: string): readonly Co
   );
 }
 
+function progressAt(markers: readonly ParsedMarker[], state: string): number {
+  const ends = markers.flatMap((marker) =>
+    marker.kind === 'trace' &&
+    marker.stage === state &&
+    (marker.outcome === 'handed-off' || marker.outcome === 'completed')
+      ? [Date.parse(marker.createdAt)]
+      : [],
+  );
+  return Math.max(0, ...ends.filter((at) => !Number.isNaN(at)));
+}
+
+function repeatedCauseCheck(input: EscalationInput, since: number): EscalateCheck | undefined {
+  const start = Math.max(since, progressAt(input.markers, input.state));
+  const fresh = countedOf(input.markers, input.state).filter((each) => each.at > start);
+  const unique = [...new Map(fresh.map((each) => [each.key, each])).values()];
+  const newest = unique.at(-1);
+  const same = unique.filter((each) => each.cause === newest?.cause);
+  if (newest === undefined || same.length === 1) return undefined;
+  const count = String(same.length);
+  return {
+    kind: 'escalate',
+    why: `the cause ${newest.cause} came back in ${input.state}`,
+    stage: input.state,
+    count: same.length,
+    lines: [
+      `${ESCALATION_HEAD} stage=${input.state} runs=${count} cause=${newest.cause}`,
+      ...same.slice(-CAUSE_LINES).map((each) => each.text),
+    ],
+  };
+}
+
 function failedRunsCheck(input: EscalationInput, since: number): EscalateCheck | undefined {
   const { rule } = input.limits;
+  if (rule.byCause === true) return repeatedCauseCheck(input, since);
   const cutoff = Math.max(since, input.now - rule.windowMs);
   const fresh = countedOf(input.markers, input.state).filter((each) => each.at > cutoff);
   const unique = [...new Map(fresh.map((each) => [each.key, each])).values()];
@@ -118,9 +168,17 @@ function failedRunsCheck(input: EscalationInput, since: number): EscalateCheck |
   };
 }
 
+function approvedAtOf(items: readonly ItemMarker[], state: string): number {
+  const newest = items.findLast(
+    (item) => item.key === 'verdict-approved' && item.fields.get('stage') === state,
+  );
+  return newest === undefined ? 0 : Date.parse(newest.createdAt);
+}
+
 function roundsCheck(input: EscalationInput, since: number): EscalateCheck | undefined {
   const sinceAny = sinceOf(input.items, undefined);
-  const after = input.items.filter((item) => Date.parse(item.createdAt) > since);
+  const start = Math.max(since, approvedAtOf(input.items, input.state));
+  const after = input.items.filter((item) => Date.parse(item.createdAt) > start);
   const disputed = input.items.filter((item) => Date.parse(item.createdAt) > sinceAny);
   const verdicts = REVIEW_STATES.includes(input.state)
     ? after.filter(
@@ -164,16 +222,46 @@ export function conflictCheck(stages: readonly string[]): EscalateCheck {
   };
 }
 
-export function escalateItem(
-  ports: ClaimPorts,
-  input: { readonly slot: string; readonly issue: number; readonly check: EscalateCheck },
-): Op<'escalated' | 'failed'> {
+export interface OwedNote {
+  readonly body: string;
+  readonly at: number;
+}
+
+export interface Escalation {
+  readonly slot: string;
+  readonly issue: number;
+  readonly check: EscalateCheck;
+  readonly owed?: Map<number, OwedNote>;
+}
+
+function sendOwedNote(ports: ClaimPorts, issue: number, note: OwedNote): Op<boolean> {
+  return op('claim-owed-note')(async (ctx) => {
+    const list = () => freshComments(ports.tracker, issue);
+    const read = await ctx.use(tried(ports, list, false));
+    if (!read.ok) return false;
+    if (postedSince(read.value, note.body, note.at) !== undefined) return true;
+    const post = () => ports.tracker.postComment(issue, note.body);
+    const sent = await ctx.use(tried(ports, post, false));
+    return sent.ok || !isUnsent(sent.error);
+  });
+}
+
+export function sendOwedNotes(ports: ClaimPorts, owed: Map<number, OwedNote>): Op<void> {
+  return op('claim-owed-notes')(async (ctx) => {
+    for (const [issue, note] of owed) {
+      if (await ctx.use(sendOwedNote(ports, issue, note))) owed.delete(issue);
+    }
+  });
+}
+
+export function escalateItem(ports: ClaimPorts, input: Escalation): Op<'escalated' | 'failed'> {
   const { issue, check } = input;
   const body = [...check.lines, ESCALATION_NOTE].join('\n');
+  const started = ports.clock.now();
   const landed = (): Op<{ readonly id: number; readonly url: string } | undefined, TrackerError> =>
     op<{ errors: TrackerError }>('escalation-read-back')(async (ctx) => {
       const read = await ctx.use(ports.tracker.comments(issue));
-      return read.find((comment) => comment.body === body);
+      return postedSince(read, body, started);
     });
   return op('claim-escalate-item')(async (ctx) => {
     const labelled = await ctx.use(
@@ -199,6 +287,7 @@ export function escalateItem(
       ),
     );
     if (!posted.ok) {
+      if (isUnsent(posted.error)) input.owed?.set(issue, { body, at: started });
       ports.log.event({
         slot: input.slot,
         event: 'escalation-note-failed',
@@ -214,10 +303,7 @@ export function escalateItem(
   });
 }
 
-export function escalationSkip(
-  ports: ClaimPorts,
-  input: { readonly slot: string; readonly issue: number; readonly check: EscalateCheck },
-): Op<Skip> {
+export function escalationSkip(ports: ClaimPorts, input: Escalation): Op<Skip> {
   return op('claim-escalation-skip')(async (ctx) => {
     const done = await ctx.use(escalateItem(ports, input));
     return done === 'escalated'
