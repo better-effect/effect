@@ -29,6 +29,8 @@ const LEFT_UNPROVEN =
   'the declared return type is `any`, or this file or a file that it imports has a type error: fix that first, then run the fix again';
 const LEFT_EMPTY_POSITION =
   'the assertion is not a variable initializer or an object property: declare const <name>: <type> = [] before the statement, and use the name';
+const LEFT_JSON =
+  'declare const <name>: unknown = JSON.parse(<text>), and check its shape with a type guard before use';
 
 function sourceOf(header: readonly string[], body: readonly string[]): string {
   return [...header, ...body, ''].join('\n');
@@ -191,6 +193,40 @@ const fieldOf = (value: string): string =>
     ["  ['other'] = 1", '}'],
   );
 
+interface Parsed {
+  readonly title: string;
+  readonly file: string;
+  readonly body: string;
+  readonly reason: string;
+}
+
+const PARSED: readonly Parsed[] = [
+  {
+    title: '[RTA-25] leaves a returned JSON.parse assertion of a test file to the JSON.parse fix',
+    file: TEST_FILE,
+    body: 'export const read = (text: string): Foo => JSON.parse(text) as Foo;',
+    reason: LEFT_JSON,
+  },
+  {
+    title: '[RTA-26] leaves a returned JSON.parse chain of a test file to the JSON.parse fix',
+    file: TEST_FILE,
+    body: 'export const read = (text: string): unknown => JSON.parse(text) as unknown as Foo;',
+    reason: LEFT_JSON,
+  },
+  {
+    title: '[RTA-27] [regression] names a returned JSON.parse assertion of a source file',
+    file: SOURCE,
+    body: 'export const read = (text: string): Foo => JSON.parse(text) as Foo;',
+    reason: LEFT_ANY,
+  },
+  {
+    title: '[RTA-28] [regression] names a returned assertion on a local JSON of a test file',
+    file: TEST_FILE,
+    body: "export const read = (JSON: { parse: (text: string) => string }): string => JSON.parse('v') as string;",
+    reason: LEFT_NOT_A_NAME,
+  },
+];
+
 describe('check --fix: assertions that the return type does not need', () => {
   it('[RTA-01] removes the assertion in a conditional branch and its parentheses', async () => {
     const dir = await fixtureProject({ [TEST_FILE]: LISTED });
@@ -316,4 +352,14 @@ describe('check --fix: assertions that the return type does not need', () => {
     expect(result.text).toBe(fieldOf('input;'));
     expect(assertionLines(result)).toEqual([mechanicalLine(SOURCE, 2)]);
   });
+
+  for (const { title, file, body, reason } of PARSED) {
+    it(title, async () => {
+      const original = sourceOf(['interface Foo { readonly a: number }'], [body]);
+      const dir = await fixtureProject({ [file]: original });
+      const result = await rewrite(dir, file);
+      expect(result.text).toBe(original);
+      expect(assertionLines(result)).toEqual([leftLine(file, 2, reason)]);
+    });
+  }
 });
