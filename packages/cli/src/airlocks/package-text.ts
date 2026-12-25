@@ -15,5 +15,8 @@ export function readPackageText(
   path: string,
   from: string,
 ): SyncResult<string, PackageTextMissing> {
+  void packageName;
+  void path;
+  void from;
   return notImplemented();
 }

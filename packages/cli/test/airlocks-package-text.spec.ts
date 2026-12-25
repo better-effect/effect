@@ -9,8 +9,8 @@ describe('package text airlock', () => {
   });
   it('[PTX-02] reports a missing package and its requested path', () => {
     const result = readPackageText('@missing/pkg', 'src/index.ts', import.meta.url);
-    expect(result.kind).toBe('err');
-    if (result.kind === 'err')
+    expect(result.kind).toBe('failure');
+    if (result.kind === 'failure')
       expect(result.error).toMatchObject({
         name: 'PackageTextMissing',
         packageName: '@missing/pkg',
