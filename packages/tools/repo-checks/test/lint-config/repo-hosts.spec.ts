@@ -35,10 +35,6 @@ const OXC_RULES = [
 ] as const;
 const OXLINT_BORROWED = new Set([
   ...OXC_RULES,
-  'import/no-cycle',
-  'import/default',
-  'import/namespace',
-  'unicorn/no-thenable',
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
   'local/no-file-wide-disable',
