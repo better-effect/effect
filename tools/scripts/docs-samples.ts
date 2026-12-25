@@ -17,7 +17,11 @@ export interface SampleReport {
   readonly findings: readonly SampleFinding[];
 }
 
-export const SAMPLE_PAGES: readonly string[] = ['docs/**/*.md', 'packages/*/README.md'];
+export const SAMPLE_PAGES: readonly string[] = [
+  'docs/**/*.md',
+  'packages/*/README.md',
+  'packages/*/docs/*.md',
+];
 
 export const SAMPLE_SOURCES: readonly string[] = ['docs/**/*.ts', 'docs/**/*.tsx'];
 
@@ -76,7 +80,7 @@ function samplesOf(file: string, text: string): readonly Sample[] {
 }
 
 function sampleFindings(file: string, { name, code, offset }: Sample): readonly SampleFinding[] {
-  const { switches, calls } = sampleShapes(name, code);
+  const { switches, calls, wildcards } = sampleShapes(name, code);
   const found = (line: number, rule: SampleRule): SampleFinding => ({
     file,
     line: offset + line,
@@ -90,6 +94,7 @@ function sampleFindings(file: string, { name, code, offset }: Sample): readonly 
       .filter(({ callee }) => NAMED_BUILDERS.includes(callee))
       .filter(({ firstText }) => firstText === PLACEHOLDER_OP_NAME)
       .map(({ line }) => found(line, 'placeholder-op-name')),
+    ...wildcards.map(({ line }) => found(line, 'wildcard-module-syntax')),
   ];
 }
 
