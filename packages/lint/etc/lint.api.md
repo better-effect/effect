@@ -134,7 +134,7 @@ export type Confidence = 'high' | 'medium' | 'low';
 // @public
 export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>>;
 
-// @public (undocumented)
+// @public
 export type CoreCallee = (callee: unknown) => string | undefined;
 
 // @public
