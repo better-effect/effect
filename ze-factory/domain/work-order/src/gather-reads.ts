@@ -5,11 +5,11 @@ import { readOf } from '@better-effect/zf-model';
 import type { Read } from '@better-effect/zf-model';
 import { issueText } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
-import { cutJSONList, LIST_NOTE, shortened } from './input-cut.ts';
+import { cutJSONList, LIST_NOTE, shortened, workComments } from './input-cut.ts';
 import { askedOf, input, json } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext } from './request-kinds.ts';
 import { checkStateOf } from './snapshot.ts';
-import { sharedOf } from '@better-effect/zf-ports';
+import { watchedOf } from '@better-effect/zf-ports';
 
 export type IssueRequest = Extract<InputRequest, { number: number }>;
 export type PullRequestRef = IssueRequest;
@@ -48,8 +48,8 @@ export function gatherIssue(
   return op('gather-issue')(async (ctx) => {
     const { issue, comments } = await ctx.use(
       all({
-        issue: readOf(sharedOf(context.tracker).issue(request.number)),
-        comments: readOf(sharedOf(context.tracker).comments(request.number)),
+        issue: readOf(watchedOf(context.tracker).issue(request.number)),
+        comments: readOf(watchedOf(context.tracker).comments(request.number)),
       }),
     );
     if (!issue.ok) return asked(request, [first], issue);
@@ -62,13 +62,14 @@ export function gatherIssue(
       const gathered = asked(request, [second], comments);
       return { files: [head, ...gathered.files], failed: gathered.failed };
     }
+    const work = workComments(comments.value);
     return {
       files: [
         head,
         input(
           second,
-          `Every comment of ${label}. ${LIST_NOTE}`,
-          json(cutJSONList('comments', comments.value, shortened).value),
+          `Every comment of ${label}. ${LIST_NOTE}${work.note}`,
+          json(cutJSONList('comments', work.kept, shortened).value),
         ),
       ],
       failed: [],
@@ -86,8 +87,8 @@ export function gatherPull(
   return op('gather-pr')(async (ctx) => {
     const { pull, comments } = await ctx.use(
       all({
-        pull: readOf(sharedOf(context.tracker).pull(request.number)),
-        comments: readOf(sharedOf(context.tracker).pullComments(request.number)),
+        pull: readOf(watchedOf(context.tracker).pull(request.number)),
+        comments: readOf(watchedOf(context.tracker).pullComments(request.number)),
       }),
     );
     if (!pull.ok) return asked(request, names, pull);

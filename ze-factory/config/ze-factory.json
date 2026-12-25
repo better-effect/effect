@@ -56,13 +56,42 @@
   ],
   "attemptsFolder": "ai-sdlc-failures/attempts",
   "questionQueue": 730,
+  "readyBuffer": {
+    "size": 10,
+    "parallel": 4,
+    "trees": 3,
+    "everySeconds": 15,
+    "maxAgeMinutes": 20
+  },
+  "roomPool": {
+    "size": "auto",
+    "everySeconds": 20,
+    "maxAgeMinutes": 1440,
+    "minFreeGb": 40,
+    "parallel": 4,
+    "maxSize": 24,
+    "loadPerCore": 2,
+    "minFreeMemoryPercent": 10
+  },
   "prepareAhead": {
-    "count": 2,
+    "count": 0,
     "states": ["red", "green"],
     "everySeconds": 120,
     "maxAgeMinutes": 180,
     "minFreeGb": 40
   },
+  "flow": { "maxOpenPrs": 0, "softOpenPrs": 0, "planBuffer": 0, "latestFirst": true },
+  "changeFeed": { "enabled": false, "everySeconds": 15, "maxAgeSeconds": 600 },
+  "stall": {
+    "afterMinutes": 10,
+    "maxRuns": 2,
+    "withoutLimit": true,
+    "rootsFirst": true,
+    "unblock": { "enabled": true, "perPass": 0 },
+    "ownerWaits": 20
+  },
+  "prLines": { "everyMinutes": 15 },
+  "stageViews": { "perPass": 0 },
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
@@ -72,13 +101,21 @@
   },
   "selfPaths": ["ze-factory", "packages/tools/preflight", "tools/config/preflight"],
   "heavyQueue": {
-    "width": 4,
-    "shortWidth": 3,
-    "longGates": ["preflight"],
+    "width": 3,
+    "shortWidth": 5,
+    "prepareWidth": 5,
+    "shortByCores": {
+      "loadPerCore": 1.5,
+      "minFreeMemoryPercent": 10,
+      "ownJobLanes": 12,
+      "widthEverySeconds": 15
+    },
+    "longGates": ["preflight", "red-lint-types", "lint-types"],
     "slowWaitMinutes": 10,
     "loadLimit": 0,
+    "machineLoadPerCore": 2,
     "staggerSeconds": 15,
-    "followWindowSeconds": 20
+    "followWindowSeconds": 0
   },
   "localGates": {
     "red": [
@@ -89,7 +126,8 @@
       "clean-room",
       "vocabulary",
       "red-proof",
-      "red-lint-types"
+      "red-lint-types",
+      "red-repository"
     ],
     "green": [
       "clean-tree",
@@ -99,21 +137,160 @@
       "frozen-paths",
       "clean-room",
       "vocabulary",
-      "lint-types"
+      "lint-types",
+      "api-report"
     ]
   },
+  "gateLanes": [
+    ["clean-room"],
+    ["red-lint-types", "lint-types"],
+    ["red-proof"],
+    ["red-repository", "vocabulary", "api-report"]
+  ],
+  "lintParts": { "beside": true, "alone": ["^apps/"] },
+  "gateExecutor": {
+    "kind": "ci",
+    "ciGates": ["vocabulary", "lint-types", "red-lint-types", "red-repository", "api-report"],
+    "workflow": ".github/workflows/runner-gates.yml",
+    "reuseWorkflows": [".github/workflows/ci.yml"],
+    "startSeconds": 90,
+    "limitMinutes": 20,
+    "pollSeconds": 40,
+    "readPriority": "must",
+    "shareReads": true
+  },
+  "sessionChecks": {
+    "enabled": false,
+    "width": 2,
+    "command": [
+      "node",
+      "--conditions=@better-effect/source",
+      "{mainClone}/ze-factory/apps/session-check/src/main.ts"
+    ]
+  },
+  "generators": [
+    {
+      "when": "^packages/([a-z][a-z-]*)/src/",
+      "repairs": "^([a-z][a-z-]*):api-report$",
+      "writes": "packages/$1/etc/$1.api.md",
+      "command": ["pnpm", "nx", "run", "$1:api-report-write"]
+    },
+    {
+      "when": "^(?:(?:tools/config/lint|packages/lint/src|packages/tools/lint-config/src)/|(?:.+/)?changed-lint-public\\.ts$|pnpm-workspace\\.yaml$|(?:packages|ze-factory)/.+/package\\.json$|packages/[a-z-]+/src/(?:internal/)?index\\.ts$)",
+      "writes": ".oxlintrc.json",
+      "command": ["pnpm", "run", "gen:lint-config"]
+    },
+    {
+      "when": "^packages/([a-z][a-z-]*)/src/",
+      "writes": "packages/$1/docs/",
+      "command": [
+        "pnpm",
+        "nx",
+        "run",
+        "tools:doc-pages",
+        "--output-style=static",
+        "--",
+        "--package",
+        "$1"
+      ]
+    }
+  ],
+  "gateReuse": {
+    "key": "inputs",
+    "ignores": {
+      "clean-room": [
+        "^(?!(?:packages|tools|ze-factory)/|\\.)",
+        "^\\.changeset/",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
+      ],
+      "vocabulary": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^ze-factory/.+\\.(?:ts|md)$",
+        "^apps/.+\\.(?:ts|astro|md|mdx|css)$",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$",
+        "^packages/[a-z][a-z-]*/test/"
+      ],
+      "lint-types-affected": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
+      ],
+      "red-lint-types": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^packages/[a-z][a-z-]*/(?:etc|docs)/.+\\.md$"
+      ],
+      "api-report": [
+        "^ai-sdlc/",
+        "^\\.changeset/",
+        "^ze-factory/.+\\.(?:ts|md)$",
+        "^apps/.+\\.(?:ts|astro|md|mdx|css)$",
+        "^packages/[a-z][a-z-]*/test/"
+      ]
+    }
+  },
+  "gateJudge": { "exact": true },
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
-  "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
-  "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
-  "finishTail": { "detach": true },
-  "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
+  "orderSpeed": {
+    "nextQuestionWaitMs": 3000,
+    "lazyRoomHarnesses": ["claude", "grok"],
+    "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] },
+    "parallelRuns": true,
+    "requestSteps": ["install", "build-lint"]
+  },
+  "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
+  "profiles": { "harnesses": [] },
+  "decide": {
+    "excludedModels": ["haiku"],
+    "questionsToQuorum": true,
+    "unstaffedMinutes": 30,
+    "checkAsker": true,
+    "quorum": "top-models"
+  },
+  "claimWalk": { "freshReads": 0, "queueWaitMinutes": 5, "findPull": true },
+  "claims": { "refsBy": "git" },
+  "finishTail": { "detach": true, "scratches": true },
+  "finish": { "holdSlot": false, "poolSize": "auto", "carryFacts": true },
+  "detachedJobs": { "enabled": true },
+  "faults": {
+    "retryWaitsSeconds": [2, 10, 30],
+    "requeues": 3,
+    "requeueSeconds": 60,
+    "generateTries": 2,
+    "requeueUntilRepeat": true,
+    "keepMainOutputs": true,
+    "mergeMainInRun": true
+  },
+  "cleanup": { "removeMerged": true },
+  "start": {
+    "claimFirst": true,
+    "claimOnReady": true,
+    "boardMaxAgeMinutes": 15,
+    "savedLogin": true,
+    "renewSupervisor": true,
+    "healthyMinutes": 10
+  },
+  "startChecks": {
+    "limitSeconds": 60,
+    "fetchSeconds": 180,
+    "telemetrySeconds": 90,
+    "retries": 1,
+    "rateLimitMinutes": 1440
+  },
   "ghBudget": {
     "cacheEntries": 1000,
     "reservePercent": 15,
     "shareMs": 15000,
-    "heldEveryMs": 60000
+    "heldEveryMs": 60000,
+    "writeGapMs": 1000,
+    "createsPerHour": 400,
+    "claimPercent": 10,
+    "firstPercent": 4,
+    "batchMs": 500,
+    "beatGridMs": 30000
   },
   "trustedLogins": [],
   "preflight": [
@@ -142,7 +319,7 @@
     "^tools/lint-fixtures/"
   ],
   "breakers": {
-    "environmentFailures": { "count": 6, "windowMinutes": 30 },
+    "environmentFailures": { "count": 0, "windowMinutes": 30 },
     "gateFaultsInRow": 2,
     "coreDownSeconds": 120,
     "holdBaseSeconds": 60,
@@ -163,8 +340,11 @@
     "eventsKeep": 5
   },
   "disk": { "minFreeGb": 20 },
-  "git": { "callSeconds": 60, "fetchSeconds": 120, "pushMinutes": 30 },
-  "gates": { "preflight": { "limitMinutes": 120, "hangMinutes": 15 } },
+  "git": { "callSeconds": 60, "fetchSeconds": 120, "pushMinutes": 30, "direct": true },
+  "gates": {
+    "preflight": { "limitMinutes": 120, "hangMinutes": 15 },
+    "lint-types": { "limitMinutes": 10, "hangMinutes": 5 }
+  },
   "sessions": {
     "notReadySeconds": 300,
     "startSeconds": 120,
@@ -173,13 +353,38 @@
     "submitTries": 2,
     "submitWaitSeconds": 10
   },
-  "tracker": { "callSeconds": 60 },
+  "tracker": { "callSeconds": 60, "rereadLeftBlockers": true },
   "measureMinutes": 10,
   "base": {
     "follow": true,
     "maxLagHours": 12,
     "installOnMove": true,
-    "selfUpdateDrainMinutes": 30
+    "selfUpdateStop": "resume",
+    "selfUpdateWaitMinutes": 10,
+    "selfUpdateDrainMinutes": 30,
+    "selfUpdateQuietMinutes": 10,
+    "selfUpdateMaxWaitMinutes": 30,
+    "hotReload": false,
+    "hotReloadTeam": true,
+    "hotReloadConfig": true
   },
-  "intake": { "runnerTakes": true, "skipIdlePass": true }
+  "cloneCare": {
+    "everyHours": 6,
+    "mergedBranches": [],
+    "mergedBranchDays": 7
+  },
+  "intake": { "runnerTakes": true, "skipIdlePass": true },
+  "jobs": { "fromAnswer": true },
+  "chatBridge": {
+    "pollSeconds": 3,
+    "failureBaseSeconds": 3,
+    "failureMaxSeconds": 60,
+    "statusSeconds": 30,
+    "runnersSeconds": 10,
+    "deskCheckSeconds": 60,
+    "wakeOnReply": true,
+    "parallelFeeds": true,
+    "conditionalReads": true,
+    "asyncToolHook": true
+  }
 }

@@ -8,20 +8,34 @@ import type {
   SpawnedSelf,
   SpawnSelfInput,
 } from '@better-effect/zf-host-node';
-import { CHILD_VARIABLE, RESTART_VARIABLE } from '@better-effect/zf-model';
+import {
+  BAD_COMMIT_VARIABLE,
+  CHILD_VARIABLE,
+  RESTART_VARIABLE,
+  withoutDenied,
+} from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
 import { ContributeExit } from './main-wiring.ts';
 import { childArgs, supervise } from './supervisor.ts';
-import type { SupervisorPorts } from './supervisor.ts';
+import type { SupervisorPlace, SupervisorPorts } from './supervisor.ts';
 
-export interface SupervisorEntryInput {
+export interface NextSupervisor {
+  readonly start: (env: Readonly<Record<string, string>>) => Op<ChildEnd>;
+  readonly personStopped: () => boolean;
+}
+
+export interface SupervisorEntryInput extends Pick<
+  SupervisorPorts,
+  'afterEnd' | 'beforeStart' | 'claimsLive' | 'from' | 'stableMs'
+> {
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly target: SignalTarget;
   readonly clock: Clock;
   readonly event: (name: string, detail: Readonly<Record<string, JSONValue>>) => void;
   readonly say: (line: string) => void;
-  readonly beforeStart?: SupervisorPorts['beforeStart'];
+  readonly renew?: (place: SupervisorPlace, next: NextSupervisor) => Op<number | undefined>;
+  readonly badCommit?: () => string | undefined;
   readonly spawn?: (input: SpawnSelfInput) => SpawnedSelf;
   readonly entry?: readonly string[];
 }
@@ -29,14 +43,16 @@ export interface SupervisorEntryInput {
 export function childEnvOf(
   env: Readonly<Record<string, string | undefined>>,
   restart: number,
+  badCommit?: string,
 ): Readonly<Record<string, string>> {
-  const kept = Object.entries(env).filter(
+  const kept = Object.entries(withoutDenied(env)).filter(
     (pair): pair is [string, string] => typeof pair[1] === 'string',
   );
   return {
     ...Object.fromEntries(kept),
     [CHILD_VARIABLE]: '1',
     [RESTART_VARIABLE]: String(restart),
+    ...(badCommit === undefined ? {} : { [BAD_COMMIT_VARIABLE]: badCommit }),
   };
 }
 
@@ -84,24 +100,39 @@ export function supervisorEntry(input: SupervisorEntryInput): Op<number, Contrib
     const signals = listenSupervisorSignals(input.target, () => {
       current.child?.term();
     });
+    const run = (args: readonly string[], env: Readonly<Record<string, string>>): Op<ChildEnd> =>
+      op('supervisor-child')(async (): Promise<ChildEnd> => {
+        const child = spawn({
+          args,
+          env,
+          ...(input.entry === undefined ? {} : { entry: input.entry }),
+        });
+        current.child = child;
+        try {
+          return await child.done;
+        } finally {
+          current.child = undefined;
+        }
+      });
+    const next: NextSupervisor = {
+      start: (env) => run(input.args, env),
+      personStopped: signals.personStopped,
+    };
+    const { renew } = input;
     try {
       const code = await ctx.use(
         supervise({
           ...(input.beforeStart === undefined ? {} : { beforeStart: input.beforeStart }),
+          ...(input.afterEnd === undefined ? {} : { afterEnd: input.afterEnd }),
+          ...(input.claimsLive === undefined ? {} : { claimsLive: input.claimsLive }),
+          ...(input.from === undefined ? {} : { from: input.from }),
+          ...(renew === undefined ? {} : { renew: (place) => renew(place, next) }),
+          ...(input.stableMs === undefined ? {} : { stableMs: input.stableMs }),
           start: (restart) =>
-            op('supervisor-child')(async (): Promise<ChildEnd> => {
-              const child = spawn({
-                args: childArgs(input.args, restart),
-                env: childEnvOf(input.env, restart),
-                ...(input.entry === undefined ? {} : { entry: input.entry }),
-              });
-              current.child = child;
-              try {
-                return await child.done;
-              } finally {
-                current.child = undefined;
-              }
-            }),
+            run(
+              childArgs(input.args, restart),
+              childEnvOf(input.env, restart, input.badCommit?.()),
+            ),
           sleep: (ms) => nap(input.clock, ms, signals.arrival),
           personStopped: signals.personStopped,
           event: (name, detail) => {

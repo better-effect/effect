@@ -1,8 +1,10 @@
 import { isBoolean, propertyOf } from '@better-effect/kernel/guards';
 import { DEFAULT_ORDER_SPEED } from '@better-effect/zf-model';
 import type { OrderSpeedConfig } from '@better-effect/zf-model';
+import { prepareStepsOf, requestStepsOf } from './cli-config-prepare-steps.ts';
 import { sectionRecordIn } from './cli-config-section.ts';
 import { wholeIn } from './cli-config-tuning.ts';
+import { harnessListOf } from './cli-config-warm.ts';
 
 const KEY = 'orderSpeed';
 
@@ -24,6 +26,66 @@ function millisecondsIn(source: Record<string, unknown>, problems: string[]): nu
   return found ?? DEFAULT_ORDER_SPEED[key];
 }
 
+function questionWaitIn(
+  source: Record<string, unknown>,
+  problems: string[],
+): Pick<OrderSpeedConfig, 'nextQuestionWaitMs'> {
+  const key = 'nextQuestionWaitMs';
+  if (!Object.hasOwn(source, key)) return {};
+  const nextQuestionWaitMs = wholeIn(source, key, 0, 0);
+  if (nextQuestionWaitMs !== undefined) return { nextQuestionWaitMs };
+  problems.push(`${KEY}.${key}`);
+  return {};
+}
+
+function lazyRoomIn(
+  source: Record<string, unknown>,
+  problems: string[],
+): Pick<OrderSpeedConfig, 'lazyRoomHarnesses'> {
+  const key = 'lazyRoomHarnesses';
+  if (!Object.hasOwn(source, key)) return {};
+  const lazyRoomHarnesses = harnessListOf(source[key]);
+  if (lazyRoomHarnesses !== undefined) return { lazyRoomHarnesses };
+  problems.push(`${KEY}.${key}`);
+  return {};
+}
+
+function prepareStepsIn(
+  source: Record<string, unknown>,
+  problems: string[],
+): Pick<OrderSpeedConfig, 'prepareSteps'> {
+  const key = 'prepareSteps';
+  if (!Object.hasOwn(source, key)) return {};
+  const prepareSteps = prepareStepsOf(source[key]);
+  if (prepareSteps !== undefined) return { prepareSteps };
+  problems.push(`${KEY}.${key}`);
+  return {};
+}
+
+function parallelRunsIn(
+  source: Record<string, unknown>,
+  problems: string[],
+): Pick<OrderSpeedConfig, 'parallelRuns'> {
+  const key = 'parallelRuns';
+  if (!Object.hasOwn(source, key)) return {};
+  const parallelRuns = propertyOf(source, key, isBoolean);
+  if (parallelRuns !== undefined) return { parallelRuns };
+  problems.push(`${KEY}.${key}`);
+  return {};
+}
+
+function requestStepsIn(
+  source: Record<string, unknown>,
+  problems: string[],
+): Pick<OrderSpeedConfig, 'requestSteps'> {
+  const key = 'requestSteps';
+  if (!Object.hasOwn(source, key)) return {};
+  const requestSteps = requestStepsOf(source[key]);
+  if (requestSteps !== undefined) return { requestSteps };
+  problems.push(`${KEY}.${key}`);
+  return {};
+}
+
 export function orderSpeedIn(
   root: unknown,
   problems: string[],
@@ -34,6 +96,11 @@ export function orderSpeedIn(
     orderSpeed: {
       nextQuestionCacheMs: millisecondsIn(section, problems),
       upfrontScratch: flagIn(section, 'upfrontScratch', problems),
+      ...questionWaitIn(section, problems),
+      ...lazyRoomIn(section, problems),
+      ...prepareStepsIn(section, problems),
+      ...parallelRunsIn(section, problems),
+      ...requestStepsIn(section, problems),
     },
   };
 }

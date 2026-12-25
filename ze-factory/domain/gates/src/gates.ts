@@ -1,40 +1,41 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import type { Command, Environment, GateFinding, StateError } from '@better-effect/zf-model';
+import type { Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
+import type { Cached } from './gate-cache.ts';
 import {
   faultOf,
   missingToolFault,
-  nxFailedIn,
-  nxHeadlineOf,
-  nxOutOfSync,
   toolFault,
   verdictLess,
   runnerFaultCause,
 } from './gate-fault.ts';
+import { apiReport, redRepository } from './gate-ci.ts';
 import { frozenPaths } from './gate-frozen.ts';
+import { lintTypes, plain, redLintTypes } from './gate-plain.ts';
 import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
 import { transientText, unreachable, waitsOf } from './gate-remote-retry.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
-  RED_LINT_TYPES_COMMAND,
   RED_SCOPE_UNREAD,
   RED_SCOPE_VERDICT,
   SKIPPED_CLEAN_ROOM,
   VOCABULARY_COMMAND,
   cleanRoomCount,
   gateEnv,
+  gateOwnEnv,
   gatesFor,
   sessionPushed,
 } from './gate-parse.ts';
 import type { GateName, RunGateName } from './gate-parse.ts';
 import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
+import { firstFound, lanePlanOf } from './gate-lanes.ts';
 import { redOnly } from './gate-red-only.ts';
-import { lintTypes } from './gate-lint-types.ts';
-import { RED_SCOPE_UNREAD_EXIT, findingOf, findingsFollowUp } from './gate-findings.ts';
+import { treeLock } from './gate-tree-lock.ts';
+import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
 import type { GateDeps, GateInput, GateResult, Step } from './gate-types.ts';
@@ -48,45 +49,6 @@ function cleanTree(g: Gate): Op<Step> {
     return status.value.length === 0
       ? { kind: 'ok' }
       : followUp('clean-tree', `uncommitted files: ${status.value.join(', ')}`);
-  });
-}
-
-function plain(
-  g: Gate,
-  name: GateName,
-  command: Command,
-  describe?: (g: Gate, ran: Ran) => readonly GateFinding[],
-): Op<Step> {
-  return op('gate-plain')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, name, command, { heavy: true }));
-    const fault = faultOf(name, ran);
-    if (fault !== undefined) return fault;
-    if (ran.code === 0) return { kind: 'ok' };
-    if (nxFailedIn(ran.stdout)) {
-      const described = describe?.(g, ran) ?? [];
-      if (described.length > 0) return findingsFollowUp(name, described);
-      return followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log]);
-    }
-    if (nxOutOfSync(ran.stdout)) {
-      const what = `${name} exited with ${String(ran.code)}; Nx says: the workspace is out of sync`;
-      return followUp(name, what, [ran.log]);
-    }
-    const own = await ctx.use(nxBranchError(g, ran.stdout));
-    return own === undefined
-      ? verdictLess(name, ran)
-      : followUp(name, `${name} exited with ${String(ran.code)}; Nx says: ${own}`, [ran.log]);
-  });
-}
-
-function nxBranchError(g: Gate, stdout: string): Op<string | undefined> {
-  return op('gate-nx-branch-error')(async (ctx) => {
-    const headline = nxHeadlineOf(stdout);
-    if (headline === undefined) return undefined;
-    const diff = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
-    if (diff.kind === 'failed') return undefined;
-    const files = diff.value.split(/\r?\n/u).filter((line) => line.trim() !== '');
-    const lines = headline.filter((line) => files.some((file) => line.includes(file)));
-    return lines.length === 0 ? undefined : headline.join('; ');
   });
 }
 
@@ -205,10 +167,11 @@ const STEPS: Readonly<Record<RunGateName, (g: Gate, head: string) => Op<Step>>> 
   'frozen-paths': (g) => frozenPaths(g),
   preflight: (g) => preflight(g),
   'red-proof': (g) => redOnly(g),
-  'red-lint-types': (g) => plain(g, 'red-lint-types', RED_LINT_TYPES_COMMAND),
-  'lint-types': (g) =>
-    lintTypes(g, (command, describe) => plain(g, 'lint-types', command, describe)),
+  'red-lint-types': (g) => redLintTypes(g),
+  'lint-types': (g) => lintTypes(g),
   'clean-room': (g) => cleanRoom(g),
+  'api-report': (g) => apiReport(g),
+  'red-repository': (g) => redRepository(g),
   'red-scope': (g, head) => redScope(g, head),
   vocabulary: (g) => plain(g, 'vocabulary', VOCABULARY_COMMAND),
 });
@@ -224,15 +187,15 @@ interface Round {
   readonly first: boolean;
 }
 
-function roundOf(r: Round): Op<{ readonly step: Step; readonly note: string | undefined }> {
+function roundOf(r: Round): Op<Cached> {
   return op('gate-round')(async (ctx) => {
     if (r.name !== 'clean-tree' && r.first) {
       const repeated = await ctx.use(repeatedFailure(r.g, r.head));
       if (repeated !== undefined) return { step: repeated, note: undefined };
     }
     const found = await ctx.use(cachedStep(r.g, r.name, r.head, gateStep(r.g, r.name, r.head)));
-    if (found.step.kind === 'follow-up' && r.name !== 'clean-tree') {
-      await ctx.use(rememberFailure(r.g, r.head, found.step));
+    if (found.step.kind === 'follow-up' && r.name !== 'clean-tree' && found.repeated !== true) {
+      await ctx.use(rememberFailure(r.g, r.head, found.step, found.key));
     }
     return found;
   });
@@ -269,34 +232,87 @@ function settled(
   return undefined;
 }
 
-export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
-  return op<{ errors: StateError }>('run-gates')(async (ctx) => {
+interface Walk {
+  readonly progress: Progress;
+  readonly notes: string[];
+}
+
+function headRead(g: Gate): Op<{ readonly sha: string } | GateResult> {
+  return op('gate-head-read')(async (ctx) => {
+    const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
+    return head.kind === 'ok'
+      ? { sha: head.value }
+      : { kind: 'failed', cause: runnerFaultCause(`git: ${head.error.message}`) };
+  });
+}
+
+function inSeries(g: Gate, names: readonly RunGateName[], walk: Walk): Op<GateResult | undefined> {
+  const { progress, notes } = walk;
+  return op('gate-series')(async (ctx) => {
+    for (const name of names) {
+      const head = await ctx.use(headRead(g));
+      if ('kind' in head) return head;
+      const moved = movedAt(progress, head.sha);
+      if (moved !== undefined) return moved;
+      progress.started ??= head.sha;
+      const found = await ctx.use(roundOf({ g, name, head: head.sha, first: progress.first }));
+      progress.first &&= name === 'clean-tree';
+      progress.last = name;
+      if (g.i.stopped()) return { kind: 'failed', cause: 'stopped-by-a-person' };
+      const ended = settled(found, notes);
+      if (ended !== undefined) return ended;
+    }
+    return undefined;
+  });
+}
+
+function besideEachOther(
+  g: Gate,
+  lanes: readonly (readonly RunGateName[])[],
+  walk: Walk,
+): Op<GateResult | undefined> {
+  return op('gate-lanes')(async (ctx) => {
+    const walks = lanes.map((names): { readonly names: typeof names; readonly own: Walk } => ({
+      names,
+      own: { progress: { ...walk.progress }, notes: [] },
+    }));
+    const ended = await ctx.use(firstFound(walks.map(({ names, own }) => inSeries(g, names, own))));
+    walk.notes.push(...walks.flatMap(({ own }) => own.notes));
+    walk.progress.last = lanes.at(-1)?.at(-1) ?? walk.progress.last;
+    return ended;
+  });
+}
+
+function gateRounds(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
+  return op<{ errors: StateError }>('gate-rounds')(async (ctx) => {
+    const { before, lanes } = lanePlanOf(gatesFor(i.state, i.localGates), d.lanes);
     const g: Gate = {
       d,
       i,
       env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied),
+      ownEnv: gateOwnEnv(i.mainClone, i.commands.cacheFolder),
       facts: { mainFetched: false },
+      ...(lanes.length === 0 ? {} : { tree: treeLock() }),
     };
-    const notes: string[] = [];
     const progress: Progress = { started: undefined, last: undefined, first: true };
-    for (const name of gatesFor(i.state, i.localGates)) {
-      const head = await ctx.use(attempt(d.git.head(i.worktree)));
-      if (head.kind === 'failed')
-        return { kind: 'failed', cause: runnerFaultCause(`git: ${head.error.message}`) };
-      const moved = movedAt(progress, head.value);
-      if (moved !== undefined) return moved;
-      progress.started ??= head.value;
-      const found = await ctx.use(roundOf({ g, name, head: head.value, first: progress.first }));
-      progress.first &&= name === 'clean-tree';
-      progress.last = name;
-      if (i.stopped()) return { kind: 'failed', cause: 'stopped-by-a-person' };
-      const ended = settled(found, notes);
-      if (ended !== undefined) return ended;
+    const walk: Walk = { progress, notes: [] };
+    const ended =
+      (await ctx.use(inSeries(g, before, walk))) ??
+      (await ctx.use(besideEachOther(g, lanes, walk)));
+    if (ended !== undefined) return ended;
+    const head = await ctx.use(headRead(g));
+    if ('kind' in head) return head;
+    return movedAt(progress, head.sha) ?? { kind: 'pass', head: head.sha, notes: walk.notes };
+  });
+}
+
+export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
+  return op<{ errors: StateError }>('run-gates')(async (ctx) => {
+    const result = await ctx.use(gateRounds(d, i));
+    if (d.remote !== undefined) {
+      await ctx.use(d.remote.executor.close({ stage: i.state, issue: i.issue }));
     }
-    const head = await ctx.use(attempt(d.git.head(i.worktree)));
-    if (head.kind === 'failed')
-      return { kind: 'failed', cause: runnerFaultCause(`git: ${head.error.message}`) };
-    return movedAt(progress, head.value) ?? { kind: 'pass', head: head.value, notes };
+    return result;
   });
 }
 

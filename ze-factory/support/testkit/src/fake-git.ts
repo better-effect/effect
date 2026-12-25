@@ -12,6 +12,7 @@ import type {
   MergeCheck,
   MergeMode,
   MergedCommit,
+  RemovedBranch,
   ProcessEntry,
   ShaPush,
   WorktreeAdd,
@@ -38,9 +39,11 @@ export interface GitSeed {
   readonly commits?: number;
   readonly ranges?: Readonly<Record<string, number>>;
   readonly heads?: Readonly<Record<string, string>>;
+  readonly mergeBases?: Readonly<Record<string, string>>;
   readonly ignored?: Readonly<Record<string, readonly string[]>>;
   readonly statuses?: Readonly<Record<string, readonly string[]>>;
   readonly changedPaths?: Readonly<Record<string, readonly ChangedPath[]>>;
+  readonly stagedPaths?: readonly ChangedPath[];
   readonly marks?: Readonly<Record<string, string>>;
   readonly instances?: Readonly<Record<string, string>>;
   readonly logs?: Readonly<Record<string, readonly string[]>>;
@@ -65,6 +68,7 @@ export interface GitSeed {
   readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
   readonly mergedCommits?: Readonly<Record<string, MergedCommit>>;
   readonly branchCounts?: Readonly<Record<string, BranchCount>>;
+  readonly mergedBranches?: readonly RemovedBranch[];
   readonly commitLists?: Readonly<Record<string, readonly string[]>>;
   readonly parents?: Readonly<Record<string, readonly string[]>>;
   readonly known?: readonly string[];
@@ -99,6 +103,12 @@ export interface FakeGit extends GitPort {
 }
 
 const NOT_A_COMMIT = Object.freeze(/\^\{(?!commit\})[a-z]*\}$/u);
+const RUNNER_REF = Object.freeze(
+  /^refs\/heads\/((?:claim\/[a-z0-9]+(?:-[a-z0-9]+)*|zf-gates\/(?:red|green)\/issue-[0-9]+))$/u,
+);
+function branchOfRef(ref: string): string | undefined {
+  return RUNNER_REF.exec(ref)?.[1];
+}
 const REF_PATTERN = Object.freeze(/^refs\/[\w./*-]+$/u);
 const PARENT_REF = Object.freeze(/^(.+)\^([1-9])$/u);
 
@@ -212,6 +222,16 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('diffWorking', [cwd, paths], () => ok(diffText(seed.diffWorking, 'working'))),
     operationIn: (cwd) =>
       inv('operationIn', [cwd], () => ok(seed.operations?.[cwd] ?? seed.operation)),
+    adminDirs: () =>
+      inv('adminDirs', [], () =>
+        ok(
+          new Map(
+            Object.entries(seed.admins ?? {}).flatMap(([folder, admin]) =>
+              admin === null ? [] : [[folder, admin] as const],
+            ),
+          ),
+        ),
+      ),
     adminDir: (folder) =>
       inv('adminDir', [folder], () => {
         const seeded = seed.admins?.[folder];
@@ -257,8 +277,17 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         return done;
       }),
     restorePaths: (cwd, paths) => inv('restorePaths', [cwd, paths], () => done),
-    applyPatch: (cwd, patch, reverse) =>
-      inv('applyPatch', reverse === true ? [cwd, patch, true] : [cwd, patch], () => done),
+    applyPatch: (cwd, patch, reverse, whitespace) =>
+      inv(
+        'applyPatch',
+        [
+          cwd,
+          patch,
+          ...(reverse === true || whitespace !== undefined ? [reverse === true] : []),
+          ...(whitespace === undefined ? [] : [whitespace]),
+        ],
+        () => done,
+      ),
     commitStaged: (cwd, message) => inv('commitStaged', [cwd, message], () => done),
     changedPaths: (cwd) =>
       inv('changedPaths', [cwd], () =>
@@ -270,7 +299,9 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
             })),
         ),
       ),
+    stagedPaths: (cwd) => inv('stagedPaths', [cwd], () => ok(seed.stagedPaths ?? [])),
     stagePaths: (cwd, paths) => inv('stagePaths', [cwd, paths], () => done),
+    restoreUnstaged: (cwd, paths) => inv('restoreUnstaged', [cwd, paths], () => done),
     removePaths: (cwd, paths) => inv('removePaths', [cwd, paths], () => done),
     ignored: (cwd) => inv('ignored', [cwd], () => ok(seed.ignored?.[cwd] ?? [])),
     head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),
@@ -284,6 +315,19 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         );
         return done;
       }),
+    checkoutBranch: (cwd, branch, base) =>
+      inv('checkoutBranch', base === undefined ? [cwd, branch] : [cwd, branch, base], () => {
+        const taken = trees.some((tree) => tree.path !== cwd && tree.branch === branch);
+        if (taken || refInvalid(branch) || !trees.some((tree) => tree.path === cwd)) {
+          return refused('switch refused', [cwd, branch]);
+        }
+        const at =
+          base === undefined
+            ? treeFor({ kind: 'branch', path: cwd, branch })
+            : treeFor({ kind: 'new-branch', path: cwd, branch, base });
+        trees = trees.map((tree) => (tree.path === cwd ? at : tree));
+        return done;
+      }),
     standOn: (ref) =>
       inv('standOn', [ref], () => {
         head = shaOf(ref) ?? head;
@@ -291,6 +335,11 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       }),
     revParse: (ref, cwd) =>
       inv('revParse', cwd === undefined ? [ref] : [ref, cwd], () => ok(shaOf(ref))),
+    mergeBase: (cwd, ref) =>
+      inv('mergeBase', [cwd, ref], () => {
+        const fork = seed.mergeBases?.[`${cwd}|${ref}`] ?? shaOf(ref);
+        return fork === undefined ? refused('unknown revision', [ref]) : ok(fork);
+      }),
     showFile: (ref, path) => inv('showFile', [ref, path], () => ok(seed.files?.[`${ref}:${path}`])),
     changedFiles: (from, to, paths) =>
       inv('changedFiles', [from, to, paths], () =>
@@ -313,6 +362,26 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
             .filter((ref) => wanted.test(ref))
             .toSorted(),
         );
+      }),
+    createRemoteRef: ({ ref, sha }) =>
+      inv('createRemoteRef', [{ ref, sha }], () => {
+        const branch = branchOfRef(ref);
+        if (branch === undefined || !SHA_FORM.test(sha)) {
+          return refused('claim-ref-input-invalid', [ref]);
+        }
+        if (remote.has(branch)) return ok('exists');
+        remote.set(branch, sha);
+        return ok('created');
+      }),
+    deleteRemoteRef: ({ ref, sha }) =>
+      inv('deleteRemoteRef', [{ ref, sha: sha ?? null }], () => {
+        const branch = branchOfRef(ref);
+        if (branch === undefined) return refused('claim-ref-input-invalid', [ref]);
+        const found = remote.get(branch);
+        if (found === undefined) return ok('gone');
+        if (sha !== undefined && sha !== found) return ok('moved');
+        remote.delete(branch);
+        return ok('deleted');
       }),
     localBranch: (branch) => inv('localBranch', [branch], () => ok(seed.branches?.[branch])),
     worktrees: () => inv('worktrees', [], () => ok(trees)),
@@ -339,6 +408,8 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     readWorktreeMark: (path) => inv('readWorktreeMark', [path], () => ok(marks.get(path))),
     readWorktreeInstance: (path) =>
       inv('readWorktreeInstance', [path], () => ok(instances.get(path))),
+    workedFolders: () =>
+      inv('workedFolders', [], () => ok((path) => (seed.processes?.[path] ?? []).length > 0)),
     processesIn: (path) => inv('processesIn', [path], () => ok(seed.processes?.[path] ?? [])),
     removeWorktree: (path, force) =>
       inv('removeWorktree', [path, force], () => {
@@ -393,6 +464,9 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('mergedCommit', [ours, theirs, message], () =>
         ok(seed.mergedCommits?.[`${ours}|${theirs}`] ?? { sha: FAKE_SHA, conflicts: [] }),
       ),
+    maintain: () => inv('maintain', [], () => done),
+    removeMergedBranches: (ask) =>
+      inv('removeMergedBranches', [{ ...ask }], () => ok(seed.mergedBranches ?? [])),
     branchCount: (pattern, mergedInto) =>
       inv('branchCount', [pattern, mergedInto], () =>
         ok(seed.branchCounts?.[`${pattern}|${mergedInto}`] ?? { all: 0, merged: 0 }),

@@ -4,36 +4,8 @@ import { describe, expect, it } from '@rstest/core';
 import { KNOWN_NAMES, MODULE_FATES } from '../../../../lint/src/mapping.ts';
 import { BUNDLES, BUNDLES_DIR, REPO_ROOT } from '../../../../lint/test/support/mapping-fixtures.ts';
 
-const SPECS_DIR = resolve(REPO_ROOT, 'docs/specs');
+const CORE_ENTRY = resolve(REPO_ROOT, 'packages/core/src/index.ts');
 const EXPECTED_MODULE_COUNT = 149;
-
-const WAVE_A_CORE_NAMES: readonly string[] = [
-  'DEFAULT_RELEASE_DEADLINE_MS',
-  'NamedError',
-  'TimeoutLimitError',
-  'airlock',
-  'all',
-  'allSettled',
-  'any',
-  'asResult',
-  'err',
-  'map',
-  'mapError',
-  'ok',
-  'op',
-  'orElse',
-  'provide',
-  'race',
-  'recover',
-  'resource',
-  'run',
-  'settle',
-  'shield',
-  'tap',
-  'timeout',
-];
-
-const WAVE_B_CORE_NAMES: readonly string[] = ['causeOf', 'idempotent', 'panic', 'scope'];
 
 const OTHER_PACKAGE_NAMES: ReadonlySet<string> = new Set([
   'retry',
@@ -44,10 +16,6 @@ const OTHER_PACKAGE_NAMES: ReadonlySet<string> = new Set([
   'WireErrors',
   'lazy',
 ]);
-
-function readText(...segments: readonly string[]): string {
-  return readFileSync(resolve(SPECS_DIR, ...segments), 'utf8');
-}
 
 function bundleModules(): ReadonlySet<string> {
   const modules = new Set<string>();
@@ -64,10 +32,10 @@ function bundleModules(): ReadonlySet<string> {
 
 function coreNames(): ReadonlySet<string> {
   const names = new Set<string>();
-  for (const line of readText('api-sources', 'core.d.ts').split('\n')) {
-    const match = /^export (?:declare (?:function|const|class)|type|interface) (\w+)/.exec(line);
-    if (match?.[1] !== undefined) {
-      names.add(match[1]);
+  const source = readFileSync(CORE_ENTRY, 'utf8');
+  for (const [, list = ''] of source.matchAll(/^export (?:type )?\{([^}]*)\}/gmu)) {
+    for (const name of list.split(',')) {
+      names.add(name.trim());
     }
   }
   return names;
@@ -87,9 +55,9 @@ describe('mapping table', () => {
     }
   });
 
-  it('[mapping] KNOWN_NAMES matches the public surface', () => {
+  it('[KNC-01] [regression] core exports every core name of KNOWN_NAMES', () => {
     expect(KNOWN_NAMES.length).toBeGreaterThan(0);
-    const core = new Set([...coreNames(), ...WAVE_A_CORE_NAMES, ...WAVE_B_CORE_NAMES]);
+    const core = coreNames();
     for (const entry of KNOWN_NAMES) {
       if (entry.from === '@better-effect/core') {
         expect(core.has(entry.name), `core does not export ${entry.name}`).toBe(true);

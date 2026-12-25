@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '@better-effect/kernel';
 import { StateError } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
+import type { BudgetLevel } from '@better-effect/zf-ports';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import type { Steps } from '../src/steps.ts';
@@ -112,6 +113,7 @@ describe('loop claim: unit tests generated from this BDD description: Given a cl
           starts += 1;
           return {
             beatNow: () => done({ kind: 'stopped' as const }),
+            hold: (work) => work,
             ownership: () => 'verified' as const,
             stop: () => undefined,
           };
@@ -126,5 +128,48 @@ describe('loop claim: unit tests generated from this BDD description: Given a cl
     parts.signals.send('SIGINT');
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
+  });
+});
+
+describe('new claims and the gh budget: unit tests generated from this BDD description: Given the budget level that the tracker reports, When the loop starts its claim step, Then a level of no-claims or first-only asks the step to resume only, a level of ok or slow and a tracker with no budget let it claim', () => {
+  const askedAt = async (level: BudgetLevel | undefined): Promise<boolean | undefined> => {
+    const seen: ClaimInput[] = [];
+    const parts = build({
+      claimForFreeSlots: (input) => {
+        seen.push(input);
+        return done(EMPTY);
+      },
+    });
+    const budget = { limit: 5000, remaining: 9, resetAt: 9_999_999_999_999, low: true };
+    const deps =
+      level === undefined
+        ? parts.deps
+        : {
+            ...parts.deps,
+            tracker: (repository: string, trusted: readonly string[]) => ({
+              ...parts.deps.tracker(repository, trusted),
+              budget: () => ({ ...budget, level }),
+            }),
+          };
+    const driven = drive({ ...parts, deps });
+    await driven.until(() => seen.length > 0, 3);
+    parts.signals.send('SIGINT');
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+    return seen[0]?.resumeOnly;
+  };
+
+  it('[ADLP-60] a budget kept for the running work holds the new claims (valid)', async () => {
+    expect(await askedAt('no-claims')).toBe(true);
+    expect(await askedAt('first-only')).toBe(true);
+  });
+
+  it('[ADLP-61] a healthy or slow budget lets the step claim (invalid)', async () => {
+    expect(await askedAt('ok')).toBe(false);
+    expect(await askedAt('slow')).toBe(false);
+  });
+
+  it('[ADLP-62] a tracker that knows no budget lets the step claim (exceptional)', async () => {
+    expect(await askedAt(undefined)).toBe(false);
   });
 });

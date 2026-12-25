@@ -2,9 +2,7 @@ import { isArray, isBoolean, isRecord } from '@better-effect/kernel/guards';
 import { DEFAULT_WARM_START, isHarnessID } from '@better-effect/zf-model';
 import type { HarnessID, WarmStartConfig } from '@better-effect/zf-model';
 
-function harnessesIn(section: Record<string, unknown>): readonly HarnessID[] | undefined {
-  if (!Object.hasOwn(section, 'harnesses')) return DEFAULT_WARM_START.harnesses;
-  const found = section['harnesses'];
+export function harnessListOf(found: unknown): readonly HarnessID[] | undefined {
   if (!isArray(found)) return undefined;
   const names: HarnessID[] = [];
   for (const item of found) {
@@ -14,9 +12,18 @@ function harnessesIn(section: Record<string, unknown>): readonly HarnessID[] | u
   return names;
 }
 
-function enabledIn(section: Record<string, unknown>): boolean | undefined {
-  if (!Object.hasOwn(section, 'enabled')) return DEFAULT_WARM_START.enabled;
-  const found = section['enabled'];
+function harnessesIn(section: Record<string, unknown>): readonly HarnessID[] | undefined {
+  return Object.hasOwn(section, 'harnesses')
+    ? harnessListOf(section['harnesses'])
+    : DEFAULT_WARM_START.harnesses;
+}
+
+function flagIn(
+  section: Record<string, unknown>,
+  key: 'enabled' | 'reviewTrees',
+): boolean | undefined {
+  if (!Object.hasOwn(section, key)) return DEFAULT_WARM_START[key] ?? false;
+  const found = section[key];
   return isBoolean(found) ? found : undefined;
 }
 
@@ -27,12 +34,15 @@ export function warmStartIn(root: Record<string, unknown>, problems: string[]): 
     problems.push('warmStart');
     return DEFAULT_WARM_START;
   }
-  const enabled = enabledIn(section);
+  const enabled = flagIn(section, 'enabled');
+  const reviewTrees = flagIn(section, 'reviewTrees');
   const harnesses = harnessesIn(section);
   if (enabled === undefined) problems.push('warmStart.enabled');
   if (harnesses === undefined) problems.push('warmStart.harnesses');
+  if (reviewTrees === undefined) problems.push('warmStart.reviewTrees');
   return {
     enabled: enabled ?? DEFAULT_WARM_START.enabled,
     harnesses: harnesses ?? DEFAULT_WARM_START.harnesses,
+    ...(reviewTrees === true ? { reviewTrees } : {}),
   };
 }

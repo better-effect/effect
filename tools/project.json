@@ -148,6 +148,7 @@
         "{projectRoot}/scripts/pr-size-claims.ts",
         "{projectRoot}/scripts/red-scope-history.ts",
         "{projectRoot}/scripts/red-scope-stubs.ts",
+        "{projectRoot}/scripts/rename-text.ts",
         "{projectRoot}/scripts/test-id-*.ts",
         "{projectRoot}/scripts/test/check-red-scope*",
         "{projectRoot}/scripts/test/frozen-*",
@@ -235,7 +236,6 @@
         "{projectRoot}/scripts/test/entry-*",
         "{projectRoot}/scripts/test/support/banned-words-workspace.ts",
         "{projectRoot}/scripts/test/support/lint-api-root.ts",
-        "{projectRoot}/scripts/test/support/behaviour-tree.ts",
         "{projectRoot}/scripts/test/support/run-tool-child.ts"
       ],
       "executor": "nx:run-commands",
@@ -391,12 +391,12 @@
       }
     },
     "lint": {
-      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
       "inputs": [
         "default",
         "lintConfig",
         "^production",
+        { "input": "production", "projects": ["lint", "kernel"] },
         "{workspaceRoot}/packages/**/*.ts",
         "{workspaceRoot}/ze-factory/**/*.ts"
       ],
@@ -506,6 +506,13 @@
         "command": "node --conditions=@better-effect/source tools/scripts/render-export-migration.ts --write"
       }
     },
+    "docs-nav": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-docs-nav:run"
+      }
+    },
     "migration-guide": {
       "cache": false,
       "executor": "nx:run-commands",
@@ -522,9 +529,11 @@
     },
     "banned-words": {
       "cache": false,
+      "dependsOn": [{ "projects": ["kernel", "core"], "target": "build" }],
       "executor": "nx:run-commands",
       "options": {
-        "command": "nx run tools-banned-words:run"
+        "command": "nx run tools-banned-words:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "process-docs": {
@@ -634,7 +643,10 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main"
+        "command": "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main",
+        "env": {
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
       }
     },
     "lint-rule-rows": {

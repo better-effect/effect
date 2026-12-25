@@ -1,14 +1,17 @@
-import { orderDigest } from './proposal.ts';
+import { orderSealOf } from './order-seal.ts';
 import { all } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { withOrder } from '@better-effect/zf-model';
+import { BEAT_EVERY_MS, withOrder } from '@better-effect/zf-model';
 import type { StateError, SlotRecord, FollowUp, RunRecord } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
+import { begunOf, dropPending, markSending, savePending } from './follow-pending.ts';
 import { followOf, keepFollow } from './loop-follow.ts';
+import { startCauseOf } from './finish-infra.ts';
 import { settleFinishWait } from './finish-retry.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { madeOf, noteBase, standHealed } from './loop-base.ts';
+import { timedStep } from './loop-meter.ts';
 import { dropBeat, noteFinished, pushLedger, startBeatFor } from './loop-memory.ts';
 import { patchSlot } from '@better-effect/zf-state';
 import { stuckCountAfter } from './watch.ts';
@@ -42,13 +45,18 @@ export function endUsed(context: LoopContext, memory: LoopMemory, slot: string):
     if (memory.signal.kind === 'now') return;
     if (recordOf(context, slot)?.session.state !== 'used') return;
     await task.use(
-      context.steps.endSession({
+      timedStep(
+        memory,
         slot,
-        transcript: memory.endTranscript.get(slot),
-        next: memory.pending.get(slot),
-        deadline: undefined,
-        coreId: memory.coreID,
-      }),
+        'end-used',
+        context.steps.endSession({
+          slot,
+          transcript: memory.endTranscript.get(slot),
+          next: memory.pending.get(slot),
+          deadline: undefined,
+          coreId: memory.coreID,
+        }),
+      ),
     );
   });
 }
@@ -86,7 +94,9 @@ export function finishSlot(
       ...(ending.reason === undefined ? {} : { reason: ending.reason }),
       ...(ending.made === undefined ? {} : { made: ending.made }),
     };
-    const result = await task.use(context.steps.finishRun(request));
+    const result = await task.use(
+      timedStep(memory, slot, 'finish', context.steps.finishRun(request)),
+    );
     await task.use(routeFinish(context, memory, slot, result, ending.stuck));
   });
 }
@@ -136,17 +146,30 @@ export function sendFollow(
   followUp: FollowUp,
 ): Step {
   return op<{ errors: StateError }>('slot-follow-up')(async (task) => {
+    await task.use(savePending(context, memory, slot, followUp));
+    const ownership = await task.use(
+      ownershipNow(memory, slot, memory.follows.get(slot) !== followUp),
+    );
     const outcome = await task.use(
-      context.steps.sendFollowUp({
+      timedStep(
+        memory,
         slot,
-        ownership: await task.use(
-          ownershipNow(memory, slot, memory.follows.get(slot) !== followUp),
-        ),
-        coreId: memory.coreID,
-        followUp,
-      }),
+        'send',
+        context.steps.sendFollowUp({
+          slot,
+          ownership,
+          coreId: memory.coreID,
+          followUp,
+          onSend: (turn) => markSending(context, slot, followUp, turn),
+          begun: begunOf(memory, slot, followUp),
+        }),
+      ),
     );
     keepFollow(context.deps.log, memory, { slot, followUp, outcome });
+    if (outcome.kind !== 'waiting') {
+      memory.begun.delete(slot);
+      await task.use(dropPending(context, followUp));
+    }
     await task.use(afterSend(context, memory, slot, outcome));
   });
 }
@@ -154,11 +177,16 @@ export function sendFollow(
 export function sendFirst(context: LoopContext, memory: LoopMemory, slot: string): Step {
   return op<{ errors: StateError }>('slot-send-order')(async (task) => {
     const outcome = await task.use(
-      context.steps.sendOrder({
+      timedStep(
+        memory,
         slot,
-        ownership: ownershipOf(memory, slot),
-        coreId: memory.coreID,
-      }),
+        'send',
+        context.steps.sendOrder({
+          slot,
+          ownership: ownershipOf(memory, slot),
+          coreId: memory.coreID,
+        }),
+      ),
     );
     await task.use(afterSend(context, memory, slot, outcome));
   });
@@ -172,11 +200,16 @@ function needsInput(
 ): Step {
   return op<{ errors: StateError }>('slot-needs-input')(async (task) => {
     const answered = await task.use(
-      context.steps.answerRequests({
+      timedStep(
+        memory,
         slot,
-        requests: result.requests,
-        pickPosted: result.pickPosted,
-      }),
+        'answer',
+        context.steps.answerRequests({
+          slot,
+          requests: result.requests,
+          pickPosted: result.pickPosted,
+        }),
+      ),
     );
     if (answered.kind === 'failed') {
       await task.use(
@@ -237,6 +270,28 @@ function ordering(run: RunRecord, stageSince: string | null, round: number | nul
   return timed(run, withOrder(run.timing, stageSince, round));
 }
 
+function claimIsFresh(context: LoopContext, slot: string): boolean {
+  const lease = Date.parse(recordOf(context, slot)?.run?.leaseUntil ?? '');
+  const left = lease - context.deps.clock.now();
+  return left >= context.knowledge.limits.lease - BEAT_EVERY_MS;
+}
+
+function beatBeforeSend(context: LoopContext, memory: LoopMemory, slot: string): Op<void> {
+  return op('slot-beat-before-send')(async (task) => {
+    const beat = memory.beats.get(slot);
+    if (beat === undefined) return;
+    if (beat.ownership() === 'verified' && claimIsFresh(context, slot)) {
+      memory.spawn(
+        op('slot-beat-beside')(async (inner) => {
+          await inner.use(settle(beat.beatNow()));
+        }),
+      );
+      return;
+    }
+    await task.use(timedStep(memory, slot, 'beat', settle(beat.beatNow())));
+  });
+}
+
 function ordered(
   context: LoopContext,
   memory: LoopMemory,
@@ -254,14 +309,13 @@ function ordered(
             : {
                 ...ordering(record.run, result.stageSince, result.order.round),
                 entry: result.order.entry.path,
-                ...(result.order.workflow ? { orderDigest: orderDigest(result.order) } : {}),
+                ...orderSealOf(result.order),
                 step: result.step,
                 targetBranch: result.targetBranch,
               },
       })),
     );
-    const beat = memory.beats.get(claimed.slot);
-    if (beat !== undefined) await task.use(settle(beat.beatNow()));
+    await task.use(beatBeforeSend(context, memory, claimed.slot));
     if (memory.signal.kind === 'none') await task.use(sendFirst(context, memory, claimed.slot));
   });
 }
@@ -309,7 +363,9 @@ function afterPrepare(
           finishSlot(context, memory, slot, {
             from: 'release',
             outcome: 'failed',
-            cause: outcome.cause,
+            cause:
+              startCauseOf(context.plan.config.faults, outcome.cause, outcome.detail) ??
+              outcome.cause,
           }),
         );
         return;
@@ -358,31 +414,56 @@ function clearThenWarm(
   });
 }
 
-export function prepareClaimed(context: LoopContext, memory: LoopMemory, claimed: Claimed): Step {
-  return op<{ errors: StateError }>('slot-prepare')(async (task) => {
-    const slot = claimed.slot;
-    const base = await task.use(standHealed(context, memory));
+type FromBase =
+  | { readonly kind: 'no-base'; readonly cause: string }
+  | { readonly kind: 'prepared'; readonly outcome: OrderOutcome };
+
+function baseThenOrder(
+  context: LoopContext,
+  memory: LoopMemory,
+  claimed: Claimed,
+): Op<FromBase, StateError> {
+  return op<{ errors: StateError }>('slot-base-then-order')(async (task): Promise<FromBase> => {
+    const { slot } = claimed;
+    const base = await task.use(timedStep(memory, slot, 'base', standHealed(context, memory)));
     if (base.kind === 'defect' || base.kind === 'aborted') return panic(causeOf(base));
     if (base.kind === 'failure') {
-      await task.use(
-        finishSlot(context, memory, slot, {
-          from: 'release',
-          outcome: 'failed',
-          cause: `base-unavailable: ${base.error.message}`.slice(0, MAX_CAUSE),
-        }),
-      );
-      return;
+      const { message } = base.error;
+      const cause =
+        startCauseOf(context.plan.config.faults, 'base-unavailable', message) ??
+        `base-unavailable: ${message}`.slice(0, MAX_CAUSE);
+      return { kind: 'no-base', cause };
     }
     await task.use(noteBase(context, memory, base.value));
-    const { prepared } = await task.use(
+    const outcome = await task.use(
+      timedStep(
+        memory,
+        slot,
+        'order',
+        context.steps.prepareOrder({ claimed, base: base.value, signal: task.signal }),
+      ),
+    );
+    return { kind: 'prepared', outcome };
+  });
+}
+
+export function prepareClaimed(context: LoopContext, memory: LoopMemory, claimed: Claimed): Step {
+  return op<{ errors: StateError }>('slot-prepare')(async (task) => {
+    const { slot } = claimed;
+    const { made } = await task.use(
       all(
         {
-          prepared: context.steps.prepareOrder({ claimed, base: base.value, signal: task.signal }),
-          warmed: settle(clearThenWarm(context, memory, slot)),
+          made: baseThenOrder(context, memory, claimed),
+          warmed: timedStep(memory, slot, 'warm', settle(clearThenWarm(context, memory, slot))),
         },
         { concurrency: PREPARE_PARALLEL },
       ),
     );
-    await task.use(afterPrepare(context, memory, claimed, prepared));
+    if (made.kind === 'no-base') {
+      const ending = { from: 'release', outcome: 'failed', cause: made.cause } as const;
+      await task.use(finishSlot(context, memory, slot, ending));
+      return;
+    }
+    await task.use(afterPrepare(context, memory, claimed, made.outcome));
   });
 }

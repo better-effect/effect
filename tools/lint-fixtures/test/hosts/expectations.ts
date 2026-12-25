@@ -29,7 +29,7 @@ export interface HostRow {
   readonly id: string;
   readonly file: string;
   readonly title: string;
-  readonly owner?: HostName;
+  readonly owner: HostName;
   readonly rules: Partial<Record<HostName, string>>;
 }
 
@@ -37,6 +37,17 @@ export interface HostVerdict {
   readonly host: HostName;
   readonly problems: readonly string[];
   readonly reported: boolean;
+}
+
+export interface NonOwnerVerdict {
+  readonly host: HostName;
+  readonly problems: readonly string[];
+  readonly reportedRules: readonly string[];
+}
+
+export interface OwnershipVerdict {
+  readonly owner: HostVerdict;
+  readonly others: readonly NonOwnerVerdict[];
 }
 
 export const repoRoot = path.resolve(import.meta.dirname, '../../../..');
@@ -191,10 +202,23 @@ export const violationRuns = (): Readonly<Record<HostName, HostRun>> => ({
   eslint: runFor(key('eslint', 'violations')),
 });
 
+const bareRuleName = (rule: string): string =>
+  rule.replaceAll(/^[^(]*\(|^(?:@[^/]+|[^/@]+)\/|\)$/g, '');
+
+const reportedRulesOf = (row: HostRow, run: HostRun): readonly string[] => {
+  const names = HOSTS.flatMap((host) => {
+    const rule = row.rules[host];
+    return rule === undefined ? [] : [bareRuleName(rule)];
+  });
+  return run.findings
+    .filter((finding) => finding.file === row.file && names.includes(bareRuleName(finding.rule)))
+    .map((finding) => finding.rule);
+};
+
 export const ownershipVerdict = (
-  expectation: HostRow & { readonly owner: HostName },
+  expectation: HostRow,
   byHost: Readonly<Record<HostName, HostRun>>,
-) => ({
+): OwnershipVerdict => ({
   owner: violationVerdict(
     expectation.owner,
     byHost[expectation.owner],
@@ -203,35 +227,20 @@ export const ownershipVerdict = (
   ),
   others: HOSTS.filter((host) => host !== expectation.owner).map((host) => ({
     host,
-    reported: byHost[host].findings.some(
-      (finding) => finding.file === expectation.file && finding.rule === expectation.rules[host],
-    ),
+    problems: hostRunProblems(byHost[host].result, VIOLATION_RUN),
+    reportedRules: reportedRulesOf(expectation, byHost[host]),
   })),
 });
 
-export const ownedViolation = (expectation: HostRow & { readonly owner: HostName }) => ({
+export const ownedViolation = (expectation: HostRow): OwnershipVerdict => ({
   owner: completedViolation(expectation.owner),
   others: HOSTS.filter((host) => host !== expectation.owner).map((host) => ({
     host,
-    reported: false,
+    problems: [],
+    reportedRules: [],
   })),
 });
 
 export const expectRowReported = (row: HostRow): void => {
-  if (row.owner !== undefined) {
-    const owned = { ...row, owner: row.owner };
-    expect(ownershipVerdict(owned, violationRuns())).toEqual(ownedViolation(owned));
-    return;
-  }
-  for (const host of HOSTS) {
-    const rule = row.rules[host];
-    if (rule === undefined) {
-      continue;
-    }
-    const run = runFor(key(host, 'violations'));
-    expect(violationVerdict(host, run, row.file, rule)).toEqual(completedViolation(host));
-  }
+  expect(ownershipVerdict(row, violationRuns())).toEqual(ownedViolation(row));
 };
-
-export const hostsOf = (rows: readonly HostRow[]): readonly HostName[] =>
-  HOSTS.filter((host) => rows.some((row) => row.rules[host] !== undefined));

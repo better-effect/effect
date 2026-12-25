@@ -1,46 +1,39 @@
-# WIP limits
+# No limit on the work in progress
 
-## The limit of each stage
+## The rule
 
-- A WIP limit is the most items that one stage, or one group of stages, holds before new work waits. The limits file holds each value. Only a person changes a value, with a change to that file.
-- Plan: the intake limit, <fact>limits:intake</fact> Its value is the first number of the line: the most pickable issues in plan. The sweep and the triage take issues into plan. Each holds its own lease, so one sweep and one triage run at a time. Each counts the pickable issues in plan right before it takes, and each obeys the same limit. So the count can pass the limit by at most one pass: 20 issues of the triage, or 5 of the sweep.
-- Plan review: <fact>limits:wip-plan</fact> It counts the issues in plan review.
-- Red review, green, code review and merge share one limit: <fact>limits:wip-code</fact> It counts the issues in the four stages together.
-- Red has no limit of its own. It fills only from approved plans, and the limit of plan review holds the plans before them.
+- No count holds back work that can run. No stage has a limit. The repository has no limit of open PRs.
+- The order of the pick list does what the limits did. It finishes the open PRs first.
+- The limits of code quality stay, for example <fact>limits:pr-size</fact>. The times stay too. They are in the limits file.
+- Only a person adds a limit, with a change to the limits file.
 
-## Which lines are held
+## Intake
 
-- New work is a line in plan or red on an issue with no open PR and a priority below P0.
-- The limit of plan review guards new work in plan. The limit of the four code stages guards new work in red.
-- A line of new work is held while its guarded stages are full: their count is equal to the limit or above it.
-- A line with the priority hotfix or P0 (<fact>tracker.labels:priority-hotfix</fact>, <fact>tracker.labels:priority-p0</fact>) is never held.
-- A limit never holds a hand-off or a review. An author posts the ready marker and moves the label, also when the next stage is full. A reviewer reviews as usual.
-- The pick tool keeps its own copy of the two values. A change of the limits file reaches the check of the runner before a held line, not the sort of the tool, until a later change makes the tool read the file.
-- A held line is a soft hold. It sorts after the lines that are not held, as the pick order says. It can still be taken when nothing else is free.
+- The sweep and the triage take issues into plan. No limit holds back an issue that is ready.
+- Each holds its own lease, so one sweep and one triage run at a time.
 
-## What counts
+## A loop ends when nothing changes
 
-- Count the open issues with the stage label of each counted stage: <action>tracker:list-issues-in-state</action>.
-- Do not count an issue with the label <fact>tracker.labels:waiting-on-a-person</fact>, <fact>tracker.labels:epic</fact>, <fact>tracker.labels:kind-tracking</fact> or <fact>tracker.labels:kind-process-polish</fact>.
+- No number ends a loop. A loop ends when two of its rounds are the same.
+- A run ends as `failed` in each of these cases:
+  - The same refusal of a gate or of the runner comes back, and the files of the worktree did not change.
+  - Two rounds in a row ask only for inputs that the run has, and the inputs did not change.
+  - A pause changed nothing since an earlier pause of the run.
+- An item goes to a person when a run of it fails in one stage with the cause of an earlier failed run in that stage. A run that ended well between the two is progress, and the older causes no longer count.
+- A slot rests when a cause of its failed runs comes back with no good run between. A job slot rests in the same way. The runner tries it again after a time.
+- The runner of a machine holds its claims when one cause of the environment ends the runs of two items with no good run between.
+- A cause of the runner, of its machine or of an outage never counts against an item.
 
-## Valid limits
+## The limits of the runner
 
-- A valid limit is a whole number, 0 or more.
-- A limit of 0 holds all new work below P0 in its guarded stage.
-- A limit below 0, a fraction, a word in place of the number, or a missing line is invalid. Do not use it, and do not fall back on an older value or a default. Treat each line that it guards as held.
+- The key `flow` of `ze-factory/config/ze-factory.json` can hold limits of the runner. Each is 0, and 0 is off. Only a person changes a value.
 
-## When the stages are full
+## A limit that a person adds again
 
-- A full limit changes no label and needs no person. Held work keeps its stage and sorts last.
-- When reviews finish and the count drops below the limit, the lines are no longer held. Intake then goes on by itself.
-- A full limit is no shortage of workers. It changes no slot.
+- The runner still reads the lines `wip-plan` and `wip-code` of the limits file when a person adds them. The value is a whole number, 0 or more.
+- A line with another value is invalid. Do not use it, and do not fall back on an older value. Treat each line that it guards as held. The runner names the line in the trace note of each run that meets it.
 
 ## Samples
 
-- The line of <fact>limits:wip-code</fact> reads -1. The limit is invalid. Every new RED below P0 is held. A worker that finds no other free line still takes one. The runner names the line in the trace note of each run that meets it. A RED with the priority P0 is never held.
-
-<setup>
-
-- `ai-sdlc/setup/tracker.md`
-
-</setup>
+- The repository has 72 open PRs, and 30 new plans are ready. A free slot takes the line with an open PR that is closest to done. A slot that may not take any of these lines takes a new plan. No slot waits.
+- A gate fails with the same finding in two rounds of a run, and the second round changed no file. The run ends as `failed`. The next run of the item fails with the same cause. The item then goes to a person.

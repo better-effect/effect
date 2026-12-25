@@ -57,7 +57,7 @@ function removeIfStillEmpty(
   });
 }
 
-function removeIfUnchanged(
+export function removeIfUnchanged(
   git: GitPort,
   scope: RemoveScope,
   fresh: Candidate,
@@ -99,7 +99,12 @@ export function removeEmpty(
         : scope.lock.run(removeIfStillEmpty(git, scope, found));
     const removed = await ctx.use(attemptGit(removal));
     if (!removed.ok || removed.value === undefined) return undefined;
-    if (removed.value === true) return { path, name: found.name, why: NO_WORK };
+    if (removed.value === true) {
+      const { merged } = found.work;
+      return merged === undefined
+        ? { path, name: found.name, why: NO_WORK }
+        : { path, name: found.name, why: merged, merged: true };
+    }
     kept?.push({ path, name: found.name, why: removed.value });
     return undefined;
   });
