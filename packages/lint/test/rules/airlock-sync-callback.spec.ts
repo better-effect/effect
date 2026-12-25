@@ -210,7 +210,7 @@ runRuleCases(
   HOSTS,
 );
 
-it('[ASC-12] the texts of airlock-at-edges name airlockSync', () => {
+it('[ASC-12] the goal of airlock-at-edges names both doors and its messages name airlockSync', () => {
   const row = rowOf('airlock-at-edges');
   const door = '`airlockSync';
   expect(row?.goal).toContain('`airlock`');
