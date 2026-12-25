@@ -202,7 +202,7 @@
     "lazyRoomHarnesses": ["claude", "grok"],
     "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] }
   },
-  "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
+  "warmStart": { "enabled": true, "harnesses": ["claude", "grok"], "reviewTrees": true },
   "profiles": { "harnesses": [] },
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
   "claimWalk": { "freshReads": 40, "queueWaitMinutes": 5 },
