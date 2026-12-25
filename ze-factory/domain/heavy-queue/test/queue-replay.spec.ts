@@ -1,37 +1,8 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it, rstest } from '@rstest/core';
-import { fakeClock, op, panic, run } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
-import type { DirectorConfig } from '@better-effect/zf-model';
-import type { HeavyLanes } from '@better-effect/zf-ports';
-import { fakeLog } from '@better-effect/zf-testkit';
-import { memoryLanes } from '../src/memory-lanes.ts';
-import { heavyQueue } from '../src/queue.ts';
+import { run } from '@better-effect/kernel';
+import { CONFIG, LIVE, POLL, rigOf } from './support/queue-rig.ts';
+import type { QueueConfig } from './support/queue-rig.ts';
 
-type QueueConfig = DirectorConfig['heavyQueue'];
-
-type FileConfig = Pick<DirectorConfig, 'heavyQueue' | 'localGates'>;
-
-function isFileConfig(value: unknown): value is FileConfig {
-  return (
-    typeof value === 'object' && value !== null && 'heavyQueue' in value && 'localGates' in value
-  );
-}
-
-function fileConfig(): FileConfig {
-  const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
-  const value: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  return isFileConfig(value) ? value : panic(new Error(`${file} has no queue or no local gates`));
-}
-
-const CONFIG = fileConfig();
-const LIVE: QueueConfig = {
-  ...CONFIG.heavyQueue,
-  width: 4,
-  shortWidth: 3,
-  longGates: ['preflight'],
-};
 const NOT_QUEUED: readonly string[] = [
   'clean-tree',
   'has-commits',
@@ -48,8 +19,6 @@ const HEAVY: readonly string[] = [
   'lint-types',
   'api-report',
 ];
-const MS_PER_SECOND = 1000;
-const POLL = 500;
 const CHECK_MS = 5000;
 const ROUND: readonly (readonly [string, number])[] = [
   ['clean-room', CHECK_MS],
@@ -63,47 +32,6 @@ const WAITING = 16;
 const MINUTE = 60_000;
 const REPLAY_LIMIT_MS = 30_000;
 const NEVER = (): boolean => false;
-
-function counted(lanes: HeavyLanes, seen: string[]): HeavyLanes {
-  return {
-    take: (holder) => {
-      seen.push(holder.label);
-      return lanes.take(holder);
-    },
-  };
-}
-
-function rigOf(config: QueueConfig) {
-  const clock = fakeClock();
-  const log = fakeLog();
-  const long: string[] = [];
-  const short: string[] = [];
-  const queue = heavyQueue(
-    {
-      clock,
-      log,
-      lanes: counted(memoryLanes(config.width), long),
-      shortLanes: counted(memoryLanes(config.shortWidth), short),
-      pid: 1,
-      home: '/h',
-    },
-    {
-      width: config.width,
-      shortWidth: config.shortWidth,
-      longGates: config.longGates,
-      slowWaitMs: 600_000,
-      pollMs: POLL,
-      beatMs: 1e9,
-      staggerMs: config.staggerSeconds * MS_PER_SECOND,
-      followWindowMs: (config.followWindowSeconds ?? 0) * MS_PER_SECOND,
-    },
-  );
-  const sleeping = (ms: number): Op<void> =>
-    op('sleeping')(async () => {
-      await clock.sleep(ms);
-    });
-  return { clock, log, queue, sleeping, long, short };
-}
 
 async function replayOf(
   config: QueueConfig,
