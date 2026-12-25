@@ -195,11 +195,19 @@ export function scanUnresolved(
   return firstUse;
 }
 
-function memberMessage(module: string, entry: MappingEntry | undefined): string {
+function memberReplacement(module: string, entry: MappingEntry | undefined): string | undefined {
+  return entry?.replacement ?? fateOf(module)?.target ?? lookup(module, '')?.replacement;
+}
+
+function memberMessage(
+  module: string,
+  entry: MappingEntry | undefined,
+  replacement: string | undefined,
+): string {
   if (entry !== undefined) return 'fallbackMember';
   const own = MODULE_MEMBER_MESSAGES.get(module);
   if (own !== undefined) return own;
-  return fateOf(module) === undefined ? 'fallbackMember' : 'fallbackMemberWithReplacement';
+  return replacement === undefined ? 'fallbackUnlistedModule' : 'fallbackMemberWithReplacement';
 }
 
 function isRewrittenWithoutCall(node: NodeRecord, key: string, bindings: Bindings): boolean {
@@ -266,17 +274,17 @@ export function scanManualMembers(
     if (use === undefined) continue;
     const entry = lookup(use.module, use.member);
     if (isLeftToOwner(context, entry, use.node, bindings)) continue;
-    const fate = fateOf(use.module);
-    const anchor: GuideAnchor = entry?.anchor ?? fate?.anchor ?? 'not-yet-covered';
+    const anchor: GuideAnchor = entry?.anchor ?? fateOf(use.module)?.anchor ?? 'not-yet-covered';
+    const replacement = memberReplacement(use.module, entry);
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
-      messageId: memberMessage(use.module, entry),
+      messageId: memberMessage(use.module, entry, replacement),
       data: {
         api: `${use.module}.${use.member}`,
         anchor,
         module: use.module,
-        replacement: fate?.target ?? '',
+        ...(replacement === undefined ? {} : { replacement }),
       },
     });
   }

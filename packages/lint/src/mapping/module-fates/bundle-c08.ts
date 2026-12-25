@@ -44,7 +44,7 @@ export const BUNDLE_C08_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Brand',
     disposition: 'standard',
     target:
-      'the brand feature of the Standard Schema validator used through `@better-effect/schema` (`decode(schema)` yields the branded type); a pure type-level brand is…',
+      'the brand feature of the Standard Schema validator used through `@better-effect/schema` (`decode(schema)` yields the branded type); a pure type-level brand is a plain TS intersection',
     anchor: 'not-yet-covered',
     source: 'C08:660',
   }),
@@ -82,7 +82,7 @@ export const BUNDLE_C08_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Channel',
     disposition: 'not-needed',
     target:
-      'no channel abstraction; sources are `AsyncIterable<T>` / `ReadableStream<T>`, transforms are async generators or `TransformStream`, sinks are `WritableStream`…',
+      'no channel abstraction; sources are `AsyncIterable<T>` / `ReadableStream<T>`, transforms are async generators or `TransformStream`, sinks are `WritableStream` or a `for await` loop',
     anchor: 'not-yet-covered',
     source: 'C08:1029',
   }),
@@ -114,7 +114,7 @@ export const BUNDLE_C08_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Codegen',
     disposition: 'tooling',
     target:
-      'not shipped as a library; `@better-effect/codemod` uses a TypeScript AST/printer library internally, and application-level generators (OpenAPI, SQL, protobuf c…',
+      'not shipped as a library; `@better-effect/codemod` uses a TypeScript AST/printer library internally, and application-level generators (OpenAPI, SQL, protobuf clients) remain ecosystem tools',
     anchor: 'not-yet-covered',
     source: 'C08:1526',
   }),
@@ -176,7 +176,7 @@ export const BUNDLE_C08_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'DateTime',
     disposition: 'platform',
     target:
-      '`Temporal.Instant` / `Temporal.ZonedDateTime` / `Temporal.PlainDate` and `Intl.DateTimeFormat`; the current time comes from the ambient `now()` of `@better-eff…',
+      '`Temporal.Instant` / `Temporal.ZonedDateTime` / `Temporal.PlainDate` and `Intl.DateTimeFormat`; the current time comes from the ambient `now()` of `@better-effect/core`',
     anchor: 'not-yet-covered',
     source: 'C08:2025',
   }),
@@ -224,7 +224,7 @@ export const BUNDLE_C08_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Equal',
     disposition: 'not-needed',
     target:
-      "`===` / `Object.is` for identity, explicit key functions where better-effect compares (`memo`'s `key`), and a deep-equal function from the test runner or a uti…",
+      "`===` / `Object.is` for identity, explicit key functions where better-effect compares (`memo`'s `key`), and a deep-equal function from the test runner or a utility library where structure matters",
     anchor: 'not-yet-covered',
     source: 'C08:2861',
   }),

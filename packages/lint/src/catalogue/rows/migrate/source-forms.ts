@@ -183,11 +183,15 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       fallbackMember: [
         '`{{api}}` has no automatic migration',
-        'Rewrite `{{api}}` by hand; see `#{{anchor}}`',
+        'Rewrite `{{api}}` by hand. Replacement: {{replacement}}; see `#{{anchor}}`',
       ],
       fallbackMemberWithReplacement: [
         '`{{api}}` has no automatic migration',
         'Rewrite `{{api}}` by hand with the replacement of `{{module}}`: {{replacement}}; see `#{{anchor}}`',
+      ],
+      fallbackUnlistedModule: [
+        '`{{api}}` belongs to an effect module that the migration table does not list',
+        "Write an op that does the work of `{{api}}`: `op('name')(async ({ use }) => { … })`; see `#not-yet-covered`",
       ],
       fallbackManagedRuntime: [
         '`{{api}}` has no automatic migration',

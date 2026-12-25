@@ -4,7 +4,7 @@ import { E, build, many } from './seed-build.ts';
 function effectEntries(): readonly MappingEntry[] {
   return [
     ...many(E, ['gen'], {
-      replacement: 'op<Spec>()(async (ctx) => …)',
+      replacement: "op<Spec>('name')(async (ctx) => …)",
       introduces: ['op', 'use'],
       fix: 'auto',
       rule: 'migrate-gen',
@@ -12,7 +12,7 @@ function effectEntries(): readonly MappingEntry[] {
       source: 'C08:2502',
     }),
     ...many(E, ['fn', 'fnUntraced'], {
-      replacement: '(args) => op<Spec>()(…)',
+      replacement: "(args) => op<Spec>('name')(…)",
       introduces: ['op'],
       fix: 'auto',
       rule: 'migrate-gen',
@@ -56,7 +56,7 @@ function effectEntries(): readonly MappingEntry[] {
       source: 'C08:2474',
     }),
     ...many(E, ['succeed', 'sync'], {
-      replacement: 'a plain value or statement; standalone use becomes op()(async () => v)',
+      replacement: "a plain value or statement; standalone use becomes op('name')(async () => v)",
       introduces: ['op'],
       fix: 'auto',
       rule: 'migrate-combinators',
@@ -133,7 +133,7 @@ function effectEntries(): readonly MappingEntry[] {
       source: 'C08:2581',
     }),
     build(E, 'ignore', {
-      replacement: 'orElse(sub, () => op()(async () => undefined))',
+      replacement: "orElse(sub, () => op('ignoreFailure')(async () => undefined))",
       introduces: ['orElse', 'op'],
       fix: 'auto',
       rule: 'migrate-combinators',
@@ -141,7 +141,7 @@ function effectEntries(): readonly MappingEntry[] {
       source: 'C08:2560',
     }),
     build(E, 'orDie', {
-      replacement: 'orElse(sub, (e) => op()(async () => { throw e }))',
+      replacement: "orElse(sub, (e) => op('throwUnexpected')(async () => { throw e }))",
       introduces: ['orElse', 'op'],
       fix: 'auto',
       rule: 'migrate-combinators',
@@ -200,7 +200,7 @@ function effectEntries(): readonly MappingEntry[] {
     }),
     ...many(E, ['catchTag', 'catchTags'], {
       replacement:
-        "orElse(sub, (e) => e.name === 'Tag' ? handler(e) : op()(async ({ fail }) => fail(e))); recover(sub, { Tag: () => value }) for Effect.succeed(value)",
+        "orElse(sub, (e) => e.name === 'Tag' ? handler(e) : op<{ errors: typeof e }>('rethrow')(async ({ fail }) => fail(e))); recover(sub, { Tag: () => value }) for Effect.succeed(value)",
       introduces: ['orElse', 'op', 'recover'],
       fix: 'auto',
       rule: 'migrate-error-handling',
@@ -216,7 +216,7 @@ function effectEntries(): readonly MappingEntry[] {
       source: 'C08:2532-2564',
     }),
     build(E, 'orElseSucceed', {
-      replacement: 'orElse(sub, () => op()(async () => value))',
+      replacement: "orElse(sub, () => op('useDefault')(async () => value))",
       introduces: ['orElse', 'op'],
       fix: 'auto',
       rule: 'migrate-error-handling',

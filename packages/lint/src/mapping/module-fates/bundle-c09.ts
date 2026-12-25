@@ -152,7 +152,7 @@ export const BUNDLE_C09_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'Iterable',
     disposition: 'platform',
     target:
-      'ES2025 iterator helpers (`Iterator.from(x).map/filter/take/drop/flatMap/some/every/find/reduce/forEach/toArray`), `Iterator.concat`, and short generator functi…',
+      'ES2025 iterator helpers (`Iterator.from(x).map/filter/take/drop/flatMap/some/every/find/reduce/forEach/toArray`), `Iterator.concat`, and short generator functions for the rest',
     anchor: 'not-yet-covered',
     source: 'C09:1528',
   }),

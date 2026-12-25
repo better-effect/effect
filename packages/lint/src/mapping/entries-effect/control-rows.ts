@@ -6,7 +6,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
+      "`const o = await use(settle(sub)); if (o.kind === 'defect') deps.log.error(o.defect)` then continue with `o`",
     line: 2554,
   }),
   Object.freeze({
@@ -43,21 +43,21 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'sandbox',
     type: false,
     core: true,
-    replacement: '`const outcome = await settle(sub)`',
+    replacement: '`const outcome = await use(settle(sub))`',
     line: 2559,
   }),
   Object.freeze({
     member: 'ignore',
     type: false,
     core: true,
-    replacement: '`await use(orElse(sub, () => op()(async () => undefined)))`',
+    replacement: "`await use(orElse(sub, () => op('ignoreFailure')(async () => undefined)))`",
     line: 2560,
   }),
   Object.freeze({
     member: 'ignoreCause',
     type: false,
     core: true,
-    replacement: '`await settle(sub)` and drop the outcome',
+    replacement: '`await use(settle(sub))` and drop the outcome',
     line: 2561,
   }),
   Object.freeze({
@@ -80,7 +80,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'orElseSucceed',
     type: false,
     core: true,
-    replacement: '`orElse(sub, () => op()(async () => defaultValue))`',
+    replacement: "`orElse(sub, () => op('useDefault')(async () => defaultValue))`",
     line: 2564,
   }),
   Object.freeze({
@@ -102,7 +102,8 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'timeoutOption',
     type: false,
     core: true,
-    replacement: '`timeout(sub, 5_000, { orElse: () => op()(async () => undefined) })`',
+    replacement:
+      "`timeout(sub, 5_000, { orElse: () => op('timeoutFallback')(async () => undefined) })`",
     line: 2567,
   }),
   Object.freeze({
@@ -110,7 +111,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`timeout(sub, 5_000, { orElse: () => op()(async () => ({ status: 0, error: 'timeout' })) })`",
+      "`timeout(sub, 5_000, { orElse: () => op('timeoutFallback')(async () => ({ status: 0, error: 'timeout' })) })`",
     line: 2568,
   }),
   Object.freeze({
@@ -226,14 +227,15 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      '`map(orElse(sub, (e) => onFailure(e)), onSuccess)`; in a body: branch on the `Result` (Q-C08-02)',
+      "`orElse(map(sub, onSuccess), (e) => op('recoverMatch')(async () => onFailure(e)))`",
     line: 2584,
   }),
   Object.freeze({
     member: 'matchEager',
     type: false,
     core: false,
-    replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
+    replacement:
+      "`orElse(map(sub, onSuccess), (e) => op('recoverMatch')(async () => onFailure(e)))`",
     line: 2585,
   }),
   Object.freeze({
@@ -241,21 +243,23 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
+      "`const o = await use(settle(sub)); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
     line: 2586,
   }),
   Object.freeze({
     member: 'matchCauseEager',
     type: false,
     core: false,
-    replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
+    replacement:
+      "`const o = await use(settle(sub)); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
     line: 2587,
   }),
   Object.freeze({
     member: 'matchCauseEffectEager',
     type: false,
     core: false,
-    replacement: 'the non-eager row of the same name; e.g. `map(sub, f)`',
+    replacement:
+      "`const o = await use(settle(sub)); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
     line: 2588,
   }),
   Object.freeze({
@@ -263,7 +267,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const o = await settle(sub); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
+      "`const o = await use(settle(sub)); switch (o.kind) { case 'ok': …; case 'failure': …; case 'defect': …; case 'aborted': … }`",
     line: 2589,
   }),
   Object.freeze({
@@ -271,7 +275,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      '`map(orElse(sub, (e) => onFailure(e)), onSuccess)`; in a body: branch on the `Result` (Q-C08-02)',
+      "`const r = await use(asResult(sub)); if (r.kind === 'ok') return use(onSuccess(r.value)); if (r.kind === 'failure') return use(onFailure(r.error))`",
     line: 2590,
   }),
 ]);

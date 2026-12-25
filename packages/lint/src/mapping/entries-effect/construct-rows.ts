@@ -254,7 +254,7 @@ export const CONSTRUCT_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      '`op<{ errors: E; deps: R }>()(async ({ use, fail, deps, signal, now }) => { … })`',
+      "`op<{ errors: E; deps: R }>('loadUser')(async ({ use, fail, deps, signal, now }) => { … })`",
     line: 2502,
   }),
   Object.freeze({
