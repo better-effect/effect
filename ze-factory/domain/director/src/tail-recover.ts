@@ -6,7 +6,14 @@ import { attempt, isUnsent, RUN_FILES, withBudget } from '@better-effect/zf-mode
 import type { StateError } from '@better-effect/zf-model';
 import { parseMarker } from '@better-effect/zf-process-rules';
 import type { EndedFacts } from './finish-ended.ts';
-import { owedNoticeOf, sendStoredNotice } from '@better-effect/zf-effects';
+import {
+  isSettled,
+  OWED_NOTICE_FILE,
+  owedNoticeOf,
+  sendStoredNotice,
+} from '@better-effect/zf-effects';
+import type { Notice } from '@better-effect/zf-effects';
+import { RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
 import { keepUnposted, tracePostedEvent } from './finish-post.ts';
 import type { PostDeps } from './finish-post.ts';
 import {
@@ -159,14 +166,62 @@ export function recoveredTail(d: PostDeps, dir: string, record: TailRecord): Op<
   });
 }
 
+interface ClosedRun {
+  readonly issue: number;
+  readonly runId: string;
+}
+
+interface ClosedNotice {
+  readonly run: ClosedRun;
+  readonly notice: Notice;
+}
+
+function textIn(d: PostDeps, dir: string, name: string, max: number): Op<string | undefined> {
+  return op('tail-recover-text')(async (ctx) => {
+    const read = await ctx.use(attempt(d.files.readSafe(dir, name, max)));
+    return read.kind === 'ok' && read.value.kind === 'text' ? read.value.text : undefined;
+  });
+}
+
+function issueIn(text: string | undefined): number | undefined {
+  const parsed = parseJson(text ?? '');
+  const order = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['issue'] : undefined;
+  return isRecord(order) && isNumber(order['number']) ? order['number'] : undefined;
+}
+
+function closedRunOf(d: PostDeps, dir: string): Op<ClosedRun | undefined> {
+  return op('tail-recover-closed-run')(async (ctx) => {
+    const runId = await ctx.use(textIn(d, dir, RUN_FILES.runId, TAIL_MAX_BYTES));
+    const issue = issueIn(await ctx.use(textIn(d, dir, RUN_FILES.order, RUNNER_FILE_MAX)));
+    if (runId === undefined || issue === undefined) return undefined;
+    return { issue, runId: runId.trim() };
+  });
+}
+
+function hasNotice(d: PostDeps, dir: string): Op<boolean> {
+  return op('tail-recover-has-notice')(async (ctx) => {
+    const read = await ctx.use(attempt(d.files.readSafe(dir, OWED_NOTICE_FILE, TAIL_MAX_BYTES)));
+    return read.kind === 'ok' && read.value.kind !== 'missing';
+  });
+}
+
+function owedOf(d: PostDeps, dir: string): Op<ClosedNotice | undefined> {
+  return op('tail-recover-owed')(async (ctx) => {
+    const run = await ctx.use(closedRunOf(d, dir));
+    const stored = run === undefined ? undefined : await ctx.use(owedNoticeOf(d, dir, run));
+    if (run !== undefined && stored?.kind === 'notice') return { run, notice: stored.notice };
+    d.log.event({ event: 'owed-notice-ignored', detail: { dir, why: stored?.kind ?? 'no-run' } });
+    return undefined;
+  });
+}
+
 function recoverNotice(d: PostDeps, input: RecoverTailsInput, dir: string): Op<void> {
   return op('tail-recover-notice')(async (ctx) => {
-    if (input.live().has(dir)) return;
-    const notice = await ctx.use(owedNoticeOf(d, dir));
-    if (notice === undefined || notice.sent === true) return;
-    const key = `notice:${notice.runId}`;
-    if (input.has(key) || !(await ctx.use(ownRun(d, dir, notice.runId)))) return;
-    input.start(key, sendStoredNotice(d, dir));
+    if (input.live().has(dir) || !(await ctx.use(hasNotice(d, dir)))) return;
+    const owed = await ctx.use(owedOf(d, dir));
+    if (owed === undefined || isSettled(owed.notice)) return;
+    const key = `notice:${owed.run.runId}`;
+    if (!input.has(key)) input.start(key, sendStoredNotice(d, dir, owed.run));
   });
 }
 

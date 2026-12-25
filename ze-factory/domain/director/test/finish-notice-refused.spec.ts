@@ -99,7 +99,7 @@ async function scan(bench: FinishBench): Promise<void> {
 
 const BLOCKED = { kind: 'finished', summary: { outcome: 'blocked' } };
 
-describe('finish permission notice: unit tests generated from this BDD description: Given a run whose write the tracker refuses for a missing permission, When the write lane refuses the QUESTION comment or its label, Then the finish waits and the next finish sends only what is missing and ends blocked (FNR-01) with no second comment (FNR-02); When the comment fails for another cause, Then the run ends as blocked with no wait (FNR-03); When a stop is now, Then the run ends blocked and the scan of the run folders sends the notice (FNR-04)', () => {
+describe('finish permission notice: unit tests generated from this BDD description: Given a run whose write the tracker refuses for a missing permission, When the write lane refuses the QUESTION comment or its label, Then the finish waits and the next finish sends only what is missing and ends blocked (FNR-01) with no second comment (FNR-02); When the comment fails for another cause, Then the run ends as blocked with no wait (FNR-03); When a stop is now, Then the run ends blocked and the scan of the run folders sends the notice (FNR-04); a notice whose issue or run has no match in the run folder is not sent (FNR-05)', () => {
   it('[FNR-01] a refused QUESTION comment makes the finish wait, and the next finish only sends it (exceptional)', async () => {
     const bench = await started();
     const first = await finish(bench, failing(bench, 'postComment', 'rate-limited', 'lane'));
@@ -132,5 +132,15 @@ describe('finish permission notice: unit tests generated from this BDD descripti
     await scan(bench);
     await scan(bench);
     expect(questions(bench)).toHaveLength(1);
+  });
+
+  it('[FNR-05] the scan sends nothing for a notice of another issue or a folder with no work order (invalid, exceptional)', async () => {
+    for (const order of [JSON.stringify({ issue: { number: 1 } }), 'not json']) {
+      const bench = await started();
+      await finish(bench, failing(bench, 'postComment', 'rate-limited', 'lane'), 'now');
+      await run(bench.files.runs.write(SAMPLE_RUN_DIR, 'work-order.json', order));
+      await scan(bench);
+      expect(questions(bench)).toStrictEqual([]);
+    }
   });
 });

@@ -7,12 +7,13 @@ import { tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
 import {
   isUnsent,
-  postOnce,
+  postedSince,
   skipOf,
   uncountedClassesOf,
   withReadBack,
 } from '@better-effect/zf-model';
 import type { Skip, TrackerError } from '@better-effect/zf-model';
+import { freshComments } from '@better-effect/zf-ports';
 
 export const ESCALATION_HEAD = 'NEEDS-HUMAN escalation';
 export const CONFLICT_HEAD = 'NEEDS-HUMAN stage-conflict';
@@ -178,20 +179,34 @@ export function conflictCheck(stages: readonly string[]): EscalateCheck {
   };
 }
 
+export interface OwedNote {
+  readonly body: string;
+  readonly at: number;
+}
+
 export interface Escalation {
   readonly slot: string;
   readonly issue: number;
   readonly check: EscalateCheck;
-  readonly owed?: Map<number, string>;
+  readonly owed?: Map<number, OwedNote>;
 }
 
-export function sendOwedNotes(ports: ClaimPorts, owed: Map<number, string>): Op<void> {
+function sendOwedNote(ports: ClaimPorts, issue: number, note: OwedNote): Op<boolean> {
+  return op('claim-owed-note')(async (ctx) => {
+    const list = () => freshComments(ports.tracker, issue);
+    const read = await ctx.use(tried(ports, list, false));
+    if (!read.ok) return false;
+    if (postedSince(read.value, note.body, note.at) !== undefined) return true;
+    const post = () => ports.tracker.postComment(issue, note.body);
+    const sent = await ctx.use(tried(ports, post, false));
+    return sent.ok || !isUnsent(sent.error);
+  });
+}
+
+export function sendOwedNotes(ports: ClaimPorts, owed: Map<number, OwedNote>): Op<void> {
   return op('claim-owed-notes')(async (ctx) => {
-    for (const [issue, body] of owed) {
-      const post = () =>
-        postOnce(ports.tracker.comments(issue), ports.tracker.postComment(issue, body), body);
-      const sent = await ctx.use(tried(ports, post, false));
-      if (sent.ok || !isUnsent(sent.error)) owed.delete(issue);
+    for (const [issue, note] of owed) {
+      if (await ctx.use(sendOwedNote(ports, issue, note))) owed.delete(issue);
     }
   });
 }
@@ -199,10 +214,11 @@ export function sendOwedNotes(ports: ClaimPorts, owed: Map<number, string>): Op<
 export function escalateItem(ports: ClaimPorts, input: Escalation): Op<'escalated' | 'failed'> {
   const { issue, check } = input;
   const body = [...check.lines, ESCALATION_NOTE].join('\n');
+  const started = ports.clock.now();
   const landed = (): Op<{ readonly id: number; readonly url: string } | undefined, TrackerError> =>
     op<{ errors: TrackerError }>('escalation-read-back')(async (ctx) => {
       const read = await ctx.use(ports.tracker.comments(issue));
-      return read.find((comment) => comment.body === body);
+      return postedSince(read, body, started);
     });
   return op('claim-escalate-item')(async (ctx) => {
     const labelled = await ctx.use(
@@ -228,7 +244,7 @@ export function escalateItem(ports: ClaimPorts, input: Escalation): Op<'escalate
       ),
     );
     if (!posted.ok) {
-      if (isUnsent(posted.error)) input.owed?.set(issue, body);
+      if (isUnsent(posted.error)) input.owed?.set(issue, { body, at: ports.clock.now() });
       ports.log.event({
         slot: input.slot,
         event: 'escalation-note-failed',

@@ -7,6 +7,7 @@ import type { MainHeadMemory } from './claim-types.ts';
 import type { PendingPorts } from './recover.ts';
 import type { Refusal } from './candidate-refusals.ts';
 import type { SlotPass } from './slot-pass.ts';
+import type { OwedNote } from './escalation.ts';
 
 export type { BoardRead, BoardSource } from '@better-effect/zf-ports';
 
@@ -18,7 +19,7 @@ export interface StageFailure {
 export interface CandidateMemory {
   readonly deferrals: Map<number, Deferral>;
   readonly said: Set<string>;
-  readonly owedNotes: Map<number, string>;
+  readonly owedNotes: Map<number, OwedNote>;
   readonly refusals: Map<string, Refusal>;
   readonly skipSaid: Set<string>;
   readonly idleSeen: Set<string>;

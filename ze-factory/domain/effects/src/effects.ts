@@ -199,9 +199,19 @@ function skipPush(step: Step): Op<void, StateError> {
 export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateError> {
   return op<{ errors: StateError }>('run-effects')(async (ctx) => {
     const run = currentRun(d, given);
-    const owed = await ctx.use(owedNoticeOf(d, run.runDir));
-    return ctx.use(owed === undefined ? applyEffects(d, given) : resumeNotice(d, run, owed));
+    const stored = await ctx.use(owedNoticeOf(d, run.runDir, run));
+    if (stored.kind === 'notice') return ctx.use(resumeNotice(d, run, stored.notice));
+    if (stored.kind !== 'none') {
+      d.log.event({ slot: given.slot, event: `owed-notice-${stored.kind}`, detail: {} });
+    }
+    if (stored.kind === 'unreadable') return unreadableNotice(run.effectsDone);
+    return ctx.use(applyEffects(d, given));
   });
+}
+
+function unreadableNotice(index: number): EffectEnd {
+  const cause = 'owed-notice-unreadable';
+  return { kind: 'blocked', index, cause, retry: undefined, stop: undefined };
 }
 
 function applyEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateError> {

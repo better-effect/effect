@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { TrackerError } from '../src/errors.ts';
-import { afterSent, isUnsent, partSentOf, postOnce } from '../src/unsent.ts';
+import { afterSent, isUnsent, partSentOf, postedSince } from '../src/unsent.ts';
 
 function errorOf(refused?: TrackerError['refused']): TrackerError {
   return new TrackerError({
@@ -19,7 +19,7 @@ function failing(error: TrackerError): Op<number, TrackerError> {
   return async () => Promise.resolve(err(error));
 }
 
-describe('unsent calls: unit tests generated from this BDD description: Given a failure of a tracker call, When it is asked whether the call was sent, Then only a refusal by the lane, a pause or a low budget is unsent (UNS-01), a refusal after an earlier request of the same work is not unsent and keeps its class, its time and its refusal (UNS-02), and a success or a failure of GitHub passes through afterSent as it is (UNS-03); a notice is posted only when no comment has its text yet (UNS-04), and a comment list that cannot be read does not stop the post (UNS-05)', () => {
+describe('unsent calls: unit tests generated from this BDD description: Given a failure of a tracker call, When it is asked whether the call was sent, Then only a refusal by the lane, a pause or a low budget is unsent (UNS-01), a refusal after an earlier request of the same work is not unsent and keeps its class, its time and its refusal (UNS-02), and a success or a failure of GitHub passes through afterSent as it is (UNS-03); a sent notice is found only by its full text and only from the second it was queued (UNS-04), and a comment with a date that cannot be read is not proof (UNS-05)', () => {
   it('[UNS-01] a local refusal is unsent, a failure of GitHub and another error are not (valid, invalid)', () => {
     for (const refused of ['lane', 'paused', 'budget-low'] as const) {
       expect(isUnsent(errorOf(refused))).toBe(true);
@@ -46,21 +46,15 @@ describe('unsent calls: unit tests generated from this BDD description: Given a 
     expect(await run(afterSent(fine))).toStrictEqual({ kind: 'ok', value: 7 });
   });
 
-  it('[UNS-04] a notice is posted only when no comment holds its text (valid, invalid)', async () => {
-    const sent: string[] = [];
-    const post = async () => {
-      sent.push('posted');
-      return Promise.resolve(ok(1));
-    };
-    const list = async () => Promise.resolve(ok([{ body: 'said' }]));
-    await run(postOnce(list, post, 'said'));
-    await run(postOnce(list, post, 'new'));
-    expect(sent).toStrictEqual(['posted']);
+  it('[UNS-04] a comment counts only with the same text and from the queued second on (valid, invalid)', () => {
+    const at = Date.parse('2026-12-18T10:00:05.700Z');
+    const said = (createdAt: string) => ({ body: 'said', createdAt });
+    expect(postedSince([said('2026-12-18T10:00:05Z')], 'said', at)).toBeDefined();
+    expect(postedSince([said('2026-12-18T10:00:04Z')], 'said', at)).toBeUndefined();
+    expect(postedSince([said('2026-12-18T10:00:09Z')], 'other', at)).toBeUndefined();
   });
 
-  it('[UNS-05] an unread comment list still posts, and a refused post is the failure (exceptional)', async () => {
-    const list = async () => Promise.resolve(err(errorOf('paused')));
-    const done = await run(postOnce(list, failing(errorOf('lane')), 'text'));
-    expect(done).toMatchObject({ kind: 'failure', error: { refused: 'lane' } });
+  it('[UNS-05] a comment whose date cannot be read is not proof (exceptional)', () => {
+    expect(postedSince([{ body: 'said', createdAt: '' }], 'said', 0)).toBeUndefined();
   });
 });

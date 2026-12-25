@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, panic } from '@better-effect/kernel';
+import { err, op, panic } from '@better-effect/kernel';
 import { SAMPLE_TIME, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { isoOf, traceClassOf, TrackerError } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
@@ -13,6 +13,7 @@ import {
   escalationLimitsOf,
   escalationRuleOf,
 } from '../src/escalation.ts';
+import { sendOwedNotes } from '../src/escalation.ts';
 import { comment } from '../src/testkit/claim-rig.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig, CandidateSeed } from '../src/testkit/candidate-rig.ts';
@@ -43,6 +44,14 @@ async function tick(r: CandidateRig): Promise<void> {
 
 function eventsOf(r: CandidateRig, name: string): readonly unknown[] {
   return r.log.events.filter((event) => event.event === name).map((event) => event.detail);
+}
+
+async function oldNoteRig(): Promise<{ r: CandidateRig; body: string }> {
+  const first = rigOf({ comments: traces(THREE) });
+  await tick(first);
+  const [body = ''] = posted(first);
+  const old = comment(50, isoOf(SAMPLE_TIME - 8 * DAY), body);
+  return { r: rigOf({ comments: { 7: [...(traces(THREE)[7] ?? []), old] } }), body };
 }
 
 function posted(r: CandidateRig): readonly string[] {
@@ -79,7 +88,7 @@ const THREE = [
   ['r3', 3, 'red', 'failed', 'session-stuck'],
 ] as const;
 
-describe('item escalation: unit tests generated from this BDD description: Given an item with failed or expired runs or many review rounds in one stage, When a slot checks the line before the claim, Then at the limit the runner adds wait:owner and posts one NEEDS-HUMAN comment and skips the line, transient causes and old runs and runs before the newest escalation do not count, a failed label write skips the line as unknown, and a failed note keeps the label, a note that the write lane refuses is posted by a later pass (ADES-22) and only once (ADES-23)', () => {
+describe('item escalation: unit tests generated from this BDD description: Given an item with failed or expired runs or many review rounds in one stage, When a slot checks the line before the claim, Then at the limit the runner adds wait:owner and posts one NEEDS-HUMAN comment and skips the line, transient causes and old runs and runs before the newest escalation do not count, a failed label write skips the line as unknown, and a failed note keeps the label, a note that the write lane refuses is posted by a later pass (ADES-22) and only once (ADES-23); an older note with the same text is no proof of delivery, for an owed note (ADES-24) or a failed write (ADES-26), and an unread comment list keeps the note owed (ADES-25)', () => {
   it('[ADES-01] 3 failed traces of red within 7 days add wait:owner and post one NEEDS-HUMAN escalation with the causes (valid)', async () => {
     const r = rigOf({ comments: traces(THREE) });
     await tick(r);
@@ -433,5 +442,39 @@ describe('item escalation: unit tests generated from this BDD description: Given
     for (let index = 0; index < 60; index += 1) lost.tracker.failNext('postComment', 'outage');
     await tick(lost);
     expect(lost.ports.memory.owedNotes.size).toBe(0);
+  });
+
+  it('[ADES-24] an older note with the same text does not count as the owed one (valid)', async () => {
+    const { r } = await oldNoteRig();
+    await tick(refusingNote(r, 'unsent'));
+    await tick(r);
+    expect(posted(r)).toHaveLength(2);
+  });
+
+  it('[ADES-25] an owed note stays owed while the comment list cannot be read (exceptional)', async () => {
+    const r = rigOf({});
+    const down500 = new TrackerError({
+      message: 'down',
+      class: 'outage',
+      status: undefined,
+      write: false,
+    });
+    const comments = () => async () => Promise.resolve(err(down500));
+    const owed = new Map([[7, { body: 'NEEDS-HUMAN x', at: SAMPLE_TIME }]]);
+    const down = { ...r.ports, tracker: { ...r.ports.tracker, comments } };
+    await sendOwedNotes(down, owed)({});
+    expect(owed.size).toBe(1);
+    expect(posted(r)).toStrictEqual([]);
+    await sendOwedNotes(r.ports, owed)({});
+    expect(owed.size).toBe(0);
+    expect(posted(r)).toHaveLength(1);
+  });
+
+  it('[ADES-26] a failed note write is not proven by an older note with the same text (invalid)', async () => {
+    const { r } = await oldNoteRig();
+    for (let index = 0; index < 60; index += 1)
+      r.tracker.failNext('postComment', 'ambiguous-write');
+    await tick(r);
+    expect(eventsOf(r, 'escalation-note-failed')).toHaveLength(1);
   });
 });
