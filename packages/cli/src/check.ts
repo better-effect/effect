@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/core';
 import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
-import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
+import { AIRLOCK_DIR, PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkAirlockTemplates, holdAirlocks } from './check/airlock-templates.ts';
 import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
@@ -478,7 +478,8 @@ const applyFixes = (
     const collected = await ctx.use(
       collectMechanicalFixes(project.cwd, ports, hooks?.generators ?? FIX_GENERATORS, scope),
     );
-    const held = holdAirlocks(collected);
+    const airlocksDir = await ports.fs.realpath!(join(project.cwd, AIRLOCK_DIR));
+    const held = holdAirlocks(collected, airlocksDir);
     const fixes = scopeFixes(held.fixes, scope);
     const siteLines = (held.fixes.sites ?? []).map(siteLine);
     const leftOut = [...leftOutLines(held.fixes, scope), ...held.lines];

@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import ts from 'typescript';
@@ -31,10 +31,21 @@ function isFormatting(node: ts.Node): boolean {
   return FORMATTING.includes(node.kind);
 }
 
+function chainThroughParentheses(node: ts.Node): boolean {
+  if (ts.isParenthesizedExpression(node)) return chainThroughParentheses(node.expression);
+  return ts.isOptionalChain(node);
+}
+
 function unwrapped(node: ts.Node): ts.Node | undefined {
   if (ts.isParenthesizedTypeNode(node)) return node.type;
   if (!ts.isParenthesizedExpression(node)) return undefined;
-  return ts.isOptionalChain(node.expression) ? undefined : node.expression;
+  const parent = node.parent;
+  const continuesChain =
+    (ts.isPropertyAccessExpression(parent) ||
+      ts.isElementAccessExpression(parent) ||
+      ts.isCallExpression(parent)) &&
+    parent.expression === node;
+  return continuesChain && chainThroughParentheses(node.expression) ? undefined : node.expression;
 }
 
 function shapeOf(node: ts.Node, source: ts.SourceFile): string {
@@ -85,12 +96,25 @@ export const checkAirlockTemplates = (
     return found;
   });
 
-export function holdAirlocks(fixes: MechanicalFixes): {
+export function holdAirlocks(
+  fixes: MechanicalFixes,
+  airlocksDir: string,
+): {
   readonly fixes: MechanicalFixes;
   readonly lines: readonly string[];
 } {
-  const isHeld = (file: string): boolean =>
-    isAirlock(file) && templateVersionOf(fixes.originals.get(file) ?? '') !== undefined;
+  const resolvesIntoAirlocks = (target: string | undefined): boolean => {
+    if (target === undefined) return false;
+    const path = relative(airlocksDir, target);
+    return path !== '' && path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+  };
+  const isHeld = (file: string): boolean => {
+    const target = fixes.targets.get(file);
+    return (
+      (isAirlock(file) || resolvesIntoAirlocks(target)) &&
+      templateVersionOf(fixes.originals.get(file) ?? '') !== undefined
+    );
+  };
   const kept = <Value>(map: ReadonlyMap<string, Value>): ReadonlyMap<string, Value> =>
     new Map([...map].filter(([file]) => !isHeld(file)));
   const lines = [...fixes.producers]

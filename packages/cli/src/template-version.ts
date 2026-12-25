@@ -7,5 +7,5 @@ export function withVersionLine(text: string): string {
 }
 
 export function templateVersionOf(source: string): string | undefined {
-  return VERSION_LINE.exec(source)?.[1];
+  return VERSION_LINE.exec(source.startsWith('\uFEFF') ? source.slice(1) : source)?.[1];
 }
