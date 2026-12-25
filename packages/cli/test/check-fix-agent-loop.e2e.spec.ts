@@ -86,7 +86,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
 
   it('[AG-10] a rolled-back batch leaves the step-1 commit in place', async () => {
     const { dir, outcome } = await drive({ files: MIXED, act: idle });
-    expect(outcome.lines).toContain(noProgressLine(1));
+    expect(outcome.lines).toContain(noProgressLine(1, [1, 1]));
     expect([subjects(dir).length, status(dir)]).toStrictEqual([2, '']);
     expect(committedFiles(dir)).toStrictEqual(['src/a.ts']);
     await expectBytes(dir, { 'src/a.ts': NAPPED_SOURCE });
@@ -177,15 +177,25 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
     ]);
   });
 
-  const ag12Cases: readonly [string, (request: PolishRequest) => Promise<void>][] = [
-    ['changes nothing', idle],
-    ['adds a finding', async (request) => writeTree(request.repo, { 'src/extra.ts': LATE_SOURCE })],
+  const ag12Cases: readonly [
+    string,
+    (request: PolishRequest) => Promise<void>,
+    readonly [number, number],
+    readonly string[],
+  ][] = [
+    ['changes nothing', idle, [1, 1], []],
+    [
+      'adds a finding',
+      async (request) => writeTree(request.repo, { 'src/extra.ts': LATE_SOURCE }),
+      [1, 2],
+      ['src/extra.ts'],
+    ],
   ];
 
-  for (const [title, act] of ag12Cases) {
+  for (const [title, act, counts, files] of ag12Cases) {
     it(`[AG-12] a batch that ${title} never reaches the tree and stops the loop`, async () => {
       const { dir, base, requests, outcome } = await drive({ act });
-      expect(outcome.lines).toContain(noProgressLine(1));
+      expect(outcome.lines).toContain(noProgressLine(1, counts, files));
       expect([outcome.exitCode, requests.length, head(dir), status(dir)]).toStrictEqual([
         1,
         1,
@@ -275,9 +285,37 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
         if (request.round === 1) await writeTree(request.repo, { [lateName(1)]: FIXED_SOURCE });
       },
     });
-    expect(outcome.lines).toContain(noProgressLine(2));
+    expect(outcome.lines).toContain(noProgressLine(2, [1, 1]));
     expect(outcome.lines.at(-1)).toBe(dogfoodLine([2, 0, 1, 1], BOTH_PRESETS));
     expect([outcome.exitCode, requests.length]).toStrictEqual([1, 2]);
+  });
+
+  it('[AG-39] a batch with no progress names each added, changed and deleted file', async () => {
+    const files = { ...lateFiles(2), 'src/other.ts': 'export const other = 1;\n' };
+    const { dir, base, outcome, requests } = await drive({
+      files,
+      act: async (request) => {
+        await writeTree(request.repo, {
+          'src/extra.ts': LATE_SOURCE,
+          'src/f01.ts': FIXED_SOURCE,
+        });
+        await rm(join(request.repo, 'src/other.ts'));
+      },
+    });
+    expect(outcome.lines).toContain(
+      noProgressLine(1, [2, 2], ['src/extra.ts', 'src/f01.ts', 'src/other.ts']),
+    );
+    expect([head(dir), status(dir)]).toStrictEqual([base, '']);
+    expectNoCheckout(dir, requests);
+  });
+
+  it('[AG-40] [regression] the findings that stay are listed after the stopped batch line', async () => {
+    const { outcome } = await drive({ act: idle });
+    const stopped = outcome.lines.findIndex((line) =>
+      line.includes('batch 1 stopped: no progress'),
+    );
+    const finding = outcome.lines.findIndex((line) => line.startsWith('src/f01.ts:'));
+    expect(finding).toBeGreaterThan(stopped);
   });
 
   const ag16Cases: readonly [string, boolean, string, number][] = [
