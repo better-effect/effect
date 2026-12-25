@@ -16,9 +16,8 @@ export const URGENT_PRIORITIES: readonly string[] = Object.freeze([
   'priority:hotfix',
   'priority:P0',
 ]);
-export const PLAN_REVIEW_LIMIT = 15;
 export const MERGE_CONFLICT_STATE = 'dirty';
-export const CODE_QUEUE_LIMIT = 10;
+const NO_LIMIT = Number.POSITIVE_INFINITY;
 const STAGES_AFTER_PLAN: readonly string[] = Object.freeze(['plan-review']);
 const STAGES_AFTER_RED: readonly string[] = Object.freeze([
   'red-review',
@@ -56,6 +55,7 @@ export const STALE_HINT = 'free claim ref: delete it, then claim';
 export const OWN_HINT = 'your claim: continue at its step';
 export const APPROVED_HINT = 'approved: move to merge when the checks pass';
 export const UNMOVED_HINT = 'approved: the label did not move';
+const CODE_FENCE: Readonly<RegExp> = Object.freeze(/^ {0,3}(`{3,}|~{3,})/u);
 const CLOSES_LINE: Readonly<RegExp> = Object.freeze(/^closes #([1-9]\d*)[ \t]*$/iu);
 export const DEFAULT_LEASE_MS = 1_800_000;
 export interface Issue {
@@ -120,6 +120,7 @@ export interface Details {
   ) => Op<readonly Comment[]>;
   readonly checksDone: (sha: string) => Op<boolean>;
   readonly blockers: (issue: number) => Op<readonly Blocker[]>;
+  readonly knownBlockers?: (issue: number) => readonly Blocker[] | undefined;
   readonly conflicted?: (pull: PullRequest) => Op<boolean>;
 }
 
@@ -128,6 +129,8 @@ export interface Sources {
   readonly details: (repository: string, fresh?: boolean) => Details;
   readonly summary?: () => string;
   readonly vendorRules?: (modelsFile: string | undefined) => readonly VendorRule[];
+  readonly heldLimits?: (limitsFile: string | undefined) => HeldLimits;
+  readonly sameVendorReviewers?: (modelsFile: string | undefined) => readonly string[];
 }
 
 export interface Worker {
@@ -136,6 +139,7 @@ export interface Worker {
   readonly vendor: string;
   readonly states: readonly string[];
   readonly sameVendorAllowed?: boolean;
+  readonly sameVendorReviewer?: boolean;
   readonly vendorRules?: readonly VendorRule[];
   readonly leaseMs?: number;
 }
@@ -189,10 +193,29 @@ export function claimRef(state: string, issue: number): string {
   return `claim/${state.replace(':', '-')}-${String(issue)}`;
 }
 
-export function closesLineOf(body: string): number | undefined {
-  const first = (body.split('\n', 1)[0] ?? '').replace(/\r$/u, '');
-  const found = CLOSES_LINE.exec(first);
+function closedOn(line: string): number | undefined {
+  const found = CLOSES_LINE.exec(line);
   return found?.[1] === undefined ? undefined : Number(found[1]);
+}
+
+function linesOutsideCode(lines: readonly string[]): readonly string[] {
+  let fence: string | undefined;
+  return lines.filter((line) => {
+    const mark = CODE_FENCE.exec(line)?.[1];
+    if (mark === undefined) return fence === undefined;
+    if (fence === undefined) fence = mark;
+    else if (mark.startsWith(fence)) fence = undefined;
+    return false;
+  });
+}
+
+export function closesLineOf(body: string): number | undefined {
+  const lines = body.split(/\r?\n/u);
+  const first = closedOn(lines[0] ?? '');
+  if (first !== undefined) return first;
+  const named = new Set(linesOutsideCode(lines).flatMap((line) => closedOn(line) ?? []));
+  const [only] = named;
+  return named.size === 1 ? only : undefined;
 }
 
 export function issueOfPull(pull: PullRequest): number | undefined {
@@ -304,8 +327,8 @@ export interface HeldLimits {
 
 function heldStates(board: Board, wip: HeldLimits): readonly string[] {
   const held: string[] = [];
-  if (waitingIn(board, STAGES_AFTER_PLAN) >= (wip.plan ?? PLAN_REVIEW_LIMIT)) held.push('plan');
-  if (waitingIn(board, STAGES_AFTER_RED) >= (wip.code ?? CODE_QUEUE_LIMIT)) held.push('red');
+  if (waitingIn(board, STAGES_AFTER_PLAN) >= (wip.plan ?? NO_LIMIT)) held.push('plan');
+  if (waitingIn(board, STAGES_AFTER_RED) >= (wip.code ?? NO_LIMIT)) held.push('red');
   return held;
 }
 

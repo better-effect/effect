@@ -1,10 +1,13 @@
-import { isNumber, isRecord, isString } from '@better-effect/kernel/guards';
+import { isNumber, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { decodeEvent } from '@better-effect/zf-model';
 
 export interface ReportEvent {
   readonly at: number;
   readonly slot: string | undefined;
   readonly runID: string | undefined;
+  readonly issue?: number;
+  readonly state?: string;
   readonly event: string;
   readonly detail: Readonly<Record<string, unknown>>;
 }
@@ -14,18 +17,17 @@ export interface ParsedEvents {
 }
 
 function eventOf(value: unknown): ReportEvent | undefined {
-  if (!isRecord(value)) return undefined;
-  const { at, event, slot, detail } = value;
-  const stored = value['runId'];
-  if (!isString(at) || !isString(event)) return undefined;
-  const time = Date.parse(at);
-  if (!Number.isFinite(time)) return undefined;
+  const logged = decodeEvent(value);
+  if (logged === undefined) return undefined;
+  const { at, event, slot, runId, issue, state, detail = {} } = logged;
   return {
-    at: time,
-    slot: isString(slot) ? slot : undefined,
-    runID: isString(stored) ? stored : undefined,
+    at: Date.parse(at),
+    slot,
+    runID: runId,
+    ...(issue === undefined ? {} : { issue }),
+    ...(state === undefined ? {} : { state }),
     event,
-    detail: isRecord(detail) ? detail : {},
+    detail,
   };
 }
 
@@ -61,6 +63,10 @@ export function detailNumber(event: ReportEvent, key: string): number | undefine
   return isNumber(value) && Number.isFinite(value) ? value : undefined;
 }
 
-export function inWindow(events: readonly ReportEvent[], from: number): readonly ReportEvent[] {
-  return events.filter((event) => event.at >= from);
+export function inWindow(
+  events: readonly ReportEvent[],
+  from: number,
+  to = Number.POSITIVE_INFINITY,
+): readonly ReportEvent[] {
+  return events.filter((event) => event.at >= from && event.at <= to);
 }

@@ -5,7 +5,7 @@ import { NamedError, op, run, scope, recover, airlock } from "./core.js";
 import { channel, topic, semaphore, gate } from "./sync.js";
 import { wire, lazy, keyed, KeyedAtCapacity } from "./wire.js";
 import { decode } from "./schema.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 import * as z from 'zod/mini';
 
 interface Db extends AsyncDisposable {
@@ -66,7 +66,7 @@ export async function priceFeed(signal: AbortSignal) {
 // ── 3. Per-tenant fairness on a shared limit, with a span around the query ───────
 const dbSlots = semaphore(20);
 export const tenantQuery = (tenant: string, sql: string) =>
-  traced(
+  withSpan(
     "tenant.query",
     op<{ errors: DbError; deps: { db: Db } }>("tenantQuery")(async ({ deps, signal, fail }) => {
       using _permit = await dbSlots.acquire({ partition: tenant, signal });
@@ -99,15 +99,9 @@ export async function fetchHandler(req: Request): Promise<Response> {
   const built = await run(app, {}, { signal: req.signal });
   if (built.kind !== "ok") return new Response(null, { status: 503 }); // a typed build failure, a defect or an abort
   const outcome = await run(signup(await req.json()), built.value, { signal: req.signal });
-  switch (outcome.kind) {
-    case "ok":
-      return Response.json(outcome.value, { status: 201 });
-    case "failure":
-      return Response.json({ error: outcome.error.name }, { status: outcome.error.name === "ParseError" ? 400 : 503 });
-    case "defect":
-    case "aborted":
-      return new Response(null, { status: 500 });
-  }
+  if (outcome.kind === "ok") return Response.json(outcome.value, { status: 201 });
+  if (outcome.kind === "failure") return Response.json({ error: outcome.error.name }, { status: outcome.error.name === "ParseError" ? 400 : 503 });
+  return new Response(null, { status: 500 }); // a defect or an abort
 }
 
 // ── 5. One pool per tenant, leased, with a typed "too many tenants" answer ───────

@@ -2,7 +2,15 @@ import { all } from '@better-effect/core';
 import { err, ok, op } from '@better-effect/kernel';
 import type { Clock, Op, OpResult } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES, ResultInvalid, HOME_FILES, isoOf, tried } from '@better-effect/zf-model';
+import {
+  RUN_FILES,
+  ResultInvalid,
+  HOME_FILES,
+  LEASE_MS,
+  NO_LIMIT,
+  isoOf,
+  tried,
+} from '@better-effect/zf-model';
 import type {
   JobResult,
   TrackerComment,
@@ -218,6 +226,7 @@ function readLog(
 }
 
 const NO_INTAKE: IntakeOutcome = Object.freeze({ mention: 'none', idle: false, takenCount: 0 });
+const TAKE_LIMIT_MS = LEASE_MS / 3;
 const NO_POLICY: IntakePolicy = Object.freeze({ runnerTakes: false, skipIdlePass: false });
 
 function finishIntake(
@@ -227,10 +236,15 @@ function finishIntake(
   return op('job-intake-take')(async (ctx) => {
     const policy = ports.config.intake ?? NO_POLICY;
     if (!policy.runnerTakes) return { file: read.file, idle: false };
+    const start = ports.clock.now();
     const take = await ctx.use(
       takeIntake(
         { tracker: ports.tracker, log: ports.log },
-        { pool: read.pool, room: read.file.room },
+        {
+          pool: read.pool,
+          room: read.file.room ?? NO_LIMIT,
+          mayGoOn: () => ports.clock.now() - start < TAKE_LIMIT_MS,
+        },
       ),
     );
     const file = applyTake(read.file, take);

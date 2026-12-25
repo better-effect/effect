@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../../catalogue.ts';
+import type { CatalogueRow } from '../../row-types.ts';
 import { migrate } from '../factory.ts';
 
 const SEE_RULE = 'see `#rule-migrate-schema`';
@@ -101,6 +101,10 @@ export const SCHEMA_ROWS: readonly CatalogueRow[] = Object.freeze([
         fallbackTransform: [
           'A transformation, class, brand or tagged struct has no automatic rewrite',
           `Write a \`z.codec\` by hand and read the report entry; ${SEE_RULE}`,
+        ],
+        fallbackModelClass: [
+          'A `Model.Class` has no automatic rewrite yet',
+          `Write the sibling schemas by hand: \`User = z.object({ ... })\`, \`UserInsert = z.omit(User, { id: true })\`, \`UserUpdate = z.partial(UserInsert)\`, \`UserJson = z.omit(User, { passwordHash: true })\`, from \`zod/mini\`; ${SEE_RULE}`,
         ],
       },
     ),

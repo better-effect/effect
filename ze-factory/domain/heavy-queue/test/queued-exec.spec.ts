@@ -106,10 +106,13 @@ describe('queued exec: unit tests generated from this BDD description: Given an 
       log.events.map((event) => [event.slot, event.event, event.detail?.['label']]),
     ).toStrictEqual([
       ['one', 'heavy-queued', 'gate-1.log'],
-      ['one', 'heavy-started', undefined],
-      ['one', 'heavy-ended', undefined],
+      ['one', 'heavy-started', 'gate-1.log'],
+      ['one', 'heavy-ended', 'gate-1.log'],
     ]);
-    expect(log.events[0]?.detail).toStrictEqual({
+    const [queued] = log.events;
+    expect(queued?.detail).toStrictEqual({
+      job: log.events[2]?.detail?.['job'],
+      group: 'short',
       kind: 'gate',
       label: 'gate-1.log',
       issue: 7,

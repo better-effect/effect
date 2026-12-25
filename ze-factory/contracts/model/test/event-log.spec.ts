@@ -1,0 +1,122 @@
+import { describe, expect, it } from '@rstest/core';
+import { decodeEvent, eventDetails, EVENT_VERSION, eventProblems } from '../src/event-log.ts';
+
+const AT = '2026-12-24T22:02:00.000Z';
+const STARTED = Object.freeze({
+  at: AT,
+  v: EVENT_VERSION,
+  slot: 'w1',
+  runId: 'o/m/w1@20261224T213524Z',
+  issue: 7,
+  state: 'green',
+  event: 'heavy-started',
+  detail: Object.freeze({
+    job: 'a-1-1',
+    label: 'x.log',
+    kind: 'gate',
+    group: 'long',
+    waitMs: 5,
+    lane: 0,
+    passed: 0,
+  }),
+});
+
+describe('event log schema: unit tests generated from this BDD description: Given a line of the event log, When it is checked, Then a line of the current version must have a time, a name and the detail fields of its event, a line of an old version needs only the time and the name, and an event with no detail schema is free; When it is decoded, Then a line with no time or no name is undefined and a field of a wrong type is left out', () => {
+  it('[EVL-01] a full line of the current version has no problem and decodes to the same fields (valid)', () => {
+    expect(eventProblems(STARTED)).toStrictEqual([]);
+    expect(decodeEvent(STARTED)).toStrictEqual(STARTED);
+  });
+
+  it('[EVL-02] an old line with a detail that misses the new fields has no problem, and the same line of the current version has them all told (valid, invalid)', () => {
+    const old = { at: AT, slot: 'w1', event: 'heavy-started', detail: { waitMs: 5, lane: 0 } };
+    expect(eventProblems(old)).toStrictEqual([]);
+    expect(eventProblems({ ...old, v: EVENT_VERSION })).toStrictEqual([
+      'heavy-started detail #: missing required property job',
+      'heavy-started detail #: missing required property label',
+      'heavy-started detail #: missing required property kind',
+      'heavy-started detail #: missing required property group',
+      'heavy-started detail #: missing required property passed',
+    ]);
+  });
+
+  it('[EVL-03] an event with no detail schema takes any detail, and a structured event with no detail is a problem (valid, invalid)', () => {
+    expect(
+      eventProblems({ at: AT, v: EVENT_VERSION, event: 'new-name', detail: { x: 1 } }),
+    ).toStrictEqual([]);
+    expect(eventProblems({ at: AT, v: EVENT_VERSION, event: 'op-times' })).toStrictEqual([
+      'op-times detail #: expected type object',
+    ]);
+    expect(Object.keys(eventDetails())).toContain('run-ended');
+  });
+
+  it('[EVL-06] an event of the open decisions with no slot needs its counts, its issues and its vendors (valid, invalid)', () => {
+    const detail = { open: 2, unstaffed: 1, issues: [7], vendors: { gpt: { 'asker vendor': 1 } } };
+    const line = { at: AT, v: EVENT_VERSION, event: 'decide-unstaffed', detail };
+    expect(eventProblems(line)).toStrictEqual([]);
+    expect(eventProblems({ ...line, detail: { ...detail, issues: ['7'] } })).toHaveLength(1);
+    expect(eventProblems({ ...line, detail: { open: 2 } })).toHaveLength(3);
+  });
+
+  it('[EVL-07] a stall event needs its counts and a list of roots with an issue, a code and a count, and a moving event needs its two counts (valid, invalid)', () => {
+    const detail = {
+      minutes: 12,
+      maxRuns: 2,
+      openPrs: 72,
+      limit: 15,
+      issues: 1,
+      reasons: { 'blocker-no-stage': 1 },
+      rootCount: 1,
+      roots: [{ issue: 9, code: 'no-stage', holds: 1 }],
+    };
+    const stalled = { at: AT, v: EVENT_VERSION, event: 'flow-stalled', detail };
+    expect(eventProblems(stalled)).toStrictEqual([]);
+    expect(
+      eventProblems({ ...stalled, detail: { ...detail, roots: [{ issue: 9 }] } }),
+    ).toHaveLength(2);
+    const moving = { at: AT, v: EVENT_VERSION, event: 'flow-moving' };
+    expect(eventProblems({ ...moving, detail: { minutes: 12, slots: 1 } })).toStrictEqual([]);
+    expect(eventProblems({ ...moving, detail: { minutes: 12 } })).toHaveLength(1);
+  });
+
+  it('[EVL-08] an unblock take needs its issue and its count, and an unblock pass needs its counts, its reasons and its list, with the reason of a pass that did not run left out (valid, invalid)', () => {
+    const take = { at: AT, v: EVENT_VERSION, event: 'unblock-take' };
+    expect(eventProblems({ ...take, detail: { issue: 9, holds: 17 } })).toStrictEqual([]);
+    expect(eventProblems({ ...take, detail: { issue: 9 } })).toHaveLength(1);
+    const detail = {
+      roots: 2,
+      taken: 1,
+      reasons: { 'no-priority': 1 },
+      left: [{ issue: 8, why: 'no-priority' }],
+    };
+    const pass = { at: AT, v: EVENT_VERSION, event: 'unblock-pass', detail };
+    expect(eventProblems(pass)).toStrictEqual([]);
+    expect(eventProblems({ ...pass, detail: { ...detail, why: 'no-lease' } })).toStrictEqual([]);
+    expect(eventProblems({ ...pass, detail: { ...detail, left: [{ issue: 8 }] } })).toHaveLength(1);
+    expect(eventProblems({ ...pass, detail: {} })).toHaveLength(4);
+  });
+
+  it('[EVL-09] a list of issues that wait for the owner is optional in a stall event and needed in its own event, and each row needs an issue, hours and a count (valid, invalid)', () => {
+    const detail = { ownerCount: 1, owner: [{ issue: 9, hours: 30, holds: 2 }] };
+    const line = { at: AT, v: EVENT_VERSION, event: 'owner-waits', detail };
+    expect(eventProblems(line)).toStrictEqual([]);
+    expect(eventProblems({ ...line, detail: {} })).toHaveLength(2);
+    expect(eventProblems({ ...line, detail: { ...detail, owner: [{ issue: 9 }] } })).toHaveLength(
+      2,
+    );
+  });
+
+  it('[EVL-04] an unknown field, a bad name and a bad time are problems, and a value that is no object is told (invalid, exceptional)', () => {
+    expect(eventProblems({ at: 'soon', event: 'Bad Name', extra: 1 })).toHaveLength(3);
+    expect(eventProblems('text')).toStrictEqual(['#: expected type object']);
+  });
+
+  it('[EVL-05] a line with no name, no time or a bad time decodes to nothing, and a field of a wrong type is left out (invalid, exceptional)', () => {
+    expect(decodeEvent(undefined)).toBeUndefined();
+    expect(decodeEvent({ at: AT })).toBeUndefined();
+    expect(decodeEvent({ event: 'x' })).toBeUndefined();
+    expect(decodeEvent({ at: 'soon', event: 'x' })).toBeUndefined();
+    expect(
+      decodeEvent({ at: AT, event: 'x', v: 'two', slot: 1, runId: 2, issue: 'a', detail: [] }),
+    ).toStrictEqual({ at: AT, event: 'x' });
+  });
+});

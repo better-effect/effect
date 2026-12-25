@@ -35,6 +35,7 @@ export {
   sampleAnswer,
   sampleFlags,
   sampleIssue,
+  SAMPLE_LIMITS_TEXT,
   sampleKnowledge,
   sampleLimits,
   sampleOrder,

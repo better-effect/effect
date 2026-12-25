@@ -17,6 +17,7 @@ import { problemOf, stateBroken } from './loop-contain.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { prepareClaimed, recordOf, startBeatOf } from './loop-finish.ts';
 import { countOf } from './loop-run.ts';
+import { teamChanging, teamWaits } from './reload-team.ts';
 import { slotTask } from './loop-slot.ts';
 import { finishWaitOver } from './finish-retry.ts';
 import { noteStartTiming } from './start-timing.ts';
@@ -42,8 +43,12 @@ function drivenInPeace(phase: SlotRecord['phase'], memory: LoopMemory): boolean 
   return phase === 'ordered' || memory.claimTask === undefined;
 }
 
+function slotBusy(slot: string, memory: LoopMemory): boolean {
+  return memory.tasks.has(slot) || teamChanging(memory, slot);
+}
+
 function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean {
-  if (memory.tasks.has(record.slot) || record.role !== 'worker' || stoppingNow(memory)) {
+  if (slotBusy(record.slot, memory) || record.role !== 'worker' || stoppingNow(memory)) {
     return false;
   }
   switch (record.phase) {
@@ -62,18 +67,18 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
   }
 }
 
-export function launchWork(context: LoopContext, memory: LoopMemory): void {
+export function launchSlot(context: LoopContext, memory: LoopMemory, record: SlotRecord): void {
   const now = context.deps.clock.now();
-  const holds = holdsOf(context.cell.get());
-  for (const record of context.cell.get().slots) {
-    if (!needsTask(record, memory, now)) continue;
-    const idle = record.phase === 'free' && record.session.state === 'not-started';
-    if (idle && vendorHeld(holds, record.harness)) continue;
-    if (record.phase === 'free' && record.session.state === 'not-started') {
-      memory.lastTry.set(record.slot, now);
-    }
-    memory.start(record.slot, slotTask(record, memory, context));
+  if (!needsTask(record, memory, now)) return;
+  if (record.phase === 'free' && record.session.state === 'not-started') {
+    if (vendorHeld(holdsOf(context.cell.get()), record.harness)) return;
+    memory.lastTry.set(record.slot, now);
   }
+  memory.start(record.slot, slotTask(record, memory, context));
+}
+
+export function launchWork(context: LoopContext, memory: LoopMemory): void {
+  for (const record of context.cell.get().slots) launchSlot(context, memory, record);
 }
 
 function resumedStep(context: LoopContext, memory: LoopMemory, names: readonly string[]): void {
@@ -125,7 +130,7 @@ function claimFailed(
 }
 
 export function launchClaim(context: LoopContext, memory: LoopMemory): void {
-  if (memory.claimTask !== undefined) return;
+  if (memory.claimTask !== undefined || teamWaits(memory)) return;
   const state = context.cell.get();
   if (memory.signal.kind !== 'none' || state.hold !== null) return;
   if (runnerHeld(holdsOf(state))) return;
@@ -141,7 +146,7 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
         settle(
           context.steps.claimForFreeSlots({
             now: startedAt,
-            exclude: [...memory.retiring, ...memory.tasks.keys()],
+            exclude: [...memory.retiring, ...memory.reload.team.changing, ...memory.tasks.keys()],
             keepGoing,
             onClaimed: (claimed) => {
               early.add(claimed.slot);
@@ -153,15 +158,24 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
       if (result.kind === 'ok') claimedStep(context, memory, result.value, early);
       else claimFailed(context, memory, result);
       memory.claimTask = undefined;
+      if (!memory.freedInClaim) return;
+      memory.freedInClaim = false;
+      memory.wake.wake();
     }),
   );
 }
 
 export function launchJobs(context: LoopContext, memory: LoopMemory): void {
-  if (stoppingNow(memory) || memory.jobsTask !== undefined) return;
+  if (stoppingNow(memory) || memory.jobsTask !== undefined || teamWaits(memory)) return;
   memory.jobsTask = memory.spawn(
     op('loop-jobs')(async (task) => {
-      const ticked = await task.use(settle(context.steps.tickJobs({ retiring: memory.retiring })));
+      const ticked = await task.use(
+        settle(
+          context.steps.tickJobs({
+            retiring: [...memory.retiring, ...memory.reload.team.changing],
+          }),
+        ),
+      );
       if (ticked.kind === 'failure' || ticked.kind === 'defect') {
         context.deps.log.warn(`contribute: a job tick failed: ${messageOf(ticked)}`);
       }

@@ -10,10 +10,13 @@ import {
   ScriptTarget,
   createSourceFile,
   isImportDeclaration,
+  isIntersectionTypeNode,
   isNamedImports,
+  isParenthesizedTypeNode,
   isPropertySignature,
   isTypeAliasDeclaration,
   isTypeLiteralNode,
+  isUnionTypeNode,
 } from 'typescript';
 import type { ImportExtension } from './types.ts';
 
@@ -108,6 +111,17 @@ function joinTypes(
   return [...(empty ? [] : [existing]), ...fresh].join(kind === 'errors' ? ' | ' : ' & ');
 }
 
+function partsOf(type: TypeNode, kind: Addition['kind']): readonly TypeNode[] {
+  if (isParenthesizedTypeNode(type)) return partsOf(type.type, kind);
+  if (
+    (kind === 'errors' && isUnionTypeNode(type)) ||
+    (kind === 'deps' && isIntersectionTypeNode(type))
+  ) {
+    return type.types.flatMap((part) => partsOf(part, kind));
+  }
+  return [type];
+}
+
 function widenSpecText(
   text: string | undefined,
   kind: Addition['kind'],
@@ -119,7 +133,9 @@ function widenSpecText(
       : createSourceFile('spec.ts', `type S = ${text};`, ScriptTarget.Latest, true);
   const current = spec === undefined ? undefined : specMember(spec, kind);
   const existing = current?.type?.getText(spec);
-  const fresh = types.filter((type) => existing?.includes(type) !== true);
+  const parts = current?.type === undefined ? [] : partsOf(current.type, kind);
+  const declared = new Set(parts.map((part) => part.getText(spec)));
+  const fresh = types.filter((type) => !declared.has(type));
   if (fresh.length === 0) return undefined;
   return withMember(text, spec, current?.type, kind, joinTypes(existing, fresh, kind));
 }

@@ -134,6 +134,7 @@ export function stopRig(seed: StopSeed = {}): StopRig {
     }),
     beatOf: (slot): BeatHandle => ({
       beatNow: () => op('fake-beat')(async () => Promise.resolve({ kind: 'stopped' as const })),
+      hold: (work) => work,
       ownership: () => 'verified',
       stop: () => {
         beatsStopped.push(slot);

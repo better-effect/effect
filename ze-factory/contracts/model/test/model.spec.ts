@@ -8,6 +8,10 @@ import {
   leaseUntilOf,
   instanceIDOf,
   isRunID,
+  jobFolderOf,
+  jobsRootOf,
+  privateFolderOf,
+  privateRootOf,
   runFolderOf,
   runIDOfFolder,
   runIDOf,
@@ -35,6 +39,14 @@ describe('model: unit tests generated from this BDD description: Given a login, 
     expect(folder).toBe('/repo/.git/scratch/octo/mbp/mbp-worker-1@20261218T100000Z');
   });
 
+  it('[ADM-03c] the job folder of a run is below the job root of the home, and an empty run id gives the root (valid, invalid)', () => {
+    expect(jobsRootOf('/home/octo/ad')).toBe('/home/octo/ad/jobs');
+    expect(jobFolderOf('/home/octo/ad', 'octo/mbp/w@20261218T100000Z')).toBe(
+      '/home/octo/ad/jobs/octo/mbp/w@20261218T100000Z',
+    );
+    expect(jobFolderOf('/home/octo/ad', '')).toBe('/home/octo/ad/jobs');
+  });
+
   it('[ADM-03b] the ended text has the run id on its first line and the time on its second line, and a blank time stays a line (valid)', () => {
     expect(endedText('octo/mbp/w@20261218T100000Z', '2026-12-18T10:00:00Z')).toBe(
       'octo/mbp/w@20261218T100000Z\n2026-12-18T10:00:00Z\n',
@@ -49,6 +61,13 @@ describe('model: unit tests generated from this BDD description: Given a login, 
   it('[ADM-05] a blank home variable counts as unset', () => {
     expect(homeOf({ [HOME_VARIABLE]: '   ' }, '/home/octo')).toBe(`/home/octo/${HOME_FOLDER}`);
     expect(homeOf({}, '/home/octo')).toBe(`/home/octo/${HOME_FOLDER}`);
+  });
+
+  it('[RSM-56] the private folder of a run is under the home folder and splits the run id at each slash (valid)', () => {
+    expect(privateRootOf('/home/octo/ad')).toBe('/home/octo/ad/runs-private');
+    expect(privateFolderOf('/home/octo/ad', 'octo/mbp/w@20261218T100000Z')).toBe(
+      '/home/octo/ad/runs-private/octo/mbp/w@20261218T100000Z',
+    );
   });
 
   it('[ADM-06] a time with milliseconds is cut in the stamp and the lease', () => {
@@ -127,7 +146,7 @@ describe('model: unit tests generated from this BDD description: Given a login, 
 
   it('[ADM-22] a state file with no holds, with holds, with environment ends and with a gate fault issue validates, and a bad scope or cause does not (valid, invalid)', () => {
     const base = {
-      version: 3,
+      version: 4,
       repository: 'o/r',
       mainClone: '/m',
       baseRef: 'main',

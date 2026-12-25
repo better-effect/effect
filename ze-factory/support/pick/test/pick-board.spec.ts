@@ -95,6 +95,51 @@ describe('pick board and details: unit tests generated from this BDD description
     ).toStrictEqual(['RED READY']);
   });
 
+  it('[PK-153] the known blockers come from the cache only: a kept list has the labels of the board, and an unread list, a broken list and a cache with no peek give nothing (valid, invalid, exceptional)', () => {
+    const issue = (number: number, labels: readonly string[], blockedBy = 0): Issue => ({
+      number,
+      title: '',
+      labels,
+      createdAt: 'x',
+      body: '',
+      blockedBy,
+      blocking: 0,
+      updatedAt: 'u',
+    });
+    const board: Board = {
+      issues: [issue(1, [], 2), issue(2, ['stage:red']), issue(3, [], 1), issue(4, [], 1)],
+      pulls: [],
+      claimRefs: new Set(),
+      now: 0,
+    };
+    const row = (number: number, state: string): string =>
+      JSON.stringify({ number, state, labels: ['old'] });
+    const kept = new Map([
+      ['o/r/blockers-1-u-2', `${row(2, 'open')}\n${row(9, 'closed')}`],
+      ['o/r/blockers-4-u-1', '{broken'],
+    ]);
+    let loads = 0;
+    const cache: Cache = {
+      remember: () => {
+        loads += 1;
+        return resolved('');
+      },
+      stats: () => ({ hits: 0, calls: 0 }),
+      peek: (key) => kept.get(key),
+    };
+    const known = trackerDetails('o/r', cache, 'token', board, NO_TRUSTED_LOGINS).knownBlockers;
+    expect(known?.(1)).toStrictEqual([
+      { number: 2, open: true, labels: ['stage:red'] },
+      { number: 9, open: false, labels: ['old'] },
+    ]);
+    expect(known?.(3)).toBeUndefined();
+    expect(known?.(4)).toBeUndefined();
+    const { remember, stats } = cache;
+    const blind = trackerDetails('o/r', { remember, stats }, 'token', board, NO_TRUSTED_LOGINS);
+    expect(blind.knownBlockers?.(1)).toBeUndefined();
+    expect(loads).toBe(0);
+  });
+
   it('[PK-88] a pull row marks sameRepository by the head repository, ignoring case, and a row with no head repository is not the same (valid, invalid, exceptional)', () => {
     const base = {
       number: 1,

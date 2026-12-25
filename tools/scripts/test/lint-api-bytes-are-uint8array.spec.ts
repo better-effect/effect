@@ -430,6 +430,9 @@ describe('lint:api/bytes-are-uint8array', () => {
           'name@4 gives out ArrayBuffer (return)',
           'raw@6 gives out DataView (return)',
           'item@7 gives out Buffer (return)',
+          'joined@25 gives out ArrayBuffer (return)',
+          'gapped@33 gives out ArrayBuffer (return)',
+          'shape@35 gives out ArrayBuffer (return)',
           'later@9 gives out ArrayBuffer (return)',
           'slot@12 gives out ArrayBuffer (return)',
           'entry@13 gives out SharedArrayBuffer (return)',
@@ -438,6 +441,34 @@ describe('lint:api/bytes-are-uint8array', () => {
           'first@19 gives out ArrayBuffer (return)',
           'slotted@23 gives out ArrayBuffer (return)',
           'part@24 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-19] a key that partly overlaps a binary index signature reaches it (invalid, valid, exceptional)',
+    () => {
+      const root = demoRoot(
+        'export declare function multi<T extends { [name: `key-${string}-end`]: ArrayBuffer }, K extends keyof T & `key-${number}:a${string}`>(key: K): T[K];',
+        'export declare function numbered<T extends { [name: `a${number}b${string}`]: SharedArrayBuffer }, K extends keyof T & `a1${string}`>(key: K): T[K];',
+        'export declare function sized<T extends { [name: `n${bigint}${string}`]: DataView }, K extends keyof T & `${string}-x`>(key: K): T[K];',
+        'export declare function covered<T extends { [name: `${string}-end`]: ArrayBuffer; [name: `key-${string}`]: never }, K extends keyof T & `key-${number}${string}`>(key: K): T[K];',
+        'export declare function plain<T extends { [name: `${string}-suffix`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function loose<T extends { [name: string]: unknown; [name: `${string}-suffix`]: ArrayBuffer }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function wide<T extends { [name: `${string}a${string}b${string}c${string}`]: ArrayBuffer }, K extends keyof T & `${string}d${string}e${string}f${string}`>(key: K): T[K];',
+        'export declare function chosen<T extends { [name: string]: unknown; [name: `prefix-${string}`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function indexed<T extends { [index: number]: ArrayBuffer; [name: string]: unknown }, K extends number>(key: K): T[K];',
+        'export declare function unrelated<T extends { [name: `x-${string}-end`]: ArrayBuffer }, K extends keyof T & `y-${number}:a${string}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'multi@1 gives out ArrayBuffer (return)',
+          'numbered@2 gives out SharedArrayBuffer (return)',
+          'sized@3 gives out DataView (return)',
+          'loose@6 gives out ArrayBuffer (return)',
+          'indexed@9 gives out ArrayBuffer (return)',
         ),
       );
     },

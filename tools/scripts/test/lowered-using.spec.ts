@@ -16,6 +16,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { renderPackage } from '../new-package.ts';
+import type { PackageOptions } from '../new-package.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -24,6 +25,7 @@ const CONFIG_NAME = 'rslib.config.ts';
 const DEFINITION = 'tools/rslib/lowered-using.json';
 const JSON_IMPORT = `import loweredUsing from '../../${DEFINITION}' with { type: 'json' };`;
 const READ_PATTERNS = [/readFileSync/, /JSON\.parse/, / as /];
+const MARKER = '// workaround: #917';
 const RSLIB_BIN = path.join(ROOT, 'node_modules/@rslib/core/bin/rslib.js');
 const PROBE_DIR = 'packages/probe';
 const LIB_CONFIG = 'tsconfig.lib.json';
@@ -227,8 +229,19 @@ function call(built: string, name: ProbeName, host: HostClass = 'kept'): unknown
 
 const configOf = (folder: string): string => path.join(PACKAGES_DIR, folder, CONFIG_NAME);
 
-function renderedConfig(): string {
-  const files = renderPackage({ name: 'probe', kind: 'package', peers: [], description: '' });
+const linesBelowMarker = (config: string): readonly (string | undefined)[] => {
+  const lines = config.split('\n');
+  return lines.flatMap((line, index) => (line === MARKER ? [lines[index + 1]] : []));
+};
+
+function renderedConfig(overrides: Partial<PackageOptions> = {}): string {
+  const files = renderPackage({
+    name: 'probe',
+    kind: 'package',
+    peers: [],
+    description: '',
+    ...overrides,
+  });
   const config = files.find((file) => file.path === `${PROBE_DIR}/${CONFIG_NAME}`);
   if (config === undefined) {
     assert.fail(`the generator renders no ${CONFIG_NAME}`);
@@ -337,6 +350,25 @@ describe('the one definition of the lowered helper name', () => {
       expect(readJSON(`packages/${folder}/project.json`), folder).toMatchObject({
         implicitDependencies: ['!tools'],
       });
+    }
+  });
+});
+
+describe('the marker of the lowered helper workaround', () => {
+  it('[LU-15] stands once, directly above the JSON import, in every package config', () => {
+    const folders = readdirSync(PACKAGES_DIR).filter((folder) => existsSync(configOf(folder)));
+    expect(folders).toContain('core');
+    const found = folders.map((folder) => [
+      folder,
+      linesBelowMarker(readFileSync(configOf(folder), 'utf8')),
+    ]);
+    expect(found).toEqual(folders.map((folder) => [folder, [JSON_IMPORT]]));
+  });
+
+  it('[LU-16] stands once, directly above the JSON import, in a generated package of every kind', () => {
+    for (const kind of ['core', 'package', 'plugin', 'kit'] as const) {
+      const config = renderedConfig({ kind, peers: kind === 'kit' ? ['core'] : [] });
+      expect(linesBelowMarker(config), kind).toEqual([JSON_IMPORT]);
     }
   });
 });

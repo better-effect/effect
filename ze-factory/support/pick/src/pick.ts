@@ -15,7 +15,7 @@ export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 export const LINE_PREFIX = 'pick:';
 export const USAGE =
-  'usage: pick --worker <agent id> --model <model id> [--states <state|state:category,…>] [--limit <n>] [--repo <owner/name>] [--models <models file>] [--no-cache]';
+  'usage: pick --worker <agent id> --model <model id> [--states <state|state:category,…>] [--limit <n>] [--repo <owner/name>] [--models <models file>] [--limits <limits file>] [--no-cache]';
 export const NOTHING = 'pick: no item is free for you now. End the run.';
 export const TITLE_LENGTH = 70;
 
@@ -87,7 +87,11 @@ function statesOf(values: Flags): readonly string[] | undefined {
   return validStates(states) ? states : undefined;
 }
 
-function optionsOf(values: Flags, rules: readonly VendorRule[]): Options | undefined {
+function optionsOf(
+  values: Flags,
+  rules: readonly VendorRule[],
+  reviewers: readonly string[],
+): Options | undefined {
   const id = values.get('worker')?.[0];
   const model = values.get('model')?.[0];
   const states = statesOf(values);
@@ -95,8 +99,16 @@ function optionsOf(values: Flags, rules: readonly VendorRule[]): Options | undef
   if (id === undefined || model === undefined || states === undefined || limit === undefined) {
     return undefined;
   }
+  const vendor = vendorOf(model, rules);
   return {
-    worker: { id, model, vendor: vendorOf(model, rules), states, vendorRules: rules },
+    worker: {
+      id,
+      model,
+      vendor,
+      states,
+      vendorRules: rules,
+      ...(reviewers.includes(vendor) ? { sameVendorReviewer: true } : {}),
+    },
     limit,
     repository: values.get('repo')?.[0] ?? DEFAULT_REPOSITORY,
     fresh: values.has(NO_CACHE_FLAG),
@@ -106,9 +118,10 @@ function optionsOf(values: Flags, rules: readonly VendorRule[]): Options | undef
 export function parseOptions(
   args: readonly string[],
   rules: readonly VendorRule[] = [],
+  reviewers: readonly string[] = [],
 ): Options | undefined {
   const values = flagsOf(args);
-  return values === undefined ? undefined : optionsOf(values, rules);
+  return values === undefined ? undefined : optionsOf(values, rules, reviewers);
 }
 
 export function lineOf(item: Pick): string {
@@ -127,10 +140,18 @@ function readBoard(
   );
 }
 
+function readOptions(args: readonly string[], sources: Sources): Options | undefined {
+  const modelsFile = flagsOf(args)?.get('models')?.[0];
+  return parseOptions(
+    args,
+    sources.vendorRules?.(modelsFile) ?? [],
+    sources.sameVendorReviewers?.(modelsFile) ?? [],
+  );
+}
+
 export function pick(args: readonly string[], sources: Sources = trackerSources()): Op<Outcome> {
   return op('pick')(async (ctx) => {
-    const modelsFile = flagsOf(args)?.get('models')?.[0];
-    const options = parseOptions(args, sources.vendorRules?.(modelsFile) ?? []);
+    const options = readOptions(args, sources);
     if (options === undefined) return { code: EXIT_USAGE, lines: [USAGE] };
     const read = await ctx.use(readBoard(sources, options));
     if ('failure' in read) {
@@ -146,6 +167,9 @@ export function pick(args: readonly string[], sources: Sources = trackerSources(
         options.worker,
         sources.details(options.repository, options.fresh === true),
         options.limit,
+        undefined,
+        undefined,
+        sources.heldLimits?.(flagsOf(args)?.get('limits')?.[0]),
       ),
     );
     return {
