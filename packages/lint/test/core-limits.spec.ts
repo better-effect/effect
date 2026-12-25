@@ -251,9 +251,14 @@ describe('core limit rules in the user presets', () => {
   });
 
   it('[CLIM-10] each limit rule has a note and a catalogue message with a fix', () => {
-    for (const id of LIMIT_IDS) {
+    const fixes = [
+      ['complexity', 'named helper'],
+      ['max-depth', 'return early'],
+      ['max-lines-per-function', 'extract named steps'],
+    ] as const;
+    for (const [id, fix] of fixes) {
       const note = plugin.borrowed.recommended.find((rule) => rule.id === id)?.note ?? '';
-      expect(note.trim(), id).not.toBe('');
+      expect(note, id).toContain(fix);
       const messages = Object.values(rowOf(id)?.messages ?? {});
       expect(messages.length, id).toBeGreaterThan(0);
       for (const message of messages) expect(message.fix.trim(), id).not.toBe('');
