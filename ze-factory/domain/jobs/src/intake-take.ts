@@ -182,28 +182,28 @@ function unblocks(issue: BoardIssue): boolean {
 }
 
 function hasRoom(issue: BoardIssue, walk: Walk, room: number): boolean {
-  return unblocks(issue) || walk.counted < room;
+  if (unblocks(issue)) return true;
+  return walk.counted < room && walk.attempts < room * ATTEMPT_FACTOR;
 }
 
-function noteTaken(walk: Walk, issue: BoardIssue, verdict: Verdict): void {
-  if (verdict.kind === 'taken' && !unblocks(issue)) walk.counted += 1;
+function noteTried(walk: Walk, issue: BoardIssue, verdict: Verdict): void {
+  if (unblocks(issue)) return;
+  walk.attempts += 1;
+  if (verdict.kind === 'taken') walk.counted += 1;
 }
 
 export function takeIntake(ports: TakePorts, input: TakeInput): Op<IntakeTake> {
   return op('intake-take')(async (ctx): Promise<IntakeTake> => {
     const walk: Walk = { taken: [], deferred: [], skipped: [], attempts: 0, counted: 0 };
-    const attemptsMax = (input.room + input.pool.filter(unblocks).length) * ATTEMPT_FACTOR;
     for (const issue of input.pool) {
-      if (walk.attempts >= attemptsMax) break;
       if (!hasRoom(issue, walk, input.room)) continue;
       const why = deferReasonOf(issue);
       if (why !== undefined) {
         walk.deferred.push(deferredOf(issue, why));
         continue;
       }
-      walk.attempts += 1;
       const verdict = await ctx.use(takeOne(ports, issue));
-      noteTaken(walk, issue, verdict);
+      noteTried(walk, issue, verdict);
       if (noteVerdict(walk, issue.number, verdict)) continue;
       if (verdict.kind === 'failed') {
         ports.log.event({ event: FAILED_EVENT, detail: { issue: issue.number, why: verdict.why } });
@@ -213,7 +213,7 @@ export function takeIntake(ports: TakePorts, input: TakeInput): Op<IntakeTake> {
     if (walk.taken.length > 0 || walk.deferred.length > 0 || walk.skipped.length > 0) {
       logResult(ports, walk);
     }
-    const left = Math.max(0, input.room - walk.counted);
+    const left = Math.max(0, input.room - walk.taken.length);
     return {
       taken: walk.taken,
       deferred: walk.deferred.slice(0, left),
