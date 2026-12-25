@@ -1,6 +1,6 @@
 # RuleModule
 
-No summary yet.
+The shape of one rule object of the plugin.
 
 ```dts
 export interface RuleModule {

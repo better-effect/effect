@@ -1,6 +1,6 @@
 # RuleMeta
 
-No summary yet.
+The facts about one rule: its tier, its level and what it needs to run.
 
 ```dts
 export interface RuleMeta {

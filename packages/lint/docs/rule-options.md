@@ -1,6 +1,6 @@
 # RuleOptions
 
-No summary yet.
+The options of each rule that takes options, by rule name.
 
 ```dts
 export interface RuleOptions {

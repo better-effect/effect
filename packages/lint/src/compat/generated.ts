@@ -1,5 +1,9 @@
 import type { CatalogueRow } from '../catalogue.ts';
 
+/**
+ * The name of a rule that is generated from one row of the compat table.
+ * @see https://better-effect.dev/api/lint/CompatRuleName
+ */
 export type CompatRuleName =
   | 'no-legacy-sequential-concurrency'
   | 'no-legacy-airlock-no-retry'

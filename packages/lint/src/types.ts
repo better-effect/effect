@@ -3,6 +3,10 @@ import type { CompatRuleName } from './compat/generated.ts';
 
 export type { RuleNeeds };
 
+/**
+ * The name of a rule of this plugin, without the plugin prefix.
+ * @see https://better-effect.dev/api/lint/RuleName
+ */
 export type RuleName =
   | CompatRuleName
   | 'no-unsafe-transient'
@@ -106,10 +110,22 @@ export type RuleName =
   | 'unwrap-at-edges'
   | 'transient-flag';
 
+/**
+ * The name of a rule with the plugin prefix, as a lint config writes it.
+ * @see https://better-effect.dev/api/lint/QualifiedRuleName
+ */
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
+/**
+ * The level of a rule in a lint config.
+ * @see https://better-effect.dev/api/lint/Severity
+ */
 export type Severity = 'error' | 'warn' | 'off';
 
+/**
+ * The facts about one rule: its tier, its level and what it needs to run.
+ * @see https://better-effect.dev/api/lint/RuleMeta
+ */
 export interface RuleMeta {
   readonly id: RuleName;
   readonly tier: 1 | 2;
@@ -121,6 +137,10 @@ export interface RuleMeta {
   readonly only?: 'migrate-from-effect';
 }
 
+/**
+ * The options of each rule that takes options, by rule name.
+ * @see https://better-effect.dev/api/lint/RuleOptions
+ */
 export interface RuleOptions {
   'airlock-at-edges': {
     readonly airlockDirs?: readonly string[];
@@ -173,6 +193,10 @@ export interface RuleOptions {
   };
 }
 
+/**
+ * The shape of one rule object of the plugin.
+ * @see https://better-effect.dev/api/lint/RuleModule
+ */
 export interface RuleModule {
   readonly meta: {
     readonly type: 'problem' | 'suggestion';
@@ -192,6 +216,10 @@ export interface BetterEffectConfigEntry {
   readonly rules?: Readonly<Record<string, Severity | readonly [Severity, ...unknown[]]>>;
 }
 
+/**
+ * The plugin object: its name, its rules and its preset configs.
+ * @see https://better-effect.dev/api/lint/BetterEffectLintPlugin
+ */
 export interface BetterEffectLintPlugin {
   readonly meta: {
     readonly name: '@better-effect/lint';
