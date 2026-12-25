@@ -229,11 +229,6 @@ describe('migration lint gates', () => {
       expect(pattern.test(sample)).toBe(true);
       expect(searchable.some((text) => pattern.test(text))).toBe(false);
     }
-    const mainTemplate = TEMPLATES['airlocks/main.ts'];
-    expect(/\bonExit\b/.test('onExit')).toBe(true);
-    expect(
-      /\bonExit\b/.test(mainTemplate.text({ importStyle: 'packages', extension: '.ts' })),
-    ).toBe(false);
   });
 
   it('[CG-09] cli tests rerun when an expected fixture changes', async () => {

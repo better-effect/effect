@@ -145,6 +145,11 @@ export const LOGGING_TO_SERVICES_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-run',
+    messageId: 'autoRunMain',
+    code: "import { NodeRuntime } from '@effect/platform-node';\nNodeRuntime.runMain(program);",
+  },
+  {
+    rule: 'migrate-run',
     messageId: 'autoRunProvide',
     code: "import { Cause, Effect, Exit } from 'effect';\nconst r = await run(Effect.provide(p, deps), {});",
     filename: 'src/sample.test.ts',
