@@ -11,6 +11,7 @@ import { PIPELINE_TEST_TIMEOUT_MS } from '../../../../cli/test/support/project.t
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../..');
 const JSCPD_BIN = join(REPO_ROOT, 'node_modules/.bin/jscpd');
 const CONFIG_FILE = '.jscpd.json';
+const CLI_PATTERN = 'cli/src/**/*.ts';
 const BASELINE_FIELDS: readonly string[] = ['baselineFromRef', 'failOnNewClones'];
 const REPORT_FILE = 'jscpd-report.json';
 const CLONE_STATEMENTS = 12;
@@ -79,7 +80,7 @@ function pairsOf(run: SpawnSyncReturns<string>, reportFile: string): readonly st
   if (!isCount(sources) || !Array.isArray(duplicates)) {
     return failure('jscpd wrote a malformed report', run);
   }
-  if (sources === 0) return failure(`jscpd analysed no file for ${SLICE_SCAN.pattern}`, run);
+  if (sources === 0) return failure(`jscpd analysed no file for ${CLI_PATTERN}`, run);
   return duplicates.map((duplicate: unknown) => {
     const pair = isRecord(duplicate) ? duplicate : {};
     return `${side(pair['firstFile'])} ↔ ${side(pair['secondFile'])}`;
