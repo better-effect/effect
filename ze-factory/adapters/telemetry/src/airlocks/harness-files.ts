@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { airlockSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
@@ -19,6 +19,10 @@ export function queryRows(file: string, sql: string): SyncResult<unknown, OtelRe
     });
     return output.trim() === '' ? [] : JSON.parse(output);
   }, failureOf);
+}
+
+export function realPath(target: string): SyncResult<string, OtelReportError> {
+  return airlockSync(() => realpathSync(target), failureOf);
 }
 
 export function nestedFiles(

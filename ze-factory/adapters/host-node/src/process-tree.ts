@@ -1,3 +1,5 @@
+import type { CpuTimeOf } from './cpu-time.ts';
+
 export interface ProcessEntry {
   readonly pid: number;
   readonly ppid: number;
@@ -63,12 +65,18 @@ export function treeOf(all: readonly ProcessEntry[], leader: number): readonly P
   return [...members.values()];
 }
 
-export function treeSnapshot(text: string | undefined, leader: number): string | undefined {
-  if (text === undefined) return undefined;
-  const members = treeOf(parseProcesses(text), leader)
-    .map((entry) => `${String(entry.pid)} ${entry.started} ${entry.time}`)
-    .toSorted();
-  return members.length === 0 ? undefined : members.join('\n');
+export function treeSnapshot(
+  text: string | undefined,
+  leader: number,
+  cpuTimeOf: CpuTimeOf = (entry) => entry.time,
+): string | undefined {
+  const members: string[] = [];
+  for (const entry of treeOf(parseProcesses(text), leader)) {
+    const time = cpuTimeOf(entry);
+    if (time === undefined) return undefined;
+    members.push(`${String(entry.pid)} ${entry.started} ${time}`);
+  }
+  return members.length === 0 ? undefined : members.toSorted().join('\n');
 }
 
 export function verifiedTargets(input: {

@@ -93,6 +93,13 @@ describe('base stand: unit tests generated from this BDD description: Given a ma
     expect(stand.changed).toStrictEqual(many.slice(0, 5));
   });
 
+  it('[ADBS-17] a watched change names the commit of the ref and every changed path, and no watched change names none (valid)', async () => {
+    const many = ['1', '2', '3', '4', '5', '6', '7'].map((name) => `ze-factory/${name}.ts`);
+    const stand = valueOf(await run(standOnBase(git({ changed: many }), INPUT)));
+    expect(stand.newer).toStrictEqual({ sha: NEW, paths: many });
+    expect(valueOf(await run(standOnBase(git(), INPUT))).newer).toBeUndefined();
+  });
+
   it('[ADBS-08] follow and the ref cannot be read: the step fails with the git error and moves nothing', async () => {
     const fake = git();
     fake.failNext('revParse', 'bad ref', 'rev-parse failed');

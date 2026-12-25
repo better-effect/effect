@@ -5,13 +5,17 @@ import { failLine, messageOf } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import type { EnsureReport } from '@better-effect/zf-sessions';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
+import { poolPlanOf } from './pool-plan.ts';
+import { resumeAsked } from './loop-resume.ts';
+import { lateStop } from './stop-resume-end.ts';
+import { resumeStop } from './stop-resume.ts';
 
 export const ENSURE_FIRST_WAIT_MS = 5000;
 export const ENSURE_MAX_WAIT_MS = 300_000;
 export const START_LINE_RETRY_MS = 300_000;
 
 export type Ensured =
-  | { readonly kind: 'ready'; readonly report: EnsureReport }
+  | { readonly kind: 'ready'; readonly report: EnsureReport; readonly letGo: boolean }
   | { readonly kind: 'end'; readonly end: DirectorEnd };
 
 export function ensureWaitMs(attempt: number): number {
@@ -24,11 +28,16 @@ function signalled(context: LoopContext): boolean {
   return seen.sigint + seen.sigterm > 0;
 }
 
-function stopAsked(context: LoopContext): Op<boolean> {
+function stopAsked(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined> {
   return op('ensure-slots-stop-file')(async (task) => {
-    if (signalled(context)) return true;
+    const resume = await task.use(resumeAsked(context, memory));
+    if (resume !== undefined) {
+      const end = await task.use(resumeStop(context, memory, resume));
+      return (await task.use(lateStop(context))) === undefined ? end : drainedEnd();
+    }
+    if (signalled(context)) return drainedEnd();
     const read = await task.use(settle(context.deps.files.stop.read()));
-    return read.kind === 'ok' && read.value !== undefined;
+    return read.kind === 'ok' && read.value !== undefined ? drainedEnd() : undefined;
   });
 }
 
@@ -68,36 +77,73 @@ function refreshCoreID(context: LoopContext, memory: LoopMemory): Op<void, State
   });
 }
 
+function letClaimsGo(context: LoopContext, memory: LoopMemory, afterMs: number): void {
+  for (const beat of memory.beats.values()) beat.stop();
+  context.deps.log.event({
+    event: 'start-claims-let-go',
+    detail: { claims: memory.beats.size, afterMs },
+  });
+  memory.beats.clear();
+}
+
+interface ClaimTimer {
+  readonly gone: () => boolean;
+  readonly waitMs: (attempt: number) => number;
+}
+
+function claimTimer(context: LoopContext, memory: LoopMemory): ClaimTimer {
+  const { clock } = context.deps;
+  const { lease } = context.knowledge.limits;
+  const startedAt = clock.now();
+  let gone = false;
+  return {
+    gone: () => gone,
+    waitMs: (attempt) => {
+      const afterMs = clock.now() - startedAt;
+      if (!gone && afterMs >= lease) {
+        gone = true;
+        letClaimsGo(context, memory, afterMs);
+      }
+      const wait = ensureWaitMs(attempt);
+      return gone ? wait : Math.min(wait, lease - afterMs);
+    },
+  };
+}
+
 export function ensureSlotsRetrying(
   context: LoopContext,
   memory: LoopMemory,
 ): Op<Ensured, StateError> {
   return op<{ errors: StateError }>('ensure-slots-retrying')(async (task) => {
     const { plan, steps, deps } = context;
+    const claims = claimTimer(context, memory);
     for (let attempt = 1; ; attempt += 1) {
       if (attempt > 1) await task.use(refreshCoreID(context, memory));
       const ensured = await task.use(
         settle(
           steps.ensureSlots({
-            answer: plan.answer,
+            answer: poolPlanOf(plan).answer,
             coreId: memory.coreID,
             jobs: plan.flags.jobs,
             leftOut: plan.leftOut ?? [],
           }),
         ),
       );
-      if (ensured.kind === 'ok') return { kind: 'ready', report: ensured.value };
+      if (ensured.kind === 'ok')
+        return { kind: 'ready', report: ensured.value, letGo: claims.gone() };
       if (ensured.kind === 'failure' && ensured.error.name === 'StateError') {
         return task.fail(ensured.error);
       }
-      const waitMs = ensureWaitMs(attempt);
+      const waitMs = claims.waitMs(attempt);
       deps.log.event({
         event: 'ensure-slots-retry',
         detail: { attempt, waitMs, why: failLine(messageOf(ensured), '').slice(0, 300) },
       });
-      if (await task.use(stopAsked(context))) return { kind: 'end', end: drainedEnd() };
+      const early = await task.use(stopAsked(context, memory));
+      if (early !== undefined) return { kind: 'end', end: early };
       await task.use(napUntilSignal(context, waitMs));
-      if (await task.use(stopAsked(context))) return { kind: 'end', end: drainedEnd() };
+      const late = await task.use(stopAsked(context, memory));
+      if (late !== undefined) return { kind: 'end', end: late };
     }
   });
 }

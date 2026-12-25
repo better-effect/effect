@@ -1,11 +1,14 @@
 import type { Op } from '@better-effect/kernel';
-import type { BoardSource } from '@better-effect/zf-ports';
+import type { BoardSource, MergeQueuePort } from '@better-effect/zf-ports';
 import type { Deferral } from './candidate-check.ts';
 import type { VendorPolicy } from '@better-effect/zf-eligibility';
-import type { Limits, SkipCode } from '@better-effect/zf-model';
+import type { FlowConfig, Limits, SeatLine, SkipCode } from '@better-effect/zf-model';
 import type { MainHeadMemory } from './claim-types.ts';
 import type { PendingPorts } from './recover.ts';
+import type { QueuedWait } from './candidate-queued.ts';
+import type { Refusal } from './candidate-refusals.ts';
 import type { SlotPass } from './slot-pass.ts';
+import type { OwedNote } from './escalation.ts';
 
 export type { BoardRead, BoardSource } from '@better-effect/zf-ports';
 
@@ -17,6 +20,10 @@ export interface StageFailure {
 export interface CandidateMemory {
   readonly deferrals: Map<number, Deferral>;
   readonly said: Set<string>;
+  readonly owedNotes: Map<number, OwedNote>;
+  readonly refusals: Map<string, Refusal>;
+  readonly queued: Map<number, QueuedWait>;
+  readonly skipSaid: Set<string>;
   readonly idleSeen: Set<string>;
   readonly tally: Map<string, Map<SkipCode, number>>;
   readonly passes: Map<string, SlotPass>;
@@ -37,8 +44,13 @@ export interface CandidatePorts extends PendingPorts {
   readonly first: readonly number[];
   readonly once: boolean;
   readonly states?: readonly string[];
+  readonly seats?: readonly SeatLine[];
   readonly slotStates?: (slot: string) => readonly string[] | undefined;
   readonly noDecision?: readonly string[];
+  readonly flow?: FlowConfig;
+  readonly freshReads?: number;
+  readonly mergeQueue?: Pick<MergeQueuePort, 'queueState'>;
+  readonly queueWaitMs?: number;
   readonly startRefusal?: (state: string) => Op<string | undefined>;
   readonly memory: CandidateMemory;
   readonly startFinding: {
@@ -51,6 +63,10 @@ export function createCandidateMemory(): CandidateMemory {
   return {
     deferrals: new Map(),
     said: new Set(),
+    owedNotes: new Map(),
+    refusals: new Map(),
+    queued: new Map(),
+    skipSaid: new Set(),
     idleSeen: new Set(),
     tally: new Map(),
     passes: new Map(),

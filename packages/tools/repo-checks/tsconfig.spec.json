@@ -23,7 +23,23 @@
     "../../lint/test/harness.ts",
     "../../lint/test/support/mapping-fixtures.ts",
     "../../lint/test/support/programs.ts",
-    "../../../tools/scripts/test/support/pr-frozen.ts"
+    "../../../tools/scripts/changed-lint-public.ts",
+    "../../../tools/scripts/test/support/pr-frozen.ts",
+    "../../../tools/scripts/lint-api.ts",
+    "../../../tools/scripts/lint-api-casing-names.ts",
+    "../../../tools/scripts/lint-api-casing-spelling.ts",
+    "../../../tools/scripts/lint-api-members.ts",
+    "../../../tools/scripts/lint-api-model.ts",
+    "../../../tools/scripts/lint-api-no-bare-unknown.ts",
+    "../../../tools/scripts/lint-api-no-enum.ts",
+    "../../../tools/scripts/lint-api-signals.ts",
+    "../../../tools/scripts/lint-api-signals-sites.ts",
+    "../../../tools/scripts/lint-api-symbols.ts",
+    "../../../tools/scripts/lint-api-types.ts",
+    "../../../tools/scripts/lint-api/**/*.ts",
+    "../../../tools/scripts/test/support/lint-api-entries.ts",
+    "../../../tools/scripts/test/support/lint-api-root.ts",
+    "../../../tools/scripts/test/support/lint-api-sources.ts"
   ],
   "references": [
     {

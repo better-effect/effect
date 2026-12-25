@@ -37,7 +37,7 @@ const DENIED = [
 
 const CLAUDE_SEEDS = { claude: { denied: CLAUDE_DENIED } };
 
-describe('final review environment: unit tests generated from this BDD description: Given an environment that holds the Nx root, the Claude Code messaging variables and the gh tokens, When the pane line, the gates, the prepare steps and every exec of the director build their environment, Then none of them carries the Nx root or a messaging variable, gh has no login in the gates and the prepare, and the start refuses a set Nx root', () => {
+describe('final review environment: unit tests generated from this BDD description: Given an environment that holds the Nx root, the Claude Code messaging variables and the gh tokens, When the pane line, the gates, the prepare steps and every exec of the director build their environment, Then none of them carries the Nx root or a messaging variable, gh has no login in the gates and the prepare, and the start warns about a set Nx root and goes on', () => {
   it('[FEN-01] deniedName matches the exact names and the prefixes and keeps the auth folder of the harness', () => {
     for (const name of DENIED) expect(deniedName(name, CLAUDE_DENIED)).toBe(true);
     for (const name of ['PATH', 'HOME', 'CLAUDE_CONFIG_DIR', 'NX_DAEMON', 'NX_CACHE_DIRECTORY']) {
@@ -110,11 +110,11 @@ describe('final review environment: unit tests generated from this BDD descripti
     expect(line).not.toContain('CLAUDE_CONFIG_DIR');
   });
 
-  it('[FEN-08] check 1b fails when the Nx root is set and passes when it is not set or empty', () => {
+  it('[FEN-08] check 1b warns and stops nothing when the Nx root is set, and passes when it is not set or empty', () => {
     expect(cleanEnvironmentLine({ NX_WORKSPACE_ROOT_PATH: '/main' })).toMatchObject({
       id: '1b',
-      level: 'FAIL',
-      stops: true,
+      level: 'WARN',
+      stops: false,
     });
     expect(cleanEnvironmentLine({})).toMatchObject({ id: '1b', level: 'OK' });
     expect(cleanEnvironmentLine({ NX_WORKSPACE_ROOT_PATH: '' })).toMatchObject({ level: 'OK' });

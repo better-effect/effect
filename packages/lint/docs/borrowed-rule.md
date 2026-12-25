@@ -1,6 +1,6 @@
 # BorrowedRule
 
-No summary yet.
+A rule of ESLint or typescript-eslint that a preset switches on.
 
 ```dts
 export interface BorrowedRule {

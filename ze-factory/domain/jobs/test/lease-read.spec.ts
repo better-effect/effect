@@ -195,6 +195,17 @@ describe('lease-read: unit tests generated from this BDD description: Feature: t
     expect(calls(node, 'claimRefs').length - taken).toBe(first + 1);
   });
 
+  it('[JLR-14L] the first create of a job ref names the lease comment that follows, and a refused create posts and deletes nothing (valid, exceptional)', async () => {
+    const node = sweepNode();
+    await take(node);
+    expect(calls(node, 'createRef').map((call) => call.args[2])).toStrictEqual([1]);
+    const full = sweepNode();
+    full.world.tracker.failNext('createRef', 'rate-limited');
+    await take(full);
+    expect(calls(full, 'postComment')).toHaveLength(0);
+    expect(calls(full, 'deleteRef')).toHaveLength(0);
+  });
+
   it('[JLR-14] a deleted claim ref is made again at the next ref check (exceptional)', async () => {
     const node = sweepNode();
     await take(node);

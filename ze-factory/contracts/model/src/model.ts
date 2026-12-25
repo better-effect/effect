@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
-import { HARNESS_ID_PATTERN, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
+import { HARNESS_ID_PATTERN, HOME_FILES, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
 import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
 import type { DirectorConfig } from './director-config.ts';
 import type { HoldRecord } from './hold-record.ts';
@@ -83,14 +83,15 @@ export type EndReason =
   | 'error'
   | 'crash'
   | 'no-slot'
-  | 'self-update';
-export type StopKind = 'none' | 'drain' | 'now';
+  | 'self-update'
+  | 'resume';
+export type StopKind = 'none' | 'drain' | 'resume' | 'now';
 export type LoginKind = 'subscription' | 'api-key' | 'none' | 'unknown';
 export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'unknown';
 export type { Independence } from './independence.ts';
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export type RetryBudget = Readonly<Record<FailureClass, number>>;
-export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 130;
+export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 76 | 130;
 
 const MILLISECONDS: Readonly<RegExp> = Object.freeze(/\.\d{3}Z$/u);
 
@@ -169,6 +170,22 @@ export function homeOf(env: Environment, userHome: string): string {
   return named !== undefined && named.trim() !== '' ? named : path.join(userHome, HOME_FOLDER);
 }
 
+export function jobsRootOf(home: string): string {
+  return path.join(home, HOME_FILES.jobs);
+}
+
+export function jobFolderOf(home: string, runID: string): string {
+  return path.join(jobsRootOf(home), ...runID.split('/'));
+}
+
+export function privateRootOf(home: string): string {
+  return path.join(home, HOME_FILES.runsPrivate);
+}
+
+export function privateFolderOf(home: string, runID: string): string {
+  return path.join(privateRootOf(home), ...runID.split('/'));
+}
+
 export interface Caps {
   readonly only: readonly number[] | null;
   readonly maxItems: number | null;
@@ -181,7 +198,11 @@ export interface Counters {
   readonly prsOpened: number;
   readonly failedAt: readonly string[];
   readonly gateFaultsInRow?: number;
-  readonly environmentEnds?: readonly { readonly at: string; readonly cause: string }[];
+  readonly environmentEnds?: readonly {
+    readonly at: string;
+    readonly cause: string;
+    readonly issue?: number;
+  }[];
   readonly gateFaultIssue?: number;
 }
 export interface TerminalPlace {
@@ -208,13 +229,25 @@ export interface FinishFlags {
   readonly tracePosted: boolean;
   readonly cleared: boolean;
 }
+export interface GenerateFailure {
+  readonly command: string;
+  readonly tree: string;
+  readonly base: string;
+  readonly output: string;
+  readonly why: string;
+  readonly count: number;
+  readonly settled?: boolean;
+}
+
 export interface RunRecord {
   readonly orderDigest?: string;
+  readonly plainOrderDigest?: string;
   readonly proposal?: {
     readonly head: string;
     readonly base: string;
     readonly digest: string;
     readonly verified: boolean;
+    readonly commits?: number;
   };
   readonly runId: string;
   readonly issue: number;
@@ -234,6 +267,8 @@ export interface RunRecord {
   readonly nudges: number;
   readonly gateRounds: number;
   readonly intakeRounds?: number;
+  readonly infraWaits?: number;
+  readonly generateFailures?: readonly GenerateFailure[];
   readonly pausedRounds: number;
   readonly dialogAnswers: number;
   readonly lastActivityAt: string | null;
@@ -249,6 +284,7 @@ export interface RunRecord {
   readonly unknownSince: string | null;
   readonly timing?: RunTiming;
   readonly targetBranch?: string;
+  readonly pooledAt?: string | null;
 }
 export interface SlotRecord {
   readonly slot: string;
@@ -267,7 +303,7 @@ export interface SlotRecord {
   readonly stuckInRow: number;
 }
 export interface DirectorState {
-  readonly version: 3;
+  readonly version: 4;
   readonly repository: string;
   readonly mainClone: string;
   readonly baseRef: string;
@@ -318,12 +354,17 @@ export interface Flags {
   readonly anyReviewer: boolean;
   readonly allowUnpriced: boolean;
   readonly status: boolean;
-  readonly stop: 'drain' | 'now' | undefined;
+  readonly stop: 'drain' | 'resume' | 'now' | undefined;
+  readonly login?: HarnessID;
+  readonly dryStart?: boolean;
   readonly checkCore: boolean;
   readonly report: boolean;
   readonly cleanup: boolean;
   readonly apply: boolean;
   readonly sinceHours: number | undefined;
+  readonly fromAt?: number;
+  readonly toAt?: number;
+  readonly json?: boolean;
   readonly first: readonly number[];
   readonly only: readonly number[] | undefined;
   readonly states: readonly WorkState[] | undefined;

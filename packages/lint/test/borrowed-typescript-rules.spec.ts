@@ -81,6 +81,12 @@ const CORE_BORROWED: Readonly<
   'migrate-from-effect': { 'no-empty': EMPTY_CATCH },
 };
 
+const PRESET_OPTIONS: typeof CORE_BORROWED = {
+  recommended: {},
+  strict: { '@better-effect/airlock-at-edges': ['error', { airlockDirs: ['airlocks'] }] },
+  'migrate-from-effect': {},
+};
+
 const TYPE_ONLY = "import { Foo } from './b.ts';\nexport const x: Foo = 1;\n";
 const TYPED = "import type { Foo } from './b.ts';\nexport const x: Foo = 1;\n";
 const VALUE_USE = "import { Foo } from './b.ts';\nexport const x = new Foo();\n";
@@ -242,7 +248,11 @@ describe('DL-166 generated presets', () => {
       const entries = flatEntries(name);
       expect(entries[0]?.files, name).toBeUndefined();
       expect(entries, name).toHaveLength(2);
-      expect(entries[0]?.rules, name).toStrictEqual({ ...presets[name], ...CORE_BORROWED[name] });
+      expect(entries[0]?.rules, name).toStrictEqual({
+        ...presets[name],
+        ...CORE_BORROWED[name],
+        ...PRESET_OPTIONS[name],
+      });
       const second = entries[1];
       expect(second?.name, name).toBe(`@better-effect/${name}/typescript`);
       expect(second?.files, name).toStrictEqual(TYPESCRIPT_FILES);

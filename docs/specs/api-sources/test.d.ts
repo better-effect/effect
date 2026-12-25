@@ -6,9 +6,9 @@
  * NOT decided. Clean room (ST-46): written from the better-effect design docs and the
  * behaviour spec only. Erasable syntax only (C-09): ambient declarations, no enums, no namespaces.
  *
- * Runtime exports: 6 (`fakeClock`, `seeded`, `fakeDeps`, `Unimplemented`, `expectOk`, `expectFailure`).
- * Budget: G2 §5.1 names 4 (`fakeClock`, deterministic scheduler, `fakeDeps`, `expectFailure`);
- * R5 fix 31 / D-53 adds `expectOk` and the seeded generator; the deterministic scheduler is
+ * Runtime exports: 6 (`fakeClock`, `seeded`, `fakeDeps`, `Unimplemented`, `assertOk`, `assertFailure`).
+ * Budget: G2 §5.1 names 4 (`fakeClock`, deterministic scheduler, `fakeDeps`, `assertFailure`);
+ * R5 fix 31 / D-53 adds `assertOk` and the seeded generator; the deterministic scheduler is
  * folded into `fakeClock.advance` (Q-API-test-01); `Unimplemented` is new (Q-API-test-04).
  * Type-only exports: 4 (do not count, ⚑ D-36).
  *
@@ -45,14 +45,14 @@ export interface FakeClockOptions {
  * Every member is an own property and none uses `this`: destructuring, spreading or inheriting
  * the object keeps working (`pending` on a spread copy is the value at the time of the spread).
  *
- * ⚑ D-53 / Q-P03-05 (`advance`, `set`, `pending`; no stall warning; recommended, not decided).
+ * ⚑ D-53 / Q-P03-05 (`advance`, `setTime`, `pending`; no stall warning; recommended, not decided).
  */
 export interface FakeClock extends Clock {
-  /** Current wall time in epoch ms. Starts at `options.now`; moved by `advance` and `set`. */
+  /** Current wall time in epoch ms. Starts at `options.now`; moved by `advance` and `setTime`. */
   now(): number;
   /**
    * Monotonic reading in ms. Starts at `0` when the clock is created; moved forward by `advance`
-   * and by a forward `set`; never moved back (⚑ D-11 / Q-C08-05).
+   * and by a forward `setTime`; never moved back (⚑ D-11 / Q-C08-05).
    */
   monotonic(): number;
   /**
@@ -70,7 +70,7 @@ export interface FakeClock extends Clock {
    * deadline falls inside it. Resolves when the clock reads the target.
    *
    * Throws `RangeError` synchronously, changing nothing, when `ms` is negative, `NaN` or not finite.
-   * Concurrent calls (and calls of `set`) are queued and run one after the other.
+   * Concurrent calls (and calls of `setTime`) are queued and run one after the other.
    */
   advance(ms: number): Promise<void>;
   /**
@@ -78,7 +78,7 @@ export interface FakeClock extends Clock {
    * `target`. Backward: `now()` jumps back, `monotonic()` and pending deadlines stay where they
    * are, nothing wakes. Throws `RangeError` synchronously for an invalid `Date` or a non-finite number.
    */
-  set(time: Date | number): Promise<void>;
+  setTime(time: Date | number): Promise<void>;
   /**
    * Deadlines of the sleepers still waiting, as `monotonic()` readings (offsets from the clock's
    * creation), soonest first; ties in registration order. A fresh snapshot on each read.
@@ -171,11 +171,11 @@ export interface TestAssertionError extends Error {
   readonly name: "AssertionError";
   readonly actual: unknown;
   readonly expected: unknown;
-  readonly operator: "expectOk" | "expectFailure";
+  readonly operator: "assertOk" | "assertFailure";
 }
 
 /**
- * Returns the value of an `ok` result: `const user = expectOk(await run(loadUser(id), deps))`.
+ * Returns the value of an `ok` result: `const user = assertOk(await run(loadUser(id), deps))`.
  * This is the test spelling of "run and unwrap" since `run` never rejects (DL-27).
  *
  * Accepts a `Result` (the one result type, DL-62): what `run` resolves to, and the value of
@@ -187,7 +187,7 @@ export interface TestAssertionError extends Error {
  * - not a result: the message points at a missing `await` when it is a promise.
  * ⚑ D-53 / Q-C40-03 (recommended, not decided).
  */
-export declare function expectOk<A>(result: Result<A, unknown>): A;
+export declare function assertOk<A>(result: Result<A, unknown>): A;
 
 /**
  * Returns the typed failure of a failed result, narrowed to the class called `name` when one is given.
@@ -198,8 +198,8 @@ export declare function expectOk<A>(result: Result<A, unknown>): A;
  * `name` must be a failure name of the result's failure union (compile-time check; DL-58).
  * ⚑ D-53 / Q-C40-03 (recommended, not decided).
  */
-export declare function expectFailure<E>(result: Result<unknown, E>): E;
-export declare function expectFailure<E, T extends NameOf<E>>(
+export declare function assertFailure<E>(result: Result<unknown, E>): E;
+export declare function assertFailure<E, T extends NameOf<E>>(
   result: Result<unknown, E>,
   name: T,
 ): Extract<E, { readonly name: T }>;
