@@ -1,4 +1,5 @@
-import { asNode, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
+import type { SourceCode } from '@oxlint/plugins';
+import { asNode, entityPath, isRecord, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -63,14 +64,26 @@ export function isCausePretty(call: NodeRecord, bindings: Bindings): boolean {
   return causeArgs(call, 'pretty', bindings) !== undefined;
 }
 
-export function planDefectText(text: string, call: NodeRecord, bindings: Bindings): DefectTextPlan {
+function thrownText(sourceCode: SourceCode, thrown: NodeRecord): string | undefined {
+  const node = asNode(thrown);
+  return sourceCode.getCommentsInside(node).length === 0
+    ? sourceCode.getText(node)
+    : entityPath(thrown);
+}
+
+export function planDefectText(
+  sourceCode: SourceCode,
+  call: NodeRecord,
+  bindings: Bindings,
+): DefectTextPlan {
   const [cause, ...rest] = causeArgs(call, 'pretty', bindings) ?? [];
   const dieArgs = causeArgs(cause, 'die', bindings);
   const thrown = dieArgs?.length === 1 ? dieArgs[0] : undefined;
   if (rest.length > 0 || thrown === undefined || !isSimpleValue(thrown)) {
     return { kind: 'fallback' };
   }
-  const x = text.slice(...rangeOf(thrown));
+  const x = thrownText(sourceCode, thrown);
+  if (x === undefined) return { kind: 'fallback' };
   const expression = `${x} instanceof Error ? ${x}.stack ?? ${x}.message : String(${x})`;
   return {
     kind: 'fix',

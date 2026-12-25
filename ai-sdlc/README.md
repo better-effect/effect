@@ -8,12 +8,12 @@
 - A responsibility does the work. It names its knowledge files.
 - A task can name another task as a step.
 - An agent never searches for a document. Each file names the next one.
-- Each worker is an independent unit. It lists its candidates, picks by the pick order, claims, works and releases. No one assigns items.
-- The sweep only collects the state and keeps it in order: branches, claims, states and notes. It reports on sessions and starts none.
+- The runner lists the candidates, picks by the pick order, claims, makes the worktree and gives each worker one work order. The worker does the work and writes a result file. The runner does the effects and releases. No person assigns items: `ai-sdlc/common-knowledge/team-tools/work-order.md`.
+- The sweep only collects the state and keeps it in order: branches, states and notes. It reports on sessions and starts none.
 - A request that no line of `AGENTS.md` matches goes to the task for an unknown request. The agent plans the missing task and asks a person to approve it. It does not do the work first.
 - Sections are inside tags, such as `<when>` and `<steps>`. Every link is a path in backticks from the root.
 - The process heals itself: `ai-sdlc/tasks/heal-the-process.md`. An agent finds repeated patterns, deadlocks and items in an unknown state. It proposes a change. A person approves it.
-- A tool checks the files: `packages/ai-sdlc/tools/process-docs`. Its spec is `packages/ai-sdlc/tools/test/process-doc.spec.ts`. Every link works. No file is dead. No chain of links leads back to its start.
+- A tool checks the files: `ze-factory/support/process-docs`. Its spec is `ze-factory/support/process-docs/test/process-doc.spec.ts`. Every link works. No file is dead. No chain of links leads back to its start.
 
 ## Words
 
@@ -27,7 +27,7 @@
 - `ai-sdlc/tasks/`
 - `ai-sdlc/routes/`
 - `ai-sdlc/responsibilities/`
-- `ai-sdlc/common-knowledge/`: rules in general words. A rule names a tool action, such as <action>tracker:queue-pr</action>. It holds no command.
+- `ai-sdlc/common-knowledge/`: rules in general words. A rule names a tool action, such as <action>tracker:list-claims</action>. It holds no command.
 - `ai-sdlc/repository/`: the level of this repository: `knowledge/` (its rules, one file for each topic), `config/` (the repository, the models, the slots), `setup/` (the actions of its own tools), `responsibilities/` (its own steps) and `steps/` (one task for each stage). The core names it only at the extension points of `ai-sdlc/common-knowledge/places/repository-values.md`.
 - `ai-sdlc/setup/`: one file for each tool that any repository can use. It says which implementation the team uses and gives the command of each action.
 - `ai-sdlc/humans-readme/`: pages for people. Agents do not load them.
