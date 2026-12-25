@@ -191,7 +191,7 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-cache] invalidate and invalidateAll become members of the memoised function',
     code: withHeader(lines('Cache.invalidate(c, k);', 'Cache.invalidateAll(c);')),
-    errors: [report('autoCacheMember'), report('autoCacheMember')],
+    errors: [report('autoCacheMember'), report('autoCacheClear')],
     output: withHeader(lines('c.invalidate(k);', 'c.clear();')),
   },
   {

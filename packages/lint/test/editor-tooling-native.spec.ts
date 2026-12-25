@@ -127,8 +127,8 @@ const clockCase = (
   output: null,
 });
 
-const clockAt = (line: number, column: number): ExpectedReport =>
-  reportAt('ambientClock', CLOCK_HEAD.length + line, column);
+const clockAt = (line: number, column: number, messageId = 'ambientClock'): ExpectedReport =>
+  reportAt(messageId, CLOCK_HEAD.length + line, column);
 
 runRuleCases(
   'no-ambient-clock',
@@ -148,14 +148,14 @@ runRuleCases(
         [clockAt(2, 13), clockAt(3, 13)],
       ),
       clockCase(
-        '[ETN-05] [regression] globalRandomInEffect: no-ambient-clock reports Math.random() in an op body',
+        '[ETN-05] globalRandomInEffect: no-ambient-clock reports Math.random() in an op body',
         ['export const jitter = op()(async () => {', '  return Math.random() * 100;', '});'],
-        [clockAt(2, 10)],
+        [clockAt(2, 10, 'ambientRandom')],
       ),
       clockCase(
-        '[ETN-06] [regression] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body',
+        '[ETN-06] globalTimersInEffect: no-ambient-clock reports setTimeout in an op body',
         ['export const later = op()(async () => {', '  return setTimeout(flush, 5);', '});'],
-        [clockAt(2, 10)],
+        [clockAt(2, 10, 'ambientTimer')],
       ),
     ],
   },

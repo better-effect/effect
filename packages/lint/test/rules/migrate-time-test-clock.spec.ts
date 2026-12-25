@@ -84,7 +84,7 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
-    errors: [report('autoClockMover'), report('autoClockMover'), report('autoClockMover')],
+    errors: [report('autoClockMover'), report('autoClockMover'), report('autoClockSet')],
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: NOW_MS });',
@@ -106,7 +106,7 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
-    errors: [report('autoClockMover')],
+    errors: [report('autoClockSet')],
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: NOW_MS });',
@@ -127,7 +127,7 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
-    errors: [report('autoClockMover'), report('autoClockMover')],
+    errors: [report('autoClockSet'), report('autoClockSet')],
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: NOW_MS });',
@@ -148,7 +148,7 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
-    errors: [report('autoClockMover')],
+    errors: [report('autoClockSet')],
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: NOW_MS });',
@@ -168,7 +168,7 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
-    errors: [report('autoClockMover')],
+    errors: [report('autoClockSet')],
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: NOW_MS });',

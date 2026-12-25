@@ -79,11 +79,11 @@ describe('catalogue fix format: the shipped catalogue', () => {
     expect(RENDERED_PAGES.flatMap(linesWithLiteralName)).toStrictEqual([]);
   });
 
-  it('[FF-33] the four rewritten fix messages show their descriptive op names @DL-97', () => {
-    const autoOp = fixOf('migrate-combinators', 'autoOp');
+  it('[FF-33] the rewritten fix messages show their descriptive op names @DL-97', () => {
     expect(fixOf('migrate-combinators', 'autoBody')).toContain("op<Spec>('loadUser')");
-    expect(autoOp).toContain("op('rejectOrder')");
-    expect(autoOp).toContain("op('stopOnBadConfig')");
+    expect(fixOf('migrate-combinators', 'autoOp')).toContain("op('loadLimit')");
+    expect(fixOf('migrate-combinators', 'autoOpFailure')).toContain("op('rejectOrder')");
+    expect(fixOf('migrate-combinators', 'autoOpDefect')).toContain("op('stopOnBadConfig')");
     expect(fixOf('migrate-gen', 'autoGen')).toContain("op<Spec>('loadUser')");
     expect(fixOf('migrate-resources', 'autoFinalizer')).toContain("op('registerCleanup')");
   });

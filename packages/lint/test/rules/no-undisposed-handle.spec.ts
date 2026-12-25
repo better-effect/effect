@@ -29,11 +29,12 @@ function fixed(
   body: readonly string[],
   at: Pos,
   after: readonly string[],
+  messageId = 'requireAwaitUsing',
 ): InvalidCase {
   return {
     name: `[no-undisposed-handle] ${name}`,
     code: lines(...head, ...body),
-    errors: [reportAt('requireUsing', head.length + at[0], at[1])],
+    errors: [reportAt(messageId, head.length + at[0], at[1])],
     output: lines(...head, ...after),
   };
 }
@@ -43,11 +44,12 @@ function reportOnly(
   head: readonly string[],
   body: readonly string[],
   at: readonly Pos[],
+  messageId = 'requireAwaitUsing',
 ): InvalidCase {
   return {
     name: `[no-undisposed-handle] ${name}`,
     code: lines(...head, ...body),
-    errors: at.map(([line, column]) => reportAt('requireUsing', head.length + line, column)),
+    errors: at.map(([line, column]) => reportAt(messageId, head.length + line, column)),
     output: null,
   };
 }
@@ -150,6 +152,7 @@ const invalid: InvalidCase[] = [
     ['op()(async () => {', '  const permit = await sem.acquire()', '  await work()', '})'],
     [2, 3],
     ['op()(async () => {', '  using permit = await sem.acquire()', '  await work()', '})'],
+    'requireUsing',
   ),
   fixed(
     'a synchronous permit acquire is released with using',
@@ -157,6 +160,7 @@ const invalid: InvalidCase[] = [
     ['const p = sem.acquire()'],
     [1, 1],
     ['using p = sem.acquire()'],
+    'requireUsing',
   ),
   fixed(
     'a lease is released with await using',
@@ -252,6 +256,32 @@ const invalid: InvalidCase[] = [
       '})',
     ],
   ),
+  {
+    ...reportOnly(
+      'a permit first and a resource second',
+      [
+        "import { op, resource, semaphore } from '@better-effect/core';",
+        'const sem = semaphore(2);',
+      ],
+      [
+        'op()(async ({ use }) => {',
+        '  const p = sem.acquire(), dir = await use(resource(m, r))',
+        '})',
+      ],
+      [[2, 3]],
+      'requireUsing',
+    ),
+    name: '[MPL-03] [regression] a declaration that acquires a permit first is one report for using',
+  },
+  {
+    ...reportOnly(
+      'a resource after a plain declarator',
+      [OP],
+      ['op()(async ({ use }) => {', '  const n = 1, dir = await use(resource(m, r))', '})'],
+      [[2, 3]],
+    ),
+    name: '[MPL-04] the first acquisition picks the id when the first declarator is no acquisition',
+  },
 ];
 
 runRuleCases(RULE_ID, registered, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });

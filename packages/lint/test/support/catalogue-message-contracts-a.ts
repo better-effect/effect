@@ -99,8 +99,16 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
   },
   'no-ambient-clock': {
     ambientClock: [
-      '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
-      'Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context',
+      '`Date.now` and `new Date` inside an op cannot be controlled in tests',
+      'Read the time with `now()` from the op context',
+    ],
+    ambientTimer: [
+      '`setTimeout` and `setInterval` inside an op cannot be controlled in tests',
+      'Replace the timer with `await sleep(ms)` from the op context',
+    ],
+    ambientRandom: [
+      '`Math.random` inside an op cannot be controlled in tests',
+      'Replace `Math.random()` with `random()` from the op context',
     ],
     useNow: [
       'The op context has a clock that tests can control',

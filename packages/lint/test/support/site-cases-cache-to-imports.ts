@@ -13,6 +13,11 @@ export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-cache',
+    messageId: 'autoCacheClear',
+    code: "import { Cache, Duration, Effect, Exit } from 'effect';\nCache.invalidateAll(c);",
+  },
+  {
+    rule: 'migrate-cache',
     messageId: 'autoMemoHoist',
     code: "import { Cache, Duration, Effect, Exit } from 'effect';\nconst program = op()(async ({ use }) => {\n  const cache = await use(Cache.make({ lookup, capacity: 2 }));\n  return await use(cache('a'));\n});",
   },
@@ -55,6 +60,18 @@ export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
     rule: 'migrate-combinators',
     messageId: 'autoOp',
     code: "import { Effect } from 'effect';\nrun(Effect.succeed(1));",
+    filename: 'src/sample.ts',
+  },
+  {
+    rule: 'migrate-combinators',
+    messageId: 'autoOpFailure',
+    code: "import { Effect } from 'effect';\nrun(Effect.fail(e));",
+    filename: 'src/sample.ts',
+  },
+  {
+    rule: 'migrate-combinators',
+    messageId: 'autoOpDefect',
+    code: "import { Effect } from 'effect';\nrun(Effect.die(e));",
     filename: 'src/sample.ts',
   },
   {
@@ -152,6 +169,21 @@ export const CACHE_TO_IMPORTS_CASES: readonly SiteCase[] = [
     rule: 'migrate-gen',
     messageId: 'autoEffectType',
     code: "import { Clock, Duration, Effect } from 'effect';\nfunction send(r: Req): Effect.Effect<Out, never, Dep> { return impl(r); }",
+  },
+  {
+    rule: 'migrate-gen',
+    messageId: 'autoValueType',
+    code: "import { Clock, Duration, Effect } from 'effect';\ntype V = Effect.Success<typeof load>;",
+  },
+  {
+    rule: 'migrate-gen',
+    messageId: 'autoErrorType',
+    code: "import { Clock, Duration, Effect } from 'effect';\ntype E = Effect.Error<typeof load>;",
+  },
+  {
+    rule: 'migrate-gen',
+    messageId: 'autoDepsType',
+    code: "import { Clock, Duration, Effect } from 'effect';\ntype R = Effect.Services<typeof load>;",
   },
   {
     rule: 'migrate-gen',

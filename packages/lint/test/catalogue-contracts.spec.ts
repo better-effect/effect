@@ -64,6 +64,7 @@ describe('catalogue H7 texts', () => {
       'autoDataClass',
       'autoDataError',
       'autoErrorTagRead',
+      'autoErrorTagSwitch',
       'autoTaggedClass',
       'autoTaggedError',
       'fallbackAnonymous',
@@ -74,7 +75,7 @@ describe('catalogue H7 texts', () => {
     ]);
     expect(row?.messages['autoErrorTagRead']).toStrictEqual({
       what: 'A failure is told apart by `name`, not by the old `_tag` field',
-      fix: "Compare `e.name === 'Name'` where the old code compared `_tag`, and write `switch (e.name)` for a switch; see `#tagged-errors`",
+      fix: "Compare `name` in place of `_tag`, as in `e.name === 'Name'`; see `#tagged-errors`",
     });
     expect(row?.messages['noteErrorWire']).toStrictEqual({
       what: 'This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag`',
@@ -87,6 +88,7 @@ describe('catalogue H7 texts', () => {
   it('[T-1317] migrate-cache has the hoist message, its other ids stay', () => {
     const row = rowOf('migrate-cache');
     expect(Object.keys(row?.messages ?? {}).toSorted()).toStrictEqual([
+      'autoCacheClear',
       'autoCacheGet',
       'autoCacheMember',
       'autoMemo',
