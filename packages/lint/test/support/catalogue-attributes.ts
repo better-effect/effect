@@ -17,7 +17,7 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     engine: 'L1',
     status: 'built',
     presets: [],
-    goal: 'Raw catch, rejection handlers, the cancellation graph and host schedulers are used only in `@better-effect/kernel` (DL-191)',
+    goal: 'Raw catch, promise callbacks, hand-made promises, the cancellation graph and host schedulers are used only in `@better-effect/kernel` (DL-191)',
   },
   'no-raw-throw': {
     severity: 'error',
