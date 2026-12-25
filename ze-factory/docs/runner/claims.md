@@ -153,7 +153,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - The key `flow` of the config holds three limits (`ze-factory/domain/claims/src/flow-cap.ts`): `maxOpenPrs`, `softOpenPrs` and `planBuffer`. 0 turns a limit off.
 - The count of open PRs is every open PR of the repository on the board of the tick, plus each issue in red that has a claim ref and no PR. So the PRs and the red claims of other machines count too.
 - At `maxOpenPrs` a line of plan, plan review or red on an issue with no PR is skipped with the code `flow-limit`, in the first pass and in the pass of the held lines. The other lines go in the order of the latest stage first.
-- At `softOpenPrs` such a line goes to the held lines. The hard hold of `wip-plan` comes before this: a plan line that it stops does not go to the held lines.
+- At `softOpenPrs` such a line goes to the held lines. The check of the WIP limits comes before this: a plan line that the hard hold of `wip-plan` stops does not go to the held lines, and an invalid limit still writes its event.
 - At `planBuffer` a new plan is skipped. The count is the issues in red with no PR and no claim ref.
 - A line with a PR, a line with the priority hotfix or P0, and the own claim of the slot are never stopped. A stop of a line with a PR would keep that PR open for ever.
 - Two slots of one tick cannot pass the maximum together: a red that a slot tries counts from that moment. Two machines can pass it by the claims that both make between two board reads.

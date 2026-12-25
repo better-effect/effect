@@ -401,12 +401,12 @@ export function walkLines(
       const hold = held ? ({ kind: 'free' } as const) : holdOf(line, shared.board, shared.wip);
       const full = hardSkip(hold, ports.state.get());
       if (full !== undefined) return skipped(ports, slot, line, full);
-      if (flow.kind === 'later' && !held) {
+      if (hold.kind !== 'free') {
+        heldEvent(ports, slot, line, hold);
         heldLines.push(line);
         return { kind: 'next' };
       }
-      if (hold.kind !== 'free') {
-        heldEvent(ports, slot, line, hold);
+      if (flow.kind === 'later' && !held) {
         heldLines.push(line);
         return { kind: 'next' };
       }
