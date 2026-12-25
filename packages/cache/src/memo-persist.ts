@@ -1,3 +1,7 @@
+import { err, ok, panic, settle } from '@better-effect/core';
+import type { Err, Ok } from '@better-effect/core';
+import type { MemoKey } from './memo.ts';
+
 /**
  * The key-value port that a `memo` store fits, such as a `Map` or a Keyv instance.
  * @see https://better-effect.dev/api/cache/KeyValueStore
@@ -46,4 +50,126 @@ export interface MemoPersistOptions<A, E> {
   readonly namespace: string;
   readonly value: StandardSchemaLike<A>;
   readonly failure?: StandardSchemaLike<E>;
+}
+
+export interface Stored<A, E> {
+  readonly result: Ok<A> | Err<E>;
+  readonly expiresAt: number | null;
+}
+
+export function persistAtCall<A, E>(
+  persist: MemoPersistOptions<A, E> | undefined,
+): MemoPersistOptions<A, E> | undefined {
+  if (persist === undefined) return undefined;
+  const { store, namespace, value, failure } = persist;
+  return failure === undefined ? { store, namespace, value } : { store, namespace, value, failure };
+}
+
+export function storeKey(namespace: string, key: MemoKey): string {
+  return JSON.stringify([namespace, typeof key, String(key)]);
+}
+
+async function attempt<T>(step: () => T): Promise<Awaited<T> | undefined> {
+  const asked = await settle<Awaited<T>, never, object>(async () => ok(await step()))({});
+  const done = asked.kind === 'ok' ? asked.value : asked;
+  return done.kind === 'ok' ? done.value : undefined;
+}
+
+function isExpiry(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isFinite(value));
+}
+
+function isStoredEntry(value: unknown): value is StoredEntry {
+  if (typeof value !== 'object' || value === null) return false;
+  if (!('kind' in value && 'expiresAt' in value && isExpiry(value.expiresAt))) return false;
+  if (value.kind === 'ok') return 'value' in value;
+  return value.kind === 'failure' && 'error' in value;
+}
+
+async function validated<T>(
+  schema: StandardSchemaLike<T>,
+  raw: unknown,
+): Promise<{ readonly value: T } | undefined> {
+  const result = await schema['~standard'].validate(raw);
+  if (result.issues !== undefined) return undefined;
+  return 'value' in result ? { value: result.value } : undefined;
+}
+
+async function checked<A, E>(
+  persist: MemoPersistOptions<A, E>,
+  entry: StoredEntry,
+): Promise<Ok<A> | Err<E> | undefined> {
+  if (entry.kind === 'ok') {
+    const passed = await validated(persist.value, entry.value);
+    return passed === undefined ? undefined : ok(passed.value);
+  }
+  if (persist.failure === undefined) return undefined;
+  const passed = await validated(persist.failure, entry.error);
+  return passed === undefined ? undefined : err(passed.value);
+}
+
+export async function readStored<A, E>(
+  persist: MemoPersistOptions<A, E>,
+  key: MemoKey,
+  now: number,
+): Promise<Stored<A, E> | undefined> {
+  return await attempt(async (): Promise<Stored<A, E> | undefined> => {
+    const entry: unknown = await persist.store.get(storeKey(persist.namespace, key));
+    if (!isStoredEntry(entry)) return undefined;
+    const { expiresAt } = entry;
+    if (expiresAt !== null && expiresAt <= now) return undefined;
+    const result = await checked(persist, entry);
+    return result === undefined ? undefined : { result, expiresAt };
+  });
+}
+
+function wireForm(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null) return error;
+  if (!('toJSON' in error) || typeof error.toJSON !== 'function') return error;
+  return Reflect.apply(error.toJSON, error, []);
+}
+
+function entryOf<A, E>(result: Ok<A> | Err<E>, expiresAt: number | null): StoredEntry {
+  return result.kind === 'ok'
+    ? { kind: 'ok', value: result.value, expiresAt }
+    : { kind: 'failure', error: wireForm(result.error), expiresAt };
+}
+
+export async function writeStored<A, E>(
+  persist: MemoPersistOptions<A, E>,
+  key: MemoKey,
+  result: Ok<A> | Err<E>,
+  now: number,
+  ms: number,
+): Promise<void> {
+  if (result.kind === 'failure' && persist.failure === undefined) return;
+  await attempt(async () => {
+    const expiresAt = Number.isFinite(ms) ? now + ms : null;
+    const name = storeKey(persist.namespace, key);
+    const entry = entryOf(result, expiresAt);
+    await (expiresAt === null
+      ? persist.store.set(name, entry)
+      : persist.store.set(name, entry, ms));
+  });
+}
+
+export async function waitOrAbort<T>(
+  work: Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
+  if (signal === undefined) return await work;
+  let onAbort = (): void => undefined;
+  const gone = new Promise<void>((resolve) => {
+    onAbort = (): void => {
+      resolve();
+    };
+    if (signal.aborted) resolve();
+    else signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    await Promise.race([work, gone]);
+    return signal.aborted ? panic(signal.reason) : await work;
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
 }
