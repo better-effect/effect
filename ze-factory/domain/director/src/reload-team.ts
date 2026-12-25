@@ -6,8 +6,8 @@ import { teamChangeOf } from '@better-effect/zf-sessions';
 import type { TeamChange } from '@better-effect/zf-sessions';
 import { coreIsHeld } from './holds.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
-import { poolPlanOf } from './pool-plan.ts';
-import type { ReloadPort } from './reload-types.ts';
+import { jobsOfPlan, poolPlanOf } from './pool-plan.ts';
+import type { JobsPlan, ReloadPort } from './reload-types.ts';
 import { wakeTick } from './stop-seams.ts';
 
 export const TEAM_KEY = 'team-reload';
@@ -34,12 +34,17 @@ export function teamChanging(memory: LoopMemory, slot: string): boolean {
   return memory.reload.team.changing.has(slot);
 }
 
+function jobsFor(context: LoopContext, answer: Answer): JobsPlan {
+  const { plan, deps } = context;
+  return deps.reload?.jobsOf(answer, plan.config) ?? { jobs: jobsOfPlan(plan), leftOut: [] };
+}
+
 function changeOf(context: LoopContext, answer: Answer): ReturnType<typeof teamChangeOf> {
   const { plan, cell } = context;
   return teamChangeOf(
     {
       answer: poolPlanOf({ ...plan, answer }).answer,
-      jobs: plan.flags.jobs,
+      jobs: jobsFor(context, answer).jobs,
       vendorOf: (model) => plan.vendorPolicy.vendorOf(model),
     },
     cell.get().slots,
@@ -98,12 +103,13 @@ function applyStep(
     const { answer, change } = input;
     const { plan, deps, steps } = context;
     const { team } = memory.reload;
+    const { jobs, leftOut } = jobsFor(context, answer);
     const ensured = await task.use(
       settle(
         steps.ensureSlots({
           answer: poolPlanOf({ ...plan, answer }).answer,
           coreId: memory.coreID,
-          jobs: plan.flags.jobs,
+          jobs,
           leftOut: plan.leftOut ?? [],
           only: new Set(change.now),
         }),
@@ -117,7 +123,10 @@ function applyStep(
       return;
     }
     for (const warning of ensured.value.warnings) deps.log.warn(warning);
-    context.swap?.({ answer });
+    context.swap?.({ answer, jobs });
+    for (const { job, reason } of leftOut) {
+      deps.log.event({ event: 'job-left-out', detail: { job, reason } });
+    }
     team.changing.clear();
     deps.log.event({
       event: 'team-reloaded',

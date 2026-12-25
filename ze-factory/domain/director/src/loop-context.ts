@@ -17,6 +17,7 @@ import type {
   EndReason,
   HarnessID,
   HostInfo,
+  JobName,
   Knowledge,
   Limits,
   StartPlan,
@@ -249,6 +250,7 @@ export interface LoopMemory {
 
 export interface LoopSwap extends Partial<Pick<ReloadedRules, 'config' | 'knowledge'>> {
   readonly answer?: StartPlan['answer'];
+  readonly jobs?: readonly JobName[];
 }
 
 export interface LoopContext {
