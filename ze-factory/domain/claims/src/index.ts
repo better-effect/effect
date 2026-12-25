@@ -3,6 +3,8 @@ export type { BeatPorts } from './beat.ts';
 export { PICK_LIMIT, holdOf, orderLines, wipOf } from './candidate-order.ts';
 export { flowStateOf, flowWalk, latestFirst, startsPr } from './flow-cap.ts';
 export type { FlowState } from './flow-cap.ts';
+export { blockerRootsOf, flowChainOf } from './flow-chain.ts';
+export type { ChainRoot, RootCode } from './flow-chain.ts';
 export { flowPage } from './flow-page.ts';
 export { aheadLines } from './ahead-pick.ts';
 export type { AheadLine, AheadPickInput } from './ahead-pick.ts';
@@ -11,6 +13,8 @@ export { createCandidateMemory } from './candidate-ports.ts';
 export type { CandidateMemory, CandidatePorts } from './candidate-ports.ts';
 export { eligibilityView } from './candidate-snapshot.ts';
 export type { SlotPass } from './slot-pass.ts';
+export { askDecideGapAgain, decideGapOf, noteDecideGap } from './decide-gap.ts';
+export type { DecideGap } from './decide-gap.ts';
 export { PICK_STATES, statesOf } from './pick-states.ts';
 export { BOARD_LIMIT_MS, claimForFreeSlots } from './candidates.ts';
 export type { BoardRead, BoardSource } from './candidates.ts';
@@ -30,6 +34,12 @@ export type { BeatEnd, BeatHandle, ClaimTick, Claimed, RecoverAction } from './c
 export { continueOutcome, continueRun, refusal } from './continue-run.ts';
 export type { ContinueResult } from './continue-run.ts';
 export { HOLD_DEADLINE_MS, holdAll } from './hold-all.ts';
-export { finishBeats, recoverAll, recoveredClaimed, resolvePending } from './recover.ts';
+export {
+  finishBeats,
+  keepsOnlyRef,
+  recoverAll,
+  recoveredClaimed,
+  resolvePending,
+} from './recover.ts';
 export type { PendingPorts, RecoverPorts } from './recover.ts';
 export { isUncountedCause } from '@better-effect/zf-model';

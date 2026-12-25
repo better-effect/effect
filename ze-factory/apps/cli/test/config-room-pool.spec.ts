@@ -21,7 +21,7 @@ function messageOf(roomPool: unknown): string | undefined {
 
 const FULL = { size: 3, everySeconds: 60, maxAgeMinutes: 30, minFreeGb: 5 };
 
-describe('config key roomPool: unit tests generated from this BDD description: Given the text of a config file with or without the key roomPool, When the start decodes the config, Then a missing key gives no pool, a full block is kept, a part block gets the defaults for the keys it lacks, a size of 0 is kept so that the pool empties itself, a number below its lower bound or no whole number names roomPool and the key, all problems come in one line, a block that is no object names roomPool, and the file of the repository turns the pool on (CFRP-01 to CFRP-05)', () => {
+describe('config key roomPool: unit tests generated from this BDD description: Given the text of a config file with or without the key roomPool, When the start decodes the config, Then a missing key gives no pool, a full block is kept, a part block gets the defaults for the keys it lacks, a size of 0 is kept so that the pool empties itself, the word auto is kept, a number below its lower bound or no whole number names roomPool and the key, all problems come in one line, a block that is no object names roomPool, and the file of the repository turns the pool on (CFRP-01 to CFRP-05)', () => {
   it('[CFRP-01] a config with no roomPool key gives no roomPool field, and the code default is off (valid)', () => {
     const found = foundOf({});
     expect(found.kind === 'ok' ? 'roomPool' in found.value : undefined).toBe(false);
@@ -31,6 +31,10 @@ describe('config key roomPool: unit tests generated from this BDD description: G
   it('[CFRP-02] a full block is kept, a part block gets its defaults and a size of 0 stays (valid)', () => {
     expect(poolOf({ roomPool: FULL })).toStrictEqual(FULL);
     expect(poolOf({ roomPool: { size: 4 } })).toStrictEqual({ ...DEFAULT_ROOM_POOL, size: 4 });
+    expect(poolOf({ roomPool: { size: 'auto' } })).toStrictEqual({
+      ...DEFAULT_ROOM_POOL,
+      size: 'auto',
+    });
     expect(poolOf({ roomPool: { size: 0 } })).toStrictEqual(DEFAULT_ROOM_POOL);
   });
 
@@ -39,6 +43,7 @@ describe('config key roomPool: unit tests generated from this BDD description: G
       [{ size: -1 }, 'roomPool.size'],
       [{ size: 1.5 }, 'roomPool.size'],
       [{ size: '2' }, 'roomPool.size'],
+      [{ size: null }, 'roomPool.size'],
       [{ everySeconds: 4 }, 'roomPool.everySeconds'],
       [{ maxAgeMinutes: 9 }, 'roomPool.maxAgeMinutes'],
       [{ minFreeGb: 0 }, 'roomPool.minFreeGb'],
@@ -55,11 +60,11 @@ describe('config key roomPool: unit tests generated from this BDD description: G
     }
   });
 
-  it('[CFRP-05] the config file of the repository turns the pool on and gives the prepare jobs their own lanes (valid)', () => {
+  it('[CFRP-05] the config file of the repository turns the pool on with a size that follows the team and gives the prepare jobs their own lanes (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind === 'ok' ? found.value.roomPool : undefined).toStrictEqual({
-      size: 6,
+      size: 'auto',
       everySeconds: 20,
       maxAgeMinutes: 1440,
       minFreeGb: 40,

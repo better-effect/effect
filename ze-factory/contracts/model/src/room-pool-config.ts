@@ -1,8 +1,14 @@
+import type { PoolSize } from './pool-size.ts';
+
 export interface RoomPoolConfig {
   readonly size: number;
   readonly everySeconds: number;
   readonly maxAgeMinutes: number;
   readonly minFreeGb: number;
+}
+
+export interface RoomPoolSetting extends Omit<RoomPoolConfig, 'size'> {
+  readonly size: PoolSize;
 }
 
 export const POOL_EVERY_MIN = 5;

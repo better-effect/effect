@@ -17,7 +17,7 @@ import { MARKER_TEXTS, valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
 import { workOrderProblems } from '../src/order-schema.ts';
 import { writeOrder } from '../src/order-write.ts';
-import { builtOrderTree } from '../src/order-tree-build.ts';
+import { builtOrderTree, mergedTreePrepared } from '../src/order-tree-build.ts';
 import { orderStepsOf, preparedText, scratchStepsOf } from '../src/prepare-steps.ts';
 import type { RequestContext } from '../src/request-kinds.ts';
 
@@ -71,6 +71,16 @@ function bed(codes: Readonly<Record<string, readonly number[]>> = {}, abortAt?: 
   const order = { ...sampleOrder(), runDir: SAMPLE_RUN_DIR };
   const built = async (worktree: WorkOrder['worktree']) =>
     valueOf(await run(builtOrderTree(context, { ...order, worktree })));
+  const merged = async () =>
+    valueOf(
+      await run(
+        mergedTreePrepared(context, {
+          path: TREE,
+          runDir: SAMPLE_RUN_DIR,
+          head: 'd'.repeat(40),
+        }),
+      ),
+    );
   const write = async (steps?: readonly string[]) => {
     const placed = { ...order, worktree: WORKTREE };
     valueOf(await run(writeOrder(context.files, placed, undefined, steps)));
@@ -81,7 +91,7 @@ function bed(codes: Readonly<Record<string, readonly number[]>> = {}, abortAt?: 
   };
   const keys = (): readonly string[] =>
     exec.calls.map((call) => [call.command, ...call.args].join(' '));
-  return { build, built, write, keys, exec, files: context.files };
+  return { build, built, merged, write, keys, exec, files: context.files };
 }
 
 describe('prepare steps of a review: unit tests generated from this BDD description: Given the config key orderSpeed.prepareSteps, When the steps of an order or of a scratch worktree are read, Then a listed state gets its list, a scratch worktree always gets the install and the build, and another state gets every step (ADPT-01, ADPT-02); When the order names its worktree, Then the text says what is there (ADPT-03); and When a request runs in the worktree of an order that was not built, Then the runner installs and builds it once first (ADPT-04, ADPT-05), answers a failed install as an environment fault (ADPT-06) and ends on a stop (ADPT-07), and it repeats no step that the room of the pool had (ADPT-08), and the steps stand in a file of their own, so the order file keeps its old shape (ADPT-09), and a broken steps file means not built (ADPT-10)', () => {
@@ -167,5 +177,30 @@ describe('prepare steps of a review: unit tests generated from this BDD descript
       expect(await b.built(WORKTREE)).toStrictEqual({ kind: 'built' });
       expect(b.keys()).toStrictEqual([INSTALL, BUILD]);
     }
+  });
+
+  it('[ADPT-11] after a merge of main the steps that the tree had run again, and a tree with no list gets them all (valid)', async () => {
+    const some = bed();
+    await some.write(['install']);
+    expect(await some.merged()).toBeUndefined();
+    expect(some.keys()).toStrictEqual([INSTALL]);
+    const none = bed();
+    await none.write([]);
+    await none.merged();
+    expect(none.keys()).toStrictEqual([]);
+    const all = bed();
+    await all.write();
+    await all.merged();
+    expect(all.keys()).toContain(INSTALL);
+    expect(all.keys()).toContain(BUILD);
+  });
+
+  it('[ADPT-12] a prepare that fails or stops after a merge gives its text and no error (invalid, exceptional)', async () => {
+    const failed = bed({ [INSTALL]: [1, 1, 1, 1] });
+    await failed.write(['install']);
+    expect(await failed.merged()).toContain('prepare-failed');
+    const stopped = bed({}, INSTALL);
+    await stopped.write(['install']);
+    expect(await stopped.merged()).toBe('the prepare was stopped');
   });
 });

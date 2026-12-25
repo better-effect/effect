@@ -23,6 +23,8 @@ import { outcomeOf } from './runs.ts';
 import { clipped, overlapMs } from './spans.ts';
 import type { Span } from './spans.ts';
 import { groupBy, medianOf, sumOf } from './stats.ts';
+import { ownerListOf } from './owner-list.ts';
+import { stallsOf } from './why-idle.ts';
 
 const MINUTE_MS = 60_000;
 const QUIET_MS = 900_000;
@@ -189,6 +191,8 @@ export function buildActivity(input: ActivityInput): Activity {
       lanes: lanesOf(jobs, window),
       gh: ghOf(inside),
     },
+    stalls: stallsOf(events, to).filter((stall) => stall.to > from),
+    owner: ownerListOf(events),
     health: healthOf(shown, window, use.slotMs),
     anomalies: anomaliesOf(shown, { events, runs, life, window }, limits),
   };

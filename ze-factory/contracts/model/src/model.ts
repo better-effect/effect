@@ -268,7 +268,11 @@ export interface RunRecord {
   readonly gateRounds: number;
   readonly intakeRounds?: number;
   readonly infraWaits?: number;
+  readonly infraSeen?: readonly string[];
+  readonly progressMarks?: readonly string[];
+  readonly inputRepeated?: boolean;
   readonly generateFailures?: readonly GenerateFailure[];
+  readonly mainMerge?: string;
   readonly pausedRounds: number;
   readonly dialogAnswers: number;
   readonly lastActivityAt: string | null;
@@ -300,6 +304,8 @@ export interface SlotRecord {
   readonly nextPickAt: string | null;
   readonly runsDone: number;
   readonly failedInRow: number;
+  readonly failedCauses?: readonly string[];
+  readonly repeatedCause?: string | null;
   readonly stuckInRow: number;
 }
 export interface DirectorState {
@@ -403,6 +409,7 @@ export interface StartPlan {
   readonly placement: string | undefined;
   readonly pricesChecked: string;
   readonly leftOut?: readonly string[];
+  readonly jobs?: readonly JobName[];
   readonly restart?: boolean;
   readonly defaultBranch?: string;
 }
@@ -428,6 +435,7 @@ export interface Limits {
   readonly triage: number;
   readonly itemCooldown: number;
   readonly itemFailureWindow: number;
+  readonly itemFailureSkip?: boolean;
   readonly capDrain: number;
   readonly pickWait: number;
   readonly providerWait: number;

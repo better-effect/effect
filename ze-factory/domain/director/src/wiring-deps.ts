@@ -23,7 +23,13 @@ import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import { detachedOf, runExecOf } from './loop-jobs.ts';
 import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { DEFAULT_CLAIM_WALK, homeOf, privateFolderOf, withWait } from '@better-effect/zf-model';
+import {
+  DEFAULT_CLAIM_WALK,
+  DEFAULT_UNSTAFFED_MINUTES,
+  homeOf,
+  privateFolderOf,
+  withWait,
+} from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { poolPlanOf } from './pool-plan.ts';
 import { graceOf } from './wiring-grace.ts';
@@ -184,6 +190,18 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
   };
 }
 
+function flowPortsOf({
+  flow,
+  stall,
+  stageViews,
+}: WiringContext['plan']['config']): Pick<CandidatePorts, 'flow' | 'stall' | 'stageViews'> {
+  return {
+    ...(flow === undefined ? {} : { flow }),
+    ...(stall === undefined ? {} : { stall }),
+    ...(stageViews === undefined ? {} : { stageViews }),
+  };
+}
+
 export function candidatePortsOf(c: WiringContext): CandidatePorts {
   const candidates = c.memory.candidates;
   const startRefusal = startRefusalOf(c);
@@ -202,8 +220,10 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     ...(seats === undefined ? {} : { seats }),
     slotStates: (slot) => lineStates.get(slot),
     noDecision: c.plan.config.decide.excludedModels,
-    ...(c.plan.config.flow === undefined ? {} : { flow: c.plan.config.flow }),
+    unstaffedMinutes: c.plan.config.decide.unstaffedMinutes ?? DEFAULT_UNSTAFFED_MINUTES,
+    ...flowPortsOf(c.plan.config),
     freshReads: c.plan.config.claimWalk?.freshReads ?? DEFAULT_CLAIM_WALK.freshReads,
+    findPull: c.plan.config.claimWalk?.findPull === true,
     mergeQueue: c.tracker,
     queueWaitMs: (c.plan.config.claimWalk?.queueWaitMinutes ?? 0) * 60_000,
     memory: candidates,
@@ -260,6 +280,8 @@ export function runFilesFor(c: WiringContext): RunFiles {
 interface RunPatch {
   readonly worktree?: WorktreeRecord;
   readonly rounds?: number;
+  readonly progressMarks?: readonly string[];
+  readonly inputRepeated?: boolean;
 }
 
 function patchOf(c: WiringContext, slot: string): (patch: RunPatch) => Op<void, StateError> {
@@ -274,6 +296,12 @@ function patchOf(c: WiringContext, slot: string): (patch: RunPatch) => Op<void, 
                 ...record.run,
                 ...(patch.worktree === undefined ? {} : { worktree: patch.worktree }),
                 ...(patch.rounds === undefined ? {} : { rounds: patch.rounds }),
+                ...(patch.progressMarks === undefined
+                  ? {}
+                  : {
+                      progressMarks: patch.progressMarks,
+                      inputRepeated: patch.inputRepeated === true,
+                    }),
               },
       })),
       () => undefined,
