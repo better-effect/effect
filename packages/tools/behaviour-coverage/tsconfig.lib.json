@@ -13,6 +13,15 @@
     },
     {
       "path": "../../kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../test-support/tsconfig.lib.json"
+    },
+    {
+      "path": "../repo-checks/tsconfig.lib.json"
+    },
+    {
+      "path": "../../core/tsconfig.lib.json"
     }
   ]
 }

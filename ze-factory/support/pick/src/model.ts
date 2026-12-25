@@ -16,9 +16,8 @@ export const URGENT_PRIORITIES: readonly string[] = Object.freeze([
   'priority:hotfix',
   'priority:P0',
 ]);
-export const PLAN_REVIEW_LIMIT = 15;
 export const MERGE_CONFLICT_STATE = 'dirty';
-export const CODE_QUEUE_LIMIT = 10;
+const NO_LIMIT = Number.POSITIVE_INFINITY;
 const STAGES_AFTER_PLAN: readonly string[] = Object.freeze(['plan-review']);
 const STAGES_AFTER_RED: readonly string[] = Object.freeze([
   'red-review',
@@ -121,6 +120,7 @@ export interface Details {
   ) => Op<readonly Comment[]>;
   readonly checksDone: (sha: string) => Op<boolean>;
   readonly blockers: (issue: number) => Op<readonly Blocker[]>;
+  readonly knownBlockers?: (issue: number) => readonly Blocker[] | undefined;
   readonly conflicted?: (pull: PullRequest) => Op<boolean>;
 }
 
@@ -129,6 +129,7 @@ export interface Sources {
   readonly details: (repository: string, fresh?: boolean) => Details;
   readonly summary?: () => string;
   readonly vendorRules?: (modelsFile: string | undefined) => readonly VendorRule[];
+  readonly heldLimits?: (limitsFile: string | undefined) => HeldLimits;
   readonly sameVendorReviewers?: (modelsFile: string | undefined) => readonly string[];
 }
 
@@ -326,8 +327,8 @@ export interface HeldLimits {
 
 function heldStates(board: Board, wip: HeldLimits): readonly string[] {
   const held: string[] = [];
-  if (waitingIn(board, STAGES_AFTER_PLAN) >= (wip.plan ?? PLAN_REVIEW_LIMIT)) held.push('plan');
-  if (waitingIn(board, STAGES_AFTER_RED) >= (wip.code ?? CODE_QUEUE_LIMIT)) held.push('red');
+  if (waitingIn(board, STAGES_AFTER_PLAN) >= (wip.plan ?? NO_LIMIT)) held.push('plan');
+  if (waitingIn(board, STAGES_AFTER_RED) >= (wip.code ?? NO_LIMIT)) held.push('red');
   return held;
 }
 

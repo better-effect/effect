@@ -362,9 +362,26 @@ export function checkCloseComment(
     : `the comment must be "${word}: {{url:${String(verdictIndex)}}}"`;
 }
 
+export interface AskerCheck {
+  readonly vendor: string;
+  readonly body: string;
+}
+
+function askerProblem(asker: AskerCheck): string | undefined {
+  const named = [...asker.body.matchAll(/^Asker-vendor:[ \t]*(\S.*?)[ \t]*\r?$/gmu)].map(
+    (found) => found[1] ?? '',
+  );
+  const wanted = asker.vendor.toLowerCase();
+  if (named.length > 0 && named.every((name) => name.toLowerCase() === wanted)) return undefined;
+  const found =
+    named.length === 0 ? 'it holds no such line' : `it names ${[...new Set(named)].join(', ')}`;
+  return `the body of a decision issue needs your vendor on a line of its own, with no heading mark, list mark or bold text, and ${found}. Without it no model may pick. Write exactly this line into the body file: \`Asker-vendor: ${asker.vendor}\``;
+}
+
 export function checkNewIssue(
   e: Extract<ResultEffect, { kind: 'file-issue' }>,
   openTitles: readonly string[],
+  asker?: AskerCheck,
 ): string | undefined {
   if (openTitles.includes(e.title)) return `an open issue has the title ${e.title}`;
   const bad = e.labels.find((label) => !LABEL_SHAPES.some((shape) => shape.test(label)));
@@ -372,7 +389,7 @@ export function checkNewIssue(
     return `${bad} is not a label of a new issue. A new issue takes only ${LABELS_ALLOWED}`;
   if (e.labels.includes('stage:decide') !== e.labels.includes('kind:decision'))
     return 'stage:decide goes with kind:decision only';
-  return e.labels.includes(DECIDED_BY_MODELS) && !e.labels.includes('kind:decision')
-    ? `${DECIDED_BY_MODELS} goes with kind:decision only`
-    : undefined;
+  if (e.labels.includes(DECIDED_BY_MODELS) && !e.labels.includes('kind:decision'))
+    return `${DECIDED_BY_MODELS} goes with kind:decision only`;
+  return asker !== undefined && e.labels.includes('stage:decide') ? askerProblem(asker) : undefined;
 }
