@@ -30,8 +30,8 @@ Package fate: see package summary (`persistence/index`)
 | `Outcome` | namespace | `not-needed` | `boolean` | A namespace of three one-field interfaces; no namespaces in erasable TS anyway (C-01) |
 | `success` | const | `open` | Q-C22-02. Today: `return false` from the failure predicate | Records a success and resets the consecutive-failure streak |
 | `ignored` | const | `open` | Q-C22-02. Today: no direct equivalent in `cockatiel`'s predicate (a result is handled or it is a success); aborts are skipped because the policy receives the `signal` | Typical use: a 4xx that says nothing about the health of the upstream. Counting it as a success is the usual approximation |
-| `failure` | const | `open` | Q-C22-02. Today: `return true` from the failure predicate; a server-provided wait is honoured by the retry policy instead: `retry(guarded(key, call), { policy: ({ error }) => (error instanceof TooManyRequests ? error.retryAfterMs : undefined) })` | Upstream lets a failure carry `retryAfter`, which lengthens the open period (capped). No mainstream breaker library does this; sub-question for Q-C22-02 (a) |
-| `State` | type | `open` | Q-C22-02. Today: `circuit.state` (`CircuitState.Closed`, `Open`, `HalfOpen`, `Isolated`) on the `cockatiel` policy for that key | Upstream's state also reports the remaining open time and the number of consecutive openings. Under (a): `{ kind: 'closed' } \| { kind: 'open'; retryAfterMs: number } \| { kind: 'half-open' }` |
+| `failure` | const | `open` | Q-C22-02. Today: `return true` from the failure predicate; a server-provided wait is honoured by the retry policy instead: `retry(guarded(key, call), { policy: ({ error }) => (error instanceof TooManyRequests ? error.retryAfter : undefined) })` | Upstream lets a failure carry `retryAfter`, which lengthens the open period (capped). No mainstream breaker library does this; sub-question for Q-C22-02 (a) |
+| `State` | type | `open` | Q-C22-02. Today: `circuit.state` (`CircuitState.Closed`, `Open`, `HalfOpen`, `Isolated`) on the `cockatiel` policy for that key | Upstream's state also reports the remaining open time and the number of consecutive openings. Under (a): `{ kind: 'closed' } \| { kind: 'open'; retryAfter: number } \| { kind: 'half-open' }` |
 | `Transition` | type | `open` | Q-C22-02. Today: `circuit.onStateChange((s) => counter.add(1, { key, state: CircuitState[s] }))`; also `onBreak`, `onHalfOpen`, `onReset` | Upstream publishes transitions on a bounded stream that drops the oldest when nobody reads. A callback wired to an OpenTelemetry counter covers the monitoring use |
 | `CircuitOpen` | class | `open` | Q-C22-02. Today: `class CircuitOpen extends NamedError('CircuitOpen')<{ key: string }> {}`, produced by mapping `BrokenCircuitError` | Both candidates use the `CircuitOpen` tag (C22 wording). Upstream's carries `retryAfter`; `cockatiel`'s error does not, so the recipe leaves it out |
 | `CircuitHalfOpen` | class | `open` | Q-C22-02. Today: the same `CircuitOpen` failure; read `circuit.state === CircuitState.HalfOpen` if the caller must tell the two apart | Rejection while the single probe is in flight. Sub-question for Q-C22-02 (a): one tag with a `phase` field, or two tags? |
@@ -72,7 +72,7 @@ Package fate: see package summary (`persistence/index`)
 - `CircuitBreaker.Outcome (type)` → Q-C22-02. Today: the boolean the predicate returns: `true` counts as a failure, `false` as a success
 - `CircuitBreaker.success` → Q-C22-02. Today: `return false` from the failure predicate
 - `CircuitBreaker.ignored` → Q-C22-02. Today: no direct equivalent in `cockatiel`'s predicate (a result is handled or it is a success); aborts are skipped because the policy receives the `signal`
-- `CircuitBreaker.failure` → Q-C22-02. Today: `return true` from the failure predicate; a server-provided wait is honoured by the retry policy instead: `retry(guarded(key, call), { policy: ({ error }) => (error instanceof TooManyRequests ? error.retryAfterMs : undefined) })`
+- `CircuitBreaker.failure` → Q-C22-02. Today: `return true` from the failure predicate; a server-provided wait is honoured by the retry policy instead: `retry(guarded(key, call), { policy: ({ error }) => (error instanceof TooManyRequests ? error.retryAfter : undefined) })`
 - `CircuitBreaker.State` → Q-C22-02. Today: `circuit.state` (`CircuitState.Closed`, `Open`, `HalfOpen`, `Isolated`) on the `cockatiel` policy for that key
 - `CircuitBreaker.Transition` → Q-C22-02. Today: `circuit.onStateChange((s) => counter.add(1, { key, state: CircuitState[s] }))`; also `onBreak`, `onHalfOpen`, `onReset`
 - `CircuitBreaker.CircuitOpen` → Q-C22-02. Today: `class CircuitOpen extends NamedError('CircuitOpen')<{ key: string }> {}`, produced by mapping `BrokenCircuitError`
@@ -145,7 +145,7 @@ If Q-C22-02 is answered with candidate (a), the same call site becomes `breaker(
 - Open (`success`): Records a success and resets the consecutive-failure streak
 - Open (`ignored`): Typical use: a 4xx that says nothing about the health of the upstream. Counting it as a success is the usual approximation
 - Open (`failure`): Upstream lets a failure carry `retryAfter`, which lengthens the open period (capped). No mainstream breaker library does this; sub-question for Q-C22-02 (a)
-- Open (`State`): Upstream's state also reports the remaining open time and the number of consecutive openings. Under (a): `{ kind: 'closed' } | { kind: 'open'; retryAfterMs: number } | { kind: 'half-open' }`
+- Open (`State`): Upstream's state also reports the remaining open time and the number of consecutive openings. Under (a): `{ kind: 'closed' } | { kind: 'open'; retryAfter: number } | { kind: 'half-open' }`
 - Open (`Transition`): Upstream publishes transitions on a bounded stream that drops the oldest when nobody reads. A callback wired to an OpenTelemetry counter covers the monitoring use
 - Open (`CircuitOpen`): Both candidates use the `CircuitOpen` tag (C22 wording). Upstream's carries `retryAfter`; `cockatiel`'s error does not, so the recipe leaves it out
 - Open (`CircuitHalfOpen`): Rejection while the single probe is in flight. Sub-question for Q-C22-02 (a): one tag with a `phase` field, or two tags?
@@ -172,7 +172,7 @@ Package fate: see package summary (`persistence/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `KeyValueStore` | interface | `open` | Q-C25-01. Today: your own port, `type KeyValueStore = { get(key: string): Promise<string \| undefined>; set(key: string, value: string, ttlMs?: number): Promise<void>; delete(key: string): Promise<void> }`, or a `Keyv` instance used directly | Q-C25-01: does a `@better-effect/*` package export a general key-value port type (get / set with optional TTL / delete, perhaps `has`), and is it the same type as the `store` port that `memo` may accept (Q-C11-03)? Candidates: (a) one exported port type in `@better-effect/cache`, structurally compatible with Keyv; (b) no port, every app defines its own (R3 mapping style). Current assumption: (b) |
+| `KeyValueStore` | interface | `open` | Q-C25-01. Today: your own port, `type KeyValueStore = { get(key: string): Promise<string \| undefined>; set(key: string, value: string, ttl?: number): Promise<void>; delete(key: string): Promise<void> }`, or a `Keyv` instance used directly | Q-C25-01: does a `@better-effect/*` package export a general key-value port type (get / set with optional TTL / delete, perhaps `has`), and is it the same type as the `store` port that `memo` may accept (Q-C11-03)? Candidates: (a) one exported port type in `@better-effect/cache`, structurally compatible with Keyv; (b) no port, every app defines its own (R3 mapping style). Current assumption: (b) |
 | `MakeOptions` | type | `not-needed` | An object literal that satisfies your port: `const store: KeyValueStore = { get: async (k) => m.get(k), set: async (k, v) => void m.set(k, v), delete: async (k) => void m.delete(k) }` | Upstream needs a constructor to fill in the nine optional members. A three-member port has nothing to fill in |
 | `MakeStringOptions` | type | `not-needed` | The same object literal; store bytes as text with `bytes.toBase64()` (`Buffer.from(bytes).toString('base64')` on Node 24) | Options for a string-only backing. Runtime floor for `toBase64` is being reconciled (C-02) |
 | `KeyValueStoreError` | class | `core` | `class KeyValueStoreError extends NamedError('KeyValueStoreError')<{ method: string; key?: string; cause: unknown }> {}`; lift calls with `airlock({ classify: (cause) => new KeyValueStoreError({ method: 'get', key, cause }) })(() => deps.store.get(key))` | App-defined, one per port (R3 mapping style). `NamedError` is from `@better-effect/core` |
@@ -221,7 +221,7 @@ Package fate: see package summary (`persistence/index`)
 
 **Still open; what you write today** (`open`, 1)
 
-- `KeyValueStore.KeyValueStore (interface)` → Q-C25-01. Today: your own port, `type KeyValueStore = { get(key: string): Promise<string | undefined>; set(key: string, value: string, ttlMs?: number): Promise<void>; delete(key: string): Promise<void> }`, or a `Keyv` instance used directly
+- `KeyValueStore.KeyValueStore (interface)` → Q-C25-01. Today: your own port, `type KeyValueStore = { get(key: string): Promise<string | undefined>; set(key: string, value: string, ttl?: number): Promise<void>; delete(key: string): Promise<void> }`, or a `Keyv` instance used directly
 
 ## Use these instead
 
@@ -236,7 +236,7 @@ Nothing to install for the common cases: `new Map<string, string>()`, `localStor
 ```ts
 export type KeyValueStore = {
   get(key: string): Promise<string | undefined>;
-  set(key: string, value: string, ttlMs?: number): Promise<void>;
+  set(key: string, value: string, ttl?: number): Promise<void>;
   delete(key: string): Promise<void>;
 };
 
@@ -532,28 +532,28 @@ Package fate: see package summary (`persistence/index`)
 |---|---|---|---|---|
 | `PersistenceError` | class | `core` | `class StoreError extends NamedError('StoreError')<{ cause: unknown }> {}` and `airlock({ classify: (cause) => new StoreError({ cause }) })(() => deps.users.get(id))` | App-defined, one per port (R3 mapping style). `NamedError` is from `@better-effect/core` |
 | `Persistence` | class | `open` | Q-C11-03. Today: one client per store id: `new Keyv({ store, namespace: 'users', ttl: 3_600_000 })` | A factory of typed stores by id with a TTL function. In better-effect its only consumer would be `memo`; whether `memo` takes a store port is Q-C11-03 |
-| `PersistenceStore` | interface | `package` | Read: `const raw = await deps.users.get(id); const r = raw === undefined ? undefined : await run(decode(User)(raw), {})`; write: `await deps.users.set(id, user, ttlMs)`; many: `await deps.users.getMany(ids)` | `decode` from `@better-effect/schema`. Upstream methods: get, getMany, set, setMany, remove, clear, all keyed by request objects; here keyed by the string the key function returns |
+| `PersistenceStore` | interface | `package` | Read: `const raw = await deps.users.get(id); const r = raw === undefined ? undefined : await run(decode(User)(raw), {})`; write: `await deps.users.set(id, user, ttl)`; many: `await deps.users.getMany(ids)` | `decode` from `@better-effect/schema`. Upstream methods: get, getMany, set, setMany, remove, clear, all keyed by request objects; here keyed by the string the key function returns |
 | `BackingPersistence` | class | `not-needed` | `const storeFor = (id: string) => new Keyv({ store, namespace: id })` | A factory of raw stores by id; a namespace option does that |
-| `BackingPersistenceStore` | interface | `open` | Q-C11-03. Today: the `Keyv` instance (`get`, `getMany`, `set(key, value, ttlMs)`, `delete`, `clear`), or your own `KeyValueStore` port | This interface (get, getMany, set with TTL, setMany, remove, clear over JSON objects) is the natural shape of the `store` port asked about in Q-C11-03. Sub-point added by C25: if the port exists, are `getMany` / `setMany` part of it (so `batch` plus `memo` can read a whole batch in one round trip), or optional? |
+| `BackingPersistenceStore` | interface | `open` | Q-C11-03. Today: the `Keyv` instance (`get`, `getMany`, `set(key, value, ttl)`, `delete`, `clear`), or your own `KeyValueStore` port | This interface (get, getMany, set with TTL, setMany, remove, clear over JSON objects) is the natural shape of the `store` port asked about in Q-C11-03. Sub-point added by C25: if the port exists, are `getMany` / `setMany` part of it (so `batch` plus `memo` can read a whole batch in one round trip), or optional? |
 | `layer` | const | `not-needed` | `wire({ users: ({ store }: { store: Store }) => new Keyv({ store, namespace: 'users' }) })` | No layers (CC-08); the composition root is `wire({ … })` |
 | `layerBackingMemory` | const | `platform` | `new Keyv({ namespace: 'users' })` (its default store is a `Map`), or `new Map<string, { value: User; expires: number }>()` by hand | Process-local, grouped by store id, entries expire lazily on read |
 | `layerBackingSqlMultiTable` | const | `out-of-scope` | `new Keyv(new KeyvPostgres({ uri, table: 'cache_users' }), { namespace: 'users' })` | One table per store id, created on first use. Table creation at boot is not a better-effect behaviour (C16 stance); a store package or a migration owns the DDL |
 | `layerBackingSql` | const | `out-of-scope` | `new Keyv(new KeyvPostgres({ uri }), { namespace: 'users' })`, or your own table through the SQL library: `db.select().from(cache).where(and(eq(cache.store, 'users'), eq(cache.id, id), gt(cache.expires, new Date())))` | One shared table keyed by store id and key, with an expiry column and a periodic delete of expired rows. SQL goes through the library behind the SQL recipe (`airlocks/sql.ts`) (DL-05) |
-| `layerBackingRedis` | const | `out-of-scope` | `new Keyv(new KeyvRedis(process.env.REDIS_URL!), { namespace: 'users', ttl: 3_600_000 })`; by hand: `await redis.set(key(id), JSON.stringify(user), 'PX', ttlMs)` | Keys prefixed by store id, TTL by Redis expiry, batch writes in one script upstream (a pipeline or `MSET` plus `PEXPIRE` by hand) |
+| `layerBackingRedis` | const | `out-of-scope` | `new Keyv(new KeyvRedis(process.env.REDIS_URL!), { namespace: 'users', ttl: 3_600_000 })`; by hand: `await redis.set(key(id), JSON.stringify(user), 'PX', ttl)` | Keys prefixed by store id, TTL by Redis expiry, batch writes in one script upstream (a pipeline or `MSET` plus `PEXPIRE` by hand) |
 | `layerBackingKvs` | const | `not-needed` | Nothing to write; your KV port already is the store. Expiry on a store without TTL: save `{ value, expires }` and check `expires > now()` on read | Adapts a `KeyValueStore` to the backing interface by wrapping values with an expiry timestamp |
 | `layerKvs` | const | `not-needed` | `wire({ users: ({ store }: { store: KeyValueStore }) => store })` | No layers (CC-08) |
 | `layerMemory` | const | `not-needed` | `wire({ users: () => new Keyv({ namespace: 'users' }) })`; in tests `fakeDeps({ users: new Map() })` behind your port | No layers (CC-08) |
 | `layerRedis` | const | `not-needed` | `wire({ users: ({ config }: { config: Config }) => new Keyv(new KeyvRedis(config.redisUrl), { namespace: 'users' }) })` | No layers (CC-08) |
 | `layerSqlMultiTable` | const | `not-needed` | `wire({ users: ({ config }: { config: Config }) => new Keyv(new KeyvPostgres({ uri: config.databaseUrl, table: 'cache_users' })) })` | No layers (CC-08) |
 | `layerSql` | const | `not-needed` | `wire({ users: ({ config }: { config: Config }) => new Keyv(new KeyvPostgres({ uri: config.databaseUrl }), { namespace: 'users' }) })` | No layers (CC-08) |
-| `unsafeTtlToExpires` | const | `platform` | `const expires = ttlMs === undefined ? null : now() + ttlMs` | `now()` from the op context so `@better-effect/test` `fakeClock` controls it. Durations are ms numbers (conventions), so this is an addition |
+| `unsafeTtlToExpires` | const | `platform` | `const expires = ttl === undefined ? null : now() + ttl` | `now()` from the op context so `@better-effect/test` `fakeClock` controls it. Durations are ms numbers (conventions), so this is an addition |
 
 ## You already have this
 
 **The platform already does it** (`platform`, 2)
 
 - `Persistence.layerBackingMemory` → `new Keyv({ namespace: 'users' })` (its default store is a `Map`), or `new Map<string, { value: User; expires: number }>()` by hand
-- `Persistence.unsafeTtlToExpires` → `const expires = ttlMs === undefined ? null : now() + ttlMs`
+- `Persistence.unsafeTtlToExpires` → `const expires = ttl === undefined ? null : now() + ttl`
 
 **The concept is gone; write this instead** (`not-needed`, 8)
 
@@ -570,7 +570,7 @@ Package fate: see package summary (`persistence/index`)
 
 - `Persistence.layerBackingSqlMultiTable` → `new Keyv(new KeyvPostgres({ uri, table: 'cache_users' }), { namespace: 'users' })`
 - `Persistence.layerBackingSql` → `new Keyv(new KeyvPostgres({ uri }), { namespace: 'users' })`, or your own table through the SQL library: `db.select().from(cache).where(and(eq(cache.store, 'users'), eq(cache.id, id), gt(cache.expires, new Date())))`
-- `Persistence.layerBackingRedis` → `new Keyv(new KeyvRedis(process.env.REDIS_URL!), { namespace: 'users', ttl: 3_600_000 })`; by hand: `await redis.set(key(id), JSON.stringify(user), 'PX', ttlMs)`
+- `Persistence.layerBackingRedis` → `new Keyv(new KeyvRedis(process.env.REDIS_URL!), { namespace: 'users', ttl: 3_600_000 })`; by hand: `await redis.set(key(id), JSON.stringify(user), 'PX', ttl)`
 
 **In `@better-effect/core`** (`core`, 1)
 
@@ -578,12 +578,12 @@ Package fate: see package summary (`persistence/index`)
 
 **In another `@better-effect/*` package** (`package`, 1)
 
-- `Persistence.PersistenceStore` → Read: `const raw = await deps.users.get(id); const r = raw === undefined ? undefined : await run(decode(User)(raw), {})`; write: `await deps.users.set(id, user, ttlMs)`; many: `await deps.users.getMany(ids)`
+- `Persistence.PersistenceStore` → Read: `const raw = await deps.users.get(id); const r = raw === undefined ? undefined : await run(decode(User)(raw), {})`; write: `await deps.users.set(id, user, ttl)`; many: `await deps.users.getMany(ids)`
 
 **Still open; what you write today** (`open`, 2)
 
 - `Persistence.Persistence` → Q-C11-03. Today: one client per store id: `new Keyv({ store, namespace: 'users', ttl: 3_600_000 })`
-- `Persistence.BackingPersistenceStore` → Q-C11-03. Today: the `Keyv` instance (`get`, `getMany`, `set(key, value, ttlMs)`, `delete`, `clear`), or your own `KeyValueStore` port
+- `Persistence.BackingPersistenceStore` → Q-C11-03. Today: the `Keyv` instance (`get`, `getMany`, `set(key, value, ttl)`, `delete`, `clear`), or your own `KeyValueStore` port
 
 ## Use these instead
 
@@ -622,7 +622,7 @@ const deps = await wire({
 
 Upstream purpose: A keyed rate limiter service with state in a store. `consume` takes tokens for a key under a limit per window, using a fixed-window or token-bucket algorithm, and either fails when the limit is exceeded or reports how long to wait; helpers sleep for that delay or wrap an effect with it. A second, adaptive mode learns a limit from server feedback (status and retry-after) through a cooldown and learning phase. Stores: in-memory and Redis (Lua scripts).
 
-Module disposition: package → our limiter in `@better-effect/schedule` (decided 30 Nov, DL-81; API 1 Dec, DL-101): `limiter({ limit, windowMs })(op)`, token bucket by default, memory store by default, fails at once with a flat `RateLimitExceeded` (DL-86), waiting opt-in; shared limits through the Redis recipe package; adaptive 429 mode is a recipe (DL-86). One limiter library per project: lint `no-mixed-rate-limiters` (DL-88).
+Module disposition: package → our limiter in `@better-effect/schedule` (decided 30 Nov, DL-81; API 1 Dec, DL-101): `limiter({ limit, window })(op)`, token bucket by default, memory store by default, fails at once with a flat `RateLimitExceeded` (DL-86), waiting opt-in; shared limits through the Redis recipe package; adaptive 429 mode is a recipe (DL-86). One limiter library per project: lint `no-mixed-rate-limiters` (DL-88).
 
 Package fate: see package summary (`persistence/index`)
 
@@ -632,20 +632,20 @@ Package fate: see package summary (`persistence/index`)
 |---|---|---|---|---|
 | `TypeId` | const | `not-needed` | Nothing to write; the limiter is the function you built with `limiter(…)` | No runtime brands (CC-08) |
 | `TypeId` | type | `not-needed` | Nothing to write | No runtime brands (CC-08) |
-| `RateLimiter` | interface | `package` | `limiter({ limit, windowMs, key?, store?, algorithm?, wait? })(op)` from `@better-effect/schedule` (DL-81, DL-101) | A wrapper, not a service |
+| `RateLimiter` | interface | `package` | `limiter({ limit, window, key?, store?, algorithm?, wait? })(op)` from `@better-effect/schedule` (DL-81, DL-101) | A wrapper, not a service |
 | `RateLimiter` | const | `not-needed` | Nothing to provide: `limiter` is a plain function; share one with a module-level constant or through `deps.ts` | No service tags (CC-08) |
-| `make` | const | `package` | `const perTenant = limiter({ limit: 100, windowMs: 60_000, key: tenantId })` | Token bucket by default; migration writes `algorithm: "fixed-window"` where the old call left it unset (DV-40, `@deprecated`, DL-121) |
+| `make` | const | `package` | `const perTenant = limiter({ limit: 100, window: 60_000, key: tenantId })` | Token bucket by default; migration writes `algorithm: "fixed-window"` where the old call left it unset (DV-40, `@deprecated`, DL-121) |
 | `layer` | const | `not-needed` | Nothing to wire for the memory store; for Redis pass `store` (see `makeStoreRedis`) | No layers (CC-08) |
-| `makeWithRateLimiter` | const | `package` | `limiter({ limit, windowMs, wait: true })(op)` waits for a slot instead of failing; the wait stops on the signal |  |
-| `sleep` | function | `package` | `limiter({ limit, windowMs, wait: true })(op)` | Waiting is opt-in (DL-81) |
+| `makeWithRateLimiter` | const | `package` | `limiter({ limit, window, wait: true })(op)` waits for a slot instead of failing; the wait stops on the signal |  |
+| `sleep` | function | `package` | `limiter({ limit, window, wait: true })(op)` | Waiting is opt-in (DL-81) |
 | `ErrorTypeId` | const | `not-needed` | `e.name === "RateLimitExceeded"` | Failures are told apart by `name` (DL-58) |
 | `ErrorTypeId` | type | `not-needed` | `RateLimitExceeded["name"]` |  |
-| `RateLimitExceeded` | class | `package` | `RateLimitExceeded { key, retryAfterMs, limit, remaining }` from `@better-effect/schedule`, flat, no wrapper (DL-86, DV-41) | The codemod rewrites reads of the old reason fields |
+| `RateLimitExceeded` | class | `package` | `RateLimitExceeded { key, retryAfter, limit, remaining }` from `@better-effect/schedule`, flat, no wrapper (DL-86, DV-41) | The codemod rewrites reads of the old reason fields |
 | `RateLimitStoreError` | class | `package` | A store failure is the typed failure of the store airlock (for Redis: the Redis recipe package's error class); our limiter adds no own class for it | Shared state only |
 | `RateLimiterErrorReason` | type | `not-needed` | `errors: RateLimitExceeded` in the op spec |  |
-| `RateLimiterErrorReason` | const | `standard` | `z.object({ name: z.literal("RateLimitExceeded"), key: z.string(), retryAfterMs: z.number(), limit: z.number(), remaining: z.number() })` on the receiving side (D-24, DL-115) |  |
+| `RateLimiterErrorReason` | const | `standard` | `z.object({ name: z.literal("RateLimitExceeded"), key: z.string(), retryAfter: z.number(), limit: z.number(), remaining: z.number() })` on the receiving side (D-24, DL-115) |  |
 | `RateLimiterError` | class | `not-needed` | Nothing: there is no outer wrapper (DL-86) |  |
-| `ConsumeResult` | interface | `package` | The fields of `RateLimitExceeded` (`retryAfterMs`, `limit`, `remaining`) feed `Retry-After` / `RateLimit-Remaining` headers at the edge |  |
+| `ConsumeResult` | interface | `package` | The fields of `RateLimitExceeded` (`retryAfter`, `limit`, `remaining`) feed `Retry-After` / `RateLimit-Remaining` headers at the edge |  |
 | `AdaptivePhase` | type | `recipe` | The adaptive-limit recipe (DL-86, Q-RL-03): learns limits from HTTP 429 + `Retry-After` | Migration maps adaptive sites to the recipe with the same behaviour |
 | `AdaptiveConsumeOptions` | interface | `recipe` | Options of the adaptive-limit recipe: key, tokens, the fallback limit and window used until a limit is learned (DL-86) |  |
 | `AdaptiveConsumeResult` | interface | `recipe` | The adaptive-limit recipe reports delay and phase (DL-86) |  |
@@ -654,7 +654,7 @@ Package fate: see package summary (`persistence/index`)
 | `makeMemoryStore` | const | `package` | Nothing to write: memory is the default store |  |
 | `layerStoreMemory` | const | `not-needed` | Nothing to write |  |
 | `makeStoreRedis` | const | `package` | `store` from the Redis recipe package (`@better-effect/redis`, node-redis on Node, DL-82, DL-86), with a key prefix | Shared limits across processes |
-| `layerStoreRedis` | const | `not-needed` | `limiter({ limit, windowMs, store: redisStore })` |  |
+| `layerStoreRedis` | const | `not-needed` | `limiter({ limit, window, store: redisStore })` |  |
 | `layerStoreRedisConfig` | const | `not-needed` | Read the Redis URL in `config.ts` (DL-124) and build the store in `deps.ts` |  |
 
 ## You already have this
@@ -665,13 +665,13 @@ Fixed windows, token buckets, and a limiter that goes through phases called cool
 import { limiter, RateLimitExceeded } from '@better-effect/schedule';
 
 const LOGIN_LIMIT = 10; // per minute, per user (a named constant, DL-124)
-const loginLimit = (userId: string) => limiter({ limit: LOGIN_LIMIT, windowMs: 60_000, key: userId });
+const loginLimit = (userId: string) => limiter({ limit: LOGIN_LIMIT, window: 60_000, key: userId });
 
 export const login = (userId: string, password: string) =>
   loginLimit(userId)(checkPassword(userId, password)); // errors: … | RateLimitExceeded
 ```
 
-- Over the limit the op fails at once with `RateLimitExceeded { key, retryAfterMs, limit, remaining }`; `wait: true` waits instead and stops on the signal.
+- Over the limit the op fails at once with `RateLimitExceeded { key, retryAfter, limit, remaining }`; `wait: true` waits instead and stops on the signal.
 - Shared limits across processes: `store` from the Redis recipe package (node-redis on Node).
 - At the HTTP edge the shared `toResponse` helper turns `RateLimitExceeded` into a 429 with `Retry-After` (DL-97).
 
@@ -707,7 +707,7 @@ Package fate: see package summary (`persistence/index`)
 | `PoolOptions` | interface | `out-of-scope` | Nothing to configure for ordinary commands: the client multiplexes one connection. For a bounded number of dedicated connections guard `redis.duplicate()` with `semaphore` from `@better-effect/sync` | Min/max connections, idle and acquire timeouts for reserved connections. A general `pool` primitive is the already-open Q-C10-02 |
 | `make` | const | `out-of-scope` | `const redis = new Redis(process.env.REDIS_URL!)`; at shutdown `await redis.quit()` | Assembles the service from driver callbacks (send, subscribe, connect). The driver is the service |
 | `RedisError` | class | `out-of-scope` | `class RedisFailed extends NamedError('RedisFailed')<{ cause: unknown }> {}` | App-defined, one per port (R3 mapping style) |
-| `Script` | interface | `out-of-scope` | The method `defineCommand` adds to the client, typed by a declaration: `interface TokenCommands { takeToken(key: string, limit: number, windowMs: number): Promise<[number, number]> }` | Typed descriptor of a Lua script: source, number of keys, parameter mapping, result type |
+| `Script` | interface | `out-of-scope` | The method `defineCommand` adds to the client, typed by a declaration: `interface TokenCommands { takeToken(key: string, limit: number, window: number): Promise<[number, number]> }` | Typed descriptor of a Lua script: source, number of keys, parameter mapping, result type |
 | `script` | const | `out-of-scope` | `redis.defineCommand('takeToken', { numberOfKeys: 1, lua })` then `await redis.takeToken(key, 100, 60_000)` | The client sends the script by hash and re-sends the source when the server has not seen it, which is the caching upstream implements by hand |
 
 ## You already have this
@@ -719,7 +719,7 @@ Package fate: see package summary (`persistence/index`)
 - `Redis.PoolOptions` → Nothing to configure for ordinary commands: the client multiplexes one connection. For a bounded number of dedicated connections guard `redis.duplicate()` with `semaphore` from `@better-effect/sync`
 - `Redis.make` → `const redis = new Redis(process.env.REDIS_URL!)`; at shutdown `await redis.quit()`
 - `Redis.RedisError` → `class RedisFailed extends NamedError('RedisFailed')<{ cause: unknown }> {}`
-- `Redis.Script` → The method `defineCommand` adds to the client, typed by a declaration: `interface TokenCommands { takeToken(key: string, limit: number, windowMs: number): Promise<[number, number]> }`
+- `Redis.Script` → The method `defineCommand` adds to the client, typed by a declaration: `interface TokenCommands { takeToken(key: string, limit: number, window: number): Promise<[number, number]> }`
 - `Redis.script` → `redis.defineCommand('takeToken', { numberOfKeys: 1, lua })` then `await redis.takeToken(key, 100, 60_000)`
 
 **Still open; what you write today** (`open`, 1)
@@ -857,7 +857,7 @@ Package fate: not needed as a package. Nine modules, nine fates: `KeyValueStore`
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `CircuitBreaker` | namespace-re-export | `open` | Q-C22-02. Today: `circuitBreaker(handleWhenResult((r) => (r as Result<unknown, unknown>).kind !== 'ok'), { halfOpenAfter: 10_000, breaker: new ConsecutiveBreaker(5) })` from `cockatiel` | See `persistence/CircuitBreaker`. Q-C22-02 (open, first recorded in C22 `http/HttpClient`): circuit breaker for ops. Candidate (a): `@better-effect/schedule` gains `breaker(op, { threshold, halfOpenAfter, isFailure })` failing with a `CircuitOpen` tag (G3 CC-02 cites PT-23 Timeouts and circuit breakers, G2 lists no breaker). Candidate (b): no primitive, a library pick (`cockatiel`, `opossum`) plus a recipe. Current assumption: (b), library plus recipe |
-| `KeyValueStore` | namespace-re-export | `not-needed` | `deps: { store: KeyValueStore }` with `type KeyValueStore = { get(key: string): Promise<string \| undefined>; set(key: string, value: string, ttlMs?: number): Promise<void>; delete(key: string): Promise<void> }`, implemented by a `Map`, `localStorage` or a `Keyv` instance | See `persistence/KeyValueStore`; whether better-effect exports that port type is Q-C25-01 |
+| `KeyValueStore` | namespace-re-export | `not-needed` | `deps: { store: KeyValueStore }` with `type KeyValueStore = { get(key: string): Promise<string \| undefined>; set(key: string, value: string, ttl?: number): Promise<void>; delete(key: string): Promise<void> }`, implemented by a `Map`, `localStorage` or a `Keyv` instance | See `persistence/KeyValueStore`; whether better-effect exports that port type is Q-C25-01 |
 | `Persistable` | namespace-re-export | `not-needed` | `memo(loadUser, { key: (id: string) => id, ttl: (r) => (r.kind === 'ok' ? 60_000 : 0) })`; the value validator is passed where bytes are read back: `decode(User)(JSON.parse(raw))` | See `persistence/Persistable` |
 | `PersistedCache` | namespace-re-export | `open` | Q-C11-03. Today: `memo` around a read-through op: `const hit = await deps.store.get(key); if (hit !== undefined) return JSON.parse(hit)` | See `persistence/PersistedCache`. Q-C11-03: does `memo` take a `store` port for a persistent backing? |
 | `PersistedQueue` | namespace-re-export | `out-of-scope` | `await emails.add('send', payload, { jobId, delay: 5_000 })` and `new Worker('emails', async (job) => unwrap(await run(handle(job.data), deps)), { connection })` with `bullmq` | See `persistence/PersistedQueue` |
@@ -874,7 +874,7 @@ Package fate: not needed as a package. Nine modules, nine fates: `KeyValueStore`
 
 **The concept is gone; write this instead** (`not-needed`, 3)
 
-- `persistence.KeyValueStore` → `deps: { store: KeyValueStore }` with `type KeyValueStore = { get(key: string): Promise<string | undefined>; set(key: string, value: string, ttlMs?: number): Promise<void>; delete(key: string): Promise<void> }`, implemented by a `Map`, `localStorage` or a `Keyv` instance
+- `persistence.KeyValueStore` → `deps: { store: KeyValueStore }` with `type KeyValueStore = { get(key: string): Promise<string | undefined>; set(key: string, value: string, ttl?: number): Promise<void>; delete(key: string): Promise<void> }`, implemented by a `Map`, `localStorage` or a `Keyv` instance
 - `persistence.Persistable` → `memo(loadUser, { key: (id: string) => id, ttl: (r) => (r.kind === 'ok' ? 60_000 : 0) })`; the value validator is passed where bytes are read back: `decode(User)(JSON.parse(raw))`
 - `persistence.Persistence` → `new Keyv({ store: new KeyvRedis(url), namespace: 'users', ttl: 3_600_000 })` in `deps`
 
