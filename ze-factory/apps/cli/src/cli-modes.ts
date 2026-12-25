@@ -84,7 +84,9 @@ function reportRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> {
     const root = await ctx.use(scratchRoot(flags, deps));
     const lines = await ctx.use(
       reportLines(deps, {
-        from: sinceOf(flags.sinceHours, deps.now()),
+        from: flags.fromAt ?? sinceOf(flags.sinceHours, deps.now()),
+        ...(flags.toAt === undefined ? {} : { to: flags.toAt }),
+        ...(flags.json === true ? { json: true } : {}),
         root,
         short: false,
       }),
