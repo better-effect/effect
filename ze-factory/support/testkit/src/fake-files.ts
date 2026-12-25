@@ -221,6 +221,14 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
               })),
           ),
         ),
+      runDirs: (root) =>
+        wrap(() =>
+          ok(
+            [...runs.keys()]
+              .filter((key) => key.startsWith(`${root}/`) && key.endsWith('/run-id'))
+              .map((key) => key.slice(0, -'/run-id'.length)),
+          ),
+        ),
     },
     strays: {
       copy: (from, to) =>
