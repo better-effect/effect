@@ -153,7 +153,7 @@ Severity: error. Autofix: none. Presets: none.
 Severity: warn. Autofix: none. Presets: recommended, strict. A configured third-party rule.
 
 - Blocks are nested too deeply to follow
-  - Fix: Return early, as in `if (!ready) return;`, or move the inner block into a named function
+  - Fix: Return early to remove a level of nesting, as in `if (!ready) return;`
 
 ## max-lines-per-function
 

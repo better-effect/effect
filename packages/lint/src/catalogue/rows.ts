@@ -1965,7 +1965,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       status: 'built',
       docRow: 'lint-and-tooling-plan §4.2',
       what: 'Blocks are nested too deeply to follow',
-      how: 'Return early, as in `if (!ready) return;`, or move the inner block into a named function',
+      how: 'Return early to remove a level of nesting, as in `if (!ready) return;`',
     }),
   ),
   Object.freeze(
