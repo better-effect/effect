@@ -1006,6 +1006,118 @@ const extractCommentCases: InvalidCase[] = [
   ),
 ];
 
+const UNION_RESULT = unionOf('string | undefined');
+const TAGGED_NULLISH = `s == null ? ${TAGGED_NONE} : ${taggedSome('s')}`;
+const TAKES_UNION: Declaration = [
+  `declare function g(o: ${UNION_ANNOTATION}): void;`,
+  `declare function g(o: ${UNION_RESULT}): void;`,
+];
+
+const bridgePositionCases: InvalidCase[] = [
+  annotatedCase(
+    '[OP-36] a bridge in a return statement follows the declared return type',
+    NULLISH,
+    `export function f(): ${UNION_ANNOTATION} { return Option.fromNullishOr(s); }`,
+    `export function f(): ${UNION_RESULT} { return ${TAGGED_NULLISH}; }`,
+    'autoBridge',
+  ),
+  annotatedCase(
+    '[OP-36] a bridge in the return statement of an async function follows the awaited type',
+    NULLISH,
+    `export async function f(): Promise<${UNION_ANNOTATION}> { return Option.fromNullishOr(s); }`,
+    `export async function f(): Promise<${UNION_RESULT}> { return ${TAGGED_NULLISH}; }`,
+    'autoBridge',
+  ),
+  annotatedCase(
+    '[OP-36] a bridge as an argument follows the parameter type',
+    NULLISH,
+    lines(TAKES_UNION[0], 'g(Option.fromNullishOr(s));'),
+    lines(TAKES_UNION[1], `g(${TAGGED_NULLISH});`),
+    'autoBridge',
+  ),
+  annotatedCase(
+    '[OP-36] a bridge as an optional argument follows the parameter type',
+    NULLISH,
+    lines(`declare function g(o?: ${UNION_ANNOTATION}): void;`, 'g(Option.fromNullishOr(s));'),
+    lines(`declare function g(o?: ${UNION_RESULT}): void;`, `g(${TAGGED_NULLISH});`),
+    'autoBridge',
+  ),
+  annotatedCase(
+    '[OP-36] a bridge as a property follows the property type',
+    NULLISH,
+    `export const h: { p: ${UNION_ANNOTATION} } = { p: Option.fromNullishOr(s) };`,
+    `export const h: { p: ${UNION_RESULT} } = { p: ${TAGGED_NULLISH} };`,
+    'autoBridge',
+  ),
+  typeCase(
+    '[OP-36] a bridge as an argument of a migrated function follows its tagged parameter',
+    lines(NULLISH, TAKES_UNION[1], 'g(Option.fromNullishOr(s));'),
+    lines(NULLISH, TAKES_UNION[1], `g(${TAGGED_NULLISH});`),
+    'autoBridge',
+  ),
+  shapeCase(
+    '[OP-36] a bridge of a call in a tagged argument would read the call twice and has no rewrite',
+    TAKES_UNION,
+    lines('declare function find(): string | null;', 'g(Option.fromNullishOr(find()));'),
+  ),
+  annotatedCase(
+    '[OP-36] [regression] a bridge in a return statement with a plain return type stays plain',
+    NULLISH,
+    'export function f(): Option.Option<string> { return Option.fromNullishOr(s); }',
+    'export function f(): string | undefined { return s ?? undefined; }',
+    'autoBridge',
+  ),
+];
+
+const bridgeDeferredCases: InvalidCase[] = [
+  typeCase(
+    '[OP-37] fromNullOr of an unconstrained type parameter builds the tagged object',
+    'export function f<T>(x: T) { return Option.fromNullOr(x); }',
+    `export function f<T>(x: T) { return x === null ? ${TAGGED_NONE} : ${taggedSome('x')}; }`,
+    'autoBridge',
+  ),
+  typeCase(
+    '[OP-37] fromNullOr of a type parameter that may be undefined builds the tagged object',
+    'export function f<T extends string | null | undefined>(x: T) { return Option.fromNullOr(x); }',
+    `export function f<T extends string | null | undefined>(x: T) { return x === null ? ${TAGGED_NONE} : ${taggedSome('x')}; }`,
+    'autoBridge',
+  ),
+  typeCase(
+    '[OP-37] fromUndefinedOr of an unconstrained type parameter builds the tagged object',
+    'export function f<T>(x: T) { return Option.fromUndefinedOr(x); }',
+    `export function f<T>(x: T) { return x === undefined ? ${TAGGED_NONE} : ${taggedSome('x')}; }`,
+    'autoBridge',
+  ),
+  {
+    name: '[OP-37] isSome on a bridge of an unconstrained type parameter reads the kind',
+    code: withHeader(
+      'export function f<T>(x: T) { const o = Option.fromNullOr(x); return Option.isSome(o); }',
+    ),
+    errors: [report('autoBridge'), report('autoTest')],
+    output: withHeader(
+      `export function f<T>(x: T) { const o = x === null ? ${TAGGED_NONE} : ${taggedSome('x')}; return o.kind === 'some'; }`,
+    ),
+  },
+  typeCase(
+    '[OP-37] [regression] fromNullOr of a type parameter that excludes undefined stays plain',
+    'export function f<T extends string | null>(x: T) { return Option.fromNullOr(x); }',
+    'export function f<T extends string | null>(x: T) { return x ?? undefined; }',
+    'autoBridge',
+  ),
+  typeCase(
+    '[OP-37] [regression] fromNullishOr of an unconstrained type parameter stays plain',
+    'export function f<T>(x: T) { return Option.fromNullishOr(x); }',
+    'export function f<T>(x: T) { return x ?? undefined; }',
+    'autoBridge',
+  ),
+  typeCase(
+    '[OP-37] [regression] fromUndefinedOr of a bounded type parameter stays the value',
+    'export function f<T extends string | undefined>(x: T) { return Option.fromUndefinedOr(x); }',
+    'export function f<T extends string | undefined>(x: T) { return x; }',
+    'autoBridge',
+  ),
+];
+
 const typedValid: ValidCase[] = [
   {
     name: '[OP-31] [regression] a local Option object with the new member names is left alone',
@@ -1019,6 +1131,8 @@ const typedValid: ValidCase[] = [
 const typedInvalid: InvalidCase[] = [
   ...bridgePlainCases,
   ...bridgeTaggedCases,
+  ...bridgePositionCases,
+  ...bridgeDeferredCases,
   ...extractPlainCases,
   ...extractTaggedCases,
   ...parentExtractCases,
