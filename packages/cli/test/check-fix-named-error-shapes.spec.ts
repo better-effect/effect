@@ -239,9 +239,10 @@ describe(
         runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quietPorts),
       );
       expect(second.lines[0]).toBe('check --fix: no mechanical fixes');
-      expect(FIX_GENERATORS.at(-1)?.id).toBe('empty-assertion');
-      expect(FIX_GENERATORS.at(-2)?.id).toBe(MISSING_NAMED_ERROR_ID);
-      expect(FIX_GENERATORS.slice(0, 2).map((generator) => generator.id)).toStrictEqual([
+      expect(FIX_GENERATORS.at(-1)?.id).toBe('json-assertion');
+      expect(FIX_GENERATORS.at(-2)?.id).toBe('empty-assertion');
+      expect(FIX_GENERATORS.at(-3)?.id).toBe(MISSING_NAMED_ERROR_ID);
+      expect(FIX_GENERATORS.slice(0, 2).map((generator) => generator.id)).toEqual([
         'require-await',
         'airlock',
       ]);
