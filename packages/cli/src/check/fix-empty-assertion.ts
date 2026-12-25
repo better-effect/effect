@@ -76,6 +76,7 @@ const RECORDER_RULE = `${RECORDER_PLUGIN}/empty-assertions`;
 
 const HOIST_BARRIERS: ReadonlySet<string> = new Set([
   'ClassBody',
+  'ClassDeclaration',
   'Decorator',
   'TSModuleBlock',
   'IfStatement',
