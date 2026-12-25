@@ -121,7 +121,7 @@ describe('a generated file that holds the text of main', () => {
     );
   });
 
-  it('[GMT-02] a file with another text than main, a file that main did not change and an output folder with no file that holds the text of main are written (invalid)', async () => {
+  it('[GMT-02] [regression] a file with another text than main, a file that main did not change and an output folder with no file that holds the text of main are written (invalid)', async () => {
     const cases: readonly Case[] = [
       { own: 'branch' },
       { mainChanged: ['packages/a/b.ts'] },

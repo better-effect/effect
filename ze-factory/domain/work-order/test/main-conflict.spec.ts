@@ -192,7 +192,9 @@ describe('conflict with main in the order', () => {
       const made = valueOf(await run(mainConflictInputs(context, RUN_DIR, ['a.json'])));
       const text = made[0]?.text ?? '';
       expect(text).not.toContain('run-target');
-      expect(text).toContain('the agent-director runs it after main is merged');
+      expect(text.split('\n').filter((line) => line.startsWith('3. '))).toStrictEqual([
+        '3. A generated file: write the text of main only. No request runs a generator. When the config of the agent-director lists the generator, the agent-director runs it after main is merged.',
+      ]);
     }
   });
 });

@@ -61,11 +61,26 @@ interface Case {
   readonly on?: boolean;
 }
 
+interface Commit {
+  readonly message: string;
+  readonly parent: string;
+  readonly paths: readonly string[];
+}
+
+interface Call {
+  readonly command: string;
+  readonly head: string;
+}
+
 interface Tree {
   head: string;
   dirty: readonly string[];
+  staged: readonly string[];
+  stagings: readonly string[];
   restored: readonly string[];
-  commits: readonly string[];
+  commits: readonly Commit[];
+  calls: readonly Call[];
+  gates: number;
 }
 
 interface Made {
@@ -74,7 +89,17 @@ interface Made {
   readonly record: RunRecord | undefined;
   readonly tree: Tree;
   readonly told: string;
-  readonly runs: number;
+}
+
+const FIRST_CALLS: readonly Call[] = [
+  { command: WRITE_REPORT.join(' '), head: BASE },
+  { command: WRITE_CONFIG.join(' '), head: BASE },
+];
+const FIRST_COMMIT: Commit = { message: MESSAGE, parent: BASE, paths: [SOURCE] };
+const NO_EFFECT = { gates: 0, labels: ['stage:green'], verified: false, pushes: 0 };
+
+function outputCommit(...paths: readonly string[]): Commit {
+  return { message: MERGED_MESSAGE, parent: MERGED, paths };
 }
 
 const CHANGE = { base: BASE, message: MESSAGE };
@@ -113,10 +138,23 @@ function gitOf(bench: FinishBench, tree: Tree, input: Case): FinishBench['deps']
   return {
     ...git,
     head: () => async () => Promise.resolve(ok(tree.head)),
-    status: () => async () =>
-      Promise.resolve(
-        ok([...(tree.head === BASE ? [SOURCE] : []), ...tree.dirty].map((file) => ` M ${file}`)),
-      ),
+    status: () => async () => {
+      const source = tree.head === BASE && !tree.staged.includes(SOURCE) ? [SOURCE] : [];
+      return Promise.resolve(
+        ok([
+          ...[...source, ...tree.dirty].map((file) => ` M ${file}`),
+          ...tree.staged.map((file) => `M  ${file}`),
+        ]),
+      );
+    },
+    stagedPaths: () => async () =>
+      Promise.resolve(ok(tree.staged.map((path) => ({ path, regular: true })))),
+    stagePaths: (_cwd, paths) => async () => {
+      tree.dirty = tree.dirty.filter((file) => !paths.includes(file));
+      tree.staged = [...new Set([...tree.staged, ...paths])];
+      tree.stagings = [...tree.stagings, ...paths];
+      return Promise.resolve(ok(undefined));
+    },
     diff: (cwd, range, namesOnly) =>
       range === 'origin/main...HEAD'
         ? async () => Promise.resolve(ok(`${SOURCE}\n`))
@@ -127,9 +165,10 @@ function gitOf(bench: FinishBench, tree: Tree, input: Case): FinishBench['deps']
       return Promise.resolve(ok(undefined));
     },
     commitStaged: (_cwd, message) => async () => {
+      const commit = { message, parent: tree.head, paths: tree.staged.toSorted() };
+      tree.commits = [...tree.commits, commit];
       tree.head = tree.head === BASE ? COMMITTED : WRITTEN;
-      tree.dirty = [];
-      tree.commits = [...tree.commits, message];
+      tree.staged = [];
       return Promise.resolve(ok(undefined));
     },
     countCommits: (cwd, range) => {
@@ -153,9 +192,14 @@ async function finished(way: Way, input: Case = {}): Promise<Made> {
   const tree: Tree = {
     head: way === 'merge-only' ? COMMITTED : BASE,
     dirty: [],
+    staged: [],
+    stagings: [],
     restored: [],
     commits: [],
+    calls: [],
+    gates: 0,
   };
+  const { gating } = bench.deps;
   const resultText = JSON.stringify({ ...bench.input.result, ...TEXTS[way] });
   await prepareFiles(bench, { ...seed, resultText }, GREEN_READY_BODIES);
   await run(bench.files.runs.write(`${SAMPLE_RUN_DIR}/inputs`, 'main-conflicts.md', 'old\n'));
@@ -165,6 +209,13 @@ async function finished(way: Way, input: Case = {}): Promise<Made> {
       ...bench.deps,
       faults: { ...FAULTS, mergeMainInRun: on },
       generators: GENERATORS,
+      gating: {
+        ...gating,
+        runner: () => {
+          tree.gates += 1;
+          return gating.runner();
+        },
+      },
       exists: (file) => async () =>
         Promise.resolve(
           ok(['/inputs/main-conflicts.md', REPORT, CONFIG].some((name) => file.endsWith(name))),
@@ -173,6 +224,7 @@ async function finished(way: Way, input: Case = {}): Promise<Made> {
       exec: (request) => {
         const line = [request.command, ...request.args].join(' ');
         const made = GENERATORS.find((each) => each.command.join(' ') === line);
+        if (made !== undefined) tree.calls = [...tree.calls, { command: line, head: tree.head }];
         if (made !== undefined && tree.head === MERGED) {
           if (wrote.includes(made.writes)) tree.dirty = [...tree.dirty, made.writes];
           if (moves) tree.head = FOREIGN;
@@ -188,23 +240,33 @@ async function finished(way: Way, input: Case = {}): Promise<Made> {
     record: heldOf(bench.deps, SAMPLE_SLOT)?.run,
     tree,
     told: bench.followUps.flatMap((each) => each.lines).join('\n'),
-    runs: bench.exec.calls.filter((call) => call.args.includes('gen:lint-config')).length,
   };
 }
 
-function handedOff({ bench }: Made): boolean {
-  const verified = bench.tracker
-    .commentsOf(SAMPLE_ISSUE)
-    .some((comment) => comment.body.startsWith('VERIFIED'));
-  return verified || bench.git.shaPushes.length > 0;
+function effectsOf({ bench, tree }: Made): object {
+  return {
+    gates: tree.gates,
+    labels: bench.tracker.labelsOf(SAMPLE_ISSUE),
+    verified: bench.tracker
+      .commentsOf(SAMPLE_ISSUE)
+      .some((comment) => comment.body.startsWith('VERIFIED')),
+    pushes: bench.git.shaPushes.length,
+  };
 }
 
 describe('generated files after main is merged inside the run', () => {
   it('[MRO-01] the output is committed on the merge, and the proposal and the follow-up name the new head (valid)', async () => {
-    const { record, told, tree } = await finished('change', { wrote: [REPORT, CONFIG] });
-    expect(tree.commits).toStrictEqual([MESSAGE, MERGED_MESSAGE]);
+    const { bench, record, told, tree } = await finished('change', { wrote: [REPORT, CONFIG] });
+    expect(tree.commits).toStrictEqual([FIRST_COMMIT, outputCommit(CONFIG, REPORT)]);
     expect(record?.proposal).toMatchObject({ head: WRITTEN, verified: true });
-    expect(told).toContain(WRITTEN);
+    const cleared = bench.followUps
+      .flatMap((each) => each.lines)
+      .filter((line) => line.includes('cleared the conflict with main'));
+    expect(cleared).toHaveLength(1);
+    expect(cleared[0]).toContain(
+      `The head is now ${WRITTEN}. Use it as \`base\` of the next \`change\``,
+    );
+    expect(told).not.toContain(`The head is now ${MERGED}. Use it as`);
     expect(told).toContain(REPORT);
     expect(told).toContain(CONFIG);
   });
@@ -212,7 +274,9 @@ describe('generated files after main is merged inside the run', () => {
   it('[MRO-02] a change with its hand-off pushes the commit with the output (valid)', async () => {
     const { bench, ended, tree } = await finished('handoff');
     expect(ended).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
-    expect(tree.commits).toStrictEqual([MESSAGE, MERGED_MESSAGE]);
+    expect(tree.commits).toStrictEqual([FIRST_COMMIT, outputCommit(REPORT)]);
+    expect(tree.gates).toBe(1);
+    expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toStrictEqual(['stage:plan-review']);
     expect(bench.git.shaPushes).toStrictEqual([{ sha: WRITTEN, branch: 'issue-3562' }]);
     expect(bench.followUps).toStrictEqual([]);
   });
@@ -220,7 +284,7 @@ describe('generated files after main is merged inside the run', () => {
   it('[MRO-03] a run that ends only for the merge gets the output, the new head and no unverified proposal (valid)', async () => {
     const { ended, record, told, tree } = await finished('merge-only');
     expect(ended.kind).toBe('follow-up');
-    expect(tree.commits).toStrictEqual([MERGED_MESSAGE]);
+    expect(tree.commits).toStrictEqual([outputCommit(REPORT)]);
     expect(record?.mainMerge).toBe(WRITTEN);
     expect(record?.proposal).toBeUndefined();
     expect(told).toContain(WRITTEN);
@@ -230,14 +294,14 @@ describe('generated files after main is merged inside the run', () => {
     for (const way of ['change', 'handoff', 'merge-only'] as const) {
       const made = await finished(way, { prepareFault: FAULT });
       expect(made.ended.kind).toBe('follow-up');
-      expect(made.runs).toBe(way === 'merge-only' ? 0 : 1);
-      expect(made.tree.commits).not.toContain(MERGED_MESSAGE);
+      expect(made.tree.calls).toStrictEqual(way === 'merge-only' ? [] : FIRST_CALLS);
+      expect(made.tree.commits).toStrictEqual(way === 'merge-only' ? [] : [FIRST_COMMIT]);
       expect(made.tree.head).toBe(MERGED);
       expect(made.record?.mainMerge).toBe(MERGED);
       expect(made.record?.proposal).toBeUndefined();
       expect(made.told).toContain(FAULT);
       expect(made.told).toContain(`Send \`change\` with \`base\` ${MERGED}`);
-      expect(handedOff(made)).toBe(false);
+      expect(effectsOf(made)).toStrictEqual(NO_EFFECT);
     }
   });
 
@@ -246,24 +310,30 @@ describe('generated files after main is merged inside the run', () => {
       const config = way === 'merge-only' ? [BAD] : [{}, BAD];
       const made = await finished(way, { config });
       expect(made.ended.kind).toBe('follow-up');
-      expect(made.tree.commits).not.toContain(MERGED_MESSAGE);
-      expect(made.tree).toMatchObject({ head: MERGED, dirty: [], restored: [REPORT] });
+      expect(made.tree.commits).toStrictEqual(way === 'merge-only' ? [] : [FIRST_COMMIT]);
+      expect(made.tree.stagings.filter((file) => file !== SOURCE)).toStrictEqual([]);
+      expect(made.tree).toMatchObject({
+        head: MERGED,
+        dirty: [],
+        staged: [],
+        restored: [REPORT],
+      });
       expect(made.record?.mainMerge).toBe(MERGED);
       expect(made.record?.proposal).toBeUndefined();
       expect(made.told).toContain(BAD.stderr);
       expect(made.told).toContain(`Send \`change\` with \`base\` ${MERGED}`);
-      expect(handedOff(made)).toBe(false);
+      expect(effectsOf(made)).toStrictEqual(NO_EFFECT);
     }
   });
 
   it('[MRO-06] [regression] an unchanged output makes no commit, and with a conflict that stays or the key off nothing merges and no generator runs again (valid, invalid)', async () => {
     const same = await finished('change', { wrote: [] });
-    expect(same.tree).toMatchObject({ head: MERGED, commits: [MESSAGE] });
+    expect(same.tree).toMatchObject({ head: MERGED, commits: [FIRST_COMMIT] });
     expect(same.record?.proposal).toMatchObject({ head: MERGED, verified: true });
     for (const input of [{ conflicts: ['packages/a.ts'] }, { on: false }]) {
       const kept = await finished('change', input);
-      expect(kept.tree).toMatchObject({ head: COMMITTED, commits: [MESSAGE] });
-      expect(kept.runs).toBe(1);
+      expect(kept.tree).toMatchObject({ head: COMMITTED, commits: [FIRST_COMMIT] });
+      expect(kept.tree.calls).toStrictEqual(FIRST_CALLS);
     }
   });
 
@@ -272,7 +342,7 @@ describe('generated files after main is merged inside the run', () => {
       for (const wrote of [[REPORT], []]) {
         const made = await finished(way, { wrote, moves: true });
         expect(made.ended.kind).toBe('finished');
-        expect(made.tree.commits).not.toContain(MERGED_MESSAGE);
+        expect(made.tree.commits).toStrictEqual(way === 'merge-only' ? [] : [FIRST_COMMIT]);
         expect(made.bench.git.shaPushes).toStrictEqual([]);
         expect(made.bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body).toContain(
           'worktree-changed-outside-director',
