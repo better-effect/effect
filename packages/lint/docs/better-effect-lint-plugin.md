@@ -1,6 +1,6 @@
 # BetterEffectLintPlugin
 
-The plugin object: its name, its rules and its preset configs.
+The shape of the lint plugin, with its rules and preset configs.
 
 ```dts
 export interface BetterEffectLintPlugin {

@@ -37,7 +37,6 @@ export type {
   SiteOutcome,
   TargetPackage,
 } from './mapping.ts';
-export type { CompatRuleName } from './compat/generated.ts';
 export type { RuleHints } from './kit/cross-file-hints.ts';
 export { callSpecOf } from './rules/migrate-combinators/suggest.ts';
 export type { CallSpec, TextOf } from './rules/migrate-combinators/suggest.ts';

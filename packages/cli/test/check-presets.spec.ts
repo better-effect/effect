@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { compatTable } from '@better-effect/lint/internal';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import type { CheckOptions } from '../src/check.ts';
@@ -418,10 +417,11 @@ describe('check: presets by Effect in scope', () => {
     const shared = migrateRuns.filter((name) => strictRuns.includes(name));
     expect(shared).toHaveLength(60);
     expect(shared.filter((name) => migrate.get(name) !== strict.get(name))).toStrictEqual([]);
-    const compatIDs: readonly string[] = compatTable().map((row) => row.ruleId);
-    expect(migrateRuns.filter((name) => !strictRuns.includes(name))).toStrictEqual(
-      ['no-effect-import', 'no-wire-deps', 'race-semantics', ...compatIDs].toSorted(),
-    );
+    expect(migrateRuns.filter((name) => !strictRuns.includes(name))).toStrictEqual([
+      'no-effect-import',
+      'no-wire-deps',
+      'race-semantics',
+    ]);
     expect(strictRuns.filter((name) => !migrateRuns.includes(name))).toStrictEqual([
       'explicit-return-type',
       'no-dynamic-span-name',
@@ -432,12 +432,12 @@ describe('check: presets by Effect in scope', () => {
       'no-untyped-failure',
       'suggest-extract',
     ]);
-    expect(asRuns(both)).toHaveLength(71 + compatIDs.length);
+    expect(asRuns(both)).toHaveLength(71);
     expect(both.get('preserve-caught-error')).toBe('warn');
     expect(
       [...both]
         .filter(([name]) => name !== 'preserve-caught-error')
-        .every(([name, level]) => level === (compatIDs.includes(name) ? 'warn' : 'error')),
+        .every(([, level]) => level === 'error'),
     ).toBe(true);
   });
 

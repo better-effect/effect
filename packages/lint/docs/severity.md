@@ -1,6 +1,6 @@
 # Severity
 
-The level of a rule in a lint config.
+The level at which a config reports a rule.
 
 ```dts
 export type Severity = 'error' | 'warn' | 'off';

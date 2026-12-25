@@ -1,14 +1,10 @@
-import type { RuleFix, RuleNeeds } from './catalogue.ts';
-import type { CompatRuleName } from './compat/generated.ts';
-
-export type { RuleNeeds };
+import type { RuleFix, RuleNeeds } from './catalogue/row-types.ts';
 
 /**
- * The name of a rule of this plugin, without the plugin prefix.
+ * The name of a rule that the plugin ships, without the plugin prefix.
  * @see https://better-effect.dev/api/lint/RuleName
  */
 export type RuleName =
-  | CompatRuleName
   | 'no-unsafe-transient'
   | 'core-mcwa-only'
   | 'explicit-return-type'
@@ -117,13 +113,13 @@ export type RuleName =
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
 /**
- * The level of a rule in a lint config.
+ * The level at which a config reports a rule.
  * @see https://better-effect.dev/api/lint/Severity
  */
 export type Severity = 'error' | 'warn' | 'off';
 
 /**
- * The facts about one rule: its tier, its level and what it needs to run.
+ * The facts about one rule: its tier, severity, needs and fix.
  * @see https://better-effect.dev/api/lint/RuleMeta
  */
 export interface RuleMeta {
@@ -138,7 +134,7 @@ export interface RuleMeta {
 }
 
 /**
- * The options of each rule that takes options, by rule name.
+ * The options of each rule that takes options.
  * @see https://better-effect.dev/api/lint/RuleOptions
  */
 export interface RuleOptions {
@@ -194,7 +190,7 @@ export interface RuleOptions {
 }
 
 /**
- * The shape of one rule object of the plugin.
+ * A lint rule in the form that a lint host loads.
  * @see https://better-effect.dev/api/lint/RuleModule
  */
 export interface RuleModule {
@@ -217,7 +213,7 @@ export interface BetterEffectConfigEntry {
 }
 
 /**
- * The plugin object: its name, its rules and its preset configs.
+ * The shape of the lint plugin, with its rules and preset configs.
  * @see https://better-effect.dev/api/lint/BetterEffectLintPlugin
  */
 export interface BetterEffectLintPlugin {

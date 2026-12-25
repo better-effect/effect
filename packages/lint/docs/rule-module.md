@@ -1,6 +1,6 @@
 # RuleModule
 
-The shape of one rule object of the plugin.
+A lint rule in the form that a lint host loads.
 
 ```dts
 export interface RuleModule {

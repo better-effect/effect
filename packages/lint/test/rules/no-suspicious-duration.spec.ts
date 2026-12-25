@@ -100,7 +100,7 @@ const valid: ValidCase[] = [
     'timeout(load, -5)',
     'timeout(load, seconds * 1000)',
   ]),
-  valid1('minimum of zero accepts every number', ['timeout(load, 1)'], {
+  valid1('minMs of zero accepts every number', ['timeout(load, 1)'], {
     options: [{ minimum: 0 }],
   }),
   valid1('a timeout of another library is valid', ['timeout(fn, 30)', 'other({ delay: 5 })'], {
@@ -181,7 +181,7 @@ const invalid: InvalidCase[] = [
     [[1, 12, '49', '49_000']],
   ),
   invalid1(
-    'the minimum option lowers the threshold',
+    'the minMs option lowers the threshold',
     ['timeout(a, 30)', 'timeout(b, 5)'],
     [[2, 12, '5', '5_000']],
     { options: [{ minimum: 10 }] },
@@ -234,15 +234,14 @@ const invalid: InvalidCase[] = [
 runRuleCases(NAME, noSuspiciousDurationRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
 
 describe('no-suspicious-duration options', () => {
-  it('[no-suspicious-duration] accepts no option and a non-negative minimum', () => {
+  it('[no-suspicious-duration] accepts no option and a non-negative minMs', () => {
     expect(acceptsOptions(NAME, noSuspiciousDurationRule, [])).toBe(true);
     expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: 10 }])).toBe(true);
     expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: 0 }])).toBe(true);
   });
-  it('[no-suspicious-duration] rejects a negative number, a string, an unknown key and the old name minMs', () => {
+  it('[no-suspicious-duration] rejects a negative number, a string and an unknown key', () => {
     expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: -1 }])).toBe(false);
     expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minimum: '50' }])).toBe(false);
     expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ max: 50 }])).toBe(false);
-    expect(acceptsOptions(NAME, noSuspiciousDurationRule, [{ minMs: 10 }])).toBe(false);
   });
 });
