@@ -1,22 +1,23 @@
-import { timeout } from '@better-effect/core';
-import { op, settle } from '@better-effect/kernel';
+import { all } from '@better-effect/core';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { BOARD_LIMIT_MS, aheadLines } from '@better-effect/zf-claims';
+import { aheadLines } from '@better-effect/zf-claims';
 import type { AheadLine, CandidatePorts } from '@better-effect/zf-claims';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
-import { GhRateLimitError } from '@better-effect/tools-pick';
 import { aheadMarkOf, dropAhead, makeAhead, scanAhead } from '@better-effect/zf-worktrees';
 import type {
   AheadDeps,
   AheadFound,
   AheadMade,
   AheadNote,
-  PrepareTimes,
+  TakeRoom,
 } from '@better-effect/zf-worktrees';
 import type { PrepareAheadConfig, SerialLock, StateError } from '@better-effect/zf-model';
 import type { Exec, GitPort, Log } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { isStateOf } from './ahead-state.ts';
+import { askBoard } from './board-read.ts';
+import type { BackgroundPlace } from './background-place.ts';
 import type { AheadEntry, AheadMemory, AheadReport } from './ahead-state.ts';
 
 export { aheadPaths, newAheadMemory } from './ahead-state.ts';
@@ -26,6 +27,7 @@ const MS_PER_MINUTE = 60_000;
 const BYTES_PER_GB = 1_000_000_000;
 const REASON_LIMIT = 300;
 const MEMBERSHIP_FACTOR = 3;
+const MARK_STEP_MS = 1000;
 
 export interface AdoptPorts {
   readonly git: GitPort;
@@ -35,20 +37,14 @@ export interface AdoptPorts {
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
 }
-export interface AheadPorts extends AdoptPorts {
+export interface AheadPorts extends AdoptPorts, BackgroundPlace {
   readonly config: PrepareAheadConfig;
+  readonly parallel?: number;
+  readonly takeRoom?: TakeRoom | undefined;
   readonly files: RunFiles;
   readonly execFor: (entry: AheadEntry) => Exec;
   readonly heavy: Pick<HeavyQueue, 'spare'>;
   readonly candidates: CandidatePorts;
-  readonly login: () => string;
-  readonly machine: () => string;
-  readonly root: string;
-  readonly mainClone: string;
-  readonly nxCacheFolder: string;
-  readonly times: PrepareTimes | undefined;
-  readonly freeBytes: () => Op<number | undefined>;
-  readonly runDirOf: (mark: string) => string;
   readonly breakerMs: number;
 }
 
@@ -169,7 +165,7 @@ function sweep(ports: AheadPorts, memory: AheadMemory, now: number): Op<number, 
 
 function heldBy(ports: AheadPorts): Op<string | undefined> {
   return op('ahead-held-by')(async (ctx) => {
-    if (ports.heavy.spare?.('short') !== true) return 'lane';
+    if (ports.heavy.spare?.('prepare') !== true) return 'lane';
     const free = await ctx.use(ports.freeBytes());
     return free !== undefined && free < ports.config.minFreeGb * BYTES_PER_GB ? 'disk' : undefined;
   });
@@ -195,17 +191,16 @@ function activeSkips(memory: AheadMemory, now: number): ReadonlySet<number> {
 
 function linesOf(ports: AheadPorts, memory: AheadMemory, now: number): Op<Lines, StateError> {
   return op<{ errors: StateError }>('ahead-lines-of-board')(async (ctx) => {
-    const read = await ctx.use(settle(timeout(ports.candidates.source.board(now), BOARD_LIMIT_MS)));
-    if (read.kind !== 'ok') {
-      const limited = read.kind === 'failure' && read.error instanceof GhRateLimitError;
-      if (limited) memory.lastPassAt = now + ports.breakerMs;
-      say(ports, 'ahead-board-failed', { reason: limited ? 'rate-limited' : read.kind });
+    const asked = await ctx.use(askBoard(ports.candidates, now));
+    if (asked.kind === 'failed') {
+      if (asked.limited) memory.lastPassAt = now + ports.breakerMs;
+      say(ports, 'ahead-board-failed', { reason: asked.reason });
       return { kind: 'failed' };
     }
     const lines = await ctx.use(
       aheadLines(ports.candidates, {
-        board: read.value.board,
-        details: read.value.details,
+        board: asked.read.board,
+        details: asked.read.details,
         now,
         states: ports.config.states,
         want: ports.config.count * MEMBERSHIP_FACTOR,
@@ -262,6 +257,7 @@ function afterMake(
     entry.status = 'ready';
     entry.path = made.path;
     entry.sha = made.sha;
+    entry.room = made.room;
     say(ports, 'ahead-made', {
       issue: entry.issue,
       state: entry.state,
@@ -301,6 +297,7 @@ function makeOne(
         runDir: ports.runDirOf(entry.mark),
         signal: entry.flag,
         times: ports.times,
+        takeRoom: ports.takeRoom,
       }),
     );
     afterMake(ports, memory, { entry, made, now, ms: ports.now() - started });
@@ -312,8 +309,13 @@ function makingNow(memory: AheadMemory): boolean {
   return [...memory.entries.values()].some((entry) => entry.status !== 'ready');
 }
 
-function nextLine(memory: AheadMemory, lines: readonly AheadLine[]): AheadLine | undefined {
-  return lines.find((line) => !memory.entries.has(line.number));
+function nextLines(
+  ports: AheadPorts,
+  memory: AheadMemory,
+  lines: readonly AheadLine[],
+): readonly AheadLine[] {
+  const room = Math.min(ports.config.count - memory.entries.size, ports.parallel ?? 1);
+  return lines.filter((line) => !memory.entries.has(line.number)).slice(0, Math.max(0, room));
 }
 
 export function aheadPass(
@@ -334,9 +336,10 @@ export function aheadPass(
     const read = await ctx.use(linesOf(ports, memory, now));
     if (read.kind === 'failed') return { made: 0, dropped, held: undefined };
     dropped += await ctx.use(dropLeft(ports, memory, read.lines));
-    const line = nextLine(memory, read.lines);
-    if (line === undefined) return { made: 0, dropped, held: undefined };
-    const made = await ctx.use(makeOne(ports, memory, { line, now }));
-    return { made: made ? 1 : 0, dropped, held: undefined };
+    const work = nextLines(ports, memory, read.lines).map((line, at) =>
+      makeOne(ports, memory, { line, now: now + at * MARK_STEP_MS }),
+    );
+    const made = await ctx.use(all(work, { concurrency: ports.parallel ?? 1 }));
+    return { made: made.filter(Boolean).length, dropped, held: undefined };
   });
 }

@@ -3,6 +3,8 @@ import type { JSONValue } from '@better-effect/zf-model';
 export interface LogEvent {
   readonly slot?: string;
   readonly runId?: string;
+  readonly issue?: number;
+  readonly state?: string;
   readonly event: string;
   readonly detail?: Readonly<Record<string, JSONValue>>;
 }

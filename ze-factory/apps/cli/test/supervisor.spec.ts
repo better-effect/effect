@@ -64,7 +64,33 @@ async function codeOf(target: Rig): Promise<number | undefined> {
   return result.kind === 'ok' ? result.value : undefined;
 }
 
-describe('supervisor: unit tests generated from this BDD description: Given a supervisor that starts the runner as a child, When the child ends with a code, a signal or a person stops the runner, Then the supervisor starts it again with a growing wait, or ends with the right code', () => {
+describe('supervisor: unit tests generated from this BDD description: Given a supervisor that starts the runner as a child, When the child ends with a code, a signal or a person stops the runner, Then the supervisor starts it again with a growing wait, or ends with the right code; When GitHub gave no answer at the start (77), Then it starts again with a wait of at most one minute, and a first start stays a first start (OUT-10, OUT-11)', () => {
+  it('[OUT-10] code 77 starts again also at the first start, and no wait is longer than a minute (valid)', () => {
+    expect(
+      nextStep(endOf(77), { restart: 0, personStopped: false, backoffMs: 5000 }),
+    ).toStrictEqual({
+      kind: 'restart',
+      waitMs: 5000,
+      backoffMs: 10_000,
+    });
+    expect(
+      nextStep(endOf(77), { restart: 4, personStopped: false, backoffMs: 600_000 }),
+    ).toMatchObject({ waitMs: 60_000 });
+    expect(nextStep(endOf(77), { restart: 4, personStopped: true, backoffMs: 5000 })).toStrictEqual(
+      {
+        kind: 'end',
+        code: 77,
+      },
+    );
+  });
+
+  it('[OUT-11] a first start that meets an outage is started again as a first start (valid)', async () => {
+    const target = rig((_restart, now) => endOf(now < 20_000 ? 77 : 0));
+    expect(await codeOf(target)).toBe(0);
+    expect(new Set(target.starts)).toStrictEqual(new Set([0]));
+    expect(target.starts.length).toBeGreaterThan(1);
+  });
+
   it('[AD-SUP-01] exit 75 restarts after 2 s and the backoff goes back to 5 s (valid)', () => {
     expect(
       nextStep(endOf(75), { restart: 0, personStopped: false, backoffMs: 40_000 }),
@@ -240,12 +266,22 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
   it('[AD-SUP-11] the role is direct for the read-only flags, child when the variable is 1, else supervisor (valid)', () => {
     expect(roleOf({}, ['--stop'])).toBe('direct');
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--status'])).toBe('direct');
-    for (const flag of ['--help', '-h', '--report', '--check-core', '--dry-run']) {
+    expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--dry-start'])).toBe('direct');
+    for (const flag of ['--help', '-h', '--report', '--check-core', '--dry-run', '--login']) {
       expect(roleOf({}, [flag])).toBe('direct');
     }
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--once'])).toBe('child');
     expect(roleOf({}, [])).toBe('supervisor');
     expect(roleOf({ AGENT_DIRECTOR_CHILD: '0' }, ['--setup'])).toBe('supervisor');
+  });
+
+  it('[AD-SUP-22] both word forms of the login entry are direct, and a word that only looks alike is not (valid, invalid, exceptional)', () => {
+    for (const argv of [['--login', 'codex'], ['--login=codex'], ['--login=']]) {
+      expect(roleOf({}, argv)).toBe('direct');
+      expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, argv)).toBe('direct');
+    }
+    expect(roleOf({}, ['--logins=codex'])).toBe('supervisor');
+    expect(roleOf({}, ['--config=--login'])).toBe('supervisor');
   });
 
   it('[AD-SUP-12] --setup is dropped from the first restart on, and no other word is (valid)', () => {
@@ -259,6 +295,14 @@ describe('supervisor: unit tests generated from this BDD description: Given a su
       PATH: '/bin',
       AGENT_DIRECTOR_CHILD: '1',
       AGENT_DIRECTOR_RESTART: '3',
+    });
+  });
+
+  it('[ADSU-47] a commit that the supervisor went back from is named to the child (valid)', () => {
+    expect(childEnvOf({}, 4, 'bad')).toStrictEqual({
+      AGENT_DIRECTOR_CHILD: '1',
+      AGENT_DIRECTOR_RESTART: '4',
+      AGENT_DIRECTOR_BAD_COMMIT: 'bad',
     });
   });
 
@@ -448,5 +492,55 @@ describe('supervisor entry: unit tests generated from this BDD description: Give
       backoffMs: 10_000,
     });
     expect(first).toStrictEqual({ kind: 'restart', waitMs: 2000, backoffMs: 5000 });
+  });
+
+  it('[RNW-10] after 75 and 76 the supervisor renews itself with the next restart number, and after a crash it does not (valid, exceptional)', async () => {
+    const places: unknown[] = [];
+    const ends = [endOf(76), endOf(1), endOf(75), endOf(0)];
+    const target = rig((restart) => ends[restart] ?? endOf(0));
+    const renew: SupervisorPorts['renew'] = (place) =>
+      op('fake-renew')(async () => {
+        places.push(place);
+        return Promise.resolve(undefined);
+      });
+    await run(supervise({ ...target.ports, renew }));
+    expect(places).toStrictEqual([
+      { restart: 1, last: endOf(76) },
+      { restart: 3, last: endOf(75) },
+    ]);
+    expect(target.starts).toStrictEqual([0, 1, 2, 3]);
+  });
+
+  it('[RNW-11] a renewed supervisor goes on at the given restart and hands the last end to the heal, so no start asks for go (valid)', async () => {
+    const seen: unknown[] = [];
+    const target = rig(() => endOf(0));
+    const beforeStart: SupervisorPorts['beforeStart'] = (place) =>
+      op('fake-before')(async () => {
+        seen.push(place);
+        return Promise.resolve();
+      });
+    const from = { restart: 7, last: endOf(76) };
+    await run(supervise({ ...target.ports, from, beforeStart }));
+    expect(target.starts).toStrictEqual([7]);
+    expect(seen).toStrictEqual([from]);
+    expect(target.events[0]).toStrictEqual({ name: 'supervisor-renewed', detail: { restart: 7 } });
+  });
+
+  it('[RNW-12] a child that lived the healthy time sets the wait back, and a shorter life doubles it (valid, invalid)', async () => {
+    const minute = 60 * SECOND;
+    const lives = [1, 1, 12, 1].map((minutes) => endOf(4, minutes * minute));
+    const target = rig((restart) => lives[restart] ?? endOf(0));
+    const stableMs: SupervisorPorts['stableMs'] = () =>
+      op('fake-stable')(async () => Promise.resolve(10 * minute));
+    await run(supervise({ ...target.ports, stableMs }));
+    expect(target.waits).toStrictEqual([5000, 10_000, 5000, 10_000]);
+  });
+
+  it('[RNW-13] the code that a renewal gives ends the old supervisor, and no more child starts (valid)', async () => {
+    const target = rig(() => endOf(76));
+    const renew: SupervisorPorts['renew'] = () => op('fake-renew')(async () => Promise.resolve(78));
+    const result = await run(supervise({ ...target.ports, renew }));
+    expect(result.kind === 'ok' && result.value).toBe(78);
+    expect(target.starts).toStrictEqual([0]);
   });
 });

@@ -23,6 +23,7 @@ export type CheckID =
   | '8b'
   | '9'
   | '10'
+  | '10b'
   | '11'
   | '12'
   | '12b'
@@ -35,6 +36,7 @@ export interface CheckLine {
   readonly detail: string;
   readonly fix: string | undefined;
   readonly stops: boolean;
+  readonly outage?: true;
 }
 export interface Failing {
   readonly message: string;

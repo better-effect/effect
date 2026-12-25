@@ -21,6 +21,15 @@
       "path": "../../adapters/host-node/tsconfig.lib.json"
     },
     {
+      "path": "../../adapters/tracker-github/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/ports/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/session-host/tsconfig.lib.json"
+    },
+    {
       "path": "../../contracts/model/tsconfig.lib.json"
     },
     {

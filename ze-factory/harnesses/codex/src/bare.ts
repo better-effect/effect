@@ -7,7 +7,7 @@ export const CODEX_NO_DEVELOPER_INSTRUCTIONS = 'developer_instructions=""';
 export const CODEX_NO_NOTIFY = 'notify=[]';
 export const CODEX_BARE_FEATURES: readonly string[] = Object.freeze(['hooks', 'memories']);
 
-function codexBareWords(): readonly string[] {
+export function codexBareWords(): readonly string[] {
   return [
     ...CODEX_BARE_FEATURES.flatMap((feature) => ['--disable', feature]),
     '-c',
