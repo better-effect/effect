@@ -172,6 +172,14 @@
       "{mainClone}/ze-factory/apps/session-check/src/main.ts"
     ]
   },
+  "requestExecutor": {
+    "kind": "local",
+    "workflow": ".github/workflows/runner-tests.yml",
+    "maxRuns": 4,
+    "startSeconds": 90,
+    "limitMinutes": 20,
+    "pollSeconds": 40
+  },
   "generators": [
     {
       "when": "^packages/([a-z][a-z-]*)/src/",
