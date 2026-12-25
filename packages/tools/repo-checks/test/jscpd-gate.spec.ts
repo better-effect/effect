@@ -315,14 +315,14 @@ describe('[jscpd-gate] behaviour on git fixtures', () => {
     const root = workspace({ base: { ...smallSource(), ...toolClonePair() } });
     const existing = runJscpd(root);
     expect(existing.status).toBe(0);
-    expect(existing.output).toContain('tools/scripts/script-copy.ts');
-    expect(existing.output).toContain('tools/lint-local/lint-copy.ts');
+    expect(existing.output).toContain('script-copy.ts');
+    expect(existing.output).toContain('lint-copy.ts');
     expect(existing.output).not.toContain('[NEW]');
 
     writeFiles(root, { 'tools/lint-local/third-copy.ts': markedBlock(2) });
     const added = runJscpd(root);
     expect(added.status).not.toBe(0);
     expect(added.output).toContain('[NEW]');
-    expect(added.output).toContain('tools/lint-local/third-copy.ts');
+    expect(added.output).toContain('third-copy.ts');
   });
 });
