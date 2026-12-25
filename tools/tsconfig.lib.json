@@ -20,9 +20,6 @@
       "path": "../packages/tools/plan-base-check/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/plan-readers/tsconfig.lib.json"
-    },
-    {
       "path": "../packages/tools/lint-parity/tsconfig.lib.json"
     },
     {

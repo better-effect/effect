@@ -12,15 +12,10 @@ import {
   readRepository,
   renderReport,
   run,
-} from '../../../packages/tools/plan-readers/src/index.ts';
-import type {
-  Outcome,
-  RepositoryIndex,
-  Sources,
-} from '../../../packages/tools/plan-readers/src/index.ts';
-import { flagValue, nxRunArgs } from '../../../packages/tools/repo-checks/src/index.ts';
+} from '../src/index.ts';
+import type { Outcome, RepositoryIndex, Sources } from '../src/index.ts';
 
-const GUIDE = flagValue(nxRunArgs('packages/tools/plan-readers'), '--guide');
+const GUIDE = 'docs/plan-guide.md';
 const FIX =
   'Fix: add a file block for each, or one line in "Readers" that says why it stays green.';
 
