@@ -20,6 +20,14 @@ export const AMBIENT_SOURCES: readonly AmbientSource[] = Object.freeze([
 
 export type AmbientSource = 'Date.now' | 'new Date' | 'setTimeout' | 'setInterval' | 'Math.random';
 
+const AMBIENT_MESSAGES: Readonly<Record<AmbientSource, string>> = Object.freeze({
+  'Date.now': 'ambientClock',
+  'new Date': 'ambientClock',
+  setTimeout: 'ambientTimer',
+  setInterval: 'ambientTimer',
+  'Math.random': 'ambientRandom',
+});
+
 export interface NoAmbientClockOptions {
   readonly sources?: readonly AmbientSource[];
 }
@@ -38,7 +46,7 @@ function reportAmbient(
   }
   context.report({
     node: asNode(node),
-    messageId: 'ambientClock',
+    messageId: AMBIENT_MESSAGES[found.source],
     ...(fix === undefined || found.member === undefined
       ? {}
       : { suggest: [{ messageId: found.member === 'now' ? 'useNow' : 'useRandom', fix }] }),

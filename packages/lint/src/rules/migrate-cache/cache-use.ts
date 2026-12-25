@@ -108,6 +108,12 @@ function memberReplacement(file: CacheFile, node: NodeRecord, member: string): s
     : undefined;
 }
 
+function callMessageId(member: string): 'autoCacheGet' | 'autoCacheClear' | 'autoCacheMember' {
+  if (member === 'get') return 'autoCacheGet';
+  if (member === 'invalidateAll') return 'autoCacheClear';
+  return 'autoCacheMember';
+}
+
 export function migrateCall(
   context: Context,
   file: CacheFile,
@@ -121,7 +127,7 @@ export function migrateCall(
   }
   context.report({
     node: asNode(node),
-    messageId: member === 'get' ? 'autoCacheGet' : 'autoCacheMember',
+    messageId: callMessageId(member),
     fix: replaceFix(node, replacement),
   });
 }

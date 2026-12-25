@@ -54,7 +54,15 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoCallback: [
         'Effect.callback is replaced by a Promise executor inside an airlock',
-        'Call `resolve` for a value and `reject` for an error, and classify tagged failures; see `#promise-interop`',
+        'Write `new Promise((resolve) => { ... })` in an `airlock` and call `resolve(value)` where the callback resumes; see `#promise-interop`',
+      ],
+      autoCallbackFailure: [
+        'Effect.callback is replaced by a Promise executor inside an airlock',
+        'Write `new Promise((resolve, reject) => { ... })` in an `airlock`, call `reject(error)` where the callback fails and return that error from `classify`; see `#promise-interop`',
+      ],
+      autoCallbackDefect: [
+        'Effect.callback is replaced by a Promise executor inside an airlock',
+        'Write `new Promise((resolve, reject) => { ... })` in an `airlock`, call `reject(cause)` where the callback dies and rethrow it in `classify`; see `#promise-interop`',
       ],
       noteSignal: [
         'The cancellation signal is not passed to `{{name}}`',
@@ -172,7 +180,11 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoCacheMember: [
         'Cache maintenance is a member of the memoised function',
-        'Call `cache.invalidate(key)` for one entry and `cache.clear()` for all entries; see `#cache-memo`',
+        'Call `cache.invalidate(key)`; see `#cache-memo`',
+      ],
+      autoCacheClear: [
+        'Cache maintenance is a member of the memoised function',
+        'Call `cache.clear()`; see `#cache-memo`',
       ],
       fallbackTtl: [
         'This TTL reads more than the Result of the load',

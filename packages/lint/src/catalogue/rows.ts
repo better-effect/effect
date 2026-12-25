@@ -404,8 +404,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       letter: 'R',
       messages: {
         ambientClock: [
-          '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
-          'Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context',
+          '`Date.now` and `new Date` inside an op cannot be controlled in tests',
+          'Read the time with `now()` from the op context',
+        ],
+        ambientTimer: [
+          '`setTimeout` and `setInterval` inside an op cannot be controlled in tests',
+          'Replace the timer with `await sleep(ms)` from the op context',
+        ],
+        ambientRandom: [
+          '`Math.random` inside an op cannot be controlled in tests',
+          'Replace `Math.random()` with `random()` from the op context',
         ],
         useNow: [
           'The op context has a clock that tests can control',
@@ -431,8 +439,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       status: 'built',
       messages: {
         requireUsing: [
-          'A resource, lease or permit is bound with `const`, so it is never released',
-          'Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit',
+          'A permit is bound with `const`, so it is never released',
+          'Declare it with `using`, as in `using x = ...`',
+        ],
+        requireAwaitUsing: [
+          'A resource or lease is bound with `const`, so it is never released',
+          'Declare it with `await using`, as in `await using x = ...`',
         ],
       },
     }),
@@ -1345,9 +1357,13 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       docRow: 'REPLAN-tooling §3.3 (CK-05)',
       status: 'built',
       messages: {
-        effectDataShape: [
-          "An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data",
-          'Use `T | undefined` for a missing value, a `Result` (`ok` / `err`) for success and failure, and `{ kind }` for your own variants',
+        optionDataShape: [
+          "An object or comparison uses the Effect Option shape (`_tag` of `'Some'` or `'None'`), but better-effect uses plain data",
+          'Use `T | undefined` for the value that can be missing',
+        ],
+        resultDataShape: [
+          "An object or comparison uses an Effect outcome shape (`_tag` of `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data",
+          'Use a `Result`, built with `ok(value)` and `err(error)`',
         ],
       },
     }),

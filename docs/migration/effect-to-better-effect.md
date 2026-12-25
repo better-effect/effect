@@ -1240,7 +1240,7 @@ Ops have names in traces (QG-02). Severity: error. Fix: name it where it is defi
 
 ### rule-no-ambient-clock
 
-Time and randomness come from the op context (G2). Severity: warn. Fix: Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context.
+Time and randomness come from the op context (G2). Severity: warn. Fix: Read the time with `now()` from the op context.
 
 ### rule-no-ambient-deps
 
@@ -1260,7 +1260,7 @@ Durations are numbers of milliseconds (CK-05, MR-04). Severity: error. Fix: Writ
 
 ### rule-no-effect-data-shape
 
-Plain data replaces Effect data shapes (CK-05, MR-04). Severity: error. Fix: Use `T | undefined` for a missing value, a `Result` (`ok` / `err`) for success and failure, and `{ kind }` for your own variants.
+Plain data replaces Effect data shapes (CK-05, MR-04). Severity: error. Fix: Use a `Result`, built with `ok(value)` and `err(error)`.
 
 ### rule-no-effect-import
 
@@ -1470,7 +1470,7 @@ Hard-deadline edges cannot hang (G3). Severity: error. Fix: Pass `{ abandonAfter
 
 ### rule-no-undisposed-handle
 
-Resources, leases and permits are released (G4). Severity: error. Fix: Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit.
+Resources, leases and permits are released (G4). Severity: error. Fix: Declare it with `await using`, as in `await using x = ...`.
 
 ### rule-no-duplicate-error-name
 

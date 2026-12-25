@@ -30,6 +30,13 @@ const GENERATOR_LEAVES: ReadonlySet<string> = new Set(['succeed', 'sync', 'fail'
 
 const CALLBACK_RETURN_MEMBERS: ReadonlySet<string> = new Set(['uninterruptible']);
 
+const NAMED_OP_MESSAGES: ReadonlySet<string> = new Set([
+  'autoBody',
+  'autoOp',
+  'autoOpFailure',
+  'autoOpDefect',
+]);
+
 const POSITION_SENSITIVE_COMMENT: RegExp = Object.freeze(
   /^\s*(?:@ts-|(?:eslint|oxlint|rslint|biome|prettier|oxfmt)-)/,
 );
@@ -117,7 +124,7 @@ export const migrateCombinatorsRule: YagniRule = Object.freeze(
       };
 
       const namedOp = (messageId: string, text: string, call: NodeRecord): string => {
-        if (messageId !== 'autoOp' && messageId !== 'autoBody') return text;
+        if (!NAMED_OP_MESSAGES.has(messageId)) return text;
         return withOpName(text, opNameAt(call, context.filename, context.sourceCode.text));
       };
 

@@ -49,9 +49,9 @@ Upstream prefers the library's own API over platform APIs. For us it flips: outs
 | `globalJson`               | not needed  | outside ops the platform API is right                                                                                            |           |
 | `globalJsonInEffect`       | open        | `no-raw-library-call` names `decodeJSON` / `encodeJSON` (DL-455)                                                                 | #2842     |
 | `globalRandom`             | not needed  | outside ops the platform API is right                                                                                            |           |
-| `globalRandomInEffect`     | covered by  | `no-ambient-clock` (`ambientClock`)                                                                                              |           |
+| `globalRandomInEffect`     | covered by  | `no-ambient-clock` (`ambientRandom`)                                                                                             |           |
 | `globalTimers`             | not needed  | outside ops timers are fine; a timer that starts a run is `no-detached-work`                                                     |           |
-| `globalTimersInEffect`     | covered by  | `no-ambient-clock` (`ambientClock`); a timer callback that starts a run: `no-detached-work` (`detachedWork`)                     |           |
+| `globalTimersInEffect`     | covered by  | `no-ambient-clock` (`ambientTimer`); a timer callback that starts a run: `no-detached-work` (`detachedWork`)                     |           |
 | `instanceOfSchema`         | not needed  | schemas are values; `instanceof` on failures is `no-instanceof-failure`                                                          |           |
 | `newPromise`               | covered by  | `new Promise` is the platform constructor; a dropped one inside an op is `no-orphan-promise` (`orphanPromise`, typed)            |           |
 | `nodeBuiltinImport`        | not needed  | apps may use Node built-ins; the `node:` prefix and the web-only core are internal rules of this repository, not user presets    |           |

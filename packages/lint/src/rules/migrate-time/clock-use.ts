@@ -23,9 +23,14 @@ const RUN_NAME = 'run';
 
 const USE_MEMBER = 'use';
 
-const MOVER_OF: Readonly<Record<string, string>> = Object.freeze({
-  adjust: 'advance',
-  setTime: 'set',
+interface Mover {
+  readonly method: string;
+  readonly messageId: string;
+}
+
+const MOVER_OF: Readonly<Record<string, Mover>> = Object.freeze({
+  adjust: { method: 'advance', messageId: 'autoClockMover' },
+  setTime: { method: 'set', messageId: 'autoClockSet' },
 });
 
 function isEffectRunner(node: NodeRecord, context: ClockContext): boolean {
@@ -111,6 +116,7 @@ interface MoverSite {
   readonly wrapper: NodeRecord;
   readonly text: string;
   readonly rewritable: boolean;
+  readonly messageId: string;
 }
 
 function moverMember(call: NodeRecord, context: ClockContext): string | undefined {
@@ -185,8 +191,9 @@ function siteOf(
   return {
     call,
     wrapper,
-    text: `${clockName}.${mover}(${value})`,
+    text: `${clockName}.${mover.method}(${value})`,
     rewritable: !pending(argument),
+    messageId: mover.messageId,
   };
 }
 
@@ -336,7 +343,7 @@ export function planMovers(
     for (const site of sites) {
       const fix = fixes.get(site.call);
       plans.set(site.call, {
-        messageId: 'autoClockMover',
+        messageId: site.messageId,
         auto: site.rewritable,
         ...(fix === undefined ? {} : { fix }),
       });

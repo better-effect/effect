@@ -17,7 +17,11 @@ interface Edit {
 
 export type CallbackProblem = 'resume' | 'finalizer';
 
-export type CallbackResult = { readonly text: string } | { readonly problem: CallbackProblem };
+export type CallbackOutcome = 'value' | 'failure' | 'defect';
+
+export type CallbackResult =
+  | { readonly text: string; readonly outcome: CallbackOutcome }
+  | { readonly problem: CallbackProblem };
 
 const SIGNAL_NAME = 'signal';
 
@@ -265,6 +269,12 @@ function airlockText(
   );
 }
 
+function outcomeOf(scan: ResumeScan): CallbackOutcome {
+  if (scan.tags.length > 0) return 'failure';
+  if (scan.usesReject) return 'defect';
+  return 'value';
+}
+
 export function callbackReplacement(
   call: NodeRecord,
   fn: NodeRecord,
@@ -281,5 +291,6 @@ export function callbackReplacement(
   if (!scan.valid) return { problem: 'resume' };
   return {
     text: airlockText(call, callback, scan, signalName, finalizers.length > 0, sourceCode),
+    outcome: outcomeOf(scan),
   };
 }
