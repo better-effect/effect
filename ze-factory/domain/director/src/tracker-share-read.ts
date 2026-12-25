@@ -8,6 +8,7 @@ import type {
   TrackerError,
 } from '@better-effect/zf-model';
 import type { PullLabels, TrackerMethods } from '@better-effect/zf-ports';
+import type { ChangeFeed, FeedCover } from './change-feed.ts';
 import type { Clearable, Entry, Shelf } from './tracker-shelf.ts';
 
 export const COMMENT_IDS_LIMIT = 50_000;
@@ -28,19 +29,23 @@ export interface State {
   readonly ids: Map<number, number>;
   readonly wrote: Map<number, number>;
   readonly now: () => number;
+  readonly feed?: ChangeFeed;
   wroteAll: number;
 }
 
 export interface Ages {
   readonly call: number;
   readonly held: number;
+  readonly watched?: boolean;
 }
 
 interface Read<A> {
   readonly shelf: Shelf<A>;
   readonly held?: Shelf<A>;
   readonly key: string;
+  readonly cover?: FeedCover;
   readonly item: number;
+  readonly on?: (value: A) => readonly number[];
   readonly made: () => Op<A, TrackerError>;
 }
 
@@ -86,15 +91,30 @@ function newest<A>(
   return second === undefined || first.at >= second.at ? first : second;
 }
 
-export function keptOf<A>(
-  state: State,
-  where: { readonly shelf: Shelf<A>; readonly held?: Shelf<A>; readonly key: string },
-  ages: Ages,
-): Entry<A> | undefined {
+interface Place<A> {
+  readonly shelf: Shelf<A>;
+  readonly held?: Shelf<A>;
+  readonly key: string;
+  readonly cover?: FeedCover;
+}
+
+export function unchangedOf<A>(state: State, where: Place<A>): Entry<A> | undefined {
+  const { feed } = state;
+  const { cover } = where;
+  if (feed === undefined || cover === undefined) return undefined;
+  const last = newest(where.shelf.last(where.key), where.held?.last(where.key));
+  return last !== undefined && feed.unchanged(last, cover) ? last : undefined;
+}
+
+export function keptOf<A>(state: State, where: Place<A>, ages: Ages): Entry<A> | undefined {
   const now = state.now();
   const called = ages.call > 0 ? where.shelf.fresh(where.key, now, ages.call) : undefined;
   const held = ages.held > 0 ? where.held?.fresh(where.key, now, ages.held) : undefined;
-  return newest(called, held);
+  const recent = newest(called, held);
+  if (recent !== undefined || ages.watched !== true) return recent;
+  const unchanged = unchangedOf(state, where);
+  if (unchanged !== undefined) state.feed?.noteServed();
+  return unchanged;
 }
 
 export function readThrough<A>(
@@ -112,7 +132,10 @@ export function readThrough<A>(
     read.shelf.keep(read.key, entry);
     const got = await pending;
     if (got.kind !== 'ok') read.shelf.forget(read.key, entry);
-    else learn?.(got.value);
+    else {
+      learn?.(got.value);
+      if (read.on !== undefined) read.shelf.amend(read.key, entry, read.on(got.value));
+    }
     return answerOf(ctx, got);
   });
 }
@@ -132,6 +155,7 @@ export function commentsRead(
 ): TrackerMethods['comments'] {
   const shelf = state.shelves.comments;
   const held = state.shelves.heldComments;
+  const cover = 'item';
   const learn = (n: number) => (value: readonly TrackerComment[]) => {
     learnIDs(state, value, n);
   };
@@ -139,12 +163,14 @@ export function commentsRead(
     op<{ errors: TrackerError }>('tracker-share-comments')(async (ctx) => {
       const whole = `${String(n)}|`;
       const derivable = since !== undefined && Number.isFinite(Date.parse(since));
-      const kept = derivable ? keptOf(state, { shelf, held, key: whole }, ages) : undefined;
+      const kept = derivable ? keptOf(state, { shelf, held, key: whole, cover }, ages) : undefined;
       const list = kept === undefined ? undefined : await kept.read;
       if (since !== undefined && list?.kind === 'ok') return sinceFilter(list.value, since);
       const key = `${whole}${since ?? ''}`;
       const made = (): Op<readonly TrackerComment[], TrackerError> => methods.comments(n, since);
-      return ctx.use(readThrough(state, { shelf, held, key, item: n, made }, ages, learn(n)));
+      return ctx.use(
+        readThrough(state, { shelf, held, key, cover, item: n, made }, ages, learn(n)),
+      );
     });
 }
 
@@ -158,7 +184,9 @@ export function readsOf(
     shelf: Shelf<A>,
     n: number,
     made: () => Op<A, TrackerError>,
-  ): Op<A, TrackerError> => readThrough(state, { shelf, key: String(n), item: n, made }, ages);
+    more: Pick<Read<A>, 'cover' | 'on'> = {},
+  ): Op<A, TrackerError> =>
+    readThrough(state, { shelf, key: String(n), item: n, made, ...more }, ages);
   return {
     issue: (n) =>
       readThrough(
@@ -166,6 +194,7 @@ export function readsOf(
         {
           shelf: shelves.issue,
           held: shelves.heldIssue,
+          cover: 'item',
           key: String(n),
           item: n,
           made: () => methods.issue(n),
@@ -173,13 +202,18 @@ export function readsOf(
         ages,
       ),
     comments: commentsRead(state, methods, ages),
-    dependencies: (n) => one(shelves.dependencies, n, () => methods.dependencies(n)),
+    dependencies: (n) =>
+      one(shelves.dependencies, n, () => methods.dependencies(n), {
+        cover: 'edges',
+        on: (blockers) => blockers.map((blocker) => blocker.number),
+      }),
     pull: (n) => one(shelves.pull, n, () => methods.pull(n)),
     pullComments: (n) =>
       readThrough(
         state,
         {
           shelf: shelves.pullComments,
+          cover: 'item',
           key: String(n),
           item: n,
           made: () => methods.pullComments(n),
@@ -189,6 +223,6 @@ export function readsOf(
           learnIDs(state, value, n);
         },
       ),
-    pullLabels: (n) => one(shelves.pullLabels, n, () => methods.pullLabels(n)),
+    pullLabels: (n) => one(shelves.pullLabels, n, () => methods.pullLabels(n), { cover: 'item' }),
   };
 }
