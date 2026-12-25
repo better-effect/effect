@@ -155,7 +155,12 @@
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },
   "claimWalk": { "freshReads": 40 },
   "finishTail": { "detach": true },
-  "faults": { "retryWaitsSeconds": [2, 10, 30], "requeues": 3, "requeueSeconds": 60 },
+  "faults": {
+    "retryWaitsSeconds": [2, 10, 30],
+    "requeues": 3,
+    "requeueSeconds": 60,
+    "generateTries": 3
+  },
   "startChecks": { "limitSeconds": 60, "fetchSeconds": 180, "telemetrySeconds": 90, "retries": 1 },
   "ghBudget": {
     "cacheEntries": 1000,

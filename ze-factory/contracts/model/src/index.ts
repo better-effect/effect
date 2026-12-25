@@ -367,6 +367,7 @@ export type {
   ResultOutcome,
   RetryBudget,
   RunOutcome,
+  GenerateFailure,
   RunRecord,
   SessionRecord,
   SlotPhase,

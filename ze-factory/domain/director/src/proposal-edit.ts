@@ -13,6 +13,7 @@ import type { Held, Step } from './finish-common.ts';
 import { headProblem, retry, stop, unsafeSegment } from './proposal-common.ts';
 import { formatChanged } from './proposal-format.ts';
 import { commitChecked } from './proposal-index.ts';
+import { stuckStep } from './generate-memory.ts';
 import { changedOnBranch, regenerated } from './proposal-generate.ts';
 import { workspaceUpkeep } from './proposal-upkeep.ts';
 import type { Change } from './proposal-common.ts';
@@ -156,6 +157,7 @@ function stagedEdit(
     if (upkept.kind === 'failed') return stop('director-commit-failed');
     const sources = await inner.use(changedOnBranch(a, path, files));
     const made = await inner.use(regenerated(a, held, { path, files: sources }));
+    if (made.kind === 'stuck') return stuckStep(made.cause);
     if (made.kind !== 'done') return stop('director-commit-failed');
     return inner.use(
       commitChecked(a, held, {
@@ -175,6 +177,7 @@ function generatedOnly(a: ActInput, held: Held, input: EditInput): Op<Step, Stat
     const { path, head, change } = input;
     const sources = await inner.use(changedOnBranch(a, path, []));
     const made = await inner.use(regenerated(a, held, { path, files: sources }));
+    if (made.kind === 'stuck') return stuckStep(made.cause);
     if (made.kind !== 'done') return stop('director-commit-failed');
     const { written, notes } = made;
     if (written.length === 0) {

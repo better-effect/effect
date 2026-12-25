@@ -17,7 +17,7 @@ describe('config key faults: unit tests generated from this BDD description: Giv
   });
 
   it('[CFFL-02] the numbers are kept as written (valid)', () => {
-    const faults = { retryWaitsSeconds: [1, 5], requeues: 2, requeueSeconds: 30 };
+    const faults = { retryWaitsSeconds: [1, 5], requeues: 2, requeueSeconds: 30, generateTries: 2 };
     expect(faultsOf({ faults })).toMatchObject(faults);
   });
 
@@ -29,8 +29,12 @@ describe('config key faults: unit tests generated from this BDD description: Giv
       );
     }
     const problems: string[] = [];
-    faultsIn({ faults: { requeues: -1, requeueSeconds: 0 } }, problems);
-    expect(problems).toStrictEqual(['faults.requeues', 'faults.requeueSeconds']);
+    faultsIn({ faults: { requeues: -1, requeueSeconds: 0, generateTries: -1 } }, problems);
+    expect(problems).toStrictEqual([
+      'faults.requeues',
+      'faults.requeueSeconds',
+      'faults.generateTries',
+    ]);
   });
 
   it('[CFFL-04] the file of the repository has 3 waits and 3 requeues (exceptional)', () => {
@@ -40,6 +44,7 @@ describe('config key faults: unit tests generated from this BDD description: Giv
       retryWaitsSeconds: [2, 10, 30],
       requeues: 3,
       requeueSeconds: 60,
+      generateTries: 3,
     });
   });
 });

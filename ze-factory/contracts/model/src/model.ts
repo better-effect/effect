@@ -225,6 +225,15 @@ export interface FinishFlags {
   readonly tracePosted: boolean;
   readonly cleared: boolean;
 }
+export interface GenerateFailure {
+  readonly command: string;
+  readonly tree: string;
+  readonly base: string;
+  readonly output: string;
+  readonly why: string;
+  readonly count: number;
+}
+
 export interface RunRecord {
   readonly orderDigest?: string;
   readonly plainOrderDigest?: string;
@@ -254,6 +263,7 @@ export interface RunRecord {
   readonly gateRounds: number;
   readonly intakeRounds?: number;
   readonly infraWaits?: number;
+  readonly generateFailures?: readonly GenerateFailure[];
   readonly pausedRounds: number;
   readonly dialogAnswers: number;
   readonly lastActivityAt: string | null;

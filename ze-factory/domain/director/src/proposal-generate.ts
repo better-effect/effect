@@ -1,13 +1,26 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
-import { attempt, generatorRunsForTasks, generatorRunsOf } from '@better-effect/zf-model';
+import {
+  attempt,
+  generatorRunsForTasks,
+  generatorRunsOf,
+  isHostFault,
+} from '@better-effect/zf-model';
 import type { GeneratorRun, GitError, StateError } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import type { Held } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
-import { changedBy, passed, printedLines } from './proposal-upkeep.ts';
+import { changedBy, passed } from './proposal-upkeep.ts';
+import {
+  GENERATOR_STUCK,
+  faultLines,
+  knownFailure,
+  noteFailure,
+  sourceTreeOf,
+} from './generate-memory.ts';
+import type { SourceTree } from './generate-memory.ts';
 import type { UpkeepInput } from './proposal-upkeep.ts';
 
 export const GENERATE_STEP_MS = 300_000;
@@ -18,19 +31,40 @@ export type Regenerated =
       readonly written: readonly string[];
       readonly notes: readonly string[];
     }
-  | { readonly kind: 'failed' };
+  | { readonly kind: 'failed' }
+  | { readonly kind: 'stuck'; readonly cause: string };
 
 const FAILED: { readonly kind: 'failed' } = Object.freeze({ kind: 'failed' });
 
-function generated(
-  a: ActInput,
-  held: Held,
-  path: string,
-  run: GeneratorRun,
-): Op<string | undefined> {
-  return op('generate-one')(async (inner) => {
+interface OneGenerator {
+  readonly path: string;
+  readonly run: GeneratorRun;
+  readonly source: SourceTree | undefined;
+}
+
+type Made =
+  | { readonly kind: 'ok' }
+  | { readonly kind: 'bad'; readonly note: string }
+  | { readonly kind: 'stuck'; readonly cause: string };
+
+const MADE: Made = Object.freeze({ kind: 'ok' });
+const NO_END: Readonly<RegExp> = Object.freeze(/: no end after \d+ ms/u);
+const LAST_CHANCE =
+  'The same command printed the same text for the same files before. Change a source file that the text names. When you cannot, end with `blocked` and give this text. The next failure with the same files ends the run as blocked.';
+
+function failureOf(a: ActInput, held: Held, one: OneGenerator): Op<string | undefined> {
+  return op('generate-failure')(async (inner) => {
     const { d } = a;
     const { slot } = held.slot;
+    const { path, run, source } = one;
+    const line = run.command.join(' ');
+    const about = { slot, runId: held.run.runId };
+    const known = knownFailure(a, held, line, source);
+    if (known !== undefined && known.base === source?.base) {
+      const detail = { command: line, why: known.why, failures: known.count };
+      d.log.event({ ...about, event: 'generate-skipped', detail });
+      return known.why;
+    }
     const exec = queuedExec(
       d.gating.queue,
       { kind: 'prepare', slot, issue: held.run.issue, cancelled: () => d.stopped(slot) },
@@ -49,14 +83,34 @@ function generated(
       ),
     );
     if (passed(ran)) return undefined;
-    const why = printedLines(ran);
+    const why = faultLines(ran);
+    d.log.event({ ...about, event: 'generate-failed', detail: { command: line, why } });
+    return why;
+  });
+}
+
+function generated(a: ActInput, held: Held, one: OneGenerator): Op<Made, StateError> {
+  return op<{ errors: StateError }>('generate-one')(async (inner) => {
+    const { d } = a;
+    const { run, source } = one;
+    const why = await inner.use(failureOf(a, held, one));
+    if (why === undefined) return MADE;
+    const command = run.command.join(' ');
+    const note = `The director ran \`${command}\` and it failed, so it did not write ${run.writes} again. It printed: ${why}`;
+    const late = isHostFault(why) || NO_END.test(why);
+    if (source === undefined || late || d.stopped(held.slot.slot)) return { kind: 'bad', note };
+    const count = await inner.use(noteFailure(a, held, { ...source, command, why }));
+    if (count < (d.faults?.generateTries ?? 0)) {
+      return { kind: 'bad', note: count > 1 ? `${note} ${LAST_CHANCE}` : note };
+    }
+    const cause = `${GENERATOR_STUCK}\`${command}\` failed ${String(count)} times with the same text for the same files: ${why}`;
     d.log.event({
-      slot,
+      slot: held.slot.slot,
       runId: held.run.runId,
-      event: 'generate-failed',
-      detail: { command: run.command.join(' '), why },
+      event: 'generate-stuck',
+      detail: { command, failures: count, why },
     });
-    return `The director ran \`${run.command.join(' ')}\` and it failed, so it did not write ${run.writes} again. It printed: ${why}`;
+    return { kind: 'stuck', cause };
   });
 }
 
@@ -128,6 +182,20 @@ function settledOutput(a: ActInput, input: OneRun): Op<Settled> {
   });
 }
 
+function sourcesFor(
+  a: ActInput,
+  input: GenerateInput,
+  runs: readonly GeneratorRun[],
+): Op<SourceTree | undefined> {
+  return op('generator-sources')(async (inner) => {
+    if ((a.d.faults?.generateTries ?? 0) === 0) return undefined;
+    const files = await inner.use(changedOnBranch(a, input.path, input.files));
+    const outputs = [...generatorRunsOf(a.d.generators ?? [], files), ...runs];
+    const sources = files.filter((file) => !outputs.some((run) => isOutput(run.writes, file)));
+    return inner.use(sourceTreeOf(a, input.path, sources));
+  });
+}
+
 const BRANCH_RANGE = 'origin/main...HEAD';
 
 export function changedOnBranch(
@@ -142,26 +210,32 @@ export function changedOnBranch(
   });
 }
 
-export function regenerated(a: ActInput, held: Held, input: GenerateInput): Op<Regenerated> {
-  return op('regenerated')(async (inner) => {
+export function regenerated(
+  a: ActInput,
+  held: Held,
+  input: GenerateInput,
+): Op<Regenerated, StateError> {
+  return op<{ errors: StateError }>('regenerated')(async (inner) => {
     const { d } = a;
     const { path } = input;
     const runs = await inner.use(runsOf(a, input));
     if (runs.length === 0) return { kind: 'done', written: [], notes: [] };
     const before = await inner.use(attempt(d.git.status(path)));
     if (before.kind !== 'ok') return FAILED;
+    const source = await inner.use(sourcesFor(a, input, runs));
     const written: string[] = [];
     const notes: string[] = [];
     for (const run of runs) {
       if (d.stopped(held.slot.slot)) break;
-      const note = await inner.use(generated(a, held, path, run));
+      const made = await inner.use(generated(a, held, { path, run, source }));
       const { writes } = run;
       const output = await inner.use(
-        settledOutput(a, { path, writes, before: before.value, ok: note === undefined }),
+        settledOutput(a, { path, writes, before: before.value, ok: made.kind === 'ok' }),
       );
       if (output.kind === 'failed') return FAILED;
+      if (made.kind === 'stuck') return made;
       written.push(...output.written);
-      if (note !== undefined) notes.push(note);
+      if (made.kind === 'bad') notes.push(made.note);
     }
     if (written.length > 0) {
       d.log.event({

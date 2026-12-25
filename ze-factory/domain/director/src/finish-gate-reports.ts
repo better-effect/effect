@@ -7,6 +7,7 @@ import type { Held, Step } from './finish-common.ts';
 import type { ActInput } from './finish-stage.ts';
 import { stop } from './proposal-common.ts';
 import { digestOfEdit } from './proposal-edit.ts';
+import { stuckStep } from './generate-memory.ts';
 import { regenerated } from './proposal-generate.ts';
 import { commitChecked } from './proposal-index.ts';
 
@@ -67,6 +68,7 @@ export function reportsWritten(
     if (!a.order.workflow || held.run.effectsDone > 0) return KEPT;
     const failedTasks = outcome.tasks ?? [];
     const made = await ctx.use(regenerated(a, held, { path, files: [], failedTasks }));
+    if (made.kind === 'stuck') return { kind: 'ended', step: stuckStep(made.cause) };
     if (made.kind !== 'done') return { kind: 'ended', step: stop('director-commit-failed') };
     const { written, notes } = made;
     if (written.length === 0) return { kind: 'kept', notes };

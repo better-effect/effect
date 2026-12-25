@@ -20,15 +20,17 @@ function waitsIn(source: Record<string, unknown>, problems: string[]): readonly 
 }
 
 function sectionOf(source: Record<string, unknown>, problems: string[]): FaultsConfig {
-  const whole = (key: 'requeues' | 'requeueSeconds', min: number): number => {
-    const found = wholeIn(source, key, FAULTS_OFF[key], min);
+  const whole = (key: 'requeues' | 'requeueSeconds' | 'generateTries', min: number): number => {
+    const off = FAULTS_OFF[key] ?? 0;
+    const found = wholeIn(source, key, off, min);
     if (found === undefined) problems.push(`${KEY}.${key}`);
-    return found ?? FAULTS_OFF[key];
+    return found ?? off;
   };
   return {
     retryWaitsSeconds: waitsIn(source, problems),
     requeues: whole('requeues', 0),
     requeueSeconds: whole('requeueSeconds', 1),
+    generateTries: whole('generateTries', 0),
   };
 }
 
