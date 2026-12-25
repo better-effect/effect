@@ -67,6 +67,7 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 | The label `wait:owner` arrives before the marker       | exceptional | `verdictOf` after the create              | the ref is given back and the line is skipped as `wait-owner`                                                   | ADCL-55, ADCL-56 |
 | Two takeovers of one expired claim                     | exceptional | `standingOf` after the post               | the newest marker holds the item. The other claim is lost and deletes no ref                                    | CNM-01, CNM-02   |
 | The delete of an own ref with no marker fails          | exceptional | `applyDrop` in the recovery               | the run record stays, one event is written, and the next tick deletes the ref                                   | ADRC-27, ADST-90 |
+| The runner ends while a slot keeps such a ref          | exceptional | `settledSlot` at the end                  | no finish runs, no live claim is named, and the record stays for the next start                                 | ADST-91..93      |
 
 ## Step 5: the holder and the beat
 
