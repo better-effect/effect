@@ -72,7 +72,7 @@ describe('config key gateReuse: unit tests generated from this BDD description: 
         'packages/test/src/expect.ts',
         'packages/kernel/package.json',
         'ze-factory/domain/gates/package.json',
-        'tools/scripts/a.ts',
+        'tools/project.json',
         '.jscpd.json',
       ]) {
         expect([unit, file, ignored(file)]).toStrictEqual([unit, file, false]);
