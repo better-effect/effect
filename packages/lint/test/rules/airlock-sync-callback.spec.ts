@@ -8,6 +8,7 @@ import { unwrapAtEdgesRule } from '../../src/rules/unwrap-at-edges.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, RunOptions } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
+import { missing } from '../support/forward-signal.ts';
 
 const HOSTS: RunOptions = { hosts: ['eslint', 'oxlint'] };
 const BORDER_FILE = 'src/airlocks/payments.ts';
@@ -47,6 +48,18 @@ const LOCAL_DOOR = inOp(
   `  return airlockSync(() => parse('x'), ${TO_UNDEFINED});`,
 );
 
+const SEND = 'client.send(cmd)';
+const SEND_WITH_SIGNAL = 'client.send(cmd, { abortSignal: signal })';
+const CANCELLABLE = lines(
+  "import { airlockSync, op } from '@better-effect/core';",
+  "import { client } from '@aws-sdk/client-dynamodb';",
+  'declare const cmd: object;',
+  'export const probe = op()(async ({ signal }) => {',
+  `  return airlockSync(() => ${SEND}, ${TO_UNDEFINED});`,
+  '});',
+);
+const beforeSend = CANCELLABLE.slice(0, CANCELLABLE.indexOf(SEND)).split('\n');
+
 runRuleCases(
   'no-raw-library-call',
   noRawLibraryCallRule,
@@ -75,6 +88,10 @@ runRuleCases(
           ),
           `  return core.airlockSync(() => parse('x'), ${TO_UNDEFINED});`,
         ),
+      },
+      {
+        name: '[ASC-14] a cancellable third-party call in an airlockSync callback is left to forward-signal',
+        code: CANCELLABLE,
       },
     ],
     invalid: [
@@ -173,7 +190,21 @@ runRuleCases(
         ),
       },
     ],
-    invalid: [],
+    invalid: [
+      {
+        name: '[ASC-13] a cancellable third-party call in an airlockSync callback of an op needs the signal',
+        code: CANCELLABLE,
+        errors: [
+          missing(
+            beforeSend.length,
+            (beforeSend.at(-1) ?? '').length + 1,
+            CANCELLABLE.replace(SEND, SEND_WITH_SIGNAL),
+            'send',
+          ),
+        ],
+        output: null,
+      },
+    ],
   },
   HOSTS,
 );
