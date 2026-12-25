@@ -41,7 +41,8 @@ function workersOf(ports: CandidatePorts, states: readonly string[]): readonly S
   for (const slot of ports.state.get().slots) {
     if (slot.role !== 'worker') continue;
     const key = `${slot.model}|${slot.vendor}`;
-    const wanted = statesOf(slot.model, ports.noDecision).some((state) => states.includes(state));
+    const own = statesOf(slot.model, ports.noDecision, ports.policy.topModels);
+    const wanted = own.some((state) => states.includes(state));
     if (seen.has(key) || !wanted) continue;
     seen.add(key);
     found.push(slot);
