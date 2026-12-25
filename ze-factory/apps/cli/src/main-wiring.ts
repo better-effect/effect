@@ -12,6 +12,7 @@ import type {
   RetentionConfig,
   GhBudgetConfig,
   StartPlan,
+  TrackerTimes,
 } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec, TrackerPort } from '@better-effect/zf-ports';
@@ -133,8 +134,15 @@ export function boardInputOf(
   repository: string,
   trustedLogins: readonly string[],
   login?: Pick<GhLogin, 'named' | 'token'>,
+  times?: TrackerTimes,
 ): BoardInput {
-  const base = { repository, env, trustedLogins };
+  const details = times?.rereadLeftBlockers === true ? { rereadLeftBlockers: true } : undefined;
+  const base = {
+    repository,
+    env,
+    trustedLogins,
+    ...(details === undefined ? {} : { details }),
+  };
   return login?.named() === true ? { ...base, token: login.token } : base;
 }
 
