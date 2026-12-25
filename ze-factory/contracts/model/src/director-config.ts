@@ -313,6 +313,8 @@ export interface DirectorConfig extends RunnerTuning {
   readonly github?: GithubConfig;
   readonly prepareAhead?: PrepareAheadConfig;
   readonly roomPool?: RoomPoolSetting;
+  readonly leanPnpm?: boolean;
+  readonly dropEmptyHooks?: boolean;
   readonly readyBuffer?: ReadyBufferConfig;
   readonly orderSpeed?: OrderSpeedConfig;
   readonly flow?: FlowConfig;
