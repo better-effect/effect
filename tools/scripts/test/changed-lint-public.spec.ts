@@ -24,13 +24,11 @@ const RETRY_NAMES = ['DEFAULT_RETRY_AFTER', 'RetryOptions', 'RetrySafe', 'retry'
 const LINT_PRESETS_FILE = 'packages/lint/src/presets.ts';
 const LINT_PRESETS_NAMES = [
   'BORROWED_TYPESCRIPT_FILES',
-  'BorrowedRule',
   'FlatConfigEntry',
   'OXLINT_PRESET_FILES',
   'PLUGIN_PREFIX',
   'PresetRules',
   'YagniPlugin',
-  'borrowed',
   'buildPresets',
   'configs',
   'plugin',
@@ -158,16 +156,16 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     );
   });
 
+  it('[CLP-13] the preset module of the lint package lists each name that its entry exports [regression]', () => {
+    expect(publicExportsOf(REPOSITORY)[LINT_PRESETS_FILE]).toEqual(LINT_PRESETS_NAMES);
+  });
+
   it('[CLP-7] the schedule retry exports of this repository are public exports', () => {
     expect(publicExportsOf(REPOSITORY)[RETRY_FILE]).toEqual(RETRY_NAMES);
   });
 
-  it('[CLP-12] the preset module of the lint package lists each name that its entry exports', () => {
-    expect(publicExportsOf(REPOSITORY)[LINT_PRESETS_FILE]).toEqual(LINT_PRESETS_NAMES);
-  });
-
   it.each(['cache', 'core', 'lint', 'test', 'wire'])(
-    '[CLP-8] the package %s lists at least one public source file',
+    '[CLP-8] the package %s lists at least one public source file [regression]',
     (name) => {
       const files = Object.keys(publicExportsOf(REPOSITORY));
       expect(files.filter((file) => file.startsWith(`packages/${name}/src/`))).not.toEqual([]);
@@ -178,6 +176,12 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     for (const entry of PUBLIC_ENTRIES) {
       expect(sourceEntriesOf(packageOf(entry)), entry).toContain(entry);
     }
+  });
+
+  it('[CLP-12] the lint presets and the borrowed rules of this repository are public exports', () => {
+    const found = publicExportsOf(REPOSITORY);
+    expect(found['packages/lint/src/presets.ts']).toContain('plugin');
+    expect(found['packages/lint/src/presets/borrowed.ts']).toEqual(['BorrowedRule', 'borrowed']);
   });
 
   it('[CLP-10] no default entry belongs to the cli package [regression] @DL-268', () => {
