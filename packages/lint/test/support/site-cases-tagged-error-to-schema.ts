@@ -119,6 +119,11 @@ export const TAGGED_ERROR_TO_SCHEMA_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-schema',
+    messageId: 'autoModelClass',
+    code: "import { Schema } from 'effect';\nimport { Model } from 'effect/unstable/schema';\nclass User extends Model.Class<User>('User')({ id: Schema.String }) {}",
+  },
+  {
+    rule: 'migrate-schema',
     messageId: 'autoFilterCheck',
     code: "import { Schema } from 'effect';\nconst isHttps = Schema.makeFilter<string>((value) => value.startsWith('https://') || `Must be https: ${value}`);",
   },

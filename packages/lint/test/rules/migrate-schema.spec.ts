@@ -320,4 +320,29 @@ describe('migrate-schema with migrate-imports on a whole module (T-1505)', () =>
     expect(result.output).toBe(WORKER_EXPECTED);
     expect(result.left).toEqual([]);
   });
+
+  it('[MCL-24] a Model.Class file ends on zod/mini with no effect import @DL-134', () => {
+    const result = fixToFixpoint(
+      lines(
+        HEAD,
+        "import { Model } from 'effect/unstable/schema';",
+        '',
+        "export class User extends Model.Class<User>('User')({ id: Schema.String }) {}",
+        '',
+      ),
+    );
+    expect(result.output).toBe(
+      lines(
+        "import { z } from 'zod/mini';",
+        '',
+        'export const User = z.object({ id: z.string() });',
+        'export type User = z.infer<typeof User>;',
+        'export const UserInsert = User;',
+        'export const UserUpdate = User;',
+        'export const UserJson = User;',
+        '',
+      ),
+    );
+    expect(result.left).toEqual([]);
+  });
 });

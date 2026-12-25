@@ -40,6 +40,7 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-schema/autoIssueFormatter', 'SchemaIssue.makeFormatterStandardSchemaV1'],
   ['migrate-schema/autoIssueRead', 'SchemaIssue.makeFormatterStandardSchemaV1'],
   ['migrate-schema/autoMissingKey', 'Schema.annotateKey'],
+  ['migrate-schema/autoModelClass', 'Schema.Struct'],
   ['migrate-schema/autoSchemaError', 'Schema.SchemaError'],
   ['migrate-schema/autoSchemaType', 'Schema.Type'],
   ['migrate-schema/fallbackFilterThrows', 'Checks.canThrow'],
