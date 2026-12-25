@@ -1,7 +1,7 @@
 import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { parseRows, scanSpecIDs } from '../../../packages/tools/behaviour-coverage/src/index.ts';
+import { parseRows, scanSpecIDs } from '../src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
 import { valueOf } from '@better-effect/tools-test-support/results';
 import {
@@ -107,14 +107,10 @@ describe('behaviour-coverage', () => {
     expect(result.text).toContain('unknown ledger id B-does-not-exist');
   });
 
-  it('[BC-08] rows of kind open and na are reported but never required', async () => {
+  it('[BC-08] [regression] rows of kind open and na are reported but never required', async () => {
     const root = makeTree({
       rows: {
-        core: [
-          { id: 'B-a-01', kind: 'spec' },
-          { id: 'B-a-02', kind: 'open' },
-          { id: 'B-a-03', kind: 'na' },
-        ],
+        core: [...specRows('B-a-01'), { id: 'B-a-02', kind: 'open' }, { id: 'B-a-03', kind: 'na' }],
       },
       specs: { [DEMO_SPEC]: titled('B-a-01') },
     });
@@ -126,10 +122,10 @@ describe('behaviour-coverage', () => {
     });
   });
 
-  it('[BC-09] a malformed row line is an error with its location', async () => {
+  it('[BC-09] [regression] a malformed row line is an error with its location', async () => {
     const root = makeTree({ rows: { core: specRows('B-a-01') } });
     writeFiles(root, {
-      [CORE_ROWS]: `${JSON.stringify({ id: 'B-a-01', kind: 'spec' })}\n{ not json\n`,
+      [CORE_ROWS]: `${rowLines(specRows('B-a-01'))}{ not json\n`,
     });
     const result = await run(root);
     expect(result.code).toBe(2);
@@ -159,12 +155,13 @@ describe('behaviour-coverage', () => {
     expect(bad.text).toContain('unknown ledger id B-nope');
   });
 
-  it('[BC-11] JSON output lists the packages, the warnings and the failures', async () => {
+  it('[BC-11] JSON output lists the packages, the warnings, the waiting rows and the failures', async () => {
     const result = await run(pendingTree(), ['--json']);
     expect(result.code).toBe(0);
     expect(await reportIn(result.text)).toEqual({
       packages: [{ name: 'core', spec: 2, covered: 1, uncovered: [PENDING], open: 0, na: 0 }],
       warnings: [`core: spec row ${PENDING} has no test titled [${PENDING}]`],
+      waiting: [],
       failures: [],
     });
   });
@@ -177,7 +174,7 @@ describe('behaviour-coverage', () => {
 
   it('[BC-13][regression] default ledger is the 2,152-row ledger', () => {
     expect(DEFAULT_LEDGER).toBe('docs/specs/behaviour-ledger-all.jsonl');
-    const repoRoot = path.resolve(import.meta.dirname, '../../..');
+    const repoRoot = path.resolve(import.meta.dirname, '../../../..');
     const lines = readFileSync(path.join(repoRoot, DEFAULT_LEDGER), 'utf8')
       .split('\n')
       .filter((line) => line.trim().length > 0);
