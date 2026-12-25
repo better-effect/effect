@@ -224,6 +224,66 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('fallbackModelClass', 4, 9)],
     output: null,
   },
+  {
+    name: '[MCL-16] a Model shadowed by a local namespace keeps the fix of its argument @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      'namespace Local {',
+      '  export namespace Model { export const Class = (value: unknown) => value; }',
+      '  export const field = Model.Class(Schema.String);',
+      '}',
+    ),
+    errors: [reportAt('autoString', 5, 36)],
+    output: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      'namespace Local {',
+      '  export namespace Model { export const Class = (value: unknown) => value; }',
+      '  export const field = Model.Class(z.string());',
+      '}',
+    ),
+  },
+  {
+    name: '[MCL-17] [regression] a Model.Class outside the scope of a local namespace Model is reported @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      'namespace Local {',
+      '  export namespace Model { export const Class = (value: unknown) => value; }',
+      '}',
+      "export const User = Model.Class<User>('User')({ id: Schema.String });",
+    ),
+    errors: [reportAt('fallbackModelClass', 6, 21)],
+    output: null,
+  },
+  {
+    name: '[MCL-18] [regression] a Model.Class beside a namespace Model that holds only types is reported @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      'namespace Local {',
+      '  export namespace Model { export type Id = string; }',
+      "  export const User = Model.Class<User>('User')({ id: Schema.String });",
+      '}',
+    ),
+    errors: [reportAt('fallbackModelClass', 5, 23)],
+    output: null,
+  },
+  {
+    name: '[MCL-19] [regression] a Model.Class beside a namespace Model of types with a private import alias is reported @DL-134',
+    code: lines(
+      HEAD_SCHEMA,
+      HEAD_BARREL,
+      'namespace Keys { export class Id {} }',
+      'namespace Local {',
+      '  export namespace Model { import Key = Keys.Id; export type Id = Key; }',
+      "  export const User = Model.Class<User>('User')({ id: Schema.String });",
+      '}',
+    ),
+    errors: [reportAt('fallbackModelClass', 6, 23)],
+    output: null,
+  },
 ];
 
 runRuleCases(
