@@ -19,6 +19,9 @@
     "@better-effect/kernel": "workspace:*",
     "@better-effect/tools-plan-base-check": "workspace:*"
   },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*"
+  },
   "engines": {
     "node": ">=24"
   }
