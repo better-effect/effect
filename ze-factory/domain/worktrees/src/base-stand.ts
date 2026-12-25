@@ -8,6 +8,11 @@ import { NETWORK_WAITS_MS, tryGitAgain } from './git-retry.ts';
 export const CHANGED_SHOWN = 5;
 export const BASE_FETCH_WAITS_MS: readonly number[] = NETWORK_WAITS_MS;
 
+export interface NewerSelf {
+  readonly sha: string;
+  readonly paths: readonly string[];
+}
+
 export interface BaseStand {
   readonly mainSha: string;
   readonly dirty: readonly string[];
@@ -15,6 +20,7 @@ export interface BaseStand {
   readonly behind?: boolean;
   readonly pendingSelf?: boolean;
   readonly changed?: readonly string[];
+  readonly newer?: NewerSelf;
   readonly fetchFailed?: string;
 }
 export type BaseFetched =
@@ -62,18 +68,21 @@ function followed(
     const { ignored } = input;
     const changed = ignored === undefined ? found : found.filter((path) => !ignored(path));
     const newerSelf = changed.length > 0;
-    const shown = changed.slice(0, CHANGED_SHOWN);
+    const shown = {
+      changed: changed.slice(0, CHANGED_SHOWN),
+      ...(newerSelf ? { newer: { sha: target, paths: changed } } : {}),
+    };
     if (head === target || dirty.length > 0) {
-      return { mainSha: head, dirty, newerSelf, behind: false, pendingSelf: false, changed: shown };
+      return { mainSha: head, dirty, newerSelf, behind: false, pendingSelf: false, ...shown };
     }
     if (newerSelf) {
-      return { mainSha: head, dirty, newerSelf, behind: true, pendingSelf: true, changed: shown };
+      return { mainSha: head, dirty, newerSelf, behind: true, pendingSelf: true, ...shown };
     }
     if (await ctx.use(mayMoveTo(git, input, { head, target }))) {
       const mainSha = await ctx.use(git.standOn(input.baseRef));
-      return { mainSha, dirty, newerSelf, behind: false, pendingSelf: false, changed: shown };
+      return { mainSha, dirty, newerSelf, behind: false, pendingSelf: false, ...shown };
     }
-    return { mainSha: head, dirty, newerSelf, behind: true, pendingSelf: false, changed: shown };
+    return { mainSha: head, dirty, newerSelf, behind: true, pendingSelf: false, ...shown };
   });
 }
 

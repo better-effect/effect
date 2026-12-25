@@ -1,5 +1,5 @@
 import { presetMembers, rowOf } from '../../src/catalogue.ts';
-import type { PresetName } from '../../src/catalogue.ts';
+import type { PresetName } from '../../src/catalogue/row-types.ts';
 import { rules } from '../../src/rules/index.ts';
 
 export const KINDS: readonly string[] = ['migrate', 'enforce', 'borrowed'];
@@ -216,7 +216,6 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'no-raw-throw',
-  'airlock-at-edges',
   'no-magic-option-values',
   'no-weakmap-side-table',
   'no-io-outside-op',

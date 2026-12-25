@@ -11,7 +11,7 @@ import {
 } from '@better-effect/zf-testkit';
 import type { ExecRule, FakeFiles, FakePrompter } from '@better-effect/zf-testkit';
 import type { Command, GitExtras } from '@better-effect/zf-model';
-import type { GitPort } from '@better-effect/zf-ports';
+import type { GitPort, TrackerPort } from '@better-effect/zf-ports';
 import { contribute } from '../../src/cli.ts';
 import type { ContributeDeps, ContributeEnd, PriceSource } from '../../src/cli.ts';
 import { HARNESSES } from '../../src/harnesses.ts';
@@ -108,6 +108,16 @@ function settingsOf(settings: string | undefined): Readonly<Record<string, strin
   return settings === undefined ? {} : { [`${USER_HOME}/.claude/settings.json`]: settings };
 }
 
+function personOf(over: {
+  readonly userHome?: string;
+  readonly exec?: ContributeDeps['exec'];
+}): Pick<ContributeDeps, 'userHome' | 'exec'> {
+  return {
+    userHome: over.userHome ?? USER_HOME,
+    exec: over.exec ?? fakeExec([...HARNESS_RULES]),
+  };
+}
+
 export async function started(
   args: readonly string[],
   replies: readonly string[],
@@ -117,11 +127,14 @@ export async function started(
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly settings?: string;
     readonly git?: (base: World['git']) => GitPort;
+    readonly tracker?: (base: World['tracker']) => TrackerPort;
     readonly prices?: PriceSource;
     readonly gatePrograms?: ContributeDeps['gatePrograms'];
     readonly cwd?: string;
     readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
     readonly restart?: number;
+    readonly userHome?: string;
+    readonly exec?: ContributeDeps['exec'];
     readonly wake?: ContributeDeps['wake'];
     readonly defaultBranch?: ContributeDeps['defaultBranch'];
     readonly useLogin?: ContributeDeps['useLogin'];
@@ -141,12 +154,11 @@ export async function started(
     host: 'mbp.local',
     now: () => w.clock.now(),
     restart: over.restart ?? 0,
+    ...personOf(over),
     ...wakeOf(over),
-    exec: fakeExec([...HARNESS_RULES]),
     prompter,
     files,
     mainCloneOf: mainCloneFor(over),
-    userHome: USER_HOME,
     harnesses: HARNESSES,
     git: (_clone, _repository, given) => {
       extras.push(given);
@@ -161,7 +173,7 @@ export async function started(
     tracker: (repository, logins) => {
       repositories.push(repository);
       trusted.push(logins);
-      return w.tracker;
+      return over.tracker?.(w.tracker) ?? w.tracker;
     },
     prices: over.prices ?? TEST_PRICES,
     ...gateOf(over),

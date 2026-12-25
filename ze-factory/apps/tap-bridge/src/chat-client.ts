@@ -17,7 +17,7 @@ import type { ChatLists, ChatPort, Outcome } from './model/types.ts';
 
 export interface TokenSource {
   readonly current: () => Promise<Outcome<string>>;
-  readonly renewed: () => Promise<Outcome<string>>;
+  readonly renewed: (refused: string) => Promise<Outcome<string>>;
 }
 
 export interface ChatInput {
@@ -29,6 +29,7 @@ export interface ChatInput {
 }
 
 const UNAUTHORIZED = 401;
+const LOST_SESSION: readonly number[] = Object.freeze([400, 404]);
 const OK_LOW = 200;
 const OK_HIGH = 299;
 
@@ -60,7 +61,7 @@ export function chatClient(input: ChatInput): ChatPort & ChatLists {
     if (token.kind !== 'ok') return token;
     const first = await send(token.value, body);
     if (first.kind !== 'ok' || first.value.status !== UNAUTHORIZED) return first;
-    const renewed = await input.token.renewed();
+    const renewed = await input.token.renewed(token.value);
     return renewed.kind === 'ok' ? send(renewed.value, body) : renewed;
   };
 
@@ -69,6 +70,10 @@ export function chatClient(input: ChatInput): ChatPort & ChatLists {
     next += 1;
     const sent = await authorized({ jsonrpc: '2.0', id, method, params });
     if (sent.kind !== 'ok') return sent;
+    if (session !== undefined && LOST_SESSION.includes(sent.value.status)) {
+      session = undefined;
+      started = false;
+    }
     if (sent.value.status < OK_LOW || sent.value.status > OK_HIGH) {
       return failed(`the chat answered with status ${String(sent.value.status)}`);
     }
@@ -89,7 +94,11 @@ export function chatClient(input: ChatInput): ChatPort & ChatLists {
 
   const call = async (name: string, args: unknown): Promise<Outcome<unknown>> => {
     const hello = await ready();
-    return hello.kind === 'ok' ? rpc(CALL_METHOD, { name, arguments: args }) : hello;
+    if (hello.kind !== 'ok') return hello;
+    const sent = await rpc(CALL_METHOD, { name, arguments: args });
+    if (sent.kind === 'ok' || started) return sent;
+    const again = await ready();
+    return again.kind === 'ok' ? rpc(CALL_METHOD, { name, arguments: args }) : again;
   };
 
   const place = {

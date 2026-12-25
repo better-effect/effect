@@ -91,7 +91,7 @@ export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'u
 export type { Independence } from './independence.ts';
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export type RetryBudget = Readonly<Record<FailureClass, number>>;
-export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 76 | 130;
+export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 75 | 76 | 77 | 78 | 130;
 
 const MILLISECONDS: Readonly<RegExp> = Object.freeze(/\.\d{3}Z$/u);
 
@@ -198,7 +198,11 @@ export interface Counters {
   readonly prsOpened: number;
   readonly failedAt: readonly string[];
   readonly gateFaultsInRow?: number;
-  readonly environmentEnds?: readonly { readonly at: string; readonly cause: string }[];
+  readonly environmentEnds?: readonly {
+    readonly at: string;
+    readonly cause: string;
+    readonly issue?: number;
+  }[];
   readonly gateFaultIssue?: number;
 }
 export interface TerminalPlace {
@@ -225,6 +229,16 @@ export interface FinishFlags {
   readonly tracePosted: boolean;
   readonly cleared: boolean;
 }
+export interface GenerateFailure {
+  readonly command: string;
+  readonly tree: string;
+  readonly base: string;
+  readonly output: string;
+  readonly why: string;
+  readonly count: number;
+  readonly settled?: boolean;
+}
+
 export interface RunRecord {
   readonly orderDigest?: string;
   readonly plainOrderDigest?: string;
@@ -233,6 +247,7 @@ export interface RunRecord {
     readonly base: string;
     readonly digest: string;
     readonly verified: boolean;
+    readonly commits?: number;
   };
   readonly runId: string;
   readonly issue: number;
@@ -252,6 +267,12 @@ export interface RunRecord {
   readonly nudges: number;
   readonly gateRounds: number;
   readonly intakeRounds?: number;
+  readonly infraWaits?: number;
+  readonly infraSeen?: readonly string[];
+  readonly progressMarks?: readonly string[];
+  readonly inputRepeated?: boolean;
+  readonly generateFailures?: readonly GenerateFailure[];
+  readonly mainMerge?: string;
   readonly pausedRounds: number;
   readonly dialogAnswers: number;
   readonly lastActivityAt: string | null;
@@ -267,6 +288,7 @@ export interface RunRecord {
   readonly unknownSince: string | null;
   readonly timing?: RunTiming;
   readonly targetBranch?: string;
+  readonly pooledAt?: string | null;
 }
 export interface SlotRecord {
   readonly slot: string;
@@ -282,10 +304,12 @@ export interface SlotRecord {
   readonly nextPickAt: string | null;
   readonly runsDone: number;
   readonly failedInRow: number;
+  readonly failedCauses?: readonly string[];
+  readonly repeatedCause?: string | null;
   readonly stuckInRow: number;
 }
 export interface DirectorState {
-  readonly version: 3;
+  readonly version: 4;
   readonly repository: string;
   readonly mainClone: string;
   readonly baseRef: string;
@@ -337,11 +361,16 @@ export interface Flags {
   readonly allowUnpriced: boolean;
   readonly status: boolean;
   readonly stop: 'drain' | 'resume' | 'now' | undefined;
+  readonly login?: HarnessID;
+  readonly dryStart?: boolean;
   readonly checkCore: boolean;
   readonly report: boolean;
   readonly cleanup: boolean;
   readonly apply: boolean;
   readonly sinceHours: number | undefined;
+  readonly fromAt?: number;
+  readonly toAt?: number;
+  readonly json?: boolean;
   readonly first: readonly number[];
   readonly only: readonly number[] | undefined;
   readonly states: readonly WorkState[] | undefined;
@@ -362,6 +391,7 @@ export interface VendorPolicy {
   readonly planReviewerOf: (authorVendor: string) => string | undefined;
   readonly unknownAuthorsAllowed?: boolean;
   readonly vendors?: readonly { readonly prefix: string; readonly vendor: string }[];
+  readonly topModels?: readonly string[];
 }
 export interface StartReport {
   readonly telemetry: boolean;
@@ -380,6 +410,7 @@ export interface StartPlan {
   readonly placement: string | undefined;
   readonly pricesChecked: string;
   readonly leftOut?: readonly string[];
+  readonly jobs?: readonly JobName[];
   readonly restart?: boolean;
   readonly defaultBranch?: string;
 }
@@ -388,6 +419,8 @@ export interface HostInfo {
   readonly hostName: string;
   readonly userHome: string;
   readonly load?: () => number;
+  readonly cores?: number;
+  readonly freeMemory?: () => number;
 }
 export interface Limits {
   readonly lease: number;
@@ -405,6 +438,7 @@ export interface Limits {
   readonly triage: number;
   readonly itemCooldown: number;
   readonly itemFailureWindow: number;
+  readonly itemFailureSkip?: boolean;
   readonly capDrain: number;
   readonly pickWait: number;
   readonly providerWait: number;

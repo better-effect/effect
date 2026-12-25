@@ -59,10 +59,13 @@ export const STATIC_SCOPES: Readonly<
   'tools-border': ['tools/scripts/airlocks'],
   'named-error-modules': ['@better-effect/kernel', 'packages/kernel/src/named-error'],
   'airlock-modules': [
-    'packages/core/src/airlock',
     'packages/kernel/src/airlock',
     'packages/kernel/src/airlock-sync',
     'packages/core/src/index',
   ],
-  'unwrap-modules': ['packages/core/src/result', 'packages/core/src/index'],
+  'unwrap-modules': [
+    'packages/kernel/src/result',
+    'packages/kernel/src/index',
+    'packages/core/src/index',
+  ],
 });

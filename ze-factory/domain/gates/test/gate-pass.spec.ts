@@ -69,7 +69,7 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     const input = { state: 'green', expectedRedFailures: false, commands } as const;
     const other = { state: 'red', expectedRedFailures: true, commands } as const;
     const stated = ['preflight', 'red-proof'];
-    for (const name of CACHED_GATES) {
+    for (const name of CACHED_GATES.filter((cached) => cached !== 'clean-room')) {
       expect(stated.includes(name) || GATE_COMMANDS[name] !== undefined).toBe(true);
       expect(passConfigOf(name, input) !== undefined).toBe(true);
       expect(passConfigOf(name, input) === passConfigOf(name, other)).toBe(!stated.includes(name));
@@ -84,6 +84,18 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     ] as const) {
       expect(passConfigOf(name, input)).toBeUndefined();
     }
+    const room = { ...input, commands: { ...commands, cleanRoom: ['node', 'clean-room'] } };
+    const inRun = passConfigOf('clean-room', {
+      ...room,
+      cleanRoom: { clone: 'c1', upstream: 'u1', runID: 'r1' },
+    });
+    expect(inRun).toBeDefined();
+    expect(
+      passConfigOf('clean-room', {
+        ...room,
+        cleanRoom: { clone: 'c1', upstream: 'u1', runID: 'r2' },
+      }),
+    ).not.toBe(inRun);
     expect(Object.keys(GATE_COMMANDS).toSorted()).toStrictEqual([
       'api-report',
       'lint-types',

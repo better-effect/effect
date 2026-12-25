@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import type { InternalSetting, RuleRow } from '@better-effect/lint/internal';
+import { borrowed } from '../../../../lint/src/presets.ts';
 import { expandOptions, expandScope } from '../../../../lint/src/repo/scopes.ts';
+import { PRESET_ROWS } from '../../../../../tools/config/lint/borrowed-presets.ts';
 import { SCOPE_NAMES } from '../../../../../tools/config/lint/scope-names.ts';
 import { effectiveRules } from '../../../../lint/test/support/effective-rules.ts';
 import { REPO_ROWS, REPO_SCOPES, repoGateBlocks as gateBlocks } from './repo-scopes.ts';
@@ -304,6 +306,15 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     const entry = sibling[NO_RESTRICTED_SYNTAX];
     expect(Array.isArray(entry)).toBe(true);
     expect(Array.isArray(entry) ? entry[0] : undefined).toBe('error');
+  });
+
+  it('[STC-08] every row that typescript-eslint strict-type-checked enables is in the borrowed lists of the lint package', () => {
+    const tagged = PRESET_ROWS.filter(
+      (row) => row.enabledBy === 'typescript-eslint/strict-type-checked',
+    );
+    expect(tagged.length).toBeGreaterThan(0);
+    const shipped = new Set([...borrowed.recommended, ...borrowed.typed].map((rule) => rule.id));
+    expect(tagged.map((row) => row.id).filter((id) => !shipped.has(id))).toStrictEqual([]);
   });
 });
 

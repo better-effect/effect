@@ -81,6 +81,20 @@ function commented(
   return { snapshot, markers, facts: { ...g.facts, markers } };
 }
 
+function pullPatched(
+  g: Gathered,
+  patch: { readonly body: string } | { readonly draft: boolean },
+): Gathered | undefined {
+  const { pull } = g.snapshot;
+  if (pull === undefined) return undefined;
+  const next = { ...pull, ...patch };
+  return {
+    ...g,
+    snapshot: { ...g.snapshot, pull: next },
+    facts: { ...g.facts, prBody: next.body, prDraft: next.draft },
+  };
+}
+
 export function knownAfter(
   g: Gathered | undefined,
   effect: ResultEffect,
@@ -93,4 +107,30 @@ export function knownAfter(
   if (effect.kind === 'comment') return commented(g, effect, landed);
   const own = effect.kind === 'add-label' || effect.kind === 'remove-label';
   return own && effect.issue === undefined ? relabelled(g, effect) : undefined;
+}
+
+function written(
+  g: Gathered,
+  effect: ResultEffect,
+  landed: Landed | undefined,
+): Gathered | undefined {
+  if (landed === undefined || landed.at - g.snapshot.readAt > CARRY_LIMIT_MS) return undefined;
+  const { kind } = effect;
+  if (kind === 'file-issue') return g;
+  if (kind === 'edit-pr-body') return pullPatched(g, { body: landed.body });
+  if (kind === 'mark-pr-ready') return pullPatched(g, { draft: false });
+  if (kind === 'convert-pr-to-draft') return pullPatched(g, { draft: true });
+  if (kind !== 'edit-issue-body') return undefined;
+  const issue = { ...g.snapshot.issue, body: landed.body };
+  return { ...g, snapshot: { ...g.snapshot, issue } };
+}
+
+export function carriedAfter(
+  g: Gathered | undefined,
+  effect: ResultEffect,
+  wasDone: boolean,
+  landed?: Landed,
+): Gathered | undefined {
+  const known = knownAfter(g, effect, wasDone, landed);
+  return known ?? (g === undefined ? undefined : written(g, effect, landed));
 }

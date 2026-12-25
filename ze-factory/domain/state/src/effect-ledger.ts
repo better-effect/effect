@@ -9,13 +9,14 @@ export interface Receipt {
   readonly comment?: number;
   readonly url?: string;
   readonly issue?: number;
+  readonly parent?: number;
   readonly pull?: number;
   readonly head?: string;
   readonly key?: string;
 }
 export interface LedgerEntry {
   readonly index: number;
-  readonly phase: 'intent' | 'done';
+  readonly phase: 'intent' | 'done' | 'linked';
   readonly kind: string;
   readonly at: string;
   readonly receipt: Receipt;
@@ -27,15 +28,20 @@ export const LEDGER_FILE = 'effects.jsonl';
 
 function receiptOf(raw: unknown): Receipt {
   if (!isRecord(raw)) return {};
-  const { comment, url, issue, pull, head, key } = raw;
+  const { comment, url, issue, parent, pull, head, key } = raw;
   return {
     ...(typeof comment === 'number' ? { comment } : {}),
     ...(typeof url === 'string' ? { url } : {}),
     ...(typeof issue === 'number' ? { issue } : {}),
+    ...(typeof parent === 'number' ? { parent } : {}),
     ...(typeof pull === 'number' ? { pull } : {}),
     ...(typeof head === 'string' ? { head } : {}),
     ...(typeof key === 'string' ? { key } : {}),
   };
+}
+
+function isPhase(phase: unknown): phase is LedgerEntry['phase'] {
+  return phase === 'intent' || phase === 'done' || phase === 'linked';
 }
 
 function entryOf(line: string): LedgerEntry | undefined {
@@ -45,7 +51,7 @@ function entryOf(line: string): LedgerEntry | undefined {
   if (typeof index !== 'number' || typeof kind !== 'string' || typeof at !== 'string') {
     return undefined;
   }
-  if (phase !== 'intent' && phase !== 'done') return undefined;
+  if (!isPhase(phase)) return undefined;
   return {
     index,
     phase,
@@ -99,4 +105,14 @@ export function entryFor(
     intent: mine.some((entry) => entry.phase === 'intent'),
     done: mine.find((entry) => entry.phase === 'done'),
   };
+}
+
+export function unlinkedOf(ledger: readonly LedgerEntry[]): readonly LedgerEntry[] {
+  const linked = new Set(
+    ledger.filter((entry) => entry.phase === 'linked').map((entry) => entry.index),
+  );
+  return ledger.filter(
+    (entry) =>
+      entry.phase === 'done' && entry.receipt.parent !== undefined && !linked.has(entry.index),
+  );
 }

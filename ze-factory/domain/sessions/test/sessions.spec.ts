@@ -195,7 +195,7 @@ function firstIndex(rig: Rig, method: string, test: (args: readonly unknown[]) =
   return rig.core.calls.findIndex((call) => call.method === method && test(call.args));
 }
 
-describe("sessions: unit tests generated from this BDD description: Given an answer, the state file and a fake herdr-core, When ensureSlots and retryStart run, Then one terminal and one lasting harness session exist for each slot with the guarded environment, nothing is sent as a work order, an existing session is reused only in the life of the herdr-core that started it and at the same address, a terminal that is not the director's blocks its slot, a changed answer restarts a slot with no run and waits for a slot with a run, and an unknown dialog, a missing model proof or the echo of the typed harness line gives no key and no false ready, nothing is typed into a terminal that is not proven to hold an idle shell, a harness of another life of the core is never taken over, the address that herdr-core reports for a slot is the address that the state file keeps, and no terminal is ever ended or closed, and the slot names are checked through the checkNames dependency before any terminal is read, a failure of that check stops the ensure with the same error (ADSE-49, ADSE-50, ADSE-51)", () => {
+describe("sessions: unit tests generated from this BDD description: Given an answer, the state file and a fake herdr-core, When ensureSlots and retryStart run, Then one terminal and one lasting harness session exist for each slot with the guarded environment, nothing is sent as a work order, an existing session is reused only in the life of the herdr-core that started it and at the same address, a terminal that is not the director's blocks its slot, a changed answer restarts a slot with no run and waits for a slot with a run, and an unknown dialog, a missing model proof or the echo of the typed harness line gives no key and no false ready, nothing is typed into a terminal that is not proven to hold an idle shell, a harness of another life of the core is never taken over, the address that herdr-core reports for a slot is the address that the state file keeps, and no terminal is ever ended or closed, and the slot names are checked through the checkNames dependency before any terminal is read, a failure of that check stops the ensure with the same error (ADSE-49, ADSE-50, ADSE-51), and a restart that goes on with the same slots checks no names and leaves the start of a worker session to the loop (CLF-30, CLF-31)", () => {
   it('[ADSE-01] three slots on an empty herdr-core are opened and started', async () => {
     const rig = dialogRig();
     const answer = sampleAnswer({
@@ -1095,5 +1095,29 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     await ensureStarted(rig, answerOf(1));
     await ensureStarted(rig, answerOf(1));
     expect(rig.cell.get().holds ?? []).toHaveLength(1);
+  });
+
+  it('[CLF-30] a resumed ensure checks no names and leaves a session that is not started to the loop (valid)', async () => {
+    const rig = dialogRig({ state: sampleState({ slots: [] }), core: { coreId: SERVER } });
+    const spied = spiedNames(rig, () => NAMES_OK());
+    const result = await drive(
+      ensureSlots(spied.deps, { answer: answerOf(1), coreId: SERVER, resumed: true })({}),
+      rig.clock,
+    );
+    expect(spied.calls).toHaveLength(0);
+    expect(valueOf(result)?.reports.map((report) => report.start)).toStrictEqual(['not-started']);
+    expect(startsOf(rig)).toStrictEqual(['not-started']);
+    expect(callsOf(rig.core, 'send')).toHaveLength(0);
+  });
+
+  it('[CLF-31] an ensure that is not resumed still starts the session itself (invalid)', async () => {
+    const rig = dialogRig({ state: sampleState({ slots: [] }), core: { coreId: SERVER } });
+    const spied = spiedNames(rig, () => NAMES_OK());
+    await drive(
+      ensureSlots(spied.deps, { answer: answerOf(1), coreId: SERVER, resumed: false })({}),
+      rig.clock,
+    );
+    expect(spied.calls).toHaveLength(1);
+    expect(startsOf(rig)).toStrictEqual(['cleared']);
   });
 });

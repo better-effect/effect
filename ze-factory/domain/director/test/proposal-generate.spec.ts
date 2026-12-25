@@ -26,6 +26,13 @@ const GENERATORS: readonly GeneratorConfig[] = [
 const [REPORT_ONLY] = GENERATORS;
 const ONE = REPORT_ONLY === undefined ? [] : [REPORT_ONLY];
 
+const PAGE_FOLDER = 'packages/kernel/docs/';
+const PAGE = `${PAGE_FOLDER}scope.md`;
+const NEW_PAGE = `${PAGE_FOLDER}new.md`;
+const PAGES: readonly GeneratorConfig[] = [
+  { when: '^packages/([a-z-]+)/src/', writes: 'packages/$1/docs/', command: WRITE.split(' ') },
+];
+
 interface Script {
   readonly status: readonly string[];
   readonly writes?: readonly string[];
@@ -38,6 +45,7 @@ interface Script {
   readonly failIndex?: boolean;
   readonly failRestore?: boolean;
   readonly failStatus?: boolean;
+  readonly removed?: string[];
 }
 
 async function finished(script: Script): Promise<FinishBench> {
@@ -78,6 +86,13 @@ async function finished(script: Script): Promise<FinishBench> {
     deps: {
       ...base.deps,
       ...(script.generators === undefined ? {} : { generators: script.generators }),
+      files: {
+        ...base.deps.files,
+        remove: (file) => {
+          script.removed?.push(file);
+          return base.deps.files.remove(file);
+        },
+      },
       exists: (file) => async () =>
         Promise.resolve(
           ok((script.exists ?? [REPORT]).some((name) => file === `${WORKTREE}/${name}`)),
@@ -130,7 +145,7 @@ function commitsOf(bench: FinishBench): number {
 }
 
 describe('generated files of a change: unit tests generated from this BDD description: Given a config with generators and a change of the worktree, When the director commits the change, Then it runs the generator of a changed source and stages the file that it wrote with the change (PGN-01), stages nothing more when the file did not change (PGN-02), runs nothing for a change that no generator reads, for a file that the package does not have and with no generators (PGN-03, PGN-04, PGN-05), commits and logs when a generator fails (PGN-06), and ends the run when git cannot be read after the generator (PGN-07), brings back the output of a failed generator, tells the model why and stages only the output of the good one (PGN-08, PGN-09), and ends the run when that output cannot be brought back (PGN-10), and makes no commit when the index holds a file that is no edit, no upkeep file and no output, when a file of it is no plain file, or when the head moved (PGN-11, PGN-12), and a gate that fails after a failed generator names both in its findings (PGN-13)', () => {
-  it('[PGN-01] a changed source gets its new report in the same commit, and only the listed output is staged (valid)', async () => {
+  it('[PGN-01] a changed source gets its new report in the same commit, only the listed output is staged, and the generator waits in the heavy queue as an upkeep job (valid)', async () => {
     const bench = await finished({
       status: [SOURCE],
       writes: [` M ${REPORT}`, '?? packages/kernel/temp/kernel.api.md'],
@@ -138,6 +153,7 @@ describe('generated files of a change: unit tests generated from this BDD descri
     });
     expect(commandsOf(bench).filter((words) => words === WRITE)).toHaveLength(1);
     expect(stagedOf(bench)).toStrictEqual([['packages/kernel/src/scope.ts'], [REPORT]]);
+    expect(bench.queued.map((job) => job.kind)).toStrictEqual(['upkeep']);
     expect(commitsOf(bench)).toBe(1);
     expect(bench.log.events.find((event) => event.event === 'generated')?.detail).toStrictEqual({
       files: [REPORT],
@@ -260,5 +276,44 @@ describe('generated files of a change: unit tests generated from this BDD descri
     expect(bench.followUps[0]?.gate?.name).toBe('vocabulary');
     expect(findings.at(-1)?.what).toContain(WRITE);
     expect(findings).toHaveLength(2);
+  });
+  it('[PGN-14] a generator that writes a folder gets each changed and each new file of that folder staged and committed, and a file outside it is not an output (valid)', async () => {
+    const bench = await finished({
+      status: [SOURCE],
+      writes: [` M ${PAGE}`, `?? ${NEW_PAGE}`, ' M packages/kernel/docs-old/a.md'],
+      generators: PAGES,
+      exists: [PAGE_FOLDER],
+      index: [
+        { path: 'packages/kernel/src/scope.ts', regular: true },
+        { path: PAGE, regular: true },
+        { path: NEW_PAGE, regular: true },
+      ],
+    });
+    expect(stagedOf(bench)).toStrictEqual([['packages/kernel/src/scope.ts'], [PAGE, NEW_PAGE]]);
+    expect(commitsOf(bench)).toBe(1);
+    expect(bench.log.events.find((event) => event.event === 'generated')?.detail).toStrictEqual({
+      files: [PAGE, NEW_PAGE],
+    });
+  });
+
+  it('[PGN-15] a folder that does not exist runs no generator (invalid)', async () => {
+    const bench = await finished({ status: [SOURCE], generators: PAGES, exists: [] });
+    expect(commandsOf(bench)).not.toContain(WRITE);
+    expect(commitsOf(bench)).toBe(1);
+  });
+
+  it('[PGN-16] a generator of a folder that fails brings the changed files back, removes the new ones, and the change is committed (exceptional)', async () => {
+    const removed: string[] = [];
+    const bench = await finished({
+      status: [SOURCE],
+      writes: [` M ${PAGE}`, `?? ${NEW_PAGE}`],
+      removed,
+      generators: PAGES,
+      exists: [PAGE_FOLDER],
+      output: { code: 1 },
+    });
+    expect(restoredOf(bench)).toStrictEqual([[PAGE]]);
+    expect(removed).toStrictEqual([`${WORKTREE}/${NEW_PAGE}`]);
+    expect(commitsOf(bench)).toBe(1);
   });
 });

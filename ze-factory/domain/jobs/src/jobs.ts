@@ -5,8 +5,15 @@ import { HEAL_EVERY_MS, POLISH_EVERY_MS, JOB_NAMES, runnerHeld } from '@better-e
 import { messageOf } from '@better-effect/zf-model';
 import type { StateError, DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import { beatLease, releaseLease } from './job-beat.ts';
-import { DRAIN_PASS_MS, MAX_INTERVAL_MINUTES, MINUTE_MS, isJobSlot, recordOf } from './job-kit.ts';
-import type { JobIntervals, JobMemory, JobPorts, JobTraceState } from './job-kit.ts';
+import {
+  DRAIN_PASS_MS,
+  MAX_INTERVAL_MINUTES,
+  MINUTE_MS,
+  holdsLease,
+  isJobSlot,
+  recordOf,
+} from './job-kit.ts';
+import type { JobIntervals, JobMemory, JobPorts, JobTraceState, OwedTrace } from './job-kit.ts';
 import {
   LEASE_BEAT_MS,
   STANDBY_CHECK_MS,
@@ -21,6 +28,7 @@ import { failPass } from './job-pass.ts';
 import { runJob } from './job-run.ts';
 import { takeLease } from './job-take.ts';
 import { escPass, watchPass } from './job-watch.ts';
+import { noteNoLease, unblockStage } from './unblock-tick.ts';
 import { limitOf } from '@better-effect/zf-process-rules';
 
 export { isJobSlot, nextPickAfter, passLimitMs, passStartOf } from './job-kit.ts';
@@ -53,7 +61,9 @@ export function jobMemory(): JobMemory {
     lease: leaseMemory(),
     running: new Set<string>(),
     traces: new Map<string, JobTraceState>(),
+    owed: new Map<string, OwedTrace>(),
     blocked: new Map<string, number>(),
+    unblock: { doneAt: undefined, saidAt: undefined, retryAt: 0 },
   };
 }
 
@@ -79,10 +89,6 @@ export function jobIntervals(limitsText: string): JobIntervals {
     },
     missing: JOB_NAMES.filter((job) => jobIntervalOf(limitsText, job) === undefined),
   };
-}
-
-function holdsLease(slot: SlotRecord, now: number): boolean {
-  return slot.run?.state === 'job' && Date.parse(slot.run.leaseUntil) > now;
 }
 
 function scheduled(slot: SlotRecord, now: number): boolean {
@@ -254,6 +260,7 @@ function workStage(ports: JobPorts, input: StageInput): Op<void, StateError> {
     if (record.session.state === 'used') {
       await ctx.use(ports.clear(slot, `Job order ${record.run?.runId ?? ''}`));
     }
+    if (input.mode === 'normal') await ctx.use(unblockStage(ports, input));
     const due = dueJobs(ports.state.get(), ports.clock.now(), unsureOf(input.memory));
     if (input.mode === 'normal' && due.includes(slot)) {
       await ctx.use(runJob(ports, { slot, memory: input.memory }));
@@ -291,6 +298,7 @@ export function tickJobs(
   input: { readonly memory: JobMemory; readonly retiring: ReadonlySet<string> },
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('jobs-tick')(async (ctx) => {
+    noteNoLease(ports, input.memory.unblock);
     const names = ports.state
       .get()
       .slots.filter((slot) => isJobSlot(slot) && !input.memory.running.has(slot.slot))

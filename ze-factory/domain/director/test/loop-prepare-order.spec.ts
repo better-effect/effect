@@ -40,6 +40,7 @@ function slowBeat(calls: string[], parts: () => ReturnType<typeof build>): Steps
           calls.push('beat-ended');
           return { kind: 'beaten' as const, leaseUntil: 'x' };
         }),
+      hold: (work) => work,
       ownership: () => 'verified',
       stop: () => undefined,
     };
@@ -70,7 +71,7 @@ function sending(leaseMs: number) {
   return { calls, parts };
 }
 
-describe('prepare with no wait: unit tests generated from this BDD description: Given a claimed slot, When the read of the base is slow, Then the clear and the warm start run beside it (LPN-01); When the base cannot be read, Then the run ends as failed and no order is made (LPN-02); When the claim is fresh, Then the order is sent beside the beat (LPN-03); When the lease is older than one beat, Then the beat ends before the send (LPN-04)', () => {
+describe('prepare with no wait: unit tests generated from this BDD description: Given a claimed slot, When the read of the base is slow, Then the clear and the warm start run beside it (LPN-01); When the base cannot be read, Then the run ends as failed and no order is made (LPN-02); When the claim is fresh, Then the order is sent beside the beat (LPN-03); When the lease is older than one beat, Then the beat ends before the send (LPN-04); When the read of the base timed out and the config has the key faults, Then the cause names a fault of the host (LPN-05)', () => {
   it('[LPN-01] the warm start does not wait for the base (valid)', async () => {
     const calls: string[] = [];
     const parts = build({
@@ -123,6 +124,29 @@ describe('prepare with no wait: unit tests generated from this BDD description: 
       cause: 'base-unavailable: fetch failed',
     });
     expect(parts.steps.calls).not.toContain('prepareOrder');
+    stop(parts);
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[LPN-05] with the key faults a base that timed out ends the run with the cause infra-fault (exceptional)', async () => {
+    const requests: FinishRequest[] = [];
+    const message = 'git fetch: timed out: git: no end after 120000 ms';
+    const made = build({
+      claimForFreeSlots: claimOnce(sampleClaimed()),
+      standOnBase: () =>
+        op<{ errors: GitError }>('late-base')(async (task) =>
+          Promise.resolve(task.fail(new GitError({ message, args: ['fetch'], stderr: '' }))),
+        ),
+      finishRun: (request) => {
+        requests.push(request);
+        return done({ kind: 'no-run' as const });
+      },
+    });
+    const faults = { retryWaitsSeconds: [], requeues: 1, requeueSeconds: 60 };
+    const parts = { ...made, plan: { ...made.plan, config: { ...made.plan.config, faults } } };
+    const driven = drive(parts);
+    expect(await driven.until(() => requests.length > 0)).toBe(true);
+    expect(requests[0]?.cause).toBe(`infra-fault: base-unavailable: ${message}`);
     stop(parts);
     await driven.until(() => driven.end() !== undefined);
   });

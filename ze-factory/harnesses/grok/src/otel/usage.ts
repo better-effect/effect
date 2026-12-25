@@ -1,10 +1,13 @@
-import { join } from 'node:path';
 import { op } from '@better-effect/kernel';
-import { HOME_VARIABLE, parseLine } from '@better-effect/zf-harness-contract/otel';
+import {
+  HOME_VARIABLE,
+  parseLine,
+  uniqueByRealPath,
+} from '@better-effect/zf-harness-contract/otel';
 import type { Env, UsageFiles, UsageSource } from '@better-effect/zf-harness-contract/otel';
+import { GROK_SESSIONS_VARIABLE, grokSessionRoots } from './session-directory.ts';
 import { grokEvents } from './session-events.ts';
 
-export const GROK_SESSIONS_VARIABLE = 'GROK_SESSIONS';
 export const GROK_UPDATES = 'updates.jsonl';
 
 export function grokSource(root: string, files: UsageFiles): UsageSource {
@@ -26,8 +29,7 @@ export function grokSource(root: string, files: UsageFiles): UsageSource {
 
 export function grokSources(env: Env, files: UsageFiles): readonly UsageSource[] {
   const home = env[HOME_VARIABLE];
-  const sessions =
-    env[GROK_SESSIONS_VARIABLE] ??
-    (home === undefined ? undefined : join(home, '.grok', 'sessions'));
-  return sessions === undefined ? [] : [grokSource(sessions, files)];
+  if (home === undefined && env[GROK_SESSIONS_VARIABLE] === undefined) return [];
+  const roots = uniqueByRealPath(grokSessionRoots(env, home ?? ''), files.realPath);
+  return roots.map((root) => grokSource(root, files));
 }
