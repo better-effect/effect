@@ -256,6 +256,26 @@ const LEFT: readonly LeftRow[] = [
     ],
     LEFT_UNSAFE_HOIST,
   ],
+  [
+    'CFE-20',
+    [
+      'declare function decorate(target: object): void;',
+      'declare function mixin(options: object): new () => object;',
+      '@decorate',
+      'export class Holder extends mixin({ path: [] as readonly string[] }) {}',
+    ],
+    LEFT_UNSAFE_HOIST,
+  ],
+  [
+    'CFE-21',
+    [
+      'declare function decorate(target: object): void;',
+      'declare function mixin(options: object): new () => object;',
+      '@decorate',
+      'export default class Holder extends mixin({ path: [] as readonly string[] }) {}',
+    ],
+    LEFT_UNSAFE_HOIST,
+  ],
 ];
 
 const COMMENTED_DECLARATORS: readonly (readonly [string, readonly string[]])[] = [
