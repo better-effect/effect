@@ -112,6 +112,7 @@ describe('main: unit tests generated from this BDD description: Given the entry 
       '--status',
       '--stop',
       '--check-core',
+      '--dry-start',
       '--first',
       '--only',
       '--jobs',

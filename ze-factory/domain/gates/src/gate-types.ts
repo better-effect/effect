@@ -32,6 +32,7 @@ export interface GateDeps {
   readonly runner: string | undefined;
   readonly now: () => number;
   readonly log: Log;
+  readonly mainSides?: (files: readonly string[]) => Op<void, StateError>;
   readonly remoteWaitsMs?: readonly number[];
   readonly times: (gate: string) => GateTimes;
 }
@@ -63,8 +64,9 @@ export type GateResult =
       readonly kind: 'follow-up';
       readonly gate: GateName;
       readonly findings: readonly GateFinding[];
+      readonly tasks?: readonly string[];
     }
   | { readonly kind: 'failed'; readonly cause: string };
 export type Step =
   | Exclude<GateResult, { readonly kind: 'pass' }>
-  | { readonly kind: 'ok'; readonly notes?: readonly string[] };
+  | { readonly kind: 'ok'; readonly notes?: readonly string[]; readonly unjudged?: true };

@@ -21,6 +21,7 @@ import {
   scopeOf,
   variableNamed,
 } from '../kit/imports.ts';
+import { isJavaScriptFile } from '../kit/javascript-file.ts';
 import { declarationEdits, reachesContextFail } from '../kit/op-spec.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -297,6 +298,7 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
         fn: NodeRecord,
         className: string,
       ): readonly Edit[] => {
+        if (isJavaScriptFile(context.filename)) return [];
         const declaration = tagged.has(className) ? classes.get(className) : undefined;
         if (declaration === undefined) return [];
         const callee = childOf(argument, 'callee');

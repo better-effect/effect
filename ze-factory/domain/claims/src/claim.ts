@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { claimRef } from '@better-effect/tools-pick';
-import { CLAIM_STEP, giveBackRef, markersOf, tried } from './claim-io.ts';
+import { CLAIM_STEP, giveBackRef, limitedOnce, markersOf, tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
 import type { StateError, TrackerError, WorkState } from '@better-effect/zf-model';
 import { withReadBack, leaseUntilOf, skipOf, RUN_FILES } from '@better-effect/zf-model';
@@ -148,7 +148,7 @@ function finishClaim(
         abandoned(ports, input, started, skipOf('unknown', 'the claim marker was refused')),
       );
     await ctx.use(recordClaimPost(ports.state, input.slot, posted.id));
-    const after = await ctx.use(readAfterPost(ports, input.issue));
+    const after = await ctx.use(readAfterPost(ports, fresh.issue));
     if (!after.assigned) {
       ports.log.event({ slot: input.slot, runId: started.runId, event: 'assign-failed' });
     }
@@ -291,12 +291,13 @@ function postReleasedOnce(
       });
     });
   return op('claim-post-released-once')(async (ctx) => {
+    const once = limitedOnce(ports);
     const got = await ctx.use(
       tried(
-        ports,
+        once,
         () =>
           withReadBack(() => ports.tracker.postComment(issue, line), landed, {
-            budgets: ports.retry,
+            budgets: once.retry,
             wait: ports.waitOf,
           }),
         false,
@@ -328,7 +329,7 @@ export function takeOverExpired(
     const posted = await ctx.use(postReleasedOnce(ports, input.issue, line, input.expired.run));
     if (!posted) return 'unknown';
     const ref = claimRef(input.state, input.issue);
-    const deleted = await ctx.use(tried(ports, () => ports.tracker.deleteRef(ref)));
+    const deleted = await ctx.use(tried(limitedOnce(ports), () => ports.tracker.deleteRef(ref)));
     return deleted.ok ? 'go' : 'unknown';
   });
 }

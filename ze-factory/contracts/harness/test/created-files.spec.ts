@@ -1,4 +1,4 @@
-import { run } from '@better-effect/kernel';
+import { err, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import {
   envSet,
@@ -10,6 +10,7 @@ import {
   priorOf,
   rememberAbsent,
   restoreText,
+  SetupError,
 } from '../src/otel/index.ts';
 import type { Doc, Prior } from '../src/otel/index.ts';
 import { memorySetup } from '../src/testkit/memory-system.ts';
@@ -66,7 +67,7 @@ describe('created files: unit tests generated from this BDD description: Given a
     expect([...missing.files.keys()]).toStrictEqual([]);
   });
 
-  it('[CRF-04] the text helpers remove a created blank file, write a created file that is not blank and a file that was not created, and accept a file that is already gone (valid, invalid, exceptional)', async () => {
+  it('[CRF-04] the text helpers remove a created blank file, write a created file that is not blank and a file that was not created, keep the mark when the removal fails, and accept a file that is already gone (valid, invalid, exceptional)', async () => {
     const bed = memorySetup({});
     await run(rememberAbsent(bed.setup, TOML));
     bed.files.set(TOML, 'block\n');
@@ -81,6 +82,14 @@ describe('created files: unit tests generated from this BDD description: Given a
     await run(restoreText(kept.setup, TOML, 'user = 1\n', 'removed block'));
     expect(kept.files.get(TOML)).toBe('user = 1\n');
     expect(created(kept.files.get(PRIOR))).toStrictEqual([]);
+    const held = memorySetup({});
+    await run(rememberAbsent(held.setup, TOML));
+    held.files.set(TOML, 'block\n');
+    const denied = err(new SetupError({ message: 'denied', code: 1 }));
+    const system = { ...held.setup.system, removePath: () => denied };
+    const failed = await run(restoreText({ ...held.setup, system }, TOML, '', 'removed block'));
+    expect(failed.kind).toBe('failure');
+    expect(created(held.files.get(PRIOR))).toStrictEqual([TOML]);
     const plain = memorySetup({ [TOML]: 'block\n' });
     await run(rememberAbsent(plain.setup, TOML));
     expect(plain.files.has(PRIOR)).toBe(false);
