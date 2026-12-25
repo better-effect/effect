@@ -1,25 +1,13 @@
-/** Import syntax selected when the CLI generates a project file.
- * @see https://better-effect.dev/api/cli/ImportStyle
- */
 export type ImportStyle = 'packages' | 'kit';
 
-/** File extension used in generated import specifiers.
- * @see https://better-effect.dev/api/cli/ImportExtension
- */
 export type ImportExtension = '.ts' | '.js' | '';
 
-/** A package discovered in the user's workspace.
- * @see https://better-effect.dev/api/cli/WorkspacePackage
- */
 export interface WorkspacePackage {
   readonly folder: string;
   readonly name: string | undefined;
   readonly isApp: boolean;
 }
 
-/** The folder and import strategy selected for generated airlocks.
- * @see https://better-effect.dev/api/cli/AirlockPlacement
- */
 export type AirlockPlacement =
   | {
       readonly kind: 'app-folder';
@@ -39,9 +27,6 @@ export type AirlockPlacement =
       readonly packages: readonly WorkspacePackage[];
     };
 
-/** Project inputs and resolved settings used by the CLI.
- * @see https://better-effect.dev/api/cli/ProjectInfo
- */
 export interface ProjectInfo {
   readonly cwd: string;
   readonly tsconfig: string;

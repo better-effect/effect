@@ -79,7 +79,13 @@ describe('airlock placement', () => {
   it('[APL-09] an existing root airlocks folder stays in use', () => {
     expect(
       chooseAirlockPlacement(facts({ files: ['nx.json', 'airlocks/unknown.ts'] })),
-    ).toMatchObject({ folder: 'airlocks' });
+    ).toStrictEqual({
+      kind: 'app-folder',
+      folder: 'airlocks',
+      moduleFolder: 'airlocks',
+      policiesFile: 'src/policies.ts',
+      evidence: 'existing airlocks folder',
+    });
   });
 
   it('[APL-10] single-app override wins in a monorepo', () => {
@@ -105,7 +111,7 @@ describe('airlock placement', () => {
   });
 
   it('[APL-13] a throwing placement port leaves loadProject on the root placement', async () => {
-    const world = fakeWorld({ files: { '/p/package.json': '{}' } });
+    const world = fakeWorld({ files: { '/p/package.json': '{}', '/p/nx.json': '{}' } });
     const broken = {
       ...world.ports,
       fs: {
@@ -148,7 +154,19 @@ describe('airlock placement', () => {
         isLinked: false,
         packages: [],
       }),
-    ).toContain('libs/airlocks (evidence: nx.json');
+    ).toBe('init: airlocks = libs/airlocks (evidence: nx.json; not linked)');
+    expect(
+      airlocksLine({
+        kind: 'library',
+        folder: 'libs/airlocks',
+        moduleFolder: 'libs/airlocks/src',
+        policiesFile: 'libs/airlocks/src/policies.ts',
+        evidence: 'nx.json',
+        name: '@acme/airlocks',
+        isLinked: false,
+        packages: [],
+      }),
+    ).toBe('init: airlocks = libs/airlocks as @acme/airlocks (evidence: nx.json; not linked)');
   });
 
   it('[APL-16] placement uses the root scope before workspace and fallback names', () => {

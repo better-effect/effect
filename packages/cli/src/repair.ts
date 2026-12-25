@@ -13,14 +13,8 @@ import type { FixContext, UnknownFixContext } from './repair-fixes.ts';
 import { widenSpecsForUses } from './repair-use-fixes.ts';
 import type { ProjectInfo, TsDiagnostic } from './types.ts';
 
-/** Maximum number of repair rounds attempted for one project.
- * @see https://better-effect.dev/api/cli/MAX_REPAIR_ROUNDS
- */
 export const MAX_REPAIR_ROUNDS = 5;
 
-/** Summary of the repair passes and remaining TypeScript diagnostics.
- * @see https://better-effect.dev/api/cli/RepairResult
- */
 export interface RepairResult {
   readonly rounds: number;
   readonly changedFiles: readonly string[];
@@ -34,9 +28,6 @@ const BYTE_ORDER_MARK = '\uFEFF';
 
 class TscFailedError extends NamedError('TscFailedError')<{ readonly message: string }> {}
 
-/** Parses TypeScript diagnostics from compiler output.
- * @see https://better-effect.dev/api/cli/parseTscOutput
- */
 export function parseTscOutput(text: string): readonly TsDiagnostic[] {
   const found: TsDiagnostic[] = [];
   let open = false;
@@ -206,9 +197,6 @@ const rewriteUnknownFailures = (
     },
   );
 
-/** Runs bounded repair passes on a project and reports remaining diagnostics.
- * @see https://better-effect.dev/api/cli/repairLoop
- */
 export const repairLoop = (
   project: ProjectInfo,
   ports: Ports,

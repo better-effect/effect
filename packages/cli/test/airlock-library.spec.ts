@@ -33,17 +33,27 @@ const monorepoProject: ProjectInfo = { ...project, airlocks: library };
 
 describe('airlock library', () => {
   it('[ALB-01] a generated airlock creates the library module and manifest', async () => {
-    const world = fakeWorld({ files: { '/p/nx.json': '{}' } });
+    const world = fakeWorld({
+      files: {
+        '/p/apps/api/package.json': '{"name":"@acme/api"}',
+        '/p/apps/api/src/main.ts': "import { UnknownFailure } from '../../../airlocks/unknown.ts';",
+        '/p/libs/airlocks/src/unknown.ts': 'export const UnknownFailure = {};',
+      },
+    });
     await expect(
       valueOfOp(
         ensureAirlockLibrary(
-          project,
-          [{ module: 'airlocks/unknown.ts', path: '/p/airlocks/unknown.ts', status: 'written' }],
+          monorepoProject,
+          [{ module: 'airlocks/unknown.ts', path: 'airlocks/unknown.ts', status: 'written' }],
           ['apps/api/src/main.ts'],
           world.ports,
         ),
       ),
     ).resolves.toContain('libs/airlocks/package.json');
+    expect(world.files.get('/p/libs/airlocks/package.json')).toContain('"name": "@acme/airlocks"');
+    expect(world.files.get('/p/libs/airlocks/src/unknown.ts')).toBe(
+      'export const UnknownFailure = {};',
+    );
   });
 
   it('[ALB-07] an unlinked library uses relative imports and leaves manifests alone', async () => {
@@ -65,12 +75,22 @@ describe('airlock library', () => {
       files: {
         '/p/apps/api/package.json': '{"name":"@acme/api"}',
         '/p/apps/web/package.json': '{"name":"@acme/web"}',
+        '/p/apps/api/src/main.ts': "import { UnknownFailure } from '../../../airlocks/unknown.ts';",
+        '/p/apps/web/src/main.ts': "import { UnknownFailure } from '../../../airlocks/unknown.ts';",
+        '/p/libs/airlocks/src/unknown.ts': 'export const UnknownFailure = {};',
       },
     });
+    const linked = {
+      ...library,
+      packages: [
+        { folder: 'apps/api', name: '@acme/api', isApp: true },
+        { folder: 'apps/web', name: '@acme/web', isApp: true },
+      ],
+    };
     await expect(
       valueOfOp(
         ensureAirlockLibrary(
-          monorepoProject,
+          { ...monorepoProject, airlocks: linked },
           [
             {
               module: 'airlocks/unknown.ts',
@@ -83,13 +103,31 @@ describe('airlock library', () => {
         ),
       ),
     ).resolves.toContain('apps/api/package.json');
+    expect(world.files.get('/p/apps/api/package.json')).toContain(
+      '"@acme/airlocks": "workspace:*"',
+    );
+    expect(world.files.get('/p/apps/web/package.json')).toContain(
+      '"@acme/airlocks": "workspace:*"',
+    );
   });
 
   it('[ALB-03] a single app writes airlocks and changes no manifest', async () => {
-    const world = fakeWorld({ files: { '/p/package.json': '{"name":"app"}' } });
+    const world = fakeWorld({
+      files: {
+        '/p/package.json': '{"name":"app"}',
+        '/p/src/main.ts':
+          "import { UnknownFailure } from '../airlocks/unknown.ts'; void UnknownFailure;",
+      },
+    });
+    const generated = await generateModules(project, ['src/main.ts'], world.ports);
+    expect(generated).toContainEqual(
+      expect.objectContaining({ path: 'airlocks/unknown.ts', status: 'written' }),
+    );
     await expect(
-      valueOfOp(ensureAirlockLibrary(project, [], [], world.ports)),
+      valueOfOp(ensureAirlockLibrary(project, generated, ['src/main.ts'], world.ports)),
     ).resolves.toStrictEqual([]);
+    expect(world.files.get('/p/airlocks/unknown.ts')).toBeDefined();
+    expect(world.files.get('/p/package.json')).toBe('{"name":"app"}');
   });
 
   it('[ALB-04] a linked library import uses its package name', () => {
@@ -100,11 +138,37 @@ describe('airlock library', () => {
 
   it('[ALB-05] a second library run writes no files', async () => {
     const world = fakeWorld({
-      files: { '/p/libs/airlocks/package.json': '{"name":"@acme/airlocks"}' },
+      files: {
+        '/p/apps/api/package.json': '{"name":"@acme/api"}',
+        '/p/apps/api/src/main.ts':
+          "import { UnknownFailure } from '../../airlocks/unknown.ts'; void UnknownFailure;",
+        '/p/libs/airlocks/src/unknown.ts': 'export const UnknownFailure = {};',
+      },
     });
+    const placement = {
+      ...library,
+      packages: [{ folder: 'apps/api', name: '@acme/api', isApp: true }],
+    };
+    const linkedProject = { ...monorepoProject, airlocks: placement };
+    const generated = [
+      {
+        module: 'airlocks/unknown.ts' as const,
+        path: 'libs/airlocks/src/unknown.ts',
+        status: 'present' as const,
+      },
+    ];
     await expect(
-      valueOfOp(ensureAirlockLibrary(monorepoProject, [], [], world.ports)),
+      valueOfOp(
+        ensureAirlockLibrary(linkedProject, generated, ['apps/api/src/main.ts'], world.ports),
+      ),
+    ).resolves.toContain('libs/airlocks/package.json');
+    const writesAfterFirstRun = world.writes.length;
+    await expect(
+      valueOfOp(
+        ensureAirlockLibrary(linkedProject, generated, ['apps/api/src/main.ts'], world.ports),
+      ),
     ).resolves.toStrictEqual([]);
+    expect(world.writes).toHaveLength(writesAfterFirstRun);
   });
 
   it('[ALB-06] an existing module and manifest dependency are preserved', async () => {
@@ -117,6 +181,10 @@ describe('airlock library', () => {
     await expect(
       valueOfOp(ensureAirlockLibrary(monorepoProject, [], [], world.ports)),
     ).resolves.toStrictEqual([]);
+    expect(world.files.get('/p/libs/airlocks/package.json')).toBe(
+      '{"name":"@acme/airlocks","dependencies":{"keep":"*"}}',
+    );
+    expect(world.files.get('/p/libs/airlocks/src/unknown.ts')).toBe('export const present = true;');
   });
 
   it('[ALB-08] repair writes the UnknownFailure import from the linked library', () => {
@@ -153,28 +221,43 @@ describe('airlock library', () => {
       files: {
         '/p/packages/consumer/package.json': '{"name":"consumer"}',
         '/p/packages/quiet/package.json': '{"name":"quiet"}',
+        '/p/packages/consumer/src/main.ts':
+          "import { UnknownFailure } from '@acme/airlocks/unknown';",
+        '/p/packages/quiet/src/other.ts': 'export const quiet = true;',
+        '/p/libs/airlocks/src/unknown.ts': 'export const UnknownFailure = {};',
       },
     });
+    const packages = [
+      { folder: 'packages/consumer', name: 'consumer', isApp: false },
+      { folder: 'packages/quiet', name: 'quiet', isApp: false },
+    ];
     await expect(
       valueOfOp(
         ensureAirlockLibrary(
-          monorepoProject,
-          [],
+          { ...monorepoProject, airlocks: { ...library, packages } },
+          [
+            {
+              module: 'airlocks/unknown.ts',
+              path: 'libs/airlocks/src/unknown.ts',
+              status: 'present',
+            },
+          ],
           ['packages/consumer/src/main.ts', 'packages/quiet/src/other.ts'],
           world.ports,
         ),
       ),
     ).resolves.toContain('packages/consumer/package.json');
+    expect(world.files.get('/p/packages/quiet/package.json')).toBe('{"name":"quiet"}');
   });
 
   it('[ALB-10] generated library specifiers resolve after the library is linked', async () => {
     const world = fakeWorld({
       files: {
-        '/p/apps/api/main.ts':
-          "import { UnknownFailure } from '../../../airlocks/unknown.ts';\nvoid UnknownFailure;",
+        '/p/apps/api/src/main.ts':
+          "import { UnknownFailure } from '../../airlocks/unknown.ts';\nvoid UnknownFailure;",
       },
     });
-    const generated = await generateModules(monorepoProject, ['apps/api/main.ts'], world.ports);
+    const generated = await generateModules(monorepoProject, ['apps/api/src/main.ts'], world.ports);
     expect(generated).toContainEqual(
       expect.objectContaining({ path: 'libs/airlocks/src/unknown.ts' }),
     );
@@ -182,10 +265,23 @@ describe('airlock library', () => {
 
   it('[ALB-11] upgrade creates the library before its install stage', async () => {
     const world = fakeWorld({
-      files: { '/p/apps/api/main.ts': "import '../airlocks/unknown.ts';" },
+      files: { '/p/apps/api/src/main.ts': "import '../../airlocks/unknown.ts';" },
     });
     await expect(
-      valueOfOp(ensureAirlockLibrary(monorepoProject, [], ['apps/api/main.ts'], world.ports)),
+      valueOfOp(
+        ensureAirlockLibrary(
+          monorepoProject,
+          [
+            {
+              module: 'airlocks/unknown.ts',
+              path: 'libs/airlocks/src/unknown.ts',
+              status: 'written',
+            },
+          ],
+          ['apps/api/src/main.ts'],
+          world.ports,
+        ),
+      ),
     ).resolves.toContain('libs/airlocks/package.json');
   });
 
@@ -209,16 +305,16 @@ describe('airlock library', () => {
     ).resolves.toContain('libs/airlocks/package.json');
   });
 
-  it('[ALB-14] an import that already points into an unlinked library still generates its module', async () => {
+  it('[ALB-14] an import into an unlinked library still generates its missing module', async () => {
     const unlinked = { ...library, isLinked: false };
     const world = fakeWorld({
       files: {
-        '/p/apps/api/main.ts': "import '../../../libs/airlocks/src/unknown.ts';",
+        '/p/apps/api/src/main.ts': "import '../../../../libs/airlocks/src/unknown.ts';",
       },
     });
     const generated = await generateModules(
       { ...monorepoProject, airlocks: unlinked },
-      ['apps/api/main.ts'],
+      ['apps/api/src/main.ts'],
       world.ports,
     );
     expect(generated).toContainEqual(expect.objectContaining({ module: 'airlocks/unknown.ts' }));

@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { check } from '../src/check.ts';
 import { checkAirlocks } from '../src/check/airlocks.ts';
 import { checkDuplicates } from '../src/check/jscpd.ts';
@@ -28,7 +29,7 @@ const libraryPlacement = {
 
 describe('checks for an airlock library', () => {
   it(
-    '[CAL-01] [regression] strict lint reports app airlocks and accepts library airlocks',
+    '[CAL-01] strict lint reports app airlocks and accepts library airlocks',
     async () => {
       const source = [
         "import { airlock } from '@better-effect/core';",
@@ -37,6 +38,7 @@ describe('checks for an airlock library', () => {
       ].join('\n');
       const dir = await makeProject({
         'package.json': '{"name":"fixture"}',
+        'tsconfig.json': PLAIN_TSCONFIG,
         'libs/airlocks/src/http.ts': source,
         'src/memo.ts': source,
       });
@@ -69,7 +71,7 @@ describe('checks for an airlock library', () => {
     await expect(valueOfOp(checkAirlocks(project, world.ports))).resolves.toHaveLength(1);
   });
 
-  it('[CAL-03] duplicate scanning includes the library airlocks folder', async () => {
+  it('[CAL-03] duplicate scanning includes the library folder', async () => {
     const project: ProjectInfo = {
       cwd: '/p',
       tsconfig: 'tsconfig.json',
@@ -86,7 +88,7 @@ describe('checks for an airlock library', () => {
       },
     });
     await valueOfOp(checkDuplicates(project, world.ports));
-    expect(world.execCalls.flatMap((call) => call.args)).toContain('libs/airlocks/src');
+    expect(world.execCalls[0]?.args).toContain('libs/airlocks');
   });
 
   it('[CAL-03] [regression] a single app retains the root duplicate scan arguments', async () => {
@@ -112,6 +114,22 @@ describe('checks for an airlock library', () => {
       },
     });
     await valueOfOp(checkDuplicates(project, world.ports));
-    expect(world.execCalls[0]?.args).toContain('airlocks');
+    expect(world.execCalls[0]?.args).toStrictEqual([
+      'airlocks',
+      '--min-tokens',
+      String(CHECK_DEFAULTS.duplicateMinTokens),
+      '--min-lines',
+      String(CHECK_DEFAULTS.duplicateMinLines),
+      '--format',
+      'typescript',
+      '--ignore',
+      '**/*.spec.ts,**/*.test.ts,**/test/**,**/tests/**,**/*.d.ts,**/node_modules/**',
+      '--absolute',
+      '--silent',
+      '--reporters',
+      'json',
+      '--output',
+      '/p/.be-jscpd',
+    ]);
   });
 });
