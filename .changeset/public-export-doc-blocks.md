@@ -1,5 +1,4 @@
 ---
-'@better-effect/cache': patch
 '@better-effect/schedule': patch
 '@better-effect/schema': patch
 ---

@@ -1,6 +1,6 @@
 # memo
 
-Keeps the result of an op for each key, a success or a failure, and runs the op again only when no kept result is valid.
+Caches the outcomes of an op factory under the key that `key` makes from its arguments.
 
 ```dts
 export declare function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(factory: (...args: Args) => Op<A, E, R>, options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & {

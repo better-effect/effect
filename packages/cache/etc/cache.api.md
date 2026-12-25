@@ -14,6 +14,8 @@ export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
     // (undocumented)
     readonly inFlight?: 'share' | 'separate';
     // (undocumented)
+    readonly persist?: MemoPersistOptions<A, E>;
+    // (undocumented)
     readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
 }
 
@@ -28,6 +30,16 @@ export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly 
 
 // @public
 export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
+
+// @public
+export interface KeyValueStore<V = unknown> {
+    // (undocumented)
+    readonly delete: (key: string) => unknown;
+    // (undocumented)
+    readonly get: (key: string) => V | undefined | PromiseLike<V | undefined>;
+    // (undocumented)
+    readonly set: (key: string, value: V, ttl?: number) => unknown;
+}
 
 // @public
 export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(factory: (...args: Args) => Op<A, E, R>, options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & {
@@ -51,6 +63,53 @@ export type MemoOptions<Args extends readonly unknown[], A, E, K extends MemoKey
 } : {
     readonly key: (...args: Args) => K;
 });
+
+// @public
+export interface MemoPersistOptions<A, E> {
+    // (undocumented)
+    readonly failure?: StandardSchemaLike<E>;
+    // (undocumented)
+    readonly namespace: string;
+    // (undocumented)
+    readonly store: KeyValueStore<StoredEntry>;
+    // (undocumented)
+    readonly value: StandardSchemaLike<A>;
+}
+
+// @public
+export interface StandardSchemaLike<Out> {
+    // (undocumented)
+    readonly '~standard': {
+        readonly version: 1;
+        readonly vendor: string;
+        readonly validate: (value: unknown) => {
+            readonly value: Out;
+            readonly issues?: undefined;
+        } | {
+            readonly issues: readonly unknown[];
+        } | Promise<{
+            readonly value: Out;
+            readonly issues?: undefined;
+        } | {
+            readonly issues: readonly unknown[];
+        }>;
+        readonly types?: {
+            readonly input: unknown;
+            readonly output: Out;
+        } | undefined;
+    };
+}
+
+// @public
+export type StoredEntry = {
+    readonly kind: 'ok';
+    readonly value: unknown;
+    readonly expiresAt: number | null;
+} | {
+    readonly kind: 'failure';
+    readonly error: unknown;
+    readonly expiresAt: number | null;
+};
 
 // (No @packageDocumentation comment for this package)
 

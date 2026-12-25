@@ -1,6 +1,6 @@
 # DEFAULT_MEMO_CAPACITY
 
-The default number of results that one memoized function keeps.
+The number of keys that one `memo` keeps when `capacity` is not given.
 
 ```dts
 export declare const DEFAULT_MEMO_CAPACITY = 1000;

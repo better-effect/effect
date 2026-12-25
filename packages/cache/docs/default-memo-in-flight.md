@@ -1,6 +1,6 @@
 # DEFAULT_MEMO_IN_FLIGHT
 
-The default `inFlight` mode of `memo`: calls with the same key at the same time share one run.
+The `inFlight` value of `memo` when none is given: callers of one key share one load.
 
 ```dts
 export declare const DEFAULT_MEMO_IN_FLIGHT = "share";
