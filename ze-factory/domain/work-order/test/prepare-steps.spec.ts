@@ -1,0 +1,124 @@
+import { fakeClock, run } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { serialLock } from '@better-effect/zf-model';
+import type { OrderSpeedConfig, WorkOrder } from '@better-effect/zf-model';
+import {
+  fakeGit,
+  fakeTracker,
+  sampleOrder,
+  SAMPLE_REPOSITORY,
+  SAMPLE_RUN_DIR,
+  SAMPLE_TIME,
+  scriptedExec,
+  stopper,
+} from '@better-effect/zf-testkit';
+import { MARKER_TEXTS, valueOf } from '@better-effect/zf-process-rules/testkit';
+import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
+import { builtOrderTree } from '../src/order-tree-build.ts';
+import { orderStepsOf, preparedText, scratchStepsOf } from '../src/prepare-steps.ts';
+import type { RequestContext } from '../src/request-kinds.ts';
+
+const TREE = '/main/.worktrees/code-review-12';
+const INSTALL = 'pnpm install --frozen-lockfile --prefer-offline';
+const BUILD = 'pnpm nx run-many -t build -p lint,core';
+const BARE: OrderSpeedConfig = { nextQuestionCacheMs: 0, upfrontScratch: true };
+const SPEED: OrderSpeedConfig = {
+  ...BARE,
+  prepareSteps: { 'code-review': [], 'red-review': ['install', 'build-lint'] },
+};
+
+function treeOf(steps?: readonly string[]): WorkOrder['worktree'] {
+  const base = { path: TREE, branch: null, detached: true, baseSha: 'c'.repeat(40) };
+  return steps === undefined ? base : { ...base, steps };
+}
+
+function bed(codes: Readonly<Record<string, readonly number[]>> = {}, abortAt?: string) {
+  const controller = stopper();
+  const exec = scriptedExec(codes, {
+    onCall: (input) => {
+      if ([input.command, ...input.args].join(' ') === abortAt) controller.abort();
+    },
+  });
+  const context: RequestContext = {
+    tracker: fakeTracker(
+      { repository: SAMPLE_REPOSITORY, login: 'octo', issues: [] },
+      fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
+    ),
+    git: fakeGit({}),
+    exec,
+    files: memoryFolder(),
+    privateDir: '/private/run',
+    lock: serialLock(),
+    instance: 'inst-a',
+    mainClone: '/main',
+    worktreesFolder: '.worktrees',
+    nxCacheFolder: '.nx/cache',
+    builtFiles: [],
+    questionQueue: 730,
+    markerTexts: MARKER_TEXTS,
+    rows: [],
+    signal: controller.signal,
+    now: () => SAMPLE_TIME,
+    record: () => recorded(),
+    orderSpeed: SPEED,
+  };
+  const build = async (worktree: WorkOrder['worktree']) =>
+    valueOf(
+      await run(builtOrderTree(context, { ...sampleOrder(), runDir: SAMPLE_RUN_DIR, worktree })),
+    );
+  const keys = (): readonly string[] =>
+    exec.calls.map((call) => [call.command, ...call.args].join(' '));
+  return { build, keys, exec };
+}
+
+describe('prepare steps of a review: unit tests generated from this BDD description: Given the config key orderSpeed.prepareSteps, When the steps of an order or of a scratch worktree are read, Then a listed state gets its list, a scratch worktree always gets the install and the build, and another state gets every step (ADPS-01, ADPS-02); When the order names its worktree, Then the text says what is there (ADPS-03); and When a request runs in the worktree of an order that was not built, Then the runner installs and builds it once first (ADPS-04, ADPS-05), answers a failed install as an environment fault (ADPS-06) and ends on a stop (ADPS-07)', () => {
+  it('[ADPS-01] a listed state gets its own steps, and its scratch worktree also gets the install and the build (valid)', () => {
+    expect(orderStepsOf(SPEED, 'code-review')).toStrictEqual([]);
+    expect(scratchStepsOf(SPEED, 'code-review')).toStrictEqual(['install', 'build-lint']);
+    expect(scratchStepsOf(SPEED, 'red-review')).toStrictEqual(['install', 'build-lint']);
+  });
+
+  it('[ADPS-02] another state, a config with no list and no config at all give no list, which means every step (invalid)', () => {
+    expect(orderStepsOf(SPEED, 'green')).toBeUndefined();
+    expect(scratchStepsOf(BARE, 'code-review')).toBeUndefined();
+    expect(orderStepsOf(undefined, 'code-review')).toBeUndefined();
+  });
+
+  it('[ADPS-03] the text of the order says if the worktree is built and if its hooks are there (valid)', () => {
+    expect(preparedText(undefined)).toBe('It is installed and built, and its hooks are installed.');
+    expect(preparedText(['install', 'build-lint'])).toContain('hooks are not installed');
+    expect(preparedText(['install'])).toContain('It is not installed and not built.');
+    expect(preparedText([])).toContain('It is not installed and not built.');
+  });
+
+  it('[ADPS-04] the first run in an unbuilt worktree installs and builds it there, and the next run repeats no step (valid)', async () => {
+    const b = bed();
+    expect(await b.build(treeOf([]))).toStrictEqual({ kind: 'built' });
+    expect(b.keys()).toStrictEqual([INSTALL, BUILD]);
+    expect(b.exec.calls.every((call) => call.cwd === TREE)).toBe(true);
+    expect(await b.build(treeOf([]))).toStrictEqual({ kind: 'built' });
+    expect(b.keys()).toStrictEqual([INSTALL, BUILD]);
+  });
+
+  it('[ADPS-05] a worktree with every step, one that is built and an order with no worktree run nothing (invalid)', async () => {
+    const b = bed();
+    for (const worktree of [treeOf(), treeOf(['install', 'build-lint']), null]) {
+      expect(await b.build(worktree)).toStrictEqual({ kind: 'built' });
+    }
+    expect(b.keys()).toStrictEqual([]);
+  });
+
+  it('[ADPS-06] an install that fails refuses the run as an environment fault with its cause (exceptional)', async () => {
+    const b = bed({ [INSTALL]: [1, 1, 1] });
+    const out = await b.build(treeOf([]));
+    expect(out.kind === 'refused' ? out.why : '').toContain('an environment fault');
+    expect(out.kind === 'refused' ? out.why : '').toContain(`prepare-failed: ${INSTALL}`);
+    expect(b.keys()).not.toContain(BUILD);
+  });
+
+  it('[ADPS-07] a stop during the install ends as stopped and builds nothing (exceptional)', async () => {
+    const b = bed({}, INSTALL);
+    expect(await b.build(treeOf([]))).toStrictEqual({ kind: 'stopped' });
+    expect(b.keys()).toStrictEqual([INSTALL]);
+  });
+});

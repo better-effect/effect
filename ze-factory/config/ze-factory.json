@@ -151,7 +151,10 @@
   "healMainClone": false,
   "sandboxWorkOrders": false,
   "permissionPrompts": { "graceSeconds": 0 },
-  "orderSpeed": { "lazyRoomHarnesses": ["claude", "grok"] },
+  "orderSpeed": {
+    "lazyRoomHarnesses": ["claude", "grok"],
+    "prepareSteps": { "code-review": [], "red-review": ["install", "build-lint"] }
+  },
   "warmStart": { "enabled": true, "harnesses": ["claude", "grok"] },
   "profiles": { "harnesses": [] },
   "decide": { "excludedModels": ["haiku"], "questionsToQuorum": true },

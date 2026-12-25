@@ -1,3 +1,4 @@
+import { preparedText } from './prepare-steps.ts';
 import { CHANGE_HANDOFF_LINE, CODE_CHANGE_TEXT } from './change-handoff-text.ts';
 import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder } from '@better-effect/zf-model';
@@ -115,7 +116,7 @@ function whereLines(order: WorkOrder): readonly string[] {
       : 'detached; nothing in it is pushed';
     const where = worktree.branch === null ? detached : `on the branch \`${worktree.branch}\``;
     lines.push(
-      `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. It is installed and built, and its hooks are installed.`,
+      `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. ${preparedText(worktree.steps)}`,
       ...behindLines(order),
       ...mergedMainLines(order),
       ...resumedLines(order),

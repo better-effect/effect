@@ -8,6 +8,7 @@ import type { Claimed } from '@better-effect/zf-claims';
 import type { InputFile } from './inputs.ts';
 import type { PrepareContext } from './order-build.ts';
 import { branchChangesOf } from './prepare-fault.ts';
+import { orderStepsOf } from './prepare-steps.ts';
 import { failed } from './prepared.ts';
 import type { Prepared } from './prepared.ts';
 import { factsOf, madeTreeOf } from './tree-facts.ts';
@@ -44,6 +45,7 @@ function preparedTree(
       return { kind: 'end', end: { kind: 'stopped', worktree: worktree?.record } };
     }
     if (worktree === undefined || input.skip) return { kind: 'ready', worktree, note, resumed };
+    const steps = orderStepsOf(context.orderSpeed, claimed.state);
     const changed = await ctx.use(branchChangesOf(context.git, worktree.record.path));
     const prepared = await ctx.use(
       prepareWorktree(context.exec, context.files, {
@@ -57,6 +59,7 @@ function preparedTree(
         signal: context.signal,
         times: context.prepare,
         changed,
+        steps,
       }),
     );
     if (prepared.kind === 'stopped') {
@@ -65,7 +68,8 @@ function preparedTree(
     if (prepared.kind === 'failed') {
       return { kind: 'end', end: failed(prepared.cause, prepared.log, worktree.record) };
     }
-    return { kind: 'ready', worktree, note, resumed, fault: prepared.branchFault };
+    const tree = steps === undefined ? worktree : { ...worktree, steps };
+    return { kind: 'ready', worktree: tree, note, resumed, fault: prepared.branchFault };
   });
 }
 

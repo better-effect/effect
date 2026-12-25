@@ -18,6 +18,7 @@ import type { Gathered, InputRequest, RequestContext, Scratched } from './reques
 import type { Log } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { RUNNER_FILE_MAX } from './result-files.ts';
+import { scratchStepsOf } from './prepare-steps.ts';
 import type { ScratchBase } from '@better-effect/zf-worktrees';
 
 export type ScratchRequest = Extract<InputRequest, { kind: 'scratch-worktree' }>;
@@ -276,6 +277,7 @@ function preparedScratch(
               runDir: target.runDir,
               signal: context.signal,
               times: context.prepare,
+              steps: scratchStepsOf(context.orderSpeed, target.state),
             }),
           );
     if (prepared?.kind === 'stopped') return { info: undefined, failed: [], stopped: true };

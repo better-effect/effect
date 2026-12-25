@@ -190,6 +190,7 @@ export interface OrderWorktree {
   readonly behindMain?: number;
   readonly mergedMain?: string;
   readonly mainConflicts?: readonly string[];
+  readonly steps?: readonly string[];
 }
 export interface OrderEntry {
   readonly kind: EntryKind;

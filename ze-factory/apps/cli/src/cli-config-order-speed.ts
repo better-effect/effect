@@ -1,6 +1,7 @@
 import { isBoolean, propertyOf } from '@better-effect/kernel/guards';
 import { DEFAULT_ORDER_SPEED } from '@better-effect/zf-model';
 import type { OrderSpeedConfig } from '@better-effect/zf-model';
+import { prepareStepsOf } from './cli-config-prepare-steps.ts';
 import { sectionRecordIn } from './cli-config-section.ts';
 import { wholeIn } from './cli-config-tuning.ts';
 import { harnessListOf } from './cli-config-warm.ts';
@@ -37,6 +38,18 @@ function lazyRoomIn(
   return {};
 }
 
+function prepareStepsIn(
+  source: Record<string, unknown>,
+  problems: string[],
+): Pick<OrderSpeedConfig, 'prepareSteps'> {
+  const key = 'prepareSteps';
+  if (!Object.hasOwn(source, key)) return {};
+  const prepareSteps = prepareStepsOf(source[key]);
+  if (prepareSteps !== undefined) return { prepareSteps };
+  problems.push(`${KEY}.${key}`);
+  return {};
+}
+
 export function orderSpeedIn(
   root: unknown,
   problems: string[],
@@ -48,6 +61,7 @@ export function orderSpeedIn(
       nextQuestionCacheMs: millisecondsIn(section, problems),
       upfrontScratch: flagIn(section, 'upfrontScratch', problems),
       ...lazyRoomIn(section, problems),
+      ...prepareStepsIn(section, problems),
     },
   };
 }

@@ -1378,6 +1378,43 @@ describe('work-order inputs beside the prepare: unit tests generated from this B
     expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(2);
   });
 
+  it('[ADWO-119] with orderSpeed.prepareSteps a code review runs no prepare step, and the order and its text say that the worktree is not built (valid)', async () => {
+    const b = bed({
+      state: 'code-review',
+      remote: true,
+      pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
+    });
+    const speed = { nextQuestionCacheMs: 0, upfrontScratch: true };
+    const orderSpeed = { ...speed, prepareSteps: { 'code-review': [] } };
+    const out = valueOf(await run(prepareOrder({ ...b.context, orderSpeed }, b.claimed)));
+    expect(b.exec.calls).toHaveLength(0);
+    expect(out.kind === 'ordered' ? out.order.worktree?.steps : undefined).toStrictEqual([]);
+    expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`)).toContain(
+      'It is not installed and not built.',
+    );
+  });
+
+  it('[ADWO-120] with orderSpeed.prepareSteps a red review installs and builds its two worktrees and skips the website files and the hooks (valid)', async () => {
+    const b = bed({ state: 'red-review', remote: true });
+    const speed = { nextQuestionCacheMs: 0, upfrontScratch: true };
+    const orderSpeed = { ...speed, prepareSteps: { 'red-review': ['install', 'build-lint'] } };
+    const out = valueOf(await run(prepareOrder({ ...b.context, orderSpeed }, b.claimed)));
+    expect(out.kind).toBe('ordered');
+    const ran = b.exec.calls.map((call) => call.args.join(' '));
+    expect(ran.filter((args) => args.startsWith('install'))).toHaveLength(2);
+    expect(ran).not.toContain('nx run website:sync');
+    expect(ran).not.toContain('run prepare');
+  });
+
+  it('[ADWO-121] a state that orderSpeed.prepareSteps does not name runs all four steps (invalid)', async () => {
+    const b = bed({ state: 'red' });
+    const speed = { nextQuestionCacheMs: 0, upfrontScratch: true };
+    const orderSpeed = { ...speed, prepareSteps: { 'code-review': [] } };
+    const out = valueOf(await run(prepareOrder({ ...b.context, orderSpeed }, b.claimed)));
+    expect(b.exec.calls).toHaveLength(4);
+    expect(out.kind === 'ordered' ? out.order.worktree : null).not.toHaveProperty('steps');
+  });
+
   it('[ADWO-115] with orderSpeed.nextQuestionCacheMs the second order of the same tracker reads no question number and gets the next free one (valid)', async () => {
     const first = bed({ state: 'plan' });
     const second = bed({ state: 'plan' });
