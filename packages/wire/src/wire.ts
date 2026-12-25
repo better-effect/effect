@@ -69,19 +69,23 @@ export type WireErrors<F> = F extends unknown
   ? { [K in keyof F]-?: FactoryError<F[K]> }[keyof F]
   : never;
 
+type LiteralKey<K> = string extends K ? never : number extends K ? never : K;
+
 type LiteralKeyMembers<F> = {
-  [K in keyof F as string extends K ? never : number extends K ? never : K]: F[K];
+  [K in keyof F as LiteralKey<K>]: F[K];
 };
 
-type UnsatisfiedKeys<M, D> = { [K in keyof M]: D extends InputOf<M[K]> ? never : K }[keyof M];
+type UnsatisfiedLiteralKeys<F> = {
+  [K in keyof F as LiteralKey<K>]: WiredDeps<F> extends InputOf<F[K]> ? never : K;
+};
 
 /**
  * The keys of the factories whose input the built dependencies do not match.
  * @see https://better-effect.dev/api/wire/BadInputs
  */
 export type BadInputs<F> =
-  | UnsatisfiedKeys<F, WiredDeps<F>>
-  | UnsatisfiedKeys<LiteralKeyMembers<F>, WiredDeps<F>>;
+  | { [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K }[keyof F]
+  | UnsatisfiedLiteralKeys<F>[keyof UnsatisfiedLiteralKeys<F>];
 
 type RejectsInput<D, Fn> = Fn extends (...args: never[]) => unknown
   ? [D] extends [InputOf<Fn>]
