@@ -27,7 +27,9 @@ export interface PassKey {
   readonly runner: string;
 }
 export interface PassConfigInput {
-  readonly cleanRoom?: { readonly clone: string; readonly runID: string } | undefined;
+  readonly cleanRoom?:
+    | { readonly clone: string; readonly upstream: string; readonly runID: string }
+    | undefined;
   readonly state: 'red' | 'green';
   readonly expectedRedFailures: boolean;
   readonly commands: { readonly preflight: Command; readonly cleanRoom?: Command };

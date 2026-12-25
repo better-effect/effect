@@ -76,7 +76,7 @@ function failed(target: string) {
   return { code: 1, stdout: `NX   Running target failed\nFailed tasks:\n\n- ${target}` };
 }
 
-describe('gate passes by content: unit tests generated from this BDD description: Given a runner that keys a pass with the files that the gate reads, When a later round holds another commit, Then the round of the same commit reuses every pass (GIN-01), a change reruns only the gates that read it (GIN-02), a generated report keeps the clean room of an ignored file, the vocabulary and the affected lint (GIN-03), a new commit with the same files runs only the gates that read the commits (GIN-04), another runner, base, install or clean room run misses (GIN-05), a forged file is never read (GIN-06), a failed gate is no pass and does not run again while its files are the same (GIN-07, GIN-08), a hidden edit, an unread index, an unmerged file or an empty list of files turns the reuse by content off (GIN-09, GIN-10), files that move while a gate runs keep no pass (GIN-11), the keys head and off give the old behaviour and no reuse (GIN-12), an affected lint over the limit keeps no pass (GIN-13), the digest follows the kept files only (GIN-14), and a rename changes the key whatever a diff says (GIN-15)', () => {
+describe('gate passes by content: unit tests generated from this BDD description: Given a runner that keys a pass with the files that the gate reads, When a later round holds another commit, Then the round of the same commit reuses every pass (GIN-01), a change reruns only the gates that read it (GIN-02), a generated report keeps the clean room of an ignored file, the vocabulary and the affected lint (GIN-03), a new commit with the same files runs only the gates that read the commits (GIN-04), another runner, base, install or clean room run misses (GIN-05), a forged file is never read (GIN-06), a failed gate is no pass and runs once more, and not again after that, while its files are the same (GIN-07, GIN-08, GIN-16), a hidden edit, an unread index, an unmerged file or an empty list of files turns the reuse by content off (GIN-09, GIN-10), files that move while a gate runs keep no pass (GIN-11), the keys head and off give the old behaviour and no reuse (GIN-12), an affected lint over the limit keeps no pass (GIN-13), the digest follows the kept files only (GIN-14), and a rename changes the key whatever a diff says (GIN-15)', () => {
   it('[GIN-01] the hand-off round of a green run, with the same commit, reuses every pass and starts no command (valid)', async () => {
     const passes = memoryPassStore();
     expect(gateNamesOf((await round(passes)).s)).toStrictEqual(ALL);
@@ -140,18 +140,33 @@ describe('gate passes by content: unit tests generated from this BDD description
     expect(gateNamesOf(s)).toStrictEqual(ALL);
   });
 
-  it('[GIN-07] a failed gate stores no pass, and a commit that changes no file of that gate gets the same failure with no run of it (invalid)', async () => {
+  it('[GIN-07] a failed gate stores no pass; the first commit that changes no file of that gate runs it once more, and each later one gets the same failure with no run (invalid)', async () => {
     const passes = memoryPassStore();
     const rules = [
       { match: ['pnpm', 'nx', 'run-many', '-t', 'vocabulary'], output: failed('tools:vocabulary') },
     ];
     expect((await round(passes, { rules })).result).toMatchObject({ gate: 'vocabulary' });
-    for (const at of [1, 2]) {
+    const second = await round(passes, { rules, at: 1, tree: { ...TREE, [FACTORY]: '1' } });
+    expect(second.result).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
+    expect(whyOf(second.result)).not.toContain('The same result after a failed gate');
+    expect(gateNamesOf(second.s)).toStrictEqual(['clean-room', 'vocabulary']);
+    for (const at of [2, 3]) {
       const again = await round(passes, { at, tree: { ...TREE, [FACTORY]: String(at) } });
       expect(again.result).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
       expect(whyOf(again.result).match(/The same result after a failed gate/gu)).toHaveLength(1);
       expect(gateNamesOf(again.s)).toStrictEqual(['clean-room']);
     }
+  });
+
+  it('[GIN-16] a gate that failed by chance passes in its one more run on a commit that changes no file of it (valid)', async () => {
+    const passes = memoryPassStore();
+    const rules = [
+      { match: ['pnpm', 'nx', 'run-many', '-t', 'vocabulary'], output: failed('tools:vocabulary') },
+    ];
+    await round(passes, { rules });
+    const again = await round(passes, { at: 1, tree: { ...TREE, [FACTORY]: 'b' } });
+    expect(again.result.kind).toBe('pass');
+    expect(gateNamesOf(again.s)).toContain('vocabulary');
   });
 
   it('[GIN-08] a commit that changes a file of the failed gate runs it again (valid)', async () => {

@@ -236,14 +236,17 @@ describe('the CI executor of a gate: unit tests generated from this BDD descript
     }
   });
 
-  it('[CIX-16] the end of the round deletes the gate branch once, and never for a run of PR CI (valid, invalid)', async () => {
+  it('[CIX-16] the end of the round always tries to delete the gate branch, also when this process started no run, a failed delete ends the round all the same, and a config with no CI gate deletes nothing (valid, exceptional)', async () => {
     const own = await answered({ runs: [[], [runRow()]], jobs: [[jobRow([stepRow(STEP)])]] });
     await run(own.bench.executor.close({ stage: 'green', issue: ISSUE }));
-    await run(own.bench.executor.close({ stage: 'green', issue: ISSUE }));
     expect(own.bench.deleted).toStrictEqual([BRANCH]);
-    const reused = await answered({ runs: [[PR_RUN]], jobs: [[jobRow([stepRow(PR_STEP)])]] });
-    await run(reused.bench.executor.close({ stage: 'green', issue: ISSUE }));
-    expect(reused.bench.deleted).toStrictEqual([]);
+    const restarted = ciBench();
+    const closed = await run(restarted.executor.close({ stage: 'green', issue: ISSUE }));
+    expect(closed.kind).toBe('ok');
+    expect(restarted.deleted).toStrictEqual([BRANCH]);
+    const off = ciBench({ config: { ciGates: [] } });
+    await run(off.executor.close({ stage: 'green', issue: ISSUE }));
+    expect(off.deleted).toStrictEqual([]);
   });
 
   it('[CIX-17] an older gate branch that refuses the push is deleted and the head is pushed once more, and a second refusal falls back (valid, exceptional)', async () => {

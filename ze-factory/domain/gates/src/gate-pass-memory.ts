@@ -15,6 +15,7 @@ export interface GateFailure {
   readonly findings: readonly GateFinding[];
   readonly at: string;
   readonly key?: PassKey;
+  readonly confirmed?: true;
   readonly tasks?: readonly string[];
 }
 

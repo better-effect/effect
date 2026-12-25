@@ -16,6 +16,7 @@ export interface MergedAsk {
   readonly path: string;
   readonly head: string;
   readonly branch: string;
+  readonly attached: boolean;
 }
 
 type ContentProof = 'in-main' | 'no-change' | 'none';
@@ -62,7 +63,7 @@ export function mergedProof(
 ): Op<string | undefined> {
   return op('merged-proof')(async (ctx) => {
     const content = await ctx.use(contentProof(git, ask));
-    if (content === 'none') return undefined;
+    if (content === 'none' || (content === 'no-change' && !ask.attached)) return undefined;
     const pull = await ctx.use(rule.pullOf(ask.branch));
     if (pull.kind === 'merged') {
       if (!(await ctx.use(nothingAfter(git, ask, pull.mergedAt)))) return undefined;

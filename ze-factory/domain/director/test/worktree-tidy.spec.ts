@@ -53,7 +53,11 @@ const MARKS: Readonly<Record<string, string>> = {
 type Git = ReturnType<typeof fakeGit>;
 
 function entriesOf(paths: readonly string[]): readonly WorktreeEntry[] {
-  return paths.map((path) => ({ path, head: HEAD, branch: undefined }));
+  return paths.map((path) => ({
+    path,
+    head: HEAD,
+    branch: path === UNPUSHED ? 'issue-7' : undefined,
+  }));
 }
 
 function gitOf(paths: readonly string[], patch: Parameters<typeof fakeGit>[0] = {}): Git {

@@ -90,7 +90,12 @@ function ownOf(
     if (input.merged === undefined) return { own };
     const branch = input.pullBranch ?? input.branch;
     const merged = await ctx.use(
-      mergedProof(git, input.merged, { path: input.path, head, branch }),
+      mergedProof(git, input.merged, {
+        path: input.path,
+        head,
+        branch,
+        attached: input.pullBranch !== undefined,
+      }),
     );
     return merged === undefined ? { own } : { own: 0, merged };
   });

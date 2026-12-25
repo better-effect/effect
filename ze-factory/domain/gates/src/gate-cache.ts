@@ -20,6 +20,21 @@ import type { Gate } from './gate-run.ts';
 import type { GateName } from './gate-parse.ts';
 import type { Step } from './gate-types.ts';
 
+const REFERENCE_FLAG = '--upstream';
+const NO_REFERENCE = '';
+
+function referenceHeadOf(g: Gate): Op<string | undefined> {
+  return op('gate-cache-reference')(async (ctx) => {
+    const { mainClone, commands } = g.i;
+    const at = commands.cleanRoom.indexOf(REFERENCE_FLAG);
+    const named = at < 0 ? undefined : commands.cleanRoom[at + 1];
+    if (named === undefined) return NO_REFERENCE;
+    const folder = path.resolve(g.i.worktree, named.replaceAll('{mainClone}', mainClone));
+    const head = await ctx.use(attempt(g.d.git.head(folder)));
+    return head.kind === 'ok' ? head.value : undefined;
+  });
+}
+
 export interface Cached {
   readonly step: Step;
   readonly note: string | undefined;
@@ -63,10 +78,15 @@ function configOf(g: Gate, unit: Unit): Op<string | undefined> {
     const { mainClone, runID } = g.i;
     const clone = await ctx.use(attempt(g.d.git.head(mainClone)));
     const status = await ctx.use(attempt(g.d.git.status(mainClone)));
+    const upstream = await ctx.use(referenceHeadOf(g));
+    if (upstream === undefined) return undefined;
     if (clone.kind === 'failed' || status.kind === 'failed' || status.value.length > 0) {
       return undefined;
     }
-    return passConfigOf(gate, { ...g.i, cleanRoom: { clone: clone.value, runID } });
+    return passConfigOf(gate, {
+      ...g.i,
+      cleanRoom: { clone: clone.value, upstream, runID },
+    });
   });
 }
 
@@ -160,12 +180,13 @@ function sameFailure(g: Gate, key: PassKey): Op<Step | undefined> {
     if (key.content === undefined) return undefined;
     const stored = await ctx.use(g.d.passes.lastFailure(g.i.runID));
     if (stored?.key === undefined || !sameKey(stored.key, key)) return undefined;
+    if (stored.confirmed !== true) return undefined;
     g.d.log.event({
       slot: g.i.slot,
       event: 'gate-failure-repeated',
       detail: { issue: g.i.issue, gate: key.gate, head: key.head },
     });
-    const what = `The same result after a failed gate: change a file that this gate reads, or end blocked. No file that the gate ${key.gate} reads changed since it failed at ${stored.at}, so it did not run again.`;
+    const what = `The same result after a failed gate: change a file that this gate reads, or end blocked. No file that the gate ${key.gate} reads changed since it failed again at ${stored.at}, so it did not run again.`;
     return {
       kind: 'follow-up',
       gate: key.gate,

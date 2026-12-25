@@ -232,12 +232,9 @@ export function ciExecutor(input: CiExecutorInput): GateExecutor {
       }),
     close: (item) =>
       op('ci-gate-close')(async (ctx) => {
-        const known = stands.get(keyOf(item));
         stands.delete(keyOf(item));
-        const started = [...(known?.values() ?? [])].some(
-          (found) => found.kind === 'stand' && found.stand.source === 'started',
-        );
-        if (started) await ctx.use(attempt(input.deleteRef(gateBranchOf(item))));
+        if (input.config.ciGates.length > 0)
+          await ctx.use(attempt(input.deleteRef(gateBranchOf(item))));
       }),
   };
 }
