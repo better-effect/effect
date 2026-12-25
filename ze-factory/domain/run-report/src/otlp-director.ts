@@ -4,7 +4,7 @@ import type { ReportEvent } from './events.ts';
 import type { HeavyJobFacts } from './heavy-jobs.ts';
 import type { RawAttributes } from '@better-effect/zf-model';
 import { addHeavyParts, heavyKeyOf, heavySpanOf } from './otlp-heavy.ts';
-import { otherTraceOf } from '@better-effect/zf-model';
+import { otherTraceOf } from '@better-effect/zf-model/trace-ids';
 import { addPlaced, addSteps } from './otlp-steps.ts';
 import { traceDraft } from './otlp-trace.ts';
 import type { SpanRecord, TraceDraft } from './otlp-trace.ts';

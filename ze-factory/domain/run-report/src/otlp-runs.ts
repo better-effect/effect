@@ -3,7 +3,7 @@ import { detailNumber, detailText } from './events.ts';
 import type { ReportEvent } from './events.ts';
 import { wordOr } from '@better-effect/zf-model';
 import { addHeavyParts, heavyKeyOf, heavySpanOf } from './otlp-heavy.ts';
-import { runTraceOf } from '@better-effect/zf-model';
+import { runTraceOf } from '@better-effect/zf-model/trace-ids';
 import { addPlaced, addSteps, BEFORE } from './otlp-steps.ts';
 import type { Holder } from './otlp-steps.ts';
 import { traceDraft } from './otlp-trace.ts';

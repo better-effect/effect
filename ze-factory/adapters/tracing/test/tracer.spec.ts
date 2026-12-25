@@ -1,5 +1,6 @@
 import { op, panic, run } from '@better-effect/kernel';
-import { runTraceOf, StateError } from '@better-effect/zf-model';
+import { StateError } from '@better-effect/zf-model';
+import { runTraceOf } from '@better-effect/zf-model/trace-ids';
 import { describe, expect, it } from '@rstest/core';
 import { hooked } from '../src/hooked.ts';
 import { RUN, rig, SEED } from './support/tracer-rig.ts';

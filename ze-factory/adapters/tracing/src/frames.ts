@@ -1,4 +1,5 @@
-import type { RawAttributes, TraceIDs } from '@better-effect/zf-model';
+import type { RawAttributes } from '@better-effect/zf-model';
+import type { TraceIDs } from '@better-effect/zf-model/trace-ids';
 import type { SpanRef } from './span-sink.ts';
 
 export interface Frame {

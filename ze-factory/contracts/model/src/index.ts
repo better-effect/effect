@@ -143,8 +143,6 @@ export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
 export { DEFAULT_GAUGES, DEFAULT_OTEL, tracesURLOf } from './otel-config.ts';
 export type { GaugesConfig, OtelConfig } from './otel-config.ts';
-export { childIDOf, otherTraceOf, runTraceOf } from './trace-ids.ts';
-export type { TraceIDs } from './trace-ids.ts';
 export {
   attributesOfSpan,
   gateOfLabel,

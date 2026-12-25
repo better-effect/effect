@@ -1,4 +1,4 @@
-import { runTraceOf } from '@better-effect/zf-model';
+import { runTraceOf } from '@better-effect/zf-model/trace-ids';
 import { describe, expect, it } from '@rstest/core';
 import { frameStore } from '../src/frame-store.ts';
 import { childFrame, idOf, refOf, rootFrame, sampledTrace, spanIDs } from '../src/frames.ts';

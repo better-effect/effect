@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { runTraceOf } from '@better-effect/zf-model';
+import { runTraceOf } from '@better-effect/zf-model/trace-ids';
 import { addPlaced, addSteps } from '../src/otlp-steps.ts';
 import { traceDraft } from '../src/otlp-trace.ts';
 import type { SpanRecord } from '../src/otlp-trace.ts';

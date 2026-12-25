@@ -1,7 +1,7 @@
 import { attributesOfSpan } from '@better-effect/zf-model';
 import type { RawAttributes, SpanAttributes } from '@better-effect/zf-model';
-import { childIDOf } from '@better-effect/zf-model';
-import type { TraceIDs } from '@better-effect/zf-model';
+import { childIDOf } from '@better-effect/zf-model/trace-ids';
+import type { TraceIDs } from '@better-effect/zf-model/trace-ids';
 import type { Span } from './spans.ts';
 
 export interface SpanRecord extends Span {

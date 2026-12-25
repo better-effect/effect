@@ -1,7 +1,8 @@
 import { settleSync } from '@better-effect/kernel';
 import type { Op, RunHook } from '@better-effect/kernel';
-import { attributesOfSpan, otherTraceOf, runTraceOf } from '@better-effect/zf-model';
+import { attributesOfSpan } from '@better-effect/zf-model';
 import type { RawAttributes } from '@better-effect/zf-model';
+import { otherTraceOf, runTraceOf } from '@better-effect/zf-model/trace-ids';
 import type { Tracing } from '@better-effect/zf-ports';
 import { childFrame, idOf, refOf, rootFrame, spanIDs } from './frames.ts';
 import type { Frame, FrameStore, Placed } from './frames.ts';
