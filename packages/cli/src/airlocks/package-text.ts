@@ -8,7 +8,7 @@ export class PackageTextMissing extends NamedError('PackageTextMissing')<{
   readonly cause: unknown;
 }> {}
 
-/* eslint-disable @typescript-eslint/no-unused-vars */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- these parameters belong to the public RED stub signature
 export function readPackageText(
   _packageName: string,
   _path: string,
@@ -16,4 +16,3 @@ export function readPackageText(
 ): SyncResult<string, PackageTextMissing> {
   return notImplemented();
 }
-/* eslint-enable @typescript-eslint/no-unused-vars */
