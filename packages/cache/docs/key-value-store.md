@@ -12,4 +12,15 @@ export interface KeyValueStore<V = unknown> {
 
 ## Examples
 
-No examples yet.
+A `Map` fits the port as it is:
+
+```ts
+import { strict as assert } from 'node:assert';
+import type { KeyValueStore } from '@better-effect/cache';
+
+const store: KeyValueStore<string> = new Map<string, string>();
+
+await store.set('greeting', 'hello');
+
+assert.equal(await store.get('greeting'), 'hello');
+```

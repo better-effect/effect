@@ -28,4 +28,20 @@ export interface StandardSchemaLike<Out> {
 
 ## Examples
 
-No examples yet.
+A validator written by hand returns the value or a list of issues:
+
+```ts
+import { strict as assert } from 'node:assert';
+import type { StandardSchemaLike } from '@better-effect/cache';
+
+const text: StandardSchemaLike<string> = {
+  '~standard': {
+    version: 1,
+    vendor: 'example',
+    validate: (value) => (typeof value === 'string' ? { value } : { issues: ['not text'] }),
+  },
+};
+
+assert.deepEqual(await text['~standard'].validate('hello'), { value: 'hello' });
+assert.deepEqual(await text['~standard'].validate(1), { issues: ['not text'] });
+```

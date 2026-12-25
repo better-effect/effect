@@ -16,4 +16,14 @@ export type StoredEntry = {
 
 ## Examples
 
-No examples yet.
+An entry that never expires has `null` as its `expiresAt`:
+
+```ts
+import { strict as assert } from 'node:assert';
+import type { StoredEntry } from '@better-effect/cache';
+
+const entry: StoredEntry = { kind: 'ok', value: 'hello', expiresAt: null };
+
+assert.equal(entry.kind, 'ok');
+assert.equal(entry.expiresAt, null);
+```
