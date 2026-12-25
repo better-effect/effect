@@ -72,7 +72,7 @@ describe('[no-conflicting-dep-names][DL-426] the rule is an L3 catalogue row', (
     expect(row).toStrictEqual(
       expect.objectContaining({
         id: RULE_ID,
-        engine: 'L3',
+        engine: 'l3',
         status: 'built',
         severity: 'error',
         needs: 'types',

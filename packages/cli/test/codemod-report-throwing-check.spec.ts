@@ -141,8 +141,8 @@ describe('the upgrade report of a schema check that can throw', () => {
       ]);
       expect(
         sitesAt(report, 2, 'Checks.canThrow').map((site) => [site.fallback?.kind, site.semantics]),
-      ).toStrictEqual([['F3', ['SP-35']]]);
-      expect(sectionOf(report.markdown, 'Fallbacks')).toMatch(/^- src\/validation\.ts:2:\d+ F3 /mu);
+      ).toStrictEqual([['f3', ['SP-35']]]);
+      expect(sectionOf(report.markdown, 'Fallbacks')).toMatch(/^- src\/validation\.ts:2:\d+ f3 /mu);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

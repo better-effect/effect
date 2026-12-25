@@ -21,7 +21,7 @@ function catalogueRow(
     severity: 'error',
     needs,
     fix: 'none',
-    engine: needs === 'types' ? 'L2' : 'L1',
+    engine: needs === 'types' ? 'l2' : 'l1',
     letter: 'STC',
     kind: 'borrowed',
     status: 'built',

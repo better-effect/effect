@@ -252,7 +252,7 @@ describe('DL-166 borrowed list and catalogue', () => {
       severity: 'error',
       needs: 'syntax',
       fix: 'fix',
-      engine: 'L1',
+      engine: 'l1',
       docRow: 'lint-and-tooling-plan §4.1',
     });
     expect(row?.presets).toStrictEqual(USER_PRESETS);

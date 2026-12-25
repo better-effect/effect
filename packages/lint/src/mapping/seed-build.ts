@@ -251,7 +251,7 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
 const KEY_META: Readonly<Record<string, Partial<Meta>>> = Object.freeze(deepFreeze(keyMetaTable()));
 
 function metaOf(key: string, rule: Spec['rule']): Meta {
-  const base: Meta = RULE_META[rule] ?? { group: 'IL', outcome: 'fallback', confidence: 'low' };
+  const base: Meta = RULE_META[rule] ?? { group: 'il', outcome: 'fallback', confidence: 'low' };
   return { ...base, ...KEY_META[key] };
 }
 

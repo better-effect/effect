@@ -37,7 +37,7 @@ const fixtureRow = (id: string): CatalogueRow => ({
   severity: 'error',
   needs: 'syntax',
   fix: 'none',
-  engine: 'L1',
+  engine: 'l1',
   presets: ['strict'],
   host: ['eslint', 'oxlint'],
   messages: { bad: { what: 'a fixture finding', fix: 'change the fixture' } },
@@ -74,25 +74,25 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
     expect(defineRow(input)).toBe(input);
   });
 
-  it('[CDR-02] defineRow keeps the literal types of the fields it receives', () => {
+  it('[CDR-02][regression] defineRow keeps the literal types of the fields it receives', () => {
     const defined = defineRow({
       ...fixtureRow('alpha-rule'),
       id: 'alpha-rule',
       kind: 'enforce',
       severity: 'error',
-      engine: 'L1+L3',
+      engine: 'l1+l3',
       presets: ['strict', 'strict-type-checked'],
     });
     const id: 'alpha-rule' = defined.id;
     const kind: 'enforce' = defined.kind;
     const severity: 'error' = defined.severity;
-    const engine: 'L1+L3' = defined.engine;
+    const engine: 'l1+l3' = defined.engine;
     const presets: readonly ['strict', 'strict-type-checked'] = defined.presets;
     expect([id, kind, severity, engine, presets]).toStrictEqual([
       'alpha-rule',
       'enforce',
       'error',
-      'L1+L3',
+      'l1+l3',
       ['strict', 'strict-type-checked'],
     ]);
   });

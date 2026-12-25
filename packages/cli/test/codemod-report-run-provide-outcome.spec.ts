@@ -210,7 +210,7 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
     expect(result.residual).toStrictEqual([]);
   }, 90_000);
 
-  it('[T-1415] the report rows carry the migrate-run outcome, no IL group and no low confidence', async () => {
+  it('[T-1415][regression] the report rows carry the migrate-run outcome, no il group and no low confidence', async () => {
     const { json } = await reportOf(BASE);
     const rows = ['src/command.ts', 'src/secrets.test.ts'].flatMap((file) =>
       rowsOf(json, file).filter((row) => row.from.module === FACTORY_DEPS_KEY),
@@ -221,7 +221,7 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
     }
     expect(json.summary.byOutcome['fallback']).toBe(0);
     expect(json.summary.byConfidence['low']).toBe(0);
-    expect(json.summary.byGroup['IL']).toBeUndefined();
+    expect(json.summary.byGroup['il']).toBeUndefined();
   }, 120_000);
 
   it('[T-1415] report.md has no Fallbacks section while nothing is left over', async () => {
@@ -243,12 +243,14 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
 
   it('[T-1415] a provide that no rule rewrites keeps its own leftover fallback row (invalid)', async () => {
     const { json } = await reportOf({ ...BASE, 'src/service.ts': UNREWRITTEN });
+    expect(json.summary.byGroup['il']).toBe(2);
+    expect(json.summary.byGroup['IL']).toBeUndefined();
     const rows = rowsOf(json, 'src/service.ts');
     expect(
       rows.map((row) => [row.from.module, row.group, row.outcome, row.confidence]),
     ).toStrictEqual([
-      ['Effect.provide', 'IL', 'fallback', 'low'],
-      ['Effect.provide', 'IL', 'fallback', 'low'],
+      ['Effect.provide', 'il', 'fallback', 'low'],
+      ['Effect.provide', 'il', 'fallback', 'low'],
     ]);
     expect(json.summary.byOutcome['fallback']).toBe(2);
   }, 120_000);

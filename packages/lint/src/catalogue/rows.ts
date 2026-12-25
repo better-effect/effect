@@ -147,7 +147,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      engine: 'L1+L3',
+      engine: 'l1+l3',
       letter: 'R',
       messages: {
         duplicateTag: [
@@ -318,7 +318,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'S',
       messages: {
         tagOnData: [
@@ -546,7 +546,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'fix',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'R',
       messages: {
         retryIfTakesError: [
@@ -721,7 +721,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'R',
       messages: {
         widenedFailures: [
@@ -740,7 +740,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'S',
       messages: {
         untypedFailure: [
@@ -759,7 +759,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'R',
       messages: {
         undeclaredError: [
@@ -781,7 +781,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'S',
       messages: {
         leakyFailureBody: [
@@ -817,7 +817,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'R',
       messages: {
         orphanPromise: [
@@ -1155,7 +1155,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       needs: 'syntax-subset',
       fix: 'none',
-      engine: 'L1+L3',
+      engine: 'l1+l3',
       letter: 'S',
       messages: {
         repeatedPolicy: [
@@ -1690,7 +1690,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'T',
       kind: 'borrowed',
       status: 'built',
@@ -1706,7 +1706,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'T',
       kind: 'borrowed',
       status: 'built',
@@ -1722,7 +1722,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'T',
       kind: 'borrowed',
       status: 'built',
@@ -1738,7 +1738,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'T',
       kind: 'borrowed',
       status: 'built',
@@ -1754,7 +1754,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'T',
       kind: 'borrowed',
       status: 'built',
@@ -1770,7 +1770,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'T',
       kind: 'borrowed',
       status: 'built',
@@ -1786,7 +1786,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'T',
       kind: 'borrowed',
       status: 'built',
@@ -1802,7 +1802,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'T',
       kind: 'borrowed',
       status: 'built',
@@ -1818,7 +1818,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'T',
       kind: 'borrowed',
       status: 'built',
@@ -1834,7 +1834,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'TS',
       kind: 'borrowed',
       status: 'built',
@@ -1912,7 +1912,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'error',
       needs: 'types',
       fix: 'none',
-      engine: 'L2',
+      engine: 'l2',
       letter: 'TS',
       kind: 'borrowed',
       status: 'built',

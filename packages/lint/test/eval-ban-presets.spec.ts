@@ -27,7 +27,7 @@ const ROW_SHAPE = {
   severity: 'error',
   needs: 'syntax',
   fix: 'none',
-  engine: 'L1',
+  engine: 'l1',
   docRow: 'lint-and-tooling-plan §4.2',
 };
 

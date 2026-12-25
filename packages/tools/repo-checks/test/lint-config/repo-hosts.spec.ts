@@ -119,10 +119,10 @@ const rulesInBothTools = (eslint: ReadonlySet<string>, oxlint: ReadonlySet<strin
 };
 
 describe('repository lint rule hosts', () => {
-  it('[RH-01] [regression] each row of CATALOGUE and BORROWED_ROWS names one known tool; an L3 row names none', () => {
+  it('[RH-01] each row of CATALOGUE and BORROWED_ROWS names one known tool; an L3 row names none', () => {
     const invalid = entries.filter((row) => {
       const hosts = hostNames(row.host);
-      if ('engine' in row && row.engine === 'L3') return hosts.length !== 0;
+      if ('engine' in row && row.engine === 'l3') return hosts.length !== 0;
       return hosts.length !== 1 || !KNOWN_HOSTS.some((host) => host === hosts[0]);
     });
     expect(invalid.map((row) => row.id)).toEqual([]);
@@ -130,7 +130,7 @@ describe('repository lint rule hosts', () => {
 
   it('[RH-02] each repository rule goes to the tool named by its type needs', () => {
     const rows = CATALOGUE.filter(
-      (row) => row.kind !== 'borrowed' && row.status === 'built' && row.engine !== 'L3',
+      (row) => row.kind !== 'borrowed' && row.status === 'built' && row.engine !== 'l3',
     );
     const mismatches = rows.filter((row) => {
       const typed =

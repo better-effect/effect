@@ -41,7 +41,7 @@ export function resolveSite(
 
 function fallbackOf(draft: SiteDraft, fate: DraftFate): SiteInput['fallback'] {
   if (fate !== 'residual') return undefined;
-  return { kind: 'F3', reason: draft.message === '' ? NO_REASON : draft.message };
+  return { kind: 'f3', reason: draft.message === '' ? NO_REASON : draft.message };
 }
 
 function targetFor(known: MappingRow | undefined, fate: DraftFate): SiteInput['to'] | undefined {

@@ -178,7 +178,7 @@ describe('catalogue H7 texts', () => {
       severity: 'error',
       needs: 'syntax',
       fix: 'fix',
-      engine: 'L1',
+      engine: 'l1',
       presets: ['recommended', 'strict', 'migrate-from-effect'],
     });
     expect(Object.keys(row?.messages ?? {})).toStrictEqual(['renamedApi']);
@@ -197,7 +197,7 @@ describe('catalogue H7 texts', () => {
       severity: 'error',
       needs: 'types',
       fix: 'fix',
-      engine: 'L2',
+      engine: 'l2',
       presets: [
         'recommended',
         'strict',
@@ -221,16 +221,16 @@ describe('catalogue H7 texts', () => {
 
   it('[texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)', () => {
     const before: Readonly<Record<string, readonly [string, string, string, string]>> = {
-      'no-duplicate-error-name': ['error', 'syntax', 'none', 'L1+L3'],
-      'no-instanceof-failure': ['error', 'syntax-subset', 'fix', 'L1'],
-      'no-name-class-mismatch': ['error', 'syntax', 'suggestion', 'L1'],
-      'no-tag-on-data': ['warn', 'types', 'none', 'L2'],
-      'no-unfiltered-retry': ['warn', 'syntax', 'none', 'L1'],
-      'no-catch-all-in-op': ['error', 'syntax-subset', 'suggestion', 'L1'],
-      'name-your-ops': ['error', 'syntax', 'suggestion', 'L1'],
-      'no-unsafe-transient': ['error', 'syntax-subset', 'none', 'L1'],
-      'unwrap-at-edges': ['error', 'syntax-subset', 'suggestion', 'L1'],
-      'no-underscore-tag': ['error', 'syntax', 'fix', 'L1'],
+      'no-duplicate-error-name': ['error', 'syntax', 'none', 'l1+l3'],
+      'no-instanceof-failure': ['error', 'syntax-subset', 'fix', 'l1'],
+      'no-name-class-mismatch': ['error', 'syntax', 'suggestion', 'l1'],
+      'no-tag-on-data': ['warn', 'types', 'none', 'l2'],
+      'no-unfiltered-retry': ['warn', 'syntax', 'none', 'l1'],
+      'no-catch-all-in-op': ['error', 'syntax-subset', 'suggestion', 'l1'],
+      'name-your-ops': ['error', 'syntax', 'suggestion', 'l1'],
+      'no-unsafe-transient': ['error', 'syntax-subset', 'none', 'l1'],
+      'unwrap-at-edges': ['error', 'syntax-subset', 'suggestion', 'l1'],
+      'no-underscore-tag': ['error', 'syntax', 'fix', 'l1'],
     };
     for (const [id, [severity, needs, fix, engine]] of Object.entries(before)) {
       const row = rowOf(id);
@@ -243,13 +243,13 @@ describe('catalogue H7 texts', () => {
     }
   });
 
-  it('[NX-09] no-nonexhaustive-switch is an error row of needs syntax, fix fix, engine L1', () => {
+  it('[NX-09] no-nonexhaustive-switch is an error row of needs syntax, fix fix, engine l1', () => {
     const row = rowOf('no-nonexhaustive-switch');
     expect([row?.severity, row?.needs, row?.fix, row?.engine]).toStrictEqual([
       'error',
       'syntax',
       'fix',
-      'L1',
+      'l1',
     ]);
   });
 });

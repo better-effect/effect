@@ -48,7 +48,7 @@ describe('DL-85 catalogue', () => {
     expect(row?.severity).toBe('error');
     expect(row?.needs).toBe('syntax');
     expect(row?.fix).toBe('none');
-    expect(row?.engine).toBe('L1');
+    expect(row?.engine).toBe('l1');
     expect(row?.renamedFrom).toBe('no-empty-catch');
   });
 
