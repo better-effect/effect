@@ -76,6 +76,14 @@ export function ruleOf(plugin: unknown, name: string): Rule.RuleModule {
   return rule;
 }
 
+export function eslintRuleOf(name: string, rule: YagniRule): Rule.RuleModule {
+  const plugin = eslintCompatPlugin({
+    meta: { name: 'better-effect-lint-harness' },
+    rules: { [name]: rule },
+  });
+  return ruleOf(plugin, name);
+}
+
 export function eslintPluginOf(plugin: unknown): ESLint.Plugin {
   assert(isEslintPlugin(plugin), 'the plugin is not an object of rule objects');
   return plugin;
@@ -209,11 +217,7 @@ export function runRuleCases(
     EslintRuleTester.describe = describe;
     EslintRuleTester.it = it;
     EslintRuleTester.itOnly = it;
-    const plugin = eslintCompatPlugin({
-      meta: { name: 'better-effect-lint-harness' },
-      rules: { [name]: rule },
-    });
-    const eslintRule = ruleOf(plugin, name);
+    const eslintRule = eslintRuleOf(name, rule);
     const tester = new EslintRuleTester({
       languageOptions: {
         parser: tseslint.parser,
