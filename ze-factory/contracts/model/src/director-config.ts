@@ -36,6 +36,7 @@ import type { ReadyBufferConfig } from './ready-buffer-config.ts';
 export interface ShortByCoresConfig {
   readonly loadPerCore: number;
   readonly minFreeMemoryPercent: number;
+  readonly ownJobLanes?: number;
 }
 export interface HeavyQueueConfig {
   readonly width: number;
