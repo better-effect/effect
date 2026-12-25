@@ -1,0 +1,329 @@
+import { getEventListeners } from 'node:events';
+import { fakeClock } from '@better-effect/test';
+import { describe, expect, it } from '@rstest/core';
+import { memo } from '../src/index.ts';
+import type { MemoPersistOptions, StoredEntry } from '../src/index.ts';
+import { always, blow, call, deferred, flush, loader, succeed } from './support/ops.ts';
+import {
+  ADA,
+  GRACE,
+  USER_KEY as KEY,
+  asyncStore,
+  gatedStore,
+  mustNotLoad,
+  persistIn,
+  recordingStore,
+  schemaOf,
+  storeKey,
+  userSchema,
+  watchUnhandled,
+} from './support/stores.ts';
+import type { RecordingStore, User } from './support/stores.ts';
+
+const TTL_MS = 5000;
+const STORED_MS = 100;
+const LONG_TTL_MS = 60_000;
+const TEN_YEARS_MS = 10 * 365 * 24 * 60 * 60 * 1000;
+const LEFT = { kind: 'aborted', reason: 'left' };
+const textSchema = schemaOf((value) => (typeof value === 'string' ? value : undefined));
+
+function users(step = succeed(ADA)) {
+  return loader<string, User, never>(always(step));
+}
+
+function seeded(entry: StoredEntry): RecordingStore {
+  return recordingStore(new Map([[KEY, entry]]));
+}
+
+describe('cache/memo-persist', () => {
+  it('[B-PersistedCache-misc01-01] a load writes its value to the store with its expiry and ttl', async () => {
+    const clock = fakeClock();
+    const source = users();
+    const recorded = recordingStore();
+    const memoized = memo(source.factory, { ttl: TTL_MS, persist: persistIn(recorded) });
+    const entry = { kind: 'ok', value: ADA, expiresAt: clock.now() + TTL_MS };
+    expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
+    expect(source.loads).toEqual(['1']);
+    expect([...recorded.map]).toEqual([['["users","string","1"]', entry]]);
+    expect(recorded.sets).toHaveLength(1);
+    expect(recorded.sets[0]).toHaveLength(3);
+    expect(recorded.sets[0]).toEqual([KEY, entry, TTL_MS]);
+  });
+
+  it('[MPR-01] a load without a ttl writes an entry that never expires and passes no ttl', async () => {
+    const source = users();
+    const recorded = recordingStore();
+    const memoized = memo(source.factory, { persist: persistIn(recorded) });
+    expect(await call(memoized('1'), { clock: fakeClock() })).toEqual({ kind: 'ok', value: ADA });
+    const entry = { kind: 'ok', value: ADA, expiresAt: null };
+    expect([...recorded.map]).toEqual([[KEY, entry]]);
+    expect(recorded.sets).toHaveLength(1);
+    expect(recorded.sets[0]).toHaveLength(2);
+    expect(recorded.sets[0]).toEqual([KEY, entry]);
+  });
+
+  it('[MPR-02] a second memo serves the stored value without a load or a ttl call', async () => {
+    const clock = fakeClock();
+    const source = mustNotLoad();
+    const recorded = seeded({ kind: 'ok', value: ADA, expiresAt: clock.now() + TTL_MS });
+    let asked = 0;
+    const memoized = memo(source.factory, {
+      ttl: () => {
+        asked += 1;
+        return TTL_MS;
+      },
+      persist: persistIn(recorded),
+    });
+    expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
+    expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
+    expect(source.loads).toEqual([]);
+    expect(recorded.gets).toEqual([KEY]);
+    expect(asked).toBe(0);
+    expect(recorded.sets).toEqual([]);
+  });
+
+  it('[MPR-03] a store hit keeps the stored expiry, and the store is read again after it', async () => {
+    const clock = fakeClock();
+    const source = users(succeed(GRACE));
+    const recorded = seeded({ kind: 'ok', value: ADA, expiresAt: clock.now() + STORED_MS });
+    const memoized = memo(source.factory, { ttl: LONG_TTL_MS, persist: persistIn(recorded) });
+    expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
+    expect(source.loads).toEqual([]);
+    await clock.advance(STORED_MS + 1);
+    expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: GRACE });
+    expect(recorded.gets).toEqual([KEY, KEY]);
+    expect(source.loads).toEqual(['1']);
+    expect(recorded.map.get(KEY)).toEqual({
+      kind: 'ok',
+      value: GRACE,
+      expiresAt: clock.now() + LONG_TTL_MS,
+    });
+  });
+
+  it('[MPR-04] three runs that start together share one read, one load and one write', async () => {
+    const clock = fakeClock();
+    const source = users();
+    const recorded = asyncStore();
+    const memoized = memo(source.factory, { persist: persistIn(recorded) });
+    const runs = [1, 2, 3].map(async () => await call(memoized('1'), { clock }));
+    const ok = { kind: 'ok', value: ADA };
+    expect(await Promise.all(runs)).toEqual([ok, ok, ok]);
+    expect(recorded.gets).toEqual([KEY]);
+    expect(source.loads).toEqual(['1']);
+    expect(recorded.sets).toHaveLength(1);
+  });
+
+  it('[MPR-05] three separate runs that start together read the store three times', async () => {
+    const clock = fakeClock();
+    const source = users();
+    const recorded = asyncStore();
+    const memoized = memo(source.factory, { inFlight: 'separate', persist: persistIn(recorded) });
+    const runs = [1, 2, 3].map(async () => await call(memoized('1'), { clock }));
+    const ok = { kind: 'ok', value: ADA };
+    expect(await Promise.all(runs)).toEqual([ok, ok, ok]);
+    expect(recorded.gets).toEqual([KEY, KEY, KEY]);
+  });
+
+  it.each([
+    ['namespace a, key bc', 'a', 'bc', 'first'],
+    ['namespace ab, key c', 'ab', 'c', 'second'],
+    ['namespace a, key b:c', 'a', 'b:c', 'third'],
+    ['namespace a:b, key c', 'a:b', 'c', 'fourth'],
+    ['namespace n, the number 1', 'n', 1, 'number'],
+    ['namespace n, the string 1', 'n', '1', 'string'],
+  ] as const)(
+    '[B-Persistence-misc01-01] %s reads its own stored value',
+    async (_label, namespace, key, own) => {
+      const map = new Map<string, StoredEntry>(
+        (
+          [
+            ['a', 'bc', 'first'],
+            ['ab', 'c', 'second'],
+            ['a', 'b:c', 'third'],
+            ['a:b', 'c', 'fourth'],
+            ['n', 1, 'number'],
+            ['n', '1', 'string'],
+          ] as const
+        ).map(([space, at, value]) => [
+          storeKey(space, at),
+          { kind: 'ok', value, expiresAt: null },
+        ]),
+      );
+      const source = loader<string | number, string, never>(
+        always(blow(new Error('the loader ran'))),
+      );
+      const memoized = memo(source.factory, {
+        persist: { store: recordingStore(map).store, namespace, value: textSchema },
+      });
+      expect(await call(memoized(key), { clock: fakeClock() })).toEqual({ kind: 'ok', value: own });
+      expect(source.loads).toEqual([]);
+    },
+  );
+
+  it('[MPR-06] a stored entry that expires now is loaded again and replaced', async () => {
+    const clock = fakeClock();
+    const source = users(succeed(GRACE));
+    const recorded = seeded({ kind: 'ok', value: ADA, expiresAt: clock.now() });
+    const memoized = memo(source.factory, { ttl: TTL_MS, persist: persistIn(recorded) });
+    expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: GRACE });
+    expect(source.loads).toEqual(['1']);
+    expect([...recorded.map]).toEqual([
+      [KEY, { kind: 'ok', value: GRACE, expiresAt: clock.now() + TTL_MS }],
+    ]);
+  });
+
+  it('[MPR-07] a stored entry with no expiry is served ten years later', async () => {
+    const clock = fakeClock();
+    const source = mustNotLoad();
+    const recorded = seeded({ kind: 'ok', value: ADA, expiresAt: null });
+    const memoized = memo(source.factory, { persist: persistIn(recorded) });
+    await clock.advance(TEN_YEARS_MS);
+    expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
+    expect(source.loads).toEqual([]);
+  });
+
+  it.each([
+    [
+      'options.persist is replaced',
+      (options: { persist: MemoPersistOptions<User, never> }, other: RecordingStore): void => {
+        Reflect.set(options, 'persist', persistIn(other));
+      },
+    ],
+    [
+      'options.persist.namespace is set',
+      (options: { persist: MemoPersistOptions<User, never> }): void => {
+        Reflect.set(options.persist, 'namespace', 'b');
+      },
+    ],
+  ] as const)(
+    '[MPR-17] the persist options are read at the memo call: %s',
+    async (_label, change) => {
+      const source = users();
+      const first = recordingStore();
+      const other = recordingStore();
+      const options = {
+        persist: { store: first.store, namespace: 'a', value: userSchema },
+      };
+      const memoized = memo(source.factory, options);
+      change(options, other);
+      expect(await call(memoized('1'), { clock: fakeClock() })).toEqual({ kind: 'ok', value: ADA });
+      expect([...first.map.keys()]).toEqual([storeKey('a', '1')]);
+      expect([...other.map]).toEqual([]);
+    },
+  );
+
+  it('[MPR-18] the entry has the same three runtime keys [regression]', async () => {
+    const entry = await import('../src/index.ts');
+    expect(Object.keys(entry).toSorted()).toEqual([
+      'DEFAULT_MEMO_CAPACITY',
+      'DEFAULT_MEMO_IN_FLIGHT',
+      'memo',
+    ]);
+  });
+
+  it('[MPR-19] callers that all leave during the store read start no load and write nothing', async () => {
+    const unhandled = watchUnhandled();
+    const clock = fakeClock();
+    const gate = deferred<void>();
+    const recorded = gatedStore({ get: gate.promise });
+    const source = users();
+    const memoized = memo(source.factory, { persist: persistIn(recorded) });
+    const callers = [new AbortController(), new AbortController()];
+    const runs = callers.map(async ({ signal }) => await call(memoized('1'), { clock, signal }));
+    await flush();
+    expect(recorded.gets).toEqual([KEY]);
+    for (const caller of callers) caller.abort('left');
+    await flush();
+    gate.resolve();
+    expect(await Promise.all(runs)).toEqual([LEFT, LEFT]);
+    await flush();
+    unhandled.stop();
+    expect(source.loads).toEqual([]);
+    expect(recorded.sets).toEqual([]);
+    expect(unhandled.seen).toEqual([]);
+  });
+
+  it('[MPR-20] a caller that comes after every caller left reads the store again', async () => {
+    const clock = fakeClock();
+    const gate = deferred<void>();
+    const recorded = gatedStore({ get: gate.promise });
+    const source = users();
+    const memoized = memo(source.factory, { persist: persistIn(recorded) });
+    const callers = [new AbortController(), new AbortController()];
+    const runs = callers.map(async ({ signal }) => await call(memoized('1'), { clock, signal }));
+    await flush();
+    for (const caller of callers) caller.abort('left');
+    expect(await Promise.all(runs)).toEqual([LEFT, LEFT]);
+    const third = call(memoized('1'), { clock });
+    gate.resolve();
+    expect(await third).toEqual({ kind: 'ok', value: ADA });
+    expect(recorded.gets).toEqual([KEY, KEY]);
+    expect(source.loads).toEqual(['1']);
+    expect(recorded.sets).toHaveLength(1);
+  });
+
+  it.each(['opens', 'rejects'] as const)(
+    '[MPR-21] a separate caller leaves during the store read, and then the read %s',
+    async (late) => {
+      const unhandled = watchUnhandled();
+      const gate = deferred<void>();
+      const recorded = gatedStore({ get: gate.promise });
+      const source = users();
+      const memoized = memo(source.factory, { inFlight: 'separate', persist: persistIn(recorded) });
+      const caller = new AbortController();
+      const running = call(memoized('1'), { clock: fakeClock(), signal: caller.signal });
+      await flush();
+      expect(recorded.gets).toEqual([KEY]);
+      caller.abort('left');
+      expect(await running).toEqual(LEFT);
+      expect(getEventListeners(caller.signal, 'abort')).toHaveLength(0);
+      if (late === 'opens') gate.resolve();
+      else gate.reject(new Error('store down'));
+      await flush();
+      unhandled.stop();
+      expect(source.loads).toEqual([]);
+      expect(recorded.sets).toEqual([]);
+      expect(unhandled.seen).toEqual([]);
+    },
+  );
+
+  it.each(['share', 'separate'] as const)(
+    '[MPR-22] a caller leaves during the store write while inFlight is %s',
+    async (inFlight) => {
+      const clock = fakeClock();
+      const gate = deferred<void>();
+      const recorded = gatedStore({ set: gate.promise });
+      const source = users();
+      const memoized = memo(source.factory, { inFlight, persist: persistIn(recorded) });
+      const caller = new AbortController();
+      const running = call(memoized('1'), { clock, signal: caller.signal });
+      await flush();
+      expect(recorded.sets).toHaveLength(1);
+      caller.abort('left');
+      expect(await running).toEqual(LEFT);
+      expect(getEventListeners(caller.signal, 'abort')).toHaveLength(0);
+      expect(await call(memoized('1'), { clock })).toEqual({ kind: 'ok', value: ADA });
+      expect(source.loads).toEqual(['1']);
+      gate.resolve();
+      await flush();
+      expect(recorded.map.get(KEY)).toEqual({ kind: 'ok', value: ADA, expiresAt: null });
+    },
+  );
+
+  it('[MPR-23] a caller that aborts in the tick of a late hit ends aborted', async () => {
+    const gate = deferred<void>();
+    const recorded = gatedStore(
+      { get: gate.promise },
+      new Map([[KEY, { kind: 'ok', value: ADA, expiresAt: null }]]),
+    );
+    const source = users();
+    const memoized = memo(source.factory, { inFlight: 'separate', persist: persistIn(recorded) });
+    const caller = new AbortController();
+    const running = call(memoized('1'), { clock: fakeClock(), signal: caller.signal });
+    await flush();
+    gate.resolve();
+    caller.abort('left');
+    expect(await running).toEqual(LEFT);
+    expect(source.loads).toEqual([]);
+  });
+});

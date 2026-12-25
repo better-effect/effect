@@ -1,5 +1,6 @@
 import { causeOf, err, ok, panic, scope, settle } from '@better-effect/core';
 import type { Err, Ok, Op, Result, RunContext } from '@better-effect/core';
+import type { MemoPersistOptions } from './memo-persist.ts';
 
 type Done<A, E> = Ok<A> | Err<E>;
 
@@ -8,24 +9,53 @@ export const INVALID_MEMO_KEY_MESSAGE =
 
 export const INVALID_MEMO_IN_FLIGHT_MESSAGE = "memo: inFlight must be 'share' or 'separate', got ";
 
+/**
+ * The number of keys that one `memo` keeps when `capacity` is not given.
+ * @see https://better-effect.dev/api/cache/DEFAULT_MEMO_CAPACITY
+ */
 export const DEFAULT_MEMO_CAPACITY = 1000;
 
+/**
+ * The `inFlight` value of `memo` when none is given: callers of one key share one load.
+ * @see https://better-effect.dev/api/cache/DEFAULT_MEMO_IN_FLIGHT
+ */
 export const DEFAULT_MEMO_IN_FLIGHT = 'share';
 
+/**
+ * A value that can name one entry of a `memo`.
+ * @see https://better-effect.dev/api/cache/MemoKey
+ */
 export type MemoKey = string | number | bigint | boolean | null | undefined;
 
+/**
+ * The key type of a `memo` without a `key` function: the first argument of the factory.
+ * @see https://better-effect.dev/api/cache/DefaultKey
+ */
 export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly []
   ? undefined
   : Args[0];
 
+/**
+ * The argument list for a key, which is optional when the key can be `undefined`.
+ * @see https://better-effect.dev/api/cache/KeyArg
+ */
 export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
 
+/**
+ * The options of `memo` that do not depend on the arguments of the factory.
+ * @see https://better-effect.dev/api/cache/BaseMemoOptions
+ */
 export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
   readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
   readonly capacity?: number;
   readonly inFlight?: 'share' | 'separate';
+  readonly persist?: MemoPersistOptions<A, E>;
 }
 
+/**
+ * The options of `memo`, which require `key` when the factory takes arguments.
+ * @see https://better-effect.dev/api/cache/MemoOptions
+ */
 export type MemoOptions<
   Args extends readonly unknown[],
   A,
@@ -36,6 +66,10 @@ export type MemoOptions<
     ? { readonly key?: undefined }
     : { readonly key: (...args: Args) => K });
 
+/**
+ * A memoized factory: the same arguments as the factory, and the same op type.
+ * @see https://better-effect.dev/api/cache/Memoized
+ */
 export type Memoized<Args extends readonly unknown[], A, E, R> = (...args: Args) => Op<A, E, R>;
 
 interface Load<A, E> {
@@ -121,10 +155,18 @@ function rejectedKind(key: unknown): string {
   return kind === 'undefined' ? 'object' : kind;
 }
 
+/**
+ * Caches the outcomes of an op factory under the key that `key` makes from its arguments.
+ * @see https://better-effect.dev/api/cache/memo
+ */
 export function memo<Args extends readonly unknown[], A, E, R, K extends MemoKey>(
   factory: (...args: Args) => Op<A, E, R>,
   options: BaseMemoOptions<NoInfer<A>, NoInfer<E>, K> & { readonly key: (...args: Args) => K },
 ): Memoized<Args, A, E, R>;
+/**
+ * Caches the outcomes of an op factory with no argument or one key argument.
+ * @see https://better-effect.dev/api/cache/memo
+ */
 export function memo<Args extends readonly [] | readonly [key: MemoKey], A, E, R>(
   factory: (...args: Args) => Op<A, E, R>,
   options?: BaseMemoOptions<NoInfer<A>, NoInfer<E>, DefaultKey<Args>> & {
