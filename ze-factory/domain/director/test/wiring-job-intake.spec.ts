@@ -90,13 +90,23 @@ describe('wiring jobs intake: unit tests generated from this BDD description: Gi
   });
 
   it('[ADJI-05] the intake config of the plan reaches the job config, and a plan with no intake config leaves it out (valid, exceptional)', () => {
-    const config = { ...sampleConfig(), intake: { runnerTakes: true, skipIdlePass: true } };
+    const config = {
+      ...sampleConfig(),
+      intake: { runnerTakes: true, skipIdlePass: true, blockersFirst: true },
+    };
+    expect(portsOf(LIMITS_TEXT, { config }).intake.blockersFirst).toBe(true);
     expect(portsOf(LIMITS_TEXT, { config }).config.intake).toStrictEqual({
       runnerTakes: true,
       skipIdlePass: true,
+      blockersFirst: true,
     });
     const { intake, ...bare } = sampleConfig();
-    expect(intake).toStrictEqual({ runnerTakes: false, skipIdlePass: false });
+    expect(intake).toStrictEqual({
+      runnerTakes: false,
+      skipIdlePass: false,
+      blockersFirst: false,
+    });
+    expect(portsOf(LIMITS_TEXT, { config: bare }).intake.blockersFirst).toBe(false);
     expect(portsOf(LIMITS_TEXT, { config: bare }).config.intake).toBeUndefined();
   });
 

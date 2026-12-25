@@ -1,10 +1,17 @@
-import { timeout } from '@better-effect/core';
+import { all, timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { PRIORITY_ORDER, pickableIn } from '@better-effect/tools-pick';
+import { PRIORITY_ORDER, pickableIn, pullsByIssue } from '@better-effect/tools-pick';
 import { UNSTAGED_EXCLUDED_LABELS } from '@better-effect/zf-claims';
 import { isoOf } from '@better-effect/zf-model';
-import type { BoardFailure, BoardIssue, DirectorState, SlotRecord } from '@better-effect/zf-model';
+import type {
+  Board,
+  BoardFailure,
+  BoardIssue,
+  Details,
+  DirectorState,
+  SlotRecord,
+} from '@better-effect/zf-model';
 import { STAGE_PREFIX } from '@better-effect/zf-process-rules';
 import type { IntakeLimits } from '@better-effect/zf-process-rules';
 import type { BoardSource, Log } from '@better-effect/zf-ports';
@@ -21,6 +28,8 @@ export const LABELS_MAX = 12;
 export const READ_LIMIT_MS = 300_000;
 export const MISSING_EVENT = 'intake-input-missing';
 export const WHY_MAX = 200;
+const BLOCKER_READS = 4;
+const FREES_NONE: ReadonlySet<number> = new Set<number>();
 
 const NOT_PRIORITIZED: readonly string[] = Object.freeze([
   'kind:process-polish',
@@ -32,6 +41,7 @@ export interface IntakePorts {
   readonly board: BoardSource['board'];
   readonly limits: IntakeLimits | undefined;
   readonly mayPlan?: (slot: SlotRecord) => boolean;
+  readonly blockersFirst?: boolean;
 }
 export interface IntakeCandidate {
   readonly number: number;
@@ -62,6 +72,7 @@ export interface IntakeBuild {
   readonly pickableInPlan: number;
   readonly limits: IntakeLimits;
   readonly planners: number;
+  readonly freesPr?: ReadonlySet<number>;
 }
 export type IntakeRead =
   | { readonly kind: 'file'; readonly file: IntakeFile; readonly pool: readonly BoardIssue[] }
@@ -89,9 +100,11 @@ function rankOf(labels: readonly string[]): number {
   return found < 0 ? PRIORITY_ORDER.length : found;
 }
 
-function byRank(left: BoardIssue, right: BoardIssue): number {
+function byRank(left: BoardIssue, right: BoardIssue, freesPr: ReadonlySet<number>): number {
   const rank = rankOf(left.labels) - rankOf(right.labels);
   if (rank !== 0) return rank;
+  const frees = Number(freesPr.has(right.number)) - Number(freesPr.has(left.number));
+  if (frees !== 0) return frees;
   const blocking = right.blocking - left.blocking;
   if (blocking !== 0) return blocking;
   const age = left.createdAt.localeCompare(right.createdAt);
@@ -127,12 +140,32 @@ function candidateOf(issue: BoardIssue): IntakeCandidate {
   };
 }
 
-export function candidatePoolOf(issues: readonly BoardIssue[]): readonly BoardIssue[] {
-  return issues.filter(isCandidate).toSorted(byRank);
+export function candidatePoolOf(
+  issues: readonly BoardIssue[],
+  freesPr: ReadonlySet<number> = FREES_NONE,
+): readonly BoardIssue[] {
+  return issues.filter(isCandidate).toSorted((left, right) => byRank(left, right, freesPr));
+}
+
+export function freesPrOf(
+  board: Pick<Board, 'issues' | 'pulls'>,
+  details: Pick<Details, 'blockers'>,
+): Op<ReadonlySet<number>> {
+  return op('intake-frees-pr')(async (ctx) => {
+    const pulls = pullsByIssue(board.pulls);
+    const waiting = board.issues.filter((issue) => issue.blockedBy > 0 && pulls.has(issue.number));
+    const found = await ctx.use(
+      all(
+        waiting.map((issue) => details.blockers(issue.number)),
+        { concurrency: BLOCKER_READS },
+      ),
+    );
+    return new Set(found.flat().flatMap((blocker) => (blocker.open ? [blocker.number] : [])));
+  });
 }
 
 export function intakeFileOf(input: IntakeBuild): IntakeFile {
-  const candidates = candidatePoolOf(input.issues);
+  const candidates = candidatePoolOf(input.issues, input.freesPr);
   const unprioritized = input.issues.filter(lacksPriority).toSorted(byAge);
   const room = roomOf(input.pickableInPlan, input.limits, input.planners);
   return {
@@ -173,7 +206,11 @@ function factsOf(ports: IntakePorts, now: number) {
   return op<{ errors: BoardFailure }>('intake-facts')(async (ctx) => {
     const read = await ctx.use(ports.board(now));
     const pickable = await ctx.use(pickableIn(read.board, read.details, INTAKE_STAGE));
-    return { issues: read.board.issues, pickableInPlan: pickable.length };
+    const freesPr =
+      ports.blockersFirst === true
+        ? await ctx.use(freesPrOf(read.board, read.details))
+        : FREES_NONE;
+    return { issues: read.board.issues, pickableInPlan: pickable.length, freesPr };
   });
 }
 
@@ -191,7 +228,7 @@ export function readIntake(
       const at = isoOf(input.now);
       const planners = plannersOf(input.state, ports.mayPlan);
       const file = intakeFileOf({ ...read.value, at, limits, planners });
-      return { kind: 'file', file, pool: candidatePoolOf(read.value.issues) };
+      return { kind: 'file', file, pool: candidatePoolOf(read.value.issues, read.value.freesPr) };
     }
     const why =
       read.kind === 'failure'
