@@ -1,6 +1,16 @@
 import type { ESTree, Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, nameOrValueOf, nodesOf, parentOf } from './ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  identifierName,
+  isRecord,
+  nameOrValueOf,
+  nodesOf,
+  parentOf,
+} from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { isTypeOnlyNamespace } from './namespace-visibility.ts';
 
 type Program = ESTree.Program;
 
@@ -164,9 +174,36 @@ function hoistsVar(node: NodeRecord, name: string): boolean {
   return childNodes(node).some((child) => !isVarBoundary(child) && hoistsVar(child, name));
 }
 
+const TS_VALUE_DECLARATIONS: ReadonlySet<string> = new Set([
+  'TSDeclareFunction',
+  'TSEnumDeclaration',
+  'TSImportEqualsDeclaration',
+  'TSModuleDeclaration',
+]);
+
+function rootNameOf(id: unknown): string | undefined {
+  return isRecord(id) && id['type'] === 'TSQualifiedName'
+    ? rootNameOf(id['left'])
+    : identifierName(id);
+}
+
+function declaresTsValue(statement: NodeRecord, name: string): boolean {
+  const { declaration } = statement;
+  if (isRecord(declaration)) return declaresTsValue(declaration, name);
+  if (!TS_VALUE_DECLARATIONS.has(String(statement['type']))) return false;
+  const isErased = statement['type'] === 'TSModuleDeclaration' && isTypeOnlyNamespace(statement);
+  return !isErased && rootNameOf(statement['id']) === name;
+}
+
+function statementsOf(scopeNode: NodeRecord): readonly NodeRecord[] {
+  const inCases = nodesOf(scopeNode['cases']).flatMap((item) => nodesOf(item['consequent']));
+  return [...nodesOf(scopeNode['body']), ...inCases];
+}
+
 function bindsFor(scopeNode: NodeRecord, child: NodeRecord, name: string): boolean {
   if (scopeNode['discriminant'] === child) return false;
   if (declaredBy(scopeNode).has(name)) return true;
+  if (statementsOf(scopeNode).some((item) => declaresTsValue(item, name))) return true;
   const isOutsideBody = isFunctionScope(String(scopeNode['type'])) && scopeNode['body'] !== child;
   return isVarBoundary(scopeNode) && !isOutsideBody && hoistsVar(scopeNode, name);
 }
