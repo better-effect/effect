@@ -11,6 +11,8 @@ export { createCandidateMemory } from './candidate-ports.ts';
 export type { CandidateMemory, CandidatePorts } from './candidate-ports.ts';
 export { eligibilityView } from './candidate-snapshot.ts';
 export type { SlotPass } from './slot-pass.ts';
+export { askDecideGapAgain, decideGapOf, noteDecideGap } from './decide-gap.ts';
+export type { DecideGap } from './decide-gap.ts';
 export { PICK_STATES, statesOf } from './pick-states.ts';
 export { BOARD_LIMIT_MS, claimForFreeSlots } from './candidates.ts';
 export type { BoardRead, BoardSource } from './candidates.ts';
