@@ -97,7 +97,10 @@ describe('the snapshot of a work order: unit tests generated from this BDD descr
     expect(await read(context)).toBe('read');
     expect(waits).toStrictEqual([1]);
     expect(log.events.map((event) => event.event)).toStrictEqual(['order-snapshot-retry']);
-    expect(prefetched[0]).toStrictEqual({ numbers: [12], options: { blockers: [12] } });
+    expect(prefetched[0]).toStrictEqual({
+      numbers: [12],
+      options: { blockers: [12], watched: true },
+    });
   });
 
   it('[OSR-02] an outage that outlasts the budget of its class ends as unreadable after the budget (invalid)', async () => {
@@ -143,7 +146,9 @@ describe('the snapshot of a work order: unit tests generated from this BDD descr
       issue: sampleIssue({ number: 12, body: 'See #30 and #31.' }),
     });
     const text = valueOf(await run(linkedIssuesText(context.tracker, [], snapshot)));
-    expect(prefetched).toStrictEqual([{ numbers: [30, 31], options: { blockers: [] } }]);
+    expect(prefetched).toStrictEqual([
+      { numbers: [30, 31], options: { blockers: [], watched: true } },
+    ]);
     expect(text).toContain('"number": 30');
     expect(text).toContain('"number": 31');
     expect(text).toContain('"error"');

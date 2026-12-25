@@ -128,6 +128,8 @@ export type {
 } from './session-check.ts';
 export { DEFAULT_FLOW } from './flow-config.ts';
 export type { FlowConfig } from './flow-config.ts';
+export { DEFAULT_CHANGE_FEED } from './change-feed-config.ts';
+export type { ChangeFeedConfig } from './change-feed-config.ts';
 export { DEFAULT_STALL } from './stall-config.ts';
 export type { StallConfig } from './stall-config.ts';
 export { DEFAULT_ORDER_SPEED } from './order-speed-config.ts';
