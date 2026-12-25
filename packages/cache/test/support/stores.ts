@@ -163,11 +163,14 @@ export function mustNotLoad<E = never>() {
   return loader<string, User, E>(always(blow(new Error('the loader ran'))));
 }
 
+const watchers = new Set<(reason: unknown) => void>();
+
 export function watchUnhandled() {
   const seen: unknown[] = [];
   const note = (reason: unknown): void => {
     seen.push(reason);
   };
+  watchers.add(note);
   process.on('unhandledRejection', note);
   return {
     seen,
@@ -175,4 +178,9 @@ export function watchUnhandled() {
       process.off('unhandledRejection', note);
     },
   };
+}
+
+export function stopWatching(): void {
+  for (const note of watchers) process.off('unhandledRejection', note);
+  watchers.clear();
 }

@@ -1,6 +1,6 @@
 import { NamedError } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
-import { describe, expect, it } from '@rstest/core';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
 import type { StandardSchemaLike } from '../src/index.ts';
 import { always, blow, call, failWith, flush, loader, succeed, throwNow } from './support/ops.ts';
@@ -19,6 +19,7 @@ import {
   rejectingSchema,
   schemaOf,
   seedRaw,
+  stopWatching,
   throwingSchema,
   userSchema,
   watchUnhandled,
@@ -65,6 +66,8 @@ async function expectReplacedOnMiss(value: StandardSchemaLike<User>): Promise<vo
 }
 
 describe('cache/memo-persist-faults', () => {
+  afterEach(stopWatching);
+
   it('[B-PersistedCache-misc01-02] a stored value with validation issues is a miss that the next load replaces', async () => {
     await expectReplacedOnMiss(userSchema);
   });

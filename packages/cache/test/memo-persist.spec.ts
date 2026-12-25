@@ -1,6 +1,6 @@
 import { getEventListeners } from 'node:events';
 import { fakeClock } from '@better-effect/test';
-import { describe, expect, it } from '@rstest/core';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
 import type { MemoPersistOptions, StoredEntry } from '../src/index.ts';
 import { always, blow, call, deferred, flush, loader, succeed } from './support/ops.ts';
@@ -14,6 +14,7 @@ import {
   persistIn,
   recordingStore,
   schemaOf,
+  stopWatching,
   storeKey,
   userSchema,
   watchUnhandled,
@@ -36,6 +37,8 @@ function seeded(entry: StoredEntry): RecordingStore {
 }
 
 describe('cache/memo-persist', () => {
+  afterEach(stopWatching);
+
   it('[B-PersistedCache-misc01-01] a load writes its value to the store with its expiry and ttl', async () => {
     const clock = fakeClock();
     const source = users();
