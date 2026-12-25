@@ -76,6 +76,7 @@ const RECORDER_RULE = `${RECORDER_PLUGIN}/empty-assertions`;
 
 const HOIST_BARRIERS: ReadonlySet<string> = new Set([
   'ClassBody',
+  'Decorator',
   'TSModuleBlock',
   'IfStatement',
   'ForStatement',
@@ -304,7 +305,6 @@ function planOf(
   sourceCode: SourceCode,
   namesByList: Map<Node, Set<string>>,
 ): Plan {
-  if (!arrayExpression(node)) return left(LEFT_EMPTY_POSITION);
   const typeText = sourceCode.text.slice(
     node.typeAnnotation.range?.[0],
     node.typeAnnotation.range?.[1],
@@ -314,7 +314,8 @@ function planOf(
   const parent = node.parent;
   if (parent?.type === 'VariableDeclarator') {
     const declarator = declaratorPlan(node, parent, typeText);
-    if (declarator !== undefined) return declarator;
+    const commented = hasCommentIn(sourceCode, node.range[0], node.range[1]);
+    if (declarator !== undefined) return commented ? left(LEFT_EMPTY_UNSAFE_HOIST) : declarator;
   }
   return parent?.type === 'Property'
     ? propertyPlan(node, parent, typeText, arrayType, sourceCode, namesByList)

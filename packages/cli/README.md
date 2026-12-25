@@ -77,4 +77,4 @@ The rule is `@typescript-eslint/consistent-type-assertions` for empty array asse
 
 Variable initializers accept `T[]`, `readonly T[]`, `Array<T>` and `ReadonlyArray<T>`; property hoists require a readonly array type.
 
-Other empty array assertions are left for the agent, including mutable properties, values in other positions, unsafe hoists and non-array types. Non-empty arrays and other assertions are not sites.
+Other empty array assertions are left for the agent, including mutable properties, values in other positions, assertions with a comment inside, unsafe hoists and non-array types. Non-empty arrays and other assertions are not sites.

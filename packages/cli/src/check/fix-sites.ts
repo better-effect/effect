@@ -56,6 +56,8 @@ export const LEFT_EMPTY_UNSAFE_HOIST =
 export const LEFT_EMPTY_NOT_ARRAY_TYPE =
   'the type is not an array type: use a typed constant, or change the type by hand';
 
+const BYTE_ORDER_MARK = '\uFEFF';
+
 const TEST_DIRECTORIES: readonly string[] = Object.freeze(['test', 'tests', '__tests__']);
 
 const TEST_SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/u);
@@ -184,8 +186,10 @@ export async function editFileOf<Plan>(
   siteOf: (file: string, line: number, plan: Plan) => FixSite,
   editsOf: (plan: Plan) => readonly TextEdit[],
 ): Promise<FileEdit | undefined> {
-  const text = await context.read(file);
-  if (text === undefined) return undefined;
+  const source = await context.read(file);
+  if (source === undefined) return undefined;
+  const mark = source.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
+  const text = source.slice(mark.length);
   records.length = 0;
   const messages = await lintSiteFile(eslint, context.cwd, file, text);
   const edits: TextEdit[] = [];
@@ -196,7 +200,7 @@ export async function editFileOf<Plan>(
     context.site(siteOf(file, message.line, plan));
     edits.push(...editsOf(plan));
   }
-  return edits.length === 0 ? undefined : { file, text: applyEdits(text, edits) };
+  return edits.length === 0 ? undefined : { file, text: `${mark}${applyEdits(text, edits)}` };
 }
 
 export function hasCommentIn(sourceCode: SourceCode, start: number, end: number): boolean {
