@@ -15,6 +15,8 @@ export const AIRLOCK_RULE = '@better-effect/airlock-at-edges';
 
 export const EMPTY_ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
 
+export const SUGGEST_EXTRACT_RULE = '@better-effect/suggest-extract';
+
 export const TEST_FILE_PATTERNS: readonly string[] = Object.freeze([
   '**/{test,tests,__tests__}/**/*.{ts,tsx,mts,cts}',
   '**/*.{spec,test}.{ts,tsx,mts,cts}',
@@ -55,6 +57,47 @@ export const LEFT_EMPTY_UNSAFE_HOIST =
 
 export const LEFT_EMPTY_NOT_ARRAY_TYPE =
   'the type is not an array type: use a typed constant, or change the type by hand';
+
+export const LEFT_CAST_NOT_NEEDED = 'removing the cast gives no type error: delete `as never`';
+
+export const LEFT_CAST_SAME_LINE =
+  'two casts share the line, so one directive cannot prove both: put each argument on its own line';
+
+export const LEFT_CAST_SHAPE =
+  'the argument holds a second cast, or a comment inside the cast: remove them and run the command again';
+
+export const LEFT_CAST_EXPORTED =
+  'the call is inside an exported statement, so its type can change in other files: check those files and rewrite it by hand';
+
+export const LEFT_CAST_OTHER_ERROR =
+  'the rewrite changes other type errors of the file: fix the types by hand';
+
+export const LEFT_CAST_NO_PROJECT =
+  'no `tsconfig` includes the file, so the rewrite cannot be checked: add the file to a `tsconfig`';
+
+export const LEFT_CAST_NOT_ARGUMENT =
+  'the type error is not only about this argument, so a directive would hide another error: fix the types by hand';
+
+export const LEFT_SCHEMA_SHAPE =
+  'the call is not inside an unexported top-level `const` with one plain name and no type annotation, the import is not a named import, or a comment touches the declaration: give the schema a name in `test/airlocks/`';
+
+export const LEFT_SCHEMA_OUTER_NAME =
+  'the declaration uses a name of the test file that does not move with it: move both to `test/airlocks/` by hand';
+
+export const LEFT_SCHEMA_NO_TEST_FOLDER =
+  'the file is in no `test`, `tests` or `__tests__` folder: move the file into one, or move the schema by hand';
+
+export const LEFT_SCHEMA_TARGET_EXISTS =
+  'the target module exists, or another file of this run takes it: add the schema there';
+
+export const LEFT_SCHEMA_TARGET_NOT_SELECTED =
+  'the target module is outside the file arguments: name the test folder instead';
+
+export const LEFT_SCHEMA_NOT_PLAIN =
+  'the value can change in another module (`import.meta`, a function, a global, or a library call outside a `const`): move it by hand';
+
+export const LEFT_SCHEMA_TYPE_CHECK =
+  'the test file or the new module would get a type error, for example because the `files` list of the `tsconfig` does not name the module: move it by hand';
 
 const BYTE_ORDER_MARK = '\uFEFF';
 

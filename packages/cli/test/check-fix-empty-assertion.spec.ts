@@ -487,6 +487,8 @@ describe('check --fix: empty-array type assertions', () => {
     expect(FIX_GENERATORS.map((generator) => generator.id)).toEqual([
       'require-await',
       'airlock',
+      'wrong-argument',
+      'schema-calls',
       'missing-named-error',
       'empty-assertion',
     ]);
