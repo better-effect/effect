@@ -1,12 +1,13 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, GitError, TrackerError } from '@better-effect/zf-model';
+import { attempt, GitError, isUnsent, TrackerError } from '@better-effect/zf-model';
 import type { Receipt } from '@better-effect/zf-state';
 import type { WriteFailure, WriteJob } from './effect-types.ts';
+import { detailOf } from './effect-detail.ts';
 import { readBack } from './effect-back.ts';
 import { ownershipGate, unknownCauseOf } from './effect-own.ts';
 import { ownerNow } from './effect-recheck.ts';
-import { writeEffect } from './effect-write.ts';
+import { isLeftStage, writeEffect } from './effect-write.ts';
 import { CONTENT_REFUSED_WORD, defectOf, GIT_CLASS } from './git-words.ts';
 
 import type { StateError, FailureClass, WorkState } from '@better-effect/zf-model';
@@ -15,13 +16,15 @@ export type Written =
   | { readonly kind: 'ok'; readonly receipt: Receipt }
   | { readonly kind: 'lost'; readonly holderState: WorkState | undefined }
   | { readonly kind: 'defect'; readonly cause: string }
-  | { readonly kind: 'unowned'; readonly cause: string }
+  | { readonly kind: 'unowned'; readonly cause: string; readonly unwritten?: boolean }
   | { readonly kind: 'content-refused'; readonly why: string }
   | {
       readonly kind: 'used-up';
       readonly cls: FailureClass;
       readonly attempts: number;
+      readonly unwritten?: boolean;
       readonly detail?: string;
+      readonly retryAfterMs?: number | undefined;
     };
 
 export function retryLine(
@@ -48,12 +51,6 @@ function trackerOf(error: WriteFailure): TrackerError {
     : new TrackerError({ message: error.message, class: 'outage', status: undefined, write: true });
 }
 
-const DETAIL_LIMIT = 300;
-
-export function detailOf(error: WriteFailure): string {
-  return (error.message.trim().split('\n')[0] ?? '').slice(0, DETAIL_LIMIT);
-}
-
 const CONTENT_LINE: Readonly<RegExp> = Object.freeze(/^.*\bGH(?:013|001)\b.*$/mu);
 const CONTENT_LINE_LIMIT = 200;
 
@@ -66,7 +63,23 @@ function contentWhy(error: WriteFailure): string | undefined {
     .slice(0, CONTENT_LINE_LIMIT);
 }
 
-function earlyEnd(error: WriteFailure): Written | undefined {
+function isSpent(job: WriteJob, error: WriteFailure, sent: number): boolean {
+  const held = error instanceof TrackerError && error.refused !== undefined;
+  return held || sent >= job.d.budgets[classOf(error)];
+}
+
+function wroteNothing(job: WriteJob, error: WriteFailure): boolean {
+  return isUnsent(error) || (job.effect.kind === 'open-pr' && classOf(error) === 'rate-limited');
+}
+
+function sentCount(job: WriteJob, action: string, error: WriteFailure): Op<number, StateError> {
+  const issue = job.i.order.issue.number;
+  const { attempts } = job.d;
+  return isUnsent(error) ? attempts.read(issue, action) : attempts.count(issue, action);
+}
+
+function earlyEnd(error: WriteFailure, sent: number): Written | undefined {
+  if (isLeftStage(error)) return { kind: 'used-up', cls: 'stale', attempts: sent };
   const why = contentWhy(error);
   if (why !== undefined) return { kind: 'content-refused', why };
   const defect = defectOfFailure(error);
@@ -96,22 +109,33 @@ function ambiguousEnd(job: WriteJob, count: number): Op<Written | undefined> {
 }
 
 export function writeRetrying(job: WriteJob, action: string): Op<Written, StateError> {
-  const issue = job.i.order.issue.number;
   return op<{ errors: StateError }>('write-retrying')(async (ctx) => {
+    const errors: WriteFailure[] = [];
     for (let first = true; ; first = false) {
       const stopped = await ctx.use(stopOf(job, first));
-      if (stopped !== undefined) return stopped;
-      const count = await ctx.use(job.d.attempts.count(issue, action));
+      const unwritten = errors.every((error) => wroteNothing(job, error));
+      if (stopped !== undefined) {
+        return stopped.kind === 'unowned' ? { ...stopped, unwritten } : stopped;
+      }
       const tried = await ctx.use(attempt(writeEffect(job)));
       if (tried.kind === 'ok') return { kind: 'ok', receipt: tried.value };
-      const early = earlyEnd(tried.error);
+      errors.push(tried.error);
+      const count = await ctx.use(sentCount(job, action, tried.error));
+      const early = earlyEnd(tried.error, count);
       if (early !== undefined) return early;
       const cls = classOf(tried.error);
       const settled =
         cls === 'ambiguous-write' ? await ctx.use(ambiguousEnd(job, count)) : undefined;
       if (settled !== undefined) return settled;
-      if (count >= job.d.budgets[cls]) {
-        return { kind: 'used-up', cls, attempts: count, detail: detailOf(tried.error) };
+      if (isSpent(job, tried.error, count)) {
+        return {
+          kind: 'used-up',
+          cls,
+          attempts: count,
+          unwritten: errors.every((error) => wroteNothing(job, error)),
+          detail: detailOf(tried.error),
+          retryAfterMs: trackerOf(tried.error).retryAfterMs,
+        };
       }
       await ctx.sleep(job.d.wait(trackerOf(tried.error), count));
     }

@@ -1,6 +1,6 @@
 import type { Op } from '@better-effect/kernel';
 import type { Board, Details, Pick } from '@better-effect/tools-pick';
-import { checkLine, workStateOf } from './candidate-check.ts';
+import { NO_CHECKS_WHY, checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
 import { cheapSkip, holdOf } from './candidate-order.ts';
 import type { Wip } from './candidate-order.ts';
@@ -226,7 +226,12 @@ function decided(
       }
       case 'escalate': {
         const skip = await ctx.use(
-          escalationSkip(ports, { slot: slot.slot, issue: line.number, check }),
+          escalationSkip(ports, {
+            slot: slot.slot,
+            issue: line.number,
+            check,
+            owed: ports.memory.owedNotes,
+          }),
         );
         return skipped(ports, slot, line, skip);
       }
@@ -251,6 +256,15 @@ function forgetAfterCheck(
     ports.memory.deferrals.delete(line.number);
   }
   if (refused) shared.reserved.delete(line.number);
+}
+
+function rememberLasting(
+  ports: CandidatePorts,
+  asked: Parameters<typeof rememberRefusal>[1],
+): void {
+  const { check } = asked;
+  if (check.kind === 'skip' && check.why === NO_CHECKS_WHY) return;
+  rememberRefusal(ports.memory, asked);
 }
 
 function quickSkip(
@@ -323,12 +337,13 @@ function tryLine(
         now: shared.now,
         leaseMs: ports.leaseMs,
         repository: ports.state.get().repository,
+        isGraceOver: shared.details.checksDone,
         ...checkLimitsOf(ports, slot),
       }),
     );
     forgetAfterCheck(ports, shared, { line, deferral, check });
     if (check.kind === 'unknown') noteUnclear(ports, line, check);
-    rememberRefusal(ports.memory, {
+    rememberLasting(ports, {
       board: shared.board,
       line,
       worker: slot.agentId,

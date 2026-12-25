@@ -1,10 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic } from '@better-effect/kernel';
+import { op, panic, run as runOp } from '@better-effect/kernel';
 import { BEAT_INTERVAL_MS, beatInputOf, beatOnce, readOwnership, startBeat } from '../src/beat.ts';
 import type { BeatInput } from '../src/beat.ts';
 import { markersOf } from '../src/claim-io.ts';
 import { claimLine } from '@better-effect/zf-process-rules';
 import { freshTiming, isoOf } from '@better-effect/zf-model';
+import { TrackerError } from '@better-effect/zf-model';
 import type { DirectorState } from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 import type { BeatEnd } from '../src/claim-types.ts';
@@ -243,6 +244,160 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     expect(names(r, 'editComment')).toBe(1);
   });
 
+  it('[ADBT-31] a beat that another step sent moves the next timer beat, so the two do not both write (valid)', async () => {
+    const r = seeded();
+    const handle = startBeat(inputOf(r, []));
+    await flush();
+    await pass(r, BEAT_INTERVAL_MS - 1000);
+    await handle.beatNow()({});
+    expect(names(r, 'editComment')).toBe(1);
+    await pass(r, 1000);
+    expect(names(r, 'editComment')).toBe(1);
+    await pass(r, BEAT_INTERVAL_MS - 1000);
+    expect(names(r, 'editComment')).toBe(2);
+    expect(leaseOf(r, CLAIM_ID)).toBeGreaterThan(r.clock.now());
+    handle.stop();
+  });
+
+  it('[ADBT-32] a timer that wakes while an explicit beat still runs does not beat again after it, and two explicit beats both write (exceptional, valid)', async () => {
+    const r = seeded();
+    const slow = {
+      ...r.tracker,
+      editComment: (id: number, body: string) =>
+        op<{ errors: TrackerError }>('slow-edit')(async (ctx) => {
+          await r.clock.sleep(5000);
+          await ctx.use(r.tracker.editComment(id, body));
+        }),
+    };
+    const handle = startBeat(inputOf(r, [], { tracker: slow }));
+    await flush();
+    await pass(r, BEAT_INTERVAL_MS - 1000);
+    const explicit = runOp(handle.beatNow(), {}, { clock: r.clock });
+    await flush();
+    await pass(r, 6000);
+    expect((await explicit).kind).toBe('ok');
+    await pass(r, 6000);
+    expect(names(r, 'editComment')).toBe(1);
+    const reads = names(r, 'comments');
+    await pass(r, 60_000);
+    expect(names(r, 'comments')).toBe(reads);
+    const third = runOp(handle.beatNow(), {}, { clock: r.clock });
+    const fourth = runOp(handle.beatNow(), {}, { clock: r.clock });
+    await flush();
+    await pass(r, 6000);
+    await pass(r, 6000);
+    await Promise.all([third, fourth]);
+    expect(names(r, 'editComment')).toBe(3);
+    handle.stop();
+  });
+
+  it('[ADBT-36] held work keeps the timer beat out, a failure of the work reaches its caller and the beats go on, and a stop inside the work lets no beat follow (valid, exceptional)', async () => {
+    const r = seeded();
+    const handle = startBeat(inputOf(r, []));
+    await flush();
+    const error = new TrackerError({
+      message: 'limit',
+      class: 'rate-limited',
+      status: undefined,
+      write: true,
+    });
+    const limited = op<{ errors: TrackerError }>('limited')(async (ctx) => {
+      await r.clock.sleep(2 * BEAT_INTERVAL_MS);
+      return ctx.fail(error);
+    });
+    const held = runOp(handle.hold(limited), {}, { clock: r.clock });
+    await flush();
+    await pass(r, 2 * BEAT_INTERVAL_MS - 1000);
+    expect(names(r, 'editComment')).toBe(0);
+    await pass(r, 1000);
+    expect(await held).toMatchObject({ kind: 'failure', error: { class: 'rate-limited' } });
+    await pass(r, BEAT_INTERVAL_MS);
+    const beaten = names(r, 'editComment');
+    expect(beaten).toBeGreaterThan(0);
+    const last = op('last')(async () => {
+      handle.stop();
+      return Promise.resolve('done');
+    });
+    expect(await handle.hold(last)({})).toMatchObject({ kind: 'ok', value: 'done' });
+    await pass(r, 3 * BEAT_INTERVAL_MS);
+    expect(names(r, 'editComment')).toBe(beaten);
+  });
+
+  it('[ADBT-33] a timer that wakes while an explicit beat fails to read waits its retry time and does not read at once (exceptional)', async () => {
+    const r = seeded();
+    const slow = {
+      ...r.tracker,
+      comments: (n: number) =>
+        op<{ errors: TrackerError }>('slow-comments')(async (ctx) => {
+          await r.clock.sleep(5000);
+          return ctx.use(r.tracker.comments(n));
+        }),
+    };
+    const handle = startBeat(inputOf(r, [], { tracker: slow }));
+    await flush();
+    await pass(r, BEAT_INTERVAL_MS - 1000);
+    r.tracker.failNext('comments', 'outage');
+    const explicit = runOp(handle.beatNow(), {}, { clock: r.clock });
+    await flush();
+    await pass(r, 6000);
+    await explicit;
+    expect(handle.ownership()).toBe('unknown');
+    await pass(r, 6000);
+    expect(names(r, 'comments')).toBe(1);
+    await pass(r, 60_000);
+    await pass(r, 6000);
+    expect(handle.ownership()).toBe('verified');
+    handle.stop();
+  });
+
+  it('[ADBT-34] an edit that waits 3 minutes in the write lane does not move the next ownership read: it comes one interval after the time of the lease (exceptional)', async () => {
+    const r = seeded();
+    const waits = {
+      ...r.tracker,
+      editComment: (id: number, body: string) =>
+        op<{ errors: TrackerError }>('lane-edit')(async (ctx) => {
+          await r.clock.sleep(3 * MIN);
+          await ctx.use(r.tracker.editComment(id, body));
+        }),
+    };
+    const handle = startBeat(inputOf(r, [], { tracker: waits }));
+    await flush();
+    await pass(r, BEAT_INTERVAL_MS);
+    expect(names(r, 'comments')).toBe(1);
+    await pass(r, 3 * MIN);
+    expect(names(r, 'editComment')).toBe(1);
+    await pass(r, BEAT_INTERVAL_MS - 3 * MIN - 1000);
+    expect(names(r, 'comments')).toBe(1);
+    await pass(r, 1000);
+    expect(names(r, 'comments')).toBe(2);
+    handle.stop();
+  });
+
+  it('[ADBT-35] an explicit beat that spans the wake of the timer holds the next beat back only until one interval after its own lease time (exceptional)', async () => {
+    const r = seeded();
+    const waits = {
+      ...r.tracker,
+      editComment: (id: number, body: string) =>
+        op<{ errors: TrackerError }>('lane-edit')(async (ctx) => {
+          await r.clock.sleep(3 * MIN);
+          await ctx.use(r.tracker.editComment(id, body));
+        }),
+    };
+    const handle = startBeat(inputOf(r, [], { tracker: waits }));
+    await flush();
+    await pass(r, BEAT_INTERVAL_MS - MIN);
+    const explicit = runOp(handle.beatNow(), {}, { clock: r.clock });
+    await flush();
+    await pass(r, MIN);
+    await pass(r, 2 * MIN);
+    expect((await explicit).kind).toBe('ok');
+    await flush();
+    expect(names(r, 'comments')).toBe(1);
+    await pass(r, BEAT_INTERVAL_MS - 3 * MIN);
+    expect(names(r, 'comments')).toBe(2);
+    handle.stop();
+  });
+
   it('[ADBT-06] a record whose comment id is not the own claim gets no edit', async () => {
     const r = seeded();
     expect(await once(inputOf(r, [], { claimCommentId: 999 }))).toBe('unknown');
@@ -311,6 +466,27 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     const r = seeded({ extra: [released] });
     expect(await once(inputOf(r, []))).toBe('lost');
     expect(names(r, 'editComment')).toBe(0);
+  });
+
+  it('[ADBT-37] a released marker of the own run stops the beat with no esc and no end while the run finishes, and one with lease-expired is still lost (valid, exceptional)', async () => {
+    for (const [reason, result, kinds] of [
+      ['handoff', 'stopped', []],
+      ['lease-expired', 'lost', ['ownership-lost']],
+    ] as const) {
+      const body = `RELEASED stage=red worker=${SAMPLE_AGENT} lease-until=none reason=${reason} run=${SAMPLE_RUN}`;
+      const r = seeded({ extra: [comment(301, isoOf(SAMPLE_TIME + MIN), body)] });
+      await patchSlot(r.cell, SAMPLE_SLOT, (slot) => ({ ...slot, phase: 'finishing' }))({});
+      const ends: BeatEnd[] = [];
+      const handle = startBeat(inputOf(r, ends));
+      await flush();
+      expect(await handle.beatNow()({})).toMatchObject({ kind: 'ok', value: { kind: result } });
+      expect(ends.map((end) => end.kind)).toStrictEqual(kinds);
+      expect(r.core.calls.filter((call) => call.method === 'keys')).toHaveLength(kinds.length);
+      const reads = names(r, 'comments');
+      await pass(r, 3 * BEAT_INTERVAL_MS);
+      expect(names(r, 'comments')).toBe(reads);
+      expect(names(r, 'editComment')).toBe(0);
+    }
   });
 
   it('[ADBT-11] three failed reads write nothing, and the next good read beats at once', async () => {

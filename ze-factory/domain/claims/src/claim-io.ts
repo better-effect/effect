@@ -40,6 +40,7 @@ export interface ClaimPorts {
   readonly leaseMs: number;
   readonly waitOf: (failure: TrackerError, attempt: number) => number;
   readonly mainHead?: MainHeadMemory;
+  readonly login?: string;
 }
 
 export type Got<A> =
@@ -62,6 +63,10 @@ function gotOf<A>(result: Result<A, TrackerError>): Got<A> {
 }
 
 export type BudgetPorts = Pick<ClaimPorts, 'retry' | 'waitOf'>;
+
+export function limitedOnce<P extends BudgetPorts>(ports: P): P {
+  return { ...ports, retry: { ...ports.retry, 'rate-limited': 1 } };
+}
 
 export function tried<A>(
   ports: BudgetPorts,
@@ -101,7 +106,7 @@ export function stageLabelOf(state: WorkState): string {
 
 export function giveBackRef(ports: ClaimPorts, ref: string): Op<'deleted' | 'gone' | 'failed'> {
   return op('claim-give-back')(async (ctx) => {
-    const got = await ctx.use(tried(ports, () => ports.tracker.deleteRef(ref)));
+    const got = await ctx.use(tried(limitedOnce(ports), () => ports.tracker.deleteRef(ref)));
     return got.ok ? got.value : 'failed';
   });
 }

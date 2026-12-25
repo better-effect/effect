@@ -118,6 +118,7 @@ export interface FinishDeps extends Omit<
   readonly later: (key: string, work: Op<void, StateError>) => void;
   readonly detachTail?: boolean;
   readonly usageUnknown: Set<string>;
+  readonly unmarkedEnds: Set<string>;
   readonly stopping: () => boolean;
   readonly pricesChecked: string;
   readonly continuePaused: (slot: string) => Op<ContinueResult, StateError>;
@@ -126,6 +127,7 @@ export interface FinishDeps extends Omit<
   readonly exists: (file: string) => Op<boolean>;
   readonly gating: GateRuntime;
   readonly running: Set<string>;
+  readonly releaseBy: Map<string, string>;
   readonly mainClone: string;
   readonly questionsToQuorum?: boolean;
   readonly worktreesFolder: string;

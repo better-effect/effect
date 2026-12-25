@@ -1316,7 +1316,7 @@ const importCases: InvalidCase[] = [
   {
     name: '[OP-18] an Option import read only by a member with no row reports that member',
     code: lines("import { Option } from 'effect';", 'export const r = Option.map(a, f);'),
-    errors: [report('fallbackMember')],
+    errors: [report('fallbackMemberWithReplacement')],
     output: null,
   },
 ];

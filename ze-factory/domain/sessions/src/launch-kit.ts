@@ -33,6 +33,8 @@ export const MAX_FOLLOW_SENDS = 2;
 export const MAX_ORDER_REFUNDS = 3;
 export const READ_LINES = 60;
 
+export type LaunchFacts = Readonly<Record<string, string>>;
+
 export interface LaunchMemory {
   readonly firstTry: Map<string, number>;
   readonly blockedSince: Map<string, number>;
@@ -43,6 +45,7 @@ export interface LaunchMemory {
   readonly denials: Map<string, DenialMemory>;
   readonly turnAtSend: Map<string, number>;
   readonly launchKeys: Map<string, string>;
+  readonly launchFacts: Map<string, LaunchFacts>;
   readonly warmOutcomes: Map<string, SendOutcome>;
   readonly boxBefore: Map<string, string>;
   readonly unproven: Map<string, number>;
@@ -73,6 +76,7 @@ export function launchMemory(): LaunchMemory {
     turnAtSend: new Map<string, number>(),
     denials: new Map<string, DenialMemory>(),
     launchKeys: new Map<string, string>(),
+    launchFacts: new Map<string, LaunchFacts>(),
     warmOutcomes: new Map<string, SendOutcome>(),
     boxBefore: new Map<string, string>(),
     unproven: new Map<string, number>(),

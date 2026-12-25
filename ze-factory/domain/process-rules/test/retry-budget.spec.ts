@@ -111,4 +111,26 @@ describe('retry budget: unit tests generated from this BDD description: Given a 
     await run(withReadBack(() => failsWith(other, 'permission-denied'), nothing, INPUT));
     expect([other.tries, reads.tries]).toStrictEqual([1, 3]);
   });
+
+  it('[ADR-07] a call that the adapter refused before it was sent is not tried again and does not sleep (exceptional)', async () => {
+    for (const refused of ['lane', 'paused', 'budget-low'] as const) {
+      const counter: Counter = { tries: 0 };
+      const { clock, waits } = recordingClock();
+      const error = new TrackerError({
+        message: 'not sent',
+        class: 'rate-limited',
+        status: undefined,
+        write: true,
+        retryAfterMs: 3_600_000,
+        refused,
+      });
+      const make = (): Op<string, TrackerError> => async () => {
+        counter.tries += 1;
+        return Promise.resolve(err(error));
+      };
+      const input = { budgets: DEFAULT_RETRY, wait: DEFAULT_WAIT };
+      expect(await run(withBudget(make, input), {}, { clock })).toStrictEqual(err(error));
+      expect([counter.tries, waits]).toStrictEqual([1, []]);
+    }
+  });
 });

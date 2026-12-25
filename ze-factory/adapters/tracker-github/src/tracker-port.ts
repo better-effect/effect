@@ -1,5 +1,6 @@
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import type { AuthorTrust } from '@better-effect/tools-pick';
+import { DEFAULT_GH_BUDGET } from '@better-effect/zf-model';
 import type { Command, GhBudgetConfig } from '@better-effect/zf-model';
 import type {
   CallPriority,
@@ -15,6 +16,7 @@ import { githubMergeQueue } from './github-merge-queue.ts';
 import { githubPullRequests } from './github-pull-requests.ts';
 import type { GhRun } from './gh-tools.ts';
 import { ghPace } from './gh-pace.ts';
+import { writeLane } from './write-lane.ts';
 import { newPause } from './rate-pause.ts';
 import { runnerOf } from './tracker-run.ts';
 import { graphEdit, heldReader } from './held-items.ts';
@@ -33,7 +35,7 @@ export interface TrackerInput {
   readonly trustedLogins: readonly string[];
   readonly timeout?: number;
   readonly budget?: Pick<GhBudgetConfig, 'cacheEntries' | 'reservePercent'> &
-    Partial<Pick<GhBudgetConfig, 'etagSaveMs'>>;
+    Partial<Pick<GhBudgetConfig, 'etagSaveMs' | 'writeGapMs' | 'createsPerHour'>>;
   readonly etagFile?: string;
   readonly now?: () => number;
 }
@@ -79,7 +81,11 @@ export function trackerPort(input: TrackerInput): TrackerPort {
   const now = input.now ?? (() => DEFAULT_CLOCK.now());
   const store = storeOf(input, budget, now);
   const conditional = { entries: budget.cacheEntries, ...store };
-  const run = runnerOf({ ...common, conditional, pace, pause });
+  const lane = writeLane({
+    gapMs: budget.writeGapMs ?? DEFAULT_GH_BUDGET.writeGapMs,
+    createsPerHour: budget.createsPerHour ?? DEFAULT_GH_BUDGET.createsPerHour,
+  });
+  const run = runnerOf({ ...common, conditional, pace, pause, lane });
   const held = heldReader(run, input.repository, trustOf(input));
   const viewOf = (priority: CallPriority): TrackerMethods =>
     methodsOf(input, (args, options) => run(args, { ...options, priority }), held);
@@ -88,6 +94,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
     may: viewOf('may'),
     first: viewOf('first'),
     budget: () => pace.budget(now()),
+    laneReport: () => lane.report(now()),
     heldItems: held.heldItems,
     ...pausing,
     ...(store === undefined ? {} : { flush: () => void store.flush() }),
