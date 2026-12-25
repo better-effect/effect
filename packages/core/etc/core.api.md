@@ -140,6 +140,9 @@ export { causeOf }
 
 export { Clock }
 
+// @public
+export const cryptoIds: IdSource;
+
 export { DEFAULT_ABANDON_AFTER }
 
 export { DEFAULT_ATTEMPT }
@@ -190,6 +193,14 @@ export interface Idempotent {
 
 // @public
 export function idempotent<A, E, R>(op: Op<A, E, R>): Op<A, E, R> & Idempotent;
+
+// @public
+export interface IdSource {
+    // (undocumented)
+    readonly randomBytes: (length: number) => Uint8Array;
+    // (undocumented)
+    readonly randomUUID: () => string;
+}
 
 export { Intersect }
 

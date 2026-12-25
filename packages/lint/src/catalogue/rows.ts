@@ -1442,6 +1442,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
           'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
         ],
+        cancellationController: [
+          '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+          'call `cancellation()` from `@better-effect/kernel/internal` and pass its `signal` to the work',
+        ],
         cancellationGraph: [
           '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
           'use `ctx.signal` from the op context',
