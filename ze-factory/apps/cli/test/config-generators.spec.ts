@@ -32,7 +32,7 @@ describe('the generators key of the config: unit tests generated from this BDD d
       'pnpm nx run kernel:api-report-write',
       'pnpm run gen:lint-config',
       'pnpm nx run tools:doc-pages --output-style=static -- --package kernel',
-      'node tools/scripts/render-rules-page.ts --write',
+      'pnpm nx run tools:rules-page',
     ]);
     expect(
       generatorRunsForTasks(generators, ['cli:api-report', 'cli:lint']).map((run) => run.writes),
@@ -85,7 +85,7 @@ describe('the generators key of the config: unit tests generated from this BDD d
     const generators = found.kind === 'ok' ? (found.value.generators ?? []) : [];
     const pages = 'pnpm nx run tools:export-migration';
     const guide = 'pnpm nx run tools:migration-guide';
-    const rules = 'node tools/scripts/render-rules-page.ts --write';
+    const rules = 'pnpm nx run tools:rules-page';
     const started = (file: string): readonly string[] =>
       generatorRunsOf(generators, [file])
         .map((run) => run.command.join(' '))
