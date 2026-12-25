@@ -5,7 +5,7 @@ import type { SerialLock, StateError } from '@better-effect/zf-model';
 import type { GitPort, WorktreeAdd } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { aheadProblem } from './ahead-take.ts';
-import { entryAt } from './room-pool.ts';
+import { entryAt } from './room-clone.ts';
 import type { PoolNote } from './room-pool-text.ts';
 import { builtThere, modulesHashOf } from './room-reuse.ts';
 
