@@ -46,14 +46,13 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
     const found = findUndeclaredUses(program, file);
     expect(summarize(found, file)).toStrictEqual([dbMissing("op<{ errors: NetError }>('parent')")]);
     const [item] = found;
+    const opNode = item?.opNode;
     expect(item?.callNode.getText(file)).toBe('ctx.use(failsDb)');
-    expect(item?.opNode?.getText(file).startsWith("op<{ errors: NetError }>('parent')(")).toBe(
-      true,
-    );
-    expect(item?.opNode?.getText(file).endsWith('})')).toBe(true);
-    expect(item?.opNode?.expression.getText(file)).toBe("op<{ errors: NetError }>('parent')");
+    expect(opNode?.getText(file).startsWith("op<{ errors: NetError }>('parent')(")).toBe(true);
+    expect(opNode?.getText(file).endsWith('})')).toBe(true);
+    expect(opNode?.expression.getText(file)).toBe("op<{ errors: NetError }>('parent')");
     expect(item?.callNode.getSourceFile()).toBe(file);
-    expect(item?.opNode?.getSourceFile()).toBe(file);
+    expect(opNode?.getSourceFile()).toBe(file);
   });
 
   it('[UU-02] an undeclared dep gives one dep item that names the key', () => {
