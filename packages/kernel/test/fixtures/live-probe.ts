@@ -316,6 +316,7 @@ async function detached(): Promise<unknown> {
     {},
     { waitUntil: (work) => received.push(Promise.resolve(work)) },
   );
+  if (result.kind !== 'ok') return { snapshots: [], results: [result] };
   await started.promise;
   const active = await snapshot('detached');
   held.resolve(undefined);

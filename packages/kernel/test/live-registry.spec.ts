@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
 const KERNEL_ROOT = new URL('..', import.meta.url).pathname;
@@ -117,7 +117,7 @@ describe('the development live registry', () => {
         encoding: 'utf8',
       });
       expect(packed.status, packed.stderr).toBe(0);
-      const tarball = join(directory, packed.stdout.trim().split('\n').at(-1) ?? '');
+      const tarball = resolve(directory, packed.stdout.trim().split('\n').at(-1) ?? '');
       const manifestProcess = spawnSync('tar', ['-xzf', tarball, '-O', 'package/package.json'], {
         encoding: 'utf8',
       });
@@ -128,8 +128,9 @@ describe('the development live registry', () => {
       expect(field(entry, 'development')).toBe('./dist/internal/live-registry.js');
       expect(field(entry, 'default')).toBe('./dist/internal/live-registry-off.js');
       expect(field(entry, '@better-effect/source')).toBeUndefined();
+      const source: unknown = JSON.parse(readFileSync(join(KERNEL_ROOT, 'package.json'), 'utf8'));
       expect(field(manifest, 'exports')).toStrictEqual(
-        field(JSON.parse(readFileSync(join(KERNEL_ROOT, 'package.json'), 'utf8')), 'exports'),
+        field(field(source, 'publishConfig'), 'exports'),
       );
     } finally {
       rmSync(directory, { recursive: true, force: true });
@@ -168,7 +169,7 @@ describe('the development live registry', () => {
   it('[LVR-10] keeps an already aborted call out of the registry', () => {
     const output = probe('10');
     expect(recordsOf(output.snapshots[0])).toStrictEqual([]);
-    expect(field(output.results[0], 'kind')).toBe('defect');
+    expect(field(output.results[0], 'kind')).toBe('aborted');
   });
 
   it('[LVR-11] reads hostile signal getters once and contains their throws', () => {
@@ -197,6 +198,7 @@ describe('the development live registry', () => {
 
   it('[LVR-13] keeps a detached child under its parent after the parent ends', () => {
     const output = probe('13');
+    expect(field(output.results[0], 'kind')).toBe('ok');
     const records = recordsOf(output.snapshots[0]);
     expect(records).toHaveLength(1);
     expect(field(records[0], 'name')).toBe('child');
