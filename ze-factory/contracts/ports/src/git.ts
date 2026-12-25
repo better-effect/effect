@@ -4,6 +4,16 @@ import type { GitError } from '@better-effect/zf-model';
 export const GIT_NO_HOOKS: readonly string[] = Object.freeze(['-c', 'core.hooksPath=/dev/null']);
 export const GIT_NO_FSMONITOR: readonly string[] = Object.freeze(['-c', 'core.fsmonitor=false']);
 
+export const CLAIM_REF_UNCLEAR = 'claim-ref-unclear';
+
+export interface RemoteRefMake {
+  readonly ref: string;
+  readonly sha: string;
+}
+export interface RemoteRefDrop {
+  readonly ref: string;
+  readonly sha: string | undefined;
+}
 export interface LocalBranch {
   readonly sha: string;
   readonly ownCommits: number;
@@ -49,6 +59,27 @@ export interface CommitRange {
 export interface MergedCommit {
   readonly sha: string;
   readonly conflicts: readonly string[];
+}
+export interface TreeCommitAsk {
+  readonly ours: string;
+  readonly theirs?: string;
+  readonly patch?: string;
+  readonly message: string;
+}
+export type TreeCommit =
+  | {
+      readonly kind: 'made';
+      readonly sha: string;
+      readonly ours: string;
+      readonly theirs: string | undefined;
+    }
+  | { readonly kind: 'conflict'; readonly files: readonly string[] }
+  | { readonly kind: 'refused'; readonly why: string };
+export interface CommitFacts {
+  readonly sha: string;
+  readonly tree: string;
+  readonly parents: readonly string[];
+  readonly message: string;
 }
 export interface BranchCount {
   readonly all: number;
@@ -129,6 +160,8 @@ export interface GitPort {
   diff: (cwd: string, range: string, namesOnly: boolean) => Op<string, GitError>;
   remoteHead: (branch: string) => Op<string | undefined, GitError>;
   remoteRefs: (pattern: string) => Op<readonly string[], GitError>;
+  createRemoteRef: (make: RemoteRefMake) => Op<'created' | 'exists', GitError>;
+  deleteRemoteRef: (drop: RemoteRefDrop) => Op<'deleted' | 'gone' | 'moved', GitError>;
   localBranch: (branch: string) => Op<LocalBranch | undefined, GitError>;
   worktrees: () => Op<readonly WorktreeEntry[], GitError>;
   addWorktree: (input: WorktreeAdd) => Op<void, GitError>;
@@ -151,5 +184,8 @@ export interface GitPort {
   branchCount: (pattern: string, mergedInto: string) => Op<BranchCount, GitError>;
   maintain: () => Op<void, GitError>;
   removeMergedBranches: (ask: MergedBranches) => Op<readonly RemovedBranch[], GitError>;
+  snapshotCommit: (cwd: string, message: string) => Op<CommitFacts, GitError>;
+  commitFacts: (cwd: string, sha: string) => Op<CommitFacts, GitError>;
+  treeCommit: (ask: TreeCommitAsk) => Op<TreeCommit, GitError>;
   mergedCommit: (ours: string, theirs: string, message: string) => Op<MergedCommit, GitError>;
 }

@@ -31,12 +31,20 @@ function stoppedOf(board: Board, worker: Worker, flow: FlowState): readonly Stop
   });
 }
 
+function pageOf(board: Board, flow: FlowState, limit: number): number {
+  if (atMaxPrs(flow.load, flow.started, flow.config)) return Number.MAX_SAFE_INTEGER;
+  const { latestFirst, startedFirst } = flow.config;
+  return latestFirst === true || startedFirst === true
+    ? Math.max(limit, board.pulls.length)
+    : limit;
+}
+
 export function flowPage(board: Board, worker: Worker, flow: FlowState, limit: number): FlowPage {
   const stopped = stoppedOf(board, worker, flow);
   const closed = new Set(stopped.map((each) => each.line.number));
   return {
     stopped,
-    limit: atMaxPrs(flow.load, flow.started, flow.config) ? Number.MAX_SAFE_INTEGER : limit,
+    limit: pageOf(board, flow, limit),
     board:
       closed.size === 0
         ? board

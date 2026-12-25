@@ -22,6 +22,7 @@ import {
   sourceTreeOf,
 } from './generate-failures.ts';
 import type { SourceTree } from './generate-failures.ts';
+import { runsWithoutMainText } from './generate-main-text.ts';
 import { changedBy, passed } from './proposal-upkeep.ts';
 import type { UpkeepInput } from './proposal-upkeep.ts';
 
@@ -143,6 +144,7 @@ function generated(a: ActInput, held: Held, one: OneGenerator): Op<Made, StateEr
 export interface GenerateInput extends UpkeepInput {
   readonly failedTasks?: readonly string[];
   readonly fresh?: boolean;
+  readonly beside?: Op<void>;
 }
 
 function runsOf(a: ActInput, input: GenerateInput): Op<readonly GeneratorRun[]> {
@@ -326,13 +328,16 @@ export function regenerated(
   return op<{ errors: StateError }>('regenerated')(async (inner) => {
     const { d } = a;
     const { path, fresh = false } = input;
-    const runs = await inner.use(runsOf(a, input));
-    if (runs.length === 0) return { kind: 'done', written: [], notes: [] };
+    const wanted = await inner.use(runsOf(a, input));
+    const kept = await inner.use(runsWithoutMainText(a, held, { path, runs: wanted }));
+    const { runs } = kept;
+    if (runs.length === 0) return { kind: 'done', written: [], notes: kept.notes };
     const status = await inner.use(attempt(d.git.status(path)));
     if (status.kind !== 'ok') return FAILED;
+    if (input.beside !== undefined) await inner.use(input.beside);
     const source = await inner.use(sourcesFor(a, input, runs));
     const written: string[] = [];
-    const notes: string[] = [];
+    const notes = [...kept.notes];
     for (const [at, run] of runs.entries()) {
       if (d.stopped(held.slot.slot)) break;
       const place = { path, run, later: runs.slice(at).map((each) => each.writes), source };

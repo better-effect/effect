@@ -148,7 +148,7 @@ function finishClaim(
         abandoned(ports, input, started, skipOf('unknown', 'the claim marker was refused')),
       );
     await ctx.use(recordClaimPost(ports.state, input.slot, posted.id));
-    const after = await ctx.use(readAfterPost(ports, fresh.issue));
+    const after = await ctx.use(readAfterPost(ports, fresh.issue, started.ref));
     if (!after.assigned) {
       ports.log.event({ slot: input.slot, runId: started.runId, event: 'assign-failed' });
     }
@@ -265,14 +265,24 @@ export function continuePaused(
   input: ClaimInput & { readonly old: ClaimMarker },
 ): Op<ClaimResult, StateError> {
   return op<{ errors: StateError }>('claim-continue-paused')(async (ctx) => {
-    const kept = ports.state.get().slots.find((slot) => slot.slot === input.slot)
-      ?.run?.pausedRounds;
+    const kept = ports.state.get().slots.find((slot) => slot.slot === input.slot)?.run;
+    const marks = kept?.progressMarks;
     const paused =
-      kept ?? pausedRoundsOf(markersOf(input.snapshot.issueComments), input.worker.agentId);
+      kept?.pausedRounds ??
+      pausedRoundsOf(markersOf(input.snapshot.issueComments), input.worker.agentId);
     const started = await ctx.use(begin(ports, input));
     await ctx.use(
       patchSlot(ports.state, input.slot, (slot) =>
-        slot.run === null ? slot : { ...slot, run: { ...slot.run, pausedRounds: paused } },
+        slot.run === null
+          ? slot
+          : {
+              ...slot,
+              run: {
+                ...slot.run,
+                pausedRounds: paused,
+                ...(marks === undefined ? {} : { progressMarks: marks }),
+              },
+            },
       ),
     );
     const { old } = input;

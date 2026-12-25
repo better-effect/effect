@@ -6,6 +6,7 @@ import type { RunStanding } from '@better-effect/zf-worktrees';
 import { LINT_ASK } from '../src/measure-kit.ts';
 import { scratchOf } from '../src/scratch-request.ts';
 import { serialLock } from '@better-effect/zf-model';
+import { newKit } from '../src/order-kit.ts';
 import { prepareOrder } from '../src/work-order.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
 import type { ExecError, WorkState } from '@better-effect/zf-model';
@@ -435,5 +436,22 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     const names = out.kind === 'ordered' ? out.order.inputs.map((item) => item.name) : [];
     expect(names).toContain('plan-proof.md');
     expect(text((await prepare()).b, 'plan-proof.md')).toBe('');
+  });
+
+  it('[ADPM-30] a base check that the ready buffer made ahead is not run again, and its file names the worktree and the issue file of the claim', async () => {
+    const first = bed({ roomPrepareStages: [], stdout: { [SOURCE_KEY]: 'made ahead' } });
+    const ahead = newKit(() => SAMPLE_TIME, 60_000);
+    const claimed = sampleClaimed({ state: 'plan', issue: ISSUE });
+    valueOf(await run(prepareOrder({ ...first.context, kit: ahead }, claimed)));
+    const b = bed({ roomPrepareStages: [] });
+    const kit = newKit(() => SAMPLE_TIME, 60_000, ahead.cells);
+    const slot = 'mbp-worker-2';
+    const runDir = `${SAMPLE_RUN_DIR}-2`;
+    valueOf(await run(prepareOrder({ ...b.context, kit }, { ...claimed, slot, runDir })));
+    expect(keys(b).filter((key) => key.includes('plan-base-check'))).toStrictEqual([]);
+    const report = b.files.texts.get(`${runDir}/inputs/plan-base-check.txt`);
+    expect(report).toContain('made ahead');
+    expect(report).toContain(`${runDir}/inputs/issue.md`);
+    expect(report).toContain(`cwd: ${slotRoomPathOf('/main', '.worktrees', slot)}`);
   });
 });

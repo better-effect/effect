@@ -13,6 +13,7 @@ export interface HeavyRequest {
   readonly gate?: string;
   readonly follows?: boolean;
   readonly background?: boolean;
+  readonly beside?: boolean;
   readonly sequence?: object;
   readonly claimedAt?: number;
 }
@@ -24,6 +25,7 @@ export interface HeavyJob extends HeavyRequest {
   readonly queuedAt: number;
   readonly told: boolean;
   readonly passed: number;
+  readonly aged?: boolean;
 }
 export interface Claim {
   readonly job: HeavyJob;
@@ -36,6 +38,7 @@ export interface QueueState {
   readonly running: readonly HeavyJob[];
   readonly nextID: number;
   readonly maxPassed: number;
+  readonly agesBackground?: boolean;
 }
 export interface Enqueued {
   readonly state: QueueState;
@@ -46,6 +49,7 @@ export const DEFAULT_MAX_PASSED = 8;
 const MS_PER_MINUTE = 60_000;
 
 export function isOverdue(state: QueueState, job: HeavyJob): boolean {
+  if (state.agesBackground === true && job.background === true) return job.aged === true;
   const pending = state.claims.filter((other) => other.passes.includes(job.id)).length;
   return job.passed + pending >= state.maxPassed;
 }
@@ -72,8 +76,28 @@ function inOrder(state: QueueState): readonly HeavyJob[] {
   ];
 }
 
-export function emptyQueue(maxPassed: number = DEFAULT_MAX_PASSED): QueueState {
-  return { waiting: [], claims: [], running: [], nextID: 1, maxPassed };
+export function emptyQueue(
+  maxPassed: number = DEFAULT_MAX_PASSED,
+  agesBackground = false,
+): QueueState {
+  return {
+    waiting: [],
+    claims: [],
+    running: [],
+    nextID: 1,
+    maxPassed,
+    ...(agesBackground ? { agesBackground } : {}),
+  };
+}
+
+export function withAged(state: QueueState, now: number, ageMs: number): QueueState {
+  const isDue = (job: HeavyJob): boolean =>
+    job.background === true && job.aged !== true && now - job.queuedAt >= ageMs;
+  if (!state.waiting.some(isDue)) return state;
+  return {
+    ...state,
+    waiting: state.waiting.map((job) => (isDue(job) ? { ...job, aged: true } : job)),
+  };
 }
 
 export function enqueue(
@@ -147,12 +171,17 @@ function startable(
     const kept = reserved.filter((slot) => slot !== own && !used.has(slot)).length;
     return width - busy.length - chosen.length - (isOverdue(state, job) ? 0 : kept);
   };
-  for (const job of inOrder(state)) {
-    if (!sameGroup(job, group) || taken.has(job.slot)) continue;
-    if (lanesFor(job) <= 0 || mustWait(state, job)) continue;
+  const choose = (job: HeavyJob): void => {
+    if (lanesFor(job) <= 0 || mustWait(state, job)) return;
     taken.add(job.slot);
     if (job.follows === true) used.add(job.slot);
     chosen.push(job);
+  };
+  const ordered = inOrder(state).filter((job) => sameGroup(job, group));
+  for (const job of ordered) if (!taken.has(job.slot)) choose(job);
+  for (const job of ordered) {
+    const asks = busy.some((other) => other.id === job.id);
+    if (job.beside === true && !asks && !chosen.includes(job)) choose(job);
   }
   return chosen;
 }
@@ -261,7 +290,7 @@ export function queuedDetail(job: HeavyJob, ahead: number): Record<string, JSONV
 
 export function startedDetail(
   job: HeavyJob,
-  started: { readonly waitMs: number; readonly lane: number },
+  started: { readonly waitMs: number; readonly lane: number; readonly lanes?: number },
 ): Record<string, JSONValue> {
   return {
     ...jobDetail(job),

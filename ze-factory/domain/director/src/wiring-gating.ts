@@ -1,9 +1,14 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { ciExecutor, memoryPassStore } from '@better-effect/zf-gates';
-import { DEFAULT_GATE_REUSE, attempt } from '@better-effect/zf-model';
+import { ciExecutor, memoryPassStore, overflowExecutor } from '@better-effect/zf-gates';
+import {
+  DEFAULT_GATE_REUSE,
+  DEFAULT_MAX_LOCAL_WAIT_SECONDS,
+  attempt,
+} from '@better-effect/zf-model';
 import type { GateExecutor } from '@better-effect/zf-ports';
 import type { GateRuntime } from './finish-types.ts';
+import { earlyTreesOf } from './wiring-early-gates.ts';
 import { memoryGenerated } from './generate-memory.ts';
 import { detachedOf } from './loop-jobs.ts';
 import { keptFor } from './kept.ts';
@@ -71,17 +76,28 @@ export function runnerOf(c: WiringContext): () => Op<string | undefined> {
 }
 
 export function executorOf(
-  c: Pick<WiringContext, 'git' | 'plan' | 'tracker'>,
+  c: Pick<WiringContext, 'git' | 'plan' | 'tracker' | 'heavy'> & {
+    readonly deps: Pick<WiringContext['deps'], 'log'>;
+  },
 ): GateExecutor | undefined {
   const config = c.plan.config.gateExecutor;
   const ci = c.tracker.ciRuns;
-  if (config?.kind !== 'ci' || ci === undefined) return undefined;
-  return ciExecutor({
-    ci,
+  if (config === undefined || config.kind === 'local' || ci === undefined) return undefined;
+  const inCi = ciExecutor({
+    ci: config.readPriority === 'must' ? (ci.must ?? ci) : ci,
     git: c.git,
     deleteRef: (ref) => c.tracker.deleteRef(ref),
     repository: c.plan.repository,
     config,
+  });
+  if (config.kind === 'ci') return inCi;
+  return overflowExecutor({
+    ci: inCi,
+    ciGates: config.ciGates,
+    alwaysCi: config.alwaysCi ?? [],
+    maxLocalWaitSeconds: config.maxLocalWaitSeconds ?? DEFAULT_MAX_LOCAL_WAIT_SECONDS,
+    expectedWaitMs: (gate) => c.heavy.expectedWaitMs?.({ kind: 'gate', gate }) ?? 0,
+    log: c.deps.log,
   });
 }
 
@@ -89,6 +105,8 @@ export function gatingOf(c: WiringContext): GateRuntime {
   const jobs = detachedOf(c.plan.config, c.deps);
   const reuse = c.plan.config.gateReuse ?? DEFAULT_GATE_REUSE;
   const executor = executorOf(c);
+  const { gateLanes, lintParts } = c.plan.config;
+  const earlyTrees = earlyTreesOf(c);
   return {
     queue: c.heavy,
     passes: passesFor(c.memory),
@@ -97,5 +115,8 @@ export function gatingOf(c: WiringContext): GateRuntime {
     runner: runnerOf(c),
     ...(jobs === undefined ? {} : { jobs }),
     ...(executor === undefined ? {} : { executor }),
+    ...(gateLanes === undefined ? {} : { lanes: gateLanes }),
+    ...(lintParts === undefined ? {} : { lintParts }),
+    ...(earlyTrees === undefined ? {} : { earlyTrees }),
   };
 }

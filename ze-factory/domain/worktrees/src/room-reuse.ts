@@ -285,7 +285,7 @@ export type RoomPrepared =
 export function prepareRoom(
   git: GitPort,
   files: RunFiles,
-  input: { readonly path: string; readonly prepare: RoomPrepare },
+  input: { readonly path: string; readonly prepare: RoomPrepare; readonly mark?: boolean },
 ): Op<RoomPrepared> {
   const { path, prepare } = input;
   return op('room-prepare')(async (ctx) => {
@@ -294,6 +294,7 @@ export function prepareRoom(
     );
     if (done.kind === 'stopped') return { kind: 'stopped' };
     if (done.kind === 'failed') return { kind: 'prepare-failed', cause: done.cause, log: done.log };
+    if (input.mark === false) return { kind: 'ready', marked: false };
     return { kind: 'ready', marked: await ctx.use(markPrepared(git, files, path)) };
   });
 }

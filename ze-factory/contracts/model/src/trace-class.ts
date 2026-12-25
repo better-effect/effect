@@ -63,6 +63,7 @@ const BY_CAUSE: Readonly<Record<string, TraceClass>> = Object.freeze({
   'no-result': 'model-result-invalid',
   'bad-result': 'model-result-invalid',
   'too-many-input-rounds': 'model-result-invalid',
+  'input-repeated': 'model-result-invalid',
   'effect-refused': 'model-result-invalid',
   'effect-refused-after-release': 'model-result-invalid',
   'session-pushed': 'model-result-invalid',

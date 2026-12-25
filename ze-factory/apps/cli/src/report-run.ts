@@ -18,7 +18,7 @@ import { runFilesOf } from '@better-effect/zf-state';
 export const DEFAULT_REPORT_HOURS = 24;
 export const HOUR_MS = 3_600_000;
 export const REPORT_JSON_VERSION = 1;
-const LOOK_BACK_MS = 3 * HOUR_MS;
+export const LOOK_BACK_MS = 3 * HOUR_MS;
 const JSON_INDENT = 2;
 
 export interface ReportDeps {
@@ -53,12 +53,12 @@ function rotatedTexts(deps: ReportDeps, home: string, from: number): Op<readonly
   });
 }
 
-interface EventsRead {
+export interface EventsRead {
   readonly text: string | undefined;
   readonly problem: string | undefined;
 }
 
-function eventsRead(deps: ReportDeps, from: number): Op<EventsRead> {
+export function eventsRead(deps: ReportDeps, from: number): Op<EventsRead> {
   return op('report-events')(async (ctx) => {
     const home = homeOf(deps.env, deps.userHome);
     const file = path.join(home, HOME_FILES.events);

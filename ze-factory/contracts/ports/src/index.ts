@@ -1,6 +1,13 @@
+export type {
+  ChangeFeedPort,
+  EdgeEvent,
+  ItemChange,
+  ItemChanges,
+  ItemEvents,
+} from './change-feed.ts';
 export type { AttemptLedger } from './attempts-port.ts';
 export type { BoardRead, BoardSource } from './board.ts';
-export type { ClaimRefsPort } from './claim-refs-port.ts';
+export type { ClaimRefReads, ClaimRefsPort } from './claim-refs-port.ts';
 export { ranOf } from './exec-ran.ts';
 export type { Ran } from './exec-ran.ts';
 export type { Exec, ExecInput, ExecOutput } from './exec.ts';
@@ -27,20 +34,31 @@ export type { OwnerProof, OwnerStanding } from './owner-proof.ts';
 export type {
   CiJob,
   CiRun,
+  CiRunReads,
   CiRunsPort,
   CiStep,
   GateAnswer,
   GateAsk,
   GateExecutor,
 } from './gate-executor.ts';
+export type {
+  CiTextsPort,
+  RemoteAnswer,
+  RemoteAsk,
+  RemoteTree,
+  RemoteUnit,
+  RemoteUnitRun,
+  RequestExecutor,
+} from './request-executor.ts';
 export type { FileWatch, FileWatchInput, WatchFile } from './file-watch.ts';
 export type { HeavyKind, HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
-export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
+export { CLAIM_REF_UNCLEAR, GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
 export type {
   BranchCount,
   MergedBranches,
   RemovedBranch,
   ChangedPath,
+  CommitFacts,
   CommitRange,
   ConfigFinding,
   GitPort,
@@ -48,7 +66,11 @@ export type {
   MergeCheck,
   MergeMode,
   MergedCommit,
+  TreeCommit,
+  TreeCommitAsk,
   ProcessEntry,
+  RemoteRefDrop,
+  RemoteRefMake,
   ShaPush,
   WorktreeAdd,
   WorktreeEntry,
@@ -77,9 +99,15 @@ export {
   TRACKER_METHODS,
 } from './tracker-concerns.ts';
 export type { TrackerConcern } from './tracker-concerns.ts';
-export { heldAtOf, heldOf, mayOf, sharedOf } from './tracker.ts';
+export { heldAtOf, heldOf, mayOf, sharedOf, watchedOf } from './tracker.ts';
 export type { HeldItem, HeldItems, ItemsOptions } from './held-items.ts';
 export { flushTracker, freshComments, freshItem, prefetchItems } from './fresh-items.ts';
 export type { FreshItem } from './fresh-items.ts';
-export type { PauseEnds, TrackerMethods, TrackerPacing, TrackerPort } from './tracker.ts';
-export type { CallPriority, GhTally, TrackerBudget, WriteLaneReport } from './gh-budget.ts';
+export type { GhRead, PauseEnds, TrackerMethods, TrackerPacing, TrackerPort } from './tracker.ts';
+export type {
+  BudgetLevel,
+  CallPriority,
+  GhTally,
+  TrackerBudget,
+  WriteLaneReport,
+} from './gh-budget.ts';

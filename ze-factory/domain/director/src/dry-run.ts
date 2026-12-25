@@ -25,7 +25,7 @@ import type { SlotPlan } from '@better-effect/zf-sessions';
 export const DRY_RUN_HEAD = 'dry run: nothing is written to the tracker and no session starts';
 
 function workerOfPlan(slot: SlotPlan, plan: StartPlan): Worker {
-  const own = statesOf(slot.model, plan.config.decide.excludedModels);
+  const own = statesOf(slot.model, plan.config.decide.excludedModels, plan.vendorPolicy.topModels);
   const allowed: readonly string[] | undefined = slotStatesOf(plan.answer).get(slot.slot);
   return {
     id: slot.agentId,
@@ -35,6 +35,9 @@ function workerOfPlan(slot: SlotPlan, plan: StartPlan): Worker {
     sameVendorAllowed: plan.vendorPolicy.unknownAuthorsAllowed === true,
     sameVendorReviewer: plan.vendorPolicy.sameVendorReviewers.includes(slot.vendor),
     vendorRules: plan.vendorPolicy.vendors ?? [],
+    ...(plan.vendorPolicy.topModels === undefined
+      ? {}
+      : { topModels: plan.vendorPolicy.topModels }),
   };
 }
 
@@ -62,10 +65,17 @@ function pickFor(
     const worker = workerOfPlan(slot, plan);
     const page = flowPage(read.board, worker, flow, PICK_LIMIT + reserved.size);
     const picks = await ctx.use(
-      chooseWhole(page.board, worker, read.details, page.limit, undefined, undefined, {
-        plan: knowledge.limits.wipPlan,
-        code: knowledge.limits.wipCode,
-      }),
+      chooseWhole(
+        page.board,
+        worker,
+        read.details,
+        page.limit,
+        undefined,
+        undefined,
+        { plan: knowledge.limits.wipPlan, code: knowledge.limits.wipCode },
+        undefined,
+        flow.config.startedFirst,
+      ),
     );
     const wip = wipOf(knowledge.limitsText);
     const lines = orderLines(latestFirst(picks, flow), plan.flags.first).filter(

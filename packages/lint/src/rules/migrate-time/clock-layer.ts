@@ -1,5 +1,12 @@
 import { emittedName, isEmitted } from '../../kit/emitted-names.ts';
-import { childNodes, identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  pushChildNodes,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { fallbackClock } from './plan.ts';
 import type { Plan } from './plan.ts';
@@ -47,7 +54,7 @@ export function singleFakeClockName(program: NodeRecord, bindings: Bindings): st
     if (current === undefined) break;
     const name = fakeClockBindingName(current, bindings);
     if (name !== undefined) names.push(name);
-    stack.push(...childNodes(current));
+    pushChildNodes(stack, current);
   }
   return names.length === 1 ? names[0] : undefined;
 }

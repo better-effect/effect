@@ -77,6 +77,27 @@ describe('a fault of the host in the finish: unit tests generated from this BDD 
     expect(methods).not.toContain('pushSha');
   });
 
+  it('[INF-08] with requeueUntilRepeat a fault with a new text is requeued after any count, and the same text again parks the run (valid, invalid)', async () => {
+    const untilRepeat = (bench: FinishBench): FinishBench => ({
+      ...bench,
+      deps: { ...bench.deps, faults: { ...FAULTS, requeueUntilRepeat: true } },
+    });
+    const fresh = untilRepeat(
+      await greenBench({ run: { infraWaits: 4, infraSeen: ['another fault'] } }),
+    );
+    failHead(fresh, 2);
+    expect(await runFinish(fresh)).toMatchObject({ kind: 'wait' });
+    const seen = slotOf(fresh)?.run?.infraSeen ?? [];
+    expect(seen).toHaveLength(2);
+    const again = untilRepeat(await greenBench({ run: { infraWaits: 1, infraSeen: seen } }));
+    failHead(again, 2);
+    expect(await runFinish(again)).toMatchObject({
+      kind: 'finished',
+      summary: { outcome: 'stopped' },
+    });
+    expect(eventsOf(again)).toContain('infra-parked');
+  });
+
   it('[INF-04] a stop now parks the run with no requeue (exceptional)', async () => {
     const bench = await greenBench();
     failHead(bench, 2);

@@ -46,7 +46,7 @@ A class for a folder with a Markdown file in it.
 
 ```ts
 import { parse, stringify } from 'yaml';
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 
 const Frontmatter = z.looseObject({
   name: z.string().check(z.maxLength(64), z.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)),

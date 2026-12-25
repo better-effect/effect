@@ -278,4 +278,17 @@ describe('release-versions: the literal sync', () => {
     stepValue(syncVersionConstants(treeAt(root), NEXT));
     expect(read(root, DEPS)).toBe(literalSites(NEXT, OLD)[DEPS]);
   });
+
+  it('[RV-26] spelledLiterals ends a frozen version record at its own closing brace', () => {
+    const frozenRecord = [
+      'export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({',
+      `  '@better-effect/core': '${OLD}',`,
+      '});',
+      '',
+      "export const LABELS = { 'dep-kind': 'registry' };",
+      '',
+    ].join('\n');
+    const root = makeTree({ ...literalSites(OLD, OLD), [DEPS]: frozenRecord });
+    expect(spelledLiterals(root)).toStrictEqual([OLD, OLD, OLD, OLD]);
+  });
 });

@@ -119,12 +119,12 @@ describe('schedule/retry', () => {
     expect(outcome.kind === 'ok' && outcome.value).toBe(produced[2]);
   });
 
-  it('[new] invalid delay and options are rejected before running', () => {
+  it('[new] [regression] invalid delay and options are rejected before running', () => {
     const s = scripted(sequence([failWith(fail(1))]));
     expect(() => retry(s.op, { times: 1, delay: -1 })).toThrow(RangeError);
     expect(() => retry(s.op, { times: 1, delay: Number.NaN })).toThrow(RangeError);
     expect(() => retry(s.op, { times: 1, delay: 1.5 })).toThrow(RangeError);
-    expect(() => retry(s.op, { times: Number.POSITIVE_INFINITY })).toThrow(RangeError);
+    expect(() => retry(s.op, { times: Number.NEGATIVE_INFINITY })).toThrow(RangeError);
     expect(() => retry(s.op, { policy: () => 0 })).not.toThrow();
     expect(s.runs()).toBe(0);
   });

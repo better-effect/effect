@@ -5,6 +5,7 @@ import { DROPPED_TEXT, heavyQueue, memoryLanes } from '@better-effect/zf-heavy-q
 import type { HeavyQueue, HeavyRequest, Queued } from '@better-effect/zf-heavy-queue';
 import { patchSlot } from '@better-effect/zf-state';
 import {
+  DEFAULT_CPU_TARGET,
   ExecError,
   HOME_VARIABLE,
   StateError,
@@ -124,7 +125,7 @@ function prepareExec(c: WiringContext, slot: string, issue: number, signal = { a
   }).exec;
 }
 
-describe('wiring-heavy: unit tests generated from this BDD description: Given a wiring context with a heavy queue of width 1, When the prepare context and the request context build their exec, Then a pnpm command of a prepare step waits in the queue as kind prepare and one that a model asked for as kind request, for the slot and the issue of the run, a git command never waits, a waiting command of an aborted run is dropped with the heavy queue error, two slots never run two heavy commands at once, the loop builds the queue from the config with the lanes of the caller and the host pid, and a lane that cannot be used lets the command run', () => {
+describe('wiring-heavy: unit tests generated from this BDD description: Given a wiring context with a heavy queue of width 1, When the prepare context and the request context build their exec, Then a pnpm command of a prepare step waits in the queue as kind prepare and one that a model asked for as kind request, for the slot and the issue of the run, a git command never waits, a waiting command of an aborted run is dropped with the heavy queue error, two slots never run two heavy commands at once, the loop builds the queue from the config with the lanes of the caller and the host pid, a lane that cannot be used lets the command run, and the request context keeps the marks of the inputs in the run', () => {
   it('[ADWH-01] a pnpm command of the prepare context is queued as a prepare job of its slot and issue, and a git command is not queued (valid)', async () => {
     const { c, base, exec: calls } = contextOf();
     const exec = prepareExec(c, SAMPLE_SLOT, SAMPLE_ISSUE);
@@ -198,6 +199,22 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       `${root}/${other?.runId ?? ''}`,
     );
     expect(requestContextOf(c, 'nobody', signal).privateDir).toBeUndefined();
+  });
+
+  it('[ADWH-30] the record of the request context keeps the marks of the inputs in the run, a record without them changes none, and a slot with no run stays as it is (valid, exceptional)', async () => {
+    const { c } = contextOf();
+    const signal = { aborted: false };
+    const record = requestContextOf(c, OTHER_SLOT, signal).record;
+    const runOf = () => c.cell.get().slots.find((slot) => slot.slot === OTHER_SLOT)?.run;
+    await run(record({ progressMarks: ['a', 'b'], inputRepeated: true }));
+    expect(runOf()).toMatchObject({ progressMarks: ['a', 'b'], inputRepeated: true });
+    await run(record({ rounds: 4 }));
+    expect(runOf()).toMatchObject({ rounds: 4, progressMarks: ['a', 'b'], inputRepeated: true });
+    await run(record({ progressMarks: ['a', 'b', 'c'], inputRepeated: false }));
+    expect(runOf()).toMatchObject({ progressMarks: ['a', 'b', 'c'], inputRepeated: false });
+    const before = c.cell.get();
+    await run(requestContextOf(c, 'nobody', signal).record({ progressMarks: ['z'] }));
+    expect(c.cell.get().slots).toStrictEqual(before.slots);
   });
 
   it('[ADWH-03] with width 1 two slots that prepare together never run two heavy commands at once (valid)', async () => {
@@ -397,6 +414,71 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
     expect(groupsOf({ prepareWidth: 3 })).toStrictEqual(['long 2', 'short 4', 'prepare 3']);
     expect(groupsOf({ prepareWidth: 0 })).toStrictEqual(['long 2', 'short 4']);
     expect(groupsOf({})).toStrictEqual(['long 2', 'short 4']);
+  });
+
+  it('[ADWH-16] shortByCores asks the caller for a short lane of each core, and a host with no cores and no key keep the shortWidth (valid, invalid)', () => {
+    const base = testDeps();
+    const shortOf = (cores: number | undefined, byCores: boolean): number | undefined => {
+      const asked = new Map<LaneGroup, number>();
+      const lanes = (width: number, group: LaneGroup): HeavyLanes => {
+        asked.set(group, width);
+        return memoryLanes(width);
+      };
+      const widths = {
+        ...base.plan.config.heavyQueue,
+        shortWidth: 5,
+        ...(byCores ? { shortByCores: { loadPerCore: 1.5, minFreeMemoryPercent: 10 } } : {}),
+      };
+      const host = { ...base.deps.host, ...(cores === undefined ? {} : { cores }) };
+      heavyQueueOf({ ...base.plan.config, heavyQueue: widths }, { ...base.deps, lanes, host });
+      return asked.get('short');
+    };
+    expect(shortOf(16, true)).toBe(16);
+    expect(shortOf(2, true)).toBe(5);
+    expect(shortOf(undefined, true)).toBe(5);
+    expect(shortOf(16, false)).toBe(5);
+  });
+
+  it('[ADWH-18] cpuTarget asks the caller for its most lanes in each group, and a host that cannot tell its CPU time keeps the fixed widths (valid, invalid)', () => {
+    const base = testDeps();
+    const askedOf = (canTell: boolean): readonly string[] => {
+      const asked: string[] = [];
+      const lanes = (width: number, group: LaneGroup): HeavyLanes => {
+        asked.push(`${group} ${String(width)}`);
+        return memoryLanes(width);
+      };
+      const heavy = {
+        ...base.plan.config.heavyQueue,
+        width: 2,
+        shortWidth: 4,
+        prepareWidth: 3,
+        cpuTarget: { ...DEFAULT_CPU_TARGET, maxLanes: 24 },
+        backgroundAgeSeconds: 600,
+      };
+      const cpuTimes = { cpuTimes: () => ({ busy: 0, total: 0 }) };
+      const host = { ...base.deps.host, cores: 16, ...(canTell ? cpuTimes : {}) };
+      heavyQueueOf({ ...base.plan.config, heavyQueue: heavy }, { ...base.deps, lanes, host });
+      return asked;
+    };
+    expect(askedOf(true)).toStrictEqual(['long 24', 'short 24', 'prepare 24']);
+    expect(askedOf(false)).toStrictEqual(['long 2', 'short 4', 'prepare 3']);
+  });
+
+  it('[ADWH-17] with parallelRuns two commands of one answer run at the same time, and with no key one after the other (valid, invalid)', async () => {
+    for (const [parallelRuns, peak] of [
+      [true, 2],
+      [false, 1],
+    ] as const) {
+      const { c } = contextOf({ width: 2 });
+      const overlap = overlapExec();
+      const orderSpeed = { nextQuestionCacheMs: 0, upfrontScratch: true, parallelRuns };
+      const plan = { ...c.plan, config: { ...c.plan.config, orderSpeed } };
+      const wired = { ...c, plan, deps: { ...c.deps, exec: overlap.exec } };
+      const { exec } = requestContextOf(wired, SAMPLE_SLOT, { aborted: false });
+      const ask = async () => run(exec({ command: 'pnpm', args: ['nx'], timeout: 1000 }));
+      await Promise.all([ask(), ask()]);
+      expect(overlap.peak()).toBe(peak);
+    }
   });
 
   it('[ADWH-09] the queue of the loop gives the gates of the config list their own lane group: a prepare job and a short gate start beside a running preflight at once (valid)', async () => {

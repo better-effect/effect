@@ -29,11 +29,13 @@ import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
 import { disputePatch } from './finish-dispute-patch.ts';
+import { withEarlyGates } from './finish-early-gates.ts';
 import { gates } from './finish-gate-stage.ts';
 import { settledFault } from './finish-infra.ts';
 import { releaseClaim } from './finish-release.ts';
 import { capEnding, capReached, resultRules } from './finish-rules.ts';
 import { GO } from './finish-stage.ts';
+import { mainInRun } from './main-in-run.ts';
 import { limitWait, ownerWait, ownerWaitOfCause } from './finish-owner-wait.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { scratchBasesOf } from './finish-scratch-bases.ts';
@@ -314,6 +316,7 @@ const STAGES: readonly (readonly [string, Stage])[] = Object.freeze([
   Object.freeze(['session-push', sessionPush] as const),
   Object.freeze(['pr-cap', prCap] as const),
   Object.freeze(['proposal', proposal] as const),
+  Object.freeze(['main-in-run', mainInRun] as const),
   Object.freeze(['clean-before', cleanBefore] as const),
   Object.freeze(['dispute-patch', disputePatch] as const),
   Object.freeze(['gates', gates] as const),
@@ -365,6 +368,10 @@ function withResultTrace(a: ActInput, ending: Ending): Ending {
 }
 
 export function act(input: ActInput): Op<Step, StateError> {
+  return withEarlyGates(input, acted);
+}
+
+function acted(input: ActInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-act')(async (ctx) => {
     const a = settledHandoff(input);
     const notes: string[] = [];
